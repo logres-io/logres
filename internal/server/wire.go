@@ -7,6 +7,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/flowcatalyst/flowcatalyst-go/internal/msgstore"
 	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/dispatch"
 	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/featureflag"
 	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/fieldidentity/attestation"
@@ -60,6 +61,9 @@ type PlatformHandles struct {
 	// share; Run reports its health (GET /health/payload-store and the
 	// metrics listener's /ready).
 	Payloads *payloadstore.Service
+	// MsgStore is the active message store (default: pgstore); Run reports its
+	// health on GET /health/msg-store and /ready, and closes it on shutdown.
+	MsgStore *msgstore.Store
 	// FieldAttestationSweep checks each fetched attestation key status list
 	// against the registered unlock keys; Run hands it to the list's fetcher.
 	FieldAttestationSweep func(context.Context, *attestation.StatusList)
@@ -98,6 +102,7 @@ func WirePlatform(r chi.Router, pool *pgxpool.Pool, cfg EnvCfg, dispatchSettings
 		FeatureFlagWatcher:      svcs.featureFlagWatcher,
 		PushAuth:                &PushAuth{Provider: svcs.authProvider, Auth: svcs.authSvc},
 		Payloads:                svcs.payloads,
+		MsgStore:                svcs.msgStore,
 		FieldAttestationSweep:   fieldAttestationSweep(repos, uow),
 		SigningKeys:             svcs.signingKeysBackground,
 	}, nil

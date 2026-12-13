@@ -15,6 +15,7 @@ import (
 
 	"github.com/flowcatalyst/flowcatalyst-go/internal/functions/runtimes"
 	"github.com/flowcatalyst/flowcatalyst-go/internal/mcp"
+	"github.com/flowcatalyst/flowcatalyst-go/internal/msgstore"
 	"github.com/flowcatalyst/flowcatalyst-go/internal/netguard"
 	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/appupdate"
 	platformauth "github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth"
@@ -460,6 +461,17 @@ type EnvCfg struct {
 	Payload    payloadstore.Config
 	payloadErr error
 
+	// MsgStore is the pluggable message-store configuration
+	// (docs/message-store-design.md §9.1): FC_MSG_STORE (default "postgres"),
+	// FC_MSG_STORE_WAL, FC_MSG_STORE_SYNC_INTERVAL_MS,
+	// FC_MSG_STORE_SNAPSHOT_INTERVAL, FC_MSG_STORE_DEDUP_WINDOW,
+	// FC_MSG_STORE_RETENTION_DAYS, FC_MSG_STORE_MAX_LIVE_JOBS,
+	// FC_MSG_STORE_PROJECTION_FLUSH_MS, and
+	// FC_MSG_STORE_RECORD_SUCCESS_ATTEMPTS. A zero value is valid (PostgreSQL
+	// with defaults). msgStoreErr is set by LoadEnv when a knob does not parse.
+	MsgStore    msgstore.Config
+	msgStoreErr error
+
 	// CredentialPublish is the credential publishing setting
 	// (FC_CREDENTIAL_PUBLISH*, docs/credential-publishing.md); zero when
 	// publishing is not configured. credentialPublishErr is set by LoadEnv
@@ -762,6 +774,7 @@ func LoadEnv() EnvCfg {
 	}
 	c.HTTPTrustedProxyHops, c.httpTrustedProxyHopsErr = parseTrustedProxyHops(os.Getenv("FC_HTTP_TRUSTED_PROXY_HOPS"))
 	c.Payload, c.payloadErr = parsePayloadConfig(os.Getenv)
+	c.MsgStore, c.msgStoreErr = parseMsgStoreConfig(os.Getenv)
 	c.CredentialPublish, c.credentialPublishErr = credentialpublish.ConfigFromEnv()
 	return c
 }
@@ -883,6 +896,76 @@ func parsePayloadConfig(getenv func(string) string) (payloadstore.Config, error)
 			c.TableWrites = false
 		default:
 			errs = append(errs, fmt.Errorf("FC_PAYLOAD_TABLE_WRITES=%q is not a boolean (true or false)", v))
+		}
+	}
+	return c, errors.Join(errs...)
+}
+
+// parseMsgStoreConfig reads FC_MSG_STORE* over msgstore.DefaultConfig. Like
+// parsePayloadConfig, malformed numeric/duration/boolean values are returned
+// as startup errors rather than silently falling back to defaults.
+func parseMsgStoreConfig(getenv func(string) string) (msgstore.Config, error) {
+	c := msgstore.DefaultConfig()
+	if v := strings.TrimSpace(getenv("FC_MSG_STORE")); v != "" {
+		c.Store = v
+	}
+	c.WAL = strings.TrimSpace(getenv("FC_MSG_STORE_WAL"))
+
+	var errs []error
+	posInt := func(name string, set func(int)) {
+		v := strings.TrimSpace(getenv(name))
+		if v == "" {
+			return
+		}
+		n, err := strconv.Atoi(v)
+		if err != nil || n <= 0 {
+			errs = append(errs, fmt.Errorf("%s=%q must be a positive integer", name, v))
+			return
+		}
+		set(n)
+	}
+	if v := strings.TrimSpace(getenv("FC_MSG_STORE_SYNC_INTERVAL_MS")); v != "" {
+		n, err := strconv.ParseInt(v, 10, 64)
+		if err != nil || n < 0 {
+			errs = append(errs, fmt.Errorf("FC_MSG_STORE_SYNC_INTERVAL_MS=%q must be a non-negative integer", v))
+		} else {
+			c.SyncInterval = time.Duration(n) * time.Millisecond
+		}
+	}
+	if v := strings.TrimSpace(getenv("FC_MSG_STORE_SNAPSHOT_INTERVAL")); v != "" {
+		d, err := time.ParseDuration(v)
+		if err != nil || d <= 0 {
+			errs = append(errs, fmt.Errorf("FC_MSG_STORE_SNAPSHOT_INTERVAL=%q must be a positive duration", v))
+		} else {
+			c.SnapshotInterval = d
+		}
+	}
+	if v := strings.TrimSpace(getenv("FC_MSG_STORE_DEDUP_WINDOW")); v != "" {
+		d, err := time.ParseDuration(v)
+		if err != nil || d <= 0 {
+			errs = append(errs, fmt.Errorf("FC_MSG_STORE_DEDUP_WINDOW=%q must be a positive duration", v))
+		} else {
+			c.DedupWindow = d
+		}
+	}
+	posInt("FC_MSG_STORE_RETENTION_DAYS", func(n int) { c.RetentionDays = n })
+	posInt("FC_MSG_STORE_MAX_LIVE_JOBS", func(n int) { c.MaxLiveJobs = n })
+	if v := strings.TrimSpace(getenv("FC_MSG_STORE_PROJECTION_FLUSH_MS")); v != "" {
+		n, err := strconv.ParseInt(v, 10, 64)
+		if err != nil || n <= 0 {
+			errs = append(errs, fmt.Errorf("FC_MSG_STORE_PROJECTION_FLUSH_MS=%q must be a positive integer", v))
+		} else {
+			c.ProjectionFlush = time.Duration(n) * time.Millisecond
+		}
+	}
+	if v := strings.TrimSpace(getenv("FC_MSG_STORE_RECORD_SUCCESS_ATTEMPTS")); v != "" {
+		switch strings.ToLower(v) {
+		case "1", "true", "yes", "on":
+			c.RecordSuccessAttempts = true
+		case "0", "false", "no", "off":
+			c.RecordSuccessAttempts = false
+		default:
+			errs = append(errs, fmt.Errorf("FC_MSG_STORE_RECORD_SUCCESS_ATTEMPTS=%q is not a boolean (true or false)", v))
 		}
 	}
 	return c, errors.Join(errs...)

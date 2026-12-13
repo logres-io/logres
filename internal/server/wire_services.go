@@ -20,6 +20,8 @@ import (
 	"github.com/flowcatalyst/flowcatalyst-go/internal/functions/engine"
 	"github.com/flowcatalyst/flowcatalyst-go/internal/functions/runtimes"
 	"github.com/flowcatalyst/flowcatalyst-go/internal/ids"
+	"github.com/flowcatalyst/flowcatalyst-go/internal/msgstore"
+	"github.com/flowcatalyst/flowcatalyst-go/internal/msgstore/pgstore"
 	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/appupdate"
 	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth/authservice"
 	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth/clientmetadata"
@@ -31,6 +33,8 @@ import (
 	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth/provider"
 	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth/twofa"
 	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/branding"
+	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/dispatchjob"
+	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/event"
 	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/featureflag"
 	pfs "github.com/flowcatalyst/flowcatalyst-go/internal/platform/filesign"
 	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/function/artifact"
@@ -97,6 +101,11 @@ type serviceSet struct {
 	// payload rows through it when FC_PAYLOAD_TABLE_WRITES is on) and to the
 	// platform sink (WirePlatform).
 	payloads *payloadstore.Service
+	// msgStore is the pluggable write-side event & dispatch-job store
+	// (docs/message-store-design.md). Defaults to pgstore (wrapping
+	// repos.eventRepo and repos.dispatchJobRepo) when FC_MSG_STORE is unset or
+	// "postgres".
+	msgStore *msgstore.Store
 	// functionControlListener fans out NOTIFY fng_desired to the control
 	// plane's held long-polls (docs/function-runner-plan.md §8.3). Started
 	// by run.go via PlatformHandles.FunctionControlListener; nil only when
@@ -406,6 +415,34 @@ func buildServices(cfg EnvCfg, pool *pgxpool.Pool, repos *repoSet) (*serviceSet,
 		if repos.dispatchJobRepo != nil {
 			repos.dispatchJobRepo.UsePayloads(svcs.payloads)
 		}
+	}
+
+	// Message store (docs/message-store-design.md §9.1): defaults to pgstore
+	// wrapping the existing repositories with zero behaviour change.
+	if cfg.msgStoreErr != nil {
+		return nil, fmt.Errorf("message store configuration: %w", cfg.msgStoreErr)
+	}
+	msgCfg := cfg.MsgStore.WithDefaults()
+	if err := msgCfg.Validate(); err != nil {
+		return nil, fmt.Errorf("message store configuration: %w", err)
+	}
+	msgKind, _, err := msgCfg.KindOf()
+	if err != nil {
+		return nil, fmt.Errorf("message store configuration: %w", err)
+	}
+	switch msgKind {
+	case msgstore.KindPostgres:
+		var evRepo *event.Repository
+		var jobRepo *dispatchjob.Repository
+		if repos != nil {
+			evRepo = repos.eventRepo
+			jobRepo = repos.dispatchJobRepo
+		}
+		svcs.msgStore = pgstore.New(pool, evRepo, jobRepo)
+	case msgstore.KindFile, msgstore.KindObjStore, msgstore.KindRemote:
+		return nil, fmt.Errorf("message store %q: %w", msgKind, msgstore.ErrUnsupportedBackend)
+	default:
+		return nil, fmt.Errorf("message store %q: %w", msgKind, msgstore.ErrUnsupportedBackend)
 	}
 
 	svcs.appUpdateKeys, err = appupdate.ParseKeySpec(cfg.AppUpdatesSigningKeys, cfg.AppUpdatesDefaultKeyID, nil)

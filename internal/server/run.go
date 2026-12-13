@@ -148,6 +148,14 @@ func Run(ctx context.Context, pool *pgxpool.Pool, cfg EnvCfg, opts RunOptions) e
 		r.Get(PayloadStoreHealthPath, payloadStoreHealth(platformHandles.Payloads))
 		runningPayloads.Store(platformHandles.Payloads)
 		defer runningPayloads.Store(nil)
+		if platformHandles.MsgStore != nil {
+			r.Get(MsgStoreHealthPath, msgStoreHealth(platformHandles.MsgStore))
+			runningMsgStore.Store(platformHandles.MsgStore)
+			defer func() {
+				runningMsgStore.Store(nil)
+				_ = platformHandles.MsgStore.Close()
+			}()
+		}
 		slog.Info("platform API wired")
 	}
 

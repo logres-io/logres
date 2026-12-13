@@ -11,6 +11,7 @@ import (
 	"github.com/prometheus/client_golang/prometheus/collectors"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 
+	"github.com/flowcatalyst/flowcatalyst-go/internal/msgstore"
 	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/credentialpublish"
 	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/dispatchjob"
 	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/ingestion"
@@ -100,7 +101,7 @@ func healthHandler(w http.ResponseWriter, _ *http.Request) {
 func metricsRouter(cfg EnvCfg, extra ...prometheus.Gatherer) http.Handler {
 	r := chi.NewRouter()
 	r.Get("/health", healthHandler)
-	r.Get("/ready", func(w http.ResponseWriter, _ *http.Request) {
+	r.Get("/ready", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		body := map[string]any{
 			"status":        "ready",
@@ -117,6 +118,15 @@ func metricsRouter(cfg EnvCfg, extra ...prometheus.Gatherer) http.Handler {
 		// answer not ready: ingest keeps working without the store.
 		if st, ok := payloadStoreReady(); ok {
 			body["payload_store"] = st
+		}
+		// The message store's status (UP, DEGRADED or DOWN): DOWN fails
+		// readiness so load balancers stop routing writes to this node.
+		if st, ok := msgStoreReady(r.Context()); ok {
+			body["msg_store"] = st
+			if st == msgstore.HealthDown {
+				body["status"] = "not_ready"
+				w.WriteHeader(http.StatusServiceUnavailable)
+			}
 		}
 		_ = json.NewEncoder(w).Encode(body)
 	})
