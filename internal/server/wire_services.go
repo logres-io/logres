@@ -27,6 +27,7 @@ import (
 	"github.com/flowcatalyst/flowcatalyst-go/internal/msgstore/pgsink"
 	"github.com/flowcatalyst/flowcatalyst-go/internal/msgstore/pgstore"
 	localwal "github.com/flowcatalyst/flowcatalyst-go/internal/msgstore/wal/local"
+	objwal "github.com/flowcatalyst/flowcatalyst-go/internal/msgstore/wal/objstore"
 	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/appupdate"
 	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth/authservice"
 	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth/clientmetadata"
@@ -447,10 +448,30 @@ func buildServices(cfg EnvCfg, pool *pgxpool.Pool, repos *repoSet) (*serviceSet,
 			jobRepo = repos.dispatchJobRepo
 		}
 		svcs.msgStore = pgstore.New(pool, evRepo, jobRepo)
-	case msgstore.KindFile:
-		wal, werr := localwal.Open(msgTarget, localwal.Options{})
+	case msgstore.KindFile, msgstore.KindObjStore:
+		var (
+			wal  msgstore.WALBackend
+			werr error
+		)
+		if msgKind == msgstore.KindFile {
+			wal, werr = localwal.Open(msgTarget, localwal.Options{})
+		} else {
+			coldBucket, berr := objwal.OpenS3Bucket(context.Background(), msgTarget)
+			if berr != nil {
+				return nil, fmt.Errorf("message store objstore init: %w", berr)
+			}
+			var walBucket objwal.Bucket = coldBucket
+			if walURI := msgCfg.WAL; walURI != "" {
+				wb, wberr := objwal.OpenS3Bucket(context.Background(), walURI)
+				if wberr != nil {
+					return nil, fmt.Errorf("message store wal objstore init: %w", wberr)
+				}
+				walBucket = wb
+			}
+			wal, werr = objwal.Open(context.Background(), walBucket, coldBucket, objwal.Options{})
+		}
 		if werr != nil {
-			return nil, fmt.Errorf("message store local wal init: %w", werr)
+			return nil, fmt.Errorf("message store %s wal init: %w", msgKind, werr)
 		}
 		eng, eerr := msgengine.Open(context.Background(), msgCfg, wal)
 		if eerr != nil {
@@ -493,7 +514,7 @@ func buildServices(cfg EnvCfg, pool *pgxpool.Pool, repos *repoSet) (*serviceSet,
 			}
 		}
 		slog.Info("message store initialized", "kind", msgKind, "sync_interval", msgCfg.EffectiveSyncInterval())
-	case msgstore.KindObjStore, msgstore.KindRemote:
+	case msgstore.KindRemote:
 		return nil, fmt.Errorf("message store %q: %w", msgKind, msgstore.ErrUnsupportedBackend)
 	default:
 		return nil, fmt.Errorf("message store %q: %w", msgKind, msgstore.ErrUnsupportedBackend)

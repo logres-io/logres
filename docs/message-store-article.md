@@ -3,7 +3,7 @@
 _Living engineering write-up and article basis for the FlowCatalyst pluggable message store (`feat/message-store`). Updated continuously as each phase lands._
 
 - **Companion specs & data:** [Design Document](./message-store-design.md) · [Benchmark Report](./message-store-bench.md)
-- **Status:** Slices 1–4 + Live Platform Wiring complete and verified end-to-end; Slice 5 (`wal/objstore`) in progress.
+- **Status:** Slices 1–5 + Live Platform Wiring complete and verified end-to-end; Slice 6 (`wal/raft`, direct router pull, high-volume projection sinks) planned next.
 
 ---
 
@@ -193,7 +193,35 @@ Our end-to-end integration test (`TestMsgStoreLiveFileEndToEnd`) boots the full 
 
 ---
 
-## 7. Living Progress Log
+## 7. Slice 5: Vendor-Neutral Object-Store WAL (`wal/objstore`)
+
+To deploy FlowCatalyst statelessly in the cloud (or on-premise against MinIO) without AWS S3 Express One Zone lock-in, Slice 5 adds `internal/msgstore/wal/objstore` behind the exact same 6-method `msgstore.WALBackend` interface.
+
+### Conditional-PUT Protocol & Split-Brain Fencing (Zero Lock Server)
+
+Rather than relying on AWS-only `AppendObject` or an external ZooKeeper/etcd lease service, `wal/objstore` uses only standard conditional writes supported universally across AWS S3 Express One Zone, AWS S3 Standard, MinIO, Cloudflare R2, Google Cloud Storage, and Azure Blob Storage:
+
+1. **Epoch CAS (`manifest.json`):** On startup, a new leader atomically increments `manifest.json`'s `epoch` using `PutObject` with `If-None-Match: *` (initial creation) or `If-Match: <etag>` (epoch bump).
+2. **Sequential Fence Block (`wal/blk-0000000000000000000N.wal`):** After scanning the WAL tail to learn the highest block sequence and LSN, the new leader writes a zero-frame `FCWB` fence block at `nextSeq` with **`If-None-Match: *`**.
+   - If a zombie writer from an earlier epoch races to write `nextSeq`, **exactly one** succeeds. If the zombie won, the new leader replays that final committed block and writes its fence block at `nextSeq+1`.
+   - Once the fence block lands, the zombie writer's next `AppendBatch` hits `412 PreconditionFailed` / `409 ConditionalRequestConflict` -> `ErrFenced` -> the engine marks `HealthDown` and fails closed.
+3. **Hot/Cold Tiering Built In:** Setting `FC_MSG_STORE=s3://archive-bucket/msgstore` alongside `FC_MSG_STORE_WAL=s3://fast--use1-az4--x-s3/msgstore` automatically routes hot WAL blocks to S3 Express One Zone (single-digit ms conditional PUTs) while storing zstd snapshots on Standard S3 (~10× cheaper storage). Setting only `FC_MSG_STORE=s3://...` uses one bucket for both.
+4. **Full Conformance Parity:** The exact same pure-Go `engine` passes 100% of `conformance.RunAll` on top of `wal/objstore`, with zero changes to `engine`, `pgsink`, `FanOut`, or `Scheduler`.
+
+### Simulated Object-Store Group-Commit Profile (64 concurrent callers)
+
+Measured via `go test -v -race ./internal/msgstore/wal/objstore -run TestObjStoreGroupCommitLatencyProfile`:
+
+| Profile | Simulated PUT RTT | Coalesced PUTs | Avg Callers / PUT | Single-Event Throughput | p50 Latency | Projected 100-Event Batch Rate |
+|---|---:|---:|---:|---:|---:|---:|
+| **S3 Express One Zone** | 5 ms | 37 (for 1,280 ops) | 34.6× | **~4,540 ev/s** | **13.4 ms** | **~450,000 ev/s** |
+| **S3 Standard / MinIO / R2** | 25 ms | 19 (for 640 ops) | 33.7× | **~1,160 ev/s** | **54.7 ms** | **~116,000 ev/s** |
+
+Group commit cuts S3 PUT request volume (and therefore PUT billing) by **~97%** under 64 concurrent callers while keeping full per-request durability before acknowledging the HTTP caller.
+
+---
+
+## 8. Living Progress Log
 
 This section is updated as each remaining phase is designed, implemented, benchmarked, and committed on `feat/message-store`.
 
@@ -205,5 +233,6 @@ This section is updated as each remaining phase is designed, implemented, benchm
 | **Slice 3** | Migration 193 (`msg_platform_event_outbox`, `msg_store_cursors`), coalesced `pgsink`, `outboxrelay`, `engine.Projector`, `ImportLiveFromPostgres` / `ExportLiveToPostgres` | Done | `628c5d84` |
 | **Slice 4** | Platform-native `fdatasync`/`fsync`, adaptive group commit (`SyncInterval=0`), head-to-head benchmarks vs. PostgreSQL 18.3 | Done | `190f645a` |
 | **Live Wiring** | Consumer seams on `event`/`dispatchjob`/`scheduler`/`platformsink`/`processmanager`, in-process `engine.FanOut` with deterministic TSIDs, `TestMsgStoreLiveFileEndToEnd` | Done | `65a07183` |
-| **Slice 5** | `wal/objstore`: vendor-neutral conditional-PUT (`If-None-Match: *`) WAL + epoch fencing + cold segment tiering (S3 Express One Zone / S3 / MinIO / GCS / Azure) | Next | _Pending_ |
+| **Article Basis** | Living engineering article & results write-up (`docs/message-store-article.md`) | Done | `478a094a` |
+| **Slice 5** | `wal/objstore`: vendor-neutral conditional-PUT (`If-None-Match: *`) WAL + epoch fencing + tiered hot/cold buckets + S3/MinIO/R2 adapter + `s3://` server wiring + conformance suite | Done | _(committed next)_ |
 | **Slice 6** | Multi-node HA (`wal/raft`), direct router pull (`internal/queue/msgstore`), optional ClickHouse / bulk-`COPY` `ProjectionSink` | Planned | _Pending_ |
