@@ -1,0 +1,40 @@
+name: Split Tarva Web Site
+
+# Fires on pushes to main touching sites/web/tarva/** (or manual dispatch),
+# splits sites/web/tarva/ with splitsh-lite, and pushes it to the standalone
+# logres-io/tarva-web repository (which deploys tarva.logres.io and serves
+# the Go vanity import meta tags for tarva.logres.io/go).
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "sites/web/tarva/**"
+  workflow_dispatch:
+
+jobs:
+  split:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install splitsh-lite
+        run: |
+          curl -fsSL https://github.com/splitsh/lite/releases/download/v1.0.1/lite_linux_amd64.tar.gz | tar xz
+          chmod +x splitsh-lite
+          sudo mv splitsh-lite /usr/local/bin/
+
+      - name: Split and push to logres-io/tarva-web
+        env:
+          TARGET_REPO: https://x-access-token:${{ secrets.WEB_REPO_TOKEN }}@github.com/logres-io/tarva-web.git
+        run: |
+          SHA=$(splitsh-lite --prefix=sites/web/tarva)
+          echo "Split SHA: $SHA"
+          git remote add tarva-web "$TARGET_REPO" || git remote set-url tarva-web "$TARGET_REPO"
+          git push tarva-web "$SHA:refs/heads/main" --force
+          echo "Successfully pushed sites/web/tarva to logres-io/tarva-web"
