@@ -25,10 +25,23 @@ import (
 // reaches 64 MiB.
 const DefaultMaxSegmentBytes int64 = 64 << 20
 
+// SyncMode controls how WAL writes are flushed to stable storage.
+type SyncMode uint8
+
+const (
+	// SyncDefault uses fdatasync on Linux and F_FULLFSYNC (os.File.Sync) on macOS.
+	SyncDefault SyncMode = iota
+	// SyncFsync uses fdatasync on Linux and POSIX fsync on macOS (matching
+	// PostgreSQL's default wal_sync_method = fsync on Darwin).
+	SyncFsync
+)
+
 // Options tunes the local WAL backend.
 type Options struct {
 	// MaxSegmentBytes triggers WAL segment rotation (default 64 MiB).
 	MaxSegmentBytes int64
+	// SyncMode selects the durability syscall (default SyncDefault).
+	SyncMode SyncMode
 	// NoSync skips fsync on AppendBatch (tests/benchmarks only; never set in production).
 	NoSync bool
 }
@@ -345,7 +358,7 @@ func (w *WAL) AppendBatch(ctx context.Context, frames []msgstore.Frame) (uint64,
 		return 0, fmt.Errorf("%w: write wal: %w", msgstore.ErrStoreUnavailable, err)
 	}
 	if !w.opts.NoSync {
-		if err := w.activeFile.Sync(); err != nil {
+		if err := syncData(w.activeFile, w.opts.SyncMode); err != nil {
 			return 0, fmt.Errorf("%w: sync wal: %w", msgstore.ErrStoreUnavailable, err)
 		}
 	}

@@ -1,0 +1,18 @@
+//go:build darwin
+
+package local
+
+import (
+	"os"
+
+	"golang.org/x/sys/unix"
+)
+
+func syncData(f *os.File, mode SyncMode) error {
+	if mode == SyncFsync {
+		// Matches PostgreSQL's default wal_sync_method = fsync on macOS
+		// (os.File.Sync() on Darwin calls F_FULLFSYNC).
+		return unix.Fsync(int(f.Fd()))
+	}
+	return f.Sync()
+}

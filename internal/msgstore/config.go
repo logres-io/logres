@@ -28,7 +28,10 @@ const (
 
 // Default configuration bounds and values (docs/message-store-design.md §9.1).
 const (
-	DefaultLocalSyncInterval     = 1 * time.Millisecond
+	// DefaultLocalSyncInterval is 0: local WAL uses natural adaptive group
+	// commit (draining every concurrent caller queued while the previous
+	// fdatasync ran, with zero artificial idle sleep).
+	DefaultLocalSyncInterval     = time.Duration(0)
 	DefaultObjStoreSyncInterval  = 25 * time.Millisecond
 	DefaultSnapshotInterval      = 60 * time.Second
 	DefaultDedupWindow           = event.DeduplicationWindow // 7 days, matching replay max window
