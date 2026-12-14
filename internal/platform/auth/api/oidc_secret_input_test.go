@@ -6,8 +6,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/encryption"
-	"github.com/flowcatalyst/go-sdk/usecase"
+	"github.com/logres-io/logres/internal/platform/shared/encryption"
+	"github.com/logres-io/go-sdk/usecase"
 )
 
 // TB3 (auth config): the OIDC client secret an API caller supplies for an auth

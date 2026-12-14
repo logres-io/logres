@@ -13,8 +13,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/go-sdk/client"
-	"github.com/flowcatalyst/go-sdk/flags"
+	"github.com/logres-io/go-sdk/client"
+	"github.com/logres-io/go-sdk/flags"
 )
 
 func TestSync(t *testing.T) {

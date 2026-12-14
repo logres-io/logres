@@ -5,8 +5,8 @@ package pages
 import (
 	"context"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/auth"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/testpg"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
+	"github.com/logres-io/logres/internal/testpg"
 )
 
 // operatorCtx is an operator: anchor reach with every permission and access

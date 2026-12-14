@@ -10,7 +10,7 @@ package mfa
 import (
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/tsid"
+	"github.com/logres-io/logres/internal/tsid"
 )
 
 // MethodType is an enrolled second-factor mechanism.

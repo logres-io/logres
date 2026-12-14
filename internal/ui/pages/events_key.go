@@ -4,10 +4,10 @@ import (
 	"context"
 	"errors"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/client"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/event"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/searchkey"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/auth"
+	"github.com/logres-io/logres/internal/platform/client"
+	"github.com/logres-io/logres/internal/platform/event"
+	"github.com/logres-io/logres/internal/platform/searchkey"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
 	"github.com/flowcatalyst/framework/go/ui/ds"
 	"github.com/flowcatalyst/framework/go/ui/kit"
 )

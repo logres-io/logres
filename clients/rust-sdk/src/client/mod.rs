@@ -3,9 +3,9 @@
 //! Operations are grouped by resource behind accessor methods:
 //!
 //! ```no_run
-//! use flowcatalyst_sdk::client::{ClientCredentials, FlowCatalystClient};
+//! use logres_sdk::client::{ClientCredentials, FlowCatalystClient};
 //!
-//! # async fn demo() -> Result<(), flowcatalyst_sdk::client::ClientError> {
+//! # async fn demo() -> Result<(), logres_sdk::client::ClientError> {
 //! let client = FlowCatalystClient::new("https://platform.example.com")
 //!     .with_token_source(ClientCredentials::new(
 //!         "https://platform.example.com",

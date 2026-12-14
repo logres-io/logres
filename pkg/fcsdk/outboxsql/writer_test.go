@@ -10,7 +10,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/go-sdk/outbox"
+	"github.com/logres-io/go-sdk/outbox"
 )
 
 type recorder struct {

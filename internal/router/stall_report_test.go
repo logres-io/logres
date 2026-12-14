@@ -8,7 +8,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/common"
+	"github.com/logres-io/logres/internal/common"
 )
 
 // TestStallDetectorReportsOncePerEpisode pins the dedup that had to come with

@@ -1,9 +1,9 @@
 package operations
 
 import (
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/function"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/auth"
-	"github.com/flowcatalyst/go-sdk/usecase"
+	"github.com/logres-io/logres/internal/platform/function"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
+	"github.com/logres-io/go-sdk/usecase"
 )
 
 // CheckReach reports whether the caller may act on this function: the client

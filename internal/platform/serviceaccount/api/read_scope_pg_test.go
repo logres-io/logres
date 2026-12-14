@@ -10,14 +10,14 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	platformauth "github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/principal"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/serviceaccount"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/apicommon"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/auth"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/testpg"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/tsid"
-	"github.com/flowcatalyst/go-sdk/usecase"
+	platformauth "github.com/logres-io/logres/internal/platform/auth"
+	"github.com/logres-io/logres/internal/platform/principal"
+	"github.com/logres-io/logres/internal/platform/serviceaccount"
+	"github.com/logres-io/logres/internal/platform/shared/apicommon"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
+	"github.com/logres-io/logres/internal/testpg"
+	"github.com/logres-io/logres/internal/tsid"
+	"github.com/logres-io/go-sdk/usecase"
 )
 
 // A service account is visible to a non-anchor caller only when it is linked to

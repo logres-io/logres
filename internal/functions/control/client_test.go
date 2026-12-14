@@ -7,7 +7,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/functions/abi"
+	"github.com/logres-io/logres/internal/functions/abi"
 )
 
 func testClient(t *testing.T, h http.HandlerFunc) *Client {

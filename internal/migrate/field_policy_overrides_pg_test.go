@@ -9,7 +9,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/testpg"
+	"github.com/logres-io/logres/internal/testpg"
 )
 
 // Migration 130: an override holds only the overridable members, within the

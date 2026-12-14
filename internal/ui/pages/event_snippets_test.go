@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/eventtype"
+	"github.com/logres-io/logres/internal/platform/eventtype"
 )
 
 var updateSnippets = flag.Bool("update-snippets", false, "rewrite testdata/event_snippets/*.golden")

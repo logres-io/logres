@@ -9,7 +9,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/testpg"
+	"github.com/logres-io/logres/internal/testpg"
 )
 
 // TestMigration056PrescanExecutes runs the operator's production pre-scan

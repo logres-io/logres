@@ -11,7 +11,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/fieldidentity"
+	"github.com/logres-io/logres/internal/platform/fieldidentity"
 )
 
 // An act-as never holds another worker's row while the supervisor's PIN is

@@ -14,8 +14,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/auth"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/testpg"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
+	"github.com/logres-io/logres/internal/testpg"
 )
 
 // postAuditItems posts items to the audit batch and returns the results.

@@ -10,8 +10,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/encryption"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/testpg"
+	"github.com/logres-io/logres/internal/platform/shared/encryption"
+	"github.com/logres-io/logres/internal/testpg"
 )
 
 func storedValueOf(t *testing.T, id string) string {

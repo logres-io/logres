@@ -6,13 +6,13 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/application"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/audit"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/dispatchjob"
-	djops "github.com/flowcatalyst/flowcatalyst-go/internal/platform/dispatchjob/operations"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/dispatchjobdescriptor"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/auth"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/ui/shell"
+	"github.com/logres-io/logres/internal/platform/application"
+	"github.com/logres-io/logres/internal/platform/audit"
+	"github.com/logres-io/logres/internal/platform/dispatchjob"
+	djops "github.com/logres-io/logres/internal/platform/dispatchjob/operations"
+	"github.com/logres-io/logres/internal/platform/dispatchjobdescriptor"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
+	"github.com/logres-io/logres/internal/ui/shell"
 	"github.com/flowcatalyst/framework/go/ui/kit"
 )
 

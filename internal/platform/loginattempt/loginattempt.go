@@ -17,10 +17,10 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/ids"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/repocommon"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/sqlc/dbq"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/tsid"
+	"github.com/logres-io/logres/internal/ids"
+	"github.com/logres-io/logres/internal/platform/shared/repocommon"
+	"github.com/logres-io/logres/internal/sqlc/dbq"
+	"github.com/logres-io/logres/internal/tsid"
 )
 
 // AttemptType identifies the kind of login.

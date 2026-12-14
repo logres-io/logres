@@ -28,14 +28,14 @@ pub struct ContextEntry {
 /// ```
 ///
 /// ```
-/// use flowcatalyst_sdk::outbox::CreateEventDto;
+/// use logres_sdk::outbox::CreateEventDto;
 ///
 /// let event = CreateEventDto::new("orders:sales:order:created", &serde_json::json!({"orderId": "123"}))?
 ///     .source("orders")
 ///     .subject("orders.order.123")
 ///     .message_group("orders:order:123")
 ///     .client_code("acme");
-/// # Ok::<(), flowcatalyst_sdk::outbox::OutboxError>(())
+/// # Ok::<(), logres_sdk::outbox::OutboxError>(())
 /// ```
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CreateEventDto {

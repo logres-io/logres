@@ -9,9 +9,9 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/dispatchpool"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/dispatchpool/operations"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/testpg"
+	"github.com/logres-io/logres/internal/platform/dispatchpool"
+	"github.com/logres-io/logres/internal/platform/dispatchpool/operations"
+	"github.com/logres-io/logres/internal/testpg"
 )
 
 // An update can clear a pool's rate limit (0) and description (blank)

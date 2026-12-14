@@ -18,8 +18,8 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/branding"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/platformconfig"
+	"github.com/logres-io/logres/internal/platform/branding"
+	"github.com/logres-io/logres/internal/platform/platformconfig"
 )
 
 // ClientIDResolver maps a tenant client identifier (the URL-safe slug on

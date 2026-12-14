@@ -255,8 +255,8 @@ import (
 	"encoding/json"
 	"time"
 
-	"github.com/flowcatalyst/go-sdk/outboxsql"
-	"github.com/flowcatalyst/go-sdk/tsid"
+	"github.com/logres-io/go-sdk/outboxsql"
+	"github.com/logres-io/go-sdk/tsid"
 ` + imp + `)
 
 // ` + name + ` is the ` + in.Code + ` event, a usecase.DomainEvent.
@@ -614,7 +614,7 @@ import (
 	"log"
 	"net/http"
 
-	"github.com/flowcatalyst/go-sdk/webhook"
+	"github.com/logres-io/go-sdk/webhook"
 ` + imp + `)
 
 func main() {

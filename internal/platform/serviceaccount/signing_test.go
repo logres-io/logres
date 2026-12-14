@@ -5,8 +5,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/ids"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/serviceaccount"
+	"github.com/logres-io/logres/internal/ids"
+	"github.com/logres-io/logres/internal/platform/serviceaccount"
 )
 
 // Work done as an application (a function: its application and its own

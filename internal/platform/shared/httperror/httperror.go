@@ -13,7 +13,7 @@ import (
 	"log/slog"
 	"net/http"
 
-	"github.com/flowcatalyst/go-sdk/usecase"
+	"github.com/logres-io/go-sdk/usecase"
 )
 
 // Envelope is the JSON response shape for all error responses.

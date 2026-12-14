@@ -12,7 +12,7 @@ import (
 
 	"github.com/flowcatalyst/framework/go/metrics"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/pushgw"
+	"github.com/logres-io/logres/internal/platform/pushgw"
 )
 
 // frameworkGatherer exposes a framework metrics registry (the push module's fw_push_* series and

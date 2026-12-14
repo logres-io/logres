@@ -11,11 +11,11 @@ import (
 	"github.com/a-h/templ"
 	"github.com/go-chi/chi/v5"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/application"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/pushgw"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/sdksync"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/auth"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/ui/shell"
+	"github.com/logres-io/logres/internal/platform/application"
+	"github.com/logres-io/logres/internal/platform/pushgw"
+	"github.com/logres-io/logres/internal/platform/sdksync"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
+	"github.com/logres-io/logres/internal/ui/shell"
 )
 
 // The Push pages (docs/push-gateway-spec.md section 11, "Console"): the push gateway's

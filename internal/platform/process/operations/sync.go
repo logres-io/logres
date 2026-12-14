@@ -4,12 +4,12 @@ import (
 	"context"
 	"strings"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/process"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/auth"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/httperror"
-	"github.com/flowcatalyst/go-sdk/usecase"
-	"github.com/flowcatalyst/go-sdk/usecaseop"
-	"github.com/flowcatalyst/go-sdk/usecasepgx"
+	"github.com/logres-io/logres/internal/platform/process"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
+	"github.com/logres-io/logres/internal/platform/shared/httperror"
+	"github.com/logres-io/go-sdk/usecase"
+	"github.com/logres-io/go-sdk/usecaseop"
+	"github.com/logres-io/go-sdk/usecasepgx"
 )
 
 // SyncProcessInput is one process definition in an SDK sync payload

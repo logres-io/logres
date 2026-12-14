@@ -29,8 +29,8 @@
 //!     cargo run --example fc-sync --features client
 //! ```
 
-use flowcatalyst_sdk::client::FlowCatalystClient;
-use flowcatalyst_sdk::sync::{
+use logres_sdk::client::FlowCatalystClient;
+use logres_sdk::sync::{
     DefinitionSet, DefinitionSynchronizer, EventTypeDefinition, RoleDefinition,
     SubscriptionBinding, SubscriptionDefinition, SyncOptions,
 };

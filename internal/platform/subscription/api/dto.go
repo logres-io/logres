@@ -2,11 +2,11 @@
 package api
 
 import (
-	"github.com/flowcatalyst/flowcatalyst-go/internal/ids"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/httpcompat"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/jsontime"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/subscription"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/subscription/operations"
+	"github.com/logres-io/logres/internal/ids"
+	"github.com/logres-io/logres/internal/platform/shared/httpcompat"
+	"github.com/logres-io/logres/internal/platform/shared/jsontime"
+	"github.com/logres-io/logres/internal/platform/subscription"
+	"github.com/logres-io/logres/internal/platform/subscription/operations"
 )
 
 // EventTypeBindingDTO mirrors subscription.EventTypeBinding for the wire.

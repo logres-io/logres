@@ -1,0 +1,144 @@
+name: Release fcdev
+
+# Triggered by pushing a tag like `logres/v0.4.17` (cut via `make release-dev
+# BUMP=patch`). Cross-compiles the fcdev developer binary for macOS
+# (arm64/amd64), Linux (amd64/arm64) and Windows (amd64), then publishes a
+# GitHub Release with each archive + a SHA256 sidecar. Linux archives are
+# additionally cosign-signed (keyless: GitHub OIDC → Fulcio cert → Rekor log,
+# no managed keys), matching the Rust release pipeline.
+#
+# Why one runner (no native build matrix like the Rust fcdev): Go cross-
+# compiles cleanly. The embedded Postgres (fergusstrange/embedded-postgres)
+# downloads platform binaries at *runtime*, so there is nothing platform-
+# specific to embed at build time — unlike Rust's postgresql_embedded, which
+# bundles PG at build time and forced native runners.
+
+on:
+  push:
+    tags:
+      - "logres/v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing tag to (re)build, e.g. logres/v0.4.17"
+        required: true
+
+permissions:
+  contents: write
+  id-token: write # cosign keyless signing (Linux artifacts)
+
+jobs:
+  release:
+    name: Build + publish fcdev
+    runs-on: ubuntu-latest
+    steps:
+      - name: Resolve tag + version
+        id: meta
+        run: |
+          TAG="${{ github.event.inputs.tag || github.ref_name }}"
+          if [[ ! "$TAG" =~ ^logres/v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "Tag '$TAG' does not match logres/vX.Y.Z[-suffix]" >&2
+            exit 1
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=${TAG#logres/v}" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ steps.meta.outputs.tag }}
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Install cosign
+        uses: sigstore/cosign-installer@v3
+
+      - name: Cross-compile, package, checksum, sign
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+
+          # GOOS GOARCH archive-ext  (blank lines skipped)
+          targets="
+          darwin arm64 tar.gz
+          darwin amd64 tar.gz
+          linux amd64 tar.gz
+          linux arm64 tar.gz
+          windows amd64 zip
+          "
+
+          echo "$targets" | while read -r goos goarch ext; do
+            [ -z "$goos" ] && continue
+            bin="logres"; [ "$goos" = "windows" ] && bin="logres.exe"
+            stage="logres-v${VERSION}-${goos}-${goarch}"
+            mkdir -p "$stage"
+            echo ">> building ${goos}/${goarch}"
+            CGO_ENABLED=0 GOOS="$goos" GOARCH="$goarch" \
+              go build -trimpath -ldflags='-s -w' -o "$stage/$bin" ./cmd/logres
+            cp README.md LICENSE "$stage/" 2>/dev/null || true
+
+            archive="${stage}.${ext}"
+            case "$ext" in
+              # Archive the staging DIRECTORY (not its contents) so the binary
+              # lives at "<stem>/fcdev[.exe]" — consistent with tar.gz, and the
+              # layout `fcdev upgrade` expects. (Previously the zip cd'd in and
+              # archived `.`, flattening fcdev.exe to the root → upgrade failed
+              # with "binary not found in archive".)
+              zip)    zip -qr "dist/$archive" "$stage" ;;
+              tar.gz) tar -czf "dist/$archive" "$stage" ;;
+            esac
+
+            (cd dist && sha256sum "$archive" > "$archive.sha256")
+
+            if [ "$goos" = "linux" ]; then
+              cosign sign-blob --yes \
+                --output-signature "dist/$archive.sig" \
+                --output-certificate "dist/$archive.pem" \
+                "dist/$archive"
+            fi
+          done
+
+          echo "── artifacts ──"
+          ls -lh dist/
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.meta.outputs.tag }}
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          set -euo pipefail
+          NOTES="fcdev v${VERSION}
+
+          ### Install
+          Download the archive for your platform, extract, and put \`fcdev\` on your PATH.
+
+          ### Verify
+          Each archive ships a \`.sha256\` sidecar:
+          \`\`\`
+          shasum -a 256 -c logres-v${VERSION}-<os>-<arch>.tar.gz.sha256
+          \`\`\`
+          Linux archives are additionally cosign-signed (keyless):
+          \`\`\`
+          cosign verify-blob \\
+            --signature logres-v${VERSION}-linux-amd64.tar.gz.sig \\
+            --certificate logres-v${VERSION}-linux-amd64.tar.gz.pem \\
+            --certificate-identity-regexp '^https://github\\.com/logres-io/logres/\\.github/workflows/release-fcdev\\.yml@refs/(tags/logres/v[0-9].*|heads/main)\$' \\
+            --certificate-oidc-issuer 'https://token.actions.githubusercontent.com' \\
+            logres-v${VERSION}-linux-amd64.tar.gz
+          \`\`\`
+          The identity is this workflow's own path in the repository it runs in (logres-io/logres). \`install.sh\` and \`fcdev upgrade\` run the same check on Linux when \`cosign\` is installed."
+
+          # Upload to an existing (e.g. draft) release for this tag, else create one.
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --clobber
+          else
+            gh release create "$TAG" dist/* \
+              --title "fcdev v${VERSION}" \
+              --notes "$NOTES" \
+              --verify-tag
+          fi

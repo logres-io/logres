@@ -21,14 +21,14 @@ import (
 	"github.com/flowcatalyst/framework/go/metrics"
 	"github.com/flowcatalyst/framework/go/push"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/application"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/client"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/apicommon"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/apiroute"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/auth"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/httperror"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/sdk"
-	"github.com/flowcatalyst/go-sdk/usecase"
+	"github.com/logres-io/logres/internal/platform/application"
+	"github.com/logres-io/logres/internal/platform/client"
+	"github.com/logres-io/logres/internal/platform/shared/apicommon"
+	"github.com/logres-io/logres/internal/platform/shared/apiroute"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
+	"github.com/logres-io/logres/internal/platform/shared/httperror"
+	"github.com/logres-io/logres/internal/platform/shared/sdk"
+	"github.com/logres-io/go-sdk/usecase"
 )
 
 // PermIngest is the permission of POST /api/push/batch (spec 6.2): the counterpart of

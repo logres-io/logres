@@ -14,16 +14,16 @@ import (
 	"github.com/jackc/pgx/v5"
 	"golang.org/x/time/rate"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/client"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/mail"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/mailtype"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/apicommon"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/auth"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/httperror"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/sdk"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/sqlc/dbq"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/tsid"
-	"github.com/flowcatalyst/go-sdk/usecase"
+	"github.com/logres-io/logres/internal/platform/client"
+	"github.com/logres-io/logres/internal/platform/mail"
+	"github.com/logres-io/logres/internal/platform/mailtype"
+	"github.com/logres-io/logres/internal/platform/shared/apicommon"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
+	"github.com/logres-io/logres/internal/platform/shared/httperror"
+	"github.com/logres-io/logres/internal/platform/shared/sdk"
+	"github.com/logres-io/logres/internal/sqlc/dbq"
+	"github.com/logres-io/logres/internal/tsid"
+	"github.com/logres-io/go-sdk/usecase"
 )
 
 // MailAddress is a recipient or a list member as the framework writes it.

@@ -15,12 +15,12 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/ids"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth/passwordhash"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/dispatch"
-	platformmw "github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/middleware"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/server"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/testpg"
+	"github.com/logres-io/logres/internal/ids"
+	"github.com/logres-io/logres/internal/platform/auth/passwordhash"
+	"github.com/logres-io/logres/internal/platform/dispatch"
+	platformmw "github.com/logres-io/logres/internal/platform/shared/middleware"
+	"github.com/logres-io/logres/internal/server"
+	"github.com/logres-io/logres/internal/testpg"
 )
 
 // The new sign-in pages (/ui/auth/*) on the whole platform router over

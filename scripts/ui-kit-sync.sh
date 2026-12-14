@@ -2,7 +2,7 @@
 # Rebuild the platform's UI stylesheet (internal/ui/uiassets/static/platform.css).
 #
 # The kit itself (components, datastar.js, icon sprite, islands, fixtures) is the
-# framework's published Go module github.com/flowcatalyst/framework/go/ui; this
+# framework's published Go module github.com/logres-io/framework/go/ui; this
 # repo no longer vendors any of it. What it still builds is its own Tailwind
 # stylesheet, because the module's kit.css cannot carry the classes the
 # platform's pages use. See docs/ui/README.md, "Refreshing the kit".
@@ -37,7 +37,7 @@ if [ ! -f "$kit/build.sh" ] || [ ! -f "$kit/theme/kit.css" ]; then
 fi
 kit=$(cd "$kit" && pwd)
 
-mod=github.com/flowcatalyst/framework/go/ui
+mod=github.com/logres-io/framework/go/ui
 moddir=$(cd "$repo" && go list -m -f '{{.Dir}}' "$mod")
 modver=$(cd "$repo" && go list -m -f '{{.Version}}' "$mod")
 if [ -z "$moddir" ] || [ ! -d "$moddir/kit" ]; then

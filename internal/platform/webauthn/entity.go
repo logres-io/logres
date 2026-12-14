@@ -20,7 +20,7 @@ import (
 
 	"github.com/go-webauthn/webauthn/webauthn"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/tsid"
+	"github.com/logres-io/logres/internal/tsid"
 )
 
 // Credential is the persisted WebAuthn credential. We wrap the

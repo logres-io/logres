@@ -10,9 +10,9 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/eventtype"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/eventtype/operations"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/testpg"
+	"github.com/logres-io/logres/internal/platform/eventtype"
+	"github.com/logres-io/logres/internal/platform/eventtype/operations"
+	"github.com/logres-io/logres/internal/testpg"
 )
 
 // A sync that changes nothing reports nothing updated and writes nothing

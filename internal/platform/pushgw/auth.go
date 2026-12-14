@@ -9,12 +9,12 @@ import (
 	"github.com/flowcatalyst/framework/go/httpfw"
 	"github.com/flowcatalyst/framework/go/push"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth/authservice"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth/provider"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/fieldauth"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/fieldidentity"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/auth"
-	platformmw "github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/middleware"
+	"github.com/logres-io/logres/internal/platform/auth/authservice"
+	"github.com/logres-io/logres/internal/platform/auth/provider"
+	"github.com/logres-io/logres/internal/platform/fieldauth"
+	"github.com/logres-io/logres/internal/platform/fieldidentity"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
+	platformmw "github.com/logres-io/logres/internal/platform/shared/middleware"
 )
 
 // PermAllClients lets a platform credential listen to every client's pushes: a stream for the

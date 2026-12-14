@@ -9,13 +9,13 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/common"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/connection"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/dispatchpool"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/subscription"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/subscription/operations"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/testpg"
-	"github.com/flowcatalyst/go-sdk/usecaseop"
+	"github.com/logres-io/logres/internal/common"
+	"github.com/logres-io/logres/internal/platform/connection"
+	"github.com/logres-io/logres/internal/platform/dispatchpool"
+	"github.com/logres-io/logres/internal/platform/subscription"
+	"github.com/logres-io/logres/internal/platform/subscription/operations"
+	"github.com/logres-io/logres/internal/testpg"
+	"github.com/logres-io/go-sdk/usecaseop"
 )
 
 // Code is the source of truth for a subscription's dispatch mode: a sync that

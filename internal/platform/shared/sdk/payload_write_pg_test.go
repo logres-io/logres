@@ -20,15 +20,15 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/netguard"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/dispatchjob"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/dispatchjob/processing"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/scheduler"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/auth"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/payloadstore"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/payloadstore/payloadtest"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/testpg"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/tsid"
+	"github.com/logres-io/logres/internal/netguard"
+	"github.com/logres-io/logres/internal/platform/dispatchjob"
+	"github.com/logres-io/logres/internal/platform/dispatchjob/processing"
+	"github.com/logres-io/logres/internal/platform/scheduler"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
+	"github.com/logres-io/logres/internal/platform/shared/payloadstore"
+	"github.com/logres-io/logres/internal/platform/shared/payloadstore/payloadtest"
+	"github.com/logres-io/logres/internal/testpg"
+	"github.com/logres-io/logres/internal/tsid"
 )
 
 // Jobs created directly through the SDK routes with the payload table

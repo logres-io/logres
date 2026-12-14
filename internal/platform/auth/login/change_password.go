@@ -5,11 +5,11 @@ import (
 	"net/http"
 	"slices"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth/passwordhash"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth/passwordpolicy"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/mfa"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/principal"
-	platformmw "github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/middleware"
+	"github.com/logres-io/logres/internal/platform/auth/passwordhash"
+	"github.com/logres-io/logres/internal/platform/auth/passwordpolicy"
+	"github.com/logres-io/logres/internal/platform/mfa"
+	"github.com/logres-io/logres/internal/platform/principal"
+	platformmw "github.com/logres-io/logres/internal/platform/shared/middleware"
 )
 
 // handleChangePassword lets an authenticated internal user change their own

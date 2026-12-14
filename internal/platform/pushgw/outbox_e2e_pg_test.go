@@ -15,12 +15,12 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/go-sdk/outbox"
-	"github.com/flowcatalyst/go-sdk/outboxpgx"
+	"github.com/logres-io/go-sdk/outbox"
+	"github.com/logres-io/go-sdk/outboxpgx"
 
-	platformoutbox "github.com/flowcatalyst/flowcatalyst-go/internal/outbox"
-	outboxpg "github.com/flowcatalyst/flowcatalyst-go/internal/outbox/postgres"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/principal"
+	platformoutbox "github.com/logres-io/logres/internal/outbox"
+	outboxpg "github.com/logres-io/logres/internal/outbox/postgres"
+	"github.com/logres-io/logres/internal/platform/principal"
 )
 
 // startProcessor runs the platform's outbox processor on the world's database (the outbox table is

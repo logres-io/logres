@@ -20,9 +20,9 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/go-chi/chi/v5"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/common"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/queue"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/router"
+	"github.com/logres-io/logres/internal/common"
+	"github.com/logres-io/logres/internal/queue"
+	"github.com/logres-io/logres/internal/router"
 )
 
 // Version is the FlowCatalyst release reported by /monitoring. Override

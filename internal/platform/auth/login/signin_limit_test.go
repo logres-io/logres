@@ -8,7 +8,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/ratelimit"
+	"github.com/logres-io/logres/internal/platform/shared/ratelimit"
 )
 
 // L2: POST /auth/login sits behind the per-IP sign-in governor. An address over

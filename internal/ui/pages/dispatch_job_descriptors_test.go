@@ -8,12 +8,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/ids"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/application"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/dispatchjobdescriptor"
-	djdops "github.com/flowcatalyst/flowcatalyst-go/internal/platform/dispatchjobdescriptor/operations"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/auth"
-	"github.com/flowcatalyst/go-sdk/usecase"
+	"github.com/logres-io/logres/internal/ids"
+	"github.com/logres-io/logres/internal/platform/application"
+	"github.com/logres-io/logres/internal/platform/dispatchjobdescriptor"
+	djdops "github.com/logres-io/logres/internal/platform/dispatchjobdescriptor/operations"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
+	"github.com/logres-io/go-sdk/usecase"
 )
 
 type fakeDescStore struct {
@@ -103,7 +103,7 @@ const (
 func TestDispatchJobDescriptorsList(t *testing.T) {
 	h := newDescHarness()
 	body := h.rec(t, anchorAdmin(), req{target: "/ui/dispatch-job-descriptors"}).Body.String()
-	mustContain(t, body, "<title>Dispatch Job Descriptors · FlowCatalyst</title>", "Export &lt;invoice&gt;", "Sync person",
+	mustContain(t, body, "<title>Dispatch Job Descriptors · Logres</title>", "Export &lt;invoice&gt;", "Sync person",
 		`href="/ui/dispatch-job-descriptors/new"`, `href="/ui/dispatch-job-descriptors/djd_1/edit"`, `href="/ui/dispatch-job-descriptors/djd_1/delete"`,
 		`href="/ui/dispatch-job-descriptors" class="fc-nav-item" title="Job Descriptors" aria-current="page"`)
 	mustNotContain(t, body, "Export <invoice>")

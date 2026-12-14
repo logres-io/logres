@@ -12,8 +12,8 @@ import (
 	"encoding/json"
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/payloadstore"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/tsid"
+	"github.com/logres-io/logres/internal/platform/shared/payloadstore"
+	"github.com/logres-io/logres/internal/tsid"
 )
 
 // ContextEntry is a key/value pair on the event's context array.

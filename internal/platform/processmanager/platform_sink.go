@@ -9,10 +9,10 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/common"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/functions/abi"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/dispatchjob"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/tsid"
+	"github.com/logres-io/logres/internal/common"
+	"github.com/logres-io/logres/internal/functions/abi"
+	"github.com/logres-io/logres/internal/platform/dispatchjob"
+	"github.com/logres-io/logres/internal/tsid"
 )
 
 // SyncProcessCatalogTx upserts the Process Manager's deterministic Mermaid diagram

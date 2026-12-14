@@ -17,7 +17,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/appupdate"
+	"github.com/logres-io/logres/internal/platform/appupdate"
 )
 
 // assetRepo publishes one file of the given size under the given digest.

@@ -17,17 +17,17 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/common"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/ids"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/audit"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/dispatchjob"
-	djops "github.com/flowcatalyst/flowcatalyst-go/internal/platform/dispatchjob/operations"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/auth"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/httperror"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/schemacodegen"
+	"github.com/logres-io/logres/internal/common"
+	"github.com/logres-io/logres/internal/ids"
+	"github.com/logres-io/logres/internal/platform/audit"
+	"github.com/logres-io/logres/internal/platform/dispatchjob"
+	djops "github.com/logres-io/logres/internal/platform/dispatchjob/operations"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
+	"github.com/logres-io/logres/internal/platform/shared/httperror"
+	"github.com/logres-io/logres/internal/schemacodegen"
 	"github.com/flowcatalyst/framework/go/ui/ds"
 	"github.com/flowcatalyst/framework/go/ui/kit"
-	"github.com/flowcatalyst/go-sdk/usecase"
+	"github.com/logres-io/go-sdk/usecase"
 )
 
 // ── drawer ─────────────────────────────────────────────────────────────

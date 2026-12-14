@@ -46,7 +46,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/outbox/leader"
+	"github.com/logres-io/logres/internal/outbox/leader"
 )
 
 // LockClassID is the classid of every outbox leadership lock ("fcOB").

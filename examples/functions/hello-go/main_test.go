@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	fn "github.com/flowcatalyst/flowcatalyst/clients/fn-go"
+	fn "github.com/logres-io/logres/clients/fn-go"
 )
 
 // host scripts the platform side: config values, and the results of emit and dispatch.

@@ -28,7 +28,7 @@ pub trait OutboxDriver: Send + Sync {
 /// Builds outbox rows for one client and writes them through a driver.
 ///
 /// ```
-/// use flowcatalyst_sdk::outbox::{CreateEventDto, OutboxManager, OutboxMessage, OutboxDriver, OutboxError};
+/// use logres_sdk::outbox::{CreateEventDto, OutboxManager, OutboxMessage, OutboxDriver, OutboxError};
 ///
 /// struct Discard;
 /// impl OutboxDriver for Discard {

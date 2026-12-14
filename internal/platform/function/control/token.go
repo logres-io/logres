@@ -5,15 +5,15 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/functions/abi"
-	fncontrol "github.com/flowcatalyst/flowcatalyst-go/internal/functions/control"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/ids"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/application"
-	saops "github.com/flowcatalyst/flowcatalyst-go/internal/platform/serviceaccount/operations"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/apicommon"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/auth"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/httperror"
-	"github.com/flowcatalyst/go-sdk/usecase"
+	"github.com/logres-io/logres/internal/functions/abi"
+	fncontrol "github.com/logres-io/logres/internal/functions/control"
+	"github.com/logres-io/logres/internal/ids"
+	"github.com/logres-io/logres/internal/platform/application"
+	saops "github.com/logres-io/logres/internal/platform/serviceaccount/operations"
+	"github.com/logres-io/logres/internal/platform/shared/apicommon"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
+	"github.com/logres-io/logres/internal/platform/shared/httperror"
+	"github.com/logres-io/go-sdk/usecase"
 )
 
 // FunctionTokenRequest and FunctionTokenResponse are the wire types

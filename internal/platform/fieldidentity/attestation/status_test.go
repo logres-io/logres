@@ -15,7 +15,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/fieldidentity/attestation"
+	"github.com/logres-io/logres/internal/platform/fieldidentity/attestation"
 )
 
 // googleExample is the example list of Google's documentation

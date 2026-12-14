@@ -13,11 +13,11 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	pfs "github.com/flowcatalyst/flowcatalyst-go/internal/platform/filesign"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/ingestion"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/ingestion/runtimeapi"
-	sdkfs "github.com/flowcatalyst/go-sdk/filesign"
-	"github.com/flowcatalyst/go-sdk/usecasepgx"
+	pfs "github.com/logres-io/logres/internal/platform/filesign"
+	"github.com/logres-io/logres/internal/platform/ingestion"
+	"github.com/logres-io/logres/internal/platform/ingestion/runtimeapi"
+	sdkfs "github.com/logres-io/go-sdk/filesign"
+	"github.com/logres-io/go-sdk/usecasepgx"
 )
 
 func verifyPath(id, runtimeID string) string {

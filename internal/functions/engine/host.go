@@ -9,7 +9,7 @@ import (
 	"github.com/tetratelabs/wazero"
 	"github.com/tetratelabs/wazero/api"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/functions/abi"
+	"github.com/logres-io/logres/internal/functions/abi"
 )
 
 // Host serves a guest's capability calls for one invocation. meta and body

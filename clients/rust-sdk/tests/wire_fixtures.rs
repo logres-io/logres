@@ -13,11 +13,11 @@
 
 use std::fs;
 
-use flowcatalyst_sdk::outbox::{
+use logres_sdk::outbox::{
     CreateAuditLogDto, CreateEventDto, DispatchJob, DispatchKind, DispatchMode, DispatchQueue,
 };
-use flowcatalyst_sdk::tsid;
-use flowcatalyst_sdk::webhook::sign;
+use logres_sdk::tsid;
+use logres_sdk::webhook::sign;
 use serde::{Deserialize, Serialize};
 
 fn fixture(name: &str) -> String {

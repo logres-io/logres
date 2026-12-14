@@ -6,7 +6,7 @@ import (
 
 	"github.com/tetratelabs/wazero/api"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/functions/abi"
+	"github.com/logres-io/logres/internal/functions/abi"
 )
 
 // Load failure codes, reported in heartbeats as LOAD:<code>.

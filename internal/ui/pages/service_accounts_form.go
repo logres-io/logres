@@ -11,14 +11,14 @@ import (
 
 	"github.com/a-h/templ"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/credentialpublish"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/role"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/serviceaccount"
-	saops "github.com/flowcatalyst/flowcatalyst-go/internal/platform/serviceaccount/operations"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/auth"
+	"github.com/logres-io/logres/internal/platform/credentialpublish"
+	"github.com/logres-io/logres/internal/platform/role"
+	"github.com/logres-io/logres/internal/platform/serviceaccount"
+	saops "github.com/logres-io/logres/internal/platform/serviceaccount/operations"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
 	"github.com/flowcatalyst/framework/go/ui/ds"
 	"github.com/flowcatalyst/framework/go/ui/kit"
-	"github.com/flowcatalyst/go-sdk/usecase"
+	"github.com/logres-io/go-sdk/usecase"
 )
 
 // The create and edit dialogs (the SPA's ServiceAccountCreateDrawer and the

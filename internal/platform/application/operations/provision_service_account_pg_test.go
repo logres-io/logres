@@ -11,16 +11,16 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/application"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/application/operations"
-	platformauth "github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/credentialpublish"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/principal"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/serviceaccount"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/testpg"
-	"github.com/flowcatalyst/go-sdk/usecase"
-	"github.com/flowcatalyst/go-sdk/usecaseop"
-	"github.com/flowcatalyst/go-sdk/webhook"
+	"github.com/logres-io/logres/internal/platform/application"
+	"github.com/logres-io/logres/internal/platform/application/operations"
+	platformauth "github.com/logres-io/logres/internal/platform/auth"
+	"github.com/logres-io/logres/internal/platform/credentialpublish"
+	"github.com/logres-io/logres/internal/platform/principal"
+	"github.com/logres-io/logres/internal/platform/serviceaccount"
+	"github.com/logres-io/logres/internal/testpg"
+	"github.com/logres-io/go-sdk/usecase"
+	"github.com/logres-io/go-sdk/usecaseop"
+	"github.com/logres-io/go-sdk/webhook"
 )
 
 // Provisioning returns the account's webhook credentials once, as the service

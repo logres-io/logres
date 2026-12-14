@@ -8,11 +8,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/ids"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/eventtype"
-	"github.com/flowcatalyst/go-sdk/usecase"
-	"github.com/flowcatalyst/go-sdk/usecaseop"
-	"github.com/flowcatalyst/go-sdk/usecasepgx"
+	"github.com/logres-io/logres/internal/ids"
+	"github.com/logres-io/logres/internal/platform/eventtype"
+	"github.com/logres-io/go-sdk/usecase"
+	"github.com/logres-io/go-sdk/usecaseop"
+	"github.com/logres-io/go-sdk/usecasepgx"
 )
 
 // SyncEventTypeInput is one entry in a sync batch.

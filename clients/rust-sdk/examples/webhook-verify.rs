@@ -6,7 +6,7 @@
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use flowcatalyst_sdk::webhook::{MediationResponse, WebhookError, WebhookVerifier, sign};
+use logres_sdk::webhook::{MediationResponse, WebhookError, WebhookVerifier, sign};
 
 fn handle(
     verifier: &WebhookVerifier,

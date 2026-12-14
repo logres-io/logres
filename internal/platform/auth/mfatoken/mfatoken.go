@@ -30,7 +30,7 @@ import (
 
 	"github.com/golang-jwt/jwt/v5"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth/compactjws"
+	"github.com/logres-io/logres/internal/platform/auth/compactjws"
 )
 
 // Purpose is the single allowed use of a token.

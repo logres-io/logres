@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/common"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/queue"
+	"github.com/logres-io/logres/internal/common"
+	"github.com/logres-io/logres/internal/queue"
 )
 
 // beginPoolDrain registers a pool Reconfigure just removed as draining (so

@@ -17,7 +17,7 @@
 //! Verify the **raw** body bytes, before any JSON parsing.
 //!
 //! ```
-//! use flowcatalyst_sdk::webhook::{WebhookVerifier, sign};
+//! use logres_sdk::webhook::{WebhookVerifier, sign};
 //!
 //! let verifier = WebhookVerifier::new("secret");
 //! let ts = chrono_free_now();
@@ -36,18 +36,26 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
-/// Header carrying the hex HMAC-SHA256 signature (HTTP header names are
-/// case-insensitive; the router writes `X-FLOWCATALYST-SIGNATURE`).
+/// Canonical Logres header carrying the hex HMAC-SHA256 signature.
+pub const LOGRES_SIGNATURE_HEADER: &str = "X-Logres-Signature";
+/// Canonical Logres header carrying the signed timestamp.
+pub const LOGRES_TIMESTAMP_HEADER: &str = "X-Logres-Timestamp";
+/// Canonical Logres header naming the tenant of a delivery: `{clientId}:{clientCode}`.
+pub const LOGRES_CLIENT_HEADER: &str = "X-Logres-Client";
+/// Legacy header carrying the hex HMAC-SHA256 signature (HTTP header names are
+/// case-insensitive; the router also writes `X-FLOWCATALYST-SIGNATURE`).
 pub const SIGNATURE_HEADER: &str = "X-FlowCatalyst-Signature";
-/// Header carrying the signed timestamp.
+/// Legacy header carrying the signed timestamp.
 pub const TIMESTAMP_HEADER: &str = "X-FlowCatalyst-Timestamp";
-/// Header naming the tenant of a delivery: `{clientId}:{clientCode}`.
+/// Legacy header naming the tenant of a delivery: `{clientId}:{clientCode}`.
 pub const CLIENT_HEADER: &str = "X-FlowCatalyst-Client";
 /// The dispatch job's id on a dispatch-processing delivery.
 pub const DISPATCH_JOB_ID_HEADER: &str = "X-Dispatch-Job-Id";
 /// The dispatch job's code (event type) on a dispatch-processing delivery.
 pub const EVENT_TYPE_HEADER: &str = "X-Event-Type";
-/// Environment variable [`WebhookVerifier::from_env`] reads.
+/// Canonical environment variable [`WebhookVerifier::from_env`] reads first.
+pub const LOGRES_SECRET_ENV: &str = "LOGRES_SIGNING_SECRET";
+/// Legacy environment variable [`WebhookVerifier::from_env`] falls back to.
 pub const SECRET_ENV: &str = "FLOWCATALYST_SIGNING_SECRET";
 
 /// Default replay tolerance: a delivery older than this is refused.
@@ -130,11 +138,12 @@ impl WebhookVerifier {
         }
     }
 
-    /// A verifier for `FLOWCATALYST_SIGNING_SECRET`.
+    /// A verifier for `LOGRES_SIGNING_SECRET` (falling back to `FLOWCATALYST_SIGNING_SECRET`).
     pub fn from_env() -> Result<Self, WebhookError> {
-        env::var(SECRET_ENV)
+        env::var(LOGRES_SECRET_ENV)
             .ok()
             .filter(|s| !s.is_empty())
+            .or_else(|| env::var(SECRET_ENV).ok().filter(|s| !s.is_empty()))
             .map(Self::new)
             .ok_or(WebhookError::MissingSecret)
     }

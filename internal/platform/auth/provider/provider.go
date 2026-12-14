@@ -26,16 +26,16 @@ import (
 
 	"github.com/golang-jwt/jwt/v5"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/ids"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth/accesstokenstore"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth/authcache"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth/authservice"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth/jwtkeys"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth/sessionstore"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth/sessiontoken"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/principal"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/role"
-	sharedauth "github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/auth"
+	"github.com/logres-io/logres/internal/ids"
+	"github.com/logres-io/logres/internal/platform/auth/accesstokenstore"
+	"github.com/logres-io/logres/internal/platform/auth/authcache"
+	"github.com/logres-io/logres/internal/platform/auth/authservice"
+	"github.com/logres-io/logres/internal/platform/auth/jwtkeys"
+	"github.com/logres-io/logres/internal/platform/auth/sessionstore"
+	"github.com/logres-io/logres/internal/platform/auth/sessiontoken"
+	"github.com/logres-io/logres/internal/platform/principal"
+	"github.com/logres-io/logres/internal/platform/role"
+	sharedauth "github.com/logres-io/logres/internal/platform/shared/auth"
 )
 
 // Config bundles the construction-time settings for the auth provider.

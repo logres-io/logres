@@ -14,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/common"
+	"github.com/logres-io/logres/internal/common"
 )
 
 // memRepo is an in-memory outbox table with the Postgres backend's semantics: claims in

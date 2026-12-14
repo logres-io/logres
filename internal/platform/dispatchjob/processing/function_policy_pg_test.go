@@ -14,11 +14,11 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/netguard"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/dispatchjob"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/dispatchjob/processing"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/scheduler"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/testpg"
+	"github.com/logres-io/logres/internal/netguard"
+	"github.com/logres-io/logres/internal/platform/dispatchjob"
+	"github.com/logres-io/logres/internal/platform/dispatchjob/processing"
+	"github.com/logres-io/logres/internal/platform/scheduler"
+	"github.com/logres-io/logres/internal/testpg"
 )
 
 // A job that is not a function's target is delivered under the customer

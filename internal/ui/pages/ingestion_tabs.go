@@ -12,14 +12,14 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/audit"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/ingestion"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/auth"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/httperror"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/ui/shell"
+	"github.com/logres-io/logres/internal/platform/audit"
+	"github.com/logres-io/logres/internal/platform/ingestion"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
+	"github.com/logres-io/logres/internal/platform/shared/httperror"
+	"github.com/logres-io/logres/internal/ui/shell"
 	"github.com/flowcatalyst/framework/go/ui/ds"
 	"github.com/flowcatalyst/framework/go/ui/kit"
-	"github.com/flowcatalyst/go-sdk/usecase"
+	"github.com/logres-io/go-sdk/usecase"
 )
 
 // The ingestion drawer's Activity, Failures and History panels (the Nuxt

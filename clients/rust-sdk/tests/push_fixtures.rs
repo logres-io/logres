@@ -18,10 +18,10 @@ use std::sync::Mutex;
 
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
-use flowcatalyst_sdk::outbox::{
+use logres_sdk::outbox::{
     CreatePush, OutboxDriver, OutboxError, OutboxManager, OutboxMessage,
 };
-use flowcatalyst_sdk::push::{MintTicket, TicketKey, TicketMinter};
+use logres_sdk::push::{MintTicket, TicketKey, TicketMinter};
 use serde_json::Value;
 
 fn read(name: &str) -> String {

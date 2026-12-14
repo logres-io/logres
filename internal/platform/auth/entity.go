@@ -20,8 +20,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/credentialpublish"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/tsid"
+	"github.com/logres-io/logres/internal/platform/credentialpublish"
+	"github.com/logres-io/logres/internal/tsid"
 )
 
 // ── OAuthClient ───────────────────────────────────────────────────────────

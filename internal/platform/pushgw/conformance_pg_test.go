@@ -20,7 +20,7 @@ import (
 	"github.com/flowcatalyst/framework/go/fwtest"
 	"github.com/flowcatalyst/framework/go/push"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/principal"
+	"github.com/logres-io/logres/internal/platform/principal"
 )
 
 // The framework's conformance vectors (conformance/push/, pinned in testdata/conformance/push/)

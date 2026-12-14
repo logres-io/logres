@@ -13,15 +13,15 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/client"
-	pfs "github.com/flowcatalyst/flowcatalyst-go/internal/platform/filesign"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/apicommon"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/auth"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/httperror"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/usage"
-	usageops "github.com/flowcatalyst/flowcatalyst-go/internal/platform/usage/operations"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/testpg"
-	sdkfs "github.com/flowcatalyst/go-sdk/filesign"
+	"github.com/logres-io/logres/internal/platform/client"
+	pfs "github.com/logres-io/logres/internal/platform/filesign"
+	"github.com/logres-io/logres/internal/platform/shared/apicommon"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
+	"github.com/logres-io/logres/internal/platform/shared/httperror"
+	"github.com/logres-io/logres/internal/platform/usage"
+	usageops "github.com/logres-io/logres/internal/platform/usage/operations"
+	"github.com/logres-io/logres/internal/testpg"
+	sdkfs "github.com/logres-io/go-sdk/filesign"
 )
 
 const (

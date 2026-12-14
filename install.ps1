@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
 fcdev installer for Windows. PowerShell 5.1+ (built into Windows 10/11).
 
@@ -35,9 +35,9 @@ $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 -bor `
     [Net.ServicePointManager]::SecurityProtocol
 
-$Repo      = 'flowcatalyst/flowcatalyst'
-$TagPrefix = 'fcdev/v'
-$Bin       = 'fcdev.exe'
+$Repo      = 'logres-io/logres'
+$TagPrefix = 'logres/v'
+$Bin       = 'logres.exe'
 # fcdev assets follow Go's GOOS-GOARCH naming. We publish windows-amd64 only;
 # Windows on ARM runs the x64 binary under Microsoft's emulator.
 $Target    = 'windows-amd64'

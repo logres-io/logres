@@ -5,14 +5,14 @@ import (
 	"net/url"
 	"strings"
 
-	platformauth "github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth"
-	authops "github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth/operations"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/client"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/httperror"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/tsid"
-	"github.com/flowcatalyst/go-sdk/usecase"
-	"github.com/flowcatalyst/go-sdk/usecaseop"
-	"github.com/flowcatalyst/go-sdk/usecasepgx"
+	platformauth "github.com/logres-io/logres/internal/platform/auth"
+	authops "github.com/logres-io/logres/internal/platform/auth/operations"
+	"github.com/logres-io/logres/internal/platform/client"
+	"github.com/logres-io/logres/internal/platform/shared/httperror"
+	"github.com/logres-io/logres/internal/tsid"
+	"github.com/logres-io/go-sdk/usecase"
+	"github.com/logres-io/go-sdk/usecaseop"
+	"github.com/logres-io/go-sdk/usecasepgx"
 )
 
 // Portal-app operations are Authorize-Public for the same reason as the

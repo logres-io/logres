@@ -14,14 +14,14 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/functions/fnfixture"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/function"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/function/artifact"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/function/operations"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/testpg"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/tsid"
-	"github.com/flowcatalyst/go-sdk/usecase"
-	"github.com/flowcatalyst/go-sdk/usecaseop"
+	"github.com/logres-io/logres/internal/functions/fnfixture"
+	"github.com/logres-io/logres/internal/platform/function"
+	"github.com/logres-io/logres/internal/platform/function/artifact"
+	"github.com/logres-io/logres/internal/platform/function/operations"
+	"github.com/logres-io/logres/internal/testpg"
+	"github.com/logres-io/logres/internal/tsid"
+	"github.com/logres-io/go-sdk/usecase"
+	"github.com/logres-io/go-sdk/usecaseop"
 )
 
 // seedVersion inserts a version row directly (publish needs a real artifact

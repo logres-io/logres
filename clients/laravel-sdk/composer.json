@@ -1,6 +1,6 @@
 {
-	"name": "flowcatalyst/laravel-sdk",
-	"description": "Laravel SDK for FlowCatalyst Platform - Event-driven architecture made simple",
+	"name": "logres/laravel-sdk",
+	"description": "Laravel SDK for Logres Platform - Event-driven architecture made simple",
 	"keywords": [
 		"flowcatalyst",
 		"laravel",

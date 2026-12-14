@@ -5,10 +5,10 @@ import (
 	"errors"
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/audit"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/pushgw"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/auth"
-	"github.com/flowcatalyst/go-sdk/usecase"
+	"github.com/logres-io/logres/internal/platform/audit"
+	"github.com/logres-io/logres/internal/platform/pushgw"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
+	"github.com/logres-io/go-sdk/usecase"
 )
 
 // The operator's controls over an application's push gateway use (docs/push-gateway-spec.md

@@ -12,12 +12,12 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/ids"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/identityprovider"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/keyrotation"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/platformconfig"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/encryption"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/testpg"
+	"github.com/logres-io/logres/internal/ids"
+	"github.com/logres-io/logres/internal/platform/identityprovider"
+	"github.com/logres-io/logres/internal/platform/keyrotation"
+	"github.com/logres-io/logres/internal/platform/platformconfig"
+	"github.com/logres-io/logres/internal/platform/shared/encryption"
+	"github.com/logres-io/logres/internal/testpg"
 )
 
 func TestMain(m *testing.M) { testpg.RunMain(m) }

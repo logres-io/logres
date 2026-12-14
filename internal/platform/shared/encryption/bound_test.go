@@ -3,7 +3,7 @@ package encryption_test
 import (
 	"testing"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/encryption"
+	"github.com/logres-io/logres/internal/platform/shared/encryption"
 )
 
 // A bound value opens only with the aad it was sealed with; a value sealed

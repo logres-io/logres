@@ -9,13 +9,13 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/ids"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/credentialpublish"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/encryption"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/repocommon"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/sqlc/dbq"
-	"github.com/flowcatalyst/go-sdk/usecase"
-	"github.com/flowcatalyst/go-sdk/usecasepgx"
+	"github.com/logres-io/logres/internal/ids"
+	"github.com/logres-io/logres/internal/platform/credentialpublish"
+	"github.com/logres-io/logres/internal/platform/shared/encryption"
+	"github.com/logres-io/logres/internal/platform/shared/repocommon"
+	"github.com/logres-io/logres/internal/sqlc/dbq"
+	"github.com/logres-io/go-sdk/usecase"
+	"github.com/logres-io/go-sdk/usecasepgx"
 )
 
 // Repository is the Postgres-backed repo. Table: iam_service_accounts.

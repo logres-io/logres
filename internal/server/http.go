@@ -4,20 +4,20 @@ import (
 	"encoding/json"
 	"net/http"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/mail"
+	"github.com/logres-io/logres/internal/platform/mail"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/collectors"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/msgstore"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/credentialpublish"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/dispatchjob"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/ingestion"
-	schedulerpkg "github.com/flowcatalyst/flowcatalyst-go/internal/platform/scheduler"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/payloadstore"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/secretref"
+	"github.com/logres-io/logres/internal/msgstore"
+	"github.com/logres-io/logres/internal/platform/credentialpublish"
+	"github.com/logres-io/logres/internal/platform/dispatchjob"
+	"github.com/logres-io/logres/internal/platform/ingestion"
+	schedulerpkg "github.com/logres-io/logres/internal/platform/scheduler"
+	"github.com/logres-io/logres/internal/platform/shared/payloadstore"
+	"github.com/logres-io/logres/internal/secretref"
 )
 
 // swaggerUIHTML is a minimal Swagger UI page (served at /swagger-ui) that

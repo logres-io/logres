@@ -55,8 +55,8 @@ class WebhookValidator
      */
     public function validateRequest(Request $request, int $tolerance = 300): bool
     {
-        $signature = $request->header('X-FlowCatalyst-Signature');
-        $timestamp = $request->header('X-FlowCatalyst-Timestamp');
+        $signature = $request->header('X-Logres-Signature') ?: $request->header('X-FlowCatalyst-Signature');
+        $timestamp = $request->header('X-Logres-Timestamp') ?: $request->header('X-FlowCatalyst-Timestamp');
 
         if (empty($signature)) {
             throw WebhookValidationException::missingSignature();

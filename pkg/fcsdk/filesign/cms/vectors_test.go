@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/flowcatalyst/go-sdk/filesign/cms"
+	"github.com/logres-io/go-sdk/filesign/cms"
 )
 
 type cmsVector struct {

@@ -6,13 +6,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/principal"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/role"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/serviceaccount"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/auth"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/httperror"
-	"github.com/flowcatalyst/go-sdk/usecase"
-	"github.com/flowcatalyst/go-sdk/usecaseop"
+	"github.com/logres-io/logres/internal/platform/principal"
+	"github.com/logres-io/logres/internal/platform/role"
+	"github.com/logres-io/logres/internal/platform/serviceaccount"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
+	"github.com/logres-io/logres/internal/platform/shared/httperror"
+	"github.com/logres-io/go-sdk/usecase"
+	"github.com/logres-io/go-sdk/usecaseop"
 )
 
 // AssignRolesCommand replaces the service account's role list (declarative).

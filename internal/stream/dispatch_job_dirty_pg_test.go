@@ -12,7 +12,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/searchkey"
+	"github.com/logres-io/logres/internal/platform/searchkey"
 )
 
 func readStatus(t *testing.T, pool *pgxpool.Pool, id string) string {

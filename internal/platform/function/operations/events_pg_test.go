@@ -10,11 +10,11 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/functions/fnfixture"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/function"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/function/operations"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/testpg"
-	"github.com/flowcatalyst/go-sdk/usecaseop"
+	"github.com/logres-io/logres/internal/functions/fnfixture"
+	"github.com/logres-io/logres/internal/platform/function"
+	"github.com/logres-io/logres/internal/platform/function/operations"
+	"github.com/logres-io/logres/internal/testpg"
+	"github.com/logres-io/go-sdk/usecaseop"
 )
 
 // storedEvent is one msg_events row a function use case wrote.

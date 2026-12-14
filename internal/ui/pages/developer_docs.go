@@ -10,7 +10,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/schemacodegen"
+	"github.com/logres-io/logres/internal/schemacodegen"
 )
 
 // The developer portal's API docs: an application's OpenAPI document laid

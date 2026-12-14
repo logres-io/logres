@@ -23,8 +23,8 @@ import (
 
 	_ "modernc.org/sqlite" // registers the pure-Go "sqlite" database/sql driver
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/common"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/outbox"
+	"github.com/logres-io/logres/internal/common"
+	"github.com/logres-io/logres/internal/outbox"
 )
 
 const (

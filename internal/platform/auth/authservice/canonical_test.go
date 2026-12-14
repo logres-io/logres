@@ -3,7 +3,7 @@ package authservice
 import (
 	"testing"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth/compactjws/compactjwstest"
+	"github.com/logres-io/logres/internal/platform/auth/compactjws/compactjwstest"
 )
 
 // tokenKinds is every kind of token the service verifies, each with its

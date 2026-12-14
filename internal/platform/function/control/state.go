@@ -23,17 +23,17 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
-	fncontrol "github.com/flowcatalyst/flowcatalyst-go/internal/functions/control"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/application"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/connection"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/dispatchjob"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/dispatchpool"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/event"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/function"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/function/artifact"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/serviceaccount"
-	saops "github.com/flowcatalyst/flowcatalyst-go/internal/platform/serviceaccount/operations"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/apiroute"
+	fncontrol "github.com/logres-io/logres/internal/functions/control"
+	"github.com/logres-io/logres/internal/platform/application"
+	"github.com/logres-io/logres/internal/platform/connection"
+	"github.com/logres-io/logres/internal/platform/dispatchjob"
+	"github.com/logres-io/logres/internal/platform/dispatchpool"
+	"github.com/logres-io/logres/internal/platform/event"
+	"github.com/logres-io/logres/internal/platform/function"
+	"github.com/logres-io/logres/internal/platform/function/artifact"
+	"github.com/logres-io/logres/internal/platform/serviceaccount"
+	saops "github.com/logres-io/logres/internal/platform/serviceaccount/operations"
+	"github.com/logres-io/logres/internal/platform/shared/apiroute"
 )
 
 // OutboundCredsResolver resolves the service account credentials the

@@ -11,13 +11,13 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/application"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/client"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/mail"
-	mailapi "github.com/flowcatalyst/flowcatalyst-go/internal/platform/mail/api"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/mailtype"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/auth"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/testpg"
+	"github.com/logres-io/logres/internal/platform/application"
+	"github.com/logres-io/logres/internal/platform/client"
+	"github.com/logres-io/logres/internal/platform/mail"
+	mailapi "github.com/logres-io/logres/internal/platform/mail/api"
+	"github.com/logres-io/logres/internal/platform/mailtype"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
+	"github.com/logres-io/logres/internal/testpg"
 )
 
 // The Mail pages against Postgres: every section renders for a reader; a pause is set and

@@ -38,7 +38,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/functions/abi"
+	"github.com/logres-io/logres/internal/functions/abi"
 )
 
 var (

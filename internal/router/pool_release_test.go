@@ -9,8 +9,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/common"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/queue"
+	"github.com/logres-io/logres/internal/common"
+	"github.com/logres-io/logres/internal/queue"
 )
 
 func releaseMsg(id, group string, mode common.DispatchMode) common.QueuedMessage {

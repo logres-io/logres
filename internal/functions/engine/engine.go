@@ -30,8 +30,8 @@ import (
 	"github.com/tetratelabs/wazero/imports/wasi_snapshot_preview1"
 	"github.com/tetratelabs/wazero/sys"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/functions/abi"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/functions/budget"
+	"github.com/logres-io/logres/internal/functions/abi"
+	"github.com/logres-io/logres/internal/functions/budget"
 )
 
 // Config configures an Engine.

@@ -18,7 +18,7 @@ import (
 
 	"github.com/redis/go-redis/v9"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/common"
+	"github.com/logres-io/logres/internal/common"
 )
 
 // LeadershipChange is emitted on transitions.

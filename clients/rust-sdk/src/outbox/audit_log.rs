@@ -19,13 +19,13 @@ use super::redaction;
 /// refuses an audit entry without an actor (`BAD_REQUEST`, terminal).
 ///
 /// ```
-/// use flowcatalyst_sdk::outbox::CreateAuditLogDto;
+/// use logres_sdk::outbox::CreateAuditLogDto;
 ///
 /// let audit = CreateAuditLogDto::new("Order", "ord_0HZXEQ5Y8JY5Z", "CreateOrder", "prn_0HZXEQ5Y8JY5A")?
 ///     .operation_data(&serde_json::json!({"total": 1500, "apiKey": "k"}))?
 ///     .application_code("orders")
 ///     .client_code("acme");
-/// # Ok::<(), flowcatalyst_sdk::outbox::OutboxError>(())
+/// # Ok::<(), logres_sdk::outbox::OutboxError>(())
 /// ```
 #[derive(Debug, Clone, PartialEq)]
 pub struct CreateAuditLogDto {

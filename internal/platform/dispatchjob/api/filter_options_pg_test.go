@@ -8,8 +8,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/dispatchjob/dispatchjobtest"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/testpg"
+	"github.com/logres-io/logres/internal/platform/dispatchjob/dispatchjobtest"
+	"github.com/logres-io/logres/internal/testpg"
 )
 
 // GET /api/dispatch-jobs/filter-options lists only the values of jobs the

@@ -12,7 +12,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/appupdate"
+	"github.com/logres-io/logres/internal/platform/appupdate"
 )
 
 func TestByteRange(t *testing.T) {

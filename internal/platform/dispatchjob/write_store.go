@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/payloadstore"
+	"github.com/logres-io/logres/internal/platform/shared/payloadstore"
 )
 
 // WriteStore is the optional pluggable write-side backend (FC_MSG_STORE !=

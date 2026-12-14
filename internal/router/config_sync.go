@@ -14,7 +14,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/common"
+	"github.com/logres-io/logres/internal/common"
 )
 
 // ConfigSource fetches the live RouterConfig from one or more remote

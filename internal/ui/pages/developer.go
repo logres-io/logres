@@ -18,16 +18,16 @@ import (
 	"github.com/a-h/templ"
 	"github.com/go-chi/chi/v5"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/application"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/eventtype"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/openapispecs"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/process"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/auth"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/httperror"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/ui/shell"
+	"github.com/logres-io/logres/internal/platform/application"
+	"github.com/logres-io/logres/internal/platform/eventtype"
+	"github.com/logres-io/logres/internal/platform/openapispecs"
+	"github.com/logres-io/logres/internal/platform/process"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
+	"github.com/logres-io/logres/internal/platform/shared/httperror"
+	"github.com/logres-io/logres/internal/ui/shell"
 	"github.com/flowcatalyst/framework/go/ui/ds"
 	"github.com/flowcatalyst/framework/go/ui/kit"
-	"github.com/flowcatalyst/go-sdk/usecase"
+	"github.com/logres-io/go-sdk/usecase"
 )
 
 // DeveloperApps is the slice of the application repository the portal reads

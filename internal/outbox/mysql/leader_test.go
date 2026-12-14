@@ -20,9 +20,9 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/outbox"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/outbox/leader"
-	outboxmysql "github.com/flowcatalyst/flowcatalyst-go/internal/outbox/mysql"
+	"github.com/logres-io/logres/internal/outbox"
+	"github.com/logres-io/logres/internal/outbox/leader"
+	outboxmysql "github.com/logres-io/logres/internal/outbox/mysql"
 )
 
 // A lease of 500ms confirms every 100ms; MySQL's wait_timeout counts whole seconds, so the server

@@ -15,16 +15,16 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/application"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/audit"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/branding"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/client"
-	clientops "github.com/flowcatalyst/flowcatalyst-go/internal/platform/client/operations"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/platformconfig"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/publicapi"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/auth"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/testpg"
-	"github.com/flowcatalyst/go-sdk/usecaseop"
+	"github.com/logres-io/logres/internal/platform/application"
+	"github.com/logres-io/logres/internal/platform/audit"
+	"github.com/logres-io/logres/internal/platform/branding"
+	"github.com/logres-io/logres/internal/platform/client"
+	clientops "github.com/logres-io/logres/internal/platform/client/operations"
+	"github.com/logres-io/logres/internal/platform/platformconfig"
+	"github.com/logres-io/logres/internal/platform/publicapi"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
+	"github.com/logres-io/logres/internal/testpg"
+	"github.com/logres-io/go-sdk/usecaseop"
 )
 
 // The theme, client branding and names pages end to end against Postgres,

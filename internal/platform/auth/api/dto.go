@@ -4,10 +4,10 @@ package api
 import (
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth/operations"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/httpcompat"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/jsontime"
+	"github.com/logres-io/logres/internal/platform/auth"
+	"github.com/logres-io/logres/internal/platform/auth/operations"
+	"github.com/logres-io/logres/internal/platform/shared/httpcompat"
+	"github.com/logres-io/logres/internal/platform/shared/jsontime"
 )
 
 // ── OAuthClient ───────────────────────────────────────────────────────────

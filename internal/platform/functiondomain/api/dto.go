@@ -2,10 +2,10 @@
 package api
 
 import (
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/functiondomain"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/functiondomain/operations"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/httpcompat"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/jsontime"
+	"github.com/logres-io/logres/internal/platform/functiondomain"
+	"github.com/logres-io/logres/internal/platform/functiondomain/operations"
+	"github.com/logres-io/logres/internal/platform/shared/httpcompat"
+	"github.com/logres-io/logres/internal/platform/shared/jsontime"
 )
 
 // CreateDomainRequest is the wire body for POST /api/function-domains.

@@ -7,7 +7,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/sqlc/dbq"
+	"github.com/logres-io/logres/internal/sqlc/dbq"
 )
 
 // MaxReleaseIDs bounds the ingestions one release call names.

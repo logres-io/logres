@@ -12,7 +12,7 @@ import (
 	"net/http"
 	"time"
 
-	fn "github.com/flowcatalyst/flowcatalyst/clients/fn-go"
+	fn "github.com/logres-io/logres/clients/fn-go"
 )
 
 var greeting = fn.Config("GREETING")

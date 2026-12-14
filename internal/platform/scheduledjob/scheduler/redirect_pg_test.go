@@ -12,7 +12,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/scheduledjob"
+	"github.com/logres-io/logres/internal/platform/scheduledjob"
 )
 
 // A target that answers a redirect is a failed firing (HTTP 3xx, expected

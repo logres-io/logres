@@ -13,12 +13,12 @@ import (
 	"sync"
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth/bridge"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/encryption"
-	platformmw "github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/middleware"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/secretref"
+	"github.com/logres-io/logres/internal/platform/auth/bridge"
+	"github.com/logres-io/logres/internal/platform/shared/encryption"
+	platformmw "github.com/logres-io/logres/internal/platform/shared/middleware"
+	"github.com/logres-io/logres/internal/secretref"
 
-	platformsink "github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/platformsink"
+	platformsink "github.com/logres-io/logres/internal/platform/shared/platformsink"
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/danielgtaylor/huma/v2/adapters/humachi"
@@ -26,14 +26,14 @@ import (
 	"github.com/go-chi/chi/v5/middleware"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/oauthtoken"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/dispatch"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/dispatchjob"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/function"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/ingestion"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/router"
-	routerapi "github.com/flowcatalyst/flowcatalyst-go/internal/router/api"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/stream"
+	"github.com/logres-io/logres/internal/oauthtoken"
+	"github.com/logres-io/logres/internal/platform/dispatch"
+	"github.com/logres-io/logres/internal/platform/dispatchjob"
+	"github.com/logres-io/logres/internal/platform/function"
+	"github.com/logres-io/logres/internal/platform/ingestion"
+	"github.com/logres-io/logres/internal/router"
+	routerapi "github.com/logres-io/logres/internal/router/api"
+	"github.com/logres-io/logres/internal/stream"
 )
 
 // RunOptions lets the caller (fc-server / fcdev) extend the unified

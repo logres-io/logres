@@ -7,9 +7,9 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	mailapi "github.com/flowcatalyst/flowcatalyst-go/internal/platform/mail/api"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/auth"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/ui/shell"
+	mailapi "github.com/logres-io/logres/internal/platform/mail/api"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
+	"github.com/logres-io/logres/internal/ui/shell"
 )
 
 // The Mail pages (docs/mail-spec.md section 11): types, limits, pauses, senders and domains, the

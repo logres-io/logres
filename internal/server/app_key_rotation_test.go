@@ -9,10 +9,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/fieldidentity/pin"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/scheduler"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/encryption"
-	platformmw "github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/middleware"
+	"github.com/logres-io/logres/internal/platform/fieldidentity/pin"
+	"github.com/logres-io/logres/internal/platform/scheduler"
+	"github.com/logres-io/logres/internal/platform/shared/encryption"
+	platformmw "github.com/logres-io/logres/internal/platform/shared/middleware"
 )
 
 // legacyDispatchSecret is the derivation dispatchAuthSecret always used:

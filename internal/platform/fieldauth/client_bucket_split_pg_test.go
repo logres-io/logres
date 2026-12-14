@@ -11,8 +11,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/fieldidentity"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/ratelimit"
+	"github.com/logres-io/logres/internal/platform/fieldidentity"
+	"github.com/logres-io/logres/internal/platform/shared/ratelimit"
 )
 
 // The per-client PIN-failure budget is split: failures from unenrolled keys

@@ -8,7 +8,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/consoleredirect"
+	"github.com/logres-io/logres/internal/consoleredirect"
 )
 
 // Every page the SPA redirect (internal/consoleredirect) can send a browser

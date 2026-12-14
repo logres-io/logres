@@ -17,7 +17,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/tsid"
+	"github.com/logres-io/logres/internal/tsid"
 )
 
 // ClientID identifies a tenant client (prefix "clt_"). It is NOT an OAuth

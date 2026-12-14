@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/identityprovider"
+	"github.com/logres-io/logres/internal/platform/identityprovider"
 )
 
 // KeycloakProvider integrates with the Keycloak admin REST API for

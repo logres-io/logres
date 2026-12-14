@@ -11,9 +11,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/common"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/dispatchjob"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/streamdispatch"
+	"github.com/logres-io/logres/internal/common"
+	"github.com/logres-io/logres/internal/platform/dispatchjob"
+	"github.com/logres-io/logres/internal/platform/streamdispatch"
 )
 
 // maxStreamProcessBodyBytes bounds the JSON request body accepted by

@@ -16,7 +16,7 @@ import (
 	"github.com/ProtonMail/go-crypto/openpgp/armor"
 	"github.com/ProtonMail/go-crypto/openpgp/packet"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/filesign/pgp"
+	"github.com/logres-io/logres/internal/platform/filesign/pgp"
 )
 
 type pgpVectorFile struct {

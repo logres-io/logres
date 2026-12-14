@@ -4,9 +4,9 @@ import (
 	"context"
 	"testing"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/notify"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/principal"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/email"
+	"github.com/logres-io/logres/internal/platform/notify"
+	"github.com/logres-io/logres/internal/platform/principal"
+	"github.com/logres-io/logres/internal/platform/shared/email"
 )
 
 // fakeInviteEmailer records SendInvite/InviteLink calls so tests can assert

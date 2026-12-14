@@ -6,12 +6,12 @@ import (
 	"sync"
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/application"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/connection"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/dispatchjob"
-	dispatchprocessing "github.com/flowcatalyst/flowcatalyst-go/internal/platform/dispatchjob/processing"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/serviceaccount"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/subscription"
+	"github.com/logres-io/logres/internal/platform/application"
+	"github.com/logres-io/logres/internal/platform/connection"
+	"github.com/logres-io/logres/internal/platform/dispatchjob"
+	dispatchprocessing "github.com/logres-io/logres/internal/platform/dispatchjob/processing"
+	"github.com/logres-io/logres/internal/platform/serviceaccount"
+	"github.com/logres-io/logres/internal/platform/subscription"
 )
 
 // deliveryCredsDeps are the lookups newDeliveryCredsResolver walks —

@@ -3,12 +3,12 @@ package pages
 import (
 	"context"
 
-	platformauth "github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/client"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/portalidentity"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/auth"
-	"github.com/flowcatalyst/go-sdk/usecaseop"
-	"github.com/flowcatalyst/go-sdk/usecasepgx"
+	platformauth "github.com/logres-io/logres/internal/platform/auth"
+	"github.com/logres-io/logres/internal/platform/client"
+	"github.com/logres-io/logres/internal/platform/portalidentity"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
+	"github.com/logres-io/go-sdk/usecaseop"
+	"github.com/logres-io/go-sdk/usecasepgx"
 )
 
 // PortalStore is the slice of the portal repositories the portal pages read

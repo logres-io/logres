@@ -11,9 +11,9 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/tsid"
-	"github.com/flowcatalyst/go-sdk/outbox"
-	"github.com/flowcatalyst/go-sdk/outboxpgx"
+	"github.com/logres-io/logres/internal/tsid"
+	"github.com/logres-io/go-sdk/outbox"
+	"github.com/logres-io/go-sdk/outboxpgx"
 )
 
 // The Go SDK's DISPATCH_JOB outbox rows (outboxpgx.Sink.WriteDispatchJob) are

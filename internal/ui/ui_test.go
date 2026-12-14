@@ -12,9 +12,9 @@ import (
 	"github.com/andybalholm/brotli"
 	"github.com/go-chi/chi/v5"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/dispatchpool"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/auth"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/ui/uiassets"
+	"github.com/logres-io/logres/internal/platform/dispatchpool"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
+	"github.com/logres-io/logres/internal/ui/uiassets"
 	"github.com/flowcatalyst/framework/go/ui/compress"
 	"github.com/flowcatalyst/framework/go/ui/ds"
 )

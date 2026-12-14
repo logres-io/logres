@@ -11,8 +11,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/ingestion"
-	"github.com/flowcatalyst/go-sdk/usecase"
+	"github.com/logres-io/logres/internal/platform/ingestion"
+	"github.com/logres-io/go-sdk/usecase"
 )
 
 type fakeUitSets struct {
@@ -110,7 +110,7 @@ func TestIngestionSetsList(t *testing.T) {
 	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
 	body := rec.Body.String()
 	mustContain(t, body,
-		`<title>Ingestion sets · FlowCatalyst</title>`, `<h1 class="sr-only">Ingestion sets</h1>`,
+		`<title>Ingestion sets · Logres</title>`, `<h1 class="sr-only">Ingestion sets</h1>`,
 		// The read-only note: applying is done with fcdev.
 		"fcdev ingest apply",
 		`href="/ui/ingestion-sets/billing"`, `href="/ui/ingestion-sets/9-ops"`, `id="ing-sets"`,

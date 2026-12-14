@@ -20,7 +20,7 @@ pub const ROWS_PER_STATEMENT: usize = 1000;
 ///
 /// ```no_run
 /// # async fn demo(pool: sqlx::PgPool) -> Result<(), Box<dyn std::error::Error>> {
-/// use flowcatalyst_sdk::outbox::{CreateEventDto, OutboxManager, PgOutboxDriver};
+/// use logres_sdk::outbox::{CreateEventDto, OutboxManager, PgOutboxDriver};
 ///
 /// let driver = PgOutboxDriver::new(pool.clone());
 /// let outbox = OutboxManager::new(driver.clone(), "clt_0HZXEQ5Y8JY5Z")?;

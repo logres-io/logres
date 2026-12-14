@@ -4,8 +4,8 @@ import (
 	"encoding/json"
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/clientlifecycle"
-	"github.com/flowcatalyst/go-sdk/usecase"
+	"github.com/logres-io/logres/internal/platform/clientlifecycle"
+	"github.com/logres-io/go-sdk/usecase"
 )
 
 const (

@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/payloadstore"
+	"github.com/logres-io/logres/internal/platform/shared/payloadstore"
 )
 
 // The FC_PAYLOAD_* variables (docs/payload-offload-design.md, section 4): unset

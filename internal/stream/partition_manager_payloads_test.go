@@ -11,7 +11,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/payloadstore"
+	"github.com/logres-io/logres/internal/platform/shared/payloadstore"
 )
 
 // recordingExpirer records the cutoff it is called with.

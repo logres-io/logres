@@ -10,7 +10,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/netguard"
+	"github.com/logres-io/logres/internal/netguard"
 )
 
 // Both delivery clients (customer policy and internal policy) must refuse

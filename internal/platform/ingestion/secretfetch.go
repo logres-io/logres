@@ -8,7 +8,7 @@ import (
 
 	"github.com/prometheus/client_golang/prometheus"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/sqlc/dbq"
+	"github.com/logres-io/logres/internal/sqlc/dbq"
 )
 
 // SecretFetch is when a runtime last fetched one of the secrets an ingestion

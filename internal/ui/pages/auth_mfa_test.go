@@ -16,17 +16,17 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/ids"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth/login"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth/mfatoken"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth/twofa"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/emaildomainmapping"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/mfa"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/principal"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/auth"
-	wa "github.com/flowcatalyst/flowcatalyst-go/internal/platform/webauthn"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/ui/guard"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/ui/uiassets"
+	"github.com/logres-io/logres/internal/ids"
+	"github.com/logres-io/logres/internal/platform/auth/login"
+	"github.com/logres-io/logres/internal/platform/auth/mfatoken"
+	"github.com/logres-io/logres/internal/platform/auth/twofa"
+	"github.com/logres-io/logres/internal/platform/emaildomainmapping"
+	"github.com/logres-io/logres/internal/platform/mfa"
+	"github.com/logres-io/logres/internal/platform/principal"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
+	wa "github.com/logres-io/logres/internal/platform/webauthn"
+	"github.com/logres-io/logres/internal/ui/guard"
+	"github.com/logres-io/logres/internal/ui/uiassets"
 )
 
 // fakeMFA is a mfa.Service with the state the pages read: the confirmed
@@ -799,7 +799,7 @@ func TestSecurityPageShowsTheUsersOwnState(t *testing.T) {
 
 	rec := h.serve(t, mfaSession("prn_ann"), req{target: "/ui/auth/security"})
 	body := rec.Body.String()
-	mustContain(t, body, "<title>Security · FlowCatalyst</title>", "Authenticator app", "Your organisation requires 2FA.", "Add Email code",
+	mustContain(t, body, "<title>Security · Logres</title>", "Authenticator app", "Your organisation requires 2FA.", "Add Email code",
 		"7 unused codes remaining.", "Regenerate recovery codes", "Safari on a Mac", "Work laptop", "Add a passkey", uiassets.URL("fc-webauthn.js"),
 		"data-fc-passkey-register", `/ui/auth/security/passkeys/pk_ann/remove`, `/ui/auth/security/2fa/devices/dev_ann/revoke`)
 	mustNotContain(t, body, "Add Authenticator app", "dev_bob", "pk_bob", "Unnamed passkey")

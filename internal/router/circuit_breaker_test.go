@@ -7,7 +7,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/router"
+	"github.com/logres-io/logres/internal/router"
 )
 
 // rateCfg is a small, fast config for the failure-rate tests.

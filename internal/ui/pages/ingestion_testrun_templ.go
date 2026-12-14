@@ -9,7 +9,7 @@ package pages
 import "github.com/a-h/templ"
 import templruntime "github.com/a-h/templ/runtime"
 
-import "github.com/flowcatalyst/flowcatalyst-go/internal/platform/ingestion"
+import "github.com/logres-io/logres/internal/platform/ingestion"
 import "github.com/flowcatalyst/framework/go/ui/kit"
 
 // ingTestSavedExpr and ingTestFormExpr start a test. A saved ingestion needs

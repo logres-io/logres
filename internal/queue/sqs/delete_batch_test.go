@@ -18,7 +18,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/queue"
+	"github.com/logres-io/logres/internal/queue"
 )
 
 // fakeSQS answers DeleteMessageBatch over the SQS JSON protocol. handler gets

@@ -19,8 +19,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/functions/engine"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/functions/jsengine"
+	"github.com/logres-io/logres/internal/functions/engine"
+	"github.com/logres-io/logres/internal/functions/jsengine"
 )
 
 // Runtimes a version may declare.

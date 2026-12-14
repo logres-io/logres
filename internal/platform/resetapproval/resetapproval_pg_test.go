@@ -9,8 +9,8 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/resetapproval"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/testpg"
+	"github.com/logres-io/logres/internal/platform/resetapproval"
+	"github.com/logres-io/logres/internal/testpg"
 )
 
 func TestMain(m *testing.M) { testpg.RunMain(m) }

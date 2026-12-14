@@ -6,10 +6,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/ids"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/platformconfig"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/auth"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/httperror"
+	"github.com/logres-io/logres/internal/ids"
+	"github.com/logres-io/logres/internal/platform/platformconfig"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
+	"github.com/logres-io/logres/internal/platform/shared/httperror"
 )
 
 type namesHarness struct {
@@ -39,8 +39,8 @@ func TestNamesPage(t *testing.T) {
 	t.Run("the stored name; the default when there is none or it is blank", func(t *testing.T) {
 		mustContain(t, newNamesHarness("  Acme <Portal> ").serve(t, cfgAdmin(), req{target: "/ui/platform/settings/names"}),
 			"Names", `name="platformName" value="Acme &lt;Portal&gt;"`, "passkey prompt name updates on the next server restart")
-		mustContain(t, newNamesHarness("").serve(t, cfgAdmin(), req{target: "/ui/platform/settings/names"}), `value="FlowCatalyst"`)
-		mustContain(t, newNamesHarness("   ").serve(t, cfgAdmin(), req{target: "/ui/platform/settings/names"}), `value="FlowCatalyst"`)
+		mustContain(t, newNamesHarness("").serve(t, cfgAdmin(), req{target: "/ui/platform/settings/names"}), `value="Logres"`)
+		mustContain(t, newNamesHarness("   ").serve(t, cfgAdmin(), req{target: "/ui/platform/settings/names"}), `value="Logres"`)
 	})
 	t.Run("a client-scoped value of the same coordinates is not the platform name", func(t *testing.T) {
 		h := newNamesHarness("")
@@ -49,11 +49,11 @@ func TestNamesPage(t *testing.T) {
 		row.Scope = platformconfig.ScopeClient
 		row.ClientID = ids.PtrOf[ids.ClientID](&cid)
 		h.cfg.rows = append(h.cfg.rows, row)
-		mustContain(t, h.serve(t, cfgAdmin(), req{target: "/ui/platform/settings/names"}), `value="FlowCatalyst"`)
+		mustContain(t, h.serve(t, cfgAdmin(), req{target: "/ui/platform/settings/names"}), `value="Logres"`)
 	})
 	t.Run("reset to default fills the field and saves nothing", func(t *testing.T) {
 		h := newNamesHarness("Acme")
-		mustContain(t, h.serve(t, cfgAdmin(), req{target: "/ui/platform/settings/names?default=1"}), `value="FlowCatalyst"`)
+		mustContain(t, h.serve(t, cfgAdmin(), req{target: "/ui/platform/settings/names?default=1"}), `value="Logres"`)
 		if len(h.ops.sets) != 0 {
 			t.Fatal("a GET saved")
 		}

@@ -19,7 +19,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/mail/provider"
+	"github.com/logres-io/logres/internal/platform/mail/provider"
 )
 
 type recorder struct{ got []provider.Callback }

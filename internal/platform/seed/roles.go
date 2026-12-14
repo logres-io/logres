@@ -1,6 +1,6 @@
 package seed
 
-import "github.com/flowcatalyst/flowcatalyst-go/internal/platform/role"
+import "github.com/logres-io/logres/internal/platform/role"
 
 // PlatformRoles returns the built-in roles. Each role uses
 // Source=CODE so the role-sync logic can identify them. Names match

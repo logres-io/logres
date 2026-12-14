@@ -14,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/functions/control"
+	"github.com/logres-io/logres/internal/functions/control"
 )
 
 // hbVersions returns every report ever sent for version n.

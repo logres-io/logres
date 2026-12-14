@@ -1,6 +1,7 @@
 package secretref
 
 import (
+	"github.com/logres-io/logres/internal/envutil"
 	"log/slog"
 	"os"
 	"strings"
@@ -35,7 +36,7 @@ type Config struct {
 // FC_SECRET_REFERENCE_MAX_STALE (Go durations, e.g. "5m"; an unparseable or
 // non-positive one is logged and the default used).
 func ConfigFromEnv() Config {
-	allow := splitAllow(os.Getenv("FC_SECRET_REFERENCE_ALLOW"))
+	allow := splitAllow(envutil.Get("FC_SECRET_REFERENCE_ALLOW"))
 	WarnLooseEntries(allow)
 	return Config{
 		Allow:       allow,

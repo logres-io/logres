@@ -8,10 +8,10 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/eventtype"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/eventtype/operations"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/testpg"
-	"github.com/flowcatalyst/go-sdk/usecase"
+	"github.com/logres-io/logres/internal/platform/eventtype"
+	"github.com/logres-io/logres/internal/platform/eventtype/operations"
+	"github.com/logres-io/logres/internal/testpg"
+	"github.com/logres-io/go-sdk/usecase"
 )
 
 // The SPA drawer's archive and delete guards are the use cases' rules (bug 5

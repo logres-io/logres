@@ -9,9 +9,9 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/subscription"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/subscription/operations"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/testpg"
+	"github.com/logres-io/logres/internal/platform/subscription"
+	"github.com/logres-io/logres/internal/platform/subscription/operations"
+	"github.com/logres-io/logres/internal/testpg"
 )
 
 // A blank connectionId (the SPA's edit sends "" for an empty field) leaves

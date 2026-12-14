@@ -86,7 +86,7 @@ reader's guide to writing a JVM function is "JVM functions" in `docs/published/6
 
 ## Raising the Java version
 
-The required major is the constant `ingestorJavaMajor` in `cmd/fcdev/ingestor_jre.go` (kept equal to
+The required major is the constant `ingestorJavaMajor` in `cmd/logres/ingestor_jre.go` (kept equal to
 `maven.compiler.release` in `ingestor/pom.xml`; a test checks it). When a new fcdev raises it, the next start
 logs one line, for example
 

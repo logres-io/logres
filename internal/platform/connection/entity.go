@@ -6,8 +6,8 @@ import (
 	"errors"
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/ids"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/tsid"
+	"github.com/logres-io/logres/internal/ids"
+	"github.com/logres-io/logres/internal/tsid"
 )
 
 // Status is the connection lifecycle state (owner's ruling 2026-12-10).

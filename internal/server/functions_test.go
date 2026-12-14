@@ -14,10 +14,10 @@ import (
 
 	"golang.org/x/net/http2"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/functions/abi"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/functions/budget"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/functions/control"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/functions/runner"
+	"github.com/logres-io/logres/internal/functions/abi"
+	"github.com/logres-io/logres/internal/functions/budget"
+	"github.com/logres-io/logres/internal/functions/control"
+	"github.com/logres-io/logres/internal/functions/runner"
 )
 
 func TestLoadFunctionRunnerEnv(t *testing.T) {

@@ -21,9 +21,9 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth/authservice"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/identityprovider"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/encryption"
+	"github.com/logres-io/logres/internal/platform/auth/authservice"
+	"github.com/logres-io/logres/internal/platform/identityprovider"
+	"github.com/logres-io/logres/internal/platform/shared/encryption"
 )
 
 // tokenCapture is what the fake token endpoint received.

@@ -22,9 +22,9 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 	dto "github.com/prometheus/client_model/go"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/functions/abi"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/functions/budget"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/functions/control"
+	"github.com/logres-io/logres/internal/functions/abi"
+	"github.com/logres-io/logres/internal/functions/budget"
+	"github.com/logres-io/logres/internal/functions/control"
 )
 
 // fakeTraceSink is the control plane's trace-log endpoint: it records the

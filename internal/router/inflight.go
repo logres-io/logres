@@ -8,7 +8,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/common"
+	"github.com/logres-io/logres/internal/common"
 )
 
 // InFlightTracker records messages currently being processed across

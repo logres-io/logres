@@ -15,15 +15,15 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/appupdate"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/appupdate/apk"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/appupdate/operations"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/function/artifact"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/apicommon"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/apiroute"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/auth"
-	"github.com/flowcatalyst/go-sdk/usecase"
-	"github.com/flowcatalyst/go-sdk/usecaseop"
+	"github.com/logres-io/logres/internal/platform/appupdate"
+	"github.com/logres-io/logres/internal/platform/appupdate/apk"
+	"github.com/logres-io/logres/internal/platform/appupdate/operations"
+	"github.com/logres-io/logres/internal/platform/function/artifact"
+	"github.com/logres-io/logres/internal/platform/shared/apicommon"
+	"github.com/logres-io/logres/internal/platform/shared/apiroute"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
+	"github.com/logres-io/go-sdk/usecase"
+	"github.com/logres-io/go-sdk/usecaseop"
 )
 
 // binaryReadTimeout bounds reading one uploaded binary (512 MiB at 2 Mbit/s

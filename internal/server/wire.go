@@ -7,17 +7,17 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/msgstore"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/dispatch"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/dispatchjob"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/featureflag"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/fieldidentity/attestation"
-	functioncontrol "github.com/flowcatalyst/flowcatalyst-go/internal/platform/function/control"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/httpcompat"
-	platformmw "github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/middleware"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/payloadstore"
-	platformsink "github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/platformsink"
-	"github.com/flowcatalyst/go-sdk/usecasepgx"
+	"github.com/logres-io/logres/internal/msgstore"
+	"github.com/logres-io/logres/internal/platform/dispatch"
+	"github.com/logres-io/logres/internal/platform/dispatchjob"
+	"github.com/logres-io/logres/internal/platform/featureflag"
+	"github.com/logres-io/logres/internal/platform/fieldidentity/attestation"
+	functioncontrol "github.com/logres-io/logres/internal/platform/function/control"
+	"github.com/logres-io/logres/internal/platform/shared/httpcompat"
+	platformmw "github.com/logres-io/logres/internal/platform/shared/middleware"
+	"github.com/logres-io/logres/internal/platform/shared/payloadstore"
+	platformsink "github.com/logres-io/logres/internal/platform/shared/platformsink"
+	"github.com/logres-io/go-sdk/usecasepgx"
 )
 
 // WirePlatform instantiates every subdomain's repository + operations +

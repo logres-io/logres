@@ -9,7 +9,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth/authservice"
+	"github.com/logres-io/logres/internal/platform/auth/authservice"
 )
 
 func testState(t *testing.T) *State {

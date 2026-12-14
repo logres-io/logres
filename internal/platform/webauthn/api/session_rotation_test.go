@@ -13,7 +13,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	platformmw "github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/middleware"
+	platformmw "github.com/logres-io/logres/internal/platform/shared/middleware"
 )
 
 type fakeSessionEnder struct {

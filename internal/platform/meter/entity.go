@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/tsid"
+	"github.com/logres-io/logres/internal/tsid"
 )
 
 // The bounds of a meter's fields.

@@ -8,7 +8,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/dispatchjob"
+	"github.com/logres-io/logres/internal/platform/dispatchjob"
 )
 
 func TestBuildPayload_Envelope(t *testing.T) {

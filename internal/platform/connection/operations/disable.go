@@ -3,9 +3,9 @@ package operations
 import (
 	"context"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/connection"
-	"github.com/flowcatalyst/go-sdk/usecase"
-	"github.com/flowcatalyst/go-sdk/usecaseop"
+	"github.com/logres-io/logres/internal/platform/connection"
+	"github.com/logres-io/go-sdk/usecase"
+	"github.com/logres-io/go-sdk/usecaseop"
 )
 
 // DisableConnection turns a connection off (owner's ruling 2026-12-10): its

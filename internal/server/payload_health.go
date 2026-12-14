@@ -5,7 +5,7 @@ import (
 	"net/http"
 	"sync/atomic"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/payloadstore"
+	"github.com/logres-io/logres/internal/platform/shared/payloadstore"
 )
 
 // PayloadStoreHealthPath is where the API listener reports the payload

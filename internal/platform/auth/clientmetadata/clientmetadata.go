@@ -34,7 +34,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/netguard"
+	"github.com/logres-io/logres/internal/netguard"
 )
 
 // Limits (docs/mcp-auth-spec.md sections 4.3 and 4.4).

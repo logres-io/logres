@@ -7,7 +7,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/function"
+	"github.com/logres-io/logres/internal/platform/function"
 )
 
 var pruneNow = time.Date(2026, 10, 19, 12, 0, 0, 0, time.UTC)

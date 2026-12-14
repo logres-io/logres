@@ -10,9 +10,9 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/mail/provider"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/sqlc/dbq"
-	"github.com/flowcatalyst/go-sdk/usecasepgx"
+	"github.com/logres-io/logres/internal/platform/mail/provider"
+	"github.com/logres-io/logres/internal/sqlc/dbq"
+	"github.com/logres-io/go-sdk/usecasepgx"
 )
 
 // The operator's records (docs/mail-spec.md sections 5 and 7), each an aggregate with a repository

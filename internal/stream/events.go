@@ -7,7 +7,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/searchkey"
+	"github.com/logres-io/logres/internal/platform/searchkey"
 )
 
 // EventProjection denormalizes msg_events into msg_events_read.

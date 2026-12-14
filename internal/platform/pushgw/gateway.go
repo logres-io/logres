@@ -35,11 +35,11 @@ import (
 	"github.com/flowcatalyst/framework/go/partitions"
 	"github.com/flowcatalyst/framework/go/push"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/application"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/client"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/apiroute"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/httpcompat"
-	platformmw "github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/middleware"
+	"github.com/logres-io/logres/internal/platform/application"
+	"github.com/logres-io/logres/internal/platform/client"
+	"github.com/logres-io/logres/internal/platform/shared/apiroute"
+	"github.com/logres-io/logres/internal/platform/shared/httpcompat"
+	platformmw "github.com/logres-io/logres/internal/platform/shared/middleware"
 )
 
 // BasePath is where fc-server mounts the gateway's routes: POST /api/push/subscriptions,

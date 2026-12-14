@@ -27,17 +27,17 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/application"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth/authservice"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/client"
-	clientops "github.com/flowcatalyst/flowcatalyst-go/internal/platform/client/operations"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/fieldidentity"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/fieldidentity/pin"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/principal"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/auth"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/ratelimit"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/testpg"
-	"github.com/flowcatalyst/go-sdk/usecaseop"
+	"github.com/logres-io/logres/internal/platform/application"
+	"github.com/logres-io/logres/internal/platform/auth/authservice"
+	"github.com/logres-io/logres/internal/platform/client"
+	clientops "github.com/logres-io/logres/internal/platform/client/operations"
+	"github.com/logres-io/logres/internal/platform/fieldidentity"
+	"github.com/logres-io/logres/internal/platform/fieldidentity/pin"
+	"github.com/logres-io/logres/internal/platform/principal"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
+	"github.com/logres-io/logres/internal/platform/shared/ratelimit"
+	"github.com/logres-io/logres/internal/testpg"
+	"github.com/logres-io/go-sdk/usecaseop"
 )
 
 const (

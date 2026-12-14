@@ -14,8 +14,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/logres-io/logres/internal/envutil"
 	"log/slog"
-	"os"
 	"time"
 
 	"github.com/redis/go-redis/v9"
@@ -55,7 +55,7 @@ func (NoopStore) Get(context.Context, string) (time.Time, bool, error) {
 // (PING within a short timeout), else NoopStore. The choice is logged at
 // startup.
 func Build(ctx context.Context) Store {
-	url := os.Getenv("FC_REDIS_URL")
+	url := envutil.Get("FC_REDIS_URL")
 	if url == "" {
 		slog.Info("FC_REDIS_URL not set; principal version cache is DB-only (no distributed tier)")
 		return NoopStore{}

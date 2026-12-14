@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/functions/abi"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/functions/control"
+	"github.com/logres-io/logres/internal/functions/abi"
+	"github.com/logres-io/logres/internal/functions/control"
 )
 
 // The pool and connection of a dispatch are the describe's. A guest that puts

@@ -11,7 +11,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/dispatchjob"
+	"github.com/logres-io/logres/internal/platform/dispatchjob"
 )
 
 // A subscription with a replay PENDING or RUNNING is held with the paused ones,

@@ -9,8 +9,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/migrate"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/testpg"
+	"github.com/logres-io/logres/internal/migrate"
+	"github.com/logres-io/logres/internal/testpg"
 )
 
 // Migration 136 (the framework's push V0002 and the partition manager's tables) on a database whose

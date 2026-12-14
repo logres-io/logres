@@ -9,10 +9,10 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/mail/provider"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/sqlc/dbq"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/tsid"
-	"github.com/flowcatalyst/go-sdk/usecase"
+	"github.com/logres-io/logres/internal/platform/mail/provider"
+	"github.com/logres-io/logres/internal/sqlc/dbq"
+	"github.com/logres-io/logres/internal/tsid"
+	"github.com/logres-io/go-sdk/usecase"
 )
 
 // newMetadata is the metadata of an event the sender writes: no principal, the message's

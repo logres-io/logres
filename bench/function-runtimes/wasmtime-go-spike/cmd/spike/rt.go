@@ -10,12 +10,12 @@ import (
 	"strings"
 	"sync/atomic"
 
-	"github.com/flowcatalyst/flowcatalyst-go/bench/function-runtimes/wasmtime-go-spike/wtengine"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/functions/abi"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/functions/budget"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/functions/engine"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/functions/jsengine"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/functions/runtimes"
+	"github.com/logres-io/logres/bench/function-runtimes/wasmtime-go-spike/wtengine"
+	"github.com/logres-io/logres/internal/functions/abi"
+	"github.com/logres-io/logres/internal/functions/budget"
+	"github.com/logres-io/logres/internal/functions/engine"
+	"github.com/logres-io/logres/internal/functions/jsengine"
+	"github.com/logres-io/logres/internal/functions/runtimes"
 )
 
 // The spike's own three-method view of an engine, so every measurement runs

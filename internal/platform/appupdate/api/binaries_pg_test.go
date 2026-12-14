@@ -12,9 +12,9 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/appupdate"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/appupdate/apk/apktest"
-	aut "github.com/flowcatalyst/flowcatalyst-go/internal/platform/appupdate/appupdatetest"
+	"github.com/logres-io/logres/internal/platform/appupdate"
+	"github.com/logres-io/logres/internal/platform/appupdate/apk/apktest"
+	aut "github.com/logres-io/logres/internal/platform/appupdate/appupdatetest"
 )
 
 const fingerprint = "8b0e5c1f2a9d4e7b6c3a1f0e9d8c7b6a5f4e3d2c"

@@ -7,8 +7,8 @@ import (
 
 	"github.com/flowcatalyst/framework/go/ui/kit"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/secretref"
-	"github.com/flowcatalyst/go-sdk/usecase"
+	"github.com/logres-io/logres/internal/secretref"
+	"github.com/logres-io/go-sdk/usecase"
 )
 
 // A secret source is where a secret setting's value comes from: the value

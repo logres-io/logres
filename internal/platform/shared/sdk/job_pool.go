@@ -5,10 +5,10 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/dispatchjob"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/dispatchpool"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/httperror"
-	"github.com/flowcatalyst/go-sdk/usecase"
+	"github.com/logres-io/logres/internal/platform/dispatchjob"
+	"github.com/logres-io/logres/internal/platform/dispatchpool"
+	"github.com/logres-io/logres/internal/platform/shared/httperror"
+	"github.com/logres-io/go-sdk/usecase"
 )
 
 // jobPools refuses a job that names an ARCHIVED dispatch pool (owner ruling

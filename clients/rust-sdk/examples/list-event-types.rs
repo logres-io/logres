@@ -16,7 +16,7 @@
 //! cargo run --example list-event-types --features client
 //! ```
 
-use flowcatalyst_sdk::client::{ClientCredentials, FlowCatalystClient};
+use logres_sdk::client::{ClientCredentials, FlowCatalystClient};
 use std::env;
 use std::error;
 

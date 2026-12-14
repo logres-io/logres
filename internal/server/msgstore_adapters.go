@@ -7,13 +7,13 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/msgstore"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/msgstore/outboxrelay"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/dispatchjob"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/event"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/scheduler"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/payloadstore"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/platformsink"
+	"github.com/logres-io/logres/internal/msgstore"
+	"github.com/logres-io/logres/internal/msgstore/outboxrelay"
+	"github.com/logres-io/logres/internal/platform/dispatchjob"
+	"github.com/logres-io/logres/internal/platform/event"
+	"github.com/logres-io/logres/internal/platform/scheduler"
+	"github.com/logres-io/logres/internal/platform/shared/payloadstore"
+	"github.com/logres-io/logres/internal/platform/shared/platformsink"
 )
 
 // dispatchWriteStoreAdapter adapts msgstore.DispatchStore onto

@@ -11,10 +11,10 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/application"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/application/operations"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/seed"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/testpg"
+	"github.com/logres-io/logres/internal/platform/application"
+	"github.com/logres-io/logres/internal/platform/application/operations"
+	"github.com/logres-io/logres/internal/platform/seed"
+	"github.com/logres-io/logres/internal/testpg"
 )
 
 // cataloguedSchema is the seeded schema of event type code, resolved.

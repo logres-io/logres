@@ -6,7 +6,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth/jwtkeys"
+	"github.com/logres-io/logres/internal/platform/auth/jwtkeys"
 )
 
 func TestPolicyWithout(t *testing.T) {

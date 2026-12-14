@@ -12,17 +12,17 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	appdomain "github.com/flowcatalyst/flowcatalyst-go/internal/platform/application"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth/grantstore"
-	authops "github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth/operations"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/credentialpublish"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/principal"
-	principalops "github.com/flowcatalyst/flowcatalyst-go/internal/platform/principal/operations"
-	roledomain "github.com/flowcatalyst/flowcatalyst-go/internal/platform/role"
-	roleops "github.com/flowcatalyst/flowcatalyst-go/internal/platform/role/operations"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/testpg"
-	"github.com/flowcatalyst/go-sdk/usecaseop"
+	appdomain "github.com/logres-io/logres/internal/platform/application"
+	"github.com/logres-io/logres/internal/platform/auth"
+	"github.com/logres-io/logres/internal/platform/auth/grantstore"
+	authops "github.com/logres-io/logres/internal/platform/auth/operations"
+	"github.com/logres-io/logres/internal/platform/credentialpublish"
+	"github.com/logres-io/logres/internal/platform/principal"
+	principalops "github.com/logres-io/logres/internal/platform/principal/operations"
+	roledomain "github.com/logres-io/logres/internal/platform/role"
+	roleops "github.com/logres-io/logres/internal/platform/role/operations"
+	"github.com/logres-io/logres/internal/testpg"
+	"github.com/logres-io/go-sdk/usecaseop"
 )
 
 // TestAPIAccessInteractiveTokens pins the per-client apiAccess opt-in:

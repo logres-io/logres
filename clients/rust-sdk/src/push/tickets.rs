@@ -7,13 +7,13 @@
 //! ([`TicketMinter::jwks`] through [`PushDefinition`](super::PushDefinition)).
 //!
 //! ```
-//! use flowcatalyst_sdk::push::{MintTicket, TicketMinter};
+//! use logres_sdk::push::{MintTicket, TicketMinter};
 //!
 //! let seed = "5BgJptHbkz4uIeRqgLz3Ws_38Ovwi1uCpSdyW45yMdc";
 //! let minter = TicketMinter::from_config("shop", &format!("k1:{seed}"), &[])?;
 //! let ticket = minter.mint(&MintTicket::new("acme", ["shop:orders:{id}"]).principal("prn_1"))?;
 //! assert_eq!(ticket.split('.').count(), 3);
-//! # Ok::<(), flowcatalyst_sdk::push::TicketError>(())
+//! # Ok::<(), logres_sdk::push::TicketError>(())
 //! ```
 
 use base64::Engine as _;

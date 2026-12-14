@@ -18,8 +18,8 @@ import (
 	"slices"
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/ids"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/serviceaccount"
+	"github.com/logres-io/logres/internal/ids"
+	"github.com/logres-io/logres/internal/platform/serviceaccount"
 )
 
 // Type is the principal kind.

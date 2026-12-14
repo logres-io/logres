@@ -3,8 +3,8 @@ package me
 import (
 	"testing"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/application"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/principal"
+	"github.com/logres-io/logres/internal/platform/application"
+	"github.com/logres-io/logres/internal/platform/principal"
 )
 
 func TestFilterMyApplications(t *testing.T) {

@@ -4,7 +4,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/auth"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
 	"github.com/flowcatalyst/framework/go/ui/kit"
 )
 

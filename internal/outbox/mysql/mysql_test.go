@@ -20,12 +20,12 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	sdkoutbox "github.com/flowcatalyst/go-sdk/outbox"
-	"github.com/flowcatalyst/go-sdk/outboxsql"
+	sdkoutbox "github.com/logres-io/go-sdk/outbox"
+	"github.com/logres-io/go-sdk/outboxsql"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/common"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/outbox"
-	outboxmysql "github.com/flowcatalyst/flowcatalyst-go/internal/outbox/mysql"
+	"github.com/logres-io/logres/internal/common"
+	"github.com/logres-io/logres/internal/outbox"
+	outboxmysql "github.com/logres-io/logres/internal/outbox/mysql"
 )
 
 // db gives the test a database of its own with outbox_messages, created by the SDK's MySQL DDL,

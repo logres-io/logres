@@ -9,7 +9,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/dispatchqueue"
+	"github.com/logres-io/logres/internal/platform/shared/dispatchqueue"
 )
 
 // DefaultPoolCode and DefaultPoolSuffix live with the rest of the dispatch

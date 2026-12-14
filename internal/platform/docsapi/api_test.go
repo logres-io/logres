@@ -4,8 +4,8 @@ import (
 	"context"
 	"testing"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/apicommon"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/auth"
+	"github.com/logres-io/logres/internal/platform/shared/apicommon"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
 )
 
 // anchorCtx is an anchor principal holding the docs-view permission. The

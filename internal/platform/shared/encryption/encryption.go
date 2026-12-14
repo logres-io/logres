@@ -44,7 +44,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
-	"os"
+	"github.com/logres-io/logres/internal/envutil"
 	"slices"
 	"strings"
 
@@ -136,8 +136,8 @@ const (
 // validate the keys: FromEnv does, and the server refuses to start on a
 // malformed one.
 func AppKeysFromEnv() (current string, previous []string) {
-	current = strings.TrimSpace(os.Getenv(EnvAppKey))
-	return current, ParsePreviousKeys(os.Getenv(EnvAppKeyPrevious), current)
+	current = strings.TrimSpace(envutil.Get(EnvAppKey))
+	return current, ParsePreviousKeys(envutil.Get(EnvAppKeyPrevious), current)
 }
 
 // ParsePreviousKeys splits a FLOWCATALYST_APP_KEY_PREVIOUS value: comma

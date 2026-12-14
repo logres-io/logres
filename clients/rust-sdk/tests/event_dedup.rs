@@ -16,7 +16,7 @@
 use std::fs;
 use std::path::Path;
 
-use flowcatalyst_sdk::outbox::CreateEventDto;
+use logres_sdk::outbox::CreateEventDto;
 use serde_json::Value;
 
 fn text<'a>(v: &'a Value, k: &str) -> Option<&'a str> {

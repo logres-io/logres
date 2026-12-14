@@ -1,6 +1,6 @@
 package router
 
-import "github.com/flowcatalyst/flowcatalyst-go/internal/common"
+import "github.com/logres-io/logres/internal/common"
 
 // Shared types referenced by HealthService + the /monitoring/* HTTP
 // surface. Field names use camelCase JSON tags matching the

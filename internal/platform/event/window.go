@@ -3,7 +3,7 @@ package event
 import (
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/timewindow"
+	"github.com/logres-io/logres/internal/platform/shared/timewindow"
 )
 
 // The time window of an event list read.

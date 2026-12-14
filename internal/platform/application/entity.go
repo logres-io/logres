@@ -9,7 +9,7 @@ package application
 import (
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/ids"
+	"github.com/logres-io/logres/internal/ids"
 )
 
 // Type is the application kind.

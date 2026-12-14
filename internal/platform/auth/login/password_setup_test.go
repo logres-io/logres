@@ -5,7 +5,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/principal"
+	"github.com/logres-io/logres/internal/platform/principal"
 )
 
 // str is a small helper to get a *string in table literals.

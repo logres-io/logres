@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/common"
+	"github.com/logres-io/logres/internal/common"
 )
 
 func TestHealthService_PoolSuccessRate(t *testing.T) {

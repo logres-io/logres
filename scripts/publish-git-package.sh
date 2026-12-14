@@ -17,7 +17,7 @@
 #   <dir>       the package directory, e.g. clients/field-react-native
 #   <ref>       commit or tag in this repository (release.sh passes <prefix>/vX.Y.Z)
 #   <X.Y.Z>     the version to tag on the published repository
-#   <repo-url>  e.g. git@github.com:flowcatalyst/field-react-native.git (a test may pass
+#   <repo-url>  e.g. git@github.com:logres-io/field-react-native.git (a test may pass
 #               a local bare repository)
 #
 # PUBLISH_CHECK_ONLY=1 stops after packing (release.sh runs it on HEAD before it commits

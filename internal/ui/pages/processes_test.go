@@ -9,10 +9,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/process"
-	procops "github.com/flowcatalyst/flowcatalyst-go/internal/platform/process/operations"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/auth"
-	"github.com/flowcatalyst/go-sdk/usecase"
+	"github.com/logres-io/logres/internal/platform/process"
+	procops "github.com/logres-io/logres/internal/platform/process/operations"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
+	"github.com/logres-io/go-sdk/usecase"
 )
 
 type fakeProcStore struct{ procs []process.Process }
@@ -106,7 +106,7 @@ const procViewPerm = "platform:messaging:process:view"
 func TestProcessesList(t *testing.T) {
 	h := newProcHarness()
 	body := h.do(t, anchorAdmin(), req{target: "/ui/processes"})
-	mustContain(t, body, `<title>Processes · FlowCatalyst</title>`, "Create Process", "Ships &lt;orders&gt;", ">fulfilment<", ">billing<",
+	mustContain(t, body, `<title>Processes · Logres</title>`, "Create Process", "Ships &lt;orders&gt;", ">fulfilment<", ">billing<",
 		">ARCHIVED<", ">CURRENT<", "Showing 1 to 3 of 3 processes", `<dialog id="proc-delete"`, `<dialog id="proc-archive"`,
 		`<span class="fc-code-seg app">orders</span>`, `name="app" value="crm"`, `name="subdomain" value="accounts"`)
 	// Archived rows keep Edit, disabled with the reason.

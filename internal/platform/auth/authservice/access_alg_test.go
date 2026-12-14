@@ -13,8 +13,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth/jwtkeys"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/principal"
+	"github.com/logres-io/logres/internal/platform/auth/jwtkeys"
+	"github.com/logres-io/logres/internal/platform/principal"
 )
 
 func accessAlgSvc(t *testing.T, withMLDSA bool) *AuthService {

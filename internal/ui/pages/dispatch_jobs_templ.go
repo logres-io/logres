@@ -13,7 +13,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/ui/uiassets"
+	"github.com/logres-io/logres/internal/ui/uiassets"
 	"github.com/flowcatalyst/framework/go/ui/kit"
 )
 

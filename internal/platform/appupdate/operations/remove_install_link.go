@@ -3,10 +3,10 @@ package operations
 import (
 	"context"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/appupdate"
-	"github.com/flowcatalyst/go-sdk/usecase"
-	"github.com/flowcatalyst/go-sdk/usecaseop"
-	"github.com/flowcatalyst/go-sdk/usecasepgx"
+	"github.com/logres-io/logres/internal/platform/appupdate"
+	"github.com/logres-io/go-sdk/usecase"
+	"github.com/logres-io/go-sdk/usecaseop"
+	"github.com/logres-io/go-sdk/usecasepgx"
 )
 
 // RemoveInstallLinkCommand names the link to remove.

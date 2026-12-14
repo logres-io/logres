@@ -20,11 +20,11 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/fieldidentity"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/fieldidentity/attestation"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/fieldidentity/attestation/attestationtest"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/auth"
-	"github.com/flowcatalyst/go-sdk/usecaseop"
+	"github.com/logres-io/logres/internal/platform/fieldidentity"
+	"github.com/logres-io/logres/internal/platform/fieldidentity/attestation"
+	"github.com/logres-io/logres/internal/platform/fieldidentity/attestation/attestationtest"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
+	"github.com/logres-io/go-sdk/usecaseop"
 )
 
 // send is a request that touches no shared device state, for concurrent use.

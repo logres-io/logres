@@ -7,8 +7,8 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.mongodb.org/mongo-driver/v2/bson"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/common"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/outbox"
+	"github.com/logres-io/logres/internal/common"
+	"github.com/logres-io/logres/internal/outbox"
 )
 
 // These need no MongoDB server: they pin the BSON the repository reads and

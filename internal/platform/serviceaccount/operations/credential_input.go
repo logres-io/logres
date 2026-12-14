@@ -1,8 +1,8 @@
 package operations
 
 import (
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/serviceaccount"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/encryption"
+	"github.com/logres-io/logres/internal/platform/serviceaccount"
+	"github.com/logres-io/logres/internal/platform/shared/encryption"
 )
 
 // validWebhookCredentialInput refuses webhook credentials a caller supplies

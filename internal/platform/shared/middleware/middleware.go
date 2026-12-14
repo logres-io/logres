@@ -11,10 +11,10 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/logging"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth/provider"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth/sessiontoken"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/auth"
+	"github.com/logres-io/logres/internal/logging"
+	"github.com/logres-io/logres/internal/platform/auth/provider"
+	"github.com/logres-io/logres/internal/platform/auth/sessiontoken"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
 )
 
 // errIdentityTokenNotAPICredential rejects an interactive-login (identity)

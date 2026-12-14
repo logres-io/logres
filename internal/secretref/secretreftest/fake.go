@@ -10,7 +10,7 @@ import (
 	ssmtypes "github.com/aws/aws-sdk-go-v2/service/ssm/types"
 	"github.com/aws/smithy-go"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/secretref"
+	"github.com/logres-io/logres/internal/secretref"
 )
 
 // AWS serves Secrets Manager secrets and Parameter Store parameters, both by

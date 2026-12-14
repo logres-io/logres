@@ -16,14 +16,14 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/client"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/event"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/apicommon"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/testpg"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/tsid"
-	"github.com/flowcatalyst/go-sdk/outboxpgx"
-	"github.com/flowcatalyst/go-sdk/outboxsql"
-	"github.com/flowcatalyst/go-sdk/usecasepgx"
+	"github.com/logres-io/logres/internal/platform/client"
+	"github.com/logres-io/logres/internal/platform/event"
+	"github.com/logres-io/logres/internal/platform/shared/apicommon"
+	"github.com/logres-io/logres/internal/testpg"
+	"github.com/logres-io/logres/internal/tsid"
+	"github.com/logres-io/go-sdk/outboxpgx"
+	"github.com/logres-io/go-sdk/outboxsql"
+	"github.com/logres-io/go-sdk/usecasepgx"
 )
 
 // wireEvent is a Go SDK domain event with a fresh id per test run (the batch

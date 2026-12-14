@@ -6,7 +6,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/functions/engine"
+	"github.com/logres-io/logres/internal/functions/engine"
 )
 
 // Instance-reuse policy (plan §6.4).

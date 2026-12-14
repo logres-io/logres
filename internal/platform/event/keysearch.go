@@ -6,8 +6,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/searchkey"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/repocommon"
+	"github.com/logres-io/logres/internal/platform/searchkey"
+	"github.com/logres-io/logres/internal/platform/shared/repocommon"
 )
 
 // KeyQuery is a search of events by a declared key and value for one client

@@ -11,12 +11,12 @@ import (
 	"github.com/coreos/go-oidc/v3/oidc"
 	"golang.org/x/oauth2"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/ids"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/identityprovider"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/principal"
-	principalops "github.com/flowcatalyst/flowcatalyst-go/internal/platform/principal/operations"
-	"github.com/flowcatalyst/go-sdk/usecase"
-	"github.com/flowcatalyst/go-sdk/usecaseop"
+	"github.com/logres-io/logres/internal/ids"
+	"github.com/logres-io/logres/internal/platform/identityprovider"
+	"github.com/logres-io/logres/internal/platform/principal"
+	principalops "github.com/logres-io/logres/internal/platform/principal/operations"
+	"github.com/logres-io/go-sdk/usecase"
+	"github.com/logres-io/go-sdk/usecaseop"
 )
 
 // emitUserLoggedIn emits platform:iam:user:logged-in for a successful OIDC

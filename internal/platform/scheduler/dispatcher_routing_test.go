@@ -3,7 +3,7 @@ package scheduler
 import (
 	"testing"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/common"
+	"github.com/logres-io/logres/internal/common"
 )
 
 func routingDispatcher() *MessageGroupDispatcher {

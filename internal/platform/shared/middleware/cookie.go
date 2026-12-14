@@ -8,7 +8,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth/sessiontoken"
+	"github.com/logres-io/logres/internal/platform/auth/sessiontoken"
 )
 
 // CookieSpec describes one cookie. HttpOnly is always set: every cookie the

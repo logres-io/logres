@@ -14,7 +14,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/go-sdk/auth"
+	"github.com/logres-io/go-sdk/auth"
 )
 
 // The shared ML-DSA-65 / RS256 access-token vector (same file every SDK reads).

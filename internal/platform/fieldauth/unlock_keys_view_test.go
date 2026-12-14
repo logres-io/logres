@@ -6,7 +6,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/fieldidentity"
+	"github.com/logres-io/logres/internal/platform/fieldidentity"
 )
 
 // unlockKeysFor over every case of docs/field-unlock-keys-spec.md section 2.3.

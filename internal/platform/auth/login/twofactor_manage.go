@@ -4,8 +4,8 @@ import (
 	"context"
 	"slices"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/mfa"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/principal"
+	"github.com/logres-io/logres/internal/platform/mfa"
+	"github.com/logres-io/logres/internal/platform/principal"
 )
 
 // The signed-in user's own factors (the Profile screen's /auth/2fa/* routes and

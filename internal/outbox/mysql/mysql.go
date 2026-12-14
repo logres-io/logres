@@ -32,10 +32,10 @@ import (
 
 	gomysql "github.com/go-sql-driver/mysql"
 
-	"github.com/flowcatalyst/go-sdk/outboxsql"
+	"github.com/logres-io/go-sdk/outboxsql"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/common"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/outbox"
+	"github.com/logres-io/logres/internal/common"
+	"github.com/logres-io/logres/internal/outbox"
 )
 
 const (

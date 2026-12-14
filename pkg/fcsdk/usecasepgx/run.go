@@ -3,8 +3,8 @@ package usecasepgx
 import (
 	"context"
 
-	"github.com/flowcatalyst/go-sdk/internal/sealed"
-	"github.com/flowcatalyst/go-sdk/usecase"
+	"github.com/logres-io/go-sdk/internal/sealed"
+	"github.com/logres-io/go-sdk/usecase"
 	"github.com/jackc/pgx/v5"
 )
 

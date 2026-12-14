@@ -10,8 +10,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/secretref"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/tsid"
+	"github.com/logres-io/logres/internal/secretref"
+	"github.com/logres-io/logres/internal/tsid"
 )
 
 // NamePattern is the function name rule (plan §4, owner decision §13.1):

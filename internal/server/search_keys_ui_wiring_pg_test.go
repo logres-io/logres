@@ -11,8 +11,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/testpg"
-	"github.com/flowcatalyst/go-sdk/tsid"
+	"github.com/logres-io/logres/internal/testpg"
+	"github.com/logres-io/go-sdk/tsid"
 )
 
 // The console server wires the Find by key tabs and the Searchable keys

@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/email"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/encryption"
+	"github.com/logres-io/logres/internal/platform/shared/email"
+	"github.com/logres-io/logres/internal/platform/shared/encryption"
 )
 
 // Sentinel errors returned by the service. Handlers map these to HTTP statuses.

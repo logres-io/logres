@@ -14,16 +14,16 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/application"
-	platformauth "github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/client"
-	clientops "github.com/flowcatalyst/flowcatalyst-go/internal/platform/client/operations"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/portalidentity"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/auth"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/encryption"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/testpg"
-	"github.com/flowcatalyst/go-sdk/usecaseop"
-	"github.com/flowcatalyst/go-sdk/usecasepgx"
+	"github.com/logres-io/logres/internal/platform/application"
+	platformauth "github.com/logres-io/logres/internal/platform/auth"
+	"github.com/logres-io/logres/internal/platform/client"
+	clientops "github.com/logres-io/logres/internal/platform/client/operations"
+	"github.com/logres-io/logres/internal/platform/portalidentity"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
+	"github.com/logres-io/logres/internal/platform/shared/encryption"
+	"github.com/logres-io/logres/internal/testpg"
+	"github.com/logres-io/go-sdk/usecaseop"
+	"github.com/logres-io/go-sdk/usecasepgx"
 )
 
 // The OAuth clients page end to end against Postgres: the handlers run the

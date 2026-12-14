@@ -18,7 +18,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	outboxpg "github.com/flowcatalyst/flowcatalyst-go/internal/outbox/postgres"
+	outboxpg "github.com/logres-io/logres/internal/outbox/postgres"
 )
 
 // lockedBuf is a log sink the waiting goroutine and the test share.

@@ -8,7 +8,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	outboxmysql "github.com/flowcatalyst/flowcatalyst-go/internal/outbox/mysql"
+	outboxmysql "github.com/logres-io/logres/internal/outbox/mysql"
 )
 
 func TestBuildOutboxRepoMySQL(t *testing.T) {

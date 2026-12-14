@@ -55,9 +55,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/flowcatalyst/go-sdk/client"
-	"github.com/flowcatalyst/go-sdk/lock"
-	"github.com/flowcatalyst/go-sdk/webhook"
+	"github.com/logres-io/go-sdk/client"
+	"github.com/logres-io/go-sdk/lock"
+	"github.com/logres-io/go-sdk/webhook"
 )
 
 // DefaultLockTTL is how long a job's serialisation lock is held when

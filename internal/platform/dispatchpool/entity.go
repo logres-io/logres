@@ -5,8 +5,8 @@ package dispatchpool
 import (
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/ids"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/tsid"
+	"github.com/logres-io/logres/internal/ids"
+	"github.com/logres-io/logres/internal/tsid"
 )
 
 // Status is the lifecycle state of a pool.

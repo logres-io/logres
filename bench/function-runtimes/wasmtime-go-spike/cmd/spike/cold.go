@@ -10,10 +10,10 @@ import (
 	"os"
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/bench/function-runtimes/wasmtime-go-spike/wtengine"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/functions/budget"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/functions/engine"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/functions/jsengine"
+	"github.com/logres-io/logres/bench/function-runtimes/wasmtime-go-spike/wtengine"
+	"github.com/logres-io/logres/internal/functions/budget"
+	"github.com/logres-io/logres/internal/functions/engine"
+	"github.com/logres-io/logres/internal/functions/jsengine"
 )
 
 // cold prices what a runner pays before a call: compiling the shared JS engine

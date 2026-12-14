@@ -6,11 +6,11 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/ids"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/emaildomainmapping"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/emaildomainmapping/operations"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/httpcompat"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/jsontime"
+	"github.com/logres-io/logres/internal/ids"
+	"github.com/logres-io/logres/internal/platform/emaildomainmapping"
+	"github.com/logres-io/logres/internal/platform/emaildomainmapping/operations"
+	"github.com/logres-io/logres/internal/platform/shared/httpcompat"
+	"github.com/logres-io/logres/internal/platform/shared/jsontime"
 )
 
 // CreateMappingRequest is the wire body for POST /api/email-domain-mappings.

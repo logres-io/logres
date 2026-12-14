@@ -13,7 +13,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/portalauth"
+	"github.com/logres-io/logres/internal/platform/portalauth"
 )
 
 // SSO login CSRF (docs/platform-bug-fixes.md, F16 follow-up): the login state

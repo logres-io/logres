@@ -9,9 +9,9 @@ import (
 
 	"github.com/a-h/templ"
 
-	sjops "github.com/flowcatalyst/flowcatalyst-go/internal/platform/scheduledjob/operations"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/auth"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/ui/shell"
+	sjops "github.com/logres-io/logres/internal/platform/scheduledjob/operations"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
+	"github.com/logres-io/logres/internal/ui/shell"
 	"github.com/flowcatalyst/framework/go/ui/ds"
 	"github.com/flowcatalyst/framework/go/ui/kit"
 )

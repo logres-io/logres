@@ -265,7 +265,7 @@ impl Default for JwksCache {
 /// # Example
 ///
 /// ```ignore
-/// use flowcatalyst_sdk::auth::{TokenValidator, TokenValidatorConfig};
+/// use logres_sdk::auth::{TokenValidator, TokenValidatorConfig};
 ///
 /// let validator = TokenValidator::new(TokenValidatorConfig {
 ///     issuer_url: "https://auth.flowcatalyst.io".to_string(),
@@ -631,7 +631,7 @@ fn decode_segment(seg: &str) -> Result<Vec<u8>, AuthError> {
 /// # Example
 ///
 /// ```ignore
-/// use flowcatalyst_sdk::auth::HmacTokenValidator;
+/// use logres_sdk::auth::HmacTokenValidator;
 ///
 /// let validator = HmacTokenValidator::new(
 ///     "your-shared-secret",

@@ -9,7 +9,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	platformmw "github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/middleware"
+	platformmw "github.com/logres-io/logres/internal/platform/shared/middleware"
 )
 
 // The /ui security page changes sign-in methods too, so it asks for the same recent

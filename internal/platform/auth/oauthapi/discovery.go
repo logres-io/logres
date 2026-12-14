@@ -5,7 +5,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth/jwtkeys"
+	"github.com/logres-io/logres/internal/platform/auth/jwtkeys"
 )
 
 // RegisterDiscoveryRoutes mounts the OIDC discovery, the OAuth authorization

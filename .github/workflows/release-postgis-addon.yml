@@ -6,7 +6,7 @@ name: Release PostGIS add-on
 # repository with SHA256SUMS, a sources bundle and cosign signatures.
 # scripts/postgis-addon/README.md describes the add-on and how to build it
 # locally. fcdev trusts a release only once its tag and SHA256SUMS are copied
-# into cmd/fcdev/postgis_addon_pins.go; `fcdev install postgis` installs it.
+# into cmd/logres/postgis_addon_pins.go; `fcdev install postgis` installs it.
 #
 # Triggered by pushing a tag postgis-addon/v<postgis>-pg<major>-<build>, e.g.
 # postgis-addon/v3.6.4-pg18-1, whose PostGIS version and PostgreSQL major must
@@ -209,7 +209,7 @@ jobs:
           NOTES="PostGIS $POSTGIS (core extension only) for fcdev's embedded PostgreSQL $PG_MAJOR (zonky's binaries), add-on build $BUILD.
 
           ### Install
-          \`fcdev install postgis\`, from an fcdev that pins this release in \`cmd/fcdev/postgis_addon_pins.go\`. To pin it, copy the tag \`$TAG\` and these checksums there:
+          \`fcdev install postgis\`, from an fcdev that pins this release in \`cmd/logres/postgis_addon_pins.go\`. To pin it, copy the tag \`$TAG\` and these checksums there:
 
           $SUMS
 

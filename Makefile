@@ -11,7 +11,7 @@
 
 GO ?= go
 PNPM ?= pnpm
-BINARIES := fc-server fcdev
+BINARIES := logres-server logres
 BIN_DIR ?= bin
 
 # ── Pinned tool versions ─────────────────────────────────────────────
@@ -87,10 +87,10 @@ function-hello: function-api-install ## Build the example JVM function (ingestor
 # no compose, no separate migrate step (unlike the Rust repo's justfile).
 
 run: ## Run fcdev once against embedded Postgres (no reload)
-	$(GO) run ./cmd/fcdev start
+	$(GO) run ./cmd/logres start
 
 run-server: ## Run the unified fc-server (subsystems toggled via env)
-	$(GO) run ./cmd/fc-server
+	$(GO) run ./cmd/logres-server
 
 dev: ## Run fcdev with live reload (requires air; see install-tools)
 	@which air >/dev/null 2>&1 || { echo "air not found — run 'make install-tools'"; exit 1; }
@@ -109,13 +109,13 @@ setup: init ## First-time setup: bootstrap, then print next steps
 	@echo "  Metrics: http://localhost:9090/metrics"
 
 init: ## Bootstrap admin user + default tenant + .env
-	$(GO) run ./cmd/fcdev init
+	$(GO) run ./cmd/logres init
 
 fresh: ## Truncate every FlowCatalyst table (preserves schema)
-	$(GO) run ./cmd/fcdev fresh
+	$(GO) run ./cmd/logres fresh
 
 db-reset: ## Wipe the embedded Postgres data dir, then start fresh
-	$(GO) run ./cmd/fcdev start --embedded-db-reset
+	$(GO) run ./cmd/logres start --embedded-db-reset
 
 test: test-unit test-integration ## Run all tests
 
@@ -286,7 +286,7 @@ install-hooks: ## Point git at the committed hooks in scripts/hooks (pre-push ru
 	@echo ">> hooks installed (core.hooksPath=scripts/hooks). Bypass once: git push --no-verify  or  SKIP_PREPUSH=1 git push"
 
 # ── Release ──────────────────────────────────────────────────────────
-# Version source of truth is cmd/fcdev/VERSION (seeded from the Rust
+# Version source of truth is cmd/logres/VERSION (seeded from the Rust
 # monorepo's last fcdev release so numbering continues). The release
 # workflow (.github/workflows/release-fcdev.yml) fires on the pushed tag.
 
@@ -330,7 +330,7 @@ release-java-sdk: ## Cut a Java SDK release: BUMP=… (bumps pom.xml, tags java-
 	@scripts/release.sh java "$(BUMP)"
 
 # The Go SDK (pkg/fcsdk) is published to its own repo, one commit per release
-# (scripts/publish-go-sdk.sh): `go get github.com/flowcatalyst/go-sdk@vX.Y.Z`.
+# (scripts/publish-go-sdk.sh): `go get github.com/logres-io/go-sdk@vX.Y.Z`.
 release-go-sdk: ## Cut a Go SDK release: BUMP=… (tags go-sdk/vX.Y.Z here, publishes vX.Y.Z to flowcatalyst/go-sdk)
 	@scripts/release.sh go-sdk "$(BUMP)"
 

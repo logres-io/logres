@@ -4,11 +4,11 @@ package api
 import (
 	"encoding/json"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/ids"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/scheduledjob"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/scheduledjob/operations"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/httpcompat"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/jsontime"
+	"github.com/logres-io/logres/internal/ids"
+	"github.com/logres-io/logres/internal/platform/scheduledjob"
+	"github.com/logres-io/logres/internal/platform/scheduledjob/operations"
+	"github.com/logres-io/logres/internal/platform/shared/httpcompat"
+	"github.com/logres-io/logres/internal/platform/shared/jsontime"
 )
 
 // CreateScheduledJobRequest is the wire body for POST /api/scheduled-jobs.

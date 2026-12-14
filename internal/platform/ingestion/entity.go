@@ -7,8 +7,8 @@ import (
 	"errors"
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/ids"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/tsid"
+	"github.com/logres-io/logres/internal/ids"
+	"github.com/logres-io/logres/internal/tsid"
 )
 
 // Ingestion is the aggregate root: (application, client, code) plus the live

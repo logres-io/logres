@@ -12,10 +12,10 @@ import (
 
 	"github.com/a-h/templ"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/auth"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
 	"github.com/flowcatalyst/framework/go/ui/ds"
 	"github.com/flowcatalyst/framework/go/ui/kit"
-	"github.com/flowcatalyst/go-sdk/usecase"
+	"github.com/logres-io/go-sdk/usecase"
 )
 
 // Shell renders pages. The zero value works (no display names, version "dev").
@@ -50,7 +50,7 @@ type Branding struct {
 }
 
 // DefaultPlatformName is the title suffix without a configured platform name.
-const DefaultPlatformName = "FlowCatalyst"
+const DefaultPlatformName = "Logres"
 
 // branding is the page's branding, the default without a resolver.
 func (s *Shell) branding(r *http.Request) Branding {

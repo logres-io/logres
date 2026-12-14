@@ -8,7 +8,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/repocommon"
+	"github.com/logres-io/logres/internal/platform/shared/repocommon"
 )
 
 // This file is the fng_trace_contexts / fng_trace_log sibling of

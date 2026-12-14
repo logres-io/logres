@@ -9,7 +9,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/netguard"
+	"github.com/logres-io/logres/internal/netguard"
 )
 
 // The outbound guard for source addresses (owner ruling R4b): the hosts a

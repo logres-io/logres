@@ -11,14 +11,14 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/emaildomainmapping"
-	edmops "github.com/flowcatalyst/flowcatalyst-go/internal/platform/emaildomainmapping/operations"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/identityprovider"
-	idpops "github.com/flowcatalyst/flowcatalyst-go/internal/platform/identityprovider/operations"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/principal"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/testpg"
-	"github.com/flowcatalyst/go-sdk/usecase"
-	"github.com/flowcatalyst/go-sdk/usecaseop"
+	"github.com/logres-io/logres/internal/platform/emaildomainmapping"
+	edmops "github.com/logres-io/logres/internal/platform/emaildomainmapping/operations"
+	"github.com/logres-io/logres/internal/platform/identityprovider"
+	idpops "github.com/logres-io/logres/internal/platform/identityprovider/operations"
+	"github.com/logres-io/logres/internal/platform/principal"
+	"github.com/logres-io/logres/internal/testpg"
+	"github.com/logres-io/go-sdk/usecase"
+	"github.com/logres-io/go-sdk/usecaseop"
 )
 
 // The issuer pin end to end (docs/oidc-security-audit.md §1): a multi-tenant

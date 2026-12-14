@@ -11,7 +11,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/sqlc/dbq"
+	"github.com/logres-io/logres/internal/sqlc/dbq"
 )
 
 // PartitionManager maintains the monthly RANGE partitions on the partitioned

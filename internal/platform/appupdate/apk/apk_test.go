@@ -10,8 +10,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/appupdate/apk"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/appupdate/apk/apktest"
+	"github.com/logres-io/logres/internal/platform/appupdate/apk"
+	"github.com/logres-io/logres/internal/platform/appupdate/apk/apktest"
 )
 
 var signers = sync.OnceValues(func() (map[string]*apktest.Signer, error) {

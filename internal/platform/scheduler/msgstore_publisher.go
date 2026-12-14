@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"log/slog"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/common"
-	queuemsgstore "github.com/flowcatalyst/flowcatalyst-go/internal/queue/msgstore"
+	"github.com/logres-io/logres/internal/common"
+	queuemsgstore "github.com/logres-io/logres/internal/queue/msgstore"
 )
 
 // MsgStoreDispatchPublisher publishes claimed dispatch jobs straight into the

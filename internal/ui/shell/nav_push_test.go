@@ -4,7 +4,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/auth"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
 )
 
 // The Push pages are anchor-only and need the view permission (the manage permission implies it);

@@ -9,13 +9,13 @@ import (
 	"context"
 	"strings"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/platformconfig"
+	"github.com/logres-io/logres/internal/platform/platformconfig"
 )
 
 // The config coordinate the platform name lives at:
 // (app_code="platform", section="branding", property="platform-name", scope=GLOBAL).
 const (
-	DefaultPlatformName = "FlowCatalyst"
+	DefaultPlatformName = "Logres"
 	App                 = "platform"
 	Section             = "branding"
 	Property            = "platform-name"

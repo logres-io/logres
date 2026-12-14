@@ -15,10 +15,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/common"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/scheduledjob"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/serviceaccount"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/tsid"
+	"github.com/logres-io/logres/internal/common"
+	"github.com/logres-io/logres/internal/platform/scheduledjob"
+	"github.com/logres-io/logres/internal/platform/serviceaccount"
+	"github.com/logres-io/logres/internal/tsid"
 )
 
 // Signature headers on delivered firings. Byte-format matches the router's
@@ -26,8 +26,10 @@ import (
 // WebhookValidator: HMAC-SHA256 over `timestamp + body`, millisecond-precision
 // ISO8601 UTC timestamp.
 const (
-	signatureHeader = "X-FlowCatalyst-Signature"
-	timestampHeader = "X-FlowCatalyst-Timestamp"
+	logresSignatureHeader = "X-Logres-Signature"
+	logresTimestampHeader = "X-Logres-Timestamp"
+	signatureHeader       = "X-FlowCatalyst-Signature"
+	timestampHeader       = "X-FlowCatalyst-Timestamp"
 )
 
 // DeliveryCredsResolver returns the delivery credentials (bearer token +
@@ -292,6 +294,8 @@ func (d *dispatcher) dispatchOne(ctx context.Context, job *scheduledjob.Schedule
 			}
 			if creds.SigningSecret != "" {
 				sig, ts := signFiring(body, creds.SigningSecret)
+				req.Header.Set(logresSignatureHeader, sig)
+				req.Header.Set(logresTimestampHeader, ts)
 				req.Header.Set(signatureHeader, sig)
 				req.Header.Set(timestampHeader, ts)
 			} else {

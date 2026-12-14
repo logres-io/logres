@@ -9,7 +9,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/go-sdk/webhook"
+	"github.com/logres-io/go-sdk/webhook"
 )
 
 type orderPlaced struct {

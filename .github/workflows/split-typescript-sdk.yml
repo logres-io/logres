@@ -3,7 +3,7 @@ name: Split TypeScript SDK
 # Migrated from the Rust monorepo. Fires on `typescript-sdk/v*` (cut via
 # `make release-ts-sdk BUMP=patch`), splits clients/typescript-sdk/ out of
 # this repo with splitsh-lite, force-pushes it to the standalone
-# flowcatalyst/typescript-sdk repo, builds dist/ there, and re-tags as plain
+# logres-io/typescript-sdk repo, builds dist/ there, and re-tags as plain
 # vX.Y.Z (what npm/consumers pin).
 #
 # NOTE: the Rust monorepo's split-typescript-sdk.yml must be retired — two
@@ -52,7 +52,7 @@ jobs:
 
       - name: Split, build, and push
         env:
-          TARGET_REPO: https://x-access-token:${{ secrets.TYPESCRIPT_SDK_TOKEN }}@github.com/flowcatalyst/typescript-sdk.git
+          TARGET_REPO: https://x-access-token:${{ secrets.TYPESCRIPT_SDK_TOKEN }}@github.com/logres-io/typescript-sdk.git
         run: |
           # Extract version from tag (typescript-sdk/v1.0.0 -> v1.0.0)
           if [[ "${{ github.ref }}" == refs/tags/* ]]; then
@@ -96,4 +96,4 @@ jobs:
             echo "Tagged and pushed: $VERSION"
           fi
 
-          echo "Successfully pushed to flowcatalyst/typescript-sdk"
+          echo "Successfully pushed to logres-io/typescript-sdk"

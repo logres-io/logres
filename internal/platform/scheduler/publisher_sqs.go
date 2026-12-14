@@ -17,8 +17,8 @@ import (
 	sqstypes "github.com/aws/aws-sdk-go-v2/service/sqs/types"
 	"github.com/google/uuid"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/dispatch"
-	fcsqs "github.com/flowcatalyst/flowcatalyst-go/internal/queue/sqs"
+	"github.com/logres-io/logres/internal/platform/dispatch"
+	fcsqs "github.com/logres-io/logres/internal/queue/sqs"
 )
 
 // sqsCallTimeout bounds each SQS API call the publisher makes (every

@@ -6,8 +6,8 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/msgstore"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/dispatchjob"
+	"github.com/logres-io/logres/internal/msgstore"
+	"github.com/logres-io/logres/internal/platform/dispatchjob"
 )
 
 // DispatchStore implements msgstore.DispatchStore over PostgreSQL

@@ -3,17 +3,17 @@ package server
 import (
 	"errors"
 	"fmt"
+	"github.com/logres-io/logres/internal/envutil"
 	"log/slog"
 	"net"
 	"net/http"
-	"os"
 	"strconv"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/clientaddr"
-	platformmw "github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/middleware"
+	"github.com/logres-io/logres/internal/platform/shared/clientaddr"
+	platformmw "github.com/logres-io/logres/internal/platform/shared/middleware"
 )
 
 // BindLoopback is the FC_API_BIND value that listens on the local machine only.
@@ -97,7 +97,7 @@ func logClientAddrRule(hops int) {
 	} else {
 		slog.Info(fmt.Sprintf("client address: X-Forwarded-For, %d trusted proxy hop(s) (FC_HTTP_TRUSTED_PROXY_HOPS)", hops))
 	}
-	if _, set := os.LookupEnv("FC_HTTP_REAL_IP_MIDDLEWARE"); set {
+	if _, set := envutil.Lookup("FC_HTTP_REAL_IP_MIDDLEWARE"); set {
 		slog.Warn("FC_HTTP_REAL_IP_MIDDLEWARE is no longer read; FC_HTTP_TRUSTED_PROXY_HOPS replaced it")
 	}
 }

@@ -16,10 +16,10 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/go-sdk/client"
-	"github.com/flowcatalyst/go-sdk/lock"
-	"github.com/flowcatalyst/go-sdk/scheduledjobs"
-	"github.com/flowcatalyst/go-sdk/webhook"
+	"github.com/logres-io/go-sdk/client"
+	"github.com/logres-io/go-sdk/lock"
+	"github.com/logres-io/go-sdk/scheduledjobs"
+	"github.com/logres-io/go-sdk/webhook"
 )
 
 // countingLock counts Acquire calls so a test can prove a refused firing

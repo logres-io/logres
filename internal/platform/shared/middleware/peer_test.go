@@ -12,8 +12,8 @@ import (
 	"github.com/go-chi/chi/v5"
 	chimw "github.com/go-chi/chi/v5/middleware"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth/provider"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/auth"
+	"github.com/logres-io/logres/internal/platform/auth/provider"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
 )
 
 func testHeaderProvider(t *testing.T) *provider.Provider {

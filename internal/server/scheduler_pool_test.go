@@ -8,7 +8,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/scheduler"
+	"github.com/logres-io/logres/internal/platform/scheduler"
 )
 
 // The scheduler's planner settings go on the scheduler's own pool and on no other:

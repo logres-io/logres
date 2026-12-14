@@ -17,7 +17,7 @@
 //! If your app receives tokens and needs to validate them:
 //!
 //! ```ignore
-//! use flowcatalyst_sdk::auth::{TokenValidator, TokenValidatorConfig};
+//! use logres_sdk::auth::{TokenValidator, TokenValidatorConfig};
 //!
 //! let validator = TokenValidator::new(TokenValidatorConfig {
 //!     issuer_url: "https://auth.flowcatalyst.io".to_string(),
@@ -37,7 +37,7 @@
 //! If your app needs to log users in via FlowCatalyst:
 //!
 //! ```ignore
-//! use flowcatalyst_sdk::auth::{OAuthClient, OAuthConfig};
+//! use logres_sdk::auth::{OAuthClient, OAuthConfig};
 //!
 //! let oauth = OAuthClient::new(OAuthConfig {
 //!     issuer_url: "https://auth.flowcatalyst.io".to_string(),

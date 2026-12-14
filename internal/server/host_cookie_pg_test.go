@@ -14,11 +14,11 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	platformauth "github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/pushgw"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/seed"
-	platformmw "github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/middleware"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/testpg"
+	platformauth "github.com/logres-io/logres/internal/platform/auth"
+	"github.com/logres-io/logres/internal/platform/pushgw"
+	"github.com/logres-io/logres/internal/platform/seed"
+	platformmw "github.com/logres-io/logres/internal/platform/shared/middleware"
+	"github.com/logres-io/logres/internal/testpg"
 )
 
 // The session cookie has two names: __Host-fc_session (HTTPS) and the old

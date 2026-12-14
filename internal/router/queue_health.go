@@ -6,7 +6,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/queue"
+	"github.com/logres-io/logres/internal/queue"
 )
 
 // QueueHealthConfig configures the backlog + growth detector.

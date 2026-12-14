@@ -5,7 +5,7 @@ import (
 	"net/http"
 	"strconv"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/imageproc"
+	"github.com/logres-io/logres/internal/platform/imageproc"
 )
 
 // The error codes of a photo upload, one per [imageproc] refusal, and the two

@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth/compactjws"
+	"github.com/logres-io/logres/internal/platform/auth/compactjws"
 )
 
 // Proof is a verified DPoP-style proof of possession: a JWS signed by the

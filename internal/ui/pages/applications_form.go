@@ -10,12 +10,12 @@ import (
 
 	"github.com/a-h/templ"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/application"
-	appops "github.com/flowcatalyst/flowcatalyst-go/internal/platform/application/operations"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/auth"
+	"github.com/logres-io/logres/internal/platform/application"
+	appops "github.com/logres-io/logres/internal/platform/application/operations"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
 	"github.com/flowcatalyst/framework/go/ui/ds"
 	"github.com/flowcatalyst/framework/go/ui/kit"
-	"github.com/flowcatalyst/go-sdk/usecase"
+	"github.com/logres-io/go-sdk/usecase"
 )
 
 // The create and edit dialogs (the SPA's ApplicationCreateDrawer and the

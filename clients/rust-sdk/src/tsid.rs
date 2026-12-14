@@ -16,7 +16,7 @@
 //! A typed id is `{prefix}_{tsid}`, e.g. `clt_0HZXEQ5Y8JY5Z`.
 //!
 //! ```
-//! use flowcatalyst_sdk::tsid::{self, EntityType, Tsid};
+//! use logres_sdk::tsid::{self, EntityType, Tsid};
 //!
 //! let id = Tsid::generate();
 //! assert_eq!(id.to_string().len(), 13);

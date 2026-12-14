@@ -24,7 +24,7 @@ import (
 	"strings"
 	"time"
 
-	fn "github.com/flowcatalyst/flowcatalyst/clients/fn-go"
+	fn "github.com/logres-io/logres/clients/fn-go"
 )
 
 var signingSecret = fn.Secret(signingSecretKey)

@@ -14,7 +14,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/identityprovider"
+	"github.com/logres-io/logres/internal/platform/identityprovider"
 )
 
 // OIDC discovery must not run under the bridge's lock, must be shared between

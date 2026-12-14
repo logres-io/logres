@@ -8,9 +8,9 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	pm "github.com/flowcatalyst/flowcatalyst-go/internal/platform/processmanager"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/auth"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/ui/shell"
+	pm "github.com/logres-io/logres/internal/platform/processmanager"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
+	"github.com/logres-io/logres/internal/ui/shell"
 )
 
 // ProcessRuns mounts the Platform Console Process Manager Runs and Scenarios UI

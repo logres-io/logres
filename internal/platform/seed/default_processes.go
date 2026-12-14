@@ -6,7 +6,7 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/process"
+	"github.com/logres-io/logres/internal/platform/process"
 )
 
 // Seeds the

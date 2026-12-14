@@ -30,9 +30,9 @@
 
 set -eu
 
-REPO="flowcatalyst/flowcatalyst"
-TAG_PREFIX="fcdev/v"
-BIN="fcdev"
+REPO="logres-io/logres"
+TAG_PREFIX="logres/v"
+BIN="logres"
 
 # ─── output helpers ────────────────────────────────────────────────────────
 

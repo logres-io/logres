@@ -12,8 +12,8 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/partitioninfo"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/testpg"
+	"github.com/logres-io/logres/internal/platform/partitioninfo"
+	"github.com/logres-io/logres/internal/testpg"
 )
 
 // The page renders from the real catalog reader on a migrated database: the shipped tables are

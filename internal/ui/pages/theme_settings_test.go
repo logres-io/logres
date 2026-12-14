@@ -7,15 +7,15 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/ids"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/client"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/platformconfig"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/auth"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/httperror"
+	"github.com/logres-io/logres/internal/ids"
+	"github.com/logres-io/logres/internal/platform/client"
+	"github.com/logres-io/logres/internal/platform/platformconfig"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
+	"github.com/logres-io/logres/internal/platform/shared/httperror"
 )
 
 const (
-	themeGlobalJSON   = `{"brandName":"Acme <Portal>","brandSubtitle":"Ops","primaryColor":"#112233","accentColor":"#0967d2","backgroundColor":"#0a1929","backgroundGradient":"linear-gradient(135deg, #112233 0%, #0a1929 100%)","footerText":"Acme footer","logoHeight":48,"customCss":".login-card{display:none}"}`
+	themeGlobalJSON   = `{"brandName":"Acme <Portal>","brandSubtitle":"Ops","primaryColor":"#112233","accentColor":"#10B981","backgroundColor":"#0B291C","backgroundGradient":"linear-gradient(135deg, #112233 0%, #0a1929 100%)","footerText":"Acme footer","logoHeight":48,"customCss":".login-card{display:none}"}`
 	themeOverrideJSON = `{"brandName":"Acme Client","accentColor":"#ff0000","logoUrl":null}`
 )
 
@@ -55,8 +55,8 @@ func (h *themeHarness) rec(t *testing.T, ac *auth.AuthContext, q req) *httptest.
 func themeForm(kv ...string) url.Values {
 	v := url.Values{
 		"brandName": {"Acme"}, "brandSubtitle": {"Sub"}, "footerText": {"Foot"}, "logoHeight": {"40"},
-		"primaryColor": {"#102a43"}, "accentColor": {"#0967d2"}, "backgroundColor": {"#0a1929"},
-		"backgroundGradient": {"linear-gradient(135deg, #102a43 0%, #0a1929 100%)"},
+		"primaryColor": {"#0F5132"}, "accentColor": {"#10B981"}, "backgroundColor": {"#0B291C"},
+		"backgroundGradient": {"linear-gradient(135deg, #0F5132 0%, #0B291C 100%)"},
 	}
 	for i := 0; i+1 < len(kv); i += 2 {
 		v.Set(kv[i], kv[i+1])
@@ -74,7 +74,7 @@ func TestThemeSettingsPage(t *testing.T) {
 	})
 	t.Run("reset to defaults shows the built-in look, unsaved", func(t *testing.T) {
 		body := h.serve(t, cfgAdmin(), req{target: "/ui/platform/settings/theme?defaults=1"})
-		mustContain(t, body, `name="brandName" value="FlowCatalyst"`, `name="accentColor" value="#0967d2"`)
+		mustContain(t, body, `name="brandName" value="Logres"`, `name="accentColor" value="#10B981"`)
 		if len(h.ops.sets) != 0 {
 			t.Fatal("a GET saved the defaults")
 		}
@@ -142,7 +142,7 @@ func TestThemeSettingsSave(t *testing.T) {
 			deref(cmd.ValueType) != "PLAIN" || deref(cmd.Description) != "Login page theme configuration" {
 			t.Errorf("command = %+v", cmd)
 		}
-		for _, want := range []string{`"brandName":"Acme"`, `"logoUrl":"https://example.com/logo.png"`, `"logoSvg":null`, `"logoHeight":40`, `"customCss":".a{b:c}"`, `"backgroundGradient":"linear-gradient(135deg, #102a43 0%, #0a1929 100%)"`} {
+		for _, want := range []string{`"brandName":"Acme"`, `"logoUrl":"https://example.com/logo.png"`, `"logoSvg":null`, `"logoHeight":40`, `"customCss":".a{b:c}"`, `"backgroundGradient":"linear-gradient(135deg, #0F5132 0%, #0B291C 100%)"`} {
 			if !strings.Contains(cmd.Value, want) {
 				t.Errorf("value lacks %s: %s", want, cmd.Value)
 			}
@@ -230,11 +230,11 @@ func TestThemePreview(t *testing.T) {
 	})
 	t.Run("an invalid colour or gradient falls back and cannot break out of the style", func(t *testing.T) {
 		body := post("backgroundColor", `red;"onclick="x`, "backgroundGradient", `url(javascript:alert(1))`, "accentColor", `"><script>`)
-		mustContain(t, body, "background:#0a1929", "background-color:#0967d2")
+		mustContain(t, body, "background:#0B291C", "background-color:#10B981")
 		mustNotContain(t, body, "javascript", "<script", "onclick")
 	})
 	t.Run("a gradient wins over the colour", func(t *testing.T) {
-		mustContain(t, post(), "background:linear-gradient(135deg, #102a43 0%, #0a1929 100%)")
+		mustContain(t, post(), "background:linear-gradient(135deg, #0F5132 0%, #0B291C 100%)")
 	})
 	t.Run("it is the page's own request: a plain post is refused", func(t *testing.T) {
 		rec := h.rec(t, cfgAdmin(), req{method: http.MethodPost, target: "/ui/platform/settings/theme/preview", form: themeForm()})

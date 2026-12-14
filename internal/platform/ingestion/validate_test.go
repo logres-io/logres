@@ -7,7 +7,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/ingestion"
+	"github.com/logres-io/logres/internal/platform/ingestion"
 )
 
 const goodTarget = `{"code":"acme:orders:order:received","targetUrl":"https://hooks.example.com/orders","pool":"orders","mode":"IMMEDIATE","batchSize":100}`

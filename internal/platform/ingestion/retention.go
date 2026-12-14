@@ -6,7 +6,7 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/envutil"
+	"github.com/logres-io/logres/internal/envutil"
 )
 
 // How long the runtime API's records are kept (docs/ingestion-design.md

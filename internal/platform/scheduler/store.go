@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/dispatchjob"
+	"github.com/logres-io/logres/internal/platform/dispatchjob"
 )
 
 // JobPosition identifies a job's total order within its message group:

@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth/compactjws/compactjwstest"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth/sessiontoken"
+	"github.com/logres-io/logres/internal/platform/auth/compactjws/compactjwstest"
+	"github.com/logres-io/logres/internal/platform/auth/sessiontoken"
 )
 
 // fuzzKeyPEM is a key for this fuzz target only, fixed so that every fuzzing

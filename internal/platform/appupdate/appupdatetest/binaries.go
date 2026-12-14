@@ -14,7 +14,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/appupdate/apk/apktest"
+	"github.com/logres-io/logres/internal/platform/appupdate/apk/apktest"
 )
 
 var (

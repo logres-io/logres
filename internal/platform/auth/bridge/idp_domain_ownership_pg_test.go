@@ -13,16 +13,16 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/emaildomainmapping"
-	edmops "github.com/flowcatalyst/flowcatalyst-go/internal/platform/emaildomainmapping/operations"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/identityprovider"
-	idpops "github.com/flowcatalyst/flowcatalyst-go/internal/platform/identityprovider/operations"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/portalauth"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/principal"
-	principalops "github.com/flowcatalyst/flowcatalyst-go/internal/platform/principal/operations"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/role"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/testpg"
-	"github.com/flowcatalyst/go-sdk/usecaseop"
+	"github.com/logres-io/logres/internal/platform/emaildomainmapping"
+	edmops "github.com/logres-io/logres/internal/platform/emaildomainmapping/operations"
+	"github.com/logres-io/logres/internal/platform/identityprovider"
+	idpops "github.com/logres-io/logres/internal/platform/identityprovider/operations"
+	"github.com/logres-io/logres/internal/platform/portalauth"
+	"github.com/logres-io/logres/internal/platform/principal"
+	principalops "github.com/logres-io/logres/internal/platform/principal/operations"
+	"github.com/logres-io/logres/internal/platform/role"
+	"github.com/logres-io/logres/internal/testpg"
+	"github.com/logres-io/go-sdk/usecaseop"
 )
 
 // An IdP authenticates the email domains it owns, nothing else. Provider-direct

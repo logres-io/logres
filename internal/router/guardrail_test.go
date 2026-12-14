@@ -18,8 +18,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/common"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/queue"
+	"github.com/logres-io/logres/internal/common"
+	"github.com/logres-io/logres/internal/queue"
 )
 
 // grConsumer is a thread-safe fake queue.Consumer that records terminal actions.

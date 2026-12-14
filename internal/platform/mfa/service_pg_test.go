@@ -14,9 +14,9 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/pquerna/otp/totp"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/migrate"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/email"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/encryption"
+	"github.com/logres-io/logres/internal/migrate"
+	"github.com/logres-io/logres/internal/platform/shared/email"
+	"github.com/logres-io/logres/internal/platform/shared/encryption"
 )
 
 // captureMailer records the last email so the test can read the PIN out of the

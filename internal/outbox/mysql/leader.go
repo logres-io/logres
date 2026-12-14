@@ -25,7 +25,7 @@ import (
 
 	gomysql "github.com/go-sql-driver/mysql"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/outbox/leader"
+	"github.com/logres-io/logres/internal/outbox/leader"
 )
 
 // OutboxLock names one outbox and its named lock.

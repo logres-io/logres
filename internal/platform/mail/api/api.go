@@ -12,14 +12,14 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"golang.org/x/time/rate"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/application"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/client"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/mail"
-	mailops "github.com/flowcatalyst/flowcatalyst-go/internal/platform/mail/operations"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/mail/provider"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/mailtype"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/apiroute"
-	"github.com/flowcatalyst/go-sdk/usecasepgx"
+	"github.com/logres-io/logres/internal/platform/application"
+	"github.com/logres-io/logres/internal/platform/client"
+	"github.com/logres-io/logres/internal/platform/mail"
+	mailops "github.com/logres-io/logres/internal/platform/mail/operations"
+	"github.com/logres-io/logres/internal/platform/mail/provider"
+	"github.com/logres-io/logres/internal/platform/mailtype"
+	"github.com/logres-io/logres/internal/platform/shared/apiroute"
+	"github.com/logres-io/go-sdk/usecasepgx"
 )
 
 const tag = "mail"

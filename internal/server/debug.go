@@ -5,9 +5,9 @@ import (
 	"encoding/json"
 	"net/http"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/auth"
-	platformmw "github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/middleware"
-	routerapi "github.com/flowcatalyst/flowcatalyst-go/internal/router/api"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
+	platformmw "github.com/logres-io/logres/internal/platform/shared/middleware"
+	routerapi "github.com/logres-io/logres/internal/router/api"
 )
 
 // newDebugGate builds the middleware that guards the debug surface

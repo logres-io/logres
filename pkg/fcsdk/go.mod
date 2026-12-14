@@ -1,4 +1,4 @@
-module github.com/flowcatalyst/go-sdk
+module github.com/logres-io/go-sdk
 
 go 1.27
 

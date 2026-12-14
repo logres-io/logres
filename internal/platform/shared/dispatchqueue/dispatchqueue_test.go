@@ -4,7 +4,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/dispatchqueue"
+	"github.com/logres-io/logres/internal/platform/shared/dispatchqueue"
 )
 
 func TestParse(t *testing.T) {

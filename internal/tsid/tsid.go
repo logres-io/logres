@@ -16,7 +16,7 @@
 package tsid
 
 import (
-	"github.com/flowcatalyst/go-sdk/tsid"
+	"github.com/logres-io/go-sdk/tsid"
 )
 
 // EntityType is a strongly-typed enum of platform-known entity prefixes.

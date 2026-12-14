@@ -8,8 +8,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/mail/provider"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/sqlc/dbq"
+	"github.com/logres-io/logres/internal/platform/mail/provider"
+	"github.com/logres-io/logres/internal/sqlc/dbq"
 )
 
 // DefaultSender is the sender code of an item that names none.

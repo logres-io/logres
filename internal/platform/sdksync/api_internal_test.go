@@ -3,8 +3,8 @@ package sdksync
 import (
 	"testing"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/application"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/auth"
+	"github.com/logres-io/logres/internal/platform/application"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
 )
 
 // TestRequireAppAccess pins the per-app sync confinement: authority is the

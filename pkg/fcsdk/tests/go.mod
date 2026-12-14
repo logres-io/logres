@@ -1,10 +1,10 @@
-module github.com/flowcatalyst/go-sdk/tests
+module github.com/logres-io/go-sdk/tests
 
 go 1.27
 
 require (
 	github.com/fergusstrange/embedded-postgres v1.34.0
-	github.com/flowcatalyst/go-sdk v0.0.0-00010101000000-000000000000
+	github.com/logres-io/go-sdk v0.0.0-00010101000000-000000000000
 	github.com/jackc/pgx/v5 v5.13.0
 	github.com/stretchr/testify v1.12.1
 )
@@ -21,4 +21,4 @@ require (
 	golang.org/x/text v0.44.0 // indirect
 )
 
-replace github.com/flowcatalyst/go-sdk => ../
+replace github.com/logres-io/go-sdk => ../

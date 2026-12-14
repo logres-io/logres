@@ -4,16 +4,16 @@ import (
 	"context"
 	"errors"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/emaildomainmapping"
-	edmops "github.com/flowcatalyst/flowcatalyst-go/internal/platform/emaildomainmapping/operations"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/identityprovider"
-	idpops "github.com/flowcatalyst/flowcatalyst-go/internal/platform/identityprovider/operations"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/principal"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/auth"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/encryption"
-	"github.com/flowcatalyst/go-sdk/usecase"
-	"github.com/flowcatalyst/go-sdk/usecaseop"
-	"github.com/flowcatalyst/go-sdk/usecasepgx"
+	"github.com/logres-io/logres/internal/platform/emaildomainmapping"
+	edmops "github.com/logres-io/logres/internal/platform/emaildomainmapping/operations"
+	"github.com/logres-io/logres/internal/platform/identityprovider"
+	idpops "github.com/logres-io/logres/internal/platform/identityprovider/operations"
+	"github.com/logres-io/logres/internal/platform/principal"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
+	"github.com/logres-io/logres/internal/platform/shared/encryption"
+	"github.com/logres-io/go-sdk/usecase"
+	"github.com/logres-io/go-sdk/usecaseop"
+	"github.com/logres-io/go-sdk/usecasepgx"
 )
 
 // IdpStore is the slice of the identity provider repository the pages read

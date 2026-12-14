@@ -8,8 +8,8 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/common"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/dispatchjob"
+	"github.com/logres-io/logres/internal/common"
+	"github.com/logres-io/logres/internal/platform/dispatchjob"
 )
 
 // CutoverStats reports how many live and group-holding jobs were transferred

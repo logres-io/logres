@@ -3,8 +3,8 @@ package subscription
 import (
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/ids"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/sqlc/dbq"
+	"github.com/logres-io/logres/internal/ids"
+	"github.com/logres-io/logres/internal/sqlc/dbq"
 )
 
 // ReplayStatus is the lifecycle state of a subscription replay.

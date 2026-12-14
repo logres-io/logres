@@ -10,12 +10,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/application"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/role"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/role/operations"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/auth"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/bff"
-	"github.com/flowcatalyst/go-sdk/usecase"
+	"github.com/logres-io/logres/internal/platform/application"
+	"github.com/logres-io/logres/internal/platform/role"
+	"github.com/logres-io/logres/internal/platform/role/operations"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
+	"github.com/logres-io/logres/internal/platform/shared/bff"
+	"github.com/logres-io/go-sdk/usecase"
 )
 
 const (
@@ -172,7 +172,7 @@ func TestRolesList(t *testing.T) {
 	h := newRolesHarness()
 	body := h.do(t, anchorAdmin(), req{target: "/ui/roles"})
 	mustContain(t, body,
-		`<title>Roles · FlowCatalyst</title>`, `<h1 class="sr-only">Roles</h1>`,
+		`<title>Roles · Logres</title>`, `<h1 class="sr-only">Roles</h1>`,
 		"Create Role", "Sync Platform Roles",
 		`href="/ui/roles/orders:admin"`, "Orders admin", `orders:viewer`, "Runs &lt;b&gt;orders&lt;/b&gt;",
 		// An empty display name falls back to the short name, as the SPA.

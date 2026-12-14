@@ -11,7 +11,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/common"
+	"github.com/logres-io/logres/internal/common"
 )
 
 // Endpoint auth modes. Every endpoint names one; there is no default.

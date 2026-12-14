@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/identityprovider"
+	"github.com/logres-io/logres/internal/platform/identityprovider"
 )
 
 // EntraProvider integrates with Microsoft Entra ID (formerly Azure AD)

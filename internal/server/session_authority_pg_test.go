@@ -19,16 +19,16 @@ import (
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/ids"
-	platformauth "github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth/passwordhash"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/dispatch"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/passwordreset"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/seed"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/auth"
-	platformmw "github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/middleware"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/testpg"
-	"github.com/flowcatalyst/go-sdk/tsid"
+	"github.com/logres-io/logres/internal/ids"
+	platformauth "github.com/logres-io/logres/internal/platform/auth"
+	"github.com/logres-io/logres/internal/platform/auth/passwordhash"
+	"github.com/logres-io/logres/internal/platform/dispatch"
+	"github.com/logres-io/logres/internal/platform/passwordreset"
+	"github.com/logres-io/logres/internal/platform/seed"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
+	platformmw "github.com/logres-io/logres/internal/platform/shared/middleware"
+	"github.com/logres-io/logres/internal/testpg"
+	"github.com/logres-io/go-sdk/tsid"
 )
 
 // Browser sessions and the sign-in methods. These tests drive the whole router

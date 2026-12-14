@@ -11,10 +11,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/functions/abi"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/functions/control"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/functions/engine"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/tsid"
+	"github.com/logres-io/logres/internal/functions/abi"
+	"github.com/logres-io/logres/internal/functions/control"
+	"github.com/logres-io/logres/internal/functions/engine"
+	"github.com/logres-io/logres/internal/tsid"
 )
 
 var (
@@ -434,6 +434,7 @@ func writeGuestResponse(w http.ResponseWriter, resp abi.Response, body []byte, r
 		h.Del(name)
 	}
 	h.Del("Content-Length")
+	h.Set("X-Logres-Invocation", invID)
 	h.Set("X-FlowCatalyst-Invocation", invID)
 	w.WriteHeader(resp.Status)
 	_, _ = w.Write(body)

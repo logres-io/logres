@@ -10,11 +10,11 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/mail/provider"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/mailtype"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/usage"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/sqlc/dbq"
-	"github.com/flowcatalyst/go-sdk/usecase"
+	"github.com/logres-io/logres/internal/platform/mail/provider"
+	"github.com/logres-io/logres/internal/platform/mailtype"
+	"github.com/logres-io/logres/internal/platform/usage"
+	"github.com/logres-io/logres/internal/sqlc/dbq"
+	"github.com/logres-io/go-sdk/usecase"
 )
 
 // EventWriter writes an event that is not a use case's in the caller's transaction

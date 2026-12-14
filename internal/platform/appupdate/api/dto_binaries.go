@@ -1,8 +1,8 @@
 package api
 
 import (
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/appupdate"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/jsontime"
+	"github.com/logres-io/logres/internal/platform/appupdate"
+	"github.com/logres-io/logres/internal/platform/shared/jsontime"
 )
 
 // AppBinaryFactsResponse is what the platform read from a binary's file.

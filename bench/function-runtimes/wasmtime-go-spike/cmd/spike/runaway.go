@@ -11,7 +11,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/functions/engine"
+	"github.com/logres-io/logres/internal/functions/engine"
 )
 
 // A runaway shape: a guest, and the request that makes it run away.

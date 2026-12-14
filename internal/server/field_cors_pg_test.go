@@ -26,14 +26,14 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	clientops "github.com/flowcatalyst/flowcatalyst-go/internal/platform/client/operations"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/cors"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/dispatch"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/fieldidentity"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/auth"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/testpg"
-	"github.com/flowcatalyst/go-sdk/tsid"
-	"github.com/flowcatalyst/go-sdk/usecaseop"
+	clientops "github.com/logres-io/logres/internal/platform/client/operations"
+	"github.com/logres-io/logres/internal/platform/cors"
+	"github.com/logres-io/logres/internal/platform/dispatch"
+	"github.com/logres-io/logres/internal/platform/fieldidentity"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
+	"github.com/logres-io/logres/internal/testpg"
+	"github.com/logres-io/go-sdk/tsid"
+	"github.com/logres-io/go-sdk/usecaseop"
 )
 
 // These tests drive the field-worker protocol (/field/*) through the whole platform router

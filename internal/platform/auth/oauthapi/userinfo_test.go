@@ -7,7 +7,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/principal"
+	"github.com/logres-io/logres/internal/platform/principal"
 )
 
 // TestUserinfoAcceptsIdentityToken pins the contract that /oauth/userinfo's

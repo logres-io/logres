@@ -10,11 +10,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/ids"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth/clientmetadata"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth/grantstore"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/oauthresource"
+	"github.com/logres-io/logres/internal/ids"
+	"github.com/logres-io/logres/internal/platform/auth"
+	"github.com/logres-io/logres/internal/platform/auth/clientmetadata"
+	"github.com/logres-io/logres/internal/platform/auth/grantstore"
+	"github.com/logres-io/logres/internal/platform/oauthresource"
 )
 
 // The consent of a person to a client identified by a metadata document

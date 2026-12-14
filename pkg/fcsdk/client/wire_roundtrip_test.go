@@ -7,7 +7,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/go-sdk/client"
+	"github.com/logres-io/go-sdk/client"
 )
 
 // assertWireRoundTrip decodes a full platform payload (every member of the

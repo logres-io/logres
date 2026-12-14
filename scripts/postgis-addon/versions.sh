@@ -17,7 +17,7 @@ POSTGIS_VERSION=3.6.4
 PG_MAJOR=18
 
 # zonky's embedded-postgres-binaries release fcdev runs (embeddedPGVersion in
-# cmd/fcdev/embedded.go = embeddedpostgres.V18 = 18.3.0). The add-on is built
+# cmd/logres/embedded.go = embeddedpostgres.V18 = 18.3.0). The add-on is built
 # against the headers of the same PostgreSQL release and verified on zonky's
 # own archive.
 ZONKY_VERSION=18.3.0

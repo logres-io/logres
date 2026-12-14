@@ -9,8 +9,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/scheduledjob"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/testpg"
+	"github.com/logres-io/logres/internal/platform/scheduledjob"
+	"github.com/logres-io/logres/internal/testpg"
 )
 
 // TestFindByID_CorruptStatusFailsLoudly is the X-06 read boundary: a row

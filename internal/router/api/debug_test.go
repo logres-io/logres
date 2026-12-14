@@ -11,9 +11,9 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/common"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/router"
-	routerapi "github.com/flowcatalyst/flowcatalyst-go/internal/router/api"
+	"github.com/logres-io/logres/internal/common"
+	"github.com/logres-io/logres/internal/router"
+	routerapi "github.com/logres-io/logres/internal/router/api"
 )
 
 // headerGate admits a request carrying X-Test-Debug: yes, and nothing else —

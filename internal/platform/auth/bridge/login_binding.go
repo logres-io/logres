@@ -7,7 +7,7 @@ import (
 	"net/http"
 	"time"
 
-	platformmw "github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/middleware"
+	platformmw "github.com/logres-io/logres/internal/platform/shared/middleware"
 )
 
 // Browser binding of an OIDC login state (SSO login CSRF).

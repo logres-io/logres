@@ -10,14 +10,14 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/credentialpublish"
-	cpapi "github.com/flowcatalyst/flowcatalyst-go/internal/platform/credentialpublish/api"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/apicommon"
-	platformauth "github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/auth"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/encryption"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/testpg"
-	"github.com/flowcatalyst/go-sdk/usecase"
+	"github.com/logres-io/logres/internal/platform/auth"
+	"github.com/logres-io/logres/internal/platform/credentialpublish"
+	cpapi "github.com/logres-io/logres/internal/platform/credentialpublish/api"
+	"github.com/logres-io/logres/internal/platform/shared/apicommon"
+	platformauth "github.com/logres-io/logres/internal/platform/shared/auth"
+	"github.com/logres-io/logres/internal/platform/shared/encryption"
+	"github.com/logres-io/logres/internal/testpg"
+	"github.com/logres-io/go-sdk/usecase"
 )
 
 func TestMain(m *testing.M) {

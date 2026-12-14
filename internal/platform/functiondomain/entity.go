@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/tsid"
+	"github.com/logres-io/logres/internal/tsid"
 )
 
 // ZonePattern is the hostname-zone shape: one or more dot-separated DNS

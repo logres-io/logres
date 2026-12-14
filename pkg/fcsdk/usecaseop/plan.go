@@ -4,9 +4,9 @@ import (
 	"context"
 	"slices"
 
-	"github.com/flowcatalyst/go-sdk/outbox"
-	"github.com/flowcatalyst/go-sdk/usecase"
-	"github.com/flowcatalyst/go-sdk/usecasepgx"
+	"github.com/logres-io/go-sdk/outbox"
+	"github.com/logres-io/go-sdk/usecase"
+	"github.com/logres-io/go-sdk/usecasepgx"
 )
 
 // Plan describes a pending change and the domain event it produces, built

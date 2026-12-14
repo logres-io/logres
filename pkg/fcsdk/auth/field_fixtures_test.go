@@ -16,7 +16,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/go-sdk/auth"
+	"github.com/logres-io/go-sdk/auth"
 )
 
 // fixtureDir holds the shared field-token vectors written by

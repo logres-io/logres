@@ -16,7 +16,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/schemacodegen"
+	"github.com/logres-io/logres/internal/schemacodegen"
 )
 
 // devTrickyJSON exercises every quoting rule: quotes and apostrophes, a

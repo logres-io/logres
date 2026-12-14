@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	fn "github.com/flowcatalyst/flowcatalyst/clients/fn-go"
+	fn "github.com/logres-io/logres/clients/fn-go"
 )
 
 func allowed() *fn.Principal {

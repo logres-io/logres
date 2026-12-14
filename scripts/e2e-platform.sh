@@ -183,7 +183,7 @@ build() {
 	if [ "${E2E_SKIP_BUILD:-}" = 1 ] && [ -x "$BIN" ]; then return; fi
 	say "building fcdev into $BIN"
 	mkdir -p "$STATE/bin"
-	(cd "$REPO" && go build -o "$BIN" ./cmd/fcdev)
+	(cd "$REPO" && go build -o "$BIN" ./cmd/logres)
 }
 
 secret() { LC_ALL=C tr -dc 'A-Za-z0-9' </dev/urandom | head -c "$1"; }

@@ -14,7 +14,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/functions/abi"
+	"github.com/logres-io/logres/internal/functions/abi"
 )
 
 // TokenSource returns a bearer token for the runner's service account.

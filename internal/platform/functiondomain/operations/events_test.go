@@ -6,8 +6,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/functiondomain/operations"
-	"github.com/flowcatalyst/go-sdk/usecase"
+	"github.com/logres-io/logres/internal/platform/functiondomain/operations"
+	"github.com/logres-io/go-sdk/usecase"
 )
 
 // The domain events carry Java's and Rust's code, envelope and data

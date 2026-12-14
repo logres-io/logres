@@ -5,10 +5,10 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/common"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/subscription"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/subscription/operations"
-	"github.com/flowcatalyst/go-sdk/usecase"
+	"github.com/logres-io/logres/internal/common"
+	"github.com/logres-io/logres/internal/platform/subscription"
+	"github.com/logres-io/logres/internal/platform/subscription/operations"
+	"github.com/logres-io/go-sdk/usecase"
 )
 
 func TestCheckStreamBlockOnError(t *testing.T) {

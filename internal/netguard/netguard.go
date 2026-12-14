@@ -24,10 +24,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/logres-io/logres/internal/envutil"
 	"net"
 	"net/netip"
 	"net/url"
-	"os"
 	"path"
 	"strconv"
 	"strings"
@@ -72,9 +72,9 @@ var Internal = FromEnv()
 // Unset or unparseable values leave the strict default.
 func FromEnv() *Policy {
 	p := &Policy{}
-	p.AllowLoopback, _ = strconv.ParseBool(os.Getenv("FC_DELIVERY_ALLOW_LOOPBACK"))
-	p.AllowPrivate, _ = strconv.ParseBool(os.Getenv("FC_DELIVERY_ALLOW_PRIVATE"))
-	for h := range strings.SplitSeq(os.Getenv("FC_DELIVERY_ALLOW_HOSTS"), ",") {
+	p.AllowLoopback, _ = strconv.ParseBool(envutil.Get("FC_DELIVERY_ALLOW_LOOPBACK"))
+	p.AllowPrivate, _ = strconv.ParseBool(envutil.Get("FC_DELIVERY_ALLOW_PRIVATE"))
+	for h := range strings.SplitSeq(envutil.Get("FC_DELIVERY_ALLOW_HOSTS"), ",") {
 		if h = strings.TrimSpace(h); h != "" {
 			p.AllowHost(h)
 		}

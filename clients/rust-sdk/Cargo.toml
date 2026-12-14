@@ -1,12 +1,12 @@
 [package]
-name = "flowcatalyst-sdk"
+name = "logres-sdk"
 version = "0.3.0"
 edition = "2024"
 rust-version = "1.98"
 license = "Apache-2.0"
-description = "FlowCatalyst SDK for Rust: platform API client, definition sync, transactional outbox payloads, webhook verification and TSIDs"
-authors = ["FlowCatalyst Team"]
-repository = "https://github.com/flowcatalyst/flowcatalyst"
+description = "Logres SDK for Rust: platform API client, definition sync, transactional outbox payloads, webhook verification and TSIDs"
+authors = ["Logres Team"]
+repository = "https://github.com/logres-io/logres"
 readme = "README.md"
 keywords = ["flowcatalyst", "outbox", "webhook", "events"]
 categories = ["api-bindings", "web-programming"]

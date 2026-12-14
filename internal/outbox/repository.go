@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/common"
+	"github.com/logres-io/logres/internal/common"
 )
 
 // Item is one outbox row, mapped from the SDK customer outbox_messages

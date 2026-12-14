@@ -14,12 +14,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/flowcatalyst/go-sdk/webhook"
+	"github.com/logres-io/go-sdk/webhook"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/functions/abi"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/functions/budget"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/functions/control"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/functions/fnfixture"
+	"github.com/logres-io/logres/internal/functions/abi"
+	"github.com/logres-io/logres/internal/functions/budget"
+	"github.com/logres-io/logres/internal/functions/control"
+	"github.com/logres-io/logres/internal/functions/fnfixture"
 )
 
 // fakeCP is an in-memory control plane: tests push desired documents and read

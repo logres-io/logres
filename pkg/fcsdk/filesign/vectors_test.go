@@ -10,7 +10,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/flowcatalyst/go-sdk/filesign"
+	"github.com/logres-io/go-sdk/filesign"
 )
 
 type fcsigVector struct {

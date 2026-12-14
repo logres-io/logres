@@ -21,9 +21,9 @@ import (
 	mongodrv "go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/common"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/outbox"
-	outboxmongo "github.com/flowcatalyst/flowcatalyst-go/internal/outbox/mongo"
+	"github.com/logres-io/logres/internal/common"
+	"github.com/logres-io/logres/internal/outbox"
+	outboxmongo "github.com/logres-io/logres/internal/outbox/mongo"
 )
 
 // collection connects to FC_TEST_MONGO_URI (skipping without it) and gives the test a database of

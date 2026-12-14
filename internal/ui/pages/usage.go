@@ -9,14 +9,14 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/meter"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/auth"
-	usageapi "github.com/flowcatalyst/flowcatalyst-go/internal/platform/usage/api"
-	usageops "github.com/flowcatalyst/flowcatalyst-go/internal/platform/usage/operations"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/ui/shell"
-	"github.com/flowcatalyst/go-sdk/usecase"
-	"github.com/flowcatalyst/go-sdk/usecaseop"
-	"github.com/flowcatalyst/go-sdk/usecasepgx"
+	"github.com/logres-io/logres/internal/platform/meter"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
+	usageapi "github.com/logres-io/logres/internal/platform/usage/api"
+	usageops "github.com/logres-io/logres/internal/platform/usage/operations"
+	"github.com/logres-io/logres/internal/ui/shell"
+	"github.com/logres-io/go-sdk/usecase"
+	"github.com/logres-io/go-sdk/usecaseop"
+	"github.com/logres-io/go-sdk/usecasepgx"
 )
 
 // The Usage pages (docs/metering-spec.md sections 5.1 and 6.3). Usage > Quotas lists the quotas,

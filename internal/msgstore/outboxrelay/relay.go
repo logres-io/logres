@@ -14,8 +14,8 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/msgstore"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/event"
+	"github.com/logres-io/logres/internal/msgstore"
+	"github.com/logres-io/logres/internal/platform/event"
 )
 
 const (

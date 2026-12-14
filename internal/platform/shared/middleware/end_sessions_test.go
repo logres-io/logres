@@ -11,8 +11,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth/provider"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth/sessionstore"
+	"github.com/logres-io/logres/internal/platform/auth/provider"
+	"github.com/logres-io/logres/internal/platform/auth/sessionstore"
 )
 
 type fakeEnder struct{ ended []string }

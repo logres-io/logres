@@ -301,7 +301,7 @@ section 17 amendment.
   `go/push/migrations/V0001__create_push_tables.sql`. They are copied byte for byte into a platform
   migration, `internal/migrate/sql/104_push_tables.sql` (new; the last migration today is
   `103_field_identity_phone.sql`).
-- The platform runs goose migrations at start (`cmd/fc-server/main.go`, `migrate.Run`), not the
+- The platform runs goose migrations at start (`cmd/logres-server/main.go`, `migrate.Run`), not the
   framework's migration sets. So with option (a), the embedded app must skip its own `push`
   migration set; the platform migration owns the tables.
 - Since framework push contract amendment 18, `fw_push_log` is partitioned by day on `logged_at`,
@@ -612,10 +612,10 @@ cardinality is fine. Also new:
 
 - **Flag:** `FC_PUSH_ENABLED` (new) in `internal/server/envcfg.go`, next to `FC_ROUTER_ENABLED`,
   `FC_OUTBOX_ENABLED` and the others (`envcfg.go:372-378`). It also needs:
-  - its `needsDB` term in `cmd/fc-server/main.go` (the push component needs the platform database
+  - its `needsDB` term in `cmd/logres-server/main.go` (the push component needs the platform database
     for the outbox, the relay lock and A1);
   - `startPushIfEnabled` in `internal/server/run.go`.
-- **fcdev** runs it in-process by default (`cmd/fcdev/start.go`, a `--push` flag defaulting on like
+- **fcdev** runs it in-process by default (`cmd/logres/start.go`, a `--push` flag defaulting on like
   `--router`), on the embedded Postgres with A1, at `:8080/api/push`.
 - **The same image as the platform** (`ghcr.io/flowcatalyst/fc-server`). A gateway service runs with
   `FC_PUSH_ENABLED=true` and `FC_PLATFORM_ENABLED=false`. A small deployment can instead run the

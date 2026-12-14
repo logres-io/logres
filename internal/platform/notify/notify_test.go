@@ -7,7 +7,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/email"
+	"github.com/logres-io/logres/internal/platform/shared/email"
 )
 
 type captureMailer struct{ msgs []email.Message }

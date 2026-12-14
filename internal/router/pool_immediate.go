@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/common"
+	"github.com/logres-io/logres/internal/common"
 )
 
 // immediateItem is one waiting unordered message with the context it must

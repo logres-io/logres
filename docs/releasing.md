@@ -230,11 +230,11 @@ and an app depends on a version:
 
 ## Go SDK (`pkg/fcsdk`)
 
-The Go SDK is its own Go module, `github.com/flowcatalyst/go-sdk`
+The Go SDK is its own Go module, `github.com/logres-io/go-sdk`
 (`pkg/fcsdk/go.mod`), published to its own repository
-`github.com/flowcatalyst/go-sdk` (owner ruling 2026-10-30: consumers must not
+`github.com/logres-io/go-sdk` (owner ruling 2026-10-30: consumers must not
 depend on this repository, which need not stay public). Consumers run
-`go get github.com/flowcatalyst/go-sdk@vX.Y.Z`.
+`go get github.com/logres-io/go-sdk@vX.Y.Z`.
 
 - **One commit per release.** `make release-go-sdk BUMP=…` bumps
   `pkg/fcsdk/VERSION`, commits, tags `go-sdk/vX.Y.Z` here and pushes, then runs
@@ -245,7 +245,7 @@ depend on this repository, which need not stay public). Consumers run
   this repository goes with it. It runs locally with your own git access; no
   workflow, no token.
 - **Checks.** `release.sh` refuses before committing if `go.mod` does not
-  declare `github.com/flowcatalyst/go-sdk`, if the published repo can't be
+  declare `github.com/logres-io/go-sdk`, if the published repo can't be
   reached, or if it already has `vX.Y.Z`. If the publish step fails after the
   push here, rerun `scripts/publish-go-sdk.sh go-sdk/vX.Y.Z X.Y.Z`: it says
   "already published" for the same tree and refuses a different tree (a
@@ -258,7 +258,7 @@ depend on this repository, which need not stay public). Consumers run
   versions stay on the module proxy; moving to the new path is an import path
   change only. The first release under the new path is v0.0.9.
 - **The platform uses the tree's copy**: the root `go.mod` requires the module
-  through `replace github.com/flowcatalyst/go-sdk => ./pkg/fcsdk`
+  through `replace github.com/logres-io/go-sdk => ./pkg/fcsdk`
   (the version in its `require` line is a placeholder). The Dockerfile copies
   `pkg/fcsdk/go.{mod,sum}` before `go mod download` for that reason.
 - **Its own CI**: `.github/workflows/go-sdk.yml` (tidy, build, vet, race tests
@@ -286,7 +286,7 @@ one-time setup list and status table below were written before the first
 releases and are partly historical; check the repository variables and tags for
 the current state.
 
-`fcdev fn init` (`cmd/fcdev/fn_init.go`) writes the dependency a user gets
+`fcdev fn init` (`cmd/logres/fn_init.go`) writes the dependency a user gets
 without `--sdk-path`: Go `require …/clients/fn-go v0.0.0`, Rust
 `flowcatalyst-fn = "0.1"` (crates.io), TypeScript `"@flowcatalyst/fn": "^0.1.0"`
 (npm). Those templates are what each release decision below has to satisfy.
@@ -301,11 +301,11 @@ no `replace` directives (the only `replace` is the one `fcdev fn init
 --sdk-path` writes into a user's project).
 
 **Module path (done).** `clients/fn-go/go.mod` declares
-`github.com/flowcatalyst/flowcatalyst/clients/fn-go`, matching the GitHub repo
+`github.com/logres-io/logres/clients/fn-go`, matching the GitHub repo
 `flowcatalyst/flowcatalyst`; the proxy resolves the module path to a repo URL,
 so a tag `clients/fn-go/vX.Y.Z` is fetchable. Every importer was updated
 (`examples/hello/main.go`, the README, `docs/published/60-functions.md`, and
-the Go template plus `replace` line in `cmd/fcdev/fn_init.go`). Still to do
+the Go template plus `replace` line in `cmd/logres/fn_init.go`). Still to do
 with the first release:
 
 1. change the template's `require … v0.0.0` to the released version (v0.0.0
@@ -313,7 +313,7 @@ with the first release:
 2. the repo must be public (or consumers set `GOPRIVATE` and have access).
 
 `scripts/release.sh fn-go` guards the module path: it refuses if the module path is
-not the expected one. (The root module `github.com/flowcatalyst/flowcatalyst-go`
+not the expected one. (The root module `github.com/logres-io/logres`
 is unaffected: nothing imports it externally.)
 
 ### fn-ts: split to `flowcatalyst/fn-ts-sdk`, npm publish optional
@@ -373,7 +373,7 @@ All of this is currently **not done; every function-SDK automation is OFF**.
 
 1. **fn-go**: the module path is fixed. Make sure the repo is public, then
    `make release-fn-go-sdk BUMP=0.1.0`, and afterwards bump the template's
-   `require … v0.0.0` in `cmd/fcdev/fn_init.go` to the released version.
+   `require … v0.0.0` in `cmd/logres/fn_init.go` to the released version.
 2. **Create the target repos** (empty, default branch `main`):
    `flowcatalyst/fn-ts-sdk` and `flowcatalyst/fn-rust-sdk`.
 3. **Create tokens and store them as repository secrets** on
@@ -399,5 +399,5 @@ Do not enable the split while another source repo force-pushes the same target
 | `make release-fn-{go,ts,rust}-sdk`, `RELEASE_DRY_RUN` | working |
 | `split-fn-ts-sdk.yml`, `split-fn-rust-sdk.yml` | in repo, **off** (`SPLIT_FN_SDKS` unset) |
 | npm publish, crates.io publish | **off** (second variables unset, metadata missing) |
-| fn-go module path | fixed (`github.com/flowcatalyst/flowcatalyst/clients/fn-go`); release guard passes |
+| fn-go module path | fixed (`github.com/logres-io/logres/clients/fn-go`); release guard passes |
 | target repos, tokens | not created |

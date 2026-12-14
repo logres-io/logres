@@ -39,10 +39,13 @@ __all__ = [
     "verify_delivery_signature",
 ]
 
+LOGRES_SIGNATURE_HEADER: Final = "X-Logres-Signature"
+LOGRES_TIMESTAMP_HEADER: Final = "X-Logres-Timestamp"
 SIGNATURE_HEADER: Final = "X-FlowCatalyst-Signature"
 TIMESTAMP_HEADER: Final = "X-FlowCatalyst-Timestamp"
 
 #: Environment variable the other SDKs read the signing secret from.
+LOGRES_SIGNING_SECRET_ENV_VAR: Final = "LOGRES_SIGNING_SECRET"  # noqa: S105 (a name, not a secret)
 SIGNING_SECRET_ENV_VAR: Final = "FLOWCATALYST_SIGNING_SECRET"  # noqa: S105 (a name, not a secret)
 
 #: Maximum age, in seconds, of a delivery before it is rejected as a replay.

@@ -1,6 +1,6 @@
 package dispatchjob
 
-import "github.com/flowcatalyst/flowcatalyst-go/internal/common"
+import "github.com/logres-io/logres/internal/common"
 
 // What an operator requeue may touch, by status. One statement of the rule for
 // the id-list requeue, requeue-by-filter and the preview; the lifecycle

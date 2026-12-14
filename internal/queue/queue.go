@@ -19,7 +19,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/common"
+	"github.com/logres-io/logres/internal/common"
 )
 
 // ErrNotImplemented is returned when a backend doesn't support an optional method.

@@ -46,10 +46,10 @@ import (
 	"os"
 	"time"
 
-	"github.com/flowcatalyst/go-sdk/client"
-	"github.com/flowcatalyst/go-sdk/lock"
-	"github.com/flowcatalyst/go-sdk/scheduledjobs"
-	"github.com/flowcatalyst/go-sdk/webhook"
+	"github.com/logres-io/go-sdk/client"
+	"github.com/logres-io/go-sdk/lock"
+	"github.com/logres-io/go-sdk/scheduledjobs"
+	"github.com/logres-io/go-sdk/webhook"
 )
 
 func main() {

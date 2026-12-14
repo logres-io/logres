@@ -10,7 +10,7 @@ import (
 
 	"github.com/golang-jwt/jwt/v5"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth/sessiontoken"
+	"github.com/logres-io/logres/internal/platform/auth/sessiontoken"
 )
 
 func assertionService(t *testing.T) (*AuthService, *rsa.PublicKey) {

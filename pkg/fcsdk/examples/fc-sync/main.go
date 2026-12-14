@@ -22,8 +22,8 @@ import (
 	"log"
 	"os"
 
-	"github.com/flowcatalyst/go-sdk/client"
-	"github.com/flowcatalyst/go-sdk/sync"
+	"github.com/logres-io/go-sdk/client"
+	"github.com/logres-io/go-sdk/sync"
 )
 
 const appCode = "orders"

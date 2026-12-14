@@ -3,10 +3,10 @@ package sdksync
 import (
 	"context"
 
-	searchkeyops "github.com/flowcatalyst/flowcatalyst-go/internal/platform/searchkey/operations"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/auth"
-	"github.com/flowcatalyst/go-sdk/usecase"
-	"github.com/flowcatalyst/go-sdk/usecaseop"
+	searchkeyops "github.com/logres-io/logres/internal/platform/searchkey/operations"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
+	"github.com/logres-io/go-sdk/usecase"
+	"github.com/logres-io/go-sdk/usecaseop"
 )
 
 // Searchable keys sync: POST /api/applications/{appCode}/searchable-keys/sync. An application

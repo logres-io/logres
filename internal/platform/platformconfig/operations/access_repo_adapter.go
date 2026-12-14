@@ -3,8 +3,8 @@ package operations
 import (
 	"context"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/platformconfig"
-	"github.com/flowcatalyst/go-sdk/usecasepgx"
+	"github.com/logres-io/logres/internal/platform/platformconfig"
+	"github.com/logres-io/go-sdk/usecasepgx"
 )
 
 // accessRepo adapts platformconfig.Repository's PersistAccess/DeleteAccess

@@ -16,13 +16,13 @@ import (
 	"github.com/a-h/templ"
 	"github.com/go-chi/chi/v5"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/ids"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth/login"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/mfa"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/principal"
-	platformmw "github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/middleware"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/ui/guard"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/ui/shell"
+	"github.com/logres-io/logres/internal/ids"
+	"github.com/logres-io/logres/internal/platform/auth/login"
+	"github.com/logres-io/logres/internal/platform/mfa"
+	"github.com/logres-io/logres/internal/platform/principal"
+	platformmw "github.com/logres-io/logres/internal/platform/shared/middleware"
+	"github.com/logres-io/logres/internal/ui/guard"
+	"github.com/logres-io/logres/internal/ui/shell"
 )
 
 // The two-factor sign-in pages (/ui/auth/2fa, /ui/auth/2fa/enroll) and the

@@ -40,8 +40,8 @@ import (
 
 	"github.com/golang-jwt/jwt/v5"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth/compactjws"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth/jwtkeys"
+	"github.com/logres-io/logres/internal/platform/auth/compactjws"
+	"github.com/logres-io/logres/internal/platform/auth/jwtkeys"
 )
 
 // Claims is the payload sessiontoken mints + reads. Mirrors the

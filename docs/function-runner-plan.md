@@ -18,7 +18,7 @@ contract below (schema, guest ABI, manifest, API) is ours to choose. Written aga
 | Platform registry, publish, versions, aliases, settings, promote wiring | built | `internal/platform/function` |
 | Control-plane server | built | `internal/platform/function/control` |
 | fc-server subsystem, fc-dev wiring | built | `internal/server/functions.go`, `cmd/fcdev` |
-| `fcdev fn` init/build/describe/run/publish/promote/deploy/set/invoke/status/delete | built | `cmd/fcdev/fn*.go` |
+| `fcdev fn` init/build/describe/run/publish/promote/deploy/set/invoke/status/delete | built | `cmd/logres/fn*.go` |
 | End-to-end on fc-dev (deploy → event → signed delivery → function → emitted event) | verified 2026-09-28 | — |
 | Terminal reject outcome; scheduled jobs honour 429 (§13.2, §13.3) | built | dispatch-job processing, scheduled-job dispatcher, migration 060 |
 | Admin UI pages (functions list, detail: versions, aliases, declarations, settings) | built, live-verified in Chrome | `frontend/src/pages/functions` |
@@ -172,7 +172,7 @@ host crossings coarse in any future capability (§5.3).
   deployment, it talks to the platform over HTTP, authenticating with client credentials
   (`pkg/fcsdk/auth.NewClientCredentialsProvider`) as a service account holding the role
   `platform:function-runner`. One deployment per pool.
-- **fc-dev.** A `--functions` flag (default on) in `cmd/fcdev/start.go`. The runner runs
+- **fc-dev.** A `--functions` flag (default on) in `cmd/logres/start.go`. The runner runs
   in-process and uses the same control-plane client over loopback, so there is one code path.
   Artifacts are stored under the fc-dev state directory. No JDK, no child process.
 - **The platform never runs guest code**, with one exception: at publish it instantiates the

@@ -5,9 +5,9 @@
 //!
 //!   cargo build --release --target wasm32-unknown-unknown
 
-use flowcatalyst_fn::{App, Context, DispatchOpts, Error, Event, Job, Request, Response};
+use logres_fn::{App, Context, DispatchOpts, Error, Event, Job, Request, Response};
 
-flowcatalyst_fn::export!(|app: &mut App| {
+logres_fn::export!(|app: &mut App| {
     app.open("GET /healthz", health)
         .platform("GET /hello/{name}", hello)
         .webhook("POST /events/greeting", on_greeting_event)

@@ -4,8 +4,8 @@ import (
 	"context"
 	"net/http"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/application"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/auth"
+	"github.com/logres-io/logres/internal/platform/application"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
 )
 
 // Definition export and import for applications (definitions.go).

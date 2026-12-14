@@ -3,8 +3,8 @@ package api
 import (
 	"testing"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/ids"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/emaildomainmapping"
+	"github.com/logres-io/logres/internal/ids"
+	"github.com/logres-io/logres/internal/platform/emaildomainmapping"
 )
 
 // TestDeriveUserScope covers the create-user scope resolution: the requested

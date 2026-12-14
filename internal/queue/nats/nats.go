@@ -105,8 +105,8 @@ import (
 	natsgo "github.com/nats-io/nats.go"
 	"github.com/nats-io/nats.go/jetstream"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/common"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/queue"
+	"github.com/logres-io/logres/internal/common"
+	"github.com/logres-io/logres/internal/queue"
 )
 
 // defaultPullExpiry is the pull-request lifetime used unless the URI sets

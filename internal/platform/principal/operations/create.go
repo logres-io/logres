@@ -5,12 +5,12 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/ids"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth/passwordhash"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth/passwordpolicy"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/principal"
-	"github.com/flowcatalyst/go-sdk/usecase"
-	"github.com/flowcatalyst/go-sdk/usecaseop"
+	"github.com/logres-io/logres/internal/ids"
+	"github.com/logres-io/logres/internal/platform/auth/passwordhash"
+	"github.com/logres-io/logres/internal/platform/auth/passwordpolicy"
+	"github.com/logres-io/logres/internal/platform/principal"
+	"github.com/logres-io/go-sdk/usecase"
+	"github.com/logres-io/go-sdk/usecaseop"
 )
 
 var emailPattern = regexp.MustCompile(`^[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}$`)

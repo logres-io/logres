@@ -14,10 +14,10 @@ import (
 	"strings"
 	"testing"
 
-	eventapi "github.com/flowcatalyst/flowcatalyst-go/internal/platform/event/api"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/sdk"
-	"github.com/flowcatalyst/go-sdk/tsid"
-	"github.com/flowcatalyst/go-sdk/webhook"
+	eventapi "github.com/logres-io/logres/internal/platform/event/api"
+	"github.com/logres-io/logres/internal/platform/shared/sdk"
+	"github.com/logres-io/go-sdk/tsid"
+	"github.com/logres-io/go-sdk/webhook"
 )
 
 func fixture(t *testing.T, name string) []byte {

@@ -9,13 +9,13 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/application"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/application/operations"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/platformconfig"
-	pcops "github.com/flowcatalyst/flowcatalyst-go/internal/platform/platformconfig/operations"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/auth"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/testpg"
-	"github.com/flowcatalyst/go-sdk/usecaseop"
+	"github.com/logres-io/logres/internal/platform/application"
+	"github.com/logres-io/logres/internal/platform/application/operations"
+	"github.com/logres-io/logres/internal/platform/platformconfig"
+	pcops "github.com/logres-io/logres/internal/platform/platformconfig/operations"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
+	"github.com/logres-io/logres/internal/testpg"
+	"github.com/logres-io/go-sdk/usecaseop"
 )
 
 // adminCtx is a full platform administrator: anchor tier, the super-admin

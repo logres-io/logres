@@ -5,9 +5,9 @@ import (
 	"net/http"
 	"slices"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/ids"
-	saops "github.com/flowcatalyst/flowcatalyst-go/internal/platform/serviceaccount/operations"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/auth"
+	"github.com/logres-io/logres/internal/ids"
+	saops "github.com/logres-io/logres/internal/platform/serviceaccount/operations"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
 )
 
 // Definition export and import for service accounts (definitions.go). No

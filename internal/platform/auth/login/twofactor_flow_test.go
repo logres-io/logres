@@ -15,13 +15,13 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/ids"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth/mfatoken"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth/twofa"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/emaildomainmapping"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/mfa"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/principal"
-	platformmw "github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/middleware"
+	"github.com/logres-io/logres/internal/ids"
+	"github.com/logres-io/logres/internal/platform/auth/mfatoken"
+	"github.com/logres-io/logres/internal/platform/auth/twofa"
+	"github.com/logres-io/logres/internal/platform/emaildomainmapping"
+	"github.com/logres-io/logres/internal/platform/mfa"
+	"github.com/logres-io/logres/internal/platform/principal"
+	platformmw "github.com/logres-io/logres/internal/platform/shared/middleware"
 )
 
 // The /auth/2fa/* JSON endpoints over the shared flow with fakes of the

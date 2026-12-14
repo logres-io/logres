@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/schemacodegen"
+	"github.com/logres-io/logres/internal/schemacodegen"
 )
 
 // Request samples for an operation of the API docs: cURL, TypeScript

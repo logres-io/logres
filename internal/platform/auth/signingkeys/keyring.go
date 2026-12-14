@@ -8,7 +8,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth/jwtkeys"
+	"github.com/logres-io/logres/internal/platform/auth/jwtkeys"
 )
 
 // ReloadEvery is how often a Keyring re-reads the table. The rotator's

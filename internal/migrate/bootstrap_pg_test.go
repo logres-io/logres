@@ -15,8 +15,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/migrate"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/testpg"
+	"github.com/logres-io/logres/internal/migrate"
+	"github.com/logres-io/logres/internal/testpg"
 )
 
 // Bootstrap tests (F27). Every database here is a throwaway database on the

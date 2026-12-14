@@ -1,6 +1,6 @@
 package scheduledjob
 
-import "github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/auth"
+import "github.com/logres-io/logres/internal/platform/shared/auth"
 
 // CanViewJob reports whether ac may read a job's firings: a client's job needs
 // access to that client; a platform-level job (no client) is anchor-only. The

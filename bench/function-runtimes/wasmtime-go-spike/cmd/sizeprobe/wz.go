@@ -6,9 +6,9 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/functions/budget"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/functions/engine"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/functions/jsengine"
+	"github.com/logres-io/logres/internal/functions/budget"
+	"github.com/logres-io/logres/internal/functions/engine"
+	"github.com/logres-io/logres/internal/functions/jsengine"
 )
 
 func probe(ctx context.Context) error {

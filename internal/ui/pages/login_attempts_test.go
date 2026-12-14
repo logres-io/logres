@@ -9,10 +9,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/ids"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/loginattempt"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/principal"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/auth"
+	"github.com/logres-io/logres/internal/ids"
+	"github.com/logres-io/logres/internal/platform/loginattempt"
+	"github.com/logres-io/logres/internal/platform/principal"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
 )
 
 type fakeLoginStore struct {
@@ -88,7 +88,7 @@ func keyOf(a loginattempt.LoginAttempt) string {
 func TestLoginAttemptsList(t *testing.T) {
 	store := newLoginStore()
 	body := loginRec(t, store, anchorAdmin(), req{target: "/ui/login-attempts"}, http.StatusOK)
-	mustContain(t, body, "<title>Login Attempts · FlowCatalyst</title>", `<h1 class="sr-only">Login Attempts</h1>`,
+	mustContain(t, body, "<title>Login Attempts · Logres</title>", `<h1 class="sr-only">Login Attempts</h1>`,
 		"Failures at the identity provider itself", "ada@example.com", "oauth_client_1", "User Login", "Service Account", "fc-tag-danger", "fc-tag-success",
 		"Bad password", "10.0.0.7", `href="/ui/login-attempts/`+keyOf(store.attempts[0])+`"`, "Showing the 3 most recent attempts",
 		`datetime="2026-10-06T08:29:00Z"`, `name="from"`, `name="to"`,

@@ -9,8 +9,8 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/stream"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/testpg"
+	"github.com/logres-io/logres/internal/stream"
+	"github.com/logres-io/logres/internal/testpg"
 )
 
 // The stream processor runs the subscription replay worker: a replay

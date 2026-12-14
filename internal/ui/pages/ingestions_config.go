@@ -14,16 +14,16 @@ import (
 
 	"github.com/a-h/templ"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/ids"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/ingestion"
-	ingops "github.com/flowcatalyst/flowcatalyst-go/internal/platform/ingestion/operations"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/platformconfig"
-	pcops "github.com/flowcatalyst/flowcatalyst-go/internal/platform/platformconfig/operations"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/auth"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/ui/shell"
+	"github.com/logres-io/logres/internal/ids"
+	"github.com/logres-io/logres/internal/platform/ingestion"
+	ingops "github.com/logres-io/logres/internal/platform/ingestion/operations"
+	"github.com/logres-io/logres/internal/platform/platformconfig"
+	pcops "github.com/logres-io/logres/internal/platform/platformconfig/operations"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
+	"github.com/logres-io/logres/internal/ui/shell"
 	"github.com/flowcatalyst/framework/go/ui/ds"
 	"github.com/flowcatalyst/framework/go/ui/kit"
-	"github.com/flowcatalyst/go-sdk/usecase"
+	"github.com/logres-io/go-sdk/usecase"
 )
 
 // The environment's settings of an ingestion (docs/ingestion-design.md section

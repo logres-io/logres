@@ -9,8 +9,8 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth/passwordhash"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/encryption"
+	"github.com/logres-io/logres/internal/platform/auth/passwordhash"
+	"github.com/logres-io/logres/internal/platform/shared/encryption"
 )
 
 // Hash schemes stored in field_identities.pin_scheme.

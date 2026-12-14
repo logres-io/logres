@@ -10,17 +10,17 @@ import (
 	"strings"
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/ids"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/audit"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth/loginbackoff"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth/mfatoken"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth/twofa"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/loginattempt"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/mfa"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/notify"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/principal"
-	platformmw "github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/middleware"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/tsid"
+	"github.com/logres-io/logres/internal/ids"
+	"github.com/logres-io/logres/internal/platform/audit"
+	"github.com/logres-io/logres/internal/platform/auth/loginbackoff"
+	"github.com/logres-io/logres/internal/platform/auth/mfatoken"
+	"github.com/logres-io/logres/internal/platform/auth/twofa"
+	"github.com/logres-io/logres/internal/platform/loginattempt"
+	"github.com/logres-io/logres/internal/platform/mfa"
+	"github.com/logres-io/logres/internal/platform/notify"
+	"github.com/logres-io/logres/internal/platform/principal"
+	platformmw "github.com/logres-io/logres/internal/platform/shared/middleware"
+	"github.com/logres-io/logres/internal/tsid"
 )
 
 // TwoFactor is the second factor of a password sign-in and the self-service

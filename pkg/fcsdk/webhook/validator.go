@@ -86,13 +86,22 @@ func NewValidator(secret string, opts ...ValidatorOption) *Validator {
 	return v
 }
 
-// SigningSecretEnvVar is the environment variable [ValidatorFromEnv] and
-// [SigningSecretFromEnv] read the signing secret from.
+// LogresSigningSecretEnvVar is the canonical environment variable read by
+// [ValidatorFromEnv] and [SigningSecretFromEnv].
+const LogresSigningSecretEnvVar = "LOGRES_SIGNING_SECRET"
+
+// SigningSecretEnvVar is the legacy environment variable read as fallback by
+// [ValidatorFromEnv] and [SigningSecretFromEnv].
 const SigningSecretEnvVar = "FLOWCATALYST_SIGNING_SECRET"
 
-// SigningSecretFromEnv returns the signing secret from SigningSecretEnvVar,
-// or "" if it is unset or empty.
-func SigningSecretFromEnv() string { return os.Getenv(SigningSecretEnvVar) }
+// SigningSecretFromEnv returns the signing secret from LOGRES_SIGNING_SECRET,
+// falling back to FLOWCATALYST_SIGNING_SECRET, or "" if both are unset/empty.
+func SigningSecretFromEnv() string {
+	if v := os.Getenv(LogresSigningSecretEnvVar); v != "" {
+		return v
+	}
+	return os.Getenv(SigningSecretEnvVar)
+}
 
 // ValidatorFromEnv builds a Validator from FLOWCATALYST_SIGNING_SECRET.
 // Returns ErrMissingSecret if the env var is unset or empty.

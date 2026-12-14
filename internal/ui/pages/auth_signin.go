@@ -18,8 +18,8 @@ import (
 	"github.com/a-h/templ"
 	"github.com/go-chi/chi/v5"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/auth"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/clientaddr"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
+	"github.com/logres-io/logres/internal/platform/shared/clientaddr"
 )
 
 // SignIn serves the new sign-in pages under /ui/auth: the email step with SSO
@@ -465,13 +465,13 @@ type signinTheme struct {
 const defaultLogoHeight = 40
 
 var defaultSigninTheme = signinTheme{
-	BrandName:  "FlowCatalyst",
+	BrandName:  "Logres",
 	Subtitle:   "Platform Administration",
-	Footer:     "Secure access to your FlowCatalyst platform",
+	Footer:     "Secure access to your Logres platform",
 	LogoHeight: defaultLogoHeight,
-	Primary:    "#102a43",
-	Accent:     "#0967d2",
-	Background: "linear-gradient(135deg, #102a43 0%, #0a1929 100%)",
+	Primary:    "#0F5132",
+	Accent:     "#10B981",
+	Background: "linear-gradient(135deg, #0F5132 0%, #0B291C 100%)",
 }
 
 var (
@@ -636,9 +636,9 @@ const signinAccentClass = "signin-accent"
 // value (the colours arrive as the --login-accent custom property on the page,
 // validated). The accent buttons' colour is an inline style, so the states
 // need !important.
-const signinStyles = `.signin-accent:hover:not(:disabled){background:color-mix(in srgb,var(--login-accent,#0967d2) 85%,black)!important;border-color:color-mix(in srgb,var(--login-accent,#0967d2) 85%,black)!important}` +
-	`.signin-accent:active:not(:disabled){background:color-mix(in srgb,var(--login-accent,#0967d2) 75%,black)!important;border-color:color-mix(in srgb,var(--login-accent,#0967d2) 75%,black)!important}` +
-	`.signin-accent:focus-visible{outline-color:var(--login-accent,#0967d2)}`
+const signinStyles = `.signin-accent:hover:not(:disabled){background:color-mix(in srgb,var(--login-accent,#10B981) 85%,black)!important;border-color:color-mix(in srgb,var(--login-accent,#10B981) 85%,black)!important}` +
+	`.signin-accent:active:not(:disabled){background:color-mix(in srgb,var(--login-accent,#10B981) 75%,black)!important;border-color:color-mix(in srgb,var(--login-accent,#10B981) 75%,black)!important}` +
+	`.signin-accent:focus-visible{outline-color:var(--login-accent,#10B981)}`
 
 // ── Rendering ────────────────────────────────────────────────────────────
 

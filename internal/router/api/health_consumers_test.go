@@ -8,8 +8,8 @@ import (
 
 	"github.com/danielgtaylor/huma/v2/humatest"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/router"
-	routerapi "github.com/flowcatalyst/flowcatalyst-go/internal/router/api"
+	"github.com/logres-io/logres/internal/router"
+	routerapi "github.com/logres-io/logres/internal/router/api"
 )
 
 type stubConsumers []router.ConsumerStat

@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth/authservice"
+	"github.com/logres-io/logres/internal/platform/auth/authservice"
 )
 
 // FC_JWT_ACCESS_TOKEN_ALG is checked at startup: a value that is not RS256,

@@ -4,7 +4,7 @@ The Go member of the FlowCatalyst SDK family (TypeScript, Laravel, Java and
 Rust live beside it under `clients/`). It is a separate Go module:
 
 ```
-github.com/flowcatalyst/go-sdk
+github.com/logres-io/go-sdk
 ```
 
 It is also the dependency of the FlowCatalyst application framework's
@@ -34,21 +34,21 @@ Breaking change since v0.0.20: the SDK now uses `github.com/lestrrat-go/jwx/v4`
 `auth.JwksCache.Get` is therefore jwx v4's `jwk.Set`, not v2's.
 
 ```
-go get github.com/flowcatalyst/go-sdk@latest
+go get github.com/logres-io/go-sdk@latest
 ```
 
-Releases are the tags `vX.Y.Z` on `github.com/flowcatalyst/go-sdk`, one commit
+Releases are the tags `vX.Y.Z` on `github.com/logres-io/go-sdk`, one commit
 per release. To build against a local checkout instead:
 
 ```
-go mod edit -require=github.com/flowcatalyst/go-sdk@v0.0.0-00010101000000-000000000000 \
-            -replace=github.com/flowcatalyst/go-sdk=../go-sdk
+go mod edit -require=github.com/logres-io/go-sdk@v0.0.0-00010101000000-000000000000 \
+            -replace=github.com/logres-io/go-sdk=../go-sdk
 ```
 
 Versions up to v0.0.8 were published as
 `github.com/flowcatalyst/flowcatalyst/pkg/fcsdk`; moving to this module path
 means changing the import paths (`github.com/flowcatalyst/flowcatalyst/pkg/fcsdk/...`
-becomes `github.com/flowcatalyst/go-sdk/...`). Nothing else changed.
+becomes `github.com/logres-io/go-sdk/...`). Nothing else changed.
 
 ## A use case, end to end
 

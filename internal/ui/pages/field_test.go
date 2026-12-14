@@ -9,11 +9,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/ids"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/application"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/fieldidentity"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/auth"
-	"github.com/flowcatalyst/go-sdk/usecase"
+	"github.com/logres-io/logres/internal/ids"
+	"github.com/logres-io/logres/internal/platform/application"
+	"github.com/logres-io/logres/internal/platform/fieldidentity"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
+	"github.com/logres-io/go-sdk/usecase"
 )
 
 const (
@@ -441,7 +441,7 @@ func TestFieldWorkersList(t *testing.T) {
 	f := fieldFixture()
 	body := fieldBody(t, f, fieldCaller([]string{"clt_acme"}, permFieldWorkerView, permFieldWorkerManage), req{target: "/ui/field-workers?client=clt_acme"})
 	mustContain(t, body,
-		`<title>Field Workers · FlowCatalyst</title>`,
+		`<title>Field Workers · Logres</title>`,
 		`href="/ui/field-workers" class="fc-nav-item" title="Field Workers" aria-current="page"`,
 		`<h1 class="sr-only">Field Workers</h1>`,
 		"ANN", "Ann &lt;Picker&gt;", "BOB",
@@ -722,7 +722,7 @@ func TestFieldDevicesList(t *testing.T) {
 	f := fieldFixture()
 	body := fieldBody(t, f, fieldCaller([]string{"clt_acme"}, permFieldDeviceView, permFieldDeviceManage), req{target: "/ui/field-devices?client=clt_acme"})
 	mustContain(t, body,
-		`<title>Field Devices · FlowCatalyst</title>`,
+		`<title>Field Devices · Logres</title>`,
 		`href="/ui/field-devices" class="fc-nav-item" title="Field Devices" aria-current="page"`,
 		"Ann&#39;s phone", "Dock scanner", "Personal", "Shared", "STRONGBOX", "SOFTWARE", "Active", "Suspended",
 		"<code class=\"text-xs\">ANN</code>", "Warehouse, Transport",
@@ -856,7 +856,7 @@ func TestFieldPolicy(t *testing.T) {
 	manager := fieldCaller([]string{"clt_acme"}, permFieldDeviceView, permFieldDeviceManage)
 	body := fieldBody(t, f, manager, req{target: "/ui/field-policy?client=clt_acme"})
 	mustContain(t, body,
-		`<title>Field Policy · FlowCatalyst</title>`,
+		`<title>Field Policy · Logres</title>`,
 		`href="/ui/field-policy" class="fc-nav-item" title="Field Policy" aria-current="page"`,
 		"Default", "The platform defaults apply to Acme Corp",
 		`name="pinMinLength"`, `value="6"`, `min="4"`, `max="12"`, `name="softLockSecs"`, `value="900"`, `min="30"`, `max="86400"`,

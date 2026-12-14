@@ -7,11 +7,11 @@ name: Split ingestor
 #
 # When on: build and test ingestor/ (JDK 25, the framework from GitHub
 # Packages), split it out with splitsh-lite, force-push it to the standalone
-# flowcatalyst/ingestor repo (token: secret INGESTOR_TOKEN, a deploy key or
+# logres-io/ingestor repo (token: secret INGESTOR_TOKEN, a deploy key or
 # fine-grained token with contents:write on that repo) and re-tag plain
 # vX.Y.Z there.
 #
-# The owner must first create: the repository flowcatalyst/ingestor (empty),
+# The owner must first create: the repository logres-io/ingestor (empty),
 # the secret INGESTOR_TOKEN, the secret FRAMEWORK_PACKAGES_TOKEN (read:packages
 # on flowcatalyst/framework), and the variable SPLIT_INGESTOR.
 # The jar and image are built by ingestor-release.yml, not here.
@@ -117,7 +117,7 @@ jobs:
 
       - name: Split and push
         env:
-          TARGET_REPO: https://x-access-token:${{ secrets.INGESTOR_TOKEN }}@github.com/flowcatalyst/ingestor.git
+          TARGET_REPO: https://x-access-token:${{ secrets.INGESTOR_TOKEN }}@github.com/logres-io/ingestor.git
         run: |
           # Split the subtree (preserves per-file commit history)
           SHA=$(splitsh-lite --prefix=ingestor)
@@ -131,4 +131,4 @@ jobs:
             echo "Tagged and pushed: $VERSION"
           fi
 
-          echo "Successfully pushed to flowcatalyst/ingestor"
+          echo "Successfully pushed to logres-io/ingestor"

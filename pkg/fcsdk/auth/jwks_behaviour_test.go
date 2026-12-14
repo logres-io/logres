@@ -19,7 +19,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/go-sdk/auth"
+	"github.com/logres-io/go-sdk/auth"
 )
 
 // These tests pin the observable behaviour of TokenValidator and JwksCache

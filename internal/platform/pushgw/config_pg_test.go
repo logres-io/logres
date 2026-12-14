@@ -13,7 +13,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/principal"
+	"github.com/logres-io/logres/internal/platform/principal"
 )
 
 func jwkOf(t *testing.T) (pub ed25519.PublicKey, priv ed25519.PrivateKey, raw json.RawMessage) {

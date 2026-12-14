@@ -20,7 +20,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/go-sdk/auth"
+	"github.com/logres-io/go-sdk/auth"
 )
 
 // A key set holding keys for RS256, ES256, EdDSA and an oct key: only the

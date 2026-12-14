@@ -9,13 +9,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/ids"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/application"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/client"
-	clientops "github.com/flowcatalyst/flowcatalyst-go/internal/platform/client/operations"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/clientlifecycle"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/auth"
-	"github.com/flowcatalyst/go-sdk/usecase"
+	"github.com/logres-io/logres/internal/ids"
+	"github.com/logres-io/logres/internal/platform/application"
+	"github.com/logres-io/logres/internal/platform/client"
+	clientops "github.com/logres-io/logres/internal/platform/client/operations"
+	"github.com/logres-io/logres/internal/platform/clientlifecycle"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
+	"github.com/logres-io/go-sdk/usecase"
 )
 
 type fakeClientStore struct{ clients []client.Client }
@@ -113,7 +113,7 @@ func (h *cliHarness) do(t *testing.T, ac *auth.AuthContext, q req) string {
 func TestClientsPage(t *testing.T) {
 	h := newCliHarness()
 	body := h.do(t, anchorAdmin(), req{target: "/ui/clients"})
-	mustContain(t, body, `<title>Clients · FlowCatalyst</title>`, "Create Client", "Acme &lt;Corp&gt;", "Showing 1 to 2 of 2 clients", `<dialog id="cli-deactivate"`)
+	mustContain(t, body, `<title>Clients · Logres</title>`, "Create Client", "Acme &lt;Corp&gt;", "Showing 1 to 2 of 2 clients", `<dialog id="cli-deactivate"`)
 	mustNotContain(t, body, "Filters")
 	search := h.do(t, anchorAdmin(), req{target: "/ui/clients?q=glob", datastar: true})
 	mustContain(t, search, "Globex")

@@ -7,8 +7,8 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/common"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/queue/postgres"
+	"github.com/logres-io/logres/internal/common"
+	"github.com/logres-io/logres/internal/queue/postgres"
 )
 
 // PublishItem is one claimed job on its way to a queue: the rendered message

@@ -11,13 +11,13 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/ids"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/connection"
-	connops "github.com/flowcatalyst/flowcatalyst-go/internal/platform/connection/operations"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/serviceaccount"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/auth"
+	"github.com/logres-io/logres/internal/ids"
+	"github.com/logres-io/logres/internal/platform/connection"
+	connops "github.com/logres-io/logres/internal/platform/connection/operations"
+	"github.com/logres-io/logres/internal/platform/serviceaccount"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
 	"github.com/flowcatalyst/framework/go/ui/ds"
-	"github.com/flowcatalyst/go-sdk/usecase"
+	"github.com/logres-io/go-sdk/usecase"
 )
 
 type fakeConns struct{ conns []connection.Connection }
@@ -164,7 +164,7 @@ func TestConnectionsList(t *testing.T) {
 	h := newConnHarness()
 	body := h.do(t, anchorAdmin(), req{target: "/ui/connections"})
 	mustContain(t, body,
-		`<title>Connections · FlowCatalyst</title>`,
+		`<title>Connections · Logres</title>`,
 		`href="/ui/connections" class="fc-nav-item" title="Connections" aria-current="page"`,
 		`<h1 class="sr-only">Connections</h1>`,
 		`href="/ui/connections/new"`, "Create Connection",

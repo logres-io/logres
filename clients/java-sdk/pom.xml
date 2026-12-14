@@ -9,13 +9,13 @@
        flowcatalyst-javalin (sdk), and it must build in either. The use-case framework
        (Operation / UnitOfWork / Result) lives in the `usecase` module and builds ON this
        SDK, never the other way round. -->
-  <groupId>io.flowcatalyst</groupId>
-  <artifactId>flowcatalyst-sdk</artifactId>
+  <groupId>io.logres</groupId>
+  <artifactId>logres-sdk</artifactId>
   <version>0.6.0</version>
   <packaging>jar</packaging>
 
-  <name>FlowCatalyst Java SDK</name>
-  <description>Plain-Java client SDK for the FlowCatalyst platform</description>
+  <name>Logres Java SDK</name>
+  <description>Plain-Java client SDK for the Logres platform</description>
 
   <!-- Published to this repository's GitHub Packages registry (not Maven Central) by
        .github/workflows/release-java-sdk.yml. The `github` server credentials come from
@@ -23,8 +23,8 @@
   <distributionManagement>
     <repository>
       <id>github</id>
-      <name>GitHub Packages (flowcatalyst/flowcatalyst)</name>
-      <url>https://maven.pkg.github.com/flowcatalyst/flowcatalyst</url>
+      <name>GitHub Packages (logres-io/logres)</name>
+      <url>https://maven.pkg.github.com/logres-io/logres</url>
     </repository>
   </distributionManagement>
 

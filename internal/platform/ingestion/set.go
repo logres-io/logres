@@ -11,7 +11,7 @@ import (
 	"regexp"
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/function/artifact"
+	"github.com/logres-io/logres/internal/platform/function/artifact"
 )
 
 // MaxSetApplies is how many applies of a set are kept, with their archives;

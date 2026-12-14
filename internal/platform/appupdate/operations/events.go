@@ -6,8 +6,8 @@ import (
 	"encoding/json"
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/appupdate"
-	"github.com/flowcatalyst/go-sdk/usecase"
+	"github.com/logres-io/logres/internal/platform/appupdate"
+	"github.com/logres-io/go-sdk/usecase"
 )
 
 // Event-type codes (catalogued in seed/event_types.go).

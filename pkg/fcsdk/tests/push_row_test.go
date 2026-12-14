@@ -10,9 +10,9 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/go-sdk/outbox"
-	"github.com/flowcatalyst/go-sdk/outboxpgx"
-	"github.com/flowcatalyst/go-sdk/tests/internal/pgtest"
+	"github.com/logres-io/go-sdk/outbox"
+	"github.com/logres-io/go-sdk/outboxpgx"
+	"github.com/logres-io/go-sdk/tests/internal/pgtest"
 )
 
 // A PUSH row is written in the caller's transaction with the SDK's own outbox table, a

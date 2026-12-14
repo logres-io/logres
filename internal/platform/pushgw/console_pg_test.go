@@ -12,7 +12,7 @@ import (
 	"github.com/flowcatalyst/framework/go/database"
 	"github.com/flowcatalyst/framework/go/push"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/principal"
+	"github.com/logres-io/logres/internal/platform/principal"
 )
 
 func subscribeToken(t *testing.T, w *world, n *node, client string, topics ...string) string {

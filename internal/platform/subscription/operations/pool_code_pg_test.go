@@ -9,11 +9,11 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/dispatchpool"
-	poolops "github.com/flowcatalyst/flowcatalyst-go/internal/platform/dispatchpool/operations"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/subscription"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/subscription/operations"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/testpg"
+	"github.com/logres-io/logres/internal/platform/dispatchpool"
+	poolops "github.com/logres-io/logres/internal/platform/dispatchpool/operations"
+	"github.com/logres-io/logres/internal/platform/subscription"
+	"github.com/logres-io/logres/internal/platform/subscription/operations"
+	"github.com/logres-io/logres/internal/testpg"
 )
 
 // Create and update store the dispatch pool's code beside its id, as the SDK

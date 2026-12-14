@@ -3,10 +3,10 @@ package sdksync
 import (
 	"context"
 
-	meterops "github.com/flowcatalyst/flowcatalyst-go/internal/platform/meter/operations"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/auth"
-	"github.com/flowcatalyst/go-sdk/usecase"
-	"github.com/flowcatalyst/go-sdk/usecaseop"
+	meterops "github.com/logres-io/logres/internal/platform/meter/operations"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
+	"github.com/logres-io/go-sdk/usecase"
+	"github.com/logres-io/go-sdk/usecaseop"
 )
 
 // Meters sync: POST /api/applications/{appCode}/meters/sync (docs/metering-spec.md section 2). An

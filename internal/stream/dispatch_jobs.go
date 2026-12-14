@@ -7,7 +7,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/searchkey"
+	"github.com/logres-io/logres/internal/platform/searchkey"
 )
 
 // DispatchJobProjection denormalizes msg_dispatch_jobs into

@@ -15,12 +15,12 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/functions/runtimes"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/netguard"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/dispatchjob"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/dispatchjob/processing"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/scheduler"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/subscription"
+	"github.com/logres-io/logres/internal/functions/runtimes"
+	"github.com/logres-io/logres/internal/netguard"
+	"github.com/logres-io/logres/internal/platform/dispatchjob"
+	"github.com/logres-io/logres/internal/platform/dispatchjob/processing"
+	"github.com/logres-io/logres/internal/platform/scheduler"
+	"github.com/logres-io/logres/internal/platform/subscription"
 )
 
 // A function's subscription, written by the real promote wiring, still reaches

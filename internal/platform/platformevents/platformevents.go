@@ -17,7 +17,7 @@ package platformevents
 import (
 	"strings"
 
-	"github.com/flowcatalyst/go-sdk/usecase"
+	"github.com/logres-io/go-sdk/usecase"
 )
 
 // PlatformApplication is the code of the platform's own application; its

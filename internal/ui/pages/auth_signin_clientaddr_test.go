@@ -5,8 +5,8 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/clientaddr"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/ratelimit"
+	"github.com/logres-io/logres/internal/platform/shared/clientaddr"
+	"github.com/logres-io/logres/internal/platform/shared/ratelimit"
 )
 
 // callUpstream starts from a fresh context, so the address the edge resolved

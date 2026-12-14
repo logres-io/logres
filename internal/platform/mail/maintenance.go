@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/sqlc/dbq"
+	"github.com/logres-io/logres/internal/sqlc/dbq"
 )
 
 // MaintenanceInterval is how often the sender's maintenance pass runs (decision 20).

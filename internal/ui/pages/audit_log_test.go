@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/audit"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/auth"
+	"github.com/logres-io/logres/internal/platform/audit"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
 )
 
 type fakeAuditStore struct {
@@ -102,7 +102,7 @@ const auditViewPermTest = "platform:admin:audit-log:view"
 func TestAuditLogList(t *testing.T) {
 	store := newAuditStore()
 	body := auditRec(t, store, anchorAdmin(), req{target: "/ui/audit-log"})
-	mustContain(t, body, "<title>Audit Log · FlowCatalyst</title>", `<h1 class="sr-only">Audit Log</h1>`,
+	mustContain(t, body, "<title>Audit Log · Logres</title>", `<h1 class="sr-only">Audit Log</h1>`,
 		`href="/ui/audit-log/aud_1"`, "Create Role", "Activate User", "fc-tag-warn", "fc-tag-success", "fc-tag-info",
 		"Ada &lt;Admin&gt;", ">Unknown<", ">Orders<", "Acme &lt;Corp&gt;", "Showing the 3 most recent entries",
 		`datetime="2026-10-06T08:29:00Z"`, `value="Role"`, `value="ArchiveEventType"`, `id="audit-filter-applications-field"`,

@@ -6,8 +6,8 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/flowcatalyst/flowcatalyst-go/bench/function-runtimes/wasmtime-go-spike/wtengine"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/functions/jsengine"
+	"github.com/logres-io/logres/bench/function-runtimes/wasmtime-go-spike/wtengine"
+	"github.com/logres-io/logres/internal/functions/jsengine"
 )
 
 func probe(ctx context.Context) error {

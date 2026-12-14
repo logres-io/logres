@@ -29,7 +29,7 @@ routes that answer `204 No Content` return only an `error` (nil on success), so
 there is no body to decode.
 
 ```go
-import "github.com/flowcatalyst/go-sdk/client"
+import "github.com/logres-io/go-sdk/client"
 
 err := c.Principals().Update(ctx, id, &req)
 var apiErr *client.APIError
@@ -84,8 +84,8 @@ a failed commit (repository, event or audit write) as an `Internal` one.
 
 ```go
 import (
-    "github.com/flowcatalyst/go-sdk/usecase"
-    "github.com/flowcatalyst/go-sdk/usecaseop"
+    "github.com/logres-io/go-sdk/usecase"
+    "github.com/logres-io/go-sdk/usecaseop"
 )
 
 event, err := usecaseop.Run(ctx, uow, PlaceOrder(repo), cmd, ec)

@@ -1,4 +1,4 @@
-module github.com/flowcatalyst/flowcatalyst-go
+module github.com/logres-io/logres
 
 go 1.27
 
@@ -22,7 +22,7 @@ require (
 	github.com/fergusstrange/embedded-postgres v1.34.0
 	github.com/flowcatalyst/framework/go v0.5.0
 	github.com/flowcatalyst/framework/go/ui v0.10.0
-	github.com/flowcatalyst/go-sdk v0.0.0-00010101000000-000000000000
+	github.com/logres-io/go-sdk v0.0.0-00010101000000-000000000000
 	github.com/go-chi/chi/v5 v5.5.0
 	github.com/go-sql-driver/mysql v1.10.1
 	github.com/go-webauthn/webauthn v0.18.2
@@ -146,4 +146,4 @@ require (
 
 tool github.com/a-h/templ/cmd/templ
 
-replace github.com/flowcatalyst/go-sdk => ./pkg/fcsdk
+replace github.com/logres-io/go-sdk => ./pkg/fcsdk

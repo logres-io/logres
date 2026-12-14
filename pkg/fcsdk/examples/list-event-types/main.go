@@ -32,8 +32,8 @@ import (
 	"log"
 	"os"
 
-	"github.com/flowcatalyst/go-sdk/auth"
-	"github.com/flowcatalyst/go-sdk/client"
+	"github.com/logres-io/go-sdk/auth"
+	"github.com/logres-io/go-sdk/client"
 )
 
 func main() {

@@ -5,7 +5,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth/passwordhash"
+	"github.com/logres-io/logres/internal/platform/auth/passwordhash"
 )
 
 func TestCheck(t *testing.T) {

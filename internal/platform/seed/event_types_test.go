@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/platformevents"
+	"github.com/logres-io/logres/internal/platform/platformevents"
 )
 
 func TestPlatformEventTypesCatalogShape(t *testing.T) {

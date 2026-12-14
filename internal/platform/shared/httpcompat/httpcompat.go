@@ -30,10 +30,10 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 	chimw "github.com/go-chi/chi/v5/middleware"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/logging"
+	"github.com/logres-io/logres/internal/logging"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/jsontime"
-	"github.com/flowcatalyst/go-sdk/usecase"
+	"github.com/logres-io/logres/internal/platform/shared/jsontime"
+	"github.com/logres-io/go-sdk/usecase"
 )
 
 // Time is the canonical timestamp type for API responses. Always emits

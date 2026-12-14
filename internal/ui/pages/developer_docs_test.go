@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/openapispecs"
+	"github.com/logres-io/logres/internal/platform/openapispecs"
 )
 
 const devRichSpec = `{"openapi":"3.1.0",
@@ -257,7 +257,7 @@ func TestDeveloperDocsSearchAndDeepLinks(t *testing.T) {
 
 	// A model's detail: patched, or a page.
 	mustContain(t, h.do(t, devPortalUser(), req{target: devOrdersURL + "/model?name=Order", datastar: true}), `data: elements <div id="dev-model-1-body"`, ">Example<", ">Raw<")
-	mustContain(t, h.do(t, devPortalUser(), req{target: devOrdersURL + "/model?name=OrderList"}), "<title>OrderList · FlowCatalyst</title>", "array&lt;")
+	mustContain(t, h.do(t, devPortalUser(), req{target: devOrdersURL + "/model?name=OrderList"}), "<title>OrderList · Logres</title>", "array&lt;")
 	if rec := h.rec(t, devPortalUser(), req{target: devOrdersURL + "/model?name=Nope"}); rec.Code != http.StatusNotFound {
 		t.Errorf("unknown model: %d", rec.Code)
 	}

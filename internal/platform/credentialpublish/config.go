@@ -14,7 +14,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/flowcatalyst/go-sdk/usecase"
+	"github.com/logres-io/go-sdk/usecase"
 )
 
 // StoreAWSParameterStore is the only store built. It is kept in the

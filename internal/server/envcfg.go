@@ -13,22 +13,23 @@ import (
 	"strings"
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/functions/runtimes"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/mcp"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/msgstore"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/netguard"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/appupdate"
-	platformauth "github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/credentialpublish"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/dispatchjob"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/function"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/imageproc"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/ingestion"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/mail"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/clientaddr"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/payloadstore"
-	subscriptionops "github.com/flowcatalyst/flowcatalyst-go/internal/platform/subscription/operations"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/usage"
+	"github.com/logres-io/logres/internal/envutil"
+	"github.com/logres-io/logres/internal/functions/runtimes"
+	"github.com/logres-io/logres/internal/mcp"
+	"github.com/logres-io/logres/internal/msgstore"
+	"github.com/logres-io/logres/internal/netguard"
+	"github.com/logres-io/logres/internal/platform/appupdate"
+	platformauth "github.com/logres-io/logres/internal/platform/auth"
+	"github.com/logres-io/logres/internal/platform/credentialpublish"
+	"github.com/logres-io/logres/internal/platform/dispatchjob"
+	"github.com/logres-io/logres/internal/platform/function"
+	"github.com/logres-io/logres/internal/platform/imageproc"
+	"github.com/logres-io/logres/internal/platform/ingestion"
+	"github.com/logres-io/logres/internal/platform/mail"
+	"github.com/logres-io/logres/internal/platform/shared/clientaddr"
+	"github.com/logres-io/logres/internal/platform/shared/payloadstore"
+	subscriptionops "github.com/logres-io/logres/internal/platform/subscription/operations"
+	"github.com/logres-io/logres/internal/platform/usage"
 )
 
 // EnvCfg captures every env-driven knob fc-server reads: the
@@ -550,28 +551,34 @@ type EnvCfg struct {
 }
 
 // runnerURLByRuntimePrefix prefixes the per-runtime runner URL variables.
-const runnerURLByRuntimePrefix = "FC_FUNCTIONS_RUNNER_URL_"
+const (
+	logresRunnerURLByRuntimePrefix = "LOGRES_FUNCTIONS_RUNNER_URL_"
+	runnerURLByRuntimePrefix       = "FC_FUNCTIONS_RUNNER_URL_"
+)
 
-// loadRunnerURLsByRuntime reads every FC_FUNCTIONS_RUNNER_URL_<RT> from the
-// environment. A suffix that is not a valid runtime tag, or an empty value, is
+// loadRunnerURLsByRuntime reads every LOGRES_FUNCTIONS_RUNNER_URL_<RT> and
+// legacy FC_FUNCTIONS_RUNNER_URL_<RT> from the environment (LOGRES_* takes
+// precedence). A suffix that is not a valid runtime tag, or an empty value, is
 // logged and ignored rather than silently routing nowhere.
 func loadRunnerURLsByRuntime(environ []string) map[string]string {
 	var out map[string]string
-	for _, kv := range environ {
-		name, val, ok := strings.Cut(kv, "=")
-		if !ok || !strings.HasPrefix(name, runnerURLByRuntimePrefix) {
-			continue
+	for _, prefix := range []string{runnerURLByRuntimePrefix, logresRunnerURLByRuntimePrefix} {
+		for _, kv := range environ {
+			name, val, ok := strings.Cut(kv, "=")
+			if !ok || !strings.HasPrefix(name, prefix) {
+				continue
+			}
+			tag := strings.ToLower(strings.TrimPrefix(name, prefix))
+			val = strings.TrimSpace(val)
+			if !runtimes.ValidTag(tag) || val == "" {
+				slog.Warn("ignoring runner URL override: needs a valid runtime tag suffix and a non-empty value", "env", name)
+				continue
+			}
+			if out == nil {
+				out = map[string]string{}
+			}
+			out[tag] = val
 		}
-		tag := strings.ToLower(strings.TrimPrefix(name, runnerURLByRuntimePrefix))
-		val = strings.TrimSpace(val)
-		if !runtimes.ValidTag(tag) || val == "" {
-			slog.Warn("ignoring runner URL override: needs a valid runtime tag suffix and a non-empty value", "env", name)
-			continue
-		}
-		if out == nil {
-			out = map[string]string{}
-		}
-		out[tag] = val
 	}
 	return out
 }
@@ -580,11 +587,11 @@ func LoadEnv() EnvCfg {
 	c := EnvCfg{
 		APIPort:     envIntAlias("FC_API_PORT", "PORT", 8080),
 		MetricsPort: envInt("FC_METRICS_PORT", 9090),
-		APIBind:     strings.TrimSpace(os.Getenv("FC_API_BIND")),
+		APIBind:     strings.TrimSpace(envutil.Get("FC_API_BIND")),
 
 		DatabaseURL:          ResolveDatabaseURL(),
 		JWTIssuer:            envFirst("FC_JWT_ISSUER", "FC_EXTERNAL_BASE_URL", "EXTERNAL_BASE_URL", "http://localhost:8080"),
-		SyntheticEmailDomain: strings.TrimSpace(os.Getenv("FC_SYNTHETIC_EMAIL_DOMAIN")),
+		SyntheticEmailDomain: strings.TrimSpace(envutil.Get("FC_SYNTHETIC_EMAIL_DOMAIN")),
 
 		PlatformEnabled:     envBoolAlias("FC_PLATFORM_ENABLED", "PLATFORM_ENABLED", true),
 		RouterEnabled:       envBoolAlias("FC_ROUTER_ENABLED", "MESSAGE_ROUTER_ENABLED", false),
@@ -615,7 +622,7 @@ func LoadEnv() EnvCfg {
 		StreamPartitionScheduledJobRetentionDays: envInt("FC_STREAM_PARTITION_RETENTION_DAYS_SCHEDULED_JOBS", 0),
 		StreamPartitionTickHours:                 envInt("FC_STREAM_PARTITION_TICK_HOURS", 0),
 		Usage:                                    loadUsageConfig(),
-		Mail:                                     mail.LoadConfig(os.Getenv),
+		Mail:                                     mail.LoadConfig(envutil.Get),
 
 		// FC_OUTBOX_API_URL / FC_OUTBOX_TOKEN and FC_API_BASE_URL /
 		// FC_API_TOKEN are legacy outbox-processor names honoured so existing
@@ -639,9 +646,9 @@ func LoadEnv() EnvCfg {
 		OutboxSQLitePath: envFirst("FC_OUTBOX_SQLITE_PATH", "FC_OUTBOX_DB_URL", "", ""),
 		OutboxMySQLURL:   envFirst("FC_OUTBOX_MYSQL_URL", "FC_OUTBOX_DB_URL", "", ""),
 
-		RouterConfigURL:              os.Getenv("FLOWCATALYST_CONFIG_URL"),
+		RouterConfigURL:              envutil.Get("FLOWCATALYST_CONFIG_URL"),
 		RouterDevMode:                envBool("FLOWCATALYST_DEV_MODE", false),
-		RouterNotifyWebhookURL:       os.Getenv("FC_NOTIFY_WEBHOOK_URL"),
+		RouterNotifyWebhookURL:       envutil.Get("FC_NOTIFY_WEBHOOK_URL"),
 		RouterDrainTimeoutSec:        envInt("FC_DRAIN_TIMEOUT_SECONDS", 60),
 		RouterSynthPoolIdleSecs:      envInt("FC_ROUTER_SYNTH_POOL_IDLE_SECS", 0),
 		RouterDeferralMaxDelaySecs:   envInt("FC_ROUTER_DEFERRAL_MAX_DELAY_SECONDS", 0),
@@ -657,30 +664,30 @@ func LoadEnv() EnvCfg {
 		RouterClientSecret:           envOr("FC_ROUTER_CLIENT_SECRET", ""),
 
 		ALBEnabled:        envBool("FC_ALB_ENABLED", false),
-		ALBTargetGroupARN: os.Getenv("FC_ALB_TARGET_GROUP_ARN"),
+		ALBTargetGroupARN: envutil.Get("FC_ALB_TARGET_GROUP_ARN"),
 		ALBInstanceIP:     envFirst("FC_ALB_TARGET_ID", "FC_ALB_INSTANCE_IP", "", ""),
 		ALBPort:           envInt("FC_ALB_TARGET_PORT", 8080),
-		ALBRegion:         os.Getenv("FC_ALB_REGION"), // empty → AWS SDK default region chain
+		ALBRegion:         envutil.Get("FC_ALB_REGION"), // empty → AWS SDK default region chain
 		ALBDeregDelaySec:  envInt("FC_ALB_DEREGISTRATION_DELAY_SECONDS", 0),
 
 		StandbyEnabled:  envBoolAlias("FC_STANDBY_ENABLED", "STANDBY_ENABLED", false),
 		StandbyRedisURL: envFirst("FC_STANDBY_REDIS_URL", "REDIS_URL", "", "redis://127.0.0.1:6379"),
 		StandbyLockKey:  envOr("FC_STANDBY_LOCK_KEY", "fc:server:leader"),
 
-		JWTSigningKeyPath:             os.Getenv("FC_JWT_SIGNING_KEY_PATH"),
+		JWTSigningKeyPath:             envutil.Get("FC_JWT_SIGNING_KEY_PATH"),
 		JWTPreviousPublicKey:          normalizedPreviousPublicKey(),
-		JWTMLDSAKeyPath:               os.Getenv("FC_JWT_MLDSA_KEY_PATH"),
+		JWTMLDSAKeyPath:               envutil.Get("FC_JWT_MLDSA_KEY_PATH"),
 		JWTMLDSAPreviousPublicKey:     normalizedPEMEnv("FLOWCATALYST_JWT_MLDSA_PREVIOUS_PUBLIC_KEY"),
 		JWTMLDSAEnabled:               envBool("FC_JWT_MLDSA_ENABLED", false),
-		JWTAccessTokenAlg:             os.Getenv("FC_JWT_ACCESS_TOKEN_ALG"),
-		ExportSigningKeyPath:          os.Getenv("FC_EXPORT_SIGNING_KEY_PATH"),
-		ExportSigningKeyPEM:           os.Getenv("FC_EXPORT_SIGNING_KEY"),
-		ExportSigningKeyID:            os.Getenv("FC_EXPORT_SIGNING_KEY_ID"),
-		ExportSigningMLDSAKeyPath:     os.Getenv("FC_EXPORT_SIGNING_MLDSA_KEY_PATH"),
-		ExportSigningMLDSAKeyPEM:      os.Getenv("FC_EXPORT_SIGNING_MLDSA_KEY"),
-		ExportSigningMLDSAKeyID:       os.Getenv("FC_EXPORT_SIGNING_MLDSA_KEY_ID"),
-		ExportSigningPreviousJWKSPath: os.Getenv("FC_EXPORT_SIGNING_PREVIOUS_JWKS_PATH"),
-		ExportSigningPreviousJWKS:     os.Getenv("FC_EXPORT_SIGNING_PREVIOUS_JWKS"),
+		JWTAccessTokenAlg:             envutil.Get("FC_JWT_ACCESS_TOKEN_ALG"),
+		ExportSigningKeyPath:          envutil.Get("FC_EXPORT_SIGNING_KEY_PATH"),
+		ExportSigningKeyPEM:           envutil.Get("FC_EXPORT_SIGNING_KEY"),
+		ExportSigningKeyID:            envutil.Get("FC_EXPORT_SIGNING_KEY_ID"),
+		ExportSigningMLDSAKeyPath:     envutil.Get("FC_EXPORT_SIGNING_MLDSA_KEY_PATH"),
+		ExportSigningMLDSAKeyPEM:      envutil.Get("FC_EXPORT_SIGNING_MLDSA_KEY"),
+		ExportSigningMLDSAKeyID:       envutil.Get("FC_EXPORT_SIGNING_MLDSA_KEY_ID"),
+		ExportSigningPreviousJWKSPath: envutil.Get("FC_EXPORT_SIGNING_PREVIOUS_JWKS_PATH"),
+		ExportSigningPreviousJWKS:     envutil.Get("FC_EXPORT_SIGNING_PREVIOUS_JWKS"),
 		AuthAllowTestHeaders:          envBool("FC_AUTH_ALLOW_TEST_HEADERS", false),
 
 		AuthStepUpMaxAgeSecs:             envInt("FC_AUTH_STEPUP_MAX_AGE_SECS", 900),
@@ -709,8 +716,8 @@ func LoadEnv() EnvCfg {
 
 		MCPPlatformURL:  envFirst("FLOWCATALYST_URL", "FC_MCP_PLATFORM_URL", "", ""),
 		MCPAuthToken:    mcp.AuthTokenFromEnv(),
-		MCPClientID:     os.Getenv("FLOWCATALYST_CLIENT_ID"),
-		MCPClientSecret: os.Getenv("FLOWCATALYST_CLIENT_SECRET"),
+		MCPClientID:     envutil.Get("FLOWCATALYST_CLIENT_ID"),
+		MCPClientSecret: envutil.Get("FLOWCATALYST_CLIENT_SECRET"),
 
 		// DISPATCH_SCHEDULER_PROCESSING_ENDPOINT is the name the ECS task
 		// definitions set (worker + platform).
@@ -772,9 +779,9 @@ func LoadEnv() EnvCfg {
 	if c.DispatchProcessingEndpoint == "" {
 		c.DispatchProcessingEndpoint = fmt.Sprintf("http://localhost:%d/api/dispatch/process", c.APIPort)
 	}
-	c.HTTPTrustedProxyHops, c.httpTrustedProxyHopsErr = parseTrustedProxyHops(os.Getenv("FC_HTTP_TRUSTED_PROXY_HOPS"))
-	c.Payload, c.payloadErr = parsePayloadConfig(os.Getenv)
-	c.MsgStore, c.msgStoreErr = parseMsgStoreConfig(os.Getenv)
+	c.HTTPTrustedProxyHops, c.httpTrustedProxyHopsErr = parseTrustedProxyHops(envutil.Get("FC_HTTP_TRUSTED_PROXY_HOPS"))
+	c.Payload, c.payloadErr = parsePayloadConfig(envutil.Get)
+	c.MsgStore, c.msgStoreErr = parseMsgStoreConfig(envutil.Get)
 	c.CredentialPublish, c.credentialPublishErr = credentialpublish.ConfigFromEnv()
 	return c
 }
@@ -1056,7 +1063,7 @@ func normalizedPreviousPublicKey() string {
 // normalizedPEMEnv reads an optional PEM env var, normalized, or "" unless it
 // is a real PEM.
 func normalizedPEMEnv(name string) string {
-	v := NormalizePEM(os.Getenv(name))
+	v := NormalizePEM(envutil.Get(name))
 	if !strings.Contains(v, "-----BEGIN") {
 		return ""
 	}
@@ -1066,7 +1073,7 @@ func normalizedPEMEnv(name string) string {
 // ── helpers ──────────────────────────────────────────────────────────────
 
 func envOr(key, def string) string {
-	if v := os.Getenv(key); v != "" {
+	if v := envutil.Get(key); v != "" {
 		return v
 	}
 	return def
@@ -1096,7 +1103,7 @@ func envFirst(keys ...string) string {
 		if k == "" {
 			continue
 		}
-		if v := os.Getenv(k); v != "" {
+		if v := envutil.Get(k); v != "" {
 			return v
 		}
 	}
@@ -1116,14 +1123,14 @@ func loadUsageConfig() usage.Config {
 		RetentionDays: envInt("FC_USAGE_RETENTION_DAYS", 0),
 		GraceDays:     envInt("FC_USAGE_STATEMENT_GRACE_DAYS", -1),
 	}
-	if d, err := time.ParseDuration(os.Getenv("FC_USAGE_CLOSE_INTERVAL")); err == nil {
+	if d, err := time.ParseDuration(envutil.Get("FC_USAGE_CLOSE_INTERVAL")); err == nil {
 		c.CloseInterval = d
 	}
 	return c.WithDefaults()
 }
 
 func envInt(key string, def int) int {
-	if v := os.Getenv(key); v != "" {
+	if v := envutil.Get(key); v != "" {
 		if n, err := strconv.Atoi(v); err == nil {
 			return n
 		}
@@ -1132,12 +1139,12 @@ func envInt(key string, def int) int {
 }
 
 func envIntAlias(key, alias string, def int) int {
-	if v := os.Getenv(key); v != "" {
+	if v := envutil.Get(key); v != "" {
 		if n, err := strconv.Atoi(v); err == nil {
 			return n
 		}
 	}
-	if v := os.Getenv(alias); v != "" {
+	if v := envutil.Get(alias); v != "" {
 		if n, err := strconv.Atoi(v); err == nil {
 			return n
 		}
@@ -1146,22 +1153,14 @@ func envIntAlias(key, alias string, def int) int {
 }
 
 func envBool(key string, def bool) bool {
-	if v := os.Getenv(key); v != "" {
-		switch strings.ToLower(strings.TrimSpace(v)) {
-		case "1", "true", "yes", "on":
-			return true
-		case "0", "false", "no", "off":
-			return false
-		}
-	}
-	return def
+	return envutil.Bool(key, def)
 }
 
 // envHostList reads a comma-separated list of host patterns, lower-cased, the
 // empty ones dropped.
 func envHostList(key string) []string {
 	var out []string
-	for h := range strings.SplitSeq(os.Getenv(key), ",") {
+	for h := range strings.SplitSeq(envutil.Get(key), ",") {
 		if h = strings.ToLower(strings.TrimSpace(h)); h != "" {
 			out = append(out, h)
 		}
@@ -1170,7 +1169,7 @@ func envHostList(key string) []string {
 }
 
 func envBoolAlias(key, alias string, def bool) bool {
-	if v := os.Getenv(key); v != "" {
+	if v := envutil.Get(key); v != "" {
 		return envBool(key, def)
 	}
 	return envBool(alias, def)

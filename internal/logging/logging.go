@@ -9,6 +9,7 @@ package logging
 
 import (
 	"context"
+	"github.com/logres-io/logres/internal/envutil"
 	"log/slog"
 	"os"
 )
@@ -26,7 +27,7 @@ const (
 // Level is read from FC_LOG_LEVEL (default info).
 func Init() {
 	lvl := slog.LevelInfo
-	switch os.Getenv("FC_LOG_LEVEL") {
+	switch envutil.Get("FC_LOG_LEVEL") {
 	case "debug", "DEBUG":
 		lvl = slog.LevelDebug
 	case "warn", "WARN", "warning", "WARNING":

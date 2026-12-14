@@ -119,7 +119,7 @@ pub(crate) struct Sched {
 }
 
 /// The declaration builder. Guest code populates it once per `fc_handle`/
-/// `fc_describe` call inside the closure passed to `flowcatalyst_fn::export!`.
+/// `fc_describe` call inside the closure passed to `logres_fn::export!`.
 #[derive(Default)]
 pub struct App {
     pub(crate) endpoints: Vec<Endpoint>,

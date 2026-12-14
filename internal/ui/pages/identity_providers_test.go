@@ -13,13 +13,13 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/client"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/identityprovider"
-	idpops "github.com/flowcatalyst/flowcatalyst-go/internal/platform/identityprovider/operations"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/role"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/auth"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/encryption"
-	"github.com/flowcatalyst/go-sdk/usecase"
+	"github.com/logres-io/logres/internal/platform/client"
+	"github.com/logres-io/logres/internal/platform/identityprovider"
+	idpops "github.com/logres-io/logres/internal/platform/identityprovider/operations"
+	"github.com/logres-io/logres/internal/platform/role"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
+	"github.com/logres-io/logres/internal/platform/shared/encryption"
+	"github.com/logres-io/go-sdk/usecase"
 )
 
 // The stored client secret the fixtures hold, and the one a test types: neither
@@ -140,7 +140,7 @@ const (
 func TestIdentityProvidersList(t *testing.T) {
 	h := newIdpHarness()
 	body := h.do(t, anchorAdmin(), req{target: "/ui/identity-providers"})
-	mustContain(t, body, `<title>Identity Providers · FlowCatalyst</title>`, `<h1 class="sr-only">Identity Providers</h1>`,
+	mustContain(t, body, `<title>Identity Providers · Logres</title>`, `<h1 class="sr-only">Identity Providers</h1>`,
 		"Add Identity Provider", `href="/ui/identity-providers/new"`, "Entra &lt;ID&gt;", `<code class="font-mono text-[13px]">entra</code>`,
 		">OIDC<", ">INTERNAL<", "https://login.example.com/&lt;tenant&gt;/v2.0", "acme.com", "+1 more", "All domains",
 		"Showing 1 to 3 of 3 identity providers", `<dialog id="idp-delete"`, `<aside id="idp-drawer"`, `data-signals="{selIdp: &#39;&#39;}"`)

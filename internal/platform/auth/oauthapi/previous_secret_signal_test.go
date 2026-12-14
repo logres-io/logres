@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth"
+	"github.com/logres-io/logres/internal/platform/auth"
 )
 
 // recordingToucher captures the signal without a database.

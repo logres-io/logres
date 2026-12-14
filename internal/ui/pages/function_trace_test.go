@@ -13,11 +13,11 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/function"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/function/operations"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/auth"
+	"github.com/logres-io/logres/internal/platform/function"
+	"github.com/logres-io/logres/internal/platform/function/operations"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
 	"github.com/flowcatalyst/framework/go/ui/ds"
-	"github.com/flowcatalyst/go-sdk/usecase"
+	"github.com/logres-io/go-sdk/usecase"
 )
 
 const (
@@ -167,7 +167,7 @@ func TestTraceLogPage(t *testing.T) {
 	h := newTraceHarness()
 	body := h.body(t, traceUser(permTraceView, "platform:function:function:view"), req{target: traceLog})
 	mustContain(t, body,
-		`<title>Trace logs · FlowCatalyst</title>`, `<h1 class="fc-page-title">Trace logs</h1>`, "billing.invoice-pdf",
+		`<title>Trace logs · Logres</title>`, `<h1 class="fc-page-title">Trace logs</h1>`, "billing.invoice-pdf",
 		`href="/ui/functions/fn_one"`, "Back to function",
 		`id="trace-filters"`, `<option value="orders">orders</option>`, `<option value="http">http</option>`,
 		`id="trace-rec-ftl_3"`, `data-ignore-morph`, "mapped &lt;b&gt;3&lt;/b&gt; lines", "POST /orders → 200 · 12 ms · ok",

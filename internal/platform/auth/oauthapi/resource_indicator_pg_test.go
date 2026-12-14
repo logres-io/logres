@@ -18,16 +18,16 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth/grantstore"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/oauthresource"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/principal"
-	principalops "github.com/flowcatalyst/flowcatalyst-go/internal/platform/principal/operations"
-	roledomain "github.com/flowcatalyst/flowcatalyst-go/internal/platform/role"
-	roleops "github.com/flowcatalyst/flowcatalyst-go/internal/platform/role/operations"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/encryption"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/testpg"
-	"github.com/flowcatalyst/go-sdk/usecaseop"
+	"github.com/logres-io/logres/internal/platform/auth"
+	"github.com/logres-io/logres/internal/platform/auth/grantstore"
+	"github.com/logres-io/logres/internal/platform/oauthresource"
+	"github.com/logres-io/logres/internal/platform/principal"
+	principalops "github.com/logres-io/logres/internal/platform/principal/operations"
+	roledomain "github.com/logres-io/logres/internal/platform/role"
+	roleops "github.com/logres-io/logres/internal/platform/role/operations"
+	"github.com/logres-io/logres/internal/platform/shared/encryption"
+	"github.com/logres-io/logres/internal/testpg"
+	"github.com/logres-io/go-sdk/usecaseop"
 )
 
 // fakeResources is a ResourceFinder over a fixed set.

@@ -12,7 +12,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/netguard"
+	"github.com/logres-io/logres/internal/netguard"
 )
 
 // withStrictPolicies resets the two package-level policies to the strict,

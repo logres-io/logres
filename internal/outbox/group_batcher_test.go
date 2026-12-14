@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/common"
+	"github.com/logres-io/logres/internal/common"
 )
 
 // 50 distinct message groups claimed in one tick are sent in a single HTTP

@@ -5,7 +5,7 @@ import (
 	"net/url"
 	"testing"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/auth"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
 )
 
 // A caller who may add or remove origins but not view them gets the flash

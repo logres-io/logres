@@ -8,8 +8,8 @@ import (
 	"context"
 	"strings"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/emaildomainmapping"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/identityprovider"
+	"github.com/logres-io/logres/internal/platform/emaildomainmapping"
+	"github.com/logres-io/logres/internal/platform/identityprovider"
 )
 
 // Policy resolves a domain's 2FA stance from the email-domain mapping + the

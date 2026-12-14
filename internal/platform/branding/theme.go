@@ -9,7 +9,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/platformconfig"
+	"github.com/logres-io/logres/internal/platform/platformconfig"
 )
 
 // The login/email theme lives at
@@ -22,9 +22,9 @@ const (
 	themeSection  = "login"
 	themeProperty = "theme"
 
-	// Defaults mirror the SPA's loginTheme.ts so emails match the login page.
-	DefaultPrimaryColor = "#102a43"
-	DefaultAccentColor  = "#0967d2"
+	// Defaults follow the Logres Architectural Emerald brand palette.
+	DefaultPrimaryColor = "#0F5132"
+	DefaultAccentColor  = "#10B981"
 )
 
 // colorPattern allows only hex (#rgb..#rrggbbaa) and rgb()/rgba() values, so a

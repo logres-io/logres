@@ -5,7 +5,7 @@
 # pushed as main plus the plain tag vX.Y.Z. Nothing of this repository's history
 # goes with it.
 #
-# Used for the Swift package clients/field-ios (github.com/flowcatalyst/field-ios):
+# Used for the Swift package clients/field-ios (github.com/logres-io/field-ios):
 # Swift Package Manager reads Package.swift at a repository root and resolves
 # versions from plain vX.Y.Z tags, so the package cannot be consumed from a
 # subdirectory of this repository.

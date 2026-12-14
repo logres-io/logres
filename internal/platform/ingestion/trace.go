@@ -7,8 +7,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/envutil"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/httptrace"
+	"github.com/logres-io/logres/internal/envutil"
+	"github.com/logres-io/logres/internal/platform/shared/httptrace"
 )
 
 // This file is the platform side of ingestion traces

@@ -7,13 +7,13 @@ name: Release ingestor
 # Release on this repository with the jar and a SHA256 sidecar (fcdev downloads the
 # jar from there to run an ingestor locally), then builds the container image from
 # ingestor/Dockerfile for linux/amd64 + linux/arm64 and pushes it to
-# ghcr.io/flowcatalyst/ingestor:X.Y.Z and :latest (a pre-release tag pushes only its
+# ghcr.io/logres-io/ingestor:X.Y.Z and :latest (a pre-release tag pushes only its
 # own version tag). The image only copies the platform-independent jar onto the
 # multi-arch eclipse-temurin base, so no cross-compilation is involved.
 #
 # Needs the secret FRAMEWORK_PACKAGES_TOKEN (read:packages on flowcatalyst/framework;
 # the framework is resolved from GitHub Packages). Publishing needs only GITHUB_TOKEN.
-# After the FIRST push, set the ghcr.io/flowcatalyst/ingestor package visibility to
+# After the FIRST push, set the ghcr.io/logres-io/ingestor package visibility to
 # public if anonymous pulls are wanted (docs/releasing.md). Independent of
 # split-ingestor.yml (own gate, SPLIT_INGESTOR), which runs on the same tag.
 
@@ -49,9 +49,9 @@ jobs:
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           VERSION="${TAG#ingestor/v}"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          TAGS="ghcr.io/flowcatalyst/ingestor:${VERSION}"
+          TAGS="ghcr.io/logres-io/ingestor:${VERSION}"
           if [[ "$VERSION" != *-* ]]; then
-            TAGS="${TAGS}"$'\n'"ghcr.io/flowcatalyst/ingestor:latest"
+            TAGS="${TAGS}"$'\n'"ghcr.io/logres-io/ingestor:latest"
           fi
           {
             echo "tags<<EOF"
@@ -154,7 +154,7 @@ jobs:
           labels: |
             org.opencontainers.image.title=ingestor
             org.opencontainers.image.description=FlowCatalyst ingestor runtime
-            org.opencontainers.image.source=https://github.com/flowcatalyst/flowcatalyst
+            org.opencontainers.image.source=https://github.com/logres-io/logres
             org.opencontainers.image.version=${{ steps.meta.outputs.version }}
             org.opencontainers.image.revision=${{ steps.sha.outputs.sha }}
             org.opencontainers.image.licenses=Apache-2.0

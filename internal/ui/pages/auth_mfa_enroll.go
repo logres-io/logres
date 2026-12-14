@@ -10,8 +10,8 @@ import (
 
 	"github.com/a-h/templ"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth/login"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/mfa"
+	"github.com/logres-io/logres/internal/platform/auth/login"
+	"github.com/logres-io/logres/internal/platform/mfa"
 )
 
 // Enrolling a second factor, in the two places the current UI does it: after

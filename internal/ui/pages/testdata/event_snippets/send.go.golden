@@ -6,8 +6,8 @@ import (
 	"encoding/json"
 	"time"
 
-	"github.com/flowcatalyst/go-sdk/outboxsql"
-	"github.com/flowcatalyst/go-sdk/tsid"
+	"github.com/logres-io/go-sdk/outboxsql"
+	"github.com/logres-io/go-sdk/tsid"
 
 	"example.com/yourapp/events/order" // the Go tab
 )

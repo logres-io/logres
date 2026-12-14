@@ -13,7 +13,7 @@ import (
 
 	"github.com/golang-jwt/jwt/v5"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth/jwtkeys"
+	"github.com/logres-io/logres/internal/platform/auth/jwtkeys"
 )
 
 func jwtHeader(t *testing.T, tok string) map[string]any {

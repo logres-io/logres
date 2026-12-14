@@ -7,7 +7,7 @@
 //!
 //! ```ignore
 //! fn register(app: &mut App) { app.open("GET /healthz", health); }
-//! flowcatalyst_fn::export!(register);
+//! logres_fn::export!(register);
 //!
 //! #[test]
 //! fn healthz() {

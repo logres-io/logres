@@ -13,8 +13,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/go-sdk/client"
-	"github.com/flowcatalyst/go-sdk/sync"
+	"github.com/logres-io/go-sdk/client"
+	"github.com/logres-io/go-sdk/sync"
 )
 
 const skPath = "/api/applications/orders/searchable-keys/sync"

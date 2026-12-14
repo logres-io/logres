@@ -15,7 +15,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/go-sdk/client"
+	"github.com/logres-io/go-sdk/client"
 )
 
 // step is one scripted answer: a status and body, or an action that does

@@ -7,7 +7,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/eventtype"
+	"github.com/logres-io/logres/internal/platform/eventtype"
 )
 
 // Entity-level tests for event-type code validation and schema versioning.

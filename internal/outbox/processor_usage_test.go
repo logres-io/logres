@@ -11,7 +11,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/common"
+	"github.com/logres-io/logres/internal/common"
 )
 
 func usageItem(id string) Item {

@@ -4,8 +4,8 @@ package runtimeapi
 import (
 	"encoding/json"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/ingestion"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/httpcompat"
+	"github.com/logres-io/logres/internal/platform/ingestion"
+	"github.com/logres-io/logres/internal/platform/shared/httpcompat"
 )
 
 // PollRequest is the wire body for POST /api/ingestion-runtime/v1/poll.

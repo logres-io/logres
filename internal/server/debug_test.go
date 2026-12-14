@@ -9,10 +9,10 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/auth"
-	platformmw "github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/middleware"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/router"
-	routerapi "github.com/flowcatalyst/flowcatalyst-go/internal/router/api"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
+	platformmw "github.com/logres-io/logres/internal/platform/shared/middleware"
+	"github.com/logres-io/logres/internal/router"
+	routerapi "github.com/logres-io/logres/internal/router/api"
 )
 
 // fakePlatformAuth stands in for the platform authenticator: X-Test-Scope

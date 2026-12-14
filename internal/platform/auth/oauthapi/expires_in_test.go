@@ -3,8 +3,8 @@ package oauthapi
 import (
 	"testing"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth/authservice"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/principal"
+	"github.com/logres-io/logres/internal/platform/auth/authservice"
+	"github.com/logres-io/logres/internal/platform/principal"
 )
 
 // TestExpiresInTracksConfiguredTTL pins that the advertised expires_in is the

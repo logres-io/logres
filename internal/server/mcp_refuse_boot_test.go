@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	platformmw "github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/middleware"
+	platformmw "github.com/logres-io/logres/internal/platform/shared/middleware"
 )
 
 // The server does not start with the MCP listener bound beyond loopback and

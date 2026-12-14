@@ -9,13 +9,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/common"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/ids"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/eventtype"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/auth"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/subscription"
-	subops "github.com/flowcatalyst/flowcatalyst-go/internal/platform/subscription/operations"
-	"github.com/flowcatalyst/go-sdk/usecase"
+	"github.com/logres-io/logres/internal/common"
+	"github.com/logres-io/logres/internal/ids"
+	"github.com/logres-io/logres/internal/platform/eventtype"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
+	"github.com/logres-io/logres/internal/platform/subscription"
+	subops "github.com/logres-io/logres/internal/platform/subscription/operations"
+	"github.com/logres-io/go-sdk/usecase"
 )
 
 type fakeSubs struct{ subs []subscription.Subscription }
@@ -127,7 +127,7 @@ const subViewPerm = "platform:messaging:subscription:view"
 func TestSubscriptionsList(t *testing.T) {
 	h := newSubHarness()
 	body := h.do(t, anchorAdmin(), req{target: "/ui/subscriptions"})
-	mustContain(t, body, `<title>Subscriptions · FlowCatalyst</title>`, `<h1 class="sr-only">Subscriptions</h1>`,
+	mustContain(t, body, `<title>Subscriptions · Logres</title>`, `<h1 class="sr-only">Subscriptions</h1>`,
 		"Create Subscription", "Orders &lt;hook&gt;", "1 event type<", "Next on Error", `<code class="fc-mono-chip">orders-pool</code>`,
 		"Anchor-level", ">acme<", `name="app" value="billing"`, "Showing 1 to 3 of 3 subscriptions",
 		`<dialog id="sub-pause"`, `<dialog id="sub-delete"`, `aria-label="Edit Orders &lt;hook&gt;"`)

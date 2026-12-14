@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	platformauth "github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth"
-	"github.com/flowcatalyst/go-sdk/usecase"
+	platformauth "github.com/logres-io/logres/internal/platform/auth"
+	"github.com/logres-io/go-sdk/usecase"
 )
 
 // selectHTML is the <select name="..."> element of a rendered form.

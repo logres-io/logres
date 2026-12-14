@@ -5,8 +5,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/msgstore"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/event"
+	"github.com/logres-io/logres/internal/msgstore"
+	"github.com/logres-io/logres/internal/platform/event"
 )
 
 // dedupEntry tracks the newest stored event for a deduplication_id inside the

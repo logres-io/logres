@@ -8,7 +8,7 @@ Module layout and library choices.
 
 ```
 flowcatalyst-go/
-├── go.mod                              # module github.com/flowcatalyst/flowcatalyst-go
+├── go.mod                              # module github.com/logres-io/logres
 ├── go.sum
 ├── api/                                # committed OpenAPI lockfile (openapi.lock.json) + field fixtures
 ├── cmd/                                # binary entry points
@@ -157,7 +157,7 @@ flowcatalyst-go/
 │   │       ├── validate/               # command validation helpers
 │   │       └── versioncache/           # bounded local LRU + distributed principal version cache
 │   └── mcp/                            # MCP server (stdio + streamable HTTP)
-├── pkg/                                # public Go module (github.com/flowcatalyst/go-sdk)
+├── pkg/                                # public Go module (github.com/logres-io/go-sdk)
 │   └── fcsdk/
 │       ├── auth/                       # OIDC + JWT validation
 │       ├── cache/                      # memory/postgres/redis backends

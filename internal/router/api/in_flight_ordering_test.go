@@ -8,9 +8,9 @@ import (
 
 	"github.com/danielgtaylor/huma/v2/humatest"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/common"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/router"
-	routerapi "github.com/flowcatalyst/flowcatalyst-go/internal/router/api"
+	"github.com/logres-io/logres/internal/common"
+	"github.com/logres-io/logres/internal/router"
+	routerapi "github.com/logres-io/logres/internal/router/api"
 )
 
 // TestInFlightMessages_OrderedByElapsedDesc is the regression guard for the

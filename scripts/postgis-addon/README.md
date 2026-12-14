@@ -1,7 +1,7 @@
 # PostGIS add-on for fcdev's embedded PostgreSQL
 
 fcdev's embedded PostgreSQL is zonky's vanilla `embedded-postgres-binaries`
-(PostgreSQL 18.3; `embeddedPGVersion` in `cmd/fcdev/embedded.go`), which has no
+(PostgreSQL 18.3; `embeddedPGVersion` in `cmd/logres/embedded.go`), which has no
 PostGIS. These scripts build **PostGIS 3.6.4, core `postgis` extension only**,
 from source for those binaries, for macOS and glibc Linux on amd64 and arm64,
 and prove each build on zonky's own archive. The release workflow
@@ -147,5 +147,5 @@ A local build records the tag `postgis-addon/v<postgis>-pg<major>-dev`
    PostGIS is GPL-2.0-or-later, GEOS LGPL-2.1-or-later), and a cosign
    signature and certificate for each.
 4. Pin it: copy the tag and the four checksums from `SHA256SUMS` into
-   `cmd/fcdev/postgis_addon_pins.go`, and release fcdev. Until then no fcdev
+   `cmd/logres/postgis_addon_pins.go`, and release fcdev. Until then no fcdev
    installs it.

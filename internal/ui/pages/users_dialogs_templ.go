@@ -12,7 +12,7 @@ import templruntime "github.com/a-h/templ/runtime"
 import (
 	"strconv"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/principal/api"
+	"github.com/logres-io/logres/internal/platform/principal/api"
 	"github.com/flowcatalyst/framework/go/ui/kit"
 )
 

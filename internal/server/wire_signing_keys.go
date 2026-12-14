@@ -6,26 +6,26 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/logres-io/logres/internal/envutil"
 	"log/slog"
-	"os"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/audit"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth/accesstokenstore"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth/authcache"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth/authservice"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth/jwtkeys"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth/mfatoken"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth/provider"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth/sessionstore"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth/signingkeys"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/principal"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/role"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/encryption"
-	platformmw "github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/middleware"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/tsid"
+	"github.com/logres-io/logres/internal/platform/audit"
+	"github.com/logres-io/logres/internal/platform/auth/accesstokenstore"
+	"github.com/logres-io/logres/internal/platform/auth/authcache"
+	"github.com/logres-io/logres/internal/platform/auth/authservice"
+	"github.com/logres-io/logres/internal/platform/auth/jwtkeys"
+	"github.com/logres-io/logres/internal/platform/auth/mfatoken"
+	"github.com/logres-io/logres/internal/platform/auth/provider"
+	"github.com/logres-io/logres/internal/platform/auth/sessionstore"
+	"github.com/logres-io/logres/internal/platform/auth/signingkeys"
+	"github.com/logres-io/logres/internal/platform/principal"
+	"github.com/logres-io/logres/internal/platform/role"
+	"github.com/logres-io/logres/internal/platform/shared/encryption"
+	platformmw "github.com/logres-io/logres/internal/platform/shared/middleware"
+	"github.com/logres-io/logres/internal/tsid"
 )
 
 // Where the JWT signing keys live (FC_JWT_KEY_STORE).
@@ -44,7 +44,7 @@ const signingKeyRotationTick = time.Minute
 
 // keyStoreMode resolves FC_JWT_KEY_STORE.
 func keyStoreMode(appKeySet bool) (string, error) {
-	switch m := os.Getenv("FC_JWT_KEY_STORE"); m {
+	switch m := envutil.Get("FC_JWT_KEY_STORE"); m {
 	case "":
 		if appKeySet {
 			return KeyStoreDatabase, nil

@@ -8,8 +8,8 @@ import (
 	"slices"
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth/jwtkeys"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/sqlc/dbq"
+	"github.com/logres-io/logres/internal/platform/auth/jwtkeys"
+	"github.com/logres-io/logres/internal/sqlc/dbq"
 )
 
 // Policy is how keys rotate.

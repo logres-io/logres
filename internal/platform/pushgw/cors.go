@@ -4,7 +4,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/cors"
+	"github.com/logres-io/logres/internal/platform/cors"
 )
 
 // originCacheTTL is how long the allowed-origins table is cached; an origin added in the console

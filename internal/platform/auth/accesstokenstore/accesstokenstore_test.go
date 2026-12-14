@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth/sessionstore"
+	"github.com/logres-io/logres/internal/platform/auth/sessionstore"
 )
 
 func TestIsOpaqueToken(t *testing.T) {

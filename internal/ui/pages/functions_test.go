@@ -13,16 +13,16 @@ import (
 	"testing"
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/ids"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/application"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/client"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/function"
-	fnops "github.com/flowcatalyst/flowcatalyst-go/internal/platform/function/operations"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/functiondomain"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/serviceaccount"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/auth"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/secretref"
-	"github.com/flowcatalyst/go-sdk/usecase"
+	"github.com/logres-io/logres/internal/ids"
+	"github.com/logres-io/logres/internal/platform/application"
+	"github.com/logres-io/logres/internal/platform/client"
+	"github.com/logres-io/logres/internal/platform/function"
+	fnops "github.com/logres-io/logres/internal/platform/function/operations"
+	"github.com/logres-io/logres/internal/platform/functiondomain"
+	"github.com/logres-io/logres/internal/platform/serviceaccount"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
+	"github.com/logres-io/logres/internal/secretref"
+	"github.com/logres-io/go-sdk/usecase"
 )
 
 // ── fakes ──────────────────────────────────────────────────────────────
@@ -351,7 +351,7 @@ func TestFunctionsListRendersInsideTheShell(t *testing.T) {
 	h := fnsHarnessNew()
 	body := fnsBody(t, h.do(t, fnsAdmin(), req{target: "/ui/functions"}))
 	mustContain(t, body,
-		`<title>Functions · FlowCatalyst</title>`,
+		`<title>Functions · Logres</title>`,
 		`href="/ui/functions" class="fc-nav-item" title="Functions" aria-current="page"`,
 		`<h1 class="sr-only">Functions</h1>`,
 		`href="/ui/functions/new"`,

@@ -12,8 +12,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/mfa"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/ui/shell"
+	"github.com/logres-io/logres/internal/platform/mfa"
+	"github.com/logres-io/logres/internal/ui/shell"
 	"github.com/flowcatalyst/framework/go/ui/kit"
 )
 
@@ -45,14 +45,14 @@ func TestAppBrandReadsThePlatformTheme(t *testing.T) {
 		theme, err := json.Marshal(map[string]string{"logoSvg": svg})
 		require.NoError(t, err)
 		got := (&AppBrand{Upstream: brandUpstream(string(theme), `{}`)}).Branding(brandRequest())
-		assert.Equal(t, kit.Brand{Name: "FlowCatalyst", LogoSVG: svg, LogoHeight: 40}, got.Logo)
+		assert.Equal(t, kit.Brand{Name: "Logres", LogoSVG: svg, LogoHeight: 40}, got.Logo)
 	})
 	t.Run("nothing configured: the bolt at the SPA's default height", func(t *testing.T) {
-		got := (&AppBrand{Upstream: brandUpstream(`{}`, `{"platformName":"FlowCatalyst"}`)}).Branding(brandRequest())
-		assert.Equal(t, shell.Branding{PlatformName: "FlowCatalyst", Logo: kit.Brand{Name: "FlowCatalyst", LogoHeight: 40}}, got)
+		got := (&AppBrand{Upstream: brandUpstream(`{}`, `{"platformName":"Logres"}`)}).Branding(brandRequest())
+		assert.Equal(t, shell.Branding{PlatformName: "Logres", Logo: kit.Brand{Name: "Logres", LogoHeight: 40}}, got)
 	})
 	t.Run("the endpoints failing, or no upstream: the default", func(t *testing.T) {
-		want := shell.Branding{Logo: kit.Brand{Name: "FlowCatalyst", LogoHeight: 40}}
+		want := shell.Branding{Logo: kit.Brand{Name: "Logres", LogoHeight: 40}}
 		assert.Equal(t, want, (&AppBrand{Upstream: &fakeUpstream{}}).Branding(brandRequest()))
 		assert.Equal(t, want, (&AppBrand{}).Branding(brandRequest()))
 	})
@@ -60,7 +60,7 @@ func TestAppBrandReadsThePlatformTheme(t *testing.T) {
 		got := (&AppBrand{Upstream: brandUpstream(
 			`{"logoUrl":"javascript:alert(1)","logoHeight":-3}`, `{"platformName":"`+strings.Repeat("x", 201)+`"}`,
 		)}).Branding(brandRequest())
-		assert.Equal(t, shell.Branding{Logo: kit.Brand{Name: "FlowCatalyst", LogoHeight: 40}}, got)
+		assert.Equal(t, shell.Branding{Logo: kit.Brand{Name: "Logres", LogoHeight: 40}}, got)
 		// An image data URL is a valid sign-in logo, but the kit refuses data
 		// URLs: the shell shows the bolt.
 		got = (&AppBrand{Upstream: brandUpstream(`{"logoUrl":"data:image/png;base64,iVBORw0KGgo="}`, `{}`)}).Branding(brandRequest())

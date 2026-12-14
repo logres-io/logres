@@ -13,13 +13,13 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/ids"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth/clientmetadata"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth/grantstore"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/oauthresource"
-	platformmw "github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/middleware"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/ratelimit"
+	"github.com/logres-io/logres/internal/ids"
+	"github.com/logres-io/logres/internal/platform/auth"
+	"github.com/logres-io/logres/internal/platform/auth/clientmetadata"
+	"github.com/logres-io/logres/internal/platform/auth/grantstore"
+	"github.com/logres-io/logres/internal/platform/oauthresource"
+	platformmw "github.com/logres-io/logres/internal/platform/shared/middleware"
+	"github.com/logres-io/logres/internal/platform/shared/ratelimit"
 )
 
 // RegisterAuthorizeRoutes mounts GET /oauth/authorize and the consent page of

@@ -6,8 +6,8 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/sqlc/dbq"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/tsid"
+	"github.com/logres-io/logres/internal/sqlc/dbq"
+	"github.com/logres-io/logres/internal/tsid"
 )
 
 // Service packs, stores and resolves payloads. Built once at startup and

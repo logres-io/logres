@@ -7,7 +7,7 @@ import (
 	"slices"
 	"strings"
 
-	platformauth "github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth"
+	platformauth "github.com/logres-io/logres/internal/platform/auth"
 )
 
 const defaultSyntheticDomain = "smoke.local.test"

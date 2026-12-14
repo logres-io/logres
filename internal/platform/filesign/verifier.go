@@ -13,9 +13,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/filesign/pgp"
-	sdkfs "github.com/flowcatalyst/go-sdk/filesign"
-	"github.com/flowcatalyst/go-sdk/filesign/cms"
+	"github.com/logres-io/logres/internal/platform/filesign/pgp"
+	sdkfs "github.com/logres-io/go-sdk/filesign"
+	"github.com/logres-io/go-sdk/filesign/cms"
 )
 
 // Supported inbound verification formats.

@@ -161,7 +161,7 @@ if [ "${FLEET_SKIP_BUILD:-}" = 1 ] && [ -x "$BIN" ] && [ -x "$HELPER" ]; then
 	say "FLEET_SKIP_BUILD=1: using $BIN and $HELPER as they are"
 else
 	say "building fcdev and the test helper into $STATE/bin"
-	go -C "$REPO" build -o "$BIN" ./cmd/fcdev
+	go -C "$REPO" build -o "$BIN" ./cmd/logres
 	go -C "$REPO" build -o "$HELPER" ./tools/ingestor-fleet
 fi
 

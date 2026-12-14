@@ -88,7 +88,7 @@ your platform and fcdev's PostgreSQL major; there is no pinned checksum to
 check it against.
 
 **No release pinned yet.** An fcdev built before the first add-on release has
-no tag or checksums in `cmd/fcdev/postgis_addon_pins.go`. The command then says
+no tag or checksums in `cmd/logres/postgis_addon_pins.go`. The command then says
 that this fcdev has no add-on release pinned, and the manual method below
 applies.
 
@@ -135,7 +135,7 @@ add-on release pinned. `fcdev start` sees a hand-copied PostGIS (by its
 
 ### The version that must match
 
-The embedded server is **PostgreSQL 18** (pinned in `cmd/fcdev/embedded.go` as
+The embedded server is **PostgreSQL 18** (pinned in `cmd/logres/embedded.go` as
 `embeddedPGVersion = embeddedpostgres.V18`). **Everything you install must be
 PostGIS built for PostgreSQL 18** on your OS, CPU and C library. Mixing majors
 fails to load with `undefined symbol` / `incompatible library`.

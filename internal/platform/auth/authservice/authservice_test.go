@@ -12,12 +12,12 @@ import (
 	"testing"
 	"time"
 
-	fcrole "github.com/flowcatalyst/flowcatalyst-go/internal/platform/role"
+	fcrole "github.com/logres-io/logres/internal/platform/role"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/ids"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth/jwtkeys"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/principal"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/serviceaccount"
+	"github.com/logres-io/logres/internal/ids"
+	"github.com/logres-io/logres/internal/platform/auth/jwtkeys"
+	"github.com/logres-io/logres/internal/platform/principal"
+	"github.com/logres-io/logres/internal/platform/serviceaccount"
 )
 
 func genRSAPEMs(t *testing.T) (privPEM, pubPEM string) {

@@ -13,7 +13,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/go-sdk/tsid"
+	"github.com/logres-io/go-sdk/tsid"
 )
 
 // A dispatch job created through POST /api/dispatch-jobs/batch with a

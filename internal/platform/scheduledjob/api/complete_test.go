@@ -3,7 +3,7 @@ package api
 import (
 	"testing"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/scheduledjob"
+	"github.com/logres-io/logres/internal/platform/scheduledjob"
 )
 
 // TestResolveInstanceCompletion covers both complete-instance dialects: the

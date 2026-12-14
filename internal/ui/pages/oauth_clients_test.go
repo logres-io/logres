@@ -10,12 +10,12 @@ import (
 	"testing"
 	"time"
 
-	platformauth "github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth"
-	authops "github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth/operations"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/client"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/portalidentity"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/auth"
-	"github.com/flowcatalyst/go-sdk/usecase"
+	platformauth "github.com/logres-io/logres/internal/platform/auth"
+	authops "github.com/logres-io/logres/internal/platform/auth/operations"
+	"github.com/logres-io/logres/internal/platform/client"
+	"github.com/logres-io/logres/internal/platform/portalidentity"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
+	"github.com/logres-io/go-sdk/usecase"
 )
 
 // The secret references the fixtures hold: they must never be rendered.
@@ -181,7 +181,7 @@ var ocRowIDs = regexp.MustCompile(`id="oc-oc_\d"`)
 func TestOAuthClientsList(t *testing.T) {
 	h := newOCHarness()
 	body := h.do(t, anchorAdmin(), req{target: "/ui/oauth-clients"})
-	mustContain(t, body, `<title>OAuth Clients · FlowCatalyst</title>`, `<h1 class="sr-only">OAuth Clients</h1>`, "Add OAuth Client",
+	mustContain(t, body, `<title>OAuth Clients · Logres</title>`, `<h1 class="sr-only">OAuth Clients</h1>`, "Add OAuth Client",
 		"Orders &lt;web&gt;", `<code class="font-mono text-[12px]">oac_orders</code>`, ">CONFIDENTIAL<", ">PUBLIC<", ">Inactive<", ">Active<",
 		"Showing 1 to 3 of 3 OAuth clients", `href="/ui/oauth-clients/new"`, "No restrictions",
 		// The SPA's first three application tags and a count.
@@ -328,7 +328,7 @@ func TestOAuthClientDrawer(t *testing.T) {
 
 	// A full page navigation renders the list with the drawer open.
 	page := h.do(t, anchorAdmin(), req{target: "/ui/oauth-clients/oc_1"})
-	mustContain(t, page, `<title>OAuth Clients · FlowCatalyst</title>`, `data-signals="{selOc: &#39;oc_1&#39;, ocCopied: &#39;&#39;}"`, "Orders &lt;web&gt;")
+	mustContain(t, page, `<title>OAuth Clients · Logres</title>`, `data-signals="{selOc: &#39;oc_1&#39;, ocCopied: &#39;&#39;}"`, "Orders &lt;web&gt;")
 	if rec := h.rec(t, anchorAdmin(), req{target: "/ui/oauth-clients/oc_nope"}); rec.Code != http.StatusNotFound {
 		t.Errorf("unknown client: %d", rec.Code)
 	}

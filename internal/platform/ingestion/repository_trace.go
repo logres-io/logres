@@ -8,7 +8,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/repocommon"
+	"github.com/logres-io/logres/internal/platform/shared/repocommon"
 )
 
 // This file is the ing_trace_windows / ing_trace_log part of the repository:

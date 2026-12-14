@@ -13,14 +13,35 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"net/http"
 	"time"
 )
 
-// SignatureHeader matches the router's outbound header name.
+// LogresSignatureHeader is the canonical Logres webhook HMAC signature header.
+const LogresSignatureHeader = "X-Logres-Signature"
+
+// LogresTimestampHeader is the canonical Logres webhook signing timestamp header.
+const LogresTimestampHeader = "X-Logres-Timestamp"
+
+// SignatureHeader matches the legacy router outbound header name (accepted as fallback).
 const SignatureHeader = "X-FLOWCATALYST-SIGNATURE"
 
-// TimestampHeader matches the router's outbound header name.
+// TimestampHeader matches the legacy router outbound header name (accepted as fallback).
 const TimestampHeader = "X-FLOWCATALYST-TIMESTAMP"
+
+// ExtractHeaders reads the webhook signature and timestamp from h, preferring
+// X-Logres-* and falling back to legacy X-FlowCatalyst-*.
+func ExtractHeaders(h http.Header) (signature, timestamp string) {
+	signature = h.Get(LogresSignatureHeader)
+	if signature == "" {
+		signature = h.Get(SignatureHeader)
+	}
+	timestamp = h.Get(LogresTimestampHeader)
+	if timestamp == "" {
+		timestamp = h.Get(TimestampHeader)
+	}
+	return signature, timestamp
+}
 
 // Verifier validates inbound webhook signatures.
 type Verifier struct {

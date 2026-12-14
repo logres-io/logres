@@ -16,7 +16,7 @@
 
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
-use flowcatalyst_sdk::auth::{HmacTokenValidator, TokenValidator, TokenValidatorConfig};
+use logres_sdk::auth::{HmacTokenValidator, TokenValidator, TokenValidatorConfig};
 use jsonwebtoken::{Algorithm, EncodingKey, Header, encode};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 

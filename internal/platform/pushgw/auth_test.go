@@ -9,7 +9,7 @@ import (
 
 	"github.com/flowcatalyst/framework/go/httpfw"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/auth"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
 )
 
 func statusOf(t *testing.T, err error) (int, string) {

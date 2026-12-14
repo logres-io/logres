@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/functions/abi"
+	"github.com/logres-io/logres/internal/functions/abi"
 )
 
 // Caps on reading a jar's describe document. Nothing is executed and nothing

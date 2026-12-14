@@ -24,8 +24,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/go-sdk/auth"
-	"github.com/flowcatalyst/go-sdk/internal/compactjws/compactjwstest"
+	"github.com/logres-io/go-sdk/auth"
+	"github.com/logres-io/go-sdk/internal/compactjws/compactjwstest"
 )
 
 // A token verifies only in the spelling it was issued in (docs/wire-contract.md,

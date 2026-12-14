@@ -18,9 +18,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth/compactjws"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/fieldauth"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/fieldidentity/attestation"
+	"github.com/logres-io/logres/internal/platform/auth/compactjws"
+	"github.com/logres-io/logres/internal/platform/fieldauth"
+	"github.com/logres-io/logres/internal/platform/fieldidentity/attestation"
 )
 
 // TestCommittedFixturesAreCurrent: the generator is deterministic and the

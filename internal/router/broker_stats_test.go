@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/queue"
+	"github.com/logres-io/logres/internal/queue"
 )
 
 // fakeMetricsSource lets tests drive QueueMetrics / QueueCounters

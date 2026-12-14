@@ -5,7 +5,7 @@ import (
 	"maps"
 	"time"
 
-	"github.com/flowcatalyst/go-sdk/usecase"
+	"github.com/logres-io/go-sdk/usecase"
 )
 
 // Event types of the field-worker identity plane. Codes follow

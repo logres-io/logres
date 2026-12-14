@@ -6,7 +6,7 @@ package main
 import (
 	"golang.org/x/tools/go/analysis/singlechecker"
 
-	"github.com/flowcatalyst/flowcatalyst-go/tools/analyzer/idconv/analyzer"
+	"github.com/logres-io/logres/tools/analyzer/idconv/analyzer"
 )
 
 func main() {

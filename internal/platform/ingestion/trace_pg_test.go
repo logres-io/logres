@@ -10,7 +10,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/ingestion"
+	"github.com/logres-io/logres/internal/platform/ingestion"
 )
 
 // The retention sweep prunes trace records past FC_INGESTION_TRACE_RETENTION_DAYS

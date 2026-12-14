@@ -36,8 +36,8 @@ import (
 
 	wasmtime "github.com/bytecodealliance/wasmtime-go/v50"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/functions/abi"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/functions/engine"
+	"github.com/logres-io/logres/internal/functions/abi"
+	"github.com/logres-io/logres/internal/functions/engine"
 )
 
 // Available reports whether the binary was built with wasmtime.

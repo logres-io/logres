@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/functions/engine"
+	"github.com/logres-io/logres/internal/functions/engine"
 )
 
 func testLoader(compile func(ctx context.Context) (*engine.Module, error)) *Loader {

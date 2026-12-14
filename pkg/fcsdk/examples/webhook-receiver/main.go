@@ -25,7 +25,7 @@ import (
 	"log"
 	"net/http"
 
-	"github.com/flowcatalyst/go-sdk/webhook"
+	"github.com/logres-io/go-sdk/webhook"
 )
 
 func main() {

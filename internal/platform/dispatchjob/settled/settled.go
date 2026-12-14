@@ -29,7 +29,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/dispatchjob"
+	"github.com/logres-io/logres/internal/platform/dispatchjob"
 )
 
 // maxJobsPerRequest bounds one call's batch size. ackBuffered's backlog is

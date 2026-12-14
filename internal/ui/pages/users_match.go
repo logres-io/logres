@@ -5,9 +5,9 @@ import (
 	"strconv"
 	"strings"
 
-	principalapi "github.com/flowcatalyst/flowcatalyst-go/internal/platform/principal/api"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/auth"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/ui/shell"
+	principalapi "github.com/logres-io/logres/internal/platform/principal/api"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
+	"github.com/logres-io/logres/internal/ui/shell"
 )
 
 // Match emails: paste a list of addresses, see which are users. The page is

@@ -5,8 +5,8 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/fieldidentity"
-	"github.com/flowcatalyst/go-sdk/usecase"
+	"github.com/logres-io/logres/internal/platform/fieldidentity"
+	"github.com/logres-io/go-sdk/usecase"
 )
 
 func invalidLink() error {

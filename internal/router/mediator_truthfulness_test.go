@@ -13,8 +13,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/common"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/router"
+	"github.com/logres-io/logres/internal/common"
+	"github.com/logres-io/logres/internal/router"
 )
 
 // These cover the same ground as the shared conformance corpus, deliberately

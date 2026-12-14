@@ -9,14 +9,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/ids"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/application"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/platformconfig"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/platformconfig/operations"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/auth"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/httperror"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/ui/shell"
-	"github.com/flowcatalyst/go-sdk/usecase"
+	"github.com/logres-io/logres/internal/ids"
+	"github.com/logres-io/logres/internal/platform/application"
+	"github.com/logres-io/logres/internal/platform/platformconfig"
+	"github.com/logres-io/logres/internal/platform/platformconfig/operations"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
+	"github.com/logres-io/logres/internal/platform/shared/httperror"
+	"github.com/logres-io/logres/internal/ui/shell"
+	"github.com/logres-io/go-sdk/usecase"
 )
 
 const (
@@ -204,7 +204,7 @@ func TestConfigList(t *testing.T) {
 	h := newCfgHarness()
 	body := h.do(t, cfgAdmin(), req{target: "/ui/platform/config"})
 	mustContain(t, body,
-		`<title>Configuration · FlowCatalyst</title>`,
+		`<title>Configuration · Logres</title>`,
 		`<a href="/ui/platform/config" class="fc-nav-item" title="Configuration" aria-current="page">`,
 		`<h1 class="sr-only">Configuration</h1>`, `href="/ui/platform/config/new?app=platform"`, "Add property",
 		`href="/ui/platform/config?app=orders" aria-selected="false"`, `href="/ui/platform/config?app=platform" aria-selected="true"`,

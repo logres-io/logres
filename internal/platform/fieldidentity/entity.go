@@ -14,8 +14,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/fieldidentity/pin"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/tsid"
+	"github.com/logres-io/logres/internal/platform/fieldidentity/pin"
+	"github.com/logres-io/logres/internal/tsid"
 )
 
 // Status is the state of a worker. Only ACTIVE may sign in.

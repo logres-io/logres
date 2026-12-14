@@ -3,8 +3,8 @@ package usecaseop
 import (
 	"context"
 
-	"github.com/flowcatalyst/go-sdk/usecase"
-	"github.com/flowcatalyst/go-sdk/usecasepgx"
+	"github.com/logres-io/go-sdk/usecase"
+	"github.com/logres-io/go-sdk/usecasepgx"
 )
 
 // TxOperation is the multi-aggregate sibling of [Operation], for business

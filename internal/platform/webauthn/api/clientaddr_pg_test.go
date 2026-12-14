@@ -8,11 +8,11 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth/loginbackoff"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/loginattempt"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/principal"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/clientaddr"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/testpg"
+	"github.com/logres-io/logres/internal/platform/auth/loginbackoff"
+	"github.com/logres-io/logres/internal/platform/loginattempt"
+	"github.com/logres-io/logres/internal/platform/principal"
+	"github.com/logres-io/logres/internal/platform/shared/clientaddr"
+	"github.com/logres-io/logres/internal/testpg"
 )
 
 // The passkey path keys its attempt record and its backoff on the address the

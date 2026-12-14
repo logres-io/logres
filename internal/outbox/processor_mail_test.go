@@ -11,7 +11,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/common"
+	"github.com/logres-io/logres/internal/common"
 )
 
 // mailItem is a MAIL row as the framework writes it (its conformance/mail/messages.json shape).

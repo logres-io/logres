@@ -7,7 +7,7 @@ import (
 
 	"golang.org/x/time/rate"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/envutil"
+	"github.com/logres-io/logres/internal/envutil"
 )
 
 // Governor is a per-instance, in-memory keyed token-bucket limiter that sits

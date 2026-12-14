@@ -3,7 +3,7 @@ package postgres
 import (
 	"testing"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/common"
+	"github.com/logres-io/logres/internal/common"
 )
 
 // T14 (docs/spec/router-deferral-handback.md, R5): Postgres answers true —

@@ -10,7 +10,7 @@ import (
 	"github.com/go-webauthn/webauthn/protocol"
 	gowebauthn "github.com/go-webauthn/webauthn/webauthn"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/webauthn/webauthntest"
+	"github.com/logres-io/logres/internal/platform/webauthn/webauthntest"
 )
 
 const (

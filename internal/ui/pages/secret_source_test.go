@@ -3,7 +3,7 @@ package pages
 import (
 	"testing"
 
-	"github.com/flowcatalyst/go-sdk/usecase"
+	"github.com/logres-io/go-sdk/usecase"
 )
 
 func TestSecretSourcePosted(t *testing.T) {

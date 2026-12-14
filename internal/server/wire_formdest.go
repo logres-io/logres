@@ -6,9 +6,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth/oauthapi"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/ui/pages"
+	"github.com/logres-io/logres/internal/platform/auth"
+	"github.com/logres-io/logres/internal/platform/auth/oauthapi"
+	"github.com/logres-io/logres/internal/ui/pages"
 )
 
 // clientFinder is the OAuth client lookup /oauth/authorize uses.

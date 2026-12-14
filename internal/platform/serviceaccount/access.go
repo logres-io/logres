@@ -1,6 +1,6 @@
 package serviceaccount
 
-import "github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/auth"
+import "github.com/logres-io/logres/internal/platform/shared/auth"
 
 // CanView reports whether ac may read the service account sa. The view
 // permission says what ac may read; this says which accounts.

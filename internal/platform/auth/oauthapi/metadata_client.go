@@ -5,8 +5,8 @@ import (
 	"errors"
 	"net/http"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth/clientmetadata"
+	"github.com/logres-io/logres/internal/platform/auth"
+	"github.com/logres-io/logres/internal/platform/auth/clientmetadata"
 )
 
 // Clients identified by a metadata document (docs/mcp-auth-spec.md section 4).

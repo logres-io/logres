@@ -9,15 +9,15 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	appops "github.com/flowcatalyst/flowcatalyst-go/internal/platform/application/operations"
-	ingops "github.com/flowcatalyst/flowcatalyst-go/internal/platform/ingestion/operations"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/mail"
-	mailops "github.com/flowcatalyst/flowcatalyst-go/internal/platform/mail/operations"
-	mailtypeops "github.com/flowcatalyst/flowcatalyst-go/internal/platform/mailtype/operations"
-	meterops "github.com/flowcatalyst/flowcatalyst-go/internal/platform/meter/operations"
-	resourceops "github.com/flowcatalyst/flowcatalyst-go/internal/platform/oauthresource/operations"
-	usageops "github.com/flowcatalyst/flowcatalyst-go/internal/platform/usage/operations"
-	"github.com/flowcatalyst/go-sdk/usecase"
+	appops "github.com/logres-io/logres/internal/platform/application/operations"
+	ingops "github.com/logres-io/logres/internal/platform/ingestion/operations"
+	"github.com/logres-io/logres/internal/platform/mail"
+	mailops "github.com/logres-io/logres/internal/platform/mail/operations"
+	mailtypeops "github.com/logres-io/logres/internal/platform/mailtype/operations"
+	meterops "github.com/logres-io/logres/internal/platform/meter/operations"
+	resourceops "github.com/logres-io/logres/internal/platform/oauthresource/operations"
+	usageops "github.com/logres-io/logres/internal/platform/usage/operations"
+	"github.com/logres-io/go-sdk/usecase"
 )
 
 // seededSchema is the catalogued schema of code, resolved.

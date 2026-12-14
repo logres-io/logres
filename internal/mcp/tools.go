@@ -10,7 +10,7 @@ import (
 
 	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/flowcatalyst/go-sdk/client"
+	"github.com/logres-io/go-sdk/client"
 )
 
 // registerTools mounts the full read-only tool catalogue.

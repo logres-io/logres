@@ -3,7 +3,7 @@ package secretref
 import (
 	"strings"
 
-	"github.com/flowcatalyst/go-sdk/usecase"
+	"github.com/logres-io/go-sdk/usecase"
 )
 
 // unresolvableSchemes are the external schemes encryption.EncryptSecretRef

@@ -14,10 +14,10 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	pm "github.com/flowcatalyst/flowcatalyst-go/internal/platform/processmanager"
-	pmapi "github.com/flowcatalyst/flowcatalyst-go/internal/platform/processmanager/api"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/auth"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/testpg"
+	pm "github.com/logres-io/logres/internal/platform/processmanager"
+	pmapi "github.com/logres-io/logres/internal/platform/processmanager/api"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
+	"github.com/logres-io/logres/internal/testpg"
 )
 
 func TestMain(m *testing.M) { testpg.RunMain(m) }

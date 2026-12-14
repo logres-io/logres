@@ -16,7 +16,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/secretref"
+	"github.com/logres-io/logres/internal/secretref"
 )
 
 // AlgRSASHA256 is the protocol's only signature algorithm: RSASSA-PKCS1-v1_5

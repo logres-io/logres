@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/functions/control"
+	"github.com/logres-io/logres/internal/functions/control"
 )
 
 // An endpoint that declares an enormous maxBodyBytes is still held to the

@@ -9,11 +9,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/fieldidentity"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/imageproc"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/ratelimit"
-	"github.com/flowcatalyst/go-sdk/usecase"
-	"github.com/flowcatalyst/go-sdk/usecaseop"
+	"github.com/logres-io/logres/internal/platform/fieldidentity"
+	"github.com/logres-io/logres/internal/platform/imageproc"
+	"github.com/logres-io/logres/internal/platform/shared/ratelimit"
+	"github.com/logres-io/go-sdk/usecase"
+	"github.com/logres-io/go-sdk/usecaseop"
 )
 
 // A signed-in worker's own photo (docs/field-worker-photo-spec.md section 10):

@@ -1,6 +1,6 @@
 package abi
 
-import "github.com/flowcatalyst/flowcatalyst-go/internal/common"
+import "github.com/logres-io/logres/internal/common"
 
 // Version is the ABI this package speaks. A module declares it by exporting
 // the marker function named by ExportMarker.

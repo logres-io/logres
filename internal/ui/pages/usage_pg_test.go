@@ -11,16 +11,16 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/application"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/client"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/meter"
-	meterops "github.com/flowcatalyst/flowcatalyst-go/internal/platform/meter/operations"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/auth"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/usage"
-	usageapi "github.com/flowcatalyst/flowcatalyst-go/internal/platform/usage/api"
-	usageops "github.com/flowcatalyst/flowcatalyst-go/internal/platform/usage/operations"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/testpg"
-	"github.com/flowcatalyst/go-sdk/usecaseop"
+	"github.com/logres-io/logres/internal/platform/application"
+	"github.com/logres-io/logres/internal/platform/client"
+	"github.com/logres-io/logres/internal/platform/meter"
+	meterops "github.com/logres-io/logres/internal/platform/meter/operations"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
+	"github.com/logres-io/logres/internal/platform/usage"
+	usageapi "github.com/logres-io/logres/internal/platform/usage/api"
+	usageops "github.com/logres-io/logres/internal/platform/usage/operations"
+	"github.com/logres-io/logres/internal/testpg"
+	"github.com/logres-io/go-sdk/usecaseop"
 )
 
 // Usage > Quotas against Postgres: list, set (through the API's operation), refuse a bad limit,

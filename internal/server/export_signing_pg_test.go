@@ -12,9 +12,9 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/dispatch"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/testpg"
-	sdkfs "github.com/flowcatalyst/go-sdk/filesign"
+	"github.com/logres-io/logres/internal/platform/dispatch"
+	"github.com/logres-io/logres/internal/testpg"
+	sdkfs "github.com/logres-io/go-sdk/filesign"
 )
 
 func TestExportSigning_DisabledByDefault_NoWellKnownRoute(t *testing.T) {

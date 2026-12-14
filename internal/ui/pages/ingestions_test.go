@@ -13,13 +13,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/ids"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/application"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/client"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/ingestion"
-	ingops "github.com/flowcatalyst/flowcatalyst-go/internal/platform/ingestion/operations"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/auth"
-	"github.com/flowcatalyst/go-sdk/usecase"
+	"github.com/logres-io/logres/internal/ids"
+	"github.com/logres-io/logres/internal/platform/application"
+	"github.com/logres-io/logres/internal/platform/client"
+	"github.com/logres-io/logres/internal/platform/ingestion"
+	ingops "github.com/logres-io/logres/internal/platform/ingestion/operations"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
+	"github.com/logres-io/go-sdk/usecase"
 )
 
 // ── fakes ──────────────────────────────────────────────────────────────
@@ -349,7 +349,7 @@ func TestIngestionsListRendersInsideTheShell(t *testing.T) {
 	h := newIngHarness()
 	body := ingBody(t, h.do(t, ingAdmin(), req{target: "/ui/ingestions"}))
 	mustContain(t, body,
-		`<title>Ingestions · FlowCatalyst</title>`,
+		`<title>Ingestions · Logres</title>`,
 		`<h1 class="sr-only">Ingestions</h1>`,
 		`href="/ui/ingestions/new"`,
 		`id="ings-list"`, `id="ings-table"`, `id="ings-rows"`,

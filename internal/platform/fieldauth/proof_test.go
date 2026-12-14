@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth/compactjws/compactjwstest"
+	"github.com/logres-io/logres/internal/platform/auth/compactjws/compactjwstest"
 )
 
 var proofNow = time.Unix(1_800_000_000, 0)

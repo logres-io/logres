@@ -4,8 +4,8 @@ import (
 	"encoding/json"
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/function"
-	"github.com/flowcatalyst/go-sdk/usecase"
+	"github.com/logres-io/logres/internal/platform/function"
+	"github.com/logres-io/go-sdk/usecase"
 )
 
 // Event-type codes (docs/platform-bug-fixes.md F11, owner rulings 2026-10-12

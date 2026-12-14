@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth/sessiontoken"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/auth"
+	"github.com/logres-io/logres/internal/platform/auth/sessiontoken"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
 )
 
 // setSecureForTest flips the process-wide setting and restores it. Tests that

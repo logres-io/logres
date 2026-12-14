@@ -7,8 +7,8 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/mail"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/mail/provider"
+	"github.com/logres-io/logres/internal/platform/mail"
+	"github.com/logres-io/logres/internal/platform/mail/provider"
 )
 
 // The provider callback routes (docs/mail-spec.md section 8): public, authenticated by the

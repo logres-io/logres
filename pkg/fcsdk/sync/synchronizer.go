@@ -5,8 +5,8 @@ import (
 	"encoding/json"
 	"strings"
 
-	"github.com/flowcatalyst/go-sdk/client"
-	"github.com/flowcatalyst/go-sdk/flags"
+	"github.com/logres-io/go-sdk/client"
+	"github.com/logres-io/go-sdk/flags"
 )
 
 // Synchronizer orchestrates per-category sync calls against a

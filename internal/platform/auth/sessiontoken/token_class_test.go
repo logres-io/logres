@@ -6,7 +6,7 @@ import (
 
 	"github.com/golang-jwt/jwt/v5"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth/sessiontoken"
+	"github.com/logres-io/logres/internal/platform/auth/sessiontoken"
 )
 
 // T1: the two transport predicates over every token shape the platform sees.

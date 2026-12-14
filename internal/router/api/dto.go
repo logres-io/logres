@@ -11,8 +11,8 @@ package api
 import (
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/common"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/router"
+	"github.com/logres-io/logres/internal/common"
+	"github.com/logres-io/logres/internal/router"
 )
 
 // ── Probe + simple health ────────────────────────────────────────────────

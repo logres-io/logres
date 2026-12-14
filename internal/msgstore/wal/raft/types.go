@@ -15,8 +15,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/msgstore"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/msgstore/wal/local"
+	"github.com/logres-io/logres/internal/msgstore"
+	"github.com/logres-io/logres/internal/msgstore/wal/local"
 )
 
 var (

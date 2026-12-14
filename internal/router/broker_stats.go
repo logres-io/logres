@@ -8,7 +8,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/queue"
+	"github.com/logres-io/logres/internal/queue"
 )
 
 // counterHistoryWindow bounds the rolling baseline used for windowed

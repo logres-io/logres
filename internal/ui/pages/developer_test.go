@@ -9,11 +9,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/application"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/eventtype"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/openapispecs"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/process"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/auth"
+	"github.com/logres-io/logres/internal/platform/application"
+	"github.com/logres-io/logres/internal/platform/eventtype"
+	"github.com/logres-io/logres/internal/platform/openapispecs"
+	"github.com/logres-io/logres/internal/platform/process"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
 )
 
 type fakeDevApps struct{ apps []application.Application }
@@ -156,7 +156,7 @@ func devPortalUser() *auth.AuthContext { return connUser(devViewPerm, procViewPe
 func TestDeveloperApplicationsList(t *testing.T) {
 	h := newDevHarness()
 	body := h.do(t, devPortalUser(), req{target: "/ui/developer"})
-	mustContain(t, body, `<title>Developer Portal · FlowCatalyst</title>`, `href="/ui/developer/applications/app_orders"`, "Orders &lt;App&gt;",
+	mustContain(t, body, `<title>Developer Portal · Logres</title>`, `href="/ui/developer/applications/app_orders"`, "Orders &lt;App&gt;",
 		"Orders &amp; &lt;things&gt;", `title="This platform"`, ">1.2.0<", "2026-10-01 09:00:00 UTC",
 		// The sidebar entry for the area is current.
 		`href="/ui/developer" class="fc-nav-item" title="Applications" aria-current="page"`)
@@ -197,7 +197,7 @@ func TestDeveloperPermissionMatrix(t *testing.T) {
 func TestDeveloperApplicationPage(t *testing.T) {
 	h := newDevHarness()
 	body := h.do(t, devPortalUser(), req{target: devOrdersURL})
-	mustContain(t, body, `<title>Orders &lt;App&gt; · FlowCatalyst</title>`, "orders · Orders &amp; &lt;things&gt;", ">API v1.2.0<",
+	mustContain(t, body, `<title>Orders &lt;App&gt; · Logres</title>`, "orders · Orders &amp; &lt;things&gt;", ">API v1.2.0<",
 		`href="`+devOrdersURL+`/versions"`, `role="tablist"`, ">API Docs<", ">Event Types<", ">Processes<",
 		`src="/ui/assets/fc-diagram.`,
 		// The API docs tab is the default and is rendered with the page.
@@ -324,7 +324,7 @@ func TestDeveloperAPIDocs(t *testing.T) {
 
 	// Without scripts the operation is a page of its own; the older address (method and path) still works.
 	page := h.do(t, devPortalUser(), req{target: devOrdersURL + "/operation?op=op-listOrders"})
-	mustContain(t, page, "<title>get /orders · FlowCatalyst</title>", "GET /orders", "X-Trace", `href="`+devOrdersURL+`?tab=api-docs"`)
+	mustContain(t, page, "<title>get /orders · Logres</title>", "GET /orders", "X-Trace", `href="`+devOrdersURL+`?tab=api-docs"`)
 	mustContain(t, h.do(t, devPortalUser(), req{target: devOrdersURL + "/operation?m=get&p=/orders"}), "GET /orders", "X-Trace")
 
 	for _, bad := range []string{"op=op-nope", "op=", "m=get&p=/nope", "m=trace&p=/orders", "m=constructor&p=/orders", "p=/orders"} {
@@ -368,7 +368,7 @@ func TestDeveloperDownload(t *testing.T) {
 func TestDeveloperVersions(t *testing.T) {
 	h := newDevHarness()
 	body := h.do(t, devPortalUser(), req{target: devOrdersURL + "/versions"})
-	mustContain(t, body, "<title>API Versions · FlowCatalyst</title>", "orders · Every sync that introduces a change creates a new row.",
+	mustContain(t, body, "<title>API Versions · Logres</title>", "orders · Every sync that introduces a change creates a new row.",
 		">1.2.0<", ">1.1.0<", "Initial version", "Removed /legacy", `title="Removed paths, schemas, or operations"`, ">breaking<", ">ARCHIVED<", ">CURRENT<")
 	h.specs.specs["app_orders"] = nil
 	mustContain(t, h.do(t, devPortalUser(), req{target: devOrdersURL + "/versions"}), "No OpenAPI versions yet.")

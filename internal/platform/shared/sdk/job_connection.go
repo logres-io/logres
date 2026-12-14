@@ -5,12 +5,12 @@ import (
 	"errors"
 	"strings"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/connection"
-	connops "github.com/flowcatalyst/flowcatalyst-go/internal/platform/connection/operations"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/dispatchjob"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/httperror"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/subscription"
-	"github.com/flowcatalyst/go-sdk/usecase"
+	"github.com/logres-io/logres/internal/platform/connection"
+	connops "github.com/logres-io/logres/internal/platform/connection/operations"
+	"github.com/logres-io/logres/internal/platform/dispatchjob"
+	"github.com/logres-io/logres/internal/platform/shared/httperror"
+	"github.com/logres-io/logres/internal/platform/subscription"
+	"github.com/logres-io/go-sdk/usecase"
 )
 
 // JobConnections resolves and checks the connectionId an SDK-created dispatch

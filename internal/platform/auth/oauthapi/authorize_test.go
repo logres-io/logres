@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth"
+	"github.com/logres-io/logres/internal/platform/auth"
 )
 
 // TestMatchRedirectURIParityCases keeps the original /oauth/authorize

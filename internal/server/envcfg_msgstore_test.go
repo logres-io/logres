@@ -7,7 +7,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/msgstore"
+	"github.com/logres-io/logres/internal/msgstore"
 )
 
 func TestParseMsgStoreConfig(t *testing.T) {

@@ -16,11 +16,11 @@ import (
 	"github.com/a-h/templ"
 	"github.com/go-chi/chi/v5"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/ids"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/branding"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/platformconfig/operations"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/auth"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/ui/shell"
+	"github.com/logres-io/logres/internal/ids"
+	"github.com/logres-io/logres/internal/platform/branding"
+	"github.com/logres-io/logres/internal/platform/platformconfig/operations"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
+	"github.com/logres-io/logres/internal/ui/shell"
 	"github.com/flowcatalyst/framework/go/ui/ds"
 )
 
@@ -53,17 +53,17 @@ type themeValues struct {
 	BackgroundGradient, CustomCSS              string
 }
 
-// defaultTheme is the built-in platform look (the SPA's defaultLoginTheme).
+// defaultTheme is the built-in Logres platform look.
 func defaultTheme() themeValues {
 	return themeValues{
-		BrandName:          "FlowCatalyst",
+		BrandName:          "Logres",
 		BrandSubtitle:      "Platform Administration",
 		LogoHeight:         "40",
-		PrimaryColor:       "#102a43",
-		AccentColor:        "#0967d2",
-		BackgroundColor:    "#0a1929",
-		BackgroundGradient: "linear-gradient(135deg, #102a43 0%, #0a1929 100%)",
-		FooterText:         "Secure access to your FlowCatalyst platform",
+		PrimaryColor:       "#0F5132",
+		AccentColor:        "#10B981",
+		BackgroundColor:    "#0B291C",
+		BackgroundGradient: "linear-gradient(135deg, #0F5132 0%, #0B291C 100%)",
+		FooterText:         "Secure access to your Logres platform",
 	}
 }
 

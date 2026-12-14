@@ -10,7 +10,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/go-sdk/client"
+	"github.com/logres-io/go-sdk/client"
 )
 
 const workerJSON = `{"id":"fwk_1","clientId":"clt_1","workerCode":"w1","name":"W","email":"w@x.io","phone":"+27 82 123 4567","status":"ACTIVE","hasPin":true,"pinChangeRequired":true,"locked":false,"hardLocked":false,"failedSinceSuccess":2,"apps":[{"id":"app_1","code":"orders","name":"Orders","source":"API","grantedAt":"2026-01-01T00:00:00Z"}],"createdAt":"2026-01-01T00:00:00Z","updatedAt":"2026-01-02T00:00:00Z","created":true}`

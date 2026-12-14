@@ -152,7 +152,7 @@ auth = "login"              # no client_id, no secret_ref (both are rejected her
 `auth` is `client_credentials` (the default when absent, so existing files keep working) or `login`.
 
 The format is a strict subset of TOML (tables `[profiles.NAME]`, strings, booleans, `#` comments; the
-parser is about 100 lines in `cmd/fcdev/profile_store.go`, chosen over a new dependency because no TOML
+parser is about 100 lines in `cmd/logres/profile_store.go`, chosen over a new dependency because no TOML
 library was in `go.mod`). Anything else is an error. Commands that rewrite the file (`add`, `remove`)
 regenerate it, so hand-written comments are not preserved.
 

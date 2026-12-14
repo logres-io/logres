@@ -3,7 +3,7 @@ package usecasepgx
 import (
 	"context"
 
-	"github.com/flowcatalyst/go-sdk/usecase"
+	"github.com/logres-io/go-sdk/usecase"
 )
 
 // Persist is implemented by a repository to upsert and delete aggregates

@@ -3,7 +3,7 @@ package mcp
 import (
 	"net/http"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/oauthtoken"
+	"github.com/logres-io/logres/internal/oauthtoken"
 )
 
 // TokenManager is the shared client-credentials token manager. It lived here

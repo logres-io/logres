@@ -10,7 +10,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/go-sdk/webhook"
+	"github.com/logres-io/go-sdk/webhook"
 )
 
 // vectorsPath is the shared webhook signature vectors, checked by the Rust,

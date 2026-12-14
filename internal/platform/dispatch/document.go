@@ -7,8 +7,8 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/common"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/dispatchqueue"
+	"github.com/logres-io/logres/internal/common"
+	"github.com/logres-io/logres/internal/platform/shared/dispatchqueue"
 )
 
 // DocumentBuilder builds the {processingPools, queues} document the router

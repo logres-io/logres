@@ -21,12 +21,12 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/appupdate"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/appupdate/apk/apktest"
-	aut "github.com/flowcatalyst/flowcatalyst-go/internal/platform/appupdate/appupdatetest"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/appupdate/public"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/ratelimit"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/testpg"
+	"github.com/logres-io/logres/internal/platform/appupdate"
+	"github.com/logres-io/logres/internal/platform/appupdate/apk/apktest"
+	aut "github.com/logres-io/logres/internal/platform/appupdate/appupdatetest"
+	"github.com/logres-io/logres/internal/platform/appupdate/public"
+	"github.com/logres-io/logres/internal/platform/shared/ratelimit"
+	"github.com/logres-io/logres/internal/testpg"
 )
 
 const rv = "3f2a9c0d1b8e7f6a5c4d3e2f1a0b9c8d7e6f5a4b"

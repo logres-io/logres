@@ -133,7 +133,7 @@ fn compact_json(text: &str) -> String {
 /// transaction as the change it announces.
 ///
 /// ```
-/// use flowcatalyst_sdk::outbox::CreatePush;
+/// use logres_sdk::outbox::CreatePush;
 ///
 /// let push = CreatePush::new("shop:orders:ord_2", "order.updated", &serde_json::json!({"status": "shipped"}))
 ///     .client_code("acme");

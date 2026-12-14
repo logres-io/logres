@@ -10,8 +10,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/meter"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/tsid"
+	"github.com/logres-io/logres/internal/platform/meter"
+	"github.com/logres-io/logres/internal/tsid"
 )
 
 // The bounds of a type's fields.

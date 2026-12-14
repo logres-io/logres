@@ -9,7 +9,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/flowcatalyst/flowcatalyst-go/bench/function-runtimes/wasmtime-go-spike/wtengine"
+	"github.com/logres-io/logres/bench/function-runtimes/wasmtime-go-spike/wtengine"
 )
 
 func main() {

@@ -15,8 +15,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/auth"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/ui/guard"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
+	"github.com/logres-io/logres/internal/ui/guard"
 )
 
 // fakeUpstream stands in for the platform's public auth endpoints: handlers by
@@ -243,7 +243,7 @@ func TestLoginThemeIsSanitised(t *testing.T) {
 	assert.Contains(t, body, "Acme &lt;b&gt;Corp&lt;/b&gt;", "text is escaped")
 	assert.Contains(t, body, "linear-gradient(135deg, #111 0%, #222 100%)")
 	assert.Contains(t, body, "--login-primary:#123456")
-	assert.Contains(t, body, "--login-accent:#0967d2", "an accent that is not a plain colour keeps the default")
+	assert.Contains(t, body, "--login-accent:#10B981", "an accent that is not a plain colour keeps the default")
 	assert.NotContains(t, body, "evil.example")
 	assert.NotContains(t, body, "javascript:")
 	assert.NotContains(t, body, "<script>alert", "no tenant markup runs: the SVG is an image data URL, the CSS cannot close its element")
@@ -256,7 +256,7 @@ func TestThemeFailureDoesNotTakeThePageDown(t *testing.T) {
 	up := &fakeUpstream{} // theme 404s
 	rec := siReq{target: "/ui/auth/login"}.do(signInRouter(up, false))
 	require.Equal(t, http.StatusOK, rec.Code)
-	assert.Contains(t, rec.Body.String(), "FlowCatalyst")
+	assert.Contains(t, rec.Body.String(), "Logres")
 }
 
 func TestEmailStep(t *testing.T) {

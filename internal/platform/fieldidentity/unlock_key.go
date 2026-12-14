@@ -3,8 +3,8 @@ package fieldidentity
 import (
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/fieldidentity/attestation"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/tsid"
+	"github.com/logres-io/logres/internal/platform/fieldidentity/attestation"
+	"github.com/logres-io/logres/internal/tsid"
 )
 
 // Unlock keys (docs/field-unlock-keys-spec.md): a key pair a worker's PERSONAL

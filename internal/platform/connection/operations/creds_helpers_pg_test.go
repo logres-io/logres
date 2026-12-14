@@ -5,11 +5,11 @@ package operations_test
 import (
 	"testing"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/application"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/connection"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/serviceaccount"
-	subscriptionops "github.com/flowcatalyst/flowcatalyst-go/internal/platform/subscription/operations"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/testpg"
+	"github.com/logres-io/logres/internal/platform/application"
+	"github.com/logres-io/logres/internal/platform/connection"
+	"github.com/logres-io/logres/internal/platform/serviceaccount"
+	subscriptionops "github.com/logres-io/logres/internal/platform/subscription/operations"
+	"github.com/logres-io/logres/internal/testpg"
 )
 
 // plainAccounts are the service-account ids the older tests in this package

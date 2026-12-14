@@ -25,7 +25,7 @@ func TestShellWithoutBrandingIsTheDefault(t *testing.T) {
 	rec := renderBranded(t, nil)
 	body := rec.Body.String()
 	for _, want := range []string{
-		"<title>Users · FlowCatalyst</title>",
+		"<title>Users · Logres</title>",
 		`class="fc-sidebar-logo" style="height: 32px;"><span style="width: 32px; height: 32px;"><svg`,
 		`aria-label="FlowCatalyst"`,
 	} {

@@ -10,7 +10,7 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/router"
+	"github.com/logres-io/logres/internal/router"
 )
 
 func registerDashboardReads(api huma.API, s *State) {

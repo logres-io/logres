@@ -8,9 +8,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/auth"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/bff"
-	"github.com/flowcatalyst/go-sdk/usecase"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
+	"github.com/logres-io/logres/internal/platform/shared/bff"
+	"github.com/logres-io/go-sdk/usecase"
 )
 
 type dashFakeStats struct {
@@ -96,7 +96,7 @@ func TestDashboardPage(t *testing.T) {
 		t.Fatalf("status %d", code)
 	}
 	mustContain(t, body,
-		"<title>Dashboard · FlowCatalyst</title>", "Welcome back, admin@flowcatalyst.local",
+		"<title>Dashboard · Logres</title>", "Welcome back, admin@flowcatalyst.local",
 		// The quick links, each to its /ui page.
 		`href="/ui/applications"`, "Manage applications in the platform ecosystem", `href="/ui/clients"`, "Manage clients and their configurations",
 		`href="/ui/users"`, "Manage platform users and their access", `href="/ui/roles"`, "Configure roles and permissions",

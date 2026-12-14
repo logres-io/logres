@@ -1,8 +1,8 @@
 [package]
-name = "flowcatalyst-fn"
+name = "logres-fn"
 version = "0.1.0"
 edition = "2021"
-description = "Guest SDK for FlowCatalyst functions (Guest ABI v1)"
+description = "Guest SDK for Logres functions (Guest ABI v1)"
 
 [lib]
 crate-type = ["rlib"]

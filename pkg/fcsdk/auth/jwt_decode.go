@@ -9,7 +9,7 @@ import (
 
 	"github.com/lestrrat-go/jwx/v4/jwt"
 
-	"github.com/flowcatalyst/go-sdk/internal/compactjws"
+	"github.com/logres-io/go-sdk/internal/compactjws"
 )
 
 // decodeAccessTokenClaims pulls the payload out of a JWT string and

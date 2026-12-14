@@ -18,7 +18,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/redis/go-redis/v9"
 
-	"github.com/flowcatalyst/go-sdk/lock"
+	"github.com/logres-io/go-sdk/lock"
 )
 
 // DefaultPrefix prepended to every lock key when New is used.

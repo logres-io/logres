@@ -2,10 +2,10 @@
 package api
 
 import (
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/process"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/process/operations"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/httpcompat"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/jsontime"
+	"github.com/logres-io/logres/internal/platform/process"
+	"github.com/logres-io/logres/internal/platform/process/operations"
+	"github.com/logres-io/logres/internal/platform/shared/httpcompat"
+	"github.com/logres-io/logres/internal/platform/shared/jsontime"
 )
 
 // CreateProcessRequest is the wire body for POST /api/processes.

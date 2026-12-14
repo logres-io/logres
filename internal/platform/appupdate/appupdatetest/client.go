@@ -26,7 +26,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/appupdate"
+	"github.com/logres-io/logres/internal/platform/appupdate"
 )
 
 // Phone is one installation of a phone app, asking as expo-updates 58 does

@@ -59,6 +59,11 @@ public final class WebhookSignature {
         }
     }
 
+    public static final String LOGRES_SIGNATURE_HEADER = "X-Logres-Signature";
+    public static final String LOGRES_TIMESTAMP_HEADER = "X-Logres-Timestamp";
+    public static final String LEGACY_SIGNATURE_HEADER = "X-FlowCatalyst-Signature";
+    public static final String LEGACY_TIMESTAMP_HEADER = "X-FlowCatalyst-Timestamp";
+
     public static final int DEFAULT_TOLERANCE_SECONDS = 300;
     private static final int FUTURE_GRACE_SECONDS = 60;
 

@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/httptrace"
+	"github.com/logres-io/logres/internal/platform/shared/httptrace"
 )
 
 // TraceHTTPContext is the built-in context that captures requests and

@@ -3,8 +3,8 @@ package operations
 import (
 	"context"
 
-	"github.com/flowcatalyst/go-sdk/usecase"
-	"github.com/flowcatalyst/go-sdk/usecaseop"
+	"github.com/logres-io/go-sdk/usecase"
+	"github.com/logres-io/go-sdk/usecaseop"
 )
 
 // OidcLogin is the audit-only command backing the UserLoggedIn event-only

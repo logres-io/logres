@@ -5,7 +5,7 @@ router code was changed, and the rig was not changed either: all placement went 
 `run.sh`'s existing CPU-argument parameter. Not committed._
 
 **Builds.**
-- Go: `c9f640c` (main), `./cmd/fc-server` cross-compiled linux/arm64 onto alpine 3.20, as
+- Go: `c9f640c` (main), `./cmd/logres-server` cross-compiled linux/arm64 onto alpine 3.20, as
   `bench-real-go:scale-c9f640c`. The tag `bench-real-go:latest` was also moved to this build;
   the earlier image is now untagged, id `6743c6b3bc54`.
 - Rust: `idiomatic-rust` at `fcf2427a`, from the production Dockerfile's `builder` stage

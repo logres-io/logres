@@ -108,7 +108,7 @@ func TestResetPage(t *testing.T) {
 		up.reply("GET /auth/password-reset/validate", 200, `{"valid":true,"portal":true}`)
 		body := siReq{target: "/ui/auth/reset-password?token=T"}.do(signInRouter(up, false)).Body.String()
 		assert.Contains(t, body, ">Portal Login<")
-		assert.NotContains(t, body, "Secure access to your FlowCatalyst platform")
+		assert.NotContains(t, body, "Secure access to your Logres platform")
 		assert.Contains(t, body, `name="portal" value="1"`)
 	})
 }

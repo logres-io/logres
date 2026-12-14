@@ -8,7 +8,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	djops "github.com/flowcatalyst/flowcatalyst-go/internal/platform/dispatchjob/operations"
+	djops "github.com/logres-io/logres/internal/platform/dispatchjob/operations"
 )
 
 // The payload edit's audit event validates against its seeded schema with the

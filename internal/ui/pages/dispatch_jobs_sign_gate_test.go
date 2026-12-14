@@ -5,7 +5,7 @@ import (
 	"net/url"
 	"testing"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/auth"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
 )
 
 // operatorAdmin is an anchor administrator with all-applications access: an

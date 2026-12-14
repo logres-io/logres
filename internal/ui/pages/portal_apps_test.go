@@ -11,11 +11,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/ids"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/client"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/portalidentity"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/auth"
-	"github.com/flowcatalyst/go-sdk/usecase"
+	"github.com/logres-io/logres/internal/ids"
+	"github.com/logres-io/logres/internal/platform/client"
+	"github.com/logres-io/logres/internal/platform/portalidentity"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
+	"github.com/logres-io/go-sdk/usecase"
 )
 
 // ── fakes ──────────────────────────────────────────────────────────────
@@ -334,7 +334,7 @@ func TestPortalAppsList(t *testing.T) {
 	h := newPortalHarness()
 	body := h.do(t, anchorAdmin(), req{target: "/ui/portal-apps?client=clt_acme"})
 	mustContain(t, body,
-		`<title>Portal Apps · FlowCatalyst</title>`,
+		`<title>Portal Apps · Logres</title>`,
 		`href="/ui/portal-apps" class="fc-nav-item" title="Portal Apps" aria-current="page"`,
 		`<h1 class="sr-only">Portal Apps</h1>`,
 		`href="/ui/portal-apps?client=clt_acme" aria-selected="true"`, `<span id="pa-client-summary" class="fc-multiselect-summary">Acme Corp</span>`, `Globex &lt;Inc&gt;`,
@@ -489,7 +489,7 @@ func TestPortalAppCreateNativePostRendersThePageNoStore(t *testing.T) {
 	if rec.Code != http.StatusOK || rec.Header().Get("Cache-Control") != "no-store" {
 		t.Fatalf("status %d, Cache-Control %q", rec.Code, rec.Header().Get("Cache-Control"))
 	}
-	mustContain(t, rec.Body.String(), "<title>Portal Apps · FlowCatalyst</title>", `id="portal-cred-secret" class="fc-mono-chip break-all">s3cr3t-SECRET-value<`)
+	mustContain(t, rec.Body.String(), "<title>Portal Apps · Logres</title>", `id="portal-cred-secret" class="fc-mono-chip break-all">s3cr3t-SECRET-value<`)
 	if len(rec.Result().Cookies()) != 0 {
 		t.Errorf("a cookie was set on the credentials answer: %v", rec.Result().Cookies())
 	}

@@ -7,10 +7,10 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/searchkey"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/auth"
+	"github.com/logres-io/logres/internal/platform/searchkey"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
 	"github.com/flowcatalyst/framework/go/ui/kit"
-	"github.com/flowcatalyst/go-sdk/usecase"
+	"github.com/logres-io/go-sdk/usecase"
 )
 
 // The "Find by key" view of the events and dispatch jobs pages: a record is

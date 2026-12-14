@@ -1,0 +1,31 @@
+# syntax=docker/dockerfile:1
+#
+# The logres CLI binary in a minimal image, for running `logres outbox` (the outbox poller) beside an
+# application whose own image has no logres CLI: a PHP or TypeScript application, for instance.
+#
+# Build:  docker build -f Dockerfile.logres -t logres --build-arg VERSION=$(cat cmd/logres/VERSION) .
+# Run:    docker run -e LOGRES_OUTBOX_SOURCE_DB_URL=... -e LOGRES_OUTBOX_PLATFORM_URL=... logres outbox
+#
+# Published by .github/workflows/release-logres-image.yml as ghcr.io/logres-io/logres:X.Y.Z.
+
+# Pinned to the build host's platform and cross-compiled (CGO is off), as the logres-server image.
+FROM --platform=$BUILDPLATFORM golang:1.27-alpine3.24 AS build
+WORKDIR /src
+ENV CGO_ENABLED=0
+ARG TARGETOS
+ARG TARGETARCH
+COPY go.mod go.sum ./
+COPY pkg/fcsdk/go.mod pkg/fcsdk/go.sum ./pkg/fcsdk/
+RUN go mod download
+COPY . .
+RUN GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build -trimpath -ldflags="-s -w" -o /out/logres ./cmd/logres
+
+# ca-certificates for TLS to the platform and to the application's database.
+FROM alpine:3.24 AS runtime
+RUN apk add --no-cache ca-certificates \
+ && adduser -D -u 10001 logres
+COPY --from=build /out/logres /usr/local/bin/logres
+RUN ln -s /usr/local/bin/logres /usr/local/bin/fcdev
+USER logres
+WORKDIR /home/logres
+ENTRYPOINT ["/usr/local/bin/logres"]

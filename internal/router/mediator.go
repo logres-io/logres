@@ -26,13 +26,19 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/common"
+	"github.com/logres-io/logres/internal/common"
 )
 
-// SignatureHeader carries the webhook HMAC signature.
+// LogresSignatureHeader is the canonical Logres webhook HMAC signature header.
+const LogresSignatureHeader = "X-Logres-Signature"
+
+// LogresTimestampHeader is the canonical Logres webhook signing timestamp header.
+const LogresTimestampHeader = "X-Logres-Timestamp"
+
+// SignatureHeader carries the legacy webhook HMAC signature header (dual-emitted during transition).
 const SignatureHeader = "X-FLOWCATALYST-SIGNATURE"
 
-// TimestampHeader carries the webhook signing timestamp.
+// TimestampHeader carries the legacy webhook signing timestamp header (dual-emitted during transition).
 const TimestampHeader = "X-FLOWCATALYST-TIMESTAMP"
 
 // Mediator delivers a message to its target. The HTTP implementation
@@ -435,8 +441,10 @@ func deferralDelaySeconds(r mediationResponse, now time.Time) int {
 var (
 	// Pre-canonicalized header keys and immutable single-value slices avoid
 	// Header.Set's canonicalization scan and per-request slice allocations.
-	canonicalSignatureHeader = textproto.CanonicalMIMEHeaderKey(SignatureHeader)
-	canonicalTimestampHeader = textproto.CanonicalMIMEHeaderKey(TimestampHeader)
+	canonicalSignatureHeader       = textproto.CanonicalMIMEHeaderKey(SignatureHeader)
+	canonicalTimestampHeader       = textproto.CanonicalMIMEHeaderKey(TimestampHeader)
+	canonicalLogresSignatureHeader = textproto.CanonicalMIMEHeaderKey(LogresSignatureHeader)
+	canonicalLogresTimestampHeader = textproto.CanonicalMIMEHeaderKey(LogresTimestampHeader)
 	headerContentTypeJSON    = []string{"application/json"}
 	headerAcceptJSON         = []string{"application/json"}
 
@@ -832,6 +840,8 @@ func (m *HTTPMediator) mediateOnce(ctx context.Context, msg *common.Message, tar
 	hdr["Accept"] = headerAcceptJSON
 	if msg.SigningSecret != nil {
 		sig, ts := m.signWebhook(payload, *msg.SigningSecret)
+		hdr[canonicalLogresSignatureHeader] = []string{sig}
+		hdr[canonicalLogresTimestampHeader] = []string{ts}
 		hdr[canonicalSignatureHeader] = []string{sig}
 		hdr[canonicalTimestampHeader] = []string{ts}
 	}

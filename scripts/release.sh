@@ -29,7 +29,7 @@ usage() {
 
 # manifest (optional) is a package file whose "version" must track the tag:
 # TS package.json only. Laravel/composer.json and fcdev have no such field
-# (Packagist reads the tag; fcdev embeds cmd/fcdev/VERSION). manifest_pom is
+# (Packagist reads the tag; fcdev embeds cmd/logres/VERSION). manifest_pom is
 # the Java SDK's pom.xml, whose <version> element must track the tag.
 #
 # The function SDKs add: manifest_toml (Cargo.toml, first top-level
@@ -40,7 +40,7 @@ usage() {
 # this repo's clients/fn-go/vX.Y.Z tags. go-sdk is published to its own repo
 # (publish_go_sdk): this repo's go-sdk/vX.Y.Z tag marks the source, and
 # scripts/publish-go-sdk.sh pushes one commit tagged vX.Y.Z to
-# github.com/flowcatalyst/go-sdk.
+# github.com/logres-io/go-sdk.
 #
 # The field JS packages (field-js, field-rn) are installed from git, not a
 # registry (git_pkg_dir/git_pkg_repo): before anything is committed the package
@@ -51,7 +51,7 @@ usage() {
 # The Swift package (field-ios) is published the way the Go SDK is
 # (git_tree_dir/git_tree_repo): this repo's field-ios/vX.Y.Z tag marks the
 # source, and scripts/publish-git-subtree.sh pushes one commit, the directory as
-# tagged, tagged vX.Y.Z to github.com/flowcatalyst/field-ios, where Swift
+# tagged, tagged vX.Y.Z to github.com/logres-io/field-ios, where Swift
 # Package Manager finds Package.swift at the root.
 #
 # The ingestor has two lines in one pom (manifest_pom_property, pom_property):
@@ -93,20 +93,20 @@ git_tree_dir=""
 git_tree_repo=""
 fcdev_const=""
 case "$kind" in
-	dev)     prefix="fcdev";         version_file="cmd/fcdev/VERSION";             label="fcdev"; workflow="release-fcdev.yml" ;;
+	dev)     prefix="fcdev";         version_file="cmd/logres/VERSION";             label="fcdev"; workflow="release-logres.yml" ;;
 	ts)      prefix="typescript-sdk"; version_file="clients/typescript-sdk/VERSION"; label="typescript-sdk"; manifest="clients/typescript-sdk/package.json"; workflow="split-typescript-sdk.yml" ;;
 	laravel) prefix="laravel-sdk";    version_file="clients/laravel-sdk/VERSION";    label="laravel-sdk"; workflow="split-laravel-sdk.yml" ;;
 	java)    prefix="java-sdk";       version_file="clients/java-sdk/VERSION";       label="java-sdk"; manifest_pom="clients/java-sdk/pom.xml"; workflow="release-java-sdk.yml" ;;
-	go-sdk)  prefix="go-sdk";         version_file="pkg/fcsdk/VERSION";             label="go-sdk"; go_module="github.com/flowcatalyst/go-sdk"; go_mod_file="pkg/fcsdk/go.mod"; publish_go_sdk=1 ;;
+	go-sdk)  prefix="go-sdk";         version_file="pkg/fcsdk/VERSION";             label="go-sdk"; go_module="github.com/logres-io/go-sdk"; go_mod_file="pkg/fcsdk/go.mod"; publish_go_sdk=1 ;;
 	fn-ts)   prefix="fn-ts-sdk";      version_file="clients/fn-ts/VERSION";         label="fn-ts-sdk"; manifest="clients/fn-ts/package.json"; lock_npm="clients/fn-ts/package-lock.json"; workflow="split-fn-ts-sdk.yml"; fcdev_const="fnTSSDKVersion" ;;
 	fn-rust) prefix="fn-rust-sdk";    version_file="clients/fn-rust/VERSION";       label="fn-rust-sdk"; manifest_toml="clients/fn-rust/Cargo.toml"; lock_cargo="clients/fn-rust/Cargo.lock"; lock_cargo_crate="flowcatalyst-fn"; workflow="split-fn-rust-sdk.yml" ;;
-	fn-go)   prefix="clients/fn-go";  version_file="clients/fn-go/VERSION";         label="fn-go-sdk"; go_module="github.com/flowcatalyst/flowcatalyst/clients/fn-go"; go_mod_file="clients/fn-go/go.mod"; fcdev_const="fnGoSDKVersion" ;;
+	fn-go)   prefix="clients/fn-go";  version_file="clients/fn-go/VERSION";         label="fn-go-sdk"; go_module="github.com/logres-io/logres/clients/fn-go"; go_mod_file="clients/fn-go/go.mod"; fcdev_const="fnGoSDKVersion" ;;
 	ingestor) prefix="ingestor";      version_file="ingestor/VERSION";              label="ingestor"; manifest_pom_property="ingestor/pom.xml"; pom_property="revision"; workflow="ingestor-release.yml"; api_dirs="ingestor/ingestor-contract/src/main ingestor/ingestor-extension/src/main ingestor/function-api/src/main" ;;
-	ingestor-api) prefix="ingestor-api"; version_file="ingestor/API_VERSION";       label="ingestor-api"; manifest_pom_property="ingestor/pom.xml"; pom_property="ingestor-api.version"; workflow="none"; api_majors="ingestor/function-api/src/main/java/io/flowcatalyst/function/FunctionApi.java ingestor/ingestor-extension/src/main/java/io/flowcatalyst/ingestor/extension/ExtensionApi.java" ;;
+	ingestor-api) prefix="ingestor-api"; version_file="ingestor/API_VERSION";       label="ingestor-api"; manifest_pom_property="ingestor/pom.xml"; pom_property="ingestor-api.version"; workflow="none"; api_majors="ingestor/function-api/src/main/java/io/flowcatalyst/function/FunctionApi.java ingestor/ingestor-extension/src/main/java/io/logres-io/ingestor/extension/ExtensionApi.java" ;;
 	field-android) prefix="field-android"; version_file="clients/field-android/VERSION"; label="field-android"; workflow="release-field-android.yml" ;;
-	field-js) prefix="field-js";      version_file="clients/field-js/VERSION";      label="field-js"; manifest="clients/field-js/package.json"; git_pkg_dir="clients/field-js"; git_pkg_repo="git@github.com:flowcatalyst/field-js.git" ;;
-	field-rn) prefix="field-react-native"; version_file="clients/field-react-native/VERSION"; label="field-react-native"; manifest="clients/field-react-native/package.json"; git_pkg_dir="clients/field-react-native"; git_pkg_repo="git@github.com:flowcatalyst/field-react-native.git" ;;
-	field-ios) prefix="field-ios";    version_file="clients/field-ios/VERSION";     label="field-ios"; git_tree_dir="clients/field-ios"; git_tree_repo="git@github.com:flowcatalyst/field-ios.git"; version_copy="clients/field-react-native/ios/FieldIos/VERSION" ;;
+	field-js) prefix="field-js";      version_file="clients/field-js/VERSION";      label="field-js"; manifest="clients/field-js/package.json"; git_pkg_dir="clients/field-js"; git_pkg_repo="git@github.com:logres-io/field-js.git" ;;
+	field-rn) prefix="field-react-native"; version_file="clients/field-react-native/VERSION"; label="field-react-native"; manifest="clients/field-react-native/package.json"; git_pkg_dir="clients/field-react-native"; git_pkg_repo="git@github.com:logres-io/field-react-native.git" ;;
+	field-ios) prefix="field-ios";    version_file="clients/field-ios/VERSION";     label="field-ios"; git_tree_dir="clients/field-ios"; git_tree_repo="git@github.com:logres-io/field-ios.git"; version_copy="clients/field-react-native/ios/FieldIos/VERSION" ;;
 	*)       echo "✗ unknown release kind: $kind" >&2; usage ;;
 esac
 
@@ -251,12 +251,12 @@ fi
 # go-sdk: the published repo must be reachable and must not have the version
 # yet, before anything is committed here.
 if [ -n "$publish_go_sdk" ]; then
-	published="$(git ls-remote git@github.com:flowcatalyst/go-sdk.git "refs/tags/v$new")" || {
-		echo "✗ cannot reach git@github.com:flowcatalyst/go-sdk.git. Create the repository (empty) and check your access." >&2
+	published="$(git ls-remote git@github.com:logres-io/go-sdk.git "refs/tags/v$new")" || {
+		echo "✗ cannot reach git@github.com:logres-io/go-sdk.git. Create the repository (empty) and check your access." >&2
 		exit 1
 	}
 	if [ -n "$published" ]; then
-		echo "✗ github.com/flowcatalyst/go-sdk already has v$new." >&2
+		echo "✗ github.com/logres-io/go-sdk already has v$new." >&2
 		exit 1
 	fi
 fi
@@ -400,7 +400,7 @@ fi
 # (TestFnSDKVersionsMatchVersionFiles fails otherwise).
 fn_versions=""
 if [ -n "$fcdev_const" ]; then
-	fn_versions="cmd/fcdev/fn_sdk_versions.go"
+	fn_versions="cmd/logres/fn_sdk_versions.go"
 	sed -E "s/^([[:space:]]*$fcdev_const = )\"[^\"]*\"/\1\"$new\"/" "$fn_versions" > "$fn_versions.tmp" && mv "$fn_versions.tmp" "$fn_versions"
 	if ! grep -Eq "^[[:space:]]*$fcdev_const = \"$new\"" "$fn_versions"; then
 		echo "✗ Failed to update $fcdev_const in $fn_versions. Reverting." >&2
@@ -459,7 +459,7 @@ git tag "$prefix/v$new"
 git push origin HEAD "$prefix/v$new"
 if [ -n "$publish_go_sdk" ]; then
 	scripts/publish-go-sdk.sh "$prefix/v$new" "$new" || {
-		echo "✗ Tagged $prefix/v$new here, but publishing to github.com/flowcatalyst/go-sdk failed. Fix it and rerun: scripts/publish-go-sdk.sh $prefix/v$new $new" >&2
+		echo "✗ Tagged $prefix/v$new here, but publishing to github.com/logres-io/go-sdk failed. Fix it and rerun: scripts/publish-go-sdk.sh $prefix/v$new $new" >&2
 		exit 1
 	}
 fi
@@ -490,11 +490,11 @@ elif [ -n "$git_tree_repo" ]; then
 elif [ "$workflow" = "none" ]; then
 	echo "  Consume:  the $prefix/v$new tag (no workflow publishes it)"
 else
-	echo "  Workflow: https://github.com/flowcatalyst/flowcatalyst/actions/workflows/${workflow:-release-$prefix.yml}"
-	[ "$kind" = "dev" ] && echo "  Image:    https://github.com/flowcatalyst/flowcatalyst/actions/workflows/release-fc-server-image.yml (ghcr.io/flowcatalyst/fc-server)"
-	[ "$kind" = "dev" ] && echo "  Image:    https://github.com/flowcatalyst/flowcatalyst/actions/workflows/release-fcdev-image.yml (ghcr.io/flowcatalyst/fcdev)"
+	echo "  Workflow: https://github.com/logres-io/logres/actions/workflows/${workflow:-release-$prefix.yml}"
+	[ "$kind" = "dev" ] && echo "  Image:    https://github.com/logres-io/logres/actions/workflows/release-logres-server-image.yml (ghcr.io/logres-io/logres-server)"
+	[ "$kind" = "dev" ] && echo "  Image:    https://github.com/logres-io/logres/actions/workflows/release-logres-image.yml (ghcr.io/logres-io/logres)"
 fi
 # A line no workflow publishes has no GitHub Release page.
 if [ "$workflow" != "none" ]; then
-	echo "  Release:  https://github.com/flowcatalyst/flowcatalyst/releases/tag/$prefix/v$new"
+	echo "  Release:  https://github.com/logres-io/logres/releases/tag/$prefix/v$new"
 fi

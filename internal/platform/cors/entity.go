@@ -5,7 +5,7 @@ package cors
 import (
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/tsid"
+	"github.com/logres-io/logres/internal/tsid"
 )
 
 // AllowedOrigin is the aggregate root.

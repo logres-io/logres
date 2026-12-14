@@ -11,11 +11,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/ids"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/scheduledjob"
-	sjops "github.com/flowcatalyst/flowcatalyst-go/internal/platform/scheduledjob/operations"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/auth"
-	"github.com/flowcatalyst/go-sdk/usecase"
+	"github.com/logres-io/logres/internal/ids"
+	"github.com/logres-io/logres/internal/platform/scheduledjob"
+	sjops "github.com/logres-io/logres/internal/platform/scheduledjob/operations"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
+	"github.com/logres-io/go-sdk/usecase"
 )
 
 type fakeJobs struct {
@@ -190,7 +190,7 @@ const sjViewPerm = "platform:messaging:scheduled-job:view"
 func TestScheduledJobsList(t *testing.T) {
 	h := newSjHarness()
 	body := h.do(t, anchorAdmin(), req{target: "/ui/scheduled-jobs"})
-	mustContain(t, body, `<title>Scheduled Jobs · FlowCatalyst</title>`, "New Scheduled Job", "Daily &lt;cleanup&gt;", "running",
+	mustContain(t, body, `<title>Scheduled Jobs · Logres</title>`, "New Scheduled Job", "Daily &lt;cleanup&gt;", "running",
 		"0 0 * * * * (+1)", ">Platform<", ">Acme &lt;Corp&gt;<", `value="platform"`, "Showing 1 to 3 of 3 scheduled jobs")
 	filtered := h.do(t, anchorAdmin(), req{target: "/ui/scheduled-jobs?statuses=PAUSED&clients=clt_1", datastar: true})
 	mustContain(t, filtered, "Acme report", `id="sj-filter-statuses-summary" class="fc-multiselect-summary">Paused<`)

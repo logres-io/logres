@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/functions/control"
+	"github.com/logres-io/logres/internal/functions/control"
 )
 
 // plane serves a scripted sequence of documents, then blocks like a long-poll.

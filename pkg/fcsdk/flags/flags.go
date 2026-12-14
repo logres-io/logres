@@ -16,7 +16,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/flowcatalyst/go-sdk/client"
+	"github.com/logres-io/go-sdk/client"
 )
 
 // DefaultWatchIdleTimeout is the maximum time Watch waits without receiving any

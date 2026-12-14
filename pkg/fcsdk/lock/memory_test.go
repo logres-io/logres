@@ -9,7 +9,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/go-sdk/lock"
+	"github.com/logres-io/go-sdk/lock"
 )
 
 func TestNoOpAlwaysSucceeds(t *testing.T) {

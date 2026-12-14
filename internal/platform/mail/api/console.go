@@ -3,7 +3,7 @@ package api
 import (
 	"context"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/apicommon"
+	"github.com/logres-io/logres/internal/platform/shared/apicommon"
 )
 
 // The console's Mail pages (internal/ui/pages/mail.go) read and write through the routes' own

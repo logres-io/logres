@@ -584,7 +584,7 @@ for ✱S1 and ✱S2 are correctness fixes and can go ahead whatever the measurem
 
 | Fix | Where it is now |
 |---|---|
-| `internal/runtimetune`: GOMAXPROCS=1 at ≤1 CPU quota, GC 200, soft memory limit 90% | `runtimetune.go:146-151`, `:160-179`, `:183-188`; applied at `cmd/fc-server/main.go:59` when the router or scheduler is enabled |
+| `internal/runtimetune`: GOMAXPROCS=1 at ≤1 CPU quota, GC 200, soft memory limit 90% | `runtimetune.go:146-151`, `:160-179`, `:183-188`; applied at `cmd/logres-server/main.go:59` when the router or scheduler is enabled |
 | SQS `DeleteMessageBatch` + linger/helper/urgent redesign | `deletebatch.go`; urgent marking at `pool.go:298-300` |
 | Batched non-blocking deferral (034b9fd) | `visibilitybatch.go`; `sqs.go:407-416` |
 | `plainBodyClient` (35db6f5) | `httpclient.go:31-46`; `sqs.go:174` |

@@ -6,8 +6,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/serviceaccount"
-	"github.com/flowcatalyst/go-sdk/usecase"
+	"github.com/logres-io/logres/internal/platform/serviceaccount"
+	"github.com/logres-io/go-sdk/usecase"
 )
 
 // TestWebhookCredentialsDTO_ToEntity_UnknownAuthTypeRejects is the X-06 write

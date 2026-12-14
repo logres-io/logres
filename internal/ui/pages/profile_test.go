@@ -13,13 +13,13 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/mfa"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/principal"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/auth"
-	wa "github.com/flowcatalyst/flowcatalyst-go/internal/platform/webauthn"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/ui/guard"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/ui/uiassets"
-	"github.com/flowcatalyst/go-sdk/usecase"
+	"github.com/logres-io/logres/internal/platform/mfa"
+	"github.com/logres-io/logres/internal/platform/principal"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
+	wa "github.com/logres-io/logres/internal/platform/webauthn"
+	"github.com/logres-io/logres/internal/ui/guard"
+	"github.com/logres-io/logres/internal/ui/uiassets"
+	"github.com/logres-io/go-sdk/usecase"
 )
 
 // fakeAuthEndpoints stands in for the platform's /auth/* endpoints the page
@@ -138,7 +138,7 @@ func TestProfileShowsTheUser(t *testing.T) {
 		t.Fatalf("status %d", rec.Code)
 	}
 	body := rec.Body.String()
-	mustContain(t, body, "<title>Profile · FlowCatalyst</title>", "User Information", "Account Settings", "Ann Lee", "ann@x.test",
+	mustContain(t, body, "<title>Profile · Logres</title>", "User Information", "Account Settings", "Ann Lee", "ann@x.test",
 		"platform:admin", "app:viewer", ">AL<", "Work laptop", "/ui/auth/security/passkeys/pk_ann/remove", "Change Password", `action="/ui/profile/password"`,
 		"Passkeys", "Two-Factor Authentication", "Authenticator app", "Security", "Sign-in Activity", "/ui/profile?activity=1",
 		uiassets.URL("fc-webauthn.js"), `data-done="/ui/profile?added=1"`)

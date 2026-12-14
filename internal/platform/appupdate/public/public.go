@@ -24,8 +24,8 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/appupdate"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/function/artifact"
+	"github.com/logres-io/logres/internal/platform/appupdate"
+	"github.com/logres-io/logres/internal/platform/function/artifact"
 )
 
 // Request headers of the protocol (expo-updates 58: FileDownloader).

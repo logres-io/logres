@@ -3,7 +3,7 @@ name: Release java-sdk
 # Fires on `java-sdk/v*` (cut via `make release-java-sdk BUMP=…`). Runs the
 # SDK's tests, then publishes io.flowcatalyst:flowcatalyst-sdk:X.Y.Z (jar +
 # sources) to this repository's GitHub Packages Maven registry
-# (https://maven.pkg.github.com/flowcatalyst/flowcatalyst). Needs only
+# (https://maven.pkg.github.com/logres-io/logres). Needs only
 # GITHUB_TOKEN with packages: write. Not published to Maven Central.
 # Consumers resolve it with a token that has read:packages (GitHub Packages
 # Maven always needs one, even for public packages); see docs/releasing.md.

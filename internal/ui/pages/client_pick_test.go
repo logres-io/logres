@@ -4,8 +4,8 @@ import (
 	"net/http"
 	"testing"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/client"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/auth"
+	"github.com/logres-io/logres/internal/platform/client"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
 )
 
 // A client-scoped user may choose one of its own active clients in a form

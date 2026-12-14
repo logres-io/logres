@@ -3,7 +3,7 @@
 Results: `docs/function-runtime-wasmtime-go-spike-2026-11-17.md`.
 
 A separate Go module, so the main module's `go.mod`/`go.sum` do not change. Its module path is
-under the main module's (`github.com/flowcatalyst/flowcatalyst-go/bench/...`), so it may import
+under the main module's (`github.com/logres-io/logres/bench/...`), so it may import
 `internal/functions/...` (Go's `internal` rule is by import path), and `replace` points the main
 module at `../../..`.
 

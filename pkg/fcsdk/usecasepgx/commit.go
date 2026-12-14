@@ -4,8 +4,8 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/flowcatalyst/go-sdk/internal/sealed"
-	"github.com/flowcatalyst/go-sdk/usecase"
+	"github.com/logres-io/go-sdk/internal/sealed"
+	"github.com/logres-io/go-sdk/usecase"
 )
 
 // Commit upserts the aggregate via its repository, writes the domain

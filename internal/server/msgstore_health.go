@@ -6,7 +6,7 @@ import (
 	"net/http"
 	"sync/atomic"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/msgstore"
+	"github.com/logres-io/logres/internal/msgstore"
 )
 
 // MsgStoreHealthPath is where the API listener reports the message store's

@@ -8,7 +8,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/functions/control"
+	"github.com/logres-io/logres/internal/functions/control"
 )
 
 // LoadRetry bounds how long a version's artifact fetch is retried, inside the

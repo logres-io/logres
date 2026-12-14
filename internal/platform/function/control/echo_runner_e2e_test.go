@@ -14,10 +14,10 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	fncontrol "github.com/flowcatalyst/flowcatalyst-go/internal/functions/control"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/functions/echorunner"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/function"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/testpg"
+	fncontrol "github.com/logres-io/logres/internal/functions/control"
+	"github.com/logres-io/logres/internal/functions/echorunner"
+	"github.com/logres-io/logres/internal/platform/function"
+	"github.com/logres-io/logres/internal/testpg"
 )
 
 func tokenClient(t *testing.T, srvURL string, ti *testTokenIssuer, runtimes ...string) *fncontrol.Client {

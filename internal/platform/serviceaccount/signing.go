@@ -1,6 +1,6 @@
 package serviceaccount
 
-import "github.com/flowcatalyst/flowcatalyst-go/internal/ids"
+import "github.com/logres-io/logres/internal/ids"
 
 // Signer is what decides whose work a service account may sign: its id, its
 // code (for a message) and the application it belongs to, if any.

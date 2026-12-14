@@ -2,6 +2,6 @@ module example/hello-go
 
 go 1.24
 
-require github.com/flowcatalyst/flowcatalyst/clients/fn-go v0.0.0
+require github.com/logres-io/logres/clients/fn-go v0.0.0
 
-replace github.com/flowcatalyst/flowcatalyst/clients/fn-go => ../../../clients/fn-go
+replace github.com/logres-io/logres/clients/fn-go => ../../../clients/fn-go

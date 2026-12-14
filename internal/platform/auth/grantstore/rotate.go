@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/envutil"
+	"github.com/logres-io/logres/internal/envutil"
 )
 
 // ReplayLeewayEnv names the setting for ReplayLeeway, in seconds; 0 turns the

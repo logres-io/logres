@@ -9,7 +9,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/secrets"
+	"github.com/logres-io/logres/internal/secrets"
 )
 
 func TestServiceResolvesLiterals(t *testing.T) {

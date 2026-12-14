@@ -14,12 +14,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/ids"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/application"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/eventtype"
-	etops "github.com/flowcatalyst/flowcatalyst-go/internal/platform/eventtype/operations"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/auth"
-	"github.com/flowcatalyst/go-sdk/usecase"
+	"github.com/logres-io/logres/internal/ids"
+	"github.com/logres-io/logres/internal/platform/application"
+	"github.com/logres-io/logres/internal/platform/eventtype"
+	etops "github.com/logres-io/logres/internal/platform/eventtype/operations"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
+	"github.com/logres-io/go-sdk/usecase"
 )
 
 type fakeETs struct{ ets []eventtype.EventType }
@@ -161,7 +161,7 @@ func TestEventTypesList(t *testing.T) {
 	h := newETHarness()
 	body := h.do(t, anchorAdmin(), req{target: "/ui/event-types"})
 	mustContain(t, body,
-		`<title>Event Types · FlowCatalyst</title>`, `<h1 class="sr-only">Event Types</h1>`,
+		`<title>Event Types · Logres</title>`, `<h1 class="sr-only">Event Types</h1>`,
 		"Create Event Type", "Sync Platform Events",
 		`href="/ui/event-types/export" class="fc-btn fc-btn-outline" download="event-schemas.zip"`,
 		`<span class="fc-code-seg app">orders</span>`, "Order placed", "An order was &lt;b&gt;placed&lt;/b&gt;",

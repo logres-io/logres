@@ -10,16 +10,16 @@ import (
 	"testing"
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/ids"
-	platformauth "github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/client"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/connection"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/principal"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/role"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/serviceaccount"
-	saops "github.com/flowcatalyst/flowcatalyst-go/internal/platform/serviceaccount/operations"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/auth"
-	"github.com/flowcatalyst/go-sdk/usecase"
+	"github.com/logres-io/logres/internal/ids"
+	platformauth "github.com/logres-io/logres/internal/platform/auth"
+	"github.com/logres-io/logres/internal/platform/client"
+	"github.com/logres-io/logres/internal/platform/connection"
+	"github.com/logres-io/logres/internal/platform/principal"
+	"github.com/logres-io/logres/internal/platform/role"
+	"github.com/logres-io/logres/internal/platform/serviceaccount"
+	saops "github.com/logres-io/logres/internal/platform/serviceaccount/operations"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
+	"github.com/logres-io/go-sdk/usecase"
 )
 
 // The webhook secrets the fixtures hold: they must never be rendered.
@@ -243,7 +243,7 @@ const (
 func TestServiceAccountsList(t *testing.T) {
 	h := newSAHarness()
 	body := h.do(t, saAdmin(), req{target: "/ui/service-accounts"})
-	mustContain(t, body, `<title>Service Accounts · FlowCatalyst</title>`, `<h1 class="sr-only">Service Accounts</h1>`, "Add Service Account",
+	mustContain(t, body, `<title>Service Accounts · Logres</title>`, `<h1 class="sr-only">Service Accounts</h1>`, "Add Service Account",
 		"Orders &lt;service&gt;", `<code class="font-mono text-[13px]">orders-svc</code>`, ">BEARER_TOKEN<", ">Inactive<",
 		"Acme &lt;Corp&gt;", ">All<", "Showing 1 to 3 of 3 service accounts", `href="/ui/service-accounts/new"`,
 		`<dialog id="sa-regen-token"`, `<dialog id="sa-delete"`, `data-signals="{selSa: &#39;&#39;}"`)

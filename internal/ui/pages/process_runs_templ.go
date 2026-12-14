@@ -13,8 +13,8 @@ import (
 	"fmt"
 	"strings"
 
-	pm "github.com/flowcatalyst/flowcatalyst-go/internal/platform/processmanager"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/ui/uiassets"
+	pm "github.com/logres-io/logres/internal/platform/processmanager"
+	"github.com/logres-io/logres/internal/ui/uiassets"
 	"github.com/flowcatalyst/framework/go/ui/kit"
 )
 

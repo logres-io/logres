@@ -11,8 +11,8 @@ import (
 	"html"
 	"log/slog"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/branding"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/email"
+	"github.com/logres-io/logres/internal/platform/branding"
+	"github.com/logres-io/logres/internal/platform/shared/email"
 )
 
 // Notifier renders + sends security notifications over an email.Service.

@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/dispatch"
+	"github.com/logres-io/logres/internal/platform/dispatch"
 )
 
 const sqsURL = "https://sqs.eu-west-1.amazonaws.com/123456789012/FC-staging-dispatch.fifo"

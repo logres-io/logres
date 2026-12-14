@@ -13,11 +13,11 @@
 use std::env;
 use std::error;
 
-use flowcatalyst_sdk::outbox::schema::init_postgres_schema;
-use flowcatalyst_sdk::outbox::{
+use logres_sdk::outbox::schema::init_postgres_schema;
+use logres_sdk::outbox::{
     CreateAuditLogDto, CreateEventDto, DispatchJob, OutboxManager, PgOutboxDriver,
 };
-use flowcatalyst_sdk::tsid;
+use logres_sdk::tsid;
 use serde::Serialize;
 
 #[derive(Serialize)]

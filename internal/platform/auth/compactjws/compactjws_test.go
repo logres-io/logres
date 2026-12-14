@@ -13,8 +13,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth/compactjws"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth/compactjws/compactjwstest"
+	"github.com/logres-io/logres/internal/platform/auth/compactjws"
+	"github.com/logres-io/logres/internal/platform/auth/compactjws/compactjwstest"
 )
 
 func TestDecodeSegmentAcceptsTheEncodersOutputForEveryLength(t *testing.T) {

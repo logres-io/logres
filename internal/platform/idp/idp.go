@@ -13,7 +13,7 @@ import (
 	"context"
 	"errors"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/identityprovider"
+	"github.com/logres-io/logres/internal/platform/identityprovider"
 )
 
 // Provider is the per-IDP integration surface. Each concrete impl

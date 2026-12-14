@@ -1,9 +1,9 @@
 package api
 
 import (
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/featureflag"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/featureflag/operations"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/jsontime"
+	"github.com/logres-io/logres/internal/platform/featureflag"
+	"github.com/logres-io/logres/internal/platform/featureflag/operations"
+	"github.com/logres-io/logres/internal/platform/shared/jsontime"
 )
 
 // ── Shared rule / clause DTOs ──────────────────────────────────────────────

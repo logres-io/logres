@@ -1,8 +1,8 @@
 package server
 
 import (
-	passwordresetapi "github.com/flowcatalyst/flowcatalyst-go/internal/platform/passwordreset/api"
-	resetapprovalapi "github.com/flowcatalyst/flowcatalyst-go/internal/platform/resetapproval/api"
+	passwordresetapi "github.com/logres-io/logres/internal/platform/passwordreset/api"
+	resetapprovalapi "github.com/logres-io/logres/internal/platform/resetapproval/api"
 )
 
 // resetApprovalState is the reset approvals API's state. The /api routes and

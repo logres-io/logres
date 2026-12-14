@@ -9,9 +9,9 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	fnops "github.com/flowcatalyst/flowcatalyst-go/internal/platform/function/operations"
-	domainops "github.com/flowcatalyst/flowcatalyst-go/internal/platform/functiondomain/operations"
-	"github.com/flowcatalyst/go-sdk/usecase"
+	fnops "github.com/logres-io/logres/internal/platform/function/operations"
+	domainops "github.com/logres-io/logres/internal/platform/functiondomain/operations"
+	"github.com/logres-io/go-sdk/usecase"
 )
 
 // Every function event's real data (ToDataJSON), with its optional fields

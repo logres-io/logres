@@ -5,12 +5,12 @@ import (
 
 	"golang.org/x/tools/go/analysis/analysistest"
 
-	"github.com/flowcatalyst/flowcatalyst-go/tools/analyzer/idconv/analyzer"
+	"github.com/logres-io/logres/tools/analyzer/idconv/analyzer"
 )
 
 func TestIDConv(t *testing.T) {
 	analysistest.Run(t, analysistest.TestData(), analyzer.Analyzer,
-		"github.com/flowcatalyst/flowcatalyst-go/internal/platform/portalidentity",
-		"github.com/flowcatalyst/flowcatalyst-go/internal/router",
+		"github.com/logres-io/logres/internal/platform/portalidentity",
+		"github.com/logres-io/logres/internal/router",
 	)
 }

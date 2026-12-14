@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/function"
+	"github.com/logres-io/logres/internal/platform/function"
 	"github.com/flowcatalyst/framework/go/ui/kit"
 )
 

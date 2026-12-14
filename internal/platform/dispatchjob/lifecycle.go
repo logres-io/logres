@@ -51,8 +51,8 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/common"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/payloadstore"
+	"github.com/logres-io/logres/internal/common"
+	"github.com/logres-io/logres/internal/platform/shared/payloadstore"
 )
 
 // Executor is what the lifecycle runs its statements on: satisfied by

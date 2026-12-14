@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth/compactjws/compactjwstest"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth/sessiontoken"
+	"github.com/logres-io/logres/internal/platform/auth/compactjws/compactjwstest"
+	"github.com/logres-io/logres/internal/platform/auth/sessiontoken"
 )
 
 func testKey(t *testing.T) *rsa.PrivateKey {

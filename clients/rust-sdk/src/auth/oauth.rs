@@ -20,7 +20,7 @@ use tokio::sync::OnceCell;
 /// # Example
 ///
 /// ```
-/// use flowcatalyst_sdk::auth::OAuthConfig;
+/// use logres_sdk::auth::OAuthConfig;
 ///
 /// let config = OAuthConfig {
 ///     issuer_url: "https://auth.flowcatalyst.io".to_string(),
@@ -105,7 +105,7 @@ pub struct AuthorizeParams {
 /// # Example
 ///
 /// ```ignore
-/// use flowcatalyst_sdk::auth::{OAuthClient, OAuthConfig};
+/// use logres_sdk::auth::{OAuthClient, OAuthConfig};
 ///
 /// let oauth = OAuthClient::new(OAuthConfig {
 ///     issuer_url: "https://auth.flowcatalyst.io".to_string(),

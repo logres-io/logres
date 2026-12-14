@@ -5,8 +5,8 @@ import (
 	"errors"
 	"strings"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/auth"
-	"github.com/flowcatalyst/go-sdk/usecase"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
+	"github.com/logres-io/go-sdk/usecase"
 )
 
 // The role ceiling: nobody hands out platform authority they do not hold

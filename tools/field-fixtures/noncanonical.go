@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth/compactjws/compactjwstest"
+	"github.com/logres-io/logres/internal/platform/auth/compactjws/compactjwstest"
 )
 
 // The non-canonical vectors (noncanonical.json): the valid case's access token

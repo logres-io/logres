@@ -14,7 +14,7 @@ import (
 	"strings"
 	"time"
 
-	sdkfs "github.com/flowcatalyst/go-sdk/filesign"
+	sdkfs "github.com/logres-io/go-sdk/filesign"
 )
 
 // ExportSignerConfig configures optional outbound export signing for the platform.

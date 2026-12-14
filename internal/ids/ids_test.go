@@ -3,7 +3,7 @@ package ids
 import (
 	"testing"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/tsid"
+	"github.com/logres-io/logres/internal/tsid"
 )
 
 func TestParse(t *testing.T) {

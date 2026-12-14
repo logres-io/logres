@@ -3,8 +3,8 @@ package fieldauth
 import (
 	"context"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth/authservice"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/fieldidentity"
+	"github.com/logres-io/logres/internal/platform/auth/authservice"
+	"github.com/logres-io/logres/internal/platform/fieldidentity"
 )
 
 // TokenVerifier verifies field access tokens against the platform's own signing

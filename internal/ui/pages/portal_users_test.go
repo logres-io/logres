@@ -7,10 +7,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/portalidentity"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/auth"
+	"github.com/logres-io/logres/internal/platform/portalidentity"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
 	"github.com/flowcatalyst/framework/go/ui/ds"
-	"github.com/flowcatalyst/go-sdk/usecase"
+	"github.com/logres-io/go-sdk/usecase"
 )
 
 func TestPortalUsersList(t *testing.T) {
@@ -23,7 +23,7 @@ func TestPortalUsersList(t *testing.T) {
 	h.store.identities[2].Status = portalidentity.StatusDisabled
 	body := h.do(t, anchorAdmin(), req{target: "/ui/portal-users?client=clt_acme"})
 	mustContain(t, body,
-		`<title>Portal Users · FlowCatalyst</title>`,
+		`<title>Portal Users · Logres</title>`,
 		`href="/ui/portal-users" class="fc-nav-item" title="Portal Users" aria-current="page"`,
 		`<h1 class="sr-only">Portal Users</h1>`,
 		`href="/ui/portal-users?client=clt_acme" aria-selected="true"`, `<span id="pu-client-summary" class="fc-multiselect-summary">Acme Corp</span>`,

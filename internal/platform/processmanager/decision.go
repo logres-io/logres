@@ -205,8 +205,11 @@ func (e *HTTPDecisionExecutor) Execute(ctx context.Context, mgr Manager, ver Ver
 		mac.Write([]byte(ts))
 		mac.Write([]byte("."))
 		mac.Write(body)
+		sig := hex.EncodeToString(mac.Sum(nil))
+		httpReq.Header.Set("X-Logres-Timestamp", ts)
+		httpReq.Header.Set("X-Logres-Signature", sig)
 		httpReq.Header.Set("X-FlowCatalyst-Timestamp", ts)
-		httpReq.Header.Set("X-FlowCatalyst-Signature", hex.EncodeToString(mac.Sum(nil)))
+		httpReq.Header.Set("X-FlowCatalyst-Signature", sig)
 	}
 	client := e.Client
 	if client == nil {

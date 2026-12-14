@@ -8,7 +8,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	routerapi "github.com/flowcatalyst/flowcatalyst-go/internal/router/api"
+	routerapi "github.com/logres-io/logres/internal/router/api"
 )
 
 func TestBasicAuth_DisabledWhenEmpty(t *testing.T) {

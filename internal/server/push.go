@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/logres-io/logres/internal/envutil"
 	"log/slog"
 	"net/http"
 	"os"
@@ -13,15 +14,15 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth/authservice"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth/provider"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/cors"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/fieldidentity"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/principal"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/pushgw"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/role"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/encryption"
-	platformmw "github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/middleware"
+	"github.com/logres-io/logres/internal/platform/auth/authservice"
+	"github.com/logres-io/logres/internal/platform/auth/provider"
+	"github.com/logres-io/logres/internal/platform/cors"
+	"github.com/logres-io/logres/internal/platform/fieldidentity"
+	"github.com/logres-io/logres/internal/platform/principal"
+	"github.com/logres-io/logres/internal/platform/pushgw"
+	"github.com/logres-io/logres/internal/platform/role"
+	"github.com/logres-io/logres/internal/platform/shared/encryption"
+	platformmw "github.com/logres-io/logres/internal/platform/shared/middleware"
 )
 
 // PushAuth is what the push gateway authenticates a subscriber with: the platform's token
@@ -89,7 +90,7 @@ func startPushIfEnabled(ctx context.Context, r chi.Router, pool *pgxpool.Pool, c
 		Pool:        pool,
 		DatabaseURL: cfg.DatabaseURL,
 		Env:         PushEnvironment(os.Environ()),
-		RedisURL:    os.Getenv("FC_REDIS_URL"),
+		RedisURL:    envutil.Get("FC_REDIS_URL"),
 		Authenticator: &pushgw.Authenticator{
 			Provider: pa.Provider,
 			Auth:     pa.Auth,
@@ -130,7 +131,7 @@ func requireStandaloneSigningKey(cfg EnvCfg) error {
 		return nil
 	}
 	// With the keyring the gateway reads the platform's keys from the database.
-	if mode, err := keyStoreMode(os.Getenv(encryption.EnvAppKey) != ""); err == nil && mode == KeyStoreDatabase {
+	if mode, err := keyStoreMode(envutil.Get(encryption.EnvAppKey) != ""); err == nil && mode == KeyStoreDatabase {
 		return nil
 	}
 	return errors.New("push gateway: FC_PLATFORM_ENABLED is off and no JWT signing key is configured; " +

@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth/compactjws"
+	"github.com/logres-io/logres/internal/platform/auth/compactjws"
 )
 
 // The two JWS kinds an unlock key signs (docs/field-unlock-keys-spec.md

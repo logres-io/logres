@@ -19,7 +19,7 @@
 //! `Result` with a `thiserror` error.
 //!
 //! ```
-//! use flowcatalyst_sdk::outbox::{CreateEventDto, DispatchJob};
+//! use logres_sdk::outbox::{CreateEventDto, DispatchJob};
 //!
 //! let event = CreateEventDto::new("orders:sales:order:created", &serde_json::json!({"orderId": "123"}))?
 //!     .message_group("orders:order:123");

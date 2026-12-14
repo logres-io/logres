@@ -9,8 +9,8 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/common"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/standby"
+	"github.com/logres-io/logres/internal/common"
+	"github.com/logres-io/logres/internal/standby"
 )
 
 // ServerConfig is the runtime config for an in-process router server.

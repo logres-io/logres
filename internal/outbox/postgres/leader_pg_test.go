@@ -20,8 +20,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/outbox"
-	outboxpg "github.com/flowcatalyst/flowcatalyst-go/internal/outbox/postgres"
+	"github.com/logres-io/logres/internal/outbox"
+	outboxpg "github.com/logres-io/logres/internal/outbox/postgres"
 )
 
 // The election of tests is quick: a lease of 500ms confirms every 100ms, the server ends a

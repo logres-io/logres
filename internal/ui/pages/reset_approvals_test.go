@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	resetapi "github.com/flowcatalyst/flowcatalyst-go/internal/platform/resetapproval/api"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/jsontime"
-	"github.com/flowcatalyst/go-sdk/usecase"
+	resetapi "github.com/logres-io/logres/internal/platform/resetapproval/api"
+	"github.com/logres-io/logres/internal/platform/shared/jsontime"
+	"github.com/logres-io/go-sdk/usecase"
 )
 
 // fakeResetService is the API State seen from the page: it records the
@@ -72,7 +72,7 @@ func TestResetApprovalsList(t *testing.T) {
 	if code != http.StatusOK {
 		t.Fatalf("status %d", code)
 	}
-	mustContain(t, body, `<title>Password reset approvals · FlowCatalyst</title>`, "Approving emails them a reset link and clears their 2FA so they re-enrol.",
+	mustContain(t, body, `<title>Password reset approvals · Logres</title>`, "Approving emails them a reset link and clears their 2FA so they re-enrol.",
 		"Ada &lt;Admin&gt;", "ada@example.com", `datetime="2026-10-01T09:00:00Z"`, `datetime="2026-10-02T09:00:00Z"`,
 		`action="/ui/reset-approvals/rar_1/approve"`, `action="/ui/reset-approvals/rar_1/deny"`, "Approve", "Deny", "Refresh",
 		`href="/ui/reset-approvals" class="fc-nav-item" title="Reset Approvals" aria-current="page"`)

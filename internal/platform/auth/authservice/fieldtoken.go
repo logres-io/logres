@@ -7,10 +7,10 @@ import (
 
 	"github.com/golang-jwt/jwt/v5"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/envutil"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth/compactjws"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth/jwtkeys"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/tsid"
+	"github.com/logres-io/logres/internal/envutil"
+	"github.com/logres-io/logres/internal/platform/auth/compactjws"
+	"github.com/logres-io/logres/internal/platform/auth/jwtkeys"
+	"github.com/logres-io/logres/internal/tsid"
 )
 
 // Field-worker access tokens (docs/field-worker-identity-p1-spec.md §4.3).
@@ -18,8 +18,12 @@ const (
 	// TokenUseField is the token_use of a field access token. The platform API
 	// middleware's allowlist refuses it as an API bearer.
 	TokenUseField = "field"
-	// FieldTokenType is the JOSE `typ` header of a field access token.
+	// FieldTokenType is the legacy JOSE `typ` header emitted by default for
+	// backwards compatibility with existing mobile field apps.
 	FieldTokenType = "fc-field+jwt"
+	// LogresFieldTokenType is the canonical Logres JOSE `typ` header accepted
+	// alongside FieldTokenType by all verifiers.
+	LogresFieldTokenType = "logres-field+jwt"
 	// DefaultFieldAccessTokenTTLSecs is the default field access-token life.
 	DefaultFieldAccessTokenTTLSecs = 600
 )
@@ -175,7 +179,7 @@ func (s *AuthService) ValidateFieldToken(token string) (*FieldAccessTokenClaims,
 		}
 		return nil, fmt.Errorf("%w: %w", ErrInvalidToken, err)
 	}
-	if typ, _ := parsed.Header["typ"].(string); typ != FieldTokenType {
+	if typ, _ := parsed.Header["typ"].(string); typ != FieldTokenType && typ != LogresFieldTokenType {
 		return nil, fmt.Errorf("%w: not a field token", ErrInvalidToken)
 	}
 	if claims.TokenUse != TokenUseField {

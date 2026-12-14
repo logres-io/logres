@@ -9,8 +9,8 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/clientaddr"
-	platformmw "github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/middleware"
+	"github.com/logres-io/logres/internal/platform/shared/clientaddr"
+	platformmw "github.com/logres-io/logres/internal/platform/shared/middleware"
 )
 
 // T1

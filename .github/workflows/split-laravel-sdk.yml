@@ -3,7 +3,7 @@ name: Split Laravel SDK
 # Migrated from the Rust monorepo. Fires on `laravel-sdk/v*` (cut via
 # `make release-laravel-sdk BUMP=patch`), splits clients/laravel-sdk/ out of
 # this repo with splitsh-lite, force-pushes it to the standalone
-# flowcatalyst/laravel-sdk repo (a pure source mirror — Packagist reads the
+# logres-io/laravel-sdk repo (a pure source mirror — Packagist reads the
 # tag), and re-tags as plain vX.Y.Z.
 #
 # NOTE: the Rust monorepo's split-laravel-sdk.yml must be retired — two
@@ -42,7 +42,7 @@ jobs:
 
       - name: Split and Push
         env:
-          TARGET_REPO: https://x-access-token:${{ secrets.LARAVEL_SDK_TOKEN }}@github.com/flowcatalyst/laravel-sdk.git
+          TARGET_REPO: https://x-access-token:${{ secrets.LARAVEL_SDK_TOKEN }}@github.com/logres-io/laravel-sdk.git
         run: |
           # Extract version from tag (laravel-sdk/v1.0.0 -> v1.0.0)
           if [[ "${{ github.ref }}" == refs/tags/* ]]; then
@@ -71,4 +71,4 @@ jobs:
             echo "Tagged and pushed: $VERSION"
           fi
 
-          echo "Successfully pushed to flowcatalyst/laravel-sdk"
+          echo "Successfully pushed to logres-io/laravel-sdk"

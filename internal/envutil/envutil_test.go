@@ -69,3 +69,38 @@ func TestUint(t *testing.T) {
 		t.Error("Uint(unset) ok = true, want false")
 	}
 }
+
+func TestDualPrefixResolution(t *testing.T) {
+	ResetLegacyWarnings()
+
+	// Legacy FC_* resolves when LOGRES_* is unset.
+	t.Setenv("FC_DUAL_EXAMPLE", "from-fc")
+	if got := Get("FC_DUAL_EXAMPLE"); got != "from-fc" {
+		t.Fatalf("Get(FC_DUAL_EXAMPLE) = %q, want from-fc", got)
+	}
+	if got := Get("LOGRES_DUAL_EXAMPLE"); got != "from-fc" {
+		t.Fatalf("Get(LOGRES_DUAL_EXAMPLE) = %q, want from-fc", got)
+	}
+
+	// LOGRES_* takes precedence over FC_*.
+	t.Setenv("LOGRES_DUAL_EXAMPLE", "from-logres")
+	if got := Get("FC_DUAL_EXAMPLE"); got != "from-logres" {
+		t.Fatalf("Get(FC_DUAL_EXAMPLE) with LOGRES set = %q, want from-logres", got)
+	}
+	if got := Or("FC_DUAL_EXAMPLE", "def"); got != "from-logres" {
+		t.Fatalf("Or(FC_DUAL_EXAMPLE) = %q, want from-logres", got)
+	}
+
+	// Legacy FLOWCATALYST_* resolves and is overridden by LOGRES_*.
+	t.Setenv("FLOWCATALYST_DUAL_KEY", "legacy-secret")
+	if got := Get("FLOWCATALYST_DUAL_KEY"); got != "legacy-secret" {
+		t.Fatalf("Get(FLOWCATALYST_DUAL_KEY) = %q, want legacy-secret", got)
+	}
+	if got := Get("LOGRES_DUAL_KEY"); got != "legacy-secret" {
+		t.Fatalf("Get(LOGRES_DUAL_KEY) = %q, want legacy-secret", got)
+	}
+	t.Setenv("LOGRES_DUAL_KEY", "new-secret")
+	if got := Get("FLOWCATALYST_DUAL_KEY"); got != "new-secret" {
+		t.Fatalf("Get(FLOWCATALYST_DUAL_KEY) with LOGRES set = %q, want new-secret", got)
+	}
+}

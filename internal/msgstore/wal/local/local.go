@@ -18,7 +18,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/msgstore"
+	"github.com/logres-io/logres/internal/msgstore"
 )
 
 // DefaultMaxSegmentBytes rolls to a new WAL file once the active segment

@@ -4,8 +4,8 @@ root = "."
 tmp_dir = "tmp"
 
 [build]
-  cmd = "go build -o ./tmp/fcdev ./cmd/fcdev"
-  bin = "./tmp/fcdev"
+  cmd = "go build -o ./tmp/logres ./cmd/logres"
+  bin = "./tmp/logres"
   args_bin = ["start"]
   include_ext = ["go"]
   exclude_dir = ["tmp", "bin", "node_modules", ".git", "docs", "migrations", "api"]

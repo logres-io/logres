@@ -24,7 +24,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/flowcatalyst/go-sdk/usecase"
+	"github.com/logres-io/go-sdk/usecase"
 )
 
 // Scope is the principal's top-level scope.

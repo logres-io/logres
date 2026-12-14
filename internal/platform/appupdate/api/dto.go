@@ -3,9 +3,9 @@ package api
 import (
 	"encoding/json"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/appupdate"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/appupdate/operations"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/jsontime"
+	"github.com/logres-io/logres/internal/platform/appupdate"
+	"github.com/logres-io/logres/internal/platform/appupdate/operations"
+	"github.com/logres-io/logres/internal/platform/shared/jsontime"
 )
 
 // MissingFilesRequest asks which files an application has not stored.

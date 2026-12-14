@@ -53,7 +53,7 @@ pub enum DispatchQueue {
 /// A validated dispatch job. Build with [`DispatchJob::builder`].
 ///
 /// ```
-/// use flowcatalyst_sdk::outbox::{DispatchJob, DispatchMode};
+/// use logres_sdk::outbox::{DispatchJob, DispatchMode};
 ///
 /// let job = DispatchJob::builder("orders:billing:export", "https://billing.example.com/hooks/export")
 ///     .json_payload(&serde_json::json!({"invoice": "inv_1"}))?
@@ -62,7 +62,7 @@ pub enum DispatchQueue {
 ///     .metadata("invoice", "inv_1")
 ///     .build()?;
 /// assert_eq!(job.id().len(), 13);
-/// # Ok::<(), flowcatalyst_sdk::outbox::OutboxError>(())
+/// # Ok::<(), logres_sdk::outbox::OutboxError>(())
 /// ```
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DispatchJob {

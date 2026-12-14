@@ -10,9 +10,9 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/passwordreset"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/principal"
-	platformmw "github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/middleware"
+	"github.com/logres-io/logres/internal/platform/passwordreset"
+	"github.com/logres-io/logres/internal/platform/principal"
+	platformmw "github.com/logres-io/logres/internal/platform/shared/middleware"
 )
 
 func TestPasswordSetupEligible(t *testing.T) {

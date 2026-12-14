@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Publish the Go SDK (pkg/fcsdk) to its own repository, github.com/flowcatalyst/go-sdk,
+# Publish the Go SDK (pkg/fcsdk) to its own repository, github.com/logres-io/go-sdk,
 # as ONE commit per release: the commit's tree is pkg/fcsdk exactly as it is at
 # <ref>, its parent is the published repository's current main, its message is
 # "Release vX.Y.Z", and it is pushed as main plus the plain tag vX.Y.Z (what the
@@ -9,7 +9,7 @@
 # Usage: scripts/publish-go-sdk.sh <ref> <X.Y.Z> [repo-url]
 #   <ref>       commit or tag in this repository (release.sh passes go-sdk/vX.Y.Z)
 #   <X.Y.Z>     the version to tag on the published repository
-#   [repo-url]  defaults to git@github.com:flowcatalyst/go-sdk.git (the smoke
+#   [repo-url]  defaults to git@github.com:logres-io/go-sdk.git (the smoke
 #               test passes a local bare repository)
 #
 # Rerunnable: if vX.Y.Z is already published with the same tree it says so and
@@ -19,7 +19,7 @@ set -euo pipefail
 
 ref="${1:-}"
 version="${2:-}"
-repo="${3:-git@github.com:flowcatalyst/go-sdk.git}"
+repo="${3:-git@github.com:logres-io/go-sdk.git}"
 [ -n "$ref" ] && [ -n "$version" ] || { echo "usage: scripts/publish-go-sdk.sh <ref> <X.Y.Z> [repo-url]" >&2; exit 2; }
 
 repo_root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -27,8 +27,8 @@ cd "$repo_root"
 
 tree="$(git rev-parse --verify -q "$ref^{commit}:pkg/fcsdk")" || { echo "✗ $ref has no pkg/fcsdk" >&2; exit 1; }
 module="$(git show "$ref:pkg/fcsdk/go.mod" | awk '/^module[[:space:]]/ {print $2; exit}')"
-if [ "$module" != "github.com/flowcatalyst/go-sdk" ]; then
-	echo "✗ pkg/fcsdk/go.mod at $ref declares '$module'; the published repository serves github.com/flowcatalyst/go-sdk." >&2
+if [ "$module" != "github.com/logres-io/go-sdk" ]; then
+	echo "✗ pkg/fcsdk/go.mod at $ref declares '$module'; the published repository serves github.com/logres-io/go-sdk." >&2
 	exit 1
 fi
 
@@ -54,4 +54,4 @@ else
 fi
 
 git push -q "$repo" "$commit:refs/heads/main" "$commit:refs/tags/v$version"
-echo "✓ Published github.com/flowcatalyst/go-sdk v$version ($commit) to $repo"
+echo "✓ Published github.com/logres-io/go-sdk v$version ($commit) to $repo"

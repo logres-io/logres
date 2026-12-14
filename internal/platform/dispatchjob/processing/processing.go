@@ -61,18 +61,22 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/common"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/netguard"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/dispatchjob"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/serviceaccount"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/payloadstore"
-	"github.com/flowcatalyst/go-sdk/usecase"
+	"github.com/logres-io/logres/internal/common"
+	"github.com/logres-io/logres/internal/netguard"
+	"github.com/logres-io/logres/internal/platform/dispatchjob"
+	"github.com/logres-io/logres/internal/platform/serviceaccount"
+	"github.com/logres-io/logres/internal/platform/shared/payloadstore"
+	"github.com/logres-io/go-sdk/usecase"
 )
 
 // Signature headers on delivered webhooks. Byte-format matches the router's
 // webhook signing and the SDK's WebhookValidator: HMAC-SHA256 over
 // `timestamp + body`, millisecond-precision ISO8601 UTC timestamp.
 const (
+	logresSignatureHeader = "X-Logres-Signature"
+	logresTimestampHeader = "X-Logres-Timestamp"
+	logresClientHeader    = "X-Logres-Client"
+
 	signatureHeader = "X-FlowCatalyst-Signature"
 	timestampHeader = "X-FlowCatalyst-Timestamp"
 
@@ -878,6 +882,7 @@ func (h *Handler) buildRequestWithGroup(ctx context.Context, job *dispatchjob.Di
 	// directly (not clientCode alone) so a resolved code never gets attached
 	// to a header build that skips the id half.
 	if v, ok := clientHeaderValue(job, clientCode); ok {
+		req.Header.Set(logresClientHeader, v)
 		req.Header.Set(clientHeader, v)
 	}
 
@@ -914,7 +919,10 @@ func (h *Handler) buildRequestWithGroup(ctx context.Context, job *dispatchjob.Di
 			}
 			if creds.SigningSecret != "" {
 				ts := time.Now().UTC().Format("2006-01-02T15:04:05.000Z")
-				req.Header.Set(signatureHeader, signBody(creds.SigningSecret, ts, body))
+				sig := signBody(creds.SigningSecret, ts, body)
+				req.Header.Set(logresSignatureHeader, sig)
+				req.Header.Set(logresTimestampHeader, ts)
+				req.Header.Set(signatureHeader, sig)
 				req.Header.Set(timestampHeader, ts)
 				summary.Signature = true
 				summary.Timestamp = ts
@@ -933,7 +941,10 @@ func (h *Handler) buildRequestWithGroup(ctx context.Context, job *dispatchjob.Di
 // is case-insensitive, but an operator reading a plan against the SDK docs
 // should see the spelling the docs use.
 func headerDisplayName(canonical string) string {
-	for _, documented := range []string{signatureHeader, timestampHeader, clientHeader} {
+	for _, documented := range []string{
+		logresSignatureHeader, logresTimestampHeader, logresClientHeader,
+		signatureHeader, timestampHeader, clientHeader,
+	} {
 		if http.CanonicalHeaderKey(documented) == canonical {
 			return documented
 		}

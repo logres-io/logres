@@ -89,245 +89,245 @@ sql:
           # account by the principal's own id).
           - column: "tnt_clients.id"
             go_type:
-              import: "github.com/flowcatalyst/flowcatalyst-go/internal/ids"
+              import: "github.com/logres-io/logres/internal/ids"
               type: "ClientID"
           - column: "app_applications.id"
             go_type:
-              import: "github.com/flowcatalyst/flowcatalyst-go/internal/ids"
+              import: "github.com/logres-io/logres/internal/ids"
               type: "ApplicationID"
           - column: "iam_principals.id"
             go_type:
-              import: "github.com/flowcatalyst/flowcatalyst-go/internal/ids"
+              import: "github.com/logres-io/logres/internal/ids"
               type: "PrincipalID"
           - column: "app_application_openapi_specs.application_id"
             go_type:
-              import: "github.com/flowcatalyst/flowcatalyst-go/internal/ids"
+              import: "github.com/logres-io/logres/internal/ids"
               type: "ApplicationID"
           - column: "app_client_configs.application_id"
             go_type:
-              import: "github.com/flowcatalyst/flowcatalyst-go/internal/ids"
+              import: "github.com/logres-io/logres/internal/ids"
               type: "ApplicationID"
           - column: "app_client_configs.client_id"
             go_type:
-              import: "github.com/flowcatalyst/flowcatalyst-go/internal/ids"
+              import: "github.com/logres-io/logres/internal/ids"
               type: "ClientID"
           - column: "app_client_lifecycle_revisions.application_id"
             go_type:
-              import: "github.com/flowcatalyst/flowcatalyst-go/internal/ids"
+              import: "github.com/logres-io/logres/internal/ids"
               type: "ApplicationID"
           - column: "app_client_lifecycle_revisions.client_id"
             go_type:
-              import: "github.com/flowcatalyst/flowcatalyst-go/internal/ids"
+              import: "github.com/logres-io/logres/internal/ids"
               type: "ClientID"
           - column: "app_docs.application_id"
             go_type:
-              import: "github.com/flowcatalyst/flowcatalyst-go/internal/ids"
+              import: "github.com/logres-io/logres/internal/ids"
               type: "ApplicationID"
           - column: "app_platform_configs.client_id"
             go_type:
-              import: "github.com/flowcatalyst/flowcatalyst-go/internal/ids"
+              import: "github.com/logres-io/logres/internal/ids"
               type: "ClientID"
               pointer: true
           - column: "fng_domains.client_id"
             go_type:
-              import: "github.com/flowcatalyst/flowcatalyst-go/internal/ids"
+              import: "github.com/logres-io/logres/internal/ids"
               type: "ClientID"
               pointer: true
           - column: "fng_functions.application_id"
             go_type:
-              import: "github.com/flowcatalyst/flowcatalyst-go/internal/ids"
+              import: "github.com/logres-io/logres/internal/ids"
               type: "ApplicationID"
           - column: "fng_functions.client_id"
             go_type:
-              import: "github.com/flowcatalyst/flowcatalyst-go/internal/ids"
+              import: "github.com/logres-io/logres/internal/ids"
               type: "ClientID"
               pointer: true
           - column: "iam_authorization_codes.principal_id"
             go_type:
-              import: "github.com/flowcatalyst/flowcatalyst-go/internal/ids"
+              import: "github.com/logres-io/logres/internal/ids"
               type: "PrincipalID"
           - column: "iam_client_access_grants.client_id"
             go_type:
-              import: "github.com/flowcatalyst/flowcatalyst-go/internal/ids"
+              import: "github.com/logres-io/logres/internal/ids"
               type: "ClientID"
           - column: "iam_client_access_grants.principal_id"
             go_type:
-              import: "github.com/flowcatalyst/flowcatalyst-go/internal/ids"
+              import: "github.com/logres-io/logres/internal/ids"
               type: "PrincipalID"
           - column: "iam_sessions.principal_id"
             go_type:
-              import: "github.com/flowcatalyst/flowcatalyst-go/internal/ids"
+              import: "github.com/logres-io/logres/internal/ids"
               type: "PrincipalID"
           - column: "iam_login_attempts.principal_id"
             go_type:
-              import: "github.com/flowcatalyst/flowcatalyst-go/internal/ids"
+              import: "github.com/logres-io/logres/internal/ids"
               type: "PrincipalID"
               pointer: true
           - column: "iam_mfa_email_pins.principal_id"
             go_type:
-              import: "github.com/flowcatalyst/flowcatalyst-go/internal/ids"
+              import: "github.com/logres-io/logres/internal/ids"
               type: "PrincipalID"
           - column: "iam_mfa_trusted_devices.principal_id"
             go_type:
-              import: "github.com/flowcatalyst/flowcatalyst-go/internal/ids"
+              import: "github.com/logres-io/logres/internal/ids"
               type: "PrincipalID"
           - column: "iam_password_reset_tokens.principal_id"
             go_type:
-              import: "github.com/flowcatalyst/flowcatalyst-go/internal/ids"
+              import: "github.com/logres-io/logres/internal/ids"
               type: "PrincipalID"
           - column: "iam_principal_application_access.application_id"
             go_type:
-              import: "github.com/flowcatalyst/flowcatalyst-go/internal/ids"
+              import: "github.com/logres-io/logres/internal/ids"
               type: "ApplicationID"
           - column: "iam_principal_application_access.principal_id"
             go_type:
-              import: "github.com/flowcatalyst/flowcatalyst-go/internal/ids"
+              import: "github.com/logres-io/logres/internal/ids"
               type: "PrincipalID"
           - column: "iam_principal_roles.principal_id"
             go_type:
-              import: "github.com/flowcatalyst/flowcatalyst-go/internal/ids"
+              import: "github.com/logres-io/logres/internal/ids"
               type: "PrincipalID"
           - column: "iam_principals.application_id"
             go_type:
-              import: "github.com/flowcatalyst/flowcatalyst-go/internal/ids"
+              import: "github.com/logres-io/logres/internal/ids"
               type: "ApplicationID"
               pointer: true
           - column: "iam_principals.client_id"
             go_type:
-              import: "github.com/flowcatalyst/flowcatalyst-go/internal/ids"
+              import: "github.com/logres-io/logres/internal/ids"
               type: "ClientID"
               pointer: true
           - column: "iam_refresh_tokens.principal_id"
             go_type:
-              import: "github.com/flowcatalyst/flowcatalyst-go/internal/ids"
+              import: "github.com/logres-io/logres/internal/ids"
               type: "PrincipalID"
           - column: "iam_reset_approval_requests.client_id"
             go_type:
-              import: "github.com/flowcatalyst/flowcatalyst-go/internal/ids"
+              import: "github.com/logres-io/logres/internal/ids"
               type: "ClientID"
               pointer: true
           - column: "iam_reset_approval_requests.principal_id"
             go_type:
-              import: "github.com/flowcatalyst/flowcatalyst-go/internal/ids"
+              import: "github.com/logres-io/logres/internal/ids"
               type: "PrincipalID"
           - column: "iam_roles.application_id"
             go_type:
-              import: "github.com/flowcatalyst/flowcatalyst-go/internal/ids"
+              import: "github.com/logres-io/logres/internal/ids"
               type: "ApplicationID"
               pointer: true
           - column: "iam_service_accounts.application_id"
             go_type:
-              import: "github.com/flowcatalyst/flowcatalyst-go/internal/ids"
+              import: "github.com/logres-io/logres/internal/ids"
               type: "ApplicationID"
               pointer: true
           - column: "iam_user_mfa_methods.principal_id"
             go_type:
-              import: "github.com/flowcatalyst/flowcatalyst-go/internal/ids"
+              import: "github.com/logres-io/logres/internal/ids"
               type: "PrincipalID"
           - column: "iam_user_mfa_recovery_codes.principal_id"
             go_type:
-              import: "github.com/flowcatalyst/flowcatalyst-go/internal/ids"
+              import: "github.com/logres-io/logres/internal/ids"
               type: "PrincipalID"
           - column: "ing_ingestions.application_id"
             go_type:
-              import: "github.com/flowcatalyst/flowcatalyst-go/internal/ids"
+              import: "github.com/logres-io/logres/internal/ids"
               type: "ApplicationID"
           - column: "ing_ingestions.client_id"
             go_type:
-              import: "github.com/flowcatalyst/flowcatalyst-go/internal/ids"
+              import: "github.com/logres-io/logres/internal/ids"
               type: "ClientID"
           - column: "msg_connections.client_id"
             go_type:
-              import: "github.com/flowcatalyst/flowcatalyst-go/internal/ids"
+              import: "github.com/logres-io/logres/internal/ids"
               type: "ClientID"
               pointer: true
           - column: "msg_dispatch_pools.client_id"
             go_type:
-              import: "github.com/flowcatalyst/flowcatalyst-go/internal/ids"
+              import: "github.com/logres-io/logres/internal/ids"
               type: "ClientID"
               pointer: true
           - column: "msg_scheduled_jobs.client_id"
             go_type:
-              import: "github.com/flowcatalyst/flowcatalyst-go/internal/ids"
+              import: "github.com/logres-io/logres/internal/ids"
               type: "ClientID"
               pointer: true
           - column: "msg_scheduled_jobs.application_id"
             go_type:
-              import: "github.com/flowcatalyst/flowcatalyst-go/internal/ids"
+              import: "github.com/logres-io/logres/internal/ids"
               type: "ApplicationID"
               pointer: true
           - column: "msg_subscriptions.client_id"
             go_type:
-              import: "github.com/flowcatalyst/flowcatalyst-go/internal/ids"
+              import: "github.com/logres-io/logres/internal/ids"
               type: "ClientID"
               pointer: true
           - column: "oauth_client_application_ids.application_id"
             go_type:
-              import: "github.com/flowcatalyst/flowcatalyst-go/internal/ids"
+              import: "github.com/logres-io/logres/internal/ids"
               type: "ApplicationID"
           - column: "portal_apps.client_id"
             go_type:
-              import: "github.com/flowcatalyst/flowcatalyst-go/internal/ids"
+              import: "github.com/logres-io/logres/internal/ids"
               type: "ClientID"
           - column: "portal_identities.client_id"
             go_type:
-              import: "github.com/flowcatalyst/flowcatalyst-go/internal/ids"
+              import: "github.com/logres-io/logres/internal/ids"
               type: "ClientID"
           - column: "tnt_client_auth_configs.primary_client_id"
             go_type:
-              import: "github.com/flowcatalyst/flowcatalyst-go/internal/ids"
+              import: "github.com/logres-io/logres/internal/ids"
               type: "ClientID"
               pointer: true
           - column: "tnt_email_domain_mapping_additional_clients.client_id"
             go_type:
-              import: "github.com/flowcatalyst/flowcatalyst-go/internal/ids"
+              import: "github.com/logres-io/logres/internal/ids"
               type: "ClientID"
           - column: "tnt_email_domain_mapping_granted_clients.client_id"
             go_type:
-              import: "github.com/flowcatalyst/flowcatalyst-go/internal/ids"
+              import: "github.com/logres-io/logres/internal/ids"
               type: "ClientID"
           - column: "tnt_email_domain_mappings.primary_client_id"
             go_type:
-              import: "github.com/flowcatalyst/flowcatalyst-go/internal/ids"
+              import: "github.com/logres-io/logres/internal/ids"
               type: "ClientID"
               pointer: true
           - column: "webauthn_credentials.principal_id"
             go_type:
-              import: "github.com/flowcatalyst/flowcatalyst-go/internal/ids"
+              import: "github.com/logres-io/logres/internal/ids"
               type: "PrincipalID"
           - column: "ffg_flags.id"
             go_type:
-              import: "github.com/flowcatalyst/flowcatalyst-go/internal/ids"
+              import: "github.com/logres-io/logres/internal/ids"
               type: "FeatureFlagID"
           - column: "ffg_flags.application_id"
             go_type:
-              import: "github.com/flowcatalyst/flowcatalyst-go/internal/ids"
+              import: "github.com/logres-io/logres/internal/ids"
               type: "ApplicationID"
           - column: "ffg_client_overrides.id"
             go_type:
-              import: "github.com/flowcatalyst/flowcatalyst-go/internal/ids"
+              import: "github.com/logres-io/logres/internal/ids"
               type: "FeatureFlagOverrideID"
           - column: "ffg_client_overrides.flag_id"
             go_type:
-              import: "github.com/flowcatalyst/flowcatalyst-go/internal/ids"
+              import: "github.com/logres-io/logres/internal/ids"
               type: "FeatureFlagID"
           - column: "ffg_client_overrides.application_id"
             go_type:
-              import: "github.com/flowcatalyst/flowcatalyst-go/internal/ids"
+              import: "github.com/logres-io/logres/internal/ids"
               type: "ApplicationID"
           - column: "ffg_client_overrides.client_id"
             go_type:
-              import: "github.com/flowcatalyst/flowcatalyst-go/internal/ids"
+              import: "github.com/logres-io/logres/internal/ids"
               type: "ClientID"
           - column: "msg_subscription_replays.id"
             go_type:
-              import: "github.com/flowcatalyst/flowcatalyst-go/internal/ids"
+              import: "github.com/logres-io/logres/internal/ids"
               type: "SubscriptionReplayID"
           - column: "ffg_app_revisions.application_id"
             go_type:
-              import: "github.com/flowcatalyst/flowcatalyst-go/internal/ids"
+              import: "github.com/logres-io/logres/internal/ids"
               type: "ApplicationID"
           - column: "iam_access_tokens.principal_id"
             go_type:
-              import: "github.com/flowcatalyst/flowcatalyst-go/internal/ids"
+              import: "github.com/logres-io/logres/internal/ids"
               type: "PrincipalID"

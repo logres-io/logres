@@ -15,10 +15,11 @@ import (
 	"sync"
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/functions/budget"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/functions/control"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/functions/runner"
-	fcauth "github.com/flowcatalyst/go-sdk/auth"
+	"github.com/logres-io/logres/internal/envutil"
+	"github.com/logres-io/logres/internal/functions/budget"
+	"github.com/logres-io/logres/internal/functions/control"
+	"github.com/logres-io/logres/internal/functions/runner"
+	fcauth "github.com/logres-io/go-sdk/auth"
 )
 
 // FunctionRunnerConfig configures the function-runner subsystem
@@ -60,12 +61,12 @@ func LoadFunctionRunnerEnv(cfg EnvCfg) FunctionRunnerConfig {
 		Port:          envInt("FC_FUNCTIONS_PORT", DefaultFunctionRunnerPort),
 		PublicPort:    envInt("FC_FUNCTIONS_PUBLIC_PORT", 0),
 		Pool:          envOr("FC_FUNCTIONS_POOL", "default"),
-		PlatformURL:   os.Getenv("FC_FUNCTIONS_PLATFORM_URL"),
-		ClientID:      os.Getenv("FC_FUNCTIONS_CLIENT_ID"),
-		ClientSecret:  os.Getenv("FC_FUNCTIONS_CLIENT_SECRET"),
+		PlatformURL:   envutil.Get("FC_FUNCTIONS_PLATFORM_URL"),
+		ClientID:      envutil.Get("FC_FUNCTIONS_CLIENT_ID"),
+		ClientSecret:  envutil.Get("FC_FUNCTIONS_CLIENT_SECRET"),
 		MemoryLimitMB: envInt("FC_FUNCTIONS_MEMORY_LIMIT_MB", 0),
 		ReserveMB:     envInt("FC_FUNCTIONS_MEMORY_RESERVE_MB", 0),
-		CacheDir:      os.Getenv("FC_FUNCTIONS_CACHE_DIR"),
+		CacheDir:      envutil.Get("FC_FUNCTIONS_CACHE_DIR"),
 		IdleEvict:     time.Duration(envInt("FC_FUNCTIONS_IDLE_EVICT_SECONDS", 1800)) * time.Second,
 		LoadRetry: runner.LoadRetry{
 			Initial: time.Duration(envInt("FC_FUNCTIONS_LOAD_RETRY_INITIAL_MS", int(runner.DefaultLoadRetryInitial/time.Millisecond))) * time.Millisecond,
@@ -76,7 +77,7 @@ func LoadFunctionRunnerEnv(cfg EnvCfg) FunctionRunnerConfig {
 	if c.PlatformURL == "" && cfg.PlatformEnabled {
 		c.PlatformURL = fmt.Sprintf("http://127.0.0.1:%d", cfg.APIPort)
 	}
-	for p := range strings.SplitSeq(os.Getenv("FC_FUNCTIONS_TRUSTED_PROXIES"), ",") {
+	for p := range strings.SplitSeq(envutil.Get("FC_FUNCTIONS_TRUSTED_PROXIES"), ",") {
 		if p = strings.TrimSpace(p); p == "" {
 			continue
 		}

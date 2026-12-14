@@ -7,7 +7,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	fncontrol "github.com/flowcatalyst/flowcatalyst-go/internal/functions/control"
+	fncontrol "github.com/logres-io/logres/internal/functions/control"
 )
 
 func TestTraceRateLimiter_BucketRefillsAndIsPerFunction(t *testing.T) {

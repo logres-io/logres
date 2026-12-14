@@ -3,8 +3,8 @@ package api
 import (
 	"context"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/ids"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/apicommon"
+	"github.com/logres-io/logres/internal/ids"
+	"github.com/logres-io/logres/internal/platform/shared/apicommon"
 )
 
 // Entry points for the server-rendered UI (internal/ui/pages/users*.go). Each

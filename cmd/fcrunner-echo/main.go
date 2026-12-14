@@ -16,9 +16,9 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/functions/control"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/functions/echorunner"
-	fcauth "github.com/flowcatalyst/go-sdk/auth"
+	"github.com/logres-io/logres/internal/functions/control"
+	"github.com/logres-io/logres/internal/functions/echorunner"
+	fcauth "github.com/logres-io/go-sdk/auth"
 )
 
 func main() {

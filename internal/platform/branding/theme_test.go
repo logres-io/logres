@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/platformconfig"
+	"github.com/logres-io/logres/internal/platform/platformconfig"
 )
 
 // fakeReader returns canned configs keyed by "section/property". A nil entry

@@ -34,7 +34,7 @@ import (
 	"golang.org/x/tools/go/ast/inspector"
 )
 
-const modulePath = "github.com/flowcatalyst/flowcatalyst-go/"
+const modulePath = "github.com/logres-io/logres/"
 
 const idsPkgPath = modulePath + "internal/ids"
 

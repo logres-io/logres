@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/flowcatalyst/go-sdk/outbox"
+	"github.com/logres-io/go-sdk/outbox"
 )
 
 type webhookCmd struct {

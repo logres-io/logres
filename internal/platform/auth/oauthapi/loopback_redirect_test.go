@@ -3,7 +3,7 @@ package oauthapi
 import (
 	"testing"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth"
+	"github.com/logres-io/logres/internal/platform/auth"
 )
 
 func TestMatchLoopbackRedirectURI(t *testing.T) {

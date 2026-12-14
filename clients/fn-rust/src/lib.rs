@@ -4,9 +4,9 @@
 //! with a normal `cargo test` on the host target.
 //!
 //! ```ignore
-//! use flowcatalyst_fn::{App, Context, Error, Request, Response};
+//! use logres_fn::{App, Context, Error, Request, Response};
 //!
-//! flowcatalyst_fn::export!(|app: &mut App| {
+//! logres_fn::export!(|app: &mut App| {
 //!     app.webhook("POST /events/x", handler)
 //!        .platform("GET /hello/{name}", hello)
 //!        .open("GET /healthz", health)

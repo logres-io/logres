@@ -7,7 +7,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/ui/pages"
+	"github.com/logres-io/logres/internal/ui/pages"
 )
 
 func twoFactorRouter(t *testing.T, on bool) http.Handler {

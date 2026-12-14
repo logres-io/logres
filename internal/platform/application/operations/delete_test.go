@@ -5,7 +5,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/application"
+	"github.com/logres-io/logres/internal/platform/application"
 )
 
 // TestReferenceBlockers pins the APPLICATION_HAS_REFERENCES message parts to

@@ -6,7 +6,7 @@ import (
 	"github.com/danielgtaylor/huma/v2/adapters/humachi"
 	"github.com/go-chi/chi/v5"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/apiroute"
+	"github.com/logres-io/logres/internal/platform/shared/apiroute"
 )
 
 // The artifact upload takes a raw body of up to 64 MiB. huma gives a body

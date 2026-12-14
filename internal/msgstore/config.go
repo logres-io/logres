@@ -5,7 +5,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/event"
+	"github.com/logres-io/logres/internal/platform/event"
 )
 
 // Kind identifies the configured message-store backend.

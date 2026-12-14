@@ -7,7 +7,7 @@ package client
 import (
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/ids"
+	"github.com/logres-io/logres/internal/ids"
 )
 
 // Status is the tenant lifecycle state.

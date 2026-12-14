@@ -25,9 +25,9 @@ import (
 	embeddedpostgres "github.com/fergusstrange/embedded-postgres"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/flowcatalyst/go-sdk/outboxpgx"
-	"github.com/flowcatalyst/go-sdk/tests/internal/pgbin"
-	"github.com/flowcatalyst/go-sdk/tsid"
+	"github.com/logres-io/go-sdk/outboxpgx"
+	"github.com/logres-io/go-sdk/tests/internal/pgbin"
+	"github.com/logres-io/go-sdk/tsid"
 )
 
 var (

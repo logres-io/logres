@@ -8,7 +8,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/fieldidentity/pin"
+	"github.com/logres-io/logres/internal/platform/fieldidentity/pin"
 )
 
 // AuthTx is one device-protocol transaction (login, refresh, PIN change). The

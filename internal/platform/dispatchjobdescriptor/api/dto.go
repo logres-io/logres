@@ -2,10 +2,10 @@
 package api
 
 import (
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/dispatchjobdescriptor"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/dispatchjobdescriptor/operations"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/httpcompat"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/jsontime"
+	"github.com/logres-io/logres/internal/platform/dispatchjobdescriptor"
+	"github.com/logres-io/logres/internal/platform/dispatchjobdescriptor/operations"
+	"github.com/logres-io/logres/internal/platform/shared/httpcompat"
+	"github.com/logres-io/logres/internal/platform/shared/jsontime"
 )
 
 // CreateDispatchJobDescriptorRequest is the wire body for

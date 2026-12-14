@@ -7,7 +7,7 @@
 #   vcs      `go get <module>@v0.0.0-smoke` resolved through git, as the module
 #            proxy resolves it: scripts/publish-go-sdk.sh publishes HEAD as
 #            v0.0.0-smoke to a throwaway bare repository and git's
-#            url.insteadOf points https://github.com/flowcatalyst/go-sdk at it.
+#            url.insteadOf points https://github.com/logres-io/go-sdk at it.
 #            This checks that what a release publishes is fetchable under the
 #            module path (a mismatch makes a published tag permanently
 #            unfetchable). Commits only: uncommitted changes are not in HEAD.
@@ -17,7 +17,7 @@
 set -euo pipefail
 
 mode="${1:-all}"
-module="github.com/flowcatalyst/go-sdk"
+module="github.com/logres-io/go-sdk"
 repo_root="$(cd "$(dirname "$0")/.." && pwd)"
 work="$(mktemp -d)"
 trap 'chmod -R u+w "$work" 2>/dev/null; rm -rf "$work"' EXIT
@@ -38,13 +38,13 @@ package main
 import (
 	"fmt"
 
-	"github.com/flowcatalyst/go-sdk/auth"
-	"github.com/flowcatalyst/go-sdk/client"
-	"github.com/flowcatalyst/go-sdk/lock/redislock"
-	"github.com/flowcatalyst/go-sdk/outboxpgx"
-	"github.com/flowcatalyst/go-sdk/sync"
-	"github.com/flowcatalyst/go-sdk/tsid"
-	"github.com/flowcatalyst/go-sdk/usecaseop"
+	"github.com/logres-io/go-sdk/auth"
+	"github.com/logres-io/go-sdk/client"
+	"github.com/logres-io/go-sdk/lock/redislock"
+	"github.com/logres-io/go-sdk/outboxpgx"
+	"github.com/logres-io/go-sdk/sync"
+	"github.com/logres-io/go-sdk/tsid"
+	"github.com/logres-io/go-sdk/usecaseop"
 )
 
 var (
@@ -82,7 +82,7 @@ run_vcs() {
 		"$repo_root/scripts/publish-go-sdk.sh" HEAD 0.0.0-smoke "$work/repo"
 	cat > "$work/gitconfig" <<EOF
 [url "file://$work/repo"]
-	insteadOf = https://github.com/flowcatalyst/go-sdk
+	insteadOf = https://github.com/logres-io/go-sdk
 [protocol "file"]
 	allow = always
 EOF

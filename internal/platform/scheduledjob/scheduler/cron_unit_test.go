@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/scheduledjob"
+	"github.com/logres-io/logres/internal/platform/scheduledjob"
 )
 
 func TestRequestTimeout(t *testing.T) {

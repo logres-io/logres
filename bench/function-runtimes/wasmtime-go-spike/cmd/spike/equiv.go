@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/functions/engine"
+	"github.com/logres-io/logres/internal/functions/engine"
 )
 
 // errPathScript exercises the host-call error frames: a declared key, an

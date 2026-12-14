@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/partitioninfo"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/auth"
+	"github.com/logres-io/logres/internal/platform/partitioninfo"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
 )
 
 // partNow is the clock of the page tests.
@@ -104,7 +104,7 @@ func rowOf(t *testing.T, body, table string) string {
 
 func TestPartitionsListShowsEveryTableWithItsStatus(t *testing.T) {
 	body := partitionsRec(t, newPartitionsFake(), anchorAdmin(), req{target: "/ui/partitions"}, http.StatusOK)
-	mustContain(t, body, "<title>Partitions · FlowCatalyst</title>", `<h1 class="sr-only">Partitions</h1>`,
+	mustContain(t, body, "<title>Partitions · Logres</title>", `<h1 class="sr-only">Partitions</h1>`,
 		`href="/ui/partitions" class="fc-nav-item" title="Partitions" aria-current="page"`)
 	if n := strings.Count(body, `data-testid="partitions-row"`); n != 5 {
 		t.Fatalf("%d rows, want 5", n)

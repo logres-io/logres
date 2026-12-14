@@ -3,11 +3,12 @@ package mcp
 import (
 	"encoding/json"
 	"errors"
+	"github.com/logres-io/logres/internal/envutil"
 	"os"
 	"path/filepath"
 	"time"
 
-	"github.com/flowcatalyst/go-sdk/client"
+	"github.com/logres-io/go-sdk/client"
 )
 
 // defaultBaseURL is the platform URL assumed when none is configured — the
@@ -41,7 +42,7 @@ type credentialsFile struct {
 // or FC_MCP_CREDENTIALS_PATH when set (an isolated fcdev run must set it, or it
 // rewrites the developer's own file).
 func CredentialsPath() (string, error) {
-	if p := os.Getenv("FC_MCP_CREDENTIALS_PATH"); p != "" {
+	if p := envutil.Get("FC_MCP_CREDENTIALS_PATH"); p != "" {
 		return p, nil
 	}
 	cache, err := os.UserCacheDir()
@@ -58,9 +59,9 @@ func CredentialsPath() (string, error) {
 // left unset by the env is filled from the credentials file when present.
 func LoadConfig() Config {
 	cfg := Config{
-		BaseURL:      os.Getenv("FLOWCATALYST_URL"),
-		ClientID:     os.Getenv("FLOWCATALYST_CLIENT_ID"),
-		ClientSecret: os.Getenv("FLOWCATALYST_CLIENT_SECRET"),
+		BaseURL:      envutil.Get("FLOWCATALYST_URL"),
+		ClientID:     envutil.Get("FLOWCATALYST_CLIENT_ID"),
+		ClientSecret: envutil.Get("FLOWCATALYST_CLIENT_SECRET"),
 	}
 
 	if cfg.BaseURL == "" || cfg.ClientID == "" || cfg.ClientSecret == "" {

@@ -6,7 +6,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/functions/runtimes"
+	"github.com/logres-io/logres/internal/functions/runtimes"
 )
 
 // The in-process runner never asks for jvm versions (the ingestor runtime's

@@ -9,12 +9,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/ids"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/appdocs"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/application"
-	appops "github.com/flowcatalyst/flowcatalyst-go/internal/platform/application/operations"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/auth"
-	"github.com/flowcatalyst/go-sdk/usecase"
+	"github.com/logres-io/logres/internal/ids"
+	"github.com/logres-io/logres/internal/platform/appdocs"
+	"github.com/logres-io/logres/internal/platform/application"
+	appops "github.com/logres-io/logres/internal/platform/application/operations"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
+	"github.com/logres-io/go-sdk/usecase"
 )
 
 type fakeAppStore struct{ apps []application.Application }
@@ -140,7 +140,7 @@ const appViewPerm = "platform:admin:application:view"
 func TestApplicationsList(t *testing.T) {
 	h := newAppHarness()
 	body := h.do(t, anchorAdmin(), req{target: "/ui/applications"})
-	mustContain(t, body, `<title>Applications · FlowCatalyst</title>`, "Create Application", "Order &lt;management&gt;",
+	mustContain(t, body, `<title>Applications · Logres</title>`, "Create Application", "Order &lt;management&gt;",
 		">Integration<", ">Inactive<", "Showing 1 to 2 of 2 applications", `<dialog id="app-delete"`)
 	typed := h.do(t, anchorAdmin(), req{target: "/ui/applications?type=INTEGRATION&q=bill", datastar: true})
 	mustContain(t, typed, "Billing", "replaceState", "/ui/applications?q=bill", "type=INTEGRATION")

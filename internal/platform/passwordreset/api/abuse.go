@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/ratelimit"
+	"github.com/logres-io/logres/internal/platform/shared/ratelimit"
 )
 
 // mailSendTimeout bounds one detached delivery. The request has long since

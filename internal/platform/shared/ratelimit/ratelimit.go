@@ -15,15 +15,14 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
-	"os"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/envutil"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/clientaddr"
+	"github.com/logres-io/logres/internal/envutil"
+	"github.com/logres-io/logres/internal/platform/shared/clientaddr"
 )
 
 // Bucket names a limiter scope. Keys/rows are scoped under it so distinct
@@ -205,11 +204,11 @@ func (NoopStore) Prune(context.Context, time.Duration) (int64, error) { return 0
 // (PING within a short timeout), else Postgres, else Noop when
 // FC_RATE_LIMIT_DISABLE=1. The choice is logged at startup.
 func Build(ctx context.Context, pool *pgxpool.Pool) Store {
-	if os.Getenv("FC_RATE_LIMIT_DISABLE") == "1" {
+	if envutil.Get("FC_RATE_LIMIT_DISABLE") == "1" {
 		slog.Info("distributed rate-limit store: DISABLED (FC_RATE_LIMIT_DISABLE=1)")
 		return NoopStore{}
 	}
-	if url := os.Getenv("FC_REDIS_URL"); url != "" {
+	if url := envutil.Get("FC_REDIS_URL"); url != "" {
 		s, err := NewRedisStore(ctx, url)
 		if err == nil {
 			slog.Info("distributed rate-limit store: Redis", "redis_url", redactURL(url))

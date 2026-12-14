@@ -8,7 +8,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/platformconfig"
+	"github.com/logres-io/logres/internal/platform/platformconfig"
 )
 
 // fakeConfigs returns canned theme rows keyed by scope. A missing key

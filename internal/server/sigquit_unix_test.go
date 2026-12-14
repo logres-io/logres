@@ -15,7 +15,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	routerapi "github.com/flowcatalyst/flowcatalyst-go/internal/router/api"
+	routerapi "github.com/logres-io/logres/internal/router/api"
 )
 
 type syncBuffer struct {

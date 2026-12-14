@@ -44,8 +44,8 @@ import (
 	embeddedpostgres "github.com/fergusstrange/embedded-postgres"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/migrate"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/testpg/pgbin"
+	"github.com/logres-io/logres/internal/migrate"
+	"github.com/logres-io/logres/internal/testpg/pgbin"
 )
 
 var (

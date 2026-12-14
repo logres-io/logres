@@ -6,8 +6,8 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/ids"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/role"
+	"github.com/logres-io/logres/internal/ids"
+	"github.com/logres-io/logres/internal/platform/role"
 )
 
 // fakeRoleLookup stands in for *role.Repository so the filter logic is testable

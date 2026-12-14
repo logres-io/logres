@@ -166,7 +166,7 @@ migrations and seed, every other database only in the backup (or gone, with `--n
 
 ## 3. Tests
 
-- Unit (`go test -race ./cmd/fcdev`): the YAML merge (new file, nested and dotted keys, comments kept,
+- Unit (`go test -race ./cmd/logres`): the YAML merge (new file, nested and dotted keys, comments kept,
   replaced secret kept in a comment, mode `0600`), the database name rules, the origin check, the git
   ignore check against a real temporary repository (ignored, not ignored, tracked, not a repository),
   the tool version parse.
@@ -214,8 +214,8 @@ Built 2026-12-04 as specified, each decision of section 4 as recommended there (
 
 | Part | Where | Tests |
 |---|---|---|
-| `init --framework`, `--app-url`, `--no-app-db` | `cmd/fcdev/init.go`, `cmd/fcdev/init_framework.go` | `init_framework_test.go` (YAML merge, names, origin, git check); `init_framework_pg_test.go` (end to end against the test server, idempotence, a password that no longer logs in, `--regenerate-signing-secret`, an existing application, an unignored file) |
-| `db upgrade` carrying, `--pg-bin-dir`, `--reinitialise` | `cmd/fcdev/db.go`, `cmd/fcdev/db_carry.go` | `db_carry_test.go` (tool discovery and versions, quoting); `db_upgrade_pg_test.go` (a real PG17 cluster carried to 18; a failing `pg_dump` puts the 17 cluster back) |
+| `init --framework`, `--app-url`, `--no-app-db` | `cmd/logres/init.go`, `cmd/logres/init_framework.go` | `init_framework_test.go` (YAML merge, names, origin, git check); `init_framework_pg_test.go` (end to end against the test server, idempotence, a password that no longer logs in, `--regenerate-signing-secret`, an existing application, an unignored file) |
+| `db upgrade` carrying, `--pg-bin-dir`, `--reinitialise` | `cmd/logres/db.go`, `cmd/logres/db_carry.go` | `db_carry_test.go` (tool discovery and versions, quoting); `db_upgrade_pg_test.go` (a real PG17 cluster carried to 18; a failing `pg_dump` puts the 17 cluster back) |
 
 Choices the build made within the spec:
 

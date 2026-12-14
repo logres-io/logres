@@ -16,14 +16,14 @@ import (
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/ids"
-	platformauth "github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth/clientselection"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth/sessionstore"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/seed"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/auth"
-	platformmw "github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/middleware"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/testpg"
+	"github.com/logres-io/logres/internal/ids"
+	platformauth "github.com/logres-io/logres/internal/platform/auth"
+	"github.com/logres-io/logres/internal/platform/auth/clientselection"
+	"github.com/logres-io/logres/internal/platform/auth/sessionstore"
+	"github.com/logres-io/logres/internal/platform/seed"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
+	platformmw "github.com/logres-io/logres/internal/platform/shared/middleware"
+	"github.com/logres-io/logres/internal/testpg"
 )
 
 // Each token class works only on its own transport: the fc_session cookie takes

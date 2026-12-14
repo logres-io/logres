@@ -11,7 +11,7 @@ import (
 	"io"
 	"net/http"
 
-	fn "github.com/flowcatalyst/flowcatalyst/clients/fn-go"
+	fn "github.com/logres-io/logres/clients/fn-go"
 )
 
 func init() {

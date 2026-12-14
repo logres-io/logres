@@ -12,7 +12,7 @@
     reason = "test helpers"
 )]
 
-use flowcatalyst_sdk::outbox::{
+use logres_sdk::outbox::{
     CreateAuditLogDto, CreateEventDto, DispatchJob, OutboxDriver, OutboxManager, OutboxMessage,
 };
 
@@ -39,8 +39,8 @@ fn rows<D: OutboxDriver>(m: &OutboxManager<D>) -> Vec<OutboxMessage> {
 #[cfg(feature = "outbox-postgres")]
 mod postgres {
     use super::*;
-    use flowcatalyst_sdk::outbox::PgOutboxDriver;
-    use flowcatalyst_sdk::outbox::schema::init_postgres_schema;
+    use logres_sdk::outbox::PgOutboxDriver;
+    use logres_sdk::outbox::schema::init_postgres_schema;
     use sqlx::{PgPool, Row};
 
     async fn pool() -> Option<PgPool> {
@@ -121,7 +121,7 @@ mod postgres {
 
     #[tokio::test]
     async fn a_push_row_notifies_the_processor_at_the_commit() {
-        use flowcatalyst_sdk::outbox::CreatePush;
+        use logres_sdk::outbox::CreatePush;
         use sqlx::postgres::PgListener;
         use std::time::Duration;
 
@@ -190,8 +190,8 @@ mod postgres {
 #[cfg(feature = "outbox-mysql")]
 mod mysql {
     use super::*;
-    use flowcatalyst_sdk::outbox::MySqlOutboxDriver;
-    use flowcatalyst_sdk::outbox::schema::init_mysql_schema;
+    use logres_sdk::outbox::MySqlOutboxDriver;
+    use logres_sdk::outbox::schema::init_mysql_schema;
     use sqlx::{MySqlPool, Row};
 
     #[tokio::test]

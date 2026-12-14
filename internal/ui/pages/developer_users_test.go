@@ -11,12 +11,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/flowcatalyst/flowcatalyst-go/internal/ids"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/principal"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/role"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/serviceaccount"
-	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/auth"
-	"github.com/flowcatalyst/go-sdk/usecase"
+	"github.com/logres-io/logres/internal/ids"
+	"github.com/logres-io/logres/internal/platform/principal"
+	"github.com/logres-io/logres/internal/platform/role"
+	"github.com/logres-io/logres/internal/platform/serviceaccount"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
+	"github.com/logres-io/go-sdk/usecase"
 )
 
 type fakeDevUsers struct{ ps []principal.Principal }
@@ -147,7 +147,7 @@ func clientAdmin(perms ...string) *auth.AuthContext {
 func TestDeveloperUsersList(t *testing.T) {
 	h := newDevUsersHarness()
 	body := h.do(t, anchorAdmin(), req{target: "/ui/developer-users"})
-	mustContain(t, body, `<title>Developer Users · FlowCatalyst</title>`, "Ann &lt;Dev&gt;", "ann@x.test", "Bob Builder", "Cy Client",
+	mustContain(t, body, `<title>Developer Users · Logres</title>`, "Ann &lt;Dev&gt;", "ann@x.test", "Bob Builder", "Cy Client",
 		">Set<", ">Not set<", "2026-10-02 08:30:00 UTC", "Showing 1 to 3 of 3 developer users", "Grant Developer Role",
 		`href="/ui/developer-users" class="fc-nav-item" title="Developer Users" aria-current="page"`)
 	// Only developers; sorted by name, either way.

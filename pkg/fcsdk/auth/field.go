@@ -21,7 +21,7 @@ import (
 	"github.com/lestrrat-go/jwx/v4/jws"
 	"github.com/lestrrat-go/jwx/v4/jwt"
 
-	"github.com/flowcatalyst/go-sdk/internal/compactjws"
+	"github.com/logres-io/go-sdk/internal/compactjws"
 )
 
 // Field-worker tokens. A field worker signs in from a device with a PIN or a
@@ -267,7 +267,7 @@ func (v *FieldTokenVerifier) Verify(ctx context.Context, authorizationHeader, dp
 	if err != nil || len(msg.Signatures()) != 1 {
 		return nil, fieldErr(FieldReasonMalformed, "not a compact JWS")
 	}
-	if typ, _ := msg.Signatures()[0].ProtectedHeaders().Type(); typ != "fc-field+jwt" {
+	if typ, _ := msg.Signatures()[0].ProtectedHeaders().Type(); typ != "fc-field+jwt" && typ != "logres-field+jwt" {
 		return nil, fieldErr(FieldReasonWrongTyp, "typ is "+typ)
 	}
 	// The platform signs field access tokens RS256 only; refuse any other alg
