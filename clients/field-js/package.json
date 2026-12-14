@@ -1,6 +1,6 @@
 {
 	"name": "@logres/field-js",
-	"version": "0.7.0",
+	"version": "0.8.0",
 	"description": "Browser / WebView library for Logres field workers: device enrolment and PIN sign-in",
 	"keywords": [
 		"flowcatalyst",
