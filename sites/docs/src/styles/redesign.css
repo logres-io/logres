@@ -25,11 +25,11 @@
 	--fc-subnav-height: 2.75rem;
 	--sl-nav-height: var(--fc-bar-height);
 
-	/* Light-first header bar and neutral charcoal code blocks (zero dark-navy). */
-	--fc-bar: #FAF9F6;
+	/* Light-first header bar (crisp white against warm stone canvas) and neutral charcoal code blocks. */
+	--fc-bar: #FFFFFF;
 	--fc-bar-fg: #141A17;
 	--fc-bar-muted: #4B5550;
-	--fc-bar-line: #E4E4E7;
+	--fc-bar-line: #D8D9D5;
 	--fc-code-bg: #141716;
 	--fc-code-line: #272B29;
 	--fc-code-muted: #9CA3AF;
@@ -44,22 +44,25 @@
 	--sl-color-white: #141A17; /* headings */
 	--sl-color-gray-1: #242B27;
 	--sl-color-gray-2: #4B5550; /* body text */
-	--sl-color-gray-3: #717B76; /* secondary text */
+	--sl-color-gray-3: #68736D; /* secondary text */
 	--sl-color-gray-4: #949D98;
-	--sl-color-gray-5: #D4D4D8;
-	--sl-color-gray-6: #F3F2EE;
-	--sl-color-gray-7: #FAF9F6;
-	--sl-color-black: #FAF9F6;
-	--sl-color-bg: #FAF9F6;
-	--sl-color-bg-sidebar: #FFFFFF;
-	--sl-color-hairline: #E4E4E7;
-	--sl-color-hairline-light: #E4E4E7;
-	--sl-color-hairline-shade: #E4E4E7;
+	--sl-color-gray-5: #C8CBC7;
+	--sl-color-gray-6: #EEECE6;
+	--sl-color-gray-7: #FFFFFF; /* elevated card/box surface */
+	--sl-color-black: #F4F3EE; /* grounded warm architectural stone canvas */
+	--sl-color-bg: #F4F3EE;
+	--sl-color-bg-sidebar: #FAF9F6;
+	--sl-color-hairline: #D8D9D5;
+	--sl-color-hairline-light: #E2E3DF;
+	--sl-color-hairline-shade: #D0D2CE;
 	--sl-color-text-accent: #047857;
 	--sl-color-accent: #0F5132;
 	--fc-tint: #ECFDF5;
 	--fc-tint-line: rgba(16, 185, 129, 0.35);
-	--fc-chip: #F3F2EE;
+	--fc-chip: #EEECE6;
+	--fc-card-shadow: 0 1px 2px rgba(20, 26, 23, 0.05), 0 4px 12px rgba(20, 26, 23, 0.03);
+	--fc-card-shadow-hover: 0 2px 6px rgba(20, 26, 23, 0.07), 0 8px 20px rgba(15, 81, 50, 0.07);
+	--fc-bar-shadow: 0 1px 2px rgba(20, 26, 23, 0.05);
 }
 :root[data-theme='dark'] {
 	--fc-bar: #181B19;
@@ -118,7 +121,8 @@ header.header {
 	flex-direction: column;
 	padding: 0;
 	border-bottom: 1px solid var(--sl-color-hairline);
-	background: var(--sl-color-black);
+	background: var(--fc-bar);
+	box-shadow: var(--fc-bar-shadow, none);
 }
 .fc-bar {
 	flex: none;
@@ -858,11 +862,23 @@ h1#_top {
 	border-radius: 0.75rem;
 	padding: 1.5rem;
 	background: var(--sl-color-gray-7);
+	box-shadow: var(--fc-card-shadow, none);
 	text-decoration: none;
-	transition: border-color 0.15s;
+	transition: border-color 0.15s, box-shadow 0.15s, transform 0.15s;
 }
 .fc-door:hover {
 	border-color: var(--sl-color-accent);
+	box-shadow: var(--fc-card-shadow-hover, none);
+	transform: translateY(-1px);
+}
+.fc-door-tarva .fc-door-kicker {
+	color: #B45309;
+}
+:root[data-theme='dark'] .fc-door-tarva .fc-door-kicker {
+	color: #FCD34D;
+}
+.fc-door-tarva:hover {
+	border-color: #D97706;
 }
 .fc-door-kicker,
 .fc-sdk-label {
@@ -902,11 +918,14 @@ h1#_top {
 	border: 1px solid var(--sl-color-hairline);
 	border-radius: 0.75rem;
 	padding: 0.875rem 1.5rem;
+	background: var(--sl-color-gray-7);
+	box-shadow: var(--fc-card-shadow, none);
 }
 .fc-sdk-label {
 	margin-inline-end: 0.75rem;
 }
 .fc-sdk-strip a {
+	border: 1px solid var(--sl-color-hairline-light);
 	border-radius: 999px;
 	padding: 0.25rem 0.875rem;
 	background: var(--fc-chip);
@@ -914,15 +933,28 @@ h1#_top {
 	font-size: 0.875rem;
 	font-weight: 500;
 	text-decoration: none;
+	transition: background-color 0.15s, border-color 0.15s, color 0.15s;
 }
 .fc-sdk-strip a:hover {
 	background: var(--fc-tint);
+	border-color: var(--fc-tint-line);
 	color: var(--sl-color-text-accent);
 }
 .fc-sdk-strip a.fc-sdk-all {
 	margin-inline-start: auto;
+	border-color: transparent;
 	background: none;
 	color: var(--sl-color-text-accent);
+}
+/* Give Starlight LinkCards and Callout boxes the same crisp elevation in light mode */
+:root[data-theme='light'] .sl-link-card {
+	background: var(--sl-color-gray-7);
+	border-color: var(--sl-color-hairline);
+	box-shadow: var(--fc-card-shadow);
+}
+:root[data-theme='light'] .sl-link-card:hover {
+	border-color: var(--sl-color-accent);
+	box-shadow: var(--fc-card-shadow-hover);
 }
 
 /* ---- Diagrams: a button opens one in a dialog the size of the window ------------------------ */
