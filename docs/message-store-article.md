@@ -2,7 +2,7 @@
 
 _Living engineering write-up and article basis for the FlowCatalyst pluggable message store (`feat/message-store`). Updated continuously as each phase lands._
 
-- **Companion specs & data:** [Design Document](./message-store-design.md) · [Benchmark Report](./message-store-bench.md)
+- **Companion specs & guides:** [Design Document](./message-store-design.md) · [Operations Guide](./message-store-operations.md) · [Benchmark Report](./message-store-bench.md)
 - **Status:** All planned phases (Slices 1–6 + Live Platform Wiring) complete and verified on `feat/message-store`. **Every new storage, projection, and queue backend is strictly opt-in; existing PostgreSQL (`FC_MSG_STORE=postgres`), SQS FIFO (`FC_DISPATCH_QUEUE_TYPE=SQS`), Postgres queue (default), and NATS queue deployments remain completely untouched.**
 
 ---
@@ -291,4 +291,5 @@ This section is updated as each phase is designed, implemented, benchmarked, and
 | **Slice 5** | `wal/objstore`: vendor-neutral conditional-PUT (`If-None-Match: *`) WAL + epoch fencing + tiered hot/cold buckets + S3/MinIO/R2 adapter + `s3://` server wiring + conformance suite | Done | `cc971c87` |
 | **Slice 6a** | Opt-in direct router pull queue (`internal/queue/msgstore`, `FC_DISPATCH_QUEUE_TYPE=MSGSTORE`, ~1.59M msg/s in-process FIFO) | Done | `30181c8d` |
 | **Slice 6b** | Opt-in bulk `COPY` `ProjectionSink` mode (`pgsink.UseCopy`, `FC_MSG_STORE_PROJECTION_MODE=copy`, **28.7k–37.9k jobs/s** end-to-end with PG read tables) | Done | `47686fa3` |
-| **Slice 6c** | Opt-in multi-node embedded Raft HA WAL (`internal/msgstore/wal/raft`, `FC_MSG_STORE=raft://...`, ~37k single-ev/s 3-node TCP quorum, full conformance + failover + partition tests) | Done | _(committed next)_ |
+| **Slice 6c** | Opt-in multi-node embedded Raft HA WAL (`internal/msgstore/wal/raft`, `FC_MSG_STORE=raft://...`, ~37k single-ev/s 3-node TCP quorum, full conformance + failover + partition tests) | Done | `1e9398f4` |
+| **Docs & Runbook** | Operations runbook (`docs/message-store-operations.md`), `docs/environment-variables.md`, `docs/architecture.md`, and design-doc default sync | Done | _(committed next)_ |

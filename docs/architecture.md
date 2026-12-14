@@ -31,7 +31,17 @@ flowcatalyst-go/
 │   │   ├── queue.go                    # Consumer/Publisher interfaces
 │   │   ├── sqs/                        # AWS SQS FIFO impl
 │   │   ├── postgres/                   # pg_queue_messages impl (used by fcdev and Postgres-queue deployments)
-│   │   └── nats/                       # NATS JetStream impl
+│   │   ├── nats/                       # NATS JetStream impl
+│   │   └── msgstore/                   # opt-in in-process per-group FIFO queue (FC_DISPATCH_QUEUE_TYPE=MSGSTORE)
+│   ├── msgstore/                       # opt-in pluggable write-side message store (FC_MSG_STORE; default: postgres)
+│   │   ├── interfaces.go               # EventStore, DispatchStore, WALBackend, ProjectionSink
+│   │   ├── pgstore/                    # default PostgreSQL adapter (untouched existing tables)
+│   │   ├── engine/                     # pure-Go single-writer group-commit state machine, Projector, in-process FanOut
+│   │   ├── wal/local/                  # local disk WAL (fdatasync/fsync, flock, atomic zstd snapshots)
+│   │   ├── wal/objstore/               # vendor-neutral conditional-PUT WAL (S3 / S3 Express / MinIO / R2 / GCS / Azure)
+│   │   ├── wal/raft/                   # pure-Go embedded multi-node Raft HA WAL (HTTP/TCP transport)
+│   │   ├── pgsink/                     # coalesced PostgreSQL read-table sink (batch + opt-in binary COPY mode)
+│   │   └── outboxrelay/                # drains msg_platform_event_outbox from control-plane UoW txns
 │   ├── router/                         # message router
 │   │   ├── manager.go
 │   │   ├── pool.go
@@ -310,6 +320,14 @@ Three independent `FOR UPDATE SKIP LOCKED` claim loops (`internal/stream/`):
   when their records' partitions are dropped.
 
 Plus a `partitionManager` goroutine that runs on a tick (24 hours by default, `FC_STREAM_PARTITION_TICK_HOURS`) to ensure upcoming monthly partitions exist for the partitioned message tables (`stream.PartitionedTables`) — no `pg_partman` or `pg_cron` extension required.
+
+### Pluggable message store (opt-in)
+
+`internal/msgstore/` (see [`message-store-design.md`](./message-store-design.md) and [`message-store-operations.md`](./message-store-operations.md)):
+- **Default (`FC_MSG_STORE=postgres` or unset):** `pgstore` delegates directly to the existing PostgreSQL `event.Repository` and `dispatchjob.Lifecycle` tables with zero behaviour change.
+- **Opt-in pure-Go engine (`file://`, `s3://`, `raft://`):** Single-writer adaptive group-commit state machine with key-conflict isolation, O(1) `BLOCK_ON_ERROR` group indexing, CRC32C-framed binary WAL (`FCW1`), atomic zstd checkpoints, and three pluggable `WALBackend` implementations (`wal/local`, conditional-PUT `wal/objstore` with optional hot/cold `FC_MSG_STORE_WAL` tiering, and 3-node embedded `wal/raft`).
+- **Integration with PostgreSQL:** Control-plane UoW domain events write atomically into `msg_platform_event_outbox` and are drained by `outboxrelay`; `engine.FanOut` raises dispatch jobs directly from committed WAL event batches with deterministic 13-char TSIDs; `engine.Projector` coalesces intermediate job transitions and flushes to `pgsink` (pipelined batch or opt-in binary `COPY` via `FC_MSG_STORE_PROJECTION_MODE=copy`) into the existing `msg_*_read` tables.
+- **Opt-in direct router queue (`FC_DISPATCH_QUEUE_TYPE=MSGSTORE`):** `internal/queue/msgstore` registers `msgstore://` in-process per-group FIFO queues for co-tenanted single-process deployments, leaving Postgres, SQS FIFO, and NATS queues untouched as defaults.
 
 ### Outbox processor
 

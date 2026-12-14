@@ -48,7 +48,7 @@ All read in `internal/server/envcfg.go`.
 | `FC_OUTBOX_ENABLED` | `false` | `OUTBOX_PROCESSOR_ENABLED` | `internal/server/envcfg.go` | Run the outbox processor. |
 | `FC_PUSH_ENABLED` | `false` (fcdev: `true`, flag `--push`) | — | `internal/server/envcfg.go` | Run the push gateway: the framework's push module serving `/api/push/*` from this process ([Push gateway](#push-gateway) below, `docs/push-gateway-spec.md`). Needs the platform database; runs beside the platform API or alone (`FC_PLATFORM_ENABLED=false`). |
 | `FC_MCP_ENABLED` | `false` | — | `internal/server/envcfg.go` | Run the MCP HTTP server. |
-| `FC_DISPATCH_QUEUE_TYPE` | `""` (Postgres-backed) | `DISPATCH_QUEUE_TYPE` | `internal/server/envcfg.go` | `SQS` (case-insensitive) publishes dispatch jobs to per-(tenant, priority) SQS FIFO queues and advertises them in the served router-config document; any other value, including unset, names Postgres-backed queues on the platform's own database (what fcdev runs). |
+| `FC_DISPATCH_QUEUE_TYPE` | `""` (Postgres-backed) | `DISPATCH_QUEUE_TYPE` | `internal/server/envcfg.go` | `SQS` (case-insensitive) publishes dispatch jobs to per-(tenant, priority) SQS FIFO queues and advertises them in the served router-config document; opt-in `MSGSTORE` routes dispatch jobs through the in-process `msgstore://local` per-group FIFO queue (`internal/queue/msgstore`, for co-tenanted single-process deployments only); any other value, including unset, names Postgres-backed queues on the platform's own database (the default). |
 | `FC_DISPATCH_QUEUE_URL` | `""` | `DISPATCH_QUEUE_URL` | `internal/server/envcfg.go` | Read **only** to derive the AWS account id and region the platform composes its own per-tenant queue URLs with. The single queue this URL names is itself unused. |
 | `FC_DISPATCH_QUEUE_REGION` | `""` | `DISPATCH_QUEUE_REGION` | `internal/server/envcfg.go` | Overrides the region parsed from `FC_DISPATCH_QUEUE_URL`. |
 | `FC_DISPATCH_QUEUE_PREFIX` | `""` | — | `internal/server/envcfg.go` | The `FC-{env}` prefix every composed queue name starts with (e.g. `FC-staging`, giving `FC-staging-acme-DEFAULT.fifo`). **Required when the type is SQS** — a blank prefix there is a startup error, never a queue literally named `FC-{env}-...`. |
@@ -705,6 +705,33 @@ resolve). A store that is down never makes the process unready or fails its live
 probe: ingestion goes on, payloads up to `FC_PAYLOAD_INLINE_MAX_BYTES` are kept in the
 database, and `fc_payload_inline_fallback_total` and `fc_payload_store_errors_total` rise.
 Alert on `DEGRADED` or on those counters.
+
+### Message store (opt-in)
+
+Pluggable write-side storage for events and dispatch jobs (`docs/message-store-design.md`,
+`docs/message-store-operations.md`; read in `internal/server/envcfg.go`, validated by
+`internal/msgstore`). **Strictly opt-in:** leaving `FC_MSG_STORE` unset or set to `postgres`
+uses the existing PostgreSQL write tables (`msg_events`, `msg_dispatch_jobs`) and stream
+projectors with zero behaviour change. Invalid values refuse startup rather than falling back.
+
+| Variable | Default | Aliases | Read in | Purpose |
+|---|---|---|---|---|
+| `FC_MSG_STORE` | `postgres` | — | `internal/server/envcfg.go` | Write-side message store backend: `postgres` (default, existing tables), `file:///abs/path` (pure-Go local WAL + zstd snapshots with `fdatasync`/`flock`), `s3://bucket[/prefix]` (vendor-neutral conditional-PUT WAL over S3 / S3 Express / MinIO / R2 / GCS / Azure; honours `AWS_ENDPOINT_URL_S3`), or `raft:///abs/dir?id=n1&bind=host:port&peers=n1=...,n2=...,n3=...` (3-node pure-Go embedded Raft HA WAL). |
+| `FC_MSG_STORE_WAL` | `""` | — | `internal/server/envcfg.go` | Optional separate low-latency object-store URI (e.g., an AWS S3 Express One Zone directory bucket `s3://fast--az--x-s3/wal`) for hot WAL blocks when `FC_MSG_STORE` names a cold Standard S3/GCS/Azure bucket for snapshots. Only valid when `FC_MSG_STORE` is an object store. |
+| `FC_MSG_STORE_SYNC_INTERVAL_MS` | `0` (`file://`/`raft://`), `25` (`s3://`) | — | `internal/server/envcfg.go` | Group-commit batching window in milliseconds (`0` to `5000`). `0` uses adaptive group commit (flushes immediately when idle and coalesces concurrent callers that arrive during the previous WAL sync). |
+| `FC_MSG_STORE_SNAPSHOT_INTERVAL` | `60s` | — | `internal/server/envcfg.go` | Periodic atomic zstd checkpoint interval (Go duration). |
+| `FC_MSG_STORE_DEDUP_WINDOW` | `168h` (7 days) | — | `internal/server/envcfg.go` | Rolling in-memory event `deduplication_id` retention window (Go duration, matching `event.DeduplicationWindow`). |
+| `FC_MSG_STORE_RETENTION_DAYS` | `90` | — | `internal/server/envcfg.go` | Days of immutable event WAL segments retained before pruning. |
+| `FC_MSG_STORE_MAX_LIVE_JOBS` | `2000000` | — | `internal/server/envcfg.go` | Safety cap on concurrently live + `BLOCK_ON_ERROR`-holding dispatch jobs in RAM. |
+| `FC_MSG_STORE_PROJECTION_FLUSH_MS` | `200` | — | `internal/server/envcfg.go` | Coalescing window in milliseconds (`1` to `10000`) for bulk projections into PostgreSQL read tables (`msg_events_read`, `msg_dispatch_jobs_read`, `msg_dispatch_job_attempts`). |
+| `FC_MSG_STORE_PROJECTION_MODE` | `batch` | — | `internal/server/envcfg.go` | PostgreSQL projection sink write mode: `batch` (default pipelined `pgx.Batch` upserts) or opt-in `copy` (binary `COPY` into session-local `ON COMMIT DROP` temp tables + set-based `INSERT ... ON CONFLICT`, ~2× higher read-table throughput). |
+| `FC_MSG_STORE_RECORD_SUCCESS_ATTEMPTS` | `true` | — | `internal/server/envcfg.go` | Whether successful delivery attempts are persisted into `msg_dispatch_job_attempts` (`false` records failures only for lower PostgreSQL WAL at high volume). |
+
+**Health:** `GET /health/msg-store` on `FC_API_PORT` reports `status` (`up`, `degraded`, `down`),
+`kind`, `lsn`, `projectedLsn`, `liveJobs`, and `heldGroups`. A `down` store fails closed (`503`)
+on both `/health/msg-store` and `/ready` — live writes never spill back to PostgreSQL. See
+[`message-store-operations.md`](./message-store-operations.md) for deployment profiles, cutover,
+and troubleshooting.
 
 ### Function runner (platform side)
 

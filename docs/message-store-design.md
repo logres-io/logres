@@ -559,17 +559,21 @@ Every non-obvious coupling found in the codebase has an explicit, safe design:
 
 ### 9.1 Environment variables (`internal/server/envcfg.go`)
 
+> See [`message-store-operations.md`](./message-store-operations.md) for deployment profiles, IAM policies, and troubleshooting, and [`environment-variables.md`](./environment-variables.md) for the complete server variable table.
+
 | Variable | Default | Meaning |
 |---|---|---|
-| `FC_MSG_STORE` | `postgres` | `postgres` (existing tables), `file:///abs/path` (local engine), `s3://bucket/prefix` / `gcs://...` / `az://...` (object-store engine), or `http(s)://...` (remote store client for split pods). |
+| `FC_MSG_STORE` | `postgres` | `postgres` (default, existing tables), `file:///abs/path` (local engine), `s3://bucket/prefix` (conditional-PUT object-store engine), or `raft:///abs/dir?id=...&bind=...&peers=...` (embedded multi-node Raft HA WAL). |
 | `FC_MSG_STORE_WAL` | empty | Optional separate low-latency WAL store URL (e.g., an S3 Express One Zone directory bucket) when `FC_MSG_STORE` is a Standard S3/GCS/Azure bucket. |
-| `FC_MSG_STORE_SYNC_INTERVAL_MS` | `1` (`file://`), `5` (Express), `25` (S3) | Group-commit batching window in milliseconds. |
-| `FC_MSG_STORE_SNAPSHOT_INTERVAL` | `60s` | Periodic job-FSM checkpoint interval (also triggered every 64 MiB of job WAL). |
-| `FC_MSG_STORE_DEDUP_WINDOW` | `72h` | Rolling in-memory event `deduplication_id` retention window. |
-| `FC_MSG_STORE_RETENTION_DAYS` | `FC_STREAM_PARTITION_RETENTION_DAYS` (90) | How many days of immutable event segments to retain before deletion / lifecycle expiry. |
+| `FC_MSG_STORE_SYNC_INTERVAL_MS` | `0` (`file://`/`raft://`), `25` (`s3://`) | Group-commit batching window in milliseconds (`0` = adaptive group commit with zero idle sleep). |
+| `FC_MSG_STORE_SNAPSHOT_INTERVAL` | `60s` | Periodic job-FSM checkpoint interval. |
+| `FC_MSG_STORE_DEDUP_WINDOW` | `168h` (7 days) | Rolling in-memory event `deduplication_id` retention window (matches `event.DeduplicationWindow`). |
+| `FC_MSG_STORE_RETENTION_DAYS` | `90` | How many days of immutable event segments to retain before deletion / lifecycle expiry. |
 | `FC_MSG_STORE_MAX_LIVE_JOBS` | `2000000` | Memory safety cap on concurrently live + holding jobs in RAM (`503` above cap). |
 | `FC_MSG_STORE_PROJECTION_FLUSH_MS` | `200` | Coalescing window for bulk projections into PostgreSQL `msg_*_read`. |
+| `FC_MSG_STORE_PROJECTION_MODE` | `batch` | PostgreSQL projection write mode: `batch` (default pipelined `pgx.Batch`) or opt-in `copy` (binary `COPY` temp staging tables + set-based merge). |
 | `FC_MSG_STORE_RECORD_SUCCESS_ATTEMPTS` | `true` | Set `false` at very high volume to record only failed delivery attempts in `msg_dispatch_job_attempts`. |
+| `FC_DISPATCH_QUEUE_TYPE` | `""` (Postgres) | Existing `SQS` / Postgres queue defaults stay untouched; opt-in `MSGSTORE` uses in-process `msgstore://local` FIFO queues (`internal/queue/msgstore`) for co-tenanted single-process deployments. |
 
 ### 9.2 Metrics & health
 
