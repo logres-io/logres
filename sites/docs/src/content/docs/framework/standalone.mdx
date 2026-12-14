@@ -1,0 +1,276 @@
+---
+title: "Standalone mode (without the platform)"
+description: "Run Go, Java 25, and Rust services in production on PostgreSQL, any standard OIDC provider, and direct SMTP — with FlowCatalyst platform integration completely optional."
+sources:
+  - "fw:docs/contracts/standalone.md"
+  - "fw:go/outbox/worker.go"
+  - "fw:go/auth/claims.go"
+  - "fw:go/mail/smtp.go"
+  - "fw:framework-data/src/main/java/io/flowcatalyst/framework/outbox/OutboxWorker.java"
+  - "fw:framework-http/src/main/java/io/flowcatalyst/framework/auth/ClaimsMapper.java"
+  - "fw:framework-data/src/main/java/io/flowcatalyst/framework/mail/SmtpDelivery.java"
+  - "fw:rust/crates/fw-usecase/src/outbox_worker.rs"
+  - "fw:rust/crates/fw-auth/src/jwt.rs"
+  - "fw:rust/crates/fw-mail/src/smtp.rs"
+---
+
+import { TabItem } from '@astrojs/starlight/components';
+import LangTabs from '../../../components/LangTabs.astro';
+
+Many teams want atomic use cases, tenant-scoped `Context`, checked SQL, typed OpenAPI and MCP endpoints,
+durable workflows, long-running operations, locks, and transactional mail **without** operating a separate
+control plane on day one. Every core module in the Go, Java 25, and Rust frameworks has zero compile-time
+or runtime dependency on the FlowCatalyst platform — the integration module (`go/flowcatalyst`,
+`framework-flowcatalyst`, `fw-flowcatalyst`) is strictly opt-in.
+
+This page explains what runs standalone in production on PostgreSQL (plus optional Redis), how to wire the
+built-in PostgreSQL outbox worker, how to plug in any OIDC identity provider, how to send transactional mail
+over SMTP, and how to connect a standalone service to FlowCatalyst later without rewriting business logic.
+
+```mermaid
+flowchart LR
+  subgraph Standalone["Standalone service (Go / Java 25 / Rust)"]
+    UC["Use cases & workflows"] -->|atomic tx| Outbox[("outbox_messages")]
+    Worker["Built-in PG OutboxWorker\n(SKIP LOCKED)"] -->|claims due rows| Outbox
+    Worker --> LR["Long runs & durable workflows"]
+    Worker --> EV["In-process event & audit listeners"]
+    Worker --> SMTP["Direct SMTP (STARTTLS / TLS)"]
+  end
+  IdP["Any OIDC IdP\n(Auth0, Keycloak, Entra ID, Okta)"] -.->|JWKS + ClaimsMapper| Standalone
+```
+
+The diagram shows a standalone service writing events, dispatch jobs, durable timers, and `MAIL` rows into
+`outbox_messages` inside the business transaction, while the built-in PostgreSQL worker claims due rows
+safely across replicas using `FOR UPDATE SKIP LOCKED`.
+
+## When to run standalone vs. with the platform
+
+| Capability | Standalone (PostgreSQL + optional Redis) | With FlowCatalyst platform |
+|---|---|---|
+| Use cases, optimistic locking, checked SQL, OpenAPI, MCP | Built-in | Identical |
+| Locks, partitions, client settings, object stores, push SSE, data protection, document links, UI | Built-in | Identical |
+| Durable timers, long-running operations, durable workflows | Built-in PostgreSQL `OutboxWorker` | Platform outbox processor + router + pools |
+| Sign-in and bearer tokens | Any OIDC provider via `ClaimsMapper` | FlowCatalyst OIDC + field workers + RBAC sync |
+| Transactional mail | Built-in `mail.driver=smtp` via `OutboxWorker` | `mail.driver=platform` with suppression & outcomes |
+| Cross-service event fan-out, central pools, console ops, functions | Not included (single-service) | Provided by the platform |
+
+:::danger
+Never run the standalone `OutboxWorker` against the same `outbox_messages` table as the FlowCatalyst
+platform outbox processor. Choose one delivery engine per service database.
+:::
+
+## Start a standalone service
+
+Pass `--standalone` to [`fw new`](/framework/new-service/) to generate a service with
+`flowcatalyst.enabled: false` and standalone startup guidance:
+
+```sh
+fw new my-service --standalone                  # Go
+fw new my-service --lang java --standalone      # Java 25
+fw new my-service --lang rust --standalone      # Rust
+```
+
+## Built-in PostgreSQL outbox worker
+
+The standalone outbox worker operates directly on the standard `outbox_messages` table — no extra
+migrations are required. It:
+
+- claims due rows safely across multiple replicas using `FOR UPDATE SKIP LOCKED`,
+- honors `scheduledFor` durable timers and dead-letters expired jobs (`expiresAt`),
+- retries transient failures with exponential backoff up to `maxRetries` before dead-lettering (`status = 2`),
+- recovers crashed leases (`status = 9` older than `lease`) on a periodic recovery loop, and
+- prunes completed rows (`status = 1`) older than `retention`.
+
+<LangTabs>
+<TabItem label="Go">
+
+```go
+worker, err := outbox.Build(b, db,
+	outbox.WithPollInterval(250*time.Millisecond),
+	outbox.WithConcurrency(8),
+)
+if err != nil {
+	return err
+}
+
+// Wire long-running operations, durable workflows, and standalone SMTP mail:
+if err := worker.ServeLongRuns(runs, "orders"); err != nil {
+	return err
+}
+if err := worker.ServeWorkflows(wf, "orders"); err != nil {
+	return err
+}
+if err := worker.ServeMail(mails); err != nil {
+	return err
+}
+
+// Optional in-process listeners for domain events and named timers:
+if err := worker.OnEvent("orders:core:*", func(ctx context.Context, cx fw.Context, ev outbox.EventDelivery) error {
+	return nil
+}); err != nil {
+	return err
+}
+reminderTarget := worker.DispatchTarget("reminders")
+```
+
+</TabItem>
+<TabItem label="Java">
+
+```java
+OutboxWorker worker = OutboxWorker.builder(boot, database)
+    .pollInterval(Duration.ofMillis(250))
+    .concurrency(8)
+    .build();
+
+// Wire long-running operations, durable workflows, and standalone SMTP mail:
+worker.serveLongRuns(runs, "orders");
+worker.serveWorkflows(workflows, "orders");
+worker.serveMail(mails);
+
+// Optional in-process listeners for domain events and named timers:
+worker.onEvent("orders:core:*", (cx, ev) -> { /* handle */ });
+URI reminderTarget = worker.dispatchTarget("reminders");
+```
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust
+let worker = OutboxWorker::build(
+    boot,
+    db.clone(),
+    OutboxWorkerOptions {
+        poll_interval: Duration::from_millis(250),
+        concurrency: 8,
+        ..OutboxWorkerOptions::default()
+    },
+)?;
+
+// Wire long-running operations, durable workflows, and standalone SMTP mail:
+runs.serve_with_outbox(&worker, "orders")?;
+workflows.serve_with_outbox(&worker, "orders")?;
+mails.serve_with_outbox(&worker)?;
+
+// Optional in-process listeners for domain events and named timers:
+worker.on_event("orders:core:*", Arc::new(|_cx, _ev| Box::pin(async { Ok(()) })))?;
+let reminder_target = worker.dispatch_target("reminders");
+```
+
+</TabItem>
+</LangTabs>
+
+## Standard OIDC providers (`ClaimsMapper`)
+
+By default, the auth module reads FlowCatalyst JWT claims (`clients`, `roles`, `tier`, `token_use=api`,
+and `aud == issuer`). To authenticate against Auth0, Keycloak, Microsoft Entra ID, Amazon Cognito, Okta,
+or any standard OIDC provider, supply a `ClaimsMapper` and optionally override the expected access-token
+`audience` and `token_use` requirement.
+
+<LangTabs>
+<TabItem label="Go">
+
+```go
+authMod := auth.Declare(app,
+	auth.WithClaimsMapper(func(raw map[string]any, isAccessToken bool) (auth.Principal, bool) {
+		sub, _ := raw["sub"].(string)
+		org, _ := raw["org_id"].(string)
+		if sub == "" || org == "" {
+			return auth.Principal{}, false
+		}
+		return auth.Principal{
+			ID:      sub,
+			Kind:    fw.PrincipalUser,
+			Clients: []string{org},
+			Scopes:  []string{"orders:read"},
+		}, true
+	}),
+	auth.WithAccessTokenAudience("https://api.myapp.example"),
+	auth.WithRequireTokenUse(""), // omit FlowCatalyst's token_use=api check
+)
+```
+
+</TabItem>
+<TabItem label="Java">
+
+```java
+Auth auth = Auth.declare(app)
+    .claimsMapper((raw, isAccessToken) -> {
+      String sub = raw.get("sub") instanceof String s ? s : null;
+      String org = raw.get("org_id") instanceof String o ? o : null;
+      if (sub == null || org == null) {
+        return Optional.empty();
+      }
+      return Optional.of(new Principal(
+          sub, PrincipalKind.USER, "", "", "CLIENT", org,
+          List.of(org), List.of(), List.of(), List.of("orders:read")));
+    })
+    .accessTokenAudience("https://api.myapp.example")
+    .requireTokenUse(null) // omit FlowCatalyst's token_use=api check
+    .register();
+```
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust
+let mapper: ClaimsMapper = Arc::new(|claims, _is_access_token| {
+    let sub = claims.get("sub")?.as_str()?;
+    let org = claims.get("org_id")?.as_str()?;
+    Some(Principal {
+        id: sub.to_owned(),
+        kind: PrincipalKind::User,
+        name: String::new(),
+        email: String::new(),
+        tier: "CLIENT".to_owned(),
+        home_client: org.to_owned(),
+        clients: vec![org.to_owned()],
+        applications: Vec::new(),
+        roles: Vec::new(),
+        scopes: vec!["orders:read".to_owned()],
+    })
+});
+
+let cfg = AuthConfig::new("app-client", "https://app.example.com")
+    .with_claims_mapper(mapper)
+    .with_access_token_audience("https://api.myapp.example")
+    .with_required_token_use(None);
+```
+
+</TabItem>
+</LangTabs>
+
+## Direct SMTP mail (`mail.driver=smtp`)
+
+The mail module keeps the exact same transactional outbox write path (`Mails.Mail` / `mails.mail` /
+`Mails::mail`) when running standalone. Configure `mail.driver: smtp` and wire the mail service onto
+`OutboxWorker`:
+
+```yaml
+mail:
+  driver: smtp
+  smtp:
+    host: smtp.example.com
+    port: 587
+    from: noreply@example.com
+    tls: starttls # starttls (default) | tls | none (local/test only)
+    username: mailer
+    # password comes from MAIL_SMTP_PASSWORD (secret)
+```
+
+Safety rules enforced across all three languages:
+
+- `mail.smtp.tls: none` (plaintext SMTP) and `mail.driver: log` are refused outside `APP_ENV=local|test`.
+- CR/LF injection in headers and addresses is rejected before any network write.
+- Recipient addresses and SMTP credentials are never written to logs or error messages.
+
+## Moving to the FlowCatalyst platform later
+
+Because use cases, `outbox_messages`, `longrun`, `workflow`, `mail`, and `auth` share the exact same
+contracts in standalone and platform modes, adopting the FlowCatalyst platform later requires **zero
+changes to domain code**:
+
+1. Add the platform module (`go/flowcatalyst`, `framework-flowcatalyst`, or `fw-flowcatalyst`).
+2. Replace `OutboxWorker` wiring (`ServeLongRuns`, `ServeWorkflows`, `ServeMail`) with the platform
+   receiver equivalents (`flowcatalyst.ServeLongRuns`, `fc.serveWorkflows`, `mail.driver=platform`) and
+   point the platform outbox processor at your database.
+3. Point `auth.issuer` at the platform and remove any custom `ClaimsMapper` if using FlowCatalyst identity.

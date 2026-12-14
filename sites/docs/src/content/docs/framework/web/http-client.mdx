@@ -1,0 +1,737 @@
+---
+title: "HTTP client"
+description: "Calling other services: when to use a named service client, how a call behaves (timeouts, retries only when safe, the circuit breaker), auth strategies and the client credentials token cache, request safety rules, failures, metrics and call capture."
+sources:
+  - "fw:docs/contracts/http-client.md"
+  - "fw:docs/contracts/resilience.md"
+  - "fw:go/httpclient"
+  - "fw:go/httpclient/module"
+  - "fw:framework-http/src/main/java/io/flowcatalyst/framework/httpclient"
+  - "fw:rust/crates/fw-httpclient/src/lib.rs"
+  - "fw:rust/crates/fw-httpclient/src/client.rs"
+  - "fw:rust/crates/fw-httpclient/src/module.rs"
+  - "fw:rust/crates/fw-httpclient/src/breaker.rs"
+  - "fw:rust/crates/fw-httpclient/src/retry.rs"
+  - "fw:rust/crates/fw-httpclient/src/auth.rs"
+  - "fw:rust/crates/fw-httpclient/src/error.rs"
+  - "fw:rust/conformance/tests/circuit_breaker.rs"
+---
+
+import { TabItem } from '@astrojs/starlight/components';
+import LangTabs from '../../../../components/LangTabs.astro';
+
+Calling another service looks like one line of code, but a call that is safe in production needs much
+more around it. It needs a timeout, or a hung service hangs your requests too. It should be retried when
+the network blips, but only if repeating it cannot do the work twice. It needs credentials, and an OAuth
+token that is fetched once and refreshed before it expires, not on every call. It should carry the
+correlation id, so a request can be followed from one service into the next. It must never send your
+`Authorization` header to a host you did not mean to call, and it should stop hammering a service that is
+clearly down. Written by hand, each of these is easy to get slightly wrong, and every service gets it wrong
+differently.
+
+The framework's HTTP client puts all of that into one **service client** per service you call. In Java it
+is a blocking client built for virtual threads on Vert.x 5 inside `framework-http` (`HttpClients` and
+`ServiceClients`). In Go it is package `httpclient` on `net/http`,
+with `httpclient/module` as the adapter. In Rust it is crate `fw-httpclient` on `reqwest` with `rustls` TLS
+(`HttpClient`, `HttpClientConfig`, and the `HttpClients` registry behind the `module` feature). The normative text is the [HTTP client specification](/framework/specs/http-client/).
+
+One **service client** exists per service you call, each with its base URL, timeouts, retry policy and
+authentication. Behaviour is the same across Go, Java and Rust unless a section says otherwise.
+
+## When to use the HTTP client, and when not to
+
+Use a named service client for any synchronous HTTP call your code makes to another service: one of your
+own services, a partner's API, an internal system. Name one client per service, so each has its own base
+URL, credentials, timeouts, retry policy, circuit breaker and metrics series.
+
+Some calls are better made another way:
+
+| You want to | Use instead | Why |
+|---|---|---|
+| Call the FlowCatalyst platform's API | The platform client and its SDK, from the [FlowCatalyst module](/framework/flowcatalyst/module/#calling-a-platform-api-yourself) | It already holds the application's service-account token and its refresh. For a platform route the SDK lacks, that page shows a named client with the platform token |
+| Cause work in another system because of a change you are committing | A [dispatch job](/framework/core/events-and-outbox/#dispatch-jobs) in the use case's plan | The job is written in the same transaction as the change, so it exists exactly when the change committed. A direct call can succeed for a change that then rolls back, or be lost when the process stops after the commit. The platform retries the job for you |
+| Tell other services that something happened | An event through the [outbox](/framework/core/events-and-outbox/#the-transactional-outbox) | Subscribers receive it from the platform; you do not call each one |
+| Call a URL a user typed in (a callback URL, an image to fetch) | Not this client | The base URL comes from configuration and the path from code; a request can never leave its service. That rule exists to rule out server-side request forgery, where input steers your server into calling an internal address |
+
+Plain `net/http`, `java.net.http` or bare `reqwest` loses everything listed above: no confinement to a base URL, no safe
+retries, no token cache, no correlation id, no metrics, no circuit breaker. In the framework itself, only the
+Java auth module uses the JDK's client, for its few calls to the platform during sign-in (discovery, keys, the
+token endpoint), to keep the HTTP client's engine off the sign-in path of an application that makes no other
+outbound calls.
+
+## How a call behaves
+
+Each call is one or more **attempts**. Before an attempt, the client asks the service's circuit breaker
+whether the service may be contacted, then applies the authentication strategy. After the attempt it decides
+whether to try again.
+
+```mermaid
+flowchart TD
+  A[send] --> B{circuit breaker allows?}
+  B -- no --> X[CIRCUIT_OPEN, or the last answer]
+  B -- yes --> C[attempt with auth]
+  C --> D{401, and the auth strategy can renew?}
+  D -- yes, first time --> E[drop or refresh the token] --> C
+  D -- no --> F{retryable failure or status, safe to repeat, attempts left?}
+  F -- yes --> G[wait: backoff with jitter, or Retry-After] --> B
+  F -- no --> H[return the response, or fail with a kind]
+```
+
+The diagram shows the loop: a refused attempt ends the call, a `401` is repeated once with fresh
+credentials, and a retryable failure is repeated after a wait while the request is safe to repeat and
+attempts remain. What this means in practice:
+
+- **A status is an answer, not a failure.** `send` returns the response for any status, `4xx` and `5xx`
+  included. Only "no response at all" (no connection, a timeout, a broken exchange) is a failure with a kind.
+- **The request timeout is per attempt.** With the defaults (30 s, 3 attempts, waits up to 5 s, and a
+  `Retry-After` of up to 30 s honoured), one call can take well over a minute in the worst case. Set a shorter
+  timeout for calls made while your own caller is waiting. In Go, a deadline on the context ends the whole
+  call, and a cancelled context is never retried.
+- **Unsafe requests are sent once.** A `POST` or `PATCH` that times out is not repeated (unless it carries an
+  idempotency key or is marked retryable), because the client cannot know whether the other side did the work
+  (see [Retries](#retries)).
+
+## Clients named in code
+
+Each client is named in code with how it behaves. Configuration gives only its **base URL** and the
+**credentials** of its authentication strategy: an application can have many clients with different policies, so
+policy is code (see [config and code](/framework/core/config/)). The base URL and the secrets differ per
+deployment, so they are configuration.
+
+<LangTabs>
+<TabItem label="Go">
+
+```go
+d := module.Declare(app)                                   // in main
+clients, err := module.Build(ctx, b, d,                    // in the build function
+	module.WithClient("billing", module.DefaultClientOptions().
+		WithRequestTimeout(10*time.Second).
+		WithRetry(httpclient.DefaultRetry().WithMaxAttempts(5)).
+		WithAuth(module.ClientCredentials().WithScope("billing"))))
+billing, err := clients.For("billing", cx) // sends X-Correlation-Id from the context
+```
+
+```yaml
+http-clients:
+  instances:
+    billing:
+      base-url: https://billing.example.com/api
+      auth:
+        token-url: https://login.example.com/oauth/token
+        client-id: orders-service
+        # client-secret: from HTTP_CLIENTS_INSTANCES_BILLING_AUTH_CLIENT_SECRET
+```
+
+`ClientOptions` is a value with `With...` copies, checked by `Build`: connect timeout 5s, request timeout 30s
+(per attempt, the whole exchange), `MaxResponseBytes` 10 MiB (1 B to 1 GiB), the retry policy, the circuit
+breaker policy and the `ClientAuth`: `module.None()`, `Bearer()`, `Basic()`, `Header(name)` or
+`ClientCredentials()` (with `WithScope`, `WithAudience`, `WithMethod`). The secrets they read are `config.Secret`
+values. `WithClientFrom(name, f)` resolves the policy from the application's own settings once configuration is
+loaded.
+
+`Clients.Get(name)`, `For(name, cx)`, `Register(name, baseURL, opts...)` (a client built in code, measured too)
+and `Names()` look clients up. The engine is closed at shutdown.
+
+</TabItem>
+<TabItem label="Java">
+
+```java
+// declare:
+ServiceClients.declare(app);
+
+// build(Boot boot):
+ServiceClients clients = ServiceClients.builder(boot)
+    .client("billing", HttpClientOptions.defaults().withAuth(ClientAuth.clientCredentials().withScope("api")))
+    .build();
+```
+
+```yaml
+http-clients:
+  instances:
+    billing:
+      base-url: https://billing.example.com
+      auth:
+        token-url: https://billing.example.com/oauth/token
+        client-id: orders-service
+        # client-secret: from the environment, HTTP_CLIENTS_INSTANCES_BILLING_AUTH_CLIENT_SECRET
+```
+
+Then, in a handler or use case, with the `Context` you are working in:
+
+```java
+ServiceClient billing = app.get(ServiceClients.class).get("billing", ctx);
+billing.get("/invoices/{id}").pathParam("id", "i1").send().status();
+```
+
+`get(name, ctx)` sends `X-Correlation-Id` with the context's correlation id on every request, and nothing else
+from the context (the client id is not sent to other services).
+
+`HttpClientOptions` is checked when built (`IllegalArgumentException`):
+
+| Method | Default | Meaning |
+|---|---|---|
+| `withConnectTimeout(Duration)` | `5s` | More than 0, at most 1 h |
+| `withRequestTimeout(Duration)` | `30s` | Per attempt, the whole exchange including the body. More than 0, at most 1 h |
+| `withMaxResponseBytes(long)` | `10485760` | 1 B to 1 GiB. Larger answers fail (`RESPONSE_TOO_LARGE`) |
+| `withRetry(RetryPolicy)` | 3 attempts, `200ms` to `5s`, `Retry-After` up to `30s` | See [Retries](#retries) |
+| `withCircuitBreaker(CircuitBreakerPolicy)` | `CircuitBreakerPolicy.defaults()` | See [Circuit breaker](#circuit-breaker) |
+| `withAuth(ClientAuth)` | `ClientAuth.none()` | The strategy. Its credentials come from configuration |
+
+The strategies are `ClientAuth.none()`, `bearer()`, `basic()`, `header(name)` and `clientCredentials()` (then
+`withScope`, `withAudience`, `withMethod(POST or BASIC)`). `ServiceClients.builder(boot).build()` gives the
+engine defaults with no pre-named client.
+
+</TabItem>
+<TabItem label="Rust">
+
+Enable the `module` feature on `fw-httpclient` to use `HttpClients`, which connects named clients to `Boot`'s metrics, informational health checks (`http-client:<name>`), and `Boot::unavailability()` detector:
+
+```rust
+use std::time::Duration;
+use fw_httpclient::{
+    AuthStrategy, CircuitBreakerPolicy, HttpClientConfig, HttpClients, RetryPolicy,
+};
+use url::Url;
+
+let clients = HttpClients::new(&boot);
+
+let mut cfg = HttpClientConfig::new("billing", Url::parse("https://billing.example.com/api")?);
+cfg.request_timeout = Duration::from_secs(10);
+cfg.retry = RetryPolicy { max_attempts: 5, ..RetryPolicy::default() };
+cfg.circuit_breaker = CircuitBreakerPolicy::default();
+cfg.auth = AuthStrategy::client_credentials(
+    "billing",
+    "https://login.example.com/oauth/token",
+    client_id,
+    client_secret,
+    Some("billing".to_owned()),
+    reqwest::Client::new(),
+);
+
+let billing = clients.register(cfg)?;
+// Later, look up by name:
+let billing = clients.get("billing").expect("registered");
+```
+
+`HttpClientConfig::new(name, base_url)` defaults to `DEFAULT_CONNECT_TIMEOUT` (5 s), `DEFAULT_REQUEST_TIMEOUT` (30 s), `DEFAULT_MAX_RESPONSE_BYTES` (10 MiB), `AuthStrategy::None`, `RetryPolicy::default()`, and `CircuitBreakerPolicy::disabled()` (assign `CircuitBreakerPolicy::default()` to enable the breaker). `HttpClients` also supports `replace(config)` and `unregister(name)`.
+
+</TabItem>
+</LangTabs>
+
+Use the context-aware lookup (`For(name, cx)` in Go, `get(name, ctx)` in Java) whenever you have a context,
+so the other service's logs carry the same correlation id as yours (in Rust, insert `X-Correlation-Id` on `OutboundRequest::headers` when forwarding a correlation id).
+
+Configuration of a client `<n>` lives under `http-clients.instances.<n>`: `base-url` (required; an absolute
+`http(s)` URL whose path is a prefix of every request) and the credentials its authentication strategy reads,
+all required.
+
+| Strategy | Keys under `auth` |
+|---|---|
+| none | none |
+| bearer | `token` (secret) |
+| basic | `username`, `password` (secret) |
+| header (name is code) | `value` (secret) |
+| client credentials (with scope, audience, method `POST` or `BASIC`) | `token-url`, `client-id`, `client-secret` (secret) |
+
+Give secrets through the environment or a local secrets file. A key the strategy does not read, a section with
+no client of that name in code, and a client named in code without a `base-url` all **fail start-up**, and all
+such problems are reported at once. The engine that every client shares is configuration:
+
+| Key | Default | Notes |
+|---|---|---|
+| `http-client.max-connections-per-host` | `50` (1 to 1000) | Env `HTTP_CLIENT_MAX_CONNECTIONS_PER_HOST` |
+| `http-client.event-loops` | `2` (1 to 64) | Java only. Go has no event-loop pool, so the key is not declared and giving it fails start-up |
+
+The old per-client keys (`driver`, `connect-timeout`, `retry.*`, `auth.type`) are removed in Go and fail start-up
+naming `module.ClientOptions`, where those choices now live. In Go, `http-client.max-connections-per-host` sets the
+transport's `MaxConnsPerHost` and its idle-connection limit.
+
+### Choosing timeouts and retries
+
+The defaults suit a call made from background work, where nobody is waiting: a 5-second connect timeout, a
+30-second request timeout and three attempts. Change them per client when the call is on a user's request
+path: the user waits for the whole call, retries and waits included, so a shorter request timeout or fewer
+attempts is usually right there.
+
+Raise `maxAttempts` only for a service that is known to fail briefly and recover, and only where the extra
+wait is acceptable. Turn retries off (`RetryPolicy.none()` in Java, `httpclient.NoRetry()` in Go, `RetryPolicy::none()` in Rust) when the
+caller has its own retry, for example a [receiver](/framework/flowcatalyst/receivers/) whose job the platform
+will deliver again.
+
+### A client built in code
+
+A client authenticated with something only known at run time (for example the platform's own token) is added
+with `register`:
+
+<LangTabs>
+<TabItem label="Go">
+
+```go
+api, err := clients.Register("platform", baseURL, /* options */)
+```
+
+</TabItem>
+<TabItem label="Java">
+
+```java
+ServiceClient api =
+    clients.register(
+        ServiceOptions.builder("platform", boot.config().get(FlowCatalyst.BASE_URL))
+            .auth(Auth.bearer(platformClient::accessToken, platformClient::clearToken))
+            .build());
+```
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust
+let mut cfg = HttpClientConfig::new("partner", Url::parse(&base_url)?);
+cfg.circuit_breaker = CircuitBreakerPolicy::default();
+cfg.auth = AuthStrategy::bearer(runtime_token);
+let api = clients.register(cfg)?;
+```
+
+</TabItem>
+</LangTabs>
+
+### Clients that come and go
+
+In Java and Rust a name is unique and a client lives until it is removed. A client per route version, tenant or
+ingestion must be removed when it is done, or its metrics series pile up. In Java use a scoped registration,
+`unregister` or `replace` (in Rust, `HttpClients::unregister(name)` removes the client and cleans up its `fw_httpclient_circuit_state` series, and `HttpClients::replace(config)` swaps it atomically):
+
+```java
+try (ServiceClients.Registration r = clients.registerScoped(options)) {
+  r.client().get("/ping").send();
+}
+clients.unregister("route-v1");          // true when it was registered here
+clients.replace(options);                // register, or swap the registered client of that name
+```
+
+Removing a client removes its `service` series from the two [request metrics](#metrics) (with
+`Counter.removeSeries` and `Timer.removeSeries`). It is safe while the client is in use: calls in flight finish, a
+reference still held keeps working but is no longer measured (it never re-creates a series), and `get(name)` stops
+finding it. The connection pool belongs to the engine, so nothing else is released. A scoped registration's
+`close` removes only its own client, not one that has since replaced it. Configured clients (from the module
+builder) cannot be removed or replaced: trying throws.
+
+In a unit test with no `App`, build the registry directly with
+`ServiceClients.create(HttpClients.create(), Metrics.memory(1000, MonotonicClock.system()))`. It starts empty and
+behaves as the module's does, so code that registers clients can be tested without the module.
+
+## Requests and responses
+
+A request is built from the client, with the path as a template and every variable part passed separately, so
+values are always encoded and can never change which endpoint is called.
+
+<LangTabs>
+<TabItem label="Go">
+
+```go
+engine, err := httpclient.NewEngine(httpclient.MaxConnectionsPerHost(50))
+defer engine.Close()
+orders, err := engine.Service("orders", baseURL, httpclient.Retry(httpclient.DefaultRetry()))
+order, err := httpclient.ReceiveJSON[Order](ctx, orders.Get("/orders/{id}").PathParam("id", "42"))
+```
+
+A `Request` is built with `PathParam`, `Query`, `Header`, `JSON`, `Body`, `Form`, `IdempotencyKey`, `Retryable`
+and `Timeout` (which overrides the per-attempt timeout for this request).
+
+- `Send(ctx)` returns an error only when there is no response. A status is a `Response` (`Status`, `Header`,
+  `Headers`, `Bytes`, `Text`, `JSON`, `IsSuccess`).
+- `ReceiveJSON[T]` decodes a 2xx body (unknown members ignored) and returns an `*Error` of `KindUnexpectedStatus`
+  otherwise, with the status and the error envelope's code, never the body.
+- JSON bodies are written by the framework's own writer, formatted as the Java side does.
+
+</TabItem>
+<TabItem label="Java">
+
+```java
+Order order =
+    client()
+        .get("/orders/{id}")
+        .pathParam("id", "a/b c?#")
+        .query("q", "x&y=z")
+        .sendJson(Order.class);
+```
+
+`get`, `post`, `put`, `patch`, `delete`, `head` and `request(method, path)` start a request. Then `pathParam`,
+`query`, `header`, `json(value)`, `body(bytes, contentType)`, `form(map)`, `idempotencyKey(key)`,
+`retryable(boolean)` and `timeout(duration)` (which overrides the per-attempt timeout for this request).
+
+- `send()` returns a `ClientResponse` **whatever the status**: `status()`, `isSuccess()`, `header(name)`,
+  `headers()` (every header, by lower-case name), `bodyText()`, `bodyBytes()`, `json(Class)` and `json(TypeReference)`.
+- `sendJson(type)` decodes a 2xx body and throws `UnexpectedStatusException` otherwise, with the status and, when
+  the answer is the platform's error envelope, its `error` code. It never includes the body.
+- `getJson(path, type, pathParams...)` and `postJson(path, body, type)` are shorthands.
+- JSON is the framework's Jackson 3, **tolerant of unknown properties** when reading, because other services add
+  fields.
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust
+use fw_httpclient::{HttpClient, HttpClientConfig, OutboundRequest, check_path_segment};
+use http::Method;
+use url::Url;
+
+let orders = HttpClient::new(HttpClientConfig::new("orders", Url::parse("https://orders.example.com")?))?;
+check_path_segment(&order_id)?;
+
+let req = OutboundRequest::new(Method::GET, format!("/orders/{order_id}"))
+    .query("q", "x&y=z");
+let resp = orders.send(req).await?;
+let order: Order = resp.json(orders.name())?;
+```
+
+`OutboundRequest::new(method, path)` builds a request with `.query(k, v)`, `.json_body(&value)?`, and direct `headers` / `body` fields. Convenience helpers on `HttpClient` cover `get(path)`, `post_json(path, &body)`, `put_json(path, &body)`, and `delete(path)`.
+
+- `send(req)` returns `Ok(HttpResponse)` for any HTTP status (`status: u16`, `headers: HeaderMap`, `body: Bytes`, `is_success()`), failing with `Err(ClientError)` only when there is no usable response or the body exceeds `max_response_bytes`.
+- `resp.json::<T>(service)` decodes JSON with `serde_json` and returns `ClientErrorKind::Decode` on failure.
+- `check_path_segment(segment)` and `check_header_value(value)` validate user-supplied path segments and header values before building a request.
+
+</TabItem>
+</LangTabs>
+
+Use the JSON shorthand (`ReceiveJSON` in Go, `sendJson` in Java, or `resp.is_success()` with `resp.json` in Rust) when only a `2xx` answer is useful to you. Use `send` when a
+non-`2xx` answer is an outcome you handle, such as a `404` that means "not there" or a `409` you report to your
+own caller.
+
+### What the client refuses
+
+A request can never leave its service. The path must start with `/` and may not contain `//`, `?`, `#`, `\`, or
+`.` and `..` segments. A path parameter is percent-encoded as one segment (so `/`, `?` and `#` cannot sneak in)
+and may not be empty, `.` or `..`. Header values with CR, LF or NUL are refused (no header injection), and `Host`,
+`Content-Length`, `Transfer-Encoding` and `Connection` are set by the client only. In Java these are
+`IllegalArgumentException`s before anything is sent; in Go they are collected and returned by `Send` as an error
+wrapping `ErrInvalidRequest`, also before anything is sent; in Rust `resolve_url` rejects paths that do not start with
+`/` or contain `..` or NUL (returning `ClientErrorKind::Io` before sending), and `check_path_segment` and
+`check_header_value` reject traversal and CRLF/NUL injection.
+
+**Redirects are not followed**, because they would carry your `Authorization` header elsewhere. A `3xx` is
+returned as the response.
+
+These rules are why the client is safe to use with values that come from a request: an order id typed by a user
+can be a path parameter or a query value, and it still cannot turn the call into a call to another path or
+another host.
+
+### Failures
+
+A call with no response fails with a kind:
+
+| Kind | Meaning |
+|---|---|
+| `CONNECT`, `TIMEOUT`, `IO` | Transport failures (retried) |
+| `RESPONSE_TOO_LARGE` | The answer exceeded `MaxResponseBytes`. Never retried: a larger answer will not get smaller |
+| `DECODE` | The body is not the JSON asked for |
+| `AUTH` | No credentials, for example a failing token endpoint |
+| `INTERRUPTED` (Java) / `CANCELED` (Go, Rust) | The thread was interrupted, or the context/task was cancelled or expired. Never retried |
+| `CIRCUIT_OPEN` | The service's circuit breaker refused the attempt without contacting the service. Never retried. See [Circuit breaker](#circuit-breaker) |
+| `UNEXPECTED_STATUS` (Go, Rust) | A non-2xx answer when a 2xx was expected |
+| `CLOSED` (Go, Rust) | The engine or client was closed: a programming error, not a failure of the exchange. Java throws `IllegalStateException` |
+
+Messages name the service, method and path template (`down GET /x: could not connect`), never header values,
+bodies, tokens or query strings. In Go, errors are values (`*Error` with a `Kind`, and `UnexpectedStatusException`
+is an `*Error` of `KindUnexpectedStatus`); in Java they are `HttpClientException` with a `kind()`; in Rust they are
+`ClientError` with `kind() -> ClientErrorKind`, `service()`, `status()`, `retry_after()`, `message()`, and
+`is_circuit_open()`. In Go a network cause is unwrapped from `*url.Error`, so the error carries no URL, and an error from a credential function is a
+`KindAuth` error that names only the error's type. Go also decodes gzip and deflate answers and holds the decoded
+body to the same size limit, so a small compressed body cannot expand without bound (stricter than Java), and both Go
+and Rust refuse a declared `Content-Length` over the limit before the body is read and cap chunks while streaming.
+
+Because the messages hold no secrets and no bodies, they are safe to log. They are not meant for your own
+callers, though: decide what an unavailable or failing service means for your request and answer with your own
+error.
+
+## Retries
+
+Only requests that are safe to repeat are retried: `GET`, `HEAD`, `OPTIONS`, `PUT`, `DELETE`, a request with an
+idempotency key (sent as `Idempotency-Key`), or one marked `retryable(true)`. **`POST` and `PATCH` are never
+retried otherwise.** `retryable(false)` sends any request once.
+
+The reason is what a failure leaves unknown. When a request times out or the connection breaks, the client cannot
+tell whether the other service received it and did the work before the answer was lost. Repeating a `GET` or a
+`PUT` of the same state is harmless. Repeating a `POST` that places an order or takes a payment could do it twice.
+An `Idempotency-Key` makes a `POST` safe to repeat **if the other service honours it**: it remembers the key and
+answers a repeat with the first answer. A framework service does that with the [`Idempotency-Key`
+middleware](/framework/web/http/#idempotency-key). Mark a request `retryable(true)` only when you know the
+endpoint is safe to repeat.
+
+Retried: connect, timeout and I/O failures, and the statuses 429, 502, 503 and 504. Waits double from the
+policy's initial backoff to its maximum with jitter. A `Retry-After` up to the policy's `maxRetryAfter` is
+honoured; a longer one returns the response at once instead of blocking. When attempts run out, the last response
+is returned.
+
+The retried statuses are the policy's `retryOnStatuses` (Go `RetryOnStatuses`, Rust `retry_statuses`); the list above is the default.
+The jitter (full jitter in Go, 50–100% jitter in Rust with `base_delay: 100ms` and `max_delay: 5s`) spreads the retries of many callers so they do not all arrive at the same moment.
+`Retry-After` is read as whole seconds (and as an HTTP date in Go and Java). A cancelled caller is never retried.
+
+## Circuit breaker
+
+When a service you call is down, retrying every request against it only adds load to a service that is trying to
+recover, and makes each of your callers wait for timeouts. A **circuit breaker** notices that a service is failing
+and, for a while, refuses calls to it at once without contacting it, then lets a few calls through to test whether
+it has recovered.
+
+Every client the framework module builds or registers has a breaker, with the defaults below. The bare library
+(`engine.Service` in Go, `ServiceOptions` in Java, `HttpClientConfig::new` in Rust) has none unless you ask for one. The breaker is in-process
+state: each replica learns on its own.
+
+<LangTabs>
+<TabItem label="Go">
+
+```go
+p := httpclient.DefaultCircuitBreaker()
+p.MinimumAttempts, p.WindowSize = 2, 2
+module.WithClient("billing", module.DefaultClientOptions().WithRetry(noRetry).WithCircuitBreaker(p))
+module.WithClient("plain", module.DefaultClientOptions().WithRetry(noRetry).WithCircuitBreaker(httpclient.NoCircuitBreaker()))
+```
+
+`httpclient.CircuitBreaker(policy)` is the library's option. `Service.Circuit()` gives `State()` (`CircuitClosed`,
+`CircuitOpen`, `CircuitHalfOpen`) and `Reset()`. An open breaker reports `CircuitOpen` until the next attempt finds
+its open period over. `httpclient.WithCircuitObserver` gives the breaker's events to your own code. A refusal is an
+`*Error` of `KindCircuitOpen` (outcome `circuit_open`) with a message such as `orders GET /a: circuit open`.
+
+</TabItem>
+<TabItem label="Java">
+
+```java
+.client("billing", HttpClientOptions.defaults())
+.client("legacy", HttpClientOptions.defaults().withCircuitBreaker(CircuitBreakerPolicy.none()))
+```
+
+Tune it with `CircuitBreakerPolicy.builder()`. `ServiceClient.circuit()` gives `state()` and `reset()`.
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust
+use fw_httpclient::{CircuitBreakerPolicy, HttpClientConfig, RetryPolicy};
+
+let mut billing = HttpClientConfig::new("billing", base_url);
+billing.retry = RetryPolicy::none();
+billing.circuit_breaker = CircuitBreakerPolicy {
+    minimum_attempts: 2,
+    window_size: 2,
+    ..CircuitBreakerPolicy::default()
+};
+
+let mut legacy = HttpClientConfig::new("legacy", legacy_url);
+legacy.circuit_breaker = CircuitBreakerPolicy::disabled();
+```
+
+`client.circuit_breaker().state()` returns `CircuitState::{Closed, Open, HalfOpen}` and `.reset()` resets it to `Closed`. Implement `CircuitObserver` (`on_change`, `on_refused`) to observe transitions directly. A refusal returns `ClientErrorKind::CircuitOpen` with `retry_after()`, which implements `fw_core::UnavailableError` when the `module` feature is enabled.
+
+</TabItem>
+</LangTabs>
+
+How the defaults behave:
+
+- **It counts attempts**, retries included. Of the last 50 attempts within 60 s, once at least 10 were judged and
+  half of them failed, it **opens**.
+- **What is a failure.** Connect, timeout and I/O failures, and the statuses 500, 502, 503 and 504. A `429` and a
+  cancelled caller count as neither. Every other answer, `4xx` included, is a success: a `404` means the service
+  is working.
+- **Open**, it refuses attempts for 10 s (doubling on each re-open, up to 2 minutes), then becomes **half-open**
+  and lets one probe through. Three probe successes close it; one probe failure opens it again.
+- **A refused request.** Refused before its first attempt, the call fails with `CIRCUIT_OPEN`, with the wait until
+  the next probe when it is known (Java `retryAfter()`, Go `(*Error).RetryAfter()`, Rust `ClientError::retry_after()`). Refused during its own
+  retries, the call ends as if its attempts had run out: the last response is returned, or the last failure.
+- **In a handler.** A `CIRCUIT_OPEN` failure that your handler does not handle is answered `503 UNAVAILABLE` with
+  `Retry-After`, not `500` (see [errors](/framework/web/http/#errors)), and logged at `WARN`.
+- **Observing it.** In Go and Java the module adds the gauge `fw_http_client_circuit_state{service}` (0 closed, 1 open,
+  2 half-open), `fw_http_client_circuit_opened_total{service}`, `fw_http_client_circuit_rejected_total{service}`
+  (refusals are not attempts, so they are not in the request metrics), the informational health check
+  `http-client:<name>` (`DOWN` while open or half-open, never critical), a `WARN` on each open and an `INFO` on
+  close. In Rust (`fw-httpclient` with the `module` feature), `HttpClients` records
+  `fw_httpclient_circuit_state{service}`, `fw_httpclient_circuit_transitions_total{service, from, to}`, and
+  `fw_httpclient_circuit_refused_total{service}`, and registers the informational health check `http-client:<name>` (`DOWN` while `Open`).
+
+There is no fallback API: what an unavailable service means for your request is your decision. The health check is
+informational on purpose: taking a replica out of the load balancer because a service it calls is down only spreads
+the outage.
+`reset()` is for operators and tests; nothing in the framework calls it.
+
+## Authentication
+
+These are the library's strategies, for a client you build yourself; a client named in code picks its strategy
+with `ClientAuth` and reads the credentials from configuration ([above](#clients-named-in-code)).
+
+| Strategy (Go / Java / Rust) | Sends |
+|---|---|
+| `NoAuth` / `Auth.none()` / `AuthStrategy::None` | nothing |
+| `Bearer(credential)` / `Auth.bearer(supplier)` / `AuthStrategy::bearer(token)` | `Authorization: Bearer ...` |
+| `BearerRefreshing(credential, onUnauthorized)` / `Auth.bearer(supplier, onUnauthorized)` | as above; after a `401` the callback runs and the request is sent once more |
+| `Basic(user, credential)` / `Auth.basic(user, passwordSupplier)` / `AuthStrategy::basic(user, password)` | `Authorization: Basic ...` |
+| `APIKey(name, credential)` / `Auth.header(name, valueSupplier)` / `AuthStrategy::header(name, value)` | a header of your choosing |
+| `OAuthClientCredentials(cc)` / `Auth.clientCredentials(...)` / `AuthStrategy::client_credentials(...)` | OAuth 2 client credentials |
+
+In Go a `Credential` is a function asked on every attempt. In Rust secret values inside `AuthStrategy` and `ClientCredentialsManager` are wrapped in `zeroize::Zeroizing<String>`.
+
+Choose the strategy the other service expects. For service-to-service calls through an OAuth server (the
+FlowCatalyst platform included), **client credentials** is the usual choice, because the token is short-lived and
+the client renews it for you; a static bearer token or API key never expires on its own and has to be rotated by
+hand.
+
+**Client credentials** fetch a token once and reuse it until shortly before it expires: `expires_in` minus
+`min(30s, expires_in/10)` in Go and Java (`expires_in` minus `30s`, minimum 1 s, in Rust), or five minutes when the response has no `expires_in`. Concurrent
+callers share one token request. After a `401` the token is dropped and the request is sent once more with a new
+one, whatever the method (a `401` means the request was not processed); a second `401` is returned. This repeat
+does not count as a retry attempt. The client id and secret go in the form body by default (method `BASIC` puts
+them in an `Authorization` header). The token URL must be `https`, or `http` to `localhost`. A failing token
+endpoint's message carries the host and the status, never the secret or the answer.
+
+## Metrics
+
+Every attempt is counted in `fw_http_client_requests_total{service, method, outcome}` (the status, or the failure
+kind in lower case) and timed in `fw_http_client_request_duration_seconds{service, method}`. See [background work
+and metrics](/framework/core/background-and-metrics/). Without the framework module in Java, pass a
+`ClientObserver` to `ServiceOptions.builder(...).observer(...)`.
+
+The `service` label is the client's name, which is one reason to name one client per service and not one per
+request: each name is a metrics series.
+
+## Capturing calls (Java)
+
+To see what a piece of work's outbound calls sent and received (a trace or a diagnostic), bind a sink around it.
+Every attempt a `ServiceClient` makes while it is bound, a retry included, is handed to the sink as an
+`HttpCapture.Exchange`:
+
+```java
+ScopedValue.where(HttpCapture.CURRENT, exchange -> record(exchange))
+    .run(() -> client.get("/x").send());
+```
+
+An `Exchange` holds the service name, method, the full URL with its query, the request headers and body, the
+status, the response headers and body, the `attempt` (1 for the first) and the duration. A transport failure has
+status 0, empty response headers, no response body and the failure `Kind`. Header values of a sensitive name (containing, in any case, `auth`, `key`,
+`token`, `secret`, `password`, `signature`, `cookie` or `session`) are already `[redacted]`;
+`HttpCapture.redactHeaders(map)` applies the same rule to other headers. **Bodies are not redacted**: they are
+yours to filter. The sink runs on the calling thread after the attempt, so keep it quick. Anything it throws is
+logged at `WARN` and ignored, so capturing never changes a request, its retries or its response. When no sink is
+bound, a call pays one `isBound()` check. There is no capture hook in the Go or Rust client.
+
+## Without the framework
+
+The libraries work on their own, for a tool or a library that does not run inside a framework application. You
+then create and close the engine yourself, and there is no configuration, no correlation id and no metrics
+unless you add them.
+
+<LangTabs>
+<TabItem label="Go">
+
+Use `httpclient.NewEngine` and `engine.Service(...)` as shown under [Requests and
+responses](#requests-and-responses); close the engine with `engine.Close()`.
+
+</TabItem>
+<TabItem label="Java">
+
+```java
+try (HttpClients clients = HttpClients.create()) {
+  ServiceClient orders =
+      clients.service(ServiceOptions.builder("orders", URI.create("https://orders.example.com")).build());
+}
+```
+
+`HttpClients` owns the engine (Vert.x and its connection pools). Create one and close it at the end; using a
+client after that is `IllegalStateException`.
+
+</TabItem>
+<TabItem label="Rust">
+
+Use `fw-httpclient` with default features (without `module`):
+
+```rust
+use fw_httpclient::{HttpClient, HttpClientConfig};
+use url::Url;
+
+let orders = HttpClient::new(HttpClientConfig::new(
+    "orders",
+    Url::parse("https://orders.example.com")?,
+))?;
+let resp = orders.get("/health").await?;
+```
+
+</TabItem>
+</LangTabs>
+
+## Common mistakes
+
+- **Expecting an exception for a `4xx` or `5xx`.** `send` returns the response whatever the status. Check it, or use
+  the JSON shorthand that fails on a non-`2xx`.
+- **Assuming a `POST` was retried.** It is sent once unless it has an idempotency key or is marked retryable. If a
+  `POST` may be repeated, give it an `Idempotency-Key` that the other service honours.
+- **Marking a request `retryable(true)` to "make it more reliable".** If the endpoint is not safe to repeat, a
+  timeout followed by a retry can do the work twice.
+- **Calling another service inside a use case to make a change happen there.** If the transaction then rolls back,
+  the other service has already acted; if the process stops after the commit, the call never happens. Use a
+  dispatch job.
+- **Building the URL from input.** The client takes a base URL from configuration and a path template from code;
+  pass user values as path parameters or query values, never as part of the path string.
+- **Keeping the 30-second default inside a request handler.** With three attempts the call can outlast your own
+  caller's patience. Shorten the timeout or the attempts for calls on a user's request path.
+- **A new registered client per request or per tenant without removing it (Java).** Each name keeps a metrics series
+  until it is unregistered. Use `registerScoped`, `unregister` or `replace`.
+- **Logging bodies captured with `HttpCapture`.** Headers are redacted; bodies are not.
+
+## Testing
+
+All three languages provide an in-memory outbound HTTP fake with **stray-request prevention enabled
+by default** — any outbound call that does not match a registered stub fails immediately instead of
+touching the network, while still exercising the real retry, circuit breaker, timeout, and header
+propagation stack without binding TCP sockets:
+
+<LangTabs>
+<TabItem label="Go">
+
+```go
+fake := httpclienttest.New().OnSequence("GET", "api.example.test/v1/rates/*",
+	httpclienttest.FailConnection(),
+	httpclienttest.Status(503),
+	httpclienttest.JSON(200, map[string]string{"rate": "18.50"}),
+)
+engine := fake.Engine(t)
+// ... wire engine into your client ...
+fake.AssertSentCount(t, 3)
+```
+
+</TabItem>
+<TabItem label="Java">
+
+```java
+FakeHttpClients fake = FakeHttpClients.create()
+    .onSequence("GET", "api.example.test/v1/rates/*",
+        FakeHttpClients.FakeResponse.failedConnection(),
+        FakeHttpClients.FakeResponse.status(503),
+        FakeHttpClients.FakeResponse.json(200, Map.of("rate", "18.50")));
+HttpClients engine = fake.engine();
+// ... wire engine into your client ...
+fake.assertSentCount(3);
+```
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust
+let fake = fw_httpclient::testing::FakeHttp::new().on_sequence(
+    Some(http::Method::GET),
+    "api.example.test/v1/rates/*",
+    vec![
+        FakeResponse::failed_connection(),
+        FakeResponse::status(503),
+        FakeResponse::json(200, &serde_json::json!({ "rate": "18.50" }))?,
+    ],
+);
+let client = fake.client("rates", "https://api.example.test/v1")?;
+// ... call client ...
+fake.assert_sent_count(3);
+```
+
+</TabItem>
+</LangTabs>
+
+The framework's own tests also exercise the real transport stack against local loopback servers, and
+`rust/conformance/tests/circuit_breaker.rs` runs the shared `conformance/httpclient/circuit-breaker.json`
+vectors against `CircuitBreaker::with_clock` using a deterministic `MillisClock`. TLS is not covered
+by a test: `https` uses the runtime's TLS (Vert.x's in Java, `rustls` in Rust) with host
+verification and the default trust store.

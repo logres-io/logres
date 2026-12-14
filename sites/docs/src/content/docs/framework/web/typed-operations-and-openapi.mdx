@@ -1,0 +1,834 @@
+---
+title: "Typed operations and OpenAPI"
+description: "Why typed operations exist and when to write one instead of a plain route, describing JSON endpoints as values, binding handlers, validation as data, how Go, Java and Rust types become OpenAPI 3.1 schemas, the openapi command, start-up checks and drift tests."
+sources:
+  - "fw:docs/contracts/openapi.md"
+  - "fw:go/httpfw/ops.go"
+  - "fw:go/httpfw/bind.go"
+  - "fw:go/httpfw/sessionapi/sessionapi.go"
+  - "fw:go/httpfw/openapi"
+  - "fw:go/httpfw/validate"
+  - "fw:ui/packages/api-runtime/src/openapi-ts.ts"
+  - "fw:framework-http/src/main/java/io/flowcatalyst/framework/http/OperationRoute.java"
+  - "fw:framework-http/src/main/java/io/flowcatalyst/framework/http/openapi"
+  - "fw:go/fwtest/openapi_test.go"
+  - "fw:examples/orders-demo/src/main/java/io/flowcatalyst/framework/examples/ordersdemo/OrdersApi.java"
+  - "fw:go/examples/orders-demo/orders/api.go"
+  - "fw:rust/crates/fw-openapi-derive/src/lib.rs"
+  - "fw:rust/crates/fw-http/src/ops.rs"
+  - "fw:rust/crates/fw-http/src/openapi/schema.rs"
+  - "fw:rust/crates/fw-http/src/openapi/emit.rs"
+  - "fw:rust/crates/fw-http/src/validate.rs"
+  - "fw:rust/crates/fw-http/src/router.rs"
+  - "fw:rust/conformance/tests/openapi.rs"
+---
+
+import { TabItem } from '@astrojs/starlight/components';
+import LangTabs from '../../../../components/LangTabs.astro';
+
+A JSON endpoint is described in several places at once: the handler that decodes the body, the code that
+validates it, the check that the caller may call it, the API documentation, and the browser code that calls it
+and validates its form before sending. When each is written by hand, they drift. A field is renamed on the
+server and the browser keeps sending the old name until a user hits the bug; a length limit is changed in the
+validator but not in the form; the documentation lists an endpoint that was removed months ago.
+
+A **typed operation** is a JSON endpoint described as a value: method, path, typed parameters, the body type and
+its validator, the response type, the permission and the expected failures. The router serves it like any route.
+The framework writes an **OpenAPI 3.1 document** from the same values, and the single-page application's
+TypeScript client and Zod schemas are generated from that document. One source, three consumers: the server, the
+document, the browser. A renamed field becomes a type error in the pages that use it, at build time.
+
+The rules are in the [OpenAPI specification](/framework/specs/openapi/), shared by the Go, Java and Rust frameworks.
+The output is deterministic: the same API gives exactly the same document, character for character, from any
+language, so an SPA written against one backend runs against another with the same operations. Plain
+routes (`GET /health` and the like) keep working and are not in the document: receivers, health, metrics, the
+SPA's files, login redirects and Datastar streams stay plain routes. See [HTTP](/framework/web/http/) for those.
+
+## When to write a typed operation, and when a plain route
+
+Write a typed operation for every JSON endpoint that something else calls: your SPA, another service, a
+customer's integration. It gives you, from one declaration:
+
+- **Validation in one place.** The body's validator decodes, validates and describes the constraints, so the
+  server, the document and the browser's form check the same rules.
+- **The permission check before anything is read.** A caller without the permission gets `403` and learns
+  nothing about the body rules.
+- **The document and the client.** The OpenAPI document is written from the declarations, and the TypeScript
+  client and Zod schemas are generated from it, so the browser cannot call an endpoint that does not exist.
+- **Start-up checks.** A declared operation that is not bound, a bound one that was not declared, or a type the
+  document cannot describe fails start-up instead of failing a caller.
+
+Write a plain route when the endpoint is not a JSON API:
+
+| The endpoint | Why not a typed operation |
+|---|---|
+| A server-rendered page, or a native form post from one | A typed operation takes and returns JSON only, and cannot be a form route |
+| A file download, a CSV, a feed | The response is not a JSON value the document can describe |
+| A stream (server-sent events, Datastar) | It is not a single request and response |
+| A redirect or a browser navigation (sign-in) | A browser follows it; nothing calls it through the client |
+| Something the framework already serves (receivers, health, metrics, the SPA's files) | The framework registers it for you |
+
+## How the pieces fit together
+
+```mermaid
+flowchart LR
+  D[operation declared in code] --> R[route and handler on the server]
+  D --> O[openapi command]
+  O --> J[web/openapi.json, committed]
+  J --> T[generated TypeScript client and Zod schemas]
+  T --> B[SPA: typed calls, form validation]
+  B -->|request| R
+```
+
+The diagram shows one declaration feeding both the server and, through the committed document, the browser.
+The document is a by-product and is never edited by hand; a test fails the build when the committed copy is
+stale. The browser validates with the generated schemas for a quick answer, and the server validates again and
+stays the authority. Nothing checks requests or responses against the document at run time: the validators on
+the server are the source of truth.
+
+## Declaring operations
+
+Operations are values written once, usually as constants next to the body and view types they name. Declaring
+one does nothing by itself; it is bound to a handler later (next section).
+
+<LangTabs>
+<TabItem label="Go">
+
+```go
+ListOrdersOp = httpfw.Get[Page[OrderSummaryView]]("/api/orders").
+	ID("listOrders").Summary("List the client's orders").Tag("orders").
+	Query(status, limit, after).Permission(Read).Build()
+
+PlaceOrderOp = httpfw.Post[PlaceOrderBody, OrderView]("/api/orders", placeOrderRules).
+	ID("placeOrder").Summary("Place an order").Tag("orders").
+	Status(http.StatusCreated).Permission(Manage).Build()
+```
+
+`Get`, `Delete` and `PostNoBody` take the response type. `Post`, `Put` and `Patch` take the body type, its
+validator and the response type. A response of `httpfw.NoBody` is `204`.
+
+- The id is `[a-z][A-Za-z0-9]*` and unique (it becomes the TypeScript function name). Tags are `[a-z][a-z0-9-]*`.
+- `Status` is 200, 201, 202 or 204. `Error(status, code, message)` (or `ErrorSpec(spec)` with a shared `usecase.ErrorSpec`) documents an expected failure.
+- `RequiresContext()` resolves the `fw.Context` and documents the security schemes and the 401 and 403.
+  `Permission(p)` implies it, is enforced (`403 FORBIDDEN`) before anything about the request is read, and is
+  written into the document as `x-fw-permission`.
+- `OperatorsOnly()` restricts the operation to platform operators, in addition to its permission: a `Context`
+  whose tier is not `ANCHOR` gets `403 FORBIDDEN` after the permission check. It implies `RequiresContext()` and is
+  written into the document as `x-fw-operators-only`. See [the admin area](/framework/web/admin/#operators-only-sections).
+- `Build` never panics. A mistake (a path parameter missing from the pattern, a 204 with a body type) is
+  listed with the operation and reported as a start-up problem and by the `openapi` command.
+
+Parameters are typed values: `httpfw.Path[int64]("id")`, `httpfw.Query[OrderStatus]("status")`, then
+`.Optional()`, `.Default(v)` or `.List()`. The type is a string, `int32`, `int64`, `bool` or a string type with
+`EnumValues()`. The handler reads them with `status.Value(in.Params)`; `fwvet`'s `opparams` analyzer
+flags any `Value(in.Params)` call for a parameter not declared on the bound operation. A missing or
+malformed parameter is one `400 VALIDATION` naming every bad one (`REQUIRED`, `INVALID`).
+
+</TabItem>
+<TabItem label="Java">
+
+```java
+public static final PathParam<String> ORDER_ID = PathParam.string("orderId");
+public static final QueryParam<@Nullable OrderStatus> STATUS = QueryParam.enumOf("status", OrderStatus.class).optional();
+public static final QueryParam<Integer> LIMIT = QueryParam.integer("limit").defaultValue(50);
+
+public static final Operation<NoBody, Page<OrderSummaryView>> LIST =
+    Operation.get("/api/orders", new TypeRef<Page<OrderSummaryView>>() {})
+        .id("listOrders")
+        .summary("List the client's orders")
+        .tag("orders")
+        .query(STATUS, LIMIT, AFTER)
+        .permission(READ)
+        .build();
+
+public static final Operation<AddLineBody, OrderView> ADD_LINE =
+    Operation.post("/api/orders/{orderId}/lines", AddLineBody.V, OrderView.class)
+        .id("addOrderLine")
+        .summary("Add a line to an open order")
+        .tag("orders")
+        .path(ORDER_ID)
+        .permission(MANAGE)
+        .error(404, "ORDER_NOT_FOUND", "there is no such order")
+        .error(409, "ORDER_NOT_OPEN", "the order is cancelled and cannot change")
+        .error(409, "STALE_AGGREGATE", "the order was changed by someone else; reload it and try again")
+        .build();
+```
+
+| Part | What to know |
+|---|---|
+| factories | `Operation.get` and `delete` take the response. `post`, `put` and `patch` take the body's `Validator` and the response. `Operation.post(pattern, Response.class)` is a body-less `POST` (a body sent anyway is not read). A generic response goes through `new TypeRef<Page<X>>() {}` |
+| `id` | Required, `[a-z][A-Za-z0-9]*`, unique. It becomes the TypeScript function name |
+| `path(...)` | Every `{name}` of the pattern needs a `PathParam`: `string`, `integer`, `longInt`, `enumOf(name, Enum.class)` |
+| `query(...)` | `QueryParam.string`, `integer`, `longInt`, `bool`, `enumOf`. Required unless `.optional()` (reads `null` when absent), `.defaultValue(v)` or `.list()` (repeated, `?status=A&status=B`, empty when absent) |
+| `status` | `200` by default, `201` or `202`. A `NoBody` response is always `204` |
+| `requiresContext()`, `permission(p)` | The operation needs a `Context`. `permission` implies it and answers `403 FORBIDDEN` when `Context.hasPermission(p)` is false (a wildcard in the held permission matches, as with `Auth.require`) |
+| `operatorsOnly()` | For platform operators only, in addition to the permission: a `Context` that is not a platform operator gets `403 FORBIDDEN` "this is for platform operators only". Implies `requiresContext()`; written as `x-fw-operators-only`. See [the admin area](/framework/web/admin/#operators-only-sections) |
+| `error(status, code, message)` | An expected failure, listed in the document. Repeatable |
+
+`build()` never throws for a mistake in the descriptor. `operation.problems()` lists them, and they fail start-up
+and the `openapi` command with every problem named, so a `static final` never breaks class loading.
+
+</TabItem>
+<TabItem label="Rust">
+
+Build an `OperationSpec` with `fw_http::ops::OperationBuilder`:
+
+```rust
+use fw_http::ops::{CursorPage, OperationBuilder};
+
+let list_orders = OperationBuilder::new("GET", "/api/orders", "listOrders")
+    .summary("List the client's orders")
+    .tag("orders")
+    .query_optional::<OrderStatus>("status")
+    .query_default::<i32>("limit", 50_i64)
+    .query_optional::<String>("after")
+    .require_permission("orders-demo:orders:order:read")
+    .response::<CursorPage<OrderSummaryView>>(200)
+    .build();
+
+let add_line = OperationBuilder::new("POST", "/api/orders/{orderId}/lines", "addOrderLine")
+    .summary("Add a line to an open order")
+    .tag("orders")
+    .path_param::<String>("orderId")
+    .body::<AddLineBody>(Some(add_line_validator().describe()))
+    .require_permission("orders-demo:orders:order:manage")
+    .response::<OrderView>(200)
+    .error(404, "ORDER_NOT_FOUND", "there is no such order")
+    .error(409, "ORDER_NOT_OPEN", "the order is cancelled and cannot change")
+    .build();
+```
+
+`OperationBuilder` methods: `summary`, `description`, `tag`, `path_param::<T>(name)`, `query_required::<T>(name)`,
+`query_optional::<T>(name)`, `query_default::<T>(name, default)`, `query_list::<T>(name)`,
+`body::<T>(Option<DescribedValidator>)`, `response::<T>(status)`, `no_content()` (status 204), `require_context()`,
+`require_permission(perm)`, `operators_only()`, and `error(status, code, message)`.
+
+</TabItem>
+</LangTabs>
+
+## Declare at declaration time, bind at build time
+
+An operation is handed to the framework twice, at two moments of start-up. **Declaring** it happens first,
+before any configuration is read or any connection is made, and is what lets the document be written with no
+configuration and no database (so CI can produce it without a running system). **Binding** attaches the handler,
+which needs the services (the database, the use cases), so it happens later. Start-up checks that the two lists
+match.
+
+<LangTabs>
+<TabItem label="Go">
+
+```go
+func DeclareAPI(web *httpfw.Declared) {
+	web.Info("orders-demo", "1")
+	web.Operations(ListOrdersOp, GetOrderOp, PlaceOrderOp, AddOrderLineOp, CancelOrderOp)
+}
+```
+
+```go
+rt.Bind(httpfw.Handle(ListOrdersOp, a.list))
+```
+
+A handler is `func(ctx context.Context, cx fw.Context, in httpfw.In[Body]) (Resp, error)`. `in.Body` is decoded
+and validated, `in.Params` holds the parsed parameters, `in.Request` is the request, and `in.ResponseHeader` collects
+headers for the success response (`Location`, two `Set-Cookie`s). A returned `ServiceError` is answered with its
+envelope (a `*usecase.Error` passes straight through).
+
+An optional value is a pointer field with `omitzero`, and a nil one is left out of the JSON. The emitter refuses a
+pointer field without it, so the document and the wire agree.
+
+</TabItem>
+<TabItem label="Java">
+
+Declare during declaration, bind in `build(Boot)`:
+
+```java
+// declare:
+Http.Declared http = Http.declare(app);
+OpenApi.declare(http.declarer(), OrdersApi.LIST, OrdersApi.GET, OrdersApi.PLACE, OrdersApi.ADD_LINE, OrdersApi.CANCEL);
+OpenApi.info(http.declarer(), "orders-demo", "1");
+```
+
+```java
+// build(Boot boot):
+routes.bind(OrdersApi.PLACE, r -> {
+  Context context = r.context();
+  return useCases.run(orders.placeOrder(), context, new PlaceOrder(r.body().customer()))
+      .fold(
+          placed -> {
+            Outcome<OrderView> out = view(repository, db, context, placed.orderId());
+            return out instanceof Outcome.Ok<OrderView> ok
+                ? ok.header("Location", "/api/orders/" + ok.value().id())
+                : out;
+          },
+          Outcome::failed);
+});
+```
+
+A use case's failure passes straight through via `UseCaseResult.fold`, because a `UseCaseError` is a
+`ServiceError` (and the 3-argument `fold(onCommitted, onUnchanged, onFailed)` handles idempotent
+no-change results explicitly). `framework-errorprone`'s `OperationParamDeclared` checker verifies at
+compile time that every `r.path(PARAM)` and `r.query(PARAM)` call refers to a parameter declared on
+the bound `Operation`.
+
+The handler gets an `OperationRequest`: `body()` (decoded and validated; `NoBody.VALUE` for none), `path(PARAM)`,
+`query(PARAM)`, `context()` and `raw()` (the `Request`, for headers). It returns an `Outcome`:
+
+| Outcome | Answer |
+|---|---|
+| `Outcome.ok(value)` | The operation's status and the value as JSON. `.header(name, value)` appends a header (two `Set-Cookie`s are fine) |
+| `Outcome.noContent()` | `204` for a `NoBody` operation |
+| `Outcome.failed(serviceError)`, `Outcome.failed(status, code, message[, details])` | The error envelope with that status |
+
+`OpenApi.info(app, title, version)` is called once per application. `routes.bind(op, handler,
+RouteOptions.none().with(middleware))` adds route middleware such as a [rate limit](/framework/web/rate-limiting/).
+
+A table you build by hand in a test (`new Routes()`) knows no declarations, so it cannot report an operation
+declared but not bound, unless you call `routes.declare(...)`. The HTTP module's table always knows them.
+
+</TabItem>
+<TabItem label="Rust">
+
+Set `info` once on `fw_http::Router` and register each operation's spec together with its handler using `router.operation(spec, handler, options)`:
+
+```rust
+use std::sync::Arc;
+use fw_http::{RouteOptions, Router, json_response};
+use http::StatusCode;
+
+router.openapi_info("orders-demo", "1");
+
+router.operation(
+    place_order_spec,
+    Arc::new(move |req| {
+        let svc = Arc::clone(&svc);
+        Box::pin(async move {
+            let ctx = req.context().expect("requires_context enforced");
+            let body: PlaceOrderBody = req.json()?;
+            place_order_validator().check(&body)?;
+            let view = svc.place_order(ctx, body).await?;
+            json_response(StatusCode::CREATED, &view)
+        })
+    }),
+    RouteOptions::default(),
+);
+```
+
+`Router::operation` propagates `spec.requires_context`, `spec.permission`, `spec.operators_only`, and `spec.id` onto
+`RouteOptions` automatically so HTTP requests and in-process `Dispatcher::call_operation_by_id` calls share the same
+middleware and authorization gates. To emit an OpenAPI document without binding runtime handlers, register specs with
+`router.add_operation_spec(spec)` and call `router.emit_openapi()`.
+
+</TabItem>
+</LangTabs>
+
+Start-up fails for an operation declared but not bound, bound but not declared, bound twice, two operations with
+one id, or a descriptor problem. Throwing `HttpException` (Java) still works. A failure whose status the document
+does not list is answered as given and logged at WARN, once per operation and status (Java: `status 418 is not in
+the document for ...`; Go: `status is not in the document` with the operation and status as fields).
+
+## What a request goes through
+
+The checks run in a fixed order, least revealing first, so a caller who may not call the operation
+learns nothing about its parameters or body rules, and the handler only ever sees a request that passed
+everything.
+
+1. The context is resolved (`401` without one), then the **permission** (`403 FORBIDDEN`) and, for an
+   operators-only operation, the operator check (`403`), before anything about the request is looked at.
+2. Every path and query parameter, with all errors in one `400 VALIDATION` (for example `"limit": "INVALID: must
+   be an integer"`, `"q": "REQUIRED: is required"`).
+3. The body: `415` unless `application/json`, `400 INVALID_JSON` for malformed JSON or an unknown property, `400
+   VALIDATION` with every failed field.
+4. The handler.
+
+### How responses are written
+
+Responses of typed operations use a writer that differs from plain routes in three ways. A `@Nullable` (Java),
+`omitzero` (Go), or `Option<T>` with `#[serde(skip_serializing_if = "Option::is_none")]` (Rust) value that is null/absent is **left out**. `BigDecimal` is written as a **JSON string** (`"9.990"`) and
+read from a string or a number. Durations are ISO-8601 (`"PT5M"`) and instants ISO-8601 UTC. In Java the
+context ids (`ClientId`, `PrincipalId`, `ApplicationCode`, `CorrelationId`) are plain strings. Plain routes in
+Java keep writing `null`.
+
+## Validation as data
+
+Constraints are written once, in the body's validator, and nowhere else: not as annotations, not in the document,
+not in the browser. The body's validator is the only source of constraints, and each standard rule describes itself, so the same rules
+decode, validate and appear in the document.
+
+<LangTabs>
+<TabItem label="Go">
+
+`httpfw/validate`:
+
+```go
+placeOrderRules = validate.For(func(v *validate.Validator[PlaceOrderBody], b *PlaceOrderBody) {
+	validate.Bind(v, &b.Customer, validate.NotBlank(), validate.MaxLength(domain.MaxCustomerLength))
+})
+addLineRules = validate.For(func(v *validate.Validator[AddLineBody], b *AddLineBody) {
+	validate.Bind(v, &b.SKU, validate.NotBlank(), validate.MaxLength(domain.MaxSKULength), validate.Pattern("[A-Z0-9][A-Z0-9-]*"))
+	validate.Bind(v, &b.Quantity, validate.Range[int32](1, 10_000))
+	validate.Bind(v, &b.UnitPriceCents, validate.Range[int64](0, 100_000_000))
+})
+```
+
+**Naming a field.** `validate.For` binds every field in one scope using `validate.Bind(v, &b.Field, ...)`
+(and `validate.BindOptional(v, &b.PtrField, ...)` for pointer fields, without repeating `validate.Ptr`).
+The single-field form `validate.FieldOf(func(b *Body) *T { return &b.Field }, ...)` inside `validate.Of(...)`
+also works. Both run once at declaration time on a probe value to read the field's `json` tag from its
+address, so the name cannot disagree with the value that is checked, and you write no string. This matters
+because validators are written by copying a line: with a name written as text beside a getter, a copy where
+only one of the two was edited checks one field, reports another, and puts the wrong constraints in the
+document your clients are generated from.
+
+`validate.Field("step", func(b Body) string { return string(b.Step) }, ...)` is the other form: the
+name as text and a getter that returns a value. Use it only for a value that is not the field as it
+stands, such as a converted one. The framework then checks what it can: the name must be a field of
+the body, and the getter's type must be the field's type (or the same but for the name of a basic
+type, as with `string(b.Step)`); either is a problem that stops start-up and fails `fwtest.OpenAPI`.
+
+Three things are refused when the validator is declared, by a panic that names the fault, so the
+first test run finds them:
+
+- a `FieldOf` function that does not return the address of exactly one exported field of the body
+  (a copy, a package variable, a field of a nested struct: validate those with `Nested`), or a field
+  tagged `json:"-"`;
+- a field given twice in one `validate.Of`: put all of a field's rules in one `FieldOf`;
+- a pattern that does not compile.
+
+The cost is at declaration only. On a request, `FieldOf` reads the field through its address; a
+validator with a `FieldOf` copies the body once per validation.
+
+The rules are `NotBlank`, `NotNull`, `MinLength`, `MaxLength`, `Pattern` (whole string), `Range`, `Size`, `OneOf`,
+`Each`, `Nested`, `Custom` (documents nothing) and `Ptr` (a nil pointer passes). A body field of an enum type (a
+string type with `EnumValues()`) accepts only the declared values without any rule; anything else is `400
+VALIDATION` with `INVALID_JSON: wrong type or format` at the member's path. `OneOf` is then only for narrowing
+the set.
+
+</TabItem>
+<TabItem label="Java">
+
+```java
+record PlaceOrderBody(String customer) {
+  static final Validator<PlaceOrderBody> V =
+      Validator.of(PlaceOrderBody.class)
+          .field("customer", PlaceOrderBody::customer, Rules.notBlank(), Rules.maxLength(200));
+}
+```
+
+In Java `Validator` lives in `io.flowcatalyst.framework.validate` (in `framework-core`, so use cases can
+reuse the same validator via `UseCase.Builder.validate(validator)`). The name stays text (`"customer"`)
+beside the method reference, and `framework-errorprone`'s `ValidatorFieldName` checker (enabled
+automatically by `framework-app-parent`) verifies at compile time that the string literal matches the
+method reference's name. The name must also be a component of the record (a problem at start-up
+otherwise), and `field` called twice with one name is refused when the validator is declared
+(`IllegalArgumentException`). A name may be given once to `field` and once to `nested`.
+
+`Rule.describe()` returns a `Constraint` and `Validator.fields()` lists them per field. The orders demo's
+`AddLineBody` validator gives `"sku": {"type": "string", "pattern": "^(?:[A-Z0-9][A-Z0-9-]*)$", "minLength": 1,
+"maxLength": 64}`.
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust
+use fw_http::validate::{Validator, max_length, not_blank, pattern, range_i32, range_i64};
+
+fn add_line_validator() -> Validator<AddLineBody> {
+    Validator::builder()
+        .string_field("sku", |b| b.sku.as_str(), vec![not_blank(), max_length(64), pattern("[A-Z0-9][A-Z0-9-]*")])
+        .field("quantity", |b| &b.quantity, vec![range_i32(1, 10_000)])
+        .field("unitPriceCents", |b| &b.unit_price_cents, vec![range_i64(0, 100_000_000)])
+        .build()
+}
+```
+
+Pass `Some(validator.describe())` to `OperationBuilder::body::<AddLineBody>(...)` so the OpenAPI emitter attaches the
+same constraints to the generated schema, and call `validator.check(&body)?` in the handler to validate at runtime.
+`ValidatorBuilder` supports `string_field`, `opt_string_field`, `field`, and `opt_field`; built-in rules in
+`fw_http::validate` are `not_blank`, `not_null`, `min_length`, `max_length`, `pattern`, `range_i32`, `range_i64`,
+`range_f64`, `size`, `one_of_str`, `each_str`, `nested`, `each_valid`, and `custom`.
+
+</TabItem>
+</LangTabs>
+
+All errors are collected, not just the first. The response is `400 VALIDATION` with `details` mapping each field
+path (`lines[1].sku`) to `"<code>: <message>"`. How rules become schema constraints:
+
+| Rule | Schema |
+|---|---|
+| `notBlank` | `minLength: 1`, `pattern: "\\S"` |
+| `minLength`, `maxLength`, `range`, `size` | `minLength`, `maxLength`, `minimum`/`maximum`, `minItems`/`maxItems` |
+| `pattern(regex)` | `^(?:regex)$` |
+| `oneOf(values)` | `enum` |
+| `each(rule)`, `nested` (Go, Rust) or `valid` (Java) | the rule on `items`; the nested validator on the nested type |
+| `notNull`, `custom` | nothing |
+
+A pattern the browser cannot read the same way (inline flags, possessive quantifiers, `\A`, `\z`, `\p{...}`, POSIX
+classes, named groups) is a problem: use a custom rule, which documents nothing. Two operations whose validators
+give one type different constraints fail the dump; share the validator or give each its own body type. Where Go
+rules overlap, the tighter bound wins and an explicit pattern replaces `notBlank`'s.
+
+## Schemas from your types
+
+The document's schemas are derived from the types your operations name, so the shapes in the document are the
+shapes on the wire. The emitter (the code that writes the document) walks the types your operations name, once, the way the JSON
+library sees them (Jackson in Java; in Go, reflection at the JSON edge only; in Rust, compile-time `#[derive(ApiSchema)]` from `fw-openapi-derive` without runtime reflection).
+It refuses a type it cannot describe exactly rather than guessing, which is why some ordinary types are refused
+below: give the API its own view types instead.
+
+<LangTabs>
+<TabItem label="Go">
+
+| Go | Schema |
+|---|---|
+| `string` | `{"type": "string"}` |
+| `bool` | `{"type": "boolean"}` |
+| `int32` | `{"type": "integer", "format": "int32"}` |
+| `int64` | `{"type": "integer", "format": "int64"}` |
+| `float64` | `{"type": "number", "format": "double"}` |
+| `time.Time` | `{"type": "string", "format": "date-time"}` |
+| `[]byte` | `{"type": "string", "contentEncoding": "base64"}` |
+| `jsontext.Value` | `{}` (any JSON) |
+| `decimal.Decimal`, `money.Money`, `money.Currency`, `units.Unit`, `units.Quantity`, `units.UnitPrice` | built-in schemas via `openapi.SchemaProvider` |
+| slices, `map[string]V` | `array`, `object` with `additionalProperties` |
+| a struct | one component named after its type (`Page[OrderSummaryView]` is `PageOrderSummaryView`) with `additionalProperties: false`. A field is required unless it is a pointer or `omitzero`/`omitempty` |
+| a string type with `EnumValues() []string` | an enum |
+| a type with `JSONSchema() openapi.Schema` | its own schema |
+| a slice type with `UniqueItems()` | a set |
+
+`int`, unsigned integers, `float32`, arrays, maps with other keys, pointer elements, embedded structs, unknown
+`json` options, and custom `TextMarshaler` types without a registered schema (such as `id.ID[K]` —
+use `string` on wire DTOs or register a schema) are refused with the path from the operation.
+Registrations (`httpfw.SchemaType[T]`, `httpfw.NameType[T]`, `httpfw.PropertyType[T]` — avoiding a
+`reflect` import — or `Declared.Schema`, `Name`, `Property`) cover the rest, including
+`openapi.Union` (a discriminated union over struct variants) and `openapi.OneOf`.
+
+</TabItem>
+<TabItem label="Java">
+
+| Java | Schema |
+|---|---|
+| `String`, `boolean`, `int`, `long`, `double` (and boxes) | `string`, `boolean`, `integer` `int32`, `integer` `int64`, `number` `double` |
+| `BigDecimal`, `Instant`, `LocalDate`, `Duration`, `UUID`, `byte[]` | `string` with `decimal`, `date-time`, `date`, `duration`, `uuid`, base64 |
+| an enum | `{"type": "string", "enum": [...]}` in declaration order |
+| a record | a component (`$ref`), `additionalProperties: false` |
+| `List`, `Collection`, `Set` | `array` (`uniqueItems` for a set) |
+| `Map<String, V>` | `object` with `additionalProperties` |
+| `JsonNode` | `{}` (anything) |
+| a sealed interface with `@JsonTypeInfo` and `@JsonSubTypes` | a `oneOf` component with a `discriminator` |
+| a value type you register | your schema |
+
+- **Required unless `@Nullable`.** `@Nullable` means "may be absent", never "may be null": the property is not
+  required and its schema is not nullable (TypeScript `x?: T`).
+- **Names.** A component is named after the type. A record nested in a record or interface is prefixed by it
+  (`IngestionView.Route` is `IngestionViewRoute`), a holder class adds nothing (`OrdersApi.OrderView` is
+  `OrderView`), and a generic record is followed
+  by its arguments (`Page<OrderSummaryView>` is `PageOrderSummaryView`). Two types with one name fail the dump:
+  rename one or call `OpenApi.name(app, Type.class, "OtherName")`.
+- **Sealed interfaces** need `@JsonTypeInfo(use = NAME, include = PROPERTY, property = "kind")` and a
+  `@JsonSubTypes` naming exactly the permitted records, each with a `name`. Each variant becomes `<Interface><Variant>` with the
+  discriminator as its first property.
+- **A value type of your own** (such as a money type) needs `OpenApi.schema(app, Money.class,
+  Schema.string().pattern(...))`; it is written inline, not as a component. `OpenApi.property(app, Record.class,
+  "component", schema)` replaces one property's schema (a fixed value, for example: `Schema.bool().constant(true)`).
+- **Refused**, naming the path from the operation (`getX.response.x: Optional is refused ...`): `Optional`, `Object`, raw and wildcard generics, a `Map` with a
+  non-`String` key, arrays other than `byte[]`, `float`, plain classes, local records, `@Nullable` inside a type
+  argument, and a top-level response that is a list, a map or a primitive.
+- **Jackson annotations.** Only `@JsonTypeInfo` and `@JsonSubTypes` on sealed interfaces and `@JsonIgnore` on
+  methods that are not components are understood. Any other (`@JsonProperty`, `@JsonInclude`, `@JsonFormat`,
+  `@JsonValue`, `@JsonNaming` and so on) fails the dump, as does a public `getX()` or `isX()` method on a record
+  without `@JsonIgnore`, because Jackson would write it. Give the API its own view records rather than exposing an
+  aggregate: `Order.isOpen()` is why the orders demo has an `OrderView`.
+
+</TabItem>
+<TabItem label="Rust">
+
+Derive `ApiSchema` (re-exported by `fw_http::openapi::ApiSchema` from `fw-openapi-derive`) on wire structs and enums:
+
+```rust
+use fw_http::openapi::ApiSchema;
+use serde::{Deserialize, Serialize};
+
+#[derive(Serialize, Deserialize, ApiSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct OrderView {
+    pub id: String,
+    pub customer: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub note: Option<String>,
+}
+```
+
+| Rust | Schema |
+|---|---|
+| `String`, `bool`, `i32`, `i64`, `f64` | `string`, `boolean`, `integer` `int32`, `integer` `int64`, `number` `double` |
+| `jiff::Timestamp`, `jiff::civil::Date`, `std::time::Duration` / `IsoDuration`, `uuid::Uuid`, `Base64Bytes` | `string` with `date-time`, `date`, `duration`, `uuid`, `contentEncoding: "base64"` |
+| `serde_json::Value` | `{}` (any JSON) |
+| `fw_core::{ClientId, PrincipalId, ApplicationCode, CorrelationId}`, `fw_measure::{Decimal, Currency, Money, Unit, Quantity, UnitPrice}` | built-in `ApiSchema` implementations |
+| `Vec<T>`, `HashSet<T>` / `BTreeSet<T>`, `HashMap<String, V>` / `BTreeMap<String, V>` / `IndexMap<String, V>` | `array`, `array` (`uniqueItems: true`), `object` with `additionalProperties` |
+| `Option<T>`, `Box<T>` | `Option<T>` sets `IS_OPTIONAL = true` (not listed in `required`); `Box<T>` delegates to `T` |
+| Named-field struct with `#[derive(ApiSchema)]` | named component (`$ref`) with `additionalProperties: false`; generics concatenate type names (for example `CursorPage<OrderView>` -> `CursorPageOrderView`) |
+| Unit enum with `#[derive(ApiSchema)]` | `{"type": "string", "enum": [...]}` in declaration order |
+| Enum with `#[serde(tag = "kind")]` and single-field tuple variants `Variant(T)` | `oneOf` component with `discriminator` (`TypeSchema::TaggedUnion`) |
+| Enum with `#[serde(untagged)]` and single-field tuple variants `Variant(T)` | untagged `oneOf` component (`TypeSchema::OneOf`) |
+
+Supported attributes on `#[derive(ApiSchema)]`: `#[openapi(name = "CustomName")]`, `#[openapi(crate = path::to::openapi)]`,
+and serde's `rename_all`, `rename`, `skip` / `skip_serializing`, `tag`, and `untagged`. For custom value types,
+implement `ApiSchema` manually using `fw_http::openapi::Schema` (`Schema::string().pattern(...).into_type_schema()`).
+
+</TabItem>
+</LangTabs>
+
+## Errors, statuses and security
+
+The document lists every status a caller can get, so the generated client types the error answers too. Most of
+them are implied by the operation's shape; you declare the rest with `error(...)`.
+
+Every operation lists `default` and, by its shape: `400` with a body or any parameter, `401` and `403` with a
+context, `413` and `415` with a body, plus each declared `error`. All of them point at one shared `Error`
+component, the [error envelope](/framework/web/http/#errors).
+
+The module that resolves the context contributes the **security schemes**. The auth module adds `session` (the
+`__Host-fw_session` cookie), `bearer` when bearer tokens are accepted, and `dpop` (HTTP scheme `DPoP`,
+`bearerFormat` `fc-field+jwt`) when field workers are enabled (Java: `fieldWorkers` set on the auth module; Go:
+`auth.DeclareFieldWorkers()` given to `auth.Declare`); see [field workers](/framework/web/field-workers/). An
+application with its own resolver declares its own scheme (Java: `OpenApi.securityScheme(app, "basic",
+SecurityScheme.httpBasic())`, or `SecurityScheme.dpop()` when it resolves field tokens itself; Go:
+`Declared.Security`, with `openapi.DPoP()` for the field scheme; Rust: `router.security_scheme(NamedSecurityScheme { name, scheme, module })` with `SecurityScheme::{Cookie, Header, Bearer, Basic, DPoP}`). Operations that need a context list every scheme; public ones list none. A context
+operation with no scheme fails the dump.
+
+The auth module also declares its two endpoints as operations, `getAuthSession` (`GET /auth/session`) and
+`logout` (`POST /auth/logout`), so they are in every document of an application that uses it; see [sessions and
+login](/framework/web/sessions-and-login/#the-session-endpoint). An application that has no auth module can bind
+them to a `501 NOT_IMPLEMENTED` answer with `sessionapi.Unavailable(rt)` in Go, so the document stays complete.
+
+## Writing the document
+
+You write the document to a file and commit it, so the web build can generate its client without starting the
+server. The HTTP module claims the `openapi` command. It runs after declaration only: no configuration file, no
+environment, no database, nothing listens.
+
+<LangTabs>
+<TabItem label="Go">
+
+```
+orders-demo openapi                      # the document on standard output
+orders-demo openapi --out web/openapi.json
+```
+
+This is a *declaration-phase command* (`Declarer.DeclarationCommand`): `Launch` runs it right after the `Declare`
+functions and never calls the build function. Problems go to standard error. Any other argument prints the usage
+and exits 2.
+
+</TabItem>
+<TabItem label="Java">
+
+```
+java -jar app.jar openapi                          # to standard output
+java -jar app.jar openapi --out web/openapi.json   # to the file
+```
+
+Your `main` passes the arguments to `app.launch(args, boot -> ...)`. Tools and tests get the same
+without the command: `OpenApi.document(app.declarations())` returns `OpenApiDocument.Written(json)` or
+`Refused(problems)`, and `OpenApiTesting.assertCommitted(app, Path.of("web/openapi.json"))` checks the
+committed file. The `openapi` command is declared by `Http.declare(app)`.
+
+</TabItem>
+<TabItem label="Rust">
+
+Call `router.emit_openapi()` (or `fw_http::openapi::emit(OpenApiInput { ... })`) without starting the server or connecting to a database:
+
+```rust
+let doc_bytes: Vec<u8> = router.emit_openapi().map_err(|problems| problems.join("\n"))?;
+std::fs::write("web/openapi.json", &doc_bytes)?;
+```
+
+</TabItem>
+</LangTabs>
+
+Every problem is printed, one per line, with exit code 1. The output is deterministic: sorted paths and
+components, fixed key order, formatted like `JSON.stringify(doc, null, 2)` with a trailing newline. No input order
+changes a byte, so the same operations give the same bytes on every machine, in Go, Java and Rust.
+
+### Checked at start-up
+
+The HTTP module also builds the document when it starts, before it opens the port, so a type the document cannot
+describe fails start-up with every problem named, not only the `openapi` command (Go reports it as a
+`*fw.StartupError` with key `openapi`, each problem prefixed "the OpenAPI document cannot be written", together
+with the route problems). A Go `int`, an embedded struct or a pointer field without `omitzero` therefore fails the
+first test that starts the server. Two problems are left to the command and the tests, because they concern
+the document rather than a type: a missing `info`, and an operation that requires a context when no security
+scheme was contributed (a test server with a resolver of its own has neither, and still starts). An application
+that declares no operation is not checked; Java tools get the same check with `OpenApi.check(lookup)`.
+
+<LangTabs>
+<TabItem label="Go">
+
+`fwtest.OpenAPI(t, web)` builds the document as the command does, both checks included, fails the test listing
+every problem, and returns the document (`[]byte`) for a drift check. Adapted from `go/fwtest/openapi_test.go`:
+
+```go
+good := httpfw.Declare(fw.New("good"))
+good.Info("good", "1")
+good.Operations(httpfw.Get[goodView]("/good").ID("getGood").Build())
+doc := fwtest.OpenAPI(t, good)
+```
+
+</TabItem>
+<TabItem label="Java">
+
+To fail a unit test on any problem the command would print, with no committed file:
+
+```java
+OpenApiTesting.assertBuilds(OpenApiFixture.app(a -> OpenApiFixture.register(a, OpenApiFixture.ALL)));
+```
+
+</TabItem>
+<TabItem label="Rust">
+
+`router.build(config)` automatically runs the OpenAPI emitter in `operations_only: true` mode whenever operations are
+registered, returning all validation and schema problems in `Err(Vec<String>)`. In tests, call `router.emit_openapi()`
+to verify `info` and security schemes as well:
+
+```rust
+let mut router = Router::new();
+router.openapi_info("good", "1");
+router.add_operation_spec(
+    OperationBuilder::new("GET", "/good", "getGood")
+        .response::<GoodView>(200)
+        .build(),
+);
+let doc = router.emit_openapi().expect("valid OpenAPI document");
+```
+
+</TabItem>
+</LangTabs>
+
+## Keeping it current
+
+Commit the document (`web/openapi.json`) and let a test fail the build when it is stale. The generated client is
+then checked against the same file; see [the UI package](/framework/ui/ui-package/#generating-the-client).
+
+<LangTabs>
+<TabItem label="Go">
+
+The orders demo commits `web/openapi.json` and a test fails when it is stale, using the document returned by
+`fwtest.OpenAPI`.
+
+</TabItem>
+<TabItem label="Java">
+
+```java
+OpenApiTesting.assertCommitted(OrdersWeb.builder(), DOCUMENT);
+```
+
+It regenerates the document from the builder's modules and fails with a line diff when the file differs. Run the
+test with `-Dopenapi.update=true` to rewrite the file, then review the diff and commit.
+
+</TabItem>
+<TabItem label="Rust">
+
+Compare the bytes returned by `router.emit_openapi()` against the committed `web/openapi.json` in an integration test:
+
+```rust
+let emitted = router.emit_openapi().expect("valid OpenAPI");
+let committed = std::fs::read("web/openapi.json").expect("committed openapi.json");
+assert_eq!(emitted, committed, "web/openapi.json is stale; regenerate and commit");
+```
+
+</TabItem>
+</LangTabs>
+
+## The generated TypeScript client
+
+The SPA generates its client from the committed file with `@hey-api/openapi-ts`, through the shared settings
+`fwOpenApiConfig` from `@flowcatalyst/api-runtime/openapi-ts` (see [the UI
+package](/framework/ui/ui-package/#generating-the-client)). `const` becomes a literal type and `z.literal`, a sealed
+interface or union becomes a discriminated union, and "may be absent" becomes `x?: T`. Two things to know:
+hey-api's bundled fetch runtime does not compile under `exactOptionalPropertyTypes` (the UI package gives it its own
+project without that flag), and hey-api's Zod plugin on its own turns `int64` into `z.coerce.bigint()` while the
+TypeScript type is `number`. `fwOpenApiConfig` replaces that with a resolver that writes `z.int()` with the declared
+bounds, so a form value stays a number that `JSON.stringify` can send. `z.int()` accepts safe integers only (below
+2^53), which is why identifiers are strings, not `int64`.
+
+## Common mistakes
+
+- **Declaring without binding, or binding without declaring.** Either fails start-up, as does binding one operation
+  twice or giving two operations one id. Add the operation to the declaration list and bind it in the same change.
+- **Naming a field as text beside its getter (Go).** `validate.Field("refs", func(b Body) []string { return b.Refs }, ...)`
+  works until the line is copied and half edited. Use `validate.FieldOf`, which takes the name from the field;
+  keep `Field` for a converted or computed value ([Validation as data](#validation-as-data)).
+- **Exposing an aggregate as the response.** A record with public `getX()` methods (Java), or a type with fields the
+  document cannot describe, fails the dump. Give the API its own view records; that also keeps internal fields off
+  the wire.
+- **A Go pointer field without `omitzero`.** The emitter refuses it, because a nil pointer would be written as `null`
+  while the document says the property may be absent.
+- **`int`, unsigned integers or `float32` in a Go type.** Refused, with the path from the operation: use `int32`,
+  `int64` or `float64`.
+- **A regular expression the browser reads differently.** Inline flags, possessive quantifiers, `\A`, `\z`,
+  `\p{...}`, POSIX classes and named groups are refused. Use a custom rule, which documents nothing, or a pattern
+  both sides read the same way.
+- **One body type with two different validators.** The document can give a type only one set of constraints. Share
+  the validator, or give each operation its own body type.
+- **Failing with a status you did not declare.** It is answered as given but logged at `WARN`, and the generated
+  client does not know it. Declare expected failures with `error(status, code, message)`.
+- **Forgetting to commit the regenerated document.** The drift test fails the build. In Java run the test with
+  `-Dopenapi.update=true`, review the diff and commit; then regenerate the client.
+- **Expecting `@Nullable` to mean "may be null".** It means "may be absent": the property is left out, never written
+  as `null`, in a typed operation's response.
+
+## Testing
+
+- The test client serves bound operations like any route. In Java, a hand-built table calls
+  `routes.declare(OpenApi.operations(lookup))` to get the declared-but-not-bound checks (the orders demo's
+  `OrdersApiTest` does).
+- The drift test (`OpenApiTesting.assertCommitted` in Java, `fwtest.OpenAPI` plus a file comparison in Go) runs in
+  the build; `OpenApiTesting.assertBuilds(builder)` when no document is committed.
+- The framework's own tests validate every emitted document against the OpenAPI 3.1 schema, and the JSON the typed
+  writer produces against the emitted schemas. The Go, Java and Rust emitters are held to the same output by the shared
+  vectors `conformance/openapi/fixture.json`, `auth.json` and `orders-demo.json` (run in Rust by `rust/conformance/tests/openapi.rs`).
+
+## Not provided
+
+No YAML output, no `servers` entry, and no request or response validation against the document at run time (by
+design: the validators on the server are the source).
+
+## API at a glance
+
+<LangTabs>
+<TabItem label="Go">
+
+| Group | Symbol | Purpose |
+|---|---|---|
+| Operations | `httpfw.Get`, `Post`, `Put`, `Patch`, `Delete`, `PostNoBody` | Build typed operation descriptors (`.ID`, `.Summary`, `.Tag`, `.Path`, `.Query`, `.Permission`, `.Error`, `.ErrorSpec`, `.Build`) |
+| Parameters | `httpfw.Path[T](name)`, `httpfw.Query[T](name)` | Typed path/query params (`.Optional`, `.Default`, `.List`, `.Value(in.Params)`) |
+| Declare & Bind | `web.Operations(ops...)`, `rt.Bind(httpfw.Handle(op, fn))`, `web.AddRoutes(rt)` | Declare before config loads, bind handler in build, emit OpenAPI & `routes` CLI output |
+| Validation | `validate.For(fn)` with `validate.Bind` / `validate.BindOptional`, `validate.FieldOf`, `validate.Field` | Detached struct validators feeding both request checks and OpenAPI constraints |
+| Rules | `NotBlank`, `NotNull`, `MinLength`, `MaxLength`, `Pattern`, `Range`, `Size`, `OneOf`, `Each`, `Nested`, `Custom`, `Ptr` | Self-describing field constraints |
+| Testing | `fwtest.OpenAPI(t, web)`, `fwtest.NewClient(handler)` | Drift-test committed OpenAPI document and invoke operations in-process |
+
+</TabItem>
+<TabItem label="Java">
+
+| Group | Symbol | Purpose |
+|---|---|---|
+| Operations | `Operation.get`, `post`, `put`, `patch`, `delete` (`framework-http`) | Build typed operation descriptors (`.id`, `.summary`, `.tag`, `.path`, `.query`, `.permission`, `.error`, `.build`) |
+| Parameters | `PathParam.of(...)`, `QueryParam.of(...)` | Typed path and query parameters read via `r.path(P)` / `r.query(P)` (`OperationParamDeclared` checked) |
+| Declare & Bind | `OpenApi.declare(http.declarer(), ...)`, `OpenApi.info(http.declarer(), ...)`, `routes.bind(op, handler)` | Declare before boot, bind in `build(Boot)`, emit OpenAPI & `routes` CLI output |
+| Validation | `io.flowcatalyst.framework.validate.Validator.of(Type.class)` + `Rules.*` (`framework-core`) | Detached record validators shared by HTTP & `UseCase.Builder.validate(...)`; `ValidatorFieldName` checked |
+| Handler return | `Outcome.ok(v)`, `Outcome.noContent()`, `Outcome.failed(...)` | Typed handler responses (pair with `UseCaseResult.fold(...)`) |
+| Testing | `OpenApiTesting.assertCommitted`, `OpenApiTesting.assertBuilds`, `TestClient` | Drift-test committed OpenAPI document and invoke operations in-process |
+
+</TabItem>
+<TabItem label="Rust">
+
+| Group | Symbol | Purpose |
+|---|---|---|
+| Schema derive | `#[derive(ApiSchema)]` (`fw-openapi-derive`, re-exported at `fw_http::openapi::ApiSchema`) | Compile-time OpenAPI 3.1 schema generation for structs, enums, tagged/untagged unions |
+| Operations | `OperationBuilder::new(method, pattern, id)` -> `OperationSpec` (`fw-http::ops`) | Build typed operation descriptors (`.path_param`, `.query_*`, `.body`, `.response`, `.no_content`, `.require_permission`, `.operators_only`, `.error`) |
+| Register & Emit | `router.openapi_info(...)`, `router.security_scheme(...)`, `router.operation(spec, handler, opts)`, `router.emit_openapi()` | Register routes and OpenAPI specs together and emit deterministic OpenAPI 3.1 JSON |
+| Validation | `fw_http::validate::Validator<T>` + `not_blank`, `max_length`, `pattern`, `range_*`, `size`, `one_of_str`, `each_str`, `nested`, `each_valid` | Self-describing validators feeding runtime `check(&body)` and OpenAPI schema constraints |
+| Pagination | `CursorPage<T>`, `NoBody`, `Base64Bytes`, `IsoDuration` | Standard pagination and wire-format wrappers |
+| Testing | `router.emit_openapi()`, `TestClient::new(dispatcher)`, `rust/conformance/tests/openapi.rs` | Drift-test committed OpenAPI documents and run conformance vectors |
+
+</TabItem>
+</LangTabs>

@@ -1,0 +1,116 @@
+{
+  "platform": {
+    "fcdev": {
+      "version": "0.47.1",
+      "tag": "fcdev/v0.47.1",
+      "date": "2026-12-12"
+    },
+    "ingestor": {
+      "version": "0.8.0",
+      "tag": "ingestor/v0.8.0",
+      "date": "2026-12-11"
+    },
+    "ingestor-api": {
+      "version": "1.3.1",
+      "tag": "ingestor-api/v1.3.1",
+      "date": "2026-12-10"
+    },
+    "go-sdk": {
+      "version": "0.14.0",
+      "tag": "go-sdk/v0.14.0",
+      "date": "2026-12-12"
+    },
+    "typescript-sdk": {
+      "version": "0.36.0",
+      "tag": "typescript-sdk/v0.36.0",
+      "date": "2026-12-12"
+    },
+    "laravel-sdk": {
+      "version": "0.34.0",
+      "tag": "laravel-sdk/v0.34.0",
+      "date": "2026-12-12"
+    },
+    "java-sdk": {
+      "version": "0.6.0",
+      "tag": "java-sdk/v0.6.0",
+      "date": "2026-12-12"
+    },
+    "rust-sdk": {
+      "version": "0.3.0",
+      "tag": "rust-sdk/v0.3.0",
+      "date": "2026-12-10"
+    },
+    "fn-go": {
+      "version": "0.6.0",
+      "tag": "clients/fn-go/v0.6.0",
+      "date": "2026-12-10"
+    },
+    "fn-ts": {
+      "version": "0.8.0",
+      "tag": "fn-ts-sdk/v0.8.0",
+      "date": "2026-12-10"
+    },
+    "field-js": {
+      "version": "0.7.0",
+      "tag": "field-js/v0.7.0",
+      "date": "2026-12-12"
+    },
+    "field-react-native": {
+      "version": "0.8.0",
+      "tag": "field-react-native/v0.8.0",
+      "date": "2026-12-12"
+    },
+    "field-ios": {
+      "version": "0.6.0",
+      "tag": "field-ios/v0.6.0",
+      "date": "2026-12-12"
+    },
+    "field-android": {
+      "version": "0.8.0",
+      "tag": "field-android/v0.8.0",
+      "date": "2026-12-12"
+    },
+    "postgis-addon": {
+      "version": "3.6.4-pg18-1",
+      "tag": "postgis-addon/v3.6.4-pg18-1",
+      "date": "2026-11-27"
+    }
+  },
+  "framework": {
+    "java": {
+      "version": "0.13.0",
+      "tag": "v0.13.0",
+      "date": "2026-12-12"
+    },
+    "go": {
+      "version": "0.13.1",
+      "tag": "go/v0.13.1",
+      "date": "2026-12-12"
+    },
+    "go-ui": {
+      "version": "0.11.0",
+      "tag": "go/ui/v0.11.0",
+      "date": "2026-12-11"
+    },
+    "go-flowcatalyst": {
+      "version": "0.10.0",
+      "tag": "go/flowcatalyst/v0.10.0",
+      "date": "2026-12-11"
+    },
+    "go-ui-fwui": {
+      "version": "0.5.0",
+      "tag": "go/ui/fwui/v0.5.0",
+      "date": "2026-12-11"
+    },
+    "go-fwcli": {
+      "version": "0.10.0",
+      "tag": "go/fwcli/v0.10.0",
+      "date": "2026-12-12"
+    },
+    "rust": {
+      "version": "0.6.0",
+      "tag": "rust-v0.6.0",
+      "date": "2026-12-12"
+    }
+  }
+}

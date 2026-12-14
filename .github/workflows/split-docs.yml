@@ -1,0 +1,39 @@
+name: Split Docs Site
+
+# Fires on pushes to main touching sites/docs/** (or manual dispatch), splits
+# sites/docs/ out of this repo with splitsh-lite, and pushes it to the
+# standalone logres-io/docs repository (which deploys docs.logres.io).
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "sites/docs/**"
+  workflow_dispatch:
+
+jobs:
+  split:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install splitsh-lite
+        run: |
+          curl -fsSL https://github.com/splitsh/lite/releases/download/v1.0.1/lite_linux_amd64.tar.gz | tar xz
+          chmod +x splitsh-lite
+          sudo mv splitsh-lite /usr/local/bin/
+
+      - name: Split and push to logres-io/docs
+        env:
+          TARGET_REPO: https://x-access-token:${{ secrets.DOCS_REPO_TOKEN }}@github.com/logres-io/docs.git
+        run: |
+          SHA=$(splitsh-lite --prefix=sites/docs)
+          echo "Split SHA: $SHA"
+          git remote add docs "$TARGET_REPO" || git remote set-url docs "$TARGET_REPO"
+          git push docs "$SHA:refs/heads/main" --force
+          echo "Successfully pushed sites/docs to logres-io/docs"

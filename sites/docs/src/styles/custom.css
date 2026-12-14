@@ -1,0 +1,141 @@
+/* Logres & Tarva docs theme: Architectural Emerald (#0F5132 / #10B981) and Tarva Solar Amber (#B45309 / #F59E0B) on #FAF9F6 light / #111312 neutral charcoal dark. */
+:root {
+	--brand-primary: #0F5132;
+	--brand-accent: #10B981;
+	--sl-color-accent-low: #ECFDF5;
+	--sl-color-accent: #0F5132;
+	--sl-color-accent-high: #047857;
+	--sl-font: 'Plus Jakarta Sans', 'Hanken Grotesk Variable', system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+	--fc-navy: #141A17;
+}
+
+:root[data-theme='light'] {
+	--sl-color-text-accent: #047857;
+	--sl-color-bg-nav: #FAF9F6;
+	--sl-color-hairline-shade: #E4E4E7;
+}
+
+:root[data-theme='dark'] {
+	--brand-primary: #10B981;
+	--brand-accent: #34D399;
+	--sl-color-accent-low: rgba(16, 185, 129, 0.14);
+	--sl-color-accent: #10B981;
+	--sl-color-accent-high: #6EE7B7;
+	--sl-color-bg: #111312;
+	--sl-color-bg-nav: #181B19;
+	--sl-color-bg-sidebar: #141716;
+	--sl-color-hairline-shade: #2A2F2C;
+}
+
+.site-title { font-weight: 700; }
+
+/* Sidebar: top-level groups read as section headings. */
+.sidebar-content > ul > li > details > summary .large {
+	font-weight: 600;
+	letter-spacing: 0.01em;
+}
+
+/* Rendered Mermaid diagrams: centred, never wider than the column. */
+pre.mermaid, .mermaid {
+	display: flex;
+	justify-content: center;
+	background: transparent;
+	border: none;
+	overflow-x: auto;
+}
+
+/* Stub notice: a little quieter than a normal note. */
+.starlight-aside--note { border-inline-start-width: 4px; }
+
+/* Interactive widgets */
+.fc-widget {
+	border: 1px solid var(--sl-color-hairline);
+	border-radius: 0.5rem;
+	padding: 1rem;
+	margin-block: 1rem;
+	background: var(--sl-color-bg-nav);
+}
+
+/* Live UI kit previews */
+.fc-kit-demo {
+	border: 1px solid var(--sl-color-hairline);
+	border-radius: 0.625rem;
+	overflow: hidden;
+	margin-block: 1.25rem;
+	background: var(--sl-color-bg-nav);
+}
+
+.fc-kit-demo-bar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.5rem 1rem;
+	padding: 0.55rem 0.9rem;
+	border-bottom: 1px solid var(--sl-color-hairline);
+	background: var(--sl-color-bg-sidebar);
+	font-size: 0.8125rem;
+}
+
+.fc-kit-demo-meta {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: 0.25rem 0.75rem;
+}
+
+.fc-kit-demo-title {
+	font-weight: 600;
+	color: var(--sl-color-text);
+}
+
+.fc-kit-demo-caption {
+	color: var(--sl-color-gray-3);
+	font-size: 0.78rem;
+}
+
+.fc-kit-demo-link {
+	color: var(--sl-color-text-accent);
+	text-decoration: none;
+	font-weight: 500;
+	white-space: nowrap;
+}
+
+.fc-kit-demo-link:hover {
+	text-decoration: underline;
+}
+
+.fc-kit-demo-frame {
+	display: block;
+	width: 100%;
+	border: 0;
+	background: transparent;
+}
+
+.fc-kit-demo-source {
+	border-top: 1px solid var(--sl-color-hairline);
+	font-size: 0.8rem;
+}
+
+.fc-kit-demo-source > summary {
+	cursor: pointer;
+	padding: 0.45rem 0.9rem;
+	color: var(--sl-color-gray-3);
+	user-select: none;
+}
+
+.fc-kit-demo-source > summary:hover {
+	color: var(--sl-color-text);
+}
+
+.fc-kit-demo-source > pre {
+	margin: 0;
+	padding: 0.75rem 0.9rem;
+	border-top: 1px solid var(--sl-color-hairline);
+	overflow-x: auto;
+	max-height: 18rem;
+	font-size: 0.75rem;
+	line-height: 1.45;
+	background: var(--sl-color-bg);
+	color: var(--sl-color-text);
+}

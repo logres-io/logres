@@ -1,0 +1,231 @@
+---
+title: "UI kit and brand theming"
+description: "The language-neutral UI kit that backs the server-rendered pages and acts as the behaviour checklist for the Nuxt UI package: specs, fixtures, tokens, the app shell brand, and colour theming for both UIs."
+sources:
+  - "fw:ui-kit/README.md"
+  - "fw:ui-kit/components/README.md"
+  - "fw:ui-kit/components/app-shell.md"
+  - "fw:ui-kit/components/_conventions.md"
+  - "fw:docs/ui/nuxt-native.md"
+  - "fw:ui/packages/ui/src/theme/theme.css"
+  - "fw:ui/packages/ui/src/theme/index.ts"
+  - "fw:ui/packages/ui/src/vite.ts"
+  - "fw:ui-kit/fixtures/README.md"
+  - "fw:rust/crates/fw-ui/src/kit/appshell.rs"
+  - "fw:rust/crates/fw-ui/src/theme.rs"
+  - "fw:rust/conformance/tests/ui_kit.rs"
+  - "fw:docs/contracts/server-rendered-ui.md"
+---
+
+import { TabItem } from '@astrojs/starlight/components';
+import LangTabs from '../../../../components/LangTabs.astro';
+
+The framework renders server-side screens from Go, Java, and Rust, and a page should look and behave
+the same whichever language renders it: shared pages share their URLs, element ids and signals, so
+the same browser checks and fixture suites run across all three. That only works if the components are
+written down once, independently of any language, and every implementation is checked against the same
+text. The UI kit is that text.
+
+The **UI kit** (`ui-kit/` in the framework repository) is a language-neutral set of components in plain
+**HTML, Tailwind CSS and Datastar**: no Node at run time, no JavaScript files, behaviour carried by
+attributes. Server renderers in any language are written from its specs. There are three
+implementations — [templ in Go, JTE in Java, and `fw-ui` in Rust](/framework/ui/server-rendered/) —
+and all three must render every fixture identically.
+
+For the Nuxt UI package the kit is a **checklist of behaviours** rather than a markup contract: the specs'
+purpose, variants, states, behaviour and accessibility sections and the colour tokens apply, the golden HTML
+(the exact expected markup in the fixtures) does not.
+
+You read the kit when you write a server-rendered page and want to know exactly what a component renders and
+how it behaves, when you need a component the kit does not have and want to build it the kit's way, or when
+you build a Vue screen and want to know which behaviours FlowCatalyst users expect. This page also covers
+brand theming for both UIs.
+
+## What is in the kit
+
+| Path | What |
+|---|---|
+| `components/` | One spec per component, plus `_conventions.md` (read it first) |
+| `theme/tokens.css`, `theme/fc-components.css`, `theme/kit.css` | CSS custom properties (light and dark), the Tailwind `@theme`, and the hand-built `.fc-*` classes |
+| `icons/` | A Lucide sprite and the script that rebuilds it from a pinned release |
+| `fixtures/` | Conformance fixtures: props as JSON and golden HTML. Every implementation must render them identically after normalisation |
+| `messages/` | Message catalogs `en.json` (the source) and `af.json` ([languages](/framework/ui/i18n/)) |
+| `gallery/` | Every component, variant and state in a browser, light and dark — also hosted live in the [Component gallery](/ui-kit-gallery/index.html) |
+
+The component specs cover form controls (input, textarea, select, checkbox, switch, radio group, password
+input, secret-reference input, search input), feedback (alert, flash banner and stack, badge, tag,
+spinner, skeleton, progress, long run), surfaces (dialog, alert dialog, confirm dialog, form dialog, sheet, drawer,
+card, accordion, tooltip, hover card, dropdown menu), data (table, data table, paginator, cursor pager,
+pagination, table toolbar, row actions, pick list, multi-select, search select, autocomplete, tab list),
+content (Markdown, JSON block, code block, code chips, code editor, diagram), layout (app shell, sidebar,
+page header, form section, detail field) and locale-aware display (local time, number, money, quantity).
+Each spec states its purpose, exact HTML, parts and options, accessibility and behaviour.
+
+## Conventions
+
+The kit's conventions decide where each behaviour lives. Every spec marks each behaviour with one of three
+mechanisms:
+
+| Mark | Mechanism | Needs |
+|---|---|---|
+| (a) | The browser: `<details>`, `<dialog>`, `popover`, native inputs and forms, links, CSS `:hover`, `:focus-within`, `:has()` | Nothing; works without Datastar |
+| (b) | Datastar attributes only, in the browser: signals, `data-show`, `data-bind`, `data-on` and the like | The Datastar script; no server round trip |
+| (c) | A Datastar action (`@get`, `@post`, ...) that the server answers with patches | A server endpoint per action |
+
+Prefer (a), use (b) only for state the browser does not hold, and use (c) for anything that needs data the page
+does not have. The full rules:
+
+1. **Prefer the browser.** `<details>`, `<dialog>`, `popover`, native inputs, links, forms and CSS `:has()`.
+2. **Datastar only where state is needed**: selected tab, sidebar collapse, drawer record, client filter and
+   sort, dirty form, pick list, dialog open and close. Server round trips are `@get`, `@post` and
+   `@delete` actions whose replies are `datastar-patch-elements` events.
+3. **Dialogs open with Datastar** (`showModal()`), not `commandfor`, which is not yet universal in browsers.
+4. **No JavaScript files** in the kit itself. Two heavy features are **islands**, scripts a page names
+   explicitly: the code editor (CodeMirror) and the diagram (Mermaid). Their components render a native
+   fallback (a `<textarea>`, the source text) that works without the script.
+5. **Accessibility is part of the spec**: roles, labels, focus order and keyboard operation.
+6. **Signals are page-global**: give every stateful instance its own signal name.
+
+Two further rules in the conventions bite often. **Datastar attribute values are code**: user text never goes
+into an expression, only into plain attributes read with `el.dataset`. And **Tailwind only emits classes it
+finds** in the files it scans: a template directory of your own is added with an `@source` line, and classes
+from a spec are concatenated, not merged, so overriding a base class needs the higher-specificity `[&]:` form
+(for example `[&]:max-w-[450px]`).
+
+## Brand and theming
+
+An application can carry its own name, logo and colours. The two UIs do this differently.
+
+### Server-rendered pages
+
+The app shell takes a **brand** in its props. It replaces the FlowCatalyst bolt in the sidebar header and in
+the narrow-screen top bar. Every field is optional; with none set the markup is unchanged.
+
+| Field | Meaning |
+|---|---|
+| `name` | The logo's accessible name: the image's `alt`, or the bolt's `aria-label`. Defaults to `Logo` for an image and `FlowCatalyst` for the bolt |
+| `logoUrl` | An image URL. It passes the URL check, so `data:` and script schemes are blocked |
+| `logoSvg` | SVG markup, used when `logoUrl` is empty. The kit writes it as `<img src="data:image/svg+xml;base64,...">` and **never inline**, so whatever the markup holds cannot run |
+| `logoHeight` | The header height in CSS pixels. 0 or less means 32 |
+
+<LangTabs>
+<TabItem label="Go">
+
+```go
+props := kit.AppShellProps{
+	LogoHref: "/ui/",
+	Brand:    kit.Brand{Name: "Acme", LogoURL: "https://cdn.example.com/acme.png", LogoHeight: 40},
+	// Nav, User, ...
+}
+```
+
+</TabItem>
+<TabItem label="Java">
+
+`Props.AppShell` takes a `Props.Brand` (name, logo URL, logo SVG, logo height) as its last component. The
+shorter constructor without it still renders the FlowCatalyst bolt. `ShellBrand` holds the rules the
+templates apply: the logo URL passes `Markup.url`, the SVG becomes a base64 `data:` image the kit builds,
+and a height of 0 is 32.
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust
+use fw_ui::kit::appshell::{AppShellProps, Brand};
+
+let props = AppShellProps {
+    logo_href: "/ui/".to_owned(),
+    brand: Brand {
+        name: "Acme".to_owned(),
+        logo_url: "https://cdn.example.com/acme.png".to_owned(),
+        logo_svg: String::new(),
+        logo_height: 40,
+    },
+    ..Default::default()
+};
+```
+
+`Brand` enforces the same rules: `logo_url` passes `check_url`, `logo_svg` is base64-encoded into a
+`data:image/svg+xml;base64,...` `<img>` when `logo_url` is empty, and `logo_height <= 0` defaults to
+32 px.
+
+</TabItem>
+</LangTabs>
+
+**Colours.** The sidebar and top bar colours are CSS custom properties with the navy look as fallbacks. A
+page re-colours the shell by setting them on `:root` in its own stylesheet:
+
+| Property | Default |
+|---|---|
+| `--fc-sidebar-background` | `linear-gradient(180deg, #102a43 0%, #0a1929 100%)` |
+| `--fc-topbar-background` | `linear-gradient(90deg, #102a43 0%, #0a1929 100%)` (below 768px) |
+| `--fc-sidebar-accent` | `#47a3f3` (the bolt, the current item, focus outlines) |
+
+The values are CSS custom properties served in your application's stylesheet (inline `<style>`
+elements are blocked by the server-rendered CSP `style-src 'self'`). If values come from
+configuration, validate them strictly as a colour or gradient before serving them in a stylesheet;
+never write free text into CSS.
+
+Light and dark mode come from the `fc_theme` and `fc_scheme` cookies, rendered by the server (see [server-rendered
+pages](/framework/ui/server-rendered/#theme-icons-and-the-stylesheet)). An application with its own
+templates builds its own stylesheet: an input file that imports the kit theme and adds `@source` lines for
+its templates. Tailwind runs as a standalone CLI, so no Node is needed in the application's build.
+
+### Nuxt UI package
+
+Theming follows Nuxt UI. Three layers:
+
+- **Colour aliases.** `nuxtUiOptions()` maps Nuxt UI's aliases to Tailwind palettes: `primary` blue,
+  `secondary` blue, `success` green, `info` sky, `warning` orange, `error` red, `neutral` slate. Change them
+  with `nuxtUiOptions({ colors: { primary: "indigo" } })`. The alias's own colour (`--ui-primary` and the
+  others) is set by `theme.css` to the kit's value, the brand's blue; the palette gives the numbered shades. `icons: [...]` adds icons that are named only at
+  run time.
+- **Tokens.** `@flowcatalyst/ui/theme.css` sets Nuxt UI's own `--ui-*` variables (text, background, border,
+  radius, and the aliases for light and dark), the IBM Plex Sans font, and the navy palette
+  (`--color-navy-50` to `950`, `--color-accent-*`) used by the shell's sidebar. An application overrides a
+  variable in its own CSS after the import.
+- **Component looks** are Nuxt UI variants held in `fcComponentTheme`, passed through the Vite plugin's `ui`
+  option (the equivalent of Nuxt's `app.config`). Nothing is copied from the kit's CSS.
+
+The package's colour choices are one shade darker than the kit's for the primary, success, info, warning and
+error aliases, because the kit's shades failed WCAG AA 4.5:1 in some uses. Under the strict policy the
+colour variables are emitted as a real stylesheet at build time, not as inline styles. See [the Nuxt UI
+package](/framework/ui/ui-package/#the-strict-content-policy).
+
+The Nuxt UI app shell's logo and navigation are supplied by the application (`FwAppShell` takes the application
+name and a navigation list filtered by permission).
+
+## Fixtures and conformance
+
+A **fixture** is one test case for a component: the props as JSON and the HTML the component must render for
+them (the golden HTML). The golden HTML is written by hand from the spec, never generated from a renderer, so a
+renderer cannot pass by agreeing with itself.
+
+Each fixture directory holds props JSON and the expected HTML. Go, Java, and Rust decode the props
+strictly (an unknown property fails the case), fill only slots the component has, and compare with the golden
+HTML after a normaliser. They check both directions: a fixture without a renderer fails, and a renderer
+without a fixture fails. A new component therefore arrives as a spec, fixtures, and a renderer in each
+language in the same change, with the spec and the fixtures written first.
+
+The normaliser sorts each element's attributes, collapses whitespace in attribute values and in text, and keeps class token order. A `style` value is compared without a trailing `;` (`height: 32px` equals `height: 32px;`), because a template engine may end every style value with one.
+
+## Common mistakes
+
+- **A Tailwind class that does nothing.** The class appears only in your templates, which the stylesheet build
+  does not scan. Add an `@source` line for your template directory to your stylesheet's input file.
+- **A class that does not override the kit's.** Spec classes are concatenated, not merged; use the `[&]:` form.
+- **Writing configuration text into a `<style>`.** Validate a brand colour or gradient as a colour before writing
+  it; never write free text there.
+- **One signal name for two components.** Signals are global to the page.
+- **Expecting the Nuxt UI package to render the kit's markup.** It follows the specs' behaviours, with Nuxt UI's
+  own markup and a colour palette one shade darker.
+- **Changing a component's markup in an application and expecting the fixtures to cover it.** A copy of the kit
+  (Go only) is yours to maintain; the fixtures describe the module's kit. See [pages with your own
+  kit](/framework/ui/server-rendered/#go-pages-with-your-own-kit).
+- **Inlining an SVG logo.** Give it as `logoSvg` and the kit writes it as an image, so nothing in it can run.
+
+## Third-party notices
+
+The component markup and Tailwind class strings derive from the MIT-licensed Topcoat UI registry. The
+notice travels with any copy of the kit's files. The Datastar, Mermaid and CodeMirror bundles are pinned by
+hash and served with their licence notices.
