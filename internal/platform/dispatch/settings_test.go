@@ -97,3 +97,29 @@ func TestResolveSettings_SQSRefusals(t *testing.T) {
 		})
 	}
 }
+
+func TestResolveSettings_MsgStoreOptIn(t *testing.T) {
+	// Default (unset) stays Postgres, never MsgStore.
+	def, err := dispatch.ResolveSettings("", "", "", "", "postgresql://u:p@localhost/fc")
+	if err != nil {
+		t.Fatalf("ResolveSettings(default) errored: %v", err)
+	}
+	if def.MsgStore || def.SQS {
+		t.Fatalf("default must stay postgres, got SQS=%v MsgStore=%v", def.SQS, def.MsgStore)
+	}
+	if got := def.QueueURIFor("acme-DEFAULT"); got != "postgres://u:p@localhost/fc" {
+		t.Errorf("default QueueURIFor = %q, want postgres://...", got)
+	}
+
+	// Explicit opt-in MSGSTORE selects msgstore://local.
+	ms, err := dispatch.ResolveSettings("msgstore", "", "", "FC-dev", "postgresql://u:p@localhost/fc")
+	if err != nil {
+		t.Fatalf("ResolveSettings(msgstore) errored: %v", err)
+	}
+	if !ms.MsgStore || ms.SQS {
+		t.Fatalf("expected MsgStore=true SQS=false, got MsgStore=%v SQS=%v", ms.MsgStore, ms.SQS)
+	}
+	if got := ms.QueueURIFor("FC-dev-acme-DEFAULT"); got != "msgstore://local" {
+		t.Errorf("msgstore QueueURIFor = %q, want msgstore://local", got)
+	}
+}

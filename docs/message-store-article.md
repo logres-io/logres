@@ -3,7 +3,7 @@
 _Living engineering write-up and article basis for the FlowCatalyst pluggable message store (`feat/message-store`). Updated continuously as each phase lands._
 
 - **Companion specs & data:** [Design Document](./message-store-design.md) · [Benchmark Report](./message-store-bench.md)
-- **Status:** Slices 1–5 + Live Platform Wiring complete and verified end-to-end; Slice 6 (`wal/raft`, direct router pull, high-volume projection sinks) planned next.
+- **Status:** Slices 1–5, Live Platform Wiring, and Slice 6a (opt-in direct router pull) complete; Slices 6b (opt-in bulk COPY projection sink) and 6c (opt-in Raft HA WAL) in progress. **All new storage and queue backends are strictly opt-in; existing PostgreSQL, SQS FIFO, and NATS queues remain the untouched defaults.**
 
 ---
 
@@ -221,7 +221,22 @@ Group commit cuts S3 PUT request volume (and therefore PUT billing) by **~97%** 
 
 ---
 
-## 8. Living Progress Log
+## 8. Slice 6: Strictly Opt-In Scale Extensions
+
+Every extension in Slice 6 is strictly **opt-in** — existing PostgreSQL (`FC_MSG_STORE=postgres`), SQS FIFO (`FC_DISPATCH_QUEUE_TYPE=SQS`), Postgres queue (default), and NATS queue backends remain untouched.
+
+### 8.1 Slice 6a — Direct Router Pull (`internal/queue/msgstore`, `FC_DISPATCH_QUEUE_TYPE=MSGSTORE`)
+
+In a co-tenanted FlowCatalyst deployment (single binary running platform + scheduler + router), routing claimed jobs from the scheduler through PostgreSQL's `queue_messages` table or AWS SQS FIFO adds an extra persistence/network hop — and inherits SQS FIFO's 20,000 in-flight message ceiling.
+
+`internal/queue/msgstore` registers a `msgstore://` queue backend (`queue.Consumer` + `queue.Publisher`) directly in the router's queue registry:
+- **Zero router core changes:** When opted in via `FC_DISPATCH_QUEUE_TYPE=MSGSTORE`, `dispatch.Settings.QueueURIFor` advertises `msgstore://local` in the standard router-config document, and `scheduler.NewMsgStoreDispatchPublisher` enqueues batches straight into the in-process FIFO broker.
+- **Full FIFO & delayed-return fidelity:** Enforces strict per-`MessageGroupID` head-of-line FIFO, stable `BrokerMessageID` across visibility timeouts (preserving the router's duplicate filter), `HonoursDelayedReturn() == true` (a `Nack`/`Defer` holds successors behind the delayed head), and event-driven channel wakeups.
+- **Measured throughput:** **1,592,000 msg/s** (10,000 messages published, polled, and acked across 100 FIFO groups in **6.28 ms**, zero JSON marshal/unmarshal overhead, zero SQL).
+
+---
+
+## 9. Living Progress Log
 
 This section is updated as each remaining phase is designed, implemented, benchmarked, and committed on `feat/message-store`.
 
@@ -234,5 +249,7 @@ This section is updated as each remaining phase is designed, implemented, benchm
 | **Slice 4** | Platform-native `fdatasync`/`fsync`, adaptive group commit (`SyncInterval=0`), head-to-head benchmarks vs. PostgreSQL 18.3 | Done | `190f645a` |
 | **Live Wiring** | Consumer seams on `event`/`dispatchjob`/`scheduler`/`platformsink`/`processmanager`, in-process `engine.FanOut` with deterministic TSIDs, `TestMsgStoreLiveFileEndToEnd` | Done | `65a07183` |
 | **Article Basis** | Living engineering article & results write-up (`docs/message-store-article.md`) | Done | `478a094a` |
-| **Slice 5** | `wal/objstore`: vendor-neutral conditional-PUT (`If-None-Match: *`) WAL + epoch fencing + tiered hot/cold buckets + S3/MinIO/R2 adapter + `s3://` server wiring + conformance suite | Done | _(committed next)_ |
-| **Slice 6** | Multi-node HA (`wal/raft`), direct router pull (`internal/queue/msgstore`), optional ClickHouse / bulk-`COPY` `ProjectionSink` | Planned | _Pending_ |
+| **Slice 5** | `wal/objstore`: vendor-neutral conditional-PUT (`If-None-Match: *`) WAL + epoch fencing + tiered hot/cold buckets + S3/MinIO/R2 adapter + `s3://` server wiring + conformance suite | Done | `cc971c87` |
+| **Slice 6a** | Opt-in direct router pull queue (`internal/queue/msgstore`, `FC_DISPATCH_QUEUE_TYPE=MSGSTORE`, ~1.59M msg/s in-process FIFO) | Done | _(committed next)_ |
+| **Slice 6b** | Opt-in bulk `COPY` `ProjectionSink` mode (`pgsink.UseCopy`, `FC_MSG_STORE_PROJECTION_MODE=copy`) | Next | _Pending_ |
+| **Slice 6c** | Opt-in multi-node embedded Raft HA WAL (`internal/msgstore/wal/raft`, `FC_MSG_STORE=raft://...`) | Planned | _Pending_ |

@@ -56,6 +56,7 @@ import (
 	"github.com/flowcatalyst/go-sdk/usecasepgx"
 
 	// Queue backend registrations needed by router.
+	_ "github.com/flowcatalyst/flowcatalyst-go/internal/queue/msgstore"
 	_ "github.com/flowcatalyst/flowcatalyst-go/internal/queue/nats"
 	_ "github.com/flowcatalyst/flowcatalyst-go/internal/queue/postgres"
 	_ "github.com/flowcatalyst/flowcatalyst-go/internal/queue/sqs"
@@ -223,6 +224,10 @@ func schedulerPublisher(ctx context.Context, pool *pgxpool.Pool, cfg EnvCfg, set
 		scheduler.NewSubscriptionPriorityCache(pool, scfg.HoldCacheTTL),
 		settings,
 	)
+	if settings.MsgStore {
+		slog.Info("scheduler: dispatch jobs published to opt-in in-process msgstore queue (FC_DISPATCH_QUEUE_TYPE=MSGSTORE)")
+		return scheduler.NewMsgStoreDispatchPublisher(destinations), nil
+	}
 	if settings.SQS {
 		pub, err := scheduler.NewSQSDispatchPublisher(ctx, settings, destinations)
 		if err != nil {

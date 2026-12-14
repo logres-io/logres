@@ -19,11 +19,12 @@ import (
 // exist here: queues are created lazily, on first publish.
 type Settings struct {
 	// SQS is true for FC_DISPATCH_QUEUE_TYPE=SQS (matched ignoring case).
-	// Every other value, including unset, names Postgres-backed queues — what
-	// fcdev runs. It alone decides whether composed names are .fifo-suffixed
-	// and length-capped, so a dev/prod disagreement about queue TYPE can never
-	// become a disagreement about queue IDENTITY.
-	SQS bool
+	// MsgStore is true ONLY for explicit opt-in FC_DISPATCH_QUEUE_TYPE=MSGSTORE
+	// (in-process zero-broker-hop FIFO queues for co-tenanted deployments).
+	// Every other value, including unset, names Postgres-backed queues — the
+	// default untouched behaviour.
+	SQS      bool
+	MsgStore bool
 	// Prefix is FC_DISPATCH_QUEUE_PREFIX, e.g. "FC-staging". Required when SQS
 	// is true; may be blank for a Postgres (dev) deployment.
 	Prefix string
@@ -45,7 +46,11 @@ type Settings struct {
 // platform's own per-tenant queue URLs with; the single queue that URL names is
 // itself unused.
 func ResolveSettings(queueType, queueURL, queueRegion, prefix, databaseURL string) (Settings, error) {
-	sqs := strings.EqualFold(strings.TrimSpace(queueType), "SQS")
+	qt := strings.TrimSpace(queueType)
+	if strings.EqualFold(qt, "MSGSTORE") {
+		return Settings{MsgStore: true, Prefix: prefix}, nil
+	}
+	sqs := strings.EqualFold(qt, "SQS")
 	if !sqs {
 		return Settings{SQS: false, Prefix: prefix, DatabaseURL: normalisePostgresScheme(databaseURL)}, nil
 	}
@@ -80,6 +85,9 @@ func ResolveSettings(queueType, queueURL, queueRegion, prefix, databaseURL strin
 // database, many queue_name values — and is exactly what the router's own
 // Postgres backend expects.
 func (s Settings) QueueURIFor(name string) string {
+	if s.MsgStore {
+		return "msgstore://local"
+	}
 	if s.SQS {
 		return "https://sqs." + s.SQSRegion + ".amazonaws.com/" + s.SQSAccountID + "/" + name
 	}
