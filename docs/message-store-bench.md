@@ -65,9 +65,11 @@ by draining the read projection into PostgreSQL `msg_dispatch_jobs_read` and
 |---|---:|---:|---:|---:|---:|---:|
 | `postgres` + `stream.DispatchJobProjection` | 8,077 | 7,208 | 2.45–2.91 ms | 10.9–18.9 ms | 8.04–11.36 MB | baseline |
 | **`file://` (`fsync`, write engine only)** | **62,232** | **63,919** | **393–398 µs** | **5.6–6.0 ms** | **0.00 MB** | **100%** |
-| **`file://` + coalesced `pgsink` (`attempts=on`)** | **13,631** | **13,893** | **389–412 µs** | **4.1–4.7 ms** | **2.97 MB** | **63–74%** |
-| **`file://` + coalesced `pgsink` (`attempts=off`, D4)** | **16,959** | **17,398** | **387–397 µs** | **5.4–6.3 ms** | **2.13 MB** | **74–81%** |
-| `file://` (`F_FULLFSYNC`, write engine only) | 963 | 928 | 32.9–33.9 ms | 39.0–42.6 ms | 0.00 MB | 100% |
+| `file://` + coalesced `pgsink` (`attempts=on`) | **12,864–13,631** | **13,004–13,893** | **382–412 µs** | **4.0–4.7 ms** | **2.97–2.98 MB** | **63–74%** |
+| `file://` + coalesced `pgsink` (`attempts=off`, D4) | **16,959–16,972** | **16,676–17,398** | **386–397 µs** | **5.4–7.8 ms** | **2.11–2.13 MB** | **74–81%** |
+| **`file://` + `pgsink COPY` (`attempts=on`, Slice 6b)** | **32,985** | **28,695** | **375–429 µs** | **6.4–8.8 ms** | **3.02–3.03 MB** | **62–73%** |
+| **`file://` + `pgsink COPY` (`attempts=off`, Slice 6b)** | **37,890** | **30,178** | **398–415 µs** | **6.1–7.1 ms** | **2.16 MB** | **73–81%** |
+| `file://` (`F_FULLFSYNC`, write engine only) | 932–963 | 928–929 | 32.9–34.0 ms | 38.2–42.6 ms | 0.00 MB | 100% |
 
 **Takeaways:**
 1. The pure-Go write engine sustains **~63k full job lifecycles/sec (~250k durable state transitions/sec)**

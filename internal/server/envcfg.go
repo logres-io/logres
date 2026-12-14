@@ -968,6 +968,16 @@ func parseMsgStoreConfig(getenv func(string) string) (msgstore.Config, error) {
 			errs = append(errs, fmt.Errorf("FC_MSG_STORE_RECORD_SUCCESS_ATTEMPTS=%q is not a boolean (true or false)", v))
 		}
 	}
+	if v := strings.TrimSpace(getenv("FC_MSG_STORE_PROJECTION_MODE")); v != "" {
+		switch strings.ToLower(v) {
+		case "batch", "default":
+			c.ProjectionCopy = false
+		case "copy":
+			c.ProjectionCopy = true
+		default:
+			errs = append(errs, fmt.Errorf("FC_MSG_STORE_PROJECTION_MODE=%q is not valid (batch or copy)", v))
+		}
+	}
 	return c, errors.Join(errs...)
 }
 

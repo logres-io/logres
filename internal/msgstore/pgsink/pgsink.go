@@ -32,6 +32,11 @@ type Options struct {
 	// RecordSuccessAttempts controls whether successful delivery attempts are
 	// persisted into msg_dispatch_job_attempts (D4, default true).
 	RecordSuccessAttempts bool
+	// UseCopy enables opt-in PostgreSQL binary COPY into temp staging tables
+	// followed by set-based INSERT ... ON CONFLICT merges for batches >= 16
+	// rows (FC_MSG_STORE_PROJECTION_MODE=copy). Default false keeps pipelined
+	// pgx.Batch inserts unchanged.
+	UseCopy bool
 }
 
 // Sink persists coalesced WAL batches into PostgreSQL read tables atomically
@@ -40,6 +45,7 @@ type Sink struct {
 	pool                  *pgxpool.Pool
 	cursorName            string
 	recordSuccessAttempts bool
+	useCopy               bool
 }
 
 var _ msgstore.ProjectionSink = (*Sink)(nil)
@@ -54,6 +60,7 @@ func New(pool *pgxpool.Pool, opts Options) *Sink {
 		pool:                  pool,
 		cursorName:            name,
 		recordSuccessAttempts: opts.RecordSuccessAttempts,
+		useCopy:               opts.UseCopy,
 	}
 }
 
@@ -90,19 +97,37 @@ func (s *Sink) Apply(ctx context.Context, batch msgstore.ProjectionBatch) error 
 	now := time.Now().UTC()
 
 	if len(batch.Events) > 0 {
-		if err := projectEvents(ctx, tx, batch.Events, now); err != nil {
-			return err
+		var perr error
+		if s.useCopy {
+			perr = projectEventsCopy(ctx, tx, batch.Events, now)
+		} else {
+			perr = projectEvents(ctx, tx, batch.Events, now)
+		}
+		if perr != nil {
+			return perr
 		}
 	}
 	if len(batch.Jobs) > 0 {
 		coalesced := coalesceJobs(batch.Jobs)
-		if err := projectJobs(ctx, tx, coalesced, now); err != nil {
-			return err
+		var perr error
+		if s.useCopy {
+			perr = projectJobsCopy(ctx, tx, coalesced, now)
+		} else {
+			perr = projectJobs(ctx, tx, coalesced, now)
+		}
+		if perr != nil {
+			return perr
 		}
 	}
 	if len(batch.Attempts) > 0 {
-		if err := projectAttempts(ctx, tx, batch.Attempts, s.recordSuccessAttempts); err != nil {
-			return err
+		var perr error
+		if s.useCopy {
+			perr = projectAttemptsCopy(ctx, tx, batch.Attempts, s.recordSuccessAttempts)
+		} else {
+			perr = projectAttempts(ctx, tx, batch.Attempts, s.recordSuccessAttempts)
+		}
+		if perr != nil {
+			return perr
 		}
 	}
 	if len(batch.AuditIntents) > 0 {

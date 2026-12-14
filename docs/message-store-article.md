@@ -3,7 +3,7 @@
 _Living engineering write-up and article basis for the FlowCatalyst pluggable message store (`feat/message-store`). Updated continuously as each phase lands._
 
 - **Companion specs & data:** [Design Document](./message-store-design.md) · [Benchmark Report](./message-store-bench.md)
-- **Status:** Slices 1–5, Live Platform Wiring, and Slice 6a (opt-in direct router pull) complete; Slices 6b (opt-in bulk COPY projection sink) and 6c (opt-in Raft HA WAL) in progress. **All new storage and queue backends are strictly opt-in; existing PostgreSQL, SQS FIFO, and NATS queues remain the untouched defaults.**
+- **Status:** Slices 1–5, Live Platform Wiring, Slice 6a (opt-in direct router pull), and Slice 6b (opt-in bulk `COPY` projection sink) complete; Slice 6c (opt-in Raft HA WAL) next. **All new storage and queue backends are strictly opt-in; existing PostgreSQL, SQS FIFO, and NATS queues remain the untouched defaults.**
 
 ---
 
@@ -234,6 +234,22 @@ In a co-tenanted FlowCatalyst deployment (single binary running platform + sched
 - **Full FIFO & delayed-return fidelity:** Enforces strict per-`MessageGroupID` head-of-line FIFO, stable `BrokerMessageID` across visibility timeouts (preserving the router's duplicate filter), `HonoursDelayedReturn() == true` (a `Nack`/`Defer` holds successors behind the delayed head), and event-driven channel wakeups.
 - **Measured throughput:** **1,592,000 msg/s** (10,000 messages published, polled, and acked across 100 FIFO groups in **6.28 ms**, zero JSON marshal/unmarshal overhead, zero SQL).
 
+### 8.2 Slice 6b — Bulk `COPY` PostgreSQL Projection Sink (`FC_MSG_STORE_PROJECTION_MODE=copy`)
+
+In Section 5 we saw that coalesced pipelined `pgx.Batch` upserts lifted end-to-end throughput (write engine + PostgreSQL read tables) to **13–17k jobs/s**, still well below the write engine's **64k jobs/s** ceiling because pgx was executing 1 parameterized `INSERT ... ON CONFLICT` statement per row.
+
+Opting into `FC_MSG_STORE_PROJECTION_MODE=copy` (`pgsink.Options{UseCopy: true}`, default `false`) switches batches of `>= 16` rows to PostgreSQL's binary `COPY` protocol into session-local unlogged temp tables (`CREATE TEMP TABLE ... ON COMMIT DROP`), followed by a single set-based `INSERT ... SELECT ... ON CONFLICT` merge:
+
+| End-to-End Job Lifecycle (2,000 jobs + PG read projection) | Throughput (Pass 1 / Pass 2) | Speedup vs. Postgres | Hot-path p50 | PG WAL Written |
+|---|---:|---:|---:|---:|
+| `postgres` + `stream.DispatchJobProjection` (default) | 7.3k–8.0k jobs/s | 1.0× | 2.45 ms | 8.0–11.2 MB |
+| `file://` + pipelined `pgsink` (`attempts=on`) | 12.9k–13.9k jobs/s | 1.8× | 382–412 µs | 2.97 MB (-63–74%) |
+| `file://` + pipelined `pgsink` (`attempts=off`) | 16.7k–17.4k jobs/s | 2.3× | 386–397 µs | 2.12 MB (-74–81%) |
+| **`file://` + `pgsink COPY` (`attempts=on`, opt-in)** | **28.7k–33.0k jobs/s** | **3.9–4.1×** | **375–429 µs** | **3.02 MB (-62–73%)** |
+| **`file://` + `pgsink COPY` (`attempts=off`, opt-in)** | **30.2k–37.9k jobs/s** | **4.1–4.7×** | **398–415 µs** | **2.16 MB (-73–81%)** |
+
+Eliminating per-row SQL parse/bind overhead **more than doubled** PostgreSQL read-model ingestion — reaching **~30–38k complete job lifecycles/sec** (~950M–1.2B jobs/day on a single node!) while keeping PostgreSQL as the sole query database for the entire admin UI.
+
 ---
 
 ## 9. Living Progress Log
@@ -250,6 +266,6 @@ This section is updated as each remaining phase is designed, implemented, benchm
 | **Live Wiring** | Consumer seams on `event`/`dispatchjob`/`scheduler`/`platformsink`/`processmanager`, in-process `engine.FanOut` with deterministic TSIDs, `TestMsgStoreLiveFileEndToEnd` | Done | `65a07183` |
 | **Article Basis** | Living engineering article & results write-up (`docs/message-store-article.md`) | Done | `478a094a` |
 | **Slice 5** | `wal/objstore`: vendor-neutral conditional-PUT (`If-None-Match: *`) WAL + epoch fencing + tiered hot/cold buckets + S3/MinIO/R2 adapter + `s3://` server wiring + conformance suite | Done | `cc971c87` |
-| **Slice 6a** | Opt-in direct router pull queue (`internal/queue/msgstore`, `FC_DISPATCH_QUEUE_TYPE=MSGSTORE`, ~1.59M msg/s in-process FIFO) | Done | _(committed next)_ |
-| **Slice 6b** | Opt-in bulk `COPY` `ProjectionSink` mode (`pgsink.UseCopy`, `FC_MSG_STORE_PROJECTION_MODE=copy`) | Next | _Pending_ |
-| **Slice 6c** | Opt-in multi-node embedded Raft HA WAL (`internal/msgstore/wal/raft`, `FC_MSG_STORE=raft://...`) | Planned | _Pending_ |
+| **Slice 6a** | Opt-in direct router pull queue (`internal/queue/msgstore`, `FC_DISPATCH_QUEUE_TYPE=MSGSTORE`, ~1.59M msg/s in-process FIFO) | Done | `30181c8d` |
+| **Slice 6b** | Opt-in bulk `COPY` `ProjectionSink` mode (`pgsink.UseCopy`, `FC_MSG_STORE_PROJECTION_MODE=copy`, **28.7k–37.9k jobs/s** end-to-end with PG read tables) | Done | _(committed next)_ |
+| **Slice 6c** | Opt-in multi-node embedded Raft HA WAL (`internal/msgstore/wal/raft`, `FC_MSG_STORE=raft://...`) | Next | _Pending_ |

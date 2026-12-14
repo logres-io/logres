@@ -66,6 +66,10 @@ type Config struct {
 	// RecordSuccessAttempts controls whether successful delivery attempts are
 	// persisted into msg_dispatch_job_attempts (default true).
 	RecordSuccessAttempts bool
+	// ProjectionCopy enables opt-in PostgreSQL binary COPY staging tables in
+	// pgsink (FC_MSG_STORE_PROJECTION_MODE=copy). Default false keeps pipelined
+	// batch upserts unchanged.
+	ProjectionCopy bool
 }
 
 // DefaultConfig returns the standard defaults (PostgreSQL backend).

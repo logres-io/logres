@@ -283,6 +283,31 @@ func TestBenchmarkPostgresVsFileStore(t *testing.T) {
 		return projNoAtt.FlushNow(ctx)
 	})
 
+	// W3d2: file:// durable fsync engine + coalesced pgsink COPY mode (attempts=on / attempts=off).
+	engW3CopyOn := openDurableFileEngine(t, t.TempDir(), local.SyncFsync, 0)
+	sinkCopyOn := pgsink.New(pool, pgsink.Options{
+		CursorName:            "bench-copy-on-" + tsid.GenerateUntyped(),
+		RecordSuccessAttempts: true,
+		UseCopy:               true,
+	})
+	projCopyOn := engine.NewProjector(engW3CopyOn, sinkCopyOn, 200*time.Millisecond)
+	engW3CopyOn.SetCommitObserver(projCopyOn.Observer())
+	w3FileCopyOn := runJobLifecycle("W3 Full Job Lifecycle (2k jobs, 32w) [file:// + pgsink COPY, att=on]", engW3CopyOn.Store(), 2000, 32, func() error {
+		return projCopyOn.FlushNow(ctx)
+	})
+
+	engW3CopyOff := openDurableFileEngine(t, t.TempDir(), local.SyncFsync, 0)
+	sinkCopyOff := pgsink.New(pool, pgsink.Options{
+		CursorName:            "bench-copy-off-" + tsid.GenerateUntyped(),
+		RecordSuccessAttempts: false,
+		UseCopy:               true,
+	})
+	projCopyOff := engine.NewProjector(engW3CopyOff, sinkCopyOff, 200*time.Millisecond)
+	engW3CopyOff.SetCommitObserver(projCopyOff.Observer())
+	w3FileCopyOff := runJobLifecycle("W3 Full Job Lifecycle (2k jobs, 32w) [file:// + pgsink COPY, att=off]", engW3CopyOff.Store(), 2000, 32, func() error {
+		return projCopyOff.FlushNow(ctx)
+	})
+
 	// W3e: file:// strict F_FULLFSYNC engine alone (macOS physical NVMe barrier).
 	engW3Full := openDurableFileEngine(t, t.TempDir(), local.SyncDefault, 0)
 	w3FileFull := runJobLifecycle("W3 Full Job Lifecycle (2k jobs, 32w) [file:// F_FULLFSYNC]", engW3Full.Store(), 2000, 32, nil)
@@ -368,7 +393,7 @@ func TestBenchmarkPostgresVsFileStore(t *testing.T) {
 	w4PG := runHoldBench("W4 Claim+GroupHolders+HeldBefore (200 iters, 2k jobs) [postgres]", pgSt, 200)
 	w4File := runHoldBench("W4 Claim+GroupHolders+HeldBefore (200 iters, 2k jobs) [file://]", engW4.Store(), 200)
 
-	all := []benchStats{w1PG, w1File, w1Full, w2PG, w2File, w2Full, w3PG, w3FileOnly, w3FileProj, w3FileNoAtt, w3FileFull, w4PG, w4File}
+	all := []benchStats{w1PG, w1File, w1Full, w2PG, w2File, w2Full, w3PG, w3FileOnly, w3FileProj, w3FileNoAtt, w3FileCopyOn, w3FileCopyOff, w3FileFull, w4PG, w4File}
 	t.Logf("\n%-68s | %11s | %10s | %10s | %10s | %10s",
 		"Workload", "Ops/sec", "p50", "p95", "p99", "PG WAL MB")
 	t.Logf("%s", "---------------------------------------------------------------------------------------------------------------------------------------")

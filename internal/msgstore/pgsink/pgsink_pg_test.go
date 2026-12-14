@@ -274,3 +274,93 @@ func TestOutboxRelayAndLiveCutover(t *testing.T) {
 	_, err = msgstore.ExportLiveToPostgres(ctx, st.Jobs, pgRepo)
 	require.NoError(t, err)
 }
+
+func TestPgSinkCopyModeIdempotentAndUpserts(t *testing.T) {
+	ctx := context.Background()
+	pool := testpg.Pool(t)
+	now := time.Now().UTC().Truncate(time.Microsecond)
+
+	sink := pgsink.New(pool, pgsink.Options{
+		CursorName:            "copy-test-" + tsid.GenerateUntyped(),
+		RecordSuccessAttempts: true,
+		UseCopy:               true,
+	})
+
+	const n = 32
+	events := make([]event.Event, n)
+	jobs := make([]dispatchjob.DispatchJob, n)
+	attempts := make([]msgstore.JobAttempt, n)
+	for i := range n {
+		evID := tsid.GenerateUntyped()
+		events[i] = event.Event{
+			ID:              evID,
+			SpecVersion:     "1.0",
+			Type:            "orders:copy:created",
+			Source:          "copy-test",
+			Subject:         "ord:" + evID,
+			Time:            now,
+			Data:            []byte(`{"n":1}`),
+			DeduplicationID: "copy-dedup-" + evID,
+			CreatedAt:       now,
+		}
+		jID := tsid.GenerateUntyped()
+		jobs[i] = dispatchjob.DispatchJob{
+			ID:            jID,
+			Kind:          dispatchjob.KindEvent,
+			Code:          "orders:copy:created",
+			TargetURL:     "https://example.invalid/hook",
+			Protocol:      dispatchjob.ProtocolHTTPWebhook,
+			Mode:          common.DispatchImmediate,
+			Status:        common.DispatchPending,
+			MaxRetries:    3,
+			RetryStrategy: dispatchjob.RetryExponentialBackoff,
+			CreatedAt:     now,
+			UpdatedAt:     now,
+		}
+		att := dispatchjob.NewAttempt(1)
+		body := "ok"
+		att.CompleteSuccess(200, &body)
+		attempts[i] = msgstore.JobAttempt{JobID: jID, Attempt: *att}
+	}
+
+	// First apply (PENDING jobs + events + attempts).
+	require.NoError(t, sink.Apply(ctx, msgstore.ProjectionBatch{
+		LSN:      10,
+		Events:   events,
+		Jobs:     jobs,
+		Attempts: attempts,
+	}))
+
+	// Second apply updates all jobs to COMPLETED and replays events/attempts idempotently.
+	completedAt := now.Add(time.Second)
+	for i := range jobs {
+		jobs[i].Status = common.DispatchCompleted
+		jobs[i].AttemptCount = 1
+		jobs[i].CompletedAt = &completedAt
+		jobs[i].UpdatedAt = completedAt
+	}
+	require.NoError(t, sink.Apply(ctx, msgstore.ProjectionBatch{
+		LSN:      20,
+		Events:   events,
+		Jobs:     jobs,
+		Attempts: attempts,
+	}))
+
+	evIDs := make([]string, n)
+	jobIDs := make([]string, n)
+	for i := range n {
+		evIDs[i] = events[i].ID
+		jobIDs[i] = jobs[i].ID
+	}
+	var evCnt, compCnt, attCnt int
+	require.NoError(t, pool.QueryRow(ctx, `SELECT count(*) FROM msg_events_read WHERE id = ANY($1)`, evIDs).Scan(&evCnt))
+	require.NoError(t, pool.QueryRow(ctx, `SELECT count(*) FROM msg_dispatch_jobs_read WHERE id = ANY($1) AND status = 'COMPLETED'`, jobIDs).Scan(&compCnt))
+	require.NoError(t, pool.QueryRow(ctx, `SELECT count(*) FROM msg_dispatch_job_attempts WHERE dispatch_job_id = ANY($1)`, jobIDs).Scan(&attCnt))
+	assert.Equal(t, n, evCnt)
+	assert.Equal(t, n, compCnt)
+	assert.Equal(t, n, attCnt)
+
+	lsn, err := sink.LastProjectedLSN(ctx)
+	require.NoError(t, err)
+	assert.Equal(t, uint64(20), lsn)
+}

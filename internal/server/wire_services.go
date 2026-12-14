@@ -497,6 +497,7 @@ func buildServices(cfg EnvCfg, pool *pgxpool.Pool, repos *repoSet) (*serviceSet,
 		if pool != nil {
 			sink := pgsink.New(pool, pgsink.Options{
 				RecordSuccessAttempts: msgCfg.RecordSuccessAttempts,
+				UseCopy:               msgCfg.ProjectionCopy,
 			})
 			proj := msgengine.NewProjector(eng, sink, msgCfg.ProjectionFlush)
 			fo := msgengine.NewFanOut(eng, pool, msgengine.FanOutConfig{
