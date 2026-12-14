@@ -2,7 +2,7 @@ package io.flowcatalyst.ingestor.functions.http;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import io.flowcatalyst.framework.http.TestResponse;
+import io.logres.tarva.http.TestResponse;
 import io.flowcatalyst.function.EmitResult;
 import io.flowcatalyst.ingestor.functions.Fx;
 import io.flowcatalyst.ingestor.functions.Harness;
@@ -178,7 +178,7 @@ class FunctionListenerTest {
 
     @Test
     void aWebhookEndpointWithoutAMethodStillOnlyTakesPost() {
-        for (var m : List.of(io.flowcatalyst.framework.http.Method.GET, io.flowcatalyst.framework.http.Method.PUT, io.flowcatalyst.framework.http.Method.DELETE)) {
+        for (var m : List.of(io.logres.tarva.http.Method.GET, io.logres.tarva.http.Method.PUT, io.logres.tarva.http.Method.DELETE)) {
             TestResponse r = h.http.request(m, BASE + "/wh").send();
             assertThat(r.status()).as(m.name()).isEqualTo(405);
         }
@@ -188,7 +188,7 @@ class FunctionListenerTest {
     @Test
     void theServersOwnBodyLimitStillApplies() {
         // the framework's http.max-body-bytes caps what a function's own limit can ask for
-        var small = io.flowcatalyst.framework.http.TestClient.of(routesOf(h)).withMaxBodyBytes(8);
+        var small = io.logres.tarva.http.TestClient.of(routesOf(h)).withMaxBodyBytes(8);
         assertThat(small.post(BASE + "/echo").body("12345678").send().status()).isEqualTo(200);
         assertThat(small.post(BASE + "/echo").body("123456789").send().status()).isEqualTo(413);
     }
@@ -259,8 +259,8 @@ class FunctionListenerTest {
         return post(BASE + path, body, WebhookValidator.SIGNATURE_HEADER, sig, WebhookValidator.TIMESTAMP_HEADER, ts);
     }
 
-    private static io.flowcatalyst.framework.http.Routes routesOf(Harness h) {
-        io.flowcatalyst.framework.http.Routes routes = new io.flowcatalyst.framework.http.Routes();
+    private static io.logres.tarva.http.Routes routesOf(Harness h) {
+        io.logres.tarva.http.Routes routes = new io.logres.tarva.http.Routes();
         h.listener.install(routes);
         return routes;
     }
@@ -521,14 +521,14 @@ class FunctionListenerTest {
         h.plane.push(Fx.desired(2, Fx.function("fn_1", "app.multi").version(Fx.version(2, jar, describe, "live")).build()));
         h.reconcile();
 
-        TestResponse preflight = h.http.request(io.flowcatalyst.framework.http.Method.OPTIONS, BASE + "/me")
+        TestResponse preflight = h.http.request(io.logres.tarva.http.Method.OPTIONS, BASE + "/me")
                 .header("Origin", "https://app.example").header("Access-Control-Request-Method", "GET").send();
         assertThat(preflight.status()).isEqualTo(204);
         assertThat(preflight.header("Access-Control-Allow-Origin")).isEqualTo("https://app.example");
         assertThat(preflight.header("Access-Control-Allow-Credentials")).isEqualTo("true");
         assertThat(preflight.header("Access-Control-Allow-Methods")).isEqualTo("GET");
 
-        TestResponse refused = h.http.request(io.flowcatalyst.framework.http.Method.OPTIONS, BASE + "/me")
+        TestResponse refused = h.http.request(io.logres.tarva.http.Method.OPTIONS, BASE + "/me")
                 .header("Origin", "https://evil.example").header("Access-Control-Request-Method", "GET").send();
         assertThat(refused.status()).isEqualTo(403);
 

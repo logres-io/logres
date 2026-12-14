@@ -1,6 +1,6 @@
 package io.flowcatalyst.ingestor.functions.http;
 
-import io.flowcatalyst.framework.httpclient.HttpCapture;
+import io.logres.tarva.httpclient.HttpCapture;
 import io.flowcatalyst.function.FunctionContext;
 import io.flowcatalyst.function.Request;
 import io.flowcatalyst.function.Result;

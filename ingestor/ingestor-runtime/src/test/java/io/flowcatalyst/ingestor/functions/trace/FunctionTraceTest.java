@@ -4,8 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
-import io.flowcatalyst.framework.http.Json;
-import io.flowcatalyst.framework.http.TestResponse;
+import io.logres.tarva.http.Json;
+import io.logres.tarva.http.TestResponse;
 import io.flowcatalyst.ingestor.functions.Fx;
 import io.flowcatalyst.ingestor.functions.Harness;
 import io.flowcatalyst.ingestor.functions.control.Control;

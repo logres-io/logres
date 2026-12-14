@@ -1,6 +1,6 @@
 package io.flowcatalyst.ingestor.functions.control;
 
-import io.flowcatalyst.framework.http.Json;
+import io.logres.tarva.http.Json;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashSet;

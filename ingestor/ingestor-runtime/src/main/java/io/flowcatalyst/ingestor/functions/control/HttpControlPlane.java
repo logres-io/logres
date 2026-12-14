@@ -1,10 +1,10 @@
 package io.flowcatalyst.ingestor.functions.control;
 
-import io.flowcatalyst.framework.http.Json;
-import io.flowcatalyst.framework.httpclient.ClientResponse;
-import io.flowcatalyst.framework.httpclient.HttpClientException;
-import io.flowcatalyst.framework.httpclient.RequestBuilder;
-import io.flowcatalyst.framework.httpclient.ServiceClient;
+import io.logres.tarva.http.Json;
+import io.logres.tarva.httpclient.ClientResponse;
+import io.logres.tarva.httpclient.HttpClientException;
+import io.logres.tarva.httpclient.RequestBuilder;
+import io.logres.tarva.httpclient.ServiceClient;
 import io.flowcatalyst.function.DispatchException;
 import io.flowcatalyst.function.EmitResult;
 import io.flowcatalyst.function.PlatformTokenException;

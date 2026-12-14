@@ -84,26 +84,26 @@ func runUpgrade(cmd *cobra.Command, _ []string) error {
 
 	if check {
 		if updateAvailable {
-			fmt.Fprintf(out, "update available: %s → %s (run `fcdev upgrade`)\n", current, rel.version)
+			fmt.Fprintf(out, "update available: %s → %s (run `logres upgrade`)\n", current, rel.version)
 		} else {
-			fmt.Fprintln(out, "fcdev is up to date.")
+			fmt.Fprintln(out, "logres is up to date.")
 		}
 		return nil
 	}
 
 	if !updateAvailable && !force {
-		fmt.Fprintln(out, "fcdev is already up to date. Use --force to reinstall.")
+		fmt.Fprintln(out, "logres is already up to date. Use --force to reinstall.")
 		return nil
 	}
 
 	goos, goarch := runtime.GOOS, runtime.GOARCH
 	ext := "tar.gz"
-	binName := "fcdev"
+	binName := "logres"
 	if goos == "windows" {
 		ext = "zip"
-		binName = "fcdev.exe"
+		binName = "logres.exe"
 	}
-	stem := fmt.Sprintf("fcdev-v%s-%s-%s", rel.version, goos, goarch)
+	stem := fmt.Sprintf("logres-v%s-%s-%s", rel.version, goos, goarch)
 	assetName := stem + "." + ext
 
 	assetURL, ok := rel.assets[assetName]

@@ -1,8 +1,8 @@
 package io.flowcatalyst.ingestor.functions.trace;
 
-import io.flowcatalyst.framework.http.Json;
-import io.flowcatalyst.framework.metrics.Counter;
-import io.flowcatalyst.framework.metrics.Metrics;
+import io.logres.tarva.http.Json;
+import io.logres.tarva.metrics.Counter;
+import io.logres.tarva.metrics.Metrics;
 import io.flowcatalyst.ingestor.functions.control.Control;
 import io.flowcatalyst.ingestor.functions.control.ControlPlane;
 import io.flowcatalyst.ingestor.functions.control.ControlPlaneException;

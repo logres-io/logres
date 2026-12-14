@@ -1,6 +1,6 @@
 package io.flowcatalyst.ingestor.runtime;
 
-import io.flowcatalyst.framework.http.Json;
+import io.logres.tarva.http.Json;
 import io.flowcatalyst.ingestor.contract.JobRecord;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;

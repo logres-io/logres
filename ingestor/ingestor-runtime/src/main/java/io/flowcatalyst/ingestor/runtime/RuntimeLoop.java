@@ -1,7 +1,7 @@
 package io.flowcatalyst.ingestor.runtime;
 
-import io.flowcatalyst.framework.core.MonotonicClock;
-import io.flowcatalyst.framework.http.Json;
+import io.logres.tarva.core.MonotonicClock;
+import io.logres.tarva.http.Json;
 import io.flowcatalyst.ingestor.contract.ConnectionTest;
 import io.flowcatalyst.ingestor.contract.Ingestion;
 import io.flowcatalyst.ingestor.contract.LeaseRelease;

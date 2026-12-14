@@ -1,6 +1,6 @@
 package io.flowcatalyst.ingestor.runtime;
 
-import io.flowcatalyst.framework.http.Json;
+import io.logres.tarva.http.Json;
 import io.flowcatalyst.ingestor.contract.TraceBatch;
 import io.flowcatalyst.ingestor.contract.TraceRecord;
 import java.io.IOException;

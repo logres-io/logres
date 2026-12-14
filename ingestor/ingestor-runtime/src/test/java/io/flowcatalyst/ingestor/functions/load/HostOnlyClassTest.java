@@ -16,7 +16,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 /// all of these, so only a check made from inside the isolated function loader proves anything.
 ///
 /// `io.flowcatalyst.ingestor.runtime.RuntimeModule` is the target that also pins the prefix boundary: widening the
-/// parent loader's framework match from `io.flowcatalyst.framework.` to `io.flowcatalyst.` would let it through.
+/// parent loader's framework match from `io.logres.tarva.` to `io.flowcatalyst.` would let it through.
 class HostOnlyClassTest {
 
     @ParameterizedTest(name = "[{index}] cannot load {0}")
@@ -57,7 +57,7 @@ class HostOnlyClassTest {
 
     @ParameterizedTest(name = "[{index}] can load {0} from the host")
     @ValueSource(strings = {
-        "io.flowcatalyst.framework.http.Json",
+        "io.logres.tarva.http.Json",
         "tools.jackson.databind.ObjectMapper",
         "com.fasterxml.jackson.annotation.JsonProperty",
         "org.slf4j.LoggerFactory",

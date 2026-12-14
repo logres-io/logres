@@ -160,6 +160,7 @@ func TestDecideGC(t *testing.T) {
 		{"no role", env(), false, 0, false, false},
 		{"heavy role", env(), true, 200, true, false},
 		{"override", env("FC_GC_PERCENT", "300"), true, 300, true, false},
+		{"logres override beats legacy", env("LOGRES_GC_PERCENT", "250", "FC_GC_PERCENT", "300"), true, 250, true, false},
 		{"override without role", env("FC_GC_PERCENT", "150"), false, 150, true, false},
 		{"off", env("FC_GC_PERCENT", "off"), true, -1, true, false},
 		{"bad value with role", env("FC_GC_PERCENT", "lots"), true, 200, true, true},
@@ -181,8 +182,8 @@ func TestDecideMemoryLimit(t *testing.T) {
 	if _, ok := DecideMemoryLimit(env(), 0, false); ok {
 		t.Error("no limit")
 	}
-	if n, ok := DecideMemoryLimit(env(), 1000, true); !ok || n != 900 {
-		t.Errorf("90%%: %d %v", n, ok)
+	if n, ok := DecideMemoryLimit(env(), 1000, true); !ok || n != 850 {
+		t.Errorf("85%%: %d %v", n, ok)
 	}
 }
 
@@ -213,20 +214,19 @@ func TestApply(t *testing.T) {
 	if !r.GCPercentSet || r.GCPercent != 200 {
 		t.Errorf("GC not applied: %+v", r)
 	}
-	if !r.MemLimitSet || r.MemLimit != 900000000 || debug.SetMemoryLimit(-1) != 900000000 {
+	if !r.MemLimitSet || r.MemLimit != 850000000 || debug.SetMemoryLimit(-1) != 850000000 {
 		t.Errorf("memory limit not applied: %+v", r)
 	}
 }
 
-func TestApplyNoRoleLeavesGCAndMemory(t *testing.T) {
+func TestApplyNoRoleStillSetsMemoryLimit(t *testing.T) {
 	restore(t)
-	before := debug.SetMemoryLimit(-1)
 	fsys := fstest.MapFS{"memory.max": {Data: []byte("1000000000\n")}}
 	r := Apply(fsys, env(), false)
-	if r.GCPercentSet || r.MemLimitSet || r.GOMAXPROCSSet {
-		t.Errorf("nothing should be applied: %+v", r)
+	if r.GCPercentSet || r.GOMAXPROCSSet {
+		t.Errorf("GC and GOMAXPROCS should be untouched: %+v", r)
 	}
-	if debug.SetMemoryLimit(-1) != before {
-		t.Error("memory limit changed")
+	if !r.MemLimitSet || r.MemLimit != 850000000 || debug.SetMemoryLimit(-1) != 850000000 {
+		t.Errorf("memory limit should still be applied for non-heavy roles: %+v", r)
 	}
 }

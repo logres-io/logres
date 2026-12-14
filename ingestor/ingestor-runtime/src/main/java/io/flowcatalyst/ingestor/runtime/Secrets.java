@@ -1,7 +1,7 @@
 package io.flowcatalyst.ingestor.runtime;
 
-import io.flowcatalyst.framework.config.Secret;
-import io.flowcatalyst.framework.secrets.SecretStoreException;
+import io.logres.tarva.config.Secret;
+import io.logres.tarva.secrets.SecretStoreException;
 import io.flowcatalyst.ingestor.contract.Ingestion;
 import io.flowcatalyst.ingestor.contract.SecretRef;
 import java.io.IOException;

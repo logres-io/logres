@@ -28,14 +28,14 @@
     </dependency>
     <!-- Config, lifecycle, health endpoints, HTTP server (Vert.x), HTTP clients, and platform token verification. -->
     <dependency>
-      <groupId>io.flowcatalyst.framework</groupId>
-      <artifactId>framework-http</artifactId>
+      <groupId>io.logres</groupId>
+      <artifactId>tarva-http</artifactId>
     </dependency>
 
     <!-- The platform client: its service-account token carries every runtime call. -->
     <dependency>
-      <groupId>io.flowcatalyst.framework</groupId>
-      <artifactId>framework-flowcatalyst</artifactId>
+      <groupId>io.logres</groupId>
+      <artifactId>tarva-logres</artifactId>
     </dependency>
 
     <!--
@@ -151,8 +151,8 @@
       <scope>test</scope>
     </dependency>
     <dependency>
-      <groupId>io.flowcatalyst.framework</groupId>
-      <artifactId>framework-testing</artifactId>
+      <groupId>io.logres</groupId>
+      <artifactId>tarva-testing</artifactId>
       <scope>test</scope>
     </dependency>
   </dependencies>

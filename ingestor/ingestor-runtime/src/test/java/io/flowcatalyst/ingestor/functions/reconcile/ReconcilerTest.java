@@ -2,7 +2,7 @@ package io.flowcatalyst.ingestor.functions.reconcile;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import io.flowcatalyst.framework.http.TestResponse;
+import io.logres.tarva.http.TestResponse;
 import io.flowcatalyst.function.FunctionAddress;
 import io.flowcatalyst.function.FunctionApi;
 import io.flowcatalyst.ingestor.functions.Fx;

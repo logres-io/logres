@@ -1,9 +1,9 @@
 package io.flowcatalyst.ingestor.runtime;
 
-import io.flowcatalyst.framework.http.Json;
-import io.flowcatalyst.framework.httpclient.ClientResponse;
-import io.flowcatalyst.framework.httpclient.RequestBuilder;
-import io.flowcatalyst.framework.httpclient.ServiceClient;
+import io.logres.tarva.http.Json;
+import io.logres.tarva.httpclient.ClientResponse;
+import io.logres.tarva.httpclient.RequestBuilder;
+import io.logres.tarva.httpclient.ServiceClient;
 import io.flowcatalyst.ingestor.contract.ConnectionTest;
 import io.flowcatalyst.ingestor.contract.Ingestion;
 import io.flowcatalyst.ingestor.contract.JobRecord;

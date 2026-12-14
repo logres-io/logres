@@ -2,8 +2,8 @@ package io.flowcatalyst.ingestor.functions.trace;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import io.flowcatalyst.framework.http.Json;
-import io.flowcatalyst.framework.httpclient.HttpClients;
+import io.logres.tarva.http.Json;
+import io.logres.tarva.httpclient.HttpClients;
 import io.flowcatalyst.function.TraceOptions;
 import io.flowcatalyst.ingestor.functions.FakeControlPlane;
 import io.flowcatalyst.ingestor.functions.context.ContextFactory;

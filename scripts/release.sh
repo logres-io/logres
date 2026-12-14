@@ -93,16 +93,16 @@ git_tree_dir=""
 git_tree_repo=""
 fcdev_const=""
 case "$kind" in
-	dev)     prefix="fcdev";         version_file="cmd/logres/VERSION";             label="fcdev"; workflow="release-logres.yml" ;;
+	dev)     prefix="logres";         version_file="cmd/logres/VERSION";             label="logres"; workflow="release-logres.yml" ;;
 	ts)      prefix="typescript-sdk"; version_file="clients/typescript-sdk/VERSION"; label="typescript-sdk"; manifest="clients/typescript-sdk/package.json"; workflow="split-typescript-sdk.yml" ;;
 	laravel) prefix="laravel-sdk";    version_file="clients/laravel-sdk/VERSION";    label="laravel-sdk"; workflow="split-laravel-sdk.yml" ;;
 	java)    prefix="java-sdk";       version_file="clients/java-sdk/VERSION";       label="java-sdk"; manifest_pom="clients/java-sdk/pom.xml"; workflow="release-java-sdk.yml" ;;
 	go-sdk)  prefix="go-sdk";         version_file="pkg/fcsdk/VERSION";             label="go-sdk"; go_module="github.com/logres-io/go-sdk"; go_mod_file="pkg/fcsdk/go.mod"; publish_go_sdk=1 ;;
 	fn-ts)   prefix="fn-ts-sdk";      version_file="clients/fn-ts/VERSION";         label="fn-ts-sdk"; manifest="clients/fn-ts/package.json"; lock_npm="clients/fn-ts/package-lock.json"; workflow="split-fn-ts-sdk.yml"; fcdev_const="fnTSSDKVersion" ;;
-	fn-rust) prefix="fn-rust-sdk";    version_file="clients/fn-rust/VERSION";       label="fn-rust-sdk"; manifest_toml="clients/fn-rust/Cargo.toml"; lock_cargo="clients/fn-rust/Cargo.lock"; lock_cargo_crate="flowcatalyst-fn"; workflow="split-fn-rust-sdk.yml" ;;
+	fn-rust) prefix="fn-rust-sdk";    version_file="clients/fn-rust/VERSION";       label="fn-rust-sdk"; manifest_toml="clients/fn-rust/Cargo.toml"; lock_cargo="clients/fn-rust/Cargo.lock"; lock_cargo_crate="logres-fn"; workflow="split-fn-rust-sdk.yml" ;;
 	fn-go)   prefix="clients/fn-go";  version_file="clients/fn-go/VERSION";         label="fn-go-sdk"; go_module="github.com/logres-io/logres/clients/fn-go"; go_mod_file="clients/fn-go/go.mod"; fcdev_const="fnGoSDKVersion" ;;
 	ingestor) prefix="ingestor";      version_file="ingestor/VERSION";              label="ingestor"; manifest_pom_property="ingestor/pom.xml"; pom_property="revision"; workflow="ingestor-release.yml"; api_dirs="ingestor/ingestor-contract/src/main ingestor/ingestor-extension/src/main ingestor/function-api/src/main" ;;
-	ingestor-api) prefix="ingestor-api"; version_file="ingestor/API_VERSION";       label="ingestor-api"; manifest_pom_property="ingestor/pom.xml"; pom_property="ingestor-api.version"; workflow="none"; api_majors="ingestor/function-api/src/main/java/io/flowcatalyst/function/FunctionApi.java ingestor/ingestor-extension/src/main/java/io/logres-io/ingestor/extension/ExtensionApi.java" ;;
+	ingestor-api) prefix="ingestor-api"; version_file="ingestor/API_VERSION";       label="ingestor-api"; manifest_pom_property="ingestor/pom.xml"; pom_property="ingestor-api.version"; workflow="none"; api_majors="ingestor/function-api/src/main/java/io/flowcatalyst/function/FunctionApi.java ingestor/ingestor-extension/src/main/java/io/flowcatalyst/ingestor/extension/ExtensionApi.java" ;;
 	field-android) prefix="field-android"; version_file="clients/field-android/VERSION"; label="field-android"; workflow="release-field-android.yml" ;;
 	field-js) prefix="field-js";      version_file="clients/field-js/VERSION";      label="field-js"; manifest="clients/field-js/package.json"; git_pkg_dir="clients/field-js"; git_pkg_repo="git@github.com:logres-io/field-js.git" ;;
 	field-rn) prefix="field-react-native"; version_file="clients/field-react-native/VERSION"; label="field-react-native"; manifest="clients/field-react-native/package.json"; git_pkg_dir="clients/field-react-native"; git_pkg_repo="git@github.com:logres-io/field-react-native.git" ;;

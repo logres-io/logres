@@ -34,15 +34,19 @@ const (
 	EnvGOMAXPROCS = "GOMAXPROCS"
 	EnvGOGC       = "GOGC"
 	EnvGOMEMLIMIT = "GOMEMLIMIT"
-	// EnvGCPercent overrides the GC target this package would pick.
+	// EnvLogresGCPercent overrides the GC target this package would pick.
+	EnvLogresGCPercent = "LOGRES_GC_PERCENT"
+	// EnvGCPercent is the legacy alias for EnvLogresGCPercent.
 	EnvGCPercent = "FC_GC_PERCENT"
 )
 
 const (
 	// DefaultGCPercent is the GC target used when a heavy role is enabled.
 	DefaultGCPercent = 200
-	// memLimitFraction of the cgroup memory limit becomes the soft limit.
-	memLimitFraction = 0.9
+	// memLimitFraction of the cgroup memory limit becomes the soft limit
+	// (leaving 15% headroom for binary text, thread stacks, page cache, and GC
+	// spikes before the kernel OOM-killer fires).
+	memLimitFraction = 0.85
 	// cgroupRoot is where cgroup files are looked up.
 	cgroupRoot = "/sys/fs/cgroup"
 )
@@ -161,8 +165,15 @@ func DecideGC(lookup Lookup, heavyRole bool) (percent int, apply bool, warn stri
 	if isSet(lookup, EnvGOGC) {
 		return 0, false, ""
 	}
-	if isSet(lookup, EnvGCPercent) {
-		v, _ := lookup(EnvGCPercent)
+	envName, v, found := "", "", false
+	if isSet(lookup, EnvLogresGCPercent) {
+		envName = EnvLogresGCPercent
+		v, found = lookup(EnvLogresGCPercent)
+	} else if isSet(lookup, EnvGCPercent) {
+		envName = EnvGCPercent
+		v, found = lookup(EnvGCPercent)
+	}
+	if found {
 		v = strings.TrimSpace(v)
 		if strings.EqualFold(v, "off") {
 			return -1, true, ""
@@ -170,7 +181,7 @@ func DecideGC(lookup Lookup, heavyRole bool) (percent int, apply bool, warn stri
 		if n, err := strconv.Atoi(v); err == nil && n > 0 {
 			return n, true, ""
 		}
-		warn = EnvGCPercent + "=" + strconv.Quote(v) + " is not a positive integer or \"off\"; using the default"
+		warn = envName + "=" + strconv.Quote(v) + " is not a positive integer or \"off\"; using the default"
 	}
 	if heavyRole {
 		return DefaultGCPercent, true, warn
@@ -202,9 +213,9 @@ type Result struct {
 
 // Apply reads the cgroup limits under fsys, makes the decisions and applies
 // them to the runtime. heavyRole is true when the router or the dispatch-job
-// scheduler runs in this process. The soft memory limit is only set when the
-// GC target was raised or overridden here, since that is what lets the heap
-// grow.
+// scheduler runs in this process. The cgroup-derived soft memory limit is
+// applied on every role (unless GOMEMLIMIT is already set) so any container
+// with a hard memory limit applies GC backpressure before an OOM kill.
 func Apply(fsys fs.FS, lookup Lookup, heavyRole bool) Result {
 	var r Result
 
@@ -225,12 +236,12 @@ func Apply(fsys fs.FS, lookup Lookup, heavyRole bool) Result {
 	if ok {
 		debug.SetGCPercent(pct)
 		r.GCPercent, r.GCPercentSet = pct, true
+	}
 
-		mem, mok := MemoryLimit(fsys)
-		if lim, apply := DecideMemoryLimit(lookup, mem, mok); apply {
-			debug.SetMemoryLimit(lim)
-			r.MemLimit, r.MemLimitSet = lim, true
-		}
+	mem, mok := MemoryLimit(fsys)
+	if lim, apply := DecideMemoryLimit(lookup, mem, mok); apply {
+		debug.SetMemoryLimit(lim)
+		r.MemLimit, r.MemLimitSet = lim, true
 	}
 
 	slog.Info("runtime tuning",
@@ -246,7 +257,30 @@ func Apply(fsys fs.FS, lookup Lookup, heavyRole bool) Result {
 	return r
 }
 
-// ApplyFromEnv is Apply against the real /sys/fs/cgroup and process env.
+// resolveCgroupRoot returns the directory holding this process's cgroup files.
+// In a non-namespaced cgroup v2 container (e.g. ECS EC2 with cgroupns=host),
+// /sys/fs/cgroup/memory.max is the host root ("max") while the container's own
+// limit lives under /sys/fs/cgroup<path-from-/proc/self/cgroup>.
+func resolveCgroupRoot() string {
+	dir := cgroupRoot
+	if b, err := os.ReadFile("/proc/self/cgroup"); err == nil {
+		for line := range strings.SplitSeq(strings.TrimSpace(string(b)), "\n") {
+			if rest, found := strings.CutPrefix(line, "0::"); found {
+				if rest != "/" && rest != "" {
+					cand := dir + rest
+					// #nosec G703 -- path comes from kernel-written /proc/self/cgroup, read-only.
+					if _, err := os.Stat(cand + "/memory.max"); err == nil {
+						return cand
+					}
+				}
+				break
+			}
+		}
+	}
+	return dir
+}
+
+// ApplyFromEnv is Apply against the real cgroup hierarchy and process env.
 func ApplyFromEnv(heavyRole bool) Result {
-	return Apply(os.DirFS(cgroupRoot), os.LookupEnv, heavyRole)
+	return Apply(os.DirFS(resolveCgroupRoot()), os.LookupEnv, heavyRole)
 }

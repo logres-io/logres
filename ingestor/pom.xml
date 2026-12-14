@@ -40,11 +40,11 @@
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 
     <!--
-      Published to GitHub Packages (https://maven.pkg.github.com/flowcatalyst/framework, a token
+      Published to GitHub Packages (https://maven.pkg.github.com/logres-io/tarva, a token
       with read:packages), or built at its tag into the local repository. Its BOM also fixes the AWS
       SDK at the version Camel's aws2 components are built against.
     -->
-    <flowcatalyst-framework.version>0.12.0</flowcatalyst-framework.version>
+    <tarva.version>0.14.0</tarva.version>
     <camel.version>4.24.0</camel.version>
     <amqp-client.version>5.38.0</amqp-client.version>
     <!-- Align every io.netty:netty-* artifact across Vert.x (framework-http), amqp-client, and AWS SDK. -->
@@ -70,7 +70,7 @@
   <repositories>
     <repository>
       <id>github-framework</id>
-      <url>https://maven.pkg.github.com/flowcatalyst/framework</url>
+      <url>https://maven.pkg.github.com/logres-io/tarva</url>
     </repository>
   </repositories>
 
@@ -93,9 +93,9 @@
         SLF4J, JUnit, AssertJ, Testcontainers).
       -->
       <dependency>
-        <groupId>io.flowcatalyst.framework</groupId>
-        <artifactId>framework-bom</artifactId>
-        <version>${flowcatalyst-framework.version}</version>
+        <groupId>io.logres</groupId>
+        <artifactId>tarva-bom</artifactId>
+        <version>${tarva.version}</version>
         <type>pom</type>
         <scope>import</scope>
       </dependency>

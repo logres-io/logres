@@ -1,4 +1,4 @@
-name: Release fcdev
+name: Release logres
 
 # Triggered by pushing a tag like `logres/v0.4.17` (cut via `make release-dev
 # BUMP=patch`). Cross-compiles the fcdev developer binary for macOS
@@ -29,7 +29,7 @@ permissions:
 
 jobs:
   release:
-    name: Build + publish fcdev
+    name: Build + publish logres
     runs-on: ubuntu-latest
     steps:
       - name: Resolve tag + version
@@ -112,10 +112,10 @@ jobs:
           VERSION: ${{ steps.meta.outputs.version }}
         run: |
           set -euo pipefail
-          NOTES="fcdev v${VERSION}
+          NOTES="logres v${VERSION}
 
           ### Install
-          Download the archive for your platform, extract, and put \`fcdev\` on your PATH.
+          Download the archive for your platform, extract, and put \`logres\` on your PATH.
 
           ### Verify
           Each archive ships a \`.sha256\` sidecar:
@@ -127,18 +127,18 @@ jobs:
           cosign verify-blob \\
             --signature logres-v${VERSION}-linux-amd64.tar.gz.sig \\
             --certificate logres-v${VERSION}-linux-amd64.tar.gz.pem \\
-            --certificate-identity-regexp '^https://github\\.com/logres-io/logres/\\.github/workflows/release-fcdev\\.yml@refs/(tags/logres/v[0-9].*|heads/main)\$' \\
+            --certificate-identity-regexp '^https://github\\.com/logres-io/logres/\\.github/workflows/release-logres\\.yml@refs/(tags/logres/v[0-9].*|heads/main)\$' \\
             --certificate-oidc-issuer 'https://token.actions.githubusercontent.com' \\
             logres-v${VERSION}-linux-amd64.tar.gz
           \`\`\`
-          The identity is this workflow's own path in the repository it runs in (logres-io/logres). \`install.sh\` and \`fcdev upgrade\` run the same check on Linux when \`cosign\` is installed."
+          The identity is this workflow's own path in the repository it runs in (logres-io/logres). \`install.sh\` and \`logres upgrade\` run the same check on Linux when \`cosign\` is installed."
 
           # Upload to an existing (e.g. draft) release for this tag, else create one.
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" dist/* --clobber
           else
             gh release create "$TAG" dist/* \
-              --title "fcdev v${VERSION}" \
+              --title "logres v${VERSION}" \
               --notes "$NOTES" \
               --verify-tag
           fi

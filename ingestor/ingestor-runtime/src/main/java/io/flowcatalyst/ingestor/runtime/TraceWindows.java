@@ -1,6 +1,6 @@
 package io.flowcatalyst.ingestor.runtime;
 
-import io.flowcatalyst.framework.httpclient.HttpCapture;
+import io.logres.tarva.httpclient.HttpCapture;
 import io.flowcatalyst.ingestor.contract.Ingestion;
 import io.flowcatalyst.ingestor.contract.TraceWindow;
 import io.flowcatalyst.ingestor.extension.PollTrace;

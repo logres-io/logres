@@ -3,8 +3,8 @@ package io.flowcatalyst.ingestor.runtime;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.sun.net.httpserver.HttpExchange;
-import io.flowcatalyst.framework.core.AppOptions;
-import io.flowcatalyst.framework.core.Running;
+import io.logres.tarva.core.AppOptions;
+import io.logres.tarva.core.Running;
 import io.flowcatalyst.ingestor.functions.Fx;
 import io.flowcatalyst.ingestor.functions.control.Control;
 import java.io.IOException;
@@ -39,7 +39,7 @@ class FunctionRoleTest {
   record Seen(String method, String path, String query, String authorization, String body) {}
 
   final List<Seen> seen = new CopyOnWriteArrayList<>();
-  final ObjectMapper json = io.flowcatalyst.framework.http.Json.mapper();
+  final ObjectMapper json = io.logres.tarva.http.Json.mapper();
   com.sun.net.httpserver.HttpServer platform;
   Fx.Jar jar;
   volatile String desired;

@@ -1,13 +1,13 @@
 package io.flowcatalyst.ingestor.runtime;
 
-import io.flowcatalyst.framework.core.App;
-import io.flowcatalyst.framework.core.AppOptions;
-import io.flowcatalyst.framework.core.Boot;
-import io.flowcatalyst.framework.core.Running;
-import io.flowcatalyst.framework.flowcatalyst.FlowCatalyst;
-import io.flowcatalyst.framework.http.Http;
-import io.flowcatalyst.framework.http.HttpServer;
-import io.flowcatalyst.framework.httpclient.module.ServiceClients;
+import io.logres.tarva.core.App;
+import io.logres.tarva.core.AppOptions;
+import io.logres.tarva.core.Boot;
+import io.logres.tarva.core.Running;
+import io.logres.tarva.flowcatalyst.FlowCatalyst;
+import io.logres.tarva.http.Http;
+import io.logres.tarva.http.HttpServer;
+import io.logres.tarva.httpclient.module.ServiceClients;
 import org.apache.camel.CamelContext;
 import org.jspecify.annotations.Nullable;
 

@@ -10,7 +10,7 @@ import io.flowcatalyst.ingestor.contract.SecretRef;
 import io.flowcatalyst.ingestor.contract.Source;
 import io.flowcatalyst.ingestor.contract.Source.Track;
 import io.flowcatalyst.ingestor.contract.Split;
-import io.flowcatalyst.framework.database.PostgresFixture;
+import io.logres.tarva.database.PostgresFixture;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;

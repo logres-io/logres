@@ -1,6 +1,6 @@
 package io.flowcatalyst.ingestor.runtime;
 
-import io.flowcatalyst.framework.config.Secret;
+import io.logres.tarva.config.Secret;
 import io.flowcatalyst.ingestor.contract.ExtensionKind;
 import io.flowcatalyst.ingestor.contract.SourceKind;
 import io.flowcatalyst.ingestor.extension.ExtensionContext;

@@ -1,9 +1,9 @@
 package io.flowcatalyst.ingestor.functions.context;
 
-import io.flowcatalyst.framework.httpclient.HttpClients;
-import io.flowcatalyst.framework.httpclient.RetryPolicy;
-import io.flowcatalyst.framework.httpclient.ServiceClient;
-import io.flowcatalyst.framework.httpclient.ServiceOptions;
+import io.logres.tarva.httpclient.HttpClients;
+import io.logres.tarva.httpclient.RetryPolicy;
+import io.logres.tarva.httpclient.ServiceClient;
+import io.logres.tarva.httpclient.ServiceOptions;
 import io.flowcatalyst.function.HttpResponseTooLargeException;
 import java.net.URI;
 import java.time.Duration;
@@ -11,7 +11,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /// The framework [ServiceClient]s a function's outbound calls go through: one per origin
 /// (`scheme://host:port`), built on the application's one [HttpClients] engine, so the calls share its
-/// connection pools and carry its capture hook ([io.flowcatalyst.framework.httpclient.HttpCapture]) — an outbound call is
+/// connection pools and carry its capture hook ([io.logres.tarva.httpclient.HttpCapture]) — an outbound call is
 /// traceable like any other the ingestor makes. Not retried (a function decides about repeating its own
 /// calls), redirects are never followed (the framework's client does not), and a response over
 /// [HttpResponseTooLargeException#MAX_BYTES] fails the call.

@@ -1,7 +1,7 @@
 package io.flowcatalyst.ingestor.extension;
 
 import io.flowcatalyst.ingestor.contract.Ingestion;
-import io.flowcatalyst.framework.httpclient.module.ServiceClients;
+import io.logres.tarva.httpclient.module.ServiceClients;
 import java.io.IOException;
 import java.time.InstantSource;
 import java.util.Optional;

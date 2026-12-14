@@ -171,7 +171,7 @@ verify_cosign() {
     fi
     # shellcheck disable=SC2016 # the sed program is a literal, not a shell expansion
     repo_re=$(printf '%s' "$REPO" | sed 's/[].*[^$()+?{|\\]/\\&/g')
-    identity="^https://github\\.com/${repo_re}/\\.github/workflows/release-fcdev\\.yml@refs/(tags/fcdev/v[0-9].*|heads/main)\$"
+    identity="^https://github\\.com/${repo_re}/\\.github/workflows/release-logres\\.yml@refs/(tags/logres/v[0-9].*|heads/main)\$"
     info "Verifying cosign signature"
     if ! cosign verify-blob \
         --signature "$archive.sig" \
@@ -218,7 +218,7 @@ main() {
         fi
     fi
 
-    asset="fcdev-v${version}-${target}.tar.gz"
+    asset="logres-v${version}-${target}.tar.gz"
     url="https://github.com/${REPO}/releases/download/${TAG_PREFIX}${version}/${asset}"
     sha_url="${url}.sha256"
 
@@ -242,7 +242,7 @@ main() {
 
     info "Extracting"
     tar -xzf "$tmp/$asset" -C "$tmp"
-    extracted_bin="$tmp/fcdev-v${version}-${target}/$BIN"
+    extracted_bin="$tmp/logres-v${version}-${target}/$BIN"
     if [ ! -x "$extracted_bin" ]; then
         err "extracted archive missing $BIN at $extracted_bin"
     fi
@@ -291,7 +291,7 @@ main() {
             ;;
     esac
 
-    info "Done. Run: fcdev"
+    info "Done. Run: logres"
 }
 
 main "$@"

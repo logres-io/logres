@@ -2,8 +2,8 @@ package io.flowcatalyst.ingestor.extension;
 
 import io.flowcatalyst.ingestor.contract.Ingestion;
 import io.flowcatalyst.ingestor.contract.RuntimeReport.Failure;
-import io.flowcatalyst.framework.httpclient.HttpClientException;
-import io.flowcatalyst.framework.httpclient.UnexpectedStatusException;
+import io.logres.tarva.httpclient.HttpClientException;
+import io.logres.tarva.httpclient.UnexpectedStatusException;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;

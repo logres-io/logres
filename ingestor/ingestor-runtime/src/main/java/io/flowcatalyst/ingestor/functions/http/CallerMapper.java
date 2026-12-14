@@ -1,6 +1,6 @@
 package io.flowcatalyst.ingestor.functions.http;
 
-import io.flowcatalyst.framework.auth.Principal;
+import io.logres.tarva.auth.Principal;
 import io.flowcatalyst.function.Caller;
 import java.util.ArrayList;
 import java.util.List;

@@ -1,6 +1,6 @@
 package io.flowcatalyst.ingestor.runtime;
 
-import io.flowcatalyst.framework.httpclient.module.ServiceClients;
+import io.logres.tarva.httpclient.module.ServiceClients;
 import io.flowcatalyst.ingestor.contract.CamelRoutes;
 import io.flowcatalyst.ingestor.contract.ConnectionTest;
 import io.flowcatalyst.ingestor.contract.Ingestion;

@@ -2,10 +2,10 @@ package io.flowcatalyst.ingestor.functions;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import io.flowcatalyst.framework.auth.PlatformTokens;
-import io.flowcatalyst.framework.auth.TestOidcProvider;
-import io.flowcatalyst.framework.http.Routes;
-import io.flowcatalyst.framework.httpclient.HttpClients;
+import io.logres.tarva.auth.PlatformTokens;
+import io.logres.tarva.auth.TestOidcProvider;
+import io.logres.tarva.http.Routes;
+import io.logres.tarva.httpclient.HttpClients;
 import io.flowcatalyst.ingestor.functions.context.DbPools;
 import io.flowcatalyst.ingestor.functions.context.LogBudget;
 import java.time.Clock;

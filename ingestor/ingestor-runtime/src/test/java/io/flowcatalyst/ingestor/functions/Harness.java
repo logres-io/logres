@@ -1,11 +1,11 @@
 package io.flowcatalyst.ingestor.functions;
 
-import io.flowcatalyst.framework.auth.PlatformTokens;
-import io.flowcatalyst.framework.auth.TestOidcProvider;
-import io.flowcatalyst.framework.http.Routes;
-import io.flowcatalyst.framework.http.TestClient;
-import io.flowcatalyst.framework.httpclient.HttpClients;
-import io.flowcatalyst.framework.metrics.Metrics;
+import io.logres.tarva.auth.PlatformTokens;
+import io.logres.tarva.auth.TestOidcProvider;
+import io.logres.tarva.http.Routes;
+import io.logres.tarva.http.TestClient;
+import io.logres.tarva.httpclient.HttpClients;
+import io.logres.tarva.metrics.Metrics;
 import io.flowcatalyst.ingestor.extension.FailureLog;
 import io.flowcatalyst.ingestor.functions.context.ContextFactory;
 import io.flowcatalyst.ingestor.functions.context.LogBudget;

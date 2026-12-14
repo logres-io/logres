@@ -27,13 +27,13 @@
     <!-- The runtime's HTTP clients (ServiceClients), which an extension registers its own with, and
          the client's failures, which tell a refused login (PolledSource). -->
     <dependency>
-      <groupId>io.flowcatalyst.framework</groupId>
-      <artifactId>framework-http</artifactId>
+      <groupId>io.logres</groupId>
+      <artifactId>tarva-http</artifactId>
     </dependency>
     <!-- Secret: a resolved secret, which never prints its value. -->
     <dependency>
-      <groupId>io.flowcatalyst.framework</groupId>
-      <artifactId>framework-core</artifactId>
+      <groupId>io.logres</groupId>
+      <artifactId>tarva-core</artifactId>
     </dependency>
   </dependencies>
   <build>

@@ -131,7 +131,7 @@ if ((Test-Path $installedBin) -and ($env:FC_DEV_FORCE -ne '1')) {
     }
 }
 
-$stem     = "fcdev-v$version-$Target"
+$stem     = "logres-v$version-$Target"
 $asset    = "$stem.zip"
 $assetUrl = "https://github.com/$Repo/releases/download/$TagPrefix$version/$asset"
 $shaUrl   = "$assetUrl.sha256"
@@ -182,7 +182,7 @@ try {
     $extractRoot = Join-Path $tmp 'extracted'
     Expand-Archive -Path $archive -DestinationPath $extractRoot -Force
 
-    # Archive layout: fcdev-vX.Y.Z-windows-amd64/fcdev.exe
+    # Archive layout: logres-vX.Y.Z-windows-amd64/logres.exe
     $stagedBin = Join-Path $extractRoot (Join-Path $stem $Bin)
     if (-not (Test-Path $stagedBin)) {
         Exit-Err "extracted archive missing $Bin at $stagedBin"

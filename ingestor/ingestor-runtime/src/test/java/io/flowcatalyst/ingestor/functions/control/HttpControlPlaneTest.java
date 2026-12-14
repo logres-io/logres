@@ -5,11 +5,11 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
-import io.flowcatalyst.framework.http.Json;
-import io.flowcatalyst.framework.httpclient.Auth;
-import io.flowcatalyst.framework.httpclient.HttpClients;
-import io.flowcatalyst.framework.httpclient.RetryPolicy;
-import io.flowcatalyst.framework.httpclient.ServiceOptions;
+import io.logres.tarva.http.Json;
+import io.logres.tarva.httpclient.Auth;
+import io.logres.tarva.httpclient.HttpClients;
+import io.logres.tarva.httpclient.RetryPolicy;
+import io.logres.tarva.httpclient.ServiceOptions;
 import io.flowcatalyst.function.DispatchException;
 import io.flowcatalyst.function.EmitResult;
 import io.flowcatalyst.function.PlatformTokenException;

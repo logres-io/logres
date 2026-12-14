@@ -3,8 +3,8 @@ package io.flowcatalyst.ingestor.runtime;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import io.flowcatalyst.framework.config.Secret;
-import io.flowcatalyst.framework.httpclient.module.ServiceClients;
+import io.logres.tarva.config.Secret;
+import io.logres.tarva.httpclient.module.ServiceClients;
 import io.flowcatalyst.ingestor.contract.ExtensionKind;
 import io.flowcatalyst.ingestor.contract.RuntimeKind;
 import io.flowcatalyst.ingestor.extension.ExtensionApi;

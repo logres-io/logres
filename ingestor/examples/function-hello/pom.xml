@@ -19,7 +19,7 @@
     <ingestor-api.version>1.0.0</ingestor-api.version>
     <!-- The function API major the jar declares (FunctionApi.MAJOR); the runtime refuses another. -->
     <ingestor-function-api.major>1</ingestor-function-api.major>
-    <flowcatalyst-framework.version>0.10.2</flowcatalyst-framework.version>
+    <tarva.version>0.14.0</tarva.version>
   </properties>
 
   <!--
@@ -35,9 +35,9 @@
       <scope>provided</scope>
     </dependency>
     <dependency>
-      <groupId>io.flowcatalyst.framework</groupId>
-      <artifactId>framework-http</artifactId>
-      <version>${flowcatalyst-framework.version}</version>
+      <groupId>io.logres</groupId>
+      <artifactId>tarva-http</artifactId>
+      <version>${tarva.version}</version>
       <scope>provided</scope>
     </dependency>
   </dependencies>
