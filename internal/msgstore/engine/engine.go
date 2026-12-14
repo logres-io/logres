@@ -46,11 +46,12 @@ func WithCommitObserver(fn CommitObserver) Option {
 // Engine is the pure-Go deterministic storage engine for FlowCatalyst's
 // event log and dispatch-job state machine.
 type Engine struct {
-	cfg      msgstore.Config
-	kind     msgstore.Kind
-	wal      msgstore.WALBackend
-	nowFn    func() time.Time
-	onCommit CommitObserver
+	cfg          msgstore.Config
+	kind         msgstore.Kind
+	wal          msgstore.WALBackend
+	nowFn        func() time.Time
+	onCommit     CommitObserver
+	projectedLSN func() uint64
 
 	mu     sync.RWMutex
 	events *eventState
@@ -213,6 +214,21 @@ func (e *Engine) replayFrame(f msgstore.Frame) error {
 	return nil
 }
 
+// SetCommitObserver attaches or replaces the commit observer before writes
+// begin (typically used when wiring a Projector after Open).
+func (e *Engine) SetCommitObserver(fn CommitObserver) {
+	e.mu.Lock()
+	e.onCommit = fn
+	e.mu.Unlock()
+}
+
+// SetProjectedLSNSource attaches a getter reported in Health().ProjectedLSN.
+func (e *Engine) SetProjectedLSNSource(fn func() uint64) {
+	e.mu.Lock()
+	e.projectedLSN = fn
+	e.mu.Unlock()
+}
+
 // Store returns a *msgstore.Store handle exposing EventStore and DispatchStore.
 func (e *Engine) Store() *msgstore.Store {
 	return &msgstore.Store{
@@ -235,14 +251,21 @@ func (e *Engine) Health(_ context.Context) msgstore.StoreHealth {
 	lsn := e.lsn
 	live := int64(e.jobs.liveCount())
 	held := int64(len(e.jobs.failedGroups))
+	projFn := e.projectedLSN
 	e.mu.RUnlock()
 
+	var projLSN uint64
+	if projFn != nil {
+		projLSN = projFn()
+	}
+
 	h := msgstore.StoreHealth{
-		Status:     msgstore.HealthUp,
-		Kind:       e.kind,
-		LSN:        lsn,
-		LiveJobs:   live,
-		HeldGroups: held,
+		Status:       msgstore.HealthUp,
+		Kind:         e.kind,
+		LSN:          lsn,
+		LiveJobs:     live,
+		HeldGroups:   held,
+		ProjectedLSN: projLSN,
 	}
 	if e.closed.Load() || !e.healthy.Load() {
 		h.Status = msgstore.HealthDown
@@ -465,8 +488,11 @@ func (e *Engine) processBatch(batch []*writeReq) {
 			items[i].req.done <- writeResp{val: items[i].val}
 		}
 
-		if walErr == nil && len(frames) > 0 && e.onCommit != nil {
-			e.onCommit(pb)
+		e.mu.RLock()
+		obs := e.onCommit
+		e.mu.RUnlock()
+		if walErr == nil && len(frames) > 0 && obs != nil {
+			obs(pb)
 		}
 
 		frames = frames[:0]

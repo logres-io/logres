@@ -21,7 +21,11 @@ import (
 	"github.com/flowcatalyst/flowcatalyst-go/internal/functions/runtimes"
 	"github.com/flowcatalyst/flowcatalyst-go/internal/ids"
 	"github.com/flowcatalyst/flowcatalyst-go/internal/msgstore"
+	msgengine "github.com/flowcatalyst/flowcatalyst-go/internal/msgstore/engine"
+	"github.com/flowcatalyst/flowcatalyst-go/internal/msgstore/outboxrelay"
+	"github.com/flowcatalyst/flowcatalyst-go/internal/msgstore/pgsink"
 	"github.com/flowcatalyst/flowcatalyst-go/internal/msgstore/pgstore"
+	localwal "github.com/flowcatalyst/flowcatalyst-go/internal/msgstore/wal/local"
 	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/appupdate"
 	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth/authservice"
 	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth/clientmetadata"
@@ -106,6 +110,9 @@ type serviceSet struct {
 	// repos.eventRepo and repos.dispatchJobRepo) when FC_MSG_STORE is unset or
 	// "postgres".
 	msgStore *msgstore.Store
+	// msgStoreBackground runs the coalescing WAL projector and platform-event
+	// outbox relay when FC_MSG_STORE uses the pure-Go engine (nil for postgres).
+	msgStoreBackground func(context.Context)
 	// functionControlListener fans out NOTIFY fng_desired to the control
 	// plane's held long-polls (docs/function-runner-plan.md §8.3). Started
 	// by run.go via PlatformHandles.FunctionControlListener; nil only when
@@ -426,7 +433,7 @@ func buildServices(cfg EnvCfg, pool *pgxpool.Pool, repos *repoSet) (*serviceSet,
 	if err := msgCfg.Validate(); err != nil {
 		return nil, fmt.Errorf("message store configuration: %w", err)
 	}
-	msgKind, _, err := msgCfg.KindOf()
+	msgKind, msgTarget, err := msgCfg.KindOf()
 	if err != nil {
 		return nil, fmt.Errorf("message store configuration: %w", err)
 	}
@@ -439,7 +446,32 @@ func buildServices(cfg EnvCfg, pool *pgxpool.Pool, repos *repoSet) (*serviceSet,
 			jobRepo = repos.dispatchJobRepo
 		}
 		svcs.msgStore = pgstore.New(pool, evRepo, jobRepo)
-	case msgstore.KindFile, msgstore.KindObjStore, msgstore.KindRemote:
+	case msgstore.KindFile:
+		wal, werr := localwal.Open(msgTarget, localwal.Options{})
+		if werr != nil {
+			return nil, fmt.Errorf("message store local wal init: %w", werr)
+		}
+		eng, eerr := msgengine.Open(context.Background(), msgCfg, wal)
+		if eerr != nil {
+			_ = wal.Close()
+			return nil, fmt.Errorf("message store engine init: %w", eerr)
+		}
+		svcs.msgStore = eng.Store()
+		if pool != nil {
+			sink := pgsink.New(pool, pgsink.Options{
+				RecordSuccessAttempts: msgCfg.RecordSuccessAttempts,
+			})
+			proj := msgengine.NewProjector(eng, sink, msgCfg.ProjectionFlush)
+			eng.SetCommitObserver(proj.Observer())
+			eng.SetProjectedLSNSource(proj.ProjectedLSN)
+			relay := outboxrelay.New(pool, svcs.msgStore.Events)
+			svcs.msgStoreBackground = func(bgCtx context.Context) {
+				go relay.Run(bgCtx)
+				proj.Run(bgCtx)
+			}
+		}
+		slog.Info("message store initialized", "kind", msgKind, "sync_interval", msgCfg.EffectiveSyncInterval())
+	case msgstore.KindObjStore, msgstore.KindRemote:
 		return nil, fmt.Errorf("message store %q: %w", msgKind, msgstore.ErrUnsupportedBackend)
 	default:
 		return nil, fmt.Errorf("message store %q: %w", msgKind, msgstore.ErrUnsupportedBackend)

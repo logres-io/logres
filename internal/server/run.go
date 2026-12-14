@@ -156,6 +156,9 @@ func Run(ctx context.Context, pool *pgxpool.Pool, cfg EnvCfg, opts RunOptions) e
 				_ = platformHandles.MsgStore.Close()
 			}()
 		}
+		if platformHandles.MsgStoreBackground != nil {
+			go platformHandles.MsgStoreBackground(ctx)
+		}
 		slog.Info("platform API wired")
 	}
 

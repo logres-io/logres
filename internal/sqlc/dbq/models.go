@@ -1572,6 +1572,23 @@ type MsgPayload struct {
 	Size      int32     `db:"size"`
 }
 
+type MsgPlatformEventOutbox struct {
+	ID              string          `db:"id"`
+	SpecVersion     string          `db:"spec_version"`
+	Type            string          `db:"type"`
+	Source          string          `db:"source"`
+	Subject         *string         `db:"subject"`
+	Time            time.Time       `db:"time"`
+	Data            string          `db:"data"`
+	ContextData     json.RawMessage `db:"context_data"`
+	DeduplicationID string          `db:"deduplication_id"`
+	ClientID        *string         `db:"client_id"`
+	MessageGroup    *string         `db:"message_group"`
+	CorrelationID   *string         `db:"correlation_id"`
+	CausationID     *string         `db:"causation_id"`
+	CreatedAt       time.Time       `db:"created_at"`
+}
+
 type MsgProcess struct {
 	ID          string    `db:"id"`
 	Code        string    `db:"code"`
@@ -1659,6 +1676,12 @@ type MsgSearchableKey struct {
 	CreatedAt       time.Time `db:"created_at"`
 	CreatedBy       *string   `db:"created_by"`
 	Source          string    `db:"source"`
+}
+
+type MsgStoreCursor struct {
+	Name         string    `db:"name"`
+	ProjectedLsn int64     `db:"projected_lsn"`
+	UpdatedAt    time.Time `db:"updated_at"`
 }
 
 type MsgSubscription struct {
@@ -1880,6 +1903,130 @@ type OauthResource struct {
 	Name            string    `db:"name"`
 	CreatedAt       time.Time `db:"created_at"`
 	UpdatedAt       time.Time `db:"updated_at"`
+}
+
+type PmCorrelation struct {
+	ClientID          string    `db:"client_id"`
+	ManagerID         string    `db:"manager_id"`
+	KeyName           string    `db:"key_name"`
+	KeyValue          string    `db:"key_value"`
+	InstanceID        string    `db:"instance_id"`
+	InstanceCreatedAt time.Time `db:"instance_created_at"`
+	CreatedAt         time.Time `db:"created_at"`
+}
+
+type PmInstance struct {
+	ID                string          `db:"id"`
+	CreatedAt         time.Time       `db:"created_at"`
+	ClientID          string          `db:"client_id"`
+	ManagerID         string          `db:"manager_id"`
+	ManagerCode       string          `db:"manager_code"`
+	ManagerVersion    int32           `db:"manager_version"`
+	ScenarioCode      *string         `db:"scenario_code"`
+	Status            string          `db:"status"`
+	CurrentState      string          `db:"current_state"`
+	Stage             *string         `db:"stage"`
+	StateVersion      int32           `db:"state_version"`
+	Transitions       int32           `db:"transitions"`
+	CorrelationID     string          `db:"correlation_id"`
+	StartTraceparent  *string         `db:"start_traceparent"`
+	Flags             []string        `db:"flags"`
+	Data              json.RawMessage `db:"data"`
+	Attributes        json.RawMessage `db:"attributes"`
+	WakeAt            *time.Time      `db:"wake_at"`
+	DeadlineAt        *time.Time      `db:"deadline_at"`
+	ErrorCode         *string         `db:"error_code"`
+	ErrorMessage      *string         `db:"error_message"`
+	PurgeWhenFinished bool            `db:"purge_when_finished"`
+	PurgedAt          *time.Time      `db:"purged_at"`
+	UpdatedAt         time.Time       `db:"updated_at"`
+	FinishedAt        *time.Time      `db:"finished_at"`
+}
+
+type PmManager struct {
+	ID              string    `db:"id"`
+	Code            string    `db:"code"`
+	ApplicationID   string    `db:"application_id"`
+	ApplicationCode string    `db:"application_code"`
+	ApplicationType string    `db:"application_type"`
+	ScenarioCode    *string   `db:"scenario_code"`
+	Availability    string    `db:"availability"`
+	ScopedClientIds []string  `db:"scoped_client_ids"`
+	ExecutorKind    string    `db:"executor_kind"`
+	FunctionID      *string   `db:"function_id"`
+	FunctionAddress *string   `db:"function_address"`
+	EndpointPath    *string   `db:"endpoint_path"`
+	ConnectionCode  *string   `db:"connection_code"`
+	LiveVersion     int32     `db:"live_version"`
+	Status          string    `db:"status"`
+	Name            string    `db:"name"`
+	Description     *string   `db:"description"`
+	CreatedAt       time.Time `db:"created_at"`
+	UpdatedAt       time.Time `db:"updated_at"`
+}
+
+type PmScenario struct {
+	ID                   string    `db:"id"`
+	Code                 string    `db:"code"`
+	ApplicationID        string    `db:"application_id"`
+	ApplicationCode      string    `db:"application_code"`
+	Name                 string    `db:"name"`
+	Description          *string   `db:"description"`
+	InputEventTypes      []string  `db:"input_event_types"`
+	AllowedDispatchCodes []string  `db:"allowed_dispatch_codes"`
+	DefaultManagerCode   *string   `db:"default_manager_code"`
+	Source               string    `db:"source"`
+	CreatedAt            time.Time `db:"created_at"`
+	UpdatedAt            time.Time `db:"updated_at"`
+}
+
+type PmScenarioBinding struct {
+	ClientID   string    `db:"client_id"`
+	ScenarioID string    `db:"scenario_id"`
+	ManagerID  string    `db:"manager_id"`
+	BoundBy    *string   `db:"bound_by"`
+	BoundAt    time.Time `db:"bound_at"`
+	UpdatedAt  time.Time `db:"updated_at"`
+}
+
+type PmSeenEvent struct {
+	InstanceID string    `db:"instance_id"`
+	EventID    string    `db:"event_id"`
+	CreatedAt  time.Time `db:"created_at"`
+	ClientID   string    `db:"client_id"`
+}
+
+type PmTransition struct {
+	InstanceID           string          `db:"instance_id"`
+	Seq                  int32           `db:"seq"`
+	CreatedAt            time.Time       `db:"created_at"`
+	ClientID             string          `db:"client_id"`
+	TriggerKind          string          `db:"trigger_kind"`
+	TriggerEventID       *string         `db:"trigger_event_id"`
+	TriggerEventType     *string         `db:"trigger_event_type"`
+	FromState            *string         `db:"from_state"`
+	ToState              string          `db:"to_state"`
+	Outcome              string          `db:"outcome"`
+	IssuedDispatchJobIds []string        `db:"issued_dispatch_job_ids"`
+	IssuedEventIds       []string        `db:"issued_event_ids"`
+	BoundKeys            json.RawMessage `db:"bound_keys"`
+	ErrorCode            *string         `db:"error_code"`
+	ErrorMessage         *string         `db:"error_message"`
+	ActorID              *string         `db:"actor_id"`
+	StartedAt            time.Time       `db:"started_at"`
+	FinishedAt           time.Time       `db:"finished_at"`
+	DurationMs           int64           `db:"duration_ms"`
+}
+
+type PmVersion struct {
+	ID              string          `db:"id"`
+	ManagerID       string          `db:"manager_id"`
+	Version         int32           `db:"version"`
+	FunctionVersion *int32          `db:"function_version"`
+	Graph           json.RawMessage `db:"graph"`
+	Mermaid         string          `db:"mermaid"`
+	Checksum        string          `db:"checksum"`
+	CreatedAt       time.Time       `db:"created_at"`
 }
 
 type PortalApp struct {

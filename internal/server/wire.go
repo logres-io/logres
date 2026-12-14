@@ -64,6 +64,9 @@ type PlatformHandles struct {
 	// MsgStore is the active message store (default: pgstore); Run reports its
 	// health on GET /health/msg-store and /ready, and closes it on shutdown.
 	MsgStore *msgstore.Store
+	// MsgStoreBackground runs the engine's coalescing projector and control-plane
+	// outbox relay when FC_MSG_STORE != postgres (nil for postgres).
+	MsgStoreBackground func(context.Context)
 	// FieldAttestationSweep checks each fetched attestation key status list
 	// against the registered unlock keys; Run hands it to the list's fetcher.
 	FieldAttestationSweep func(context.Context, *attestation.StatusList)
@@ -103,6 +106,7 @@ func WirePlatform(r chi.Router, pool *pgxpool.Pool, cfg EnvCfg, dispatchSettings
 		PushAuth:                &PushAuth{Provider: svcs.authProvider, Auth: svcs.authSvc},
 		Payloads:                svcs.payloads,
 		MsgStore:                svcs.msgStore,
+		MsgStoreBackground:      svcs.msgStoreBackground,
 		FieldAttestationSweep:   fieldAttestationSweep(repos, uow),
 		SigningKeys:             svcs.signingKeysBackground,
 	}, nil

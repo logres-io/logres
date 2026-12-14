@@ -157,7 +157,7 @@ func runtimeMetricsHandler(scheduler bool, extra ...prometheus.Gatherer) http.Ha
 	// The payload store's series (docs/payload-offload-design.md, section 13).
 	gatherers := prometheus.Gatherers{
 		reg, dispatchjob.MetricsRegistry, ingestion.MetricsRegistry, secretref.MetricsRegistry,
-		payloadstore.MetricsRegistry, credentialpublish.MetricsRegistry, mail.MetricsRegistry,
+		payloadstore.MetricsRegistry, msgstore.MetricsRegistry, credentialpublish.MetricsRegistry, mail.MetricsRegistry,
 	}
 	if scheduler {
 		gatherers = append(gatherers, schedulerpkg.MetricsRegistry)
