@@ -19,15 +19,25 @@ var ErrTransitionRefused = errors.New("dispatch job transition refused: job not 
 // write itself is the lifecycle's. There is deliberately no generic "save the
 // job" persister: none of these writes a status the lifecycle did not name.
 type operatorPersist struct {
-	lc *Lifecycle
-	do func(ctx context.Context, lc *Lifecycle, j *DispatchJob) (bool, error)
+	lc    *Lifecycle
+	store WriteStore
+	do    func(ctx context.Context, lc *Lifecycle, j *DispatchJob) (bool, error)
+	doSt  func(ctx context.Context, st WriteStore, j *DispatchJob) (bool, error)
 	// strict makes a refused transition an error (cancel/complete); a requeue
 	// of an unknown id stays the silent no-op it has always been.
 	strict bool
 }
 
 func (p operatorPersist) Persist(ctx context.Context, j *DispatchJob, tx *usecasepgx.DbTx) error {
-	ok, err := p.do(ctx, p.lc.In(tx.Inner()), j)
+	var (
+		ok  bool
+		err error
+	)
+	if p.store != nil && p.doSt != nil {
+		ok, err = p.doSt(ctx, p.store, j)
+	} else {
+		ok, err = p.do(ctx, p.lc.In(tx.Inner()), j)
+	}
 	if err != nil {
 		return err
 	}
@@ -43,9 +53,15 @@ func (operatorPersist) Delete(context.Context, *DispatchJob, *usecasepgx.DbTx) e
 
 // CancelPersister commits an operator cancel: CancellableStatuses -> CANCELLED, checked in SQL.
 func (r *Repository) CancelPersister() usecasepgx.Persist[DispatchJob] {
-	return operatorPersist{lc: r.lc, strict: true, do: func(ctx context.Context, lc *Lifecycle, j *DispatchJob) (bool, error) {
-		return lc.OperatorCancel(ctx, j.ID, j.CreatedAt)
-	}}
+	return operatorPersist{
+		lc: r.lc, store: r.store, strict: true,
+		do: func(ctx context.Context, lc *Lifecycle, j *DispatchJob) (bool, error) {
+			return lc.OperatorCancel(ctx, j.ID, j.CreatedAt)
+		},
+		doSt: func(ctx context.Context, st WriteStore, j *DispatchJob) (bool, error) {
+			return st.OperatorCancel(ctx, j.ID, j.CreatedAt)
+		},
+	}
 }
 
 // BulkCancelPersister commits one job of an operator bulk cancel: as
@@ -53,16 +69,28 @@ func (r *Repository) CancelPersister() usecasepgx.Persist[DispatchJob] {
 // it was read (a PENDING job the scheduler queued meanwhile) is left alone
 // rather than failing the batch.
 func (r *Repository) BulkCancelPersister() usecasepgx.Persist[DispatchJob] {
-	return operatorPersist{lc: r.lc, do: func(ctx context.Context, lc *Lifecycle, j *DispatchJob) (bool, error) {
-		return lc.OperatorCancel(ctx, j.ID, j.CreatedAt)
-	}}
+	return operatorPersist{
+		lc: r.lc, store: r.store,
+		do: func(ctx context.Context, lc *Lifecycle, j *DispatchJob) (bool, error) {
+			return lc.OperatorCancel(ctx, j.ID, j.CreatedAt)
+		},
+		doSt: func(ctx context.Context, st WriteStore, j *DispatchJob) (bool, error) {
+			return st.OperatorCancel(ctx, j.ID, j.CreatedAt)
+		},
+	}
 }
 
 // CompletePersister commits an operator complete: FAILED -> COMPLETED, checked in SQL.
 func (r *Repository) CompletePersister() usecasepgx.Persist[DispatchJob] {
-	return operatorPersist{lc: r.lc, strict: true, do: func(ctx context.Context, lc *Lifecycle, j *DispatchJob) (bool, error) {
-		return lc.OperatorComplete(ctx, j.ID, j.CreatedAt)
-	}}
+	return operatorPersist{
+		lc: r.lc, store: r.store, strict: true,
+		do: func(ctx context.Context, lc *Lifecycle, j *DispatchJob) (bool, error) {
+			return lc.OperatorComplete(ctx, j.ID, j.CreatedAt)
+		},
+		doSt: func(ctx context.Context, st WriteStore, j *DispatchJob) (bool, error) {
+			return st.OperatorComplete(ctx, j.ID, j.CreatedAt)
+		},
+	}
 }
 
 // RequeuePersister commits an operator requeue: PENDING, FAILED, CANCELLED or
@@ -72,15 +100,27 @@ func (r *Repository) CompletePersister() usecasepgx.Persist[DispatchJob] {
 // PROCESSING and is reset through RequeueInFlight; every other COMPLETED or
 // in-flight job is refused by SQL.
 func (r *Repository) RequeuePersister(redrive, inFlight map[string]bool) usecasepgx.Persist[DispatchJob] {
-	return operatorPersist{lc: r.lc, do: func(ctx context.Context, lc *Lifecycle, j *DispatchJob) (bool, error) {
-		if redrive[j.ID] {
-			return lc.Redrive(ctx, j.ID, j.CreatedAt)
-		}
-		if inFlight[j.ID] {
-			return lc.RequeueInFlight(ctx, j.ID, j.CreatedAt)
-		}
-		return lc.Requeue(ctx, j.ID, j.CreatedAt)
-	}}
+	return operatorPersist{
+		lc: r.lc, store: r.store,
+		do: func(ctx context.Context, lc *Lifecycle, j *DispatchJob) (bool, error) {
+			if redrive[j.ID] {
+				return lc.Redrive(ctx, j.ID, j.CreatedAt)
+			}
+			if inFlight[j.ID] {
+				return lc.RequeueInFlight(ctx, j.ID, j.CreatedAt)
+			}
+			return lc.Requeue(ctx, j.ID, j.CreatedAt)
+		},
+		doSt: func(ctx context.Context, st WriteStore, j *DispatchJob) (bool, error) {
+			if redrive[j.ID] {
+				return st.Redrive(ctx, j)
+			}
+			if inFlight[j.ID] {
+				return st.RequeueInFlight(ctx, j.ID, j.CreatedAt)
+			}
+			return st.Requeue(ctx, j.ID, j.CreatedAt)
+		},
+	}
 }
 
 // EditPayloadPersister commits an operator payload edit: the job's Payload and
@@ -90,14 +130,24 @@ func (r *Repository) RequeuePersister(redrive, inFlight map[string]bool) usecase
 // re-pointed at that new payload row (Lifecycle.EditPayloadRow); otherwise
 // the payload column is written (Lifecycle.EditPayload).
 func (r *Repository) EditPayloadPersister() usecasepgx.Persist[DispatchJob] {
-	return operatorPersist{lc: r.lc, strict: true, do: func(ctx context.Context, lc *Lifecycle, j *DispatchJob) (bool, error) {
-		if j.NewPayload != nil {
-			return lc.EditPayloadRow(ctx, j.ID, j.CreatedAt, *j.NewPayload, &j.PayloadContentType)
-		}
-		payload := ""
-		if j.Payload != nil {
-			payload = *j.Payload
-		}
-		return lc.EditPayload(ctx, j.ID, j.CreatedAt, payload, &j.PayloadContentType)
-	}}
+	return operatorPersist{
+		lc: r.lc, store: r.store, strict: true,
+		do: func(ctx context.Context, lc *Lifecycle, j *DispatchJob) (bool, error) {
+			if j.NewPayload != nil {
+				return lc.EditPayloadRow(ctx, j.ID, j.CreatedAt, *j.NewPayload, &j.PayloadContentType)
+			}
+			payload := ""
+			if j.Payload != nil {
+				payload = *j.Payload
+			}
+			return lc.EditPayload(ctx, j.ID, j.CreatedAt, payload, &j.PayloadContentType)
+		},
+		doSt: func(ctx context.Context, st WriteStore, j *DispatchJob) (bool, error) {
+			payload := ""
+			if j.Payload != nil {
+				payload = *j.Payload
+			}
+			return st.EditPayload(ctx, j.ID, j.CreatedAt, payload, j.NewPayload, &j.PayloadContentType)
+		},
+	}
 }

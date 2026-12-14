@@ -200,7 +200,7 @@ func TestSchedulerPool_OwnPoolOnlyWhenEnabled(t *testing.T) {
 
 	before := schedulerPoolsOpened.Load()
 	var wg sync.WaitGroup
-	if startSchedulerIfEnabled(ctx, &wg, shared, EnvCfg{SchedulerEnabled: false}, dispatch.Settings{}) {
+	if startSchedulerIfEnabled(ctx, &wg, shared, EnvCfg{SchedulerEnabled: false}, dispatch.Settings{}, nil) {
 		t.Fatal("a disabled scheduler must not start")
 	}
 	wg.Wait()

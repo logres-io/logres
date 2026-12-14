@@ -134,6 +134,10 @@ func (r *Repository) InsertBatchKeyed(ctx context.Context, jobs []DispatchJob) (
 				create = append(create, jobs[i])
 			}
 		}
+		if r.store != nil {
+			_, err = r.store.CreateBatch(ctx, create)
+			return err
+		}
 		_, err = r.lc.In(tx).CreateBatch(ctx, create)
 		return err
 	})

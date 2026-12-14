@@ -79,6 +79,9 @@ const reapReason = "reaper: sibling of a FAILED BLOCK_ON_ERROR head, stranded QU
 // from multiple instances — see RunReaper's doc comment.
 func (r *Repository) SweepStrandedGroupSiblings(ctx context.Context, processingLiveAfter time.Duration) ([]string, error) {
 	cutoff := time.Now().Add(-processingLiveAfter).UTC()
+	if r.store != nil {
+		return r.store.SweepStranded(ctx, cutoff, reapReason)
+	}
 	return r.lc.SweepStranded(ctx, cutoff, reapReason)
 }
 

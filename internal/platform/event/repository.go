@@ -6,6 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -15,6 +17,16 @@ import (
 	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/payloadstore"
 	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/shared/repocommon"
 )
+
+// WriteStore is the optional pluggable write-side backend (FC_MSG_STORE !=
+// postgres) wired at startup via UseWriteStore. When nil, Repository uses
+// PostgreSQL msg_events directly.
+type WriteStore interface {
+	Ingest(ctx context.Context, events []Event) (IngestResult, error)
+	FindRawByID(ctx context.Context, id string) (*Event, error)
+	FindByDeduplicationID(ctx context.Context, dedupID string) (*Event, error)
+	IDsByDeduplicationID(ctx context.Context, dedupIDs []string) (map[string]string, error)
+}
 
 // Repository owns the msg_events (write) + msg_events_read (read)
 // tables. Writes happen via the UoW sink (platformsink.Sink); this
@@ -27,10 +39,20 @@ type Repository struct {
 	// unavailable (payloadstore.ErrStoreNotConfigured); every other event
 	// reads as without it.
 	payloads *payloadstore.Service
+	// store, when non-nil, handles write-side event ingestion and raw/dedup
+	// lookups (FC_MSG_STORE != postgres). Read-table queries still hit PG.
+	store WriteStore
 }
 
 // NewRepository wires a repo.
 func NewRepository(pool *pgxpool.Pool) *Repository { return &Repository{pool: pool} }
+
+// UseWriteStore attaches a pluggable write-side EventStore. Called once at
+// startup before serving traffic; nil leaves PostgreSQL as the write backend.
+func (r *Repository) UseWriteStore(s WriteStore) *Repository {
+	r.store = s
+	return r
+}
 
 // UsePayloads gives the repository the payload service the reads of one event
 // resolve offloaded data through (docs/payload-offload-design.md). Called once
@@ -215,6 +237,10 @@ type PreparedIngest struct {
 	// newShape says, per queued statement, whether it is the payload
 	// table's (it answers a row count).
 	newShape []bool
+	// store + storeEvents are used when Repository.store != nil.
+	store       WriteStore
+	storeEvents []Event
+	storeIdx    []int
 }
 
 // BatchSender is what Insert sends the statements through: the pool, or a
@@ -231,6 +257,47 @@ type BatchSender interface {
 func (r *Repository) PrepareIngest(ctx context.Context, events []Event) (*PreparedIngest, error) {
 	p := &PreparedIngest{res: IngestResult{Refused: make([]error, len(events))}, batch: &pgx.Batch{}}
 	if len(events) == 0 {
+		return p, nil
+	}
+	if r.store != nil {
+		p.store = r.store
+		storeEvs := make([]Event, 0, len(events))
+		storeIdx := make([]int, 0, len(events))
+		var prepared []payloadstore.Prepared
+		if r.payloads.TableWrites() {
+			items := make([]payloadstore.Item, len(events))
+			for i := range events {
+				e := &events[i]
+				items[i] = payloadstore.Item{ClientID: deref(e.ClientID), CreatedAt: e.CreatedAt, Data: []byte(eventData(e.Data))}
+			}
+			prepared = r.payloads.Prepare(ctx, items)
+		}
+		for i := range events {
+			ev := events[i]
+			if prepared != nil {
+				pp := prepared[i]
+				if pp.Err != nil {
+					p.res.Refused[i] = fmt.Errorf("event %s: %w", ev.ID, pp.Err)
+					continue
+				}
+				st := payloadstore.Stored{ID: pp.Row.ID, Size: int(pp.Row.Size)}
+				if pp.Row.Data != nil {
+					s := string(pp.Row.Data)
+					st.Data = &s
+				} else if pp.Row.Ref != nil {
+					refStr := pp.Row.Ref.String()
+					st.Ref = &refStr
+					ev.DataOffloaded = true
+					ev.Data = nil
+				}
+				ev.StoredData = &st
+				ev.DataSize = st.Size
+			}
+			storeEvs = append(storeEvs, ev)
+			storeIdx = append(storeIdx, i)
+		}
+		p.storeEvents = storeEvs
+		p.storeIdx = storeIdx
 		return p, nil
 	}
 	kept, err := r.dropDuplicates(ctx, events)
@@ -302,6 +369,19 @@ func (r *Repository) PrepareIngest(ctx context.Context, events []Event) (*Prepar
 // the payload service refused.
 func (p *PreparedIngest) Insert(ctx context.Context, db BatchSender) (IngestResult, error) {
 	res := p.res
+	if p.store != nil {
+		if len(p.storeEvents) == 0 {
+			return res, nil
+		}
+		sres, err := p.store.Ingest(ctx, p.storeEvents)
+		res.Inserted += sres.Inserted
+		for k, refused := range sres.Refused {
+			if refused != nil && k < len(p.storeIdx) {
+				res.Refused[p.storeIdx[k]] = refused
+			}
+		}
+		return res, err
+	}
 	if len(p.newShape) == 0 {
 		return res, nil
 	}
@@ -682,6 +762,22 @@ func (r *Repository) FindRawByID(ctx context.Context, id string) (*Event, error)
 // payload store (DataUnavailable when that fails; the event is still
 // returned).
 func (r *Repository) FindRawByIDScoped(ctx context.Context, id string, accessibleClientIDs *[]string) (*Event, error) {
+	if r.store != nil {
+		e, err := r.store.FindRawByID(ctx, id)
+		if err != nil {
+			return nil, err
+		}
+		if e != nil {
+			if !eventAccessible(e, accessibleClientIDs) {
+				return nil, nil
+			}
+			r.resolveData(ctx, e)
+			return e, nil
+		}
+		if r.pool == nil {
+			return nil, nil
+		}
+	}
 	f := repocommon.Filter{}
 	f.Eq("id", id)
 	if accessibleClientIDs != nil {
@@ -693,6 +789,18 @@ func (r *Repository) FindRawByIDScoped(ctx context.Context, id string, accessibl
 	}
 	r.resolveData(ctx, e)
 	return e, nil
+}
+
+// eventAccessible mirrors rawScopeClause for in-memory raw event lookups.
+func eventAccessible(e *Event, accessibleClientIDs *[]string) bool {
+	if accessibleClientIDs == nil {
+		return true
+	}
+	if e.ClientID != nil {
+		return slices.Contains(*accessibleClientIDs, *e.ClientID)
+	}
+	app, _, _ := strings.Cut(e.Type, ":")
+	return app != "platform"
 }
 
 // fetchOneRaw reads the first msg_events row sql selects (rawCols, joined by
@@ -752,6 +860,21 @@ func scanRawRow(rows pgx.Rows) (*Event, error) {
 // or is no longer there (pruned partitions). The detail view fills it in
 // after reading the projection.
 func (r *Repository) ContextByID(ctx context.Context, id string) ([]ContextEntry, error) {
+	if r.store != nil {
+		e, err := r.store.FindRawByID(ctx, id)
+		if err != nil {
+			return nil, err
+		}
+		if e != nil {
+			if e.Context == nil {
+				return []ContextEntry{}, nil
+			}
+			return e.Context, nil
+		}
+		if r.pool == nil {
+			return []ContextEntry{}, nil
+		}
+	}
 	var raw []byte
 	err := r.pool.QueryRow(ctx, `SELECT context_data FROM msg_events WHERE id = $1 LIMIT 1`, id).Scan(&raw)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -784,6 +907,9 @@ func (r *Repository) FindByDeduplicationID(ctx context.Context, deduplicationID 
 	if deduplicationID == "" {
 		return nil, nil
 	}
+	if r.store != nil {
+		return r.store.FindByDeduplicationID(ctx, deduplicationID)
+	}
 	return r.fetchOneRaw(ctx, withPayload(`SELECT `+rawCols+` FROM msg_events
 		  WHERE deduplication_id = $1 AND created_at >= $2
 		  ORDER BY created_at DESC LIMIT 1`, ""), deduplicationID, deduplicationSince(deduplicationLookupSlack))
@@ -800,6 +926,9 @@ func (r *Repository) IDsByDeduplicationID(ctx context.Context, deduplicationIDs 
 	out := make(map[string]string, len(deduplicationIDs))
 	if len(deduplicationIDs) == 0 {
 		return out, nil
+	}
+	if r.store != nil {
+		return r.store.IDsByDeduplicationID(ctx, deduplicationIDs)
 	}
 	rows, err := r.pool.Query(ctx,
 		`SELECT DISTINCT ON (deduplication_id) deduplication_id, id

@@ -156,9 +156,6 @@ func Run(ctx context.Context, pool *pgxpool.Pool, cfg EnvCfg, opts RunOptions) e
 				_ = platformHandles.MsgStore.Close()
 			}()
 		}
-		if platformHandles.MsgStoreBackground != nil {
-			go platformHandles.MsgStoreBackground(ctx)
-		}
 		slog.Info("platform API wired")
 	}
 
@@ -291,7 +288,11 @@ func Run(ctx context.Context, pool *pgxpool.Pool, cfg EnvCfg, opts RunOptions) e
 		// whether or not this process happens to be the one dispatching.
 		// Not leader-gated — each sweep is a conditional UPDATE guarded on
 		// status IN (QUEUED, PROCESSING), so concurrent instances are safe.
-		go dispatchjob.RunReaper(ctx, dispatchjob.NewRepository(pool),
+		reaperRepo := platformHandles.DispatchJobRepo
+		if reaperRepo == nil {
+			reaperRepo = dispatchjob.NewRepository(pool)
+		}
+		go dispatchjob.RunReaper(ctx, reaperRepo,
 			dispatchjob.DefaultReaperInterval, dispatchjob.DefaultProcessingLiveAfter)
 
 		// Idempotency keys of SDK-created dispatch jobs past
@@ -334,8 +335,11 @@ func Run(ctx context.Context, pool *pgxpool.Pool, cfg EnvCfg, opts RunOptions) e
 		if platformHandles.FeatureFlagWatcher != nil {
 			go platformHandles.FeatureFlagWatcher.Run(ctx)
 		}
+		if platformHandles.MsgStoreBackground != nil {
+			wg.Go(func() { platformHandles.MsgStoreBackground(ctx) })
+		}
 	}
-	if startSchedulerIfEnabled(ctx, &wg, pool, cfg, dispatchSettings) {
+	if startSchedulerIfEnabled(ctx, &wg, pool, cfg, dispatchSettings, platformHandles.MsgStore) {
 		slog.Info("scheduler started")
 	}
 	if cfg.ScheduledJobEnabled {

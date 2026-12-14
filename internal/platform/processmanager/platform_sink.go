@@ -119,12 +119,13 @@ func (r *Repository) ReconcileFunctionProcessManagersTx(
 // jobs and scheduled state timeouts via dispatchjob.Lifecycle.
 type PlatformDispatchSink struct {
 	Lifecycle       *dispatchjob.Lifecycle
+	Repo            *dispatchjob.Repository
 	TimeoutEndpoint string // e.g. "http://127.0.0.1:8080/api/internal/process-managers/timeout"
 	DefaultTargetFn func(ctx context.Context, job EmittedJob) (targetURL string, connID, poolID, saID *string, err error)
 }
 
 func (s *PlatformDispatchSink) Emit(ctx context.Context, _ pgx.Tx, jobs []EmittedJob, _ []EmittedEvent, timeout *ScheduledTimeout) error {
-	if s.Lifecycle == nil {
+	if s.Repo == nil && s.Lifecycle == nil {
 		return nil
 	}
 	now := time.Now().UTC()
@@ -221,6 +222,10 @@ func (s *PlatformDispatchSink) Emit(ctx context.Context, _ pgx.Tx, jobs []Emitte
 
 	if len(batch) == 0 {
 		return nil
+	}
+	if s.Repo != nil {
+		_, err := s.Repo.CreateBatch(ctx, batch)
+		return err
 	}
 	_, err := s.Lifecycle.CreateBatch(ctx, batch)
 	return err

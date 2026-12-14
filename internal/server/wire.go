@@ -9,6 +9,7 @@ import (
 
 	"github.com/flowcatalyst/flowcatalyst-go/internal/msgstore"
 	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/dispatch"
+	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/dispatchjob"
 	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/featureflag"
 	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/fieldidentity/attestation"
 	functioncontrol "github.com/flowcatalyst/flowcatalyst-go/internal/platform/function/control"
@@ -64,9 +65,13 @@ type PlatformHandles struct {
 	// MsgStore is the active message store (default: pgstore); Run reports its
 	// health on GET /health/msg-store and /ready, and closes it on shutdown.
 	MsgStore *msgstore.Store
-	// MsgStoreBackground runs the engine's coalescing projector and control-plane
-	// outbox relay when FC_MSG_STORE != postgres (nil for postgres).
+	// MsgStoreBackground runs the engine's coalescing projector, in-process
+	// fan-out, and control-plane outbox relay when FC_MSG_STORE != postgres
+	// (nil for postgres).
 	MsgStoreBackground func(context.Context)
+	// DispatchJobRepo is the wired dispatch-job repository (sharing the active
+	// MsgStore when FC_MSG_STORE != postgres) so RunReaper uses the same store.
+	DispatchJobRepo *dispatchjob.Repository
 	// FieldAttestationSweep checks each fetched attestation key status list
 	// against the registered unlock keys; Run hands it to the list's fetcher.
 	FieldAttestationSweep func(context.Context, *attestation.StatusList)
@@ -89,8 +94,13 @@ func WirePlatform(r chi.Router, pool *pgxpool.Pool, cfg EnvCfg, dispatchSettings
 		return PlatformHandles{}, err
 	}
 	// The platform's own events follow the payload service's switch
-	// (FC_PAYLOAD_TABLE_WRITES); set before anything is served.
+	// (FC_PAYLOAD_TABLE_WRITES); set before anything is served. When a pluggable
+	// message store owns msg_events, platform control-plane events go through
+	// msg_platform_event_outbox inside the UoW transaction.
 	sink.UsePayloads(svcs.payloads)
+	if svcs.msgStore != nil && svcs.msgStore.Kind != msgstore.KindPostgres {
+		sink.UseOutboxWriter(platformOutboxWriter)
+	}
 	svcs.mail = mailState(context.Background(), cfg, pool, uow, repos, sink)
 
 	registerPublicRoutes(r, cfg, pool, uow, repos, svcs)
@@ -107,6 +117,7 @@ func WirePlatform(r chi.Router, pool *pgxpool.Pool, cfg EnvCfg, dispatchSettings
 		Payloads:                svcs.payloads,
 		MsgStore:                svcs.msgStore,
 		MsgStoreBackground:      svcs.msgStoreBackground,
+		DispatchJobRepo:         repos.dispatchJobRepo,
 		FieldAttestationSweep:   fieldAttestationSweep(repos, uow),
 		SigningKeys:             svcs.signingKeysBackground,
 	}, nil

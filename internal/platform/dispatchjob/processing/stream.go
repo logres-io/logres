@@ -205,7 +205,7 @@ func (h *Handler) materializeStreamPending(ctx context.Context, job *dispatchjob
 			}
 		}
 	}
-	_, err := h.repo.Lifecycle().CreateBatch(ctx, jobs)
+	_, err := h.repo.CreateBatch(ctx, jobs)
 	return err
 }
 
@@ -224,7 +224,7 @@ func (h *Handler) materializeStreamFailure(ctx context.Context, job *dispatchjob
 			}
 		}
 	}
-	inserted, err := h.repo.Lifecycle().CreateBatch(ctx, jobs)
+	inserted, err := h.repo.CreateBatch(ctx, jobs)
 	if err != nil {
 		return fmt.Errorf("insert materialized job: %w", err)
 	}

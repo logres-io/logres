@@ -43,11 +43,39 @@ type Repository struct {
 	// was offloaded (ResolvePayload). nil: such a payload is
 	// payloadstore.ErrStoreNotConfigured; every other job reads as without it.
 	payloads *payloadstore.Service
+	// store, when non-nil, handles write-side dispatch-job mutations and live
+	// lookups (FC_MSG_STORE != postgres). Read-table queries still hit PG.
+	store WriteStore
+	// eventMessageGroup resolves an event's message_group when FC_MSG_STORE !=
+	// postgres so EventMessageGroup never queries the empty PG msg_events table.
+	eventMessageGroup func(ctx context.Context, eventID string) (*string, error)
+	// pendingAttempt is carried on views returned by RecordingAttempt when
+	// store != nil so Complete/Fail/Retry/Defer persist it in one WAL frame.
+	pendingAttempt *Attempt
 }
 
 // NewRepository wires a repo.
 func NewRepository(pool *pgxpool.Pool) *Repository {
 	return &Repository{pool: pool, q: dbq.New(pool), lc: NewLifecycle(pool)}
+}
+
+// UseWriteStore attaches a pluggable write-side DispatchStore. Called once at
+// startup before serving traffic; nil leaves PostgreSQL as the write backend.
+func (r *Repository) UseWriteStore(s WriteStore) *Repository {
+	r.store = s
+	return r
+}
+
+// HasWriteStore reports whether a pluggable write-side store is attached.
+func (r *Repository) HasWriteStore() bool {
+	return r != nil && r.store != nil
+}
+
+// UseEventMessageGroup attaches an optional lookup for EventMessageGroup when
+// events live in a pluggable EventStore rather than PostgreSQL msg_events.
+func (r *Repository) UseEventMessageGroup(fn func(ctx context.Context, eventID string) (*string, error)) *Repository {
+	r.eventMessageGroup = fn
+	return r
 }
 
 // UsePayloads gives the repository the payload service ResolvePayload reads
@@ -321,12 +349,47 @@ func (r *Repository) MatchingIDs(ctx context.Context, p FilterParams, limit int)
 // ResolvePayload (delivery, the delivery plan, the payload edit) or
 // ResolvePayloadForView (a read of one job that returns it).
 func (r *Repository) FindByID(ctx context.Context, id string) (*DispatchJob, error) {
+	if r.store != nil {
+		j, err := r.store.FindByID(ctx, id)
+		if err != nil {
+			return nil, err
+		}
+		if j != nil {
+			return j, nil
+		}
+		if r.pool == nil {
+			return nil, nil
+		}
+	}
 	res, err := r.q.DispatchJobFindByID(ctx, id)
 	row, err := repocommon.One(res, err, "dispatch_job repo")
-	if row == nil || err != nil {
+	if err != nil {
 		return nil, err
 	}
-	return findByIDRowToJob(*row)
+	if row != nil {
+		return findByIDRowToJob(*row)
+	}
+	if r.store != nil {
+		// Historical/evicted job in custom-store mode: fall back to the
+		// projected read table so detail views and Redrive still find it.
+		return r.findReadByID(ctx, id)
+	}
+	return nil, nil
+}
+
+func (r *Repository) findReadByID(ctx context.Context, id string) (*DispatchJob, error) {
+	rows, err := r.pool.Query(ctx, readSelect+` WHERE id = $1 LIMIT 1`, id)
+	if err != nil {
+		return nil, err
+	}
+	collected, err := pgx.CollectRows(rows, pgx.RowToStructByName[readRow])
+	if err != nil {
+		return nil, err
+	}
+	if len(collected) == 0 {
+		return nil, nil
+	}
+	return readRowToJob(collected[0])
 }
 
 // FindByEventID lists jobs spawned by a single event. Used for the
@@ -619,11 +682,20 @@ func (r *Repository) ResolvePayloadForView(ctx context.Context, j *DispatchJob) 
 // Lifecycle().In(tx).
 func (r *Repository) Lifecycle() *Lifecycle { return r.lc }
 
+// CreateBatch creates jobs as PENDING and returns the inserted rows. Routes
+// through the attached WriteStore when configured, else Lifecycle.CreateBatch.
+func (r *Repository) CreateBatch(ctx context.Context, jobs []DispatchJob) ([]JobRow, error) {
+	if r.store != nil {
+		return r.store.CreateBatch(ctx, jobs)
+	}
+	return r.lc.CreateBatch(ctx, jobs)
+}
+
 // InsertBatch creates jobs as PENDING (API ingest). A job whose (id,
 // created_at) already exists is skipped. A job given a NewPayload by
 // PreparePayloads is written in the new shape, with its payload row.
 func (r *Repository) InsertBatch(ctx context.Context, jobs []DispatchJob) error {
-	_, err := r.lc.CreateBatch(ctx, jobs)
+	_, err := r.CreateBatch(ctx, jobs)
 	return err
 }
 
@@ -701,6 +773,9 @@ func (r *Repository) PreparePayloads(ctx context.Context, jobs []DispatchJob) []
 // this job is already in flight (or the job finished), and the caller must not
 // call the subscriber.
 func (r *Repository) ClaimForDelivery(ctx context.Context, id string, createdAt time.Time) (bool, error) {
+	if r.store != nil {
+		return r.store.ClaimForDelivery(ctx, id, createdAt)
+	}
 	return r.lc.ClaimForDelivery(ctx, id, createdAt)
 }
 
@@ -709,18 +784,29 @@ func (r *Repository) ClaimForDelivery(ctx context.Context, id string, createdAt 
 // re-stamps the claim time, only when the current claim was made before
 // claimedBefore. Reports whether this caller won.
 func (r *Repository) ReclaimStaleDelivery(ctx context.Context, id string, createdAt, claimedBefore time.Time) (bool, error) {
+	if r.store != nil {
+		return r.store.ReclaimStaleDelivery(ctx, id, createdAt, claimedBefore)
+	}
 	return r.lc.ReclaimStaleDelivery(ctx, id, createdAt, claimedBefore)
 }
 
 // MarkCompleted records a successful delivery (live -> COMPLETED). A job that
 // is already settled is left alone (counted as a refused transition).
 func (r *Repository) MarkCompleted(ctx context.Context, id string, createdAt time.Time, durationMillis int64) error {
+	if r.store != nil {
+		_, err := r.store.Complete(ctx, id, createdAt, durationMillis, r.pendingAttempt)
+		return err
+	}
 	_, err := r.lc.Complete(ctx, id, createdAt, durationMillis)
 	return err
 }
 
 // MarkFailed records a terminal failure (live -> FAILED), stamping last_error.
 func (r *Repository) MarkFailed(ctx context.Context, id string, createdAt time.Time, lastError *string, durationMillis int64) error {
+	if r.store != nil {
+		_, err := r.store.Fail(ctx, id, createdAt, lastError, durationMillis, r.pendingAttempt)
+		return err
+	}
 	_, err := r.lc.Fail(ctx, id, createdAt, lastError, durationMillis)
 	return err
 }
@@ -728,6 +814,10 @@ func (r *Repository) MarkFailed(ctx context.Context, id string, createdAt time.T
 // ScheduleRetry bumps attempt_count, stamps last_error and scheduled_for and
 // returns a live job to PENDING for the poller.
 func (r *Repository) ScheduleRetry(ctx context.Context, id string, createdAt time.Time, scheduledFor time.Time, lastError *string) error {
+	if r.store != nil {
+		_, err := r.store.Retry(ctx, id, createdAt, scheduledFor, lastError, r.pendingAttempt)
+		return err
+	}
 	_, err := r.lc.Retry(ctx, id, createdAt, scheduledFor, lastError)
 	return err
 }
@@ -735,6 +825,10 @@ func (r *Repository) ScheduleRetry(ctx context.Context, id string, createdAt tim
 // Reschedule defers a live job back to PENDING at scheduledFor WITHOUT bumping
 // attempt_count (cooperative back-pressure: ack=false, HTTP 429).
 func (r *Repository) Reschedule(ctx context.Context, id string, createdAt time.Time, scheduledFor time.Time) error {
+	if r.store != nil {
+		_, err := r.store.Defer(ctx, id, createdAt, scheduledFor, r.pendingAttempt)
+		return err
+	}
 	_, err := r.lc.Defer(ctx, id, createdAt, scheduledFor)
 	return err
 }
@@ -742,6 +836,10 @@ func (r *Repository) Reschedule(ctx context.Context, id string, createdAt time.T
 // Hold puts a job back to PENDING because an earlier job of its
 // BLOCK_ON_ERROR group is holding the group.
 func (r *Repository) Hold(ctx context.Context, id string, createdAt time.Time, scheduledFor time.Time) error {
+	if r.store != nil {
+		_, err := r.store.Hold(ctx, id, createdAt, scheduledFor)
+		return err
+	}
 	_, err := r.lc.Hold(ctx, id, createdAt, scheduledFor)
 	return err
 }
@@ -750,6 +848,10 @@ func (r *Repository) Hold(ctx context.Context, id string, createdAt time.Time, s
 // expires_at (live -> EXPIRED), recording reason in last_error. Nothing is
 // delivered and no attempt is counted.
 func (r *Repository) Expire(ctx context.Context, id string, createdAt time.Time, reason string) error {
+	if r.store != nil {
+		_, err := r.store.Expire(ctx, id, createdAt, reason)
+		return err
+	}
 	_, err := r.lc.Expire(ctx, id, createdAt, reason)
 	return err
 }
@@ -759,6 +861,10 @@ func (r *Repository) Expire(ctx context.Context, id string, createdAt time.Time,
 // Lifecycle.FailUndelivered). The delivery callback ends a job whose payload
 // is missing this way (PAYLOAD_MISSING).
 func (r *Repository) MarkFailedUndelivered(ctx context.Context, id string, createdAt time.Time, reason string) error {
+	if r.store != nil {
+		_, err := r.store.FailUndelivered(ctx, id, createdAt, reason)
+		return err
+	}
 	_, err := r.lc.FailUndelivered(ctx, id, createdAt, reason)
 	return err
 }
@@ -766,6 +872,10 @@ func (r *Repository) MarkFailedUndelivered(ctx context.Context, id string, creat
 // AwaitNotBefore stamps updated_at on a QUEUED job whose delivery was handed
 // back to the router until its not_before (see Lifecycle.AwaitNotBefore).
 func (r *Repository) AwaitNotBefore(ctx context.Context, id string, createdAt time.Time) error {
+	if r.store != nil {
+		_, err := r.store.AwaitNotBefore(ctx, id, createdAt)
+		return err
+	}
 	_, err := r.lc.AwaitNotBefore(ctx, id, createdAt)
 	return err
 }
@@ -775,6 +885,12 @@ func (r *Repository) AwaitNotBefore(ctx context.Context, id string, createdAt ti
 // lookup is by the event's full primary key. Nil when the event has no group
 // or is gone (its partition dropped).
 func (r *Repository) EventMessageGroup(ctx context.Context, eventID string, createdAt time.Time) (*string, error) {
+	if r.eventMessageGroup != nil {
+		group, err := r.eventMessageGroup(ctx, eventID)
+		if err != nil || group != nil || r.pool == nil {
+			return group, err
+		}
+	}
 	var group *string
 	err := r.pool.QueryRow(ctx,
 		`SELECT message_group FROM msg_events WHERE id = $1 AND created_at = $2`, eventID, createdAt).Scan(&group)
@@ -795,6 +911,9 @@ func (r *Repository) EventMessageGroup(ctx context.Context, eventID string, crea
 // held job itself the moment it became deliverable again, and the group would
 // never move.
 func (r *Repository) GroupHeldBefore(ctx context.Context, group string, sequence int32, createdAt time.Time, id string) (bool, error) {
+	if r.store != nil {
+		return r.store.GroupHeldBefore(ctx, group, sequence, createdAt, id)
+	}
 	var held bool
 	err := r.pool.QueryRow(ctx, GroupHeldBeforeSQL, GroupHoldingStatuses, group, sequence, createdAt, id).Scan(&held)
 	return held, err
@@ -810,6 +929,53 @@ func (r *Repository) GroupHeldBefore(ctx context.Context, group string, sequence
 func (r *Repository) FindByIDs(ctx context.Context, ids []string) ([]DispatchJob, error) {
 	if len(ids) == 0 {
 		return nil, nil
+	}
+	if r.store != nil {
+		found, err := r.store.FindByIDs(ctx, ids)
+		if err != nil {
+			return nil, err
+		}
+		if len(found) == len(ids) || r.pool == nil {
+			return found, nil
+		}
+		have := make(map[string]struct{}, len(found))
+		for _, j := range found {
+			have[j.ID] = struct{}{}
+		}
+		missing := make([]string, 0, len(ids)-len(found))
+		for _, id := range ids {
+			if _, ok := have[id]; !ok {
+				missing = append(missing, id)
+			}
+		}
+		// Fall back to msg_dispatch_jobs_read for evicted completed jobs.
+		if len(missing) > 0 {
+			rows, qerr := r.pool.Query(ctx, readSelect+` WHERE id = ANY($1) ORDER BY id`, missing)
+			if qerr != nil {
+				return nil, qerr
+			}
+			collected, cerr := pgx.CollectRows(rows, pgx.RowToStructByName[readRow])
+			if cerr != nil {
+				return nil, cerr
+			}
+			for _, rr := range collected {
+				j, jerr := readRowToJob(rr)
+				if jerr != nil {
+					return nil, jerr
+				}
+				found = append(found, *j)
+			}
+			slices.SortFunc(found, func(a, b DispatchJob) int {
+				if a.ID < b.ID {
+					return -1
+				}
+				if a.ID > b.ID {
+					return 1
+				}
+				return 0
+			})
+		}
+		return found, nil
 	}
 	rows, err := r.q.DispatchJobFindByIDs(ctx, ids)
 	if err != nil {
@@ -833,6 +999,9 @@ func (r *Repository) FindByIDs(ctx context.Context, ids []string) ([]DispatchJob
 // the settled package): resets the given ids to PENDING and records reason in
 // last_error, scoped to QUEUED/PROCESSING. Returns the ids actually reset.
 func (r *Repository) SettleAcked(ctx context.Context, ids []string, reason string) ([]string, error) {
+	if r.store != nil {
+		return r.store.SettleAcked(ctx, ids, reason)
+	}
 	return r.lc.SettleAcked(ctx, ids, reason)
 }
 
@@ -852,8 +1021,12 @@ func (r *Repository) RecordAttempt(ctx context.Context, jobID string, a *Attempt
 //
 // Single use: every status write through the view inserts the attempt again.
 func (r *Repository) RecordingAttempt(jobID string, a *Attempt) *Repository {
-	sql, args := attemptInsertStatement(attemptInsertParams(jobID, a))
 	view := *r
+	if r.store != nil {
+		view.pendingAttempt = a
+		return &view
+	}
+	sql, args := attemptInsertStatement(attemptInsertParams(jobID, a))
 	view.lc = r.lc.Alongside("delivery attempt", sql, args...)
 	return &view
 }
@@ -941,6 +1114,15 @@ func attemptInsertParams(jobID string, a *Attempt) dbq.DispatchJobAttemptInsertP
 // DispatchJobAttemptsByJobRow), so the job id + attempt number identify
 // it in the log/error instead.
 func (r *Repository) AttemptsByJob(ctx context.Context, jobID string) ([]Attempt, error) {
+	if r.store != nil {
+		inMem, err := r.store.AttemptsByJob(ctx, jobID)
+		if err != nil {
+			return nil, err
+		}
+		if len(inMem) > 0 || r.pool == nil {
+			return inMem, nil
+		}
+	}
 	rows, err := r.q.DispatchJobAttemptsByJob(ctx, jobID)
 	if err != nil {
 		return nil, err

@@ -148,6 +148,10 @@ func (s *State) createJobs(ctx context.Context, in *createJobsInput) (*apicommon
 		if len(fresh) == 0 {
 			return nil
 		}
+		if s.Jobs.HasWriteStore() {
+			_, err := s.Jobs.CreateBatch(ctx, fresh)
+			return err
+		}
 		_, err := s.Jobs.Lifecycle().In(tx).CreateBatch(ctx, fresh)
 		return err
 	})

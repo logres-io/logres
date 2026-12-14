@@ -19,7 +19,8 @@ var backlogInterval = 30 * time.Second
 // many entries), so a huge backlog is never scanned in full; the oldest-waiting
 // figure is the created_at age of the first due job in claim order.
 type backlogSampler struct {
-	lc *dispatchjob.Lifecycle
+	lc    *dispatchjob.Lifecycle
+	store DispatchStore
 	// IsLeader gates every sample: nil = always run. Set by Scheduler.Run.
 	IsLeader func() bool
 }
@@ -47,7 +48,16 @@ func (b *backlogSampler) Run(ctx context.Context) {
 func (b *backlogSampler) sample(ctx context.Context) {
 	ctx, cancel := context.WithTimeout(ctx, claimTimeout)
 	defer cancel()
-	count, oldest, err := b.lc.PendingBacklog(ctx)
+	var (
+		count  int64
+		oldest time.Duration
+		err    error
+	)
+	if b.store != nil {
+		count, oldest, err = b.store.PendingBacklog(ctx)
+	} else {
+		count, oldest, err = b.lc.PendingBacklog(ctx)
+	}
 	if err != nil {
 		slog.Warn("dispatch backlog sample failed", "err", err)
 		return

@@ -19,6 +19,7 @@ import (
 	"github.com/flowcatalyst/flowcatalyst-go/internal/common"
 	"github.com/flowcatalyst/flowcatalyst-go/internal/envutil"
 	"github.com/flowcatalyst/flowcatalyst-go/internal/mcp"
+	"github.com/flowcatalyst/flowcatalyst-go/internal/msgstore"
 	"github.com/flowcatalyst/flowcatalyst-go/internal/outbox"
 	outboxmongo "github.com/flowcatalyst/flowcatalyst-go/internal/outbox/mongo"
 	outboxmysql "github.com/flowcatalyst/flowcatalyst-go/internal/outbox/mysql"
@@ -77,6 +78,12 @@ import (
 // FLOWCATALYST_APP_KEY; without it the scheduler refuses to start rather
 // than signing with a known literal.
 func StartScheduler(ctx context.Context, sharedPool *pgxpool.Pool, cfg EnvCfg, settings dispatch.Settings) {
+	StartSchedulerWithStore(ctx, sharedPool, cfg, settings, nil)
+}
+
+// StartSchedulerWithStore runs the dispatch-job scheduler against msgStore
+// when non-nil and non-postgres, or PostgreSQL directly otherwise.
+func StartSchedulerWithStore(ctx context.Context, sharedPool *pgxpool.Pool, cfg EnvCfg, settings dispatch.Settings, msgStore *msgstore.Store) {
 	secret, _, err := dispatchAuthSecrets()
 	if err != nil {
 		slog.Error("scheduler disabled: cannot derive dispatch-auth secret; set FLOWCATALYST_APP_KEY", "err", err)
@@ -106,6 +113,9 @@ func StartScheduler(ctx context.Context, sharedPool *pgxpool.Pool, cfg EnvCfg, s
 		defer c.Stop()
 	}
 	s := scheduler.New(scfg, pool, pub, secret)
+	if msgStore != nil && msgStore.Kind != msgstore.KindPostgres && msgStore.Jobs != nil {
+		s.UseDispatchStore(schedulerDispatchStoreAdapter{st: msgStore.Jobs})
+	}
 	s.SetPoolCodeResolver(poolCodes)
 	s.IsLeader = newLeaderGate(ctx, cfg, "scheduler")
 	s.Run(ctx)
@@ -156,11 +166,11 @@ func newSchedulerPool(ctx context.Context, shared *pgxpool.Pool, size int) (*pgx
 
 // startSchedulerIfEnabled launches the scheduler (and with it its own pool)
 // only when enabled.
-func startSchedulerIfEnabled(ctx context.Context, wg *sync.WaitGroup, pool *pgxpool.Pool, cfg EnvCfg, settings dispatch.Settings) bool {
+func startSchedulerIfEnabled(ctx context.Context, wg *sync.WaitGroup, pool *pgxpool.Pool, cfg EnvCfg, settings dispatch.Settings, msgStore *msgstore.Store) bool {
 	if !cfg.SchedulerEnabled {
 		return false
 	}
-	wg.Go(func() { StartScheduler(ctx, pool, cfg, settings) })
+	wg.Go(func() { StartSchedulerWithStore(ctx, pool, cfg, settings, msgStore) })
 	return true
 }
 
@@ -374,38 +384,47 @@ func StartStreamProcessorWithHealth(ctx context.Context, pool *pgxpool.Pool, cfg
 		return c
 	}
 
+	// When a pluggable message store (FC_MSG_STORE != postgres) is active, the
+	// engine's own coalescing Projector and in-process FanOut own read-table
+	// projection and subscription fan-out directly from the WAL, so the
+	// Postgres-polling event/job projectors and stream.FanOut are skipped.
+	msgKind, _, _ := cfg.MsgStore.WithDefaults().KindOf()
+	customMsgStore := msgKind != "" && msgKind != msgstore.KindPostgres
+
 	// The declared searchable keys (migration 180) the two projections index
 	// into msg_event_search_keys and msg_dispatch_job_search_keys. Loaded once
 	// before they start, so their first batches see the keys; then kept fresh by
 	// a notification listener and a five-minute reload (searchkey.Cache.Run).
 	var searchKeys *searchkey.Cache
-	if cfg.StreamEventsEnabled || cfg.StreamDispatchJobsEnabled {
+	if !customMsgStore && (cfg.StreamEventsEnabled || cfg.StreamDispatchJobsEnabled) {
 		searchKeys = searchkey.NewCache(pool, slog.Default())
 		if err := searchKeys.Reload(ctx); err != nil {
 			slog.Warn("searchable keys: first load failed; the periodic reload will retry", "err", err)
 		}
 		launch("searchable_keys_cache", searchKeys.Run)
 	}
-	if cfg.StreamEventsEnabled {
+	if !customMsgStore && cfg.StreamEventsEnabled {
 		p := registerProjector("event_projection",
 			stream.NewEventProjection(pool).UseSearchKeys(searchKeys).Projector(projCfg("FC_STREAM_EVENTS_BATCH_SIZE", 100)))
 		launch("event_projection", p.Run)
 	}
-	if cfg.StreamDispatchJobsEnabled {
+	if !customMsgStore && cfg.StreamDispatchJobsEnabled {
 		p := registerProjector("dispatch_job_projection",
 			stream.NewDispatchJobProjection(pool).UseSearchKeys(searchKeys).Projector(projCfg("FC_STREAM_DISPATCH_JOBS_BATCH_SIZE", 100)))
 		launch("dispatch_job_projection", p.Run)
 	}
 	if cfg.StreamFanOutEnabled {
-		// FC_STREAM_FAN_OUT_SUBS_REFRESH_SECS tunes the subscription cache TTL
-		// (default 5s).
-		foCfg := stream.DefaultFanOutConfig()
-		if cfg.StreamFanOutSubsRefreshSecs > 0 {
-			foCfg.SubscriptionTTL = time.Duration(cfg.StreamFanOutSubsRefreshSecs) * time.Second
+		if !customMsgStore {
+			// FC_STREAM_FAN_OUT_SUBS_REFRESH_SECS tunes the subscription cache TTL
+			// (default 5s).
+			foCfg := stream.DefaultFanOutConfig()
+			if cfg.StreamFanOutSubsRefreshSecs > 0 {
+				foCfg.SubscriptionTTL = time.Duration(cfg.StreamFanOutSubsRefreshSecs) * time.Second
+			}
+			p := registerProjector("event_fan_out",
+				stream.NewFanOutWithConfig(pool, foCfg).Projector(projCfg("FC_STREAM_FAN_OUT_BATCH_SIZE", 200)))
+			launch("event_fan_out", p.Run)
 		}
-		p := registerProjector("event_fan_out",
-			stream.NewFanOutWithConfig(pool, foCfg).Projector(projCfg("FC_STREAM_FAN_OUT_BATCH_SIZE", 200)))
-		launch("event_fan_out", p.Run)
 
 		// Subscription event replay (internal/stream/replay.go) raises the jobs
 		// fan-out would have raised for older events, so it runs wherever
@@ -418,6 +437,9 @@ func StartStreamProcessorWithHealth(ctx context.Context, pool *pgxpool.Pool, cfg
 			healths.Register(h)
 		}
 		launch("subscription_replay", rw.Run)
+	}
+	if customMsgStore {
+		slog.Info("stream processor: event/job projections and fan-out delegated to active message store", "kind", msgKind)
 	}
 	if cfg.StreamPartitionsEnabled {
 		// The whole stream processor is leader-gated on one election

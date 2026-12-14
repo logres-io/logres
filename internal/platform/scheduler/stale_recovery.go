@@ -24,6 +24,7 @@ import (
 // for the rare QUEUED update that fails after a publish.
 type StaleQueuedJobPoller struct {
 	pool            *pgxpool.Pool
+	store           DispatchStore
 	queuedAfter     time.Duration
 	processingAfter time.Duration
 	scanInterval    time.Duration
@@ -81,6 +82,19 @@ const StaleProcessingReason = dispatchjob.StaleProcessingReason
 // At-least-once: the dead attempt may have reached the subscriber.
 func (p *StaleQueuedJobPoller) recoverOnce(ctx context.Context) (int64, error) {
 	now := time.Now()
+	if p.store != nil {
+		queued, err := p.store.RecoverStaleQueued(ctx, now.Add(-p.queuedAfter).UTC())
+		schedMetrics.staleJobsRecovered.WithLabelValues("QUEUED").Add(float64(queued))
+		if err != nil {
+			return 0, err
+		}
+		processing, err := p.store.RecoverStaleProcessing(ctx, now.Add(-p.processingAfter).UTC())
+		schedMetrics.staleJobsRecovered.WithLabelValues("PROCESSING").Add(float64(processing))
+		if err != nil {
+			return queued, err
+		}
+		return queued + processing, nil
+	}
 	lc := dispatchjob.NewLifecycle(p.pool)
 	queued, err := lc.RecoverStaleQueued(ctx, now.Add(-p.queuedAfter).UTC())
 	schedMetrics.staleJobsRecovered.WithLabelValues("QUEUED").Add(float64(queued))

@@ -66,6 +66,29 @@ func affectsRouterConfig(eventType string) bool {
 	return false
 }
 
+// OutboxEvent is the flat payload handed to a configured OutboxWriter when
+// FC_MSG_STORE != postgres so control-plane domain events land in
+// msg_platform_event_outbox inside the PostgreSQL UnitOfWork transaction.
+type OutboxEvent struct {
+	ID              string
+	SpecVersion     string
+	Type            string
+	Source          string
+	Subject         string
+	Time            time.Time
+	Data            []byte
+	ContextJSON     []byte
+	DeduplicationID string
+	ClientID        *string
+	MessageGroup    *string
+	CorrelationID   *string
+	CausationID     *string
+	CreatedAt       time.Time
+}
+
+// OutboxWriter writes one control-plane domain event inside tx.
+type OutboxWriter func(ctx context.Context, tx pgx.Tx, ev OutboxEvent) error
+
 // Sink writes events and audit rows to the platform's own tables.
 // Satisfies usecasepgx.Sink.
 type Sink struct {
@@ -74,6 +97,9 @@ type Sink struct {
 	// the legacy shape. Set once at startup (UsePayloads), before the sink
 	// writes anything.
 	payloads *payloadstore.Service
+	// outbox, when non-nil (FC_MSG_STORE != postgres), writes domain events to
+	// msg_platform_event_outbox inside tx instead of msg_events directly.
+	outbox OutboxWriter
 }
 
 // New constructs the platform sink.
@@ -85,6 +111,13 @@ func New() *Sink { return &Sink{} }
 // returns s.
 func (s *Sink) UsePayloads(p *payloadstore.Service) *Sink {
 	s.payloads = p
+	return s
+}
+
+// UseOutboxWriter routes domain events into a transactional outbox table
+// (msg_platform_event_outbox) when a pluggable message store owns msg_events.
+func (s *Sink) UseOutboxWriter(w OutboxWriter) *Sink {
+	s.outbox = w
 	return s
 }
 
@@ -203,9 +236,40 @@ func (s *Sink) writeEvent(ctx context.Context, tx pgx.Tx, event usecase.DomainEv
 	}
 
 	now := time.Now().UTC()
-	if s.payloads.TableWrites() {
+	switch {
+	case s.outbox != nil:
+		var cidPtr, grpPtr, corrPtr, causPtr *string
+		if v, ok := clientID.(string); ok && v != "" {
+			cidPtr = &v
+		}
+		if v := event.MessageGroup(); v != "" {
+			grpPtr = &v
+		}
+		if v := event.CorrelationID(); v != "" {
+			corrPtr = &v
+		}
+		if v := event.CausationID(); v != "" {
+			causPtr = &v
+		}
+		err = s.outbox(ctx, tx, OutboxEvent{
+			ID:              event.EventID(),
+			SpecVersion:     event.SpecVersion(),
+			Type:            event.EventType(),
+			Source:          event.Source(),
+			Subject:         event.Subject(),
+			Time:            eventTime(event),
+			Data:            data,
+			ContextJSON:     contextData,
+			DeduplicationID: dedupID,
+			ClientID:        cidPtr,
+			MessageGroup:    grpPtr,
+			CorrelationID:   corrPtr,
+			CausationID:     causPtr,
+			CreatedAt:       now,
+		})
+	case s.payloads.TableWrites():
 		err = s.writeNewShape(ctx, tx, event, data, contextData, dedupID, clientID, audience, now)
-	} else {
+	default:
 		// No ON CONFLICT here — msg_events is partitioned by created_at and
 		// the dedup unique index is composite (deduplication_id, created_at),
 		// which Postgres can't infer from a column list. Plain INSERT:

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"sync"
 	"time"
 
 	mailapi "github.com/flowcatalyst/flowcatalyst-go/internal/platform/mail/api"
@@ -457,17 +458,38 @@ func buildServices(cfg EnvCfg, pool *pgxpool.Pool, repos *repoSet) (*serviceSet,
 			return nil, fmt.Errorf("message store engine init: %w", eerr)
 		}
 		svcs.msgStore = eng.Store()
+		if repos != nil {
+			if repos.eventRepo != nil {
+				repos.eventRepo.UseWriteStore(svcs.msgStore.Events)
+			}
+			if repos.dispatchJobRepo != nil {
+				repos.dispatchJobRepo.UseWriteStore(dispatchWriteStoreAdapter{st: svcs.msgStore.Jobs})
+				repos.dispatchJobRepo.UseEventMessageGroup(func(ctx context.Context, eventID string) (*string, error) {
+					ev, err := svcs.msgStore.Events.FindRawByID(ctx, eventID)
+					if err != nil || ev == nil {
+						return nil, err
+					}
+					return ev.MessageGroup, nil
+				})
+			}
+		}
 		if pool != nil {
 			sink := pgsink.New(pool, pgsink.Options{
 				RecordSuccessAttempts: msgCfg.RecordSuccessAttempts,
 			})
 			proj := msgengine.NewProjector(eng, sink, msgCfg.ProjectionFlush)
-			eng.SetCommitObserver(proj.Observer())
+			fo := msgengine.NewFanOut(eng, pool, msgengine.FanOutConfig{
+				SubscriptionTTL: time.Duration(cfg.StreamFanOutSubsRefreshSecs) * time.Second,
+			})
+			eng.SetCommitObserver(msgengine.CombineObservers(proj.Observer(), fo.Observer()))
 			eng.SetProjectedLSNSource(proj.ProjectedLSN)
 			relay := outboxrelay.New(pool, svcs.msgStore.Events)
 			svcs.msgStoreBackground = func(bgCtx context.Context) {
-				go relay.Run(bgCtx)
-				proj.Run(bgCtx)
+				var bgWG sync.WaitGroup
+				bgWG.Go(func() { relay.Run(bgCtx) })
+				bgWG.Go(func() { fo.Run(bgCtx) })
+				bgWG.Go(func() { proj.Run(bgCtx) })
+				bgWG.Wait()
 			}
 		}
 		slog.Info("message store initialized", "kind", msgKind, "sync_interval", msgCfg.EffectiveSyncInterval())
@@ -526,7 +548,10 @@ func buildServices(cfg EnvCfg, pool *pgxpool.Pool, repos *repoSet) (*serviceSet,
 		svcs.processManagerRepo = processmanager.NewRepository(pool)
 		svcs.processManagerCoord = &processmanager.Coordinator{
 			Repo: svcs.processManagerRepo,
-			Sink: &processmanager.PlatformDispatchSink{Lifecycle: repos.dispatchJobRepo.Lifecycle()},
+			Sink: &processmanager.PlatformDispatchSink{
+				Lifecycle: repos.dispatchJobRepo.Lifecycle(),
+				Repo:      repos.dispatchJobRepo,
+			},
 		}
 	}
 
