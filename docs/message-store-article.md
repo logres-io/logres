@@ -3,7 +3,7 @@
 _Living engineering write-up and article basis for the FlowCatalyst pluggable message store (`feat/message-store`). Updated continuously as each phase lands._
 
 - **Companion specs & data:** [Design Document](./message-store-design.md) · [Benchmark Report](./message-store-bench.md)
-- **Status:** Slices 1–5, Live Platform Wiring, Slice 6a (opt-in direct router pull), and Slice 6b (opt-in bulk `COPY` projection sink) complete; Slice 6c (opt-in Raft HA WAL) next. **All new storage and queue backends are strictly opt-in; existing PostgreSQL, SQS FIFO, and NATS queues remain the untouched defaults.**
+- **Status:** All planned phases (Slices 1–6 + Live Platform Wiring) complete and verified on `feat/message-store`. **Every new storage, projection, and queue backend is strictly opt-in; existing PostgreSQL (`FC_MSG_STORE=postgres`), SQS FIFO (`FC_DISPATCH_QUEUE_TYPE=SQS`), Postgres queue (default), and NATS queue deployments remain completely untouched.**
 
 ---
 
@@ -250,11 +250,34 @@ Opting into `FC_MSG_STORE_PROJECTION_MODE=copy` (`pgsink.Options{UseCopy: true}`
 
 Eliminating per-row SQL parse/bind overhead **more than doubled** PostgreSQL read-model ingestion — reaching **~30–38k complete job lifecycles/sec** (~950M–1.2B jobs/day on a single node!) while keeping PostgreSQL as the sole query database for the entire admin UI.
 
+### 8.3 Slice 6c — Multi-Node Embedded Raft HA WAL (`internal/msgstore/wal/raft`, `FC_MSG_STORE=raft://...`)
+
+For on-premise or multi-AZ Kubernetes StatefulSet deployments that want **local NVMe speed plus automatic failover** without running an external consensus cluster (etcd/ZooKeeper) or relying on cloud object storage, Slice 6c adds a pure-Go embedded Raft `WALBackend` (`CGO_ENABLED=0`, zero new third-party dependencies):
+
+- **Opt-in URI:** `FC_MSG_STORE=raft:///var/lib/flowcatalyst/raft?id=n1&bind=10.0.0.1:7401&peers=n1=10.0.0.1:7401,n2=10.0.0.2:7401,n3=10.0.0.3:7401`.
+- **Quorum-batched replication:** Each Raft log entry wraps an entire coalesced group-commit batch of `msgstore.Frame` records, persisted durably on every peer via `wal/local` (`fdatasync`/`fsync`) alongside atomic `raft_meta.json` (`currentTerm`, `votedFor`, snapshot metadata).
+- **Full Raft safety (Figure 2):** Randomized leader elections, §5.4.2 new-term commit barrier, conflict-hint log backtracking, automatic `InstallSnapshot` catch-up for far-behind peers, and committed-only `Replay`. Followers reject direct writes with `ErrNotLeader`.
+- **Measured 3-node loopback TCP quorum throughput:** **~37,000 single-events/sec** (640 single-events across 32 concurrent workers committed to 3-node HTTP/TCP Raft quorum in **17 ms**, coalesced into 40 quorum rounds), passing **100% of `conformance.RunAll`** alongside deterministic leader-kill failover, network-partition split-brain, and snapshot-install catch-up tests.
+
 ---
 
-## 9. Living Progress Log
+## 9. Opt-In Deployment Matrix (Existing Defaults Untouched)
 
-This section is updated as each remaining phase is designed, implemented, benchmarked, and committed on `feat/message-store`.
+Nothing changes for existing deployments unless an operator explicitly sets one of the opt-in environment variables:
+
+| Deployment Profile | Configuration | Default? | Write Engine | Dispatch Queue | Read Model |
+|---|---|---|---|---|---|
+| **Standard (existing)** | _(unset)_ or `FC_MSG_STORE=postgres` | **Yes (Default)** | PostgreSQL (`pgstore`) | Postgres / SQS / NATS | PostgreSQL (`stream.*`) |
+| **Single-node / On-prem fast** | `FC_MSG_STORE=file:///var/lib/fc/msgstore` | Opt-in | Pure-Go `wal/local` (`fdatasync`) | Existing Postgres / SQS / NATS (or `MSGSTORE`) | Coalesced `pgsink` |
+| **Single-node max throughput** | `FC_MSG_STORE=file:///...` + `FC_MSG_STORE_PROJECTION_MODE=copy` + `FC_DISPATCH_QUEUE_TYPE=MSGSTORE` | Opt-in | Pure-Go `wal/local` (~64k jobs/s) | Direct in-process FIFO (~1.59M msg/s) | Bulk `COPY` `pgsink` (~30–38k jobs/s) |
+| **Multi-AZ / On-prem HA (3-node)** | `FC_MSG_STORE=raft:///var/lib/fc/raft?id=...&peers=...` | Opt-in | Pure-Go 3-node Raft (~37k single-ev/s) | Existing SQS / NATS / Postgres | Coalesced `pgsink` (batch or `copy`) |
+| **Cloud stateless (zero lock-in)** | `FC_MSG_STORE=s3://cold-bucket/fc` (+ optional `FC_MSG_STORE_WAL=s3://fast-express/fc`) | Opt-in | Conditional-PUT `wal/objstore` (S3 / S3 Express / MinIO / R2 / GCS / Azure) | Existing SQS / NATS / Postgres | Coalesced `pgsink` (batch or `copy`) |
+
+---
+
+## 10. Living Progress Log
+
+This section is updated as each phase is designed, implemented, benchmarked, and committed on `feat/message-store`.
 
 | Phase | Scope | Status | Commit(s) |
 |---|---|---|---|
@@ -267,5 +290,5 @@ This section is updated as each remaining phase is designed, implemented, benchm
 | **Article Basis** | Living engineering article & results write-up (`docs/message-store-article.md`) | Done | `478a094a` |
 | **Slice 5** | `wal/objstore`: vendor-neutral conditional-PUT (`If-None-Match: *`) WAL + epoch fencing + tiered hot/cold buckets + S3/MinIO/R2 adapter + `s3://` server wiring + conformance suite | Done | `cc971c87` |
 | **Slice 6a** | Opt-in direct router pull queue (`internal/queue/msgstore`, `FC_DISPATCH_QUEUE_TYPE=MSGSTORE`, ~1.59M msg/s in-process FIFO) | Done | `30181c8d` |
-| **Slice 6b** | Opt-in bulk `COPY` `ProjectionSink` mode (`pgsink.UseCopy`, `FC_MSG_STORE_PROJECTION_MODE=copy`, **28.7k–37.9k jobs/s** end-to-end with PG read tables) | Done | _(committed next)_ |
-| **Slice 6c** | Opt-in multi-node embedded Raft HA WAL (`internal/msgstore/wal/raft`, `FC_MSG_STORE=raft://...`) | Next | _Pending_ |
+| **Slice 6b** | Opt-in bulk `COPY` `ProjectionSink` mode (`pgsink.UseCopy`, `FC_MSG_STORE_PROJECTION_MODE=copy`, **28.7k–37.9k jobs/s** end-to-end with PG read tables) | Done | `47686fa3` |
+| **Slice 6c** | Opt-in multi-node embedded Raft HA WAL (`internal/msgstore/wal/raft`, `FC_MSG_STORE=raft://...`, ~37k single-ev/s 3-node TCP quorum, full conformance + failover + partition tests) | Done | _(committed next)_ |

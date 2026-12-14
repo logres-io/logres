@@ -28,6 +28,7 @@ import (
 	"github.com/flowcatalyst/flowcatalyst-go/internal/msgstore/pgstore"
 	localwal "github.com/flowcatalyst/flowcatalyst-go/internal/msgstore/wal/local"
 	objwal "github.com/flowcatalyst/flowcatalyst-go/internal/msgstore/wal/objstore"
+	raftwal "github.com/flowcatalyst/flowcatalyst-go/internal/msgstore/wal/raft"
 	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/appupdate"
 	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth/authservice"
 	"github.com/flowcatalyst/flowcatalyst-go/internal/platform/auth/clientmetadata"
@@ -448,14 +449,15 @@ func buildServices(cfg EnvCfg, pool *pgxpool.Pool, repos *repoSet) (*serviceSet,
 			jobRepo = repos.dispatchJobRepo
 		}
 		svcs.msgStore = pgstore.New(pool, evRepo, jobRepo)
-	case msgstore.KindFile, msgstore.KindObjStore:
+	case msgstore.KindFile, msgstore.KindObjStore, msgstore.KindRaft:
 		var (
 			wal  msgstore.WALBackend
 			werr error
 		)
-		if msgKind == msgstore.KindFile {
+		switch msgKind {
+		case msgstore.KindFile:
 			wal, werr = localwal.Open(msgTarget, localwal.Options{})
-		} else {
+		case msgstore.KindObjStore:
 			coldBucket, berr := objwal.OpenS3Bucket(context.Background(), msgTarget)
 			if berr != nil {
 				return nil, fmt.Errorf("message store objstore init: %w", berr)
@@ -469,6 +471,14 @@ func buildServices(cfg EnvCfg, pool *pgxpool.Pool, repos *repoSet) (*serviceSet,
 				walBucket = wb
 			}
 			wal, werr = objwal.Open(context.Background(), walBucket, coldBucket, objwal.Options{})
+		case msgstore.KindRaft:
+			rcfg, rerr := raftwal.ParseRaftURI(msgTarget)
+			if rerr != nil {
+				return nil, fmt.Errorf("message store raft config: %w", rerr)
+			}
+			wal, werr = raftwal.Open(context.Background(), rcfg)
+		case msgstore.KindPostgres, msgstore.KindRemote:
+			return nil, fmt.Errorf("message store %q: %w", msgKind, msgstore.ErrUnsupportedBackend)
 		}
 		if werr != nil {
 			return nil, fmt.Errorf("message store %s wal init: %w", msgKind, werr)

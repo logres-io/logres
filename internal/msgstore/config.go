@@ -21,6 +21,9 @@ const (
 	// KindObjStore runs the pure-Go engine backed by an object store
 	// (s3://, gcs://, az://).
 	KindObjStore Kind = "objstore"
+	// KindRaft runs the pure-Go engine backed by an opt-in multi-node embedded
+	// Raft consensus WAL over local disk (raft:///abs/dir?id=...&peers=...).
+	KindRaft Kind = "raft"
 	// KindRemote connects to a dedicated store leader over HTTP/2 or gRPC
 	// (http://, https://) in split-pod deployments.
 	KindRemote Kind = "remote"
@@ -105,6 +108,12 @@ func (c Config) KindOf() (Kind, string, error) {
 			return "", "", fmt.Errorf("FC_MSG_STORE=%q: object store URI must name a bucket", raw)
 		}
 		return KindObjStore, raw, nil
+	case strings.HasPrefix(raw, "raft://"):
+		rest := strings.TrimPrefix(raw, "raft://")
+		if rest == "" || !strings.HasPrefix(rest, "/") {
+			return "", "", fmt.Errorf("FC_MSG_STORE=%q: raft:// store requires an absolute data directory (raft:///abs/path?id=...&peers=...)", raw)
+		}
+		return KindRaft, raw, nil
 	case strings.HasPrefix(raw, "http://"), strings.HasPrefix(raw, "https://"):
 		rest := raw[strings.Index(raw, "://")+3:]
 		if rest == "" {
