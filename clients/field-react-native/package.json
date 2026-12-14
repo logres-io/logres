@@ -1,6 +1,6 @@
 {
 	"name": "@logres/field-react-native",
-	"version": "0.8.0",
+	"version": "0.9.0",
 	"description": "React Native (New Architecture) bridge over the Android FieldSession, with the key/store module and WebView bridge host for @logres/field-js",
 	"license": "Apache-2.0",
 	"repository": {
