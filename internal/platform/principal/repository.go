@@ -533,6 +533,7 @@ func (r *Repository) Persist(ctx context.Context, p *Principal, tx *usecasepgx.D
 	var lastLoginAt *time.Time
 	var devClientSecretRef *string
 	var devClientSecretUpdatedAt *time.Time
+	var passwordChangeRequired bool
 
 	if p.UserIdentity != nil {
 		// Normalise on the way to the DB: every write to the email column goes
@@ -559,6 +560,7 @@ func (r *Repository) Persist(ctx context.Context, p *Principal, tx *usecasepgx.D
 		}
 		devClientSecretRef = p.UserIdentity.DevClientSecretRef
 		devClientSecretUpdatedAt = p.UserIdentity.DevClientSecretUpdatedAt
+		passwordChangeRequired = p.UserIdentity.PasswordChangeRequired
 	}
 	// USER without an explicit provider defaults to INTERNAL.
 	if idpType == nil && p.Type == TypeUser {
@@ -597,6 +599,7 @@ func (r *Repository) Persist(ctx context.Context, p *Principal, tx *usecasepgx.D
 		DevClientSecretRef:       devClientSecretRef,
 		DevClientSecretUpdatedAt: devClientSecretUpdatedAt,
 		Synthetic:                p.Synthetic,
+		PasswordChangeRequired:   passwordChangeRequired,
 	}); err != nil {
 		return err
 	}
@@ -898,7 +901,9 @@ func (r *Repository) ChangePasswordHash(ctx context.Context, principalID ids.Pri
 	defer func() { _ = tx.Rollback(ctx) }()
 	if _, err := tx.Exec(ctx,
 		`UPDATE iam_principals
-		    SET password_hash = $1, updated_at = $2,
+		    SET password_hash = $1,
+		        password_change_required = FALSE,
+		        updated_at = $2,
 		        sessions_valid_after = GREATEST(COALESCE(sessions_valid_after, $3), $3)
 		  WHERE id = $4`,
 		hash, now, stamp, principalID); err != nil {
@@ -1041,6 +1046,7 @@ func rowToPrincipal(row dbq.IamPrincipal) (*Principal, error) {
 			ExternalID:               row.ExternalIdpID,
 			Provider:                 row.IdpType,
 			PasswordHash:             row.PasswordHash,
+			PasswordChangeRequired:   row.PasswordChangeRequired,
 			LastLoginAt:              row.LastLoginAt,
 			DevClientSecretRef:       row.DevClientSecretRef,
 			DevClientSecretUpdatedAt: row.DevClientSecretUpdatedAt,

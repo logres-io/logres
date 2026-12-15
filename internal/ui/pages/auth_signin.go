@@ -58,6 +58,7 @@ func (s *SignIn) Mount(r chi.Router) {
 		r.Post("/auth/login/email", s.checkEmail)
 		r.Post("/auth/login/password", s.password)
 		r.Post("/auth/login/2fa", s.twoFactor)
+		r.Post("/auth/login/change-password", s.changeRequiredPassword)
 		r.Post("/auth/login/setup", s.requestSetup)
 		r.With(s.Authenticate).Get("/auth/callback", s.callback)
 		r.Get("/auth/logout", s.logoutPage)
@@ -317,6 +318,28 @@ func signinContextFrom(r *http.Request) signinContext {
 		if v := strings.TrimSpace(r.Form.Get(k)); v != "" && len(v) <= 2048 {
 			c.vals.Set(k, v)
 		}
+	}
+	return c
+}
+
+// signinContextFromLanding reconstructs a signinContext from an already
+// validated landing URL (a /ui path or /oauth/authorize?...) so standalone
+// hand-offs (e.g. /ui/auth/2fa) preserve where the sign-in ends.
+func signinContextFromLanding(landing string) signinContext {
+	c := signinContext{vals: url.Values{}}
+	if q, ok := strings.CutPrefix(landing, "/oauth/authorize?"); ok {
+		if vals, err := url.ParseQuery(q); err == nil {
+			c.vals.Set("oauth", "true")
+			for _, f := range oauthForwardFields {
+				if v := strings.TrimSpace(vals.Get(f)); v != "" && len(v) <= 2048 {
+					c.vals.Set(f, v)
+				}
+			}
+			return c
+		}
+	}
+	if t := safeUIRedirect(landing); t != "" {
+		c.vals.Set("redirect", t)
 	}
 	return c
 }
@@ -647,12 +670,13 @@ type signinStep string
 
 // Steps of the login page.
 const (
-	stepEmail     signinStep = "email"
-	stepPassword  signinStep = "password"
-	stepSetup     signinStep = "setup"
-	stepSetupSent signinStep = "setupSent"
-	stepTwoFactor signinStep = "twofactor"
-	stepEnroll    signinStep = "enroll"
+	stepEmail          signinStep = "email"
+	stepPassword       signinStep = "password"
+	stepSetup          signinStep = "setup"
+	stepSetupSent      signinStep = "setupSent"
+	stepTwoFactor      signinStep = "twofactor"
+	stepEnroll         signinStep = "enroll"
+	stepPasswordChange signinStep = "passwordChange"
 )
 
 // signinView is the login page's view model.
@@ -666,9 +690,10 @@ type signinView struct {
 	// Second factor: the pending token (a short-lived signed token, not a
 	// session), the methods on offer, the active one, and the state of the
 	// email code.
-	MFAToken        string
-	EnrollToken     string // the enrollment token of status enrollment_required (a short-lived signed token, not a session)
-	Methods         []string
+	MFAToken            string
+	EnrollToken         string // the enrollment token of status enrollment_required (a short-lived signed token, not a session)
+	PasswordChangeToken string // the short-lived token of status password_change_required (not a session)
+	Methods             []string
 	Method          string
 	RememberAllowed bool
 	EmailSent       bool
@@ -686,6 +711,8 @@ func (v signinView) title() string {
 		return "Verify it's you"
 	case stepEnroll:
 		return "Set up two-factor authentication"
+	case stepPasswordChange:
+		return "Choose a new password"
 	case stepEmail:
 	}
 	return "Sign in to your account"
@@ -730,7 +757,7 @@ func (s *SignIn) render(w http.ResponseWriter, r *http.Request, status int, titl
 
 func (s *SignIn) renderLogin(w http.ResponseWriter, r *http.Request, status int, v signinView) {
 	v.Theme = s.theme(r, v.Ctx.client())
-	if v.Step == stepTwoFactor || v.Step == stepEnroll {
+	if v.Step == stepTwoFactor || v.Step == stepEnroll || v.Step == stepPasswordChange {
 		v.Theme = v.Theme.withoutCSS()
 	}
 	s.render(w, r, status, v.title(), v.Theme, false, signinLoginBody(v))
@@ -861,6 +888,7 @@ func (s *SignIn) afterCredentials(w http.ResponseWriter, r *http.Request, resp u
 			Status                string   `json:"status"`
 			MFAToken              string   `json:"mfaToken"`
 			EnrollToken           string   `json:"enrollToken"`
+			PasswordChangeToken   string   `json:"passwordChangeToken"`
 			Methods               []string `json:"methods"`
 			RememberDeviceAllowed bool     `json:"rememberDeviceAllowed"`
 		}
@@ -876,6 +904,9 @@ func (s *SignIn) afterCredentials(w http.ResponseWriter, r *http.Request, resp u
 			if v.hasMethod("TOTP") {
 				v.Method = "TOTP"
 			}
+			s.renderLogin(w, r, http.StatusOK, v)
+		case "password_change_required":
+			v.Step, v.PasswordChangeToken = stepPasswordChange, out.PasswordChangeToken
 			s.renderLogin(w, r, http.StatusOK, v)
 		case "enrollment_required":
 			// Enrolling a factor (QR code, recovery codes) is /ui/auth/2fa/enroll;
@@ -986,6 +1017,53 @@ func (s *SignIn) twoFactor(w http.ResponseWriter, r *http.Request) {
 		// domain; a recovery code without the authenticator app).
 		v.Error = "That method is not available for your account."
 		s.renderLogin(w, r, http.StatusBadRequest, v)
+		return
+	}
+	s.afterCredentials(w, r, resp, v)
+}
+
+// changeRequiredPassword completes a sign-in where an administrator reset the
+// user's password and required them to choose a new one before a session is
+// issued. Typed passwords are never echoed back on validation failure.
+func (s *SignIn) changeRequiredPassword(w http.ResponseWriter, r *http.Request) {
+	v := signinView{
+		Ctx:                 signinContextFrom(r),
+		Step:                stepPasswordChange,
+		Email:               strings.TrimSpace(r.PostFormValue("email")),
+		PasswordChangeToken: r.PostFormValue("passwordChangeToken"),
+	}
+	if v.PasswordChangeToken == "" || len(v.PasswordChangeToken) > 4096 {
+		v.Step = stepEmail
+		v.Error = "Your sign-in expired. Start again."
+		s.renderLogin(w, r, http.StatusUnauthorized, v)
+		return
+	}
+	newPassword := r.PostFormValue("newPassword")
+	confirmPassword := r.PostFormValue("confirmPassword")
+	if newPassword == "" {
+		v.Error = "Enter a new password."
+		s.renderLogin(w, r, http.StatusUnprocessableEntity, v)
+		return
+	}
+	if newPassword != confirmPassword {
+		v.Error = "Passwords do not match."
+		s.renderLogin(w, r, http.StatusUnprocessableEntity, v)
+		return
+	}
+	resp := s.call(r, http.MethodPost, "/auth/change-required-password", map[string]string{
+		"passwordChangeToken": v.PasswordChangeToken,
+		"newPassword":         newPassword,
+	})
+	switch resp.Status {
+	case http.StatusBadRequest:
+		v.Error = resp.message("Choose a different password.")
+		s.renderLogin(w, r, http.StatusUnprocessableEntity, v)
+		return
+	case http.StatusUnauthorized:
+		v.Step = stepEmail
+		v.PasswordChangeToken = ""
+		v.Error = "Your sign-in expired. Start again."
+		s.renderLogin(w, r, http.StatusUnauthorized, v)
 		return
 	}
 	s.afterCredentials(w, r, resp, v)

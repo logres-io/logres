@@ -160,6 +160,18 @@ var (
 	ErrSessionNotIssued = errors.New("login: session not issued")
 )
 
+// PasswordChangeRequiredError is returned by TwoFactor.Verify when the user
+// passed their second factor but must change their administrator-reset
+// password before a session is issued. Token is a short-lived
+// PurposePasswordChangeAfterMFA token for POST /auth/change-required-password.
+type PasswordChangeRequiredError struct {
+	Token string
+}
+
+func (e *PasswordChangeRequiredError) Error() string {
+	return "login: password change required before session issuance"
+}
+
 // ThrottledError refuses a code while the sign-in backoff holds.
 type ThrottledError struct{ RetryAfterSecs uint32 }
 
@@ -311,6 +323,16 @@ func (t *TwoFactor) Verify(w http.ResponseWriter, r *http.Request, token, method
 	// A recovery code just got burned: let the user know out-of-band.
 	if method == MethodRecoveryCode {
 		t.Notifier.RecoveryCodeUsed(ctx, email)
+	}
+	// If an administrator reset the user's password, hold off issuing a session
+	// (or trusting this device, since changing the password revokes all trusted
+	// devices) until they choose a new password.
+	if p.UserIdentity != nil && p.UserIdentity.PasswordChangeRequired {
+		tok, err := t.Tokens.Mint(string(p.ID), mfatoken.PurposePasswordChangeAfterMFA, t.PendingTTL())
+		if err != nil {
+			return nil, ErrSessionNotIssued
+		}
+		return p, &PasswordChangeRequiredError{Token: tok}
 	}
 	if rememberDevice {
 		t.rememberDevice(w, r, p)

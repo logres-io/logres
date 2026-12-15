@@ -8,8 +8,8 @@ import (
 	"encoding/json"
 	"time"
 
-	"github.com/logres-io/logres/internal/ids"
 	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/logres-io/logres/internal/ids"
 )
 
 type AppApplication struct {
@@ -821,6 +821,7 @@ type IamPrincipal struct {
 	DevClientSecretUpdatedAt *time.Time         `db:"dev_client_secret_updated_at"`
 	SessionsValidAfter       *time.Time         `db:"sessions_valid_after"`
 	Synthetic                bool               `db:"synthetic"`
+	PasswordChangeRequired   bool               `db:"password_change_required"`
 }
 
 type IamPrincipalApplicationAccess struct {

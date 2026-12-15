@@ -14692,6 +14692,9 @@
           "name": {
             "type": "string"
           },
+          "passwordChangeRequired": {
+            "type": "boolean"
+          },
           "roles": {
             "items": {
               "type": "string"
@@ -16824,6 +16827,9 @@
           },
           "newPassword": {
             "type": "string"
+          },
+          "requirePasswordChange": {
+            "type": "boolean"
           }
         },
         "type": "object"

@@ -3,8 +3,8 @@ package pages
 import (
 	"strings"
 
-	"github.com/logres-io/logres/internal/ui/uiassets"
 	"github.com/flowcatalyst/framework/go/ui/kit"
+	"github.com/logres-io/logres/internal/ui/uiassets"
 )
 
 // signinDocument is a full sign-in page: no app shell (there is no session),
@@ -127,6 +127,8 @@ templ signinLoginBody(v signinView) {
 			@signinSetupSentStep(v)
 		case stepTwoFactor:
 			@signinTwoFactorStep(v)
+		case stepPasswordChange:
+			@signinPasswordChangeStep(v)
 		case stepEnroll:
 			@signinEnrollStep(v)
 		default:
@@ -251,6 +253,35 @@ templ signinTwoFactorStep(v signinView) {
 				<button type="submit" name="switch" value="RECOVERY_CODE" formnovalidate style={ "background:none;border:0;padding:0;text-align:left;cursor:pointer;color:" + v.Theme.Accent }>Use a recovery code</button>
 			}
 		</div>
+	</form>
+}
+
+// signinPasswordChangeStep prompts the user to choose a new password after an
+// administrator reset theirs. Typed passwords are never echoed back on error.
+templ signinPasswordChangeStep(v signinView) {
+	<form method="post" action="/ui/auth/login/change-password" class="flex flex-col gap-5">
+		@signinHidden(v.Ctx)
+		<input type="hidden" name="email" value={ v.Email }/>
+		<input type="hidden" name="passwordChangeToken" value={ v.PasswordChangeToken }/>
+		if v.Email != "" {
+			@signinIdentity(v, "Change")
+		}
+		<p style="color:#627d98;font-size:14px;line-height:1.6;margin:0">
+			Your password was reset by an administrator. Choose a new password to continue.
+		</p>
+		@kit.Field(kit.FieldProps{Label: "New password", For: "newPassword"}) {
+			@kit.PasswordInput(kit.PasswordInputProps{
+				ID: "newPassword", Name: "newPassword", Signal: "changeNewPassword", Placeholder: "Enter a new password",
+				Required: true, Autocomplete: "new-password", Meter: true,
+			})
+		}
+		@kit.Field(kit.FieldProps{Label: "Confirm new password", For: "confirmPassword"}) {
+			@kit.PasswordInput(kit.PasswordInputProps{
+				ID: "confirmPassword", Name: "confirmPassword", Signal: "changeConfirmPassword", Placeholder: "Re-enter your new password",
+				Required: true, Autocomplete: "new-password",
+			})
+		}
+		@signinSubmit("Set new password", v.Theme)
 	</form>
 }
 

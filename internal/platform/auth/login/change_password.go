@@ -1,10 +1,14 @@
 package login
 
 import (
+	"context"
+	"errors"
 	"log/slog"
 	"net/http"
 	"slices"
 
+	"github.com/logres-io/logres/internal/ids"
+	"github.com/logres-io/logres/internal/platform/auth/mfatoken"
 	"github.com/logres-io/logres/internal/platform/auth/passwordhash"
 	"github.com/logres-io/logres/internal/platform/auth/passwordpolicy"
 	"github.com/logres-io/logres/internal/platform/mfa"
@@ -122,6 +126,115 @@ func (e *Endpoint) handleChangePassword(w http.ResponseWriter, r *http.Request) 
 		e.cfg.Notifier.PasswordChanged(r.Context(), emailOf(p))
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"message": "Your password has been changed."})
+}
+
+// handleChangeRequiredPassword completes a sign-in gated by a forced password
+// change (after an administrator reset the user's password). It validates the
+// short-lived password-change token, enforces the password policy and rejects
+// reusing the temporary password, atomically updates the hash while clearing
+// password_change_required (making the token single-use), runs any pending
+// 2FA enrollment gate, and finally issues the session.
+func (e *Endpoint) handleChangeRequiredPassword(w http.ResponseWriter, r *http.Request) {
+	if e.cfg.MFATokens == nil {
+		writeServerError(w, "PASSWORD_CHANGE_UNAVAILABLE", "password change flow is not configured")
+		return
+	}
+	var req struct {
+		PasswordChangeToken string `json:"passwordChangeToken"`
+		NewPassword         string `json:"newPassword"`
+	}
+	if !decodeJSON(w, r, &req) {
+		return
+	}
+	var (
+		claims      *mfatoken.Claims
+		mfaVerified bool
+	)
+	if c, err := e.cfg.MFATokens.Parse(req.PasswordChangeToken, mfatoken.PurposePasswordChangeAfterMFA); err == nil {
+		claims, mfaVerified = c, true
+	} else if c, err := e.cfg.MFATokens.Parse(req.PasswordChangeToken, mfatoken.PurposePasswordChange); err == nil {
+		claims = c
+	} else {
+		writeUnauthorized(w, "Invalid or expired password change session")
+		return
+	}
+	ctx := r.Context()
+	p, err := e.cfg.Principals.FindByID(ctx, ids.PrincipalID(claims.Subject))
+	if err != nil {
+		writeServerError(w, "LOOKUP_FAILED", "could not load account")
+		return
+	}
+	if p == nil || !p.Active || !p.IsUser() || p.UserIdentity == nil || !p.UserIdentity.PasswordChangeRequired {
+		writeUnauthorized(w, "Invalid or expired password change session")
+		return
+	}
+	if e.ssoManaged(ctx, p) {
+		writeJSON(w, http.StatusBadRequest, errBody("SSO_MANAGED", "Your password is managed by your identity provider and cannot be changed here."))
+		return
+	}
+	if v := passwordpolicy.Validate(req.NewPassword, p.UserIdentity.Email, p.Name); v != nil {
+		writeJSON(w, http.StatusBadRequest, errBody(v.Code, v.Message))
+		return
+	}
+	if p.UserIdentity.PasswordHash != nil {
+		verr := passwordhash.VerifyContext(ctx, req.NewPassword, *p.UserIdentity.PasswordHash)
+		if verr == nil {
+			writeJSON(w, http.StatusBadRequest, errBody("SAME_PASSWORD", "New password must be different from your temporary password."))
+			return
+		}
+		if errors.Is(verr, context.Canceled) || errors.Is(verr, context.DeadlineExceeded) {
+			writeVerifyAborted(w, verr)
+			return
+		}
+	}
+	newHash, err := passwordhash.Hash(req.NewPassword)
+	if err != nil {
+		writeServerError(w, "HASH_FAILED", "could not set the new password")
+		return
+	}
+	// Atomically updates password_hash, clears password_change_required, and
+	// invalidates all earlier sessions/access tokens.
+	if _, err := e.cfg.Principals.ChangePasswordHash(ctx, p.ID, newHash); err != nil {
+		writeServerError(w, "UPDATE_FAILED", "could not save the new password")
+		return
+	}
+	p.UserIdentity.PasswordHash = &newHash
+	p.UserIdentity.PasswordChangeRequired = false
+
+	if e.cfg.MFA != nil {
+		if err := e.cfg.MFA.RevokeAllTrustedDevices(ctx, string(p.ID)); err != nil {
+			slog.Warn("revoke trusted devices after required password change failed", "principal", p.ID, "err", err)
+		}
+		e.clearTrustedDeviceCookie(w)
+	}
+	if e.cfg.RefreshTokens != nil {
+		if _, err := e.cfg.RefreshTokens.RevokeAllForPrincipal(ctx, string(p.ID)); err != nil {
+			slog.Warn("revoke refresh tokens after required password change failed", "principal", p.ID, "err", err)
+		}
+	}
+	if e.cfg.Notifier != nil {
+		e.cfg.Notifier.PasswordChanged(ctx, emailOf(p))
+	}
+
+	// If 2FA was not already verified in this sign-in, evaluate 2FA now (e.g.
+	// mandatory domain 2FA enrollment that was deferred until after the
+	// password change).
+	if !mfaVerified && e.tf != nil {
+		handled, err := e.maybeChallenge2FA(w, r, p)
+		if err != nil {
+			slog.Error("2FA evaluation after required password change failed; denying login", "principal", p.ID, "err", err)
+			writeJSON(w, http.StatusInternalServerError, map[string]any{
+				"code":    "MFA_EVAL_FAILED",
+				"message": "could not evaluate two-factor requirement",
+			})
+			return
+		}
+		if handled {
+			return
+		}
+	}
+
+	e.completeLogin(w, r, p)
 }
 
 // verifyAnySecondFactor accepts a code matching any of the user's confirmed

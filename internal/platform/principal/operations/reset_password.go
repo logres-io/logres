@@ -27,6 +27,11 @@ type ResetPasswordCommand struct {
 	// password policy — SDK applications may set any password ≥ 2 chars
 	// (owner decision to keep the API fully permissive for external apps).
 	EnforcePasswordComplexity *bool `json:"enforcePasswordComplexity,omitempty"`
+	// RequirePasswordChange marks the user as having to choose a new password
+	// on their next sign-in. Always ignored (forced false) for synthetic test
+	// users, which authenticate programmatically. Self-service resets leave
+	// this false, clearing any prior requirement.
+	RequirePasswordChange bool `json:"requirePasswordChange,omitempty"`
 }
 
 // ResetPassword hashes and sets a user principal's password and emits
@@ -105,6 +110,7 @@ func ResetPassword(repo *principal.Repository) usecaseop.Operation[ResetPassword
 				return nil, usecase.Internal("HASH", "password hash failed", err)
 			}
 			p.SetPasswordHash(hash)
+			p.UserIdentity.PasswordChangeRequired = cmd.RequirePasswordChange && !p.Synthetic
 			if cmd.GeneratePassword {
 				stashGeneratedPassword(string(p.ID), passwordToHash)
 			}

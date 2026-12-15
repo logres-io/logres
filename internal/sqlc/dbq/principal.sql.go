@@ -67,7 +67,7 @@ SELECT id, type, scope, client_id, application_id, name, active,
        email, email_domain, idp_type, external_idp_id, password_hash,
        last_login_at, service_account_id, created_at, updated_at, all_applications,
        dev_client_secret_ref, dev_client_secret_updated_at, sessions_valid_after,
-       synthetic
+       synthetic, password_change_required
 FROM iam_principals
 ORDER BY created_at DESC
 `
@@ -103,6 +103,7 @@ func (q *Queries) PrincipalFindAll(ctx context.Context) ([]IamPrincipal, error) 
 			&i.DevClientSecretUpdatedAt,
 			&i.SessionsValidAfter,
 			&i.Synthetic,
+			&i.PasswordChangeRequired,
 		); err != nil {
 			return nil, err
 		}
@@ -119,7 +120,7 @@ SELECT id, type, scope, client_id, application_id, name, active,
        email, email_domain, idp_type, external_idp_id, password_hash,
        last_login_at, service_account_id, created_at, updated_at, all_applications,
        dev_client_secret_ref, dev_client_secret_updated_at, sessions_valid_after,
-       synthetic
+       synthetic, password_change_required
 FROM iam_principals
 WHERE type = 'USER' AND LOWER(email) = $1
 `
@@ -153,6 +154,7 @@ func (q *Queries) PrincipalFindByEmail(ctx context.Context, email *string) (IamP
 		&i.DevClientSecretUpdatedAt,
 		&i.SessionsValidAfter,
 		&i.Synthetic,
+		&i.PasswordChangeRequired,
 	)
 	return i, err
 }
@@ -163,7 +165,7 @@ SELECT id, type, scope, client_id, application_id, name, active,
        email, email_domain, idp_type, external_idp_id, password_hash,
        last_login_at, service_account_id, created_at, updated_at, all_applications,
        dev_client_secret_ref, dev_client_secret_updated_at, sessions_valid_after,
-       synthetic
+       synthetic, password_change_required
 FROM iam_principals
 WHERE id = $1
 `
@@ -203,6 +205,7 @@ func (q *Queries) PrincipalFindByID(ctx context.Context, id ids.PrincipalID) (Ia
 		&i.DevClientSecretUpdatedAt,
 		&i.SessionsValidAfter,
 		&i.Synthetic,
+		&i.PasswordChangeRequired,
 	)
 	return i, err
 }
@@ -212,7 +215,7 @@ SELECT p.id, p.type, p.scope, p.client_id, p.application_id, p.name, p.active,
        p.email, p.email_domain, p.idp_type, p.external_idp_id, p.password_hash,
        p.last_login_at, p.service_account_id, p.created_at, p.updated_at, p.all_applications,
        p.dev_client_secret_ref, p.dev_client_secret_updated_at, p.sessions_valid_after,
-       p.synthetic
+       p.synthetic, p.password_change_required
 FROM iam_principals p
 JOIN iam_principal_roles pr ON pr.principal_id = p.id
 WHERE pr.role_name = $1
@@ -252,6 +255,7 @@ func (q *Queries) PrincipalFindByRole(ctx context.Context, roleName string) ([]I
 			&i.DevClientSecretUpdatedAt,
 			&i.SessionsValidAfter,
 			&i.Synthetic,
+			&i.PasswordChangeRequired,
 		); err != nil {
 			return nil, err
 		}
@@ -268,7 +272,7 @@ SELECT id, type, scope, client_id, application_id, name, active,
        email, email_domain, idp_type, external_idp_id, password_hash,
        last_login_at, service_account_id, created_at, updated_at, all_applications,
        dev_client_secret_ref, dev_client_secret_updated_at, sessions_valid_after,
-       synthetic
+       synthetic, password_change_required
 FROM iam_principals
 WHERE type = 'SERVICE' AND service_account_id = $1
 `
@@ -298,6 +302,7 @@ func (q *Queries) PrincipalFindByServiceAccount(ctx context.Context, serviceAcco
 		&i.DevClientSecretUpdatedAt,
 		&i.SessionsValidAfter,
 		&i.Synthetic,
+		&i.PasswordChangeRequired,
 	)
 	return i, err
 }
@@ -307,7 +312,7 @@ SELECT id, type, scope, client_id, application_id, name, active,
        email, email_domain, idp_type, external_idp_id, password_hash,
        last_login_at, service_account_id, created_at, updated_at, all_applications,
        dev_client_secret_ref, dev_client_secret_updated_at, sessions_valid_after,
-       synthetic
+       synthetic, password_change_required
 FROM iam_principals
 WHERE type = 'USER' AND email_domain = $1
 ORDER BY email
@@ -347,6 +352,7 @@ func (q *Queries) PrincipalFindUsersByEmailDomain(ctx context.Context, emailDoma
 			&i.DevClientSecretUpdatedAt,
 			&i.SessionsValidAfter,
 			&i.Synthetic,
+			&i.PasswordChangeRequired,
 		); err != nil {
 			return nil, err
 		}
@@ -394,8 +400,8 @@ INSERT INTO iam_principals
     (id, type, scope, client_id, application_id, name, active,
      email, email_domain, idp_type, external_idp_id, password_hash,
      last_login_at, service_account_id, all_applications, created_at, updated_at,
-     dev_client_secret_ref, dev_client_secret_updated_at, synthetic)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)
+     dev_client_secret_ref, dev_client_secret_updated_at, synthetic, password_change_required)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21)
 ON CONFLICT (id) DO UPDATE SET
     type = EXCLUDED.type,
     scope = EXCLUDED.scope,
@@ -414,7 +420,8 @@ ON CONFLICT (id) DO UPDATE SET
     updated_at = EXCLUDED.updated_at,
     dev_client_secret_ref = EXCLUDED.dev_client_secret_ref,
     dev_client_secret_updated_at = EXCLUDED.dev_client_secret_updated_at,
-    synthetic = EXCLUDED.synthetic
+    synthetic = EXCLUDED.synthetic,
+    password_change_required = EXCLUDED.password_change_required
 `
 
 type PrincipalUpsertParams struct {
@@ -438,6 +445,7 @@ type PrincipalUpsertParams struct {
 	DevClientSecretRef       *string            `db:"dev_client_secret_ref"`
 	DevClientSecretUpdatedAt *time.Time         `db:"dev_client_secret_updated_at"`
 	Synthetic                bool               `db:"synthetic"`
+	PasswordChangeRequired   bool               `db:"password_change_required"`
 }
 
 func (q *Queries) PrincipalUpsert(ctx context.Context, arg PrincipalUpsertParams) error {
@@ -462,6 +470,7 @@ func (q *Queries) PrincipalUpsert(ctx context.Context, arg PrincipalUpsertParams
 		arg.DevClientSecretRef,
 		arg.DevClientSecretUpdatedAt,
 		arg.Synthetic,
+		arg.PasswordChangeRequired,
 	)
 	return err
 }

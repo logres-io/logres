@@ -730,3 +730,100 @@ func TestSigninCarriesTheResource(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "https://shop.example/mcp", sso.Query().Get("oauth_resource"))
 }
+
+// TestSignInRequiredPasswordChange pins the forced password-change step after
+// an administrator resets a user's password: no session cookie is issued until
+// the user sets a new password, custom CSS is stripped while the hidden token
+// is present, mismatches and policy refusals re-render without echoing typed
+// passwords, and success carries the original redirect / OAuth context.
+func TestSignInRequiredPasswordChange(t *testing.T) {
+	t.Run("password login requiring change shows change-password form without custom CSS or session", func(t *testing.T) {
+		up := siThemed()
+		up.reply("GET /api/public/login-theme", 200, `{"brandName":"Acme","customCss":".secret-leak{color:red}"}`)
+		up.reply("POST /auth/login", 200, `{"status":"password_change_required","passwordChangeToken":"PCHG_TOK"}`)
+		rec := siPost("/ui/auth/login/password", "email", "ada@acme.test", "password", "TempPass-123!", "redirect", "/ui/users").do(signInRouter(up, false))
+		require.Equal(t, http.StatusOK, rec.Code)
+		body := rec.Body.String()
+		assert.Contains(t, body, "Choose a new password")
+		assert.Contains(t, body, `action="/ui/auth/login/change-password"`)
+		assert.Contains(t, body, `name="passwordChangeToken" value="PCHG_TOK"`)
+		assert.Contains(t, body, `name="redirect" value="/ui/users"`)
+		assert.NotContains(t, body, "secret-leak", "tenant custom CSS must be stripped while a token is in a hidden field")
+		assert.NotContains(t, body, "TempPass-123!", "temporary password must never be echoed")
+		assert.Empty(t, rec.Header().Values("Set-Cookie"))
+	})
+
+	t.Run("2FA verify requiring password change shows change-password form", func(t *testing.T) {
+		up := siThemed()
+		up.reply("POST /auth/2fa/verify", 200, `{"status":"password_change_required","passwordChangeToken":"PCHG_MFA"}`)
+		rec := siPost("/ui/auth/login/2fa", "email", "ada@acme.test", "mfaToken", "MTOK", "method", "TOTP", "methods", "TOTP", "code", "123456").do(signInRouter(up, false))
+		require.Equal(t, http.StatusOK, rec.Code)
+		body := rec.Body.String()
+		assert.Contains(t, body, `action="/ui/auth/login/change-password"`)
+		assert.Contains(t, body, `name="passwordChangeToken" value="PCHG_MFA"`)
+		assert.Empty(t, rec.Header().Values("Set-Cookie"))
+	})
+
+	t.Run("mismatch and policy errors re-render without echoing typed passwords", func(t *testing.T) {
+		up := siThemed()
+		rec := siPost("/ui/auth/login/change-password",
+			"email", "ada@acme.test", "passwordChangeToken", "PCHG_TOK",
+			"newPassword", "SecretOne-999!", "confirmPassword", "SecretTwo-999!",
+		).do(signInRouter(up, false))
+		require.Equal(t, http.StatusUnprocessableEntity, rec.Code)
+		assert.Contains(t, rec.Body.String(), "Passwords do not match.")
+		assert.NotContains(t, rec.Body.String(), "SecretOne-999!")
+		assert.Empty(t, up.callsTo("POST /auth/change-required-password"))
+
+		up.reply("POST /auth/change-required-password", 400, `{"code":"SAME_PASSWORD","message":"New password must be different from your temporary password."}`)
+		rec = siPost("/ui/auth/login/change-password",
+			"email", "ada@acme.test", "passwordChangeToken", "PCHG_TOK",
+			"newPassword", "SameTemp-999!", "confirmPassword", "SameTemp-999!",
+		).do(signInRouter(up, false))
+		require.Equal(t, http.StatusUnprocessableEntity, rec.Code)
+		assert.Contains(t, rec.Body.String(), "different from your temporary password")
+		assert.NotContains(t, rec.Body.String(), "SameTemp-999!")
+	})
+
+	t.Run("expired token sends user back to email step", func(t *testing.T) {
+		up := siThemed()
+		up.reply("POST /auth/change-required-password", 401, `{"code":"UNAUTHENTICATED","message":"Invalid or expired password change session"}`)
+		rec := siPost("/ui/auth/login/change-password",
+			"email", "ada@acme.test", "passwordChangeToken", "EXPIRED",
+			"newPassword", "BrandNewPass-999!", "confirmPassword", "BrandNewPass-999!",
+		).do(signInRouter(up, false))
+		require.Equal(t, http.StatusUnauthorized, rec.Code)
+		assert.Contains(t, rec.Body.String(), "Your sign-in expired. Start again.")
+		assert.Contains(t, rec.Body.String(), `action="/ui/auth/login/email"`)
+	})
+
+	t.Run("success passes session cookie and redirects to landing", func(t *testing.T) {
+		up := siThemed()
+		up.reply("POST /auth/change-required-password", 200, `{"status":"ok"}`,
+			"Set-Cookie", "fc_session=SESS; Path=/; HttpOnly; SameSite=Lax")
+		rec := siPost("/ui/auth/login/change-password",
+			"email", "ada@acme.test", "passwordChangeToken", "PCHG_TOK",
+			"newPassword", "BrandNewPass-999!", "confirmPassword", "BrandNewPass-999!",
+			"redirect", "/ui/users",
+		).do(signInRouter(up, false))
+		require.Equal(t, http.StatusSeeOther, rec.Code)
+		assert.Equal(t, "/ui/users", rec.Header().Get("Location"))
+		assert.Contains(t, rec.Header().Get("Set-Cookie"), "fc_session=SESS")
+	})
+
+	t.Run("success followed by mandatory 2FA enrollment hands off to enroll step", func(t *testing.T) {
+		up := siThemed()
+		up.reply("POST /auth/change-required-password", 200, `{"status":"enrollment_required","enrollToken":"ENROLL_NEXT","allowedMethods":["TOTP"]}`)
+		rec := siPost("/ui/auth/login/change-password",
+			"email", "ada@acme.test", "passwordChangeToken", "PCHG_TOK",
+			"newPassword", "BrandNewPass-999!", "confirmPassword", "BrandNewPass-999!",
+			"redirect", "/ui/users",
+		).do(signInRouter(up, false))
+		require.Equal(t, http.StatusOK, rec.Code)
+		body := rec.Body.String()
+		assert.Contains(t, body, `action="/ui/auth/2fa/enroll/start"`)
+		assert.Contains(t, body, `name="token" value="ENROLL_NEXT"`)
+		assert.Contains(t, body, `name="next" value="/ui/users"`)
+		assert.Empty(t, rec.Header().Values("Set-Cookie"))
+	})
+}

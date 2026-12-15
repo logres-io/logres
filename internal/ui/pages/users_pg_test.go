@@ -227,6 +227,7 @@ func TestUsersPageAgainstPostgres(t *testing.T) {
 	good := p.post(admin, "/ui/users/"+cid+"/reset-password", url.Values{"newPassword": {usrPasswordValue}, "confirmPassword": {usrPasswordValue}})
 	assert.NotContains(t, good, usrPasswordValue)
 	require.NotNil(t, p.user(cid).UserIdentity.PasswordHash)
+	assert.True(t, p.user(cid).UserIdentity.PasswordChangeRequired, "admin password reset must force a password change on next sign-in")
 	hash := *p.user(cid).UserIdentity.PasswordHash
 	p.get(admin, "/ui/users/"+cid)
 

@@ -41,6 +41,12 @@ const (
 	PurposePending Purpose = "mfa_pending"
 	// PurposeEnroll gates the 2FA enrollment endpoints.
 	PurposeEnroll Purpose = "mfa_enroll"
+	// PurposePasswordChange gates the forced password-change step after an
+	// administrator password reset when no 2FA challenge was needed yet.
+	PurposePasswordChange Purpose = "password_change"
+	// PurposePasswordChangeAfterMFA gates the forced password-change step
+	// after the user has already passed their enrolled 2FA challenge.
+	PurposePasswordChangeAfterMFA Purpose = "password_change_mfa"
 )
 
 // Issuer mints + validates tokens.

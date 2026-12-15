@@ -53,6 +53,13 @@ type twoFactorResponse struct {
 	RememberDeviceAllowed bool `json:"rememberDeviceAllowed,omitempty"`
 }
 
+// passwordChangeRequiredResponse is returned by /auth/login or /auth/2fa/verify
+// when the user must choose a new password before a session is issued.
+type passwordChangeRequiredResponse struct {
+	Status              string `json:"status"` // "password_change_required"
+	PasswordChangeToken string `json:"passwordChangeToken"`
+}
+
 // RegisterTwoFactorRoutes mounts the /auth/2fa/* endpoints. No-op when MFA
 // isn't wired, so callers can register unconditionally.
 func (e *Endpoint) RegisterTwoFactorRoutes(r chi.Router) {
@@ -89,6 +96,11 @@ func (e *Endpoint) maybeChallenge2FA(w http.ResponseWriter, r *http.Request, p *
 		})
 		return true, nil
 	case EnrollmentOwed:
+		// If the user also owes a forced password change, complete that first
+		// and evaluate 2FA enrollment right after the new password is saved.
+		if p.UserIdentity != nil && p.UserIdentity.PasswordChangeRequired {
+			return false, nil
+		}
 		writeJSON(w, http.StatusOK, twoFactorResponse{
 			Status: "enrollment_required", EnrollToken: d.Token, AllowedMethods: d.AllowedMethods,
 		})
@@ -114,6 +126,13 @@ func (e *Endpoint) handle2FAVerify(w http.ResponseWriter, r *http.Request) {
 	}
 	p, err := e.tf.Verify(w, r, req.MFAToken, req.Method, req.Code, req.RememberDevice)
 	if err != nil {
+		if pcr, ok := errors.AsType[*PasswordChangeRequiredError](err); ok {
+			writeJSON(w, http.StatusOK, passwordChangeRequiredResponse{
+				Status:              "password_change_required",
+				PasswordChangeToken: pcr.Token,
+			})
+			return
+		}
 		if errors.Is(err, ErrInvalidCode) {
 			writeUnauthorized(w, "Invalid or expired code")
 			return

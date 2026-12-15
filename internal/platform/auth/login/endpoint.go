@@ -185,6 +185,7 @@ func (e *Endpoint) RegisterPublicRoutes(r chi.Router) {
 		signIn = signIn.With(e.cfg.CredentialGuard)
 	}
 	signIn.Post("/auth/login", e.handleLogin)
+	signIn.Post("/auth/change-required-password", e.handleChangeRequiredPassword)
 	r.Post("/auth/logout", e.handleLogout)
 	// 2FA challenge + enrollment endpoints (no-op when MFA isn't wired).
 	e.RegisterTwoFactorRoutes(signIn)
@@ -632,7 +633,37 @@ func (e *Endpoint) handleLogin(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	if p.UserIdentity != nil && p.UserIdentity.PasswordChangeRequired {
+		e.requirePasswordChange(w, p, mfatoken.PurposePasswordChange)
+		return
+	}
+
 	e.completeLogin(w, r, p)
+}
+
+// requirePasswordChange issues a short-lived single-purpose token so the user
+// must choose a new password before any session cookie is minted. Fails closed
+// if the token issuer is unwired.
+func (e *Endpoint) requirePasswordChange(w http.ResponseWriter, p *principal.Principal, purpose mfatoken.Purpose) {
+	if e.cfg.MFATokens == nil {
+		slog.Error("password change required but token issuer is not configured", "principal", p.ID)
+		writeServerError(w, "PASSWORD_CHANGE_UNAVAILABLE", "could not start required password change")
+		return
+	}
+	ttl := e.cfg.PendingTokenTTL
+	if ttl <= 0 {
+		ttl = defaultPendingTokenTTL
+	}
+	tok, err := e.cfg.MFATokens.Mint(string(p.ID), purpose, ttl)
+	if err != nil {
+		slog.Error("mint password change token failed", "principal", p.ID, "err", err)
+		writeServerError(w, "TOKEN_MINT_FAILED", "could not start required password change")
+		return
+	}
+	writeJSON(w, http.StatusOK, passwordChangeRequiredResponse{
+		Status:              "password_change_required",
+		PasswordChangeToken: tok,
+	})
 }
 
 // completeLogin completes a password sign-in that owes no second factor: the

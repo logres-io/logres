@@ -12,8 +12,8 @@ import templruntime "github.com/a-h/templ/runtime"
 import (
 	"strconv"
 
-	"github.com/logres-io/logres/internal/platform/principal/api"
 	"github.com/flowcatalyst/framework/go/ui/kit"
+	"github.com/logres-io/logres/internal/platform/principal/api"
 )
 
 // usrCheckAutoGet checks the email domain automatically as soon as the user
@@ -1483,7 +1483,7 @@ func usrPasswordDialogC(f usrPasswordForm) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = kit.Alert(kit.AlertProps{Variant: kit.AlertWarn, Icon: "triangle-alert", Title: "The user will need to sign in with this new password immediately.", Description: "Only use this when the user can't receive the password-reset email (e.g. lost inbox access) or when rotating a synthetic user's password."}).Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = kit.Alert(kit.AlertProps{Variant: kit.AlertWarn, Icon: "triangle-alert", Title: "The user will be signed out and required to choose a new password on their next sign-in.", Description: "Only use this when the user can't receive the password-reset email (e.g. lost inbox access) or when rotating a synthetic user's password (synthetic accounts are not prompted to change their password)."}).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

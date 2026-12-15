@@ -3,8 +3,8 @@ package pages
 import (
 	"strconv"
 
-	"github.com/logres-io/logres/internal/platform/principal/api"
 	"github.com/flowcatalyst/framework/go/ui/kit"
+	"github.com/logres-io/logres/internal/platform/principal/api"
 )
 
 // usrCheckAutoGet checks the email domain automatically as soon as the user
@@ -353,7 +353,7 @@ templ usrPasswordDialogC(f usrPasswordForm) {
 		Title: "Reset Password", Description: usrPasswordWho(f), SubmitLabel: "Set Password", Hidden: usrHidden(),
 	}) {
 		<div class="flex flex-col gap-4" data-signals={ usrPwdGenSignal(f.Generate) }>
-			@kit.Alert(kit.AlertProps{Variant: kit.AlertWarn, Icon: "triangle-alert", Title: "The user will need to sign in with this new password immediately.", Description: "Only use this when the user can't receive the password-reset email (e.g. lost inbox access) or when rotating a synthetic user's password."})
+			@kit.Alert(kit.AlertProps{Variant: kit.AlertWarn, Icon: "triangle-alert", Title: "The user will be signed out and required to choose a new password on their next sign-in.", Description: "Only use this when the user can't receive the password-reset email (e.g. lost inbox access) or when rotating a synthetic user's password (synthetic accounts are not prompted to change their password)."})
 			@kit.Field(kit.FieldProps{Label: "Generate password", Description: "Creates a strong 32-character random password and shows it once."}) {
 				@kit.Switch(kit.SwitchProps{ID: f.id("generatePassword"), Name: "generatePassword", Value: "1", Checked: f.Generate, Label: "Generate a strong password (shown once)", Attrs: templ.Attributes{"data-bind:usr-pwd-gen": true}})
 			}

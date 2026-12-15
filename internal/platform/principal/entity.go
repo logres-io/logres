@@ -95,7 +95,11 @@ type UserIdentity struct {
 	ExternalID    *string    `json:"externalId,omitempty"`
 	Provider      *string    `json:"provider,omitempty"`
 	PasswordHash  *string    `json:"passwordHash,omitempty"`
-	LastLoginAt   *time.Time `json:"lastLoginAt,omitempty"`
+	// PasswordChangeRequired forces the user to pick a new password on their
+	// next password sign-in (set when a user manager resets their password
+	// directly; cleared when the user sets their own password).
+	PasswordChangeRequired bool       `json:"passwordChangeRequired,omitempty"`
+	LastLoginAt            *time.Time `json:"lastLoginAt,omitempty"`
 	// DevClientSecretRef is the encrypted client_credentials secret for the
 	// self-service developer-token flow — distinct from PasswordHash, never
 	// used for interactive login. Nil = no developer credential set.

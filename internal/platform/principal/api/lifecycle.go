@@ -171,6 +171,13 @@ func (s *State) resetPassword(ctx context.Context, in *resetPasswordInput) (*api
 			return nil, err
 		}
 	}
+	// Admin/user-manager password resets require the user to choose a new
+	// password on next sign-in by default (synthetic accounts are exempt in
+	// the operation). Callers can pass requirePasswordChange:false to opt out.
+	requireChange := true
+	if in.Body.RequirePasswordChange != nil {
+		requireChange = *in.Body.RequirePasswordChange
+	}
 	ec := auth.NewExecutionContext(ctx)
 	if _, err := usecaseop.Run(ctx, s.UoW, operations.ResetPassword(s.Repo),
 		operations.ResetPasswordCommand{
@@ -178,6 +185,7 @@ func (s *State) resetPassword(ctx context.Context, in *resetPasswordInput) (*api
 			NewPassword:               in.Body.NewPassword,
 			GeneratePassword:          boolOrFalse(in.Body.GeneratePassword),
 			EnforcePasswordComplexity: in.Body.EnforcePasswordComplexity,
+			RequirePasswordChange:     requireChange,
 		}, ec); err != nil {
 		return nil, err
 	}

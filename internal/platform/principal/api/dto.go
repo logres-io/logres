@@ -167,6 +167,10 @@ type ResetPasswordRequest struct {
 	// SDK's body ({newPassword, enforcePasswordComplexity}) is rejected with a
 	// "validation failed" 400.
 	EnforcePasswordComplexity *bool `json:"enforcePasswordComplexity,omitempty"`
+	// RequirePasswordChange forces the user to pick a new password on their
+	// next sign-in. Defaults to true when omitted (except for synthetic test
+	// users, which are never prompted). Set to false explicitly to opt out.
+	RequirePasswordChange *bool `json:"requirePasswordChange,omitempty"`
 }
 
 // ResetPasswordResponse is the wire body for POST /api/principals/{id}/reset-password.
@@ -232,9 +236,10 @@ type PrincipalResponse struct {
 	Email            *string         `json:"email,omitempty"`
 	IdpType          *string         `json:"idpType,omitempty"`
 	Roles            []string        `json:"roles"`
-	IsAnchorUser     bool            `json:"isAnchorUser"`
-	Synthetic        bool            `json:"synthetic"`
-	GrantedClientIDs []string        `json:"grantedClientIds"`
+	IsAnchorUser           bool            `json:"isAnchorUser"`
+	Synthetic              bool            `json:"synthetic"`
+	PasswordChangeRequired bool            `json:"passwordChangeRequired,omitempty"`
+	GrantedClientIDs       []string        `json:"grantedClientIds"`
 	CreatedAt        httpcompat.Time `json:"createdAt"`
 	UpdatedAt        httpcompat.Time `json:"updatedAt"`
 	// HasDeveloperCredential/DeveloperCredentialUpdatedAt describe the
@@ -298,13 +303,16 @@ func fromEntity(p *principal.Principal) PrincipalResponse {
 	if granted == nil {
 		granted = []ids.ClientID{}
 	}
-	var hasDevCred bool
+	var hasDevCred, passwordChangeRequired bool
 	var devCredUpdatedAt *httpcompat.Time
-	if p.UserIdentity != nil && p.UserIdentity.DevClientSecretRef != nil {
-		hasDevCred = true
-		if p.UserIdentity.DevClientSecretUpdatedAt != nil {
-			v := jsontime.New(*p.UserIdentity.DevClientSecretUpdatedAt)
-			devCredUpdatedAt = &v
+	if p.UserIdentity != nil {
+		passwordChangeRequired = p.UserIdentity.PasswordChangeRequired
+		if p.UserIdentity.DevClientSecretRef != nil {
+			hasDevCred = true
+			if p.UserIdentity.DevClientSecretUpdatedAt != nil {
+				v := jsontime.New(*p.UserIdentity.DevClientSecretUpdatedAt)
+				devCredUpdatedAt = &v
+			}
 		}
 	}
 	return PrincipalResponse{
@@ -319,6 +327,7 @@ func fromEntity(p *principal.Principal) PrincipalResponse {
 		Roles:                        roles,
 		IsAnchorUser:                 p.Scope.IsAnchor(),
 		Synthetic:                    p.Synthetic,
+		PasswordChangeRequired:       passwordChangeRequired,
 		GrantedClientIDs:             ids.Strings(granted),
 		CreatedAt:                    jsontime.New(p.CreatedAt),
 		UpdatedAt:                    jsontime.New(p.UpdatedAt),

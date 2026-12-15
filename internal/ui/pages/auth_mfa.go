@@ -233,9 +233,24 @@ func (h *AuthMFA) verify(w http.ResponseWriter, r *http.Request) {
 	}
 	_, err := h.Flow.Verify(w, r, challengeToken(r), method, code, r.PostFormValue("remember") != "")
 	var throttled *login.ThrottledError
+	var pcr *login.PasswordChangeRequiredError
 	switch {
 	case err == nil:
 		h.signedIn(w, r, next)
+	case errors.As(err, &pcr):
+		h.clearChallengeCookie(w)
+		v := signinView{
+			Ctx:                 signinContextFromLanding(next),
+			Step:                stepPasswordChange,
+			PasswordChangeToken: pcr.Token,
+			Theme:               loadSigninTheme(h.Upstream, r, authThemeClient(r)).withoutCSS(),
+		}
+		if c.Principal != nil && c.Principal.UserIdentity != nil {
+			v.Email = c.Principal.UserIdentity.Email
+		}
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.WriteHeader(http.StatusOK)
+		_ = signinDocument(v.title(), v.Theme, false, nil, signinLoginBody(v)).Render(r.Context(), w)
 	case errors.Is(err, login.ErrInvalidToken):
 		h.expired(w, r)
 	case errors.As(err, &throttled):
