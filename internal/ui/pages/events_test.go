@@ -37,6 +37,16 @@ func (f *fakeEventStore) FindWithFilters(_ context.Context, p event.FilterParams
 		if p.Source != nil && e.Source != *p.Source {
 			continue
 		}
+		if p.MessageGroup != nil {
+			g := deref(e.MessageGroup)
+			if pref, ok := strings.CutSuffix(*p.MessageGroup, "*"); ok {
+				if pref == "" && g == "" || pref != "" && !strings.HasPrefix(g, pref) {
+					continue
+				}
+			} else if g != *p.MessageGroup {
+				continue
+			}
+		}
 		if p.Cursor != nil && (e.CreatedAt.After(p.Cursor.CreatedAt) || (e.CreatedAt.Equal(p.Cursor.CreatedAt) && e.ID >= p.Cursor.ID)) {
 			continue
 		}
@@ -171,6 +181,44 @@ func TestEventDrawer(t *testing.T) {
 	}
 }
 
+func TestEventsMessageGroupFilter(t *testing.T) {
+	store := newEvStore()
+	// Table renders the Message group input and clickable group link for grouped events.
+	body := evRec(t, store, anchorAdmin(), req{target: "/ui/events"}).Body.String()
+	mustContain(t, body, `id="ev-group"`, `name="group"`, `placeholder="Exact group, or prefix*"`,
+		`href="/ui/events?group=order-42"`, `title="Filter by group order-42"`)
+
+	// URL round-trip + ActiveFilterCount + FilterParams.MessageGroup.
+	q := parseEvQuery(url.Values{"group": {"order-*"}, "q": {"svc"}})
+	again := parseEvQuery(mustQuery(t, q.URL()))
+	if !reflect.DeepEqual(again.values(), q.values()) || q.Group != "order-*" || q.activeFilters() != 1 || !q.filtered() || !q.keyNarrowed() {
+		t.Fatalf("query round trip failed: %+v vs %+v", q, again)
+	}
+	if p := q.filterParams(); p.MessageGroup == nil || *p.MessageGroup != "order-*" {
+		t.Fatalf("filterParams MessageGroup = %v, want order-*", p.MessageGroup)
+	}
+
+	// Prefix filter narrows rows and passes MessageGroup to EventStore.
+	filtered := evRec(t, store, anchorAdmin(), req{target: "/ui/events?group=order-*"}).Body.String()
+	mustContain(t, filtered, "0EVENTID0000001", `value="order-*"`)
+	mustNotContain(t, filtered, "0EVENTID0000002", "0EVENTID0000003")
+	if last := store.params[len(store.params)-1]; last.MessageGroup == nil || *last.MessageGroup != "order-*" {
+		t.Errorf("store MessageGroup = %v, want order-*", last.MessageGroup)
+	}
+
+	// Clicking a group link with X-FC-Toolbar: full re-renders the toolbar with the group value.
+	nav := evRec(t, store, anchorAdmin(), req{
+		target: "/ui/events?group=order-42", datastar: true,
+		headers: map[string]string{djToolbarHeader: "full"},
+	}).Body.String()
+	mustContain(t, nav, "0EVENTID0000001", `id="ev-group"`, `value="order-42"`, "history.replaceState")
+	mustNotContain(t, nav, "0EVENTID0000002")
+
+	// Drawer renders Message Group as a clickable filter link.
+	drawer := evRec(t, store, anchorAdmin(), req{target: "/ui/events/0EVENTID0000001", datastar: true}).Body.String()
+	mustContain(t, drawer, `href="/ui/events?group=order-42"`, `title="Filter by group order-42"`)
+}
+
 func BenchmarkEventsTable(b *testing.B) {
 	for _, n := range []int{200, 1000} {
 		v := evView{Query: parseEvQuery(url.Values{"size": {strconv.Itoa(n)}})}
@@ -178,7 +226,7 @@ func BenchmarkEventsTable(b *testing.B) {
 		for i := range n {
 			e := tmpl
 			e.ID = "0EV" + strconv.Itoa(1000000+i)
-			v.Rows = append(v.Rows, toEvRow(&e))
+			v.Rows = append(v.Rows, toEvRow(v.Query, &e))
 		}
 		b.Run(strconv.Itoa(n), func(b *testing.B) {
 			var buf bytes.Buffer

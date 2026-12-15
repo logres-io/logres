@@ -566,7 +566,11 @@ type FilterParams struct {
 	ClientID      *string
 	PrincipalID   *string
 	CorrelationID *string
-	Since         *time.Time
+	// MessageGroup narrows to one ordered group (exact match), or a prefix
+	// when it ends with * (e.g. "orders:*"). Backed by
+	// idx_msg_events_read_message_group_created.
+	MessageGroup *string
+	Since        *time.Time
 	Until         *time.Time
 	Limit         int
 	Offset        int
@@ -662,6 +666,7 @@ func ListSQL(p FilterParams) (string, []any) {
 	f.Any("aggregate", p.Aggregates)
 	// PrincipalID filter dropped — no backing column on msg_events_read.
 	f.EqPtr("correlation_id", p.CorrelationID)
+	f.PatternPtr("message_group", p.MessageGroup)
 	if p.Since != nil {
 		f.Clause("created_at >= $%d", *p.Since)
 	}

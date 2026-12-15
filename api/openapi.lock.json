@@ -16353,7 +16353,7 @@
             "type": "string"
           },
           "messageGroup": {
-            "description": "Exact message group",
+            "description": "Message group, exact; a trailing * makes it a prefix. When combined with a subscription or connection filter, a bare event group also matches its subscription-prefixed fan-out form (\u003csubscriptionId\u003e:\u003cgroup\u003e).",
             "type": "string"
           },
           "since": {
@@ -16529,7 +16529,7 @@
             "type": "integer"
           },
           "messageGroup": {
-            "description": "Exact message group",
+            "description": "Message group, exact; a trailing * makes it a prefix. When combined with a subscription or connection filter, a bare event group also matches its subscription-prefixed fan-out form (\u003csubscriptionId\u003e:\u003cgroup\u003e).",
             "type": "string"
           },
           "redriveCompleted": {
@@ -29634,12 +29634,12 @@
             }
           },
           {
-            "description": "Exact message group",
+            "description": "Message group, exact; a trailing * makes it a prefix. When combined with a subscription or connection filter, a bare event group also matches its subscription-prefixed fan-out form (\u003csubscriptionId\u003e:\u003cgroup\u003e).",
             "explode": false,
             "in": "query",
             "name": "messageGroup",
             "schema": {
-              "description": "Exact message group",
+              "description": "Message group, exact; a trailing * makes it a prefix. When combined with a subscription or connection filter, a bare event group also matches its subscription-prefixed fan-out form (\u003csubscriptionId\u003e:\u003cgroup\u003e).",
               "type": "string"
             }
           },
@@ -30167,12 +30167,12 @@
             }
           },
           {
-            "description": "Exact message group",
+            "description": "Message group, exact; a trailing * makes it a prefix. When combined with a subscription or connection filter, a bare event group also matches its subscription-prefixed fan-out form (\u003csubscriptionId\u003e:\u003cgroup\u003e).",
             "explode": false,
             "in": "query",
             "name": "messageGroup",
             "schema": {
-              "description": "Exact message group",
+              "description": "Message group, exact; a trailing * makes it a prefix. When combined with a subscription or connection filter, a bare event group also matches its subscription-prefixed fan-out form (\u003csubscriptionId\u003e:\u003cgroup\u003e).",
               "type": "string"
             }
           },
@@ -30472,12 +30472,12 @@
             }
           },
           {
-            "description": "Exact message group",
+            "description": "Message group, exact; a trailing * makes it a prefix. When combined with a subscription or connection filter, a bare event group also matches its subscription-prefixed fan-out form (\u003csubscriptionId\u003e:\u003cgroup\u003e).",
             "explode": false,
             "in": "query",
             "name": "messageGroup",
             "schema": {
-              "description": "Exact message group",
+              "description": "Message group, exact; a trailing * makes it a prefix. When combined with a subscription or connection filter, a bare event group also matches its subscription-prefixed fan-out form (\u003csubscriptionId\u003e:\u003cgroup\u003e).",
               "type": "string"
             }
           },
@@ -32406,6 +32406,16 @@
             }
           },
           {
+            "description": "Message group, exact; a trailing * makes it a prefix",
+            "explode": false,
+            "in": "query",
+            "name": "messageGroup",
+            "schema": {
+              "description": "Message group, exact; a trailing * makes it a prefix",
+              "type": "string"
+            }
+          },
+          {
             "description": "RFC3339 timestamp",
             "explode": false,
             "in": "query",
@@ -32704,6 +32714,16 @@
             }
           },
           {
+            "description": "Message group, exact; a trailing * makes it a prefix",
+            "explode": false,
+            "in": "query",
+            "name": "messageGroup",
+            "schema": {
+              "description": "Message group, exact; a trailing * makes it a prefix",
+              "type": "string"
+            }
+          },
+          {
             "description": "RFC3339 timestamp",
             "explode": false,
             "in": "query",
@@ -32883,6 +32903,16 @@
             "in": "query",
             "name": "correlationId",
             "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Message group, exact; a trailing * makes it a prefix",
+            "explode": false,
+            "in": "query",
+            "name": "messageGroup",
+            "schema": {
+              "description": "Message group, exact; a trailing * makes it a prefix",
               "type": "string"
             }
           },

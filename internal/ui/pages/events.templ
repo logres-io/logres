@@ -43,7 +43,7 @@ func (v evView) toolbar() kit.TableToolbarProps {
 		// view, and Clear keeps the search.
 		size, clear = nil, ""
 		hidden = append(hidden, kit.HiddenField{Name: keyViewParam, Value: keyViewKey})
-		if v.Query.listQuery.filtered() {
+		if v.Query.keyNarrowed() {
 			clear = v.Query.keyClearURL()
 		}
 	}
@@ -51,7 +51,7 @@ func (v evView) toolbar() kit.TableToolbarProps {
 		ID: evFormID, Action: evPath, SearchPlaceholder: "Search by source...", SearchValue: v.Query.Q,
 		Size:      size,
 		ClearHref: clear, ClearAttrs: templ.Attributes{"data-on:click__prevent": kit.ClearFilters},
-		ActiveFilterCount: len(v.Query.Facets), Hidden: hidden,
+		ActiveFilterCount: v.Query.activeFilters(), Hidden: hidden,
 		SearchAttrs: templ.Attributes{"data-on:input__debounce.400ms": evLiveGet},
 		FormAttrs:   templ.Attributes{"data-on:submit": evLiveGet},
 		Filters:     evFilters(v),
@@ -143,6 +143,21 @@ templ evFilters(v evView) {
 			@kit.MultiSelect(v.facetProps(f))
 		}
 	}
+	@kit.FormField(kit.FormFieldProps{Label: "Message group", For: "ev-group"}) {
+		<input
+			type="text"
+			id="ev-group"
+			name="group"
+			class="fc-input"
+			placeholder="Exact group, or prefix*"
+			autocomplete="off"
+			if v.Query.Group != "" {
+				value={ v.Query.Group }
+			}
+			data-on:input__debounce.400ms={ evLiveGet }
+		/>
+		<p class="mt-1 text-xs text-muted-foreground">Exact match, or end with * for a prefix: orders:*</p>
+	}
 }
 
 templ evTable(v evView) {
@@ -165,13 +180,16 @@ templ evTable(v evView) {
 					Client
 				}
 				@kit.TH(kit.THProps{}) {
+					Group
+				}
+				@kit.TH(kit.THProps{}) {
 					Time
 				}
 			}
 		}
 		@kit.TBody(kit.TBodyProps{ID: "ev-rows", Striped: true, Attrs: templ.Attributes{"data-on:click": evRowClick}}) {
 			if e := v.empty(); e != nil {
-				@kit.EmptyRow(kit.EmptyRowProps{Colspan: 6, Empty: *e})
+				@kit.EmptyRow(kit.EmptyRowProps{Colspan: 7, Empty: *e})
 			}
 			for _, row := range v.Rows {
 				@kit.TR(kit.TRProps{Clickable: true}) {
@@ -192,6 +210,13 @@ templ evTable(v evView) {
 							<span class="font-mono text-sm" title={ row.Client }>{ row.ClientShort }</span>
 						} else {
 							<span class="text-muted-foreground">-</span>
+						}
+					}
+					@kit.TD(kit.TDProps{}) {
+						if row.Group != "" {
+							<a href={ row.GroupHref } class="inline-block max-w-36 truncate align-bottom font-mono text-sm" title={ "Filter by group " + row.Group } data-on:click__prevent={ evNavLink }>{ row.Group }</a>
+						} else {
+							<span class="text-sm text-muted-foreground">-</span>
 						}
 					}
 					@kit.TD(kit.TDProps{Class: "text-sm"}) {
@@ -244,7 +269,13 @@ templ evDrawerBody(d evDetail) {
 					<span class="text-muted-foreground">-</span>
 				}
 			}
-			@kit.DetailField(kit.DetailFieldProps{Label: "Message Group", Value: d.MessageGroup})
+			@kit.DetailField(kit.DetailFieldProps{Label: "Message Group"}) {
+				if d.GroupHref != "" {
+					<a href={ d.GroupHref } class="font-mono wrap-anywhere" title={ "Filter by group " + d.MessageGroup } data-on:click__prevent={ "$" + evDrawerSig + " = ''; " + evNavLink }>{ d.MessageGroup }</a>
+				} else {
+					<span class="text-muted-foreground">-</span>
+				}
+			}
 			@kit.DetailField(kit.DetailFieldProps{Label: "Correlation ID"}) {
 				<span class="font-mono wrap-anywhere">{ d.Correlation }</span>
 			}

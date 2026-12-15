@@ -46,7 +46,7 @@ func (h *Events) keyView(ctx context.Context, ac *auth.AuthContext, v evView, cs
 		return evView{}, readFailed(err, "find_by_key failed")
 	}
 	for i := range res.Events {
-		v.Rows = append(v.Rows, toEvRow(&res.Events[i]))
+		v.Rows = append(v.Rows, toEvRow(q, &res.Events[i]))
 	}
 	if res.CapReached {
 		v.Key.Notice = keyCapText
@@ -55,21 +55,26 @@ func (h *Events) keyView(ctx context.Context, ac *auth.AuthContext, v evView, cs
 }
 
 // patchKey patches what a live read of the Find by key view changes: the
-// table, the cap notice, the toolbar's live parts and the address. The form is
-// left alone (the operator may be typing in it).
-func (v evView) patchKey(sse *ds.SSE) error {
+// table, the cap notice, the toolbar's live parts (or, with full, the whole
+// toolbar) and the address. The form is left alone (the operator may be typing
+// in it).
+func (v evView) patchKey(sse *ds.SSE, full bool) error {
 	errs := []error{
 		sse.Patch(evTable(v), ds.WithMode(ds.ModeReplace)), sse.Patch(keyNotice(*v.Key)),
-		sse.Patch(kit.TableToolbarState(v.toolbar().State())),
 	}
-	for _, f := range evFacets {
-		if f == evFacetClients {
-			continue
-		}
-		p := v.facetProps(f)
-		errs = append(errs, sse.Patch(kit.MultiSelectSummary(p)))
-		if f == evFacetSubs || f == evFacetAggs || f == evFacetTypes {
-			errs = append(errs, sse.Patch(kit.MultiSelectOptions(p)))
+	if full {
+		errs = append(errs, sse.Patch(kit.TableToolbar(v.toolbar())))
+	} else {
+		errs = append(errs, sse.Patch(kit.TableToolbarState(v.toolbar().State())))
+		for _, f := range evFacets {
+			if f == evFacetClients {
+				continue
+			}
+			p := v.facetProps(f)
+			errs = append(errs, sse.Patch(kit.MultiSelectSummary(p)))
+			if f == evFacetSubs || f == evFacetAggs || f == evFacetTypes {
+				errs = append(errs, sse.Patch(kit.MultiSelectOptions(p)))
+			}
 		}
 	}
 	errs = append(errs, sse.ReplaceURL(v.Query.URL()))

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -112,8 +113,11 @@ type FilterParams struct {
 	Code           *string
 	Source         *string
 	// MessageGroup narrows to one ordered group — the grid's way of following
-	// an aggregate's jobs in sequence (2026-09-22). Exact match; the read
-	// projection indexes message_group.
+	// an aggregate's jobs in sequence (2026-09-22). Exact match, or a prefix
+	// when it ends with * (e.g. "orders:*"). When combined with a subscription
+	// or connection filter, a bare event group also matches its
+	// "<subscriptionID>:<eventGroup>" fan-out form. Backed by
+	// idx_msg_dispatch_jobs_read_message_group_created.
 	MessageGroup *string
 	Since        *time.Time
 	Until        *time.Time
@@ -262,7 +266,7 @@ func (p FilterParams) where() repocommon.Filter {
 	f.EqPtr("code", p.Code)
 	f.Any("code", p.Codes)
 	f.EqPtr("source", p.Source)
-	f.EqPtr("message_group", p.MessageGroup)
+	p.messageGroupWhere(&f)
 	if p.AccessibleApplications != nil {
 		f.Clause("application = ANY($%d)", *p.AccessibleApplications)
 	}
@@ -287,6 +291,114 @@ func (p FilterParams) where() repocommon.Filter {
 		p.byKey.where(&f)
 	}
 	return f
+}
+
+// maxPrefixBranchSubscriptions is the cap on per-subscription OR range branches
+// in messageGroupWhere. Up to this many subscriptions, each gets an index-backed
+// `~>=~ / ~<~` branch on idx_msg_dispatch_jobs_read_message_group_created;
+// beyond it, the subscription_id index already narrows the rows and a single
+// starts_with check avoids unbounded SQL expansion.
+const maxPrefixBranchSubscriptions = 20
+
+// messageGroupWhere appends the message_group condition to f: exact match or
+// trailing-* prefix match. When subscription-scoping filters are also active
+// (SubscriptionID, SubscriptionIDs, or resolved SubscriptionName/Code or
+// Connection), a bare event group also matches its "<subscriptionID>:<group>"
+// fan-out form (including the digest form for long exact groups).
+func (p FilterParams) messageGroupWhere(f *repocommon.Filter) {
+	if p.MessageGroup == nil {
+		return
+	}
+	raw := *p.MessageGroup
+	prefix, isPrefix := strings.CutSuffix(raw, "*")
+	if !isPrefix {
+		subIDs := p.narrowedSubscriptionIDs()
+		if raw == "" || len(subIDs) == 0 {
+			f.Eq("message_group", raw)
+			return
+		}
+		candidates := make([]string, 0, 1+len(subIDs))
+		candidates = append(candidates, raw)
+		for _, subID := range subIDs {
+			if strings.HasPrefix(raw, subID+":") {
+				continue
+			}
+			if composed := SubscriptionMessageGroup(subID, &raw); composed != nil && !slices.Contains(candidates, *composed) {
+				candidates = append(candidates, *composed)
+			}
+		}
+		f.Any("message_group", candidates)
+		return
+	}
+	if prefix == "" {
+		f.Cond("message_group IS NOT NULL")
+		return
+	}
+	subIDs := p.narrowedSubscriptionIDs()
+	if len(subIDs) == 0 {
+		f.Cond(f.PrefixExpr("message_group", prefix))
+		return
+	}
+	expand := make([]string, 0, len(subIDs))
+	for _, subID := range subIDs {
+		if !strings.HasPrefix(prefix, subID+":") {
+			expand = append(expand, subID)
+		}
+	}
+	if len(expand) == 0 {
+		f.Cond(f.PrefixExpr("message_group", prefix))
+		return
+	}
+	if len(expand) <= maxPrefixBranchSubscriptions {
+		branches := make([]string, 0, 1+len(expand))
+		branches = append(branches, f.PrefixExpr("message_group", prefix))
+		for _, subID := range expand {
+			branches = append(branches, f.PrefixExpr("message_group", subID+":"+prefix))
+		}
+		f.Cond("(" + strings.Join(branches, " OR ") + ")")
+		return
+	}
+	bare := f.PrefixExpr("message_group", prefix)
+	pArg := f.Arg(prefix)
+	f.Cond(fmt.Sprintf("(%s OR (subscription_id IS NOT NULL AND starts_with(message_group, subscription_id || ':' || $%d)))", bare, pArg))
+}
+
+// narrowedSubscriptionIDs returns the intersection of subscription IDs named by
+// the active subscription/connection filters, or nil when no such filter is set.
+func (p FilterParams) narrowedSubscriptionIDs() []string {
+	var sets [][]string
+	if p.SubscriptionID != nil {
+		sets = append(sets, []string{*p.SubscriptionID})
+	}
+	if len(p.SubscriptionIDs) > 0 {
+		sets = append(sets, p.SubscriptionIDs)
+	}
+	if p.refs != nil && p.refs.hasS {
+		sets = append(sets, p.refs.subs)
+	}
+	if p.refs != nil && p.refs.hasC {
+		sets = append(sets, p.refs.connSubs)
+	}
+	if len(sets) == 0 {
+		return nil
+	}
+	out := make([]string, 0, len(sets[0]))
+	for _, id := range sets[0] {
+		if id == "" || slices.Contains(out, id) {
+			continue
+		}
+		keep := true
+		for _, other := range sets[1:] {
+			if !slices.Contains(other, id) {
+				keep = false
+				break
+			}
+		}
+		if keep {
+			out = append(out, id)
+		}
+	}
+	return out
 }
 
 // MatchBucket is one (status, client) group of the jobs a filter matches.

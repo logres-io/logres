@@ -78,6 +78,9 @@ const (
 	evViewPerm = "platform:messaging:event:view"
 
 	evLiveGet = "@get('/ui/events', {contentType: 'form'})"
+	// evNavLink is a link that changes the filters (the group link): its answer
+	// re-renders the whole toolbar, which a typed search must never be.
+	evNavLink = "@get(el.href, {headers: {'" + djToolbarHeader + "': 'full'}})"
 	// evWindowID is the window bar; evWindowGet reads the toolbar form from the
 	// bar, whose inputs sit outside it.
 	evWindowID  = "ev-window"
@@ -118,10 +121,11 @@ func (h *Events) Mount(r chi.Router) {
 // ── URL state ──────────────────────────────────────────────────────────
 
 // evQuery is one view of the list: the facets, the source search (q), the
-// created-at range, the result size and the keyset position.
+// message group, the created-at range, the result size and the keyset position.
 type evQuery struct {
 	listQuery
 	windowQuery
+	Group string
 	Size  int
 	After *event.ListCursor
 	// Key is the Find by key view (Key.On); there the clients facet, the window
@@ -131,6 +135,7 @@ type evQuery struct {
 
 func parseEvQuery(v url.Values) evQuery {
 	q := evQuery{listQuery: parseListQuery(v, evList), windowQuery: parseWindowQuery(v), Size: evDefaultSize}
+	q.Group = clipQuery(v.Get("group"))
 	if n, err := strconv.Atoi(v.Get("size")); err == nil && slices.Contains(evSizes, n) {
 		q.Size = n
 	}
@@ -146,6 +151,9 @@ func parseEvQuery(v url.Values) evQuery {
 
 func (q evQuery) values() url.Values {
 	v := q.listQuery.values()
+	if q.Group != "" {
+		v.Set("group", q.Group)
+	}
 	maps.Copy(v, q.windowQuery.values())
 	if q.Size != evDefaultSize {
 		v.Set("size", strconv.Itoa(q.Size))
@@ -182,9 +190,31 @@ func (q evQuery) clearURL() string {
 	return clear.URL()
 }
 
+// keyNarrowed reports whether the Find by key view carries narrowing filters
+// (everything but the client, key, value and dates).
+func (q evQuery) keyNarrowed() bool {
+	return q.listQuery.filtered() || q.Group != ""
+}
+
+// withGroup is the first page of this view narrowed to one message group.
+func (q evQuery) withGroup(group string) evQuery {
+	next := q.first()
+	next.Group = group
+	return next
+}
+
+// activeFilters is the Filters badge: the facets in use plus the message group.
+func (q evQuery) activeFilters() int {
+	n := len(q.Facets)
+	if q.Group != "" {
+		n++
+	}
+	return n
+}
+
 // filtered reports whether search, a filter or a chosen range narrows the list.
 func (q evQuery) filtered() bool {
-	return q.listQuery.filtered() || q.Window != "" || q.custom()
+	return q.listQuery.filtered() || q.Group != "" || q.Window != "" || q.custom()
 }
 
 // windowURL is this view with a window preset ("" is the default) and no
@@ -203,6 +233,10 @@ func (q evQuery) filterParams() event.FilterParams {
 	if q.Q != "" {
 		source := q.Q
 		p.Source = &source
+	}
+	if q.Group != "" {
+		group := q.Group
+		p.MessageGroup = &group
 	}
 	return p
 }
@@ -225,6 +259,7 @@ type evRow struct {
 	Type, Source        string
 	Subject             string
 	Client, ClientShort string
+	Group, GroupHref    string
 	Time                time.Time
 }
 
@@ -260,7 +295,7 @@ func (h *Events) list(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if ds.IsDatastar(r) {
-		if err := view.patchList(ds.NewSSE(w, r)); err != nil {
+		if err := view.patchList(ds.NewSSE(w, r), r.Header.Get(djToolbarHeader) == "full"); err != nil {
 			slog.DebugContext(ctx, "ui: events patch not delivered", "err", err)
 		}
 		return
@@ -280,20 +315,25 @@ func (h *Events) renderPage(w http.ResponseWriter, r *http.Request, view evView)
 }
 
 // patchList replaces the table (local times, see patchDjTable), patches
-// the pager, the window bar, the toolbar's live parts and the summaries, and the address.
-func (v evView) patchList(sse *ds.SSE) error {
+// the pager, the window bar, the toolbar's live parts (or, with full, the whole
+// toolbar) and the summaries, and the address.
+func (v evView) patchList(sse *ds.SSE, full bool) error {
 	if v.Key != nil {
-		return v.patchKey(sse)
+		return v.patchKey(sse, full)
 	}
 	errs := []error{
 		sse.Patch(evTable(v), ds.WithMode(ds.ModeReplace)), sse.Patch(kit.CursorPager(v.pager())), sse.Patch(evWindowBar(v)),
-		sse.Patch(kit.TableToolbarState(v.toolbar().State())),
 	}
-	for _, f := range evFacets {
-		p := v.facetProps(f)
-		errs = append(errs, sse.Patch(kit.MultiSelectSummary(p)))
-		if f == evFacetSubs || f == evFacetAggs || f == evFacetTypes {
-			errs = append(errs, sse.Patch(kit.MultiSelectOptions(p)))
+	if full {
+		errs = append(errs, sse.Patch(kit.TableToolbar(v.toolbar())))
+	} else {
+		errs = append(errs, sse.Patch(kit.TableToolbarState(v.toolbar().State())))
+		for _, f := range evFacets {
+			p := v.facetProps(f)
+			errs = append(errs, sse.Patch(kit.MultiSelectSummary(p)))
+			if f == evFacetSubs || f == evFacetAggs || f == evFacetTypes {
+				errs = append(errs, sse.Patch(kit.MultiSelectOptions(p)))
+			}
 		}
 	}
 	errs = append(errs, sse.ReplaceURL(v.Query.URL()))
@@ -357,7 +397,7 @@ func (h *Events) listView(ctx context.Context, ac *auth.AuthContext, q evQuery) 
 		return evView{}, readFailed(err, "find_with_filters failed")
 	}
 	for i := range events {
-		v.Rows = append(v.Rows, toEvRow(&events[i]))
+		v.Rows = append(v.Rows, toEvRow(q, &events[i]))
 	}
 	if len(events) == q.Size {
 		last := events[len(events)-1]
@@ -378,13 +418,17 @@ func truncateID(id string) string {
 	return id
 }
 
-func toEvRow(e *event.Event) evRow {
+func toEvRow(q evQuery, e *event.Event) evRow {
 	row := evRow{
 		ID: e.ID, ShortID: truncateID(e.ID), Href: evURL(e.ID), Type: e.Type, Source: e.Source,
 		Subject: cmp.Or(e.Subject, "-"), Time: e.Time,
 	}
 	if c := ids.StringPtr(e.ClientID); c != nil && *c != "" {
 		row.Client, row.ClientShort = *c, truncateID(*c)
+	}
+	if e.MessageGroup != nil && *e.MessageGroup != "" {
+		row.Group = *e.MessageGroup
+		row.GroupHref = q.withGroup(row.Group).URL()
 	}
 	return row
 }
@@ -397,6 +441,7 @@ type evDetail struct {
 	Aggregate, Source, Subject string
 	Time, ProjectedAt          time.Time
 	ClientID, MessageGroup     string
+	GroupHref                  string
 	Correlation, Causation     string
 	Deduplication              string
 	Data                       string
@@ -447,6 +492,9 @@ func toEvDetail(e *event.Event) evDetail {
 		Aggregate: cmp.Or(deref(e.Aggregate), "-"), Source: e.Source, Subject: cmp.Or(e.Subject, "-"), Time: e.Time,
 		MessageGroup: cmp.Or(deref(e.MessageGroup), "-"), Correlation: cmp.Or(deref(e.CorrelationID), "-"),
 		Causation: cmp.Or(deref(e.CausationID), "-"), Deduplication: cmp.Or(e.DeduplicationID, "-"), Data: eventData(e),
+	}
+	if e.MessageGroup != nil && *e.MessageGroup != "" {
+		d.GroupHref = parseEvQuery(nil).withGroup(*e.MessageGroup).URL()
 	}
 	if c := ids.StringPtr(e.ClientID); c != nil {
 		d.ClientID = *c

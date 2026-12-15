@@ -312,7 +312,8 @@ func TestDispatchJobsList(t *testing.T) {
 		`href="/ui/dispatch-jobs/requeue-by-filter"`, `href="/ui/dispatch-jobs/requeue-errors"`, `form="dj-selection"`,
 		`data-action="/ui/dispatch-jobs/djb_1/requeue"`, `id="dj-filter-applications-field"`, `value="orders"`, `value="crm"`, `id="dj-window-from"`)
 	// Group link: the first page narrowed to the group, re-rendering the toolbar.
-	mustContain(t, body, `href="/ui/dispatch-jobs?group=order-42"`)
+	mustContain(t, body, `href="/ui/dispatch-jobs?group=order-42"`,
+		`placeholder="Exact group, or prefix*"`, `Fan-out jobs store subscriptionId:group`)
 
 	// No view permission: refused.
 	if rec := h.rec(t, connUser("platform:messaging:event:view"), req{target: "/ui/dispatch-jobs"}); rec.Code != http.StatusForbidden {

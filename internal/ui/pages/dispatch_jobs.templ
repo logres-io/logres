@@ -206,13 +206,14 @@ templ djFilters(v djView) {
 			id="dj-group"
 			name="group"
 			class="fc-input"
-			placeholder="Exact message group"
+			placeholder="Exact group, or prefix*"
 			autocomplete="off"
 			if v.Query.Group != "" {
 				value={ v.Query.Group }
 			}
 			data-on:input__debounce.400ms={ djLiveGet }
 		/>
+		<p class="mt-1 text-xs text-muted-foreground">Exact match, or end with * for a prefix. Fan-out jobs store subscriptionId:group — add Subscription to match the bare event group.</p>
 	}
 	@kit.FormField(kit.FormFieldProps{Label: "Event type", For: "dj-event-types"}) {
 		<input

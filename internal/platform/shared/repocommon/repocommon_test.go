@@ -79,3 +79,50 @@ func TestFilter_AnyOfOneValueIsAnEquality(t *testing.T) {
 		t.Errorf("Args() = %#v, want %#v", f.Args(), wantArgs)
 	}
 }
+
+func TestNextPrefix(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		in   string
+		want string
+		ok   bool
+	}{
+		{"", "", false},
+		{"orders:", "orders;", true},
+		{"abc", "abd", true},
+		{"a%", "a&", true},
+		{"café", "cafê", true},
+		{"\uD7FF", "\uE000", true},          // skips UTF-16 surrogates
+		{"a\U0010FFFF", "b", true},          // carries past MaxRune
+		{"\U0010FFFF\U0010FFFF", "", false}, // all MaxRune: unbounded above
+	}
+	for _, tc := range cases {
+		got, ok := NextPrefix(tc.in)
+		if got != tc.want || ok != tc.ok {
+			t.Errorf("NextPrefix(%q) = (%q, %v), want (%q, %v)", tc.in, got, ok, tc.want, tc.ok)
+		}
+	}
+}
+
+func TestFilter_PatternPtr(t *testing.T) {
+	t.Parallel()
+
+	var f Filter
+	f.PatternPtr("message_group", nil)
+	exact := "orders:42"
+	f.PatternPtr("message_group", &exact)
+	star := "*"
+	f.PatternPtr("message_group", &star)
+	prefix := "orders:50%_\\*"
+	f.PatternPtr("message_group", &prefix)
+
+	wantWhere := ` WHERE message_group = $1 AND message_group IS NOT NULL AND (message_group ~>=~ $2 AND message_group ~<~ $4 AND message_group LIKE $3 ESCAPE '\')`
+	if f.Where() != wantWhere {
+		t.Errorf("Where() = %q, want %q", f.Where(), wantWhere)
+	}
+	wantArgs := []any{"orders:42", `orders:50%_\`, `orders:50\%\_\\%`, "orders:50%_]"}
+	if !reflect.DeepEqual(f.Args(), wantArgs) {
+		t.Errorf("Args() = %#v, want %#v", f.Args(), wantArgs)
+	}
+}

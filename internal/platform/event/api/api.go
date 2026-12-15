@@ -466,6 +466,7 @@ type listInput struct {
 	ClientID      string `query:"clientId"`
 	PrincipalID   string `query:"principalId"`
 	CorrelationID string `query:"correlationId"`
+	MessageGroup  string `query:"messageGroup" doc:"Message group, exact; a trailing * makes it a prefix"`
 	Since         string `query:"since" doc:"RFC3339 timestamp"`
 	Until         string `query:"until" doc:"RFC3339 timestamp"`
 	Limit         int    `query:"limit"`
@@ -518,6 +519,7 @@ func (in *listInput) toFilters() event.FilterParams {
 		ClientID:      apicommon.OptStr(in.ClientID),
 		PrincipalID:   apicommon.OptStr(in.PrincipalID),
 		CorrelationID: apicommon.OptStr(in.CorrelationID),
+		MessageGroup:  apicommon.OptStr(strings.TrimSpace(in.MessageGroup)),
 		Since:         ts(in.Since),
 		Until:         ts(in.Until),
 		Limit:         limit,

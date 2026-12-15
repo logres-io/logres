@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"unicode"
 
 	"github.com/jackc/pgx/v5"
 )
@@ -70,6 +71,69 @@ func (f *Filter) EqPtr(col string, v *string) {
 		return
 	}
 	f.Eq(col, *v)
+}
+
+// NextPrefix returns the smallest valid UTF-8 string strictly greater than
+// every string starting with prefix under Unicode code-point order (matching
+// PostgreSQL text_pattern_ops / varchar_pattern_ops). ok is false only when
+// prefix is empty or consists solely of unicode.MaxRune.
+func NextPrefix(prefix string) (string, bool) {
+	runes := []rune(prefix)
+	for i := len(runes) - 1; i >= 0; i-- {
+		if runes[i] < unicode.MaxRune {
+			next := runes[i] + 1
+			// Skip the UTF-16 surrogate range (U+D800..U+DFFF), which is not
+			// valid UTF-8 and would be rejected by PostgreSQL.
+			if next >= 0xD800 && next <= 0xDFFF {
+				next = 0xE000
+			}
+			runes[i] = next
+			return string(runes[:i+1]), true
+		}
+	}
+	return "", false
+}
+
+var likeEscaper = strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
+
+// PrefixExpr builds a B-tree indexable prefix condition over a
+// text_pattern_ops / varchar_pattern_ops column and appends its positional
+// arguments to f.
+//
+// Explicit pattern range bounds (`~>=~` / `~<~`) guarantee the index is usable
+// in both custom and generic prepared-statement plans (where parameterized
+// `LIKE $n` alone cannot derive index bounds). Pairing the bounds with the
+// equivalent `LIKE <escaped>% ESCAPE '\'` predicate also feeds PostgreSQL's
+// `likesel` selectivity estimator so selective prefixes are not misestimated as
+// wide range scans and routed onto a `created_at` index scan.
+func (f *Filter) PrefixExpr(col, prefix string) string {
+	lo := f.Arg(prefix)
+	like := f.Arg(likeEscaper.Replace(prefix) + "%")
+	if hi, ok := NextPrefix(prefix); ok {
+		hiArg := f.Arg(hi)
+		return fmt.Sprintf(`(%s ~>=~ $%d AND %s ~<~ $%d AND %s LIKE $%d ESCAPE '\')`, col, lo, col, hiArg, col, like)
+	}
+	return fmt.Sprintf(`(%s ~>=~ $%d AND %s LIKE $%d ESCAPE '\')`, col, lo, col, like)
+}
+
+// PatternPtr appends an exact match (`col = $n`) when *v does not end with *,
+// a non-null check (`col IS NOT NULL`) for bare "*", or a text_pattern_ops
+// prefix range (`col ~>=~ $a AND col ~<~ $b`) for "<prefix>*". Nil means no
+// filter.
+func (f *Filter) PatternPtr(col string, v *string) {
+	if v == nil {
+		return
+	}
+	prefix, isPrefix := strings.CutSuffix(*v, "*")
+	if !isPrefix {
+		f.Eq(col, *v)
+		return
+	}
+	if prefix == "" {
+		f.Cond(col + " IS NOT NULL")
+		return
+	}
+	f.Cond(f.PrefixExpr(col, prefix))
 }
 
 // Any appends `col = ANY($n)` when vs is non-empty, and the plain equality
