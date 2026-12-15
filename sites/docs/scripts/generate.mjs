@@ -1,8 +1,8 @@
 // Runs the generators in scripts/generate/. Usage: pnpm generate [--check] [--only id,...]
 //
 // Repositories:
-//   FC_PLATFORM_DIR  (default ../flowcatalyst-go, relative to this repository)
-//   FC_FRAMEWORK_DIR (default ../flowcatalyst-framework, relative to this repository)
+//   FC_PLATFORM_DIR  (default containing repo when under sites/docs, else ../logres or ../flowcatalyst-go)
+//   FC_FRAMEWORK_DIR (default sibling ../seroni or ../flowcatalyst-framework)
 // A generator module exports:
 //   id        short name
 //   repo      'platform' (default) | 'framework'  (or `repos: ['platform', 'framework']` for multi-repo)
@@ -19,13 +19,12 @@
 // (the sqlc-verify pattern, for CI).
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { dirname, join } from 'node:path';
 import { generalise } from './generate/lib/generalise.mjs';
+import { resolveFrameworkDir, resolvePlatformDir, root } from './lib.mjs';
 
-const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const platformDir = resolve(root, process.env.FC_PLATFORM_DIR ?? '../flowcatalyst-go');
-const frameworkDir = resolve(root, process.env.FC_FRAMEWORK_DIR ?? '../flowcatalyst-framework');
+const platformDir = resolvePlatformDir();
+const frameworkDir = resolveFrameworkDir(platformDir);
 const check = process.argv.includes('--check');
 const onlyIdx = process.argv.indexOf('--only');
 const only = onlyIdx >= 0 && process.argv[onlyIdx + 1]

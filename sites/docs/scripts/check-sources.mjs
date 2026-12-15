@@ -6,24 +6,26 @@
 //   node scripts/check-sources.mjs [--strict] [--report]
 //
 // Environment:
-//   FC_PLATFORM_DIR   (default ../flowcatalyst-go)
-//   FC_FRAMEWORK_DIR  (default ../flowcatalyst-framework)
+//   FC_PLATFORM_DIR   (default containing repo when under sites/docs, else ../logres or ../flowcatalyst-go)
+//   FC_FRAMEWORK_DIR  (default sibling ../seroni or ../flowcatalyst-framework)
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, statSync } from 'node:fs';
-import { join, resolve } from 'node:path';
-import { read, rel, root, splitFrontMatter, walk } from './lib.mjs';
+import { join } from 'node:path';
+import { read, rel, resolveFrameworkDir, resolvePlatformDir, root, splitFrontMatter, walk } from './lib.mjs';
 
 const strict = process.argv.includes('--strict');
 const report = process.argv.includes('--report');
 
+const platformDir = resolvePlatformDir();
+const frameworkDir = resolveFrameworkDir(platformDir);
 const repos = {
 	go: {
 		label: 'flowcatalyst-go',
-		dir: resolve(root, process.env.FC_PLATFORM_DIR ?? '../flowcatalyst-go'),
+		dir: platformDir,
 	},
 	fw: {
 		label: 'flowcatalyst-framework',
-		dir: resolve(root, process.env.FC_FRAMEWORK_DIR ?? '../flowcatalyst-framework'),
+		dir: frameworkDir,
 	},
 };
 
