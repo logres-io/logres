@@ -19,8 +19,7 @@ So the framework does not rely on prose alone. **Conformance vectors** are share
 holds inputs and the exact output expected for them, and the tests of Go, Java and Rust read the
 same files. No language is "the reference framework" — the written contracts and the committed
 conformance vectors are the authority. "The same rows, the same ids, the same configuration rules"
-is then a test that fails, not a promise. This page explains what that guarantees for you and how
-the files work.
+is then a test that fails, not a promise.
 
 ## What it means for a team using the framework
 

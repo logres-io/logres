@@ -3,7 +3,7 @@ package io.flowcatalyst.ingestor.runtime;
 import static io.flowcatalyst.ingestor.runtime.SourceHarness.await;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import io.logres.tarva.httpclient.module.ServiceClients;
+import io.logres.seroni.httpclient.module.ServiceClients;
 import io.flowcatalyst.ingestor.contract.Ingestion;
 import io.flowcatalyst.ingestor.contract.JobRecord;
 import io.flowcatalyst.ingestor.contract.Source;

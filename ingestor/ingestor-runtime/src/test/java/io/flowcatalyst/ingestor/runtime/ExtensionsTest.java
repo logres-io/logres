@@ -15,7 +15,7 @@ import io.flowcatalyst.ingestor.contract.Split;
 import io.flowcatalyst.ingestor.contract.TestRequest;
 import io.flowcatalyst.ingestor.extension.ExtensionContext;
 import io.flowcatalyst.ingestor.extension.IngestExtension;
-import io.logres.tarva.config.Secret;
+import io.logres.seroni.config.Secret;
 import java.io.IOException;
 import java.time.Instant;
 import java.time.InstantSource;

@@ -1,6 +1,6 @@
 ---
 title: "Durable workflows"
-description: "Explicit finite-state-machine durable workflows on PostgreSQL and FlowCatalyst dispatch jobs — safe across deploys, inspectable as live Mermaid diagrams, and shared across Go, Java 25 (services and JVM functions), and Rust."
+description: "Explicit finite-state-machine durable workflows on PostgreSQL and FlowCatalyst dispatch jobs — safe across deploys and inspectable as live Mermaid diagrams."
 sources:
   - "fw:docs/contracts/workflows.md"
   - "fw:conformance/workflows/mermaid.json"
@@ -23,7 +23,7 @@ import workflowsUiImg from '../../../../assets/workflows-ui.png';
 
 Many business processes do not finish inside a single request or even a single hour. An expense claim waits up to 48 hours for a manager's decision, escalates to a director if nobody responds, loops back to waiting, and then calls a payment gateway that may rate-limit with HTTP `429` before settling. Without a durable workflow engine, each service invents its own status columns, ad-hoc cron sweepers, fragile webhook handlers, and one-off admin retry scripts — and operators have no clear view of where a stuck run is or how it got there.
 
-**Durable workflows** provide one standard, explicit state-machine runtime across Go, Java 25 (both full services and standalone JVM functions), and Rust, built directly on PostgreSQL and FlowCatalyst dispatch jobs with no separate orchestration cluster to operate.
+**Durable workflows** provide one standard, explicit state-machine runtime (for both services and standalone JVM functions), built directly on PostgreSQL and FlowCatalyst dispatch jobs with no separate orchestration cluster to operate.
 
 <figure>
   <Image
@@ -43,7 +43,7 @@ Many business processes do not finish inside a single request or even a single h
 - **Built-in business inbox & live progress UI:** Index active waits by role or principal (`PendingWaits`), map internal states onto coarse customer-facing `Stages`, stream live updates with `kit.WorkflowProgress`, and inspect runs with granular RBAC (`view`, `inspect-payload` with `Cache-Control: no-store`, `retry`, `cancel`, `signal`).
 - **One schema across Go, Java 25 (services and JVM Functions), and Rust:** Every language shares the same weekly TSID-partitioned PostgreSQL tables (`fw_workflow_*`), JSON wire shapes, hourly self-healing repair loop, signed `POST` webhooks, client lifecycle export/purge hooks, and deterministic `WorkflowTestPlatform` testing.
 
-Here is the state machine for the Expense Approval example below — generated directly from the workflow definition in Go, Java, or Rust:
+Here is the state machine for the Expense Approval example below — generated directly from the workflow definition:
 
 ```mermaid
 stateDiagram-v2
@@ -135,7 +135,7 @@ sequenceDiagram
 
 ## Writing a workflow
 
-The example below implements an **Expense Approval** workflow across Go, Java, and Rust. It validates an expense in a transaction, parks for a finance manager's decision with a 48-hour SLA that escalates and loops back, and disburses the payout via an external gateway that honours `RetryAfter` on HTTP `429`.
+The example below implements an **Expense Approval** workflow. It validates an expense in a transaction, parks for a finance manager's decision with a 48-hour SLA that escalates and loops back, and disburses the payout via an external gateway that honours `RetryAfter` on HTTP `429`.
 
 ### 1. Define the workflow, states, and stages
 

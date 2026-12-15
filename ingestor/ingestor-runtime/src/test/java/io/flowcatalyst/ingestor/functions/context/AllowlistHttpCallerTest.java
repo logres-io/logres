@@ -4,8 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.sun.net.httpserver.HttpServer;
-import io.logres.tarva.httpclient.HttpCapture;
-import io.logres.tarva.httpclient.HttpClients;
+import io.logres.seroni.httpclient.HttpCapture;
+import io.logres.seroni.httpclient.HttpClients;
 import io.flowcatalyst.function.HttpCall;
 import io.flowcatalyst.function.HttpCallRefusedException;
 import io.flowcatalyst.function.HttpReply;

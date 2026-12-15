@@ -2,9 +2,9 @@ package io.flowcatalyst.ingestor.functions.http;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import io.logres.tarva.auth.Principal;
-import io.logres.tarva.context.PrincipalId;
-import io.logres.tarva.context.PrincipalKind;
+import io.logres.seroni.auth.Principal;
+import io.logres.seroni.context.PrincipalId;
+import io.logres.seroni.context.PrincipalKind;
 import io.flowcatalyst.function.Caller;
 import java.util.List;
 import java.util.Set;

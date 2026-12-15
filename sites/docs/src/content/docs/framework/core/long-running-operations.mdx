@@ -1,6 +1,6 @@
 ---
 title: "Long-running operations"
-description: "The framework's one standard way to run multi-minute work (exports, imports, bulk changes) outside an HTTP request in short, checkpointed steps — predictable, low-resource, and identical across Go, Java, and Rust."
+description: "The framework's one standard way to run multi-minute work (exports, imports, bulk changes) outside an HTTP request in short, checkpointed steps — predictable and low-resource."
 sources:
   - "fw:docs/contracts/long-running-operations.md"
   - "fw:go/longrun"
@@ -48,7 +48,7 @@ A **run** (`longrun.Run`, Java `Run`, Rust `fw_longrun::Run`) is the framework's
 
 ## Why one standard way
 
-- **Standardisation.** Every service — in Go, Java, and Rust — shares the same table, JSON shape, `202` + read/list/cancel routes, live progress UI component, and terminal `ended` event. No service invents its own status table, poller, or retry loop.
+- **Standardisation.** Every service shares the same table, JSON shape, `202` + read/list/cancel routes, live progress UI component, and terminal `ended` event. No service invents its own status table, poller, or retry loop.
 - **Lower resource use.** No idle worker pools, no long-lived threads or goroutines pinned for minutes, no polling loops hitting PostgreSQL, and no held HTTP connections. Work only holds CPU and database connections during short (1–2 s) steps.
 - **Simplicity.** You write one typed step function. Atomic start, locking, checkpointing, backoff retries, cancellation, deadlines, progress pushes, and end events are built in.
 - **Predictability.** Each step commits its database writes and checkpoint in one transaction, so a crash or rolling deploy loses at most one short step and resumes where it stopped. Per-client concurrency caps (`MaxActive`), dispatch pools, and durable deadlines keep load and failure modes bounded.

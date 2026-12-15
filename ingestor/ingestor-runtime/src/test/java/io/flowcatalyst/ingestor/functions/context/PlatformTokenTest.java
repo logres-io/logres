@@ -3,7 +3,7 @@ package io.flowcatalyst.ingestor.functions.context;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import io.logres.tarva.httpclient.HttpClients;
+import io.logres.seroni.httpclient.HttpClients;
 import io.flowcatalyst.function.PlatformTokenException;
 import io.flowcatalyst.ingestor.functions.FakeControlPlane;
 import io.flowcatalyst.ingestor.functions.Harness.MovableClock;

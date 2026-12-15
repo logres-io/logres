@@ -24,9 +24,6 @@ coordination a nightly export runs once per replica, two replicas call a supplie
 order at the same moment, or a clean-up job races itself. A lock lets the replicas agree that one of
 them, and only one, does the work now.
 
-This page explains when a lock is the right tool, how the framework's locks behave when things go
-wrong, and how to set them up and use them in Go and Java.
-
 ## When to use a lock, and when not to
 
 Reach for a lock when the work **does not fit in one database transaction** and must not run twice
@@ -171,6 +168,37 @@ Locks locks = Locks.builder()
 `@CheckReturnValue`.
 
 </TabItem>
+<TabItem label="Rust">
+
+```rust
+// declare:
+let db_decl = app.module(DatabaseModule);
+let redis_decl = app.module(RedisModule);
+let _locks_decl = app.module(LocksModule); // claims `locks` and (feature `postgres`) adds `fw_lock`
+
+// build(boot: &mut Boot):
+let dbs = Databases::connect(boot, &db_decl).await?;
+dbs.migrate(boot).await?;
+let redis = RedisConnections::connect(boot, &redis_decl).await?;
+let locks = Locks::builder()
+    .store("main", LockStores::database())
+    .store("shared", LockStores::redis_with(Some("default".to_owned()), "fw:lock:"))
+    .store("local", LockStores::memory())
+    .default_store("main")
+    .databases(&dbs)
+    .redis(&redis)
+    .build()
+    .await?;
+```
+
+Drivers are enabled by Cargo features on `fw-locks`: `memory` is always available, `postgres` enables
+`LockStores::database()` / `LockStores::database_instance(name)` (and contributes the `fw_lock`
+migration from `LocksModule`), and `redis` enables `LockStores::redis()` / `LockStores::redis_with(conn, prefix)`
+(default prefix `fw:lock:`, non-blank, at most 100 characters). On a non-default database instance,
+`build()` checks at start-up that `fw_lock` exists. Look up a lock with `locks.default_lock()`,
+`locks.get(name)`, or `locks.names()`.
+
+</TabItem>
 </LangTabs>
 
 Most applications need one store, `database`, and nothing else. Name more than one only when you have a
@@ -238,6 +266,36 @@ types: handle them with an exhaustive `switch`. An exception from the action is 
 is released: unchecked ones unchanged, checked ones wrapped in `LockedActionException`.
 
 </TabItem>
+<TabItem label="Rust">
+
+```rust
+use std::time::Duration;
+use fw_locks::{LeaseLength, LockKey, LockName, MaxWait, WithLock};
+
+const EXPORT: LockName = LockName::of("nightly-export");
+
+let lock = locks.default_lock().unwrap();
+let lease = LeaseLength::new(Duration::from_secs(30))?;
+let result = lock
+    .with_lock(&LockKey::service(&EXPORT), lease, MaxWait::ZERO, async |l| {
+        format!("fence {}", l.fencing_token())
+    })
+    .await?;
+
+match result {
+    WithLock::Completed(value) => println!("{value}"),
+    WithLock::NotAcquired => println!("someone else has it"),
+    WithLock::Lost(_) => println!("lost the lock"),
+}
+```
+
+`with_lock` acquires with backoff, refreshes the lease every third of its length in a `tokio::select!`
+loop, and releases it when the action finishes. If the lease is lost, `lease.lost()` (a
+`CancellationToken`) is cancelled so a cooperative action can return cleanly (`WithLock::Lost(Some(v))`);
+otherwise the action's future is dropped (`WithLock::Lost(None)`). Return a `Result` from the action
+for domain errors — the lock is released either way.
+
+</TabItem>
 </LangTabs>
 
 | Result | Meaning |
@@ -276,6 +334,17 @@ holder (no wait), with the fencing token in its tick.
 `fencingToken()`, `remaining()` and `expiredLocally()`; its local deadline is computed from the holder's
 monotonic clock reading taken before the request, so it is never later than the store's own expiry.
 `LockGate.of` and `LockGate.service` gate a background loop on a lock.
+
+</TabItem>
+<TabItem label="Rust">
+
+`Lock` exposes `try_acquire(&key, lease)` and `acquire(&key, lease, max_wait)` returning
+`Result<Acquire, LockStoreError>` (`Acquire::Acquired(Lease)` or `Acquire::Busy`; `acquire` retries with
+10 ms to 250 ms jittered backoff), `refresh(&lease, length)` (`Refresh::Refreshed(Lease)` or
+`Refresh::Lost`), and `release(&lease)` (`Release::Released` or `Release::NotHeld`). `Lease` provides
+`key()`, `owner_token()`, `fencing_token()`, `remaining()`, `expired_locally()`, and `lost()`.
+`LockGate::new(lock, key, lease)` and `LockGate::service(&locks, &name, lease)` gate a background loop on
+a lock.
 
 </TabItem>
 </LangTabs>
@@ -366,6 +435,29 @@ The lower-level calls are `tryAcquireFunnel(key, slots, lease)` and
 gives the key of slot `n`. The limits are `LockStore.MIN_FUNNEL_SLOTS` and `LockStore.MAX_FUNNEL_SLOTS`.
 
 </TabItem>
+<TabItem label="Rust">
+
+```rust
+let res = lock
+    .with_funnel(
+        &key,
+        slots,
+        LeaseLength::new(Duration::from_secs(10))?,
+        MaxWait::new(Duration::from_secs(30))?,
+        async |_lease| {
+            // at most `slots` of these run at once, on every replica together
+            "ok"
+        },
+    )
+    .await?;
+```
+
+The lower-level calls are `lock.try_acquire_funnel(&key, slots, lease)` and
+`lock.acquire_funnel(&key, slots, lease, max_wait)`, returning `Result<Acquire, LockStoreError>`.
+`key.funnel_slot(n)` builds slot `n`'s key, and the bounds are `fw_locks::MIN_FUNNEL_SLOTS` and
+`fw_locks::MAX_FUNNEL_SLOTS`.
+
+</TabItem>
 </LangTabs>
 
 The rules and limits:
@@ -441,6 +533,32 @@ lockstest.Run(t, lockstest.Harness{New: func(t *testing.T) lockstest.Env {
 
 `MemoryLockDriver` takes a clock supplier, so a test can move time without sleeping. Tests of your own
 code can configure `Locks.memory(boot)` and use `AppOptions.builder().monotonicClock(...)`.
+
+</TabItem>
+<TabItem label="Rust">
+
+For tests of your own code, construct an in-memory registry with
+`Locks::single("local", Arc::new(MemoryLockStore::new()))` (or `LockStores::memory()` in
+`Locks::builder()`) and run under `#[tokio::test(start_paused = true)]` so time advances without
+sleeping. To verify a lock driver against the full contract suite, enable the `testing` feature on
+`fw-locks`, implement `fw_locks::testing::LockHarness`, and expand the suite:
+
+```rust
+use std::sync::Arc;
+use fw_locks::testing::LockHarness;
+use fw_locks::{Lock, MemoryLockStore};
+
+struct Memory;
+
+impl LockHarness for Memory {
+    fn lock(&self) -> Lock { Lock::new(Arc::new(MemoryLockStore::new())) }
+    fn foreign_lock(&self) -> Lock { Lock::new(Arc::new(MemoryLockStore::new())) }
+}
+
+async fn harness() -> Memory { Memory }
+
+fw_locks::testing::suite!(harness(), #[tokio::test(start_paused = true)]);
+```
 
 </TabItem>
 </LangTabs>

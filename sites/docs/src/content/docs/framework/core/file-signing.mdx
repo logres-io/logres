@@ -38,6 +38,12 @@ application framework (Go and Java), all five SDKs (Go, Java, TypeScript, PHP/La
 The normative wire format and refusal reasons are specified in
 [File signing specification](/framework/specs/file-signing/).
 
+:::note[Rust]
+File signing is built in the Go and Java application frameworks; the Rust framework workspace does not
+yet include a `filesign` crate. Rust services can sign and verify `fc-file-sig/v1` payloads via the
+[Rust SDK](/sdks/rust/) or the `fcdev filesign` CLI.
+:::
+
 ## Why XMLDSig is intentionally omitted
 
 XMLDSig requires XML canonicalisation (`C14N`) and DTD/XPath machinery that has a long history of XML

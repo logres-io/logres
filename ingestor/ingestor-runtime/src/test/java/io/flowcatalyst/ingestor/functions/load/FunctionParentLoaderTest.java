@@ -14,7 +14,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 /// Unit-level coverage of [FunctionParentLoader]'s own routing rules (R4): the JDK, `io.flowcatalyst.function`
-/// exactly, `io.logres.tarva.` and its subpackages, the Jackson the framework exposes, `org.slf4j.` and
+/// exactly, `io.logres.seroni.` and its subpackages, the Jackson the framework exposes, `org.slf4j.` and
 /// `org.jspecify.`; everything else is refused.
 class FunctionParentLoaderTest {
 
@@ -33,8 +33,8 @@ class FunctionParentLoaderTest {
 
     @ParameterizedTest(name = "[{index}] serves {0} from the host")
     @ValueSource(strings = {
-        "io.logres.tarva.http.Json",
-        "io.logres.tarva.config.Setting",
+        "io.logres.seroni.http.Json",
+        "io.logres.seroni.config.Setting",
         "tools.jackson.databind.ObjectMapper",
         "tools.jackson.core.JsonParser",
         "com.fasterxml.jackson.annotation.JsonProperty",
@@ -53,8 +53,8 @@ class FunctionParentLoaderTest {
         "io.flowcatalyst.functionx.Y",
         "io.flowcatalyst.function.sub.Y",
         "io.flowcatalyst.functio",
-        "io.logres.tarvax.Y",
-        "io.logres.tarva",
+        "io.logres.seronix.Y",
+        "io.logres.seroni",
         "io.flowcatalyst.ingestor.runtime.RuntimeModule",
         "io.flowcatalyst.ingestor.functions.load.LoadedFunction",
         "io.flowcatalyst.ingestor.contract.Ingestion",

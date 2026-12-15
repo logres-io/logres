@@ -28,12 +28,12 @@
          the client's failures, which tell a refused login (PolledSource). -->
     <dependency>
       <groupId>io.logres</groupId>
-      <artifactId>tarva-http</artifactId>
+      <artifactId>seroni-http</artifactId>
     </dependency>
     <!-- Secret: a resolved secret, which never prints its value. -->
     <dependency>
       <groupId>io.logres</groupId>
-      <artifactId>tarva-core</artifactId>
+      <artifactId>seroni-core</artifactId>
     </dependency>
   </dependencies>
   <build>

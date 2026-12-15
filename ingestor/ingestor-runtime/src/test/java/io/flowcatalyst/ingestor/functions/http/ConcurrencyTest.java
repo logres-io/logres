@@ -2,7 +2,7 @@ package io.flowcatalyst.ingestor.functions.http;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import io.logres.tarva.http.TestResponse;
+import io.logres.seroni.http.TestResponse;
 import io.flowcatalyst.function.FunctionAddress;
 import io.flowcatalyst.ingestor.functions.Fx;
 import io.flowcatalyst.ingestor.functions.Harness;

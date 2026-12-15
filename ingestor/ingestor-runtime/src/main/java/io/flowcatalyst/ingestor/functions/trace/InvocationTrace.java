@@ -1,7 +1,7 @@
 package io.flowcatalyst.ingestor.functions.trace;
 
-import io.logres.tarva.http.Json;
-import io.logres.tarva.httpclient.HttpCapture;
+import io.logres.seroni.http.Json;
+import io.logres.seroni.httpclient.HttpCapture;
 import io.flowcatalyst.function.TraceOptions;
 import io.flowcatalyst.ingestor.functions.context.OutboundClients;
 import io.flowcatalyst.ingestor.functions.control.Control;

@@ -48,8 +48,7 @@ running on three replicas at once.
 
 The receivers are that code. The [FlowCatalyst module](/framework/flowcatalyst/module/) mounts the
 endpoints for you, checks the delivery signature, builds the request context, and calls the handlers
-you register. This page explains when to use them, how a delivery is handled and what happens when it
-fails, how to choose the answer your handler gives, and the mistakes to avoid.
+you register.
 
 | Route | Carries | Answers |
 |---|---|---|
@@ -809,11 +808,11 @@ The handler name is `[A-Za-z0-9._:-]{1,200}`.
 </TabItem>
 <TabItem label="Rust">
 
-Enable the `postgres` feature on `fw-flowcatalyst`, include `fw_flowcatalyst::migration_set()` in your
-migrations, and call `claim_once(&mut tx, handler, &d.meta.job_id)` inside a `fw_db::Tx`:
+Enable the `postgres` feature on `seroni-logres`, include `seroni_logres::migration_set()` in your
+migrations, and call `claim_once(&mut tx, handler, &d.meta.job_id)` inside a `seroni_db::Tx`:
 
 ```rust
-use fw_flowcatalyst::claim_once;
+use seroni_logres::claim_once;
 
 let mut tx = db.begin().await?;
 if claim_once(&mut tx, "send-invoice", &d.meta.job_id).await? {

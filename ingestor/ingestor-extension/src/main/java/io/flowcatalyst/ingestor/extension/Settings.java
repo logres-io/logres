@@ -1,7 +1,7 @@
 package io.flowcatalyst.ingestor.extension;
 
 import io.flowcatalyst.ingestor.contract.SourceKind;
-import io.logres.tarva.config.Secret;
+import io.logres.seroni.config.Secret;
 import java.net.URI;
 import java.time.Duration;
 import java.util.ArrayList;

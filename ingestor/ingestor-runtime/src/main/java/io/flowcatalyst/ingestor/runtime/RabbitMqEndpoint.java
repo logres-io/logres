@@ -7,7 +7,7 @@ import com.rabbitmq.client.Channel;
 import com.rabbitmq.client.Connection;
 import com.rabbitmq.client.ConnectionFactory;
 import com.rabbitmq.client.Delivery;
-import io.logres.tarva.config.Secret;
+import io.logres.seroni.config.Secret;
 import java.io.IOException;
 import java.net.URI;
 import java.time.Duration;

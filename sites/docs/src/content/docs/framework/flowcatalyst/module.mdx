@@ -46,13 +46,7 @@ and using its own self-contained `reqwest` client in Rust), and no other module 
 The platform is **not on the request path**. If it cannot be reached at start-up the application still
 starts, logs the failure, and the `flowcatalyst` health check reports it.
 
-This page covers when you need the module, how work flows between the application and the platform and
-what happens when the platform is down, how to set it up, declare and sync definitions, call platform
-APIs, and the mistakes people make.
-
-The normative text is the [FlowCatalyst specification](/framework/specs/flowcatalyst/). Go, Java, and
-Rust follow the same rules: settings, defaults, validation and sync order are identical unless a
-section says otherwise.
+The normative text is the [FlowCatalyst specification](/framework/specs/flowcatalyst/).
 
 ## When you need the module, and when you do not
 
@@ -774,7 +768,7 @@ declared. Without the base nothing is guessed. Go, Java, and Rust behave the sam
 (`conformance/flowcatalyst/job-targets.json`) fixes the target each language sends, so a service
 moved from one language to another syncs the same targets.
 
-A service written by [`fw new`](/framework/new-service/) prints this list with its own application
+A service written by [`seroni new`](/framework/new-service/) prints this list with its own application
 code, and its README links here.
 
 ## The outbox: the platform delivers it

@@ -1,8 +1,8 @@
 package io.flowcatalyst.ingestor.runtime;
 
-import io.logres.tarva.httpclient.ClientResponse;
-import io.logres.tarva.httpclient.HttpClientException;
-import io.logres.tarva.httpclient.RequestBuilder;
+import io.logres.seroni.httpclient.ClientResponse;
+import io.logres.seroni.httpclient.HttpClientException;
+import io.logres.seroni.httpclient.RequestBuilder;
 import java.io.IOException;
 
 /** Sends a request with the framework's client, turning its failures into the checked ones callers here handle. */

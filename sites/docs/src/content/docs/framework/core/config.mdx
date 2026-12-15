@@ -41,10 +41,6 @@ Go, Java and Rust implement the same rules. All three pass a shared set of test 
 errors and the same error texts in each language, and you can move a service from one language to
 another without changing its configuration.
 
-This page covers what belongs in configuration (and what does not), declaring and reading a setting,
-where values come from, named connection instances, the checks that catch typos and leftover keys,
-and secrets.
-
 ## When a value belongs in configuration, and when not
 
 Configuration is for values that are **the same for every client** and **differ per deployment**, and
@@ -204,7 +200,7 @@ let api_key: Option<Secret> = cfg.find(decl.api_key); // Optional: Option<T>
 </TabItem>
 </LangTabs>
 
-Rules shared across Go, Java and Rust:
+Rules:
 
 - The key is dotted lowercase, `[a-z][a-z0-9_-]*(\.[a-z][a-z0-9_-]*)*`. A key declared twice fails
   start-up.

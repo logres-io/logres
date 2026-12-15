@@ -40,11 +40,11 @@
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 
     <!--
-      Published to GitHub Packages (https://maven.pkg.github.com/logres-io/tarva, a token
+      Published to GitHub Packages (https://maven.pkg.github.com/logres-io/seroni, a token
       with read:packages), or built at its tag into the local repository. Its BOM also fixes the AWS
       SDK at the version Camel's aws2 components are built against.
     -->
-    <tarva.version>0.14.0</tarva.version>
+    <seroni.version>0.15.0</seroni.version>
     <camel.version>4.24.0</camel.version>
     <amqp-client.version>5.38.0</amqp-client.version>
     <!-- Align every io.netty:netty-* artifact across Vert.x (framework-http), amqp-client, and AWS SDK. -->
@@ -70,7 +70,7 @@
   <repositories>
     <repository>
       <id>github-framework</id>
-      <url>https://maven.pkg.github.com/logres-io/tarva</url>
+      <url>https://maven.pkg.github.com/logres-io/seroni</url>
     </repository>
   </repositories>
 
@@ -94,8 +94,8 @@
       -->
       <dependency>
         <groupId>io.logres</groupId>
-        <artifactId>tarva-bom</artifactId>
-        <version>${tarva.version}</version>
+        <artifactId>seroni-bom</artifactId>
+        <version>${seroni.version}</version>
         <type>pom</type>
         <scope>import</scope>
       </dependency>

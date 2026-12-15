@@ -92,7 +92,7 @@
 	--fc-code-line: #232725;
 }
 
-/* Tarva Solar Amber accent automatically activates on framework docs pages. */
+/* Seroni Solar Amber accent automatically activates on framework docs pages. */
 :root[data-product='frameworks'][data-theme='light'] {
 	--brand-primary: #B45309;
 	--brand-accent: #F59E0B;
@@ -871,13 +871,13 @@ h1#_top {
 	box-shadow: var(--fc-card-shadow-hover, none);
 	transform: translateY(-1px);
 }
-.fc-door-tarva .fc-door-kicker {
+.fc-door-seroni .fc-door-kicker {
 	color: #B45309;
 }
-:root[data-theme='dark'] .fc-door-tarva .fc-door-kicker {
+:root[data-theme='dark'] .fc-door-seroni .fc-door-kicker {
 	color: #FCD34D;
 }
-.fc-door-tarva:hover {
+.fc-door-seroni:hover {
 	border-color: #D97706;
 }
 .fc-door-kicker,

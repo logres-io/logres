@@ -1,6 +1,6 @@
 ---
 title: "Charts in server-rendered pages"
-description: "Bar charts, line charts and sparklines that the server draws as SVG: no chart library, no script, the numbers always also in a table. When to use them, how to call them from Go, Java, and Rust, their limits, and what to do when you need more."
+description: "Bar charts, line charts and sparklines that the server draws as SVG: no chart library, no script, the numbers always also in a table. When to use them, how to call them, their limits, and what to do when you need more."
 sources:
   - "fw:ui-kit/components/chart.md"
   - "fw:ui-kit/fixtures/bar-chart"
@@ -28,8 +28,7 @@ data has to travel to the browser as JSON beside the HTML, the chart is blank un
 and a screen reader gets a canvas with nothing in it.
 
 The kit's charts avoid all of that for the plain cases. The server draws the chart as SVG in the page,
-exactly as it renders a table. Nothing runs in the browser. This page covers the three chart
-components, their limits, and where they stop.
+exactly as it renders a table. Nothing runs in the browser.
 
 ## When to use them, and when not to
 
@@ -143,7 +142,7 @@ place of `stacked`.
 </TabItem>
 </LangTabs>
 
-The options, the same across Go, Java, and Rust:
+Options:
 
 | Prop | Default | What it does |
 |---|---|---|

@@ -2,8 +2,8 @@ package io.flowcatalyst.ingestor.runtime;
 
 import io.flowcatalyst.ingestor.contract.Source;
 import io.flowcatalyst.ingestor.contract.Source.Track;
-import io.logres.tarva.config.Secret;
-import io.logres.tarva.http.Json;
+import io.logres.seroni.config.Secret;
+import io.logres.seroni.http.Json;
 import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.DriverManager;

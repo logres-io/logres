@@ -2,10 +2,10 @@ package io.flowcatalyst.ingestor.runtime;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import io.logres.tarva.auth.PlatformTokens;
-import io.logres.tarva.auth.TestOidcProvider;
-import io.logres.tarva.http.Routes;
-import io.logres.tarva.http.TestClient;
+import io.logres.seroni.auth.PlatformTokens;
+import io.logres.seroni.auth.TestOidcProvider;
+import io.logres.seroni.http.Routes;
+import io.logres.seroni.http.TestClient;
 import io.flowcatalyst.ingestor.contract.HttpAuth;
 import io.flowcatalyst.ingestor.contract.Ingestion;
 import io.flowcatalyst.ingestor.contract.SecretRef;

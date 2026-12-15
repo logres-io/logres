@@ -1,0 +1,28 @@
+---
+title: Benchmarks
+description: Pinned-CPU Linux benchmarks for Seroni Java, Seroni Go, Seroni Rust, and Seroni TypeScript (Bun & Node) across 1, 2, and 4 CPUs on Intel Xeon Sapphire Rapids + Local NVMe SSD.
+---
+
+import SeroniBenchmarks from '../../../components/SeroniBenchmarks.vue';
+
+All five Seroni runtimes — **Seroni Java** (Java 25, Vert.x 5 `io_uring`, virtual threads, `VirtualConnectionPool`), **Seroni Go** (`net/http`, `pgxpool`), **Seroni Rust** (`hyper`, `sqlx`), **Seroni TypeScript (Bun)** (`Bun.serve`, `Bun.SQL`), and **Seroni TypeScript (Node)** (`uWebSockets.js`, `postgres.js`) — measured side by side in pinned Linux containers against the same 6-endpoint PostgreSQL 18.7 API on bare-metal Local NVMe SSD.
+
+<SeroniBenchmarks client:load />
+
+## Methodology & Hardware
+
+- **Host & Isolation:** Google Cloud `c3-standard-22-lssd` (**Intel Xeon Platinum 8481C Sapphire Rapids**, 22 vCPUs, 88 GB RAM, Local NVMe SSD, Ubuntu 24.04 / Linux `7.0.0-1021-gcp`). Each service container is pinned strictly to **4 CPUs (`0–3`)**, **2 CPUs (`0–1`)**, or **1 CPU (`0`)**. The load generator (`wrk -t4 -c64 -d8s --latency` after a 5 s warm-up) is pinned to **CPUs `4–7`**, **PostgreSQL 18.7** (data & WAL directly on Local NVMe SSD, `synchronous_commit=on`, `shared_buffers=1GB`) to **CPUs `8–12`**, and the `/proc` memory/CPU sampler to **CPU `13`**.
+- **Contract Verification & Zero Errors:** Every endpoint response schema, status code, validation error, and database side effect is verified before timing begins. Every reported figure had **0 non-2xx responses and 0 socket errors**.
+- **Pool Sizing:** All five runtimes use `pool.max = 16` against the identical seeded PostgreSQL schema (`users`, `posts`, `comments`).
+
+## Caveats & Reading These Numbers
+
+:::caution[Observability is active by default]
+Unlike bare HTTP microbenchmarks, every Seroni measurement runs through the **full production framework pipeline**: per-request correlation IDs, W3C `traceparent` handling, Prometheus HTTP request duration/count metrics, health and graceful-drain guards, and database connection/statement instrumentation (`TracedDataSource` / `VirtualConnectionPool` O(1) gauges in Java, `pgxpool` instrumentation in Go, `seroni-http` dispatcher metrics in Rust, `@seroni/http` metrics & correlation middleware in TypeScript). Only access-log output is set to `WARN` so synchronous container stdout does not bottleneck throughput.
+:::
+
+- **ACID write transactions (`POST /api/posts/{id}/comments`):** With PostgreSQL WAL directly on Local NVMe SSD (`synchronous_commit=on`), all three compiled multi-core runtimes converge tightly around **12.5k–13.2k ACID tx/s on 4 CPUs** with **11.9–13.8 ms p99** — **Seroni Java** `13,225 req/s` (`p99 13.77 ms`), **Seroni Go** `12,785 req/s` (`p99 13.18 ms`), and **Seroni Rust** `12,466 req/s` (`p99 11.88 ms`).
+- **Seroni Rust (`hyper` + `sqlx`):** Fastest pure HTTP throughput across every CPU tier (`310.5k req/s` text, `309.7k req/s` JSON at `358 µs` p99 on 4 CPUs), lowest memory footprint (`1 MB` idle, `4–6 MB` peak under load), and fastest startup (`65–67 ms`).
+- **Seroni Java (Vert.x 5 `io_uring` + `VirtualConnectionPool`):** Leads multi-core PostgreSQL workloads on 4 CPUs (`86.5k req/s` 1-row read, `17,037 req/s` 15-row paginated read at `5.42 ms` p99, `13,225 req/s` write tx) using `VirtualConnectionPool` (0 platform threads, O(1) stats) and `pgjdbc` server-side prepared statements, with a larger JVM footprint (`99–105 MB` idle, `750–1,201 MB` peak) and `~753 ms` startup on 4 CPUs.
+- **Seroni Go (`net/http` + `pgxpool`, `GOGC=400`, `GOMEMLIMIT=256MiB`):** Strong all-rounder with tiny footprint (`2–3 MB` idle, `31–34 MB` peak), fast startup (`67–79 ms`), `226.3k req/s` text, `67.6k req/s` 1-row read, and `12,785 req/s` write tx on 4 CPUs.
+- **Seroni TypeScript (Bun vs Node):** Single-threaded event loop (1.0 core max), so throughput stays constant from 1 → 4 CPUs (horizontal scaling is per-process/replica). On **1 CPU**, **Seroni TS (Bun)** (`Bun.serve` + `Bun.SQL`, `5–6 MB` idle, `27–29 MB` peak, `91 ms` startup) leads **every Seroni runtime** on 1-row PG read (`30,145 req/s`, `2.10 ms` p50) and PG write tx (`7,186 req/s`, `13.99 ms` p99), and reaches `9,035 req/s` write tx on 4 CPUs (`0.9` cores). **Seroni TS (Node)** runs on `uWebSockets.js` + `postgres.js` (`20 MB` idle, `40–48 MB` HTTP peak, `183–212 MB` DB peak).

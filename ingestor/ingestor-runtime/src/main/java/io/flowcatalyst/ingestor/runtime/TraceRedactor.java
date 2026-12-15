@@ -1,7 +1,7 @@
 package io.flowcatalyst.ingestor.runtime;
 
-import io.logres.tarva.http.Json;
-import io.logres.tarva.httpclient.HttpCapture;
+import io.logres.seroni.http.Json;
+import io.logres.seroni.httpclient.HttpCapture;
 import java.net.URI;
 import java.net.URLDecoder;
 import java.net.URLEncoder;

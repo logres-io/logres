@@ -2,7 +2,7 @@ package io.flowcatalyst.ingestor.functions.load;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import io.logres.tarva.httpclient.HttpClients;
+import io.logres.seroni.httpclient.HttpClients;
 import io.flowcatalyst.function.FunctionAddress;
 import io.flowcatalyst.function.FunctionContext;
 import io.flowcatalyst.ingestor.functions.FakeControlPlane;

@@ -1,6 +1,6 @@
 ---
 title: "Data protection"
-description: "Protect personal data field by field: encrypt a field with a key per client, keep the plaintext out of logs and responses with a value type that cannot be printed, find a row by a protected value without storing it, rotate keys, and erase a client's data everywhere by destroying its key. When to protect a field, where the key lies, set-up, equality search, rotation, erasure and its two dates, events, common mistakes and testing. Go, Java and Rust."
+description: "Protect personal data field by field: encrypt a field with a key per client, keep the plaintext out of logs and responses with a value type that cannot be printed, find a row by a protected value without storing it, rotate keys, and erase a client's data everywhere by destroying its key. When to protect a field, where the key lies, set-up, equality search, rotation, erasure and its two dates, events, common mistakes and testing."
 sources:
   - "fw:docs/contracts/data-protection.md"
   - "fw:docs/contracts/secrets.md"
@@ -44,9 +44,6 @@ field is stored as ciphertext that only its client's key opens. While the progra
 plaintext, it holds it in a type that refuses to be printed, logged or serialised. And destroying a
 client's key makes every protected value of that client unreadable wherever a copy lies, without
 touching a row.
-
-This page explains when to protect a field, where the key lies, how to seal, open and search, how to
-rotate a key, and what erasure does and does not cover.
 
 :::note[Released]
 Data protection is built in Go (`go/protect`, `go/v0.7.0`), in Java (`Protector` in

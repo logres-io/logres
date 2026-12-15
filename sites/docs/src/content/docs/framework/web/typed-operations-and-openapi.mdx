@@ -1,6 +1,6 @@
 ---
 title: "Typed operations and OpenAPI"
-description: "Why typed operations exist and when to write one instead of a plain route, describing JSON endpoints as values, binding handlers, validation as data, how Go, Java and Rust types become OpenAPI 3.1 schemas, the openapi command, start-up checks and drift tests."
+description: "Why typed operations exist and when to write one instead of a plain route, describing JSON endpoints as values, binding handlers, validation as data, how types become OpenAPI 3.1 schemas, the openapi command, start-up checks and drift tests."
 sources:
   - "fw:docs/contracts/openapi.md"
   - "fw:go/httpfw/ops.go"
@@ -38,7 +38,7 @@ The framework writes an **OpenAPI 3.1 document** from the same values, and the s
 TypeScript client and Zod schemas are generated from that document. One source, three consumers: the server, the
 document, the browser. A renamed field becomes a type error in the pages that use it, at build time.
 
-The rules are in the [OpenAPI specification](/framework/specs/openapi/), shared by the Go, Java and Rust frameworks.
+The rules are in the [OpenAPI specification](/framework/specs/openapi/).
 The output is deterministic: the same API gives exactly the same document, character for character, from any
 language, so an SPA written against one backend runs against another with the same operations. Plain
 routes (`GET /health` and the like) keep working and are not in the document: receivers, health, metrics, the

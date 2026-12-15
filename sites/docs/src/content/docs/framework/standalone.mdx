@@ -1,6 +1,6 @@
 ---
 title: "Standalone mode (without the platform)"
-description: "Run Go, Java 25, and Rust services in production on PostgreSQL, any standard OIDC provider, and direct SMTP — with FlowCatalyst platform integration completely optional."
+description: "Run framework services in production on PostgreSQL, any standard OIDC provider, and direct SMTP — with FlowCatalyst platform integration completely optional."
 sources:
   - "fw:docs/contracts/standalone.md"
   - "fw:go/outbox/worker.go"
@@ -19,13 +19,9 @@ import LangTabs from '../../../components/LangTabs.astro';
 
 Many teams want atomic use cases, tenant-scoped `Context`, checked SQL, typed OpenAPI and MCP endpoints,
 durable workflows, long-running operations, locks, and transactional mail **without** operating a separate
-control plane on day one. Every core module in the Go, Java 25, and Rust frameworks has zero compile-time
-or runtime dependency on the FlowCatalyst platform — the integration module (`go/flowcatalyst`,
-`framework-flowcatalyst`, `fw-flowcatalyst`) is strictly opt-in.
-
-This page explains what runs standalone in production on PostgreSQL (plus optional Redis), how to wire the
-built-in PostgreSQL outbox worker, how to plug in any OIDC identity provider, how to send transactional mail
-over SMTP, and how to connect a standalone service to FlowCatalyst later without rewriting business logic.
+control plane on day one. Every core module in the framework has zero compile-time
+or runtime dependency on the Logres platform — the integration module (`go/logres`,
+`seroni-logres`, `seroni-logres` in Rust) is strictly opt-in.
 
 ```mermaid
 flowchart LR
@@ -61,13 +57,13 @@ platform outbox processor. Choose one delivery engine per service database.
 
 ## Start a standalone service
 
-Pass `--standalone` to [`fw new`](/framework/new-service/) to generate a service with
+Pass `--standalone` to [`seroni new`](/framework/new-service/) to generate a service with
 `flowcatalyst.enabled: false` and standalone startup guidance:
 
 ```sh
-fw new my-service --standalone                  # Go
-fw new my-service --lang java --standalone      # Java 25
-fw new my-service --lang rust --standalone      # Rust
+seroni new my-service --standalone                  # Go
+seroni new my-service --lang java --standalone      # Java 25
+seroni new my-service --lang rust --standalone      # Rust
 ```
 
 ## Built-in PostgreSQL outbox worker
@@ -257,7 +253,7 @@ mail:
     # password comes from MAIL_SMTP_PASSWORD (secret)
 ```
 
-Safety rules enforced across all three languages:
+Enforced safety rules:
 
 - `mail.smtp.tls: none` (plaintext SMTP) and `mail.driver: log` are refused outside `APP_ENV=local|test`.
 - CR/LF injection in headers and addresses is rejected before any network write.
@@ -269,7 +265,7 @@ Because use cases, `outbox_messages`, `longrun`, `workflow`, `mail`, and `auth` 
 contracts in standalone and platform modes, adopting the FlowCatalyst platform later requires **zero
 changes to domain code**:
 
-1. Add the platform module (`go/flowcatalyst`, `framework-flowcatalyst`, or `fw-flowcatalyst`).
+1. Add the platform module (`go/logres` in Go, `seroni-logres` in Java or Rust).
 2. Replace `OutboxWorker` wiring (`ServeLongRuns`, `ServeWorkflows`, `ServeMail`) with the platform
    receiver equivalents (`flowcatalyst.ServeLongRuns`, `fc.serveWorkflows`, `mail.driver=platform`) and
    point the platform outbox processor at your database.

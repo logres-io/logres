@@ -1,7 +1,7 @@
 package io.flowcatalyst.ingestor.runtime;
 
 import io.flowcatalyst.ingestor.contract.Split;
-import io.logres.tarva.http.Json;
+import io.logres.seroni.http.Json;
 import java.util.regex.Pattern;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;

@@ -1,6 +1,6 @@
 ---
 title: "MCP tools for agents"
-description: "Serve some of an application's typed operations to an AI agent as Model Context Protocol tools: when to do it, how a tool call runs the operation's own route, naming and marking tools, declaring the endpoint to the platform, signing an agent in with a token issued for the endpoint, permissions as scopes, the required rate limit, settings, the committed tool list, common mistakes and testing, in Go, Java and Rust."
+description: "Serve some of an application's typed operations to an AI agent as Model Context Protocol tools: when to do it, how a tool call runs the operation's own route, naming and marking tools, declaring the endpoint to the platform, signing an agent in with a token issued for the endpoint, permissions as scopes, the required rate limit, settings, the committed tool list, common mistakes and testing."
 sources:
   - "fw:docs/contracts/mcp.md"
   - "fw:go/mcp"
@@ -52,9 +52,6 @@ ask a server which tools it has and to call them. The framework's MCP module ser
 typed operations as MCP tools**. You name the operations an agent may use; the framework describes
 them to the agent from the schemas you already have, and a tool call runs the operation itself, with
 its permission check, its validation, its use case and its audit record.
-
-This page explains when to offer tools, how a call runs, how to name and mark a tool, how the
-endpoint is declared to the platform, how an agent signs in, and what goes wrong.
 
 :::note[Released]
 MCP tools are built in Go (`go/mcp`, `go/v0.7.0`), Java (`Mcp` in `framework-http`, `v0.4.3`), and Rust (`fw-mcp`).

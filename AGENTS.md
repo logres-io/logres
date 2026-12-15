@@ -7,7 +7,7 @@ Read `CONVENTIONS.md` first — it is the binding contract for aggregates, `usec
 - **Module & binaries:** Go module `github.com/logres-io/logres`; binaries `cmd/logres` (`logres` CLI) and `cmd/logres-server` (`logres-server`); container images `ghcr.io/logres-io/{logres,logres-server,ingestor}`.
 - **Dual env vars (`internal/envutil`):** Always read platform env vars via `envutil.Get`/`Or`/`Int`/`Bool`/`Lookup` so canonical `LOGRES_*` takes precedence and legacy `FC_*` / `FLOWCATALYST_*` continue to work with a one-time deprecation warning.
 - **Dual webhook headers & field tokens:** Outbound webhooks dual-emit `X-Logres-{Signature,Timestamp,Client,Invocation}` alongside legacy `X-FlowCatalyst-*`; all SDK verifiers dual-read `X-Logres-*` → `X-FlowCatalyst-*`. Field-worker verifiers accept both `logres-field+jwt` and `fc-field+jwt`. Keep existing SQL table names unchanged.
-- **Web & docs sites (`sites/web/`, `sites/docs/`):** Marketing (`logres.io`, `tarva.logres.io`) and Starlight docs (`docs.logres.io`) live under `sites/` and publish via `splitsh-lite` workflows (`.github/workflows/split-web.yml`, `.github/workflows/split-docs.yml`) to `logres-io/logres-web` and `logres-io/docs`. Internal operator/architecture docs remain in `docs/`.
+- **Web & docs sites (`sites/web/`, `sites/docs/`):** Marketing (`logres.io`, `seroni.logres.io`) and Starlight docs (`docs.logres.io`) live under `sites/` and publish via `splitsh-lite` workflows (`.github/workflows/split-web.yml`, `.github/workflows/split-seroni-web.yml`, `.github/workflows/split-docs.yml`) to `logres-io/logres-web`, `logres-io/seroni-web`, and `logres-io/docs`. Internal operator/architecture docs remain in `docs/`.
 
 ## Key Architectural Rules
 

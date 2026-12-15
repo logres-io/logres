@@ -67,28 +67,28 @@ jobs:
         id: sha
         run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
-      - name: Determine Tarva version
-        id: tarva
+      - name: Determine Seroni version
+        id: seroni
         run: |
-          TARVA=$(sed -n 's:.*<tarva.version>\(.*\)</tarva.version>.*:\1:p' ingestor/pom.xml | head -1)
-          if [ -z "$TARVA" ]; then echo "::error::no tarva.version in ingestor/pom.xml"; exit 1; fi
-          echo "version=$TARVA" >> "$GITHUB_OUTPUT"
+          SERONI=$(sed -n 's:.*<seroni.version>\(.*\)</seroni.version>.*:\1:p' ingestor/pom.xml | head -1)
+          if [ -z "$SERONI" ]; then echo "::error::no seroni.version in ingestor/pom.xml"; exit 1; fi
+          echo "version=$SERONI" >> "$GITHUB_OUTPUT"
 
-      - name: Check out Tarva
+      - name: Check out Seroni
         uses: actions/checkout@v7
         with:
-          repository: logres-io/tarva
-          ref: v${{ steps.tarva.outputs.version }}
-          path: .tarva
+          repository: logres-io/seroni
+          ref: v${{ steps.seroni.outputs.version }}
+          path: .seroni
 
-      - name: Java SDK version the Tarva BOM pins
+      - name: Java SDK version the Seroni BOM pins
         id: javasdk
         run: |
-          v=$(sed -n 's:.*<flowcatalyst-sdk.version>\(.*\)</flowcatalyst-sdk.version>.*:\1:p' .tarva/tarva-bom/pom.xml | head -1)
+          v=$(sed -n 's:.*<flowcatalyst-sdk.version>\(.*\)</flowcatalyst-sdk.version>.*:\1:p' .seroni/seroni-bom/pom.xml | head -1)
           if [ -z "$v" ]; then
-            v=$(sed -n 's:.*<logres-sdk.version>\(.*\)</logres-sdk.version>.*:\1:p' .tarva/tarva-bom/pom.xml | head -1)
+            v=$(sed -n 's:.*<logres-sdk.version>\(.*\)</logres-sdk.version>.*:\1:p' .seroni/seroni-bom/pom.xml | head -1)
           fi
-          if [ -z "$v" ]; then echo "::error::no SDK version in .tarva/tarva-bom/pom.xml"; exit 1; fi
+          if [ -z "$v" ]; then echo "::error::no SDK version in .seroni/seroni-bom/pom.xml"; exit 1; fi
           echo "version=$v" >> "$GITHUB_OUTPUT"
 
       - name: Check out the Java SDK at that version
@@ -107,19 +107,19 @@ jobs:
           cache: maven
           cache-dependency-path: |
             ingestor/pom.xml
-            .tarva/**/pom.xml
+            .seroni/**/pom.xml
             .java-sdk-pinned/clients/java-sdk/pom.xml
 
       - name: Install the pinned Java SDK into the local repository
-        run: .tarva/mvnw -B -q -f .java-sdk-pinned/clients/java-sdk/pom.xml install -DskipTests
+        run: .seroni/mvnw -B -q -f .java-sdk-pinned/clients/java-sdk/pom.xml install -DskipTests
 
-      - name: Install Tarva into the local repository
-        working-directory: .tarva
+      - name: Install Seroni into the local repository
+        working-directory: .seroni
         env:
-          TARVA_VERSION: ${{ steps.tarva.outputs.version }}
+          SERONI_VERSION: ${{ steps.seroni.outputs.version }}
         run: |
-          ./mvnw -B -q org.codehaus.mojo:versions-maven-plugin:2.19.1:set -DnewVersion="$TARVA_VERSION" -DgenerateBackupPoms=false -DprocessAllModules=true
-          sed -i "s|<tarva.version>0.1.0-SNAPSHOT</tarva.version>|<tarva.version>${TARVA_VERSION}</tarva.version>|" tarva-app-parent/pom.xml
+          ./mvnw -B -q org.codehaus.mojo:versions-maven-plugin:2.19.1:set -DnewVersion="$SERONI_VERSION" -DgenerateBackupPoms=false -DprocessAllModules=true
+          sed -i "s|<framework.version>0.1.0-SNAPSHOT</framework.version>|<framework.version>${SERONI_VERSION}</framework.version>|; s|<seroni.version>0.1.0-SNAPSHOT</seroni.version>|<seroni.version>${SERONI_VERSION}</seroni.version>|" seroni-app-parent/pom.xml
           ./mvnw -B -q -DskipTests install -pl '!examples/locks-demo,!examples/orders-demo,!examples/orders-demo-jte,!examples/tickets-trial'
 
       - name: Build and test

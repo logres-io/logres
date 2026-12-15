@@ -25,8 +25,7 @@ import LangTabs from '../../../../components/LangTabs.astro';
 
 The framework tests itself against **real PostgreSQL 18 and Redis**, and expects you to test your
 application the same way. A mock database proves very little about migrations, transactions, optimistic
-locking and the outbox; a real one proves them. This page explains why, what to test at which level,
-and the helpers each language provides. For tests in a browser against the real backend, see [the
+locking and the outbox; a real one proves them. For tests in a browser against the real backend, see [the
 browser end-to-end kit](/framework/testing/e2e-kit/).
 
 ## Why a real database, not mocks
@@ -267,6 +266,49 @@ void stop() {
   `LocksDemoTest` does.
 
 </TabItem>
+<TabItem label="Rust">
+
+From `rust/examples/orders-demo/tests/orders.rs`:
+
+```rust
+use std::sync::Arc;
+use jiff::Timestamp;
+use fw_core::config::Environment;
+use fw_core::{AppBuilder, AppName, Boot, FixedClock};
+
+let db = fw_test::postgres().await?.fresh_database().await?;
+let mut app = AppBuilder::new(AppName::of("orders-demo"))
+    .config_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/config"))
+    .clock(Arc::new(FixedClock::at(Timestamp::constant(2026, 1, 1, 0, 0, 0, 0))))
+    .environment(Environment::from_pairs([
+        ("APP_ENV", "test"),
+        ("DATABASE_INSTANCES_MAIN_URL", db.jdbc_url.as_str()),
+        ("DATABASE_INSTANCES_MAIN_USERNAME", db.username.as_str()),
+        ("DATABASE_INSTANCES_MAIN_PASSWORD", db.password.as_str()),
+    ]));
+let declared = declare(&mut app);
+let mut services = None;
+let _built = app
+    .configure()
+    .await?
+    .build(async |boot: &mut Boot| {
+        services = Some(build(boot, &declared, Policies::default()).await?);
+        Ok(())
+    })
+    .await?;
+```
+
+- `fw_test::postgres().await?.fresh_database().await?` creates a unique empty PostgreSQL 18 database per
+  `#[tokio::test]` on the shared binary server (`FW_TEST_DATABASE_URL` or Testcontainers), so tests run
+  in parallel with zero cross-test interference.
+- `Environment::from_pairs(...)` replaces the process environment; set `APP_ENV` to keep config
+  deterministic across developer machines.
+- `FixedClock::at(ts)` fixes wall time, and `ManualClock::starting_at(ts)` lets a test call `set(ts)` or
+  `advance(SignedDuration)` between steps.
+- For Redis, `let redis = fw_test::redis().await?;` gives `redis.url()` and `redis.unique_prefix()` for
+  per-test key isolation.
+
+</TabItem>
 </LangTabs>
 
 ## Testing use cases
@@ -301,6 +343,27 @@ UseCaseResult<OrderPlaced> r = useCases.run(orders.placeOrder(), context(acme), 
 assertThat(r).isInstanceOf(UseCaseResult.Committed.class);
 assertThat(count("SELECT count(*) FROM outbox_messages WHERE type = 'EVENT'")).isEqualTo(1);
 ```
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust
+let committed = app
+    .use_cases
+    .run(&app.orders.place_order, &ctx, PlaceOrder::parse("Ada")?)
+    .await?;
+assert!(committed.is_changed());
+
+let events: i64 = sqlx::query_scalar(
+    "SELECT count(*) FROM outbox_messages WHERE type = 'EVENT'",
+)
+.fetch_one(app.use_cases.db().pool())
+.await?;
+assert_eq!(events, 1);
+```
+
+Run against `fw_test::postgres().await?.fresh_database().await?` and assert on both the returned
+`Committed<E>` / `UseCaseError` and the rows in your domain tables and `outbox_messages`.
 
 </TabItem>
 </LangTabs>
@@ -358,6 +421,38 @@ shutdown) start the app with `Http.serve(boot, routes)` and `HTTP_PORT=0`, and r
 the returned `HttpServer.port()`; `framework-http`'s own tests show the pattern.
 
 </TabItem>
+<TabItem label="Rust">
+
+Without a socket, wrap the compiled `Dispatcher` in `fw_http::TestClient`:
+
+```rust
+use std::sync::Arc;
+use fw_core::{ClientId, Context};
+use fw_http::{DispatcherConfig, Request, Router, TestClient, bytes_response};
+
+let mut router = Router::new();
+router.context_resolver(Arc::new(|_req| {
+    Box::pin(async { Ok(Context::new(ClientId::new("acme").unwrap())) })
+}));
+router.get("/ping", Arc::new(|_req| {
+    Box::pin(async { Ok(bytes_response(200, "text/plain", b"pong".to_vec())) })
+}));
+
+let client = TestClient::new(router.build(DispatcherConfig::default()).unwrap());
+let mut req = Request::new(http::Method::GET, "/ping");
+req.headers.insert("x-correlation-id", "t-1".parse().unwrap());
+let resp = client.send(req).await;
+assert_eq!(resp.status, 200);
+assert_eq!(resp.text(), "pong");
+```
+
+`TestClient` provides `get(uri)`, `post_json(uri, &body)`, and `send(Request)`, returning `TestResponse`
+(`status`, `headers`, `body`, `header(name)`, `text()`, `json::<T>()`). Building the `Router` runs the
+same start-up route and OpenAPI checks as production (`router.emit_openapi()` generates the OpenAPI 3.1
+bytes for drift tests). For field-worker DPoP routes, `fw_auth::testing::TestFieldDevice::generate()`
+generates an ephemeral P-256 keypair and signs `dpop+jwt` proofs (`sign_proof(...)`).
+
+</TabItem>
 </LangTabs>
 
 ## The fake platform
@@ -413,6 +508,25 @@ fail.
 (`Delivery.ofJob`, `Delivery.ofEvent`, `deliver`, `fire`); see [Receivers](/framework/flowcatalyst/receivers/).
 
 </TabItem>
+<TabItem label="Rust">
+
+For **signed receiver deliveries**, `fw_flowcatalyst` ships `TestDelivery` and delivery helpers that send
+signed requests straight through `fw_http::TestClient`:
+
+```rust
+use fw_flowcatalyst::{TestDelivery, deliver, deliver_to};
+
+let delivery = TestDelivery::of_job(&outbox_payload_json)?; // or TestDelivery::of_event(&event_json, "dj_1")
+let resp = deliver(&client, signing_secret, now, &delivery).await?;
+let named = deliver_to(&client, signing_secret, now, "notifications", &delivery).await?;
+```
+
+`TestDelivery::with_context_data(&entries)` overrides the delivery's context data and `signed_request(...)`
+builds the raw signed `fw_http::Request`. For testing **definition sync** or `PlatformClient` API calls,
+bind an ephemeral `axum::Router` on `127.0.0.1:0` (recording incoming requests and returning scripted JSON
+responses) and point `FLOWCATALYST_BASE_URL` at `http://{addr}`. See [Receivers](/framework/flowcatalyst/receivers/).
+
+</TabItem>
 </LangTabs>
 
 ## Testing locks
@@ -433,6 +547,14 @@ releases and over expiry) and one-of-many acquisition. `lockstest.OffsetClock` i
 Extend `LockStoreContract` (supply `newStore()`, `letTimePass(Duration)` and `expireNow(LockKey)`); the
 framework's three lock drivers are tested this way.
 `AdjustableClock` is a `MonotonicClock` that follows real time and can be advanced at once.
+
+</TabItem>
+<TabItem label="Rust">
+
+For application tests, construct `Locks::single("local", Arc::new(MemoryLockStore::new()))` and run under
+`#[tokio::test(start_paused = true)]` so tokio's clock advances without real sleeps. For driver tests,
+enable the `testing` feature on `fw-locks`, implement `fw_locks::testing::LockHarness`, and expand
+`fw_locks::testing::suite!(harness(), #[tokio::test(start_paused = true)]);`.
 
 </TabItem>
 </LangTabs>
@@ -472,6 +594,16 @@ different repository and conflict policy, taking `db()`, `events()` and `ids()` 
 `running.services()`). Set the clock with `AppOptions.builder().instantSource(...)` /
 `monotonicClock(...)`, the environment with `environment(...)`, and configure test instances (such as a
 memory lock store) rather than mocking databases or registries.
+
+</TabItem>
+<TabItem label="Rust">
+
+Rust services are wired linearly in your `build(boot, &declared, ...)` function with no DI container, so
+replacing a collaborator is ordinary function-argument or struct-field injection. Pass test policies or
+fakes straight into your `build` helper (as `orders-demo` passes `Policies`), pass `FixedClock` or
+`ManualClock` and `Environment::from_pairs(...)` to `AppBuilder`, or construct `UseCases::with_sink(...)`
+for a recording/failing outbox sink — while keeping a real `fw_test::postgres()` database rather than
+mocking repositories.
 
 </TabItem>
 </LangTabs>

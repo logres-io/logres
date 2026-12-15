@@ -1,6 +1,6 @@
 ---
 title: "Client lifecycle"
-description: "Know which clients the application serves and in what state, refuse a suspended client's requests at the edge, run your own code when a client arrives, is suspended, returns or leaves, and hand a leaving client its data and then delete it by the platform's date, with a proof. When to use it, how the platform and the application share the work, set-up, hooks, the export, the purge, the gate, common mistakes and testing. In Go, Java and Rust."
+description: "Know which clients the application serves and in what state, refuse a suspended client's requests at the edge, run your own code when a client arrives, is suspended, returns or leaves, and hand a leaving client its data and then delete it by the platform's date, with a proof. When to use it, how the platform and the application share the work, set-up, hooks, the export, the purge, the gate, common mistakes and testing."
 sources:
   - "fw:docs/contracts/tenant-lifecycle.md"
   - "fw:go/clientlifecycle"
@@ -41,9 +41,6 @@ it. The framework's client lifecycle module does this for you: it keeps a **regi
 clients the application serves, a **gate** that refuses or holds work for a client that is not
 served, **hooks** your modules register for each transition, and an **offboarding** that exports,
 waits, purges and records the purge.
-
-This page covers when to use the module, how the work is split with the platform, how to wire it,
-how to write hooks, what the offboarding does and in which order, and how to test it.
 
 :::note[Released]
 Client lifecycle is built in Go (`go/clientlifecycle`, with `flowcatalyst.ServeClientLifecycle` in

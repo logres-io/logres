@@ -35,10 +35,6 @@ thread-local or a `context.Context`, so there is no ambient context to forget ab
 The client is always present. There is no single-tenant mode: a service built for one customer still
 has one client, and every aggregate and query is scoped by it.
 
-This page describes the fields of a `Context`, the id types, which "client id" goes where (the most
-common source of bugs), how to build one, how permissions match, and how to do work for one client
-after another.
-
 ## When you build a Context, and when you are given one
 
 Most code never builds a `Context`; it receives one:
@@ -97,6 +93,17 @@ public record Context(
 Prefer `Context.of` and the `with...` methods below rather than calling the multi-argument record
 constructors directly. The platform tier constants are `Context.TIER_ANCHOR`, `Context.TIER_PARTNER`,
 and `Context.TIER_CLIENT`; `isPlatformOperator()` is true when the tier is `Context.TIER_ANCHOR`.
+
+</TabItem>
+<TabItem label="Rust">
+
+`fw_core::Context` is an immutable, `#[non_exhaustive]` struct passed explicitly as `&Context`. Its
+fields are read via `client()`, `principal()`, `principal_kind()`, `application()`, `correlation()`,
+`causation()`, `execution()`, `permissions()`, `actor()`, `subject_name()`, and `tier()`; optional
+fields return `Option`. `fw_core::TIER_ANCHOR` is `"ANCHOR"` and `is_platform_operator()` returns true
+only when `tier()` is `Some(TIER_ANCHOR)`. All validated id newtypes (`ClientId`, `PrincipalId`,
+`ApplicationCode`, `CorrelationId`, `CausationId`, `ExecutionId`, `Permission`) implement `Serialize`,
+`Deserialize`, and (with feature `sqlx`) `sqlx::Type`/`Encode`/`Decode`.
 
 </TabItem>
 </LangTabs>
@@ -208,6 +215,23 @@ subject name and the tier, which described the previous principal. A kind, subje
 without a principal is refused with `IllegalArgumentException`.
 
 </TabItem>
+<TabItem label="Rust">
+
+```rust
+use fw_core::{ClientId, Context, PrincipalId};
+
+let ctx = Context::new(ClientId::new("acme")?)
+    .with_principal(PrincipalId::new("usr_1")?);
+```
+
+`Context::new(client)` generates a random UUID `CorrelationId` and leaves the optional fields as `None`.
+Builder methods consume and return `Self`: `with_principal`, `with_principal_of_kind`,
+`with_application`, `with_correlation`, `with_causation`, `with_execution`, `with_permissions`,
+`with_actor`, `with_subject_name`, and `with_tier`. Setting a new principal with `with_principal` clears
+`principal_kind`, `actor`, `subject_name`, and `tier` so metadata from a previous principal cannot leak.
+`with_actor`, `with_subject_name`, and `with_tier` panic on blank strings.
+
+</TabItem>
 </LangTabs>
 
 ### A service's context
@@ -236,6 +260,22 @@ c.principalKind(); // SERVICE
 ```
 
 A use case that only a service may run says so with `Authorize.SERVICE`.
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust
+use fw_core::{ClientId, Context, PrincipalId};
+
+let ctx = Context::service(
+    ClientId::new("acme")?,
+    PrincipalId::new("svc:courier-webhook")?,
+);
+// ctx.principal_kind() == Some(PrincipalKind::Service)
+```
+
+The principal has kind `PrincipalKind::Service`, a fresh correlation id, and no permissions. A use case
+that only a service may run authorizes with `fw_usecase::Grant::require_service(ctx)`.
 
 </TabItem>
 </LangTabs>
@@ -287,6 +327,19 @@ c.hasPermission("billing:invoice:line:view"); // false: a wildcard is one segmen
 ```
 
 </TabItem>
+<TabItem label="Rust">
+
+```rust
+use fw_core::{ClientId, Context, Permission};
+
+let ctx = Context::new(ClientId::new("acme")?)
+    .with_permissions([Permission::new("billing:*:view")?]);
+ctx.has_permission(&Permission::new("billing:invoice:view")?);      // true
+ctx.has_permission(&Permission::new("billing:invoice:edit")?);      // false
+ctx.has_permission(&Permission::new("billing:invoice:line:view")?); // false
+```
+
+</TabItem>
 </LangTabs>
 
 A wildcard in the *required* permission grants nothing, and a blank one never matches. Use it in a use
@@ -318,6 +371,25 @@ app.provide(
     ContextResolver.class,
     lookup -> request -> Context.of(new ClientId("demo")).withPrincipal(new PrincipalId("usr_demo")));
 ```
+
+</TabItem>
+<TabItem label="Rust">
+
+`fw_http::Router::context_resolver` takes a `ContextResolver` (`Arc<dyn Fn(&mut Request) -> BoxFuture<'static, Result<Context, HttpError>> + Send + Sync>`). A placeholder for tests that resolves every request to one fixed user:
+
+```rust
+use std::sync::Arc;
+use fw_core::{ClientId, Context, PrincipalId};
+
+router.context_resolver(Arc::new(|_req| {
+    Box::pin(async {
+        Ok(Context::new(ClientId::new("demo").unwrap())
+            .with_principal(PrincipalId::new("usr_demo").unwrap()))
+    })
+}));
+```
+
+See [HTTP](/framework/web/http/).
 
 </TabItem>
 </LangTabs>
@@ -362,6 +434,26 @@ Map<ClientId, PerClient.Outcome<int[]>> outcomes = PerClient.each(ctx, clients, 
 
 `context.forClient(clientId)` is the copy; `PerClient.each(base, clients, task)` returns an ordered map
 of outcomes, each `PerClient.Outcome.Done(value)` or `Failed(cause)`. A client listed twice runs once.
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust
+use fw_core::{ClientId, Context, each_client};
+use tokio_util::sync::CancellationToken;
+
+let results = each_client(&base, clients, &stop, |cx: Context| async move {
+    let committed = use_cases.run(&sweep_uc, &cx, cmd).await?;
+    Ok::<_, fw_usecase::UseCaseError>(committed.is_changed())
+})
+.await;
+```
+
+`base.for_client(client)` copies the context for another client while keeping the principal, kind,
+application, ids, permissions, actor, subject name, and tier. `fw_core::each_client` runs each distinct
+client sequentially in order, catches both errors (`ClientTaskError::Error(e)`) and panics
+(`ClientTaskError::Panicked(msg)`), logs failures, stops starting further clients once `stop` is
+cancelled, and returns `Vec<ClientResult<R, E>>`.
 
 </TabItem>
 </LangTabs>

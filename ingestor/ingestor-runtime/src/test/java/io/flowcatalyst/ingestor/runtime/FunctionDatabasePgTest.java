@@ -2,8 +2,8 @@ package io.flowcatalyst.ingestor.runtime;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import io.logres.tarva.database.PostgresFixture;
-import io.logres.tarva.httpclient.HttpClients;
+import io.logres.seroni.database.PostgresFixture;
+import io.logres.seroni.httpclient.HttpClients;
 import io.flowcatalyst.ingestor.functions.FakeControlPlane;
 import io.flowcatalyst.ingestor.functions.context.ContextFactory;
 import io.flowcatalyst.ingestor.functions.context.DbPools;

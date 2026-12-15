@@ -1,10 +1,10 @@
 package io.flowcatalyst.ingestor.functions.context;
 
-import io.logres.tarva.httpclient.ClientResponse;
-import io.logres.tarva.httpclient.HttpClientException;
-import io.logres.tarva.httpclient.RequestBuilder;
-import io.logres.tarva.httpclient.RequestMethod;
-import io.logres.tarva.httpclient.ServiceClient;
+import io.logres.seroni.httpclient.ClientResponse;
+import io.logres.seroni.httpclient.HttpClientException;
+import io.logres.seroni.httpclient.RequestBuilder;
+import io.logres.seroni.httpclient.RequestMethod;
+import io.logres.seroni.httpclient.ServiceClient;
 import io.flowcatalyst.function.HttpCall;
 import io.flowcatalyst.function.HttpCallRefusedException;
 import io.flowcatalyst.function.HttpCaller;

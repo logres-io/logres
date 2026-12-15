@@ -44,14 +44,11 @@ change while the service runs.
 
 A **feature flag** is a switch the application reads while it runs, whose value an operator (or, where
 allowed, a client's administrator) changes at run time, and which can differ per client, per user or
-per attribute of the request. The framework provides one strictly typed flags capability, built on the
-same specification across Go, Java, and Rust. Flags carry **`BOOL`** or closed **`ENUM`** values only, evaluate
+per attribute of the request. The framework provides one strictly typed flags capability. Flags carry **`BOOL`** or closed **`ENUM`** values only, evaluate
 purely in memory against an immutable snapshot, and plug into interchangeable drivers: `memory`,
 `database` (`postgres` in Rust), `redis`, and (in Go and Java) `platform` (documented on [Platform flags](/framework/flowcatalyst/platform-flags/)).
 
-This page covers when a flag is the right tool, how evaluation works and what happens when the store is
-unreachable, and how to declare, wire, evaluate, administer and test flags. The normative specification
-is in [Feature flags specification](/framework/specs/flags/), and the platform model is explained in
+The normative specification is in [Feature flags specification](/framework/specs/flags/), and the platform model is explained in
 [Feature flags](/concepts/feature-flags/).
 
 ## When to use a flag, and when not to

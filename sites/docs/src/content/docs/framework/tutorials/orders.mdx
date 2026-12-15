@@ -1,6 +1,6 @@
 ---
 title: "Orders"
-description: "A small service built end to end on the framework: one aggregate with a child collection, three use cases, events in the outbox, optimistic locking and a typed API, in Go, Java and Rust."
+description: "A small service built end to end on the framework: one aggregate with a child collection, three use cases, events in the outbox, optimistic locking and a typed API."
 sources:
   - "fw:examples/orders-demo"
   - "fw:go/examples/orders-demo"
@@ -237,7 +237,7 @@ type OrderLineAdded struct {
 }
 ```
 
-The JSON keys are the Java record's components, so the outbox row's `data` is identical in both languages.
+The JSON keys use camelCase, matching the shared outbox payload contract.
 
 </TabItem>
 <TabItem label="Java">
@@ -569,7 +569,7 @@ async fn update(
 ```
 
 Queries use `sqlx::query!` / `sqlx::query_as!` checked at compile time against the committed
-`.sqlx/` cache refreshed with `cargo fw sql prepare` ([checked SQL](/framework/core/checked-sql/)).
+`.sqlx/` cache refreshed with `cargo seroni sql prepare` ([checked SQL](/framework/core/checked-sql/)).
 
 </TabItem>
 </LangTabs>
@@ -701,7 +701,7 @@ secrets in `config/secrets.local.yaml` (never committed). The example's flowcata
 ## Running a scenario
 
 Before putting an API in front of the use cases, run them directly. This shows the write path on its
-own: what a success writes, and that a failure writes nothing. Both languages ship a scenario that places an order, adds two lines, cancels it, then tries to add a line
+own: what a success writes, and that a failure writes nothing. The example ships a scenario that places an order, adds two lines, cancels it, then tries to add a line
 after the cancel, and prints the result.
 
 <LangTabs>

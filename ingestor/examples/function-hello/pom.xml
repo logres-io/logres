@@ -19,7 +19,7 @@
     <ingestor-api.version>1.0.0</ingestor-api.version>
     <!-- The function API major the jar declares (FunctionApi.MAJOR); the runtime refuses another. -->
     <ingestor-function-api.major>1</ingestor-function-api.major>
-    <tarva.version>0.14.0</tarva.version>
+    <seroni.version>0.15.0</seroni.version>
   </properties>
 
   <!--
@@ -36,8 +36,8 @@
     </dependency>
     <dependency>
       <groupId>io.logres</groupId>
-      <artifactId>tarva-http</artifactId>
-      <version>${tarva.version}</version>
+      <artifactId>seroni-http</artifactId>
+      <version>${seroni.version}</version>
       <scope>provided</scope>
     </dependency>
   </dependencies>

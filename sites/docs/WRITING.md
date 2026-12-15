@@ -44,7 +44,7 @@ The calls above are illustrative, not the real API.
 
 The framework pages use the same `lang` key (Go, Java, Rust), so the choice carries over between SDK pages and framework pages.
 
-On a framework page the reader chooses the language once, in the header, and the tab strip of every Go and Java block is hidden: the page reads as one language. So do not write "select the Java tab" on a framework page, and keep prose outside the tabs true for both languages.
+On a framework page the reader chooses the language once, in the header, and the tab strip of every language block is hidden: the page reads as one language. So do not write "select the Java tab" on a framework page, and keep prose outside the tabs true for all supported languages. Do not list supported languages (e.g. "in Go and Java" or "in Go, Java and Rust") in shared prose or intros; the reader has already selected a language in the header.
 
 ### Cloud tabs
 
@@ -117,14 +117,15 @@ this order:
 
 1. **The problem, in plain words.** Open with one or two paragraphs that say what goes wrong without
    this capability, using a concrete situation ("a service runs as three replicas, so a nightly export
-   runs three times"). Then say in one sentence what the page covers. Do not open with type names.
+   runs three times"). Do not open with type names, and do not add a meta "This page explains..."
+   filler sentence when the opening paragraph and headings already introduce the topic.
 2. **When to use it, and when not to.** List the situations it is for. Then list the near misses: the
    things it looks like it is for but is not, and what to use instead, with the reason. A table of
    *You want to / Use instead / Why* works well.
 3. **How it works.** The mental model a reader needs to predict its behaviour: the moving parts, what
    happens on failure, what is guaranteed and what is not. A small Mermaid diagram helps when there is a
    sequence or a flow; say in the text what it shows.
-4. **Setting it up and using it.** The existing Go and Java tabs. Before each block, say in a sentence
+4. **Setting it up and using it.** The language tabs. Before each block, say in a sentence
    what the step is for and when you need it. After it, say what to do with the result.
 5. **Choosing between options.** Wherever there are drivers, modes or settings, say which one is the
    default choice and when to pick another, with the trade-off.

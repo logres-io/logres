@@ -4,11 +4,11 @@ import static io.flowcatalyst.ingestor.runtime.SourceHarness.await;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.sun.net.httpserver.HttpServer;
-import io.logres.tarva.http.Json;
-import io.logres.tarva.httpclient.HttpClients;
-import io.logres.tarva.httpclient.ServiceClient;
-import io.logres.tarva.httpclient.ServiceOptions;
-import io.logres.tarva.httpclient.module.ServiceClients;
+import io.logres.seroni.http.Json;
+import io.logres.seroni.httpclient.HttpClients;
+import io.logres.seroni.httpclient.ServiceClient;
+import io.logres.seroni.httpclient.ServiceOptions;
+import io.logres.seroni.httpclient.module.ServiceClients;
 import io.flowcatalyst.ingestor.contract.Ingestion;
 import io.flowcatalyst.ingestor.contract.JobRecord;
 import io.flowcatalyst.ingestor.contract.Source;

@@ -18,7 +18,7 @@ import org.jspecify.annotations.Nullable;
 ///    and none of those can come from the host's application class path;
 /// 2. the API package `io.flowcatalyst.function`, **exactly** — not
 ///    subpackages, not a same-prefixed package like `io.flowcatalyst.functionx`;
-/// 3. the framework: `io.logres.tarva.` and its subpackages;
+/// 3. the framework: `io.logres.seroni.` and its subpackages;
 /// 4. the Jackson the framework exposes: `tools.jackson.` and
 ///    `com.fasterxml.jackson.annotation.`;
 /// 5. `org.slf4j.` and `org.jspecify.`.
@@ -40,9 +40,9 @@ public final class FunctionParentLoader extends ClassLoader {
     private static final List<String> JDK_CLASS_PREFIXES =
             List.of("java.", "javax.", "jdk.", "sun.", "com.sun.", "org.w3c.", "org.xml.");
 
-    /// Package prefixes (dot-terminated, so `io.logres.tarvax.` never matches) the host serves.
+    /// Package prefixes (dot-terminated, so `io.logres.seronix.` never matches) the host serves.
     private static final List<String> HOST_CLASS_PREFIXES = List.of(
-            "io.logres.tarva.",
+            "io.logres.seroni.",
             "tools.jackson.",
             "com.fasterxml.jackson.annotation.",
             "org.slf4j.",

@@ -15,8 +15,7 @@ error. Those rules are written on this site, where an agent only finds them if i
 at the moment it writes the code it usually does not.
 
 A **skill** closes that gap. It is a short file, kept in the application's repository, that an agent
-loads by itself when the task in front of it matches. This page says what the framework's skills
-cover and how to add them to an application.
+loads by itself when the task in front of it matches.
 
 ## What a skill is
 
@@ -52,7 +51,7 @@ implementations).
 | `flowcatalyst-testing` | writing or fixing tests: which test kit, and what a test must assert |
 | `flowcatalyst-ui-theme` | the kit's look: the design tokens, the application's theme, a client's override |
 | `flowcatalyst-document-link` | a link in a mail that gives a document without a sign-in (pending platform release) |
-| `flowcatalyst-application-layout` | where a change goes in a service made by [`fw new`](/framework/new-service/); a second aggregate |
+| `flowcatalyst-application-layout` | where a change goes in a service made by [`seroni new`](/framework/new-service/); a second aggregate |
 | `flowcatalyst-admin-pages` | the admin area of a server-rendered application: mounting the framework's admin pages, adding the application's own section |
 
 A skill does not repeat the page for its capability. It gives the decision and the rules, and links
@@ -60,17 +59,17 @@ to the page for the detail.
 
 ## Adding them to an application
 
-A service written by [`fw new`](/framework/new-service/) has every skill already, in both places
+A service written by [`seroni new`](/framework/new-service/) has every skill already, in both places
 agents look:
 
 - `.agents/skills/`, which several agent tools read;
 - `.claude/skills/`, which Claude Code reads.
 
-In another repository, run `fw skills install` once and commit the folders.
+In another repository, run `seroni skills install` once and commit the folders.
 
 A skill describes the framework at the version it was released with, so skills from a newer version
 can name an API your version does not have. After moving to a new framework version, run that
-version's `fw skills update`. It replaces the `flowcatalyst-*` folders, removes the ones the version
+version's `seroni skills update`. It replaces the `flowcatalyst-*` folders, removes the ones the version
 no longer has, and refuses when your `go.mod` requires another framework version than its own.
 
 ## Your own rules

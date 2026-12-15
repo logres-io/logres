@@ -3,7 +3,7 @@ name: Split Web Site
 # Fires on pushes to main touching sites/web/** (or manual dispatch), splits
 # sites/web/ out of this repo with splitsh-lite, and pushes it to the
 # standalone logres-io/logres-web repository (which deploys logres.io and
-# tarva.logres.io).
+# seroni.logres.io).
 
 on:
   push:

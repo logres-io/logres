@@ -54,11 +54,6 @@ banned-dependencies rule (`http-only-classpath`, in the parent POM) that fails i
 scope, directly or through another dependency. An application that uses the write path therefore declares
 `framework-data` (or `framework-flowcatalyst`, which brings it) itself.
 
-This page explains which kind of endpoint to write for which job, how a request travels through the server
-and what happens when something fails, and then each piece in turn: wiring, routes, requests and responses,
-validation, errors, middleware, body limits, authentication, CSRF, server-sent events, `Idempotency-Key`,
-CORS, Datastar, settings, health and shutdown.
-
 ## Which kind of endpoint to write
 
 Most of what a service exposes over HTTP has a better-suited tool than a hand-written route. Start from
@@ -278,7 +273,7 @@ router.use_middleware(access_audit); // global middleware
 </LangTabs>
 
 The matching rules are deliberately simple, so you can tell from the patterns alone which route answers a
-path, and they are the same across Go, Java and Rust:
+path:
 
 - Methods: `GET HEAD POST PUT PATCH DELETE OPTIONS`. `HEAD` is answered from `GET`, with the body dropped
   (Go sends the length the body would have had), unless a `HEAD` route exists.

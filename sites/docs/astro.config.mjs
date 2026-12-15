@@ -19,7 +19,7 @@ export default defineConfig({
 		mermaid({ theme: 'neutral', autoTheme: true }),
 		starlight({
 			title: 'Logres',
-			description: 'Documentation for the Logres platform, SDKs, and the Tarva Go, Java 25, and Rust frameworks.',
+			description: 'Documentation for the Logres platform, SDKs, and the Seroni Go, Java 25, Rust, and TypeScript frameworks.',
 			logo: {
 				light: './src/assets/logo-light.svg',
 				dark: './src/assets/logo-dark.svg',

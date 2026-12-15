@@ -3,8 +3,8 @@ package io.flowcatalyst.ingestor.runtime;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import io.logres.tarva.core.AppOptions;
-import io.logres.tarva.core.Running;
+import io.logres.seroni.core.AppOptions;
+import io.logres.seroni.core.Running;
 import io.flowcatalyst.ingestor.contract.RuntimeKind;
 import java.nio.file.Files;
 import java.nio.file.Path;

@@ -3,7 +3,7 @@ package io.flowcatalyst.ingestor.runtime;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import io.logres.tarva.secrets.SecretStoreException;
+import io.logres.seroni.secrets.SecretStoreException;
 import io.flowcatalyst.ingestor.contract.Ingestion;
 import io.flowcatalyst.ingestor.contract.SecretRef;
 import io.flowcatalyst.ingestor.contract.Source;

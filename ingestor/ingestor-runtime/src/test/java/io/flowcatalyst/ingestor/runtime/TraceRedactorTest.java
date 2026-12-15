@@ -2,7 +2,7 @@ package io.flowcatalyst.ingestor.runtime;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import io.logres.tarva.http.Json;
+import io.logres.seroni.http.Json;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;

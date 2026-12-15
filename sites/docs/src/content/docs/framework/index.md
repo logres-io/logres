@@ -68,7 +68,7 @@ A clean, predictable structure lets both engineers and coding agents move fast w
   [specifications](/framework/specs/core/) and [conformance tests](/framework/conformance/) keep
   Go, Java, and Rust behaving identically, with an injected clock for repeatable tests.
 
-Run [`fw new`](/framework/new-service/) to scaffold a new Go, Java, or Rust service complete with
+Run [`seroni new`](/framework/new-service/) to scaffold a new Go, Java, or Rust service complete with
 `AGENTS.md`, `CLAUDE.md`, and the framework's [coding-agent skills](/framework/coding-agents/).
 
 ## The ideas every page builds on
@@ -117,8 +117,8 @@ These follow from the rules above, and you will meet them on every page:
   backend: your application chooses one (the [getting started](/framework/getting-started/) example
   uses `slf4j-simple`).
 - **Nullness is checked at build time in the framework itself**: Java with JSpecify `@NullMarked`,
-  Error Prone, NullAway and `framework-errorprone` (configured automatically by
-  `framework-app-parent`), Go with `fwvet` and NilAway, and Rust through `Option<T>` and the compiler.
+  Error Prone, NullAway and `seroni-errorprone` (configured automatically by
+  `seroni-app-parent`), Go with `seronivet` and NilAway, and Rust through `Option<T>` and the compiler.
   See [Getting started](/framework/getting-started/#compile-time-nullness-and-guardrails-in-java).
 
 ## Three peer implementations of one set of contracts
@@ -129,10 +129,10 @@ are equal, interchangeable peer implementations held to them.
 
 | Implementation | Status & notes | Language and build |
 |---|---|---|
-| **Go** | Full implementation of the framework contracts; currently has the most internal use. Standard library first, linear Declare -> Build wiring, `fwvet` guardrails. | Go 1.27, modules under `github.com/flowcatalyst/framework/go` (`go/v0.8.0`) |
-| **Java** | Full peer implementation of the same contracts. Linear `App.create` -> `Boot` wiring, Vert.x 5 on virtual threads, `framework-errorprone` guardrails, zero-Docker embedded PG 18. | Java 25, 12 consolidated Maven modules + `framework-bom` / `framework-app-parent` (`v0.7.0`) |
-| **Rust** | Full peer implementation of the same contracts across 30 workspace crates (foundation, data, HTTP/OpenAPI, auth & field workers, platform integration, partitioned push, server-rendered UI & themes, tracing, data protection, MCP, long-running operations, client lifecycle). | Rust 1.98 (edition 2024), workspace crates `rust/crates/fw-*` (not yet published to crates.io) |
-| TypeScript | **Parked.** Design only; nothing built. | — |
+| **Go** | Full implementation of the framework contracts; currently has the most internal use. Standard library first, linear Declare -> Build wiring, `seronivet` guardrails. | Go 1.27, modules under `seroni.logres.io/go` (`go/v0.14.0`) |
+| **Java** | Full peer implementation of the same contracts. Linear `App.create` -> `Boot` wiring, Vert.x 5 on virtual threads, `seroni-errorprone` guardrails, zero-Docker embedded PG 18. | Java 25, 12 consolidated Maven modules + `seroni-bom` / `seroni-app-parent` (`v0.14.0`) |
+| **Rust** | Full peer implementation of the same contracts across 32 workspace crates (foundation, data, HTTP/OpenAPI, auth & field workers, platform integration, partitioned push, server-rendered UI & themes, tracing, data protection, MCP, long-running operations, client lifecycle). | Rust 1.98 (edition 2024), workspace crates `rust/crates/seroni-*` (not yet published to crates.io) |
+| **TypeScript** | 17 `@seroni/*` workspace packages in `ts/` supporting Bun (`Bun.serve` + `Bun.SQL`) and Node (`uWebSockets.js` + `postgres.js`), Kysely typed SQL, ML-DSA-65/OIDC, and `SKIP LOCKED` outbox. | TypeScript 5.8+, Bun / Node 24 (`ts/packages/*`) |
 
 All three implementations are kept honest by the [conformance vectors](/framework/conformance/):
 shared files of inputs and expected outputs that Go, Java and Rust test suites compare against. A
@@ -150,11 +150,11 @@ best fits your team and service:
 - **Go** currently has the most use internally, matches the language of `fc-server` and `fcdev`, and
   has the smallest dependency graph (`net/http`, `log/slog`, `encoding/json/v2`).
 - **Java** is a full peer when your team and tooling are on the JVM, offering Java 25 virtual threads
-  on Vert.x 5, `framework-app-parent` with Error Prone / NullAway / `framework-errorprone`, and
+  on Vert.x 5, `seroni-app-parent` with Error Prone / NullAway / `seroni-errorprone`, and
   zero-Docker embedded PostgreSQL 18 for tests and checked SQL.
 - **Rust** is a full peer for teams building on Tokio, Axum, and `sqlx`, with compile-time typestate
   guardrails (`Valid`, `Authorized`, `Committed`), `#![deny(unsafe_code)]`, strict Clippy lints, and
-  all 30 workspace crates passing the shared conformance vectors.
+  all 32 workspace crates passing the shared conformance vectors.
 
 See [Framework status](/framework/status/) for the capability-by-capability matrix.
 
@@ -222,9 +222,9 @@ This has three practical effects:
 | Write path | One business operation is one use case: validate, authorise, execute, then state, events and audit rows are applied in one transaction, with the events going to the transactional outbox. Checked SQL keeps queries in `.sql` files and verified at build time | [Write path](/framework/core/write-path/), [Checked SQL](/framework/core/checked-sql/) |
 | Web | An HTTP server, typed operations that produce an OpenAPI document, sessions and login against the platform, an admin shell, rate limiting, an HTTP client, push to browsers and devices | [Web](/framework/web/http/) |
 | Platform integration | The application's own service account, sync of its definitions (event types, roles, subscriptions, scheduled jobs) and receivers for dispatch jobs and firings | [FlowCatalyst module](/framework/flowcatalyst/module/) |
-| UI | Server-rendered pages (templ on Go, JTE on Java, `fw-ui` on Rust, all with Datastar) as the default, and a shared Nuxt UI package as the second option | [UI](/framework/ui/overview/) |
+| UI | Server-rendered pages (templ on Go, JTE on Java, `seroni-ui` on Rust, all with Datastar) as the default, and a shared Nuxt UI package as the second option | [UI](/framework/ui/overview/) |
 
-The platform's own `/ui` console is built on the framework's `go/ui` module (the platform requires `github.com/flowcatalyst/framework/go/ui` v0.10.0).
+The platform's own `/ui` console is built on the framework's `go/ui` module (`seroni.logres.io/go/ui`).
 
 The platform side of these ideas is explained in [The transactional outbox](/concepts/outbox/),
 [The write path](/concepts/write-path/) and [Dispatch jobs](/concepts/dispatch-jobs/). The framework
@@ -274,9 +274,9 @@ side. Where a capability is still pending, do not build a private substitute for
 | Outbound mail | See the table above. The local driver only writes a log line, for development and tests | Built in Go (`go/v0.8.0`), Java (`v0.7.0`), and Rust (`fw-mail`); platform half built, pending next platform release |
 | [Client lifecycle](/framework/core/client-lifecycle/) | The clients an application serves as a registry; a gate for a client that is not served; hooks for onboarding, suspension and offboarding; the export, the purge and its proof | Built in Go (`go/v0.8.0`), Java (`v0.7.0`), and Rust (`fw-client-lifecycle`) |
 | [Data protection](/framework/core/data-protection/) | A protected field is stored as ciphertext only its client's key opens; the plaintext lives in a type that cannot be printed, logged or serialised; a keyed hash finds a row by a protected value; destroying a client's key erases its values everywhere, backups included | Built in Go (`go/v0.8.0`), Java (`v0.7.0`), and Rust (`fw-protect`) |
-| Application template (`fw new`) | A new Go, Java or Rust service wired the direct way, with instructions and skills for coding agents | Built for Go, Java and Rust (see [`fw new`](/framework/new-service/)); React Native app type not started |
+| Application template (`seroni new`) | A new Go, Java or Rust service wired the direct way, with instructions and skills for coding agents | Built for Go, Java and Rust (see [`seroni new`](/framework/new-service/)); React Native app type not started |
 
-Still not built: the React Native app type in `fw new`, migration management (`migrations.md`), and
+Still not built: the React Native app type in `seroni new`, migration management (`migrations.md`), and
 the cache module.
 
 Deliberately not planned: a query builder or an ORM (static queries are checked SQL; dynamic ones use
@@ -309,7 +309,7 @@ add a second way to do something the framework already does one way, or hide wir
    [skills for coding agents](/framework/coding-agents/) into it first: they tell the agent which
    capability to use for a task and what never to do.
 4. Build the [orders tutorial](/framework/tutorials/orders/). It is one small service that shows the
-   use case, the outbox, the `Context` and optimistic locking working together, in both languages.
+   use case, the outbox, the `Context` and optimistic locking working together.
 5. Read the [support tickets tutorial](/framework/tutorials/support-tickets/) for what a fuller service
    adds: receivers, definitions synced to the platform, per-client settings and a scheduled job.
 6. Then read the capability pages in the order of the sidebar, starting with

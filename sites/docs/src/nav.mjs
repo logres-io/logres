@@ -158,7 +158,7 @@ export const products = [
 	},
 	{
 		id: 'frameworks',
-		label: 'Tarva',
+		label: 'Seroni',
 		// The languages of the framework. One without pages yet is shown, not linked.
 		languages: [
 			{ label: 'Go', blurb: 'The standard library is most of the framework' },

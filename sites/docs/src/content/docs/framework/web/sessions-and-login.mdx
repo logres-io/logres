@@ -44,13 +44,9 @@ arrive at your routes as one `Context` with a principal, a client and permission
 its own **backend-for-frontend** (the server side of its own browser application): the browser never
 sees a token, the platform hosts the login form, and the framework renders no login pages.
 
-This page explains when to use the module, how sign-in and request authentication work and fail, how
-to set it up in Go, Java and Rust, and the mistakes to avoid. The platform side of the same ideas is in
-[principals](/concepts/principals/) and [tokens](/concepts/tokens/).
-
-The normative text, shared by the Go, Java and Rust frameworks, is the [sessions and login
-specification](/framework/specs/sessions-and-login/), and shared conformance tests verify that all three
-implementations give the same answers.
+The platform side of the same ideas is in [principals](/concepts/principals/) and
+[tokens](/concepts/tokens/). The normative text is the
+[sessions and login specification](/framework/specs/sessions-and-login/).
 
 ## When to use it, and when not to
 

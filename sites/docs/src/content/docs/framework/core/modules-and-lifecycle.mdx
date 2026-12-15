@@ -1,6 +1,6 @@
 ---
 title: "Modules and lifecycle"
-description: "How an application is assembled and started: linear Declare -> Build across Go, Java and Rust, the start-up and shutdown order, health checks, commands and migrations."
+description: "How an application is assembled and started: linear Declare -> Build, the start-up and shutdown order, health checks, commands and migrations."
 sources:
   - "fw:framework-core/src/main/java/io/flowcatalyst/framework/core/Health.java"
   - "fw:framework-core/src/main/java/io/flowcatalyst/framework/config/EnvironmentVariables.java"
@@ -36,10 +36,6 @@ declares up front what it needs, every setting is checked before anything connec
 reported at once, and shutdown runs the start-up order backwards. There is no service container, no
 annotation scanning and no reflection: what a piece of code uses arrives through its constructor or
 its arguments, so you can read the wiring straight down in the source.
-
-This page explains the sequence, how to write declare and build code in Go, Java and Rust, how
-start-up and shutdown behave when something fails, and the health checks, commands and migrations
-that hang off the lifecycle.
 
 All three implementations follow the same specification ([Core contract](/framework/specs/core/)) and
 the same linear Declare -> Build sequence:
@@ -312,16 +308,16 @@ static final class Mailer {
 </TabItem>
 <TabItem label="Rust">
 
-### Declare, then build (`fw-core`)
+### Declare, then build (`seroni-core`)
 
-`fw-core` uses the same two-phase pattern: modules declare settings, instance sections, and
+`seroni-core` uses the same two-phase pattern: modules declare settings, instance sections, and
 migrations on `AppBuilder` and return typed handles; `launch` loads and validates configuration, then
 passes `&mut Boot` to your async build closure:
 
 ```rust
 use std::process::ExitCode;
-use fw_core::{AppBuilder, AppName, Boot, StartupError, launch};
-use fw_db::{DatabaseModule, Databases};
+use seroni_core::{AppBuilder, AppName, Boot, StartupError, launch};
+use seroni_db::{DatabaseModule, Databases};
 
 #[tokio::main]
 async fn main() -> ExitCode {

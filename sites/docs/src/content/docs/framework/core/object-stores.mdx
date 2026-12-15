@@ -35,8 +35,7 @@ in production. Those differences show up only after deployment.
 
 An **object store** is the framework's answer: a deliberately small contract (put, get and delete of a
 named byte value with its content type) that every driver keeps in exactly the same way, so code tested
-against memory or a folder behaves the same on S3. This page explains what it is for, how it behaves
-when things fail, and how to set up stores in Go, Java, and Rust.
+against memory or a folder behaves the same on S3.
 
 Whole values stop being enough in three situations. A phone uploads a 50 MiB video: the service should
 not receive the bytes and send them on. A job writes a 2 GiB export: it does not fit in memory. A mail
@@ -240,9 +239,9 @@ Optional<byte[]> back = archive.get("sets/2026-10-21/apply-1.json");
 
 | Factory | Driver | Artifact |
 |---|---|---|
-| `ObjectStoreFactories.memory()` | `memory`: this JVM only; for tests | `framework-core` |
-| `ObjectStoreFactories.folder(directory)` | `folder`: a file per value under an absolute directory (`APP_ENV` `local` or `test` only) | `framework-core` |
-| `S3ObjectStores.s3(bucket)` | `s3`: AWS SDK for Java 2 (2.59.1 in the BOM) | `framework-objectstore-s3` |
+| `ObjectStoreFactories.memory()` | `memory`: this JVM only; for tests | `seroni-core` |
+| `ObjectStoreFactories.folder(directory)` | `folder`: a file per value under an absolute directory (`APP_ENV` `local` or `test` only) | `seroni-core` |
+| `S3ObjectStores.s3(bucket)` | `s3`: AWS SDK for Java 2 (2.59.1 in the BOM) | `seroni-objectstore-s3` |
 
 The memory and folder factories take `withMaxBytes(n)` and `withMaxStreamBytes(n)` (see
 [Keys and limits](#keys-and-limits)). S3 options are copies from `with...` methods: `withPrefix`,
@@ -1107,7 +1106,7 @@ traced like any other request.
 
 | Group | Symbol | Purpose |
 |---|---|---|
-| Declare & Build | `ObjectStores.declare(app)`, `ObjectStores.builder(boot)...build()`, `ObjectRoutes.mount(stores, routes)` (`framework-core` / `framework-http` / `framework-objectstore-s3`) | Configure stores (traced + metered automatically) and mount signed-URL routes |
+| Declare & Build | `ObjectStores.declare(app)`, `ObjectStores.builder(boot)...build()`, `ObjectRoutes.mount(stores, routes)` (`seroni-core` / `seroni-http` / `seroni-objectstore-s3`) | Configure stores (traced + metered automatically) and mount signed-URL routes |
 | Whole-value | `store.put(key, bytes, contentType)`, `store.get(key)`, `store.delete(key)` | Read/write values up to 64 MiB |
 | Capabilities | `ObjectStoreCapabilities.readUrl`, `writeUrl`, `openRead`, `openWrite`, `list`, `startMultipart`, `partUrl`, `completeMultipart`, `abortMultipart` | Signed URLs, streaming I/O, listing, and multipart uploads |
 

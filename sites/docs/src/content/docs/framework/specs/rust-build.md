@@ -93,8 +93,8 @@ no registry: Cargo cannot publish to GitHub Packages, and crates.io is not used 
   every crate inherits. A release is the tag `rust-vX.Y.Z` on a commit of `main` whose manifest says
   `X.Y.Z`. The repository's `vX.Y.Z` tags are the Java release and its `go/...` tags the Go modules';
   they do not count here.
-- What a consumer may depend on: the crates in `rust/crates/` and the tool `cargo-fw`
-  (`rust/tools/cargo-fw`). `rust/conformance` and `rust/examples/*` are in the tag because they are
+- What a consumer may depend on: the crates in `rust/crates/` and the tool `cargo-seroni`
+  (`rust/tools/cargo-seroni`). `rust/conformance` and `rust/examples/*` are in the tag because they are
   in the repository; they are not for consumers.
 - Semantic versioning. While the version is `0.y.z` a minor release may break and a patch release
   may not. The MSRV rule is section 2's.
@@ -102,21 +102,21 @@ no registry: Cargo cannot publish to GitHub Packages, and crates.io is not used 
 ### 7.2 How a service depends on it
 
 ```toml
-fw-core = { git = "https://github.com/flowcatalyst/framework", tag = "rust-v0.1.0" }
+seroni-core = { git = "https://github.com/logres-io/seroni", tag = "rust-v0.6.1" }
 ```
 
-- Every `fw-*` dependency of one service names the same tag. Two tags in one build are two copies
-  of `fw-core`, whose types do not agree. A service with a workspace states the dependencies once,
+- Every `seroni-*` dependency of one service names the same tag. Two tags in one build are two copies
+  of `seroni-core`, whose types do not agree. A service with a workspace states the dependencies once,
   in its `[workspace.dependencies]`.
 - A tag is an exact pin: there are no version ranges, and an upgrade is the tag changed on every
   line. A branch (`branch = "main"`, or no `tag`, `rev` or `branch` at all) is for trying an
   unreleased change, never for a deployed service.
 - The framework's own `Cargo.lock` is not used by a consumer: the service resolves the framework's
   dependencies itself and commits its own lock file.
-- `cargo-fw` is installed from the same tag:
-  `cargo install --locked --git https://github.com/flowcatalyst/framework --tag rust-v0.1.0 cargo-fw`.
+- `cargo-seroni` is installed from the same tag:
+  `cargo install --locked --git https://github.com/logres-io/seroni --tag rust-v0.6.1 cargo-seroni`.
 - To build against a checkout of the framework, a service adds a
-  `[patch."https://github.com/flowcatalyst/framework"]` table that maps each crate to its path. It
+  `[patch."https://github.com/logres-io/seroni"]` table that maps each crate to its path. It
   is never committed.
 
 ### 7.3 Cutting a release
@@ -146,7 +146,7 @@ A release is proved by building a service against it as a consumer does, not by 
 build: a path dependency hides a crate that reads a file outside itself, a setting only the
 workspace has, and a dependency only the workspace's lock file pins.
 
-- The service is the one `fw new --lang rust` writes. It is the check's subject because it is what a
+- The service is the one `seroni new --lang rust` writes. It is the check's subject because it is what a
   new service starts as, and it uses what a service uses: settings and secret settings read from
   configuration, a database with migrations, use cases whose events and audit rows are written to
   the outbox in the use case's transaction, a durable timer written to the outbox with the record

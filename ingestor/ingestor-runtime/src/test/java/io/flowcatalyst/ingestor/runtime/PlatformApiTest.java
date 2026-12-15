@@ -4,11 +4,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.sun.net.httpserver.HttpServer;
-import io.logres.tarva.http.Json;
-import io.logres.tarva.httpclient.Auth;
-import io.logres.tarva.httpclient.HttpClients;
-import io.logres.tarva.httpclient.RetryPolicy;
-import io.logres.tarva.httpclient.ServiceOptions;
+import io.logres.seroni.http.Json;
+import io.logres.seroni.httpclient.Auth;
+import io.logres.seroni.httpclient.HttpClients;
+import io.logres.seroni.httpclient.RetryPolicy;
+import io.logres.seroni.httpclient.ServiceOptions;
 import io.flowcatalyst.ingestor.contract.CamelRoutes;
 import io.flowcatalyst.ingestor.contract.Ingestion;
 import io.flowcatalyst.ingestor.contract.JobRecord;

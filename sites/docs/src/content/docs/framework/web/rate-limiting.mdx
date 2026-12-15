@@ -38,10 +38,6 @@ decide each request with a policy of its own, for limits that differ per caller 
 application runs. The normative text, with its abuse cases, is the [rate-limiting
 specification](/framework/specs/rate-limiting/).
 
-This page explains when a rate limit is the right tool, how the limit is decided, what happens when
-the limiter's store fails, and how to choose the key that says whose budget a request uses. It ends with
-**concurrency limits**, the related tool for protecting a service from overload.
-
 ## When to use a rate limit, and when not to
 
 Use a rate limit when the question is "how often may this caller do this?":

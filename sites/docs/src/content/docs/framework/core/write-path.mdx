@@ -36,8 +36,7 @@ transaction**, together with the domain events, any dispatch jobs and an audit r
 outbox table in the same database. Either all of it commits or none of it does. The platform delivers
 the outbox rows afterwards. Application code never begins, commits or rolls back a transaction. The
 idea is explained, for all of FlowCatalyst, in [The write path: use cases](/concepts/write-path/) and
-[The transactional outbox](/concepts/outbox/); this page is the framework's version of it, in Go and
-Java.
+[The transactional outbox](/concepts/outbox/).
 
 The running example is `orders-demo` (`examples/orders-demo` for Java, `go/examples/orders-demo` for
 Go): an `Order` with `OrderLine`s and three use cases, `placeOrder`, `addLine` and `cancelOrder`. The
@@ -157,6 +156,30 @@ the `outbox_messages` migration; `UseCases.build(boot, db)` builds the transacti
 default database instance.
 
 </TabItem>
+<TabItem label="Rust">
+
+```rust
+use seroni_db::{DatabaseModule, Databases};
+use seroni_usecase::{Events, OutboxModule, UseCases};
+
+// declare:
+let db_decl = app.module(DatabaseModule);
+app.module(OutboxModule); // contributes the `outbox` migration set (outbox_messages)
+app.module(OrdersModule); // contributes the application's migrations
+
+// build(boot: &mut Boot):
+let dbs = Databases::connect(boot, &db_decl).await?;
+dbs.migrate(boot).await?;
+let use_cases = UseCases::build(boot, &dbs)?;
+let events = Events::new(boot.clock(), boot.ids().clone());
+let orders = OrderUseCases::new(boot.ids().clone(), events, Policies::default());
+```
+
+`OutboxModule`, `UseCases`, `OutboxWriter`, and `Events` live in `seroni-usecase`. `UseCases::build(boot, &dbs)`
+builds the runner on the default database instance and registers `fw_usecase_runs_total` and
+`fw_usecase_duration_seconds`.
+
+</TabItem>
 </LangTabs>
 
 Use cases run against the **default** database instance only.
@@ -224,6 +247,42 @@ Ids are typed records, usually a prefix and a TSID: `new OrderId(ids.generate("o
 plus 13 time-ordered characters, monotonic within the application.
 
 </TabItem>
+<TabItem label="Rust">
+
+An aggregate implements `fw_usecase::Aggregate` (`type Id` and `fn id(&self) -> &Self::Id`). The client
+and version stay outside the domain struct in two framework wrappers:
+
+- `Fresh::new(ctx, aggregate)` is a new aggregate bound to `ctx.client()`, inserted at version 1.
+- `Loaded::new(client, version, aggregate)` is what `Repository::find` returns; transform it with
+  `loaded.map(...)` or `loaded.try_map(...)` while preserving its client and version.
+
+Because `Plan::save` accepts `impl Into<Write<A>>` (`Write::Insert(Fresh<A>)` or `Write::Update(Loaded<A>)`),
+the type — not a magic `version == 0` check — decides whether the runner inserts or updates. Typed ids use
+`fw_core::Id<K>` with `IdKind` and `IdPrefix::of(...)`:
+
+```rust
+use fw_core::{Id, IdKind, IdPrefix};
+use fw_usecase::Aggregate;
+
+impl IdKind for Order {
+    const PREFIX: IdPrefix = IdPrefix::of("ord");
+}
+pub type OrderId = Id<Order>;
+
+impl Aggregate for Order {
+    type Id = OrderId;
+    fn id(&self) -> &OrderId {
+        match self {
+            Order::Open(o) => &o.id,
+            Order::Cancelled(c) => &c.id,
+        }
+    }
+}
+```
+
+Generate a new id with `let id: OrderId = ids.next();` (`ord_` plus 13 Crockford TSID characters).
+
+</TabItem>
 </LangTabs>
 
 ## 2. Repositories
@@ -286,6 +345,51 @@ public int update(Tx tx, Order order) throws SQLException {
     writeLines(c, order);
   }
   return rows;
+}
+```
+
+</TabItem>
+<TabItem label="Rust">
+
+Implement `fw_usecase::Repository<A>`:
+
+| Method | Runs in | Contract |
+|---|---|---|
+| `find(&self, db: &Db, client: &ClientId, id: &A::Id) -> Result<Option<Loaded<A>>, DbError>` | no transaction | filters by `client_id`; returns `Loaded::new(client, Version::stored(version)?, aggregate)` |
+| `insert(&self, tx: &mut Tx, client: &ClientId, aggregate: &A) -> Result<(), DbError>` | the attempt's transaction | inserts with version `1` |
+| `update(&self, tx: &mut Tx, client: &ClientId, aggregate: &A, v: VersionCheck) -> Result<u64, DbError>` | the attempt's transaction | `SET version = v.next.get() ... WHERE id = $4 AND client_id = $5 AND version = v.expected.get()`, then writes children; **returns the root row count** |
+| `delete(&self, tx: &mut Tx, client: &ClientId, aggregate: &A, v: VersionCheck) -> Result<u64, DbError>` | the attempt's transaction | `DELETE ... WHERE id = $1 AND client_id = $2 AND version = v.expected.get()`; returns the row count |
+
+`tx.conn()` returns `&mut PgConnection` for the runner's active transaction:
+
+```rust
+async fn update(
+    &self,
+    tx: &mut Tx,
+    client: &ClientId,
+    order: &Order,
+    v: VersionCheck,
+) -> Result<u64, DbError> {
+    let rows = sqlx::query!(
+        "UPDATE orders SET version = $1, customer = $2, status = $3
+          WHERE id = $4 AND client_id = $5 AND version = $6",
+        v.next.get(),
+        order.customer() as &CustomerName,
+        order.status() as OrderStatus,
+        order.id() as &OrderId,
+        client as &ClientId,
+        v.expected.get(),
+    )
+    .execute(tx.conn())
+    .await?
+    .rows_affected();
+    if rows == 1 {
+        sqlx::query!("DELETE FROM order_lines WHERE order_id = $1", order.id() as &OrderId)
+            .execute(tx.conn())
+            .await?;
+        write_lines(tx, order).await?;
+    }
+    Ok(rows)
 }
 ```
 
@@ -421,6 +525,65 @@ private static final Check<Object> PRINCIPAL_REQUIRED =
 ```
 
 </TabItem>
+<TabItem label="Rust">
+
+A use case implements `seroni_usecase::UseCase`. `authorize` has no default implementation, so a use case
+without an authorisation check does not compile. `execute` receives an `Authorized<'a, Self::Command>`,
+which only the runner can construct:
+
+```rust
+use seroni_core::{Context, Ids};
+use seroni_db::Db;
+use seroni_usecase::{
+    Authorized, ConflictPolicy, Events, Grant, Plan, Repository, UseCase, UseCaseError,
+    UseCaseName, Valid,
+};
+
+impl UseCase for AddLineUseCase {
+    const NAME: UseCaseName = UseCaseName::of("add-line");
+    type Command = AddLine;
+    type Event = OrderLineAdded;
+
+    fn conflict_policy(&self) -> ConflictPolicy {
+        self.policy
+    }
+
+    async fn authorize(
+        &self,
+        ctx: &Context,
+        _cmd: Valid<'_, AddLine>,
+    ) -> Result<Grant, UseCaseError> {
+        principal_required(ctx)
+    }
+
+    async fn execute<'a>(
+        &'a self,
+        ctx: &'a Context,
+        cmd: Authorized<'a, AddLine>,
+        db: &'a Db,
+    ) -> Result<Plan<'a, OrderLineAdded>, UseCaseError> {
+        let order = self
+            .repo
+            .find(db, ctx.client(), &cmd.order)
+            .await?
+            .ok_or_else(not_found)?;
+        let (order, line_count) = order.try_map(|o| match o {
+            Order::Open(open) => {
+                let open = open.with_line(line.clone());
+                let count = open.lines().len();
+                Ok((Order::Open(open), count))
+            }
+            Order::Cancelled(_) => Err(not_open()),
+        })?;
+        Ok(Plan::save(order, &self.repo, event))
+    }
+}
+```
+
+`validate` defaults to `Ok(())` (often omitted when commands are parsed into validated domain types at
+the edge), `conflict_policy` defaults to `ConflictPolicy::Fail`, and `audit_data` defaults to `None`.
+
+</TabItem>
 </LangTabs>
 
 **Load once.** `execute` finds each aggregate once; if it needs fresher state the attempt has failed
@@ -459,6 +622,26 @@ UseCase.named("record-delivery", RecordDelivery.class, DeliveryRecorded.class)
 // in the webhook handler, after checking the provider's signature:
 Context ctx = Context.ofService(new ClientId("acme"), new PrincipalId("svc:courier-webhook"));
 useCases.run(recordDelivery, ctx, command);
+```
+
+</TabItem>
+<TabItem label="Rust">
+
+`Grant::public()`, `Grant::allowed()`, `Grant::require(ctx, &permission)`, and
+`Grant::require_service(ctx)`:
+
+```rust
+async fn authorize(
+    &self,
+    ctx: &Context,
+    _cmd: Valid<'_, RecordDelivery>,
+) -> Result<Grant, UseCaseError> {
+    Grant::require_service(ctx) // a courier's webhook, never a person
+}
+
+// in the webhook handler, after checking the provider's signature:
+let ctx = Context::service(ClientId::new("acme")?, PrincipalId::new("svc:courier-webhook")?);
+use_cases.run(&record_delivery, &ctx, command).await?;
 ```
 
 </TabItem>
@@ -514,6 +697,72 @@ UseCase.named("add-comment", AddComment.class, TicketCommented.class)
 required.
 
 </TabItem>
+<TabItem label="Rust">
+
+Implement `seroni_usecase::LoadedUseCase` and run it with `use_cases.run_loaded(&uc, &ctx, cmd)`. Both
+`authorize` and `authorize_loaded` are required methods on the trait; return `Ok(Grant::no_record_check())`
+when a use case genuinely needs no record-level rule:
+
+```rust
+use seroni_core::Context;
+use seroni_db::Db;
+use seroni_usecase::{
+    Authorized, ErrorCode, Grant, Loaded, LoadedUseCase, Plan, Repository, UseCaseError,
+    UseCaseName, Valid,
+};
+
+impl LoadedUseCase for AddCommentUseCase {
+    const NAME: UseCaseName = UseCaseName::of("add-comment");
+    type Command = AddComment;
+    type Event = TicketCommented;
+    type Record = Loaded<Ticket>;
+
+    async fn authorize(&self, ctx: &Context, _cmd: Valid<'_, AddComment>) -> Result<Grant, UseCaseError> {
+        Grant::require(ctx, &self.comment_perm)
+    }
+
+    async fn load<'a>(
+        &'a self,
+        ctx: &'a Context,
+        cmd: Authorized<'a, AddComment>,
+        db: &'a Db,
+    ) -> Result<Option<Self::Record>, UseCaseError> {
+        Ok(self.repo.find(db, ctx.client(), &cmd.ticket_id).await?)
+    }
+
+    fn when_missing(&self) -> UseCaseError {
+        UseCaseError::not_found(ErrorCode::of("TICKET_NOT_FOUND"), "There is no such ticket.")
+    }
+
+    async fn authorize_loaded<'a>(
+        &'a self,
+        ctx: &'a Context,
+        _cmd: Authorized<'a, AddComment>,
+        record: &'a Self::Record,
+    ) -> Result<Grant, UseCaseError> {
+        if ctx.has_permission(&self.work_perm) || ctx.principal() == Some(&record.get().requester_id) {
+            Ok(Grant::allowed())
+        } else {
+            Err(UseCaseError::authorization(
+                ErrorCode::of("NOT_YOUR_TICKET"),
+                "You may comment only on tickets you opened.",
+            ))
+        }
+    }
+
+    async fn execute<'a>(
+        &'a self,
+        ctx: &'a Context,
+        cmd: Authorized<'a, AddComment>,
+        record: Self::Record,
+        _db: &'a Db,
+    ) -> Result<Plan<'a, TicketCommented>, UseCaseError> {
+        // ...
+    }
+}
+```
+
+</TabItem>
 </LangTabs>
 
 ### Plans and no-change outcomes
@@ -557,6 +806,24 @@ or polluting `business_rule` failure metrics. Otherwise return a `Plan`:
 - `.andPush(Push.of(topic, type, data))` adds a [push to clients](/framework/web/push/).
 
 `Plan.save` is generic in the aggregate type, so the repository must match it.
+
+</TabItem>
+<TabItem label="Rust">
+
+`execute` returns `Result<Plan<'a, Self::Event>, UseCaseError>`: `Err(UseCaseError)` is a rejection;
+`Ok(Plan::no_change())` or `Ok(Plan::no_change_because(reason))` is an idempotent no-op (no write
+transaction, `Committed::is_changed() == false`, metrics record `outcome="no_change"`). Otherwise return
+a `Plan`:
+
+- `Plan::save(write, repo, event)`: insert (`Fresh<A>`) or update (`Loaded<A>`).
+- `Plan::delete(loaded, repo, event)`.
+- `Plan::emit(event)`: an event with no aggregate write.
+- `.and_save(...)`, `.and_delete(...)`, `.and_emit(event)` add further steps.
+- `.and_dispatch(DispatchJob)` adds a [dispatch job](/framework/core/events-and-outbox/#dispatch-jobs).
+- `.and_append(row, &appender)` adds an [append-only row](#append-only-rows).
+- `.and_push(Push)` adds a [push to clients](/framework/web/push/).
+
+A `Plan::no_change()` that was given steps, dispatch jobs, or pushes is refused as `INTERNAL / EXECUTE`.
 
 </TabItem>
 </LangTabs>
@@ -650,6 +917,40 @@ offered on a plan that already has a step). A throwing appender fails the attemp
 `UNIQUE_VIOLATION` for a unique constraint, otherwise `INTERNAL` / `PERSIST`.
 
 </TabItem>
+<TabItem label="Rust">
+
+Implement `seroni_usecase::Appender<R>` and attach rows with `Plan::and_append`:
+
+```rust
+use seroni_core::BoxFuture;
+use seroni_db::{DbError, Tx};
+use seroni_usecase::{Appender, Fresh, Plan};
+
+struct ActivityLog;
+
+impl Appender<ActivityEntry> for ActivityLog {
+    fn append<'a>(&'a self, tx: &'a mut Tx, row: &'a ActivityEntry) -> BoxFuture<'a, Result<(), DbError>> {
+        Box::pin(async move {
+            sqlx::query!(
+                "INSERT INTO order_activity (client_id, order_id, note) VALUES ($1, $2, $3)",
+                row.client.as_str(),
+                row.order_id.as_str(),
+                row.note,
+            )
+            .execute(tx.conn())
+            .await?;
+            Ok(())
+        })
+    }
+}
+
+Ok(Plan::save(Fresh::new(ctx, order), &self.repo, placed)
+    .and_append(entry, &self.activity_log))
+```
+
+A plan containing appends with no aggregate step is refused as `INTERNAL / APPEND_ONLY_PLAN`.
+
+</TabItem>
 </LangTabs>
 
 - An append is written **in plan order**: right after the steps added before it (so it may refer to
@@ -708,6 +1009,24 @@ return switch (result) {
   case UseCaseResult.Failed<?> failed -> failed.error().kind() + " " + failed.error().code();
 };
 ```
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust
+match use_cases.run(&orders.place_order, &ctx, PlaceOrder::parse("Ada Lovelace")?).await {
+    Ok(committed) => match committed.into_inner() {
+        Some(event) => println!("committed {}", event.meta.event_type),
+        None => println!("unchanged"),
+    },
+    Err(err) => println!("{:?} {}", err.kind(), err.error_code().as_str()),
+}
+```
+
+`UseCases::run` (and `run_loaded`) returns `Result<Committed<E>, UseCaseError>`. On `Ok`, check
+`committed.is_changed()` or match `committed.event()` / `committed.into_inner()` (`None` for a
+[no-change](#plans-and-no-change-outcomes) run, with `committed.no_change_reason()`). On `Err`,
+`UseCaseError` implements `fw_core::ServiceError` (`http_status()`, `code()`, `message()`, `details()`).
 
 </TabItem>
 </LangTabs>
@@ -788,6 +1107,22 @@ UseCase.named("add-line", AddLine.class, OrderLineAdded.class)
     .authorize(PRINCIPAL_REQUIRED)
     .conflict(ConflictPolicy.retry(3, Duration.ofMillis(25)))   // without this line: ConflictPolicy.fail()
     .execute(...);
+```
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust
+use std::time::Duration;
+use fw_usecase::ConflictPolicy;
+
+impl UseCase for AddLineUseCase {
+    // ...
+    fn conflict_policy(&self) -> ConflictPolicy {
+        // Default is ConflictPolicy::Fail. Retry checks 2..=10 at compile time in a `const`.
+        ConflictPolicy::retry(3, Duration::from_millis(25))
+    }
+}
 ```
 
 </TabItem>
@@ -969,6 +1304,21 @@ refused error_type=java.net.ConnectException`). An application can describe its 
 way with core's `ErrorLog.add(LOG.atError(), failure).log(...)`.
 
 </TabItem>
+<TabItem label="Rust">
+
+Inside a phase, return `UseCaseError::failure(cause)` (or use `?` directly on a `sqlx::Error`, which
+converts via `From<sqlx::Error>`) for an unexpected error. The runner maps PostgreSQL `40001`/`40P01` to
+a conflict and `23505` to `CONFLICT / UNIQUE_VIOLATION`; for any other unexpected cause, it logs once via
+`tracing::error!` with `use_case`, `step`, and `cause`, and returns `UseCaseError::internal` naming the
+step (`The operation could not be completed (EXECUTE).`) with the cause kept out of the caller-facing
+message and details.
+
+`UseCaseError`'s `PartialEq` compares `kind`, `code`, `message`, and `details` only (ignoring `cause`).
+For structured error logging across boundaries with single-report deduplication and URL/secret scrubbing,
+`fw_core::errlog` provides `ErrorFields`, `ErrorOrigin::here()`, `ReportedError`, and
+`log_service_error(message, &err, Some(&ctx))`.
+
+</TabItem>
 </LangTabs>
 
 ### Inside another transaction
@@ -1003,6 +1353,24 @@ under a savepoint and never commits. A failed or conflicting attempt rolls back 
 so the caller's earlier work survives; the conflict policy retries on the same transaction (assuming
 READ COMMITTED, which `once` uses). The connection must be in a transaction (auto-commit off), else
 `IllegalArgumentException`. A failure releasing the savepoint is `INTERNAL` / `SAVEPOINT`.
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust
+// Inside a receiver handler owning `tx: &mut Tx`:
+if fw_flowcatalyst::claim_once(&mut tx, "send-invoice", delivery.job_id()).await? {
+    let committed = use_cases
+        .run_joined(&send_invoice, &ctx, SendInvoice::parse("42")?, &mut tx)
+        .await?;
+}
+```
+
+`use_cases.run_joined(&uc, &ctx, cmd, &mut tx)` (and `run_loaded_joined` for `LoadedUseCase`) executes
+each attempt under a PostgreSQL `SAVEPOINT` inside `tx` and never commits or rolls back the caller's
+transaction. A failed or conflicting attempt rolls back to the savepoint only, so the caller's earlier
+writes survive and retries proceed inside `tx`. A failure releasing the savepoint returns
+`INTERNAL / SAVEPOINT`.
 
 </TabItem>
 </LangTabs>

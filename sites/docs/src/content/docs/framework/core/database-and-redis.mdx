@@ -27,9 +27,9 @@ The schema part is where it usually goes wrong. Three replicas start at once and
 same table; someone edits a migration that has already run in production; a Java replica and a Go
 replica of the same service keep two different records of what has been applied.
 
-This page covers the two things the framework gives you for this: **connections** to PostgreSQL and
-Redis, configured as named instances, and the **migration runner**, which applies plain SQL files at
-start-up and keeps one history that both languages share.
+The framework gives you two things for this: **connections** to PostgreSQL and Redis, configured as
+named instances, and the **migration runner**, which applies plain SQL files at start-up and keeps
+one shared history.
 
 Connections are the kind of thing that stays in configuration: a named instance holds the URL,
 credentials and pool settings, because those differ between a laptop, a test run and production. What
@@ -83,11 +83,15 @@ The password is a secret. Do not write it into a committed file: give it in the 
 | Key | Default | Range | Meaning |
 |---|---|---|---|
 | `url` | required | | the connection URL. `jdbc:postgresql://` is accepted by both languages |
-| `username`, `password` | | | the password is a secret; in Go both win over credentials in the URL when non-empty; in Java HikariCP always receives the configured `username` and `password` (default `""`) |
+| `username`, `password` | | | the password is a secret; non-empty values override credentials embedded in the URL |
 | `pool.max` | 10 | 1 to 1000 | pool size |
 | `pool.min-idle` | 1 | 0 to `pool.max` | idle connections kept |
 | `pool.connect-timeout` | 5s | 250 ms to 5 min | how long a caller waits for a pooled connection (Java). In Go the value is passed to pgx as the connect timeout of one connection |
-| `pool.login-timeout` | 10s | 1 s to 5 min, whole seconds | **Java only.** How long the driver may spend on one attempt (TCP, TLS, authentication), so a server that accepts the connection and never answers cannot hold a pool thread for ever |
+| `pool.login-timeout` | 10s | 1 s to 5 min, whole seconds | **Java only.** How long the driver may spend on one attempt (TCP, TLS, authentication), so a server that accepts the connection and never answers cannot hold a startup attempt for ever |
+| `pool.idle-timeout` | 10m | `>= 0s` | **Java only.** Idle eviction timeout down to `pool.min-idle` (`0s` disables idle eviction) |
+| `pool.max-lifetime` | 30m | `>= 0s` | **Java only.** Maximum physical connection age with staggered rotation (`0s` disables rotation) |
+| `pool.keepalive` | 0s | `>= 0s` | **Java only.** Periodic background validation interval for idle connections (`0s` disables keepalive pings) |
+| `pool.leak-detection` | 0s | `>= 0s` | **Java only.** Logs a warning with the checkout stack trace if a connection is held past this threshold (`0s` = zero overhead) |
 | `migrate` | true | | apply migrations at start-up; counts on the default instance |
 
 Every range is checked at start-up; a value outside it is refused, never raised silently. There is no
@@ -160,13 +164,37 @@ DataSource ds = db.dataSource();
 ```
 
 `Databases` (`framework-data`) provides `get(name)`, `defaultInstance()`, `names()` and a `Database`
-per instance (a HikariCP pool over PostgreSQL JDBC). A `Database` exposes `name()`, `dataSource()`,
-`ping()`, `tableExists(qualifiedName)`, `requireTable(qualifiedName, needer)`, and `migrates()`.
-Java runs pending migrations on the default instance automatically inside `Databases.build(boot)` when
-`migrate: true`.
+per instance (a zero-platform-thread `VirtualConnectionPool` over PostgreSQL JDBC with O(1)
+`PoolStats`, staggered `maxLifetime` rotation, and optional `keepalive` and `leak-detection`). A
+`Database` exposes `name()`, `dataSource()`, `poolStats()`, `ping()`, `tableExists(qualifiedName)`,
+`requireTable(qualifiedName, needer)`, and `migrates()`. Java runs pending migrations on the default
+instance automatically inside `Databases.build(boot)` when `migrate: true`.
 
 A start-up that fails on a timeout names both limits: `cannot connect to database instance '<name>':
 ... (limits: pool.connect-timeout ..., pool.login-timeout ...; the database is not answering, ...)`.
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust
+use seroni_db::{DatabaseModule, Databases};
+
+// declare:
+let db_decl = app.module(DatabaseModule);
+
+// build(boot: &mut Boot):
+let dbs = Databases::connect(boot, &db_decl).await?;
+dbs.migrate(boot).await?;
+let db = dbs.require_default("orders")?; // or dbs.get("reporting")
+let pool = db.pool(); // &sqlx::PgPool
+```
+
+`Databases::connect` opens a `sqlx::PgPool` per instance, pings it, registers the critical
+`database:<name>` health check, and closes the pool on shutdown. Call `dbs.migrate(boot).await?` in your
+build function to apply pending migrations on the default instance when `migrate: true`. `Db` exposes
+`name()`, `pool()`, `migrates()`, `ping()`, `table_exists(name)`, and `require_table(name, needer)`.
+`url` accepts `postgres://`, `postgresql://`, and `jdbc:postgresql://`. Inside a repository or appender,
+`Tx::conn()` returns `&mut sqlx::PgConnection` for the runner's active transaction.
 
 </TabItem>
 </LangTabs>
@@ -232,6 +260,37 @@ MigrationSet.contribute(app.module("orders"), OrdersDemo.class, "db/migration/or
 
 Call it during declaration. The class is used only for its class loader, so pass any class from the
 jar that holds the SQL directory.
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust
+use fw_core::{Declarations, MigrationFile, MigrationSet, Module, ModuleId};
+
+pub struct OrdersModule;
+
+impl Module for OrdersModule {
+    type Declared = ();
+
+    fn id(&self) -> ModuleId {
+        ModuleId::of("orders")
+    }
+
+    fn declare(self, d: &mut Declarations<'_>) {
+        d.migrations(MigrationSet::new(
+            ModuleId::of("orders"),
+            [MigrationFile::embedded(
+                "V0001__create_orders.sql",
+                include_bytes!("../migrations/orders/V0001__create_orders.sql"),
+            )],
+        ));
+    }
+}
+```
+
+`dbs.migrate(boot).await?` applies every module's migration set to the default instance in declaration
+order using the shared `fw_schema_history` table and advisory lock key `0x46575F4D49475241`. Outside an
+application (tests or tools), call `seroni_db::migrations::apply(db_name, pool, &sets).await`.
 
 </TabItem>
 </LangTabs>
@@ -312,6 +371,25 @@ RedisClient client = redis.defaultInstance().client();
 threads) and `ping()`.
 
 </TabItem>
+<TabItem label="Rust">
+
+```rust
+use fw_redis::{RedisConnections, RedisModule};
+
+// declare:
+let redis_decl = app.module(RedisModule);
+
+// build(boot: &mut Boot):
+let redis = RedisConnections::connect(boot, &redis_decl).await?;
+let conn = redis.default_connection().unwrap(); // or redis.get("default")
+let mut manager = conn.manager(); // multiplexed, reconnecting redis::aio::ConnectionManager
+```
+
+`RedisConnections::connect` opens each configured instance, pings it, and registers the critical
+`redis:<name>` health check. `RedisConnection` exposes `name()`, `manager()` (clone per use; clones share
+the underlying multiplexed connection), and `ping()`.
+
+</TabItem>
 </LangTabs>
 
 Because its health check is critical, an instance you configure but do not use still takes the replica
@@ -373,7 +451,7 @@ metrics automatically.
 
 | Group | Symbol | Purpose |
 |---|---|---|
-| Database | `Databases.declare(app)`, `Databases.build(boot)`, `dbs.defaultInstance()`, `dbs.get(name)`, `db.dataSource()` (`framework-data`) | Open HikariCP pools with automatic JDBC tracing + `SqlScrubber` and migrations |
+| Database | `Databases.declare(app)`, `Databases.build(boot)`, `dbs.defaultInstance()`, `dbs.get(name)`, `db.dataSource()`, `db.poolStats()` (`framework-data`) | Open virtual-thread connection pools (`VirtualConnectionPool`) with O(1) stats, automatic JDBC tracing + `SqlScrubber`, and migrations |
 | Migrations | `MigrationSet.contribute(app.module(id), Owner.class, location)` (`framework-data`) | Contribute SQL migration sets applied in declaration order |
 | Redis | `RedisConnections.declare(app)`, `RedisConnections.build(boot)`, `reds.defaultInstance()`, `reds.get(name)`, `conn.client()` (`framework-data`) | Open Jedis clients with automatic `TracingCommandExecutor` spans and `fw_redis_command_*` metrics |
 
@@ -382,8 +460,8 @@ metrics automatically.
 
 | Group | Symbol | Purpose |
 |---|---|---|
-| Database | `fw_db::DatabaseModule`, `Databases::build(boot, decl)`, `Db`, `Tx`, `migrations` | `sqlx` PostgreSQL pools and `fw_schema_history` migrations |
-| Redis | `fw_redis::RedisModule`, `RedisConnections`, `RedisConnection` | Multiplexed reconnecting `ConnectionManager` instances |
+| Database | `seroni_db::DatabaseModule`, `Databases::build(boot, decl)`, `Db`, `Tx`, `migrations` | `sqlx` PostgreSQL pools and `fw_schema_history` migrations |
+| Redis | `seroni_redis::RedisModule`, `RedisConnections`, `RedisConnection` | Multiplexed reconnecting `ConnectionManager` instances |
 
 </TabItem>
 </LangTabs>

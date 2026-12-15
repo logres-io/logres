@@ -1,6 +1,6 @@
 package io.flowcatalyst.example.hello;
 
-import io.logres.tarva.http.Json;
+import io.logres.seroni.http.Json;
 import io.flowcatalyst.function.Caller;
 import io.flowcatalyst.function.EmitResult;
 import io.flowcatalyst.function.Event;

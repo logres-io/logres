@@ -1,6 +1,6 @@
 package io.flowcatalyst.ingestor.functions;
 
-import io.logres.tarva.http.Json;
+import io.logres.seroni.http.Json;
 import io.flowcatalyst.ingestor.functions.control.Control;
 import io.flowcatalyst.ingestor.functions.control.HttpControlPlane;
 import io.flowcatalyst.ingestor.functions.load.FixtureJars;

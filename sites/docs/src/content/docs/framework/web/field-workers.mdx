@@ -32,10 +32,6 @@ no field login — it only verifies what the device presents on each request. Fo
 see [field workers](/concepts/field-workers/); the normative rules are in the
 [sessions and login specification](/framework/specs/sessions-and-login/).
 
-This page explains when to turn field authentication on, what the framework checks on each request and why,
-how to give workers permissions, how to check a token online before a high-value action, and how to react
-to revocations.
-
 Field authentication is **off by default**. Sessions and bearer tokens work as before.
 
 ## When to use it, and when not to
@@ -309,7 +305,7 @@ let worker: &fw_auth::FieldPrincipal = resolved.field.as_ref().expect("field pri
 </TabItem>
 </LangTabs>
 
-Across Go, Java and Rust, `FieldPrincipal` holds the worker id and code, name, client id and identifier, application code, device id (empty when
+`FieldPrincipal` holds the worker id and code, name, client id and identifier, application code, device id (empty when
 unenrolled), device mode (`PERSONAL`, `SHARED` or `UNENROLLED`), the actor (who is signed in as the worker), the
 authentication methods and time, the session id, the expiry and the thumbprint of the device key the token is bound to
 (`cnf.jkt`; a [push](/framework/web/push/) ticket bound to a key is checked against it). The linked platform user, if

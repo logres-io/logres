@@ -1,6 +1,6 @@
 package io.flowcatalyst.ingestor.runtime;
 
-import io.logres.tarva.httpclient.HttpCapture;
+import io.logres.seroni.httpclient.HttpCapture;
 import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.List;

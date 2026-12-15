@@ -35,9 +35,7 @@ each team inventing its own names and blowing up its monitoring with a label per
 The framework owns both: **loops** that run work again and again, with health checks, metrics, an
 orderly start and stop and an optional lock so that one replica does each run; and **metrics**
 (counters, gauges, timers and a Prometheus endpoint) with naming rules and a hard bound on the number
-of series. Both are part of the core and always available. This page explains when a loop is the right
-tool, how loops behave when runs fail or the service stops, how to choose and name a metric, and how to
-expose them. The normative rules are in the [background and metrics
+of series. Both are part of the core and always available. The normative rules are in the [background and metrics
 specification](/framework/specs/background-and-metrics/).
 
 ## When to use a loop, and when not to

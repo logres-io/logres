@@ -1,6 +1,6 @@
 ---
 title: "Checked SQL"
-description: "Queries written as SQL and checked against the real migrated schema at build time: sqlc and go-jet for Go, the Maven plugin for Java, sqlx offline macros and cargo fw sql for Rust, typed parameters and results, nullability, and dynamic queries."
+description: "Queries written as SQL and checked against the real migrated schema at build time: sqlc and go-jet for Go, the Maven plugin for Java, sqlx offline macros and cargo seroni sql for Rust, typed parameters and results, nullability, and dynamic queries."
 sources:
   - "fw:docs/contracts/checked-sql.md"
   - "fw:framework-sql"
@@ -36,7 +36,7 @@ You get: a misspelled column or a wrong type is a build error, parameters and re
 the SQL you read is the SQL that runs.
 
 The Go, Java, and Rust toolchains differ (sqlc and go-jet, driven by a small framework tool, for Go; a
-Maven plugin and its own generator for Java; `sqlx` compile-time macros and `cargo fw sql` for Rust)
+Maven plugin and its own generator for Java; `sqlx` compile-time macros and `cargo seroni sql` for Rust)
 but keep the same promise. The normative rules are in the [checked SQL
 specification](/framework/specs/checked-sql/). Queries that cannot be static (optional filters, variable
 `IN` lists) are written by hand, see [Dynamic queries](#dynamic-queries).
@@ -62,7 +62,7 @@ The tool needs the same schema your application will have, so it builds one from
 sets, applied in the order the application applies them, with the framework's own migration runner. In
 Java it applies them to an empty scratch PostgreSQL and asks the database to describe each query without
 running it. In Go, sqlc reads the migration files as the schema, and `check` also prepares every query
-against a scratch PostgreSQL migrated the same way. In Rust, `cargo fw sql` applies the migration sets
+against a scratch PostgreSQL migrated the same way. In Rust, `cargo seroni sql` applies the migration sets
 to a scratch PostgreSQL and runs `cargo sqlx prepare --workspace` so PostgreSQL describes every
 `sqlx::query!` / `sqlx::query_as!` invocation into `.sqlx/` JSON files. Then the checked output is
 committed:
@@ -109,11 +109,11 @@ needs a database.
 1. Write checked queries directly in your repositories and read models using `sqlx::query!` and
    `sqlx::query_as!` (`rust/examples/orders-demo/src/repository.rs`).
 2. List your workspace migration sets in `fw-sql.toml` at the workspace root.
-3. Run `cargo fw sql prepare` (or `cargo run -p cargo-fw -- sql prepare`) to migrate a scratch
+3. Run `cargo seroni sql prepare` (or `cargo run -p cargo-seroni -- sql prepare`) to migrate a scratch
    PostgreSQL 18 and regenerate the offline `.sqlx/` query cache.
 4. Commit `.sqlx/`. With `SQLX_OFFLINE = "true"` in `.cargo/config.toml`, ordinary `cargo build` and
    `cargo test` runs check every query against `.sqlx/` with no database.
-5. CI runs `cargo fw sql check` (or `cargo run -p cargo-fw -- sql check`), which fails if `.sqlx/` is
+5. CI runs `cargo seroni sql check` (or `cargo run -p cargo-seroni -- sql check`), which fails if `.sqlx/` is
    missing or stale.
 
 </TabItem>
@@ -150,7 +150,7 @@ sql:
         emit_db_tags: true
         overrides:
           - column: orders.id
-            go_type: { import: "github.com/flowcatalyst/framework/go/examples/orders-demo/domain", type: OrderID }
+            go_type: { import: "seroni.logres.io/go/examples/orders-demo/domain", type: OrderID }
 ```
 
 Only the application knows its migration sets, so it wires the framework's tool in a few lines
@@ -194,13 +194,13 @@ schedule, not on every run.
 <TabItem label="Java">
 
 Add the plugin to your `pom.xml` (from `examples/orders-demo/pom.xml`; the version is your
-`framework.version`):
+`seroni.version`):
 
 ```xml
 <plugin>
-  <groupId>io.flowcatalyst.framework</groupId>
-  <artifactId>framework-sql-maven-plugin</artifactId>
-  <version>${framework.version}</version>
+  <groupId>io.logres</groupId>
+  <artifactId>seroni-sql-maven-plugin</artifactId>
+  <version>${seroni.version}</version>
   <configuration>
     <migrations>
       <migration>
@@ -251,12 +251,12 @@ Parameters (all optional): `fw.sql.sqlDirectory`, `fw.sql.outputDirectory`, `fw.
 `fw.sql.databaseUser`, `fw.sql.databasePassword`, `fw.sql.skip`. The environment variables
 `FW_SQL_DATABASE_URL`, `FW_SQL_DATABASE_USER` (default `postgres`) and `FW_SQL_DATABASE_PASSWORD`
 are used when the properties are not set. The database must be **empty**. When inheriting
-`framework-app-parent`, the plugin version is already managed.
+`seroni-app-parent`, the plugin version is already managed.
 
 ### Regenerating
 
 ```
-./mvnw io.flowcatalyst.framework:framework-sql-maven-plugin:generate
+./mvnw io.logres:seroni-sql-maven-plugin:generate
 ```
 
 or bind `generate` in a profile, as the example does:
@@ -267,8 +267,8 @@ or bind `generate` in a profile, as the example does:
   <build>
     <plugins>
       <plugin>
-        <groupId>io.flowcatalyst.framework</groupId>
-        <artifactId>framework-sql-maven-plugin</artifactId>
+        <groupId>io.logres</groupId>
+        <artifactId>seroni-sql-maven-plugin</artifactId>
         <executions>
           <execution>
             <id>generate-sql</id>
@@ -298,7 +298,7 @@ applies them (from `rust/fw-sql.toml`):
 ```toml
 [[migrations]]
 module = "outbox"
-dir = "crates/fw-usecase/migrations/outbox"
+dir = "crates/seroni-usecase/migrations/outbox"
 
 [[migrations]]
 module = "orders"
@@ -313,15 +313,15 @@ cache instead of connecting to a database:
 SQLX_OFFLINE = "true"
 ```
 
-Enable the `sqlx` feature on `fw-core` (`fw-core = { ..., features = ["sqlx"] }`) so `Id<K>`,
+Enable the `sqlx` feature on `seroni-core` (`seroni-core = { ..., features = ["sqlx"] }`) so `Id<K>`,
 `ClientId` and the other core id types implement `sqlx::Type`, `Encode`, and `Decode`.
 
 | Command | What it does |
 |---|---|
-| `cargo fw sql prepare` (`cargo run -p cargo-fw -- sql prepare`) | Applies every `[[migrations]]` entry in `fw-sql.toml` with `fw_db::migrations::apply` to an empty PostgreSQL 18, then runs `cargo sqlx prepare --workspace -- --all-targets --all-features` with `SQLX_OFFLINE=false` to write `.sqlx/` |
-| `cargo fw sql check` (`cargo run -p cargo-fw -- sql check`) | Applies the same migration sets and runs `cargo sqlx prepare --workspace --check -- --all-targets --all-features`; fails if any query fails to prepare or `.sqlx/` is stale |
+| `cargo seroni sql prepare` (`cargo run -p cargo-seroni -- sql prepare`) | Applies every `[[migrations]]` entry in `fw-sql.toml` with `seroni_db::migrations::apply` to an empty PostgreSQL 18, then runs `cargo sqlx prepare --workspace -- --all-targets --all-features` with `SQLX_OFFLINE=false` to write `.sqlx/` |
+| `cargo seroni sql check` (`cargo run -p cargo-seroni -- sql check`) | Applies the same migration sets and runs `cargo sqlx prepare --workspace --check -- --all-targets --all-features`; fails if any query fails to prepare or `.sqlx/` is stale |
 
-The database is `FW_SQL_DATABASE_URL` when set (it must be empty); otherwise `cargo-fw` creates a
+The database is `FW_SQL_DATABASE_URL` when set (it must be empty); otherwise `cargo-seroni` creates a
 fresh database on the test PostgreSQL server (`FW_TEST_DATABASE_URL`, or a Testcontainers
 `postgres:18-alpine` container). `sqlx-cli` matching the workspace `sqlx` version (`0.8.6`) must be
 installed.
@@ -361,18 +361,18 @@ From `examples/orders-demo/src/main/sql/.../OrderSql.sql`:
 ```sql
 -- name: findHeader :one
 -- The order's root row, for its client only.
--- param: id io.flowcatalyst.framework.examples.ordersdemo.OrderId
--- param: client_id io.flowcatalyst.framework.context.ClientId
--- column: status enum io.flowcatalyst.framework.examples.ordersdemo.OrderStatus
+-- param: id io.logres.seroni.examples.ordersdemo.OrderId
+-- param: client_id io.logres.seroni.context.ClientId
+-- column: status enum io.logres.seroni.examples.ordersdemo.OrderStatus
 SELECT version, customer, status
   FROM orders
  WHERE id = :id AND client_id = :client_id;
 
 -- name: updateOrder :exec
 -- The optimistic-locking write: the row count says whether the version still matched.
--- param: id io.flowcatalyst.framework.examples.ordersdemo.OrderId
--- param: client_id io.flowcatalyst.framework.context.ClientId
--- param: status enum io.flowcatalyst.framework.examples.ordersdemo.OrderStatus
+-- param: id io.logres.seroni.examples.ordersdemo.OrderId
+-- param: client_id io.logres.seroni.context.ClientId
+-- param: status enum io.logres.seroni.examples.ordersdemo.OrderStatus
 UPDATE orders
    SET version = :new_version, customer = :customer, status = :status
  WHERE id = :id AND client_id = :client_id AND version = :version;
@@ -445,7 +445,7 @@ let rows = sqlx::query!(
 
 - `sqlx::query!` generates an anonymous row struct; `sqlx::query_as!` maps directly into a named
   struct (`OrderLine`, `OrderSummary`) whose fields match the selected column names.
-- Execute against `db.pool()` for reads or `tx.conn()` inside a use case's transaction (`fw_db::Tx`).
+- Execute against `db.pool()` for reads or `tx.conn()` inside a use case's transaction (`seroni_db::Tx`).
 - Use `.fetch_optional(...)`, `.fetch_one(...)`, `.fetch_all(...)`, or `.execute(...)` (returning
   `.rows_affected()`).
 
@@ -524,14 +524,14 @@ Types come from `sqlx` (`String`, `i16`, `i32`, `i64`, `bool`, `f32`, `f64`, `Ve
 
 **Time columns (`jiff` wrappers).** The Rust framework uses `jiff` (`jiff::Timestamp`,
 `jiff::civil::DateTime`, `jiff::civil::Date`) for wall time and civil dates everywhere in domain code.
-Because `sqlx` 0.8 does not ship `jiff` trait implementations, `fw-db` provides three thin newtypes
+Because `sqlx` 0.8 does not ship `jiff` trait implementations, `seroni-db` provides three thin newtypes
 that cross the SQL boundary only:
 
-| PostgreSQL | `fw_db` SQL wrapper | Domain type |
+| PostgreSQL | `seroni_db` SQL wrapper | Domain type |
 |---|---|---|
-| `timestamptz` | `fw_db::PgTimestamptz` | `jiff::Timestamp` |
-| `timestamp` | `fw_db::PgTimestamp` | `jiff::civil::DateTime` |
-| `date` | `fw_db::PgDate` | `jiff::civil::Date` |
+| `timestamptz` | `seroni_db::PgTimestamptz` | `jiff::Timestamp` |
+| `timestamp` | `seroni_db::PgTimestamp` | `jiff::civil::DateTime` |
+| `date` | `seroni_db::PgDate` | `jiff::civil::Date` |
 
 All three implement `From` both ways and `PgHasArrayType` (for `timestamptz[]`, `timestamp[]`,
 `date[]`), and return a decode error rather than panicking on PostgreSQL `infinity` / `-infinity` or
@@ -549,7 +549,7 @@ sqlx::query!(
 
 **Typed ids, newtypes, and enums.**
 
-- With `fw-core`'s `sqlx` feature enabled, `Id<K>`, `ClientId`, and the other core id types implement
+- With `seroni-core`'s `sqlx` feature enabled, `Id<K>`, `ClientId`, and the other core id types implement
   `sqlx::Type`, `Encode`, and `Decode` over `text` (`id as &OrderId`, `client_id AS "client_id: ClientId"`).
 - Single-field domain newtypes derive `#[derive(sqlx::Type)]` with `#[sqlx(transparent)]`
   (`CustomerName(String)`, `Quantity(i32)`, `Cents(i64)`).
@@ -617,13 +617,13 @@ Output is deterministic: same input, same bytes. Do not edit it; it carries a
 </TabItem>
 <TabItem label="Rust">
 
-Rust has no generated source tree to commit. Instead, `cargo fw sql prepare` writes one JSON metadata
+Rust has no generated source tree to commit. Instead, `cargo seroni sql prepare` writes one JSON metadata
 file per checked query into `.sqlx/` at the workspace root, recording the query text, parameter types,
 and result columns as PostgreSQL described them.
 
 With `SQLX_OFFLINE = "true"` in `.cargo/config.toml`, `sqlx::query!` and `sqlx::query_as!` expand
 against `.sqlx/` during normal `cargo build` and `cargo test` with no database running. Commit `.sqlx/`
-and do not edit its files by hand; `cargo fw sql check` fails if any file is missing or out of date.
+and do not edit its files by hand; `cargo seroni sql check` fails if any file is missing or out of date.
 
 </TabItem>
 </LangTabs>
@@ -679,7 +679,7 @@ one that covers every filter.
 <TabItem label="Java">
 
 For dynamic queries (optional filters, a variable `IN` list) use the `Jdbc` helper in
-`io.flowcatalyst.framework.usecase.jdbc`: `Jdbc.query(dataSource, sql, mapper, params...)`,
+`io.logres.seroni.usecase.jdbc`: `Jdbc.query(dataSource, sql, mapper, params...)`,
 `Jdbc.queryOne(...)`, `Jdbc.update(...)`, a `Row` with typed column getters (`string`, `integer`,
 `longValue`, `instant`, `optionalString`, `optionalInstant`, `uuid`, `bytes`, `decimal`, ...) and
 `Jdbc.nullOf(sqlType)` for a typed SQL `NULL`.
@@ -741,13 +741,13 @@ column, unsupported type, parameter used with two types, or wrong override); all
 described first and every failure is reported together. In Go, `go run ./tools/fwsql check` reports
 stale schema/generated files and every `sqlc vet` failure. In Rust, `sqlx::query!` / `sqlx::query_as!`
 report column, type, and nullability mismatches as compiler errors pointing at the macro call, and
-`cargo fw sql check` fails when `.sqlx/` is stale or a query does not prepare against the migrated
+`cargo seroni sql check` fails when `.sqlx/` is stale or a query does not prepare against the migrated
 schema.
 
 ## Common mistakes
 
 - **Editing the generated code or `.sqlx/` cache.** The next `check` fails because the committed
-  output no longer matches. Change the query and regenerate (`generate` in Go/Java, `cargo fw sql prepare`
+  output no longer matches. Change the query and regenerate (`generate` in Go/Java, `cargo seroni sql prepare`
   in Rust).
 - **Forgetting to commit the output.** Commit the generated sources (and, in Go, the `.fw/schema`
   directory; in Rust, the `.sqlx/` directory); CI's `check` fails on anything missing or stale.
