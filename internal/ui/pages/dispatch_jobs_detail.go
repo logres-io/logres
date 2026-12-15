@@ -251,7 +251,7 @@ func (h *DispatchJobs) detailOf(ctx context.Context, ac *auth.AuthContext, j *di
 		ID: j.ID, Title: cmp.Or(name, j.Code, "Dispatch job"),
 		Status: string(j.Status), StatusSeverity: djDrawerSeverity(string(j.Status)),
 		Descriptor: cmp.Or(name, j.Code, "-"), Code: j.Code, ClientID: cmp.Or(deref(j.ClientID), "-"),
-		Group: cmp.Or(deref(j.MessageGroup), "-"), Mode: string(j.Mode), Target: j.TargetURL,
+		Group: cmp.Or(displayMessageGroup(j), "-"), Mode: string(j.Mode), Target: j.TargetURL,
 		Subscription: cmp.Or(deref(j.SubscriptionID), "-"), Event: cmp.Or(deref(j.EventID), "-"),
 		Attempts:     fmt.Sprintf("%d / %d", j.AttemptCount, j.MaxRetries),
 		ScheduledFor: timeOr(j.ScheduledFor), Created: j.CreatedAt, Completed: timeOr(j.CompletedAt),

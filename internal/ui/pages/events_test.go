@@ -217,6 +217,16 @@ func TestEventsMessageGroupFilter(t *testing.T) {
 	// Drawer renders Message Group as a clickable filter link.
 	drawer := evRec(t, store, anchorAdmin(), req{target: "/ui/events/0EVENTID0000001", datastar: true}).Body.String()
 	mustContain(t, drawer, `href="/ui/events?group=order-42"`, `title="Filter by group order-42"`)
+
+	// Single-client filter hides the Client column and renders the active client banner.
+	oneClient := evRec(t, store, anchorAdmin(), req{target: "/ui/events?clients=clt_1"}).Body.String()
+	mustContain(t, oneClient, `data-testid="active-client"`, ">Client:<", ">Acme &lt;Corp&gt;<", `title="Clear client filter"`)
+	mustNotContain(t, oneClient, ">Client</th>")
+
+	// Multi-client filter keeps the Client column visible.
+	twoClients := evRec(t, store, anchorAdmin(), req{target: "/ui/events?clients=clt_1&clients=clt_2"}).Body.String()
+	mustNotContain(t, twoClients, `data-testid="active-client"`)
+	mustContain(t, twoClients, ">Client</th>")
 }
 
 func BenchmarkEventsTable(b *testing.B) {

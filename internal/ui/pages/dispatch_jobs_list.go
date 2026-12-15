@@ -41,7 +41,7 @@ type djRow struct {
 	Group, GroupHref       string
 	Status                 string
 	Severity               kit.TagSeverity
-	Meta, MetaFull         string
+	LastError              string
 	Created                time.Time
 	RequeueAction          string
 	ValidID                bool
@@ -53,6 +53,10 @@ type djView struct {
 	Facets map[string][]kit.Option
 	// ClientNames labels the client filter in the confirm summary.
 	ClientNames map[string]string
+	// ActiveClient is set when narrowed to a single client (shown as a banner
+	// pill above the table while the redundant Client column is hidden).
+	ActiveClient    string
+	ClearClientHref string
 	// OlderHref is the next page (empty on the last).
 	OlderHref string
 	CanSign   bool
@@ -157,6 +161,12 @@ func (h *DispatchJobs) listView(ctx context.Context, ac *auth.AuthContext, q djQ
 		return djView{}, err
 	}
 	v.Facets, v.ClientNames = facets, names
+	if !q.Key.On {
+		if name := activeClientLabel(q.facet(djFacetClients), names); name != "" {
+			v.ActiveClient = name
+			v.ClearClientHref = q.clearClientsURL()
+		}
+	}
 	if h.keysOn() {
 		v.Tabs = &keyTabs{BrowseHref: djPath, KeyHref: encodeURL(djPath, keySearch{On: true}.values()), OnKey: q.Key.On}
 	}
@@ -284,21 +294,34 @@ func djSeverity(status string) kit.TagSeverity {
 	return kit.TagSecondary
 }
 
-// metadataPreview is the SPA's: key=value pairs, clipped at 20 characters.
-func metadataPreview(meta []dispatchjob.Metadata) (preview, full string) {
-	if len(meta) == 0 {
-		return "", ""
+// activeClientLabel returns the display name of the single filtered client,
+// or "" when zero or multiple clients are selected.
+func activeClientLabel(selected []string, names map[string]string) string {
+	if len(selected) != 1 {
+		return ""
 	}
-	pairs, lines := make([]string, 0, len(meta)), make([]string, 0, len(meta))
-	for _, m := range meta {
-		pairs = append(pairs, m.Key+"="+m.Value)
-		lines = append(lines, m.Key+": "+m.Value)
+	id := selected[0]
+	if name := names[id]; name != "" {
+		return name
 	}
-	preview = strings.Join(pairs, ", ")
-	if r := []rune(preview); len(r) > 20 {
-		preview = string(r[:20]) + "…"
+	return id
+}
+
+// displayMessageGroup returns the human-meaningful event message group for UI
+// display, stripping a postfixed ":<subscriptionID>" (or legacy prefix) while
+// preserving direct groups and over-long sha256 digests unchanged.
+func displayMessageGroup(j *dispatchjob.DispatchJob) string {
+	if j == nil || j.MessageGroup == nil || *j.MessageGroup == "" {
+		return ""
 	}
-	return preview, strings.Join(lines, "\n")
+	if g, ok := dispatchjob.EventMessageGroup(j); ok && g != nil {
+		return *g
+	}
+	raw := *j.MessageGroup
+	if idx := strings.LastIndexByte(raw, ':'); idx > 0 && strings.HasPrefix(raw[idx+1:], "sub_") {
+		return raw[:idx]
+	}
+	return raw
 }
 
 // djLabelRefs is what naming each job of a page reads from it (see
@@ -320,10 +343,10 @@ func djLabelRef(j *dispatchjob.DispatchJob) dispatchjobdescriptor.JobRef {
 func (h *DispatchJobs) toRow(ctx context.Context, q djQuery, j *dispatchjob.DispatchJob, name string) djRow {
 	row := djRow{
 		ID: j.ID, Href: djURL(j.ID), Descriptor: cmp.Or(name, j.Code), Code: j.Code,
-		Status: string(j.Status), Severity: djSeverity(string(j.Status)), Created: j.CreatedAt,
+		Status: string(j.Status), Severity: djSeverity(string(j.Status)), LastError: deref(j.LastError),
+		Created:       j.CreatedAt,
 		RequeueAction: djURL(j.ID) + "/requeue", RedriveAction: djURL(j.ID) + "/redrive", ValidID: kit.ValidRecordID(j.ID),
 	}
-	row.Meta, row.MetaFull = metadataPreview(j.Metadata)
 	switch {
 	case j.ClientID == nil || *j.ClientID == "":
 		row.Platform = true
@@ -336,8 +359,8 @@ func (h *DispatchJobs) toRow(ctx context.Context, q djQuery, j *dispatchjob.Disp
 	default:
 		row.Client, row.ClientIsID = *j.ClientID, true
 	}
-	if j.MessageGroup != nil && *j.MessageGroup != "" {
-		row.Group = *j.MessageGroup
+	if g := displayMessageGroup(j); g != "" {
+		row.Group = g
 		row.GroupHref = q.withGroup(row.Group).URL()
 	}
 	return row
@@ -367,7 +390,23 @@ func (v djView) hidden() []kit.HiddenField {
 	if v.Query.Lens != "" {
 		h = append(h, kit.HiddenField{Name: "lens", Value: v.Query.Lens})
 	}
+	if v.Query.ShowError {
+		h = append(h, kit.HiddenField{Name: "showError", Value: "1"})
+	}
 	return h
+}
+
+func (v djView) hideClientCol() bool { return v.ActiveClient != "" }
+
+func (v djView) colCount() int {
+	n := 8 // checkbox, Job ID, Descriptor, Code, Group, Status, Created, Actions
+	if !v.hideClientCol() {
+		n++
+	}
+	if v.Query.ShowError {
+		n++
+	}
+	return n
 }
 
 func djConfirm(id, title, message, label string, tone kit.ConfirmTone) kit.ConfirmDialogProps {

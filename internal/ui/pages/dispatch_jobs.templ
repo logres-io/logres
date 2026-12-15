@@ -163,6 +163,13 @@ templ djPage(v djView) {
 // minutes ago). Dates chosen in the bar override a preset.
 templ djWindowBar(v djView) {
 	@windowBar(v.windowBarProps()) {
+		if v.ActiveClient != "" {
+			<span class="inline-flex items-center gap-1 rounded-md border border-border bg-muted/50 px-2 py-0.5 text-xs font-medium" data-testid="active-client">
+				<span class="text-muted-foreground">Client:</span>
+				<span>{ v.ActiveClient }</span>
+				<a href={ v.ClearClientHref } class="ml-0.5 text-muted-foreground hover:text-foreground" title="Clear client filter" aria-label="Clear client filter" data-on:click__prevent={ djNavLink }>×</a>
+			</span>
+		}
 		<span class="fc-field-label">Quick view</span>
 		<a
 			href={ v.Query.failedLensURL() }
@@ -187,6 +194,18 @@ templ djWindowBar(v djView) {
 		>
 			@kit.Icon(kit.IconProps{Name: "clock", Class: "size-[1rem]"})
 			Stuck
+		</a>
+		<a
+			href={ v.Query.toggleShowErrorURL() }
+			class={ "fc-btn fc-btn-sm", templ.KV("fc-btn-secondary", v.Query.ShowError), templ.KV("fc-btn-outline", !v.Query.ShowError) }
+			title="Show or hide the Last Error column in the table"
+			if v.Query.ShowError {
+				aria-pressed="true"
+			}
+			data-on:click__prevent={ djNavLink }
+		>
+			@kit.Icon(kit.IconProps{Name: "circle-alert", Class: "size-[1rem]"})
+			Last error
 		</a>
 	}
 }
@@ -327,17 +346,21 @@ templ djTable(v djView) {
 				@kit.TH(kit.THProps{}) {
 					Code
 				}
-				@kit.TH(kit.THProps{}) {
-					Client
+				if !v.hideClientCol() {
+					@kit.TH(kit.THProps{}) {
+						Client
+					}
+				}
+				if v.Query.ShowError {
+					@kit.TH(kit.THProps{}) {
+						Last error
+					}
 				}
 				@kit.TH(kit.THProps{}) {
 					Group
 				}
 				@kit.TH(kit.THProps{}) {
 					Status
-				}
-				@kit.TH(kit.THProps{}) {
-					Additional data
 				}
 				@kit.SortableHeader(kit.SortableHeaderProps{Label: "Created", Href: v.Query.sortURL(), Direction: v.Query.Dir, LinkAttrs: templ.Attributes{"data-on:click__prevent": liveLink}})
 				@kit.TH(kit.THProps{Class: "w-px"}) {
@@ -347,16 +370,16 @@ templ djTable(v djView) {
 		}
 		@kit.TBody(kit.TBodyProps{ID: "dj-rows", Striped: true, Attrs: templ.Attributes{"data-on:change": djCountExpr}}) {
 			if e := v.empty(); e != nil {
-				@kit.EmptyRow(kit.EmptyRowProps{Colspan: 10, Empty: *e})
+				@kit.EmptyRow(kit.EmptyRowProps{Colspan: v.colCount(), Empty: *e})
 			}
 			for _, row := range v.Rows {
-				@djRowC(row)
+				@djRowC(row, !v.hideClientCol(), v.Query.ShowError)
 			}
 		}
 	}
 }
 
-templ djRowC(row djRow) {
+templ djRowC(row djRow, showClient, showError bool) {
 	@kit.TR(kit.TRProps{}) {
 		@kit.TD(kit.TDProps{}) {
 			<input type="checkbox" name="ids" value={ row.ID } form="dj-selection" class="accent-primary" aria-label={ "Select " + row.ID }/>
@@ -375,34 +398,38 @@ templ djRowC(row djRow) {
 				<span class="text-sm text-muted-foreground">-</span>
 			}
 		}
-		@kit.TD(kit.TDProps{Class: "whitespace-normal!"}) {
-			@kit.CodeChips(kit.CodeChipsProps{Code: row.Code, Class: "whitespace-normal"})
+		@kit.TD(kit.TDProps{Class: "max-w-48"}) {
+			<span class="block truncate font-mono text-xs text-muted-foreground" title={ row.Code }>{ row.Code }</span>
 		}
-		@kit.TD(kit.TDProps{}) {
-			if row.Platform {
-				<span class="text-sm text-muted-foreground">platform</span>
-			} else if row.ClientIsID {
-				<span class="font-mono text-sm" title="Client id (identifier not resolved)">{ row.Client }</span>
-			} else {
-				<span class="text-sm">{ row.Client }</span>
+		if showClient {
+			@kit.TD(kit.TDProps{}) {
+				if row.Platform {
+					<span class="text-sm text-muted-foreground">platform</span>
+				} else if row.ClientIsID {
+					<span class="font-mono text-sm" title="Client id (identifier not resolved)">{ row.Client }</span>
+				} else {
+					<span class="text-sm">{ row.Client }</span>
+				}
+			}
+		}
+		if showError {
+			@kit.TD(kit.TDProps{Class: "max-w-64"}) {
+				if row.LastError != "" {
+					<span class="block truncate font-mono text-xs text-destructive" title={ row.LastError }>{ row.LastError }</span>
+				} else {
+					<span class="text-sm text-muted-foreground">-</span>
+				}
 			}
 		}
 		@kit.TD(kit.TDProps{}) {
 			if row.Group != "" {
-				<a href={ row.GroupHref } class="inline-block max-w-32 truncate align-bottom font-mono text-sm" title={ "Filter by group " + row.Group } data-on:click__prevent={ djNavLink }>{ row.Group }</a>
+				<a href={ row.GroupHref } class="inline-block max-w-36 truncate align-bottom font-mono text-sm" title={ "Filter by group " + row.Group } data-on:click__prevent={ djNavLink }>{ row.Group }</a>
 			} else {
 				<span class="text-sm text-muted-foreground">-</span>
 			}
 		}
 		@kit.TD(kit.TDProps{}) {
 			@kit.Tag(kit.TagProps{Severity: row.Severity, Label: row.Status})
-		}
-		@kit.TD(kit.TDProps{Class: "whitespace-normal!"}) {
-			if row.Meta != "" {
-				<span class="font-mono text-sm" title={ row.MetaFull }>{ row.Meta }</span>
-			} else {
-				<span class="text-sm text-muted-foreground">-</span>
-			}
 		}
 		@kit.TD(kit.TDProps{Class: "text-sm whitespace-nowrap"}) {
 			@kit.LocalTime(kit.LocalTimeProps{At: row.Created})

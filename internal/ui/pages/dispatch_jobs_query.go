@@ -35,6 +35,9 @@ type djQuery struct {
 	EventTypes               []string
 	Subscription, Connection string
 	Size                     int
+	// ShowError displays the Last Error column in the grid (a display option,
+	// not a filter on which jobs match).
+	ShowError bool
 	// After is the page's keyset position: rows after this one in the
 	// list's order ("Older"). Nil is the first page.
 	After *dispatchjob.ListCursor
@@ -59,6 +62,7 @@ func parseDJQuery(v url.Values) djQuery {
 	if n, err := strconv.Atoi(v.Get("size")); err == nil && slices.Contains(djSizes, n) {
 		q.Size = n
 	}
+	q.ShowError = v.Get("showError") == "1"
 	if at, id, ok := parseCursor(v.Get("after")); ok {
 		q.After = &dispatchjob.ListCursor{CreatedAt: at, ID: id}
 	}
@@ -137,6 +141,9 @@ func (q djQuery) values() url.Values {
 	if q.Size != djDefaultSize {
 		v.Set("size", strconv.Itoa(q.Size))
 	}
+	if q.ShowError {
+		v.Set("showError", "1")
+	}
 	if q.After != nil {
 		v.Set("after", formatCursor(q.After.CreatedAt, q.After.ID))
 	}
@@ -153,7 +160,7 @@ func (q djQuery) keyNarrowed() bool {
 // keyClearURL is the Find by key view without its narrowing filters: the
 // client, key, value and dates stay.
 func (q djQuery) keyClearURL() string {
-	clear := djQuery{Size: q.Size, Key: q.Key}
+	clear := djQuery{Size: q.Size, ShowError: q.ShowError, Key: q.Key}
 	clear.From, clear.To = q.From, q.To
 	clear.spec, clear.Sort, clear.Dir = djList, q.Sort, q.Dir
 	return clear.URL()
@@ -172,6 +179,9 @@ func (q djQuery) sizeOnly() url.Values {
 	v := url.Values{}
 	if q.Size != djDefaultSize {
 		v.Set("size", strconv.Itoa(q.Size))
+	}
+	if q.ShowError {
+		v.Set("showError", "1")
 	}
 	// The error preset keeps the time window: its run is held to it.
 	for k, val := range map[string]string{"window": q.Window, "from": q.From, "to": q.To} {
@@ -194,9 +204,23 @@ func (q djQuery) first() djQuery {
 // clearURL keeps the sort and the size (table-toolbar.md: Clear All clears
 // what the user typed and picked).
 func (q djQuery) clearURL() string {
-	clear := djQuery{Size: q.Size}
+	clear := djQuery{Size: q.Size, ShowError: q.ShowError}
 	clear.spec, clear.Sort, clear.Dir = djList, q.Sort, q.Dir
 	return clear.URL()
+}
+
+// toggleShowErrorURL toggles the Last Error column while keeping current filters.
+func (q djQuery) toggleShowErrorURL() string {
+	next := q
+	next.ShowError = !q.ShowError
+	return next.URL()
+}
+
+// clearClientsURL drops the client facet from the current view, from page 1.
+func (q djQuery) clearClientsURL() string {
+	next := q.first()
+	next.Facets = q.withFacet(djFacetClients, nil).Facets
+	return next.URL()
 }
 
 // sortURL flips the created-at order, from the first page.

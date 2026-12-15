@@ -203,6 +203,13 @@ func (q evQuery) withGroup(group string) evQuery {
 	return next
 }
 
+// clearClientsURL drops the client facet from the current view, from page 1.
+func (q evQuery) clearClientsURL() string {
+	next := q.first()
+	next.Facets = q.withFacet(evFacetClients, nil).Facets
+	return next.URL()
+}
+
 // activeFilters is the Filters badge: the facets in use plus the message group.
 func (q evQuery) activeFilters() int {
 	n := len(q.Facets)
@@ -266,9 +273,11 @@ type evRow struct {
 type evView struct {
 	Query       evQuery
 	Rows        []evRow
-	Facets      map[string][]kit.Option
-	ClientNames map[string]string
-	OlderHref   string
+	Facets          map[string][]kit.Option
+	ClientNames     map[string]string
+	ActiveClient    string
+	ClearClientHref string
+	OlderHref       string
 	Drawer      *evDetail
 	// Window is the created_at window the list covers (the one the query
 	// applied, defaulted or not); WindowText is the line shown for it.
@@ -301,6 +310,15 @@ func (h *Events) list(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.renderPage(w, r, view)
+}
+
+func (v evView) hideClientCol() bool { return v.ActiveClient != "" }
+
+func (v evView) colCount() int {
+	if v.hideClientCol() {
+		return 6
+	}
+	return 7
 }
 
 func (h *Events) now() time.Time {
@@ -355,6 +373,12 @@ func (h *Events) listView(ctx context.Context, ac *auth.AuthContext, q evQuery) 
 		return evView{}, err
 	}
 	v.ClientNames = clientNames(cs)
+	if !q.Key.On {
+		if name := activeClientLabel(q.facet(evFacetClients), v.ClientNames); name != "" {
+			v.ActiveClient = name
+			v.ClearClientHref = q.clearClientsURL()
+		}
+	}
 	// The SPA's options: applications, subdomains and event types from the
 	// API's filter-options (aggregates it leaves empty); here every level
 	// comes from the distinct event types, narrowed by the levels chosen

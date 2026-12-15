@@ -307,13 +307,44 @@ func TestDispatchJobsList(t *testing.T) {
 	body := h.do(t, anchorAdmin(), req{target: "/ui/dispatch-jobs"})
 	mustContain(t, body, "<title>Dispatch Jobs · Logres</title>", `<h1 class="sr-only">Dispatch Jobs</h1>`,
 		"Notify &lt;billing&gt;", ">acme<", ">platform<", `title="Client id (identifier not resolved)">clt_2<`,
-		`title="Filter by group order-42"`, "tenant=acme-long-ten…", "tenant: acme-long-tenant-name\nregion: eu",
+		`title="Filter by group order-42"`,
 		`datetime="2026-10-05T11:59:00Z"`, "Showing 3 dispatch jobs (newest first)", `name="size"`, `<option value="200" selected>`,
 		`href="/ui/dispatch-jobs/requeue-by-filter"`, `href="/ui/dispatch-jobs/requeue-errors"`, `form="dj-selection"`,
 		`data-action="/ui/dispatch-jobs/djb_1/requeue"`, `id="dj-filter-applications-field"`, `value="orders"`, `value="crm"`, `id="dj-window-from"`)
+	mustNotContain(t, body, "Additional data", "tenant=acme-long-ten", "HTTP 500")
 	// Group link: the first page narrowed to the group, re-rendering the toolbar.
 	mustContain(t, body, `href="/ui/dispatch-jobs?group=order-42"`,
-		`placeholder="Exact group, or prefix*"`, `Exact event group (matches across subscriptions)`)
+		`placeholder="Exact group, or prefix*"`, `Exact event group (matches across subscriptions)`,
+		`href="/ui/dispatch-jobs?showError=1"`)
+
+	// Show last error toggle surfaces last_error in the grid (without entering filterValues).
+	withErr := h.do(t, anchorAdmin(), req{target: "/ui/dispatch-jobs?showError=1"})
+	mustContain(t, withErr, ">Last error<", "HTTP 500", `name="showError" value="1"`, `aria-pressed="true"`)
+	if q := parseDJQuery(url.Values{"showError": {"1"}}); !q.ShowError || q.filterValues().Has("showError") {
+		t.Errorf("showError query state: %+v / filterValues=%v", q, q.filterValues())
+	}
+
+	// Single-client filter drops the Client column and shows the active client banner.
+	oneClient := h.do(t, anchorAdmin(), req{target: "/ui/dispatch-jobs?clients=clt_1"})
+	mustContain(t, oneClient, `data-testid="active-client"`, ">Client:<", ">Acme &lt;Corp&gt;<", `title="Clear client filter"`)
+	mustNotContain(t, oneClient, ">Client</th>")
+
+	// Multi-client filter keeps the Client column and hides the single-client banner.
+	twoClients := h.do(t, anchorAdmin(), req{target: "/ui/dispatch-jobs?clients=clt_1&clients=clt_2"})
+	mustNotContain(t, twoClients, `data-testid="active-client"`)
+	mustContain(t, twoClients, ">Client</th>")
+
+	// Postfixed subscription ID is stripped from group display in both grid and drawer.
+	subID := "sub_0H12345678901"
+	postfixed := "order-99:" + subID
+	h.store.jobs[0].SubscriptionID = &subID
+	h.store.jobs[0].MessageGroup = &postfixed
+	strippedGrid := h.do(t, anchorAdmin(), req{target: "/ui/dispatch-jobs"})
+	mustContain(t, strippedGrid, `href="/ui/dispatch-jobs?group=order-99"`, `title="Filter by group order-99"`, ">order-99<")
+	mustNotContain(t, strippedGrid, "order-99:sub_0H12345678901")
+	strippedDrawer := h.do(t, anchorAdmin(), req{target: "/ui/dispatch-jobs/djb_1", datastar: true})
+	mustContain(t, strippedDrawer, ">order-99<")
+	mustNotContain(t, strippedDrawer, "order-99:sub_0H12345678901")
 
 	// No view permission: refused.
 	if rec := h.rec(t, connUser("platform:messaging:event:view"), req{target: "/ui/dispatch-jobs"}); rec.Code != http.StatusForbidden {
