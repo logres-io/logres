@@ -90,12 +90,20 @@ jobs:
           fi
           if [ -z "$v" ]; then echo "::error::no SDK version in .seroni/seroni-bom/pom.xml"; exit 1; fi
           echo "version=$v" >> "$GITHUB_OUTPUT"
+          if git ls-remote --exit-code --tags origin "refs/tags/java-sdk/v${v}" >/dev/null 2>&1; then
+            echo "ref=java-sdk/v${v}" >> "$GITHUB_OUTPUT"
+          else
+            git fetch --unshallow origin >/dev/null 2>&1 || true
+            sha=$(git log --format=%H --grep="^java-sdk v${v}$" -n 1)
+            if [ -z "$sha" ]; then echo "::error::cannot locate java-sdk v${v} tag or commit"; exit 1; fi
+            echo "ref=$sha" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Check out the Java SDK at that version
         uses: actions/checkout@v7
         with:
           repository: logres-io/logres
-          ref: java-sdk/v${{ steps.javasdk.outputs.version }}
+          ref: ${{ steps.javasdk.outputs.ref }}
           path: .java-sdk-pinned
           sparse-checkout: /clients/java-sdk/
           sparse-checkout-cone-mode: false
