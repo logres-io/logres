@@ -40,9 +40,18 @@ jobs:
           git config --global user.email "github-actions[bot]@users.noreply.github.com"
           git config --global user.name "github-actions[bot]"
 
+      - name: Mint short-lived GitHub App token
+        id: app-token
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ secrets.LOGRES_SYNC_APP_ID }}
+          private-key: ${{ secrets.LOGRES_SYNC_APP_PRIVATE_KEY }}
+          owner: logres-io
+          repositories: laravel-sdk
+
       - name: Split and Push
         env:
-          TARGET_REPO: https://x-access-token:${{ secrets.LARAVEL_SDK_TOKEN }}@github.com/logres-io/laravel-sdk.git
+          TARGET_REPO: https://x-access-token:${{ steps.app-token.outputs.token }}@github.com/logres-io/laravel-sdk.git
         run: |
           # Extract version from tag (laravel-sdk/v1.0.0 -> v1.0.0)
           if [[ "${{ github.ref }}" == refs/tags/* ]]; then

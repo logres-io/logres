@@ -29,9 +29,18 @@ jobs:
           chmod +x splitsh-lite
           sudo mv splitsh-lite /usr/local/bin/
 
+      - name: Mint short-lived GitHub App token
+        id: app-token
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ secrets.LOGRES_SYNC_APP_ID }}
+          private-key: ${{ secrets.LOGRES_SYNC_APP_PRIVATE_KEY }}
+          owner: logres-io
+          repositories: seroni-web
+
       - name: Split and push to logres-io/seroni-web
         env:
-          TARGET_REPO: https://x-access-token:${{ secrets.WEB_REPO_TOKEN }}@github.com/logres-io/seroni-web.git
+          TARGET_REPO: https://x-access-token:${{ steps.app-token.outputs.token }}@github.com/logres-io/seroni-web.git
         run: |
           SHA=$(splitsh-lite --prefix=sites/web/seroni)
           echo "Split SHA: $SHA"

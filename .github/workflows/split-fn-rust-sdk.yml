@@ -75,9 +75,18 @@ jobs:
           chmod +x splitsh-lite
           sudo mv splitsh-lite /usr/local/bin/
 
+      - name: Mint short-lived GitHub App token
+        id: app-token
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ secrets.LOGRES_SYNC_APP_ID }}
+          private-key: ${{ secrets.LOGRES_SYNC_APP_PRIVATE_KEY }}
+          owner: logres-io
+          repositories: fn-rust-sdk
+
       - name: Split and push
         env:
-          TARGET_REPO: https://x-access-token:${{ secrets.FN_RUST_SDK_TOKEN }}@github.com/logres-io/fn-rust-sdk.git
+          TARGET_REPO: https://x-access-token:${{ steps.app-token.outputs.token }}@github.com/logres-io/fn-rust-sdk.git
         run: |
           SHA=$(splitsh-lite --prefix=clients/fn-rust)
           echo "Split SHA: $SHA"
