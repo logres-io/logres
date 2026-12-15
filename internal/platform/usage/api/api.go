@@ -10,6 +10,8 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
+	"github.com/logres-io/go-sdk/usecase"
+	"github.com/logres-io/go-sdk/usecasepgx"
 	"github.com/logres-io/logres/internal/platform/application"
 	"github.com/logres-io/logres/internal/platform/client"
 	pfs "github.com/logres-io/logres/internal/platform/filesign"
@@ -18,8 +20,6 @@ import (
 	"github.com/logres-io/logres/internal/platform/shared/auth"
 	"github.com/logres-io/logres/internal/platform/shared/sdk"
 	"github.com/logres-io/logres/internal/platform/usage"
-	"github.com/logres-io/go-sdk/usecase"
-	"github.com/logres-io/go-sdk/usecasepgx"
 )
 
 const tag = "usage"

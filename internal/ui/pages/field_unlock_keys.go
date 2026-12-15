@@ -8,12 +8,12 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/flowcatalyst/framework/go/ui/kit"
+	"github.com/logres-io/go-sdk/usecase"
 	"github.com/logres-io/logres/internal/platform/fieldidentity"
 	"github.com/logres-io/logres/internal/platform/fieldidentity/attestation"
 	"github.com/logres-io/logres/internal/platform/shared/auth"
 	"github.com/logres-io/logres/internal/platform/shared/httperror"
-	"github.com/flowcatalyst/framework/go/ui/kit"
-	"github.com/logres-io/go-sdk/usecase"
 )
 
 // Unlock keys in the console (docs/field-unlock-keys-spec.md section 8): the

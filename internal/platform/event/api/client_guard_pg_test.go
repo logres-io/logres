@@ -11,13 +11,13 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/logres-io/go-sdk/usecase"
 	"github.com/logres-io/logres/internal/platform/client"
 	"github.com/logres-io/logres/internal/platform/event"
 	"github.com/logres-io/logres/internal/platform/shared/apicommon"
 	"github.com/logres-io/logres/internal/platform/shared/auth"
 	"github.com/logres-io/logres/internal/testpg"
 	"github.com/logres-io/logres/internal/tsid"
-	"github.com/logres-io/go-sdk/usecase"
 )
 
 const platformScopedRefused = "clientId is required: a client-scoped caller cannot write platform-scoped rows"

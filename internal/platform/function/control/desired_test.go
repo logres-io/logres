@@ -13,13 +13,13 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/logres-io/go-sdk/usecasepgx"
 	fncontrol "github.com/logres-io/logres/internal/functions/control"
 	"github.com/logres-io/logres/internal/platform/event"
 	"github.com/logres-io/logres/internal/platform/function"
 	"github.com/logres-io/logres/internal/platform/function/artifact"
 	"github.com/logres-io/logres/internal/platform/serviceaccount"
 	"github.com/logres-io/logres/internal/testpg"
-	"github.com/logres-io/go-sdk/usecasepgx"
 )
 
 func describeJSON(t *testing.T, emits ...string) json.RawMessage {

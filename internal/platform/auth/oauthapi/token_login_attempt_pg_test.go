@@ -12,13 +12,13 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/logres-io/go-sdk/usecaseop"
 	"github.com/logres-io/logres/internal/platform/auth"
 	"github.com/logres-io/logres/internal/platform/loginattempt"
 	"github.com/logres-io/logres/internal/platform/principal"
 	principalops "github.com/logres-io/logres/internal/platform/principal/operations"
 	"github.com/logres-io/logres/internal/platform/shared/encryption"
 	"github.com/logres-io/logres/internal/testpg"
-	"github.com/logres-io/go-sdk/usecaseop"
 )
 
 // stateForLoginAttemptIPUA builds a *State wired to the real (testpg)

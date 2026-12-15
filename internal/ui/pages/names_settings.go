@@ -7,12 +7,12 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/flowcatalyst/framework/go/ui/ds"
 	"github.com/logres-io/logres/internal/ids"
 	"github.com/logres-io/logres/internal/platform/branding"
 	"github.com/logres-io/logres/internal/platform/platformconfig/operations"
 	"github.com/logres-io/logres/internal/platform/shared/auth"
 	"github.com/logres-io/logres/internal/ui/shell"
-	"github.com/flowcatalyst/framework/go/ui/ds"
 )
 
 // NamesSettings is the Names settings page (/ui/platform/settings/names),

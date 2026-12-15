@@ -12,13 +12,13 @@ import (
 
 	"github.com/a-h/templ"
 
+	"github.com/flowcatalyst/framework/go/ui/ds"
+	"github.com/flowcatalyst/framework/go/ui/kit"
 	"github.com/logres-io/logres/internal/platform/eventtype"
 	"github.com/logres-io/logres/internal/platform/shared/auth"
 	"github.com/logres-io/logres/internal/platform/shared/httperror"
 	"github.com/logres-io/logres/internal/schemacodegen"
 	"github.com/logres-io/logres/internal/ui/shell"
-	"github.com/flowcatalyst/framework/go/ui/ds"
-	"github.com/flowcatalyst/framework/go/ui/kit"
 )
 
 // The record drawer (the SPA's EventTypeDetailDrawer), the schema viewer

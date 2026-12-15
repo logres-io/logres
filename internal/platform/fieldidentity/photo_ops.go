@@ -8,12 +8,12 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/logres-io/logres/internal/platform/imageproc"
-	"github.com/logres-io/logres/internal/platform/shared/auth"
-	"github.com/logres-io/logres/internal/platform/shared/httperror"
 	"github.com/logres-io/go-sdk/usecase"
 	"github.com/logres-io/go-sdk/usecaseop"
 	"github.com/logres-io/go-sdk/usecasepgx"
+	"github.com/logres-io/logres/internal/platform/imageproc"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
+	"github.com/logres-io/logres/internal/platform/shared/httperror"
 )
 
 // Error codes of the photo operations (docs/field-worker-photo-spec.md sections 4 and 5).

@@ -45,6 +45,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/logres-io/go-sdk/usecase"
+	"github.com/logres-io/go-sdk/usecasepgx"
 	"github.com/logres-io/logres/internal/common"
 	"github.com/logres-io/logres/internal/functions/abi"
 	"github.com/logres-io/logres/internal/ids"
@@ -58,8 +60,6 @@ import (
 	"github.com/logres-io/logres/internal/platform/serviceaccount"
 	"github.com/logres-io/logres/internal/platform/subscription"
 	subscriptionops "github.com/logres-io/logres/internal/platform/subscription/operations"
-	"github.com/logres-io/go-sdk/usecase"
-	"github.com/logres-io/go-sdk/usecasepgx"
 )
 
 // WiringDeps bundles the repositories + runner URL template the promote

@@ -7,11 +7,11 @@ import (
 	"strings"
 	"time"
 
+	"github.com/logres-io/go-sdk/usecase"
+	"github.com/logres-io/go-sdk/usecaseop"
 	"github.com/logres-io/logres/internal/platform/client"
 	"github.com/logres-io/logres/internal/platform/fieldidentity"
 	"github.com/logres-io/logres/internal/platform/fieldidentity/pin"
-	"github.com/logres-io/go-sdk/usecase"
-	"github.com/logres-io/go-sdk/usecaseop"
 )
 
 // ── login ────────────────────────────────────────────────────────────────

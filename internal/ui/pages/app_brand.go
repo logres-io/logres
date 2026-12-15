@@ -6,8 +6,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/logres-io/logres/internal/ui/shell"
 	"github.com/flowcatalyst/framework/go/ui/kit"
+	"github.com/logres-io/logres/internal/ui/shell"
 )
 
 // appBrandTTL is how long AppBrand keeps what it read. A save on the Theme or

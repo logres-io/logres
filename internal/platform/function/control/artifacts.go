@@ -8,11 +8,11 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
+	"github.com/logres-io/go-sdk/usecase"
 	"github.com/logres-io/logres/internal/platform/function"
 	"github.com/logres-io/logres/internal/platform/function/artifact"
 	"github.com/logres-io/logres/internal/platform/shared/auth"
 	"github.com/logres-io/logres/internal/platform/shared/httperror"
-	"github.com/logres-io/go-sdk/usecase"
 )
 
 type artifactInput struct {

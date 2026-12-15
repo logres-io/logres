@@ -12,11 +12,11 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/logres-io/go-sdk/usecasepgx"
 	"github.com/logres-io/logres/internal/platform/application"
 	"github.com/logres-io/logres/internal/platform/openapispecs"
 	"github.com/logres-io/logres/internal/platform/shared/platformsink"
 	"github.com/logres-io/logres/internal/testpg"
-	"github.com/logres-io/go-sdk/usecasepgx"
 )
 
 // The dashboard against Postgres, in a database of its own (the OpenAPI sync

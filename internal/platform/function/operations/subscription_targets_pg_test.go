@@ -11,14 +11,14 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/logres-io/go-sdk/usecase"
+	"github.com/logres-io/go-sdk/usecasepgx"
 	"github.com/logres-io/logres/internal/functions/runtimes"
 	"github.com/logres-io/logres/internal/platform/connection"
 	"github.com/logres-io/logres/internal/platform/dispatchpool"
 	"github.com/logres-io/logres/internal/platform/function/operations"
 	"github.com/logres-io/logres/internal/platform/subscription"
 	"github.com/logres-io/logres/internal/testpg"
-	"github.com/logres-io/go-sdk/usecase"
-	"github.com/logres-io/go-sdk/usecasepgx"
 )
 
 // subDescribe is a describe with one webhook endpoint and one subscription to

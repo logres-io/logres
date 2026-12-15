@@ -4,12 +4,12 @@ import (
 	"context"
 	"errors"
 
+	"github.com/flowcatalyst/framework/go/ui/ds"
+	"github.com/flowcatalyst/framework/go/ui/kit"
 	"github.com/logres-io/logres/internal/platform/client"
 	"github.com/logres-io/logres/internal/platform/event"
 	"github.com/logres-io/logres/internal/platform/searchkey"
 	"github.com/logres-io/logres/internal/platform/shared/auth"
-	"github.com/flowcatalyst/framework/go/ui/ds"
-	"github.com/flowcatalyst/framework/go/ui/kit"
 )
 
 // The Find by key tab of the events page: see keysearch.go.

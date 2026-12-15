@@ -8,12 +8,12 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/logres-io/go-sdk/usecase"
 	connops "github.com/logres-io/logres/internal/platform/connection/operations"
 	"github.com/logres-io/logres/internal/platform/dispatchjob"
 	"github.com/logres-io/logres/internal/platform/ingestion"
 	"github.com/logres-io/logres/internal/platform/shared/apicommon"
 	"github.com/logres-io/logres/internal/platform/shared/sdk"
-	"github.com/logres-io/go-sdk/usecase"
 )
 
 const (

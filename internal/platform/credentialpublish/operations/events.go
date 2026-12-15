@@ -4,8 +4,8 @@ import (
 	"encoding/json"
 	"time"
 
-	"github.com/logres-io/logres/internal/platform/credentialpublish"
 	"github.com/logres-io/go-sdk/usecase"
+	"github.com/logres-io/logres/internal/platform/credentialpublish"
 )
 
 const (

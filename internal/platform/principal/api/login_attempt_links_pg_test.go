@@ -9,6 +9,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/logres-io/go-sdk/usecaseop"
 	platformauth "github.com/logres-io/logres/internal/platform/auth"
 	"github.com/logres-io/logres/internal/platform/client"
 	"github.com/logres-io/logres/internal/platform/credentialpublish"
@@ -19,7 +20,6 @@ import (
 	"github.com/logres-io/logres/internal/platform/shared/apicommon"
 	"github.com/logres-io/logres/internal/platform/shared/encryption"
 	"github.com/logres-io/logres/internal/testpg"
-	"github.com/logres-io/go-sdk/usecaseop"
 )
 
 // TestGetPrincipal_ServiceAccountID pins B2 (docs/spec/login-attempt-links.md,

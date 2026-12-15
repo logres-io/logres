@@ -13,12 +13,12 @@ import (
 
 	"github.com/a-h/templ"
 
-	"github.com/logres-io/logres/internal/platform/ingestion"
-	ingops "github.com/logres-io/logres/internal/platform/ingestion/operations"
-	"github.com/logres-io/logres/internal/platform/shared/auth"
 	"github.com/flowcatalyst/framework/go/ui/ds"
 	"github.com/flowcatalyst/framework/go/ui/kit"
 	"github.com/logres-io/go-sdk/usecase"
+	"github.com/logres-io/logres/internal/platform/ingestion"
+	ingops "github.com/logres-io/logres/internal/platform/ingestion/operations"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
 )
 
 // The create and change dialog (the Nuxt control plane's IngestionFormPage):

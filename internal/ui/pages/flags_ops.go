@@ -3,14 +3,14 @@ package pages
 import (
 	"context"
 
+	"github.com/logres-io/go-sdk/usecaseop"
+	"github.com/logres-io/go-sdk/usecasepgx"
 	"github.com/logres-io/logres/internal/ids"
 	"github.com/logres-io/logres/internal/platform/application"
 	"github.com/logres-io/logres/internal/platform/client"
 	"github.com/logres-io/logres/internal/platform/featureflag"
 	flagops "github.com/logres-io/logres/internal/platform/featureflag/operations"
 	"github.com/logres-io/logres/internal/platform/shared/auth"
-	"github.com/logres-io/go-sdk/usecaseop"
-	"github.com/logres-io/go-sdk/usecasepgx"
 )
 
 // FeatureFlagStore narrows *featureflag.Repository for the console UI pages.

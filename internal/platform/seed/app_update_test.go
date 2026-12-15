@@ -9,8 +9,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	auops "github.com/logres-io/logres/internal/platform/appupdate/operations"
 	"github.com/logres-io/go-sdk/usecase"
+	auops "github.com/logres-io/logres/internal/platform/appupdate/operations"
 )
 
 // Every app-update event's real data, optional fields present and absent,

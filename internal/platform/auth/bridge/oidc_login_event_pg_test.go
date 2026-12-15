@@ -24,6 +24,7 @@ import (
 
 	jsonschema "github.com/google/jsonschema-go/jsonschema"
 
+	"github.com/logres-io/go-sdk/usecaseop"
 	platformauth "github.com/logres-io/logres/internal/platform/auth"
 	authops "github.com/logres-io/logres/internal/platform/auth/operations"
 	"github.com/logres-io/logres/internal/platform/emaildomainmapping"
@@ -37,7 +38,6 @@ import (
 	"github.com/logres-io/logres/internal/platform/seed"
 	"github.com/logres-io/logres/internal/testpg"
 	"github.com/logres-io/logres/internal/tsid"
-	"github.com/logres-io/go-sdk/usecaseop"
 )
 
 func TestMain(m *testing.M) { testpg.RunMain(m) }

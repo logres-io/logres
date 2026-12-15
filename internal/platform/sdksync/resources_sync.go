@@ -4,11 +4,11 @@ import (
 	"context"
 	"time"
 
+	"github.com/logres-io/go-sdk/usecase"
+	"github.com/logres-io/go-sdk/usecaseop"
 	"github.com/logres-io/logres/internal/platform/oauthresource"
 	resourceops "github.com/logres-io/logres/internal/platform/oauthresource/operations"
 	"github.com/logres-io/logres/internal/platform/shared/auth"
-	"github.com/logres-io/go-sdk/usecase"
-	"github.com/logres-io/go-sdk/usecaseop"
 )
 
 // Resources sync: POST /api/applications/{appCode}/resources/sync (docs/mcp-auth-spec.md

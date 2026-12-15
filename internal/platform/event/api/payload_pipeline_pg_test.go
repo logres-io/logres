@@ -20,6 +20,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/logres-io/go-sdk/usecase"
 	"github.com/logres-io/logres/internal/netguard"
 	"github.com/logres-io/logres/internal/platform/dispatchjob"
 	"github.com/logres-io/logres/internal/platform/dispatchjob/processing"
@@ -31,7 +32,6 @@ import (
 	"github.com/logres-io/logres/internal/stream"
 	"github.com/logres-io/logres/internal/testpg"
 	"github.com/logres-io/logres/internal/tsid"
-	"github.com/logres-io/go-sdk/usecase"
 )
 
 // The whole path of a payload with the payload table written

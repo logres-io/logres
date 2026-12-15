@@ -9,9 +9,10 @@ package logging
 
 import (
 	"context"
-	"github.com/logres-io/logres/internal/envutil"
 	"log/slog"
 	"os"
+
+	"github.com/logres-io/logres/internal/envutil"
 )
 
 type ctxKey int

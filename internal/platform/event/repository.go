@@ -571,9 +571,9 @@ type FilterParams struct {
 	// idx_msg_events_read_message_group_created.
 	MessageGroup *string
 	Since        *time.Time
-	Until         *time.Time
-	Limit         int
-	Offset        int
+	Until        *time.Time
+	Limit        int
+	Offset       int
 
 	// CSV multi-filters from the SPA.
 	ClientIDs    []string

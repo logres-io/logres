@@ -3,9 +3,9 @@ package operations
 import (
 	"context"
 
-	"github.com/logres-io/logres/internal/platform/subscription"
 	"github.com/logres-io/go-sdk/usecase"
 	"github.com/logres-io/go-sdk/usecaseop"
+	"github.com/logres-io/logres/internal/platform/subscription"
 )
 
 // PauseSubscription holds a subscription's jobs (owner's ruling 2026-12-10):

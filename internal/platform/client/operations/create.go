@@ -5,10 +5,10 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/logres-io/logres/internal/platform/client"
-	"github.com/logres-io/logres/internal/platform/shared/dispatchqueue"
 	"github.com/logres-io/go-sdk/usecase"
 	"github.com/logres-io/go-sdk/usecaseop"
+	"github.com/logres-io/logres/internal/platform/client"
+	"github.com/logres-io/logres/internal/platform/shared/dispatchqueue"
 )
 
 var identifierPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9-]*[a-z0-9]$|^[a-z0-9]$`)

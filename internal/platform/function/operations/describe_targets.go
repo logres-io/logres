@@ -3,11 +3,11 @@ package operations
 import (
 	"context"
 
+	"github.com/logres-io/go-sdk/usecase"
 	"github.com/logres-io/logres/internal/platform/connection"
 	"github.com/logres-io/logres/internal/platform/dispatchpool"
 	"github.com/logres-io/logres/internal/platform/function"
 	"github.com/logres-io/logres/internal/platform/serviceaccount"
-	"github.com/logres-io/go-sdk/usecase"
 )
 
 // Refusal codes of the pools and connections a function's describe names.

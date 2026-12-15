@@ -11,6 +11,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/logres-io/go-sdk/usecase"
 	"github.com/logres-io/logres/internal/ids"
 	"github.com/logres-io/logres/internal/platform/auth/grantstore"
 	"github.com/logres-io/logres/internal/platform/auth/oauthapi"
@@ -19,7 +20,6 @@ import (
 	"github.com/logres-io/logres/internal/platform/portalidentity"
 	"github.com/logres-io/logres/internal/platform/shared/httperror"
 	"github.com/logres-io/logres/internal/platform/shared/ratelimit"
-	"github.com/logres-io/go-sdk/usecase"
 )
 
 // PasswordResetSender mints and emails a portal forgot-password link.

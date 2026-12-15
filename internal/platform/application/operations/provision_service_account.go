@@ -10,6 +10,9 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/logres-io/go-sdk/usecase"
+	"github.com/logres-io/go-sdk/usecaseop"
+	"github.com/logres-io/go-sdk/usecasepgx"
 	"github.com/logres-io/logres/internal/ids"
 	"github.com/logres-io/logres/internal/platform/application"
 	platformauth "github.com/logres-io/logres/internal/platform/auth"
@@ -23,9 +26,6 @@ import (
 	"github.com/logres-io/logres/internal/platform/shared/encryption"
 	"github.com/logres-io/logres/internal/platform/shared/httperror"
 	"github.com/logres-io/logres/internal/tsid"
-	"github.com/logres-io/go-sdk/usecase"
-	"github.com/logres-io/go-sdk/usecaseop"
-	"github.com/logres-io/go-sdk/usecasepgx"
 )
 
 // applicationServiceRoleName is the seeded role granted to every

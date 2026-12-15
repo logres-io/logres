@@ -9,8 +9,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/logres-io/logres/internal/platform/function"
 	"github.com/flowcatalyst/framework/go/ui/kit"
+	"github.com/logres-io/logres/internal/platform/function"
 )
 
 // The trace log's filters live in the URL (/ui/functions/{id}/traces?kind=http

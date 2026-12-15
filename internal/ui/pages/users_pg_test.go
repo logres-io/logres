@@ -12,6 +12,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/logres-io/go-sdk/usecaseop"
+	"github.com/logres-io/go-sdk/usecasepgx"
 	"github.com/logres-io/logres/internal/ids"
 	"github.com/logres-io/logres/internal/platform/application"
 	appops "github.com/logres-io/logres/internal/platform/application/operations"
@@ -26,8 +28,6 @@ import (
 	"github.com/logres-io/logres/internal/platform/shared/auth"
 	"github.com/logres-io/logres/internal/platform/shared/platformsink"
 	"github.com/logres-io/logres/internal/testpg"
-	"github.com/logres-io/go-sdk/usecaseop"
-	"github.com/logres-io/go-sdk/usecasepgx"
 )
 
 // usrMail records the invitations the API mints or sends.

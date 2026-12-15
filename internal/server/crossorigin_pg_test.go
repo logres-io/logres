@@ -15,11 +15,11 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/stretchr/testify/require"
 
+	"github.com/logres-io/go-sdk/tsid"
 	"github.com/logres-io/logres/internal/ids"
 	"github.com/logres-io/logres/internal/platform/dispatch"
 	platformmw "github.com/logres-io/logres/internal/platform/shared/middleware"
 	"github.com/logres-io/logres/internal/testpg"
-	"github.com/logres-io/go-sdk/tsid"
 )
 
 func TestMain(m *testing.M) { testpg.RunMain(m) }

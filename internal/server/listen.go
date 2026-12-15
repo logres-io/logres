@@ -3,11 +3,12 @@ package server
 import (
 	"errors"
 	"fmt"
-	"github.com/logres-io/logres/internal/envutil"
 	"log/slog"
 	"net"
 	"net/http"
 	"strconv"
+
+	"github.com/logres-io/logres/internal/envutil"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"

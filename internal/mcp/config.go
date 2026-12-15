@@ -3,10 +3,11 @@ package mcp
 import (
 	"encoding/json"
 	"errors"
-	"github.com/logres-io/logres/internal/envutil"
 	"os"
 	"path/filepath"
 	"time"
+
+	"github.com/logres-io/logres/internal/envutil"
 
 	"github.com/logres-io/go-sdk/client"
 )

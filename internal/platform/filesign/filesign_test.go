@@ -17,9 +17,9 @@ import (
 	"testing"
 	"time"
 
-	pfs "github.com/logres-io/logres/internal/platform/filesign"
 	sdkfs "github.com/logres-io/go-sdk/filesign"
 	"github.com/logres-io/go-sdk/filesign/cms"
+	pfs "github.com/logres-io/logres/internal/platform/filesign"
 )
 
 func TestExportSigner_DisabledByDefault(t *testing.T) {

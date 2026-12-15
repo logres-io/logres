@@ -4,10 +4,10 @@ import (
 	"context"
 	"strings"
 
+	"github.com/logres-io/go-sdk/usecase"
 	"github.com/logres-io/logres/internal/platform/client"
 	"github.com/logres-io/logres/internal/platform/shared/auth"
 	"github.com/logres-io/logres/internal/platform/shared/httperror"
-	"github.com/logres-io/go-sdk/usecase"
 )
 
 // ClientCodes resolves an ingest item's clientCode (a client's identifier

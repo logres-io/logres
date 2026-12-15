@@ -6,9 +6,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/logres-io/logres/internal/platform/openapispecs"
 	"github.com/logres-io/go-sdk/usecase"
 	"github.com/logres-io/go-sdk/usecaseop"
+	"github.com/logres-io/logres/internal/platform/openapispecs"
 )
 
 // SyncOpenApiSpecCommand is the input DTO. The version is read from

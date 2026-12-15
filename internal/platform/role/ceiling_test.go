@@ -8,8 +8,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/logres-io/logres/internal/platform/shared/auth"
 	"github.com/logres-io/go-sdk/usecase"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
 )
 
 func fixedRoles(defs map[string][]string) PermissionsOf {

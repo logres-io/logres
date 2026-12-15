@@ -7,11 +7,11 @@ import (
 	"strings"
 	"time"
 
+	"github.com/logres-io/go-sdk/usecase"
+	"github.com/logres-io/go-sdk/usecaseop"
 	"github.com/logres-io/logres/internal/platform/credentialpublish"
 	"github.com/logres-io/logres/internal/platform/serviceaccount"
 	"github.com/logres-io/logres/internal/platform/shared/httperror"
-	"github.com/logres-io/go-sdk/usecase"
-	"github.com/logres-io/go-sdk/usecaseop"
 )
 
 // RegenerateAuthTokenCommand rotates the service account's bearer token.

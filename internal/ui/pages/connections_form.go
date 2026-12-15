@@ -9,12 +9,12 @@ import (
 
 	"github.com/a-h/templ"
 
-	connops "github.com/logres-io/logres/internal/platform/connection/operations"
-	"github.com/logres-io/logres/internal/platform/serviceaccount"
-	"github.com/logres-io/logres/internal/platform/shared/auth"
 	"github.com/flowcatalyst/framework/go/ui/ds"
 	"github.com/flowcatalyst/framework/go/ui/kit"
 	"github.com/logres-io/go-sdk/usecase"
+	connops "github.com/logres-io/logres/internal/platform/connection/operations"
+	"github.com/logres-io/logres/internal/platform/serviceaccount"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
 )
 
 // ServiceAccountDirectory lists the service accounts a connection can use

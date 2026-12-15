@@ -108,7 +108,7 @@ func TestSignInPagesAgainstPlatform(t *testing.T) {
 		w := p.do(http.MethodGet, "/ui/auth/login?redirect=/ui/roles", nil, nil)
 		require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 		assert.Contains(t, w.Body.String(), "Sign in to your account")
-		assert.Contains(t, w.Body.String(), "FlowCatalyst", "the default theme")
+		assert.Contains(t, w.Body.String(), "Logres", "the default theme")
 		assert.Equal(t, "no-store", w.Header().Get("Cache-Control"))
 		assert.Contains(t, w.Header().Get("Content-Security-Policy"), "frame-ancestors 'none'")
 		assert.Equal(t, "DENY", w.Header().Get("X-Frame-Options"))

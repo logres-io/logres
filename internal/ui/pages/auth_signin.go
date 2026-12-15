@@ -708,9 +708,9 @@ type signinView struct {
 	EnrollToken         string // the enrollment token of status enrollment_required (a short-lived signed token, not a session)
 	PasswordChangeToken string // the short-lived token of status password_change_required (not a session)
 	Methods             []string
-	Method          string
-	RememberAllowed bool
-	EmailSent       bool
+	Method              string
+	RememberAllowed     bool
+	EmailSent           bool
 }
 
 func (v signinView) title() string {

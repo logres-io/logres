@@ -13,13 +13,13 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/logres-io/go-sdk/usecase"
 	"github.com/logres-io/logres/internal/platform/mfa"
 	"github.com/logres-io/logres/internal/platform/principal"
 	"github.com/logres-io/logres/internal/platform/shared/auth"
 	wa "github.com/logres-io/logres/internal/platform/webauthn"
 	"github.com/logres-io/logres/internal/ui/guard"
 	"github.com/logres-io/logres/internal/ui/uiassets"
-	"github.com/logres-io/go-sdk/usecase"
 )
 
 // fakeAuthEndpoints stands in for the platform's /auth/* endpoints the page

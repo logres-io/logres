@@ -445,8 +445,8 @@ var (
 	canonicalTimestampHeader       = textproto.CanonicalMIMEHeaderKey(TimestampHeader)
 	canonicalLogresSignatureHeader = textproto.CanonicalMIMEHeaderKey(LogresSignatureHeader)
 	canonicalLogresTimestampHeader = textproto.CanonicalMIMEHeaderKey(LogresTimestampHeader)
-	headerContentTypeJSON    = []string{"application/json"}
-	headerAcceptJSON         = []string{"application/json"}
+	headerContentTypeJSON          = []string{"application/json"}
+	headerAcceptJSON               = []string{"application/json"}
 
 	ackTrueCompact = []byte(`{"ack":true}`)
 	ackTrueSpaced  = []byte(`{"ack": true}`)

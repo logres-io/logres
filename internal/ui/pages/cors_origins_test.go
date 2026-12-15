@@ -9,10 +9,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/logres-io/go-sdk/usecase"
 	"github.com/logres-io/logres/internal/platform/cors"
 	corsops "github.com/logres-io/logres/internal/platform/cors/operations"
 	"github.com/logres-io/logres/internal/platform/shared/auth"
-	"github.com/logres-io/go-sdk/usecase"
 )
 
 type fakeCorsStore struct{ origins []cors.AllowedOrigin }

@@ -6,9 +6,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/logres-io/logres/internal/envutil"
 	"log/slog"
 	"time"
+
+	"github.com/logres-io/logres/internal/envutil"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 

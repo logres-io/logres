@@ -20,12 +20,12 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/logres-io/go-sdk/usecaseop"
 	"github.com/logres-io/logres/internal/platform/fieldidentity"
 	"github.com/logres-io/logres/internal/platform/imageproc"
 	"github.com/logres-io/logres/internal/platform/shared/auth"
 	"github.com/logres-io/logres/internal/platform/shared/ratelimit"
 	"github.com/logres-io/logres/internal/testpg"
-	"github.com/logres-io/go-sdk/usecaseop"
 )
 
 // ── helpers ──────────────────────────────────────────────────────────────

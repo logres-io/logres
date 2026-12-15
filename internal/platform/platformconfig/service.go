@@ -9,6 +9,10 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/logres-io/go-sdk/tsid"
+	"github.com/logres-io/go-sdk/usecase"
+	"github.com/logres-io/go-sdk/usecaseop"
+	"github.com/logres-io/go-sdk/usecasepgx"
 	"github.com/logres-io/logres/internal/ids"
 	"github.com/logres-io/logres/internal/platform/application"
 	"github.com/logres-io/logres/internal/platform/audit"
@@ -16,10 +20,6 @@ import (
 	"github.com/logres-io/logres/internal/platform/shared/auth"
 	"github.com/logres-io/logres/internal/platform/shared/httperror"
 	"github.com/logres-io/logres/internal/secretref"
-	"github.com/logres-io/go-sdk/tsid"
-	"github.com/logres-io/go-sdk/usecase"
-	"github.com/logres-io/go-sdk/usecaseop"
-	"github.com/logres-io/go-sdk/usecasepgx"
 )
 
 // AppLookup is the slice of the application repository the confinement needs.

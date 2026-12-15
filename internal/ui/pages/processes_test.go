@@ -9,10 +9,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/logres-io/go-sdk/usecase"
 	"github.com/logres-io/logres/internal/platform/process"
 	procops "github.com/logres-io/logres/internal/platform/process/operations"
 	"github.com/logres-io/logres/internal/platform/shared/auth"
-	"github.com/logres-io/go-sdk/usecase"
 )
 
 type fakeProcStore struct{ procs []process.Process }

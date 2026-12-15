@@ -9,12 +9,12 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/logres-io/go-sdk/usecase"
+	"github.com/logres-io/go-sdk/usecaseop"
 	"github.com/logres-io/logres/internal/platform/platformconfig"
 	"github.com/logres-io/logres/internal/platform/platformconfig/operations"
 	"github.com/logres-io/logres/internal/secretref"
 	"github.com/logres-io/logres/internal/testpg"
-	"github.com/logres-io/go-sdk/usecase"
-	"github.com/logres-io/go-sdk/usecaseop"
 )
 
 // refsByMap resolves from a map; a reference mapped to "ERR:<code>" fails with

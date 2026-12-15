@@ -11,11 +11,11 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/logres-io/go-sdk/usecase"
 	"github.com/logres-io/logres/internal/platform/identityprovider"
 	idpops "github.com/logres-io/logres/internal/platform/identityprovider/operations"
 	"github.com/logres-io/logres/internal/platform/shared/auth"
 	"github.com/logres-io/logres/internal/platform/shared/encryption"
-	"github.com/logres-io/go-sdk/usecase"
 )
 
 type fakeCertStore struct {

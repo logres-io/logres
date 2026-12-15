@@ -227,21 +227,21 @@ type ClientAssociationRequest struct {
 // hash is never exposed. Richer per-assignment data is served by the
 // dedicated /roles and /client-access sub-resources.
 type PrincipalResponse struct {
-	ID               string          `json:"id"`
-	Type             string          `json:"type"`
-	Scope            string          `json:"scope"`
-	ClientID         *string         `json:"clientId,omitempty"`
-	Name             string          `json:"name"`
-	Active           bool            `json:"active"`
-	Email            *string         `json:"email,omitempty"`
-	IdpType          *string         `json:"idpType,omitempty"`
-	Roles            []string        `json:"roles"`
+	ID                     string          `json:"id"`
+	Type                   string          `json:"type"`
+	Scope                  string          `json:"scope"`
+	ClientID               *string         `json:"clientId,omitempty"`
+	Name                   string          `json:"name"`
+	Active                 bool            `json:"active"`
+	Email                  *string         `json:"email,omitempty"`
+	IdpType                *string         `json:"idpType,omitempty"`
+	Roles                  []string        `json:"roles"`
 	IsAnchorUser           bool            `json:"isAnchorUser"`
 	Synthetic              bool            `json:"synthetic"`
 	PasswordChangeRequired bool            `json:"passwordChangeRequired,omitempty"`
 	GrantedClientIDs       []string        `json:"grantedClientIds"`
-	CreatedAt        httpcompat.Time `json:"createdAt"`
-	UpdatedAt        httpcompat.Time `json:"updatedAt"`
+	CreatedAt              httpcompat.Time `json:"createdAt"`
+	UpdatedAt              httpcompat.Time `json:"updatedAt"`
 	// HasDeveloperCredential/DeveloperCredentialUpdatedAt describe the
 	// self-service client_credentials secret — never the secret itself,
 	// which is only ever returned once at set/rotate time.

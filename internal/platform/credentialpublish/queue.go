@@ -7,8 +7,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/logres-io/logres/internal/platform/shared/encryption"
 	"github.com/logres-io/go-sdk/usecase"
+	"github.com/logres-io/logres/internal/platform/shared/encryption"
 )
 
 // The item states.

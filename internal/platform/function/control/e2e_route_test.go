@@ -24,6 +24,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/logres-io/go-sdk/usecaseop"
 	"github.com/logres-io/logres/internal/functions/budget"
 	fncontrol "github.com/logres-io/logres/internal/functions/control"
 	"github.com/logres-io/logres/internal/functions/engine"
@@ -34,7 +35,6 @@ import (
 	"github.com/logres-io/logres/internal/platform/functiondomain"
 	fdops "github.com/logres-io/logres/internal/platform/functiondomain/operations"
 	"github.com/logres-io/logres/internal/testpg"
-	"github.com/logres-io/go-sdk/usecaseop"
 )
 
 // e2eScript is a minimal JS guest for the shared engine (mirrors

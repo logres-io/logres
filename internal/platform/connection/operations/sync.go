@@ -4,6 +4,9 @@ import (
 	"context"
 	"strings"
 
+	"github.com/logres-io/go-sdk/usecase"
+	"github.com/logres-io/go-sdk/usecaseop"
+	"github.com/logres-io/go-sdk/usecasepgx"
 	"github.com/logres-io/logres/internal/ids"
 	"github.com/logres-io/logres/internal/platform/application"
 	"github.com/logres-io/logres/internal/platform/connection"
@@ -12,9 +15,6 @@ import (
 	"github.com/logres-io/logres/internal/platform/shared/syncdiff"
 	"github.com/logres-io/logres/internal/platform/shared/validate"
 	"github.com/logres-io/logres/internal/platform/subscription"
-	"github.com/logres-io/go-sdk/usecase"
-	"github.com/logres-io/go-sdk/usecaseop"
-	"github.com/logres-io/go-sdk/usecasepgx"
 )
 
 // SyncConnectionEntry is one connection definition in an SDK sync payload.

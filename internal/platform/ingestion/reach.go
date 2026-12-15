@@ -1,8 +1,8 @@
 package ingestion
 
 import (
-	"github.com/logres-io/logres/internal/platform/shared/auth"
 	"github.com/logres-io/go-sdk/usecase"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
 )
 
 // CheckReach reports whether the caller may act on this ingestion: below

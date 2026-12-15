@@ -17,6 +17,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/logres-io/go-sdk/usecasepgx"
 	"github.com/logres-io/logres/internal/platform/dispatchjob"
 	"github.com/logres-io/logres/internal/platform/shared/auth"
 	"github.com/logres-io/logres/internal/platform/shared/httpcompat"
@@ -24,7 +25,6 @@ import (
 	"github.com/logres-io/logres/internal/platform/shared/payloadstore/payloadtest"
 	"github.com/logres-io/logres/internal/platform/shared/platformsink"
 	"github.com/logres-io/logres/internal/testpg"
-	"github.com/logres-io/go-sdk/usecasepgx"
 )
 
 // quotesJSON is valid JSON of exactly n bytes (n >= 4), two thirds of it

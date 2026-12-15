@@ -12,8 +12,8 @@ import templruntime "github.com/a-h/templ/runtime"
 import (
 	"strings"
 
-	"github.com/logres-io/logres/internal/platform/ingestion"
 	"github.com/flowcatalyst/framework/go/ui/kit"
+	"github.com/logres-io/logres/internal/platform/ingestion"
 )
 
 // ingsConfigSection is the drawer's "Settings (this environment)": where the

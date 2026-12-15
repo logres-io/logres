@@ -16,6 +16,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/logres-io/go-sdk/usecasepgx"
 	"github.com/logres-io/logres/internal/common"
 	"github.com/logres-io/logres/internal/envutil"
 	"github.com/logres-io/logres/internal/mcp"
@@ -53,7 +54,6 @@ import (
 	"github.com/logres-io/logres/internal/router"
 	"github.com/logres-io/logres/internal/standby"
 	"github.com/logres-io/logres/internal/stream"
-	"github.com/logres-io/go-sdk/usecasepgx"
 
 	// Queue backend registrations needed by router.
 	_ "github.com/logres-io/logres/internal/queue/msgstore"

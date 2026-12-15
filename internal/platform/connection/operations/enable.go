@@ -3,9 +3,9 @@ package operations
 import (
 	"context"
 
-	"github.com/logres-io/logres/internal/platform/connection"
 	"github.com/logres-io/go-sdk/usecase"
 	"github.com/logres-io/go-sdk/usecaseop"
+	"github.com/logres-io/logres/internal/platform/connection"
 )
 
 // EnableConnection turns a disabled connection back on: DISABLED becomes

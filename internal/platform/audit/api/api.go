@@ -10,13 +10,13 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
+	"github.com/logres-io/go-sdk/usecase"
 	"github.com/logres-io/logres/internal/platform/audit"
 	pfs "github.com/logres-io/logres/internal/platform/filesign"
 	"github.com/logres-io/logres/internal/platform/shared/apicommon"
 	"github.com/logres-io/logres/internal/platform/shared/apiroute"
 	"github.com/logres-io/logres/internal/platform/shared/auth"
 	"github.com/logres-io/logres/internal/platform/shared/httperror"
-	"github.com/logres-io/go-sdk/usecase"
 )
 
 // State bundles deps.

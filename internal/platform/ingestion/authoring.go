@@ -5,8 +5,8 @@ import (
 	"encoding/json"
 	"slices"
 
-	"github.com/logres-io/logres/internal/platform/shared/auth"
 	"github.com/logres-io/go-sdk/usecase"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
 )
 
 // Change is a definition about to be saved (created, saved as a version,

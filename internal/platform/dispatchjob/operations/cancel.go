@@ -1,9 +1,9 @@
 package operations
 
 import (
-	"github.com/logres-io/logres/internal/platform/dispatchjob"
 	"github.com/logres-io/go-sdk/usecase"
 	"github.com/logres-io/go-sdk/usecaseop"
+	"github.com/logres-io/logres/internal/platform/dispatchjob"
 )
 
 // CancelDispatchJob flips a PENDING or FAILED job to CANCELLED — an operator

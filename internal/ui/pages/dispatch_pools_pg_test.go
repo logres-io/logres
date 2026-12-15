@@ -12,6 +12,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/logres-io/go-sdk/usecaseop"
 	"github.com/logres-io/logres/internal/platform/application"
 	"github.com/logres-io/logres/internal/platform/client"
 	clientops "github.com/logres-io/logres/internal/platform/client/operations"
@@ -20,7 +21,6 @@ import (
 	"github.com/logres-io/logres/internal/platform/serviceaccount"
 	"github.com/logres-io/logres/internal/platform/subscription"
 	"github.com/logres-io/logres/internal/testpg"
-	"github.com/logres-io/go-sdk/usecaseop"
 )
 
 func TestMain(m *testing.M) { testpg.RunMain(m) }

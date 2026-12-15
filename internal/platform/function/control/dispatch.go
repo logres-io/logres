@@ -7,6 +7,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/logres-io/go-sdk/usecase"
 	"github.com/logres-io/logres/internal/common"
 	"github.com/logres-io/logres/internal/functions/abi"
 	fncontrol "github.com/logres-io/logres/internal/functions/control"
@@ -20,7 +21,6 @@ import (
 	"github.com/logres-io/logres/internal/platform/shared/auth"
 	"github.com/logres-io/logres/internal/platform/shared/httperror"
 	"github.com/logres-io/logres/internal/platform/shared/sdk"
-	"github.com/logres-io/go-sdk/usecase"
 )
 
 // Limits on what a function may put on a job. A job is a message, not a

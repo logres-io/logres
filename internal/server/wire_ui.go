@@ -15,6 +15,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/logres-io/go-sdk/usecasepgx"
 	"github.com/logres-io/logres/internal/ids"
 	"github.com/logres-io/logres/internal/platform/appdocs"
 	"github.com/logres-io/logres/internal/platform/client"
@@ -33,7 +34,6 @@ import (
 	usageops "github.com/logres-io/logres/internal/platform/usage/operations"
 	"github.com/logres-io/logres/internal/ui"
 	"github.com/logres-io/logres/internal/ui/pages"
-	"github.com/logres-io/go-sdk/usecasepgx"
 )
 
 // registerUI mounts the server-rendered UI under /ui (internal/ui,

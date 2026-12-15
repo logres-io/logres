@@ -5,8 +5,8 @@ import (
 	"errors"
 	"strings"
 
-	"github.com/logres-io/logres/internal/platform/shared/auth"
 	"github.com/logres-io/go-sdk/usecase"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
 )
 
 // The role ceiling: nobody hands out platform authority they do not hold

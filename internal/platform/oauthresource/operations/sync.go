@@ -6,9 +6,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/logres-io/logres/internal/platform/oauthresource"
 	"github.com/logres-io/go-sdk/usecase"
 	"github.com/logres-io/go-sdk/usecaseop"
+	"github.com/logres-io/logres/internal/platform/oauthresource"
 )
 
 // SyncResourceInput is one resource of a sync.

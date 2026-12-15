@@ -15,6 +15,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/logres-io/go-sdk/usecaseop"
+	"github.com/logres-io/go-sdk/usecasepgx"
 	"github.com/logres-io/logres/internal/platform/application"
 	"github.com/logres-io/logres/internal/platform/client"
 	"github.com/logres-io/logres/internal/platform/mail"
@@ -29,8 +31,6 @@ import (
 	"github.com/logres-io/logres/internal/platform/usage"
 	"github.com/logres-io/logres/internal/testpg"
 	"github.com/logres-io/logres/internal/tsid"
-	"github.com/logres-io/go-sdk/usecaseop"
-	"github.com/logres-io/go-sdk/usecasepgx"
 )
 
 func TestMain(m *testing.M) { testpg.RunMain(m) }

@@ -10,12 +10,12 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"github.com/logres-io/logres/internal/platform/shared/auth"
-	"github.com/logres-io/logres/internal/platform/shared/bff"
-	"github.com/logres-io/logres/internal/ui/shell"
 	"github.com/flowcatalyst/framework/go/ui/ds"
 	"github.com/flowcatalyst/framework/go/ui/kit"
 	"github.com/logres-io/go-sdk/usecase"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
+	"github.com/logres-io/logres/internal/platform/shared/bff"
+	"github.com/logres-io/logres/internal/ui/shell"
 )
 
 // DashboardStatsStore reads the dashboard's counts (GET /bff/dashboard/stats).

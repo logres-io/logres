@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/logres-io/go-sdk/usecase"
 	"github.com/logres-io/logres/internal/common"
 	"github.com/logres-io/logres/internal/platform/audit"
 	"github.com/logres-io/logres/internal/platform/dispatchjob"
@@ -20,7 +21,6 @@ import (
 	dispatchprocessing "github.com/logres-io/logres/internal/platform/dispatchjob/processing"
 	"github.com/logres-io/logres/internal/platform/dispatchjobdescriptor"
 	"github.com/logres-io/logres/internal/platform/shared/auth"
-	"github.com/logres-io/go-sdk/usecase"
 )
 
 type fakeDJStore struct {

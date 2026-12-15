@@ -15,15 +15,15 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"github.com/logres-io/logres/internal/platform/ingestion"
-	"github.com/logres-io/logres/internal/platform/ingestion/operations"
-	"github.com/logres-io/logres/internal/platform/shared/auth"
-	"github.com/logres-io/logres/internal/ui/shell"
 	"github.com/flowcatalyst/framework/go/ui/ds"
 	"github.com/flowcatalyst/framework/go/ui/kit"
 	"github.com/logres-io/go-sdk/usecase"
 	"github.com/logres-io/go-sdk/usecaseop"
 	"github.com/logres-io/go-sdk/usecasepgx"
+	"github.com/logres-io/logres/internal/platform/ingestion"
+	"github.com/logres-io/logres/internal/platform/ingestion/operations"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
+	"github.com/logres-io/logres/internal/ui/shell"
 )
 
 // The ingestion's Activity page, /ui/ingestions/{id}/activity

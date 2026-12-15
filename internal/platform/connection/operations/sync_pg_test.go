@@ -12,6 +12,9 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/logres-io/go-sdk/usecase"
+	"github.com/logres-io/go-sdk/usecaseop"
+	"github.com/logres-io/go-sdk/usecasepgx"
 	"github.com/logres-io/logres/internal/platform/application"
 	appops "github.com/logres-io/logres/internal/platform/application/operations"
 	"github.com/logres-io/logres/internal/platform/connection"
@@ -20,9 +23,6 @@ import (
 	"github.com/logres-io/logres/internal/platform/subscription"
 	subscriptionops "github.com/logres-io/logres/internal/platform/subscription/operations"
 	"github.com/logres-io/logres/internal/testpg"
-	"github.com/logres-io/go-sdk/usecase"
-	"github.com/logres-io/go-sdk/usecaseop"
-	"github.com/logres-io/go-sdk/usecasepgx"
 )
 
 // serviceAccountIDFor derives the service account id (sac_...) seeded behind a

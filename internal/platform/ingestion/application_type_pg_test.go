@@ -9,12 +9,12 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/logres-io/logres/internal/platform/application"
-	appops "github.com/logres-io/logres/internal/platform/application/operations"
-	"github.com/logres-io/logres/internal/testpg"
 	"github.com/logres-io/go-sdk/usecase"
 	"github.com/logres-io/go-sdk/usecaseop"
 	"github.com/logres-io/go-sdk/usecasepgx"
+	"github.com/logres-io/logres/internal/platform/application"
+	appops "github.com/logres-io/logres/internal/platform/application/operations"
+	"github.com/logres-io/logres/internal/testpg"
 )
 
 // An integration that owns an ingestion cannot be turned back into an

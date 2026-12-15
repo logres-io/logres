@@ -4,6 +4,9 @@ import (
 	"context"
 	"errors"
 
+	"github.com/logres-io/go-sdk/usecase"
+	"github.com/logres-io/go-sdk/usecaseop"
+	"github.com/logres-io/go-sdk/usecasepgx"
 	"github.com/logres-io/logres/internal/platform/application"
 	appops "github.com/logres-io/logres/internal/platform/application/operations"
 	platformauth "github.com/logres-io/logres/internal/platform/auth"
@@ -28,9 +31,6 @@ import (
 	"github.com/logres-io/logres/internal/platform/shared/auth"
 	"github.com/logres-io/logres/internal/platform/subscription"
 	subops "github.com/logres-io/logres/internal/platform/subscription/operations"
-	"github.com/logres-io/go-sdk/usecase"
-	"github.com/logres-io/go-sdk/usecaseop"
-	"github.com/logres-io/go-sdk/usecasepgx"
 )
 
 // PoolCommands are the dispatch-pool operations the page runs. The

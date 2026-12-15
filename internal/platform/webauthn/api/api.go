@@ -28,6 +28,9 @@ import (
 	"github.com/go-webauthn/webauthn/protocol"
 	gowebauthn "github.com/go-webauthn/webauthn/webauthn"
 
+	"github.com/logres-io/go-sdk/usecase"
+	"github.com/logres-io/go-sdk/usecaseop"
+	"github.com/logres-io/go-sdk/usecasepgx"
 	"github.com/logres-io/logres/internal/ids"
 	"github.com/logres-io/logres/internal/platform/auth/loginbackoff"
 	"github.com/logres-io/logres/internal/platform/auth/provider"
@@ -44,9 +47,6 @@ import (
 	platformmw "github.com/logres-io/logres/internal/platform/shared/middleware"
 	"github.com/logres-io/logres/internal/platform/webauthn"
 	"github.com/logres-io/logres/internal/platform/webauthn/operations"
-	"github.com/logres-io/go-sdk/usecase"
-	"github.com/logres-io/go-sdk/usecaseop"
-	"github.com/logres-io/go-sdk/usecasepgx"
 )
 
 // State bundles deps.

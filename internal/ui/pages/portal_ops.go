@@ -3,12 +3,12 @@ package pages
 import (
 	"context"
 
+	"github.com/logres-io/go-sdk/usecaseop"
+	"github.com/logres-io/go-sdk/usecasepgx"
 	platformauth "github.com/logres-io/logres/internal/platform/auth"
 	"github.com/logres-io/logres/internal/platform/client"
 	"github.com/logres-io/logres/internal/platform/portalidentity"
 	"github.com/logres-io/logres/internal/platform/shared/auth"
-	"github.com/logres-io/go-sdk/usecaseop"
-	"github.com/logres-io/go-sdk/usecasepgx"
 )
 
 // PortalStore is the slice of the portal repositories the portal pages read

@@ -14,8 +14,8 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/logres-io/logres/internal/tsid"
 	"github.com/logres-io/go-sdk/usecase"
+	"github.com/logres-io/logres/internal/tsid"
 )
 
 // Purpose distinguishes a normal password reset from a first-time account

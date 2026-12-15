@@ -14,9 +14,9 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/logres-io/go-sdk/usecasepgx"
 	"github.com/logres-io/logres/internal/platform/client"
 	"github.com/logres-io/logres/internal/platform/ingestion"
-	"github.com/logres-io/go-sdk/usecasepgx"
 )
 
 // Two records of one request with the same key: the first makes the job and

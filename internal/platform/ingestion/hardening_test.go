@@ -8,10 +8,10 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/logres-io/go-sdk/usecase"
 	"github.com/logres-io/logres/internal/netguard"
 	"github.com/logres-io/logres/internal/platform/ingestion"
 	"github.com/logres-io/logres/internal/platform/shared/auth"
-	"github.com/logres-io/go-sdk/usecase"
 )
 
 // The outbound guard on source addresses (owner ruling R4b): loopback,

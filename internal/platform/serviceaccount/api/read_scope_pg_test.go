@@ -10,6 +10,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/logres-io/go-sdk/usecase"
 	platformauth "github.com/logres-io/logres/internal/platform/auth"
 	"github.com/logres-io/logres/internal/platform/principal"
 	"github.com/logres-io/logres/internal/platform/serviceaccount"
@@ -17,7 +18,6 @@ import (
 	"github.com/logres-io/logres/internal/platform/shared/auth"
 	"github.com/logres-io/logres/internal/testpg"
 	"github.com/logres-io/logres/internal/tsid"
-	"github.com/logres-io/go-sdk/usecase"
 )
 
 // A service account is visible to a non-anchor caller only when it is linked to

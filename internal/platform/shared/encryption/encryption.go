@@ -44,9 +44,10 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
-	"github.com/logres-io/logres/internal/envutil"
 	"slices"
 	"strings"
+
+	"github.com/logres-io/logres/internal/envutil"
 
 	cryptorand "crypto/rand"
 )

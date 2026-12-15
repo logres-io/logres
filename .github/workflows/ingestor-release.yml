@@ -94,7 +94,7 @@ jobs:
       - name: Check out the Java SDK at that version
         uses: actions/checkout@v7
         with:
-          repository: flowcatalyst/flowcatalyst
+          repository: logres-io/logres
           ref: java-sdk/v${{ steps.javasdk.outputs.version }}
           path: .java-sdk-pinned
           sparse-checkout: /clients/java-sdk/

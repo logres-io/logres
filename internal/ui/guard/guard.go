@@ -13,8 +13,8 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/logres-io/logres/internal/platform/shared/auth"
 	"github.com/flowcatalyst/framework/go/ui/ds"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
 )
 
 // Denier renders a refusal (an HTML page for navigations, a bare status for

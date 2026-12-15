@@ -11,13 +11,13 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/flowcatalyst/framework/go/ui/ds"
+	"github.com/logres-io/go-sdk/usecase"
 	"github.com/logres-io/logres/internal/ids"
 	"github.com/logres-io/logres/internal/platform/connection"
 	connops "github.com/logres-io/logres/internal/platform/connection/operations"
 	"github.com/logres-io/logres/internal/platform/serviceaccount"
 	"github.com/logres-io/logres/internal/platform/shared/auth"
-	"github.com/flowcatalyst/framework/go/ui/ds"
-	"github.com/logres-io/go-sdk/usecase"
 )
 
 type fakeConns struct{ conns []connection.Connection }

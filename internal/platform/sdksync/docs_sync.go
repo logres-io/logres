@@ -5,9 +5,9 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/logres-io/go-sdk/usecase"
 	"github.com/logres-io/logres/internal/platform/appdocs"
 	"github.com/logres-io/logres/internal/platform/shared/auth"
-	"github.com/logres-io/go-sdk/usecase"
 )
 
 // Documentation sync: POST /api/applications/{appCode}/docs/sync. The app's

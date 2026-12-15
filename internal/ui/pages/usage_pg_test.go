@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/logres-io/go-sdk/usecaseop"
 	"github.com/logres-io/logres/internal/platform/application"
 	"github.com/logres-io/logres/internal/platform/client"
 	"github.com/logres-io/logres/internal/platform/meter"
@@ -20,7 +21,6 @@ import (
 	usageapi "github.com/logres-io/logres/internal/platform/usage/api"
 	usageops "github.com/logres-io/logres/internal/platform/usage/operations"
 	"github.com/logres-io/logres/internal/testpg"
-	"github.com/logres-io/go-sdk/usecaseop"
 )
 
 // Usage > Quotas against Postgres: list, set (through the API's operation), refuse a bad limit,

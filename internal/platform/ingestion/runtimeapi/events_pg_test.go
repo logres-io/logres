@@ -11,10 +11,10 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/logres-io/go-sdk/usecasepgx"
 	"github.com/logres-io/logres/internal/platform/eventtype"
 	"github.com/logres-io/logres/internal/platform/ingestion"
 	"github.com/logres-io/logres/internal/stream"
-	"github.com/logres-io/go-sdk/usecasepgx"
 )
 
 // eventType stores the event type an EVENT target names and returns its code.

@@ -4,12 +4,12 @@ import (
 	"context"
 	"strings"
 
-	edmops "github.com/logres-io/logres/internal/platform/emaildomainmapping/operations"
-	"github.com/logres-io/logres/internal/platform/identityprovider"
-	"github.com/logres-io/logres/internal/platform/shared/httperror"
 	"github.com/logres-io/go-sdk/usecase"
 	"github.com/logres-io/go-sdk/usecaseop"
 	"github.com/logres-io/go-sdk/usecasepgx"
+	edmops "github.com/logres-io/logres/internal/platform/emaildomainmapping/operations"
+	"github.com/logres-io/logres/internal/platform/identityprovider"
+	"github.com/logres-io/logres/internal/platform/shared/httperror"
 )
 
 // internalIdPCode is the seeded internal (password-auth) provider's code.

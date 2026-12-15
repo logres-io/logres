@@ -8,14 +8,14 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/logres-io/go-sdk/usecase"
+	"github.com/logres-io/go-sdk/usecaseop"
+	"github.com/logres-io/go-sdk/usecasepgx"
 	"github.com/logres-io/logres/internal/platform/eventtype"
 	"github.com/logres-io/logres/internal/platform/eventtype/operations"
 	"github.com/logres-io/logres/internal/platform/seed"
 	"github.com/logres-io/logres/internal/platform/shared/auth"
 	"github.com/logres-io/logres/internal/platform/shared/httperror"
-	"github.com/logres-io/go-sdk/usecase"
-	"github.com/logres-io/go-sdk/usecaseop"
-	"github.com/logres-io/go-sdk/usecasepgx"
 )
 
 // EventTypesState holds the deps the BFF event-type endpoints reach into.

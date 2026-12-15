@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"golang.org/x/time/rate"
 
+	"github.com/logres-io/go-sdk/usecasepgx"
 	"github.com/logres-io/logres/internal/platform/application"
 	"github.com/logres-io/logres/internal/platform/client"
 	"github.com/logres-io/logres/internal/platform/mail"
@@ -19,7 +20,6 @@ import (
 	"github.com/logres-io/logres/internal/platform/mail/provider"
 	"github.com/logres-io/logres/internal/platform/mailtype"
 	"github.com/logres-io/logres/internal/platform/shared/apiroute"
-	"github.com/logres-io/go-sdk/usecasepgx"
 )
 
 const tag = "mail"

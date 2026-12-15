@@ -3,6 +3,7 @@ package server
 import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/logres-io/go-sdk/usecasepgx"
 	"github.com/logres-io/logres/internal/platform/application"
 	"github.com/logres-io/logres/internal/platform/appupdate"
 	"github.com/logres-io/logres/internal/platform/appusers"
@@ -35,7 +36,6 @@ import (
 	"github.com/logres-io/logres/internal/platform/serviceaccount"
 	"github.com/logres-io/logres/internal/platform/subscription"
 	"github.com/logres-io/logres/internal/platform/webauthn"
-	"github.com/logres-io/go-sdk/usecasepgx"
 )
 
 // repoSet bundles every subdomain repository WirePlatform builds against

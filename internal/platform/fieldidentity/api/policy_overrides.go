@@ -4,6 +4,8 @@ import (
 	"context"
 	"strings"
 
+	"github.com/logres-io/go-sdk/usecase"
+	"github.com/logres-io/go-sdk/usecaseop"
 	"github.com/logres-io/logres/internal/platform/application"
 	"github.com/logres-io/logres/internal/platform/fieldidentity"
 	"github.com/logres-io/logres/internal/platform/shared/apicommon"
@@ -11,8 +13,6 @@ import (
 	"github.com/logres-io/logres/internal/platform/shared/httpcompat"
 	"github.com/logres-io/logres/internal/platform/shared/httperror"
 	"github.com/logres-io/logres/internal/platform/shared/jsontime"
-	"github.com/logres-io/go-sdk/usecase"
-	"github.com/logres-io/go-sdk/usecaseop"
 )
 
 // ── per-application overrides (docs/field-policy-application-overrides.md) ──

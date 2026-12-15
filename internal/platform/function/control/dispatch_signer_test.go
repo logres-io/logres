@@ -9,12 +9,12 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/logres-io/go-sdk/usecase"
 	"github.com/logres-io/logres/internal/functions/abi"
 	fncontrol "github.com/logres-io/logres/internal/functions/control"
 	"github.com/logres-io/logres/internal/platform/connection"
 	"github.com/logres-io/logres/internal/platform/serviceaccount"
 	"github.com/logres-io/logres/internal/testpg"
-	"github.com/logres-io/go-sdk/usecase"
 )
 
 // Owner's decision D4 (2026-11-22): a function's dispatch may name a

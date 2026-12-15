@@ -21,6 +21,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	sdkauth "github.com/logres-io/go-sdk/auth"
+	"github.com/logres-io/go-sdk/usecaseop"
 	"github.com/logres-io/logres/internal/platform/auth/passwordhash"
 	"github.com/logres-io/logres/internal/platform/auth/provider"
 	"github.com/logres-io/logres/internal/platform/fieldidentity"
@@ -31,8 +33,6 @@ import (
 	platformmw "github.com/logres-io/logres/internal/platform/shared/middleware"
 	"github.com/logres-io/logres/internal/platform/shared/ratelimit"
 	"github.com/logres-io/logres/internal/testpg"
-	sdkauth "github.com/logres-io/go-sdk/auth"
-	"github.com/logres-io/go-sdk/usecaseop"
 )
 
 func TestMain(m *testing.M) { testpg.RunMain(m) }

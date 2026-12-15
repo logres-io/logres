@@ -5,10 +5,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/logres-io/logres/internal/platform/ingestion"
 	"github.com/logres-io/go-sdk/usecase"
 	"github.com/logres-io/go-sdk/usecaseop"
 	"github.com/logres-io/go-sdk/usecasepgx"
+	"github.com/logres-io/logres/internal/platform/ingestion"
 )
 
 // DismissFailureCommand is the input DTO.

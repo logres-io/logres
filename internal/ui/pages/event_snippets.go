@@ -22,9 +22,9 @@ import (
 
 	"github.com/a-h/templ"
 
+	"github.com/flowcatalyst/framework/go/ui/kit"
 	"github.com/logres-io/logres/internal/platform/eventtype"
 	"github.com/logres-io/logres/internal/schemacodegen"
-	"github.com/flowcatalyst/framework/go/ui/kit"
 )
 
 // Event type samples: an event type's schema, a sample payload and generated

@@ -9,11 +9,11 @@ import (
 
 	"github.com/a-h/templ"
 
+	"github.com/flowcatalyst/framework/go/ui/ds"
+	"github.com/flowcatalyst/framework/go/ui/kit"
 	sjops "github.com/logres-io/logres/internal/platform/scheduledjob/operations"
 	"github.com/logres-io/logres/internal/platform/shared/auth"
 	"github.com/logres-io/logres/internal/ui/shell"
-	"github.com/flowcatalyst/framework/go/ui/ds"
-	"github.com/flowcatalyst/framework/go/ui/kit"
 )
 
 // The create and edit dialogs (the SPA's ScheduledJobCreateDrawer and the

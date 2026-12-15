@@ -7,11 +7,11 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/logres-io/go-sdk/usecaseop"
+	"github.com/logres-io/go-sdk/usecasepgx"
 	"github.com/logres-io/logres/internal/platform/shared/auth"
 	wa "github.com/logres-io/logres/internal/platform/webauthn"
 	"github.com/logres-io/logres/internal/platform/webauthn/operations"
-	"github.com/logres-io/go-sdk/usecaseop"
-	"github.com/logres-io/go-sdk/usecasepgx"
 )
 
 // Passkeys. The sign-in page (/ui/auth/passkey) and the "add a passkey" form of

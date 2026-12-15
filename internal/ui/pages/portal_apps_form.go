@@ -9,10 +9,10 @@ import (
 
 	"github.com/a-h/templ"
 
-	"github.com/logres-io/logres/internal/platform/portalidentity"
-	"github.com/logres-io/logres/internal/platform/shared/auth"
 	"github.com/flowcatalyst/framework/go/ui/ds"
 	"github.com/flowcatalyst/framework/go/ui/kit"
+	"github.com/logres-io/logres/internal/platform/portalidentity"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
 )
 
 // The create and edit dialogs (the SPA's New / Edit Portal App dialog) and

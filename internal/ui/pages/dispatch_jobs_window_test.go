@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/logres-io/logres/internal/platform/dispatchjob"
 	"github.com/logres-io/go-sdk/usecase"
+	"github.com/logres-io/logres/internal/platform/dispatchjob"
 )
 
 // recAt is rec with the clock fixed, so the window presets are exact.

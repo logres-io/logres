@@ -11,6 +11,8 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	sdkfs "github.com/logres-io/go-sdk/filesign"
+	"github.com/logres-io/go-sdk/usecasepgx"
 	appupdatepublic "github.com/logres-io/logres/internal/platform/appupdate/public"
 	"github.com/logres-io/logres/internal/platform/auth/grantstore"
 	"github.com/logres-io/logres/internal/platform/client"
@@ -26,8 +28,6 @@ import (
 	"github.com/logres-io/logres/internal/platform/serviceaccount"
 	platformmw "github.com/logres-io/logres/internal/platform/shared/middleware"
 	"github.com/logres-io/logres/internal/platform/shared/ratelimit"
-	sdkfs "github.com/logres-io/go-sdk/filesign"
-	"github.com/logres-io/go-sdk/usecasepgx"
 )
 
 // registerPublicRoutes mounts everything that must live OUTSIDE the

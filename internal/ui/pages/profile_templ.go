@@ -10,8 +10,8 @@ import "github.com/a-h/templ"
 import templruntime "github.com/a-h/templ/runtime"
 
 import (
-	"github.com/logres-io/logres/internal/ui/uiassets"
 	"github.com/flowcatalyst/framework/go/ui/kit"
+	"github.com/logres-io/logres/internal/ui/uiassets"
 )
 
 // profilePage is the signed-in user's own page (/ui/profile): the SPA's

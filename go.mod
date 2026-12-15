@@ -22,7 +22,6 @@ require (
 	github.com/fergusstrange/embedded-postgres v1.34.0
 	github.com/flowcatalyst/framework/go v0.5.0
 	github.com/flowcatalyst/framework/go/ui v0.10.0
-	github.com/logres-io/go-sdk v0.0.0-00010101000000-000000000000
 	github.com/go-chi/chi/v5 v5.5.0
 	github.com/go-sql-driver/mysql v1.10.1
 	github.com/go-webauthn/webauthn v0.18.2
@@ -33,6 +32,7 @@ require (
 	github.com/jackc/pgx/v5 v5.13.0
 	github.com/klauspost/compress v1.20.4
 	github.com/lestrrat-go/jwx/v4 v4.6.0
+	github.com/logres-io/go-sdk v0.0.0-00010101000000-000000000000
 	github.com/mattn/go-isatty v0.0.24
 	github.com/modelcontextprotocol/go-sdk v1.8.0
 	github.com/nats-io/nats-server/v2 v2.15.3

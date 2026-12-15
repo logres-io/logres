@@ -24,7 +24,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/logres-io/logres/internal/envutil"
 	"net"
 	"net/netip"
 	"net/url"
@@ -32,6 +31,8 @@ import (
 	"strconv"
 	"strings"
 	"syscall"
+
+	"github.com/logres-io/logres/internal/envutil"
 )
 
 // Policy decides which destinations outbound deliveries may reach. The zero

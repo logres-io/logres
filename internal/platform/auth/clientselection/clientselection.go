@@ -11,6 +11,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/logres-io/go-sdk/usecase"
 	"github.com/logres-io/logres/internal/ids"
 	"github.com/logres-io/logres/internal/platform/auth/authservice"
 	"github.com/logres-io/logres/internal/platform/client"
@@ -19,7 +20,6 @@ import (
 	"github.com/logres-io/logres/internal/platform/shared/auth"
 	"github.com/logres-io/logres/internal/platform/shared/httperror"
 	"github.com/logres-io/logres/internal/platform/shared/middleware"
-	"github.com/logres-io/go-sdk/usecase"
 )
 
 // State holds the deps the /auth/client handlers reach into.

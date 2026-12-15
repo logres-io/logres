@@ -18,6 +18,9 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/spf13/cobra"
 
+	"github.com/logres-io/go-sdk/usecase"
+	"github.com/logres-io/go-sdk/usecaseop"
+	"github.com/logres-io/go-sdk/usecasepgx"
 	"github.com/logres-io/logres/internal/ids"
 	"github.com/logres-io/logres/internal/migrate"
 	"github.com/logres-io/logres/internal/platform/application"
@@ -34,9 +37,6 @@ import (
 	saops "github.com/logres-io/logres/internal/platform/serviceaccount/operations"
 	"github.com/logres-io/logres/internal/platform/shared/database"
 	"github.com/logres-io/logres/internal/platform/shared/platformsink"
-	"github.com/logres-io/go-sdk/usecase"
-	"github.com/logres-io/go-sdk/usecaseop"
-	"github.com/logres-io/go-sdk/usecasepgx"
 )
 
 // newInitCmd bootstraps a fresh fcdev environment.

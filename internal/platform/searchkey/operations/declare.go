@@ -5,10 +5,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/logres-io/logres/internal/platform/searchkey"
-	"github.com/logres-io/logres/internal/platform/shared/auth"
 	"github.com/logres-io/go-sdk/usecase"
 	"github.com/logres-io/go-sdk/usecaseop"
+	"github.com/logres-io/logres/internal/platform/searchkey"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
 )
 
 // DeclareCommand is the input DTO of DeclareSearchableKey.

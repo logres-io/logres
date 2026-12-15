@@ -3,9 +3,9 @@ package operations
 import (
 	"context"
 
-	"github.com/logres-io/logres/internal/platform/subscription"
 	"github.com/logres-io/go-sdk/usecase"
 	"github.com/logres-io/go-sdk/usecaseop"
+	"github.com/logres-io/logres/internal/platform/subscription"
 )
 
 // ResumeSubscription releases a paused subscription's held jobs: PAUSED

@@ -20,12 +20,12 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"go.yaml.in/yaml/v3"
 
+	"github.com/logres-io/go-sdk/usecase"
+	"github.com/logres-io/go-sdk/usecasepgx"
 	"github.com/logres-io/logres/internal/platform/application"
 	appops "github.com/logres-io/logres/internal/platform/application/operations"
 	"github.com/logres-io/logres/internal/platform/auth"
 	"github.com/logres-io/logres/internal/platform/shared/platformsink"
-	"github.com/logres-io/go-sdk/usecase"
-	"github.com/logres-io/go-sdk/usecasepgx"
 )
 
 // `fcdev init --framework`: an application built on the FlowCatalyst framework

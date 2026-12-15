@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/logres-io/go-sdk/usecaseop"
 	"github.com/logres-io/logres/internal/ids"
 	"github.com/logres-io/logres/internal/platform/auth"
 	"github.com/logres-io/logres/internal/platform/auth/grantstore"
@@ -20,7 +21,6 @@ import (
 	"github.com/logres-io/logres/internal/platform/credentialpublish"
 	"github.com/logres-io/logres/internal/platform/portalidentity"
 	"github.com/logres-io/logres/internal/testpg"
-	"github.com/logres-io/go-sdk/usecaseop"
 )
 
 // TestPortalCodeRedemptionReportsApp pins the app half of redemption: a

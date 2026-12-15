@@ -3,10 +3,10 @@ package fieldidentity
 import (
 	"context"
 
-	"github.com/logres-io/logres/internal/platform/fieldidentity/attestation"
 	"github.com/logres-io/go-sdk/usecase"
 	"github.com/logres-io/go-sdk/usecaseop"
 	"github.com/logres-io/go-sdk/usecasepgx"
+	"github.com/logres-io/logres/internal/platform/fieldidentity/attestation"
 )
 
 // SweepAttestationStatus checks a freshly fetched attestation key status list

@@ -30,6 +30,7 @@ import (
 // credentialRoutes are the public routes the credential guard covers.
 var credentialRoutes = []string{
 	"/auth/login",
+	"/auth/change-required-password",
 	"/auth/2fa/verify",
 	"/auth/2fa/challenge/email",
 	"/auth/2fa/enroll/totp/begin",

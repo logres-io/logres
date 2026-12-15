@@ -9,6 +9,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/logres-io/go-sdk/usecase"
 	appops "github.com/logres-io/logres/internal/platform/application/operations"
 	ingops "github.com/logres-io/logres/internal/platform/ingestion/operations"
 	"github.com/logres-io/logres/internal/platform/mail"
@@ -17,7 +18,6 @@ import (
 	meterops "github.com/logres-io/logres/internal/platform/meter/operations"
 	resourceops "github.com/logres-io/logres/internal/platform/oauthresource/operations"
 	usageops "github.com/logres-io/logres/internal/platform/usage/operations"
-	"github.com/logres-io/go-sdk/usecase"
 )
 
 // seededSchema is the catalogued schema of code, resolved.

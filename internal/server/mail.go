@@ -8,6 +8,9 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/logres-io/go-sdk/usecase"
+	"github.com/logres-io/go-sdk/usecaseop"
+	"github.com/logres-io/go-sdk/usecasepgx"
 	"github.com/logres-io/logres/internal/platform/application"
 	"github.com/logres-io/logres/internal/platform/client"
 	"github.com/logres-io/logres/internal/platform/mail"
@@ -20,9 +23,6 @@ import (
 	"github.com/logres-io/logres/internal/platform/shared/platformsink"
 	"github.com/logres-io/logres/internal/platform/usage"
 	"github.com/logres-io/logres/internal/ui/pages"
-	"github.com/logres-io/go-sdk/usecase"
-	"github.com/logres-io/go-sdk/usecaseop"
-	"github.com/logres-io/go-sdk/usecasepgx"
 )
 
 // mailProviders reads the mail providers from the environment (docs/mail-spec.md section 6.6). A

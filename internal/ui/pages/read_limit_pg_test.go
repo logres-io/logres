@@ -10,8 +10,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/logres-io/logres/internal/testpg"
 	"github.com/logres-io/go-sdk/usecase"
+	"github.com/logres-io/logres/internal/testpg"
 )
 
 // Against Postgres: a query that outlives the limit is refused promptly as too

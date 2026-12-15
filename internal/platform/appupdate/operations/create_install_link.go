@@ -6,11 +6,11 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/logres-io/logres/internal/platform/appupdate"
-	"github.com/logres-io/logres/internal/tsid"
 	"github.com/logres-io/go-sdk/usecase"
 	"github.com/logres-io/go-sdk/usecaseop"
 	"github.com/logres-io/go-sdk/usecasepgx"
+	"github.com/logres-io/logres/internal/platform/appupdate"
+	"github.com/logres-io/logres/internal/tsid"
 )
 
 // CreateInstallLinkCommand makes the install link of a phone app's channel.

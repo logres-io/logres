@@ -6,14 +6,14 @@ import (
 
 	"github.com/logres-io/logres/internal/platform/credentialpublish"
 
+	"github.com/logres-io/go-sdk/usecase"
+	"github.com/logres-io/go-sdk/usecaseop"
+	"github.com/logres-io/go-sdk/usecasepgx"
 	platformauth "github.com/logres-io/logres/internal/platform/auth"
 	authapi "github.com/logres-io/logres/internal/platform/auth/api"
 	authops "github.com/logres-io/logres/internal/platform/auth/operations"
 	"github.com/logres-io/logres/internal/platform/portalidentity"
 	"github.com/logres-io/logres/internal/platform/shared/auth"
-	"github.com/logres-io/go-sdk/usecase"
-	"github.com/logres-io/go-sdk/usecaseop"
-	"github.com/logres-io/go-sdk/usecasepgx"
 )
 
 // IssuedOAuthClient is a created client with the secret it was issued (empty

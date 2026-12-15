@@ -4,11 +4,11 @@ import (
 	"context"
 	"strings"
 
+	"github.com/logres-io/go-sdk/usecase"
+	"github.com/logres-io/go-sdk/usecaseop"
 	mailtypeops "github.com/logres-io/logres/internal/platform/mailtype/operations"
 	"github.com/logres-io/logres/internal/platform/platformevents"
 	"github.com/logres-io/logres/internal/platform/shared/auth"
-	"github.com/logres-io/go-sdk/usecase"
-	"github.com/logres-io/go-sdk/usecaseop"
 )
 
 // Mail types sync: POST /api/applications/{appCode}/mail-types/sync (docs/mail-spec.md section

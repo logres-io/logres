@@ -4,14 +4,14 @@ import (
 	"context"
 	"log/slog"
 
+	"github.com/logres-io/go-sdk/usecaseop"
+	"github.com/logres-io/go-sdk/usecasepgx"
 	"github.com/logres-io/logres/internal/platform/application"
 	"github.com/logres-io/logres/internal/platform/function"
 	"github.com/logres-io/logres/internal/platform/function/artifact"
 	fnops "github.com/logres-io/logres/internal/platform/function/operations"
 	"github.com/logres-io/logres/internal/platform/functiondomain"
 	"github.com/logres-io/logres/internal/platform/shared/auth"
-	"github.com/logres-io/go-sdk/usecaseop"
-	"github.com/logres-io/go-sdk/usecasepgx"
 )
 
 // FunctionWiring is what moving or removing the live alias changed: the

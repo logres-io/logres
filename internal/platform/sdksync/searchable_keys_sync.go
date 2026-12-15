@@ -3,10 +3,10 @@ package sdksync
 import (
 	"context"
 
-	searchkeyops "github.com/logres-io/logres/internal/platform/searchkey/operations"
-	"github.com/logres-io/logres/internal/platform/shared/auth"
 	"github.com/logres-io/go-sdk/usecase"
 	"github.com/logres-io/go-sdk/usecaseop"
+	searchkeyops "github.com/logres-io/logres/internal/platform/searchkey/operations"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
 )
 
 // Searchable keys sync: POST /api/applications/{appCode}/searchable-keys/sync. An application

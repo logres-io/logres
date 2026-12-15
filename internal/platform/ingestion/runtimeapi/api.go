@@ -19,6 +19,8 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
+	sdkfs "github.com/logres-io/go-sdk/filesign"
+	"github.com/logres-io/go-sdk/usecase"
 	"github.com/logres-io/logres/internal/envutil"
 	"github.com/logres-io/logres/internal/platform/audit"
 	"github.com/logres-io/logres/internal/platform/connection"
@@ -32,8 +34,6 @@ import (
 	"github.com/logres-io/logres/internal/platform/shared/auth"
 	"github.com/logres-io/logres/internal/platform/shared/httpcompat"
 	"github.com/logres-io/logres/internal/platform/shared/jsontime"
-	sdkfs "github.com/logres-io/go-sdk/filesign"
-	"github.com/logres-io/go-sdk/usecase"
 )
 
 // State bundles the dependencies. Jobs, Resolver, Connections and Config back

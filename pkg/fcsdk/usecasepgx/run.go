@@ -3,9 +3,9 @@ package usecasepgx
 import (
 	"context"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/logres-io/go-sdk/internal/sealed"
 	"github.com/logres-io/go-sdk/usecase"
-	"github.com/jackc/pgx/v5"
 )
 
 // TxScopedUnitOfWork is a UnitOfWork bound to an externally-orchestrated

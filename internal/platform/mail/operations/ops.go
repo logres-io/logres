@@ -9,12 +9,12 @@ import (
 	"strings"
 	"time"
 
+	"github.com/logres-io/go-sdk/usecase"
+	"github.com/logres-io/go-sdk/usecaseop"
 	"github.com/logres-io/logres/internal/platform/mail"
 	"github.com/logres-io/logres/internal/platform/mail/provider"
 	"github.com/logres-io/logres/internal/sqlc/dbq"
 	"github.com/logres-io/logres/internal/tsid"
-	"github.com/logres-io/go-sdk/usecase"
-	"github.com/logres-io/go-sdk/usecaseop"
 )
 
 // The refusal codes of the operator's use cases.

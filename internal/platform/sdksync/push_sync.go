@@ -7,11 +7,11 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/logres-io/go-sdk/usecase"
 	"github.com/logres-io/logres/internal/platform/audit"
 	"github.com/logres-io/logres/internal/platform/pushgw"
 	"github.com/logres-io/logres/internal/platform/shared/auth"
 	"github.com/logres-io/logres/internal/tsid"
-	"github.com/logres-io/go-sdk/usecase"
 )
 
 // Push gateway sync: POST /api/applications/{appCode}/push/sync

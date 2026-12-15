@@ -4,10 +4,10 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/logres-io/logres/internal/platform/ingestion"
 	"github.com/logres-io/go-sdk/usecase"
 	"github.com/logres-io/go-sdk/usecaseop"
 	"github.com/logres-io/go-sdk/usecasepgx"
+	"github.com/logres-io/logres/internal/platform/ingestion"
 )
 
 // UpdateCommand is the input DTO.

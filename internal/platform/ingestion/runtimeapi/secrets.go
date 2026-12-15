@@ -8,6 +8,8 @@ import (
 	"slices"
 	"time"
 
+	"github.com/logres-io/go-sdk/tsid"
+	"github.com/logres-io/go-sdk/usecase"
 	"github.com/logres-io/logres/internal/ids"
 	"github.com/logres-io/logres/internal/platform/audit"
 	"github.com/logres-io/logres/internal/platform/ingestion"
@@ -15,8 +17,6 @@ import (
 	"github.com/logres-io/logres/internal/platform/shared/httpcompat"
 	"github.com/logres-io/logres/internal/platform/shared/jsontime"
 	"github.com/logres-io/logres/internal/secretref"
-	"github.com/logres-io/go-sdk/tsid"
-	"github.com/logres-io/go-sdk/usecase"
 )
 
 // SecretFetchEvent is the event name (the message and the "event" field) of

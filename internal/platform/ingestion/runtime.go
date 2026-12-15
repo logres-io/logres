@@ -11,10 +11,10 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/logres-io/go-sdk/usecase"
 	"github.com/logres-io/logres/internal/envutil"
 	"github.com/logres-io/logres/internal/platform/shared/repocommon"
 	"github.com/logres-io/logres/internal/sqlc/dbq"
-	"github.com/logres-io/go-sdk/usecase"
 )
 
 // The runtime contract's versions (docs/ingestion-design.md section 7). The

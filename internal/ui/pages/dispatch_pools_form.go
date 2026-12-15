@@ -9,12 +9,12 @@ import (
 
 	"github.com/a-h/templ"
 
-	"github.com/logres-io/logres/internal/platform/dispatchpool"
-	"github.com/logres-io/logres/internal/platform/dispatchpool/operations"
-	"github.com/logres-io/logres/internal/platform/shared/auth"
 	"github.com/flowcatalyst/framework/go/ui/ds"
 	"github.com/flowcatalyst/framework/go/ui/kit"
 	"github.com/logres-io/go-sdk/usecase"
+	"github.com/logres-io/logres/internal/platform/dispatchpool"
+	"github.com/logres-io/logres/internal/platform/dispatchpool/operations"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
 )
 
 // The create and edit dialogs (kit form-dialog.md), mirroring the SPA's

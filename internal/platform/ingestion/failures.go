@@ -9,9 +9,9 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/logres-io/logres/internal/sqlc/dbq"
 	"github.com/logres-io/go-sdk/usecase"
 	"github.com/logres-io/go-sdk/usecasepgx"
+	"github.com/logres-io/logres/internal/sqlc/dbq"
 )
 
 // Failure categories (ing_failures.category). A payload failure is a record

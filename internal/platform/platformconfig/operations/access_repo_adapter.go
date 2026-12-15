@@ -3,8 +3,8 @@ package operations
 import (
 	"context"
 
-	"github.com/logres-io/logres/internal/platform/platformconfig"
 	"github.com/logres-io/go-sdk/usecasepgx"
+	"github.com/logres-io/logres/internal/platform/platformconfig"
 )
 
 // accessRepo adapts platformconfig.Repository's PersistAccess/DeleteAccess

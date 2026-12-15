@@ -8,10 +8,10 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/logres-io/logres/internal/platform/dispatchjob"
-	"github.com/logres-io/logres/internal/platform/shared/timewindow"
 	"github.com/flowcatalyst/framework/go/ui/kit"
 	"github.com/logres-io/go-sdk/usecase"
+	"github.com/logres-io/logres/internal/platform/dispatchjob"
+	"github.com/logres-io/logres/internal/platform/shared/timewindow"
 )
 
 // The created_at range control of the firehose lists (dispatch jobs, events):

@@ -6,9 +6,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/logres-io/logres/internal/platform/meter"
 	"github.com/logres-io/go-sdk/usecase"
 	"github.com/logres-io/go-sdk/usecaseop"
+	"github.com/logres-io/logres/internal/platform/meter"
 )
 
 // SyncMeterInput is one meter of a sync.

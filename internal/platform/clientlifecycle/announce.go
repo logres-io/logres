@@ -6,8 +6,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/logres-io/logres/internal/sqlc/dbq"
 	"github.com/logres-io/go-sdk/usecase"
+	"github.com/logres-io/logres/internal/sqlc/dbq"
 )
 
 // Concerned names the (application, client) pairs whose answer a change can

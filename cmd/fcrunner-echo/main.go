@@ -16,9 +16,9 @@ import (
 	"syscall"
 	"time"
 
+	fcauth "github.com/logres-io/go-sdk/auth"
 	"github.com/logres-io/logres/internal/functions/control"
 	"github.com/logres-io/logres/internal/functions/echorunner"
-	fcauth "github.com/logres-io/go-sdk/auth"
 )
 
 func main() {

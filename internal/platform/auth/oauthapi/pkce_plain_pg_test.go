@@ -13,12 +13,12 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/logres-io/go-sdk/usecaseop"
 	"github.com/logres-io/logres/internal/platform/auth"
 	"github.com/logres-io/logres/internal/platform/auth/grantstore"
 	"github.com/logres-io/logres/internal/platform/principal"
 	principalops "github.com/logres-io/logres/internal/platform/principal/operations"
 	"github.com/logres-io/logres/internal/testpg"
-	"github.com/logres-io/go-sdk/usecaseop"
 )
 
 // TestTokenExchangeRefusesPlainPKCE: an authorization code stored with

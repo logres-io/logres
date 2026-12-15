@@ -7,10 +7,10 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/logres-io/go-sdk/usecasepgx"
 	"github.com/logres-io/logres/internal/platform/shared/repocommon"
 	"github.com/logres-io/logres/internal/sqlc/dbq"
 	"github.com/logres-io/logres/internal/tsid"
-	"github.com/logres-io/go-sdk/usecasepgx"
 )
 
 // MaxQuota bounds a quota's limit in a window (10^15: a thousand of the largest single record).

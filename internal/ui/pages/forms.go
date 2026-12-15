@@ -14,10 +14,10 @@ import (
 
 	"github.com/a-h/templ"
 
-	"github.com/logres-io/logres/internal/ui/shell"
 	"github.com/flowcatalyst/framework/go/ui/ds"
 	"github.com/flowcatalyst/framework/go/ui/kit"
 	"github.com/logres-io/go-sdk/usecase"
+	"github.com/logres-io/logres/internal/ui/shell"
 )
 
 // Shared plumbing for the form dialogs (kit form-dialog.md): reading a

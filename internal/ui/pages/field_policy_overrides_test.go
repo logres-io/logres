@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/logres-io/logres/internal/platform/fieldidentity"
 	"github.com/logres-io/go-sdk/usecase"
+	"github.com/logres-io/logres/internal/platform/fieldidentity"
 )
 
 func (f *fakeField) PolicyOverrides(_ context.Context, clientID string) ([]fieldidentity.PolicyOverride, error) {

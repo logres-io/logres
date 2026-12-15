@@ -12,11 +12,11 @@ import (
 	gomysql "github.com/go-sql-driver/mysql"
 	"github.com/spf13/cobra"
 
+	"github.com/logres-io/go-sdk/outboxsql"
 	outboxmongo "github.com/logres-io/logres/internal/outbox/mongo"
 	outboxpg "github.com/logres-io/logres/internal/outbox/postgres"
 	outboxsqlite "github.com/logres-io/logres/internal/outbox/sqlite"
 	"github.com/logres-io/logres/internal/platform/shared/database"
-	"github.com/logres-io/go-sdk/outboxsql"
 )
 
 // newOutboxCreateTableCmd provisions the SDK `outbox_messages` table (or, for

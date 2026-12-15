@@ -11,12 +11,12 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/logres-io/go-sdk/usecase"
 	"github.com/logres-io/logres/internal/platform/ingestion"
 	"github.com/logres-io/logres/internal/platform/platformconfig"
 	"github.com/logres-io/logres/internal/secretref"
 	"github.com/logres-io/logres/internal/secretref/secretreftest"
 	"github.com/logres-io/logres/internal/testpg"
-	"github.com/logres-io/go-sdk/usecase"
 )
 
 // TA3 (ingestion secrets): the ingestion's own application and client own the

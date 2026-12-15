@@ -13,9 +13,9 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/logres-io/logres/internal/platform/filesign/pgp"
 	"github.com/logres-io/go-sdk/filesign"
 	"github.com/logres-io/go-sdk/filesign/cms"
+	"github.com/logres-io/logres/internal/platform/filesign/pgp"
 )
 
 func newFileSignCmd() *cobra.Command {

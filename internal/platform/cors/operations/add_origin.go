@@ -5,9 +5,9 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/logres-io/logres/internal/platform/cors"
 	"github.com/logres-io/go-sdk/usecase"
 	"github.com/logres-io/go-sdk/usecaseop"
+	"github.com/logres-io/logres/internal/platform/cors"
 )
 
 // originPattern: ^https?://[a-zA-Z0-9*]([a-zA-Z0-9*.-]*[a-zA-Z0-9*])?(:\d+)?$

@@ -14,6 +14,10 @@ import (
 
 	"github.com/a-h/templ"
 
+	"github.com/flowcatalyst/framework/go/ui/kit"
+	"github.com/logres-io/go-sdk/usecase"
+	"github.com/logres-io/go-sdk/usecaseop"
+	"github.com/logres-io/go-sdk/usecasepgx"
 	"github.com/logres-io/logres/internal/platform/application"
 	platformauth "github.com/logres-io/logres/internal/platform/auth"
 	"github.com/logres-io/logres/internal/platform/credentialpublish"
@@ -21,10 +25,6 @@ import (
 	"github.com/logres-io/logres/internal/platform/principal"
 	"github.com/logres-io/logres/internal/platform/serviceaccount"
 	"github.com/logres-io/logres/internal/platform/shared/auth"
-	"github.com/flowcatalyst/framework/go/ui/kit"
-	"github.com/logres-io/go-sdk/usecase"
-	"github.com/logres-io/go-sdk/usecaseop"
-	"github.com/logres-io/go-sdk/usecasepgx"
 )
 
 // Publishing credentials to Parameter Store in the console

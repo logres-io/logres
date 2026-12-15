@@ -14,12 +14,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/logres-io/go-sdk/usecase"
 	"github.com/logres-io/logres/internal/ids"
 	"github.com/logres-io/logres/internal/platform/application"
 	"github.com/logres-io/logres/internal/platform/eventtype"
 	etops "github.com/logres-io/logres/internal/platform/eventtype/operations"
 	"github.com/logres-io/logres/internal/platform/shared/auth"
-	"github.com/logres-io/go-sdk/usecase"
 )
 
 type fakeETs struct{ ets []eventtype.EventType }

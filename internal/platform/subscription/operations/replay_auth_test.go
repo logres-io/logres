@@ -7,9 +7,9 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/logres-io/go-sdk/usecase"
 	"github.com/logres-io/logres/internal/platform/shared/auth"
 	"github.com/logres-io/logres/internal/platform/subscription/operations"
-	"github.com/logres-io/go-sdk/usecase"
 )
 
 func TestReplayOperations_AuthorizeEnforcesSubscriptionUpdatePermission(t *testing.T) {

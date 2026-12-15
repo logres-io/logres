@@ -13,6 +13,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/logres-io/go-sdk/usecaseop"
 	"github.com/logres-io/logres/internal/platform/emaildomainmapping"
 	edmops "github.com/logres-io/logres/internal/platform/emaildomainmapping/operations"
 	"github.com/logres-io/logres/internal/platform/identityprovider"
@@ -22,7 +23,6 @@ import (
 	principalops "github.com/logres-io/logres/internal/platform/principal/operations"
 	"github.com/logres-io/logres/internal/platform/role"
 	"github.com/logres-io/logres/internal/testpg"
-	"github.com/logres-io/go-sdk/usecaseop"
 )
 
 // An IdP authenticates the email domains it owns, nothing else. Provider-direct

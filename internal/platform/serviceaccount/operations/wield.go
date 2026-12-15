@@ -3,9 +3,9 @@ package operations
 import (
 	"context"
 
+	"github.com/logres-io/go-sdk/usecase"
 	"github.com/logres-io/logres/internal/platform/serviceaccount"
 	"github.com/logres-io/logres/internal/platform/shared/auth"
-	"github.com/logres-io/go-sdk/usecase"
 )
 
 // Delivery credentials. A webhook or scheduled-job firing carries the bearer

@@ -199,11 +199,11 @@ func TestTraceContextsRejectBadDeclarations(t *testing.T) {
 		c    TraceContext
 		want string
 	}{
-		"http":        {TraceContext{Name: "http"}, "built-in capture context"},
-		"uppercase":   {TraceContext{Name: "Orders"}, "not a valid context name"},
-		"digit first": {TraceContext{Name: "1x"}, "not a valid context name"},
-		"too long":    {TraceContext{Name: strings.Repeat("a", 41)}, "not a valid context name"},
-		"description": {TraceContext{Name: "ok", Description: strings.Repeat("d", 201)}, "description is over 200 bytes"},
+		"http":                  {TraceContext{Name: "http"}, "built-in capture context"},
+		"uppercase":             {TraceContext{Name: "Orders"}, "not a valid context name"},
+		"digit first":           {TraceContext{Name: "1x"}, "not a valid context name"},
+		"too long":              {TraceContext{Name: strings.Repeat("a", 41)}, "not a valid context name"},
+		"description":           {TraceContext{Name: "ok", Description: strings.Repeat("d", 201)}, "description is over 200 bytes"},
 		"description multibyte": {TraceContext{Name: "ok", Description: strings.Repeat("é", 101)}, "description is over 200 bytes"},
 	}
 	for name, tc := range cases {

@@ -1882,6 +1882,7 @@ type OauthOidcLoginState struct {
 	ExpiresAt                time.Time `db:"expires_at"`
 	PortalClientID           *string   `db:"portal_client_id"`
 	OauthResource            *string   `db:"oauth_resource"`
+	ExpectedEmail            *string   `db:"expected_email"`
 }
 
 type OauthOidcPayload struct {

@@ -13,6 +13,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	sdkfs "github.com/logres-io/go-sdk/filesign"
 	"github.com/logres-io/logres/internal/platform/client"
 	pfs "github.com/logres-io/logres/internal/platform/filesign"
 	"github.com/logres-io/logres/internal/platform/shared/apicommon"
@@ -21,7 +22,6 @@ import (
 	"github.com/logres-io/logres/internal/platform/usage"
 	usageops "github.com/logres-io/logres/internal/platform/usage/operations"
 	"github.com/logres-io/logres/internal/testpg"
-	sdkfs "github.com/logres-io/go-sdk/filesign"
 )
 
 const (

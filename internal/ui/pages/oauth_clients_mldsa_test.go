@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	platformauth "github.com/logres-io/logres/internal/platform/auth"
 	"github.com/logres-io/go-sdk/usecase"
+	platformauth "github.com/logres-io/logres/internal/platform/auth"
 )
 
 // selectHTML is the <select name="..."> element of a rendered form.

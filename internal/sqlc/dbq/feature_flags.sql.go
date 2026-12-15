@@ -10,8 +10,8 @@ import (
 	"encoding/json"
 	"time"
 
-	"github.com/logres-io/logres/internal/ids"
 	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/logres-io/logres/internal/ids"
 )
 
 const featureFlagClientStatusGet = `-- name: FeatureFlagClientStatusGet :one

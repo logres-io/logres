@@ -4,12 +4,12 @@ package api
 import (
 	"fmt"
 
+	"github.com/logres-io/go-sdk/usecase"
 	"github.com/logres-io/logres/internal/ids"
 	"github.com/logres-io/logres/internal/platform/serviceaccount"
 	"github.com/logres-io/logres/internal/platform/serviceaccount/operations"
 	"github.com/logres-io/logres/internal/platform/shared/httpcompat"
 	"github.com/logres-io/logres/internal/platform/shared/jsontime"
-	"github.com/logres-io/go-sdk/usecase"
 )
 
 // WebhookCredentialsDTO mirrors serviceaccount.WebhookCredentials.

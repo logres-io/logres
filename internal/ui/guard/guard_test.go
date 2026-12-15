@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/logres-io/logres/internal/platform/shared/auth"
 	"github.com/flowcatalyst/framework/go/ui/ds"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
 )
 
 var ok = http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusTeapot) })

@@ -16,11 +16,11 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	sdkoutbox "github.com/logres-io/go-sdk/outbox"
+	"github.com/logres-io/go-sdk/outboxsql"
 	"github.com/logres-io/logres/internal/common"
 	"github.com/logres-io/logres/internal/outbox"
 	outboxsqlite "github.com/logres-io/logres/internal/outbox/sqlite"
-	sdkoutbox "github.com/logres-io/go-sdk/outbox"
-	"github.com/logres-io/go-sdk/outboxsql"
 )
 
 func openTestDB(t *testing.T) (*sql.DB, *outboxsqlite.Repository) {

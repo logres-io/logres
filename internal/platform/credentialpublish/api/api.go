@@ -8,10 +8,10 @@ import (
 	"context"
 	"time"
 
+	"github.com/logres-io/go-sdk/usecase"
 	"github.com/logres-io/logres/internal/platform/credentialpublish"
 	"github.com/logres-io/logres/internal/platform/shared/httpcompat"
 	"github.com/logres-io/logres/internal/platform/shared/jsontime"
-	"github.com/logres-io/go-sdk/usecase"
 )
 
 // EnableRequest is the body of PUT .../credential-publication.

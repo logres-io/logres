@@ -6,10 +6,10 @@ import (
 
 	gowebauthn "github.com/go-webauthn/webauthn/webauthn"
 
-	"github.com/logres-io/logres/internal/platform/shared/httperror"
-	"github.com/logres-io/logres/internal/platform/webauthn"
 	"github.com/logres-io/go-sdk/usecase"
 	"github.com/logres-io/go-sdk/usecaseop"
+	"github.com/logres-io/logres/internal/platform/shared/httperror"
+	"github.com/logres-io/logres/internal/platform/webauthn"
 )
 
 // AuthenticateCommand is the input DTO for the FINISH-authentication step.

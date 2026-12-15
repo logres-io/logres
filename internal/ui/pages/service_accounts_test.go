@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/logres-io/go-sdk/usecase"
 	"github.com/logres-io/logres/internal/ids"
 	platformauth "github.com/logres-io/logres/internal/platform/auth"
 	"github.com/logres-io/logres/internal/platform/client"
@@ -19,7 +20,6 @@ import (
 	"github.com/logres-io/logres/internal/platform/serviceaccount"
 	saops "github.com/logres-io/logres/internal/platform/serviceaccount/operations"
 	"github.com/logres-io/logres/internal/platform/shared/auth"
-	"github.com/logres-io/go-sdk/usecase"
 )
 
 // The webhook secrets the fixtures hold: they must never be rendered.

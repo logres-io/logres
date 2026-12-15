@@ -1,10 +1,10 @@
 package operations
 
 import (
-	"github.com/logres-io/logres/internal/common"
-	"github.com/logres-io/logres/internal/platform/dispatchjob"
 	"github.com/logres-io/go-sdk/usecase"
 	"github.com/logres-io/go-sdk/usecaseop"
+	"github.com/logres-io/logres/internal/common"
+	"github.com/logres-io/logres/internal/platform/dispatchjob"
 )
 
 // CompleteDispatchJob flips a FAILED job to COMPLETED — an operator override

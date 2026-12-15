@@ -1,9 +1,9 @@
 package server
 
 import (
+	"github.com/logres-io/go-sdk/usecasepgx"
 	passwordresetapi "github.com/logres-io/logres/internal/platform/passwordreset/api"
 	principalapi "github.com/logres-io/logres/internal/platform/principal/api"
-	"github.com/logres-io/go-sdk/usecasepgx"
 )
 
 // principalAPIState is the principal API's state. The /api routes and the

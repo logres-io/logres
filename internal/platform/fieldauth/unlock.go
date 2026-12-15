@@ -10,12 +10,12 @@ import (
 	"strings"
 	"time"
 
+	"github.com/logres-io/go-sdk/usecase"
+	"github.com/logres-io/go-sdk/usecaseop"
 	"github.com/logres-io/logres/internal/platform/fieldidentity"
 	"github.com/logres-io/logres/internal/platform/fieldidentity/attestation"
 	"github.com/logres-io/logres/internal/platform/shared/jsontime"
 	"github.com/logres-io/logres/internal/platform/shared/ratelimit"
-	"github.com/logres-io/go-sdk/usecase"
-	"github.com/logres-io/go-sdk/usecaseop"
 )
 
 // Unlock keys (docs/field-unlock-keys-spec.md): a worker registers a key their

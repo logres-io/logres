@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/logres-io/go-sdk/usecase"
 	"github.com/logres-io/logres/internal/ids"
 	"github.com/logres-io/logres/internal/netguard"
 	"github.com/logres-io/logres/internal/platform/application"
@@ -14,7 +15,6 @@ import (
 	"github.com/logres-io/logres/internal/platform/dispatchpool"
 	"github.com/logres-io/logres/internal/platform/eventtype"
 	"github.com/logres-io/logres/internal/platform/serviceaccount"
-	"github.com/logres-io/go-sdk/usecase"
 )
 
 // ResolvedTarget is a Target's codes as ids. Nothing stores it: the target

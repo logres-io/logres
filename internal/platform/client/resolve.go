@@ -4,8 +4,8 @@ import (
 	"context"
 	"strings"
 
-	"github.com/logres-io/logres/internal/platform/shared/httperror"
 	"github.com/logres-io/go-sdk/usecase"
+	"github.com/logres-io/logres/internal/platform/shared/httperror"
 )
 
 // ResolveRef canonicalises a request's client reference, either the clt_ id or

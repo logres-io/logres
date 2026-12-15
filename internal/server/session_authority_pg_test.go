@@ -19,6 +19,7 @@ import (
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/stretchr/testify/require"
 
+	"github.com/logres-io/go-sdk/tsid"
 	"github.com/logres-io/logres/internal/ids"
 	platformauth "github.com/logres-io/logres/internal/platform/auth"
 	"github.com/logres-io/logres/internal/platform/auth/passwordhash"
@@ -28,7 +29,6 @@ import (
 	"github.com/logres-io/logres/internal/platform/shared/auth"
 	platformmw "github.com/logres-io/logres/internal/platform/shared/middleware"
 	"github.com/logres-io/logres/internal/testpg"
-	"github.com/logres-io/go-sdk/tsid"
 )
 
 // Browser sessions and the sign-in methods. These tests drive the whole router

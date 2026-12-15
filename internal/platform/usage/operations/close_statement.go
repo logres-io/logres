@@ -4,10 +4,10 @@ import (
 	"context"
 	"time"
 
-	"github.com/logres-io/logres/internal/platform/client"
-	"github.com/logres-io/logres/internal/platform/usage"
 	"github.com/logres-io/go-sdk/usecase"
 	"github.com/logres-io/go-sdk/usecaseop"
+	"github.com/logres-io/logres/internal/platform/client"
+	"github.com/logres-io/logres/internal/platform/usage"
 )
 
 // CloseStatementCommand closes one client's statement of a closed period.

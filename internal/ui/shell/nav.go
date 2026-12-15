@@ -4,8 +4,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/logres-io/logres/internal/platform/shared/auth"
 	"github.com/flowcatalyst/framework/go/ui/kit"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
 )
 
 // The sidebar is two levels (the kit's app shell, app-shell.md "Navigation"):

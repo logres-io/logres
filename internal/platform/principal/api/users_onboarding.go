@@ -8,6 +8,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/logres-io/go-sdk/usecase"
+	"github.com/logres-io/go-sdk/usecaseop"
 	"github.com/logres-io/logres/internal/ids"
 	"github.com/logres-io/logres/internal/platform/emaildomainmapping"
 	"github.com/logres-io/logres/internal/platform/identityprovider"
@@ -16,8 +18,6 @@ import (
 	"github.com/logres-io/logres/internal/platform/shared/apicommon"
 	"github.com/logres-io/logres/internal/platform/shared/auth"
 	"github.com/logres-io/logres/internal/platform/shared/httperror"
-	"github.com/logres-io/go-sdk/usecase"
-	"github.com/logres-io/go-sdk/usecaseop"
 )
 
 func (s *State) create(ctx context.Context, in *apicommon.In[CreatePrincipalRequest]) (*apicommon.Out[CreatePrincipalResponse], error) {

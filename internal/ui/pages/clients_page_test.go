@@ -9,13 +9,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/logres-io/go-sdk/usecase"
 	"github.com/logres-io/logres/internal/ids"
 	"github.com/logres-io/logres/internal/platform/application"
 	"github.com/logres-io/logres/internal/platform/client"
 	clientops "github.com/logres-io/logres/internal/platform/client/operations"
 	"github.com/logres-io/logres/internal/platform/clientlifecycle"
 	"github.com/logres-io/logres/internal/platform/shared/auth"
-	"github.com/logres-io/go-sdk/usecase"
 )
 
 type fakeClientStore struct{ clients []client.Client }

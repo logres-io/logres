@@ -4,13 +4,13 @@ import (
 	"context"
 	"errors"
 
+	"github.com/logres-io/go-sdk/usecaseop"
+	"github.com/logres-io/go-sdk/usecasepgx"
 	"github.com/logres-io/logres/internal/platform/role"
 	"github.com/logres-io/logres/internal/platform/role/operations"
 	"github.com/logres-io/logres/internal/platform/seed"
 	"github.com/logres-io/logres/internal/platform/shared/auth"
 	"github.com/logres-io/logres/internal/platform/shared/bff"
-	"github.com/logres-io/go-sdk/usecaseop"
-	"github.com/logres-io/go-sdk/usecasepgx"
 )
 
 // RolesCommands are the role operations the roles page runs; RolesOps runs the

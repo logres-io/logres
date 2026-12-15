@@ -15,11 +15,11 @@ import (
 	"sync"
 	"time"
 
+	fcauth "github.com/logres-io/go-sdk/auth"
 	"github.com/logres-io/logres/internal/envutil"
 	"github.com/logres-io/logres/internal/functions/budget"
 	"github.com/logres-io/logres/internal/functions/control"
 	"github.com/logres-io/logres/internal/functions/runner"
-	fcauth "github.com/logres-io/go-sdk/auth"
 )
 
 // FunctionRunnerConfig configures the function-runner subsystem

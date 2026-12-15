@@ -5,13 +5,13 @@ import (
 	"errors"
 	"slices"
 
+	"github.com/flowcatalyst/framework/go/ui/ds"
+	"github.com/flowcatalyst/framework/go/ui/kit"
 	"github.com/logres-io/logres/internal/common"
 	"github.com/logres-io/logres/internal/platform/dispatchjob"
 	djops "github.com/logres-io/logres/internal/platform/dispatchjob/operations"
 	"github.com/logres-io/logres/internal/platform/searchkey"
 	"github.com/logres-io/logres/internal/platform/shared/auth"
-	"github.com/flowcatalyst/framework/go/ui/ds"
-	"github.com/flowcatalyst/framework/go/ui/kit"
 )
 
 // The Find by key tab of the dispatch jobs page: see keysearch.go. A key finds

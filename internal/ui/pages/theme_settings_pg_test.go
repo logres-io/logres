@@ -15,6 +15,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/logres-io/go-sdk/usecaseop"
 	"github.com/logres-io/logres/internal/platform/application"
 	"github.com/logres-io/logres/internal/platform/audit"
 	"github.com/logres-io/logres/internal/platform/branding"
@@ -24,7 +25,6 @@ import (
 	"github.com/logres-io/logres/internal/platform/publicapi"
 	"github.com/logres-io/logres/internal/platform/shared/auth"
 	"github.com/logres-io/logres/internal/testpg"
-	"github.com/logres-io/go-sdk/usecaseop"
 )
 
 // The theme, client branding and names pages end to end against Postgres,
@@ -91,7 +91,7 @@ func TestThemeAndNamesPagesAgainstPostgres(t *testing.T) {
 	}
 
 	// No theme stored yet: the page shows the built-in look.
-	assert.Contains(t, as(admin, req{target: "/ui/platform/settings/theme"}).Body.String(), `name="brandName" value="FlowCatalyst"`)
+	assert.Contains(t, as(admin, req{target: "/ui/platform/settings/theme"}).Body.String(), `name="brandName" value="Logres"`)
 
 	// The platform-wide theme.
 	rec := as(admin, post("/ui/platform/settings/theme", themeForm("brandName", "Pg Portal", "footerText", "Pg footer")))

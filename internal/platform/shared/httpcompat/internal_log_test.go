@@ -16,9 +16,9 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/logres-io/go-sdk/usecase"
 	"github.com/logres-io/logres/internal/platform/function/artifact"
 	"github.com/logres-io/logres/internal/platform/shared/httpcompat"
-	"github.com/logres-io/go-sdk/usecase"
 )
 
 // failingStore is an in-memory artifact.Store whose Exists/PresignGet fail

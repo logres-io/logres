@@ -6,9 +6,9 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/logres-io/go-sdk/usecase"
 	"github.com/logres-io/logres/internal/platform/eventtype"
 	"github.com/logres-io/logres/internal/platform/eventtype/operations"
-	"github.com/logres-io/go-sdk/usecase"
 )
 
 func TestParseStorageMode(t *testing.T) {

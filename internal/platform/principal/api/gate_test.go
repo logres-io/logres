@@ -4,9 +4,9 @@ import (
 	"context"
 	"testing"
 
+	"github.com/logres-io/go-sdk/usecase"
 	"github.com/logres-io/logres/internal/platform/shared/apicommon"
 	"github.com/logres-io/logres/internal/platform/shared/auth"
-	"github.com/logres-io/go-sdk/usecase"
 )
 
 // gateRefuses runs call as an anchor principal holding only perm and reports

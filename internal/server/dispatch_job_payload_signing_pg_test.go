@@ -21,11 +21,11 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/logres-io/go-sdk/tsid"
 	"github.com/logres-io/logres/internal/netguard"
 	dispatchprocessing "github.com/logres-io/logres/internal/platform/dispatchjob/processing"
 	"github.com/logres-io/logres/internal/platform/scheduler"
 	"github.com/logres-io/logres/internal/platform/shared/payloadstore"
-	"github.com/logres-io/go-sdk/tsid"
 )
 
 // A dispatch job of the new shape (FC_PAYLOAD_TABLE_WRITES on, a file payload

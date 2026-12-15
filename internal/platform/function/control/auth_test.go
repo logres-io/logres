@@ -8,11 +8,11 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
+	"github.com/logres-io/go-sdk/usecase"
 	fncontrol "github.com/logres-io/logres/internal/functions/control"
 	"github.com/logres-io/logres/internal/platform/shared/apicommon"
 	"github.com/logres-io/logres/internal/platform/shared/auth"
 	"github.com/logres-io/logres/internal/testpg"
-	"github.com/logres-io/go-sdk/usecase"
 )
 
 // TestAuth_NoPrincipalIsUnauthenticated pins that every control-plane

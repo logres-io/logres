@@ -7,10 +7,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/logres-io/logres/internal/platform/fieldidentity"
-	"github.com/logres-io/logres/internal/platform/fieldidentity/pin"
 	"github.com/logres-io/go-sdk/usecase"
 	"github.com/logres-io/go-sdk/usecaseop"
+	"github.com/logres-io/logres/internal/platform/fieldidentity"
+	"github.com/logres-io/logres/internal/platform/fieldidentity/pin"
 )
 
 // Impersonation (docs/field-worker-sign-in-options-spec.md section 4): a

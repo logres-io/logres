@@ -7,6 +7,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/logres-io/go-sdk/usecasepgx"
 	"github.com/logres-io/logres/internal/msgstore"
 	"github.com/logres-io/logres/internal/platform/dispatch"
 	"github.com/logres-io/logres/internal/platform/dispatchjob"
@@ -17,7 +18,6 @@ import (
 	platformmw "github.com/logres-io/logres/internal/platform/shared/middleware"
 	"github.com/logres-io/logres/internal/platform/shared/payloadstore"
 	platformsink "github.com/logres-io/logres/internal/platform/shared/platformsink"
-	"github.com/logres-io/go-sdk/usecasepgx"
 )
 
 // WirePlatform instantiates every subdomain's repository + operations +

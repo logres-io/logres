@@ -19,6 +19,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/logres-io/go-sdk/usecaseop"
 	"github.com/logres-io/logres/internal/ids"
 	"github.com/logres-io/logres/internal/platform/auth"
 	"github.com/logres-io/logres/internal/platform/auth/grantstore"
@@ -28,7 +29,6 @@ import (
 	roleops "github.com/logres-io/logres/internal/platform/role/operations"
 	"github.com/logres-io/logres/internal/platform/seed"
 	"github.com/logres-io/logres/internal/testpg"
-	"github.com/logres-io/go-sdk/usecaseop"
 )
 
 // fcdev login: authorization code + PKCE for the built-in public client, then

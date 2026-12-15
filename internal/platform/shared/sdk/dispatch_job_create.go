@@ -12,11 +12,11 @@ import (
 	"net/http"
 	"slices"
 
+	"github.com/logres-io/go-sdk/usecase"
 	"github.com/logres-io/logres/internal/netguard"
 	"github.com/logres-io/logres/internal/platform/dispatchjob"
 	"github.com/logres-io/logres/internal/platform/shared/auth"
 	"github.com/logres-io/logres/internal/platform/shared/httperror"
-	"github.com/logres-io/go-sdk/usecase"
 )
 
 // CreateDispatchJobRequest is the wire body for POST /api/dispatch-jobs.

@@ -7,8 +7,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/logres-io/logres/internal/common"
 	"github.com/logres-io/go-sdk/usecase"
+	"github.com/logres-io/logres/internal/common"
 )
 
 var windowNow = time.Date(2026, 10, 19, 12, 0, 0, 0, time.UTC)

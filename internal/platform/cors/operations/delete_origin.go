@@ -3,10 +3,10 @@ package operations
 import (
 	"context"
 
-	"github.com/logres-io/logres/internal/platform/cors"
-	"github.com/logres-io/logres/internal/platform/shared/httperror"
 	"github.com/logres-io/go-sdk/usecase"
 	"github.com/logres-io/go-sdk/usecaseop"
+	"github.com/logres-io/logres/internal/platform/cors"
+	"github.com/logres-io/logres/internal/platform/shared/httperror"
 )
 
 // DeleteCommand is the input DTO.

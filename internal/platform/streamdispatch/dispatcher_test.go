@@ -184,7 +184,7 @@ func TestDispatcherPublishesActiveAndMaterializesHeld(t *testing.T) {
 	assert.Equal(t, ev.ID, item.Message.StreamPayload.EventID)
 	assert.Equal(t, "sub_active", item.Message.StreamPayload.SubscriptionID)
 	assert.Equal(t, "https://subscriber.example/gps", item.Message.StreamPayload.TargetURL)
-	assert.Equal(t, "sub_active:truck-42", *item.Message.MessageGroupID)
+	assert.Equal(t, "truck-42:sub_active", *item.Message.MessageGroupID)
 	decoded, err := streamdispatch.DecodePayload(item.Message.StreamPayload.PayloadZstd, 4096)
 	require.NoError(t, err)
 	assert.JSONEq(t, `{"lat":-33.8,"lng":151.2}`, string(decoded))

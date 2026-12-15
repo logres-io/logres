@@ -9,12 +9,12 @@ import (
 
 	"github.com/a-h/templ"
 
+	"github.com/flowcatalyst/framework/go/ui/ds"
+	"github.com/logres-io/go-sdk/usecase"
 	"github.com/logres-io/logres/internal/platform/credentialpublish"
 	"github.com/logres-io/logres/internal/platform/serviceaccount"
 	"github.com/logres-io/logres/internal/platform/shared/auth"
 	"github.com/logres-io/logres/internal/platform/shared/httperror"
-	"github.com/flowcatalyst/framework/go/ui/ds"
-	"github.com/logres-io/go-sdk/usecase"
 )
 
 // The service account's "Parameter Store" section: switching publishing on and

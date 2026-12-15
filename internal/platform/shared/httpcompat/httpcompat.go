@@ -32,8 +32,8 @@ import (
 
 	"github.com/logres-io/logres/internal/logging"
 
-	"github.com/logres-io/logres/internal/platform/shared/jsontime"
 	"github.com/logres-io/go-sdk/usecase"
+	"github.com/logres-io/logres/internal/platform/shared/jsontime"
 )
 
 // Time is the canonical timestamp type for API responses. Always emits

@@ -86,15 +86,15 @@ func (s UserScope) CanAccessClient(clientID string, homeClientID *string, assign
 
 // UserIdentity carries human-user identity fields.
 type UserIdentity struct {
-	Email         string     `json:"email"`
-	EmailVerified bool       `json:"emailVerified"`
-	FirstName     *string    `json:"firstName,omitempty"`
-	LastName      *string    `json:"lastName,omitempty"`
-	PictureURL    *string    `json:"pictureUrl,omitempty"`
-	Phone         *string    `json:"phone,omitempty"`
-	ExternalID    *string    `json:"externalId,omitempty"`
-	Provider      *string    `json:"provider,omitempty"`
-	PasswordHash  *string    `json:"passwordHash,omitempty"`
+	Email         string  `json:"email"`
+	EmailVerified bool    `json:"emailVerified"`
+	FirstName     *string `json:"firstName,omitempty"`
+	LastName      *string `json:"lastName,omitempty"`
+	PictureURL    *string `json:"pictureUrl,omitempty"`
+	Phone         *string `json:"phone,omitempty"`
+	ExternalID    *string `json:"externalId,omitempty"`
+	Provider      *string `json:"provider,omitempty"`
+	PasswordHash  *string `json:"passwordHash,omitempty"`
 	// PasswordChangeRequired forces the user to pick a new password on their
 	// next password sign-in (set when a user manager resets their password
 	// directly; cleared when the user sets their own password).

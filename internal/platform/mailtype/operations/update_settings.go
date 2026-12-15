@@ -6,9 +6,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/logres-io/logres/internal/platform/mailtype"
 	"github.com/logres-io/go-sdk/usecase"
 	"github.com/logres-io/go-sdk/usecaseop"
+	"github.com/logres-io/logres/internal/platform/mailtype"
 )
 
 // UpdateMailTypeSettingsCommand is an operator's settings of a type (docs/mail-spec.md section

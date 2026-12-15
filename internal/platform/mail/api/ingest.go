@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"golang.org/x/time/rate"
 
+	"github.com/logres-io/go-sdk/usecase"
 	"github.com/logres-io/logres/internal/platform/client"
 	"github.com/logres-io/logres/internal/platform/mail"
 	"github.com/logres-io/logres/internal/platform/mailtype"
@@ -23,7 +24,6 @@ import (
 	"github.com/logres-io/logres/internal/platform/shared/sdk"
 	"github.com/logres-io/logres/internal/sqlc/dbq"
 	"github.com/logres-io/logres/internal/tsid"
-	"github.com/logres-io/go-sdk/usecase"
 )
 
 // MailAddress is a recipient or a list member as the framework writes it.

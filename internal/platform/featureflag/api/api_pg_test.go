@@ -16,6 +16,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	sdkclient "github.com/logres-io/go-sdk/client"
+	sdkflags "github.com/logres-io/go-sdk/flags"
 	"github.com/logres-io/logres/internal/ids"
 	"github.com/logres-io/logres/internal/platform/application"
 	"github.com/logres-io/logres/internal/platform/client"
@@ -26,8 +28,6 @@ import (
 	"github.com/logres-io/logres/internal/platform/shared/httpcompat"
 	"github.com/logres-io/logres/internal/testpg"
 	"github.com/logres-io/logres/internal/tsid"
-	sdkclient "github.com/logres-io/go-sdk/client"
-	sdkflags "github.com/logres-io/go-sdk/flags"
 )
 
 func TestMain(m *testing.M) { testpg.RunMain(m) }

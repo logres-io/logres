@@ -13,9 +13,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/logres-io/logres/internal/platform/filesign/pgp"
 	sdkfs "github.com/logres-io/go-sdk/filesign"
 	"github.com/logres-io/go-sdk/filesign/cms"
+	"github.com/logres-io/logres/internal/platform/filesign/pgp"
 )
 
 // Supported inbound verification formats.

@@ -12,6 +12,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/logres-io/go-sdk/usecaseop"
 	appdomain "github.com/logres-io/logres/internal/platform/application"
 	"github.com/logres-io/logres/internal/platform/auth"
 	"github.com/logres-io/logres/internal/platform/auth/grantstore"
@@ -22,7 +23,6 @@ import (
 	roledomain "github.com/logres-io/logres/internal/platform/role"
 	roleops "github.com/logres-io/logres/internal/platform/role/operations"
 	"github.com/logres-io/logres/internal/testpg"
-	"github.com/logres-io/go-sdk/usecaseop"
 )
 
 // TestAPIAccessInteractiveTokens pins the per-client apiAccess opt-in:

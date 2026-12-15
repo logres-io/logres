@@ -4,8 +4,8 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/logres-io/logres/internal/platform/shared/auth"
 	"github.com/flowcatalyst/framework/go/ui/kit"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
 )
 
 func labels(groups []kit.NavGroup) []string {

@@ -8,9 +8,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/logres-io/go-sdk/usecase"
 	"github.com/logres-io/logres/internal/platform/shared/auth"
 	"github.com/logres-io/logres/internal/platform/shared/bff"
-	"github.com/logres-io/go-sdk/usecase"
 )
 
 type dashFakeStats struct {

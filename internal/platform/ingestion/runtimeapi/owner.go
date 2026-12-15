@@ -6,11 +6,11 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/logres-io/go-sdk/tsid"
+	"github.com/logres-io/go-sdk/usecase"
 	"github.com/logres-io/logres/internal/platform/audit"
 	"github.com/logres-io/logres/internal/platform/ingestion"
 	"github.com/logres-io/logres/internal/platform/shared/auth"
-	"github.com/logres-io/go-sdk/tsid"
-	"github.com/logres-io/go-sdk/usecase"
 )
 
 // A runtime id belongs to the service account whose poll first registered it

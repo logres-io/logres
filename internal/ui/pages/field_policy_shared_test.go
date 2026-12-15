@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/logres-io/logres/internal/platform/fieldidentity"
 	"github.com/logres-io/go-sdk/usecase"
+	"github.com/logres-io/logres/internal/platform/fieldidentity"
 )
 
 func TestFieldPolicySharedWorkersWarningAndGating(t *testing.T) {

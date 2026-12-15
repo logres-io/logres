@@ -12,9 +12,9 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	sdkfs "github.com/logres-io/go-sdk/filesign"
 	"github.com/logres-io/logres/internal/platform/dispatch"
 	"github.com/logres-io/logres/internal/testpg"
-	sdkfs "github.com/logres-io/go-sdk/filesign"
 )
 
 func TestExportSigning_DisabledByDefault_NoWellKnownRoute(t *testing.T) {

@@ -12,8 +12,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/logres-io/logres/internal/platform/shared/httperror"
 	"github.com/logres-io/go-sdk/usecase"
+	"github.com/logres-io/logres/internal/platform/shared/httperror"
 )
 
 // cookieSessionKey marks a request whose AuthContext the Authenticator built

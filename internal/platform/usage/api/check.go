@@ -5,10 +5,10 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/logres-io/go-sdk/usecase"
 	"github.com/logres-io/logres/internal/platform/shared/apicommon"
 	"github.com/logres-io/logres/internal/platform/shared/auth"
 	"github.com/logres-io/logres/internal/platform/usage"
-	"github.com/logres-io/go-sdk/usecase"
 )
 
 // CheckRequest is the body of POST /api/usage/check.

@@ -16,6 +16,9 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/flowcatalyst/framework/go/ui/ds"
+	"github.com/flowcatalyst/framework/go/ui/kit"
+	"github.com/logres-io/go-sdk/usecase"
 	"github.com/logres-io/logres/internal/ids"
 	"github.com/logres-io/logres/internal/platform/event"
 	"github.com/logres-io/logres/internal/platform/shared/auth"
@@ -23,9 +26,6 @@ import (
 	"github.com/logres-io/logres/internal/platform/shared/timewindow"
 	"github.com/logres-io/logres/internal/schemacodegen"
 	"github.com/logres-io/logres/internal/ui/shell"
-	"github.com/flowcatalyst/framework/go/ui/ds"
-	"github.com/flowcatalyst/framework/go/ui/kit"
-	"github.com/logres-io/go-sdk/usecase"
 )
 
 // EventStore is the slice of the event repository the page reads (the
@@ -271,14 +271,14 @@ type evRow struct {
 }
 
 type evView struct {
-	Query       evQuery
-	Rows        []evRow
+	Query           evQuery
+	Rows            []evRow
 	Facets          map[string][]kit.Option
 	ClientNames     map[string]string
 	ActiveClient    string
 	ClearClientHref string
 	OlderHref       string
-	Drawer      *evDetail
+	Drawer          *evDetail
 	// Window is the created_at window the list covers (the one the query
 	// applied, defaulted or not); WindowText is the line shown for it.
 	Window     timewindow.Window

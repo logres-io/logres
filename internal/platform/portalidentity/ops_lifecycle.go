@@ -4,9 +4,9 @@ import (
 	"context"
 	"strings"
 
-	"github.com/logres-io/logres/internal/platform/shared/httperror"
 	"github.com/logres-io/go-sdk/usecase"
 	"github.com/logres-io/go-sdk/usecaseop"
+	"github.com/logres-io/logres/internal/platform/shared/httperror"
 )
 
 type SetStatusCommand struct {

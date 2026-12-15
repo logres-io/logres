@@ -1,11 +1,12 @@
 package secretref
 
 import (
-	"github.com/logres-io/logres/internal/envutil"
 	"log/slog"
 	"os"
 	"strings"
 	"time"
+
+	"github.com/logres-io/logres/internal/envutil"
 )
 
 // Defaults of the resolver's cache (docs/external-secret-references.md §4).

@@ -10,12 +10,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/logres-io/go-sdk/usecase"
 	platformauth "github.com/logres-io/logres/internal/platform/auth"
 	authops "github.com/logres-io/logres/internal/platform/auth/operations"
 	"github.com/logres-io/logres/internal/platform/client"
 	"github.com/logres-io/logres/internal/platform/portalidentity"
 	"github.com/logres-io/logres/internal/platform/shared/auth"
-	"github.com/logres-io/go-sdk/usecase"
 )
 
 // The secret references the fixtures hold: they must never be rendered.

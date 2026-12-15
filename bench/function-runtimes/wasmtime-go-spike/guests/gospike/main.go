@@ -55,8 +55,10 @@ func frame(meta, body []byte) []byte {
 	return f
 }
 
-var sink uint64
-var keep [][]byte
+var (
+	sink uint64
+	keep [][]byte
+)
 
 //go:wasmexport fc_handle
 func fcHandle(ptr int32, ln int32) int64 {

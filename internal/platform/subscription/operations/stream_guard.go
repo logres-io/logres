@@ -4,9 +4,9 @@ import (
 	"context"
 	"strings"
 
+	"github.com/logres-io/go-sdk/usecase"
 	"github.com/logres-io/logres/internal/common"
 	"github.com/logres-io/logres/internal/platform/subscription"
-	"github.com/logres-io/go-sdk/usecase"
 )
 
 // checkStreamBlockOnError refuses configuring a BLOCK_ON_ERROR subscription

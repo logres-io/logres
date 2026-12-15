@@ -57,8 +57,10 @@ func newWZ(ctx context.Context) rt {
 func (w *wzRT) Name() string { return "wazero" }
 func (w *wzRT) Close()       { _ = w.e.Close(context.Background()) }
 
-type wzFn struct{ p *runtimes.Prepared }
-type wzInst struct{ *engine.Instance }
+type (
+	wzFn   struct{ p *runtimes.Prepared }
+	wzInst struct{ *engine.Instance }
+)
 
 func (i wzInst) Close() { _ = i.Instance.Close(context.Background()) }
 

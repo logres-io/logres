@@ -12,11 +12,11 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/logres-io/go-sdk/usecaseop"
 	"github.com/logres-io/logres/internal/platform/fieldidentity"
 	"github.com/logres-io/logres/internal/platform/fieldidentity/attestation"
 	"github.com/logres-io/logres/internal/platform/fieldidentity/attestation/attestationtest"
 	"github.com/logres-io/logres/internal/platform/shared/auth"
-	"github.com/logres-io/go-sdk/usecaseop"
 )
 
 // Ending a key's sessions is by key: whoever revoked the key and whenever,

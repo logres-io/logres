@@ -16,6 +16,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	sdkfs "github.com/logres-io/go-sdk/filesign"
+	"github.com/logres-io/go-sdk/usecase"
 	"github.com/logres-io/logres/internal/platform/audit"
 	pfs "github.com/logres-io/logres/internal/platform/filesign"
 	"github.com/logres-io/logres/internal/platform/shared/apiroute"
@@ -24,8 +26,6 @@ import (
 	"github.com/logres-io/logres/internal/platform/shared/httperror"
 	"github.com/logres-io/logres/internal/testpg"
 	"github.com/logres-io/logres/internal/tsid"
-	sdkfs "github.com/logres-io/go-sdk/filesign"
-	"github.com/logres-io/go-sdk/usecase"
 )
 
 func TestAuditExport_HybridZipAndHeaders(t *testing.T) {

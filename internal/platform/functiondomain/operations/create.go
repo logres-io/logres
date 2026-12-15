@@ -4,10 +4,10 @@ import (
 	"context"
 	"strings"
 
-	"github.com/logres-io/logres/internal/platform/functiondomain"
-	"github.com/logres-io/logres/internal/platform/shared/auth"
 	"github.com/logres-io/go-sdk/usecase"
 	"github.com/logres-io/go-sdk/usecaseop"
+	"github.com/logres-io/logres/internal/platform/functiondomain"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
 )
 
 // CreateCommand is the input DTO for POST /api/function-domains.

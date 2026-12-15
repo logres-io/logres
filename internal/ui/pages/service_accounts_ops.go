@@ -3,6 +3,8 @@ package pages
 import (
 	"context"
 
+	"github.com/logres-io/go-sdk/usecaseop"
+	"github.com/logres-io/go-sdk/usecasepgx"
 	"github.com/logres-io/logres/internal/ids"
 	"github.com/logres-io/logres/internal/platform/application"
 	"github.com/logres-io/logres/internal/platform/audit"
@@ -16,8 +18,6 @@ import (
 	"github.com/logres-io/logres/internal/platform/serviceaccount"
 	saops "github.com/logres-io/logres/internal/platform/serviceaccount/operations"
 	"github.com/logres-io/logres/internal/platform/shared/auth"
-	"github.com/logres-io/go-sdk/usecaseop"
-	"github.com/logres-io/go-sdk/usecasepgx"
 )
 
 // ServiceAccountCommands are the service-account operations the page runs.

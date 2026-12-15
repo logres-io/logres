@@ -7,9 +7,9 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/logres-io/logres/internal/platform/shared/auth"
 	"github.com/flowcatalyst/framework/go/ui/kit"
 	"github.com/logres-io/go-sdk/usecase"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
 )
 
 // What the two portal pages (portal apps and portal users) share: the

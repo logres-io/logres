@@ -3,9 +3,9 @@ package dispatchjobdescriptor
 import (
 	"context"
 
+	"github.com/logres-io/go-sdk/usecase"
 	"github.com/logres-io/logres/internal/platform/application"
 	"github.com/logres-io/logres/internal/platform/shared/auth"
-	"github.com/logres-io/go-sdk/usecase"
 )
 
 // ApplicationLookup is the one application read the access rules need: a

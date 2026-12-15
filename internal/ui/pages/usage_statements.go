@@ -8,11 +8,11 @@ import (
 	"strings"
 	"time"
 
+	"github.com/logres-io/go-sdk/usecase"
 	"github.com/logres-io/logres/internal/platform/shared/auth"
 	"github.com/logres-io/logres/internal/platform/usage"
 	usageapi "github.com/logres-io/logres/internal/platform/usage/api"
 	"github.com/logres-io/logres/internal/ui/shell"
-	"github.com/logres-io/go-sdk/usecase"
 )
 
 // Usage > Statements (docs/metering-spec.md section 6.3): pick a client and a month; the

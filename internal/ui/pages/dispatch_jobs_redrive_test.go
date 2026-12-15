@@ -7,13 +7,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/logres-io/go-sdk/usecase"
 	"github.com/logres-io/logres/internal/common"
 	"github.com/logres-io/logres/internal/platform/audit"
 	"github.com/logres-io/logres/internal/platform/connection"
 	djops "github.com/logres-io/logres/internal/platform/dispatchjob/operations"
 	"github.com/logres-io/logres/internal/platform/shared/auth"
 	"github.com/logres-io/logres/internal/platform/subscription"
-	"github.com/logres-io/go-sdk/usecase"
 )
 
 // opsUser may requeue but not redrive.

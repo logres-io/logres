@@ -5,10 +5,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/logres-io/logres/internal/platform/searchkey"
 	"github.com/logres-io/go-sdk/usecase"
 	"github.com/logres-io/go-sdk/usecaseop"
 	"github.com/logres-io/go-sdk/usecasepgx"
+	"github.com/logres-io/logres/internal/platform/searchkey"
 )
 
 // SyncSearchableKeysCommand declares an application's searchable keys from

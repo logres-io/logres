@@ -5,10 +5,10 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/logres-io/go-sdk/usecase"
 	fncontrol "github.com/logres-io/logres/internal/functions/control"
 	"github.com/logres-io/logres/internal/platform/function"
 	"github.com/logres-io/logres/internal/secretref"
-	"github.com/logres-io/go-sdk/usecase"
 )
 
 // buildDesired renders pool's desired document (docs/function-runner-plan.md

@@ -20,13 +20,13 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/logres-io/go-sdk/tsid"
+	"github.com/logres-io/go-sdk/usecaseop"
 	"github.com/logres-io/logres/internal/ids"
 	"github.com/logres-io/logres/internal/platform/dispatch"
 	"github.com/logres-io/logres/internal/platform/searchkey"
 	skops "github.com/logres-io/logres/internal/platform/searchkey/operations"
 	"github.com/logres-io/logres/internal/testpg"
-	"github.com/logres-io/go-sdk/tsid"
-	"github.com/logres-io/go-sdk/usecaseop"
 )
 
 // skSyncPlatform serves the whole platform router over a real HTTP server and

@@ -9,10 +9,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/logres-io/go-sdk/usecase"
 	"github.com/logres-io/logres/internal/platform/fieldidentity"
 	"github.com/logres-io/logres/internal/platform/fieldidentity/attestation"
 	"github.com/logres-io/logres/internal/platform/shared/auth"
-	"github.com/logres-io/go-sdk/usecase"
 )
 
 func (f *fakeField) UnlockKeys(_ context.Context, identityID string) ([]fieldidentity.UnlockKey, error) {

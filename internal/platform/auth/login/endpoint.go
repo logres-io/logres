@@ -24,6 +24,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/logres-io/go-sdk/usecase"
 	"github.com/logres-io/logres/internal/ids"
 	"github.com/logres-io/logres/internal/platform/audit"
 	"github.com/logres-io/logres/internal/platform/auth/authservice"
@@ -43,7 +44,6 @@ import (
 	"github.com/logres-io/logres/internal/platform/shared/httperror"
 	platformmw "github.com/logres-io/logres/internal/platform/shared/middleware"
 	"github.com/logres-io/logres/internal/platform/shared/ratelimit"
-	"github.com/logres-io/go-sdk/usecase"
 )
 
 // SessionTTL is the session cookie (and session JWT) lifetime. Default 24h;

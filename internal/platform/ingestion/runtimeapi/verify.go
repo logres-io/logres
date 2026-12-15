@@ -14,14 +14,14 @@ import (
 	"strings"
 	"time"
 
+	sdkfs "github.com/logres-io/go-sdk/filesign"
+	"github.com/logres-io/go-sdk/usecase"
 	"github.com/logres-io/logres/internal/netguard"
 	pfs "github.com/logres-io/logres/internal/platform/filesign"
 	"github.com/logres-io/logres/internal/platform/ingestion"
 	"github.com/logres-io/logres/internal/platform/shared/apicommon"
 	"github.com/logres-io/logres/internal/platform/shared/httpcompat"
 	"github.com/logres-io/logres/internal/secretref"
-	sdkfs "github.com/logres-io/go-sdk/filesign"
-	"github.com/logres-io/go-sdk/usecase"
 )
 
 // VerifySignatureOperationID is the OpenAPI operationId for inbound payload

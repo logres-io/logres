@@ -5,12 +5,12 @@ import (
 	"errors"
 	"strings"
 
+	"github.com/logres-io/go-sdk/usecase"
 	"github.com/logres-io/logres/internal/platform/connection"
 	connops "github.com/logres-io/logres/internal/platform/connection/operations"
 	"github.com/logres-io/logres/internal/platform/dispatchjob"
 	"github.com/logres-io/logres/internal/platform/shared/httperror"
 	"github.com/logres-io/logres/internal/platform/subscription"
-	"github.com/logres-io/go-sdk/usecase"
 )
 
 // JobConnections resolves and checks the connectionId an SDK-created dispatch

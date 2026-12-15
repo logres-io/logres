@@ -4,13 +4,14 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"github.com/logres-io/logres/internal/envutil"
 	"log/slog"
 	"net/http"
 	"os"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/logres-io/logres/internal/envutil"
 
 	mailapi "github.com/logres-io/logres/internal/platform/mail/api"
 
@@ -19,6 +20,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/logres-io/go-sdk/usecasepgx"
 	fncontrol "github.com/logres-io/logres/internal/functions/control"
 	"github.com/logres-io/logres/internal/platform/appdocs"
 	applicationapi "github.com/logres-io/logres/internal/platform/application/api"
@@ -98,7 +100,6 @@ import (
 	usageapi "github.com/logres-io/logres/internal/platform/usage/api"
 	webauthnapi "github.com/logres-io/logres/internal/platform/webauthn/api"
 	"github.com/logres-io/logres/internal/ui/pages"
-	"github.com/logres-io/go-sdk/usecasepgx"
 )
 
 // registerPlatformAPI wires the authenticated platform surface: a chi

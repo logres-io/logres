@@ -141,21 +141,31 @@ func TestMsgStoreLiveFileEndToEnd(t *testing.T) {
 	t.Cleanup(webhook.Close)
 
 	// Insert dispatch pool + active subscription matching orders:order:created.
+	// Use unique codes/identifiers so running after other integration tests on
+	// the shared testpg database never collides with pre-existing rows.
+	suffix := strings.TrimPrefix(strings.ToLower(string(pid)), "prn_")
+	eventType := "orders:mslive-" + suffix + ":created"
 	poolID := tsid.Generate(tsid.DispatchPool)
 	_, err = pool.Exec(ctx,
 		`INSERT INTO msg_dispatch_pools (id, code, name, rate_limit, concurrency, status)
-		 VALUES ($1, 'DEFAULT', 'Default Pool', 1000, 10, 'ACTIVE')`, poolID)
+		 VALUES ($1, $2, 'MsgStore Live Pool', 1000, 10, 'ACTIVE')`, poolID, "MSLIVE-"+strings.ToUpper(suffix))
 	require.NoError(t, err)
 	subID := tsid.Generate(tsid.Subscription)
 	_, err = pool.Exec(ctx,
 		`INSERT INTO msg_subscriptions (id, code, name, target, mode, status, dispatch_pool_id, max_retries, timeout_seconds, sequence, data_only)
-		 VALUES ($1, 'orders-sub', 'Orders Sub', $2, 'IMMEDIATE', 'ACTIVE', $3, 3, 30, 99, FALSE)`,
-		subID, webhook.URL, poolID)
+		 VALUES ($1, $2, 'Orders Sub', $3, 'IMMEDIATE', 'ACTIVE', $4, 3, 30, 99, FALSE)`,
+		subID, "orders-sub-"+suffix, webhook.URL, poolID)
 	require.NoError(t, err)
 	_, err = pool.Exec(ctx,
 		`INSERT INTO msg_subscription_event_types (subscription_id, event_type_code, spec_version)
-		 VALUES ($1, 'orders:order:created', '1.0')`, subID)
+		 VALUES ($1, $2, '1.0')`, subID, eventType)
 	require.NoError(t, err)
+
+	// Snapshot baseline write-table counts (other integration tests in this
+	// package may have written to the shared test database earlier).
+	var pgEventsBefore, pgJobsBefore int
+	require.NoError(t, pool.QueryRow(ctx, `SELECT count(*) FROM msg_events`).Scan(&pgEventsBefore))
+	require.NoError(t, pool.QueryRow(ctx, `SELECT count(*) FROM msg_dispatch_jobs`).Scan(&pgJobsBefore))
 
 	// Start Scheduler wired to the file:// DispatchStore.
 	secret, _, err := dispatchAuthSecrets()
@@ -177,7 +187,7 @@ func TestMsgStoreLiveFileEndToEnd(t *testing.T) {
 	})
 
 	// 1. POST /api/events — lands in file:// WAL, never in Postgres msg_events.
-	evBody := `{"eventType":"orders:order:created","source":"orders-svc","subject":"order:42","messageGroup":"ord-42","deduplicationId":"live-e2e-1","data":{"orderId":"42","total":199}}`
+	evBody := `{"eventType":"` + eventType + `","source":"orders-svc","subject":"order:42","messageGroup":"ord-42","deduplicationId":"live-e2e-` + suffix + `","data":{"orderId":"42","total":199}}`
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, srv.URL+"/api/events", strings.NewReader(evBody))
 	require.NoError(t, err)
 	req.Header.Set("Authorization", "Bearer "+bearer)
@@ -211,12 +221,16 @@ func TestMsgStoreLiveFileEndToEnd(t *testing.T) {
 	authToken := *item.Message.AuthToken
 	require.NotEmpty(t, authToken)
 
-	// Verify PostgreSQL write tables are untouched (0 rows in msg_events & msg_dispatch_jobs).
-	var pgEvents, pgJobs int
+	// Verify PostgreSQL write tables received no new rows in file:// mode.
+	var pgEvents, pgJobs, evInWrite, jobInWrite int
 	require.NoError(t, pool.QueryRow(ctx, `SELECT count(*) FROM msg_events`).Scan(&pgEvents))
 	require.NoError(t, pool.QueryRow(ctx, `SELECT count(*) FROM msg_dispatch_jobs`).Scan(&pgJobs))
-	assert.Equal(t, 0, pgEvents, "msg_events write table should remain empty in file:// mode")
-	assert.Equal(t, 0, pgJobs, "msg_dispatch_jobs write table should remain empty in file:// mode")
+	require.NoError(t, pool.QueryRow(ctx, `SELECT count(*) FROM msg_events WHERE id = $1`, evID).Scan(&evInWrite))
+	require.NoError(t, pool.QueryRow(ctx, `SELECT count(*) FROM msg_dispatch_jobs WHERE id = $1`, item.JobID).Scan(&jobInWrite))
+	assert.Equal(t, pgEventsBefore, pgEvents, "msg_events write table should receive no new rows in file:// mode")
+	assert.Equal(t, pgJobsBefore, pgJobs, "msg_dispatch_jobs write table should receive no new rows in file:// mode")
+	assert.Equal(t, 0, evInWrite, "file:// event should not appear in msg_events")
+	assert.Equal(t, 0, jobInWrite, "file:// dispatch job should not appear in msg_dispatch_jobs")
 
 	// 3. Deliver the job via POST /api/dispatch/process (just like the router mediator does).
 	procPayload, err := json.Marshal(map[string]string{"messageId": item.JobID})
@@ -268,8 +282,9 @@ func TestMsgStoreLiveFileEndToEnd(t *testing.T) {
 
 	// 6. Control-plane UoW write: POST /api/clients -> platformsink outbox ->
 	// outboxrelay -> file:// EventStore -> coalesced pgsink -> msg_events_read.
+	clientIdent := "acme-live-" + suffix
 	clientReq, err := http.NewRequestWithContext(ctx, http.MethodPost, srv.URL+"/api/clients",
-		strings.NewReader(`{"name":"Acme Live","identifier":"acme-live"}`))
+		strings.NewReader(`{"name":"Acme Live","identifier":"`+clientIdent+`"}`))
 	require.NoError(t, err)
 	clientReq.Header.Set("Authorization", "Bearer "+bearer)
 	clientReq.Header.Set("Content-Type", "application/json")
@@ -277,17 +292,22 @@ func TestMsgStoreLiveFileEndToEnd(t *testing.T) {
 	require.NoError(t, err)
 	defer clientResp.Body.Close()
 	require.Equal(t, http.StatusCreated, clientResp.StatusCode)
+	var createdClient struct {
+		ID string `json:"id"`
+	}
+	require.NoError(t, json.NewDecoder(clientResp.Body).Decode(&createdClient))
+	require.NotEmpty(t, createdClient.ID)
 
 	require.Eventually(t, func() bool {
 		var cnt int
 		err := pool.QueryRow(ctx,
-			`SELECT count(*) FROM msg_events_read WHERE type LIKE 'platform:admin:client:%'`).Scan(&cnt)
+			`SELECT count(*) FROM msg_events_read WHERE type LIKE 'platform:admin:client:%' AND subject LIKE '%' || $1`, createdClient.ID).Scan(&cnt)
 		return err == nil && cnt >= 1
 	}, 5*time.Second, 25*time.Millisecond, "expected control-plane event drained via outboxrelay into file:// store and projected to msg_events_read")
 
-	// Still zero rows written to Postgres msg_events write table.
+	// Still no new rows written to Postgres msg_events write table.
 	require.NoError(t, pool.QueryRow(ctx, `SELECT count(*) FROM msg_events`).Scan(&pgEvents))
-	assert.Equal(t, 0, pgEvents)
+	assert.Equal(t, pgEventsBefore, pgEvents)
 
 	// 7. Verify GET /health/msg-store reports healthy file:// store with advancing LSN.
 	hResp, err := http.Get(srv.URL + MsgStoreHealthPath)

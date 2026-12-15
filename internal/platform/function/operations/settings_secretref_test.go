@@ -7,10 +7,10 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/logres-io/go-sdk/usecase"
 	"github.com/logres-io/logres/internal/platform/function"
 	"github.com/logres-io/logres/internal/platform/function/operations"
 	"github.com/logres-io/logres/internal/secretref"
-	"github.com/logres-io/go-sdk/usecase"
 )
 
 // A SECRET/DB write that is a secret reference is checked against the

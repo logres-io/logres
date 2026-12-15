@@ -311,5 +311,7 @@ func errText(err error) string {
 	return s
 }
 
-var _ = bytes.Equal
-var _ sync.Mutex
+var (
+	_ = bytes.Equal
+	_ sync.Mutex
+)

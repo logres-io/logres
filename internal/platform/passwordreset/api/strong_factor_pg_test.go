@@ -22,6 +22,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/logres-io/go-sdk/usecase"
+	"github.com/logres-io/go-sdk/usecaseop"
 	"github.com/logres-io/logres/internal/ids"
 	"github.com/logres-io/logres/internal/platform/client"
 	clientops "github.com/logres-io/logres/internal/platform/client/operations"
@@ -38,8 +40,6 @@ import (
 	wops "github.com/logres-io/logres/internal/platform/webauthn/operations"
 	"github.com/logres-io/logres/internal/platform/webauthn/webauthntest"
 	"github.com/logres-io/logres/internal/testpg"
-	"github.com/logres-io/go-sdk/usecase"
-	"github.com/logres-io/go-sdk/usecaseop"
 )
 
 const (

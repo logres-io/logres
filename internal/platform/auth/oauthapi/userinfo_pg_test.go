@@ -12,6 +12,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/logres-io/go-sdk/usecaseop"
 	appdomain "github.com/logres-io/logres/internal/platform/application"
 	"github.com/logres-io/logres/internal/platform/auth"
 	"github.com/logres-io/logres/internal/platform/principal"
@@ -19,7 +20,6 @@ import (
 	roledomain "github.com/logres-io/logres/internal/platform/role"
 	roleops "github.com/logres-io/logres/internal/platform/role/operations"
 	"github.com/logres-io/logres/internal/testpg"
-	"github.com/logres-io/go-sdk/usecaseop"
 )
 
 // TestUserinfoAnswersFromThePrincipal covers the endpoint's whole point: an

@@ -187,8 +187,11 @@ func w3(body []byte) []byte {
 	}
 	tr := func(s string) string { return strings.TrimSpace(s) }
 	loc := func(l xLoc) xLoc { return xLoc{tr(l.Code), tr(l.Name)} }
-	return enc(oTrip{tr(t.TripNumber), tr(t.Status), oVeh{tr(t.Vehicle.Registration), tr(t.Vehicle.FleetNumber)},
-		loc(t.Driver), loc(t.Origin), loc(t.Destination), tr(t.PlannedStart), tr(t.PlannedEnd), tr(t.ActualStart), lines})
+	return enc(oTrip{
+		tr(t.TripNumber), tr(t.Status),
+		oVeh{tr(t.Vehicle.Registration), tr(t.Vehicle.FleetNumber)},
+		loc(t.Driver), loc(t.Origin), loc(t.Destination), tr(t.PlannedStart), tr(t.PlannedEnd), tr(t.ActualStart), lines,
+	})
 }
 
 func w4() []byte {

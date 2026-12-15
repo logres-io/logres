@@ -7,6 +7,8 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
+	"github.com/logres-io/go-sdk/usecase"
+	"github.com/logres-io/go-sdk/usecaseop"
 	"github.com/logres-io/logres/internal/ids"
 	"github.com/logres-io/logres/internal/platform/platformconfig"
 	"github.com/logres-io/logres/internal/platform/platformconfig/operations"
@@ -18,8 +20,6 @@ import (
 	"github.com/logres-io/logres/internal/platform/shared/jsontime"
 	"github.com/logres-io/logres/internal/platform/shared/middleware"
 	"github.com/logres-io/logres/internal/secretref"
-	"github.com/logres-io/go-sdk/usecase"
-	"github.com/logres-io/go-sdk/usecaseop"
 )
 
 // State bundles deps. Svc holds the access rules the UI shares.

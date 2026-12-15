@@ -6,8 +6,8 @@ import (
 	"slices"
 	"strconv"
 
-	"github.com/logres-io/logres/internal/platform/shared/auth"
 	"github.com/flowcatalyst/framework/go/ui/kit"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
 )
 
 // Definition export and import for subscriptions (definitions.go).

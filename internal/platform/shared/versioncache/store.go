@@ -14,9 +14,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/logres-io/logres/internal/envutil"
 	"log/slog"
 	"time"
+
+	"github.com/logres-io/logres/internal/envutil"
 
 	"github.com/redis/go-redis/v9"
 )

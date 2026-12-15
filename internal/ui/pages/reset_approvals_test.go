@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/logres-io/go-sdk/usecase"
 	resetapi "github.com/logres-io/logres/internal/platform/resetapproval/api"
 	"github.com/logres-io/logres/internal/platform/shared/jsontime"
-	"github.com/logres-io/go-sdk/usecase"
 )
 
 // fakeResetService is the API State seen from the page: it records the

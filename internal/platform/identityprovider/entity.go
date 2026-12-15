@@ -6,8 +6,8 @@ package identityprovider
 import (
 	"time"
 
-	"github.com/logres-io/logres/internal/tsid"
 	"github.com/logres-io/go-sdk/usecase"
+	"github.com/logres-io/logres/internal/tsid"
 )
 
 // Type is the IDP kind.

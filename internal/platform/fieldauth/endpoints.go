@@ -37,6 +37,9 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/logres-io/go-sdk/usecase"
+	"github.com/logres-io/go-sdk/usecaseop"
+	"github.com/logres-io/go-sdk/usecasepgx"
 	"github.com/logres-io/logres/internal/platform/application"
 	"github.com/logres-io/logres/internal/platform/auth/authservice"
 	"github.com/logres-io/logres/internal/platform/client"
@@ -45,9 +48,6 @@ import (
 	"github.com/logres-io/logres/internal/platform/imageproc"
 	"github.com/logres-io/logres/internal/platform/shared/jsontime"
 	"github.com/logres-io/logres/internal/platform/shared/ratelimit"
-	"github.com/logres-io/go-sdk/usecase"
-	"github.com/logres-io/go-sdk/usecaseop"
-	"github.com/logres-io/go-sdk/usecasepgx"
 )
 
 // Timing constants of the protocol.

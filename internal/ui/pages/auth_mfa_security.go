@@ -12,6 +12,7 @@ import (
 	"github.com/a-h/templ"
 	"github.com/go-chi/chi/v5"
 
+	"github.com/logres-io/go-sdk/usecase"
 	"github.com/logres-io/logres/internal/ids"
 	"github.com/logres-io/logres/internal/platform/auth/login"
 	"github.com/logres-io/logres/internal/platform/mfa"
@@ -21,7 +22,6 @@ import (
 	platformmw "github.com/logres-io/logres/internal/platform/shared/middleware"
 	"github.com/logres-io/logres/internal/ui/guard"
 	"github.com/logres-io/logres/internal/ui/shell"
-	"github.com/logres-io/go-sdk/usecase"
 )
 
 // The security page (/ui/auth/security): the signed-in user's own two-factor

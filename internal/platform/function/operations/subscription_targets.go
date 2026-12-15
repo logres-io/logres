@@ -3,9 +3,9 @@ package operations
 import (
 	"context"
 
+	"github.com/logres-io/go-sdk/usecase"
 	"github.com/logres-io/logres/internal/functions/abi"
 	"github.com/logres-io/logres/internal/platform/function"
-	"github.com/logres-io/go-sdk/usecase"
 )
 
 // subscriptionTarget is what a function's subscription is delivered through:

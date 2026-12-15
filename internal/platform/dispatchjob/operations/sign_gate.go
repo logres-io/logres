@@ -3,12 +3,12 @@ package operations
 import (
 	"context"
 
+	"github.com/logres-io/go-sdk/usecase"
 	"github.com/logres-io/logres/internal/platform/application"
 	"github.com/logres-io/logres/internal/platform/dispatchjob"
 	"github.com/logres-io/logres/internal/platform/shared/auth"
 	"github.com/logres-io/logres/internal/platform/shared/httperror"
 	"github.com/logres-io/logres/internal/platform/shared/sdk"
-	"github.com/logres-io/go-sdk/usecase"
 )
 
 // RequireSignAccess is the gate on the "sign" action (the API route and the

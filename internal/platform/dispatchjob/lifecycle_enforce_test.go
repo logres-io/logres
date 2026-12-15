@@ -31,7 +31,7 @@ func TestOnlyTheLifecycleWritesDispatchJobs(t *testing.T) {
 		// Deliberate exceptions, each named with its reason.
 		"internal/stream/dispatch_jobs.go":     "the projector stamps projected_at (not status) after copying a row into the read model",
 		"internal/stream/partition_manager.go": "partition DDL: DROP TABLE of expired partitions (report: this also drops any PENDING rows in them)",
-		"cmd/logres/fresh.go":                   "fc-dev fresh: TRUNCATE of the dev database",
+		"cmd/logres/fresh.go":                  "fc-dev fresh: TRUNCATE of the dev database",
 		"scripts/ops/109-dispatch-group-per-subscription.sql": "operator-run, optional one-off re-key of message_group (not status) " +
 			"for jobs raised before groups carried their subscription",
 	}

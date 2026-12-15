@@ -8,9 +8,9 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/logres-io/go-sdk/usecase"
 	"github.com/logres-io/logres/internal/ids"
 	"github.com/logres-io/logres/internal/sqlc/dbq"
-	"github.com/logres-io/go-sdk/usecase"
 )
 
 // WithTraceAccess runs insert in one transaction, telling it which of the

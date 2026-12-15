@@ -8,10 +8,10 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/logres-io/go-sdk/usecase"
 	fncontrol "github.com/logres-io/logres/internal/functions/control"
 	"github.com/logres-io/logres/internal/functions/runtimes"
 	"github.com/logres-io/logres/internal/platform/shared/auth"
-	"github.com/logres-io/go-sdk/usecase"
 )
 
 type desiredInput struct {

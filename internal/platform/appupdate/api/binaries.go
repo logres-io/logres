@@ -15,6 +15,8 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
+	"github.com/logres-io/go-sdk/usecase"
+	"github.com/logres-io/go-sdk/usecaseop"
 	"github.com/logres-io/logres/internal/platform/appupdate"
 	"github.com/logres-io/logres/internal/platform/appupdate/apk"
 	"github.com/logres-io/logres/internal/platform/appupdate/operations"
@@ -22,8 +24,6 @@ import (
 	"github.com/logres-io/logres/internal/platform/shared/apicommon"
 	"github.com/logres-io/logres/internal/platform/shared/apiroute"
 	"github.com/logres-io/logres/internal/platform/shared/auth"
-	"github.com/logres-io/go-sdk/usecase"
-	"github.com/logres-io/go-sdk/usecaseop"
 )
 
 // binaryReadTimeout bounds reading one uploaded binary (512 MiB at 2 Mbit/s

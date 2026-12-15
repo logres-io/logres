@@ -70,7 +70,7 @@ func TestPerSubscriptionGroup_OneSubscribersFailureDoesNotBlockAnother(t *testin
 	}
 	assert.Equal(t, []string{b1, b2, b3}, published,
 		"B's jobs flow, in order; A's are held behind A's failure and nothing else")
-	assert.Equal(t, "sub_psg_b:order-9", groups[b1], "published under B's own group")
+	assert.Equal(t, "order-9:sub_psg_b", groups[b1], "published under B's own group")
 	for _, id := range []string{a2, a3} {
 		assert.Equal(t, "PENDING", jobStatus(t, pool, id), "A's later jobs are held")
 	}

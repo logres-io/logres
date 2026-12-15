@@ -8,8 +8,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/logres-io/logres/internal/sqlc/dbq"
 	"github.com/logres-io/go-sdk/usecase"
+	"github.com/logres-io/logres/internal/sqlc/dbq"
 )
 
 // MaxStateValue is the longest value a polled source keeps, in characters.

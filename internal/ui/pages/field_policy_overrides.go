@@ -9,11 +9,11 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/logres-io/logres/internal/platform/fieldidentity"
-	"github.com/logres-io/logres/internal/platform/shared/auth"
 	"github.com/flowcatalyst/framework/go/ui/ds"
 	"github.com/flowcatalyst/framework/go/ui/kit"
 	"github.com/logres-io/go-sdk/usecase"
+	"github.com/logres-io/logres/internal/platform/fieldidentity"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
 )
 
 // The applications' overrides of the client's field policy and the client's

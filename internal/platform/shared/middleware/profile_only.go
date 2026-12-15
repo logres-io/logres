@@ -4,9 +4,9 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/logres-io/go-sdk/usecase"
 	"github.com/logres-io/logres/internal/platform/shared/auth"
 	"github.com/logres-io/logres/internal/platform/shared/httperror"
-	"github.com/logres-io/go-sdk/usecase"
 )
 
 // ProfileOnlyWithoutRole confines a USER who holds no platform role (and so

@@ -9,10 +9,10 @@ import (
 	"sync"
 	"time"
 
-	"github.com/logres-io/logres/internal/platform/client"
-	"github.com/logres-io/logres/internal/platform/shared/auth"
 	"github.com/flowcatalyst/framework/go/ui/kit"
 	"github.com/logres-io/go-sdk/usecase"
+	"github.com/logres-io/logres/internal/platform/client"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
 )
 
 // Helpers shared by the firehose lists (dispatch jobs, events): "most recent

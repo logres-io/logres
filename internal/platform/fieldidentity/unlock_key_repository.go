@@ -12,9 +12,9 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/logres-io/go-sdk/usecasepgx"
 	"github.com/logres-io/logres/internal/platform/fieldidentity/attestation"
 	"github.com/logres-io/logres/internal/sqlc/dbq"
-	"github.com/logres-io/go-sdk/usecasepgx"
 )
 
 // UnlockKeyRepo stores field_unlock_keys and field_unlock_challenges through
