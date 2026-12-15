@@ -108,3 +108,44 @@ func TestBareDocumentTitleUsesThePlatformName(t *testing.T) {
 		t.Errorf("title:\n%s", rec.Body.String())
 	}
 }
+
+// Custom theme colours from Platform → Theme Settings override platform.css's
+// built-in Logres green palette in both light and dark modes, while leaving
+// default (empty) branding untouched with no inline <style> block.
+func TestShellAppliesCustomThemeColors(t *testing.T) {
+	defBody := renderBranded(t, nil).Body.String()
+	if strings.Contains(defBody, "<style>") {
+		t.Errorf("default branding should not emit an override <style> block")
+	}
+
+	custom := renderBranded(t, func(*http.Request) Branding {
+		return Branding{
+			PlatformName: "Inhance",
+			Colors: ThemeColors{
+				Primary:    "#102a43",
+				Accent:     "#0967d2",
+				Background: "#0a1929",
+			},
+		}
+	}).Body.String()
+	for _, want := range []string{
+		"<style>:root{",
+		"--fc-sidebar-background:#102a43;",
+		"--primary:#0967d2;",
+		"--fc-sidebar-accent:color-mix(in oklab, #0967d2 68%, white);",
+		".dark{--sidebar:#0a1929;",
+	} {
+		if !strings.Contains(custom, want) {
+			t.Errorf("custom theme page lacks %q:\n%s", want, custom)
+		}
+	}
+
+	// Non-hex or injection strings are rejected silently.
+	if got := themeOverrideCSS(ThemeColors{
+		Primary:    "red;}</style><script>alert(1)</script>",
+		Accent:     "expression(1)",
+		Background: "url(https://evil.test)",
+	}); got != "" {
+		t.Errorf("unsafe theme colours produced CSS: %q", got)
+	}
+}

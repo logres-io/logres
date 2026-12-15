@@ -516,22 +516,23 @@ type signinTheme struct {
 	LogoURL, LogoSVG string
 	// LogoHeight is the sidebar logo height (the SPA's logoHeight, default 40);
 	// the sign-in pages cap their logo at 72px whatever it is, as the SPA's do.
-	LogoHeight                  int
-	Primary, Accent, Background string
-	CustomCSS                   string
+	LogoHeight                                   int
+	Primary, Accent, Background, BackgroundColor string
+	CustomCSS                                    string
 }
 
 // defaultLogoHeight is the SPA's DEFAULT_LOGO_HEIGHT.
 const defaultLogoHeight = 40
 
 var defaultSigninTheme = signinTheme{
-	BrandName:  "Logres",
-	Subtitle:   "Platform Administration",
-	Footer:     "Secure access to your Logres platform",
-	LogoHeight: defaultLogoHeight,
-	Primary:    "#0F5132",
-	Accent:     "#10B981",
-	Background: "linear-gradient(135deg, #0F5132 0%, #0B291C 100%)",
+	BrandName:       "Logres",
+	Subtitle:        "Platform Administration",
+	Footer:          "Secure access to your Logres platform",
+	LogoHeight:      defaultLogoHeight,
+	Primary:         "#0F5132",
+	Accent:          "#10B981",
+	Background:      "linear-gradient(135deg, #0F5132 0%, #0B291C 100%)",
+	BackgroundColor: "#0B291C",
 }
 
 var (
@@ -598,6 +599,7 @@ func (raw themeResponse) signinTheme() signinTheme {
 	}
 	color(&th.Primary, raw.PrimaryColor)
 	color(&th.Accent, raw.AccentColor)
+	color(&th.BackgroundColor, raw.BackgroundColor)
 	// The SPA paints background-gradient when set, else the colour.
 	switch {
 	case raw.BackgroundGradient != nil && cssGradient.MatchString(strings.TrimSpace(*raw.BackgroundGradient)):

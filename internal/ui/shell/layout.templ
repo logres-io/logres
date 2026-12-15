@@ -20,7 +20,7 @@ const FlashStackID = "flash-stack"
 // The theme's and the shell's attributes on <html> are joined, because both may
 // set class (dark, fc-collapsed): the server renders the classes so the page is
 // drawn dark and collapsed before Datastar runs.
-templ document(title, platformName string, collapsed bool, theme pageTheme, shellProps kit.AppShellProps, flashes []kit.FlashMessageProps, content templ.Component) {
+templ document(title, platformName, themeCSS string, collapsed bool, theme pageTheme, shellProps kit.AppShellProps, flashes []kit.FlashMessageProps, content templ.Component) {
 	<!DOCTYPE html>
 	<html lang="en" { kit.HTMLAttrs(kit.ThemeHTMLAttrs(theme.choice, theme.dark), kit.ShellHTMLAttrs(collapsed))... }>
 		<head>
@@ -29,6 +29,9 @@ templ document(title, platformName string, collapsed bool, theme pageTheme, shel
 			<title>{ title } · { platformName }</title>
 			<link rel="icon" href="data:,"/>
 			<link rel="stylesheet" href={ uiassets.URL("platform.css") }/>
+			if themeCSS != "" {
+				@templ.Raw("<style>" + themeCSS + "</style>")
+			}
 			<script type="module" src={ uiassets.URL("datastar.js") }></script>
 		</head>
 		<body data-on:datastar-fetch={ sessionExpiredExpr }>
@@ -45,7 +48,7 @@ templ document(title, platformName string, collapsed bool, theme pageTheme, shel
 }
 
 // bareDocument is a page without the app shell (errors before a session exists).
-templ bareDocument(title, platformName string, theme pageTheme, content templ.Component) {
+templ bareDocument(title, platformName, themeCSS string, theme pageTheme, content templ.Component) {
 	<!DOCTYPE html>
 	<html lang="en" { kit.ThemeHTMLAttrs(theme.choice, theme.dark)... }>
 		<head>
@@ -54,6 +57,9 @@ templ bareDocument(title, platformName string, theme pageTheme, content templ.Co
 			<title>{ title } · { platformName }</title>
 			<link rel="icon" href="data:,"/>
 			<link rel="stylesheet" href={ uiassets.URL("platform.css") }/>
+			if themeCSS != "" {
+				@templ.Raw("<style>" + themeCSS + "</style>")
+			}
 			<script type="module" src={ uiassets.URL("datastar.js") }></script>
 		</head>
 		<body>

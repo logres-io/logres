@@ -88,7 +88,28 @@ func (b *AppBrand) ttl() time.Duration {
 
 func (b *AppBrand) load(r *http.Request) shell.Branding {
 	th := loadSigninTheme(b.Upstream, r, "")
-	return shell.Branding{PlatformName: loadPlatformName(b.Upstream, r), Logo: th.shellBrand()}
+	return shell.Branding{
+		PlatformName: loadPlatformName(b.Upstream, r),
+		Logo:         th.shellBrand(),
+		Colors:       th.shellColors(),
+	}
+}
+
+// shellColors forwards customised platform theme colours to the console shell.
+// Any colour still matching the built-in Logres default is left empty so
+// unconfigured deployments keep logres.css untouched.
+func (t signinTheme) shellColors() shell.ThemeColors {
+	var c shell.ThemeColors
+	if !strings.EqualFold(t.Primary, defaultSigninTheme.Primary) {
+		c.Primary = t.Primary
+	}
+	if !strings.EqualFold(t.Accent, defaultSigninTheme.Accent) {
+		c.Accent = t.Accent
+	}
+	if !strings.EqualFold(t.BackgroundColor, defaultSigninTheme.BackgroundColor) {
+		c.Background = t.BackgroundColor
+	}
+	return c
 }
 
 // shellBrand is the sidebar logo of a theme: its logo URL (the kit refuses a

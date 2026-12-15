@@ -40,13 +40,23 @@ type Shell struct {
 	Branding func(r *http.Request) Branding
 }
 
+// ThemeColors are optional hex colour overrides from the platform's Theme
+// settings (Platform → Settings → Theme). Empty fields keep the console's
+// built-in Logres palette from platform.css.
+type ThemeColors struct {
+	Primary    string
+	Accent     string
+	Background string
+}
+
 // Branding is what the shell takes from the platform's theme: the sidebar logo
 // (the login theme's logo URL or SVG and logo height, as the SPA's AppSidebar
-// shows them) and the platform name (the document title's suffix, as the
-// SPA's document title).
+// shows them), the platform name (the document title's suffix, as the SPA's
+// document title), and any customised theme colours.
 type Branding struct {
 	PlatformName string
 	Logo         kit.Brand
+	Colors       ThemeColors
 }
 
 // DefaultPlatformName is the title suffix without a configured platform name.
@@ -109,7 +119,7 @@ func (s *Shell) render(w http.ResponseWriter, r *http.Request, status int, page 
 	theme := resolveTheme(r)
 	props.Theme = theme.choice
 	allowLogoOrigin(w, brand.Logo.LogoURL)
-	writeHTML(w, r, status, document(page.Title, brand.PlatformName, collapsed, theme, props, flashes, content))
+	writeHTML(w, r, status, document(page.Title, brand.PlatformName, themeOverrideCSS(brand.Colors), collapsed, theme, props, flashes, content))
 }
 
 // UserName is the signed-in principal's display name (the email when there is
@@ -175,7 +185,8 @@ func (s *Shell) Deny(w http.ResponseWriter, r *http.Request, status int, message
 		return
 	}
 	if ac := auth.FromContext(r.Context()); ac == nil || ac.IsRoleless() || (ac.PrincipalType == auth.PrincipalTypeUser && !ac.HasPlatformPermission()) {
-		writeHTML(w, r, status, bareDocument(title, s.branding(r).PlatformName, resolveTheme(r), problem(title, message)))
+		brand := s.branding(r)
+		writeHTML(w, r, status, bareDocument(title, brand.PlatformName, themeOverrideCSS(brand.Colors), resolveTheme(r), problem(title, message)))
 		return
 	}
 	s.render(w, r, status, Page{Title: title, Path: r.URL.Path}, problem(title, message))

@@ -56,6 +56,26 @@ func TestAppBrandReadsThePlatformTheme(t *testing.T) {
 		assert.Equal(t, want, (&AppBrand{Upstream: &fakeUpstream{}}).Branding(brandRequest()))
 		assert.Equal(t, want, (&AppBrand{}).Branding(brandRequest()))
 	})
+	t.Run("custom theme colours reach the console shell; Logres defaults stay empty", func(t *testing.T) {
+		up := brandUpstream(
+			`{"brandName":"Inhance","primaryColor":"#102a43","accentColor":"#0967d2","backgroundColor":"#0a1929"}`,
+			`{"platformName":"Inhance"}`,
+		)
+		got := (&AppBrand{Upstream: up}).Branding(brandRequest())
+		assert.Equal(t, shell.ThemeColors{
+			Primary:    "#102a43",
+			Accent:     "#0967d2",
+			Background: "#0a1929",
+		}, got.Colors)
+
+		// Explicit Logres defaults leave Colors empty so logres.css renders as-is.
+		defUp := brandUpstream(
+			`{"primaryColor":"#0F5132","accentColor":"#10B981","backgroundColor":"#0B291C"}`,
+			`{"platformName":"Logres"}`,
+		)
+		defGot := (&AppBrand{Upstream: defUp}).Branding(brandRequest())
+		assert.Empty(t, defGot.Colors)
+	})
 	t.Run("refused values fall back", func(t *testing.T) {
 		got := (&AppBrand{Upstream: brandUpstream(
 			`{"logoUrl":"javascript:alert(1)","logoHeight":-3}`, `{"platformName":"`+strings.Repeat("x", 201)+`"}`,
