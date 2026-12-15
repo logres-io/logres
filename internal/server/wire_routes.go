@@ -97,6 +97,7 @@ import (
 	"github.com/logres-io/logres/internal/platform/usage"
 	usageapi "github.com/logres-io/logres/internal/platform/usage/api"
 	webauthnapi "github.com/logres-io/logres/internal/platform/webauthn/api"
+	"github.com/logres-io/logres/internal/ui/pages"
 	"github.com/logres-io/go-sdk/usecasepgx"
 )
 
@@ -335,6 +336,7 @@ func registerPlatformAPI(r chi.Router, cfg EnvCfg, pool *pgxpool.Pool, uow *usec
 		// logins do (docs/spec/sso-login-attempts.md), sharing the same
 		// backoff-feeding table.
 		bridgeLoginEP.LoginAttempts = repos.loginAttemptRepo
+		bridgeLoginEP.IdentityMismatchHandler = (&pages.SignIn{Upstream: r}).RenderIdentityMismatch
 		bridgeLoginEP.SessionWriter = func(w http.ResponseWriter, r *http.Request, principalID, returnURL string) {
 			// Rotation: end any prior browser session carried on the request
 			// before minting its replacement.

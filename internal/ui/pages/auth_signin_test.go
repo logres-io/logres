@@ -15,6 +15,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/logres-io/logres/internal/platform/auth/bridge"
 	"github.com/logres-io/logres/internal/platform/shared/auth"
 	"github.com/logres-io/logres/internal/ui/guard"
 )
@@ -270,6 +271,7 @@ func TestEmailStep(t *testing.T) {
 		assert.Equal(t, "/auth/oidc/login", loc.Path)
 		q := loc.Query()
 		assert.Equal(t, "acme.example", q.Get("domain"))
+		assert.Equal(t, "a@acme.example", q.Get("login_hint"))
 		assert.Equal(t, "app1", q.Get("oauth_client_id"))
 		assert.Equal(t, "https://app/cb", q.Get("oauth_redirect_uri"))
 		assert.Equal(t, "s1", q.Get("oauth_state"))
@@ -826,4 +828,43 @@ func TestSignInRequiredPasswordChange(t *testing.T) {
 		assert.Contains(t, body, `name="next" value="/ui/users"`)
 		assert.Empty(t, rec.Header().Values("Set-Cookie"))
 	})
+}
+
+func TestRenderIdentityMismatch(t *testing.T) {
+	up := siThemed()
+	s := &SignIn{Upstream: up}
+	r := httptest.NewRequest(http.MethodGet, "/auth/oidc/callback", nil)
+	rec := httptest.NewRecorder()
+
+	s.RenderIdentityMismatch(rec, r, bridge.IdentityMismatchInfo{
+		RequestedEmail:    "alice@acme.example",
+		ReturnedEmail:     "bob@acme.example",
+		ProviderName:      "Acme Entra ID",
+		RetryURL:          "/auth/oidc/login?domain=acme.example&login_hint=alice%40acme.example&prompt=select_account",
+		ProviderLogoutURL: "https://login.microsoftonline.com/common/oauth2/v2.0/logout",
+		LoginURL:          "/ui/auth/login",
+	})
+
+	require.Equal(t, http.StatusForbidden, rec.Code)
+	assert.NotEmpty(t, rec.Header().Get("Content-Security-Policy"))
+	assert.Equal(t, "no-store", rec.Header().Get("Cache-Control"))
+	body := rec.Body.String()
+	for _, want := range []string{
+		"Signed in as a different account",
+		"alice@acme.example",
+		"bob@acme.example",
+		"Acme Entra ID",
+		"Try again and choose account",
+		"prompt=select_account",
+		"Sign out of Acme Entra ID",
+		"https://login.microsoftonline.com/common/oauth2/v2.0/logout",
+		"Using more than one account?",
+		"https://support.google.com/chrome/answer/2364824",
+		"https://support.apple.com/guide/safari/use-profiles-ibrw35004465/mac",
+		"https://support.mozilla.org/en-US/kb/profile-manager-create-remove-switch-firefox-profiles",
+		`rel="noopener noreferrer"`,
+		"Use a different email",
+	} {
+		assert.Contains(t, body, want)
+	}
 }

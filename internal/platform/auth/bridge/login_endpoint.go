@@ -107,6 +107,25 @@ type LoginEndpoint struct {
 	// issuance, no fc_session). Optional — nil disables the portal routes
 	// and the callback refuses portal-flagged states (fail closed).
 	Portal *PortalBridge
+
+	// IdentityMismatchHandler, when set (wired by the server to the UI's
+	// sign-in mismatch page), renders a user-facing HTML error page when a
+	// browser callback returns a different identity than the user requested
+	// (or an email on a disallowed domain). When nil — or for non-HTML
+	// callers — the callback answers with a 403 JSON envelope.
+	IdentityMismatchHandler func(w http.ResponseWriter, r *http.Request, info IdentityMismatchInfo)
+}
+
+// IdentityMismatchInfo holds the verified server-side facts for a federated
+// sign-in refused because the IdP returned a different identity than requested.
+type IdentityMismatchInfo struct {
+	RequestedEmail    string
+	ReturnedEmail     string
+	ProviderName      string
+	RetryURL          string
+	ProviderLogoutURL string
+	LoginURL          string
+	DomainMismatch    bool
 }
 
 // PortalBridge bundles the portal plane's deps for the bridge's SSO reuse.
@@ -383,6 +402,12 @@ func (e *LoginEndpoint) handleLogin(w http.ResponseWriter, r *http.Request) {
 	if returnURL != "" {
 		loginState.ReturnURL = &returnURL
 	}
+	loginHint := sanitizeLoginHint(q.Get("login_hint"), domain)
+	if loginHint != "" {
+		loginState.ExpectedEmail = &loginHint
+	}
+	prompt := sanitizePrompt(q.Get("prompt"))
+	loginState.InteractionUID = optParam(q, "interaction")
 	// OAuth chaining: when this SSO login was started inside an /oauth/authorize
 	// flow (a downstream app using FlowCatalyst as its IdP), the SPA forwards the
 	// OAuth request params here so the callback can resume /oauth/authorize and
@@ -408,6 +433,12 @@ func (e *LoginEndpoint) handleLogin(w http.ResponseWriter, r *http.Request) {
 		"&nonce=" + url.QueryEscape(nonce) +
 		"&code_challenge=" + url.QueryEscape(challenge) +
 		"&code_challenge_method=S256"
+	if loginHint != "" {
+		authURL += "&login_hint=" + url.QueryEscape(loginHint)
+	}
+	if prompt != "" {
+		authURL += "&prompt=" + url.QueryEscape(prompt)
+	}
 	http.Redirect(w, r, authURL, http.StatusFound) //nolint:gosec // G710: authURL is the upstream IdP authorize URL resolved from server config, not user input
 }
 
@@ -600,9 +631,8 @@ func (e *LoginEndpoint) handleCallback(w http.ResponseWriter, r *http.Request) {
 	if providerDirect {
 		domain := emailDomain(email)
 		if !domainAllowed(domain, idp.AllowedEmailDomains) {
-			e.recordSSOAttempt(r, isPortal, loginattempt.OutcomeFailure, &email, nil, "SSO: email domain not allowed")
-			httperror.Write(w, usecase.Authorization("EMAIL_DOMAIN_MISMATCH",
-				"the token's email domain is not allowed for this identity provider"))
+			e.rejectIdentityMismatch(w, r, loginState, idp, oidcClient, email, isPortal, true,
+				"the token's email domain is not allowed for this identity provider")
 			return
 		}
 		dm, err := e.bridge.MappingForDomain(r.Context(), domain)
@@ -611,9 +641,8 @@ func (e *LoginEndpoint) handleCallback(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if dm == nil || dm.IdentityProviderID != idp.ID {
-			e.recordSSOAttempt(r, isPortal, loginattempt.OutcomeFailure, &email, nil, "SSO: email domain not allowed")
-			httperror.Write(w, usecase.Authorization("EMAIL_DOMAIN_MISMATCH",
-				"the token's email domain is not allowed for this identity provider"))
+			e.rejectIdentityMismatch(w, r, loginState, idp, oidcClient, email, isPortal, true,
+				"the token's email domain is not allowed for this identity provider")
 			return
 		}
 		if !e.checkTenantPin(w, r, isPortal, dm, claims.Tid, email) {
@@ -621,14 +650,22 @@ func (e *LoginEndpoint) handleCallback(w http.ResponseWriter, r *http.Request) {
 		}
 	} else {
 		if !strings.EqualFold(emailDomain(email), loginState.EmailDomain) {
-			e.recordSSOAttempt(r, isPortal, loginattempt.OutcomeFailure, &email, nil, "SSO: email domain not allowed")
-			httperror.Write(w, usecase.Authorization("EMAIL_DOMAIN_MISMATCH",
-				"the token's email domain does not match the login domain"))
+			e.rejectIdentityMismatch(w, r, loginState, idp, oidcClient, email, isPortal, true,
+				"the token's email domain does not match the login domain")
 			return
 		}
 		if !e.checkTenantPin(w, r, isPortal, mapping, claims.Tid, email) {
 			return
 		}
+	}
+
+	// Verify the returned identity matches the email the user requested on the
+	// sign-in form: prevents an already-active IdP session for another account
+	// in the same browser from silently signing the user in as the wrong user.
+	if loginState.ExpectedEmail != nil && *loginState.ExpectedEmail != "" && !strings.EqualFold(email, *loginState.ExpectedEmail) {
+		e.rejectIdentityMismatch(w, r, loginState, idp, oidcClient, email, isPortal, false,
+			"the identity provider returned a different user than requested")
+		return
 	}
 
 	// Portal-plane handshake → the portal sink: JIT portal identity + code
@@ -1303,4 +1340,153 @@ func claimExplicitlyFalse(raw json.RawMessage) bool {
 		return strings.EqualFold(strings.TrimSpace(s), "false")
 	}
 	return false
+}
+
+// sanitizeLoginHint normalizes and validates an optional login_hint email.
+// When domain is non-empty, hints on a different domain are dropped so a
+// crafted query cannot force an impossible match.
+func sanitizeLoginHint(raw, domain string) string {
+	s := strings.ToLower(strings.TrimSpace(raw))
+	if s == "" || len(s) > 320 || !strings.Contains(s, "@") {
+		return ""
+	}
+	for i := range len(s) {
+		if s[i] <= 0x20 || s[i] == 0x7f {
+			return ""
+		}
+	}
+	d := emailDomain(s)
+	if d == "" {
+		return ""
+	}
+	if domain != "" && !strings.EqualFold(d, domain) {
+		return ""
+	}
+	return s
+}
+
+// sanitizePrompt allow-lists the OIDC Core §3.1.2.1 prompt values the bridge
+// may forward upstream.
+func sanitizePrompt(raw string) string {
+	switch strings.TrimSpace(raw) {
+	case "select_account", "login":
+		return strings.TrimSpace(raw)
+	default:
+		return ""
+	}
+}
+
+func (e *LoginEndpoint) rejectIdentityMismatch(
+	w http.ResponseWriter,
+	r *http.Request,
+	loginState *OIDCLoginState,
+	idp *identityprovider.IdentityProvider,
+	oidcClient *resolved,
+	returnedEmail string,
+	isPortal, domainMismatch bool,
+	apiMessage string,
+) {
+	reason := "SSO: returned identity does not match requested email"
+	code := "IDENTITY_MISMATCH"
+	if domainMismatch {
+		reason = "SSO: email domain not allowed"
+		code = "EMAIL_DOMAIN_MISMATCH"
+	}
+	e.recordSSOAttempt(r, isPortal, loginattempt.OutcomeFailure, &returnedEmail, nil, reason)
+
+	if e.IdentityMismatchHandler != nil && !isPortal && strings.Contains(r.Header.Get("Accept"), "text/html") {
+		requested := ""
+		if loginState.ExpectedEmail != nil {
+			requested = *loginState.ExpectedEmail
+		}
+		providerName := "your identity provider"
+		if idp != nil {
+			if strings.TrimSpace(idp.Name) != "" {
+				providerName = idp.Name
+			} else if strings.TrimSpace(idp.Code) != "" {
+				providerName = idp.Code
+			}
+		}
+		e.IdentityMismatchHandler(w, r, IdentityMismatchInfo{
+			RequestedEmail:    requested,
+			ReturnedEmail:     returnedEmail,
+			ProviderName:      providerName,
+			RetryURL:          buildRetryURL(loginState, "select_account"),
+			ProviderLogoutURL: oidcClient.EndSessionEndpoint(),
+			LoginURL:          buildMismatchLoginURL(loginState),
+			DomainMismatch:    domainMismatch,
+		})
+		return
+	}
+
+	httperror.Write(w, usecase.Authorization(code, apiMessage))
+}
+
+// buildRetryURL rebuilds the /auth/oidc/login URL for loginState with the
+// requested prompt (e.g. "select_account"), preserving the original OAuth
+// round-trip and return URL.
+func buildRetryURL(s *OIDCLoginState, prompt string) string {
+	q := url.Values{}
+	if s.EmailDomainMappingID == "" {
+		q.Set("provider_id", s.IdentityProviderID)
+	} else {
+		q.Set("domain", s.EmailDomain)
+	}
+	if s.ExpectedEmail != nil && *s.ExpectedEmail != "" {
+		q.Set("login_hint", *s.ExpectedEmail)
+	}
+	if prompt != "" {
+		q.Set("prompt", prompt)
+	}
+	if s.ReturnURL != nil {
+		if safe := safeRelativeReturnURL(*s.ReturnURL); safe != "" {
+			q.Set("return_url", safe)
+		}
+	}
+	if s.InteractionUID != nil && *s.InteractionUID != "" {
+		q.Set("interaction", *s.InteractionUID)
+	}
+	setOpt := func(key string, val *string) {
+		if val != nil && *val != "" {
+			q.Set(key, *val)
+		}
+	}
+	setOpt("oauth_client_id", s.OAuthClientID)
+	setOpt("oauth_redirect_uri", s.OAuthRedirectURI)
+	setOpt("oauth_scope", s.OAuthScope)
+	setOpt("oauth_state", s.OAuthState)
+	setOpt("oauth_code_challenge", s.OAuthCodeChallenge)
+	setOpt("oauth_code_challenge_method", s.OAuthCodeChallengeMethod)
+	setOpt("oauth_nonce", s.OAuthNonce)
+	setOpt("oauth_resource", s.OAuthResource)
+	return "/auth/oidc/login?" + q.Encode()
+}
+
+// buildMismatchLoginURL returns /ui/auth/login carrying the original OAuth /
+// interaction context so "Use a different email" resumes the caller's flow.
+func buildMismatchLoginURL(s *OIDCLoginState) string {
+	q := url.Values{}
+	if s.InteractionUID != nil && *s.InteractionUID != "" {
+		q.Set("interaction", *s.InteractionUID)
+	} else if s.OAuthClientID != nil && *s.OAuthClientID != "" {
+		q.Set("oauth", "true")
+		q.Set("response_type", "code")
+		q.Set("client_id", *s.OAuthClientID)
+		setOpt := func(key string, val *string) {
+			if val != nil && *val != "" {
+				q.Set(key, *val)
+			}
+		}
+		setOpt("redirect_uri", s.OAuthRedirectURI)
+		setOpt("scope", s.OAuthScope)
+		setOpt("state", s.OAuthState)
+		setOpt("code_challenge", s.OAuthCodeChallenge)
+		setOpt("code_challenge_method", s.OAuthCodeChallengeMethod)
+		setOpt("nonce", s.OAuthNonce)
+		setOpt("resource", s.OAuthResource)
+	}
+	if len(q) == 0 {
+		return "/ui/auth/login"
+	}
+	return "/ui/auth/login?" + q.Encode()
 }

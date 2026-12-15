@@ -181,6 +181,10 @@ type resolved struct {
 	// clientAuth adds the client assertion to a token request (CERTIFICATE and
 	// FEDERATED); nil for CLIENT_SECRET, whose secret is in oauth.ClientSecret.
 	clientAuth clientAssertionSource
+
+	// endSessionEndpoint is the provider's advertised OIDC RP-initiated logout
+	// URL from discovery (validated https, or loopback http in dev/tests).
+	endSessionEndpoint string
 }
 
 // NewBridge wires the bridge. enc may be nil — confidential OIDC clients
@@ -422,15 +426,20 @@ func (b *Bridge) buildResolved(ctx context.Context, idp *identityprovider.Identi
 		// The assertion goes in the form with client_id; no Basic header.
 		endpoint.AuthStyle = oauth2.AuthStyleInParams
 	}
+	var disc struct {
+		EndSessionEndpoint string `json:"end_session_endpoint"`
+	}
+	_ = provider.Claims(&disc)
 	return &resolved{
-		provider:      provider,
-		verifier:      provider.Verifier(verifierCfg),
-		issuerURL:     *idp.OIDCIssuerURL,
-		clientID:      *idp.OIDCClientID,
-		multiTenant:   idp.OIDCMultiTenant,
-		issuerPattern: idp.OIDCIssuerPattern,
-		client:        b.client,
-		clientAuth:    assertion,
+		provider:           provider,
+		verifier:           provider.Verifier(verifierCfg),
+		issuerURL:          *idp.OIDCIssuerURL,
+		clientID:           *idp.OIDCClientID,
+		multiTenant:        idp.OIDCMultiTenant,
+		issuerPattern:      idp.OIDCIssuerPattern,
+		client:             b.client,
+		clientAuth:         assertion,
+		endSessionEndpoint: safeLogoutEndpoint(disc.EndSessionEndpoint),
 		oauth: &oauth2.Config{
 			ClientID:     *idp.OIDCClientID,
 			ClientSecret: clientSecret,
@@ -774,6 +783,46 @@ func (r *resolved) AuthCodeURL(state, redirectURI string) string {
 	cfg := *r.oauth
 	cfg.RedirectURL = redirectURI
 	return cfg.AuthCodeURL(state)
+}
+
+// EndSessionEndpoint returns the IdP's validated end_session_endpoint URL from
+// discovery, or "" when the provider does not advertise one.
+func (r *resolved) EndSessionEndpoint() string {
+	if r == nil {
+		return ""
+	}
+	return r.endSessionEndpoint
+}
+
+// safeLogoutEndpoint accepts an https URL (or loopback http for local dev/tests)
+// with no control characters, suitable for a link to the IdP's sign-out page.
+func safeLogoutEndpoint(raw string) string {
+	raw = strings.TrimSpace(raw)
+	if raw == "" || len(raw) > 2048 {
+		return ""
+	}
+	for i := range len(raw) {
+		if raw[i] < 0x20 || raw[i] == 0x7f {
+			return ""
+		}
+	}
+	u, err := url.Parse(raw)
+	if err != nil || u.Host == "" {
+		return ""
+	}
+	switch u.Scheme {
+	case "https":
+		return u.String()
+	case "http":
+		h := strings.ToLower(u.Hostname())
+		if h == "localhost" || strings.HasSuffix(h, ".localhost") {
+			return u.String()
+		}
+		if ip, err := netip.ParseAddr(h); err == nil && ip.IsLoopback() {
+			return u.String()
+		}
+	}
+	return ""
 }
 
 // Exchange swaps an authorization code for tokens. The PKCE code_verifier is

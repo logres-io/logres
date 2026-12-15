@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"github.com/flowcatalyst/framework/go/ui/kit"
+	"github.com/logres-io/logres/internal/platform/auth/bridge"
 	"github.com/logres-io/logres/internal/ui/uiassets"
 )
 
@@ -328,6 +329,91 @@ templ signinFailureBody(th signinTheme, message string) {
 	@kit.Button(kit.ButtonProps{Href: "/ui/auth/login", Class: signinAccentClass, Attrs: th.accentStyle()}) {
 		Try again
 	}
+}
+
+type browserProfileGuide struct {
+	Name, URL string
+}
+
+var browserProfileGuides = []browserProfileGuide{
+	{Name: "Chrome", URL: "https://support.google.com/chrome/answer/2364824"},
+	{Name: "Edge", URL: "https://support.microsoft.com/en-us/topic/sign-in-and-create-multiple-profiles-in-microsoft-edge-df94e622-2061-49ae-ad1d-6f0e43ce6435"},
+	{Name: "Safari", URL: "https://support.apple.com/guide/safari/use-profiles-ibrw35004465/mac"},
+	{Name: "Firefox", URL: "https://support.mozilla.org/en-US/kb/profile-manager-create-remove-switch-firefox-profiles"},
+}
+
+// signinIdentityMismatchBody explains that the upstream OIDC provider returned
+// a different user than requested, offers a one-click account-chooser retry
+// (prompt=select_account), an IdP sign-out link when advertised, and browser
+// profile guidance for multi-account users.
+templ signinIdentityMismatchBody(th signinTheme, info bridge.IdentityMismatchInfo) {
+	@signinTitle("Signed in as a different account")
+	<div class="flex flex-col gap-5">
+		@kit.Alert(kit.AlertProps{
+			Variant:     kit.AlertDestructive,
+			Role:        "alert",
+			Icon:        "triangle-alert",
+			Title:       "Sign-in was not completed",
+			Description: identityMismatchSummary(info),
+		})
+		<div style="display:flex;flex-direction:column;gap:8px;padding:14px 16px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;font-size:14px">
+			if info.RequestedEmail != "" {
+				<div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap">
+					<span style="color:#627d98">Requested account</span>
+					<strong style="color:#102a43;overflow-wrap:anywhere">{ info.RequestedEmail }</strong>
+				</div>
+			}
+			<div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap">
+				<span style="color:#627d98">Signed in at { info.ProviderName }</span>
+				<strong style="color:#102a43;overflow-wrap:anywhere">{ info.ReturnedEmail }</strong>
+			</div>
+		</div>
+		<p style="color:#475569;font-size:14px;line-height:1.6;margin:0">
+			Try signing in again to choose the right account at { info.ProviderName }. If you are still signed in as { info.ReturnedEmail }, sign out of { info.ProviderName } first and then retry.
+		</p>
+		<div class="flex flex-col gap-3">
+			if info.RetryURL != "" {
+				@kit.Button(kit.ButtonProps{Href: info.RetryURL, Class: signinAccentClass, Attrs: th.accentStyle()}) {
+					Try again and choose account
+				}
+			}
+			if info.ProviderLogoutURL != "" {
+				@kit.Button(kit.ButtonProps{
+					Href:    info.ProviderLogoutURL,
+					Variant: kit.ButtonOutline,
+					Attrs:   templ.Attributes{"target": "_blank", "rel": "noopener noreferrer", "style": "width:100%"},
+				}) {
+					Sign out of { info.ProviderName }
+				}
+			}
+		</div>
+		<div style="padding:14px 16px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;font-size:13px;color:#475569;line-height:1.5">
+			<strong style="display:block;color:#102a43;margin-bottom:4px">Using more than one account?</strong>
+			Maintain a separate browser profile for each identity so sessions don't conflict:
+			<div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:8px">
+				for _, g := range browserProfileGuides {
+					<a href={ templ.SafeURL(g.URL) } target="_blank" rel="noopener noreferrer" style={ "font-weight:500;text-decoration:underline;color:" + th.Accent }>{ g.Name }</a>
+				}
+			</div>
+		</div>
+		<div style="text-align:center;font-size:14px">
+			<a href={ templ.SafeURL(mismatchLoginHref(info.LoginURL)) } style={ "font-weight:500;color:" + th.Accent }>Use a different email</a>
+		</div>
+	</div>
+}
+
+func identityMismatchSummary(info bridge.IdentityMismatchInfo) string {
+	if info.RequestedEmail != "" {
+		return "You requested to sign in as " + info.RequestedEmail + ", but " + info.ProviderName + " responded with " + info.ReturnedEmail + "."
+	}
+	return info.ProviderName + " responded with " + info.ReturnedEmail + ", which is not permitted for this sign-in."
+}
+
+func mismatchLoginHref(raw string) string {
+	if raw == "" {
+		return "/ui/auth/login"
+	}
+	return raw
 }
 
 templ signinLogoutBody(th signinTheme) {

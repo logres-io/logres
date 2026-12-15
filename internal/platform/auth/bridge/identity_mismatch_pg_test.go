@@ -1,0 +1,165 @@
+//go:build integration
+
+package bridge
+
+import (
+	"context"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+func TestOIDCLoginForwardsLoginHintAndPrompt(t *testing.T) {
+	f := newOidcTestFixture(t)
+	ctx := context.Background()
+
+	// Valid same-domain login_hint and allow-listed prompt are forwarded upstream
+	// and persisted on the login state row.
+	req := httptest.NewRequest(http.MethodGet,
+		"/auth/oidc/login?domain="+f.domain+"&login_hint="+url.QueryEscape("Alice@"+f.domain)+"&prompt=select_account", nil)
+	rec := httptest.NewRecorder()
+	f.endpoint.handleLogin(rec, req)
+	require.Equal(t, http.StatusFound, rec.Code)
+
+	loc, err := url.Parse(rec.Header().Get("Location"))
+	require.NoError(t, err)
+	assert.Equal(t, "alice@"+f.domain, loc.Query().Get("login_hint"))
+	assert.Equal(t, "select_account", loc.Query().Get("prompt"))
+
+	state := loc.Query().Get("state")
+	require.NotEmpty(t, state)
+	stored, err := f.states.FindByState(ctx, state)
+	require.NoError(t, err)
+	require.NotNil(t, stored)
+	require.NotNil(t, stored.ExpectedEmail)
+	assert.Equal(t, "alice@"+f.domain, *stored.ExpectedEmail)
+
+	// Cross-domain login_hint and unknown prompt values are dropped.
+	req2 := httptest.NewRequest(http.MethodGet,
+		"/auth/oidc/login?domain="+f.domain+"&login_hint="+url.QueryEscape("mallory@other.example")+"&prompt=consent", nil)
+	rec2 := httptest.NewRecorder()
+	f.endpoint.handleLogin(rec2, req2)
+	require.Equal(t, http.StatusFound, rec2.Code)
+
+	loc2, err := url.Parse(rec2.Header().Get("Location"))
+	require.NoError(t, err)
+	assert.Empty(t, loc2.Query().Get("login_hint"))
+	assert.Empty(t, loc2.Query().Get("prompt"))
+}
+
+func TestOIDCCallbackRejectsIdentityMismatch(t *testing.T) {
+	f := newOidcTestFixture(t)
+	ctx := context.Background()
+
+	startFor := func(t *testing.T, expectedEmail string) (string, *http.Cookie) {
+		t.Helper()
+		req := httptest.NewRequest(http.MethodGet,
+			"/auth/oidc/login?domain="+f.domain+
+				"&login_hint="+url.QueryEscape(expectedEmail)+
+				"&return_url="+url.QueryEscape("/ui/auth/callback")+
+				"&oauth_client_id=app_1&oauth_redirect_uri="+url.QueryEscape("https://app.example/cb")+"&oauth_state=st1", nil)
+		rec := httptest.NewRecorder()
+		f.endpoint.handleLogin(rec, req)
+		require.Equal(t, http.StatusFound, rec.Code)
+		loc, err := url.Parse(rec.Header().Get("Location"))
+		require.NoError(t, err)
+		state := loc.Query().Get("state")
+		nonce := loc.Query().Get("nonce")
+		f.idp.idTokenClaims = map[string]any{"nonce": nonce, "email": "bob@" + f.domain}
+		var binding *http.Cookie
+		for _, c := range rec.Result().Cookies() {
+			if c.Name == f.endpoint.loginBindingCookieName(state) {
+				binding = c
+			}
+		}
+		require.NotNil(t, binding)
+		return state, binding
+	}
+
+	t.Run("non-HTML caller gets 403 IDENTITY_MISMATCH JSON and no session or user", func(t *testing.T) {
+		f.lastSessionCalled = false
+		state, binding := startFor(t, "alice@"+f.domain)
+
+		req := httptest.NewRequest(http.MethodGet, "/auth/oidc/callback?state="+state+"&code=fake-code", nil)
+		req.AddCookie(binding)
+		rec := httptest.NewRecorder()
+		f.endpoint.handleCallback(rec, req)
+
+		require.Equal(t, http.StatusForbidden, rec.Code, rec.Body.String())
+		assert.Equal(t, "IDENTITY_MISMATCH", envelopeCode(t, rec))
+		assert.False(t, f.lastSessionCalled, "no session may be issued on identity mismatch")
+
+		bob, err := f.endpoint.principals.FindByEmail(ctx, "bob@"+f.domain)
+		require.NoError(t, err)
+		assert.Nil(t, bob, "mismatched user must not be JIT-provisioned")
+	})
+
+	t.Run("browser HTML callback invokes IdentityMismatchHandler with verified details and select_account retry", func(t *testing.T) {
+		f.lastSessionCalled = false
+		var got IdentityMismatchInfo
+		called := false
+		f.endpoint.IdentityMismatchHandler = func(w http.ResponseWriter, _ *http.Request, info IdentityMismatchInfo) {
+			called = true
+			got = info
+			w.WriteHeader(http.StatusForbidden)
+		}
+		t.Cleanup(func() { f.endpoint.IdentityMismatchHandler = nil })
+
+		state, binding := startFor(t, "alice@"+f.domain)
+		req := httptest.NewRequest(http.MethodGet, "/auth/oidc/callback?state="+state+"&code=fake-code", nil)
+		req.Header.Set("Accept", "text/html,application/xhtml+xml")
+		req.AddCookie(binding)
+		rec := httptest.NewRecorder()
+		f.endpoint.handleCallback(rec, req)
+
+		require.Equal(t, http.StatusForbidden, rec.Code)
+		require.True(t, called)
+		assert.False(t, f.lastSessionCalled)
+		assert.Equal(t, "alice@"+f.domain, got.RequestedEmail)
+		assert.Equal(t, "bob@"+f.domain, got.ReturnedEmail)
+		assert.False(t, got.DomainMismatch)
+		assert.NotEmpty(t, got.ProviderName)
+
+		retryURL, err := url.Parse(got.RetryURL)
+		require.NoError(t, err)
+		assert.Equal(t, "/auth/oidc/login", retryURL.Path)
+		assert.Equal(t, "select_account", retryURL.Query().Get("prompt"))
+		assert.Equal(t, "alice@"+f.domain, retryURL.Query().Get("login_hint"))
+		assert.Equal(t, "app_1", retryURL.Query().Get("oauth_client_id"))
+
+		loginURL, err := url.Parse(got.LoginURL)
+		require.NoError(t, err)
+		assert.Equal(t, "/ui/auth/login", loginURL.Path)
+		assert.Equal(t, "true", loginURL.Query().Get("oauth"))
+		assert.Equal(t, "app_1", loginURL.Query().Get("client_id"))
+	})
+
+	t.Run("case-insensitive matching email completes login normally", func(t *testing.T) {
+		f.lastSessionCalled = false
+		req := httptest.NewRequest(http.MethodGet,
+			"/auth/oidc/login?domain="+f.domain+"&login_hint="+url.QueryEscape("Alice@"+f.domain), nil)
+		rec := httptest.NewRecorder()
+		f.endpoint.handleLogin(rec, req)
+		require.Equal(t, http.StatusFound, rec.Code)
+
+		loc, err := url.Parse(rec.Header().Get("Location"))
+		require.NoError(t, err)
+		state := loc.Query().Get("state")
+		f.idp.idTokenClaims = map[string]any{"nonce": loc.Query().Get("nonce"), "email": "alice@" + f.domain}
+
+		cb := httptest.NewRequest(http.MethodGet, "/auth/oidc/callback?state="+state+"&code=fake-code", nil)
+		for _, c := range rec.Result().Cookies() {
+			if c.Name == f.endpoint.loginBindingCookieName(state) {
+				cb.AddCookie(c)
+			}
+		}
+		cbRec := httptest.NewRecorder()
+		f.endpoint.handleCallback(cbRec, cb)
+		require.Equal(t, http.StatusOK, cbRec.Code, cbRec.Body.String())
+		assert.True(t, f.lastSessionCalled)
+	})
+}

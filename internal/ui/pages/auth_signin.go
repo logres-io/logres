@@ -16,10 +16,14 @@ import (
 	"time"
 
 	"github.com/a-h/templ"
+	"github.com/flowcatalyst/framework/go/ui/kit"
 	"github.com/go-chi/chi/v5"
 
+	"github.com/logres-io/logres/internal/platform/auth/bridge"
 	"github.com/logres-io/logres/internal/platform/shared/auth"
 	"github.com/logres-io/logres/internal/platform/shared/clientaddr"
+	"github.com/logres-io/logres/internal/ui/guard"
+	"github.com/logres-io/logres/internal/ui/uiassets"
 )
 
 // SignIn serves the new sign-in pages under /ui/auth: the email step with SSO
@@ -406,11 +410,21 @@ func (c signinContext) landing() string {
 // SPA's externalIdpRedirectUrl does, and asks the bridge to return through the
 // SSO landing page. loginURL must be the bridge's own relative login path.
 func (c signinContext) ssoURL(loginURL string) string {
+	return c.ssoURLFor(loginURL, "")
+}
+
+// ssoURLFor is ssoURL carrying the user's typed email as login_hint so the
+// upstream IdP selects that account and the callback can verify the returned
+// identity matches what the user requested.
+func (c signinContext) ssoURLFor(loginURL, email string) string {
 	u, err := url.Parse(loginURL)
 	if err != nil || u.Host != "" || u.Path != "/auth/oidc/login" {
 		return ""
 	}
 	q := u.Query()
+	if e := strings.TrimSpace(email); e != "" && strings.Contains(e, "@") && len(e) <= 320 {
+		q.Set("login_hint", e)
+	}
 	switch {
 	case interactionUID.MatchString(c.get("interaction")):
 		q.Set("interaction", c.get("interaction"))
@@ -843,7 +857,7 @@ func (s *SignIn) checkEmail(w http.ResponseWriter, r *http.Request) {
 	}
 	switch {
 	case cd.AuthMethod == "external" && cd.LoginURL != "":
-		if target := v.Ctx.ssoURL(cd.LoginURL); target != "" {
+		if target := v.Ctx.ssoURLFor(cd.LoginURL, v.Email); target != "" {
 			s.leave(w, r, target)
 			return
 		}
@@ -1136,6 +1150,18 @@ func (s *SignIn) logoutPage(w http.ResponseWriter, r *http.Request) {
 func (s *SignIn) logout(w http.ResponseWriter, r *http.Request) {
 	s.call(r, http.MethodPost, "/auth/logout", nil).cookies(w)
 	http.Redirect(w, r, "/ui/auth/login", http.StatusSeeOther)
+}
+
+// RenderIdentityMismatch renders the sign-in failure page when a federated
+// OIDC provider returned a different identity than the user requested (or an
+// email on a disallowed domain). Called directly by the OIDC bridge callback
+// with server-verified facts — never from unverified URL query parameters.
+func (s *SignIn) RenderIdentityMismatch(w http.ResponseWriter, r *http.Request, info bridge.IdentityMismatchInfo) {
+	guard.SecurityHeaders(s.signInHeaders(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		r = r.WithContext(kit.WithSpriteURL(r.Context(), uiassets.SpriteURL()))
+		th := s.theme(r, "")
+		s.render(w, r, http.StatusForbidden, "Wrong account returned", th, false, signinIdentityMismatchBody(th, info))
+	}))).ServeHTTP(w, r)
 }
 
 // signedIn reports whether the request carries a valid session.
