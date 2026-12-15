@@ -23,7 +23,7 @@ This is built from the release tags and the commits that touched the SDK between
 pre-1.0, so a release can contain breaking changes; they are marked **Breaking**. Dates are the tag
 dates.
 
-To move between releases, change the version in `go get github.com/flowcatalyst/go-sdk@vX.Y.Z`. The
+To move between releases, change the version in `go get github.com/logres-io/go-sdk@vX.Y.Z`. The
 module path changed once, at v0.0.9.
 
 ## v0.13.0 (2026-12-10)
@@ -283,9 +283,9 @@ A version bump only; no SDK change is recorded between v0.0.9 and v0.0.10.
 
 ## v0.0.9 (2026-10-30)
 
-- **New module path: `github.com/flowcatalyst/go-sdk`**, published to its own repository one commit per
+- **New module path: `github.com/logres-io/go-sdk`**, published to its own repository one commit per
   release. **Breaking** for imports only: change
-  `github.com/flowcatalyst/flowcatalyst/pkg/fcsdk/...` to `github.com/flowcatalyst/go-sdk/...`.
+  `github.com/flowcatalyst/flowcatalyst/pkg/fcsdk/...` to `github.com/logres-io/go-sdk/...`.
 - Ingestion responses carry `config`, `warnings` and `namesHidden` as the platform sends them.
 
 ## v0.0.8 (2026-10-30)

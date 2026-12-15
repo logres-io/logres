@@ -1,6 +1,6 @@
 ---
 title: "Standalone mode (without the platform)"
-description: "Run framework services in production on PostgreSQL, any standard OIDC provider, and direct SMTP — with FlowCatalyst platform integration completely optional."
+description: "Run framework services in production on PostgreSQL, any standard OIDC provider, and direct SMTP — with Logres platform integration completely optional."
 sources:
   - "fw:docs/contracts/standalone.md"
   - "fw:go/outbox/worker.go"
@@ -41,17 +41,17 @@ safely across replicas using `FOR UPDATE SKIP LOCKED`.
 
 ## When to run standalone vs. with the platform
 
-| Capability | Standalone (PostgreSQL + optional Redis) | With FlowCatalyst platform |
+| Capability | Standalone (PostgreSQL + optional Redis) | With Logres platform |
 |---|---|---|
 | Use cases, optimistic locking, checked SQL, OpenAPI, MCP | Built-in | Identical |
 | Locks, partitions, client settings, object stores, push SSE, data protection, document links, UI | Built-in | Identical |
 | Durable timers, long-running operations, durable workflows | Built-in PostgreSQL `OutboxWorker` | Platform outbox processor + router + pools |
-| Sign-in and bearer tokens | Any OIDC provider via `ClaimsMapper` | FlowCatalyst OIDC + field workers + RBAC sync |
+| Sign-in and bearer tokens | Any OIDC provider via `ClaimsMapper` | Logres OIDC + field workers + RBAC sync |
 | Transactional mail | Built-in `mail.driver=smtp` via `OutboxWorker` | `mail.driver=platform` with suppression & outcomes |
 | Cross-service event fan-out, central pools, console ops, functions | Not included (single-service) | Provided by the platform |
 
 :::danger
-Never run the standalone `OutboxWorker` against the same `outbox_messages` table as the FlowCatalyst
+Never run the standalone `OutboxWorker` against the same `outbox_messages` table as the Logres
 platform outbox processor. Choose one delivery engine per service database.
 :::
 
@@ -157,7 +157,7 @@ let reminder_target = worker.dispatch_target("reminders");
 
 ## Standard OIDC providers (`ClaimsMapper`)
 
-By default, the auth module reads FlowCatalyst JWT claims (`clients`, `roles`, `tier`, `token_use=api`,
+By default, the auth module reads Logres JWT claims (`clients`, `roles`, `tier`, `token_use=api`,
 and `aud == issuer`). To authenticate against Auth0, Keycloak, Microsoft Entra ID, Amazon Cognito, Okta,
 or any standard OIDC provider, supply a `ClaimsMapper` and optionally override the expected access-token
 `audience` and `token_use` requirement.
@@ -181,7 +181,7 @@ authMod := auth.Declare(app,
 		}, true
 	}),
 	auth.WithAccessTokenAudience("https://api.myapp.example"),
-	auth.WithRequireTokenUse(""), // omit FlowCatalyst's token_use=api check
+	auth.WithRequireTokenUse(""), // omit Logres's token_use=api check
 )
 ```
 
@@ -201,7 +201,7 @@ Auth auth = Auth.declare(app)
           List.of(org), List.of(), List.of(), List.of("orders:read")));
     })
     .accessTokenAudience("https://api.myapp.example")
-    .requireTokenUse(null) // omit FlowCatalyst's token_use=api check
+    .requireTokenUse(null) // omit Logres's token_use=api check
     .register();
 ```
 
@@ -259,14 +259,14 @@ Enforced safety rules:
 - CR/LF injection in headers and addresses is rejected before any network write.
 - Recipient addresses and SMTP credentials are never written to logs or error messages.
 
-## Moving to the FlowCatalyst platform later
+## Moving to the Logres platform later
 
 Because use cases, `outbox_messages`, `longrun`, `workflow`, `mail`, and `auth` share the exact same
-contracts in standalone and platform modes, adopting the FlowCatalyst platform later requires **zero
+contracts in standalone and platform modes, adopting the Logres platform later requires **zero
 changes to domain code**:
 
 1. Add the platform module (`go/logres` in Go, `seroni-logres` in Java or Rust).
 2. Replace `OutboxWorker` wiring (`ServeLongRuns`, `ServeWorkflows`, `ServeMail`) with the platform
    receiver equivalents (`flowcatalyst.ServeLongRuns`, `fc.serveWorkflows`, `mail.driver=platform`) and
    point the platform outbox processor at your database.
-3. Point `auth.issuer` at the platform and remove any custom `ClaimsMapper` if using FlowCatalyst identity.
+3. Point `auth.issuer` at the platform and remove any custom `ClaimsMapper` if using Logres identity.

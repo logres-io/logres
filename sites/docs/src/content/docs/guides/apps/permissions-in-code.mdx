@@ -16,7 +16,7 @@ sources:
 import { TabItem } from '@astrojs/starlight/components';
 import LangTabs from '../../../../components/LangTabs.astro';
 
-Your application decides what its users may do. FlowCatalyst holds **who has which role**; your code
+Your application decides what its users may do. Logres holds **who has which role**; your code
 holds **what each role allows** and checks it. Both halves live in your code: you declare the
 permissions and roles, sync them so the platform (and administrators) know them, and check
 permissions at runtime. [Permissions and roles](/concepts/permissions-and-roles/) explains the rules
@@ -59,7 +59,7 @@ behind this page.
   </TabItem>
   <TabItem label="TypeScript">
     ```ts
-    import { sync } from "@flowcatalyst/sdk";
+    import { sync } from "@logres/sdk";
 
     const ViewOrders = sync.permission({ context: "sales", aggregate: "order", action: "view" });
     const CancelOrders = sync.permission({ context: "sales", aggregate: "order", action: "cancel",
@@ -214,7 +214,7 @@ do not rely on `IsAnchor()`.
 ## Related
 
 - [Permissions and roles](/concepts/permissions-and-roles/) and [tokens](/concepts/tokens/).
-- [Use FlowCatalyst as your app's identity provider](/guides/apps/oidc-login/).
+- [Use Logres as your app's identity provider](/guides/apps/oidc-login/).
 - [Permissions catalogue](/reference/permissions/) and [built-in roles](/reference/roles/): the
   platform's own.
 - [Users, roles and delegation](/guides/admin/users-and-roles/): assigning roles in the console.

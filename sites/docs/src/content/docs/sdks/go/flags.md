@@ -8,12 +8,12 @@ sources:
   - "go:pkg/fcsdk/client/client.go"
 ---
 
-The Go SDK provides two surfaces for FlowCatalyst feature flags:
+The Go SDK provides two surfaces for Logres feature flags:
 
 1. **Definition sync (`pkg/fcsdk/sync`):** declare `BOOL` and closed `ENUM` flags alongside roles, event types and subscriptions in a `sync.DefinitionSet`.
 2. **Runtime resource client (`pkg/fcsdk/flags`):** fetch conditional snapshots (`ETag` / `304 Not Modified`), open the SSE watch stream, and manage delegated client overrides with `X-On-Behalf-Of`.
 
-If your service uses the Go application framework, prefer [Platform flags](/framework/flowcatalyst/platform-flags/) (`flowcatalyst.PlatformFlags` + `go/flags`), which wraps this wire protocol with an atomic in-memory snapshot evaluator, health check, metrics and `flagsadmin`.
+If your service uses the Go application framework, prefer [Platform flags](/framework/logres/platform-flags/) (`flowcatalyst.PlatformFlags` + `go/flags`), which wraps this wire protocol with an atomic in-memory snapshot evaluator, health check, metrics and `flagsadmin`.
 
 ## Declare and sync flags
 

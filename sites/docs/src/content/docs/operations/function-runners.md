@@ -1,6 +1,6 @@
 ---
 title: "Running function runners"
-description: "Where each function runtime runs, deploying runner pools from the fc-server image, the platform's runner URLs per pool and per runtime, memory, scaling, the private and public entries, rolling restarts, artifacts, and JVM functions in the ingestor runtime."
+description: "Where each function runtime runs, deploying runner pools from the logres-server image, the platform's runner URLs per pool and per runtime, memory, scaling, the private and public entries, rolling restarts, artifacts, and JVM functions in the ingestor runtime."
 sources:
   - "go:docs/published/60-functions.md (Limits, JVM functions, Running the runner, Public routes)"
   - "go:docs/environment-variables.md (Function runner, platform side and runner subsystem)"
@@ -25,7 +25,7 @@ function is, see [functions](/concepts/functions/); for the runtime's internals,
 
 | Runtime | Artifact | Runs in |
 |---|---|---|
-| `wasm` | A WebAssembly module (ABI v1), from the Go or Rust function SDKs | The function runner in `fc-server` (wazero) |
+| `wasm` | A WebAssembly module (ABI v1), from the Go or Rust function SDKs | The function runner in `logres-server` (wazero) |
 | `js` | A bundled script, from the TypeScript function SDK | The same runner, in an embedded JavaScript engine |
 | `jvm` | A jar, from the Java function API | The ingestor runtime's function host |
 
@@ -50,7 +50,7 @@ or dispatched to. Its own runner URLs are exempt from the [outbound guard](/oper
 
 ## Deploying a runner pool
 
-Runners run from the same `fc-server` image with only the runner switched on. A runner-only process
+Runners run from the same `logres-server` image with only the runner switched on. A runner-only process
 needs no database.
 
 | Variable | Value |

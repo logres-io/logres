@@ -30,7 +30,7 @@ sources:
 Field workers are frontline staff who do physical or on-site work: service technicians, inspectors,
 warehouse staff, drivers, care workers, or people at a site gate. They sign in on a phone of their
 own or on a shared handheld, often wearing gloves, often
-with poor coverage, and usually without an email address. FlowCatalyst gives them a sign-in of
+with poor coverage, and usually without an email address. Logres gives them a sign-in of
 their own: a **PIN held by the platform** and a **session bound to the device's key**, so
 applications for field workers neither store PINs nor write session code.
 
@@ -62,7 +62,7 @@ browser or WebView. The key never leaves the device.
 sequenceDiagram
   autonumber
   participant D as Device library
-  participant FC as FlowCatalyst /field/*
+  participant FC as Logres /field/*
   participant App as App backend
 
   D->>FC: /field/auth/nonce

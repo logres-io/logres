@@ -639,7 +639,7 @@ holds one narrow row per business key, so it can stay (or be pruned by its own, 
 - **A unique business key on a `ByColumn` table.** PostgreSQL requires the partition column in every unique
   constraint; use the side table described in [Unique keys](#unique-keys).
 - **Granting the partitions permissions to a client-managed role.** A partition holds every client's rows,
-  so only operators may manage them. With the FlowCatalyst module's permission mapping, start-up refuses
+  so only operators may manage them. With the Logres module's permission mapping, start-up refuses
   such a role (see [The admin section](#the-admin-section-operators-only)).
 - **A table on a non-default instance without the framework's tables.** Migrations do not run there, so
   create `fw_partition_archives` (if it archives) and `fw_partition_passes` yourself.

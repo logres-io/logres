@@ -51,8 +51,8 @@ deploy it to your local `logres`, and call it.
 
 :::note[Where the function SDKs come from]
 The Go function SDK is a module served by the Go module proxy
-(`github.com/flowcatalyst/flowcatalyst/clients/fn-go`, tag `clients/fn-go/v0.6.0`). The TypeScript
-(`@flowcatalyst/fn`) and Rust (`flowcatalyst-fn`) function SDKs are not published yet: scaffold
+(`github.com/logres-io/logres/clients/fn-go`, tag `clients/fn-go/v0.6.0`). The TypeScript
+(`@logres/fn`) and Rust (`logres-fn`) function SDKs are not published yet: scaffold
 with `--sdk-path <checkout>/clients` so the project uses them from a checkout of the platform
 repository.
 :::
@@ -67,7 +67,7 @@ name is the function name (lower-case letters, digits and hyphens).
     ```sh
     logres fn init hello --lang go --app orders
     cd hello
-    go get github.com/flowcatalyst/flowcatalyst/clients/fn-go@v0.6.0
+    go get github.com/logres-io/logres/clients/fn-go@v0.6.0
     go mod tidy
     ```
     The template's `go.mod` requires the SDK at a placeholder version (`v0.0.0`); `go get` pins a
@@ -102,7 +102,7 @@ The generated function has two endpoints and reads one configuration value:
     import (
         "net/http"
 
-        fn "github.com/flowcatalyst/flowcatalyst/clients/fn-go"
+        fn "github.com/logres-io/logres/clients/fn-go"
     )
 
     var greeting = fn.Config("GREETING")
@@ -156,7 +156,7 @@ The generated function has two endpoints and reads one configuration value:
   <TabItem label="TypeScript">
     ```ts
     // src/index.ts
-    import { fn } from "@flowcatalyst/fn";
+    import { fn } from "@logres/fn";
 
     const greeting = fn.config("GREETING");
 
@@ -167,9 +167,9 @@ The generated function has two endpoints and reads one configuration value:
   <TabItem label="Rust">
     ```rust
     // src/lib.rs
-    use flowcatalyst_fn::{App, Context, Error, Request, Response};
+    use logres_fn::{App, Context, Error, Request, Response};
 
-    flowcatalyst_fn::export!(|app: &mut App| {
+    logres_fn::export!(|app: &mut App| {
         app.open("GET /healthz", health)
             .platform("GET /hello/{name}", hello)
             .config("GREETING");

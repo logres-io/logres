@@ -1,10 +1,10 @@
 ---
 title: "Key rotation"
-description: "Runbook: the JWT signing keyring (automatic rotation, early and emergency rotation with fc-server signing-keys, the manual procedure for FC_JWT_KEY_STORE=config), rotating the app key (two-step deploy, re-encryption, what to check before dropping the old key), database credentials, identity-provider client secrets, OAuth client and service-account secrets, the push stream secret and router credentials. Planned rotation and emergency rotation after a leak."
+description: "Runbook: the JWT signing keyring (automatic rotation, early and emergency rotation with logres-server signing-keys, the manual procedure for FC_JWT_KEY_STORE=config), rotating the app key (two-step deploy, re-encryption, what to check before dropping the old key), database credentials, identity-provider client secrets, OAuth client and service-account secrets, the push stream secret and router credentials. Planned rotation and emergency rotation after a leak."
 sources:
   - "go:docs/jwt-signing-keys.md"
   - "go:internal/platform/auth/signingkeys/rotator.go (DefaultPolicy)"
-  - "go:cmd/fc-server/signingkeys.go"
+  - "go:cmd/logres-server/signingkeys.go"
   - "go:internal/server/wire_signing_keys.go (keyStoreMode, configuredImports)"
   - "go:docs/oidc-client-credentials-spec.md"
   - "go:internal/server/signing_key.go"
@@ -13,7 +13,7 @@ sources:
   - "go:docs/key-rotation.md"
   - "go:internal/platform/shared/encryption/encryption.go (FromEnv: comma-separated previous keys)"
   - "go:internal/platform/keyrotation/reencrypt.go (Targets, Run)"
-  - "go:cmd/fc-server/reencrypt.go"
+  - "go:cmd/logres-server/reencrypt.go"
   - "go:internal/platform/dispatchjob/auth_metrics.go"
   - "go:internal/platform/fieldauth/endpoints.go (PIN_RESET_REQUIRED)"
   - "go:internal/platform/platformconfig/repository.go (unreadable SECRET warning)"
@@ -34,7 +34,7 @@ outage, and what an emergency rotation costs.
 
 | Secret | Overlap supported | Section |
 |---|---|---|
-| JWT signing keys | Yes: automatic rotation with overlap; `fc-server signing-keys` for early or emergency rotation | [JWT signing key](#the-jwt-signing-key) |
+| JWT signing keys | Yes: automatic rotation with overlap; `logres-server signing-keys` for early or emergency rotation | [JWT signing key](#the-jwt-signing-key) |
 | App key | Yes: a list of previous keys, a re-encryption command and lazy re-hashing | [App key](#the-app-key) |
 | Database credentials | Yes on AWS Secrets Manager; otherwise by restart | [Database credentials](#database-credentials) |
 | Identity-provider client secrets | Yes, at the provider | [Identity-provider secrets](#identity-provider-client-secrets) |
@@ -60,7 +60,7 @@ The keyring always holds a key of every algorithm. Each key goes through four st
 :::note[Not released yet]
 On the development line the table above changes (checked 2026-12-03).
 
-- **ML-DSA-65 is off unless the deployment sets `FC_JWT_MLDSA_ENABLED=true`** (default `false`). Off, the keyring holds RS256, EdDSA and HS256 keys only: no ML-DSA-65 key is generated, loaded, promoted, retired or expired, and an ML-DSA-65 row already in `jwt_signing_keys` is left as it is (it does not sign or verify and is not published; turning the switch on loads it unchanged). `fc-server signing-keys rotate --alg ML-DSA-65` refuses; `signing-keys list` still shows the rows.
+- **ML-DSA-65 is off unless the deployment sets `FC_JWT_MLDSA_ENABLED=true`** (default `false`). Off, the keyring holds RS256, EdDSA and HS256 keys only: no ML-DSA-65 key is generated, loaded, promoted, retired or expired, and an ML-DSA-65 row already in `jwt_signing_keys` is left as it is (it does not sign or verify and is not published; turning the switch on loads it unchanged). `logres-server signing-keys rotate --alg ML-DSA-65` refuses; `signing-keys list` still shows the rows.
 - **ML-DSA-65 signs** the `id_token`s of OAuth clients that choose it (`id_token_signed_response_alg`) and the access tokens of clients that choose it (`access_token_signed_response_alg`), or of every client that has not chosen when `FC_JWT_ACCESS_TOKEN_ALG=ML-DSA-65`. In JOSE it is RFC 9964.
 - **HS256 signs nothing new.** The session cookie is an opaque handle backed by the `iam_sessions` table, so no key signs it. The HS256 key only verifies session cookies issued before the change, which expire within one session lifetime (`OIDC_SESSION_TTL`). It can be retired one session lifetime after every replica runs the new release; retiring it earlier only signs out the sessions of the previous release.
 - **A signing-key rotation no longer affects session cookies**, because a cookie is a handle, not a signed token.
@@ -87,15 +87,15 @@ other secret (see [the app key](#the-app-key)).
 the server would use and need `FLOWCATALYST_APP_KEY`):
 
 ```sh
-fc-server signing-keys list     # kid, algorithm, status, source and dates of every key
+logres-server signing-keys list     # kid, algorithm, status, source and dates of every key
 ```
 
 **Rotate early.**
 
 ```sh
-fc-server signing-keys rotate --alg RS256              # a successor, signing after the usual lead
-fc-server signing-keys rotate --alg RS256 --immediate  # the successor signs now; the old key is RETIRED
-fc-server signing-keys expire <kid>                    # end a PENDING or RETIRED key now
+logres-server signing-keys rotate --alg RS256              # a successor, signing after the usual lead
+logres-server signing-keys rotate --alg RS256 --immediate  # the successor signs now; the old key is RETIRED
+logres-server signing-keys expire <kid>                    # end a PENDING or RETIRED key now
 ```
 
 `--alg` is `RS256`, `EdDSA`, `ML-DSA-65` or `HS256`. An immediately rotated key keeps verifying for the retire
@@ -175,13 +175,13 @@ key, stops every tier at boot.
 
 | Protected by the app key | During and after a rotation |
 |---|---|
-| Encrypted columns (AES-256-GCM): secret platform-configuration values, service-account webhook token and signing secret, identity-provider and client-auth OIDC client secrets, TOTP secrets, function secret and database settings, legacy encrypted OAuth-client and developer secrets | Read through any previous key. `fc-server reencrypt` moves every stored value to the current key |
+| Encrypted columns (AES-256-GCM): secret platform-configuration values, service-account webhook token and signing secret, identity-provider and client-auth OIDC client secrets, TOTP secrets, function secret and database settings, legacy encrypted OAuth-client and developer secrets | Read through any previous key. `logres-server reencrypt` moves every stored value to the current key |
 | Verify-only secrets (`hashed:v1:`): OAuth client secrets, service-account client secrets, developer credentials | Verify under the current key or any previous one. A secret that verifies only under a previous key is re-hashed under the current key on that request. They cannot be re-hashed in bulk, because the platform never holds the plaintext |
 | Dispatch-job auth tokens | The scheduler signs with the current key. `/api/dispatch/process` and `/api/dispatch/settled` accept a token signed under the current key or any previous one. Nothing is stored: a job on the queue carries its token until delivery, or until stale recovery (15 minutes) puts it back to `PENDING` and it is signed again |
 | Field-worker PIN pepper | New hashes use the current pepper and store its id in `field_identities.pin_pepper_id`. Verification picks the pepper by that id, or, for a hash stored before ids existed, tries the current pepper and then each previous one. The first successful sign-in after a rotation re-hashes the PIN under the current pepper |
 
 With the signing keyring (`FC_JWT_KEY_STORE=database`) the private signing keys are sealed with the app key
-too, each bound to its `kid`, and `fc-server reencrypt` moves them to the current key with the other
+too, each bound to its `kid`, and `logres-server reencrypt` moves them to the current key with the other
 encrypted columns. With `FC_JWT_KEY_STORE=config` the signing key does not derive from the app key.
 
 Not covered here, because they do not derive from the app key: `FC_PUSH_STREAM_SECRET`, database
@@ -192,7 +192,7 @@ the old key until the last step below is done.
 
 ### 1. Make every process accept the new key
 
-Every process that has `FLOWCATALYST_APP_KEY` in its environment needs the change: every `fc-server`
+Every process that has `FLOWCATALYST_APP_KEY` in its environment needs the change: every `logres-server`
 tier (API, scheduler, stream, outbox, push) and any one-off task.
 
 During a rolling deploy, processes with the old key and processes with the new key run at the same time.
@@ -216,8 +216,8 @@ When every process runs with the new key as current, run this with the same envi
 It is safe while the platform is serving traffic:
 
 ```sh
-fc-server reencrypt --dry-run   # counts only
-fc-server reencrypt
+logres-server reencrypt --dry-run   # counts only
+logres-server reencrypt
 ```
 
 - It reads each encrypted column in primary-key order, in batches (`--batch-size`, default 500).
@@ -274,7 +274,7 @@ the real run should show `WOULD_REENCRYPT` 0 for every target.
 
 Remove the old key from `FLOWCATALYST_APP_KEY_PREVIOUS` and deploy, once all of these hold:
 
-- `fc-server reencrypt --dry-run` reports `WOULD_REENCRYPT` 0 and `UNREADABLE` 0.
+- `logres-server reencrypt --dry-run` reports `WOULD_REENCRYPT` 0 and `UNREADABLE` 0.
 - `fc_dispatch_job_auth_previous_key_total` has stayed flat for longer than a job can sit on the queue:
   at least the 15-minute stale-recovery window, plus any subscription `delaySeconds`. It counts job
   tokens that verified only under a previous key.

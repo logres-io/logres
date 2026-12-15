@@ -74,7 +74,7 @@ import (
 	"net/http"
 	"time"
 
-	fn "github.com/flowcatalyst/flowcatalyst/clients/fn-go"
+	fn "github.com/logres-io/logres/clients/fn-go"
 )
 
 var greeting = fn.Config("GREETING")
@@ -152,7 +152,7 @@ registration: the describe document is a file you write.
 </TabItem>
 <TabItem label="TypeScript">
 ```ts
-import { fn } from "@flowcatalyst/fn";
+import { fn } from "@logres/fn";
 
 const greeting = fn.config("GREETING");
 
@@ -180,9 +180,9 @@ fn.emits("hello:greeting:greeting:sent");
 </TabItem>
 <TabItem label="Rust">
 ```rust
-use flowcatalyst_fn::{App, Context, Error, Event, Request, Response};
+use logres_fn::{App, Context, Error, Event, Request, Response};
 
-flowcatalyst_fn::export!(|app: &mut App| {
+logres_fn::export!(|app: &mut App| {
     app.open("GET /healthz", health)
         .platform("GET /hello/{name}", hello)
         .webhook("POST /events/greeting", on_greeting)

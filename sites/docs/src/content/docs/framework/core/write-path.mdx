@@ -35,7 +35,7 @@ and the events that record them). One runner then applies the plan in a **single
 transaction**, together with the domain events, any dispatch jobs and an audit row, all written to an
 outbox table in the same database. Either all of it commits or none of it does. The platform delivers
 the outbox rows afterwards. Application code never begins, commits or rolls back a transaction. The
-idea is explained, for all of FlowCatalyst, in [The write path: use cases](/concepts/write-path/) and
+idea is explained, for all of Logres, in [The write path: use cases](/concepts/write-path/) and
 [The transactional outbox](/concepts/outbox/).
 
 The running example is `orders-demo` (`examples/orders-demo` for Java, `go/examples/orders-demo` for
@@ -57,7 +57,7 @@ Some things look like they belong in a use case but do not:
 |---|---|---|
 | Show a screen, a list or a report | A typed query ([Checked SQL](/framework/core/checked-sql/)) | Reads do not load aggregates and need no transaction, event or audit row |
 | Write a row that is only ever inserted (an activity line, a projection row) as part of a change | An [append-only row](#append-only-rows) in the same plan | It needs no version and must not become the audit row's subject |
-| Call another system (an HTTP API, a payment provider) as a consequence of a change | A [dispatch job](/framework/core/events-and-outbox/#dispatch-jobs) in the plan, handled by a [receiver](/framework/flowcatalyst/receivers/) | A call made inside `execute` is in no transaction and runs again on every retry |
+| Call another system (an HTTP API, a payment provider) as a consequence of a change | A [dispatch job](/framework/core/events-and-outbox/#dispatch-jobs) in the plan, handled by a [receiver](/framework/logres/receivers/) | A call made inside `execute` is in no transaction and runs again on every retry |
 | Do something later: a deadline, a reminder, a timeout | A [durable timer](/framework/core/events-and-outbox/#durable-timers): a dispatch job with `ScheduledFor` | It commits with the change that needs it and survives restarts; an in-process timer does neither |
 | Tell browsers that something changed | A [push](/framework/web/push/) step in the plan | It is sent only if the transaction commits |
 | Make sure only one replica does a piece of work at a time | A [lock](/framework/core/locks/), or a [lock-gated loop](/framework/core/background-and-metrics/#one-replica-at-a-time-the-lock-gate) | A use case protects one aggregate with its version; it does not stop two replicas starting the same job |
@@ -128,7 +128,7 @@ svc, err := orders.NewService(runner, b.Ids(), event.NewFactory(b.Clock(), b.Ids
 ```
 
 `usecase.Declare(app)` declares the outbox module (id `outbox`) and contributes its migration set: the
-FlowCatalyst SDK's own migration for the `outbox_messages` table, unchanged (so its checksum matches the
+Logres SDK's own migration for the `outbox_messages` table, unchanged (so its checksum matches the
 SDK's), then a migration widening `client_id`.
 `NewRunner` takes the returned `*Declared` as proof that the migrations are part of the application.
 `event.NewFactory(clock, ids)` makes event metadata. The packages are `usecase`, `event` and `id`.
@@ -1130,7 +1130,7 @@ impl UseCase for AddLineUseCase {
 
 A handler that still gets `CONFLICT` after the attempts can answer with a deferral (Go
 `flowcatalyst.Defer{}`, Java `DispatchResult.defer()`) so the platform delivers the job again later,
-without spending its retry budget (see [Receivers](/framework/flowcatalyst/receivers/)).
+without spending its retry budget (see [Receivers](/framework/logres/receivers/)).
 
 ### Client-supplied expected versions
 
@@ -1181,7 +1181,7 @@ loaded.require_optional_version(cmd.expected_version)?;
 
 :::note[Why three-state `Patch<T>` is intentionally omitted]
 The framework deliberately does not ship a three-state `Patch<T>` (`Absent` / `Null` / `Value`)
-wrapper for partial resource updates. FlowCatalyst targets business-domain-centric, event-driven
+wrapper for partial resource updates. Logres targets business-domain-centric, event-driven
 applications rather than CRUD `PATCH` APIs: express state changes as explicit task-based domain
 commands (`CancelOrder`, `ClearDeliveryNote`, `AssignDriver`), or submit the full representation
 with an expected version on master-data saves (`SaveSite`, `SaveCarrier`).

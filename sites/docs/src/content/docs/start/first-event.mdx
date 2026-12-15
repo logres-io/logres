@@ -66,7 +66,7 @@ sequenceDiagram
 <LangTabs>
   <TabItem label="Go">
     ```sh
-    go get github.com/flowcatalyst/go-sdk@v0.13.0
+    go get github.com/logres-io/go-sdk@v0.13.0
     ```
     Go 1.27 or later. The module is served by the Go module proxy.
   </TabItem>
@@ -77,24 +77,24 @@ sequenceDiagram
     ```xml
     <repository>
       <id>github-flowcatalyst</id>
-      <url>https://maven.pkg.github.com/flowcatalyst/flowcatalyst</url>
+      <url>https://maven.pkg.github.com/logres-io/logres</url>
     </repository>
     ```
-    Then depend on `io.flowcatalyst:flowcatalyst-sdk:0.5.0` (Java 25 or later). To build it yourself instead,
+    Then depend on `io.logres:logres-sdk:0.5.0` (Java 25 or later). To build it yourself instead,
     clone the tag `java-sdk/v0.5.0` and run `mvn install -DskipTests` in `clients/java-sdk`. This tutorial also
     uses the PostgreSQL JDBC driver (`org.postgresql:postgresql`).
   </TabItem>
   <TabItem label="TypeScript">
     ```sh
-    npm install github:flowcatalyst/typescript-sdk#v0.35.0 pg
+    npm install github:logres-io/typescript-sdk#v0.35.0 pg
     ```
-    The package is `@flowcatalyst/sdk`, installed from its repository's tag, not from the npm
+    The package is `@logres/sdk`, installed from its repository's tag, not from the npm
     registry.
   </TabItem>
   <TabItem label="PHP">
     ```sh
-    composer config repositories.flowcatalyst vcs https://github.com/flowcatalyst/laravel-sdk
-    composer require flowcatalyst/laravel-sdk:^0.33
+    composer config repositories.flowcatalyst vcs https://github.com/logres-io/laravel-sdk
+    composer require logres/laravel-sdk:^0.33
     php artisan vendor:publish --tag=flowcatalyst-config
     ```
     Laravel 10 to 13 on PHP 8.1 or later. The package comes from its repository's tags, not from
@@ -194,7 +194,7 @@ re-serialising JSON changes the bytes and breaks the signature.
         "net/http"
         "os"
 
-        "github.com/flowcatalyst/go-sdk/webhook"
+        "github.com/logres-io/go-sdk/webhook"
     )
 
     func main() {
@@ -254,7 +254,7 @@ re-serialising JSON changes the bytes and breaks the signature.
   <TabItem label="TypeScript">
     ```ts
     import { createServer } from "node:http";
-    import { verifyDeliverySignature, WebhookSignatureError } from "@flowcatalyst/sdk";
+    import { verifyDeliverySignature, WebhookSignatureError } from "@logres/sdk";
 
     createServer((req, res) => {
       const chunks: Buffer[] = [];
@@ -291,7 +291,7 @@ re-serialising JSON changes the bytes and breaks the signature.
     // The flowcatalyst.webhook middleware verifies the signature with
     // FLOWCATALYST_SIGNING_SECRET and refuses the request when it does not match.
     Route::post('/webhooks/orders', function (Request $request) {
-        Log::info('FlowCatalyst delivery', [
+        Log::info('Logres delivery', [
             'job' => $request->header('X-Dispatch-Job-Id'),
             'body' => $request->json()->all(),
         ]);
@@ -305,7 +305,7 @@ re-serialising JSON changes the bytes and breaks the signature.
     ```rust
     // axum 0.8; the SDK's webhook module is framework-free.
     use axum::{body::Bytes, http::{HeaderMap, StatusCode}, routing::post, Router};
-    use flowcatalyst_sdk::webhook::{WebhookVerifier, SIGNATURE_HEADER, TIMESTAMP_HEADER};
+    use logres_sdk::webhook::{WebhookVerifier, SIGNATURE_HEADER, TIMESTAMP_HEADER};
     use std::sync::Arc;
 
     #[tokio::main]
@@ -357,9 +357,9 @@ Run the sync once now. In a real application it runs on each deploy.
         "log"
         "os"
 
-        "github.com/flowcatalyst/go-sdk/auth"
-        "github.com/flowcatalyst/go-sdk/client"
-        "github.com/flowcatalyst/go-sdk/sync"
+        "github.com/logres-io/go-sdk/auth"
+        "github.com/logres-io/go-sdk/client"
+        "github.com/logres-io/go-sdk/sync"
     )
 
     func main() {
@@ -415,7 +415,7 @@ Run the sync once now. In a real application it runs on each deploy.
   </TabItem>
   <TabItem label="TypeScript">
     ```ts
-    import { FlowCatalystClient, sync } from "@flowcatalyst/sdk";
+    import { FlowCatalystClient, sync } from "@logres/sdk";
 
     const client = new FlowCatalystClient({
       baseUrl: process.env.FLOWCATALYST_BASE_URL!,
@@ -481,8 +481,8 @@ Run the sync once now. In a real application it runs on each deploy.
   </TabItem>
   <TabItem label="Rust">
     ```rust
-    use flowcatalyst_sdk::client::{ClientCredentials, FlowCatalystClient};
-    use flowcatalyst_sdk::sync::{
+    use logres_sdk::client::{ClientCredentials, FlowCatalystClient};
+    use logres_sdk::sync::{
         ConnectionDefinition, DefinitionSet, DefinitionSynchronizer, EventTypeDefinition,
         SubscriptionBinding, SubscriptionDefinition, SyncOptions,
     };
@@ -608,7 +608,7 @@ event:
   <TabItem label="TypeScript">
     ```ts
     import { Pool } from "pg";
-    import { CreateEventDto, OutboxManager, PgOutboxDriver } from "@flowcatalyst/sdk";
+    import { CreateEventDto, OutboxManager, PgOutboxDriver } from "@logres/sdk";
 
     const driver = new PgOutboxDriver(new Pool({ connectionString: process.env.FC_OUTBOX_SOURCE_DB_URL }));
     const outbox = new OutboxManager(driver, "<default client id from logres init>");
@@ -646,14 +646,14 @@ event:
   </TabItem>
   <TabItem label="Rust">
     ```rust
-    use flowcatalyst_sdk::outbox::{CreateEventDto, OutboxManager, PgOutboxDriver};
+    use logres_sdk::outbox::{CreateEventDto, OutboxManager, PgOutboxDriver};
     use serde_json::json;
 
     let pool = sqlx::PgPool::connect(&std::env::var("FC_OUTBOX_SOURCE_DB_URL")?).await?;
     let driver = PgOutboxDriver::new(pool.clone());
     let outbox = OutboxManager::new(driver.clone(), "<default client id from logres init>")?;
 
-    let order_id = flowcatalyst_sdk::tsid::generate_with_prefix("ord");
+    let order_id = logres_sdk::tsid::generate_with_prefix("ord");
     let event = CreateEventDto::new("orders:sales:order:placed", &json!({ "orderId": order_id }))?
         .message_group(format!("sales:order:{order_id}"));
 
@@ -744,7 +744,7 @@ the job's page.
 
 ## Next
 
-- [Sign users in with FlowCatalyst](/start/sign-in-users/).
+- [Sign users in with Logres](/start/sign-in-users/).
 - [Your first function](/start/first-function/): run code on the platform instead of in your own
   service.
 - How-tos: [publish events](/guides/apps/publish-events/),

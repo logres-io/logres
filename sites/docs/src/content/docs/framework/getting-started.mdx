@@ -1,6 +1,6 @@
 ---
 title: "Getting started"
-description: "Add the FlowCatalyst framework in Go, Java, or Rust and boot your first PostgreSQL-backed service in minutes."
+description: "Add the Logres framework in Go, Java, or Rust and boot your first PostgreSQL-backed service in minutes."
 sources:
   - "fw:docs/contracts/build.md"
   - "fw:docs/contracts/go-build.md"
@@ -45,7 +45,7 @@ internal use); see [Choosing Go, Java or Rust](/framework/#choosing-go-java-or-r
 Only two things are always needed: the language toolchain, and a PostgreSQL to run the service
 against, because every framework service keeps its data, its migrations and its outbox there. Neither
 Go nor Java requires Docker for tests or checked SQL: both start an embedded PostgreSQL 18
-automatically. Redis is needed only for the Redis drivers, and a FlowCatalyst platform only when the
+automatically. Redis is needed only for the Redis drivers, and a Logres platform only when the
 application talks to one. You can build and test a whole service with no platform and no Docker at
 all.
 
@@ -57,7 +57,7 @@ all.
 | PostgreSQL | running a service | the only supported database system. Several named instances may be configured; use cases and migrations run on the default one |
 | Embedded PostgreSQL 18 (automatic) | tests in Go and Java, and Java [checked SQL](/framework/core/checked-sql/) | Go (`fwtest`) and Java (`PostgresFixture` and `seroni-sql-maven-plugin`, via Zonky embedded PostgreSQL 18) unpack PostgreSQL 18 automatically with zero Docker required; point at an existing server with `FW_TEST_DATABASE_URL` or `FW_SQL_DATABASE_URL` if preferred |
 | Redis or Valkey | only the Redis lock, push and rate-limit drivers | optional. Standalone only: no Cluster or Sentinel. Tests use `FW_TEST_REDIS_URL`, then a local `redis-server` or `valkey-server` on `PATH` (Java falls back to Testcontainers if neither is installed; Go fails rather than skipping) |
-| A FlowCatalyst platform | only the [FlowCatalyst module](/framework/flowcatalyst/module/) | optional: the module can be left out |
+| A Logres platform | only the [Logres module](/framework/logres/module/) | optional: the module can be left out |
 
 **You are ready when** `java -version` reports 25 (Java), `go version` reports 1.27 (Go), or
 `rustc --version` reports 1.98 (Rust), and you can connect to a PostgreSQL database you are allowed
@@ -79,7 +79,7 @@ versions are tags with the directory as prefix, resolved by the Go module proxy:
 |---|---|---|---|
 | `seroni.logres.io/go` | `go/vX.Y.Z` | **v0.14.0** | the core: `fw`, `config`, `database`, `usecase`, `httpfw`, `locks`, `push`, `auth`, `admin`, `flags`, `protect`, `longrun`, `mcp`, and the rest |
 | `seroni.logres.io/go/ui` | `go/ui/vX.Y.Z` | **v0.12.0** | the optional server-rendered UI (templ, Datastar, design tokens & themes, i18n) |
-| `seroni.logres.io/go/logres` | `go/logres/vX.Y.Z` | **v0.11.0** | the platform integration (client, definition sync, receivers). It is the only module that imports the platform SDK (`github.com/flowcatalyst/go-sdk`) |
+| `seroni.logres.io/go/logres` | `go/logres/vX.Y.Z` | **v0.11.0** | the platform integration (client, definition sync, receivers). It is the only module that imports the platform SDK (`github.com/logres-io/go-sdk`) |
 | `seroni.logres.io/go/ui/fwui` | `go/ui/fwui/vX.Y.Z` | **v0.6.0** | wiring between `go/ui`, `httpfw`, `push`, and `longrun` (live views, admin pages, long-run progress) |
 | `seroni.logres.io/go/fwcli` | `go/fwcli/vX.Y.Z` | **v0.10.0** | `seroni`, the service scaffolding and skills CLI (`seroni new`, `seroni skills update`) |
 
@@ -221,10 +221,10 @@ Then list the modules you use without versions (for example `seroni-data`, `sero
 and `maven-surefire-plugin` `3.6.1`. Because a BOM cannot manage plugin versions, pass
 `<version>${seroni.version}</version>` to `seroni-sql-maven-plugin` when using checked SQL.
 
-**The platform SDK dependency.** `seroni-logres` depends on the FlowCatalyst Java SDK
-(`io.flowcatalyst:flowcatalyst-sdk`, version `flowcatalyst-sdk.version` in the BOM). The SDK is not on Maven Central, and the framework does not publish it. From 0.0.30 it is published to
+**The platform SDK dependency.** `seroni-logres` depends on the Logres Java SDK
+(`io.logres:logres-sdk`, version `logres-sdk.version` in the BOM). The SDK is not on Maven Central, and the framework does not publish it. From 0.0.30 it is published to
 the platform repository's GitHub Packages Maven registry
-(`https://maven.pkg.github.com/flowcatalyst/flowcatalyst`; a token with `read:packages`): add that
+(`https://maven.pkg.github.com/logres-io/logres`; a token with `read:packages`): add that
 repository before resolving `seroni-logres`. An earlier version, or your own build, comes from
 the tag in the platform repository (`java-sdk/v<version>`, directory `clients/java-sdk`) with
 `mvn install -DskipTests`. The version must match the BOM's; the framework does not care where the
@@ -242,7 +242,7 @@ From `v0.4.0`, the Java framework ships as 12 consolidated Maven artifacts plus 
 | `seroni-core` | `App`, `AppOptions`, `Declarer`, `Boot`, `Running<T>`, `Config`, `Context`, `SecretResolver`, `Locks`, `ObjectStores`, `Flags`, `Protector`, `Health`, `Metrics`, `Tracer`, `Background`, `Measure` (money & units), `Validator`, `I18n` | [Modules and lifecycle](/framework/core/modules-and-lifecycle/) |
 | `seroni-http` | Vert.x 5 + virtual threads HTTP server (`Http`, `Routes`, `Operation`, `OpenApi`, `OpenApiTesting`, `TestClient`), `Auth`, `AuthTesting`, `Admin`, `FlagsAdmin`, `Mcp`, `McpTesting`, `ServiceClients`, `ObjectRoutes`, `RateLimit`, `Spa` (depends on `seroni-core` only; no JDBC or Redis on the classpath) | [HTTP](/framework/web/http/) |
 | `seroni-data` | `Databases`, `RedisConnections`, `MigrationSet`, `UseCases`, `OutboxWriter`, `DatabaseSessionStore`, `RedisSessionStore`, `DatabaseIdempotencyStore`, `DatabaseLockStores`, `RedisLockStores`, `DatabaseFlagStores`, `RedisFlagStores`, `ClientSettingsStore`, `Partitions`, `PartitionsAdmin`, `Pushes`, `RedisPushLogs`, `LongRuns`, `Meters`, `Mails`, `DocumentLinks`, `ClientLifecycle`, `RedisRateLimiter` | [Database and Redis](/framework/core/database-and-redis/), [Write path](/framework/core/write-path/) |
-| `seroni-logres` | `FlowCatalyst`, `Definitions`, `PlatformAdmin`, `PlatformFlags`, `PlatformSecrets`, `PlatformMetering`, `PlatformMail`, `PlatformResources`, `MailOutcomes`, `LongRunReceiver`, `ClientLifecycleReceiver`, `Receivers` | [FlowCatalyst module](/framework/flowcatalyst/module/) |
+| `seroni-logres` | `FlowCatalyst`, `Definitions`, `PlatformAdmin`, `PlatformFlags`, `PlatformSecrets`, `PlatformMetering`, `PlatformMail`, `PlatformResources`, `MailOutcomes`, `LongRunReceiver`, `ClientLifecycleReceiver`, `Receivers` | [Logres module](/framework/logres/module/) |
 | `seroni-ui` | JTE + Datastar server-rendered UI: `UiAssets`, `Views`, `Kit`, `Props`, `Markup`, `AdminPages`, `LongRunViews`, `PushLive`, `Messages` | [UI overview](/framework/ui/overview/) |
 | `seroni-objectstore-s3` | `S3ObjectStores` (AWS SDK v2 S3 driver) | [Object stores](/framework/core/object-stores/) |
 | `seroni-testing` | Plain test JAR (`<scope>test</scope>`, no `<type>test-jar</type>`): `PostgresFixture` (Zonky embedded PostgreSQL 18), `RedisFixture` (local `redis-server`/`valkey-server` with Testcontainers fallback), `FakePlatform`, `TestOidcProvider`, `E2eLauncher` | [Testing](/framework/testing/testing/) |
@@ -306,7 +306,7 @@ the same tag:
 | `seroni-partitions` | `ManagedTable`, `PartitionManager` (day/week/month/year range partitions by TSID, `timestamptz`, or `date`), advisory locks, retention | [Partitioned tables](/framework/core/partitions/) |
 | `seroni-auth` | OIDC relying party, AES-256-GCM cookies, memory/cookie/Postgres/Redis session stores, RS256 JWKS, RFC 9449 DPoP ES256 field workers, `AuthService::gate_clients` | [Sessions and login](/framework/web/sessions-and-login/) |
 | `seroni-admin` | Admin shell skeleton, navigation, about, config inspection, operators-only partitions and flags sections | [Admin](/framework/web/admin/) |
-| `seroni-logres` | `PlatformClient`, definition sync, signed webhook receivers (`Receivers`, `on_dispatch_named`, `deliver_to`, once-delivery), platform secrets, platform admin sections | [FlowCatalyst module](/framework/flowcatalyst/module/) |
+| `seroni-logres` | `PlatformClient`, definition sync, signed webhook receivers (`Receivers`, `on_dispatch_named`, `deliver_to`, once-delivery), platform secrets, platform admin sections | [Logres module](/framework/logres/module/) |
 | `seroni-push` | Real-time SSE `PushHub` (`watch` with `on_open`), Ed25519 tickets/JWKS, topic rules, partitioned `PostgresPushLog`, Redis push log | [Push](/framework/web/push/) |
 | `seroni-i18n` | Flat JSON catalogs, layered BCP-47 lookup, CLDR plurals (`en`/`af`/`zu`), `Accept-Language` resolution | [Languages (i18n)](/framework/ui/i18n/) |
 | `seroni-ui` | Server-rendered HTML UI kit (all 100 components / 382 fixtures), Datastar 1.0 SSE adapter, `theme` (164 design tokens & `/fw-ui/client/theme.css`), GFM Markdown + sanitizer, CSP, flash cookies, embedded assets, `PushLive` bridge | [UI overview](/framework/ui/overview/) |
@@ -568,7 +568,7 @@ Problems outside start-up:
 - **Maven cannot download `io.logres:seroni-*` artifacts.** GitHub Packages needs a token with
   `read:packages` even for a public package, in a `github` server entry in `~/.m2/settings.xml`, and
   the repository in the `pom.xml`. Do not use `v0.1.0`.
-- **Maven cannot resolve `io.flowcatalyst:flowcatalyst-sdk`.** `seroni-logres` needs the
+- **Maven cannot resolve `io.logres:logres-sdk`.** `seroni-logres` needs the
   platform's Java SDK from the platform repository's registry (see above). Leave
   `seroni-logres` out until you need the platform.
 - **Go Redis tests fail instead of skipping.** That is deliberate: install `redis-server` or

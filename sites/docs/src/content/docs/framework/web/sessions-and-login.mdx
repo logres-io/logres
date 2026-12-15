@@ -1,6 +1,6 @@
 ---
 title: "Sessions and login"
-description: "Signing people in through the FlowCatalyst platform with OIDC and PKCE, session cookies and stores, bearer tokens, permission mapping, client selection, CSRF rules, logout, rate limits and testing."
+description: "Signing people in through the Logres platform with OIDC and PKCE, session cookies and stores, bearer tokens, permission mapping, client selection, CSRF rules, logout, rate limits and testing."
 sources:
   - "fw:docs/contracts/sessions-and-login.md"
   - "fw:docs/contracts/token-spelling.md"
@@ -31,14 +31,14 @@ sources:
 import { TabItem } from '@astrojs/starlight/components';
 import LangTabs from '../../../../components/LangTabs.astro';
 
-Every application on FlowCatalyst has two kinds of caller. People use it from a browser, and they
-should sign in once with their FlowCatalyst account, not with a password your application stores.
+Every application on Logres has two kinds of caller. People use it from a browser, and they
+should sign in once with their Logres account, not with a password your application stores.
 Other services and scripts call its API, and they should prove who they are with a credential the
 platform issued. Writing this yourself means an OAuth login flow, token verification, a session store,
 cookie attributes, CSRF protection and logout, and each of those is easy to get subtly wrong: a callback
 that can be replayed, a token whose algorithm is not checked, a cookie a sibling site can overwrite.
 
-The auth module does all of it. Your application signs people in through the FlowCatalyst platform and
+The auth module does all of it. Your application signs people in through the Logres platform and
 keeps them signed in with a session cookie. Other services call it with platform access tokens. Both
 arrive at your routes as one `Context` with a principal, a client and permissions. The application is
 its own **backend-for-frontend** (the server side of its own browser application): the browser never
@@ -65,8 +65,8 @@ Some needs look similar but have a different answer:
 | You want to | Use instead | Why |
 |---|---|---|
 | Authenticate frontline workers on phones and shared handhelds | [Field workers](/framework/web/field-workers/), an opt-in part of the same module | Field workers have no platform account; their device presents a short token bound to its key |
-| Accept calls from the platform that deliver your events and dispatch jobs | [Receivers](/framework/flowcatalyst/receivers/) | The platform signs those requests; they are not a user or a bearer token |
-| Call the platform API as the signed-in person | Your application's own service account, through the [FlowCatalyst module](/framework/flowcatalyst/module/) | The session keeps no platform token, and a default login's access token cannot call the platform API ([why](/concepts/tokens/#why-a-relayed-user-token-cannot-act-as-the-user)) |
+| Accept calls from the platform that deliver your events and dispatch jobs | [Receivers](/framework/logres/receivers/) | The platform signs those requests; they are not a user or a bearer token |
+| Call the platform API as the signed-in person | Your application's own service account, through the [Logres module](/framework/logres/module/) | The session keeps no platform token, and a default login's access token cannot call the platform API ([why](/concepts/tokens/#why-a-relayed-user-token-cannot-act-as-the-user)) |
 | Serve the SPA from another origin and send the session cookie to the API | Serve the SPA from the application itself ([static assets and SPA](/framework/web/static-assets-and-spa/)) | The cookie is never usable across origins: [CORS](/framework/web/http/#cors) never allows credentials |
 | Sign in portal users (`/portal/*`) | Not supported | Portal logins are outside this module |
 | Accept a fixed operator token or a basic login | [Your own resolver](#your-own-resolver), delegating to the module for everything else | The module knows only platform credentials |
@@ -922,7 +922,7 @@ refusal, that a copied cookie is dead after sign-out, and the next sign-in's per
 kit](/framework/testing/e2e-kit/).
 ## Standard OIDC providers (standalone mode)
 
-By default, the auth module parses FlowCatalyst's claim layout (`clients`, `roles`, `tier`,
+By default, the auth module parses Logres's claim layout (`clients`, `roles`, `tier`,
 `token_use=api`, `aud == issuer`). When running in [standalone mode](/framework/standalone/) against
 Auth0, Keycloak, Entra ID, Cognito, Okta, or any other standard OIDC provider, configure a custom
 `ClaimsMapper` along with `accessTokenAudience` and optional `requireTokenUse` (`""` in Go, `null` in

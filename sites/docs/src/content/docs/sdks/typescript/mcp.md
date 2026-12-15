@@ -77,7 +77,7 @@ the SDK. A typical loop is to ask the agent for an event type's schema, then wri
 the SDK:
 
 ```typescript
-import { CreateEventDto } from '@flowcatalyst/sdk';
+import { CreateEventDto } from '@logres/sdk';
 
 await outbox.createEvent(
   CreateEventDto.create('orders:fulfillment:order:created', { orderId: 'ord_1', total: 4200 }),

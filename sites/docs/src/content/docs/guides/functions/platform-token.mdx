@@ -1,6 +1,6 @@
 ---
 title: "Call another service with a platform token"
-description: "Let a function call another first-party application with a FlowCatalyst access token minted by its host, without holding any client id or secret."
+description: "Let a function call another first-party application with a Logres access token minted by its host, without holding any client id or secret."
 sources:
   - "go:docs/function-platform-token.md"
   - "go:docs/published/60-functions.md"
@@ -14,7 +14,7 @@ sources:
 import { TabItem } from '@astrojs/starlight/components';
 import LangTabs from '../../../../components/LangTabs.astro';
 
-Sometimes a function must call another first-party application that accepts FlowCatalyst access
+Sometimes a function must call another first-party application that accepts Logres access
 tokens. The function **holds no client id or secret**: it asks its host for a token and sends it as a
 bearer.
 
@@ -93,7 +93,7 @@ fn.platform("POST /call-other", async () => {
 </TabItem>
 <TabItem label="Rust">
 ```rust
-flowcatalyst_fn::export!(|app: &mut App| {
+logres_fn::export!(|app: &mut App| {
     app.platform("POST /call-other", on_call_other)
        .platform_token()
        .http_allow("other-app.example.com");
@@ -141,4 +141,4 @@ runner does not support platform tokens, not a crash.
 - Every mint is audited against the service account (operation `TOKEN_MINTED_FOR_FUNCTION`); the token
   itself is never recorded.
 - The token is not narrowed by audience or scope per target. It carries the account's full permissions.
-- The target application must accept FlowCatalyst tokens, verified against the platform's signing keys.
+- The target application must accept Logres tokens, verified against the platform's signing keys.

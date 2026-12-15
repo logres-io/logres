@@ -207,7 +207,7 @@ declares and its settings bind:
 | `event.emit` | Emit an event of a declared type | Through the control plane |
 | `dispatch.create` | Create a dispatch job to a declared target | The platform checks the declaration again and decides everything else: ownership, URL, signing identity |
 | `db.query`, `db.exec`, `db.begin`, `db.commit`, `db.rollback` | PostgreSQL through a declared binding | One pool per distinct DSN on the runner; results capped; open transactions are rolled back when the call ends |
-| `platform.token` | A FlowCatalyst access token as the function's application service account | Cached per function while more than a tenth of its life remains; never logged |
+| `platform.token` | A Logres access token as the function's application service account | Cached per function while more than a tenth of its life remains; never logged |
 | `trace`, `tracing`, `trace.reference` | Trace records while a trace window is open | No-ops otherwise; never block a call |
 
 ## The entries

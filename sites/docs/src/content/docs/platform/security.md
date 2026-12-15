@@ -1,6 +1,6 @@
 ---
 title: "Security model"
-description: "One view of how FlowCatalyst protects itself and its tenants: trust boundaries, the token model and signing keys, the OIDC provider and the bridge to organisation identity providers, sign-in protections, authorization, the portal and field-worker planes, delivery signing, secrets, the outbound guard, CSRF, the function trust model, audit, a threats-and-mitigations table and the known limits."
+description: "One view of how Logres protects itself and its tenants: trust boundaries, the token model and signing keys, the OIDC provider and the bridge to organisation identity providers, sign-in protections, authorization, the portal and field-worker planes, delivery signing, secrets, the outbound guard, CSRF, the function trust model, audit, a threats-and-mitigations table and the known limits."
 sources:
   - "go:docs/key-rotation.md"
   - "go:docs/jwt-signing-keys.md"
@@ -36,7 +36,7 @@ sources:
   - "go:docs/environment-variables.md (sections 3 to 8)"
 ---
 
-This page puts FlowCatalyst's security mechanisms in one place: who is trusted with what, how each
+This page puts Logres's security mechanisms in one place: who is trusted with what, how each
 boundary is defended, and what is deliberately left to you. Each topic links to the page that explains
 it in full. For the configuration checklist, see [security hardening](/operations/security-hardening/).
 
@@ -113,8 +113,8 @@ rotate, one at a time under an advisory lock; every process reloads the keyring 
 standalone push gateway reads the platform's keys from the same database and needs no key of its own. A
 configured RSA key (`FLOWCATALYST_JWT_PRIVATE_KEY`, `FC_JWT_SIGNING_KEY_PEM` or `FC_JWT_SIGNING_KEY_PATH`)
 is adopted once as the active RS256 key and rotated away 90 days later. For an unscheduled or emergency
-rotation use `fc-server signing-keys list | rotate | expire`
-([fc-server](/platform/fc-server/#operator-commands)). With `FC_JWT_KEY_STORE=config`, or without an
+rotation use `logres-server signing-keys list | rotate | expire`
+([logres-server](/platform/logres-server/#operator-commands)). With `FC_JWT_KEY_STORE=config`, or without an
 application key, the old behaviour applies: one configured RSA key, never rotated, the same on every
 replica, with an **ephemeral** key and a warning when none is set (tokens then die on restart and replicas
 reject each other's, so production must set one). See the
@@ -244,7 +244,7 @@ policy answer cross-origin requests. See [API server and console](/platform/api-
 
 | Kind | At rest | Read by |
 |---|---|---|
-| OAuth client secrets, webhook signing secrets, IdP client secrets, field-encryption values | AES-256-GCM under `FLOWCATALYST_APP_KEY` (versioned format, rotation through the comma-separated `FLOWCATALYST_APP_KEY_PREVIOUS` and `fc-server reencrypt`); verify-only secrets as an HMAC (`hashed:v1:`), never decryptable | The platform only |
+| OAuth client secrets, webhook signing secrets, IdP client secrets, field-encryption values | AES-256-GCM under `FLOWCATALYST_APP_KEY` (versioned format, rotation through the comma-separated `FLOWCATALYST_APP_KEY_PREVIOUS` and `logres-server reencrypt`); verify-only secrets as an HMAC (`hashed:v1:`), never decryptable | The platform only |
 | Platform-configuration secrets | Encrypted; never serialised in a list or read | One audited endpoint that returns the plaintext, gated by its own permission (`platform:admin:config:reveal`) ([why](/decisions/0040-platform-config-secrets-encrypted/)) |
 | External references (`aws-sm://`, `aws-ps://`) | Only the reference is stored | Resolved by the platform from AWS when handed out, cached 5 minutes, limited to the prefixes in `FC_SECRET_REFERENCE_ALLOW` (off when unset) ([why](/decisions/0039-external-secret-references/)) |
 | Function and ingestion secrets | As platform settings or references | Delivered to a runner in its desired state (never logged), or to an ingestor only for a binding its live definition names, while it holds the lease; each ingestion fetch is security telemetry, a refused one audited |

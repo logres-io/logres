@@ -1,6 +1,6 @@
 ---
 title: "Images and binaries"
-description: "How the fc-server and ingestor images are built and what is in them, which artifacts are published (the images on GHCR, the ingestor jar and logres on GitHub Releases) and how to build them yourself, and how to verify what you deploy."
+description: "How the logres-server and ingestor images are built and what is in them, which artifacts are published (the images on GHCR, the ingestor jar and logres on GitHub Releases) and how to build them yourself, and how to verify what you deploy."
 sources:
   - "go:Dockerfile"
   - "go:Dockerfile.logres"
@@ -18,7 +18,7 @@ sources:
   - "go:internal/runtimetune"
 ---
 
-FlowCatalyst ships four runnable things: the `fc-server` image for production, the ingestor runtime
+Logres ships four runnable things: the `logres-server` image for production, the ingestor runtime
 image, `logres` for local development, and a `logres` image that holds only the outbox poller. Each has a
 release workflow in the repository that publishes it; build from the repository if you need a commit that
 has not been released. Whether a given tag is on GHCR, and public, is not something the repository shows: a package
@@ -26,16 +26,16 @@ first pushed is private until its owner changes that.
 
 | Artifact | What it is | How you get it |
 |---|---|---|
-| `fc-server` image | The production server: every platform subsystem in one static Go binary, with the console and the SQL migrations embedded | `ghcr.io/flowcatalyst/fc-server:X.Y.Z` and `:latest` (linux/amd64 and linux/arm64), published with each `logres` release and tagged with the same version, or build from the repository's `Dockerfile` |
-| Ingestor image | The Java ingestor runtime (ingestion and JVM functions) | `ghcr.io/flowcatalyst/ingestor:X.Y.Z` and `:latest` (linux/amd64 and linux/arm64), published with each `ingestor/vX.Y.Z` tag; the fat jar is on the same GitHub Release. Or build from `ingestor/Dockerfile` after building the jar |
+| `logres-server` image | The production server: every platform subsystem in one static Go binary, with the console and the SQL migrations embedded | `ghcr.io/logres-io/logres-server:X.Y.Z` and `:latest` (linux/amd64 and linux/arm64), published with each `logres` release and tagged with the same version, or build from the repository's `Dockerfile` |
+| Ingestor image | The Java ingestor runtime (ingestion and JVM functions) | `ghcr.io/logres-io/ingestor:X.Y.Z` and `:latest` (linux/amd64 and linux/arm64), published with each `ingestor/vX.Y.Z` tag; the fat jar is on the same GitHub Release. Or build from `ingestor/Dockerfile` after building the jar |
 | `logres` | Local development: all subsystems plus an embedded PostgreSQL in one binary | GitHub releases of `logres-io/logres`, `logres/vX.Y.Z` (current: v0.47.1) |
 | `logres` image | The `logres` binary alone, to run `logres outbox` (the outbox relay) beside an application whose own image has no `logres`, such as a PHP or TypeScript application | `ghcr.io/logres-io/logres:X.Y.Z` and `:latest` (linux/amd64 and linux/arm64), pushed by a workflow that runs on each `logres/vX.Y.Z` tag, or build from `Dockerfile.logres` |
 
-## The fc-server image
+## The logres-server image
 
 The `Dockerfile` is a two-stage build, with no Node:
 
-1. **Binary.** `golang:1.27-alpine` builds `./cmd/fc-server` with `CGO_ENABLED=0`, `-trimpath` and
+1. **Binary.** `golang:1.27-alpine` builds `./cmd/logres-server` with `CGO_ENABLED=0`, `-trimpath` and
    stripped symbols, cross-compiled on the build host's platform so a multi-architecture build does not
    run the Go compiler under emulation. The console assets and the SQL migrations are embedded with
    `go:embed`, so the binary is the whole application. The build argument `VERSION` is stamped into the
@@ -48,7 +48,7 @@ What the runtime image does:
 | Property | Value |
 |---|---|
 | User | `flowcatalyst`, uid 10001 (not root) |
-| Entry point | `/usr/local/bin/fc-server` (no arguments; all configuration is environment) |
+| Entry point | `/usr/local/bin/logres-server` (no arguments; all configuration is environment) |
 | Ports | 8080 (API and console), 9090 (Prometheus metrics) |
 | Health check | `wget` `GET http://127.0.0.1:8080/health` every 30 s, 3 s timeout, 20 s start period |
 | Start-up | Connects to PostgreSQL, applies migrations, seeds built-in roles and permissions, then serves. A process with no database-backed subsystem skips all three |
@@ -56,13 +56,13 @@ What the runtime image does:
 Pull a release, or build it yourself. A package first pushed to GHCR is private until the owner makes it public, so a pull may need `docker login ghcr.io` with a token that has `read:packages`:
 
 ```sh
-docker pull ghcr.io/flowcatalyst/fc-server:X.Y.Z
+docker pull ghcr.io/logres-io/logres-server:X.Y.Z
 ```
 
 Build it:
 
 ```sh
-docker build -t flowcatalyst/fc-server:$(git rev-parse --short HEAD) \
+docker build -t flowcatalyst/logres-server:$(git rev-parse --short HEAD) \
   --build-arg VERSION=$(git rev-parse --short HEAD) .
 ```
 
@@ -89,12 +89,12 @@ produces both without changes.
 
 ## The ingestor image
 
-The published image is `ghcr.io/flowcatalyst/ingestor:X.Y.Z`. `ingestor/Dockerfile` packages a jar, so to build the image yourself build the jar first:
+The published image is `ghcr.io/logres-io/ingestor:X.Y.Z`. `ingestor/Dockerfile` packages a jar, so to build the image yourself build the jar first:
 
 ```sh
 cd ingestor
 ./mvnw -B -DskipTests package          # needs JDK 25 and the framework packages
-docker build -t flowcatalyst/ingestor:$(cat VERSION) .
+docker build -t logres-io/ingestor:$(cat VERSION) .
 ```
 
 | Property | Value |
@@ -112,7 +112,7 @@ docker build -t flowcatalyst/ingestor:$(cat VERSION) .
 a non-empty extensions directory are mutually exclusive.
 
 **Release status.** `make release-ingestor` tags `ingestor/vX.Y.Z`, and the release workflow
-(`ingestor-release.yml`) then publishes the jar on GitHub and pushes `ghcr.io/flowcatalyst/ingestor:X.Y.Z`
+(`ingestor-release.yml`) then publishes the jar on GitHub and pushes `ghcr.io/logres-io/ingestor:X.Y.Z`
 and `:latest`. The workflow is not switched off, and the repository has ingestor release tags (the latest
 is `ingestor/v0.6.1`). The separate workflow that splits the ingestor into its own repository is off unless
 `SPLIT_INGESTOR` is set. The workflow needs a token that can read the framework's packages. Whether the images
@@ -140,7 +140,7 @@ It is not a way to run the local development stack. Go applications built on the
 
 ## logres
 
-`logres` is the local development binary: the same subsystems as `fc-server` plus an embedded
+`logres` is the local development binary: the same subsystems as `logres-server` plus an embedded
 PostgreSQL, the ingestor runtime as a child process, and developer conveniences. It is **not** a
 production server. Releases are on the `logres-io/logres` GitHub releases page, tagged `logres/vX.Y.Z`, for
 `darwin-arm64`, `darwin-amd64`, `linux-amd64`, `linux-arm64` and `windows-amd64`. See

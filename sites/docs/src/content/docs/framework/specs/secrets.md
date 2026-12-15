@@ -115,7 +115,7 @@ platform configuration property `(application, section, name)` at the client's s
 reveal call as the application's service account; the section defaults to `secrets`; no fall-back to the global
 value. The design, the result table and the cache rules are in [platform-config](/framework/specs/platform-config/) section 3.
 
-Go: built 2026-11-07 as `flowcatalyst.PlatformSecrets(client)` in the flowcatalyst module (`.Section`,
+Go: built 2026-11-07 as `flowcatalyst.PlatformSecrets(client)` in the Logres module (`.Section`,
 `.WithCache`), over `PlatformClient.RevealConfigSecret`; `secrets.Platform()` is the placeholder whose
 start-up failure names it. The Go cache now has the amended behaviours of platform-config section 3
 (canonical client keys through the optional `Canonicalizer`, single flight, stale on error with

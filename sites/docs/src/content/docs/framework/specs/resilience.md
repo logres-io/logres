@@ -214,7 +214,7 @@ The limit is per process. With several replicas each has its own permits (unlike
 limiter there is no shared budget; section 6). It is static: no adaptive limit (section 6).
 
 Packages: Java `io.flowcatalyst.framework.http.concurrency` in `framework-http`; Go
-`github.com/flowcatalyst/framework/go/concurrency`.
+`github.com/logres-io/seroni/go/concurrency`.
 
 ### 2.2 Admission
 

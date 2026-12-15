@@ -292,13 +292,13 @@ The platform issues a token for a resource only once the resource is registered 
 (its specification, section 2.1), so the endpoint is declared with the application's other
 definitions:
 
-- While `mcp.enabled` is `true` and the flowcatalyst module is enabled, `sync` (and sync on boot)
+- While `mcp.enabled` is `true` and the Logres module is enabled, `sync` (and sync on boot)
   sends `POST /api/applications/{application}/resources/sync` with
   `{"resources":[{"uri": the canonical mcp.public-url, "name": "{application} tools"}]}`, as the
   category `RESOURCES`, **after every other category**. The platform answers the shared sync result;
   its `syncedCodes` are the canonical URIs. A dry run reports the URI and sends nothing. Go passes
   the MCP declaration to the module: `flowcatalyst.Build(..., flowcatalyst.WithMCP(agents))`; Java
-  gives the MCP module the flowcatalyst module's hook:
+  gives the MCP module the Logres module's hook:
   `McpModule.builder(...).sync(PlatformResources.sync())`.
 - **Disabled, nothing is sent.** The platform takes the payload as the set and deletes a resource
   that is not listed, so a process that does not serve the endpoint (a worker with `mcp.enabled`

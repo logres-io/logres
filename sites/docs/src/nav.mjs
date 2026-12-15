@@ -114,7 +114,7 @@ export const sidebars = {
 
 	'frameworks-guide': [
 		group('Start here', pagesOf(framework).filter((i) => i.slug !== 'framework/conformance'), true),
-		...['Core', 'Web', 'FlowCatalyst integration', 'UI', 'Testing', 'Tutorials'].map((label, n) => {
+		...['Core', 'Web', 'Logres integration', 'UI', 'Testing', 'Tutorials'].map((label, n) => {
 			const g = item(groupOf(framework, label), n === 0);
 			// The gallery is a page of its own outside the docs' chrome (public/ui-kit-gallery), so it
 			// is a link, placed after the component catalogue.

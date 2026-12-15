@@ -66,7 +66,7 @@ what the endpoint is for:
 | A JSON endpoint that your SPA or another service calls | A [typed operation](/framework/web/typed-operations-and-openapi/) | One declaration gives the route, the validation, the permission check and the OpenAPI document the TypeScript client is generated from |
 | Pages rendered on the server, and the forms they post | A plain route, declared as a [form route](#csrf-and-form-routes) when it takes a native form post; see [server-rendered UI](/framework/ui/server-rendered/) | Typed operations are JSON only and cannot be form routes |
 | The browser application itself | The [SPA fallback](/framework/web/static-assets-and-spa/) | It serves the built files with the right caching and security headers, and never answers an API path with HTML |
-| Receiving the platform's events and dispatch jobs | [Receivers](/framework/flowcatalyst/receivers/) | The framework mounts the dispatch endpoints and checks the platform's signature for you |
+| Receiving the platform's events and dispatch jobs | [Receivers](/framework/logres/receivers/) | The framework mounts the dispatch endpoints and checks the platform's signature for you |
 | Live updates to browsers or devices | [Push](/framework/web/push/), or a framework [event stream](#server-sent-events) from your own log | Push publishes in the same transaction as the change and handles fan-out across replicas |
 | A file download, a feed, or anything that is not JSON | A plain route answering `Response.bytes`, `text` or a stream (Java), writing to `http.ResponseWriter` (Go), or returning `bytes_response` / `Response<Body>` (Rust) | The document describes JSON operations only |
 

@@ -15,7 +15,7 @@ sources:
   - "go:clients/laravel-sdk/src/Exceptions/PushException.php"
 ---
 
-The outbox is how a Laravel application publishes to FlowCatalyst. You write a row into an
+The outbox is how a Laravel application publishes to Logres. You write a row into an
 `outbox_messages` table in your own database, in the same transaction as the business change. A
 separate relay (the platform's outbox processor, or `logres outbox` locally) reads the rows and sends
 them on. The reasoning, the row types and the relay's behaviour are in
@@ -97,7 +97,7 @@ array or a JSON string, which is sent as it is (a string that is not valid JSON 
 without it the platform stamps the time when it accepts the event.
 
 `withMessageGroup` sets the row's `message_group`. Rows of one group reach the platform in order; see
-[Ordering](/concepts/ordering/). `withClientCode` names the FlowCatalyst client the event belongs to.
+[Ordering](/concepts/ordering/). `withClientCode` names the Logres client the event belongs to.
 
 ## Dispatch jobs
 

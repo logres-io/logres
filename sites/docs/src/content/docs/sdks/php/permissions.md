@@ -250,7 +250,7 @@ list is runtime data. The optional `definitions.set_providers` config lists clas
 
 ## Custom permission resolvers
 
-When a request carries a FlowCatalyst bearer token, the `fc-token` guard validates it offline
+When a request carries a Logres bearer token, the `fc-token` guard validates it offline
 (JWKS, no network call) and asks a `PermissionResolver` for the principal's permission codes:
 
 ```php

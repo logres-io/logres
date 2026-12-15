@@ -69,7 +69,7 @@ Go, TypeScript, PHP and Java have a field verifier. The Rust SDK does not yet.
 <LangTabs>
   <TabItem label="Go">
 ```go
-import "github.com/flowcatalyst/go-sdk/auth" // module github.com/flowcatalyst/go-sdk, package auth
+import "github.com/logres-io/go-sdk/auth" // module github.com/logres-io/go-sdk, package auth
 
 v := auth.NewFieldTokenVerifier(auth.FieldTokenVerifierConfig{
     Issuer:  "https://platform.example.com", // the platform base URL and the tokens' iss
@@ -109,7 +109,7 @@ is thread-safe and caches the platform's keys. Other builder options: `jwksUrl`,
   <TabItem label="TypeScript">
 ```ts
 import Fastify from "fastify";
-import { fieldAuth } from "@flowcatalyst/sdk/fastify";
+import { fieldAuth } from "@logres/sdk/fastify";
 
 const app = Fastify();
 await app.register(fieldAuth, {
@@ -127,7 +127,7 @@ app.post("/api/gates/open", { preHandler: app.fcField.require() }, async (req) =
 touches `request.principal`, so it sits beside the bearer plugin. Without Fastify:
 
 ```ts
-import { FieldTokenVerifier, FieldError } from "@flowcatalyst/sdk";
+import { FieldTokenVerifier, FieldError } from "@logres/sdk";
 
 const verifier = new FieldTokenVerifier({ issuer, appCode: "yard-gate" });
 try {

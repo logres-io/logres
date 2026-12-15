@@ -6,7 +6,7 @@ sources:
   - "go:internal/server/envcfg.go"
   - "go:internal/server/subsystems.go"
   - "go:docs/architecture.md"
-  - "go:cmd/fc-server, cmd/logres"
+  - "go:cmd/logres-server, cmd/logres"
 ---
 
 ## Status
@@ -19,7 +19,7 @@ Accepted.
 
 ## Context
 
-FlowCatalyst is several cooperating services: the API and console, the message router, the dispatch
+Logres is several cooperating services: the API and console, the message router, the dispatch
 scheduler, the stream processor, the outbox processor, the scheduled-job scheduler, the push gateway
 and the MCP server. They share one database, one set of domain packages and one release.
 
@@ -31,7 +31,7 @@ Two questions follow: how many deployable artefacts, and how are they configured
 
 ## Decision
 
-**One server binary, `fc-server`.** Each subsystem is a switch in the environment, not a separate
+**One server binary, `logres-server`.** Each subsystem is a switch in the environment, not a separate
 program:
 
 | Variable | Subsystem |
@@ -98,7 +98,7 @@ small `FromEnv` constructors. Rules for the variables:
 
 ## Links
 
-- [FC server](/platform/fc-server/) and [Components at a glance](/overview/components/)
+- [logres-server](/platform/logres-server/) and [Components at a glance](/overview/components/)
 - [Environment variables](/reference/environment/) and [Operations configuration](/operations/configuration/)
 - [Deployment topologies](/operations/topologies/)
 - [ADR 0017: leader-gated processors](/decisions/0017-leader-gated-processors/)

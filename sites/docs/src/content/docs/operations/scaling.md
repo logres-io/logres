@@ -16,7 +16,7 @@ sources:
   - "go:ingestor/README.md (Running it)"
 ---
 
-FlowCatalyst scales in two different ways. The request-serving parts (the platform API, the push
+Logres scales in two different ways. The request-serving parts (the platform API, the push
 gateway, function runners, ingestor runtimes) scale out: add replicas. The ordering-sensitive
 background parts (the dispatch scheduler, the stream processor, the scheduled-job scheduler, the
 outbox processor and the router) are single-active by design: you make the one active copy faster,
@@ -60,7 +60,7 @@ replicas and database capacity. The router is rarely the limit.
 
 ## Process sizing
 
-`fc-server` tunes the Go runtime to its container:
+`logres-server` tunes the Go runtime to its container:
 
 - Under a CPU limit of one CPU or less it sets `GOMAXPROCS=1` (Go's own default never goes below 2,
   which costs throughput on a one-CPU quota).

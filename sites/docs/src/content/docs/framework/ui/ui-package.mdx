@@ -1,6 +1,6 @@
 ---
 title: "The Nuxt UI package"
-description: "How an application uses @flowcatalyst/ui and @flowcatalyst/api-runtime: install by link, the Vite plugin, the strict content policy, the generated client, the parts and composables."
+description: "How an application uses @seroni/ui and @seroni/api-runtime: install by link, the Vite plugin, the strict content policy, the generated client, the parts and composables."
 sources:
   - "fw:ui/packages/ui/src/push/"
   - "fw:ui/packages/push/src/"
@@ -55,9 +55,9 @@ application:
 
 | Package | What it holds |
 |---|---|
-| `@flowcatalyst/ui` | The theme (Nuxt UI tokens and variants), the Vite plugin, the Vue plugin, the `Fw*` parts, list and form partials, `FwAppShell`, composables, and the standard admin pages |
-| `@flowcatalyst/api-runtime` | The configured generated-client runtime, the error envelope, the browser session and its route guard, Zod's CSP setting, the shared `openapi-ts` configuration, and the generated client of the framework's own endpoints |
-| `@flowcatalyst/push` | The push reader (`PushCore`, `PushStream`), with no DOM. `@flowcatalyst/ui` depends on it, so an application links it as well as the other two; the Vue layer over it is `@flowcatalyst/ui/push` |
+| `@seroni/ui` | The theme (Nuxt UI tokens and variants), the Vite plugin, the Vue plugin, the `Fw*` parts, list and form partials, `FwAppShell`, composables, and the standard admin pages |
+| `@seroni/api-runtime` | The configured generated-client runtime, the error envelope, the browser session and its route guard, Zod's CSP setting, the shared `openapi-ts` configuration, and the generated client of the framework's own endpoints |
+| `@seroni/push` | The push reader (`PushCore`, `PushStream`), with no DOM. `@seroni/ui` depends on it, so an application links it as well as the other two; the Vue layer over it is `@seroni/ui/push` |
 
 All three ship as TypeScript (and Vue) **source**: the application's Vite build compiles them. They
 are not published to npm; an application links them by path from a checkout of the framework.
@@ -73,9 +73,9 @@ framework next to it, and declares the libraries they use itself:
 
 ```json
 "dependencies": {
-  "@flowcatalyst/ui": "link:../flowcatalyst-framework/ui/packages/ui",
-  "@flowcatalyst/api-runtime": "link:../flowcatalyst-framework/ui/packages/api-runtime",
-  "@flowcatalyst/push": "link:../flowcatalyst-framework/ui/packages/push",
+  "@seroni/ui": "link:../flowcatalyst-framework/ui/packages/ui",
+  "@seroni/api-runtime": "link:../flowcatalyst-framework/ui/packages/api-runtime",
+  "@seroni/push": "link:../flowcatalyst-framework/ui/packages/push",
   "@nuxt/ui": "4.11.3", "vue": "3.5.43", "vue-router": "4.6.4", "tailwindcss": "4.3.3",
   "@iconify-json/lucide": "1.2.140"
 }
@@ -96,7 +96,7 @@ same options, so the theme and the strict-policy fixes are applied at build time
 ```ts
 // vite.config.ts
 import ui from "@nuxt/ui/vite";
-import { flowcatalystUi, nuxtUiOptions } from "@flowcatalyst/ui/vite";
+import { flowcatalystUi, nuxtUiOptions } from "@seroni/ui/vite";
 import vue from "@vitejs/plugin-vue";
 import { defineConfig } from "vite";
 
@@ -109,8 +109,8 @@ the route guard and registers the plugins. The order of imports matters, as the 
 
 ```ts
 // main.ts: api-runtime FIRST — it sets Zod to jitless before any schema exists (strict CSP)
-import { createApiRuntime, installSessionGuard } from "@flowcatalyst/api-runtime";
-import { flowcatalystUi } from "@flowcatalyst/ui";
+import { createApiRuntime, installSessionGuard } from "@seroni/api-runtime";
+import { flowcatalystUi } from "@seroni/ui";
 import ui from "@nuxt/ui/vue-plugin";
 import { createApp } from "vue";
 import App from "./App.vue";
@@ -128,7 +128,7 @@ The application has one CSS entry, which imports Tailwind, Nuxt UI and the frame
 /* the one CSS entry */
 @import "tailwindcss";
 @import "@nuxt/ui";
-@import "@flowcatalyst/ui/theme.css";
+@import "@seroni/ui/theme.css";
 ```
 
 `App.vue` wraps everything in `UApp`. The application's `tsconfig` maps `#build/ui` and `#build/ui/*` to
@@ -175,13 +175,13 @@ exists largely to make Nuxt UI comply:
   but still reported by the browser as a policy violation.
 
 The header values come from `strictContentSecurityPolicy()` and `strictSecurityHeaders()` in
-`@flowcatalyst/ui/csp`. The serving side is described under [static assets and the
+`@seroni/ui/csp`. The serving side is described under [static assets and the
 SPA](/framework/web/static-assets-and-spa/).
 
 ## Nuxt UI first
 
 The guiding rule is: use Nuxt UI's own components, props and variants, and add a `Fw*` part only where
-FlowCatalyst behaviour is needed. The kit's specs are a checklist of behaviours, not a visual contract
+Logres behaviour is needed. The kit's specs are a checklist of behaviours, not a visual contract
 for this UI.
 
 | Group | Parts |
@@ -210,7 +210,7 @@ settings:
 
 ```ts
 // web/openapi-ts.config.ts
-import { fwOpenApiConfig } from "@flowcatalyst/api-runtime/openapi-ts";
+import { fwOpenApiConfig } from "@seroni/api-runtime/openapi-ts";
 export default fwOpenApiConfig({ input: "openapi.json", output: "src/api" });
 ```
 
@@ -224,7 +224,7 @@ Two scripts: one regenerates, the other fails when the committed client is out o
 ```
 
 The generated folder is committed and CI runs `api:drift`, which fails on a modified or new file. Import
-the error envelope as `ErrorEnvelope` or `ServiceError` from `@flowcatalyst/api-runtime`, never the
+the error envelope as `ErrorEnvelope` or `ServiceError` from `@seroni/api-runtime`, never the
 generated `Error`, which shadows the global.
 
 A validated form value (Zod's output) is not assignable to the generated request type under
@@ -243,13 +243,13 @@ path into a checkout:
 ```jsonc
 // web/tsconfig.app.json
 {
-  "extends": "@flowcatalyst/ui/tsconfig.base.json",
+  "extends": "@seroni/ui/tsconfig.base.json",
   "compilerOptions": { "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.app.tsbuildinfo", "types": ["vite/client"] },
   "include": ["src/**/*.ts", "src/**/*.vue"],
   "exclude": ["src/api/*/client/**", "src/api/*/core/**"],
   "references": [
     { "path": "./tsconfig.generated.json" },
-    { "path": "./node_modules/@flowcatalyst/api-runtime/tsconfig.generated.json" }
+    { "path": "./node_modules/@seroni/api-runtime/tsconfig.generated.json" }
   ]
 }
 ```
@@ -257,7 +257,7 @@ path into a checkout:
 Two exceptions are allowed: the hey-api bundled fetch client folders (`client/` and `core/`) are compiled
 without `exactOptionalPropertyTypes` through their own project reference, and `strictTemplates` lets
 `data-*` and `aria-*` attributes through. Because the package is consumed as source through a link, an
-application that imports `@flowcatalyst/api-runtime` should also reference that project by its real path,
+application that imports `@seroni/api-runtime` should also reference that project by its real path,
 or the runtime's generated client is compiled under the application's settings and reports errors.
 
 The workspace runs TypeScript 7 (`tsc`, native) for plain `.ts` projects and keeps TypeScript 6 for the
@@ -281,21 +281,21 @@ above). `pnpm gallery:dev` serves the gallery on port 5174 without the policy.
 ## Live data with push
 
 A list or a record on screen goes stale as soon as someone else changes it. Rather than reload it on a timer,
-let the server tell the page. `@flowcatalyst/ui/push` (also exported from `@flowcatalyst/ui`, and importing no Nuxt UI) gives a page one push stream through `providePushHub` and `usePushTopics`, and keeps a list or a record current with `useLiveList` and `useLiveRecord`. The reader underneath is `@flowcatalyst/push`. The application's `tsconfig.app.json` references that package's declarations project. See [Push to clients](/framework/web/push/#reading-pushes-in-a-vue-app).
+let the server tell the page. `@seroni/ui/push` (also exported from `@seroni/ui`, and importing no Nuxt UI) gives a page one push stream through `providePushHub` and `usePushTopics`, and keeps a list or a record current with `useLiveList` and `useLiveRecord`. The reader underneath is `@seroni/push`. The application's `tsconfig.app.json` references that package's declarations project. See [Push to clients](/framework/web/push/#reading-pushes-in-a-vue-app).
 
 ## Common mistakes
 
-- **Importing something before `@flowcatalyst/api-runtime` in `main.ts`.** A schema built before Zod is set to
+- **Importing something before `@seroni/api-runtime` in `main.ts`.** A schema built before Zod is set to
   `jitless` triggers the `new Function` probe and a policy violation report. Make the runtime the first import.
 - **Forgetting a peer dependency.** pnpm refuses the install. Declare every peer at the workspace catalog's
   version.
 - **Extending the shared `tsconfig` by a relative path into the checkout.** Extend it by package name
-  (`@flowcatalyst/ui/tsconfig.base.json`).
+  (`@seroni/ui/tsconfig.base.json`).
 - **Not referencing the runtime's generated project.** Its generated client is then compiled under your
   settings and reports errors.
 - **Casting a validated form value to the generated request type.** Use `exactOutput(...)`.
 - **Importing the generated `Error` type.** It shadows the global `Error`; import `ErrorEnvelope` or
-  `ServiceError` from `@flowcatalyst/api-runtime`.
+  `ServiceError` from `@seroni/api-runtime`.
 - **Not committing the generated client, or skipping `api:drift` in CI.** The page and the server then drift
   apart silently.
 - **Treating `meta.permission` as security.** It hides a page; the server's check on each operation is what

@@ -105,10 +105,10 @@ view, answers `404`.
 
 ## A login client, if people sign in
 
-If users sign in to your application through FlowCatalyst, it also needs a **login client**
+If users sign in to your application through Logres, it also needs a **login client**
 (authorization code with PKCE): **Provision Login Client** on the application's page, or
 `POST /api/applications/{id}/provision-login-client`. See
-[use FlowCatalyst as your app's identity provider](/guides/apps/oidc-login/).
+[use Logres as your app's identity provider](/guides/apps/oidc-login/).
 
 ## Entitle clients
 

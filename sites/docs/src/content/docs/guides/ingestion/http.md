@@ -42,7 +42,7 @@ application or the named principal is `403 FORBIDDEN`. If the platform's keys or
 read at that moment the answer is `503`: send it again. Secrets are cached for a short while, so a rotated
 secret is in force within about a minute.
 
-Use `flowcatalyst-token` when callers are already FlowCatalyst principals (it needs no shared secret).
+Use `flowcatalyst-token` when callers are already Logres principals (it needs no shared secret).
 Use `bearer` or `basic` for third parties who can only hold a static credential.
 
 ## What the request may be: `source.accept`

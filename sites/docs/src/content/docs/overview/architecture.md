@@ -1,9 +1,9 @@
 ---
 title: Architecture overview
-description: How FlowCatalyst's single binary, stores, messaging pipeline, and built-in identity fit together.
+description: How Logres's single binary, stores, messaging pipeline, and built-in identity fit together.
 sources:
   - "go:README.md"
-  - "go:cmd/fc-server/main.go"
+  - "go:cmd/logres-server/main.go"
   - "go:internal/server/run.go"
   - "go:internal/server/subsystems.go"
   - "go:internal/server/envcfg.go"
@@ -29,7 +29,7 @@ sources:
   - "go:ingestor/Dockerfile"
 ---
 
-FlowCatalyst is one Go server, `fc-server`, with a set of subsystems that can run together in one
+Logres is one Go server, `logres-server`, with a set of subsystems that can run together in one
 process or apart in many. Around it sit a few separate runtimes (function runners, the Java
 ingestor runtime), the stores they share (PostgreSQL first of all), and the applications that use
 it through SDKs and frameworks. This page is the map. Each part has its own page under
@@ -55,7 +55,7 @@ flowchart LR
   idps["Organisation identity providers<br/>(OIDC)"]
   llm["LLM clients"]
 
-  subgraph fc["FlowCatalyst"]
+  subgraph fc["Logres"]
     api["API and console"]
     msg["Messaging pipeline"]
     idp["Identity plane<br/>OAuth 2.0 / OIDC"]
@@ -85,7 +85,7 @@ to authenticate themselves. They never see the queue underneath.
 
 ## Control plane and data plane
 
-FlowCatalyst separates what is **configured** from what **flows**.
+Logres separates what is **configured** from what **flows**.
 
 | | Control plane | Data plane |
 |---|---|---|
@@ -100,11 +100,11 @@ without a restart.
 
 ## One binary with subsystem toggles
 
-`fc-server` contains every subsystem. Environment variables decide which ones a process runs.
+`logres-server` contains every subsystem. Environment variables decide which ones a process runs.
 There are no configuration files: everything comes from the environment
 ([reference](/reference/environment/)).
 
-| Subsystem | Toggle | Default in `fc-server` | Default in `logres` |
+| Subsystem | Toggle | Default in `logres-server` | Default in `logres` |
 |---|---|---|---|
 | Platform API and console | `FC_PLATFORM_ENABLED` | on | on |
 | Stream processor | `FC_STREAM_PROCESSOR_ENABLED` | off | on |
@@ -122,7 +122,7 @@ no drift between "the router build" and "the API build". A small installation ru
 with everything on. A large one runs the same image several times with different toggles: an API
 tier, a worker tier, a router tier. The code paths are the same in development and production, so
 what works under `logres` works deployed. A process that runs only the router needs no database
-connection at all; `fc-server` skips connecting, migrating and seeding when no database-backed
+connection at all; `logres-server` skips connecting, migrating and seeding when no database-backed
 subsystem is enabled.
 
 ## The stores
@@ -189,7 +189,7 @@ What each step is for:
    (`/api/events/batch`, `/api/dispatch-jobs/batch`, `/api/audit-logs/batch` by row type), and
    deletes each row once the platform has accepted it. The batch answer has one result per item, in
    order, so a single bad item does not hold up the rest. For an application's own PostgreSQL the
-   relay is `logres outbox`, run beside the application. The `fc-server` outbox subsystem runs the
+   relay is `logres outbox`, run beside the application. The `logres-server` outbox subsystem runs the
    same processor over the platform's own database, or over MongoDB. Within one message group the
    relay keeps order and never gives up on a row the platform could not take: a retryable failure
    holds the group with a backoff (1 second up to 5 minutes) and retries without limit, and a row
@@ -281,7 +281,7 @@ sequenceDiagram
   autonumber
   participant B as Browser
   participant App as Your application
-  participant FC as FlowCatalyst identity
+  participant FC as Logres identity
   participant Org as Organisation IdP
   participant API as Platform API
 
@@ -336,9 +336,9 @@ Three capabilities extend the core, each with its own runtime:
 
 | Capability | What it does | Where it runs |
 |---|---|---|
-| **Functions** ([concept](/concepts/functions/)) | Small first-party programs (Go, Rust, TypeScript, Java) that the platform stores, versions and runs. Subscriptions deliver events to them, schedules fire them, and callers invoke them over HTTP. | The **function runner** (an `fc-server` subsystem) runs WebAssembly and JavaScript; Java functions run in the ingestor runtime. Runners fetch their desired state from the platform's control-plane API. |
+| **Functions** ([concept](/concepts/functions/)) | Small first-party programs (Go, Rust, TypeScript, Java) that the platform stores, versions and runs. Subscriptions deliver events to them, schedules fire them, and callers invoke them over HTTP. | The **function runner** (an `logres-server` subsystem) runs WebAssembly and JavaScript; Java functions run in the ingestor runtime. Runners fetch their desired state from the platform's control-plane API. |
 | **Ingestion** ([concept](/concepts/ingestion/)) | Reads data from SFTP, S3, SQS, RabbitMQ, polled tables and APIs, HTTP pushes, Camel routes and extensions; splits payloads into records; turns each record into a dispatch job or an event. | The platform stores definitions, versions, leases and reports. A separate Java runtime built on Apache Camel (the **ingestor**) reads the sources and talks to the platform only through its runtime API, so it can sit behind a firewall. |
-| **Push** ([concept](/concepts/push/)) | Server-sent events to browsers, apps and field devices: a small signal that something changed, never the state itself. | The **push gateway** (an `fc-server` subsystem) hosts the framework's push module for many applications. Applications built on the framework can also host push themselves. |
+| **Push** ([concept](/concepts/push/)) | Server-sent events to browsers, apps and field devices: a small signal that something changed, never the state itself. | The **push gateway** (an `logres-server` subsystem) hosts the framework's push module for many applications. Applications built on the framework can also host push themselves. |
 
 ## Where SDKs and frameworks plug in
 
@@ -346,7 +346,7 @@ Three capabilities extend the core, each with its own runtime:
 |---|---|
 | Outbox table in the application's database | Every SDK's outbox writer; the framework's write path writes events, dispatch jobs and audit rows there in the use case's transaction |
 | `POST /api/events/batch`, `/api/dispatch-jobs/batch`, `/api/audit-logs/batch` | The outbox relay; SDKs can also publish directly |
-| Definition sync endpoints (`/api/applications/{appCode}/…/sync`) | SDKs and the framework's FlowCatalyst module, at deploy time: event types, subscriptions, connections, roles, dispatch pools, scheduled jobs, processes, principals, OpenAPI documents, documentation pages |
+| Definition sync endpoints (`/api/applications/{appCode}/…/sync`) | SDKs and the framework's Logres module, at deploy time: event types, subscriptions, connections, roles, dispatch pools, scheduled jobs, processes, principals, OpenAPI documents, documentation pages |
 | Signed deliveries to the application | SDK webhook verifiers; the framework's **receivers** for dispatch jobs and scheduled-job firings |
 | `/oauth/*` and OIDC discovery | SDK auth helpers and session guards (Laravel, TypeScript); the framework's sessions-and-login module |
 | `/api/*` with a service-account token | SDK platform clients (users, invitations, configuration, ingestions, application admin pages) |
@@ -406,7 +406,7 @@ SQS, the router reads its configuration from the same process, and an ingestor r
 child process when ingestion is on. The console is at `http://localhost:8080`.
 See [logres](/platform/logres/).
 
-**Production.** The same `fc-server` image runs in as many roles as the load needs. A typical split:
+**Production.** The same `logres-server` image runs in as many roles as the load needs. A typical split:
 
 - an **API tier** with the platform on, scaled horizontally behind a load balancer;
 - a **worker tier** with the stream processor, the dispatch scheduler and the scheduled-job
@@ -417,10 +417,10 @@ See [logres](/platform/logres/).
 - **function runners** per runner pool, **push gateway** tasks, and **ingestor runtimes** (a
   separate Java image) as needed.
 
-A small installation can run all of that as one `fc-server` process with everything switched on.
+A small installation can run all of that as one `logres-server` process with everything switched on.
 See [Deployment topologies](/operations/topologies/).
 
-**Cloud equivalents.** FlowCatalyst needs a container platform, PostgreSQL, a queue and (for HA)
+**Cloud equivalents.** Logres needs a container platform, PostgreSQL, a queue and (for HA)
 Redis. The platform itself is cloud-neutral; a few integrations are AWS-specific today.
 
 | Need | On AWS | On Google Cloud | Anywhere |
@@ -443,4 +443,4 @@ Secret references (`aws-sm://`, `aws-ps://`) and the database-password lookup ar
 - [Components at a glance](/overview/components/): every component in one table.
 - [The messaging pipeline](/concepts/messaging-overview/): the model behind the event flow above.
 - [Message router](/platform/router/): how the router polls, pools, defers and orders.
-- [fc-server and subsystems](/platform/fc-server/): ports, start-up order and leader election.
+- [logres-server and subsystems](/platform/logres-server/): ports, start-up order and leader election.

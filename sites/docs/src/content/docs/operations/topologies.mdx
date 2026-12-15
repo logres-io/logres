@@ -1,8 +1,8 @@
 ---
 title: "Deployment topologies"
-description: "All-in-one, split by subsystem and highly available layouts of fc-server, the single-active subsystems and their leader election, separate router, runner, ingestor and push-gateway services, with AWS, Google Cloud and generic notes."
+description: "All-in-one, split by subsystem and highly available layouts of logres-server, the single-active subsystems and their leader election, separate router, runner, ingestor and push-gateway services, with AWS, Google Cloud and generic notes."
 sources:
-  - "go:cmd/fc-server/main.go (needsDB, subsystem toggles)"
+  - "go:cmd/logres-server/main.go (needsDB, subsystem toggles)"
   - "go:docs/jwt-signing-keys.md"
   - "go:internal/server/run.go (Run: housekeeping on platform processes, router wiring, listeners)"
   - "go:internal/server/subsystems.go (newLeaderGate, StartScheduler, StartStreamProcessorWithHealth, StartOutboxProcessor)"
@@ -23,7 +23,7 @@ sources:
 import { TabItem } from '@astrojs/starlight/components';
 import CloudTabs from '../../../components/CloudTabs.astro';
 
-`fc-server` is one binary whose subsystems are switched on and off by environment variables. A
+`logres-server` is one binary whose subsystems are switched on and off by environment variables. A
 topology is a choice of how many copies of it to run and which subsystems each copy runs. The same
 image serves every role.
 
@@ -66,7 +66,7 @@ small production installations.
 
 ```mermaid
 flowchart LR
-  LB[Load balancer] --> S["fc-server<br/>platform + scheduler + stream<br/>+ scheduled jobs + router"]
+  LB[Load balancer] --> S["logres-server<br/>platform + scheduler + stream<br/>+ scheduled jobs + router"]
   S --> PG[(PostgreSQL<br/>incl. Postgres broker)]
   S --> C[Consumer endpoints]
 ```
@@ -81,7 +81,7 @@ flowchart LR
 
 Run **one** replica. A second replica of an all-in-one process needs standby, and at that point the
 split layout below is usually clearer. The `docker-compose.yml` in the repository is a scaffold of
-this layout (PostgreSQL, Redis and one `fc-server`), not a production recipe.
+this layout (PostgreSQL, Redis and one `logres-server`), not a production recipe.
 
 ## Split by tier
 
@@ -256,5 +256,5 @@ default. It is a developer convenience and normally not deployed.
 
 - [Requirements](/operations/requirements/) and [configuring a deployment](/operations/configuration/).
 - [Scaling and capacity](/operations/scaling/): when to add replicas, and where that does not help.
-- [fc-server](/platform/fc-server/): the binary's start-up order and subsystem wiring.
+- [logres-server](/platform/logres-server/): the binary's start-up order and subsystem wiring.
 - Decision: [one binary, subsystem toggles](/decisions/0004-one-binary-subsystem-toggles/).

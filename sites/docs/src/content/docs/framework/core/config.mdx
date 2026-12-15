@@ -58,7 +58,7 @@ There is no hot reload. A value that must change while the service runs is not c
 ## Configuration or code
 
 Configuration holds the settings of **services and connections**, and secrets: the shutdown drain,
-health timeouts and criticality, the metrics driver, the HTTP server's limits, the FlowCatalyst
+health timeouts and criticality, the metrics driver, the HTTP server's limits, the Logres
 module's switches and timeouts, database and Redis instances with their pools, URLs, user names,
 client ids, passwords, tokens and keys.
 
@@ -275,7 +275,7 @@ starting with your component (`mail.host`). The first segment is the **component
 no module prefix, and a module id does not have to appear in its keys. The framework's own settings
 (`app`, `http`, `database`, `redis`, `flowcatalyst`, `auth`) stay in environment variables and files.
 
-The component and path matter for one planned feature: settings held by the FlowCatalyst platform
+The component and path matter for one planned feature: settings held by the Logres platform
 (not built). There the same setting is addressed as `{application}:{component}` plus the path, for
 example `orders:mail` / `smtp.host` for an application with the code `orders`. The application code
 comes from `flowcatalyst.application` and is never written in a key, and the framework's own
@@ -329,7 +329,7 @@ A `driver` key in an instance section fails start-up as removed: each connection
 | `app.log.format` (Go only so far) | `json` or `text`; `text` is a start-up problem unless `APP_ENV` is `local` or `test` ([Tracing and logging](/framework/core/tracing-and-logging/#logging-with-the-context)) | `json` | core |
 | `tracing.*` (Go only so far) | the exporter, the share kept, the slow threshold and the limits ([Tracing and logging](/framework/core/tracing-and-logging/)) | `tracing.exporter` `none` | core |
 | `http.host`, `http.port`, `http.max-body-bytes`, `http.request-timeout`, `http.shutdown-grace`, `http.metrics.*`, `http.cors.*` | | | [HTTP](/framework/web/http/) |
-| `flowcatalyst.*`, `flowcatalyst.receivers.*` | | | [FlowCatalyst module](/framework/flowcatalyst/module/), [Receivers](/framework/flowcatalyst/receivers/) |
+| `flowcatalyst.*`, `flowcatalyst.receivers.*` | | | [Logres module](/framework/logres/module/), [Receivers](/framework/logres/receivers/) |
 | `auth.issuer`, `client-id`, `client-secret`, `public-base-url`, `cookie-keys` | | | [Sessions and login](/framework/web/sessions-and-login/) |
 | `push.*` | | | [Push](/framework/web/push/) |
 

@@ -456,7 +456,7 @@ The platform emits `platform:iam:field-worker:suspended`, `platform:iam:field-de
 not for token validity: tokens expire on their own within ten minutes. Declare the subscription so the definition sync
 registers it. The handler may run more than once for one event, so make it idempotent. Data that lacks what its type
 needs is rejected, not retried; an error returned from the handler is a transient failure and the platform delivers
-again. See [receivers](/framework/flowcatalyst/receivers/).
+again. See [receivers](/framework/logres/receivers/).
 
 <LangTabs>
 <TabItem label="Go">

@@ -30,7 +30,7 @@ login pages (the platform hosts the login UI), so M4c does not depend on M-UI.
 
 ## 1. Shape
 
-The application is an OIDC relying party of the FlowCatalyst platform (authorization code flow,
+The application is an OIDC relying party of the Logres platform (authorization code flow,
 PKCE S256, `state`, `nonce`). The browser holds one opaque cookie; the session lives on the server
 (or, with the `cookie` driver, sealed in that cookie). The platform's login UI is used as is: the
 application redirects to it and never renders a login form.
@@ -41,7 +41,7 @@ application redirects to it and never renders a login form.
 | a service, a script, another application | `Authorization: Bearer <platform access token>` | `401` JSON |
 
 Platform calls the application makes stay on the application's own service account (the
-FlowCatalyst module's client credentials). The login's access token is not used for platform calls:
+Logres module's client credentials). The login's access token is not used for platform calls:
 for a default login client it is `token_use=identity` and the platform API refuses it.
 
 ## 2. Modules (Java)
@@ -273,7 +273,7 @@ three tiers the platform issues; a token whose `tier` claim is anything else ans
 always has `authTime` and `idleExpiresAt`. Everything else on the wire is unchanged: the bytes of
 both answers are those of M4c except the omitted `endSessionUrl`.
 
-**Client rules** (for `@flowcatalyst/api-runtime`, and for any hand-written client):
+**Client rules** (for `@seroni/api-runtime`, and for any hand-written client):
 
 1. **Same origin, cookies only.** Every call is a same-origin `fetch` with `credentials:
    "same-origin"` (the default); never `mode: "no-cors"`, never an `Authorization` header from the
@@ -776,8 +776,8 @@ JSON) are not written; they are listed for when Go implements this contract.
 
 Ruled by the owner on 2026-10-14, for the SPA amendments (4.4, 4.5): typed operations omit `null`s
 while plain routes keep them, so `endSessionUrl` is omitted once `/auth/session` and `/auth/logout`
-are typed operations (MO); the client package section 4.5 refers to is `@flowcatalyst/api-runtime`
-(linked by path until published under the `@flowcatalyst` scope). Rulings 1 to 7 below were taken
+are typed operations (MO); the client package section 4.5 refers to is `@seroni/api-runtime`
+(linked by path until published under the `@seroni` scope). Rulings 1 to 7 below were taken
 with the contract and **RULED by the owner on 2026-10-14** (confirmed as written; each stays
 reversible by a later owner ruling like any other).
 
@@ -1012,7 +1012,7 @@ a resolver that never fails).
 A route that must be field-only or never-field checks
 `Authenticated.source` (Go: `auth.RequireSource(auth.SourceField)`).
 
-### 15.6 Online check before a high-value action (flowcatalyst module)
+### 15.6 Online check before a high-value action (Logres module)
 
 Access tokens live 10 minutes. A revoked device or suspended worker keeps a valid token until it
 expires. For actions that cannot wait (opening a gate, releasing a load), route middleware in the
@@ -1028,7 +1028,7 @@ worker the middleware answers `403 FORBIDDEN` (it never lets such a request thro
 - Platform unreachable: `503 UNAVAILABLE`. It fails closed: a high-value action is never let
   through unchecked.
 
-### 15.7 Revocation events (flowcatalyst module)
+### 15.7 Revocation events (Logres module)
 
 The platform emits `platform:iam:field-worker:suspended`, `platform:iam:field-device:revoked` and
 `platform:iam:field-session:revoked`. `OnFieldRevocation(handler)` (Go:

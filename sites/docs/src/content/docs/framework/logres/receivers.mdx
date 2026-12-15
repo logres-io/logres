@@ -37,7 +37,7 @@ sources:
 import { TabItem } from '@astrojs/starlight/components';
 import LangTabs from '../../../../components/LangTabs.astro';
 
-Work reaches an application on FlowCatalyst in two ways: the application asks for something, or the
+Work reaches an application on Logres in two ways: the application asks for something, or the
 platform hands it something to do. The second kind arrives over HTTP. When an order is placed, the
 platform turns the event into a **dispatch job** for every subscription that wants it and posts each
 job to the subscriber's URL; when a cron slot comes round, it posts a **scheduled-job firing** to the
@@ -46,7 +46,7 @@ request really came from the platform, parse the envelope, work out which client
 the way the platform understands, survive the same job arriving twice, and stop a nightly job from
 running on three replicas at once.
 
-The receivers are that code. The [FlowCatalyst module](/framework/flowcatalyst/module/) mounts the
+The receivers are that code. The [Logres module](/framework/logres/module/) mounts the
 endpoints for you, checks the delivery signature, builds the request context, and calls the handlers
 you register.
 
@@ -60,7 +60,7 @@ The prefix is `flowcatalyst.receivers.path` (default `/fc`). The routes need the
 session and no request context requirement, because the signature is the authentication. Point the
 dispatch connection's (or the job's) target URL on the platform at these routes; the framework does not
 set it for you, except for a scheduled job's target when `flowcatalyst.subscription-target-base-url` is
-set ([sync](/framework/flowcatalyst/module/#what-the-platform-needs-before-the-first-sync)).
+set ([sync](/framework/logres/module/#what-the-platform-needs-before-the-first-sync)).
 
 **Only a receiver that has a handler answers.** An application that registers no dispatch handler
 answers `404 NOT_FOUND` on `/fc/dispatch` without looking at the signature, and likewise for
@@ -71,7 +71,7 @@ exist, and a disabled module (`flowcatalyst.enabled: false`) mounts nothing eith
 How the platform produces these calls is described in [Dispatch jobs](/concepts/dispatch-jobs/),
 [Scheduled jobs](/concepts/scheduled-jobs/) and [Delivery](/concepts/delivery/). The signature scheme is
 in [Webhook signatures](/reference/webhook-signatures/). The normative text is the
-[FlowCatalyst specification](/framework/specs/flowcatalyst/).
+[Logres specification](/framework/specs/logres/).
 
 ## When to use a receiver, and when not to
 
@@ -81,7 +81,7 @@ Use a receiver whenever the platform has to start work in your application:
   placed order, a notice sent when a ticket is assigned. Declare a subscription to the event type and
   register a dispatch handler.
 - **Doing deferred or retried work you queued yourself.** A use case can add a dispatch job to its plan
-  ([creating a dispatch job](/framework/flowcatalyst/module/#creating-a-dispatch-job)); the platform
+  ([creating a dispatch job](/framework/logres/module/#creating-a-dispatch-job)); the platform
   delivers it back to your receiver with retries, pacing and ordering, after the transaction that
   created it has committed. A job held until a time (Go: `usecase.ScheduledFor`; Rust:
   `DispatchJobBuilder::scheduled_for`) is the framework's
@@ -194,7 +194,7 @@ receivers.onDispatch(
 receivers.onScheduledJob("nightly-export", (ctx, firing) -> JobResult.success());
 ```
 
-`send(tx, ...)` is your own method taking the open `java.sql.Connection`. Registration closes when `FlowCatalyst`'s `started` hook runs. Pass your `Routes` to `FlowCatalyst.builder(boot).routes(routes)` so the receiver routes are mounted on the Vert.x HTTP server (`Http.serve(boot, routes)`).
+`send(tx, ...)` is your own method taking the open `java.sql.Connection`. Registration closes when `Logres`'s `started` hook runs. Pass your `Routes` to `FlowCatalyst.builder(boot).routes(routes)` so the receiver routes are mounted on the Vert.x HTTP server (`Http.serve(boot, routes)`).
 
 </TabItem>
 <TabItem label="Rust">
@@ -337,7 +337,7 @@ endpoints (unregistered endpoints answer `404` before signature verification). E
 </LangTabs>
 
 Then give each consumer its own subscription whose target is its endpoint. A path target resolves
-against `flowcatalyst.subscription-target-base-url` ([declaring definitions](/framework/flowcatalyst/module/#declaring-definitions)),
+against `flowcatalyst.subscription-target-base-url` ([declaring definitions](/framework/logres/module/#declaring-definitions)),
 and the path includes the receivers prefix. This declares billing's subscription in a pool of its own;
 the audit subscription is the same with its own code and endpoint:
 
@@ -393,7 +393,7 @@ string in the code still says `/fc`, and the job is delivered to a route that is
 puts the three together for you.
 
 Ask for the address once, where the application is wired, and hand the result to the use case that
-writes the job as an ordinary value. The use case code does not know the FlowCatalyst module, and does
+writes the job as an ordinary value. The use case code does not know the Logres module, and does
 not need to.
 
 <LangTabs>
@@ -643,7 +643,7 @@ A dispatch job is not only an event. The platform has two kinds, `EVENT` (made f
 subscription) and `TASK` (created directly, for example through its batch endpoint), and for **both** it
 sets `X-Event-Type` to the job's `code`. A handler registered for a code receives a `TASK` job with that
 code exactly as it receives an event of that type; patterns work the same. How to create such a job is
-on [the module page](/framework/flowcatalyst/module/#creating-a-dispatch-job).
+on [the module page](/framework/logres/module/#creating-a-dispatch-job).
 
 The body is the platform's envelope, or the raw payload for a `dataOnly` subscription. The job id and
 type always come from the headers `X-Dispatch-Job-Id` and `X-Event-Type`, which are required;

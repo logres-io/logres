@@ -88,14 +88,14 @@ readers below work against it by changing `baseUrl` to `{platform}/api`. The gat
 
 ## Listen on the device
 
-`PushStream` is in both `@flowcatalyst/field-js` (browsers and WebViews) and
-`@flowcatalyst/field-react-native` (React Native, running on Hermes). They share one source file
+`PushStream` is in both `@logres-io/field-js` (browsers and WebViews) and
+`@logres-io/field-react-native` (React Native, running on Hermes). They share one source file
 and behave the same; only the event API differs (`addEventListener` versus `addListener`).
 
 ### Browser or WebView
 
 ```ts
-import { FieldAuth, PushStream } from "@flowcatalyst/field-js";
+import { FieldAuth, PushStream } from "@logres-io/field-js";
 
 const principal = auth.session!.worker.id; // the same id your rule uses
 const topic = `yard-gate:field-worker:${principal}:jobs`;
@@ -117,7 +117,7 @@ stream.start();
 ### React Native
 
 ```ts
-import { PushStream } from "@flowcatalyst/field-react-native";
+import { PushStream } from "@logres-io/field-react-native";
 import { fetch as streamFetch } from "expo/fetch"; // streams response bodies; RN's built-in fetch does not
 
 const stream = new PushStream({

@@ -13,7 +13,7 @@ import { TabItem } from '@astrojs/starlight/components';
 import LangTabs from '../../../components/LangTabs.astro';
 
 The [application framework](/framework/) is for building **business services** that live beside the
-platform: their own database, their own HTTP API and screens, and FlowCatalyst for events, delivery,
+platform: their own database, their own HTTP API and screens, and Logres for events, delivery,
 identity and configuration. Go, Java and Rust are equal peer implementations of the same written
 contracts (a service in one language can take over another's database, because all write the same
 tables, outbox rows and ids).
@@ -50,7 +50,7 @@ flowchart LR
     JDK 25 and Maven 3.9. The framework is published to GitHub Packages (`https://maven.pkg.github.com/logres-io/seroni`,
     group `io.logres`; `seroni-app-parent` or `seroni-bom`, current release `v0.15.0`; reading needs a GitHub token with `read:packages`).
     `seroni-logres` brings `seroni-data`, `seroni-http`, and `seroni-core`, and
-    also needs the platform's Java SDK from `https://maven.pkg.github.com/flowcatalyst/flowcatalyst`
+    also needs the platform's Java SDK from `https://maven.pkg.github.com/logres-io/logres`
     (same token). To scaffold a new Java 25 service in one command (default port `8092`), run
     `go run seroni.logres.io/go/fwcli/cmd/seroni@v0.11.0 new --lang java ...`. The
     [framework's getting-started page](/framework/getting-started/) has the full setup.
@@ -259,7 +259,7 @@ your login client, and [typed operations and OpenAPI](/framework/web/typed-opera
 
 ## 4. A receiver for platform deliveries
 
-Events your service subscribes to arrive as signed dispatch-job deliveries. The FlowCatalyst module
+Events your service subscribes to arrive as signed dispatch-job deliveries. The Logres module
 mounts `POST /fc/dispatch` (and `/fc/scheduled-jobs`), verifies the signature, and calls your
 handler as the application's **service principal**, with the delivered message as the cause:
 
@@ -298,7 +298,7 @@ platform delivers it again. Answer `ack`, `defer` (come back later, no attempt s
 (never retry). The module's settings (`flowcatalyst.base-url`, `application`, `client-id`,
 `client-secret`) are the service account's credentials, the same values `logres init` writes. Point a
 subscription's target at `https://<service>/fc/dispatch`; see
-[receivers](/framework/flowcatalyst/receivers/).
+[receivers](/framework/logres/receivers/).
 
 ## 5. The single-page application
 
@@ -351,5 +351,5 @@ checked SQL, an admin area, and tests against a real PostgreSQL. Java: `examples
 - [Modules and lifecycle](/framework/core/modules-and-lifecycle/),
   [the write path](/framework/core/write-path/), [HTTP](/framework/web/http/),
   [sessions and login](/framework/web/sessions-and-login/),
-  [the FlowCatalyst module](/framework/flowcatalyst/module/).
+  [the Logres module](/framework/logres/module/).
 - Decision: [Go, Java and Rust as equal interchangeable peers](/decisions/0044-framework-java-reference-go-interchangeable/).

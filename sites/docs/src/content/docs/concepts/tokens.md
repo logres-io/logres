@@ -18,7 +18,7 @@ sources:
   - "go:internal/server/wire_services.go (id_token lifetime)"
 ---
 
-FlowCatalyst is an OAuth 2.0 and OpenID Connect provider. It issues tokens for two different jobs,
+Logres is an OAuth 2.0 and OpenID Connect provider. It issues tokens for two different jobs,
 and it keeps them apart on purpose:
 
 - An **id_token** tells an application **who signed in** and what that person holds inside the
@@ -52,7 +52,7 @@ application's OAuth client is explicitly allowed API access.
 
 ## The id_token: an assertion to the application
 
-When someone signs in to an application through FlowCatalyst (authorization code with PKCE, `S256`
+When someone signs in to an application through Logres (authorization code with PKCE, `S256`
 only), the application receives an **id_token** if it asked for the `openid` scope.
 
 - **Audience.** Its `aud` is the application's OAuth `client_id`. It is meant for that application
@@ -94,18 +94,18 @@ the application's id_token had.
 
 ### Why a relayed user token cannot act as the user
 
-Suppose a person signs in to a third-party reporting application through FlowCatalyst. If the access
+Suppose a person signs in to a third-party reporting application through Logres. If the access
 token that application received could call the platform API, the application could act as that
 person: read everything they can read, change everything they can change. A leaked browser token
 would do the same.
 
-FlowCatalyst closes that door. An interactive login gets an identity token by default, so whatever an
+Logres closes that door. An interactive login gets an identity token by default, so whatever an
 application does with it, it cannot drive the platform API. When an application needs the platform
 API, it calls as **itself**, with its own service account and its own, narrower permissions.
 
 ### `apiAccess`: the explicit exception
 
-A trusted first-party application, such as an operator console built on FlowCatalyst, may need to
+A trusted first-party application, such as an operator console built on Logres, may need to
 call the API as the signed-in person. Its OAuth client can be flagged **`apiAccess`**. Its interactive
 logins then receive `token_use=api` tokens, **narrowed to the client**: only the roles of the client's
 applications, the person's applications intersected with the client's, and permissions derived from
@@ -154,7 +154,7 @@ grant never does, because the client can simply ask again.
 
 When `FLOWCATALYST_APP_KEY` is set, the platform keeps its signing keys in the database (`FC_JWT_KEY_STORE=database`, the default) and rotates them on its own. It holds a key for each algorithm: RS256, EdDSA (Ed25519) and ML-DSA-65 for tokens, and a separate HS256 key for session cookies. The asymmetric keys rotate every 90 days and the HS256 key every 30. A new key is published at `/.well-known/jwks.json` for a day (five minutes for HS256) before it signs, so relying parties' cached key sets pick it up, and a retired key keeps verifying until the longest token it could have signed has expired. Discovery is at `/.well-known/openid-configuration`.
 
-A first start adopts the RSA key already in configuration as the active RS256 key under its existing `kid`, so tokens in circulation stay valid. Session cookies are HS256 and never appear in the key set. An operator can list keys, rotate one at once or expire one with `fc-server signing-keys list | rotate | expire`; the runbook is [Rotate the signing keys](/operations/runbooks/key-rotation/). With `FC_JWT_KEY_STORE=config` the platform keeps the older behaviour: the configured key is used as is and never rotated. The platform refuses to start with no key at all.
+A first start adopts the RSA key already in configuration as the active RS256 key under its existing `kid`, so tokens in circulation stay valid. Session cookies are HS256 and never appear in the key set. An operator can list keys, rotate one at once or expire one with `logres-server signing-keys list | rotate | expire`; the runbook is [Rotate the signing keys](/operations/runbooks/key-rotation/). With `FC_JWT_KEY_STORE=config` the platform keeps the older behaviour: the configured key is used as is and never rotated. The platform refuses to start with no key at all.
 
 Access tokens are RS256 unless the operator sets `FC_JWT_ACCESS_TOKEN_ALG=EdDSA`. Do that only when every SDK that verifies your access tokens supports EdDSA. Field tokens and client assertions stay RS256.
 
@@ -164,7 +164,7 @@ The switch for ML-DSA-65, the per-client access-token algorithm, the `ML-DSA-65`
 
 **ML-DSA-65 is off unless the deployment sets `FC_JWT_MLDSA_ENABLED=true`.** ML-DSA-65 (FIPS 204, a post-quantum signature; in JOSE it is RFC 9964, with JWS `alg` `ML-DSA-65` and JWK `kty` `AKP`) is an option you turn on, not a default. The switch is a boolean and defaults to `false`. Set it the same on every process.
 
-- Off: no ML-DSA-65 key is generated, loaded, published in the key set or advertised in discovery. Creating or updating an OAuth client with `ML-DSA-65` is refused with the validation code `SIGNING_ALG_NOT_ENABLED`, the console form does not offer it, `fc-server signing-keys rotate --alg ML-DSA-65` refuses, and `FC_JWT_ACCESS_TOKEN_ALG=ML-DSA-65` stops startup.
+- Off: no ML-DSA-65 key is generated, loaded, published in the key set or advertised in discovery. Creating or updating an OAuth client with `ML-DSA-65` is refused with the validation code `SIGNING_ALG_NOT_ENABLED`, the console form does not offer it, `logres-server signing-keys rotate --alg ML-DSA-65` refuses, and `FC_JWT_ACCESS_TOKEN_ALG=ML-DSA-65` stops startup.
 - On: the platform holds an ML-DSA-65 key and publishes it, but nothing is signed with it until an OAuth client selects it. Access tokens stay RS256 by default.
 
 **Access-token algorithm per OAuth client.** An OAuth client chooses the algorithm of its access tokens with `access_token_signed_response_alg`, next to `id_token_signed_response_alg`: `RS256` or `ML-DSA-65`, or unset to follow the platform default. EdDSA is not offered per client. The setting applies to every access token minted for a request bound to that client: the authorization-code grant and its refreshes, and the `client_credentials` grant of the client's service account. Tokens minted with no client in hand (the dashboard client switch, `/auth/refresh`, a developer credential, the service-account admin token mint) use the platform default. Field tokens, client assertions and session cookies are not affected. A client set to `ML-DSA-65` on a server with no ML-DSA-65 key gets `server_error` from `/oauth/token`; the platform never falls back to an RS256 token. Discovery lists the algorithms access tokens can be signed with in `access_token_signing_alg_values_supported`.
@@ -233,7 +233,7 @@ On the development line the session cookie (`__Host-fc_session` where it is Secu
 ## Read next
 
 - [Token claims reference](/reference/tokens-and-claims/): every claim of every token.
-- [Use FlowCatalyst as your app's identity provider](/guides/apps/oidc-login/)
+- [Use Logres as your app's identity provider](/guides/apps/oidc-login/)
 - [Call the platform API as a service account](/guides/apps/call-the-api/)
 - [Decision: id_token as an assertion, access token as a credential](/decisions/0021-id-token-assertion-access-token-credential/)
 - [Decision: session tokens are owned by sessiontoken](/decisions/0001-session-tokens-owned-by-sessiontoken/)

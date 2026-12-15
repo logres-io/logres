@@ -68,7 +68,7 @@ Some things look as if they belong here and do not:
 | You want to | Use instead | Why |
 |---|---|---|
 | Choose a driver or a store with a configuration key | Name it in code ([Drivers and named instances](#drivers-and-named-instances)) | No configuration key chooses a driver; the set of stores, clients and limiters is a fact of the code |
-| Run something on a timetable across replicas | A scheduled job delivered by the platform ([Receivers](/framework/flowcatalyst/receivers/)), or a background loop behind the [lock gate](/framework/core/background-and-metrics/#one-replica-at-a-time-the-lock-gate) | A started hook runs once per replica at start-up, not on a schedule |
+| Run something on a timetable across replicas | A scheduled job delivered by the platform ([Receivers](/framework/logres/receivers/)), or a background loop behind the [lock gate](/framework/core/background-and-metrics/#one-replica-at-a-time-the-lock-gate) | A started hook runs once per replica at start-up, not on a schedule |
 | Look a service up from anywhere ("a service locator") | Pass it in as a constructor or function parameter | Nothing a function uses is hidden; every dependency shows in its signature |
 
 ## The sequence

@@ -30,13 +30,13 @@ Read it first. This service adds everything that one leaves out.
 | A status machine on an aggregate, with comments appended and never rewritten | the ticket status type and the ticket repository | [Write path](/framework/core/write-path/) |
 | A client's own setting (the SLA), defined in code and stored by the framework | the SLA setting and the `set-sla-policy` use case | [Client settings](/framework/core/client-settings/) |
 | Permissions checked in the use case, so a receiver and an HTTP call are checked alike | `requires(...)` and the service-only check | [Write path](/framework/core/write-path/), [Context](/framework/core/context/) |
-| Roles written once for the platform sync and for the sign-in | the roles table | [Module](/framework/flowcatalyst/module/), [Sessions and login](/framework/web/sessions-and-login/) |
+| Roles written once for the platform sync and for the sign-in | the roles table | [Module](/framework/logres/module/), [Sessions and login](/framework/web/sessions-and-login/) |
 | Checked SQL with optional filters, a cursor, a query across every client | the ticket SQL file | [Checked SQL](/framework/core/checked-sql/) |
 | Typed operations, a committed OpenAPI document, a generated client | the API and API module | [Typed operations](/framework/web/typed-operations-and-openapi/) |
 | A rate limit on one operation | the comment operation | [Rate limiting](/framework/web/rate-limiting/) |
-| Definitions in code, synced at deploy time | the definitions module | [Module](/framework/flowcatalyst/module/) |
-| A dispatch receiver that calls another service with the client's own key | `NotifyAssignee` | [Receivers](/framework/flowcatalyst/receivers/), [Secrets](/framework/core/secrets/), [HTTP client](/framework/web/http-client/) |
-| A scheduled job that works across clients | `SlaSweep` | [Receivers](/framework/flowcatalyst/receivers/) |
+| Definitions in code, synced at deploy time | the definitions module | [Module](/framework/logres/module/) |
+| A dispatch receiver that calls another service with the client's own key | `NotifyAssignee` | [Receivers](/framework/logres/receivers/), [Secrets](/framework/core/secrets/), [HTTP client](/framework/web/http-client/) |
+| A scheduled job that works across clients | `SlaSweep` | [Receivers](/framework/logres/receivers/) |
 | A loop on one replica at a time | the gauge loop | [Background and metrics](/framework/core/background-and-metrics/), [Locks](/framework/core/locks/) |
 | An admin section of your own next to the framework's | the tickets admin module | [Admin](/framework/web/admin/) |
 | Tests of use cases, the API with two clients, the platform's part, the browser | the test suites | [Testing](/framework/testing/testing/) |
@@ -288,7 +288,7 @@ fc.definitions()
 
 The subscription's target is a path (`/fc/dispatch`) resolved against
 `flowcatalyst.subscription-target-base-url`, the service's own address as the platform sees it. See
-[the module page](/framework/flowcatalyst/module/#syncing) for what the platform needs before the first sync.
+[the module page](/framework/logres/module/#syncing) for what the platform needs before the first sync.
 
 ### A per-client credential never leaves its client
 
@@ -348,7 +348,7 @@ throw new IllegalStateException("the notification service answered " + response.
 
 The request carries the job id as its **idempotency key**, because a delivery can arrive twice and
 `once` covers database work only, not an HTTP call
-([at-least-once](/framework/flowcatalyst/receivers/#at-least-once-the-rule)). The client's key comes from
+([at-least-once](/framework/logres/receivers/#at-least-once-the-rule)). The client's key comes from
 a secret store (the example uses the environment: `TICKETS_NOTIFY_<CLIENT>__NOTIFY_KEY`); the notification
 service's address is configuration.
 
@@ -383,7 +383,7 @@ PerClient.each(ctx, clients, this::sweepClient); // sweepClient(Context forClien
 
 The events it writes carry that client, the service principal as the actor and the job instance as the
 cause. The framework holds the `scheduled-job:sla-sweep` lock around the whole run, so two replicas never
-sweep at once ([Receivers](/framework/flowcatalyst/receivers/#scheduled-jobs)). The sweep is idempotent: a
+sweep at once ([Receivers](/framework/logres/receivers/#scheduled-jobs)). The sweep is idempotent: a
 ticket resolved or already flagged since the query is skipped (`NOT_OVERDUE`, `TICKET_NOT_FOUND`), and the
 job reports `flagged`, `skipped` and any failures as its result.
 
@@ -536,7 +536,7 @@ fails when the committed one is stale.
 - **The platform's part** (`TicketsPlatformTest`): `FakePlatform` stands in for the service account, the sync
   and the completion calls; `ReceiverTesting.dispatch` and `ReceiverTesting.scheduledJob` build the signed
   deliveries, and the event a receiver is given is built from the outbox row the use case wrote, so a change to
-  an event's fields breaks the handler's test ([Receivers](/framework/flowcatalyst/receivers/#testing-receivers)).
+  an event's fields breaks the handler's test ([Receivers](/framework/logres/receivers/#testing-receivers)).
 - **The browser** (`ui/apps/tickets/e2e`, launched by `TicketsE2e`): a Playwright suite against the real
   service with a strict content-security-policy monitor and axe at WCAG 2.2 AA; the launcher plays the platform
   (sign-in provider, fake platform, notification service, a movable clock).

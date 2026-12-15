@@ -10,7 +10,7 @@ sources:
   - "go:clients/laravel-sdk/phpunit.xml.dist"
 ---
 
-The SDK ships helpers in `FlowCatalyst\Testing` for acting as a FlowCatalyst user, and its interfaces
+The SDK ships helpers in `FlowCatalyst\Testing` for acting as a Logres user, and its interfaces
 are small enough to fake the rest.
 
 ## Acting as a principal

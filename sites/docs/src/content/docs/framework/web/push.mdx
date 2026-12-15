@@ -61,7 +61,7 @@ Some needs look similar but have a different answer:
 | You want to | Use instead | Why |
 |---|---|---|
 | Tell another service or system that something happened | An event, written by the [write path](/framework/core/write-path/) and delivered by the platform | A push is not an event: it is not audited, has no subscribers outside listening clients, and is kept for at most 24 hours |
-| Run work in the background when something changes | A dispatch job and a [receiver](/framework/flowcatalyst/receivers/) | A push only reaches clients that are listening |
+| Run work in the background when something changes | A dispatch job and a [receiver](/framework/logres/receivers/) | A push only reaches clients that are listening |
 | Reach a phone that is not running the app, or a person by email | Not provided by this module | Mobile push notifications are out of scope; streams reach only connected clients |
 | Send data the client must trust as the current state | A signal in the push, and a read through your API | The read applies the normal access checks and never shows a stale copy |
 | Let the client send messages to the server over the same connection | Ordinary HTTP requests | The stream is one-way server-sent events; there are no WebSockets |
@@ -639,7 +639,7 @@ standard unpadded base64url encoder. See the [token spelling contract](/framewor
 `endStreams(holder)` (Go `EndStreams(ctx, Holder{...})`; `EndPrincipal` / `endPrincipal` for one principal; Rust `PostgresPushLog::end_streams(&StreamHolder { principal, device, session })`) ends the
 matching streams on every instance with `auth-expired`. With the Postgres driver it is a `pg_notify('fw_push_end', ...)`
 whose payload is the same across Go, Java and Rust. For field revocations, the
-FlowCatalyst module maps each event to a holder, so a revoked worker's streams end from the same handler:
+Logres module maps each event to a holder, so a revoked worker's streams end from the same handler:
 
 <LangTabs>
 <TabItem label="Go">
@@ -876,7 +876,7 @@ the use case's transaction (or the `tx` given to `Publish`) together with a `pg_
 platform's outbox processor delivers it as soon as the transaction commits. The message group is the topic by default,
 so the pushes of one topic reach the gateway in order. `usecase.Push` takes the options `PushUngrouped()`,
 `PushMessageGroup(g)`, `PushID(id)` and `PushClientCode(code)`; the last two exist only in this row and fail the run as
-`INVALID_PUSH` with a driver that hosts the log. The FlowCatalyst module sends the gateway the topic rules and the
+`INVALID_PUSH` with a driver that hosts the log. The Logres module sends the gateway the topic rules and the
 public ticket keys as the category `PUSH` of `sync` (and of the sync on boot):
 
 ```go
@@ -962,12 +962,12 @@ verified credential.)
 
 ## Reading pushes in a Vue app
 
-The shared UI has a reader for a Vue application, in two parts. **`@flowcatalyst/push`** (`ui/packages/push`) is the
+The shared UI has a reader for a Vue application, in two parts. **`@seroni/push`** (`ui/packages/push`) is the
 reader itself: `PushCore` follows the contract's sections on subscribing and listening (subscribe, listen with `fetch`
 or `EventSource`, keep the last id, reconnect with jitter, subscribe again on `auth-expired`, report `reset`, `denied`
 and errors) and has no DOM; `PushStream` is its `EventTarget` face. Its `src/core.ts` is the one source of the core:
-the platform's field-js and field-react-native carry synced copies. **`@flowcatalyst/ui/push`** (also exported from
-`@flowcatalyst/ui`, and importing no Nuxt UI) adds the Vue layer: one stream per page, and two composables. Like the
+the platform's field-js and field-react-native carry synced copies. **`@seroni/ui/push`** (also exported from
+`@seroni/ui`, and importing no Nuxt UI) adds the Vue layer: one stream per page, and two composables. Like the
 other UI packages, both are linked by path, not installed from a registry (see
 [the UI package](/framework/ui/ui-package/)). The reader passes the shared push test cases; verifying tickets is the
 server's half.

@@ -19,11 +19,11 @@ recommended defaults, each recorded there.
 Builds on: [core](/framework/specs/core/) (`Context.permissions`, section 3), [http](/framework/specs/http/) (the error
 envelope), [openapi](/framework/specs/openapi/) (typed operations, `x-fw-permission`), [sessions and
 login](sessions-and-login.md) (the session's `permissions`, 4.5 client rules, section 7.3 the
-permission mapping), [flowcatalyst](/framework/specs/flowcatalyst/) (definitions sync; section 5 platform work).
+permission mapping), [Logres](/framework/specs/logres/) (definitions sync; section 5 platform work).
 
 ## 1. What an application admin is
 
-The **platform console** (the FlowCatalyst platform's own UI, `/ui` in `flowcatalyst-go`)
+The **platform console** (the Logres platform's own UI, `/ui` in `flowcatalyst-go`)
 administers the platform: every client, application, role, subscription and connection. It exists
 and is not re-implemented.
 
@@ -132,7 +132,7 @@ to `admin`. Go `WithoutAdminRole()`, Java `withoutAdminRole()` adds no role, onl
 the application's own role can grant them; with a name option it is a start-up problem (the name would have no
 effect). When no declared role grants
 `{app}:admin:console:view` (by its definition, or by the permission mapping run for a principal that holds only
-that role, under the wildcard rule), build logs a warning (Java: at start-up, from the FlowCatalyst module),
+that role, under the wildcard rule), build logs a warning (Java: at start-up, from the Logres module),
 not a failure: the mapping may give the permission
 to a role this application does not declare. An application that declares a role of the chosen name itself
 keeps it and gets nothing added. The suggested role is never client-managed. Renaming the role creates a new
@@ -178,14 +178,14 @@ addition to its permission. The permission alone is not enough, and neither is a
    constructor, so it fails in `register` and in the `openapi` command).
 3. **The navigation** (layer 2 of section 3) does not list an operators-only section for a caller who is not a
    platform operator, whatever permissions it holds. (Vector `conformance/admin/partitions.json`.)
-4. **The start-up refusal.** A role marked **client-managed** (flowcatalyst contract, section 2: a client's own
+4. **The start-up refusal.** A role marked **client-managed** (Logres contract, section 2: a client's own
    administrators may assign it) must not carry the permission of an operators-only section, which would put every
    client's data in reach of one client's administrator. Start-up fails, naming the role and the permission, when
    such a role holds **any permission of such a section** (the section's own or any of its operations'), by
    the role's **definitions**, or by the application's **permission mapping** (the mapping may use wildcards:
    `{app}:admin:*:*` is checked by the platform's wildcard rule of section 3, and so is `{app}:admin:partitions:*`).
    The definition sync refuses the same, before it sends anything. A role that is not client-managed may hold them
-   (the suggested `admin` role does). The check is made by the FlowCatalyst module. In Go `AdminDefinitions(adm)`
+   (the suggested `admin` role does). The check is made by the Logres module. In Go `AdminDefinitions(adm)`
    gives it the admin registry and `flowcatalyst.WithPermissionMapping(mapper)` the same permission mapping the auth
    module has; in Java the module reads the registry itself and `new FlowCatalystModule().withPermissionMapping(mapper)`
    gives it the mapping (a disabled module refuses too); the mapping is run for a principal that holds only the role (so a mapping that depends on anything
@@ -204,7 +204,7 @@ addition to its permission. The permission alone is not enough, and neither is a
    operators-only permission and **rule 4 covers it**: a client-managed role that holds it by its definition, by
    the permission mapping, or through `{app}:admin:*:*` fails start-up, naming the role and the permission (the
    same role is accepted when the area is not operators-only). **The limit:** the framework's `config` section
-   (section 10) and the platform sections of the FlowCatalyst module (sections 11 and 12) are not operators-only
+   (section 10) and the platform sections of the Logres module (sections 11 and 12) are not operators-only
    and are not changed; in an operators-only area each of them is therefore a start-up problem (section 2, rule
    5). An application that wants them cannot declare an operators-only area.
 
@@ -264,7 +264,7 @@ and operations).
 
 Go: a package `admin` of the same shape (G6); the vector of section 8 is the check.
 
-## 6. The shared UI (`@flowcatalyst/ui`)
+## 6. The shared UI (`@seroni/ui`)
 
 Backend-agnostic: the package holds no generated client. The application loads the navigation
 with its own generated `getAdminNavigation` and passes the result in.
@@ -419,7 +419,7 @@ Rules (vector `conformance/admin/platform-reads.json`):
 2. the filters are sent to the platform and applied again locally;
 3. a platform refusal (403), failure or outage is `502 PLATFORM_ERROR` with a message that names no host,
    token or platform text (the cause is logged); a 403 says the service account needs the platform's view
-   permission; a platform 404 of a single record is `404`; a disabled FlowCatalyst module is `503`.
+   permission; a platform 404 of a single record is `404`; a disabled Logres module is `503`.
 
 Reads used (what the platform's `application-service` role allows today): `GET /api/event-types[/{id}]`
 (`event-type:view`; the platform confines an application service account to its own applications) and
@@ -538,7 +538,7 @@ Vector `conformance/admin/activity.json`.
 
 ## 13. The shared data pages (owner ruling 2026-10-18, friction F18)
 
-Sections 10 to 12 define the wire. This section defines the **pages** in `@flowcatalyst/ui` that
+Sections 10 to 12 define the wire. This section defines the **pages** in `@seroni/ui` that
 show them, so that an application mounts the admin area instead of copying 1,500 lines of Vue.
 
 **Pages.** The package ships six pages, each the page of the server section with the same id:
@@ -592,11 +592,11 @@ and 8). The shared page (a seventh standard page) is section 5 of that contract.
 
 Section `partitions`, path `/admin/partitions`, permission `{app}:admin:partitions:view`, **operators only**
 (section 3a); five operations under `{app}:admin:partitions:view` (the three reads) and `{app}:admin:partitions:manage`
-(run a pass, create the partitions of a range). It is headless (no page in `@flowcatalyst/ui`). The operations, the wire
+(run a pass, create the partitions of a range). It is headless (no page in `@seroni/ui`). The operations, the wire
 and the rules are in the [partitions contract](/framework/specs/partitions/), sections 10 to 13; the Go package is
 `partitions/partitionsadmin`; the Java one is the module `framework-partitions-admin` (`PartitionsAdminModule`, listed after
 `AdminModule` and `PartitionsModule`; `framework-admin` does not depend on `framework-partitions`). `AdminDefinitions` lists its two
-permissions like any section's, and the FlowCatalyst module's start-up refusal (section 3a, rule 4) covers them in Java as in Go.
+permissions like any section's, and the Logres module's start-up refusal (section 3a, rule 4) covers them in Java as in Go.
 
 ## 16. Server-rendered pages (2026-12-04)
 

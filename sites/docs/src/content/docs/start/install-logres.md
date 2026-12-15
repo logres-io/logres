@@ -120,7 +120,7 @@ This user is an **anchor** user with the `platform:super-admin` role, so it can 
 everything. The values come from `FLOWCATALYST_BOOTSTRAP_ADMIN_EMAIL`,
 `FLOWCATALYST_BOOTSTRAP_ADMIN_PASSWORD` and `FLOWCATALYST_BOOTSTRAP_ADMIN_NAME`, which `logres` sets
 to these defaults unless you set them yourself. They are used only while the database has no anchor
-user. A deployed `fc-server` has no defaults: it creates a bootstrap administrator only when an
+user. A deployed `logres-server` has no defaults: it creates a bootstrap administrator only when an
 operator sets both variables.
 
 :::caution[Development only]
@@ -157,7 +157,7 @@ command and flag, and [environment variables](/reference/environment/) covers th
 
 ### Differences from a deployed platform
 
-`logres` runs the same code as `fc-server`, with these development defaults:
+`logres` runs the same code as `logres-server`, with these development defaults:
 
 - **Webhooks to your own machine work.** The outbound delivery guard allows loopback and private
   addresses, so a subscription can deliver to `http://localhost:3000`. A deployed platform refuses

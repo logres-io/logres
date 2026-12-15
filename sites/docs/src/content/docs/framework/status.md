@@ -46,8 +46,8 @@ PostgreSQL 18 (zero Docker required). Java and Go are tagged separately and are 
   or use `[patch."https://github.com/logres-io/seroni"]` for a local checkout). See
   [the Rust build contract](/framework/specs/rust-build/).
 - TypeScript (`@seroni/*`): 17 workspace packages in `ts/` (dual-runtime Bun & Node `uWebSockets.js`, multi-core HTTP clustering via `serveCluster`/`runCluster`, isolated outbox/background workers via `IsolatedOutboxRunner`/`runIsolatedWorker`, `CpuWorkerPool` offload pool, Kysely typed SQL, ML-DSA-65/OIDC, `SKIP LOCKED` outbox); link from the repository workspace (not yet published to npm).
-- The FlowCatalyst Java SDK required by `seroni-logres` is published to the platform
-  repository's GitHub Packages Maven registry (`https://maven.pkg.github.com/flowcatalyst/flowcatalyst`,
+- The Logres Java SDK required by `seroni-logres` is published to the platform
+  repository's GitHub Packages Maven registry (`https://maven.pkg.github.com/logres-io/logres`,
   not Maven Central). See [Getting started](/framework/getting-started/).
 
 ## What is built
@@ -56,7 +56,7 @@ No language is "the reference framework": the written contracts and shared confo
 authority, and **Go, Java and Rust are equal peer implementations** held to them. Go currently has the
 most use internally (and the platform's `/ui` console is built on `go/ui`). Rust is at full
 capability parity across all 32 workspace crates — covering foundation, data, HTTP/OpenAPI, auth &
-field workers, FlowCatalyst platform integration, partitioned push, server-rendered UI with design
+field workers, Logres platform integration, partitioned push, server-rendered UI with design
 tokens & themes, tracing, data protection, MCP tools, long-running operations, client lifecycle,
 `seroni new --lang rust`, and all 17 coding-agent skills. TypeScript adds 17 `@seroni/*` packages in
 `ts/` supporting both Bun (`Bun.serve` + `Bun.SQL`) and Node (`uWebSockets.js` + `postgres.js`),
@@ -89,7 +89,7 @@ background/outbox workers (`runIsolatedWorker` / `IsolatedOutboxRunner`), and a 
 | Field-worker authentication (DPoP) | Built | Built (`seroni-http`, `seroni-data`) | Built (`seroni-auth`: RFC 9449 ES256 DPoP) |
 | Push to clients, `postgres` (partitioned) and `redis` log drivers | Built | Built (`seroni-data`) | Built (`seroni-push`: partitioned `PostgresPushLog`, `RedisPushLog`, `PushHub::watch` with `on_open`, Ed25519 tickets) |
 | Push `platform` driver (publishing through the platform's push gateway) and multi-application hosts | Built | **Not built** | **Not built** |
-| Platform integration: definition sync, dispatch and scheduled-job receivers; a delivery's [context data](/framework/flowcatalyst/receivers/#context-data) (2026-12-10) | Built (`go/logres`) | Built (`seroni-logres`) | Built (`seroni-logres`: 13-category `sync`, `SyncCommand`, `register_sync_on_boot`, receivers) |
+| Platform integration: definition sync, dispatch and scheduled-job receivers; a delivery's [context data](/framework/logres/receivers/#context-data) (2026-12-10) | Built (`go/logres`) | Built (`seroni-logres`) | Built (`seroni-logres`: 13-category `sync`, `SyncCommand`, `register_sync_on_boot`, receivers) |
 | Per-client secrets from the platform (`platform` secrets driver) | Built (`go/logres`) | Built (`seroni-logres`) | Built (`seroni-logres`) |
 | `platform-config` admin section and page | Not built | Built | Not built |
 | Partitioned tables (range partitions created ahead, retention, health check) and operators-only admin section | Built (`go/partitions`) | Built (`seroni-data`) | Built (`seroni-partitions`, `seroni-admin`) |
@@ -133,7 +133,7 @@ See [Framework UI](/framework/ui/overview/).
 ## Things to know
 
 - Receivers are at-least-once. A dispatch handler can run twice for one job; make it idempotent
-  (`DispatchDelivery.once` helps). See [Receivers](/framework/flowcatalyst/receivers/).
+  (`DispatchDelivery.once` helps). See [Receivers](/framework/logres/receivers/).
 - The framework does not deliver the outbox. The platform's outbox processor does.
 - PostgreSQL only. Redis is standalone only, and the Redis lock driver is not Redlock.
 - Configuration is read once at start-up. There are no external config stores and no hot reload.

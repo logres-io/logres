@@ -26,10 +26,10 @@ application: the **kit**. It has two halves:
 | Half | Where | What it gives |
 |---|---|---|
 | Java | `E2eLauncher` in `framework-testing` (plain test-scoped JAR) | the test OIDC provider with your client registered, the standard control endpoints, the `READY` handshake, orderly shutdown |
-| TypeScript | `@flowcatalyst/ui/e2e` (`ui/packages/ui/src/e2e`) | `defineE2eConfig`, the CSP monitor (`test`), the control client, `openPage`, `fetchJson`, `axeViolations` |
+| TypeScript | `@seroni/ui/e2e` (`ui/packages/ui/src/e2e`) | `defineE2eConfig`, the CSP monitor (`test`), the control client, `openPage`, `fetchJson`, `axeViolations` |
 
 :::caution[SPA-focused kit]
-The TypeScript half (`@flowcatalyst/ui/e2e`) lives in the framework repository and is consumed from a
+The TypeScript half (`@seroni/ui/e2e`) lives in the framework repository and is consumed from a
 checkout via `link:` dependencies; the Java half (`E2eLauncher`) is published in `framework-testing`. The
 walkthrough below focuses on Java + Nuxt UI SPAs; see [On the Go framework](#on-the-go-framework) for Go
 backends.
@@ -75,10 +75,10 @@ The steps are a package script to run the suite, a Playwright configuration, a l
 your backend for the tests, a fixtures file with your roles and helpers, and the specs themselves.
 
 **1. The package script** (in the application's `package.json`; the kit needs `@playwright/test` and
-`@axe-core/playwright` as dev dependencies, the peer dependencies of `@flowcatalyst/ui`):
+`@axe-core/playwright` as dev dependencies, the peer dependencies of `@seroni/ui`):
 
 ```json
-"e2e": "vite build && node node_modules/@flowcatalyst/ui/src/e2e/cli.ts playwright test"
+"e2e": "vite build && node node_modules/@seroni/ui/src/e2e/cli.ts playwright test"
 ```
 
 `vite build` writes the SPA into the module's `web/dist`; Maven copies it into the classes, so the
@@ -91,7 +91,7 @@ fail with `did not expect test.beforeEach() to be called here`. The kit therefor
 starts the Playwright CLI from the copy it resolves itself and passes every argument through. Any
 Playwright subcommand works the same way (`... cli.ts playwright test --headed -g "list"`,
 `... cli.ts playwright show-trace trace.zip`); the exit code is the CLI's. In code: `playwrightCliPath()`
-and `runPlaywright(args)` from `@flowcatalyst/ui/e2e`.
+and `runPlaywright(args)` from `@seroni/ui/e2e`.
 
 **2. The configuration** (`playwright.config.ts`). The two ports are yours and must be free of 8080,
 15432 and the other applications'. Already taken: 4391 (the gallery), 4392 and 4393 (orders), 4394 and
@@ -100,7 +100,7 @@ and `runPlaywright(args)` from `@flowcatalyst/ui/e2e`.
 run one, then the other:
 
 ```ts
-import { defineE2eConfig } from "@flowcatalyst/ui/e2e";
+import { defineE2eConfig } from "@seroni/ui/e2e";
 
 export default defineE2eConfig({
   port: 4392,
@@ -165,7 +165,7 @@ e2e.endSessions(() -> pg.execute("DELETE FROM fw_session"))
 and helpers.
 
 ```ts
-import { control, expect, fetchJson, openPage, signInAs as signIn, test } from "@flowcatalyst/ui/e2e";
+import { control, expect, fetchJson, openPage, signInAs as signIn, test } from "@seroni/ui/e2e";
 
 export { control, expect, fetchJson, openPage, test };
 export const CLERK = "orders-demo:clerk";
@@ -185,7 +185,7 @@ csp.expectClean()` asserts no violation, no console message about the policy, no
 origin and no uncaught page error. Strict axe is one call:
 
 ```ts
-import { axeViolations } from "@flowcatalyst/ui/e2e";
+import { axeViolations } from "@seroni/ui/e2e";
 import { expect, freshData, openPage, test } from "./fixtures.ts";
 
 test("the list is accessible", async ({ page, csp }) => {
@@ -198,7 +198,7 @@ test("the list is accessible", async ({ page, csp }) => {
 
 ## The standard control endpoints
 
-Served by `E2eLauncher` for every application (the TypeScript names are in `@flowcatalyst/ui/e2e`):
+Served by `E2eLauncher` for every application (the TypeScript names are in `@seroni/ui/e2e`):
 
 | Endpoint | Effect | TypeScript |
 |---|---|---|
@@ -238,7 +238,7 @@ monitor's classifier, the Maven and Java commands). The integration proof is the
 suites, which run on the kit.
 
 Not covered: browsers other than Chromium, a real platform, more than one worker, and npm publishing of
-`@flowcatalyst/ui/e2e` (the Java side is published in `framework-testing`, while the TypeScript half is
+`@seroni/ui/e2e` (the Java side is published in `framework-testing`, while the TypeScript half is
 consumed from a framework checkout via `link:`).
 
 ## Common mistakes

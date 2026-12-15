@@ -23,7 +23,7 @@ sources:
   - "go:docs/environment-variables.md (sections 5 and 5a)"
 ---
 
-The platform API is the `FC_PLATFORM_ENABLED` subsystem of [`fc-server`](/platform/fc-server/): one
+The platform API is the `FC_PLATFORM_ENABLED` subsystem of [`logres-server`](/platform/logres-server/): one
 `chi` router on the API listener (`:8080`) carrying the programmable API, the OIDC provider, the
 portal and field identity planes, the server-rendered console and the delivery callback. It is
 stateless; run as many copies as you need behind a load balancer.
@@ -95,7 +95,7 @@ flowchart LR
 - **`Authenticator`** builds the caller's `AuthContext` from an `Authorization: Bearer` access token
   or, for the console, the `fc_session` cookie. A request with neither is anonymous and is refused by
   any handler that needs a principal. The development fallback header `X-FC-Test-Principal` is only
-  honoured with `FC_AUTH_ALLOW_TEST_HEADERS=true`, which `fc-server` refuses unless `APP_ENV` is
+  honoured with `FC_AUTH_ALLOW_TEST_HEADERS=true`, which `logres-server` refuses unless `APP_ENV` is
   `local` or `test`.
 
   :::note[Not released yet]

@@ -1,13 +1,13 @@
 ---
 title: Components at a glance
-description: Every running part of FlowCatalyst in one table, with its toggle, the state it owns, how it scales and where to read more.
+description: Every running part of Logres in one table, with its toggle, the state it owns, how it scales and where to read more.
 sources:
   - "go:internal/server/envcfg.go"
   - "go:internal/server/run.go"
   - "go:internal/server/subsystems.go"
   - "go:internal/server/functions.go"
   - "go:internal/server/push.go"
-  - "go:cmd/fc-server/main.go"
+  - "go:cmd/logres-server/main.go"
   - "go:cmd/logres/start.go"
   - "go:docs/environment-variables.md (sections 1, 9, 11, 12)"
   - "go:internal/stream/"
@@ -21,7 +21,7 @@ sources:
   - "go:docs/router-architecture.md (sections 1 and 6)"
 ---
 
-Every component below except the ingestor runtime is part of the `fc-server` binary and is
+Every component below except the ingestor runtime is part of the `logres-server` binary and is
 switched on with an environment variable. "Leader-gated" means only one copy works at a time:
 with `FC_STANDBY_ENABLED=true` the copies elect a leader through Redis, and without it you must
 run a single copy. The [architecture overview](/overview/architecture/) explains how the
@@ -32,12 +32,12 @@ components work together.
 | Component | What it does | Toggle | State it owns | How it scales | Read more |
 |---|---|---|---|---|---|
 | **API server and console** | The platform HTTP API (`/api`, OpenAPI 3.1), the OAuth 2.0 / OIDC provider (`/oauth`, `/auth`), the portal and field identity surfaces (`/portal`, `/field`), the server-rendered console (`/ui`), console-only endpoints (`/bff`), and the delivery callback the router calls (`/api/dispatch/process`). Serves the router's configuration document. | `FC_PLATFORM_ENABLED` (on by default) | All platform tables in PostgreSQL: identity (`iam_*`, OAuth), messaging (`msg_*`), functions (`fng_*`), ingestion (`ing_*`), configuration and audit. Runs migrations and seeding at start-up. | Stateless; any number of replicas behind a load balancer | [API server and console](/platform/api-and-console/) |
-| **Housekeeping** | Purges expired tokens, login states and ceremonies; maintains login-attempt partitions; returns stranded jobs of a blocked message group to `PENDING`; prunes idempotency keys, function traces and ingestion records past retention. | Runs with the platform (no toggle) | Nothing of its own; bounded deletes and updates on platform tables | Runs on every replica; every sweep is idempotent | [fc-server and subsystems](/platform/fc-server/) |
+| **Housekeeping** | Purges expired tokens, login states and ceremonies; maintains login-attempt partitions; returns stranded jobs of a blocked message group to `PENDING`; prunes idempotency keys, function traces and ingestion records past retention. | Runs with the platform (no toggle) | Nothing of its own; bounded deletes and updates on platform tables | Runs on every replica; every sweep is idempotent | [logres-server and subsystems](/platform/logres-server/) |
 | **Stream processor** | Fan-out: matches new events to subscriptions and creates dispatch jobs. Projections: keeps read-optimised copies of events and dispatch jobs. Partition manager: creates future monthly partitions and drops expired ones. | `FC_STREAM_PROCESSOR_ENABLED`, with `FC_STREAM_EVENTS_ENABLED`, `FC_STREAM_DISPATCH_JOBS_ENABLED`, `FC_STREAM_FAN_OUT_ENABLED`, `FC_STREAM_PARTITION_MANAGER_ENABLED` (each on by default) | Progress markers on `msg_events` and `msg_dispatch_jobs`; the `*_read` projection tables; the partitions | Leader-gated, one election for all four parts. Batch sizes are tunable | [Stream processor](/platform/stream-processor/) |
 | **Dispatch scheduler** | Claims `PENDING` dispatch jobs in group order, holds back blocked groups and paused connections, publishes a pointer per job to the client's queue and marks the job `QUEUED`. Recovers jobs left `QUEUED` or `PROCESSING` too long. Signs the delivery-callback token. | `FC_SCHEDULER_ENABLED` | Job status transitions; its own small database pool; in-memory lanes (one per group hash) | Leader-gated. Within the leader, `FC_SCHEDULER_DISPATCHERS` lanes (default 10) publish in parallel | [Dispatch scheduler](/platform/dispatch-scheduler/) |
 | **Message router** | Polls every queue, routes each message to its dispatch pool, keeps per-group FIFO buffers, applies each pool's concurrency and rate limit, defers when a pool is full, and calls the target (for dispatch jobs, the platform's delivery callback). Has its own dashboard and API under `/router`. | `FC_ROUTER_ENABLED` | In memory only: pools, group buffers, in-flight messages, circuit breakers. Its pool and queue list comes from the configuration document at `FLOWCATALYST_CONFIG_URL` | Leader-gated: with standby, pools start only on the leader. Needs no database | [Message router](/platform/router/) |
 | **Scheduled-job scheduler** | Evaluates cron expressions, creates scheduled-job instances, and delivers signed firings to their targets. | `FC_SCHEDULED_JOB_ENABLED` | Scheduled-job instances and their logs | Leader-gated (exactly one firing per tick) | [Scheduled-job scheduler](/platform/scheduled-job-scheduler/) |
-| **Outbox processor** | Reads `outbox_messages` rows and posts them to the platform's batch endpoints by row type, one result per item, in group order. In `fc-server` it reads the database `fc-server` is connected to, or MySQL / MariaDB, MongoDB or SQLite (`FC_OUTBOX_BACKEND`); `logres outbox` reads an application's PostgreSQL or MySQL / MariaDB. | `FC_OUTBOX_ENABLED` | The outbox table's row status | Leader-gated in `fc-server`; `logres outbox` elects its own leader through the source database, so any number may run | [Outbox processor](/platform/outbox-processor/) |
+| **Outbox processor** | Reads `outbox_messages` rows and posts them to the platform's batch endpoints by row type, one result per item, in group order. In `logres-server` it reads the database `logres-server` is connected to, or MySQL / MariaDB, MongoDB or SQLite (`FC_OUTBOX_BACKEND`); `logres outbox` reads an application's PostgreSQL or MySQL / MariaDB. | `FC_OUTBOX_ENABLED` | The outbox table's row status | Leader-gated in `logres-server`; `logres outbox` elects its own leader through the source database, so any number may run | [Outbox processor](/platform/outbox-processor/) |
 | **Function runner** | Loads published function versions and serves them over HTTP (`/fn/<address><path>`, plus an optional public entry). Runs WebAssembly modules and JavaScript bundles; Java functions run in the ingestor instead. | `FC_FUNCTIONS_ENABLED` | A local cache of function artifacts; desired state fetched from the platform | Stateless. Scale by adding runners; each serves one runner pool (`FC_FUNCTIONS_POOL`) | [Function runners and engines](/platform/functions-runtime/) |
 | **Push gateway** | Hosts the framework's push module for many applications: `POST /api/push/subscriptions`, `GET /api/push/stream` (server-sent events), `GET /api/push/keys`. | `FC_PUSH_ENABLED` | The push outbox and log (PostgreSQL by default, Redis with `FC_PUSH_DRIVER=redis`); per-application rules, ticket keys and limits; open streams in memory | Many tasks; one relay at a time, chosen by a database lock. Can run beside the API or as its own service | [Push gateway](/platform/push-gateway/) |
 | **App updates** | Serves over-the-air updates to Expo phone apps over the open Expo Updates protocol: signed manifests, branches by app key, platform, runtime version and channel, staged rollouts and rollbacks, and install links for sideloaded Android builds. Published with `logres updates`. | Part of the platform API; signing keys named in `FC_APP_UPDATES_SIGNING_KEYS` | Updates, branches, binaries and install links in PostgreSQL; update files in a file store (`FC_APP_UPDATES_STORE`: a directory or S3) | Stateless; any number of replicas | [logres](/platform/logres/) |

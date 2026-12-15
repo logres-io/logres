@@ -43,7 +43,7 @@ sensible default for clients who never set it, and that your code reads when it 
 | Vary a value per deployment (a URL, a pool size, a timeout) | [Configuration](/framework/core/config/) | It is the same for every client and read at start-up |
 | Keep a client's credential (a password, an API key) | [Per-client secrets](/framework/core/secrets/), with the secret's reference stored as a setting | Settings are stored as plain JSON; secrets stay in a store built for them |
 | Switch a capability on or off, roll it out gradually or keep a kill switch | [Feature flags](/framework/core/feature-flags/) | Flags are for toggles and small closed variants and are evaluated in memory; settings are business values read from the database |
-| Manage per-client values through the platform rather than the application | [Platform config](/framework/flowcatalyst/platform-config/) | That configuration lives on the platform and is edited there |
+| Manage per-client values through the platform rather than the application | [Platform config](/framework/logres/platform-config/) | That configuration lives on the platform and is edited there |
 | Filter, sort or join on the value across clients ("every client with a 30-day retention") | A real column on your own table | Settings are a JSON object per client, made for reading one client's values, not for queries across clients |
 | Keep a list that grows with use (a client's sites, its users) | Your own aggregate and table | All of a client's settings are one row with one version, loaded and saved whole; every change to such a list would conflict with any other change to that client's settings |
 
@@ -428,7 +428,7 @@ No cache, no framework endpoint, admin page or per-setting permission (the appli
 no change history beyond the audit rows of your use cases, no list of every setting (declare the list
 where a page needs one), no encrypted values (use [per-client secrets](/framework/core/secrets/)), and
 not the platform's per-client configuration (see [Platform
-config](/framework/flowcatalyst/platform-config/)). One row per client, no cache, and an undecodable
+config](/framework/logres/platform-config/)). One row per client, no cache, and an undecodable
 value being an error are deliberate choices recorded in the specification, not gaps waiting to be
 filled.
 

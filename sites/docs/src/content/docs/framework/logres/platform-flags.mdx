@@ -1,6 +1,6 @@
 ---
 title: "Platform flags"
-description: "Run framework feature flags from the FlowCatalyst platform: when to choose the platform driver, code-first definition sync, conditional ETag/304 snapshot refresh, live SSE watch, delegated client overrides with X-On-Behalf-Of, behaviour when the platform is down, and common mistakes."
+description: "Run framework feature flags from the Logres platform: when to choose the platform driver, code-first definition sync, conditional ETag/304 snapshot refresh, live SSE watch, delegated client overrides with X-On-Behalf-Of, behaviour when the platform is down, and common mistakes."
 sources:
   - "fw:docs/contracts/flags.md"
   - "fw:go/flowcatalyst/platformflags.go"
@@ -27,7 +27,7 @@ import LangTabs from '../../../../components/LangTabs.astro';
 
 :::note[Language support]
 The framework's `platform` flags driver (`PlatformFlags`) is released in Go (`go/flowcatalyst/v0.4.0`+)
-and Java (`v0.4.0`+) and connects to FlowCatalyst `v0.40.0`+ (`/api/applications/{app}/flags/*`). In
+and Java (`v0.4.0`+) and connects to Logres `v0.40.0`+ (`/api/applications/{app}/flags/*`). In
 Rust, `fw-flowcatalyst` (`rust-v0.1.0`) supports syncing flag definitions (`Category::Flags`), while the
 `platform` runtime snapshot/watch driver is not built yet — use the `database` or `redis` driver of the
 [feature flags module](/framework/core/feature-flags/#choosing-a-driver) for Rust services.
@@ -37,12 +37,12 @@ A feature flag is only useful if the people who need to flip it can reach it qui
 has to switch off a failing integration during an incident, or a client's administrator who wants to try
 a new feature for their own company. If each service kept its flags in its own database, every service
 would need its own admin screens and audit trail, and an operator would have to know which service holds
-which switch. The FlowCatalyst platform holds the flags of every application in one place, with one
+which switch. The Logres platform holds the flags of every application in one place, with one
 console, one audit log and one set of operator permissions.
 
 The **`platform` flags driver** (`PlatformFlags`) connects the framework's
 [feature flags module](/framework/core/feature-flags/) to that control plane, using the application's
-existing service account from the [FlowCatalyst module](/framework/flowcatalyst/module/). Declaring flags and evaluating them is on the
+existing service account from the [Logres module](/framework/logres/module/). Declaring flags and evaluating them is on the
 [feature flags page](/framework/core/feature-flags/); what a flag is for is in
 [Feature flags](/concepts/feature-flags/).
 
@@ -61,7 +61,7 @@ No extra database tables and no Redis instance are required in the application:
 
 ## When to use the platform driver, and when not to
 
-Use the `platform` driver for a service that runs next to a FlowCatalyst platform. Its flags then appear
+Use the `platform` driver for a service that runs next to a Logres platform. Its flags then appear
 in the platform's console beside every other application's, operators use their platform permissions to
 change them, and a change reaches every replica within moments.
 
@@ -71,7 +71,7 @@ The other drivers exist for other situations:
 |---|---|---|
 | The service runs without a platform | The `database` driver (or `redis`) on the [feature flags page](/framework/core/feature-flags/) | They keep the flags in the service's own PostgreSQL or Redis and need no control plane. |
 | Unit and integration tests | The in-memory fake (`flags.NewFake` in Go, `FakeFlags` in Java, `MemoryFlagStore` / `Flags::set_state` in Rust) | No network, and a test sets a flag directly. |
-| A value that is not on or off, or one of a short fixed list | [Configuration](/framework/core/config/) or [per-client settings](/framework/core/client-settings/) | Flags are deliberately only `BOOL` and closed `ENUM`; see [where a value belongs](/framework/flowcatalyst/platform-config/#where-a-value-belongs). |
+| A value that is not on or off, or one of a short fixed list | [Configuration](/framework/core/config/) or [per-client settings](/framework/core/client-settings/) | Flags are deliberately only `BOOL` and closed `ENUM`; see [where a value belongs](/framework/logres/platform-config/#where-a-value-belongs). |
 | Deciding who may do something | Permissions and roles | A flag never grants or bypasses a permission. |
 
 ## How it keeps flags current
@@ -100,7 +100,7 @@ again, sending the revision it has so the platform can answer `304` when nothing
 or absent platform never slows a request.
 
 Definitions travel the other way. The application's flag declarations are part of the
-[definition sync](/framework/flowcatalyst/module/#syncing), run at deploy time like the rest of the
+[definition sync](/framework/logres/module/#syncing), run at deploy time like the rest of the
 catalog. The sync updates each flag's metadata (type, allowed values, code default, description,
 lifecycle, governance) and never overwrites what operators set at run time: kill switches, global
 defaults, targeting rules and client overrides. A flag that is no longer in code is not deleted; the
@@ -109,7 +109,7 @@ can remove it once no running version uses it.
 
 ## Wiring
 
-Give the flag declarations to the FlowCatalyst module, so the sync sends them, and choose the platform
+Give the flag declarations to the Logres module, so the sync sends them, and choose the platform
 driver for the flags module, so the snapshot comes from the platform.
 
 <LangTabs>
@@ -131,12 +131,12 @@ driver for the flags module, so the snapshot comes from the platform.
     ```
 
     `WithFlags` takes the `*flags.Declared` (or the built `*flags.Flags`). Building the driver fails with
-    `ErrDisabled` when the FlowCatalyst module is disabled.
+    `ErrDisabled` when the Logres module is disabled.
 
     For in-app client self-service toggles on `CLIENT_MANAGED` flags, declare the headless admin section
     with `flagsadmin.Declare(adm)` and bind it with `Build(routes, appFlags)`. It writes through the
     flags' driver, so with the platform driver its client overrides go to the platform (operator-only
-    changes remain in the FlowCatalyst console).
+    changes remain in the Logres console).
   </TabItem>
   <TabItem label="Java">
     ```java
@@ -231,7 +231,7 @@ the application's own code and entitled clients:
 | `platform:application-service:flags:client-override` | Delegated `SetClientOverride` / `DeleteClientOverride` (`PUT`/`DELETE .../clients/{clientId}`) |
 
 Operator-level changes (kill switches, global targeting rules, locks, deleting orphaned flags)
-require `platform:admin:flags:manage` in the FlowCatalyst console and cannot be performed by an
+require `platform:admin:flags:manage` in the Logres console and cannot be performed by an
 application service account.
 
 The delegated client override is checked twice. The application's admin section checks the signed-in
@@ -264,7 +264,7 @@ has answered once.
 - **Expecting the sync to reset a flag.** It updates metadata only. Changing the code default does not
   replace a kill switch, global default, rule or override an operator has set.
 - **Trying to flip a kill switch from the application's own admin section.** The service account cannot
-  make operator changes; the platform refuses them. Make them in the FlowCatalyst console.
+  make operator changes; the platform refuses them. Make them in the Logres console.
 - **A code default that is unsafe without the platform.** Until the first snapshot loads, every replica
   serves the code default. If that is the dangerous value, choose `FailBoot` or invert the flag.
 - **Re-evaluating a flag in the middle of a long workflow.** A flag flipped half-way leaves the record

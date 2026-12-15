@@ -1,6 +1,6 @@
 ---
 title: "Java SDK overview"
-description: "The plain-Java FlowCatalyst SDK: what it provides, how to build and depend on a tagged release, the client builder, the resource families and what it deliberately leaves out."
+description: "The plain-Java Logres SDK: what it provides, how to build and depend on a tagged release, the client builder, the resource families and what it deliberately leaves out."
 sources:
   - "go:docs/releasing.md (Published artifacts; Java SDK (GitHub Packages))"
   - "go:.github/workflows/release-java-sdk.yml"
@@ -12,7 +12,7 @@ sources:
   - "go:clients/java-sdk/src/test/java/examples"
 ---
 
-The Java SDK is a plain-Java client for the FlowCatalyst platform. It has a blocking API (scale it with
+The Java SDK is a plain-Java client for the Logres platform. It has a blocking API (scale it with
 virtual threads), Jackson 3 as its only runtime dependency, and no framework integration: no Spring
 starter, no CDI. Its surface mirrors the TypeScript SDK.
 
@@ -35,7 +35,7 @@ Current version: **0.0.38**. Requires **Java 25** (the build uses `maven.compile
 ## Install
 
 The Java SDK is published, from version 0.0.30, to the platform repository's **GitHub Packages Maven
-registry** (`https://maven.pkg.github.com/flowcatalyst/flowcatalyst`) as `io.flowcatalyst:flowcatalyst-sdk`. It is not on Maven Central. GitHub Packages
+registry** (`https://maven.pkg.github.com/logres-io/logres`) as `io.logres:logres-sdk`. It is not on Maven Central. GitHub Packages
 asks for a token with `read:packages` even for public packages, so add the repository and a server entry
 with credentials. A release is a `java-sdk/vX.Y.Z` tag; a workflow checks the version, runs the tests and
 deploys the jar and its sources.
@@ -45,13 +45,13 @@ deploys the jar and its sources.
 <repositories>
   <repository>
     <id>github-flowcatalyst</id>
-    <url>https://maven.pkg.github.com/flowcatalyst/flowcatalyst</url>
+    <url>https://maven.pkg.github.com/logres-io/logres</url>
   </repository>
 </repositories>
 
 <dependency>
-  <groupId>io.flowcatalyst</groupId>
-  <artifactId>flowcatalyst-sdk</artifactId>
+  <groupId>io.logres</groupId>
+  <artifactId>logres-sdk</artifactId>
   <version>0.0.38</version>
 </dependency>
 ```
@@ -76,7 +76,7 @@ The build generates the API models at compile time from `openapi/openapi.json`, 
 up as a compile error in the hand-written resource layer rather than at runtime.
 
 The directory is standalone on purpose: its `pom.xml` has no parent and no dependency on any other
-FlowCatalyst module. The use-case framework (`Operation`, `UnitOfWork`, `Result`) is a **separate
+Logres module. The use-case framework (`Operation`, `UnitOfWork`, `Result`) is a **separate
 module** that builds on this SDK and is not part of it. This SDK has no use-case envelope, no
 scheduled-job runner and no lock or cache; see the
 [feature matrix](/sdks/#feature-matrix).

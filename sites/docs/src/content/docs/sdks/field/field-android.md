@@ -15,11 +15,11 @@ sources:
   - "go:.github/workflows/release-field-android.yml"
 ---
 
-`field-android` is an Android library (AAR) that owns a field worker's FlowCatalyst session: the
+`field-android` is an Android library (AAR) that owns a field worker's Logres session: the
 device key, DPoP proofs, tokens, refresh, nonces and an OkHttp interceptor. It has no UI and no
 React Native dependency, and it never needs the main thread. Use it directly from a native Android
-app, or through [`@flowcatalyst/field-react-native`](/sdks/field/field-react-native/), which is a thin
-bridge over it. The wire behaviour is a port of [`@flowcatalyst/field-js`](/sdks/field/field-js/).
+app, or through [`@logres-io/field-react-native`](/sdks/field/field-react-native/), which is a thin
+bridge over it. The wire behaviour is a port of [`@logres-io/field-js`](/sdks/field/field-js/).
 
 Current version: 0.8.0 (`VERSION`). Requirements: minSdk 26, compileSdk 35. Dependencies: OkHttp 4,
 kotlinx-coroutines, and `androidx.biometric` (for unlock only).
@@ -38,7 +38,7 @@ the same `FieldSession.get(...)`.
 ## Install
 
 The artifact is `io.flowcatalyst:field-android`, published to GitHub Packages
-(`https://maven.pkg.github.com/flowcatalyst/flowcatalyst`) by the release workflow on a
+(`https://maven.pkg.github.com/logres-io/logres`) by the release workflow on a
 `field-android/vX.Y.Z` tag. GitHub Packages needs credentials even for reads, so add them to the
 repository declaration.
 
@@ -46,7 +46,7 @@ repository declaration.
 // settings.gradle.kts or build.gradle.kts
 repositories {
     maven {
-        url = uri("https://maven.pkg.github.com/flowcatalyst/flowcatalyst")
+        url = uri("https://maven.pkg.github.com/logres-io/logres")
         credentials {
             username = providers.gradleProperty("gpr.user").orNull ?: System.getenv("GITHUB_ACTOR")
             password = providers.gradleProperty("gpr.key").orNull ?: System.getenv("GITHUB_TOKEN")

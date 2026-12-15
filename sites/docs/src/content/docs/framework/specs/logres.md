@@ -1,6 +1,6 @@
 ---
-title: "The FlowCatalyst module, client side and receivers"
-description: "Normative contract: the FlowCatalyst module, client side and receivers."
+title: "The Logres module, client side and receivers"
+description: "Normative contract: the Logres module, client side and receivers."
 sources:
   - "fw:docs/contracts/flowcatalyst.md"
 generated: true
@@ -25,8 +25,8 @@ configuration, as written here (it was briefly `FlowCatalystOptions` and `Receiv
 module claims the `flowcatalyst` component, so a misspelt key under it fails start-up.*
 
 Module `flowcatalyst` (artifact `framework-flowcatalyst`, depends on the Java SDK
-`io.flowcatalyst:flowcatalyst-sdk` and on `framework-http`, `framework-locks`,
-`framework-database`). The framework does not depend on FlowCatalyst (plumbing 9a): this module
+`io.logres:logres-sdk` and on `framework-http`, `framework-locks`,
+`framework-database`). The framework does not depend on Logres (plumbing 9a): this module
 is the only place that imports the SDK.
 
 | Key | Type | Default |
@@ -47,7 +47,7 @@ methods; the SDK types do not appear in framework contracts. Adds a health check
 (`flowcatalyst.base-url` without a trailing slash) and, for the platform APIs the wrapper does not
 cover, the SDK's own client over the wrapper's cached token: a call answered `401` clears the token
 and is sent once more with a fresh one. This is the one place an SDK type appears (Go
-`PlatformClient.BaseURL()` and `SDK()`, a `github.com/flowcatalyst/go-sdk` client; Java as its guide
+`PlatformClient.BaseURL()` and `SDK()`, a `github.com/logres-io/go-sdk` client; Java as its guide
 says). Both fail as disabled while `flowcatalyst.enabled` is false.
 
 Failure of the platform at start-up does not stop the application (the platform is not on the
@@ -155,8 +155,8 @@ segment must equal `flowcatalyst.application`); a bad one fails start-up.
 ## 3. Outbox delivery (ruling 2026-10-09: the platform delivers, the framework does not)
 
 The framework writes outbox rows (write-path contract section 7) and does **not** deliver them.
-Delivery is the platform's outbox processor (Go `internal/outbox`, run as `fcdev outbox` or inside
-`fc-server`), pointed at the application's database and configured with the application's own
+Delivery is the platform's outbox processor (Go `internal/outbox`, run as `logres outbox` or inside
+`logres-server`), pointed at the application's database and configured with the application's own
 service-account credentials (which is why the `application-service` role carries the batch-ingest
 permissions and the batch endpoints confine it to its own application, 2026-10-09).
 
@@ -548,7 +548,7 @@ As built in slice 5 (the scheduled-job receiver, 2026-10-09):
    registered in `boot` and answer 404 themselves. Observable difference from a missing route:
    a `GET` to them is `405` with `Allow: POST`, not `404`. `enabled=false` is known in `boot`, so
    there nothing is registered and every method is `404`.
-6. **Docs.** The guide has a Receivers page (on the docs site, `/framework/flowcatalyst/receivers/`) documenting all of the
+6. **Docs.** The guide has a Receivers page (on the docs site, `/framework/logres/receivers/`) documenting all of the
    above; STATUS rows M4a and M4b are Built.
 
 ## 4b. The receiver principal (owner ruling 2026-10-12, re-confirmed 2026-10-14)

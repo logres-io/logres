@@ -221,7 +221,7 @@ client and the operation; never a value.
 of the `platform` secrets driver (section 3), so per-client secrets appear in this page under section
 `secrets`, scoped to a client. That is the intended way to manage them.
 
-## 5. The shared UI (`@flowcatalyst/ui`)
+## 5. The shared UI (`@seroni/ui`)
 
 A seventh standard page, id `platform-config`, route `/admin/platform-config`, `meta.permission`
 `{app}:admin:platform-config:view`, mounted by `standardAdminPages(application, ids?)` like the other

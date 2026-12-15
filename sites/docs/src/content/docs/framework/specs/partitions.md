@@ -480,7 +480,7 @@ body field is `400 VALIDATION`.
 platform operator: the principal's tier is `ANCHOR` (admin contract section 3a). A `PARTNER`, a `CLIENT` and a
 principal with no tier are refused with `403 FORBIDDEN` ("this is for platform operators only"), and the navigation
 does not list the section for them. The application must never give `{app}:admin:partitions:*` to a role that
-client administrators may assign (a client-managed role): the FlowCatalyst module refuses that at start-up
+client administrators may assign (a client-managed role): the Logres module refuses that at start-up
 (admin contract section 3a, rule 4).
 
 The vector is `conformance/admin/partitions.json` (the gate for every tier and permission, the durations, the
@@ -503,7 +503,7 @@ archives is 1 to 200 and the partitions module serves at most 200 records, so th
 ## 13a. The stock pages (written 2026-11-17, not built)
 
 Owner ruling 2026-11-17: the section also gets pages in the framework's own kit, so that a host that draws
-with it (the FlowCatalyst platform's pages) can show partitions as the applications do. The section of
+with it (the Logres platform's pages) can show partitions as the applications do. The section of
 section 13 stays as it is; this adds to it.
 
 - Go package `fwui/partitionspage` in the `go/ui/fwui` module, drawn with `go/ui/kit`. Java (JTE) follows.

@@ -26,7 +26,7 @@ import { TabItem } from '@astrojs/starlight/components';
 import LangTabs from '../../../components/LangTabs.astro';
 
 A dispatch job reaches its consumer as an HTTP `POST` from the platform's delivery callback. This page
-describes that request, how to check it came from FlowCatalyst, and what each possible answer does to
+describes that request, how to check it came from Logres, and what each possible answer does to
 the job.
 
 ## The request
@@ -104,7 +104,7 @@ SDKs; the Go verifier allows 5 minutes either way).
 <LangTabs>
   <TabItem label="Go">
     ```go
-    import "github.com/flowcatalyst/go-sdk/webhook"
+    import "github.com/logres-io/go-sdk/webhook"
 
     verifier := webhook.NewVerifier(os.Getenv("FLOWCATALYST_SIGNING_SECRET"))
 
@@ -130,7 +130,7 @@ SDKs; the Go verifier allows 5 minutes either way).
   </TabItem>
   <TabItem label="TypeScript">
     ```ts
-    import { verifyDeliverySignature } from "@flowcatalyst/sdk";
+    import { verifyDeliverySignature } from "@logres/sdk";
 
     // throws WebhookSignatureError (with a .code saying what to fix)
     verifyDeliverySignature({
@@ -156,7 +156,7 @@ SDKs; the Go verifier allows 5 minutes either way).
   </TabItem>
   <TabItem label="Rust">
     ```rust
-    use flowcatalyst_sdk::webhook::{WebhookVerifier, SIGNATURE_HEADER, TIMESTAMP_HEADER};
+    use logres_sdk::webhook::{WebhookVerifier, SIGNATURE_HEADER, TIMESTAMP_HEADER};
 
     let verifier = WebhookVerifier::from_env()?; // FLOWCATALYST_SIGNING_SECRET
     let signature = headers.get(SIGNATURE_HEADER).and_then(|v| v.to_str().ok());

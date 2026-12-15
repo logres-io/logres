@@ -1,6 +1,6 @@
 ---
-title: "@flowcatalyst/ui"
-description: "The shared Vue 3 UI package for FlowCatalyst applications: Nuxt UI v4 theme and Vite plugin, Fw parts, list, form and record partials, the application and admin shells, composables, the standard admin pages and the strict CSP helpers."
+title: "@seroni/ui"
+description: "The shared Vue 3 UI package for Logres applications: Nuxt UI v4 theme and Vite plugin, Fw parts, list, form and record partials, the application and admin shells, composables, the standard admin pages and the strict CSP helpers."
 sources:
   - "fw:ui/packages/ui/src/push/"
   - "fw:ui/packages/push/src/"
@@ -16,17 +16,17 @@ sources:
   - "fw:docs/ui/nuxt-native.md"
 ---
 
-`@flowcatalyst/ui` is the front-end package shared by applications built on the
+`@seroni/ui` is the front-end package shared by applications built on the
 [application framework](/framework/) (Go and Java). It is **Nuxt UI v4 on
 plain Vue 3 and Vite** (no Nuxt, no Nitro), in strict TypeScript. It gives an application a themed
 shell, list and form pages, a signed-in session, and the standard administration pages, so the
 application writes only its own screens.
 
-The package builds on [`@flowcatalyst/api-runtime`](/sdks/ui/api-runtime/), which supplies the
+The package builds on [`@seroni/api-runtime`](/sdks/ui/api-runtime/), which supplies the
 session, the configured client and the error envelope. The framework-level view (how these pieces
 fit a service, forms, i18n) is in the [UI section of the framework guide](/framework/ui/ui-package/).
 Design rule: use a Nuxt UI component directly whenever one fits; an `Fw*` part exists only where
-FlowCatalyst adds behaviour (the framework repository's `docs/ui/nuxt-native.md` says which and why).
+Logres adds behaviour (the framework repository's `docs/ui/nuxt-native.md` says which and why).
 
 ## Distribution
 
@@ -37,9 +37,9 @@ and you link it by path from a checkout of the framework repository:
 ```json
 {
   "dependencies": {
-    "@flowcatalyst/ui": "link:../flowcatalyst-framework/ui/packages/ui",
-    "@flowcatalyst/api-runtime": "link:../flowcatalyst-framework/ui/packages/api-runtime",
-    "@flowcatalyst/push": "link:../flowcatalyst-framework/ui/packages/push"
+    "@seroni/ui": "link:../flowcatalyst-framework/ui/packages/ui",
+    "@seroni/api-runtime": "link:../flowcatalyst-framework/ui/packages/api-runtime",
+    "@seroni/push": "link:../flowcatalyst-framework/ui/packages/push"
   }
 }
 ```
@@ -54,7 +54,7 @@ catalog (`ui/pnpm-workspace.yaml`):
 `@nuxt/ui`, `tailwindcss`, `vue`, `vue-router`, `zod`, `@vueuse/core`, `reka-ui` and
 `@fontsource-variable/ibm-plex-sans`, plus an icon set such as `@iconify-json/lucide`.
 `@axe-core/playwright` and `@playwright/test` are optional peers, needed only for the end-to-end
-kit. Its real dependencies are `@flowcatalyst/api-runtime` and `@flowcatalyst/push` (the push reader), which you link as well.
+kit. Its real dependencies are `@seroni/api-runtime` and `@seroni/push` (the push reader), which you link as well.
 
 Node 24 and pnpm 10 are used by the framework workspace.
 
@@ -63,7 +63,7 @@ Node 24 and pnpm 10 are used by the framework workspace.
 ```ts
 // vite.config.ts
 import ui from "@nuxt/ui/vite";
-import { flowcatalystUi, nuxtUiOptions } from "@flowcatalyst/ui/vite";
+import { flowcatalystUi, nuxtUiOptions } from "@seroni/ui/vite";
 import vue from "@vitejs/plugin-vue";
 import { defineConfig } from "vite";
 
@@ -71,8 +71,8 @@ const options = nuxtUiOptions(); // theme, explicit imports, bundled icons, colo
 export default defineConfig({ plugins: [vue(), ui(options), flowcatalystUi(options)] });
 ```
 
-Two exports share the name `flowcatalystUi`: the Vite plugin from `@flowcatalyst/ui/vite` (here) and
-the Vue plugin from `@flowcatalyst/ui` (in the entry file below). The Vite plugin de-duplicates `vue`, `vue-router`, `@nuxt/ui`, `@vueuse/core`, `reka-ui` and
+Two exports share the name `flowcatalystUi`: the Vite plugin from `@seroni/ui/vite` (here) and
+the Vue plugin from `@seroni/ui` (in the entry file below). The Vite plugin de-duplicates `vue`, `vue-router`, `@nuxt/ui`, `@vueuse/core`, `reka-ui` and
 `zod`, so a linked package does not bring a second copy. It also writes the pre-paint colour-mode
 snippet into `index.html` and a `csp-hashes.json` beside it (`{"scriptHashes": [...]}`, every inline
 script of the built HTML) for the server's Content Security Policy.
@@ -80,9 +80,9 @@ script of the built HTML) for the server's Content Security Policy.
 ### Entry file and CSS
 
 ```ts
-// main.ts: @flowcatalyst/api-runtime FIRST (it makes Zod CSP-safe before any schema exists)
-import { createApiRuntime, installSessionGuard } from "@flowcatalyst/api-runtime";
-import { flowcatalystUi } from "@flowcatalyst/ui";
+// main.ts: @seroni/api-runtime FIRST (it makes Zod CSP-safe before any schema exists)
+import { createApiRuntime, installSessionGuard } from "@seroni/api-runtime";
+import { flowcatalystUi } from "@seroni/ui";
 import ui from "@nuxt/ui/vue-plugin";
 import { createApp } from "vue";
 import { client } from "./api/client.gen";
@@ -96,12 +96,12 @@ createApp(App).use(router).use(ui).use(flowcatalystUi, { api }).mount("#app");
 /* the one CSS entry */
 @import "tailwindcss";
 @import "@nuxt/ui";
-@import "@flowcatalyst/ui/theme.css";
+@import "@seroni/ui/theme.css";
 ```
 
 `App.vue` wraps everything in Nuxt UI's `UApp`. The application's `tsconfig` maps `#build/ui` and
 `#build/ui/*` to its own `node_modules/.nuxt-ui/ui`, and extends the presets
-`@flowcatalyst/ui/tsconfig.base.json` and `@flowcatalyst/ui/tsconfig.generated-client.json` by
+`@seroni/ui/tsconfig.base.json` and `@seroni/ui/tsconfig.generated-client.json` by
 package name (see the framework's `ui/README.md` for the full `tsconfig` files and a pitfall with
 project references to the runtime's generated client).
 
@@ -118,7 +118,7 @@ The plugin also applies the stored colour mode for the whole application.
 
 ## Exports
 
-The root export `@flowcatalyst/ui` contains everything below. Other entry points: `/vite`
+The root export `@seroni/ui` contains everything below. Other entry points: `/vite`
 (`flowcatalystUi`, `nuxtUiOptions`), `/push` (the push composables, below; imports no Nuxt UI), `/csp`, `/theme` and `/theme.css`, `/e2e` (the end-to-end kit),
 and the two tsconfig presets.
 
@@ -162,7 +162,7 @@ Pages assembled from parts, for the common cases: `FwListPage` (filters, sorting
 
 ### Push
 
-Exported from `@flowcatalyst/ui` and from `@flowcatalyst/ui/push`. They read pushes through `@flowcatalyst/push` (the reader core: `PushCore`, `PushStream`, no DOM).
+Exported from `@seroni/ui` and from `@seroni/ui/push`. They read pushes through `@seroni/push` (the reader core: `PushCore`, `PushStream`, no DOM).
 
 | Export | Purpose |
 |---|---|
@@ -183,7 +183,7 @@ An application that mounts the framework's administration module can add the sam
 the platform's own services have, without writing them:
 
 ```ts
-import { standardAdminPages, adminRoutes, adminNavigation } from "@flowcatalyst/ui";
+import { standardAdminPages, adminRoutes, adminNavigation } from "@seroni/ui";
 
 const pages = standardAdminPages("orders"); // the application code passed to Admin.declare / admin.Declare
 ```
@@ -210,7 +210,7 @@ copy hashes: it reads `csp-hashes.json` from the build. See
 ## Errors
 
 The package surfaces request failures through `useRequestFailureToasts` and the runtime's
-`ServiceError`; see [`@flowcatalyst/api-runtime`](/sdks/ui/api-runtime/#errors). Use
+`ServiceError`; see [`@seroni/api-runtime`](/sdks/ui/api-runtime/#errors). Use
 `applyServiceError` to put a `400` on a form, and `adminDataOrThrow` and `adminFailureText` in
 custom admin pages.
 
@@ -219,6 +219,6 @@ custom admin pages.
 The framework workspace tests components and composables with vitest (`pnpm test`) and runs a
 gallery application under a strict CSP with Playwright and axe (`pnpm gallery:e2e`), failing when a
 row of the platform behaviour checklist is exercised by no passing test. Applications get the same
-checks through `@flowcatalyst/ui/e2e`; see the framework's end-to-end kit guide. Build the types
+checks through `@seroni/ui/e2e`; see the framework's end-to-end kit guide. Build the types
 before type-checking (`pnpm build` writes Nuxt UI's generated theme types), then `pnpm typecheck`
 and `pnpm lint`.

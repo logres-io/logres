@@ -1,6 +1,6 @@
 ---
 title: "Manage feature flags"
-description: "Operate feature flags in the FlowCatalyst console: emergency kill switches, global defaults and targeting rules, per-client overrides and locks, the evaluation simulator, client and application tabs, and orphaned flag hygiene."
+description: "Operate feature flags in the Logres console: emergency kill switches, global defaults and targeting rules, per-client overrides and locks, the evaluation simulator, client and application tabs, and orphaned flag hygiene."
 sources:
   - "fw:docs/contracts/flags.md"
   - "fw:go/flags/flagsadmin/flagsadmin.go"
@@ -9,7 +9,7 @@ sources:
 ---
 
 Feature flags are defined in code and synced by each application, then operated at run time in the
-FlowCatalyst console. Every mutation increments the application's flag revision, records an audit
+Logres console. Every mutation increments the application's flag revision, records an audit
 entry, and pushes a wake-up event over `LISTEN`/`NOTIFY` and SSE so connected instances update
 within a second.
 

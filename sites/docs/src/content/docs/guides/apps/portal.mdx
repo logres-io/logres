@@ -71,7 +71,7 @@ The id_token carries `sub` (the `ptu_` identity id: use it, not the email, as yo
 <LangTabs>
   <TabItem label="TypeScript">
     ```ts
-    import { flowcatalystAuth } from "@flowcatalyst/sdk/fastify";
+    import { flowcatalystAuth } from "@logres/sdk/fastify";
 
     await app.register(flowcatalystAuth, {
       baseUrl: process.env.FC_BASE_URL!,
@@ -141,7 +141,7 @@ write its own membership row in the same step. Call as the portal backend's serv
 <LangTabs>
   <TabItem label="TypeScript">
     ```ts
-    import { ensurePortalUser, listPortalUsers, deactivatePortalUser, deletePortalUser } from "@flowcatalyst/sdk";
+    import { ensurePortalUser, listPortalUsers, deactivatePortalUser, deletePortalUser } from "@logres/sdk";
 
     const ensured = await fc.request((client, headers) =>
       ensurePortalUser({
@@ -226,7 +226,7 @@ Suspension takes effect at the next login or code redemption; ending your own se
 ## Related
 
 - [Portal identity](/concepts/portal-identity/).
-- [Use FlowCatalyst as your app's identity provider](/guides/apps/oidc-login/) (staff logins).
+- [Use Logres as your app's identity provider](/guides/apps/oidc-login/) (staff logins).
 - [Portal users](/reference/http-api/portal-users/) and [portal apps](/reference/http-api/portal-apps/)
   HTTP reference.
 - Decision: [a separate portal identity plane](/decisions/0026-separate-portal-identity-plane/).

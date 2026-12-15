@@ -12,8 +12,8 @@ sources:
   - "go:docs/releasing.md"
 ---
 
-The Laravel SDK (`flowcatalyst/laravel-sdk`, current version 0.27.0) lets a Laravel application use
-FlowCatalyst as its **identity provider and authorisation layer** and talk to the platform's
+The Laravel SDK (`logres/laravel-sdk`, current version 0.27.0) lets a Laravel application use
+Logres as its **identity provider and authorisation layer** and talk to the platform's
 **control plane**: write events through the [transactional outbox](/concepts/outbox/), declare roles,
 permissions, event types and subscriptions in code, verify signed deliveries, and manage platform
 objects through a typed client.
@@ -59,23 +59,23 @@ On the development line the Laravel verifiers (`JwtSignature`) can verify ML-DSA
 ## Install
 
 The SDK is developed in the platform mono-repo under `clients/laravel-sdk`. Each release is split to
-its own repository, `flowcatalyst/laravel-sdk`, and tagged `vX.Y.Z`. It is installed from that
+its own repository, `logres/laravel-sdk`, and tagged `vX.Y.Z`. It is installed from that
 repository's tags rather than from a package registry. Add the repository to your `composer.json`
 and require a tag:
 
 ```json
 {
   "repositories": [
-    { "type": "vcs", "url": "https://github.com/flowcatalyst/laravel-sdk" }
+    { "type": "vcs", "url": "https://github.com/logres-io/laravel-sdk" }
   ],
   "require": {
-    "flowcatalyst/laravel-sdk": "^0.33"
+    "logres/laravel-sdk": "^0.33"
   }
 }
 ```
 
 ```bash
-composer update flowcatalyst/laravel-sdk
+composer update logres/laravel-sdk
 php artisan vendor:publish --tag=flowcatalyst-config
 ```
 
@@ -95,7 +95,7 @@ FLOWCATALYST_CLIENT_ID=your_client_id
 FLOWCATALYST_CLIENT_SECRET=your_client_secret
 FLOWCATALYST_APP_CODE=blog
 
-# Sign users in with FlowCatalyst
+# Sign users in with Logres
 FLOWCATALYST_OIDC_ENABLED=true
 FLOWCATALYST_NATIVE_LOGIN=true
 FLOWCATALYST_OIDC_CLIENT_ID=your_oauth_client_id
@@ -119,7 +119,7 @@ $eventTypes = FlowCatalyst::eventTypes()->list();
 |---|---|
 | `flowcatalyst:scan` | Find attributed definition classes and cache them (`--clear` empties the cache first). |
 | `flowcatalyst:sync` | Push roles, event types, subscriptions, connections, pools, principals, processes, scheduled jobs and push rules to the platform. See [Permissions](/sdks/php/permissions/). |
-| `flowcatalyst:session-table` | Widen `sessions.user_id` to a string so the database session driver can store FlowCatalyst principals (`--rollback` reverts). |
+| `flowcatalyst:session-table` | Widen `sessions.user_id` to a string so the database session driver can store Logres principals (`--rollback` reverts). |
 | `flowcatalyst:verify-signature` | Check a delivery's timestamp, signature and body against `FLOWCATALYST_SIGNING_SECRET`. See [Webhooks](/sdks/php/webhooks/). |
 
 ## Local development

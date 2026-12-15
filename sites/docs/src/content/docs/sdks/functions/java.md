@@ -38,7 +38,7 @@ installed into your local Maven repository once:
 make function-api-install     # in a checkout of the platform repository
 ```
 
-Your project then depends on it, and on the FlowCatalyst framework HTTP module, with scope
+Your project then depends on it, and on the Logres framework HTTP module, with scope
 `provided`: the host supplies both to every function, so the jar holds only your classes.
 
 ```xml

@@ -12,7 +12,7 @@ This page mirrors the framework contract `docs/contracts/measure.md` and is norm
 
 Status: owner rulings 2026-11-03 (plan and reasoning: [`../money-and-units-plan.md`](../money-and-units-plan.md)).
 Java: module `framework-measure`. Go: packages `decimal`, `money`, `units` in the core module
-`github.com/flowcatalyst/framework/go`, standard library only.
+`github.com/logres-io/seroni/go`, standard library only.
 
 Exact values for logistics: decimal numbers, money in a currency, quantities in units of
 measure with the standard conversions, packaging levels, prices per unit and chargeable weight.

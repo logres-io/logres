@@ -35,7 +35,7 @@ in any release.
 
 ```mermaid
 flowchart TB
-  src["Your function source"] --> sdk["1. SDK public API<br/>(fn-go, @flowcatalyst/fn, flowcatalyst-fn, Java function API)"]
+  src["Your function source"] --> sdk["1. SDK public API<br/>(fn-go, @logres/fn, logres-fn, Java function API)"]
   sdk --> desc["2. Describe document"]
   sdk --> abi["3. ABI v1 (WebAssembly)"]
   sdk --> js["4. JavaScript environment"]

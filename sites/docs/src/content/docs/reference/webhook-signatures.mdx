@@ -104,7 +104,7 @@ Every SDK ships a verifier. Pass the raw body and the two header values.
 <TabItem label="Go">
 
 ```go
-import "github.com/flowcatalyst/go-sdk/webhook"
+import "github.com/logres-io/go-sdk/webhook"
 
 verifier := webhook.NewVerifier(os.Getenv("FLOWCATALYST_SIGNING_SECRET"))
 
@@ -160,7 +160,7 @@ if (result instanceof Invalid invalid) {
 <TabItem label="TypeScript">
 
 ```ts
-import { verifyDeliverySignature, WebhookSignatureError } from "@flowcatalyst/sdk";
+import { verifyDeliverySignature, WebhookSignatureError } from "@logres/sdk";
 
 // rawBody: string | Uint8Array, exactly as received (not JSON.parse'd and re-stringified)
 try {
@@ -213,7 +213,7 @@ is set, also requires the `Authorization: Bearer` token.
 The Rust SDK is not yet released; this is its API on `main`.
 
 ```rust
-use flowcatalyst_sdk::webhook::WebhookVerifier;
+use logres_sdk::webhook::WebhookVerifier;
 
 let verifier = WebhookVerifier::from_env()?; // FLOWCATALYST_SIGNING_SECRET
 // or WebhookVerifier::new("secret").with_tolerance(300).with_bearer_token("...")

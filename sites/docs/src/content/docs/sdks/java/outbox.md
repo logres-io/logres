@@ -44,7 +44,7 @@ CREATE TABLE outbox_messages (
 
 The migration also creates the relay's partial indexes on pending (`status = 0`) and claimed
 (`status = 9`) rows, and an index on `client_id, status, created_at`. A relay (`logres outbox` or the
-`fc-server` outbox subsystem) must be running against the database. `logres outbox` reads a MySQL 8.0+ or
+`logres-server` outbox subsystem) must be running against the database. `logres outbox` reads a MySQL 8.0+ or
 MariaDB 10.6+ outbox as well as a PostgreSQL one; see
 [which relay drains which database](/concepts/outbox/#which-relay-drains-which-database).
 

@@ -165,12 +165,12 @@ included.
 **Operating notes.** Without `FLOWCATALYST_APP_KEY` a secret can be neither written nor revealed:
 the platform refuses rather than store or return plaintext. After rotating the key, keep the old one
 in `FLOWCATALYST_APP_KEY_PREVIOUS` (a comma-separated list) so existing secrets stay readable, then run
-`fc-server reencrypt` to move every stored secret to the new key. See the
+`logres-server reencrypt` to move every stored secret to the new key. See the
 [key rotation runbook](/operations/runbooks/key-rotation/#the-app-key).
 
 ## From code
 
-Every SDK has the configuration calls and a reveal call. Applications built on the FlowCatalyst
+Every SDK has the configuration calls and a reveal call. Applications built on the Logres
 framework read per-client secrets through the framework's secret resolver, whose `platform` driver
 uses the reveal call as the application's service account, and their admin pages send
 `X-On-Behalf-Of` with the signed-in user.
@@ -180,7 +180,7 @@ uses the reveal call as the application's service account, and their admin pages
 - [Read configuration and secrets from code](/guides/apps/platform-config/).
 - [Manage configuration and reveal secrets](/guides/admin/platform-config/) (console).
 - [Give a function secrets and config](/guides/functions/secrets/).
-- [Framework: platform config](/framework/flowcatalyst/platform-config/) and [framework secrets](/framework/core/secrets/).
+- [Framework: platform config](/framework/logres/platform-config/) and [framework secrets](/framework/core/secrets/).
 - [Configuring a deployment](/operations/configuration/): the platform key and its rotation.
 - Decisions: [platform-config secrets are encrypted](/decisions/0040-platform-config-secrets-encrypted/),
   [external secret references](/decisions/0039-external-secret-references/).

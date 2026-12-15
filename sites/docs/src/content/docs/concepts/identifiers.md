@@ -15,7 +15,7 @@ sources:
   - "go:docs/published/50-applications-and-integration.md (Identifiers)"
 ---
 
-Every record FlowCatalyst creates has an id that is a **TSID**: a time-sorted identifier written as
+Every record Logres creates has an id that is a **TSID**: a time-sorted identifier written as
 13 characters of Crockford Base32. Entities in the control plane add a three-letter type prefix:
 
 ```text
@@ -86,7 +86,7 @@ records it creates, and every SDK ships a generator in the same format (Go `tsid
 row, or for its own entities with its own prefix (`ord_`, `inv_`), and the platform reads it the same
 way.
 
-Two things in FlowCatalyst look like ids but are not:
+Two things in Logres look like ids but are not:
 
 - **Codes** are chosen by people: an application's code (`orders`), a client's identifier (`acme`),
   an event type's code (`orders:sales:order:placed`), a role's name (`orders:clerk`). Codes are

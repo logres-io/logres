@@ -14,7 +14,7 @@ Status: **written and built in Go 2026-12-11** (`go/workflow`, `go/workflow/work
 
 A multi-day, multi-actor business process — an expense approval with escalation, client or vendor onboarding, an order fulfilment saga with compensation, KYC verification waiting on an external webhook and a manual review, or a dunning schedule — spans hours to months across sleeps, human approvals, external callbacks, deployments, and restarts.
 
-FlowCatalyst already has two narrower primitives:
+Logres already has two narrower primitives:
 - **Durable timers** (`usecase.ScheduledFor`, [write-path](/framework/specs/write-path/) section 7a): one-shot reminders and deadlines with no state table.
 - **Long-running operations** (`longrun`, [long-running-operations](/framework/specs/long-running-operations/)): bounded batch work with a progress bar and result object, lasting minutes to 24 hours.
 

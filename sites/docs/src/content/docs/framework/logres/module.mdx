@@ -28,36 +28,36 @@ sources:
 import { TabItem } from '@astrojs/starlight/components';
 import LangTabs from '../../../../components/LangTabs.astro';
 
-An application next to the FlowCatalyst platform needs three things from it. It has to **prove who it
+An application next to the Logres platform needs three things from it. It has to **prove who it
 is**, so the platform can authorise what it does. It has to **tell the platform what it is**: the event
 types it publishes, the roles people can be given, the subscriptions and scheduled jobs it wants. And it
 has to **exchange work** with it: events going out, dispatch jobs and scheduled-job firings coming in.
 Done by hand, that means a token client in every service, event types and roles created in the console
 and drifting from the code, and every team writing its own webhook endpoint.
 
-The FlowCatalyst module is the framework's one connection to the platform, and it does all three. It
+The Logres module is the framework's one connection to the platform, and it does all three. It
 holds the application's **service-account credentials**, **syncs the application's definitions** (event
 types, roles and permissions, connections, dispatch pools, subscriptions, processes, scheduled jobs) to
-the platform at deploy time, reports health, and mounts the [receivers](/framework/flowcatalyst/receivers/)
+the platform at deploy time, reports health, and mounts the [receivers](/framework/logres/receivers/)
 through which the platform delivers work back. It is the only framework module that talks to the
-FlowCatalyst platform APIs (importing the Java SDK in Java, `github.com/flowcatalyst/go-sdk` in Go,
+Logres platform APIs (importing the Java SDK in Java, `github.com/logres-io/go-sdk` in Go,
 and using its own self-contained `reqwest` client in Rust), and no other module depends on it.
 
 The platform is **not on the request path**. If it cannot be reached at start-up the application still
 starts, logs the failure, and the `flowcatalyst` health check reports it.
 
-The normative text is the [FlowCatalyst specification](/framework/specs/flowcatalyst/).
+The normative text is the [Logres specification](/framework/specs/logres/).
 
 ## When you need the module, and when you do not
 
-You need the module in any application that runs next to a FlowCatalyst platform and does at least one
+You need the module in any application that runs next to a Logres platform and does at least one
 of these: publishes events or dispatch jobs, receives dispatch jobs or scheduled-job firings, declares
 roles and permissions that people are given on the platform, or calls platform APIs. The framework has
 no local fan-out, subscription or job dispatch, so an application that wants any of them needs the
 module and a platform ([the outbox](#the-outbox-the-platform-delivers-it)).
 
 An application that only uses the token, the sync or the health check (an ingestor, say) still lists the
-module and registers no handlers ([applications that only want the token](/framework/flowcatalyst/receivers/#applications-that-only-want-the-token)).
+module and registers no handlers ([applications that only want the token](/framework/logres/receivers/#applications-that-only-want-the-token)).
 For local development or a test without a platform, `flowcatalyst.enabled: false` makes the module inert,
 and the tests use the platform stand-in ([testing](#testing)).
 
@@ -68,7 +68,7 @@ Some jobs look like they belong to the module but do not:
 | Deliver the outbox to the platform from the application | The platform's outbox relay, `logres outbox` ([below](#the-outbox-the-platform-delivers-it)) | The framework writes outbox rows and never delivers them; delivery, retries and ordering are the relay's. |
 | Create event types, roles or subscriptions in the platform console | [Declarations in code](#declaring-definitions) and the [`sync` command](#syncing) | Code is the source of truth: the next sync overwrites what it sends (a role's client-managed flag, a subscription's declared mode). |
 | Sync definitions from every replica as it starts | `app sync` as a deploy step | A failed category fails the deploy step (exit code `1`); on start-up a failure is only logged. |
-| Keep an application-wide credential (a database password) on the platform | A configuration setting of type secret ([Configuration](/framework/core/config/)) | The platform's configuration holds per-client values; see [where a value belongs](/framework/flowcatalyst/platform-config/#where-a-value-belongs). |
+| Keep an application-wide credential (a database password) on the platform | A configuration setting of type secret ([Configuration](/framework/core/config/)) | The platform's configuration holds per-client values; see [where a value belongs](/framework/logres/platform-config/#where-a-value-belongs). |
 | Write your own HTTP client and token handling for a platform API | The client's `SDK()` / `sdk()` (Go / Java), `PlatformClient::exchange` (Rust), or a named HTTP client with the module's token ([below](#calling-a-platform-api-yourself)) | They share one cached token and refresh it automatically. |
 
 ## How the application and the platform exchange work
@@ -106,7 +106,7 @@ What happens when the platform cannot be reached:
   minute before it expires, so calls and the `flowcatalyst` health check can keep working briefly after
   the platform goes down.
 - **Receivers need the token too**: a handler runs as the service principal named in it, so when no token
-  can be fetched, deliveries are answered `503` and retried ([who runs the handler](/framework/flowcatalyst/receivers/#who-runs-the-handler)).
+  can be fetched, deliveries are answered `503` and retried ([who runs the handler](/framework/logres/receivers/#who-runs-the-handler)).
 
 Both health checks are informational by default, so a platform outage does not take every replica out
 of the load balancer ([health and readiness](#health-and-readiness)).
@@ -144,12 +144,12 @@ set that creates `fw_dispatch_once` (module `flowcatalyst`). Run `database.Migra
 `WithDatabases` and `WithLocks` give the module what it uses when the application has it (the
 `outbox` check, the purge, the scheduled-job lock); both are optional. `Build` registers the `sync`
 command that `app.Launch` runs. Three more options feed the sync: `WithFlags` sends the declared
-[feature flags](/framework/flowcatalyst/platform-flags/), `WithPushes` sends the push gateway its topic
+[feature flags](/framework/logres/platform-flags/), `WithPushes` sends the push gateway its topic
 rules when `push.driver` is `platform`, and `WithPermissionMapping` lets start-up check client-managed
 roles ([below](#declaring-definitions)).
 
-Module path: `github.com/flowcatalyst/framework/go/flowcatalyst`, a Go module of its own so that no other
-framework package pulls in the platform SDK. It requires `github.com/flowcatalyst/go-sdk` v0.1.0, released from its
+Module path: `seroni.logres.io/go/logres`, a Go module of its own so that no other
+framework package pulls in the platform SDK. It requires `github.com/logres-io/go-sdk` v0.1.0, released from its
 own repository and resolved from the module proxy, so no platform checkout is needed (up to v0.0.8 the SDK was
 `github.com/flowcatalyst/flowcatalyst/pkg/fcsdk`). An application needs both framework modules released with tags.
 To develop against an unreleased SDK, `make -C go fc-modfile FCSDK=<path to the SDK checkout>` writes an uncommitted
@@ -253,7 +253,7 @@ flowcatalyst:
 | `flowcatalyst.subscription-target-base-url` | URL | none | What subscription (and scheduled-job) targets given as a path resolve against. |
 | `flowcatalyst.sync.on-boot` | boolean | `false` | Also sync definitions in the started phase. Failures are logged, never fatal. |
 | `flowcatalyst.outbox.stale-after` | duration | `5m` | The `outbox` health check is down when the oldest undelivered row is older than this. Must be positive. |
-| `flowcatalyst.receivers.*` | | | The receivers' settings, on the [Receivers](/framework/flowcatalyst/receivers/#settings) page. |
+| `flowcatalyst.receivers.*` | | | The receivers' settings, on the [Receivers](/framework/logres/receivers/#settings) page. |
 
 The service account (client id and secret) and the application code must already exist on the
 platform; the framework does not create them ([what the platform needs](#what-the-platform-needs-before-the-first-sync)).
@@ -270,7 +270,7 @@ take every replica out of rotation.
 
 | Check | Down when |
 |---|---|
-| `flowcatalyst` | Fetching a token with the service-account credentials fails (the platform refuses them or cannot be reached, and the cached token has run out). While a receiver has handlers it is also down when the token does not name the application's service principal, because then no handler can run ([who runs the handler](/framework/flowcatalyst/receivers/#who-runs-the-handler)). The SDK caches the token and refreshes it about a minute before expiry, so the check can stay up briefly after the platform goes down. |
+| `flowcatalyst` | Fetching a token with the service-account credentials fails (the platform refuses them or cannot be reached, and the cached token has run out). While a receiver has handlers it is also down when the token does not name the application's service principal, because then no handler can run ([who runs the handler](/framework/logres/receivers/#who-runs-the-handler)). The SDK caches the token and refreshes it about a minute before expiry, so the check can stay up briefly after the platform goes down. |
 | `outbox` | The oldest undelivered `outbox_messages` row (status `PENDING` or `IN_PROGRESS`; terminal failures are not a backlog) is strictly older than `flowcatalyst.outbox.stale-after`. Two `min(created_at)` queries, no writes. Added only when a database module exists and the default database has an `outbox_messages` table; otherwise there is no check and an INFO line says why. |
 
 To make either decide readiness, list it as critical:
@@ -342,7 +342,7 @@ authorises each call by the service account's roles.
 <LangTabs>
 <TabItem label="Go">
 
-`SDK()` returns a `*client.FlowCatalystClient` of `github.com/flowcatalyst/go-sdk` that calls the
+`SDK()` returns a `*client.FlowCatalystClient` of `github.com/logres-io/go-sdk` that calls the
 platform as the application's service account over the token `AccessToken` caches. A call the platform
 answers `401` clears that token and is sent once more with a fresh one (a second `401` is the
 answer); the SDK retries 408, 425, 429 and 5xx itself. Its errors are the SDK's: a `*client.APIError`
@@ -362,7 +362,7 @@ c, err := sdk.Clients().GetByIdentifier(t.Context(), "acme")
 </TabItem>
 <TabItem label="Java">
 
-`platformClient.sdk()` is the Java SDK's `FlowCatalystClient` (`io.flowcatalyst:flowcatalyst-sdk`, the
+`platformClient.sdk()` is the Java SDK's `FlowCatalystClient` (`io.logres:logres-sdk`, the
 version the framework BOM pins), sharing the token cache with `accessToken()` and `clearToken()`. On a
 `401` it drops the cached token, fetches a new one and sends the request once more; it retries `408`,
 `429`, `502`, `503` and `504` inside each call. Its failures are the SDK's `FlowCatalystException`,
@@ -425,10 +425,10 @@ transaction and the platform's outbox relay delivers it to `POST /api/dispatch-j
 - The service account the relay runs with needs `platform:messaging:batch:dispatch-jobs-write`, which
   the platform's `application-service` role grants.
 - The platform sets `X-Event-Type` to the job's `code`, so a dispatch handler registered for that code
-  receives it like any other ([Receivers](/framework/flowcatalyst/receivers/#dispatch-jobs)).
+  receives it like any other ([Receivers](/framework/logres/receivers/#dispatch-jobs)).
 - A job's code must start with the application code (`{application}:...`).
 - Its target URL is where the platform delivers it. To have your own application do the work, target
-  your own receiver, `/fc/dispatch` or a [named endpoint](/framework/flowcatalyst/receivers/#independent-subscribers-on-named-endpoints).
+  your own receiver, `/fc/dispatch` or a [named endpoint](/framework/logres/receivers/#independent-subscribers-on-named-endpoints).
 
 Outside a use case there is no framework call. Calling the endpoint yourself works: `{"items": [...]}`,
 at most 1000 items, answered by `{"results": [{"id", "status", "error?"}]}` in item order. Send
@@ -782,7 +782,7 @@ Consequently:
 - An application that wants events, dispatch jobs, subscriptions or scheduled jobs needs a platform.
   The framework has no local fan-out, subscription or job dispatch.
 - The relay has to be pointed at **your** database. `logres outbox` is the standalone poller for an
-  application's own database. The platform server's own processor (`fc-server` with `FC_OUTBOX_ENABLED=true`
+  application's own database. The platform server's own processor (`logres-server` with `FC_OUTBOX_ENABLED=true`
   and `FC_OUTBOX_PLATFORM_URL`) runs the same processor over the **platform's** database pool and does not
   read an application's separate PostgreSQL, so use it only when the application's `outbox_messages` lives in
   the platform's database. Both are described in [The transactional outbox](/concepts/outbox/) and
@@ -858,7 +858,7 @@ message group holds across a takeover ([`logres outbox` in production](/platform
 
 The module also mounts the receivers for dispatch jobs and scheduled-job firings
 (`POST /fc/dispatch`, `POST /fc/scheduled-jobs`) with signature checks and ack, defer and reject
-results. They have their own page: [Receivers](/framework/flowcatalyst/receivers/). A receiver with no
+results. They have their own page: [Receivers](/framework/logres/receivers/). A receiver with no
 registered handler answers `404`, and `flowcatalyst.receivers.enabled: false` removes both routes, for
 an application that wants only the token, the sync or the health check.
 
@@ -871,4 +871,4 @@ In Rust, tests configure `PlatformConfig::static_token` and `static_service_prin
 stub `ServicePrincipalProvider` and `CompletionReporter` to `ReceiverConfig`) and build signed
 deliveries with `TestDelivery` and `deliver` / `deliver_to`. See
 [Testing](/framework/testing/testing/) and, for building signed deliveries,
-[Receivers](/framework/flowcatalyst/receivers/#testing-receivers).
+[Receivers](/framework/logres/receivers/#testing-receivers).

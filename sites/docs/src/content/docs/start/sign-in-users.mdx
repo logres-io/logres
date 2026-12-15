@@ -1,5 +1,5 @@
 ---
-title: "Sign users in with FlowCatalyst"
+title: "Sign users in with Logres"
 description: "Use the platform as your web application's identity provider: provision a login client, give a user one of your application's roles, wire OIDC login in TypeScript, PHP, Go or Java, and read the user's roles and permissions."
 sources:
   - "go:internal/platform/application/operations/provision_login_client.go"
@@ -191,7 +191,7 @@ their profile; your application would see an empty role list. The bootstrap admi
     ```
     ```ts
     import Fastify from "fastify";
-    import { flowcatalystAuth, defineRbac } from "@flowcatalyst/sdk/fastify";
+    import { flowcatalystAuth, defineRbac } from "@logres/sdk/fastify";
 
     // Roles arrive in the id_token; permissions are resolved locally from this catalogue.
     const rbac = defineRbac()
@@ -217,7 +217,7 @@ their profile; your application would see an empty role list. The bootstrap admi
     await app.listen({ port: 3000 });
     ```
     Generate `SESSION_SECRET` once with
-    `node -e "console.log(require('@flowcatalyst/sdk/fastify').generateSessionSecret())"`.
+    `node -e "console.log(require('@logres/sdk/fastify').generateSessionSecret())"`.
   </TabItem>
   <TabItem label="PHP">
     ```sh
@@ -281,7 +281,7 @@ mode shown above.
 
 ## Next
 
-- [Use FlowCatalyst as your app's identity provider](/guides/apps/oidc-login/): sessions, logout,
+- [Use Logres as your app's identity provider](/guides/apps/oidc-login/): sessions, logout,
   refresh, API routes, SSO and branded sign-in pages.
 - [Define and check permissions in code](/guides/apps/permissions-in-code/).
 - [Sign-in and federation](/concepts/federation/) and [tokens](/concepts/tokens/).

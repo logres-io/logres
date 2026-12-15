@@ -23,7 +23,7 @@ client, the outbox writer, the use-case envelope, and the helpers for receiving 
 ## FlowCatalystClient
 
 ```typescript
-import { FlowCatalystClient } from '@flowcatalyst/sdk';
+import { FlowCatalystClient } from '@logres/sdk';
 
 const client = new FlowCatalystClient({
   baseUrl: 'https://platform.example.com',
@@ -143,7 +143,7 @@ The whole generated API is available as the `api` namespace. Pass a generated fu
 `client.request()` to get the same authentication, retry and error mapping:
 
 ```typescript
-import { api } from '@flowcatalyst/sdk';
+import { api } from '@logres/sdk';
 
 const jobs = await client.request((httpClient, headers) =>
   api.listDispatchJobs({ client: httpClient, headers, query: { status: 'FAILED' } }),
@@ -199,7 +199,7 @@ business change. The platform's relay forwards the row. See
 
 ```typescript
 import pg from 'pg';
-import { OutboxManager, PgOutboxDriver } from '@flowcatalyst/sdk';
+import { OutboxManager, PgOutboxDriver } from '@logres/sdk';
 
 const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
 const outbox = new OutboxManager(new PgOutboxDriver(pool), process.env.FC_CLIENT_ID!);
@@ -221,7 +221,7 @@ Pass the same transaction handle to your own writes and to the outbox call. With
 that handle is a `pg` client:
 
 ```typescript
-import { CreateEventDto } from '@flowcatalyst/sdk';
+import { CreateEventDto } from '@logres/sdk';
 
 const client = await pool.connect();
 try {
@@ -295,7 +295,7 @@ which fans it out over server-sent events. See [Push](/concepts/push/) and
 on the platform side.
 
 ```typescript
-import { OutboxManager, PgOutboxDriver, CreatePushDto } from '@flowcatalyst/sdk';
+import { OutboxManager, PgOutboxDriver, CreatePushDto } from '@logres/sdk';
 
 const outbox = new OutboxManager(new PgOutboxDriver(pool), clientId, {
   clientCode: 'acme', // default client of a push; '_platform' leaves it out
@@ -341,7 +341,7 @@ in order, short-circuiting on the first error, then applies the plan.
 
 ```typescript
 import type pg from 'pg';
-import { usecase, PgOutboxDriver } from '@flowcatalyst/sdk';
+import { usecase, PgOutboxDriver } from '@logres/sdk';
 
 interface Order extends usecase.Aggregate { readonly id: string; readonly totalCents: number }
 
@@ -416,7 +416,7 @@ on any HTTP framework at that URL. See [Scheduled jobs](/concepts/scheduled-jobs
 [the guide](/guides/apps/scheduled-jobs/).
 
 ```typescript
-import { PgLockProvider, initLockSchema, verifyDeliverySignature } from '@flowcatalyst/sdk';
+import { PgLockProvider, initLockSchema, verifyDeliverySignature } from '@logres/sdk';
 
 await initLockSchema(pool);
 
@@ -459,7 +459,7 @@ timestamp header plus the raw body) and `X-FlowCatalyst-Timestamp`. `verifyDeliv
 checks both and throws `WebhookSignatureError` with a `code` on any failure:
 
 ```typescript
-import { verifyDeliverySignature, WebhookSignatureError } from '@flowcatalyst/sdk';
+import { verifyDeliverySignature, WebhookSignatureError } from '@logres/sdk';
 
 try {
   verifyDeliverySignature({

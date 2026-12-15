@@ -751,7 +751,7 @@ Smallest calls made where the text was silent or could not be built as written:
       and the one notification exist when it commits, or none. Every item is checked before anything
       is written (a zero Context or Push, data over its limit), and the error names the item's
       position. The rows get outbox ids in the order given, so the log keeps it.
-    - **Release.** The core module `github.com/flowcatalyst/framework/go` is versioned by the tag
+    - **Release.** The core module `github.com/logres-io/seroni/go` is versioned by the tag
       `go/vX.Y.Z` (`make -C go release-go BUMP=0.1.0` for the first); the platform imports it from the
       first such tag.
 17. **`push.driver=platform` (A4, Go, 2026-11-09).** The publish sink for an application that uses

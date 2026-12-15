@@ -22,7 +22,7 @@ The model (sections, properties, global and per-client values, how secrets are p
   written or revealed: the platform refuses rather than store or return plaintext. It still starts, and
   logs how many secrets it cannot read. After rotating the key, keep the old one in
   `FLOWCATALYST_APP_KEY_PREVIOUS` (a comma-separated list) so existing secrets stay readable, then run
-  `fc-server reencrypt` to move every stored secret to the new key. See the
+  `logres-server reencrypt` to move every stored secret to the new key. See the
   [key rotation runbook](/operations/runbooks/key-rotation/#the-app-key).
 - **The application must exist.** Configuration can only be set, and access granted, for an application
   that exists (`404 Application_NOT_FOUND` otherwise). Register it first; see

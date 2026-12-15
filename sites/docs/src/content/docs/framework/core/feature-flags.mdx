@@ -30,7 +30,7 @@ import LangTabs from '../../../../components/LangTabs.astro';
 The flags module, its `memory`, `database` and `redis` drivers and the admin section are released in Go
 (`go/v0.5.0`+), Java (`v0.4.0`+), and Rust (`rust-v0.1.0` via `fw-flags` and `fw-admin`). The `platform`
 driver (`PlatformFlags`) is released in Go (`go/flowcatalyst/v0.4.0`+) and Java (`v0.4.0`+) against
-FlowCatalyst `v0.40.0`+. In Rust, `fw-flowcatalyst` syncs flag definitions (`Category::Flags`), while
+Logres `v0.40.0`+. In Rust, `fw-flowcatalyst` syncs flag definitions (`Category::Flags`), while
 the `platform` snapshot/watch runtime driver is not built yet — use `PostgresFlagStore` or
 `RedisFlagStore` for Rust services in the meantime.
 :::
@@ -46,7 +46,7 @@ A **feature flag** is a switch the application reads while it runs, whose value 
 allowed, a client's administrator) changes at run time, and which can differ per client, per user or
 per attribute of the request. The framework provides one strictly typed flags capability. Flags carry **`BOOL`** or closed **`ENUM`** values only, evaluate
 purely in memory against an immutable snapshot, and plug into interchangeable drivers: `memory`,
-`database` (`postgres` in Rust), `redis`, and (in Go and Java) `platform` (documented on [Platform flags](/framework/flowcatalyst/platform-flags/)).
+`database` (`postgres` in Rust), `redis`, and (in Go and Java) `platform` (documented on [Platform flags](/framework/logres/platform-flags/)).
 
 The normative specification is in [Feature flags specification](/framework/specs/flags/), and the platform model is explained in
 [Feature flags](/concepts/feature-flags/).
@@ -146,9 +146,9 @@ in `fw_feature_flags` (`PostgresFlagStore::SCHEMA_SQL`).
 
 ### Choosing a driver
 
-- **`platform`** is the default choice for a service that runs against FlowCatalyst. The flags live on
+- **`platform`** is the default choice for a service that runs against Logres. The flags live on
   the platform, where operators manage every application's flags in one place, and the definitions
-  are synced from code. See [Platform flags](/framework/flowcatalyst/platform-flags/).
+  are synced from code. See [Platform flags](/framework/logres/platform-flags/).
 - **`database`** suits a standalone service without a platform control plane. It needs nothing beyond
   the PostgreSQL database the service already has; every write bumps a revision and sends a `NOTIFY` in
   the same transaction, so a rolled-back write notifies nobody and every replica reloads at once.
@@ -169,7 +169,7 @@ same typed value and a typo is a compile error rather than a missing flag. Dupli
     ```go
     package orders
 
-    import "github.com/flowcatalyst/framework/go/flags"
+    import "github.com/logres-io/seroni/go/flags"
 
     type RoutingMode string
 
@@ -272,8 +272,8 @@ What each part of a declaration means, and how to choose it:
 
 ## 2. Wire the module and a driver
 
-Choose one driver at wiring time. For production services running against FlowCatalyst, use the
-[platform driver](/framework/flowcatalyst/platform-flags/). For standalone services without a
+Choose one driver at wiring time. For production services running against Logres, use the
+[platform driver](/framework/logres/platform-flags/). For standalone services without a
 platform control plane, use the `database` or `redis` driver. The examples use the database driver.
 
 <LangTabs>

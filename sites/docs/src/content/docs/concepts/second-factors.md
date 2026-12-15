@@ -23,7 +23,7 @@ sources:
   - "go:internal/platform/seed/roles.go (client-admin)"
 ---
 
-A password alone is a weak credential, so FlowCatalyst adds three things around it: a **second
+A password alone is a weak credential, so Logres adds three things around it: a **second
 factor** for people who sign in with a password, a **password policy** that refuses guessable
 passwords, and **backoff** that makes guessing slow. All of it applies to platform users whose
 email domain signs in with platform credentials. People whose domain is federated to their

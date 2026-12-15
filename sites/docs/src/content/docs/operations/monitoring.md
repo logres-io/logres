@@ -21,7 +21,7 @@ sources:
   - "go:docs/environment-variables.md (FC_NOTIFY_*, FC_DEBUG_ENDPOINTS_ENABLED)"
 ---
 
-FlowCatalyst exposes Prometheus metrics, a handful of health endpoints, a router dashboard with its
+Logres exposes Prometheus metrics, a handful of health endpoints, a router dashboard with its
 own warnings, and structured logs. This page says where each is, what it really tells you, and which
 signals deserve an alert. The full list of metrics, with types and labels, is the generated
 [metrics reference](/reference/metrics/).

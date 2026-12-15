@@ -1,6 +1,6 @@
 ---
 title: "API surfaces and compatibility"
-description: "The HTTP surfaces FlowCatalyst serves (/api, /bff, /ui, /auth and /oauth, /portal, /field, the runtime and callback routes, the ingest listener), who each is for, and what the wire contract promises."
+description: "The HTTP surfaces Logres serves (/api, /bff, /ui, /auth and /oauth, /portal, /field, the runtime and callback routes, the ingest listener), who each is for, and what the wire contract promises."
 sources:
   - "go:docs/conventions.md (section 1, HTTP tiers)"
   - "go:docs/wire-contract.md (breaking changes, enforcement, error envelope, pagination, authentication, non-contractual surface)"
@@ -13,7 +13,7 @@ sources:
   - "go:docs/push-gateway-spec.md (section 6.2: /api/push/batch outside the lock)"
 ---
 
-FlowCatalyst answers HTTP on several **surfaces**. Each has its own callers, its own way of
+Logres answers HTTP on several **surfaces**. Each has its own callers, its own way of
 authenticating them, and its own compatibility promise. Knowing which surface you are calling tells
 you what you can rely on.
 
@@ -46,7 +46,7 @@ flowchart LR
 | `/api/dispatch/process`, `/api/dispatch/settled` | The message router, calling back for each dispatch job | An HMAC token per job, not a platform credential | Internal |
 | `/control/functions/*` | Function runners | A service-account bearer token holding `platform:function:runner:control` | Internal |
 | `/api/ingestion-runtime/v1/*` | Ingestor runtimes | A service-account bearer token holding `platform:ingestion:runtime:operate` | Internal |
-| `POST /ingest/{client}/{code}` | Outside systems pushing data in over HTTP | Per ingestion: a shared bearer secret, basic credentials, or a platform access token | No; served by the ingestor runtime, not `fc-server` |
+| `POST /ingest/{client}/{code}` | Outside systems pushing data in over HTTP | Per ingestion: a shared bearer secret, basic credentials, or a platform access token | No; served by the ingestor runtime, not `logres-server` |
 
 Two more listeners sit beside the API port (8080 by default): Prometheus metrics on port 9090, and
 the read-only MCP server on `127.0.0.1:8090`, local to the host unless an operator binds it wider.

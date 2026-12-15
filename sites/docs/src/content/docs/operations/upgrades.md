@@ -14,19 +14,19 @@ sources:
   - "go:ingestor/README.md (Contract version 2)"
   - "go:docs/router-architecture.md (config document, settled hook)"
   - "go:scripts/ops/"
-  - "go:cmd/fc-server/main.go"
+  - "go:cmd/logres-server/main.go"
 ---
 
 ## What is released, and how
 
 | Line | Versioned how | Current |
 |---|---|---|
-| Platform (`fc-server`) | Image `ghcr.io/flowcatalyst/fc-server:X.Y.Z` and `:latest`, published with each `logres` release (same tag and commit); or build from a commit of the platform repository, in which case `GET /health` reports the commit you stamped as `VERSION` | the `logres` release version, from v0.17.0 |
+| Platform (`logres-server`) | Image `ghcr.io/logres-io/logres-server:X.Y.Z` and `:latest`, published with each `logres` release (same tag and commit); or build from a commit of the platform repository, in which case `GET /health` reports the commit you stamped as `VERSION` | the `logres` release version, from v0.17.0 |
 | logres | Tags `logres/vX.Y.Z`, with GitHub release archives | v0.44.1 |
 | Go SDK | Tags, served by the Go module proxy | v0.13.0 (from v0.1.0 it needs Go 1.27; `auth.JwksCache.Get` now returns jwx v4's `jwk.Set`) |
 | TypeScript, Laravel SDKs | Tags in their split repositories | v0.35.0, v0.33.0 |
 | Java SDK | Tags `java-sdk/vX.Y.Z`; the jar is published to GitHub Packages (Maven) from 0.0.30 | 0.5.0 |
-| Ingestor runtime | Tags `ingestor/vX.Y.Z`: image `ghcr.io/flowcatalyst/ingestor:X.Y.Z` and `:latest`, and the jar on a GitHub Release | 0.6.1 |
+| Ingestor runtime | Tags `ingestor/vX.Y.Z`: image `ghcr.io/logres-io/ingestor:X.Y.Z` and `:latest`, and the jar on a GitHub Release | 0.6.1 |
 | Ingestor API (what Java functions and extensions compile against) | Tags `ingestor-api/vX.Y.Z`, released only when the API changes; a build installs it from the tag | 1.3.1 |
 | Function SDKs, field libraries | Their own tags | see [SDKs](/sdks/) |
 
@@ -99,7 +99,7 @@ tokens are signed when `FLOWCATALYST_APP_KEY` is set, which is the default for a
 - The first API process to start adopts the RSA key from configuration as the `ACTIVE` RS256 key, under the
   `kid` it already had, and generates the other keys. Tokens already issued, and relying parties' cached
   JWKS, stay valid. The adopted key is rotated away after 90 days; remove it from configuration after
-  `fc-server signing-keys list` shows it `EXPIRED`.
+  `logres-server signing-keys list` shows it `EXPIRED`.
 - **New session cookies are signed with HS256**, not RS256. The new release still accepts the RS256 cookies
   minted before the upgrade until they expire. The mixed-version roll has not been tested: this page states
   only what the new code does. Check how a process still on the earlier release treats an HS256 cookie in

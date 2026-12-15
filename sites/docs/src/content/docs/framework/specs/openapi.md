@@ -492,7 +492,7 @@ also contributes
   "type": "http",
   "scheme": "DPoP",
   "bearerFormat": "fc-field+jwt",
-  "description": "A FlowCatalyst field access token as `Authorization: DPoP <token>`, with a `DPoP` proof header (RFC 9449, ES256). The application answers `401` with a `DPoP-Nonce` header when the proof needs its nonce."
+  "description": "A Logres field access token as `Authorization: DPoP <token>`, with a `DPoP` proof header (RFC 9449, ES256). The application answers `401` with a `DPoP-Nonce` header when the proof needs its nonce."
 }
 ```
 
@@ -519,7 +519,7 @@ scheme was contributed is a dump problem ("say how callers authenticate").
 
 - `framework-auth` declares **`GET /auth/session`** (`getAuthSession`) and **`POST /auth/logout`**
   (`logout`) as operations, with the fixed component names and shapes in the sessions contract
-  section 4.5, so `@flowcatalyst/api-runtime` calls them through a generated client (the platform's `/auth/*`
+  section 4.5, so `@seroni/api-runtime` calls them through a generated client (the platform's `/auth/*`
   surface, hand-typed and outside its spec, is the counter-example). Both are public in the
   document (no `security`): they answer without a session.
 - `/auth/login` and `/auth/callback` are browser navigations, never fetched: not in the document.
@@ -569,13 +569,13 @@ runs against the other's when the operations are the same:
   status, both security cases) described in its `README.md`, and `fixture.json`, the expected
   document. The Java tests write it (`-Dconformance.update=true`); Go's emitter must reproduce it
   **byte for byte**. `conformance/openapi/auth.json` holds the two operations of section 8 and their
-  components, which `@flowcatalyst/api-runtime` is generated from; *added (MO):*
+  components, which `@seroni/api-runtime` is generated from; *added (MO):*
   `conformance/openapi/orders-demo.json`, a sample application (the Java `examples/orders-demo`
   document, byte-equal to its committed `web/openapi.json`);
 - known modelling differences are absorbed by the rules: Java writes `@Nullable` absent, Go omits
   `omitzero` values, and both document "may be absent" (5.2); neither emits nullable types.
 
-**Out of scope:** a test that a running API (this framework's, or the FlowCatalyst platform's Java
+**Out of scope:** a test that a running API (this framework's, or the Logres platform's Java
 or Go implementation) agrees with a document it did not emit; validating requests or responses
 against the document at run time; consuming a foreign document to generate server code.
 
@@ -587,7 +587,7 @@ not types only:
 
 ```ts
 // web/openapi-ts.config.ts
-import { fwOpenApiConfig } from "@flowcatalyst/api-runtime/openapi-ts";
+import { fwOpenApiConfig } from "@seroni/api-runtime/openapi-ts";
 export default fwOpenApiConfig({ input: "openapi.json", output: "src/api" });
 ```
 
@@ -610,7 +610,7 @@ Two settings the build found necessary (MU U2, [`../ui/u2.md`](../ui/u2.md); hey
   SPA calls its own origin). Without the setting, hey-api reads a bare input such as `openapi.json`
   as a host and writes it as the client's base URL (`createConfig({ baseUrl: 'openapi.json' })`), so
   every call would go to `openapi.json/api/...` relative to the page (an input path with a slash in
-  it does not trigger this). `@flowcatalyst/api-runtime` also sets `baseUrl: ""` when it configures
+  it does not trigger this). `@seroni/api-runtime` also sets `baseUrl: ""` when it configures
   the client at run time.
 - **`int64` through the Zod plugin's number resolver.** For `format: int64` (and `uint64`) hey-api
   writes `z.coerce.bigint()` while the TypeScript type it writes is `number` (section 5's type
@@ -623,7 +623,7 @@ Two settings the build found necessary (MU U2, [`../ui/u2.md`](../ui/u2.md); hey
   hey-api's default.
 
 - **Committed:** `web/openapi.json` and `web/src/api/` (generated). The SPA imports only the
-  generated SDK for API calls; `@flowcatalyst/api-runtime` configures its `client-fetch` instance (same
+  generated SDK for API calls; `@seroni/api-runtime` configures its `client-fetch` instance (same
   origin, `credentials: "same-origin"`, the `Error` envelope as the typed error, `401` to sign-in,
   validation details onto form fields). An ESLint rule forbids other `fetch` wrappers.
 - **Zod:** the plugin's schemas (zod 4) are passed to Nuxt UI's `UForm`; they carry the section 5.4
@@ -631,10 +631,10 @@ Two settings the build found necessary (MU U2, [`../ui/u2.md`](../ui/u2.md); hey
   validation stays off, except in the end-to-end tests, where a response that does not match the
   document fails the test. Zod's output marks an optional property `?: T | undefined` while the generated
   type says `?: T`, so under `exactOptionalPropertyTypes` a parsed form value is not assignable to a request
-  type: `exactOutput(...)` from `@flowcatalyst/api-runtime` (2026-10-16) removes the undefined-valued properties
+  type: `exactOutput(...)` from `@seroni/api-runtime` (2026-10-16) removes the undefined-valued properties
   and types the result exactly, in place of an application cast.
 - **Drift check in CI:** after the Java (or Go) build has checked `openapi.json` (section 9), the web
-  build runs `openapi-ts` and runs the drift check (`fc-api-drift`, a bin of `@flowcatalyst/api-runtime`: `git status` on the
+  build runs `openapi-ts` and runs the drift check (`fc-api-drift`, a bin of `@seroni/api-runtime`: `git status` on the
   folder, so added and deleted files count, or, without git, `fc-api-drift --run "openapi-ts" src/api`, which compares the folder's file hashes before
   and after the generator); then `vite build` and
   `vue-tsc --build`, so a renamed field, a removed operation or a changed enum is a type error in

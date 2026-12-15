@@ -42,7 +42,7 @@ Most code never builds a `Context`; it receives one:
 - **An HTTP handler** gets it from the request's context resolver (normally the
   [auth module](/framework/web/sessions-and-login/)), with the principal, client and permissions filled
   in from the session or the bearer token.
-- **A dispatch or scheduled-job handler** gets it from the [receiver](/framework/flowcatalyst/receivers/),
+- **A dispatch or scheduled-job handler** gets it from the [receiver](/framework/logres/receivers/),
   with the delivery's client and the application's service account as a `SERVICE` principal.
 
 You build one yourself in a test, in a command, for an inbound webhook your application verified
@@ -295,7 +295,7 @@ Java the constant is `ClientId.PLATFORM` (also `Receivers.PLATFORM_CLIENT` and
 A kind is never present without a principal. `FIELD_WORKER` is set only by the request resolver from a
 field access token, so a `switch` over the kind must name it (no `default` that treats it as `USER`).
 The framework sets the kind wherever it knows it: the auth module's resolver from the session or the
-bearer token's `type` (`SERVICE`, else `USER`), and the [receivers](/framework/flowcatalyst/receivers/) always `SERVICE`, the
+bearer token's `type` (`SERVICE`, else `USER`), and the [receivers](/framework/logres/receivers/) always `SERVICE`, the
 application's own service account. Check it in `authorize` when an operation is for people only or for
 the service only. It is not written to the outbox.
 

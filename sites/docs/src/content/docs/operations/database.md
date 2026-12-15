@@ -22,7 +22,7 @@ sources:
   - "go:internal/stream/partition_manager.go (msg_payloads)"
 ---
 
-PostgreSQL is FlowCatalyst's only system of record. Queues, Redis and the processes themselves can be
+PostgreSQL is Logres's only system of record. Queues, Redis and the processes themselves can be
 lost and rebuilt; the database cannot. This page covers how the platform changes its schema, how it
 keeps its large tables bounded, and what you watch and tune.
 
@@ -48,7 +48,7 @@ keeps its large tables bounded, and what you watch and tune.
 ## Migrations
 
 The SQL migrations are embedded in the binary and applied with goose **every time a database-backed
-`fc-server` process starts**, before it serves anything. They are forward-only: there are no down
+`logres-server` process starts**, before it serves anything. They are forward-only: there are no down
 migrations. After them the seeder brings the built-in roles, permissions and event types up to date.
 
 A bootstrap step runs first and makes the goose ledger agree with the schema actually present, so a
@@ -59,7 +59,7 @@ again.
 What this means for you:
 
 - **Start one process first.** The migration run takes no lock across processes. When a release
-  carries migrations, let one `fc-server` process start and finish (`migrations applied` in its
+  carries migrations, let one `logres-server` process start and finish (`migrations applied` in its
   log) before the others start, rather than starting every replica at once. A process whose
   migration run fails exits with `migrations failed`, and your orchestrator restarts it.
 - **Read the release's notes for ops scripts.** A migration that would lock a large table for long is
@@ -75,7 +75,7 @@ What this means for you:
 
 ## Changing large tables online
 
-FlowCatalyst's policy, which its own migrations follow and which you should follow for any manual
+Logres's policy, which its own migrations follow and which you should follow for any manual
 change, is that nothing may block writes on a large table for long. PostgreSQL has native online
 forms for almost everything:
 
@@ -270,7 +270,7 @@ resumes and catches up. Its lag is a database query away (below).
 
 ## Connections
 
-Each `fc-server` process opens:
+Each `logres-server` process opens:
 
 | Pool | Size | Notes |
 |---|---|---|

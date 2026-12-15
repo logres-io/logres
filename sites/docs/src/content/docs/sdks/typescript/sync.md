@@ -23,10 +23,10 @@ TypeScript API.
 ## Build a definition set
 
 A `DefinitionSet` belongs to one application. Build it with the fluent builder from the `sync`
-namespace (import `sync` from the package root; there is no `@flowcatalyst/sdk/sync` entry point):
+namespace (import `sync` from the package root; there is no `@logres/sdk/sync` entry point):
 
 ```typescript
-import { FlowCatalystClient, sync } from '@flowcatalyst/sdk';
+import { FlowCatalystClient, sync } from '@logres/sdk';
 
 const definitions = sync
   .defineApplication('orders')
@@ -85,7 +85,7 @@ Define a permission once and link it from several roles. `application` defaults 
 application code, and `build()` resolves factories to lower-cased 4-part strings:
 
 ```typescript
-import { sync } from '@flowcatalyst/sdk';
+import { sync } from '@logres/sdk';
 
 const ViewPosts = sync.permission({ context: 'posts', aggregate: 'post', action: 'view' });
 const EditPosts = sync.permission({ context: 'posts', aggregate: 'post', action: 'edit' });
@@ -180,7 +180,7 @@ A genuine transport or authentication failure is a plain `SdkError` instead. `sy
 
 ## Several clients (multi-tenant applications)
 
-Connections and subscriptions are scoped per FlowCatalyst client. A row's `client` (an identifier
+Connections and subscriptions are scoped per Logres client. A row's `client` (an identifier
 slug, never an id) or the set's `.forClient(slug, targetBaseUrl?)` decides the scope. The platform
 treats each (application, client) pair as a separate call, and with `removeUnlisted` it deletes
 everything of that scope that the call does not list. The synchroniser therefore makes one call per
@@ -220,7 +220,7 @@ replace** at the gateway, so give both halves every time. See [Topics and ticket
 and [Push](/concepts/push/).
 
 ```typescript
-import { sync, TicketMinter } from '@flowcatalyst/sdk';
+import { sync, TicketMinter } from '@logres/sdk';
 
 // PUSH_TICKET_KEY = "kid:base64url-seed" (an Ed25519 32-byte seed; treat as a secret)
 const tickets = TicketMinter.fromConfig('shop', process.env.PUSH_TICKET_KEY!, [

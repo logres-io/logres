@@ -55,7 +55,7 @@ The framework holds **no provider driver and no provider credential**, in any en
 ## 2. Message types
 
 A message type is declared in code beside the application's event types and synced by the `sync`
-command ([flowcatalyst](/framework/specs/flowcatalyst/) section 2), in a new category `mail-types` after
+command ([Logres](/framework/specs/logres/) section 2), in a new category `mail-types` after
 `event-types`.
 
 - **Code:** `{application}:{subdomain}:{aggregate}:{message}`, four segments, the grammar of an event
@@ -149,7 +149,7 @@ application's outbox and never fails a use case.
 
 `mail.driver`, an enum, service configuration ([config and code](/framework/specs/config-and-code/)):
 
-- **`platform`**: the outbox row of section 4. Needs the FlowCatalyst module and the outbox.
+- **`platform`**: the outbox row of section 4. Needs the Logres module and the outbox.
 - **`log`**: no row is written. One INFO line per message with its id, type, client, recipients,
   subject and text body (the HTML body's length only), so a developer can read a sign-in link from
   the console. **Refused at start-up unless `APP_ENV` is `local` or `test`**, as the `folder` object
@@ -208,7 +208,7 @@ audit data is. Operators search by application, client, type, reference, recipie
 ## 9. Outcomes come back as events
 
 The platform emits one event per delivery outcome, which the application receives like any other
-event, on a **named dispatch endpoint** of its own ([flowcatalyst](/framework/specs/flowcatalyst/) section 4;
+event, on a **named dispatch endpoint** of its own ([Logres](/framework/specs/logres/) section 4;
 never chained inside another handler):
 
 `platform:mail:delivery:sent`, `:delivered`, `:bounced` (with `permanent`), `:complained`,
@@ -218,7 +218,7 @@ never chained inside another handler):
 Each carries the message id, the type, the reference, the client and the recipient's **address in
 clear** (ruling 9), so an application can act on a bounce directly; the address is then held in the
 platform's event store for its retention. The framework's
-FlowCatalyst module declares the typed event values and a helper that subscribes an endpoint to
+Logres module declares the typed event values and a helper that subscribes an endpoint to
 them; a delivery is handled at least once, so the handler uses `once` as every receiver does.
 
 **Where push fits.** The push hub ([push](/framework/specs/push/)) does not carry mail: it holds live streams to

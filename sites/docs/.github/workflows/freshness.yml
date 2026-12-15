@@ -1,11 +1,11 @@
 name: Docs freshness
 
-# Checks documentation freshness across flowcatalyst-docs, flowcatalyst-framework,
-# flowcatalyst-go and flowcatalyst-web:
+# Checks documentation freshness across logres-io/docs, logres-io/seroni,
+# logres-io/logres and logres-io/logres-web:
 #   - Content checks & full Starlight build (including link validation)
 #   - Drift check on generated versions, framework contract specs, and UI-kit assets
 #   - Source-path integrity and git-timestamp staleness report
-#   - Cross-site link check from flowcatalyst-web into built docs
+#   - Cross-site link check from logres-web into built docs
 #
 # Runs weekly, on manual dispatch, or when a sibling repository sends a
 # `release-tagged` repository_dispatch event.
@@ -37,27 +37,27 @@ jobs:
           path: flowcatalyst-docs
           fetch-depth: 0
 
-      - name: Checkout flowcatalyst-framework
+      - name: Checkout seroni (framework)
         uses: actions/checkout@v7
         with:
-          repository: flowcatalyst/framework
+          repository: logres-io/seroni
           path: flowcatalyst-framework
           fetch-depth: 0
           token: ${{ secrets.DOCS_CROSS_REPO_TOKEN || github.token }}
 
-      - name: Checkout flowcatalyst-go
+      - name: Checkout logres (platform)
         uses: actions/checkout@v7
         with:
-          repository: flowcatalyst/flowcatalyst
+          repository: logres-io/logres
           path: flowcatalyst-go
           fetch-depth: 0
           token: ${{ secrets.DOCS_CROSS_REPO_TOKEN || github.token }}
 
-      - name: Checkout flowcatalyst-web
+      - name: Checkout logres-web
         uses: actions/checkout@v7
         with:
-          repository: flowcatalyst/flowcatalyst-web
-          path: flowcatalyst-web
+          repository: logres-io/logres-web
+          path: logres-web
           token: ${{ secrets.DOCS_CROSS_REPO_TOKEN || github.token }}
 
       - uses: pnpm/action-setup@v6
@@ -109,12 +109,12 @@ jobs:
           echo "" >> "$GITHUB_STEP_SUMMARY"
           exit "$status"
 
-      - name: Check flowcatalyst-web links against dist/
+      - name: Check logres-web links against dist/
         id: web_links_check
         continue-on-error: true
         run: |
           {
-            echo "## Cross-repo web links (\`flowcatalyst-web\`)"
+            echo "## Cross-repo web links (\`logres-web\`)"
             echo ""
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"

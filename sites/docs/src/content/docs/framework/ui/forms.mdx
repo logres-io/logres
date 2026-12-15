@@ -1,6 +1,6 @@
 ---
 title: "Forms"
-description: "Building forms in both UIs: the server-rendered form pattern (validated on the server, errors patched next to the fields, native posts as a fallback, the search select), and with @flowcatalyst/ui and a generated client: optional-field adapters, edit dialogs that save only on change, badge contrast, and one component per variant."
+description: "Building forms in both UIs: the server-rendered form pattern (validated on the server, errors patched next to the fields, native posts as a fallback, the search select), and with @seroni/ui and a generated client: optional-field adapters, edit dialogs that save only on change, badge contrast, and one component per variant."
 sources:
   - "fw:ui/packages/ui/src/theme/index.ts"
   - "fw:ui/packages/ui/src/composables/useOptionalFields.ts"
@@ -45,7 +45,7 @@ the [use cases](/framework/core/write-path/); the form only adds the browser's o
 belong to.
 
 The page has two parts. [Server-rendered forms](#server-rendered-forms) covers the kit (templ in Go, JTE in
-Java, and `fw-ui` in Rust). The rest covers forms built on [`@flowcatalyst/ui`](/framework/ui/ui-package/) and a generated API
+Java, and `fw-ui` in Rust). The rest covers forms built on [`@seroni/ui`](/framework/ui/ui-package/) and a generated API
 client, where strict TypeScript, Nuxt UI inputs and generated types disagree in a few places.
 
 ## Server-rendered forms
@@ -105,7 +105,7 @@ A destructive or irreversible action does not use this pattern; it uses the conf
 
 The kit's plain select suits a short list, the multi-select several values. The **search select** is for one
 value from a list long enough to need a search box: a closed control that opens into a searchable list. This
-applies to the server-rendered kit (`github.com/flowcatalyst/framework/go/ui` in Go, `framework-ui` in Java,
+applies to the server-rendered kit (`github.com/logres-io/seroni/go/ui` in Go, `framework-ui` in Java,
 and `fw-ui` in Rust; see [The server-rendered UI kit](/framework/ui/ui-kit/)), not to the Vue package below.
 The search select has two modes across all three languages: `kit.SearchSelectProps` / `kit.SearchSelect` in
 Go (from `go/ui` v0.6.0), `Props.SearchSelect` / `Kit.searchSelect` in Java, and
@@ -467,7 +467,7 @@ the state:
 
 ```vue
 <script setup lang="ts">
-import { optionalNumber, optionalText } from "@flowcatalyst/ui";
+import { optionalNumber, optionalText } from "@seroni/ui";
 import { reactive } from "vue";
 import type { SearchRequest } from "./api/orders"; // { name: string; include?: string; limit?: number }
 
@@ -510,7 +510,7 @@ state while saving, and asks before discarding unsaved edits.
 
 A validated form value (Zod's output) is not assignable to the generated request type under
 `exactOptionalPropertyTypes`. Do not cast, because a cast also hides real mismatches. Pass it through
-`exactOutput(...)` from `@flowcatalyst/api-runtime` (see [generating the
+`exactOutput(...)` from `@seroni/api-runtime` (see [generating the
 client](/framework/ui/ui-package/#generating-the-client)):
 
 ```ts

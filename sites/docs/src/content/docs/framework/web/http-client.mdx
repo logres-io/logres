@@ -48,7 +48,7 @@ Some calls are better made another way:
 
 | You want to | Use instead | Why |
 |---|---|---|
-| Call the FlowCatalyst platform's API | The platform client and its SDK, from the [FlowCatalyst module](/framework/flowcatalyst/module/#calling-a-platform-api-yourself) | It already holds the application's service-account token and its refresh. For a platform route the SDK lacks, that page shows a named client with the platform token |
+| Call the Logres platform's API | The platform client and its SDK, from the [Logres module](/framework/logres/module/#calling-a-platform-api-yourself) | It already holds the application's service-account token and its refresh. For a platform route the SDK lacks, that page shows a named client with the platform token |
 | Cause work in another system because of a change you are committing | A [dispatch job](/framework/core/events-and-outbox/#dispatch-jobs) in the use case's plan | The job is written in the same transaction as the change, so it exists exactly when the change committed. A direct call can succeed for a change that then rolls back, or be lost when the process stops after the commit. The platform retries the job for you |
 | Tell other services that something happened | An event through the [outbox](/framework/core/events-and-outbox/#the-transactional-outbox) | Subscribers receive it from the platform; you do not call each one |
 | Call a URL a user typed in (a callback URL, an image to fetch) | Not this client | The base URL comes from configuration and the path from code; a request can never leave its service. That rule exists to rule out server-side request forgery, where input steers your server into calling an internal address |
@@ -255,7 +255,7 @@ attempts is usually right there.
 
 Raise `maxAttempts` only for a service that is known to fail briefly and recover, and only where the extra
 wait is acceptable. Turn retries off (`RetryPolicy.none()` in Java, `httpclient.NoRetry()` in Go, `RetryPolicy::none()` in Rust) when the
-caller has its own retry, for example a [receiver](/framework/flowcatalyst/receivers/) whose job the platform
+caller has its own retry, for example a [receiver](/framework/logres/receivers/) whose job the platform
 will deliver again.
 
 ### A client built in code
@@ -569,7 +569,7 @@ with `ClientAuth` and reads the credentials from configuration ([above](#clients
 In Go a `Credential` is a function asked on every attempt. In Rust secret values inside `AuthStrategy` and `ClientCredentialsManager` are wrapped in `zeroize::Zeroizing<String>`.
 
 Choose the strategy the other service expects. For service-to-service calls through an OAuth server (the
-FlowCatalyst platform included), **client credentials** is the usual choice, because the token is short-lived and
+Logres platform included), **client credentials** is the usual choice, because the token is short-lived and
 the client renews it for you; a static bearer token or API key never expires on its own and has to be rotated by
 hand.
 

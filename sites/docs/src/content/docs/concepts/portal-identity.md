@@ -21,8 +21,8 @@ sources:
 
 A client often runs a portal for **its own** customers or suppliers: a customer portal, a supplier
 portal, a self-service site. The people who sign in there are not platform users. They do not
-administer anything on FlowCatalyst, and they belong to the client's customers rather than to the
-client. FlowCatalyst still signs them in, so the portal gets password policy, password reset and
+administer anything on Logres, and they belong to the client's customers rather than to the
+client. Logres still signs them in, so the portal gets password policy, password reset and
 single sign-on without building any of it. It does that in a **separate identity plane**.
 
 *The platform proves who someone is; the portal app decides what they may do.*
@@ -50,7 +50,7 @@ flowchart LR
     PA["Portal backend<br/>own session, own authorization"]
     MDB[("Membership tables")]
   end
-  subgraph FC["FlowCatalyst"]
+  subgraph FC["Logres"]
     AZ["/portal/authorize<br/>and sign-in page"]
     TK["/oauth/token"]
     ADM["/api/portal-users"]

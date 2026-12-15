@@ -1,6 +1,6 @@
 ---
 title: "Audit, traces and logs"
-description: "The audit log, login attempts, gated and time-boxed traces for functions and ingestions, and failure pacing: how FlowCatalyst lets you see what happened without logging everything."
+description: "The audit log, login attempts, gated and time-boxed traces for functions and ingestions, and failure pacing: how Logres lets you see what happened without logging everything."
 sources:
   - "go:docs/function-trace-design.md"
   - "go:docs/ingestion-trace-design.md"
@@ -16,7 +16,7 @@ sources:
   - "go:ingestor/README.md (Failure pacing)"
 ---
 
-FlowCatalyst keeps several records of what happened, each for a different question:
+Logres keeps several records of what happened, each for a different question:
 
 | Record | Answers | Always on? |
 |---|---|---|
@@ -124,7 +124,7 @@ read them.
 ## Failure pacing: never skip silently
 
 A source that fails every poll, or a platform that is briefly unavailable, can turn into a tight
-retry loop that floods the logs and the bill. FlowCatalyst paces repeated failures instead:
+retry loop that floods the logs and the bill. Logres paces repeated failures instead:
 
 - **Back off.** A polled ingestion that fails in a row waits 5 seconds, doubling up to 5 minutes,
   with jitter. While the platform is not taking jobs, every ingestion on the runtime waits and one

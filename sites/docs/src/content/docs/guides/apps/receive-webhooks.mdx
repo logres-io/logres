@@ -96,7 +96,7 @@ constant time, and fail closed when the secret is empty.
   </TabItem>
   <TabItem label="TypeScript">
     ```ts
-    import { verifyDeliverySignature, WebhookSignatureError } from "@flowcatalyst/sdk";
+    import { verifyDeliverySignature, WebhookSignatureError } from "@logres/sdk";
 
     try {
       verifyDeliverySignature({
@@ -134,7 +134,7 @@ constant time, and fail closed when the secret is empty.
   </TabItem>
   <TabItem label="Rust">
     ```rust
-    use flowcatalyst_sdk::webhook::{WebhookVerifier, SIGNATURE_HEADER, TIMESTAMP_HEADER};
+    use logres_sdk::webhook::{WebhookVerifier, SIGNATURE_HEADER, TIMESTAMP_HEADER};
 
     let verifier = WebhookVerifier::from_env()?; // FLOWCATALYST_SIGNING_SECRET
     let signature = headers.get(SIGNATURE_HEADER).and_then(|v| v.to_str().ok());
@@ -201,7 +201,7 @@ the group.
   </TabItem>
   <TabItem label="Rust">
     ```rust
-    use flowcatalyst_sdk::webhook::MediationResponse;
+    use logres_sdk::webhook::MediationResponse;
 
     // {"ack":false,"delaySeconds":120}; it has no notBefore field yet
     let answer = serde_json::to_string(&MediationResponse::defer(120))?;
@@ -224,7 +224,7 @@ the client cannot be resolved.
 A subscription or job with `dataOnly: true` sends the payload byte for byte with its own
 `Content-Type` (XML stays XML), and the identifying fields travel only in the headers. Verification is
 identical: the signature covers whatever bytes were sent. Use data-only when the receiver expects a
-fixed format that is not FlowCatalyst's envelope.
+fixed format that is not Logres's envelope.
 
 ## Test it locally
 
@@ -267,6 +267,6 @@ in between from the console's **Dispatch jobs** page.
 - [Delivery and webhook signatures](/reference/webhook-signatures/): the exact signing string and
   test vectors.
 - [Subscriptions and connections](/concepts/subscriptions-and-connections/).
-- Framework receivers: [Receivers](/framework/flowcatalyst/receivers/).
+- Framework receivers: [Receivers](/framework/logres/receivers/).
 - Decisions: [sign the received bytes](/decisions/0051-sign-the-received-bytes/),
   [ack=false means deferral](/decisions/0015-ack-false-means-deferral/).

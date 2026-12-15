@@ -1,13 +1,13 @@
 ---
 title: "Platform components"
-description: "How each subsystem inside FlowCatalyst works, scales, fails over, and tunes for production."
+description: "How each subsystem inside Logres works, scales, fails over, and tunes for production."
 sources:
   - "go:internal/server/run.go"
   - "go:internal/server/subsystems.go"
   - "src/content/docs/overview/components.md"
 ---
 
-Go under the hood of every subsystem in FlowCatalyst — its internals, delivery guarantees, high
+Go under the hood of every subsystem in Logres — its internals, delivery guarantees, high
 availability, and tuning knobs. Looking for the high-level picture first? Start with
 [Concepts](/concepts/) or [Components at a glance](/overview/components/).
 
@@ -15,7 +15,7 @@ availability, and tuning knobs. Looking for the high-level picture first? Start 
 
 | Page | What it covers |
 |---|---|
-| [fc-server and subsystems](/platform/fc-server/) | The single binary, its toggles and listeners, start-up and shutdown, housekeeping, leader election |
+| [logres-server and subsystems](/platform/logres-server/) | The single binary, its toggles and listeners, start-up and shutdown, housekeeping, leader election |
 | [API server and console](/platform/api-and-console/) | Route tiers, the huma API and its lockfile, authentication and CSRF, the `/ui` console, CORS, rate limits, the outbound delivery guard |
 | [Data model and storage](/platform/data-model/) | Table families, write tables and read projections, partitioning and retention, migrations, the foreign-key policy |
 | [Security model](/platform/security/) | Trust boundaries, tokens and keys, sign-in, authorization, delivery signing, secrets, the function trust model, known limits |

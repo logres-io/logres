@@ -13,7 +13,7 @@ sources:
 `seroni new` scaffolds a clean, ready-to-run **Go** (default), **Java** (`--lang java`), or **Rust**
 (`--lang rust`) service in seconds — complete with one end-to-end aggregate, checked SQL, OpenAPI
 contract, PostgreSQL tests, CI workflow, and every framework coding-agent skill. Pass `--standalone`
-to scaffold a service configured to run without the FlowCatalyst platform (see
+to scaffold a service configured to run without the Logres platform (see
 [standalone mode](/framework/standalone/)). It builds, passes its tests, and runs immediately, and
 from that point on the code is completely yours.
 
@@ -228,7 +228,7 @@ application on the console after the first sync.
 `seroni new` registers nothing. Before the first deploy an operator creates the application, its service
 account and its login client, and the deployment sets the values as environment variables. Every
 deploy runs `<app> sync`. The list and the setting each value fills are in
-[what the platform needs before the first sync](/framework/flowcatalyst/module/#what-the-platform-needs-before-the-first-sync).
+[what the platform needs before the first sync](/framework/logres/module/#what-the-platform-needs-before-the-first-sync).
 
 ## Keeping the skills current
 

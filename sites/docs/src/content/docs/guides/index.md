@@ -8,7 +8,7 @@ sources:
 Step-by-step guides that take you straight to working code, with synced tabs for **Go, Java,
 TypeScript, PHP (Laravel), and Rust**. Pick your language once and every page follows.
 
-New to FlowCatalyst? Try the quick tutorials in [Getting started](/start/) first.
+New to Logres? Try the quick tutorials in [Getting started](/start/) first.
 
 ## Building applications on the platform
 
@@ -23,7 +23,7 @@ platform API.
 | [Receive deliveries and verify signatures](/guides/apps/receive-webhooks/) | Accept dispatch-job deliveries, verify them and answer correctly. |
 | [Run work on a schedule](/guides/apps/scheduled-jobs/) | Receive scheduled-job firings, report completion, and fire jobs on demand. |
 | [Call the platform API as a service account](/guides/apps/call-the-api/) | Get and cache tokens with client credentials and call `/api`. |
-| [Use FlowCatalyst as your app's identity provider](/guides/apps/oidc-login/) | Sign users in with OIDC, keep sessions, and protect web and API routes. |
+| [Use Logres as your app's identity provider](/guides/apps/oidc-login/) | Sign users in with OIDC, keep sessions, and protect web and API routes. |
 | [Define and check permissions in code](/guides/apps/permissions-in-code/) | Declare roles and permissions in code, sync them, and check them at runtime. |
 | [Create users and invitations from your app](/guides/apps/users-and-invitations/) | Create users and send invitations without the console. |
 | [Show your application's own events, jobs and users](/guides/apps/app-admin-pages/) | Build admin pages on application-scoped reads. |

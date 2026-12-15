@@ -1,9 +1,9 @@
 ---
 title: "Decisions"
-description: "53 architecture decision records explaining why FlowCatalyst is designed the way it is."
+description: "53 architecture decision records explaining why Logres is designed the way it is."
 ---
 
-Every major architectural choice behind FlowCatalyst is recorded in the open — including the
+Every major architectural choice behind Logres is recorded in the open — including the
 context, trade-offs, and alternatives considered.
 
 | # | Title | Status | Area | Date |

@@ -7,7 +7,7 @@ sources:
   - "go:clients/laravel-sdk/README.md"
 ---
 
-The Laravel SDK ships a complete feature flags evaluator (`FlowCatalyst\Flags\*`) pinned to the shared FlowCatalyst conformance vectors, plus a drop-in driver (`FlowCatalystPennantDriver`) for `laravel/pennant`.
+The Laravel SDK ships a complete feature flags evaluator (`FlowCatalyst\Flags\*`) pinned to the shared Logres conformance vectors, plus a drop-in driver (`FlowCatalystPennantDriver`) for `laravel/pennant`.
 
 ## Declare and sync definitions
 

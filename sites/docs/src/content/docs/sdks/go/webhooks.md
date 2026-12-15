@@ -24,7 +24,7 @@ scheduled-job firing.
 Use `Verifier` for new code.
 
 ```go
-import "github.com/flowcatalyst/go-sdk/webhook"
+import "github.com/logres-io/go-sdk/webhook"
 
 verifier := webhook.NewVerifier(os.Getenv("FLOWCATALYST_SIGNING_SECRET"))
 

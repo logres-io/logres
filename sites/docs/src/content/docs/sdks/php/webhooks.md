@@ -1,6 +1,6 @@
 ---
 title: "Webhooks"
-description: "Laravel SDK: verify FlowCatalyst-signed deliveries with the flowcatalyst.webhook middleware, WebhookValidator, the optional bearer gate, and the verify-signature command."
+description: "Laravel SDK: verify Logres-signed deliveries with the flowcatalyst.webhook middleware, WebhookValidator, the optional bearer gate, and the verify-signature command."
 sources:
   - "go:clients/laravel-sdk/README.md (Webhook Validation)"
   - "go:clients/laravel-sdk/src/Webhook/WebhookValidator.php"

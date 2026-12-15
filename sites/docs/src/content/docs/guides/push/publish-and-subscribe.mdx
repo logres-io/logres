@@ -31,7 +31,7 @@ between them, only its base URL.
 
 | | App-hosted | Platform gateway |
 |---|---|---|
-| Stream served by | your application, using the framework push module (Java or Go) | `fc-server` with `FC_PUSH_ENABLED=true` (logres turns it on by default) |
+| Stream served by | your application, using the framework push module (Java or Go) | `logres-server` with `FC_PUSH_ENABLED=true` (logres turns it on by default) |
 | Your code writes | a push in the use case plan (`andPush` / `usecase.Push`) | a `PUSH` row in your outbox, via the SDK, or the framework with `push.driver=platform` |
 | Base URL for clients | your application, for example `https://app.example.com/api` | the platform, `https://<platform>/api` |
 | Rules and ticket keys | declared on your push module | synced to the platform from your code |
@@ -110,7 +110,7 @@ driver.withTransaction(tx -> {
 Through the gateway. Inside a use case plan:
 
 ```typescript
-import { usecase, CreatePushDto } from "@flowcatalyst/sdk";
+import { usecase, CreatePushDto } from "@logres/sdk";
 
 return usecase.Plan.andPush(
   usecase.Plan.save(order, orderRepo, event),
@@ -121,7 +121,7 @@ return usecase.Plan.andPush(
 Or directly, in the transaction of the change:
 
 ```typescript
-import { OutboxManager, PgOutboxDriver, CreatePushDto } from "@flowcatalyst/sdk";
+import { OutboxManager, PgOutboxDriver, CreatePushDto } from "@logres/sdk";
 
 const outbox = new OutboxManager(new PgOutboxDriver(pool), "clt_0HZXEQ5Y8JY5Z", {
   clientCode: "acme", // the default client of a push; "_platform" leaves it out
@@ -156,7 +156,7 @@ event, in the plan's transaction.
 Through the gateway:
 
 ```rust
-use flowcatalyst_sdk::outbox::CreatePush;
+use logres_sdk::outbox::CreatePush;
 
 let data = serde_json::json!({ "status": "shipped" });
 manager
@@ -256,7 +256,7 @@ client.definitions().sync(set);   // POST /api/applications/shop/push/sync
 </TabItem>
 <TabItem label="TypeScript">
 ```typescript
-import { sync, TicketMinter } from "@flowcatalyst/sdk";
+import { sync, TicketMinter } from "@logres/sdk";
 
 const tickets = TicketMinter.fromConfig("shop", process.env.PUSH_TICKET_KEY!, []);
 
@@ -292,7 +292,7 @@ In `config/flowcatalyst.php`, then `php artisan flowcatalyst:sync` (`--push` syn
 </TabItem>
 <TabItem label="Rust">
 ```rust
-use flowcatalyst_sdk::push::{PushDefinition, PushRule};
+use logres_sdk::push::{PushDefinition, PushRule};
 
 let rules = vec![
     PushRule::new("shop:orders:{id}").requires(["shop:orders:order:view"]),
@@ -364,15 +364,15 @@ with the **public** key, which is why the gateway never holds your secret.
 
 ## 4. Listen in the browser or on a device
 
-A Vue application built on the shared UI package does not need to drive the stream itself: `providePushHub`, `usePushTopics`, `useLiveList` and `useLiveRecord` from `@flowcatalyst/ui/push` wrap the same reader (see [Reading pushes in a Vue app](/framework/web/push/#reading-pushes-in-a-vue-app)). Anywhere else:
+A Vue application built on the shared UI package does not need to drive the stream itself: `providePushHub`, `usePushTopics`, `useLiveList` and `useLiveRecord` from `@seroni/ui/push` wrap the same reader (see [Reading pushes in a Vue app](/framework/web/push/#reading-pushes-in-a-vue-app)). Anywhere else:
 
-`PushStream` from `@flowcatalyst/field-js` (and its React Native copy in
-`@flowcatalyst/field-react-native`) does both steps for you: it subscribes, reads the stream, keeps
+`PushStream` from `@logres-io/field-js` (and its React Native copy in
+`@logres-io/field-react-native`) does both steps for you: it subscribes, reads the stream, keeps
 the last id, and reconnects and resumes. It works on a plain web page as well as on a field device.
 It is installed from its git tag; see [Choosing a field library](/guides/field/overview/).
 
 ```typescript
-import { PushStream } from "@flowcatalyst/field-js";
+import { PushStream } from "@logres-io/field-js";
 
 const stream = new PushStream({
   baseUrl: "https://<platform>/api",          // or your application's /api when app-hosted
@@ -439,7 +439,7 @@ the stream reports `subscribed`; that closes the same gap from the client side.
 
 | Setting | Meaning |
 |---|---|
-| `FC_PUSH_ENABLED=true` | run the gateway in `fc-server`; routes under `/api/push/*` and `/health/push` |
+| `FC_PUSH_ENABLED=true` | run the gateway in `logres-server`; routes under `/api/push/*` and `/health/push` |
 | `FC_PUSH_STREAM_SECRET` | required, at least 32 characters, the same on every gateway task |
 | `FC_PUSH_DRIVER` | `postgres` (default) or `redis` (uses `FC_REDIS_URL`) |
 | `FC_PUSH_RETENTION` | how long the log keeps pushes for resuming clients, 10 minutes to 24 h |

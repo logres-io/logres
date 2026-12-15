@@ -20,7 +20,7 @@ anticipated it, and no OAuth library has been in the dependency list since.
 
 ## Context
 
-FlowCatalyst is an OAuth 2.0 and OpenID Connect **provider**. It issues access, refresh and ID tokens
+Logres is an OAuth 2.0 and OpenID Connect **provider**. It issues access, refresh and ID tokens
 to SDK consumers (`client_credentials`) and to people (`authorization_code` with PKCE), and it
 publishes discovery and a JWKS document. The first implementation composed a general-purpose OAuth
 library for those endpoints.
@@ -57,7 +57,7 @@ Write the provider side by hand, one endpoint at a time, and remove the library.
 Libraries are still used where they are primitives or a client:
 
 - `golang-jwt/jwt/v5` for JWT encoding and decoding;
-- `coreos/go-oidc` and `golang.org/x/oauth2` for the OIDC **bridge**, where FlowCatalyst is a *client*
+- `coreos/go-oidc` and `golang.org/x/oauth2` for the OIDC **bridge**, where Logres is a *client*
   of an external identity provider (see [Federation](/concepts/federation/));
 - `go-webauthn` for passkeys and `x/crypto/argon2` for password hashing.
 

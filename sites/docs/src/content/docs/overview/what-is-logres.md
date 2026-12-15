@@ -1,5 +1,5 @@
 ---
-title: What is FlowCatalyst
+title: What is Logres
 description: One self-hosted platform for multi-tenant events, sign-in, functions, ingestion, live updates, and operator tooling on PostgreSQL.
 sources:
   - "go:README.md"
@@ -13,13 +13,13 @@ sources:
   - "go:internal/platform/dispatchjob/processing/processing.go"
 ---
 
-FlowCatalyst gives you everything multi-tenant business applications need to work together — without
+Logres gives you everything multi-tenant business applications need to work together — without
 stitching together half a dozen separate tools. Events, sign-in, scheduled work, serverless
 functions, data ingestion, live updates, feature flags, and an operator console all ship in one fast
 binary on PostgreSQL, sharing one model of customers, apps, permissions, and audit history.
 
 Your apps stay focused on your business logic. Save a change and record an event in one database
-transaction, and FlowCatalyst handles the rest: ordered delivery, automatic retries, rate limits,
+transaction, and Logres handles the rest: ordered delivery, automatic retries, rate limits,
 signed webhooks, and full visibility when you need to inspect or replay anything.
 
 ## Why teams use it
@@ -37,9 +37,9 @@ customer portal. Every one of those hand-offs needs the same foundation:
 
 Building that machinery inside every service takes months and drifts over time. Sign-in and
 permissions have the same problem: separate user tables, separate passwords, and painful access
-reviews. FlowCatalyst solves both once, in one place.
+reviews. Logres solves both once, in one place.
 
-## What FlowCatalyst handles for you
+## What Logres handles for you
 
 | Capability | How it helps your team |
 |---|---|
@@ -60,7 +60,7 @@ binary.
 
 ## Key design choices
 
-A few clean decisions keep FlowCatalyst simple to reason about and easy to run:
+A few clean decisions keep Logres simple to reason about and easy to run:
 
 - **Publish inside your transaction.** Saving data and calling another service over HTTP can drift
   apart. Writing the event row in the same database transaction guarantees they stay in sync
@@ -68,7 +68,7 @@ A few clean decisions keep FlowCatalyst simple to reason about and easy to run:
 - **Order per group, parallelise everything else.** Ordering every event globally slows the whole
   system down. Ordering per message group keeps related events sequential while everything else
   flies in parallel ([ordering details](/concepts/ordering/)).
-- **Safe retries with stable job IDs.** FlowCatalyst locks each in-flight job in PostgreSQL so it
+- **Safe retries with stable job IDs.** Logres locks each in-flight job in PostgreSQL so it
   never runs twice at once, retries failures with backoff, supports replay and resend, and sends a
   stable job ID so consumers deduplicate effortlessly ([delivery details](/concepts/delivery/)).
 - **PostgreSQL as the system of record.** Every event and dispatch job lives in PostgreSQL, while
@@ -79,13 +79,13 @@ A few clean decisions keep FlowCatalyst simple to reason about and easy to run:
 
 ## Focused by design
 
-FlowCatalyst stays lean and easy to operate by focusing on business integration and pairing cleanly
+Logres stays lean and easy to operate by focusing on business integration and pairing cleanly
 with specialist tools when you need them:
 
-- **Plain HTTP for applications.** Under the hood FlowCatalyst can use PostgreSQL, Amazon SQS FIFO,
+- **Plain HTTP for applications.** Under the hood Logres can use PostgreSQL, Amazon SQS FIFO,
   or NATS JetStream, while your apps talk simple HTTP. For raw high-volume telemetry streams, pair
   directly with a streaming broker.
-- **Event-driven orchestration.** FlowCatalyst handles reliable routing, schedules, and **process**
+- **Event-driven orchestration.** Logres handles reliable routing, schedules, and **process**
   documentation, while your services own business workflow logic cleanly as event subscribers (see
   [Principles and design patterns](/framework/principles/)).
 - **Frictionless registry.** Register event types, OpenAPI specs, and processes for discovery, docs,
@@ -102,7 +102,7 @@ with specialist tools when you need them:
 | Connecting an existing app to events or sign-in | An SDK (Go, Java, TypeScript, PHP/Laravel, or Rust) and `logres` locally. Try [Your first event](/start/first-event/). |
 | Building a new business service | The [application framework](/framework/) in Go, Java, or Rust. |
 | Managing tenants, users, or deliveries | The web console at `/ui` and [Guides](/guides/). |
-| Deploying and scaling FlowCatalyst | The single `fc-server` binary and [Operations](/operations/). |
+| Deploying and scaling Logres | The single `logres-server` binary and [Operations](/operations/). |
 
 Next: explore the [architecture overview](/overview/architecture/) or browse
-[the FlowCatalyst family](/overview/family/) to pick the right library.
+[the Logres family](/overview/family/) to pick the right library.

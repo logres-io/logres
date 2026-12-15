@@ -14,7 +14,7 @@ sources:
 ---
 
 The Rust function SDK is the smallest way to ship a [function](/concepts/functions/): the crate
-`flowcatalyst-fn` compiles to `wasm32-unknown-unknown` (no WASI), and the hello example is about
+`logres-fn` compiles to `wasm32-unknown-unknown` (no WASI), and the hello example is about
 137 KB (120 KB after `wasm-opt -Os --enable-bulk-memory`). Its only dependencies are `serde` and
 `serde_json` (with `preserve_order`, so database rows keep the column order).
 
@@ -25,7 +25,7 @@ first-party code ([decision](/decisions/0030-functions-are-first-party/)).
 ## Install
 
 The crate is **not yet released**: its `VERSION` is `0.0.0` and no `fn-rust-sdk` tag exists. The
-release process splits `clients/fn-rust` into a standalone repository, `flowcatalyst/fn-rust-sdk`,
+release process splits `clients/fn-rust` into a standalone repository, `logres-io/fn-rust-sdk`,
 tagged `vX.Y.Z`, and a crates.io publish is planned but off. Until a tag exists, depend on a
 checkout of the platform repository:
 
@@ -34,7 +34,7 @@ checkout of the platform repository:
 crate-type = ["cdylib"]
 
 [dependencies]
-flowcatalyst-fn = { path = "../path-to/clients/fn-rust" }
+logres-fn = { path = "../path-to/clients/fn-rust" }
 serde_json = { version = "1", features = ["preserve_order"] }
 
 [profile.release]
@@ -44,21 +44,21 @@ panic = "abort"
 strip = true
 ```
 
-Once the split repository is tagged, use `flowcatalyst-fn = { git = "https://github.com/flowcatalyst/fn-rust-sdk", tag = "vX.Y.Z" }`.
+Once the split repository is tagged, use `logres-fn = { git = "https://github.com/logres-io/fn-rust-sdk", tag = "vX.Y.Z" }`.
 `logres fn init` writes a Rust project (a `--sdk-path` flag points it at a local checkout of the
 SDKs); its default template names a crates.io version that does not exist yet, so use
 `--sdk-path` for now.
 
 ## Shape of a function
 
-`flowcatalyst_fn::export!` takes a registration closure (or a `fn(&mut App)`) and expands to the
+`logres_fn::export!` takes a registration closure (or a `fn(&mut App)`) and expands to the
 four Guest ABI v1 exports. The `App` is rebuilt for each call, so registration is only pattern
 strings and `fn` pointers.
 
 ```rust
-use flowcatalyst_fn::{App, Context, Error, Request, Response};
+use logres_fn::{App, Context, Error, Request, Response};
 
-flowcatalyst_fn::export!(|app: &mut App| {
+logres_fn::export!(|app: &mut App| {
     app.open("GET /healthz", health)
        .platform("GET /hello/{name}", hello)
        .webhook("POST /events/x", on_event)
@@ -143,7 +143,7 @@ in the platform).
 | `trace(context, msg, data, TraceOpts)`, `tracing(context)`, `set_reference(ref)` | Trace logs; `TraceOpts::new().level(TraceLevel::Warn).reference(ref)` |
 
 ```rust
-use flowcatalyst_fn::Event;
+use logres_fn::Event;
 
 let id = ctx.emit(Event {
     event_type: "a:b:c:d".into(),
@@ -169,11 +169,11 @@ host target. Define registration as a function so the test and `export!` share i
 
 ```rust
 fn register(app: &mut App) { app.open("GET /healthz", health); }
-flowcatalyst_fn::export!(register);
+logres_fn::export!(register);
 
 #[test]
 fn healthz() {
-    use flowcatalyst_fn::testing::{self, TestRequest};
+    use logres_fn::testing::{self, TestRequest};
     let r = testing::invoke(register, TestRequest::new("GET", "/healthz"));
     assert_eq!(r.status, 200);
 }

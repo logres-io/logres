@@ -15,7 +15,7 @@ sources:
 ---
 
 A **function** is a small program that the platform stores, versions and runs for you. You write
-it in Go, Rust, TypeScript or Java against a FlowCatalyst function SDK, publish it, and point the
+it in Go, Rust, TypeScript or Java against a Logres function SDK, publish it, and point the
 `live` alias at a version. From then on the platform wires it up: subscriptions deliver events to
 it, schedules fire it, other functions dispatch work to it, and callers invoke it over HTTP. There
 is no server of yours to run.
@@ -37,7 +37,7 @@ operator's own functions. A function that loops forever, leaks memory or calls a
 not must hurt only itself. The sandbox is not designed, hardened or tested to contain a hostile
 author, and publishing a version is a privileged operation for the platform's own staff. Letting
 a third party run code would be a different product with different isolation (separate machines,
-per-tenant pools, CPU quotas), which FlowCatalyst does not have.
+per-tenant pools, CPU quotas), which Logres does not have.
 
 ## How a function gets work
 
@@ -121,7 +121,7 @@ refused.
 
 | Runtime | Written in | Artifact | Runs in |
 |---|---|---|---|
-| `wasm` | Go (standard Go, `wasip1`), Rust | A WebAssembly module built for ABI v1 | The function runner (an `fc-server` subsystem) |
+| `wasm` | Go (standard Go, `wasip1`), Rust | A WebAssembly module built for ABI v1 | The function runner (an `logres-server` subsystem) |
 | `js` | TypeScript or JavaScript | A bundled script, run by a QuickJS engine compiled to WebAssembly | The function runner |
 | `jvm` | Java 25 | A jar with the describe document inside | The ingestor runtime's function host |
 
@@ -156,7 +156,7 @@ supports, and promotion is refused when no live runner of the pool can run the v
 | Outbound HTTP | Only to declared hosts, checked on every redirect. Loopback, link-local and metadata addresses are refused |
 | Emitting events | Only declared types of the function's own application, each with a deduplication id |
 | Dispatching work | Only declared (function, path) pairs within the same application. The platform builds the job; the declared connection signs it |
-| Calling other applications | A function that declares it receives an access token of its application's service account from its host, to call another first-party application that accepts FlowCatalyst tokens |
+| Calling other applications | A function that declares it receives an access token of its application's service account from its host, to call another first-party application that accepts Logres tokens |
 | Trace logs | Named contexts that record nothing until an operator switches one on ([Audit, traces and logs](/concepts/observability-model/)) |
 
 Every call has a deadline (30 seconds by default), and it reaches into database, HTTP and emit

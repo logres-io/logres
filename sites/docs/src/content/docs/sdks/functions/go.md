@@ -38,12 +38,12 @@ The SDK is a Go module inside the platform repository, served by the Go module p
 the form `clients/fn-go/vX.Y.Z`. The current release is `v0.6.0`.
 
 ```sh
-go get github.com/flowcatalyst/flowcatalyst/clients/fn-go@v0.6.0
+go get github.com/logres-io/logres/clients/fn-go@v0.6.0
 ```
 
 `logres fn init` writes a project with this dependency in place; see
 [Develop locally with logres fn dev](/guides/functions/local-loop/). The module path in code is
-`github.com/flowcatalyst/flowcatalyst/clients/fn-go`; it is imported under the name `fn`.
+`github.com/logres-io/logres/clients/fn-go`; it is imported under the name `fn`.
 
 ## Shape of a function
 
@@ -57,7 +57,7 @@ package main
 import (
 	"net/http"
 
-	fn "github.com/flowcatalyst/flowcatalyst/clients/fn-go"
+	fn "github.com/logres-io/logres/clients/fn-go"
 )
 
 var greeting = fn.Config("GREETING")

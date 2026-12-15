@@ -11,14 +11,14 @@ sources:
 import { TabItem } from '@astrojs/starlight/components';
 import LangTabs from '../../../../components/LangTabs.astro';
 
-Applications declare their feature flags in code, sync the definitions to FlowCatalyst, and
+Applications declare their feature flags in code, sync the definitions to Logres, and
 evaluate flags locally in memory from a cached snapshot. [Feature flags](/concepts/feature-flags/)
 explains the evaluation rules, precedence and governance model; this guide shows the code across
 the SDKs.
 
-If you are building on the FlowCatalyst application framework in Go or Java, see
+If you are building on the Logres application framework in Go or Java, see
 [Framework feature flags](/framework/core/feature-flags/) and
-[Platform flags driver](/framework/flowcatalyst/platform-flags/) for module wiring and the headless
+[Platform flags driver](/framework/logres/platform-flags/) for module wiring and the headless
 admin section.
 
 ## 1. Declare and sync definitions
@@ -58,12 +58,12 @@ rules and client overrides.
         .lifecycle(FlagLifecycle.EXPERIMENT)
         .governance(FlagGovernance.OPERATORS_ONLY);
 
-    // Contributed via Flags.declare(app) and synced automatically by FlowCatalyst DefinitionSync.
+    // Contributed via Flags.declare(app) and synced automatically by Logres DefinitionSync.
     ```
   </TabItem>
   <TabItem label="TypeScript">
     ```ts
-    import { FlowCatalystClient, flags } from '@flowcatalyst/sdk';
+    import { FlowCatalystClient, flags } from '@logres/sdk';
 
     const express = flags.boolFlag('checkout.express', false, {
       description: 'Enable one-click express checkout',
@@ -186,7 +186,7 @@ against the cached snapshot.
 
 In Laravel applications using `laravel/pennant`, register `FlowCatalystPennantDriver` so standard
 `Feature::for($scope)->active('checkout.express')` and `Feature::for($scope)->value('routing.engine')`
-calls evaluate directly against the FlowCatalyst snapshot:
+calls evaluate directly against the Logres snapshot:
 
 ```php
 use FlowCatalyst\Flags\EvalContext;

@@ -1,18 +1,18 @@
 ---
 title: "Flags"
-description: "Strictly typed BOOL and closed ENUM feature flags in @flowcatalyst/sdk: declarations, sync, ETag/304 snapshot caching, deterministic in-memory evaluation, and client-exposed bootstrap."
+description: "Strictly typed BOOL and closed ENUM feature flags in @logres/sdk: declarations, sync, ETag/304 snapshot caching, deterministic in-memory evaluation, and client-exposed bootstrap."
 sources:
   - "fw:docs/contracts/flags.md"
   - "fw:conformance/flags/evaluation.json"
   - "go:clients/typescript-sdk/src/index.ts"
 ---
 
-The `flags` namespace exported from `@flowcatalyst/sdk` provides code-first flag declarations, definition sync, ETag/304 snapshot caching, delegated client overrides, and the deterministic in-memory evaluator pinned to the shared FlowCatalyst conformance vectors.
+The `flags` namespace exported from `@logres/sdk` provides code-first flag declarations, definition sync, ETag/304 snapshot caching, delegated client overrides, and the deterministic in-memory evaluator pinned to the shared Logres conformance vectors.
 
 ## Declare flags
 
 ```ts
-import { FlowCatalystClient, flags } from '@flowcatalyst/sdk';
+import { FlowCatalystClient, flags } from '@logres/sdk';
 
 const expressCheckout = flags.boolFlag('checkout.express', false, {
   description: 'Enable one-click express checkout',

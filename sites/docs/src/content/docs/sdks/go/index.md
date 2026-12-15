@@ -1,6 +1,6 @@
 ---
 title: "Go SDK overview"
-description: "What the Go SDK (github.com/flowcatalyst/go-sdk) provides, how to install it, the package map, the runnable examples and how it is released."
+description: "What the Go SDK (github.com/logres-io/go-sdk) provides, how to install it, the package map, the runnable examples and how it is released."
 sources:
   - "go:pkg/fcsdk/README.md"
   - "go:pkg/fcsdk/doc.go"
@@ -11,7 +11,7 @@ sources:
 ---
 
 The Go SDK is the Go member of the [SDK family](/sdks/). It is a separate Go module,
-`github.com/flowcatalyst/go-sdk`, and it is also what the Go application framework's FlowCatalyst
+`github.com/logres-io/go-sdk`, and it is also what the Go application framework's Logres
 module builds on: the framework does not talk to the platform itself, it uses this module.
 
 Current version: **v0.13.0**. The version is pre-1.0, so a minor or patch release can still change an
@@ -39,20 +39,20 @@ The SDK imports nothing from the platform. Its wire shapes follow the platform's
 Go 1.27 or later (the module declares `go 1.27`).
 
 ```sh
-go get github.com/flowcatalyst/go-sdk@v0.13.0
+go get github.com/logres-io/go-sdk@v0.13.0
 ```
 
 **Breaking since v0.0.20.** The SDK uses `github.com/lestrrat-go/jwx/v4` (v2 is deprecated), which needs Go 1.27. The key
 set returned by `auth.JwksCache.Get` is therefore jwx v4's `jwk.Set`, not v2's. See the [changelog](/sdks/go/changelog/).
 
-Releases are the tags `vX.Y.Z` on `github.com/flowcatalyst/go-sdk`, served by the Go module proxy.
+Releases are the tags `vX.Y.Z` on `github.com/logres-io/go-sdk`, served by the Go module proxy.
 Each release is a single commit whose tree is the SDK exactly as released, so the published
 repository carries no development history.
 
 :::note[Upgrading from v0.0.8 or earlier]
 Versions up to v0.0.8 were published as `github.com/flowcatalyst/flowcatalyst/pkg/fcsdk`. The move to
 the new module path (v0.0.9) changed only the import paths:
-`github.com/flowcatalyst/flowcatalyst/pkg/fcsdk/...` became `github.com/flowcatalyst/go-sdk/...`.
+`github.com/flowcatalyst/flowcatalyst/pkg/fcsdk/...` became `github.com/logres-io/go-sdk/...`.
 :::
 
 ## The model in one picture
@@ -66,7 +66,7 @@ flowchart LR
   op --> tx["One transaction"]
   tx --> agg[("Aggregate table")]
   tx --> ob[("outbox_messages<br/>EVENT, DISPATCH_JOB,<br/>AUDIT_LOG, PUSH")]
-  ob --> relay["Outbox relay<br/>(logres outbox or fc-server)"]
+  ob --> relay["Outbox relay<br/>(logres outbox or logres-server)"]
   relay --> plat["Platform batch endpoints"]
 ```
 
@@ -119,7 +119,7 @@ tests and `make test-go-sdk-tests` runs the database tests.
 
 | | |
 |---|---|
-| Module | `github.com/flowcatalyst/go-sdk` |
+| Module | `github.com/logres-io/go-sdk` |
 | Tag | `vX.Y.Z` on the published repository |
 | Licence | Apache-2.0 (the module carries its own `LICENSE` and `NOTICE`) |
 | Compatibility | The platform's `api/openapi.lock.json` and `docs/wire-contract.md` |

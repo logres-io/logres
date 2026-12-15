@@ -56,7 +56,7 @@ fn.dispatches("yard.logger", "/deliver", { connection: "yard-conn", pool: "yard-
 </TabItem>
 <TabItem label="Rust">
 ```rust
-flowcatalyst_fn::export!(|app: &mut App| {
+logres_fn::export!(|app: &mut App| {
     app.dispatches_with("yard.logger", "/deliver", DispatchOpts::new("yard-conn").pool("yard-process-pool"));
 });
 ```

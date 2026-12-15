@@ -1,6 +1,6 @@
 ---
 title: "Auth"
-description: "Sign users in with FlowCatalyst OIDC from Laravel, validate bearer tokens, the two modes (stateless and local sync), guards, middleware, permission checks and token refresh."
+description: "Sign users in with Logres OIDC from Laravel, validate bearer tokens, the two modes (stateless and local sync), guards, middleware, permission checks and token refresh."
 sources:
   - "go:clients/laravel-sdk/README.md"
   - "go:clients/laravel-sdk/config/flowcatalyst.php"
@@ -15,7 +15,7 @@ sources:
 
 The SDK does two jobs: it **signs users in** against the platform's OIDC server, and it
 **authorises** them with the vocabulary Laravel developers already use (`can`, `@can`, `hasRole`,
-policies), backed by FlowCatalyst roles and permissions. It also validates bearer tokens on API
+policies), backed by Logres roles and permissions. It also validates bearer tokens on API
 routes, for users and for service accounts alike. The model behind it is described in
 [Tokens](/concepts/tokens/) and [Permissions and roles](/concepts/permissions-and-roles/); the
 language-neutral walk-through is [OIDC login](/guides/apps/oidc-login/).
@@ -41,7 +41,7 @@ Route::middleware('auth')->group(function () {
 ```
 
 With `FLOWCATALYST_NATIVE_LOGIN=true`, a guest reaching an `auth` route is redirected into the
-FlowCatalyst login flow. The bridge is opt-in so the SDK never changes an existing application's
+Logres login flow. The bridge is opt-in so the SDK never changes an existing application's
 authentication behaviour. If your application defines its own `login` route, that route wins. Turn
 off just the redirect with `FLOWCATALYST_OIDC_AUTO_GUEST_REDIRECT=false`.
 
@@ -87,7 +87,7 @@ Permission strings have four parts, `application:context:aggregate:action`. Role
 with their application code (`orders:admin`). See [Permissions](/sdks/php/permissions/) for how to
 declare them.
 
-For FlowCatalyst identities the SDK installs a `Gate::before` hook that answers `true` when the
+For Logres identities the SDK installs a `Gate::before` hook that answers `true` when the
 principal holds the permission and otherwise defers to your policies.
 
 ## Two modes
@@ -171,7 +171,7 @@ FLOWCATALYST_OIDC_ROLES_GUARD=web
 ```
 
 If you store sessions in the database, run `php artisan flowcatalyst:session-table` once to widen
-`sessions.user_id` to a string, because FlowCatalyst principal ids are not integers.
+`sessions.user_id` to a string, because Logres principal ids are not integers.
 
 ## Middleware
 
@@ -185,7 +185,7 @@ The service provider registers these aliases and guards.
 | `fc.bearer` | 401 JSON (`{"error":"unauthorized"}`) when nothing resolved. For API routes. |
 | `fc.session` | Redirects to `/flowcatalyst/login?returnTo=...` when nothing resolved. For web routes. |
 | `fc.any` | Either mechanism. On a miss, browser navigations are redirected to login and everything else gets 401 JSON. |
-| `fc.or-passport` | A FlowCatalyst token, or a legacy fallback chain. |
+| `fc.or-passport` | A Logres token, or a legacy fallback chain. |
 | `fc.field` | Field-worker DPoP requests. See [Field](/sdks/php/field/). |
 | `fc-signature`, `flowcatalyst.webhook` | Inbound delivery signatures. See [Webhooks](/sdks/php/webhooks/). |
 
@@ -197,8 +197,8 @@ Route::middleware(['fc.auth', 'fc.bearer'])->get('/api/orders', OrdersController
 
 ### Migrating from Passport client credentials
 
-`fc.or-passport` lets one route accept FlowCatalyst service-account tokens while still honouring
-existing Passport machine tokens. A valid FlowCatalyst token wins and the fallback never runs.
+`fc.or-passport` lets one route accept Logres service-account tokens while still honouring
+existing Passport machine tokens. A valid Logres token wins and the fallback never runs.
 Anything else flows through the configured chain as if the middleware were absent.
 
 ```php
@@ -210,7 +210,7 @@ Anything else flows through the configured chain as if the middleware were absen
 Route::post('/api/stock-sync', $handler)->middleware('fc.or-passport');
 ```
 
-An empty list means FlowCatalyst-only: unauthenticated requests pass through untouched so a
+An empty list means Logres-only: unauthenticated requests pass through untouched so a
 downstream guard decides. Once the last Passport caller has moved, switch the route to
 `auth:fc-token`.
 

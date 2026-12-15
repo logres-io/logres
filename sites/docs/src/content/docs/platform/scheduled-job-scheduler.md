@@ -193,4 +193,4 @@ See the [environment reference](/reference/environment/#scheduled-job-scheduler)
 - [Scheduled jobs](/concepts/scheduled-jobs/): the model, the envelope and acknowledgement.
 - [Run work on a schedule](/guides/apps/scheduled-jobs/).
 - [Cron syntax](/reference/cron/) and [delivery signatures](/reference/webhook-signatures/).
-- [fc-server and subsystems](/platform/fc-server/): leader election.
+- [logres-server and subsystems](/platform/logres-server/): leader election.

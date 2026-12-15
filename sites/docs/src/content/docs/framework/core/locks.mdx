@@ -45,7 +45,7 @@ Do **not** use a lock for these, because the framework already has a better tool
 | You want to | Use instead | Why |
 |---|---|---|
 | Stop two requests from overwriting each other's changes to the same record | The [write path](/framework/core/write-path/)'s version check | Every aggregate carries a version. A stale update fails with a conflict inside the transaction, with no lock and no extra round trip |
-| Make sure a redelivered dispatch job has its effect once | The receiver's [`once`](/framework/flowcatalyst/receivers/#at-least-once-the-rule) step, keyed by the job id | Redeliveries can come hours apart, long after any lease has expired; `once` records the job in the same transaction as its work |
+| Make sure a redelivered dispatch job has its effect once | The receiver's [`once`](/framework/logres/receivers/#at-least-once-the-rule) step, keyed by the job id | Redeliveries can come hours apart, long after any lease has expired; `once` records the job in the same transaction as its work |
 | Limit how often a caller may do something | [Rate limiting](/framework/web/rate-limiting/) | A lock admits one at a time; a rate limit admits a number per period |
 | Hold something for a user across several requests ("I am editing this ticket") | A column on the record, with who and until when | A lease is minutes at most and belongs to a process, not to a person |
 

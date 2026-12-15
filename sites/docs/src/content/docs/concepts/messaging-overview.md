@@ -19,7 +19,7 @@ sources:
   - "go:internal/server/run.go"
 ---
 
-FlowCatalyst moves work from the application that produced it to the systems that must act on it.
+Logres moves work from the application that produced it to the systems that must act on it.
 The work is either an **event** (a fact: "order 1042 was placed") that the platform fans out to
 every subscriber, or a **dispatch job** (one request to one target) that an application, a
 function or an ingestion asks for directly. Both end the same way: a signed HTTP `POST` to a
@@ -32,12 +32,12 @@ This page is the map of that pipeline. Each part has its own concept page, linke
 | Part | What it does | Where it runs |
 |---|---|---|
 | **Producer** | Writes the event (or job) into its own `outbox_messages` table, in the same database transaction as the business change | Your application, through an SDK or the framework |
-| **Outbox relay** | Claims pending outbox rows, posts them in batches to the platform, deletes each row the platform accepts | `logres outbox` beside the application, or the `fc-server` outbox subsystem |
+| **Outbox relay** | Claims pending outbox rows, posts them in batches to the platform, deletes each row the platform accepts | `logres outbox` beside the application, or the `logres-server` outbox subsystem |
 | **Ingest** | Checks and stores each event as a row (`msg_events`), or each job as a row (`msg_dispatch_jobs`); answers one result per item | The platform API (`/api/events/batch`, `/api/dispatch-jobs/batch`) |
-| **Stream processor (fan-out)** | Matches each new event against the active subscriptions and inserts one dispatch job per match | `fc-server` with `FC_STREAM_PROCESSOR_ENABLED`, one active copy |
-| **Dispatch scheduler** | Claims due `PENDING` jobs in group order and publishes a pointer to each on its client's queue | `fc-server` with `FC_SCHEDULER_ENABLED`, one active copy |
+| **Stream processor (fan-out)** | Matches each new event against the active subscriptions and inserts one dispatch job per match | `logres-server` with `FC_STREAM_PROCESSOR_ENABLED`, one active copy |
+| **Dispatch scheduler** | Claims due `PENDING` jobs in group order and publishes a pointer to each on its client's queue | `logres-server` with `FC_SCHEDULER_ENABLED`, one active copy |
 | **Queue** | Carries the pointer from the scheduler to the router | SQS FIFO, NATS JetStream, or a PostgreSQL table |
-| **Message router** | Polls the queues, puts each message into its **dispatch pool** and **message group**, applies concurrency and rate limits, calls the delivery callback | `fc-server` with `FC_ROUTER_ENABLED`, active and standby |
+| **Message router** | Polls the queues, puts each message into its **dispatch pool** and **message group**, applies concurrency and rate limits, calls the delivery callback | `logres-server` with `FC_ROUTER_ENABLED`, active and standby |
 | **Delivery callback** | Claims the job, sends the real request to the consumer, records the attempt, moves the job on | The platform API (`/api/dispatch/process`), any number of copies |
 | **Consumer** | Verifies the signature and does the work; answers `2xx`, a failure, or "later" | Your application's webhook endpoint |
 

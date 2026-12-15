@@ -81,7 +81,7 @@ without it or without `jvm.entrypoint`.
 </TabItem>
 <TabItem label="TypeScript">
 ```ts
-import { fn } from "@flowcatalyst/fn";
+import { fn } from "@logres/fn";
 
 const greeting = fn.config("GREETING");
 const orders = fn.db("main");
@@ -100,7 +100,7 @@ Endpoint options: `timeoutMs`, `maxBodyBytes`, `cors`. Subscription options: `mo
 </TabItem>
 <TabItem label="Rust">
 ```rust
-flowcatalyst_fn::export!(|app: &mut App| {
+logres_fn::export!(|app: &mut App| {
     app.webhook("POST /events/order-created", on_order_created)
        .platform("GET /orders/{id}", get_order)
        .open("GET /healthz", health)

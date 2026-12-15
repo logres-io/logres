@@ -25,7 +25,7 @@ instead of the standard authorize endpoint. The callback, token exchange, sessio
 verification are unchanged, and the session principal's `id` is the `ptu_…` identity.
 
 ```typescript
-import { flowcatalystAuth } from '@flowcatalyst/sdk/fastify';
+import { flowcatalystAuth } from '@logres/sdk/fastify';
 
 await app.register(flowcatalystAuth, {
   baseUrl: process.env.FC_BASE_URL!,
@@ -80,7 +80,7 @@ root, and the rest of the generated surface is under the `api` namespace. Pass a
 `client.request()` for authentication, retries and error mapping:
 
 ```typescript
-import { FlowCatalystClient, ensurePortalUser, listPortalUsers, deactivatePortalUser } from '@flowcatalyst/sdk';
+import { FlowCatalystClient, ensurePortalUser, listPortalUsers, deactivatePortalUser } from '@logres/sdk';
 
 const client = new FlowCatalystClient({
   baseUrl: process.env.FC_BASE_URL!,

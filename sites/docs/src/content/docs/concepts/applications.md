@@ -16,7 +16,7 @@ sources:
   - "go:internal/platform/principal/entity.go"
 ---
 
-An **application** (`app_`) is the unit of integration in FlowCatalyst: a system that publishes
+An **application** (`app_`) is the unit of integration in Logres: a system that publishes
 events, consumes them, declares what it owns on the platform, and signs its users and machines in
 through the platform. An order service, a warehouse application and a billing system are each an
 application.

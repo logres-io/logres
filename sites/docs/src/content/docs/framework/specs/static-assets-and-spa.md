@@ -18,7 +18,7 @@ the primary UI for the Java and Go frameworks; [`../handover.md`](../handover.md
 (`httpfw/spa`, [`../go/capabilities.md`](../go/capabilities.md) section 5) implements the same
 rules. Java names appear only where the Java shape is described.
 
-The reference is the FlowCatalyst platform's SPA handler as fixed on 2026-10-13
+The reference is the Logres platform's SPA handler as fixed on 2026-10-13
 (`flowcatalyst-go/frontend/handler.go`, `docs/platform-bug-fixes.md` F16, finding 2). Where this
 file differs from the platform, the difference is listed in section 11 with its reason; everything
 else is meant to answer as the platform answers.
@@ -268,13 +268,13 @@ The table is fixed so Java and Go answer the same bytes (the JDK's and Go's MIME
   message about the policy and no request to another origin, with exactly the policy above, one
   script hash and no style source besides `'self'`. Firefox and WebKit were not run.
 - **Conditions.** The result holds only for an SPA that (1) is built with the `flowcatalystUi()` Vite
-  plugin from `@flowcatalyst/ui`, which turns Nuxt UI's runtime colour styles and `vaul-vue`'s
+  plugin from `@seroni/ui`, which turns Nuxt UI's runtime colour styles and `vaul-vue`'s
   injected styles into a stylesheet at build time and writes the colour-mode snippet into
   `index.html`; and (2) sets Zod to `jitless` (`z.config({ jitless: true })`) before any schema is
   built, because Zod 4 otherwise probes `new Function("")`, which is reported as a `script-src`
-  violation (`@flowcatalyst/api-runtime` takes this over at U2). The one inline script's hash is
+  violation (`@seroni/api-runtime` takes this over at U2). The one inline script's hash is
   `COLOR_MODE_SNIPPET_SHA256`, and the exact policy string is built by the CSP helpers, both exported
-  from `@flowcatalyst/ui/csp`; Java reads it from `csp-hashes.json` (above), or the application passes it to the Spa builder (a hash left out is a blocked snippet; `SpaTesting` catches it). Components
+  from `@seroni/ui/csp`; Java reads it from `csp-hashes.json` (above), or the application passes it to the Spa builder (a hash left out is a blocked snippet; `SpaTesting` catches it). Components
   known to break the policy (`UBanner` with an `id`, `USplitter`) are forbidden by the package's lint.
 - **Flipped 2026-10-15 (Java; Go had it from G3):** the `Spa` builder's default is
   `Csp.strict()` with no script hashes, and the baseline is the explicit opt-in (`Csp.baseline()`).
@@ -311,7 +311,7 @@ cannot reach outside its module), as the platform does.
 ## 9. Development
 
 Vite's dev server serves the SPA (`pnpm --dir web dev`, port 5173) and proxies to the application
-(Java: the port in `http.port`; never 8080, where a developer's local FlowCatalyst runs):
+(Java: the port in `http.port`; never 8080, where a developer's local Logres runs):
 
 - every API prefix of section 5 is proxied (`/api`, `/auth`, the application's own);
 - HTML navigations stay with Vite **except** `/auth/login` and `/auth/callback`, which are proxied

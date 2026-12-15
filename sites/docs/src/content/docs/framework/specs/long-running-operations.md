@@ -322,8 +322,8 @@ event are the code that runs in production.
   name (`fw.New`).
 - **Refused, at start-up:** in any environment but `local` and `test` (`Build` returns the
   problem, and no loop of the driver is registered); and together with the platform's receiver
-  (`flowcatalyst.ServeLongRuns` with the FlowCatalyst module enabled, and `Runs.DeliverTo`): a run
-  has one deliverer. With the FlowCatalyst module disabled `ServeLongRuns` registers nothing, so the
+  (`flowcatalyst.ServeLongRuns` with the Logres module enabled, and `Runs.DeliverTo`): a run
+  has one deliverer. With the Logres module disabled `ServeLongRuns` registers nothing, so the
   two may stand in one build function.
 
 **How it differs from production**, which a test that depends on delivery must not forget:
@@ -508,7 +508,7 @@ notice a failed run at once ([client lifecycle](/framework/specs/tenant-lifecycl
   definitions the sync sends, unless the application declared the code itself, so an application
   subscribes to it like any event type of its own: a `Subscription` naming `longrun.EndedType(app)`
   and a handler on a named dispatch endpoint of its own. *This amends the write-path contract,
-  section 7 (the module writes an event row, which only the runner did), and the FlowCatalyst
+  section 7 (the module writes an event row, which only the runner did), and the Logres
   contract, section 2 (a framework module contributes an event type).*
 - The event is for every kind of the application. A subscriber filters on `kind`.
 
@@ -638,16 +638,16 @@ Start-up problems, reported together: a kind that breaks a rule of section 4, a 
 step functions, a base path that is not literal segments, the table not registered with the partition manager
 (section 17), an invalid `longrun.dispatch-pool-id`, a repair setting out of its range, the locks
 given without a default lock instance, the local driver asked for while `APP_ENV` is not `local` or
-`test`. With the receiving half: the FlowCatalyst module enabled without
+`test`. With the receiving half: the Logres module enabled without
 `flowcatalyst.subscription-target-base-url`, or enabled beside the local driver.
 
-When the FlowCatalyst module is disabled nothing delivers dispatch jobs, so a run cannot be started:
+When the Logres module is disabled nothing delivers dispatch jobs, so a run cannot be started:
 the start fails and start-up logs a warning that says so. The one exception is the local driver of
 section 6a.
 
 ## 14. The split between modules
 
-The core Go module does not import the FlowCatalyst module. The split follows dispatch jobs (written
+The core Go module does not import the Logres module. The split follows dispatch jobs (written
 by `usecase`) and their receivers (`go/flowcatalyst`):
 
 - **`go/longrun`** (core): the migration set, the settings, kinds, the start step, the worker's
@@ -666,7 +666,7 @@ partitions, options)`, `longrun.Table(retention)`, `longrun.NewKindP, C, R`,
 `longrun.Handle(runs, kind, step)`, `longrun.Start(runs, cx, kind, params)` with `Started.ID()` and
 `Started.Step()`, `Runs.Deliver(ctx, cx, delivery)`, `Runs.DeliverTo(application, targetURL)`,
 `Runs.Routes()`, `Runs.Accepted`, `Runs.View`, `Runs.List`, `Runs.Cancel`, `Runs.Read`, and in the
-FlowCatalyst module `flowcatalyst.ServeLongRuns(platform, runs)`. Added 2026-12-03: the options
+Logres module `flowcatalyst.ServeLongRuns(platform, runs)`. Added 2026-12-03: the options
 `longrun.WithLocks(locks)` and `longrun.WithLocalDelivery()`, `Runs.Repair(ctx)` (one pass of the
 repair loop, now), `Runs.DeliversLocally()`, the event `longrun.Ended` and `longrun.EndedType(application)`. Added
 2026-12-04, in the UI module (`go/ui/fwui`, section 18): `fwui.NewLongRuns(mod, runs, pushes, options)`
@@ -867,7 +867,7 @@ manager; a progress component. This contract adds:
 14. **Partitioned on the id by week**, the retention chosen by the application, and a build that
     refuses to start without the registration.
 15. **The view leaves out the parameters and the checkpoint.**
-16. **A run cannot be started while the FlowCatalyst module is disabled** (the start fails), instead
+16. **A run cannot be started while the Logres module is disabled** (the start fails), instead
     of leaving a record that nothing will ever run. (Since ruling 18: unless the local driver
     delivers.)
 
@@ -891,7 +891,7 @@ What the build decided beyond the three rulings, confirmed by the owner on 2026-
 - the grace defaults to 10 minutes and the first pass comes at most a minute after start-up;
 - the local driver is an option of `Build`, not a setting; it marks the rows it had acknowledged
   with the outbox's status `1` and writes a target that cannot be resolved;
-- `flowcatalyst.ServeLongRuns` refuses the local driver only when the FlowCatalyst module is
+- `flowcatalyst.ServeLongRuns` refuses the local driver only when the Logres module is
   enabled; with the module disabled it registers nothing, and one build function may hold both;
 - `ServeLongRuns` adds the event type to the synced definitions by itself;
 - the event's correlation id is the run's, and it has no `steps`, `client` or `deadlineAt` field.

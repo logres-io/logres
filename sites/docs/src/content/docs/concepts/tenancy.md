@@ -19,7 +19,7 @@ sources:
   - "go:internal/platform/subscription/entity.go (MatchesClient)"
 ---
 
-FlowCatalyst is multi-tenant. One platform serves many businesses, keeps their data and their
+Logres is multi-tenant. One platform serves many businesses, keeps their data and their
 people apart, and still lets the platform's own staff and trusted partners work across them. Three
 ideas make that work: **clients** (the tenants), **tiers** (how far a principal reaches across
 clients) and **entitlements** (which applications a client uses).

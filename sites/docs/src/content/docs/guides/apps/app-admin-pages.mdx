@@ -80,7 +80,7 @@ If the role was extended after your token was minted, fetch a new token.
   </TabItem>
   <TabItem label="TypeScript">
     ```ts
-    import { listDispatchJobAttempts, listDispatchJobs, listEvents } from "@flowcatalyst/sdk";
+    import { listDispatchJobAttempts, listDispatchJobs, listEvents } from "@logres/sdk";
 
     const events = await client.request((c, headers) =>
       listEvents({ client: c, headers, query: { types: ["orders:sales:order:placed"], size: 50 } }));

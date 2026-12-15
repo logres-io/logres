@@ -52,9 +52,9 @@ Some work looks like a loop but has a better home:
 
 | You want to | Use instead | Why |
 |---|---|---|
-| Run something at a calendar time ("every night at 02:00", "on the first of the month") | A platform [scheduled job](/framework/flowcatalyst/receivers/#scheduled-jobs) | A loop has a fixed delay between runs, not a clock time, and restarts move it; the platform fires each slot of a cron once, to one replica |
+| Run something at a calendar time ("every night at 02:00", "on the first of the month") | A platform [scheduled job](/framework/logres/receivers/#scheduled-jobs) | A loop has a fixed delay between runs, not a clock time, and restarts move it; the platform fires each slot of a cron once, to one replica |
 | Do something a fixed time after a change ("remind in three days") | A [durable timer](/framework/core/events-and-outbox/#durable-timers): a dispatch job with `ScheduledFor` (Go) or `.scheduled_for(...)` (Rust) | It is written with the change, survives restarts and fires once; a loop polling a due-date table adds load and needs a lock |
-| React to a change in another service or another part of your own | A [dispatch job](/framework/core/events-and-outbox/#dispatch-jobs) or an event subscription handled by a [receiver](/framework/flowcatalyst/receivers/) | The work runs when there is something to do, with retries per job, instead of polling for it |
+| React to a change in another service or another part of your own | A [dispatch job](/framework/core/events-and-outbox/#dispatch-jobs) or an event subscription handled by a [receiver](/framework/logres/receivers/) | The work runs when there is something to do, with retries per job, instead of polling for it |
 | Write out what requests buffered, once, when the service stops | A shutdown action (Go `b.OnShutdown`, Java a module's `shutdown` hook, Rust `boot.on_shutdown`) | Loops stop first, before the server has drained, so a last loop run would miss the final requests; shutdown actions run after the drain |
 | Keep browsers up to date | [Push](/framework/web/push/) | Pushes are sent when the data changes, not on a timer |
 | Delete old rows from a large, append-only table | The [partition manager](/framework/core/partitions/) | Dropping a partition is cheap; a `DELETE` sweep over a large table is not |

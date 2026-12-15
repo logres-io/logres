@@ -1,6 +1,6 @@
 ---
 title: "Rust SDK"
-description: "The Rust SDK (flowcatalyst-sdk): status (tagged, not published), how to depend on it from a git tag, cargo features, the outbox, platform client, definition sync, webhook verification, push tickets and OAuth, with the gaps against the other SDKs."
+description: "The Rust SDK (logres-sdk): status (tagged, not published), how to depend on it from a git tag, cargo features, the outbox, platform client, definition sync, webhook verification, push tickets and OAuth, with the gaps against the other SDKs."
 sources:
   - "go:clients/rust-sdk/README.md"
   - "go:clients/rust-sdk/Cargo.toml"
@@ -23,7 +23,7 @@ sets `publish = false`, so it is not on crates.io, and the crate name is not set
 git at a tag, and expect its API to change: it is pre-1.0, so a minor release can change an API.
 :::
 
-`flowcatalyst-sdk` is the Rust member of the [SDK family](/sdks/). It writes the same outbox rows as the
+`logres-sdk` is the Rust member of the [SDK family](/sdks/). It writes the same outbox rows as the
 Go, Java, TypeScript and PHP SDKs, the same event, dispatch-job and audit payloads and the same TSIDs,
 and verifies the same delivery signatures. It is stable Rust, edition 2024, MSRV **1.98** (the repository
 pins toolchain 1.98.1), Apache-2.0, with `unsafe_code` forbidden.
@@ -35,7 +35,7 @@ git repository, so a git dependency needs no path:
 
 ```toml
 [dependencies]
-flowcatalyst-sdk = { git = "https://github.com/flowcatalyst/flowcatalyst", tag = "rust-sdk/v0.3.0" }
+logres-sdk = { git = "https://github.com/logres-io/logres", tag = "rust-sdk/v0.3.0" }
 ```
 
 - **Pin a tag.** `rust-sdk/vX.Y.Z` names one release; Cargo records the commit it resolved to in
@@ -49,7 +49,7 @@ flowcatalyst-sdk = { git = "https://github.com/flowcatalyst/flowcatalyst", tag =
 Choose features to keep the dependency graph small:
 
 ```toml
-flowcatalyst-sdk = { git = "...", tag = "rust-sdk/v0.3.0", default-features = false, features = ["outbox-postgres", "webhook"] }
+logres-sdk = { git = "...", tag = "rust-sdk/v0.3.0", default-features = false, features = ["outbox-postgres", "webhook"] }
 ```
 
 ## Features
@@ -77,7 +77,7 @@ Events are written to `outbox_messages` in your transaction, and a relay sends t
 your own transaction":
 
 ```rust
-use flowcatalyst_sdk::outbox::{CreateEventDto, DispatchJob, OutboxManager, PgOutboxDriver};
+use logres_sdk::outbox::{CreateEventDto, DispatchJob, OutboxManager, PgOutboxDriver};
 
 let driver = PgOutboxDriver::new(pool.clone());
 let outbox = OutboxManager::new(driver.clone(), "clt_0HZXEQ5Y8JY5Z")?;   // the owning client's id
@@ -125,7 +125,7 @@ operation, principal_id)`) and creates the table with `init_postgres_schema`.
 ## The platform client
 
 ```rust
-use flowcatalyst_sdk::client::{ClientCredentials, FlowCatalystClient};
+use logres_sdk::client::{ClientCredentials, FlowCatalystClient};
 
 let client = FlowCatalystClient::new("https://platform.example.com")
     .with_token_source(ClientCredentials::new("https://platform.example.com", "svc-orders", secret));
@@ -158,7 +158,7 @@ let pools = client.dispatch_pools().list(&Default::default()).await?;
 ## Definition sync
 
 ```rust
-use flowcatalyst_sdk::sync::{DefinitionSet, DefinitionSynchronizer, EventTypeDefinition, RoleDefinition, SyncOptions};
+use logres_sdk::sync::{DefinitionSet, DefinitionSynchronizer, EventTypeDefinition, RoleDefinition, SyncOptions};
 
 let set = DefinitionSet::for_application("billing")
     .add_role(RoleDefinition::make("billing:admin").with_permissions(vec!["billing:invoices:invoice:read".into()]))
@@ -185,7 +185,7 @@ Behaviour that differs from the other SDKs:
 ## Webhooks and push tickets
 
 ```rust
-use flowcatalyst_sdk::webhook::{WebhookVerifier, SIGNATURE_HEADER, TIMESTAMP_HEADER};
+use logres_sdk::webhook::{WebhookVerifier, SIGNATURE_HEADER, TIMESTAMP_HEADER};
 
 let verifier = WebhookVerifier::from_env()?;   // FLOWCATALYST_SIGNING_SECRET
 verifier.verify(&raw_body, headers.get(SIGNATURE_HEADER), headers.get(TIMESTAMP_HEADER))?;

@@ -22,9 +22,9 @@ what happens when the firing arrives.
 
 ```go
 import (
-	"github.com/flowcatalyst/go-sdk/client"
-	"github.com/flowcatalyst/go-sdk/lock"
-	"github.com/flowcatalyst/go-sdk/scheduledjobs"
+	"github.com/logres-io/go-sdk/client"
+	"github.com/logres-io/go-sdk/lock"
+	"github.com/logres-io/go-sdk/scheduledjobs"
 )
 
 runner := scheduledjobs.NewBuilder(apiClient, lock.NewMemory()).

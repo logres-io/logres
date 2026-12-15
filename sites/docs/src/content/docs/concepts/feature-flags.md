@@ -131,5 +131,5 @@ targeting rules and other clients' overrides never leave the server.
 
 - [Use feature flags from code](/guides/apps/feature-flags/)
 - [Manage feature flags in the console](/guides/admin/feature-flags/)
-- [Framework feature flags](/framework/core/feature-flags/) and [Platform flags driver](/framework/flowcatalyst/platform-flags/)
+- [Framework feature flags](/framework/core/feature-flags/) and [Platform flags driver](/framework/logres/platform-flags/)
 - [Feature flags specification](/framework/specs/flags/)

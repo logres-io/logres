@@ -1,14 +1,14 @@
 ---
 title: "Operations"
-description: "Deploy, scale, monitor, secure, and upgrade FlowCatalyst on AWS, Google Cloud, or your own servers."
+description: "Deploy, scale, monitor, secure, and upgrade Logres on AWS, Google Cloud, or your own servers."
 sources:
   - "go:README.md (Binaries, Operator notes)"
-  - "go:cmd/fc-server/main.go"
+  - "go:cmd/logres-server/main.go"
   - "go:internal/server/run.go"
   - "go:docs/environment-variables.md"
 ---
 
-Everything you need to deploy FlowCatalyst cleanly and keep it running smoothly — from your first
+Everything you need to deploy Logres cleanly and keep it running smoothly — from your first
 single-node setup to multi-node high availability, monitoring, upgrades, and symptom-first
 runbooks.
 
@@ -16,7 +16,7 @@ runbooks.
 
 | Piece | What it is | Needed |
 |---|---|---|
-| `fc-server` | One Go binary. Every subsystem (platform API and console, dispatch scheduler, stream processor, outbox processor, scheduled-job scheduler, router, push gateway, function runner, MCP) is switched on or off with an `FC_*_ENABLED` variable | Always |
+| `logres-server` | One Go binary. Every subsystem (platform API and console, dispatch scheduler, stream processor, outbox processor, scheduled-job scheduler, router, push gateway, function runner, MCP) is switched on or off with an `FC_*_ENABLED` variable | Always |
 | PostgreSQL | The single system of record: definitions, principals, events, dispatch jobs, audit, ingestion state. No extensions | Always |
 | A dispatch queue | SQS FIFO queues, or the built-in Postgres broker in the same database | Always (the Postgres broker needs nothing extra) |
 | Redis | Leader election for high availability; optionally the distributed rate-limit store and a push log driver | For HA |
@@ -74,5 +74,5 @@ The runbooks are written symptom first: what you see, how to find the cause, wha
 - **Every variable** mentioned here is listed with its default and aliases in the
   [environment reference](/reference/environment/); every metric in the
   [metrics reference](/reference/metrics/).
-- **No config files.** `fc-server` is configured entirely through environment variables. The
+- **No config files.** `logres-server` is configured entirely through environment variables. The
   ingestor runtime reads a YAML file whose every key can also be set from the environment.

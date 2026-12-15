@@ -116,7 +116,7 @@ All external test fixtures live in a single plain test-scoped JAR, **`framework-
 |---|---|---|
 | `PostgresFixture` | `framework-testing` | an embedded PostgreSQL 18 database for one test class (zero Docker) |
 | `RedisFixture` | `framework-testing` | a real Redis for one test class (`FW_TEST_REDIS_URL`, local binary, or Testcontainers) |
-| `FakePlatform` | `framework-testing` | an in-process stand-in for the FlowCatalyst platform (token, sync, and job callback endpoints) |
+| `FakePlatform` | `framework-testing` | an in-process stand-in for the Logres platform (token, sync, and job callback endpoints) |
 | `TestOidcProvider`, `E2eLauncher` | `framework-testing` | a test OIDC provider and the Playwright E2E backend launcher |
 | `TestClient`, `TestResponse`, `OpenApiTesting` | `framework-http` | the full Vert.x HTTP pipeline in-process (no socket) and OpenAPI drift checks |
 | `FakeHttpClients` | `framework-http` | in-memory outbound HTTP fake with `preventStrayRequests` enabled by default |
@@ -476,7 +476,7 @@ simulate event ingestion, dispatch jobs or the outbox processor.
   receiver, and `Fire(ctx, receivers, signing, firing)` does the same for a scheduled-job firing.
   `fakeplatform.Signature(secret, timestamp, body)` computes the signature.
 
-See [Receivers](/framework/flowcatalyst/receivers/).
+See [Receivers](/framework/logres/receivers/).
 
 </TabItem>
 <TabItem label="Java">
@@ -505,7 +505,7 @@ timeoutMillis)` to wait for them, and `failInstanceCalls(action, times, status)`
 fail.
 
 `ReceiverTesting` builds signed dispatch and scheduled-job deliveries from your outbox rows
-(`Delivery.ofJob`, `Delivery.ofEvent`, `deliver`, `fire`); see [Receivers](/framework/flowcatalyst/receivers/).
+(`Delivery.ofJob`, `Delivery.ofEvent`, `deliver`, `fire`); see [Receivers](/framework/logres/receivers/).
 
 </TabItem>
 <TabItem label="Rust">
@@ -524,7 +524,7 @@ let named = deliver_to(&client, signing_secret, now, "notifications", &delivery)
 `TestDelivery::with_context_data(&entries)` overrides the delivery's context data and `signed_request(...)`
 builds the raw signed `fw_http::Request`. For testing **definition sync** or `PlatformClient` API calls,
 bind an ephemeral `axum::Router` on `127.0.0.1:0` (recording incoming requests and returning scripted JSON
-responses) and point `FLOWCATALYST_BASE_URL` at `http://{addr}`. See [Receivers](/framework/flowcatalyst/receivers/).
+responses) and point `FLOWCATALYST_BASE_URL` at `http://{addr}`. See [Receivers](/framework/logres/receivers/).
 
 </TabItem>
 </LangTabs>

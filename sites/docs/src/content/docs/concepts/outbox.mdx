@@ -41,7 +41,7 @@ import LangTabs from '../../../components/LangTabs.astro';
 Applications do not call the platform to publish an event. They write the event as a row in an
 `outbox_messages` table **in their own database, in the same transaction as the business change**.
 A separate process, the **outbox relay**, reads those rows and sends them to the platform. This is
-the transactional outbox pattern, and every FlowCatalyst SDK and both application frameworks use it.
+the transactional outbox pattern, and every Logres SDK and both application frameworks use it.
 
 ## The problem it solves
 
@@ -106,7 +106,7 @@ Each SDK writes the row on the transaction or connection you give it. The sample
         return usecaseop.Save(order, repo, OrderPlaced{Meta: meta, OrderID: order.ID}), nil
     },
 
-    // wiring (github.com/flowcatalyst/go-sdk/outboxpgx, usecasepgx, usecaseop)
+    // wiring (github.com/logres-io/go-sdk/outboxpgx, usecasepgx, usecaseop)
     sink := outboxpgx.NewSink(outboxpgx.Config{ClientCode: "acme", ApplicationCode: "orders", AuditEnabled: true})
     uow := usecasepgx.New(pool, sink)
     event, err := usecaseop.Run(ctx, uow, PlaceOrder(repo), cmd, usecase.NewExecutionContext(principalID))
@@ -129,7 +129,7 @@ Each SDK writes the row on the transaction or connection you give it. The sample
   <TabItem label="TypeScript">
     ```ts
     import { Pool } from "pg";
-    import { CreateEventDto, OutboxManager, PgOutboxDriver } from "@flowcatalyst/sdk";
+    import { CreateEventDto, OutboxManager, PgOutboxDriver } from "@logres/sdk";
 
     const driver = new PgOutboxDriver(new Pool({ connectionString }));
     const outbox = new OutboxManager(driver, "clt_0HZXEQ5Y8JY5Z");
@@ -164,7 +164,7 @@ Each SDK writes the row on the transaction or connection you give it. The sample
   </TabItem>
   <TabItem label="Rust">
     ```rust
-    use flowcatalyst_sdk::outbox::{CreateEventDto, OutboxManager, PgOutboxDriver};
+    use logres_sdk::outbox::{CreateEventDto, OutboxManager, PgOutboxDriver};
 
     let driver = PgOutboxDriver::new(pool.clone());
     let outbox = OutboxManager::new(driver.clone(), "clt_0HZXEQ5Y8JY5Z")?;
@@ -227,7 +227,7 @@ The relay is one process per outbox table. Each poll (every second by default) i
 :::caution
 A refused row stays in `outbox_messages` with a non-zero status. Watch for such rows (the
 framework's outbox health check reports the backlog). The relay's admin API
-(`FC_OUTBOX_ADMIN_PORT`, `fc-server` only) lists blocked groups and unblocks or skips them
+(`FC_OUTBOX_ADMIN_PORT`, `logres-server` only) lists blocked groups and unblocks or skips them
 (`POST /outbox/groups/{group}/unblock` and `/skip`; a skip marks the row `[skipped by operator] `),
 and `GET /outbox/holds` shows what is waiting out a backoff or a `429`.
 :::
@@ -285,8 +285,8 @@ it again.
 | Your outbox lives in | Relay |
 |---|---|
 | The application's own PostgreSQL, or MySQL 8.0+ / MariaDB 10.6+ | `logres outbox`, run beside the application, in development and in production. It reads `FC_OUTBOX_SOURCE_DB_URL` (the kind of database is read from the URL; `FC_OUTBOX_DB_TYPE=postgres\|mysql` overrides it), posts to `FC_OUTBOX_PLATFORM_URL`, and mints its own token with the application's service-account credentials. |
-| The platform's own PostgreSQL database | The `fc-server` outbox subsystem (`FC_OUTBOX_ENABLED=true`, `FC_OUTBOX_PLATFORM_URL`, a static `FC_OUTBOX_PLATFORM_AUTH_TOKEN`). It reads the platform's database pool by default. |
-| MySQL / MariaDB, MongoDB or SQLite read by `fc-server` | The `fc-server` outbox subsystem with `FC_OUTBOX_BACKEND` set to `mysql` (`FC_OUTBOX_MYSQL_URL`), `mongo` (`FC_OUTBOX_MONGO_URI`) or `sqlite` (`FC_OUTBOX_SQLITE_PATH`). Any other value is an error at start. |
+| The platform's own PostgreSQL database | The `logres-server` outbox subsystem (`FC_OUTBOX_ENABLED=true`, `FC_OUTBOX_PLATFORM_URL`, a static `FC_OUTBOX_PLATFORM_AUTH_TOKEN`). It reads the platform's database pool by default. |
+| MySQL / MariaDB, MongoDB or SQLite read by `logres-server` | The `logres-server` outbox subsystem with `FC_OUTBOX_BACKEND` set to `mysql` (`FC_OUTBOX_MYSQL_URL`), `mongo` (`FC_OUTBOX_MONGO_URI`) or `sqlite` (`FC_OUTBOX_SQLITE_PATH`). Any other value is an error at start. |
 
 Any number of `logres outbox` pollers may run against one outbox, for example one per application
 task. By default (`FC_OUTBOX_LEADER=true`, flag `--leader`) they elect a leader through a lock held
@@ -312,7 +312,7 @@ For production, `logres outbox` has these controls:
   application, for instance). Check that the image is published and public for your release before you
   depend on it.
 
-Under `fc-server` with `FC_STANDBY_ENABLED`, the outbox subsystem is leader-gated: only one copy
+Under `logres-server` with `FC_STANDBY_ENABLED`, the outbox subsystem is leader-gated: only one copy
 polls.
 
 ## Read next

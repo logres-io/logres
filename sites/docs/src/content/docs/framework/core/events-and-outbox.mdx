@@ -133,11 +133,11 @@ The factory fills in:
 | message group | `sales:order:<id>` (`domain:aggregate:id`), keeping one aggregate's events in order (`withMessageGroup` / `with_message_group` changes it) |
 
 The event type must also exist on the platform for it to be delivered. Declare it in code and push
-it with [definition sync](/framework/flowcatalyst/module/).
+it with [definition sync](/framework/logres/module/).
 
 ## The transactional outbox
 
-The runner writes outbox rows into `outbox_messages` in the exact format the FlowCatalyst SDKs and
+The runner writes outbox rows into `outbox_messages` in the exact format the Logres SDKs and
 platform outbox processor expect (see [The transactional outbox](/concepts/outbox/)):
 
 - **Event rows** (`type = EVENT`): carry the event's message group, `CreateEventDto` JSON, status
@@ -204,7 +204,7 @@ statements, or after-commit callbacks to a `Plan` via `Plan::and_step(ModuleStep
 :::caution[The framework writes the outbox; it does not deliver it]
 Delivery is handled by the platform's outbox processor pointed at your database. Without a platform,
 rows accumulate until the `outbox` health check reports down. See
-[The FlowCatalyst module](/framework/flowcatalyst/module/).
+[The Logres module](/framework/logres/module/).
 :::
 
 An application that already manages the SDK's `outbox_messages` migration itself must not also
@@ -239,13 +239,13 @@ events, and the platform's outbox processor sends it to `/api/dispatch-jobs/batc
 Use a dispatch job whenever a committed change must trigger work outside the transaction: calling a
 partner's API, exporting an invoice, advancing a [process manager](/framework/principles/#coordinating-across-services-the-process-manager-pattern),
 or scheduling work for later (a [durable timer](#durable-timers)). The platform handles retries,
-backoff, message-group ordering, and pausing. The target [receiver](/framework/flowcatalyst/receivers/)
+backoff, message-group ordering, and pausing. The target [receiver](/framework/logres/receivers/)
 must be idempotent because delivery is at-least-once.
 
 Give each independent consumer its own **named dispatch endpoint**
 (`POST {prefix}/dispatch/{endpoint}`) with its own subscription and dispatch pool rather than
 chaining unrelated work inside one handler, so one failing consumer backs off without stalling
-others ([Independent subscribers on named endpoints](/framework/flowcatalyst/receivers/#independent-subscribers-on-named-endpoints)).
+others ([Independent subscribers on named endpoints](/framework/logres/receivers/#independent-subscribers-on-named-endpoints)).
 
 <LangTabs>
 <TabItem label="Go">

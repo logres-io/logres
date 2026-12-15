@@ -57,7 +57,7 @@ enough for the workload. Where Rust is faster, the margin is not what limits a d
 
 Consequences for related choices:
 
-- `fc-server` and `logres` are Go-only; there is no active Java or Rust core platform port or "ready
+- `logres-server` and `logres` are Go-only; there is no active Java or Rust core platform port or "ready
   mirror" (the Java ingestor runtime remains a separate, optional runtime for ingestion sources and
   JVM functions, and the Java and Go [application frameworks](/framework/) remain supported for
   business services).
@@ -103,6 +103,6 @@ Consequences for related choices:
 
 ## Links
 
-- [Router](/platform/router/) and [FC server](/platform/fc-server/)
+- [Router](/platform/router/) and [logres-server](/platform/logres-server/)
 - [Security model](/platform/security/)
 - [ADR 0031: one function contract, several engines](/decisions/0031-one-function-contract-several-engines/)

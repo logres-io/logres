@@ -16,4 +16,4 @@ For full in-memory deterministic evaluation (`BOOL` and closed `ENUM`), ETag/304
 - **`framework-flowcatalyst`** — `PlatformFlags` driver (`PlatformFlags.driver(fc.client())`) and automatic `DefinitionSync` (`Category.FLAGS`).
 - **`framework-http`** — `FlagsAdmin` (`/api/admin/flags` operations and `declareOperatorsOnly` startup enforcement).
 
-See [Framework feature flags](/framework/core/feature-flags/) and [Platform flags](/framework/flowcatalyst/platform-flags/) for complete Java wiring examples.
+See [Framework feature flags](/framework/core/feature-flags/) and [Platform flags](/framework/logres/platform-flags/) for complete Java wiring examples.

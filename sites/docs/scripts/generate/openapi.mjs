@@ -230,7 +230,7 @@ export function generate({ platformDir, commit }) {
 		counts: `(${Object.keys(spec.paths).length} paths, ${opCount} operations, ${tags.length} tags.)`,
 	});
 	const index = `${indexHeader.replace(/^(---\n[\s\S]*?\n---\n)/, "$1\nimport OpenApiExplorer from '../../../../components/OpenApiExplorer.vue';\n")}
-The platform publishes one OpenAPI ${spec.openapi} document (${spec.info?.title ?? 'FlowCatalyst Platform API'}). This section is generated from it: ${Object.keys(spec.paths).length} paths and ${opCount} operations in ${tags.length} tags, one page per tag. The pages are plain text, so they are searchable and readable without JavaScript. Routes that are not in the OpenAPI document are listed in [Routes outside the OpenAPI document](/reference/http-api/non-openapi/); how to read timestamps, nulls and pagination is in [Wire conventions](/reference/wire-conventions/).
+The platform publishes one OpenAPI ${spec.openapi} document (${spec.info?.title ?? 'Logres Platform API'}). This section is generated from it: ${Object.keys(spec.paths).length} paths and ${opCount} operations in ${tags.length} tags, one page per tag. The pages are plain text, so they are searchable and readable without JavaScript. Routes that are not in the OpenAPI document are listed in [Routes outside the OpenAPI document](/reference/http-api/non-openapi/); how to read timestamps, nulls and pagination is in [Wire conventions](/reference/wire-conventions/).
 
 ## Explorer
 

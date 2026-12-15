@@ -64,15 +64,15 @@ Subcommands:
 | --- | --- |
 | `logres db` | Manage the embedded dev database |
 | `logres filesign` | Sign and verify exported files (fc-file-sig/v1 PQ-hybrid, SAP CMS/PKCS#7, OpenPGP) |
-| `logres fn` | Build, publish and run FlowCatalyst functions |
-| `logres fresh` | Truncate every FlowCatalyst table (preserves schema) |
+| `logres fn` | Build, publish and run Logres functions |
+| `logres fresh` | Truncate every Logres table (preserves schema) |
 | `logres ingest` | Manage ingestions and their definition files |
 | `logres ingestor` | Inspect the ingestor runtime fcdev runs for local development |
 | `logres init` | Bootstrap a fresh local environment (admin user + default tenant + .env) |
 | `logres install` | Add optional parts to the embedded dev database |
 | `logres login` | Sign in to a remote platform in your browser (login profiles) |
 | `logres logout` | Delete a login profile's stored session and revoke it at the platform |
-| `logres mcp` | Run the FlowCatalyst MCP server (stdio by default; --http to listen) |
+| `logres mcp` | Run the Logres MCP server (stdio by default; --http to listen) |
 | `logres outbox` | Standalone outbox poller against an external app DB → external platform |
 | `logres profile` | Manage connection profiles for remote platforms (np / prod) |
 | `logres start` | Run the dev monolith (identical to invoking fcdev with no subcommand) |
@@ -254,7 +254,7 @@ logres filesign verify-pgp [flags] <file>
 
 ### logres fn
 
-Build, publish and run FlowCatalyst functions.
+Build, publish and run Logres functions.
 
 ```text
 logres fn [command]
@@ -846,14 +846,14 @@ logres fn trace status <address> [flags]
 
 ### logres fresh
 
-Truncate every FlowCatalyst table (preserves schema).
+Truncate every Logres table (preserves schema).
 
 ```text
 logres fresh [flags]
 ```
 
 ```text
-Removes every row from every FlowCatalyst table, returning the database
+Removes every row from every Logres table, returning the database
 to an immediately-post-migration state. The goose ledger (goose_db_version)
 is preserved so the next boot skips re-migrating. Automatically starts the
 embedded Postgres if no external --database-url is supplied.
@@ -1488,7 +1488,7 @@ secret and writes the new one: any running copy of the application that
 verifies with the old secret refuses every delivery until it is restarted
 with the new one.
 
---framework is for an application built on the FlowCatalyst framework, which
+--framework is for an application built on the Logres framework, which
 reads no .env. Run from (or --root at) the application's repository; init
 refuses, before creating anything, unless git ignores
 config/secrets.local.yaml. It writes, instead of .env, into that file (merged,
@@ -1520,8 +1520,8 @@ flowcatalyst.enabled is not written.
 | `--default-base-url` | string |  | application's deployed base URL (optional) |
 | `--description` | string |  | application description (optional) |
 | `--embedded-db-password` | string |  | password for the embedded Postgres superuser, set when the cluster is first created (env FC_EMBEDDED_DB_PASSWORD; default: the well-known development password) |
-| `--embedded-db-path` | string | `<config dir>/flowcatalyst/embedded-pg` | embedded Postgres data directory (the app key is read from / persisted beside it, as `fcdev start` does) |
-| `--framework` | bool |  | the application is built on the FlowCatalyst framework: write the framework's keys to <root>/config/secrets.local.yaml instead of .env, provision a login client for --app-url and create the application's database (refused unless git ignores the file) |
+| `--embedded-db-path` | string | `<config dir>/flowcatalyst/embedded-pg` | embedded Postgres data directory (the app key is read from / persisted beside it, as `logres start` does) |
+| `--framework` | bool |  | the application is built on the Logres framework: write the framework's keys to <root>/config/secrets.local.yaml instead of .env, provision a login client for --app-url and create the application's database (refused unless git ignores the file) |
 | `--name` | string |  | application name |
 | `--no-app-db` | bool |  | with --framework: do not create the application's database and role on fcdev's PostgreSQL, and write no database.* key |
 | `--regenerate-signing-secret` | bool |  | for an application --code that already exists: replace its service account's signing secret and write the new one to .env (with --framework: to flowcatalyst.receivers.signing-secret) (a running copy of the application verifying with the old secret refuses deliveries until restarted with the new one) |
@@ -1606,7 +1606,7 @@ logres logout --profile NAME [flags]
 
 ### logres mcp
 
-Run the FlowCatalyst MCP server (stdio by default; --http to listen).
+Run the Logres MCP server (stdio by default; --http to listen).
 
 ```text
 logres mcp [flags]
@@ -1629,7 +1629,7 @@ logres outbox [command]
 
 ```text
 Run the outbox poller against an application's database: it claims the rows the
-application writes to outbox_messages and delivers them to the FlowCatalyst platform.
+application writes to outbox_messages and delivers them to the Logres platform.
 
 The database (--source-db-url, env FC_OUTBOX_SOURCE_DB_URL) is Postgres, or MySQL 8.0+ /
 MariaDB 10.6+ for a mysql:// or mariadb:// URL or a Go MySQL DSN (user:pass@tcp(host:3306)/db);
@@ -1700,7 +1700,7 @@ and the command exits with status 1, as it does on any condition it cannot recov
 | `--scope` | string |  | optional requested scope to narrow the minted token (env FC_OUTBOX_SCOPE) |
 | `--source-db-url` | string |  | external app's Postgres or MySQL / MariaDB URL (required; env FC_OUTBOX_SOURCE_DB_URL) |
 | `--stall-timeout-ms` | int | `60000` | a poll loop, claim, database contact or token failing this long is unhealthy, and a leader whose poll loop stalls this long gives up and exits (env FC_OUTBOX_STALL_TIMEOUT_MS) |
-| `--target-url` | string | `http://localhost:8080` | FlowCatalyst platform URL |
+| `--target-url` | string | `http://localhost:8080` | Logres platform URL |
 | `--token-url` | string |  | OAuth token endpoint (env FC_OUTBOX_TOKEN_URL, default <target-url>/oauth/token) |
 
 Subcommands:
@@ -1721,7 +1721,7 @@ logres outbox create-table [flags]
 ```text
 Create the SDK outbox storage in a consumer application's database.
 
-Supports the three stores the FlowCatalyst SDKs target:
+Supports the three stores the Logres SDKs target:
 
   postgres  CREATE TABLE outbox_messages (+ indexes)        [--db-type pg]
   mysql     CREATE TABLE outbox_messages (+ indexes)        [--db-type mysql]

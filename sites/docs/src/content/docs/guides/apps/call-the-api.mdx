@@ -54,8 +54,8 @@ The SDK clients fetch the token on first use, cache it, and renew it shortly bef
   <TabItem label="Go">
     ```go
     import (
-        "github.com/flowcatalyst/go-sdk/auth"
-        "github.com/flowcatalyst/go-sdk/client"
+        "github.com/logres-io/go-sdk/auth"
+        "github.com/logres-io/go-sdk/client"
     )
 
     cc := auth.NewClientCredentialsProvider(auth.ClientCredentialsConfig{
@@ -108,7 +108,7 @@ The SDK clients fetch the token on first use, cache it, and renew it shortly bef
   </TabItem>
   <TabItem label="TypeScript">
     ```ts
-    import { FlowCatalystClient } from "@flowcatalyst/sdk";
+    import { FlowCatalystClient } from "@logres/sdk";
 
     const client = new FlowCatalystClient({
       baseUrl: process.env.FLOWCATALYST_BASE_URL!,
@@ -159,7 +159,7 @@ The SDK clients fetch the token on first use, cache it, and renew it shortly bef
   </TabItem>
   <TabItem label="Rust">
     ```rust
-    use flowcatalyst_sdk::client::{ClientCredentials, FlowCatalystClient};
+    use logres_sdk::client::{ClientCredentials, FlowCatalystClient};
 
     let base = std::env::var("FLOWCATALYST_BASE_URL")?;
     let client = FlowCatalystClient::new(&base).with_token_source(ClientCredentials::new(

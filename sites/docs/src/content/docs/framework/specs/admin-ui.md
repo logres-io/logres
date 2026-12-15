@@ -29,7 +29,7 @@ server-rendered UI contract gains two amendments (section 11 here).
 ## 1. What it is
 
 The admin contract's sections are typed JSON operations; until now their only pages were the Vue pages of
-`@flowcatalyst/ui` (admin contract sections 6 and 13), which need the Node build of a single-page application.
+`@seroni/ui` (admin contract sections 6 and 13), which need the Node build of a single-page application.
 A server-rendered service (the default UI, ruling 2026-11-17) had no admin pages. These are the same pages,
 rendered on the server with the kit's components and Datastar:
 
@@ -50,7 +50,7 @@ rendered in the same admin shell (section 4).
 ## 2. Where it lives
 
 - **Go:** the package `adminui` in the module `go/ui/fwui`
-  (`github.com/flowcatalyst/framework/go/ui/fwui/adminui`). It needs the admin registry and the in-process call,
+  (`github.com/logres-io/seroni/go/ui/fwui/adminui`). It needs the admin registry and the in-process call,
   both in the core module, so it cannot live in `go/ui`, which depends on no framework module (server-rendered
   UI contract section 1). Its templates are templ files beside the code; the generated files are committed.
 - **Java:** the package `io.flowcatalyst.framework.ui.admin` in `framework-ui`, with `framework-admin` as an
@@ -242,7 +242,7 @@ differences are in section 8.
 ## 8. What stays the Nuxt package's, and where the two differ
 
 The Vue pages stay for services whose UI is the single-page application; nothing is removed from
-`@flowcatalyst/ui`. A service uses one or the other at `/admin`, never both (the paths are the same).
+`@seroni/ui`. A service uses one or the other at `/admin`, never both (the paths are the same).
 
 Differences, deliberate:
 

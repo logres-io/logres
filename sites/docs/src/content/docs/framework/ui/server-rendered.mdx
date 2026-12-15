@@ -104,7 +104,7 @@ each language's own idioms. Add the package once per application.
 <LangTabs>
 <TabItem label="Go">
 
-`github.com/flowcatalyst/framework/go/ui` is its own Go module, so templ, goldmark, bluemonday and brotli
+`github.com/logres-io/seroni/go/ui` is its own Go module, so templ, goldmark, bluemonday and brotli
 stay out of the core module. It requires no framework module: an application that is not built on the
 framework can take it alone. The framework wiring (`fwui`) is a second module that requires the core module
 and `go/ui`.
@@ -124,8 +124,8 @@ and `go/ui`.
 Both modules need Go 1.27. Every package except `kit` is plain `net/http` and imports neither the framework's
 lifecycle nor its router. The import paths are `.../go/ui/kit`, `.../go/ui/views`, `.../go/ui/fwui` and so on.
 
-Both modules are released by tag: `go/ui/v0.10.0` (`go get github.com/flowcatalyst/framework/go/ui@v0.10.0`)
-and `go/ui/fwui/v0.2.0` (`go get github.com/flowcatalyst/framework/go/ui/fwui@v0.2.0`). The templ files are compiled by `templ` (v0.3.1118, a `tool` of
+Both modules are released by tag: `go/ui/v0.10.0` (`go get github.com/logres-io/seroni/go/ui@v0.10.0`)
+and `go/ui/fwui/v0.2.0` (`go get github.com/logres-io/seroni/go/ui/fwui@v0.2.0`). The templ files are compiled by `templ` (v0.3.1118, a `tool` of
 the module) and the generated `*_templ.go` files are committed. An application that takes this module takes its templ
 version too, and must regenerate its own `*_templ.go` files with it: see [What templ does to attribute
 values](#what-templ-does-to-attribute-values-go).
@@ -1452,7 +1452,7 @@ is the Nuxt package: it has the same pages as Vue components.
 
 The pages are about, configuration, event types, roles, users (with invitations), activity (events and dispatch
 jobs) and, in Java only, platform config (the platform's properties and secrets for your application). A page
-exists only for a section your registry has: the platform's sections need the FlowCatalyst module.
+exists only for a section your registry has: the platform's sections need the Logres module.
 
 ### Mounting them
 

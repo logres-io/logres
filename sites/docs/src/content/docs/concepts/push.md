@@ -13,7 +13,7 @@ sources:
 
 A **push** is a small message sent to a browser, a mobile app or a field device that is listening
 over server-sent events (SSE). It tells a screen that something it shows has changed: "order 7
-changed", "a job was assigned to you". Push is how a FlowCatalyst application keeps open screens
+changed", "a job was assigned to you". Push is how a Logres application keeps open screens
 current without polling.
 
 Push is not part of the [messaging pipeline](/concepts/messaging-overview/). Events and dispatch jobs
@@ -195,7 +195,7 @@ the client libraries work against either by changing their base URL.
 
 | | App-hosted | Platform gateway |
 |---|---|---|
-| Who runs it | the application, with the framework's push module (Java or Go) | `fc-server`, with `FC_PUSH_ENABLED` |
+| Who runs it | the application, with the framework's push module (Java or Go) | `logres-server`, with `FC_PUSH_ENABLED` |
 | Log | the application's database (or Redis) | the platform's database (or Redis) |
 | How a push gets there | written straight into the module's push outbox | a `PUSH` row in the application's `outbox_messages`, relayed by the platform's outbox processor |
 | Who it suits | framework services with their own long-running servers | applications that cannot hold streams (PHP-FPM, serverless, functions), and devices that listen to several applications on one stream |

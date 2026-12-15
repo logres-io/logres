@@ -52,7 +52,7 @@ prints the Java, the jar, the process and the health.
 | logres's Java | `<user-cache-dir>/flowcatalyst/fcdev-jre/jre-<major>/` (macOS `~/Library/Caches/...`, Linux `~/.cache/...`, Windows `%LocalAppData%`). Override the root with `FC_INGESTOR_JRE_DIR` |
 | Downloaded release jars | `<user-cache-dir>/flowcatalyst/fcdev-ingestor/<version>/` |
 | Working directory, log, pid | `<user-data-dir>/flowcatalyst/fcdev-ingestor/api-<api-port>/` (override `FC_INGESTOR_STATE_DIR`) |
-| Extension jars | `~/.flowcatalyst/ingestor-extensions` (override `FC_INGESTOR_EXTENSIONS_DIR`) |
+| Extension jars | `~/.logres-io/ingestor-extensions` (override `FC_INGESTOR_EXTENSIONS_DIR`) |
 
 When a new logres raises the required Java major, the next start logs one line, installs the new major beside the
 old and uses it. Old installs are never deleted; remove them yourself. A JRE is not updated within a major: delete

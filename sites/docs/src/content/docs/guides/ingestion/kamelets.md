@@ -23,7 +23,7 @@ At start-up the runtime parses each `*-source.kamelet.yaml`
 (`metadata.labels["camel.apache.org/kamelet.type"] == "source"`; sink and action Kamelets are
 refused) and reports its schema to the platform as a `RuntimeKind`:
 
-| Kamelet YAML | FlowCatalyst setting |
+| Kamelet YAML | Logres setting |
 |---|---|
 | `metadata.name` (for example `kafka-source`) | Kind type `kamelet-<name>` (`kamelet-kafka-source`, up to 50 characters) |
 | `spec.definition.title` | Display name in the console |
@@ -34,7 +34,7 @@ refused) and reports its schema to the platform as a `RuntimeKind`:
 | `type: integer` or `long` | `INTEGER` (with `minimum` / `maximum` bounds) |
 | `type: binary` | `MULTILINE` |
 | `type: string` | `TEXT` (with `pattern` when set) |
-| Hyphenated property name (for example `personal-token`) | Mapped to camelCase (`personalToken`) in FlowCatalyst settings and back to the Kamelet property at runtime |
+| Hyphenated property name (for example `personal-token`) | Mapped to camelCase (`personalToken`) in Logres settings and back to the Kamelet property at runtime |
 
 In a definition file, write `kind: kamelet-<name>` with inline settings or reference a per-environment
 configuration entry with `config:` so URLs, topics and client secrets stay out of the definition file:

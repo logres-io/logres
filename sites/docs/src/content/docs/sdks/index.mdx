@@ -1,6 +1,6 @@
 ---
 title: "SDK overview"
-description: "Connect your applications to FlowCatalyst in Go, Java, TypeScript, PHP (Laravel), Rust, or Python."
+description: "Connect your applications to Logres in Go, Java, TypeScript, PHP (Laravel), Rust, or Python."
 sources:
   - "go:docs/releasing.md (Published artifacts; Java SDK (GitHub Packages))"
   - "go:docs/releasing.md"
@@ -16,7 +16,7 @@ sources:
 import { TabItem } from '@astrojs/starlight/components';
 import LangTabs from '../../../components/LangTabs.astro';
 
-FlowCatalyst SDKs plug your existing applications straight into the platform: transactional outbox
+Logres SDKs plug your existing applications straight into the platform: transactional outbox
 publishing, code-first definition sync on deploy, webhook signature verification, OIDC and
 field-worker sign-in, and typed API clients.
 
@@ -116,7 +116,7 @@ SDKs are installed from a git tag; the Java SDK comes from the platform reposito
 <LangTabs>
   <TabItem label="Go">
     ```sh
-    go get github.com/flowcatalyst/go-sdk@v0.13.0
+    go get github.com/logres-io/go-sdk@v0.13.0
     ```
 
     Served via the Go module proxy. Go 1.27 or later. See the [Go SDK](/sdks/go/).
@@ -126,13 +126,13 @@ SDKs are installed from a git tag; the Java SDK comes from the platform reposito
     <repositories>
       <repository>
         <id>github-flowcatalyst</id>
-        <url>https://maven.pkg.github.com/flowcatalyst/flowcatalyst</url>
+        <url>https://maven.pkg.github.com/logres-io/logres</url>
       </repository>
     </repositories>
 
     <dependency>
-      <groupId>io.flowcatalyst</groupId>
-      <artifactId>flowcatalyst-sdk</artifactId>
+      <groupId>io.logres</groupId>
+      <artifactId>logres-sdk</artifactId>
       <version>0.5.0</version>
     </dependency>
     ```
@@ -142,7 +142,7 @@ SDKs are installed from a git tag; the Java SDK comes from the platform reposito
   </TabItem>
   <TabItem label="TypeScript">
     ```sh
-    npm install github:flowcatalyst/typescript-sdk#v0.35.0
+    npm install github:logres-io/typescript-sdk#v0.35.0
     ```
 
     The split repository's tag includes the built `dist/`, so no build step is needed. See the
@@ -152,9 +152,9 @@ SDKs are installed from a git tag; the Java SDK comes from the platform reposito
     ```json
     {
       "repositories": [
-        { "type": "vcs", "url": "https://github.com/flowcatalyst/laravel-sdk" }
+        { "type": "vcs", "url": "https://github.com/logres-io/laravel-sdk" }
       ],
-      "require": { "flowcatalyst/laravel-sdk": "^0.33" }
+      "require": { "logres/laravel-sdk": "^0.33" }
     }
     ```
 
@@ -162,7 +162,7 @@ SDKs are installed from a git tag; the Java SDK comes from the platform reposito
   </TabItem>
   <TabItem label="Rust">
     ```toml
-    flowcatalyst-sdk = { git = "https://github.com/flowcatalyst/flowcatalyst", tag = "rust-sdk/v0.3.0" }
+    logres-sdk = { git = "https://github.com/logres-io/logres", tag = "rust-sdk/v0.3.0" }
     ```
 
     Version `0.3.0` (git dependency, not on crates.io). See the [Rust SDK](/sdks/rust/).
@@ -180,10 +180,10 @@ SDKs are installed from a git tag; the Java SDK comes from the platform reposito
 
 | SDK | Current version | Tag | How it reaches you |
 |---|---|---|---|
-| Go | v0.13.0 | `go-sdk/vX.Y.Z`; published to `flowcatalyst/go-sdk` | Go module proxy |
+| Go | v0.13.0 | `go-sdk/vX.Y.Z`; published to `logres-io/go-sdk` | Go module proxy |
 | Java | 0.5.0 | `java-sdk/vX.Y.Z`; deployed to GitHub Packages | GitHub Packages Maven registry |
-| TypeScript | v0.35.0 | `typescript-sdk/vX.Y.Z`; split to `flowcatalyst/typescript-sdk` | Git dependency |
-| PHP (Laravel) | v0.33.0 | `laravel-sdk/vX.Y.Z`; split to `flowcatalyst/laravel-sdk` | Composer `vcs` repository |
+| TypeScript | v0.35.0 | `typescript-sdk/vX.Y.Z`; split to `logres-io/typescript-sdk` | Git dependency |
+| PHP (Laravel) | v0.33.0 | `laravel-sdk/vX.Y.Z`; split to `logres/laravel-sdk` | Composer `vcs` repository |
 | Rust | 0.3.0 | `rust-sdk/v0.3.0` | Git dependency |
 | Python | 0.0.1 (preview) | none | Install from a checkout |
 

@@ -19,7 +19,7 @@ Approx. 2026-05 (the `standby` package was added 2026-05-26).
 
 ## Context
 
-FlowCatalyst runs as one binary, and teams run several instances for availability. Some subsystems keep ordering in process memory: the router's per-group drainer, the stream processor that moves accepted events forward, and the dispatch scheduler that claims jobs and publishes them. If two instances run any of these at once, two drainers can deliver the same group's messages concurrently and order is lost. Duplicate scheduling also wastes work.
+Logres runs as one binary, and teams run several instances for availability. Some subsystems keep ordering in process memory: the router's per-group drainer, the stream processor that moves accepted events forward, and the dispatch scheduler that claims jobs and publishes them. If two instances run any of these at once, two drainers can deliver the same group's messages concurrently and order is lost. Duplicate scheduling also wastes work.
 
 Stateless subsystems (the HTTP API, the console) have no such constraint and should scale horizontally without coordination.
 

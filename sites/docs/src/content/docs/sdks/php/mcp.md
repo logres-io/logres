@@ -9,7 +9,7 @@ sources:
 ---
 
 The Laravel SDK has no MCP code of its own. An agent working in your project (Claude Code, Cursor and
-similar) reaches the platform through the FlowCatalyst MCP server, which exposes the platform's
+similar) reaches the platform through the Logres MCP server, which exposes the platform's
 metadata read-only: event types and their JSON Schemas, subscriptions, applications, roles and
 OpenAPI documents. With that, the agent can write PHP DTOs and handlers that match the real schemas.
 

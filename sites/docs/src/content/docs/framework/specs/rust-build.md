@@ -23,7 +23,7 @@ vectors in `conformance/` at the repository root.
 ## 2. Toolchain and editions
 
 - Edition 2024 for every crate.
-- `rust-toolchain.toml` pins `1.98.1` (the FlowCatalyst platform's pin) with `clippy` and
+- `rust-toolchain.toml` pins `1.98.1` (the Logres platform's pin) with `clippy` and
   `rustfmt`; `rust-version = "1.98"` in `[workspace.package]`. Both change together, in one
   commit, deliberately.
 - The MSRV is the pinned toolchain at the time of a minor release and is raised only in a minor

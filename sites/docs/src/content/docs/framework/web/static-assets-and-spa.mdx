@@ -186,7 +186,7 @@ answering `200` and HTML. Prefixes are matched by whole first segment after the 
 route, `/api/x` is not) and are:
 
 1. **the first segment of every route you register** (`/api/v1/orders` gives `api`, `/health/ready` gives `health`,
-   a [receiver](/framework/flowcatalyst/receivers/) under `/fc` gives `fc`);
+   a [receiver](/framework/logres/receivers/) under `/fc` gives `fc`);
 2. `api` and `auth`, always;
 3. the ones you add explicitly.
 
@@ -287,7 +287,7 @@ A file that is not `{"scriptHashes": ["sha256-..."]}` (or holds a value that is 
 `sha512-` hash) is a start-up problem. A policy passed in code replaces the file, and the file is then not read.
 
 The Nuxt UI package runs under the strict policy on two conditions: the SPA is built with the `flowcatalystUi()` Vite
-plugin, and Zod is set to `jitless` before any schema exists (`@flowcatalyst/api-runtime` does that). See [the UI
+plugin, and Zod is set to `jitless` before any schema exists (`@seroni/api-runtime` does that). See [the UI
 package](/framework/ui/ui-package/#the-strict-content-policy). A page that cannot run under the strict policy opts out
 in code, to the **baseline** policy, which only restricts framing, plugins and `<base>`
 (`frame-ancestors 'none'; object-src 'none'; base-uri 'self'`) and sends neither companion header:
@@ -363,7 +363,7 @@ During development you want Vite's instant reloads, not a rebuild of the server 
 the browser talks to Vite, and Vite forwards the API calls to the application.
 
 Run Vite's dev server (`pnpm --dir web dev`, port 5173) and let it proxy the API prefixes to the application on its
-own `http.port` (never 8080, where a local FlowCatalyst platform runs), plus the HTML navigations `/auth/login` and `/auth/callback`, so the sign-in round trip reaches the
+own `http.port` (never 8080, where a local Logres platform runs), plus the HTML navigations `/auth/login` and `/auth/callback`, so the sign-in round trip reaches the
 application. Set `auth.public-base-url` to the Vite origin so cookies and the OIDC redirect use the page's origin, as
 in production. To serve a local build without rebuilding, mount the directory (`Spa.directory(Path.of("web/dist"))`
 in Java, `os.DirFS("web/dist")` in Go, `Spa::from_dir(Path::new("web/dist"), SpaOptions::default())` in Rust).
@@ -445,7 +445,7 @@ assert_eq!(resp.status, 200);
 
 ## Differences from the platform's own SPA handler
 
-The FlowCatalyst platform serves its own console with a similar handler, which the specification started from. If
+The Logres platform serves its own console with a similar handler, which the specification started from. If
 you know that one, these differences are deliberate:
 
 - The API prefixes are derived from the routes instead of a fixed list, so a client route such as `/auth/login` in

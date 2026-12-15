@@ -20,7 +20,7 @@ sources:
 ---
 
 The **ingestor runtime** is the part of [ingestion](/concepts/ingestion/) that touches the outside
-world. It is a separate Java 25 process built on Apache Camel (and the FlowCatalyst application
+world. It is a separate Java 25 process built on Apache Camel (and the Logres application
 framework) that reads sources (SFTP, S3, SQS, RabbitMQ, polled databases and APIs, HTTP pushes,
 Camel routes and kinds that extensions add), splits payloads into records and sends the records to
 the platform, which turns them into dispatch jobs or events.
@@ -224,7 +224,7 @@ values to conceal. See [tracing is gated and time-boxed](/decisions/0038-tracing
 `HTTP_PORT` (8091) serves HTTP ingestions at `POST /ingest/{client}/{code}` (or
 `/ingest/{application}/{client}/{code}` when two applications share a code for the client), plus
 `/health/live` and `/health/ready`. A request is checked in order: the login (bearer, basic or a
-FlowCatalyst token), the ingestion's rate limit, the media type (`415`), the body (`400` for empty or
+Logres token), the ingestion's rate limit, the media type (`415`), the body (`400` for empty or
 malformed content; a `DOCTYPE` is refused outright), then the headers (`X-Message-Group`,
 `X-Correlation-Id`). It answers `202` only after the platform has the jobs, with the job or event ids;
 `503` means send it again, and with an `Idempotency-Key` a resend gets the same ids. An address that

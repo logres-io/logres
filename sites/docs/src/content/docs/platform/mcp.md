@@ -1,6 +1,6 @@
 ---
 title: "MCP server"
-description: "The read-only Model Context Protocol server for LLM clients and coding agents: what it exposes, its transports, how it authenticates against the platform API, running it in fc-server and with logres mcp, and why it is read-only."
+description: "The read-only Model Context Protocol server for LLM clients and coding agents: what it exposes, its transports, how it authenticates against the platform API, running it in logres-server and with logres mcp, and why it is read-only."
 sources:
   - "go:internal/mcp/server.go"
   - "go:internal/mcp/tools.go"
@@ -23,7 +23,7 @@ catalogue and generate typed code from the schemas without being given access to
 anything it could change.
 
 It is the `internal/mcp` package, built on the official MCP Go SDK, which handles the handshake,
-capability negotiation and both transports. FlowCatalyst supplies the tool and resource catalogue
+capability negotiation and both transports. Logres supplies the tool and resource catalogue
 and the calls to the platform API.
 
 ## How it works
@@ -65,7 +65,7 @@ results are in the [MCP tools reference](/reference/mcp-tools/).
 
 | Where | How | Transport |
 |---|---|---|
-| In `fc-server` | `FC_MCP_ENABLED=true` | Streamable HTTP at `/mcp` on `FC_MCP_BIND:FC_MCP_PORT` (default `127.0.0.1:8090`), with `/health` |
+| In `logres-server` | `FC_MCP_ENABLED=true` | Streamable HTTP at `/mcp` on `FC_MCP_BIND:FC_MCP_PORT` (default `127.0.0.1:8090`), with `/health` |
 | Beside logres | `logres start --mcp` | The same, on the local instance |
 | As a subprocess of an agent | `logres mcp` | stdio (stdout carries JSON-RPC; logs go to stderr) |
 | As a listener from the CLI | `logres mcp --http 127.0.0.1:8090` | Streamable HTTP |
@@ -80,12 +80,12 @@ connects.
 
 The server resolves its platform URL and credentials in this order:
 
-1. `FLOWCATALYST_URL` (in `fc-server` also `FC_MCP_PLATFORM_URL`), `FLOWCATALYST_CLIENT_ID`,
+1. `FLOWCATALYST_URL` (in `logres-server` also `FC_MCP_PLATFORM_URL`), `FLOWCATALYST_CLIENT_ID`,
    `FLOWCATALYST_CLIENT_SECRET`; `logres mcp` also takes `--platform-url`, `--client-id` and
    `--client-secret`.
 2. The credentials file logres writes, `<user cache dir>/flowcatalyst-dev/mcp-credentials.json`, or
    `FC_MCP_CREDENTIALS_PATH`.
-3. The local default, `http://localhost:8080` with no credentials (in `fc-server`, its own API
+3. The local default, `http://localhost:8080` with no credentials (in `logres-server`, its own API
    listener).
 
 With a client id and secret it mints and refreshes a `client_credentials` token; with a secret alone
@@ -112,11 +112,11 @@ code-first sync, where they are authorized per caller and audited.
 
 The TypeScript and Laravel SDK READMEs describe connecting a coding agent to the platform's MCP
 server so it can generate types from event schemas. Point the agent at a running server: the
-streamable-HTTP endpoint of `fc-server` or `logres start --mcp`, or `logres mcp` as a stdio subprocess.
+streamable-HTTP endpoint of `logres-server` or `logres start --mcp`, or `logres mcp` as a stdio subprocess.
 
 :::caution
 Those READMEs show `npx @flowcatalyst/mcp-server`. No such package is published; use `logres mcp` or
-the `fc-server` endpoint instead.
+the `logres-server` endpoint instead.
 :::
 
 ## Read next
@@ -124,4 +124,4 @@ the `fc-server` endpoint instead.
 - [MCP tools reference](/reference/mcp-tools/).
 - [Principals](/concepts/principals/) and [permissions and roles](/concepts/permissions-and-roles/):
   scoping the MCP server's service account.
-- [logres](/platform/logres/) and [fc-server and subsystems](/platform/fc-server/).
+- [logres](/platform/logres/) and [logres-server and subsystems](/platform/logres-server/).

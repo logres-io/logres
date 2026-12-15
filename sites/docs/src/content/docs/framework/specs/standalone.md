@@ -11,9 +11,9 @@ This page mirrors the framework contract `docs/contracts/standalone.md` and is n
 :::
 
 Status: Stage 1 (2026-12-13). Every capability in the framework can run in production without the
-FlowCatalyst platform, backed by PostgreSQL (plus optional Redis and any standard OIDC identity
-provider). Attaching the platform integration module (`go/flowcatalyst`, `framework-flowcatalyst`,
-`fw-flowcatalyst`) upgrades delivery, identity, mail, and admin sections to the platform without
+Logres platform, backed by PostgreSQL (plus optional Redis and any standard OIDC identity
+provider). Attaching the platform integration module (`go/logres`, `seroni-logres`,
+`seroni-logres`) upgrades delivery, identity, mail, and admin sections to the platform without
 changing domain code.
 
 ---
@@ -26,7 +26,7 @@ No core framework module, package, or crate (`core`, `db`, `redis`, `locks`, `pa
 `measure`, `filesign`, `mcp`, `admin`, `push`) may depend on the platform integration module.
 
 Dependency flows strictly **from** the platform module **into** the framework modules (Go:
-`go/flowcatalyst`; Java: `framework-flowcatalyst`; Rust: `fw-flowcatalyst`).
+`go/logres`; Java: `seroni-logres`; Rust: `seroni-logres`).
 
 ---
 
@@ -36,8 +36,8 @@ A standalone service uses the same `outbox_messages` table (`usecase` migrations
 service — zero additional migrations and byte-identical `conformance/migrations/`.
 
 Packages:
-- Go: `github.com/flowcatalyst/framework/go/outbox`
-- Java: `io.flowcatalyst.framework.outbox` (in `framework-data`)
+- Go: `seroni.logres.io/go/outbox`
+- Java: `io.logres.seroni.outbox` (in `seroni-data`)
 - Rust: `fw_usecase::outbox_worker` (in `fw-usecase`)
 
 ### 2.1 Claiming and multi-replica safety
@@ -131,9 +131,9 @@ Status codes match the platform outbox processor:
 ## 3. Standard OIDC `ClaimsMapper` in `auth`
 
 The `auth` module works with any standard OIDC provider (Keycloak, Auth0, Microsoft Entra ID,
-AWS Cognito, Okta) without requiring FlowCatalyst-specific JWT claims.
+AWS Cognito, Okta) without requiring Logres-specific JWT claims.
 
-- **Default behaviour is unchanged:** Without custom options, `auth` parses FlowCatalyst's claim
+- **Default behaviour is unchanged:** Without custom options, `auth` parses Logres's claim
   layout (`type`, `tier`, `client_id`, `clients`, `applications`, `roles`) and requires
   `token_use = "api"` on access tokens, keeping 100% compatibility with existing services and
   `conformance/auth/` vectors.
@@ -184,6 +184,6 @@ Extends `mail.driver` (`platform` | `log` | `smtp`):
 
 - Supports `--standalone` to scaffold a service wired strictly to PostgreSQL (with the standalone
   `outbox` worker delivering durable timers, standard OIDC `auth` config, and zero dependency on
-  `flowcatalyst` / `framework-flowcatalyst` / `fw-flowcatalyst`).
-- Without `--standalone`, `fw new` continues to scaffold the FlowCatalyst-integrated service so all
+  `flowcatalyst` / `seroni-logres` / `seroni-logres`).
+- Without `--standalone`, `fw new` continues to scaffold the Logres-integrated service so all
   existing template checks and documentation remain compatible; both modes are verified in CI.

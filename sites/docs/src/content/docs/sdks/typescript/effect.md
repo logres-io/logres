@@ -19,17 +19,17 @@ optional peer dependency (`effect` ^4.0.0-beta.70); Effect 4 is still in beta, s
 yourself until it ships stable.
 
 ```bash
-npm install github:flowcatalyst/typescript-sdk#v0.35.0 effect@^4.0.0-beta.70
+npm install github:logres-io/typescript-sdk#v0.35.0 effect@^4.0.0-beta.70
 ```
 
 ## What it covers
 
 | Use | Surface |
 |---|---|
-| Writing events, dispatch jobs and audit logs; use cases with strict invariants | `@flowcatalyst/sdk/effect/usecase` |
+| Writing events, dispatch jobs and audit logs; use cases with strict invariants | `@logres/sdk/effect/usecase` |
 | HTTP CRUD (event types, principals, and so on), sync, scheduled-job runner | The root SDK. It stays on `neverthrow`: re-wrapping reads adds noise and no invariant. |
 
-Entry points: `@flowcatalyst/sdk/effect` re-exports `usecase`; `@flowcatalyst/sdk/effect/usecase`
+Entry points: `@logres/sdk/effect` re-exports `usecase`; `@logres/sdk/effect/usecase`
 is the typed surface. Both appear in the package `exports` map.
 
 ## The seal
@@ -65,8 +65,8 @@ import {
   UnitOfWork,
   ValidationError,
   type UseCase,
-} from '@flowcatalyst/sdk/effect/usecase';
-import type { ExecutionContext as EventContext } from '@flowcatalyst/sdk/usecase';
+} from '@logres/sdk/effect/usecase';
+import type { ExecutionContext as EventContext } from '@logres/sdk/usecase';
 
 interface OrderShippedData {
   readonly orderId: string;
@@ -125,8 +125,8 @@ Build the `UnitOfWork` layer from an `OutboxManager` (or from a raw driver with
 
 ```typescript
 import { Effect } from 'effect';
-import { OutboxManager, PgOutboxDriver } from '@flowcatalyst/sdk';
-import { ExecutionContext, OutboxUnitOfWork, httpStatus } from '@flowcatalyst/sdk/effect/usecase';
+import { OutboxManager, PgOutboxDriver } from '@logres/sdk';
+import { ExecutionContext, OutboxUnitOfWork, httpStatus } from '@logres/sdk/effect/usecase';
 
 const outboxManager = new OutboxManager(new PgOutboxDriver(pool), clientId);
 const UoWLive = OutboxUnitOfWork.layer(outboxManager, { auditEnabled: true });
@@ -200,7 +200,7 @@ migrate use cases one at a time. The platform cannot tell them apart.
 
 ```typescript
 import { Effect } from 'effect';
-import { ExecutionContext, TestUnitOfWork, type DomainEvent } from '@flowcatalyst/sdk/effect/usecase';
+import { ExecutionContext, TestUnitOfWork, type DomainEvent } from '@logres/sdk/effect/usecase';
 
 const recorded: DomainEvent[] = [];
 

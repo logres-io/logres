@@ -125,7 +125,7 @@ export function generate({ platformDir, frameworkDir }) {
 
 	const packagesMd = `---
 title: "Packages and versions"
-description: "Every published FlowCatalyst package, module, binary and image: what it is, where it is published, how to install it and its current version."
+description: "Every published Logres package, module, binary and image: what it is, where it is published, how to install it and its current version."
 sources:
   - "go:docs/releasing.md"
   - "go:scripts/release.sh"
@@ -156,8 +156,8 @@ Versions below are read directly from the latest release tags in the platform an
 | Package | What it is | Channel | Install | Current |
 |---|---|---|---|---|
 | \`logres\` | The developer and single-binary platform (embedded Postgres, every subsystem, the console, \`fn\`, \`ingest\`, \`login\` and more) | GitHub Releases of \`logres-io/logres\`, tag \`logres/vX.Y.Z\`. Archives for macOS (arm64, amd64), Linux (amd64, arm64) and Windows (amd64), with SHA-256 sidecars; Linux archives are cosign-signed (keyless) | \`curl -fsSL https://raw.githubusercontent.com/logres-io/logres/main/install.sh \\| sh\` (macOS, Linux); \`install.ps1\` on Windows; \`logres upgrade\` afterwards. See [Install and run logres](/start/install-logres/) | ${p.logres.version} |
-| \`fc-server\` (platform image) | The production server | Multi-arch container image \`ghcr.io/flowcatalyst/fc-server:<version>\` and \`:latest\`, tagged with each \`logres\` release (or build from \`Dockerfile\`) | Pull \`ghcr.io/flowcatalyst/fc-server:${p.logres.version}\`. See [Images and binaries](/operations/container-images/) | ${p.logres.version} |
-| Ingestor runtime | The Java and Camel runtime that reads ingestion sources and hosts JVM functions | GitHub Release (jar and checksum) and container image \`ghcr.io/flowcatalyst/ingestor:<version>\` and \`:latest\`, tag \`ingestor/vX.Y.Z\` | Pull \`ghcr.io/flowcatalyst/ingestor:${p.ingestor.version}\` | ${p.ingestor.version} |
+| \`logres-server\` (platform image) | The production server | Multi-arch container image \`ghcr.io/logres-io/logres-server:<version>\` and \`:latest\`, tagged with each \`logres\` release (or build from \`Dockerfile\`) | Pull \`ghcr.io/logres-io/logres-server:${p.logres.version}\`. See [Images and binaries](/operations/container-images/) | ${p.logres.version} |
+| Ingestor runtime | The Java and Camel runtime that reads ingestion sources and hosts JVM functions | GitHub Release (jar and checksum) and container image \`ghcr.io/logres-io/ingestor:<version>\` and \`:latest\`, tag \`ingestor/vX.Y.Z\` | Pull \`ghcr.io/logres-io/ingestor:${p.ingestor.version}\` | ${p.ingestor.version} |
 | Ingestor API | What Java functions and runtime extensions compile against (\`ingestor-contract\`, \`ingestor-extension\`, \`function-api\`); released only when the API changes | Tag \`ingestor-api/vX.Y.Z\`; nothing is published, a build installs the API from the tag | Build the three modules at the tag (\`./mvnw -B -DskipTests install -pl ingestor-contract,ingestor-extension,function-api -am\` in \`ingestor/\`). See [Java functions](/sdks/functions/java/) | ${p['ingestor-api'].version} |
 | PostGIS add-on | Pre-built PostGIS bundle for \`logres\`'s embedded PostgreSQL | GitHub Release, tag \`postgis-addon/v...\` | Installed by \`logres\` when PostGIS is enabled. See [Add PostGIS](/guides/local/postgis/) | ${p['postgis-addon'].version} |
 
@@ -165,20 +165,20 @@ Versions below are read directly from the latest release tags in the platform an
 
 | Package | Language | Channel | Install | Current |
 |---|---|---|---|---|
-| \`github.com/flowcatalyst/go-sdk\` | Go | Its own public repository; one commit per release tagged \`vX.Y.Z\`, served by the Go module proxy | \`go get github.com/flowcatalyst/go-sdk@v${p['go-sdk'].version}\` | ${p['go-sdk'].version} |
-| \`@flowcatalyst/sdk\` | TypeScript | Split repository \`flowcatalyst/typescript-sdk\`, tag \`vX.Y.Z\` (the workflow splits \`clients/typescript-sdk\`, builds \`dist/\`, and tags the split commit) | A git dependency on the tag, for example \`"@flowcatalyst/sdk": "github:flowcatalyst/typescript-sdk#v${p['typescript-sdk'].version}"\` | ${p['typescript-sdk'].version} |
-| \`flowcatalyst/laravel-sdk\` | PHP (Laravel) | Split repository \`flowcatalyst/laravel-sdk\`, tag \`vX.Y.Z\` | Add the repository as a Composer VCS source and require the tag, for example \`composer require flowcatalyst/laravel-sdk:${minorCaret(p['laravel-sdk'].version)}\` | ${p['laravel-sdk'].version} |
-| \`io.flowcatalyst:flowcatalyst-sdk\` | Java 25 | GitHub Packages (Maven), \`https://maven.pkg.github.com/flowcatalyst/flowcatalyst\`, deployed by a workflow on the tag \`java-sdk/vX.Y.Z\`, from 0.0.30. Not on Maven Central | A Maven dependency at \`${p['java-sdk'].version}\` from GitHub Packages (needs a token with \`read:packages\`), or build the tag (\`mvn install\` in \`clients/java-sdk\`) | ${p['java-sdk'].version} |
-| \`flowcatalyst-sdk\` | Rust | Git tag \`rust-sdk/vX.Y.Z\` in the platform repository; \`publish = false\`, not on crates.io | A git dependency on the tag: \`flowcatalyst-sdk = { git = "https://github.com/flowcatalyst/flowcatalyst", tag = "${p['rust-sdk'].tag}" }\`. See [Rust SDK](/sdks/rust/) | ${p['rust-sdk'].version} |
+| \`github.com/logres-io/go-sdk\` | Go | Its own public repository; one commit per release tagged \`vX.Y.Z\`, served by the Go module proxy | \`go get github.com/logres-io/go-sdk@v${p['go-sdk'].version}\` | ${p['go-sdk'].version} |
+| \`@logres/sdk\` | TypeScript | Split repository \`logres-io/typescript-sdk\`, tag \`vX.Y.Z\` (the workflow splits \`clients/typescript-sdk\`, builds \`dist/\`, and tags the split commit) | A git dependency on the tag, for example \`"@logres/sdk": "github:logres-io/typescript-sdk#v${p['typescript-sdk'].version}"\` | ${p['typescript-sdk'].version} |
+| \`logres/laravel-sdk\` | PHP (Laravel) | Split repository \`logres-io/laravel-sdk\`, tag \`vX.Y.Z\` | Add the repository as a Composer VCS source and require the tag, for example \`composer require logres/laravel-sdk:${minorCaret(p['laravel-sdk'].version)}\` | ${p['laravel-sdk'].version} |
+| \`io.logres:logres-sdk\` | Java 25 | GitHub Packages (Maven), \`https://maven.pkg.github.com/logres-io/logres\`, deployed by a workflow on the tag \`java-sdk/vX.Y.Z\`, from 0.0.30. Not on Maven Central | A Maven dependency at \`${p['java-sdk'].version}\` from GitHub Packages (needs a token with \`read:packages\`), or build the tag (\`mvn install\` in \`clients/java-sdk\`) | ${p['java-sdk'].version} |
+| \`logres-sdk\` | Rust | Git tag \`rust-sdk/vX.Y.Z\` in the platform repository; \`publish = false\`, not on crates.io | A git dependency on the tag: \`logres-sdk = { git = "https://github.com/logres-io/logres", tag = "${p['rust-sdk'].tag}" }\`. See [Rust SDK](/sdks/rust/) | ${p['rust-sdk'].version} |
 | Python SDK | Python | Not released. Nothing is tagged | None yet | unreleased |
 
 ## Function SDKs (guest libraries)
 
 | Package | Language | Channel | Current |
 |---|---|---|---|
-| \`github.com/flowcatalyst/flowcatalyst/clients/fn-go\` | Go | The main repository's tags \`clients/fn-go/vX.Y.Z\`, served by the Go module proxy (the repository must be public, or consumers set \`GOPRIVATE\`) | ${p['fn-go'].version} |
-| \`@flowcatalyst/fn\` | TypeScript | Split to \`flowcatalyst/fn-ts-sdk\` by a workflow that is switched off unless \`SPLIT_FN_SDKS=true\`; npm publishing is a further opt-in | ${p['fn-ts'].version} (tag \`${p['fn-ts'].tag}\`) |
-| \`flowcatalyst-fn\` | Rust | Split to \`flowcatalyst/fn-rust-sdk\`, same switch; crates.io publishing is a further opt-in | not yet released (${fnRustVersion} \`VERSION\`, crate 0.1.0) |
+| \`github.com/logres-io/logres/clients/fn-go\` | Go | The main repository's tags \`clients/fn-go/vX.Y.Z\`, served by the Go module proxy (the repository must be public, or consumers set \`GOPRIVATE\`) | ${p['fn-go'].version} |
+| \`@logres/fn\` | TypeScript | Split to \`logres-io/fn-ts-sdk\` by a workflow that is switched off unless \`SPLIT_FN_SDKS=true\`; npm publishing is a further opt-in | ${p['fn-ts'].version} (tag \`${p['fn-ts'].tag}\`) |
+| \`logres-fn\` | Rust | Split to \`logres-io/fn-rust-sdk\`, same switch; crates.io publishing is a further opt-in | not yet released (${fnRustVersion} \`VERSION\`, crate 0.1.0) |
 
 The embedded JavaScript engine (\`clients/fn-js-engine\`) is an internal artifact compiled into the runner and versioned by the \`logres\` release. See [Your first function](/start/first-function/).
 
@@ -186,9 +186,9 @@ The embedded JavaScript engine (\`clients/fn-js-engine\`) is an internal artifac
 
 | Package | Platform | Channel | Install | Current |
 |---|---|---|---|---|
-| \`@flowcatalyst/field-js\` | Web and WebView | Its own repository \`flowcatalyst/field-js\`; one commit per release, tagged \`vX.Y.Z\` | \`"@flowcatalyst/field-js": "github:flowcatalyst/field-js#v${p['field-js'].version}"\` | ${p['field-js'].version} |
-| \`@flowcatalyst/field-react-native\` | React Native | \`flowcatalyst/field-react-native\`, same method | \`"@flowcatalyst/field-react-native": "github:flowcatalyst/field-react-native#v${p['field-react-native'].version}"\` | ${p['field-react-native'].version} |
-| \`FlowCatalystField\` (Swift package \`field-ios\`) | iOS (Swift) | Its own repository \`flowcatalyst/field-ios\`; one commit per release, tagged \`vX.Y.Z\` (\`make release-field-ios BUMP=...\`) | \`.package(url: "https://github.com/flowcatalyst/field-ios.git", from: "${p['field-ios'].version}")\` | ${p['field-ios'].version} |
+| \`@logres/field-js\` | Web and WebView | Its own repository \`logres-io/field-js\`; one commit per release, tagged \`vX.Y.Z\` | \`"@logres/field-js": "github:logres-io/field-js#v${p['field-js'].version}"\` | ${p['field-js'].version} |
+| \`@logres/field-react-native\` | React Native | \`logres-io/field-react-native\`, same method | \`"@logres/field-react-native": "github:logres-io/field-react-native#v${p['field-react-native'].version}"\` | ${p['field-react-native'].version} |
+| \`FlowCatalystField\` (Swift package \`field-ios\`) | iOS (Swift) | Its own repository \`logres-io/field-ios\`; one commit per release, tagged \`vX.Y.Z\` (\`make release-field-ios BUMP=...\`) | \`.package(url: "https://github.com/logres-io/field-ios.git", from: "${p['field-ios'].version}")\` | ${p['field-ios'].version} |
 | \`io.flowcatalyst:field-android\` | Android (Kotlin) | GitHub Packages (Maven), published by a workflow on the tag \`field-android/vX.Y.Z\` | A Maven dependency at \`${p['field-android'].version}\` from GitHub Packages (needs a token with \`read:packages\`) | ${p['field-android'].version} |
 
 The git-installed packages are published as packed output: no \`scripts\` and no \`devDependencies\`, so installing never builds on the consumer's machine. A private repository needs the installer's own git access.
@@ -214,7 +214,7 @@ The Go platform integration module (\`seroni.logres.io/go/logres\`) depends on t
 
 - The platform's server code and database migrations are not published as a library.
 - The platform's HTTP API clients are the SDKs above; each is generated from the same OpenAPI document (\`api/openapi.lock.json\`) and a release is refused when that spec has drifted.
-- There is no Maven Central, npm, Packagist or crates.io publication of any FlowCatalyst package today. The Java SDK, the field Android library and the framework modules are on GitHub Packages; the images are on GHCR.
+- There is no Maven Central, npm, Packagist or crates.io publication of any Logres package today. The Java SDK, the field Android library and the framework modules are on GitHub Packages; the images are on GHCR.
 `;
 
 	return [

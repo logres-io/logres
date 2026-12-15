@@ -84,7 +84,7 @@ function rewriteGalleryHtml(html, filename) {
 		out = swap(out, filename, '    <a data-g href="CHECKS.md">Interaction checks</a>\n', '');
 		out = swap(out, filename, '    <a data-g href="../PORTING-NOTES.md">Porting notes</a>\n', '');
 		// The gallery's links to the documentation stay on this site, whatever host serves it.
-		out = swap(out, filename, 'href="https://docs.flowcatalyst.tech/', 'href="/');
+		out = out.replaceAll('href="https://docs.flowcatalyst.tech/', 'href="/').replaceAll('href="https://docs.logres.io/', 'href="/');
 	}
 	if (/(href|src)="\.\.\//.test(out)) {
 		throw new Error(`ui-kit: ${filename} still links outside the gallery ("../"); update scripts/generate/ui-kit.mjs`);

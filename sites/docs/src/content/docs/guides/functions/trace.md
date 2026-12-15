@@ -22,7 +22,7 @@ at most 40 characters, at most 20 per function. Declare it in code with an optio
 a function cannot write to it.
 
 ```ts
-import { fn } from "@flowcatalyst/fn";
+import { fn } from "@logres/fn";
 
 fn.traceContexts({ name: "orders", description: "What the order mapping decided, line by line." });
 

@@ -24,13 +24,13 @@ sources:
   - "go:docs/app-updates-design.md (section 7)"
   - "go:docs/credential-publishing.md"
   - "go:internal/platform/credentialpublish/config.go"
-  - "go:cmd/fc-server/main.go (CheckTestHeadersAllowed, ApplyDeliveryPolicy)"
+  - "go:cmd/logres-server/main.go (CheckTestHeadersAllowed, ApplyDeliveryPolicy)"
 ---
 
 import { TabItem } from '@astrojs/starlight/components';
 import CloudTabs from '../../../components/CloudTabs.astro';
 
-`fc-server` reads all of its configuration from environment variables; there are no config files.
+`logres-server` reads all of its configuration from environment variables; there are no config files.
 This page covers the settings a production deployment has to make, and why. Every variable, with
 its default and aliases, is in the [environment reference](/reference/environment/).
 
@@ -57,7 +57,7 @@ base URL, for example `https://platform.example.com`, with no trailing path. It 
 - the origin the console's cross-site request check trusts when a proxy rewrites the `Host` header.
 
 Set it once, to the URL users and applications actually use, and do not change it lightly: every SDK
-and resource server that validates FlowCatalyst tokens checks the issuer.
+and resource server that validates Logres tokens checks the issuer.
 
 ## The JWT signing key
 
@@ -80,7 +80,7 @@ and resource server that validates FlowCatalyst tokens checks the issuer.
 
 With the keyring, a configured RSA key is not required. If one is set, the first API process to start adopts it
 once as the active RS256 key so that nothing already issued is invalidated, and it is rotated away after 90
-days. The routine rotation, an emergency rotation (`fc-server signing-keys list | rotate | expire`) and the
+days. The routine rotation, an emergency rotation (`logres-server signing-keys list | rotate | expire`) and the
 manual procedure for `config` are in the
 [key rotation runbook](/operations/runbooks/key-rotation/#the-jwt-signing-key).
 
@@ -115,7 +115,7 @@ It is the most important secret of a deployment. It:
 **Back it up with the database backups.** A database restored without the matching app key has
 unreadable secrets and unusable PINs. `FLOWCATALYST_APP_KEY_PREVIOUS` is a comma-separated list of retired keys, every one of which is tried
 when reading and verifying (new writes use the current key). Rotation has more steps than swapping the
-key (a two-step deploy, `fc-server reencrypt`, lazy PIN and client-secret re-hashing); the
+key (a two-step deploy, `logres-server reencrypt`, lazy PIN and client-secret re-hashing); the
 [key rotation runbook](/operations/runbooks/key-rotation/#the-app-key) spells them out.
 
 ## Database credentials
@@ -196,7 +196,7 @@ relying-party ID does not work under another, so choose it before users enrol.
 :::note[Not released yet]
 On the development line the table above changes as follows (checked 2026-12-03).
 
-- `FC_JWT_MLDSA_ENABLED` (default `false`) turns ML-DSA-65 on for the deployment. Off, an OAuth client cannot be set to `ML-DSA-65` (`SIGNING_ALG_NOT_ENABLED`), the console form does not offer it, `fc-server signing-keys rotate --alg ML-DSA-65` refuses, and `FC_JWT_ACCESS_TOKEN_ALG=ML-DSA-65` stops startup. On, nothing is signed with ML-DSA-65 until an OAuth client selects it.
+- `FC_JWT_MLDSA_ENABLED` (default `false`) turns ML-DSA-65 on for the deployment. Off, an OAuth client cannot be set to `ML-DSA-65` (`SIGNING_ALG_NOT_ENABLED`), the console form does not offer it, `logres-server signing-keys rotate --alg ML-DSA-65` refuses, and `FC_JWT_ACCESS_TOKEN_ALG=ML-DSA-65` stops startup. On, nothing is signed with ML-DSA-65 until an OAuth client selects it.
 - `FC_JWT_ACCESS_TOKEN_ALG` accepts `RS256` (default), `EdDSA` and `ML-DSA-65`; any other value stops startup. It is the default for OAuth clients that have not chosen an algorithm (an OAuth client's `access_token_signed_response_alg`, `RS256` or `ML-DSA-65`, overrides it) and for tokens minted with no client in hand. A configured algorithm with no signing key fails token requests with `server_error`; there is no fallback to RS256. Leave it on `RS256`: the `ML-DSA-65` value is for a problem with RSA, not a rollout step. With `FC_JWT_KEY_STORE=config`, a value that no configured key can sign also stops startup.
 - Before an OAuth client opts in to ML-DSA-65, every service that verifies its tokens must be able to verify it, and its request path must carry a token about 4 KB larger. The sizes and limits are on the [tokens concept page](/concepts/tokens/#moving-a-client-to-ml-dsa-65).
 - `OIDC_SESSION_TTL` is the lifetime of the session cookie, which is an opaque handle. Its `iam_sessions` row expires with it and the auth purger sweeps it. Sign-out ends that browser's session row.
@@ -313,7 +313,7 @@ callback and first-party endpoints.
 
 ## Things that must never be on in production
 
-- `FC_AUTH_ALLOW_TEST_HEADERS=true` lets a request name its own principal. `fc-server` refuses to
+- `FC_AUTH_ALLOW_TEST_HEADERS=true` lets a request name its own principal. `logres-server` refuses to
   start with it unless `APP_ENV` is `local` or `test`.
 - `FLOWCATALYST_DEV_MODE=true` relaxes the router's TLS checks and allows a push gateway to invent
   its own signing key.

@@ -1,6 +1,6 @@
 ---
 title: "Durable workflows"
-description: "Explicit finite-state-machine durable workflows on PostgreSQL and FlowCatalyst dispatch jobs — safe across deploys and inspectable as live Mermaid diagrams."
+description: "Explicit finite-state-machine durable workflows on PostgreSQL and Logres dispatch jobs — safe across deploys and inspectable as live Mermaid diagrams."
 sources:
   - "fw:docs/contracts/workflows.md"
   - "fw:conformance/workflows/mermaid.json"
@@ -23,12 +23,12 @@ import workflowsUiImg from '../../../../assets/workflows-ui.png';
 
 Many business processes do not finish inside a single request or even a single hour. An expense claim waits up to 48 hours for a manager's decision, escalates to a director if nobody responds, loops back to waiting, and then calls a payment gateway that may rate-limit with HTTP `429` before settling. Without a durable workflow engine, each service invents its own status columns, ad-hoc cron sweepers, fragile webhook handlers, and one-off admin retry scripts — and operators have no clear view of where a stuck run is or how it got there.
 
-**Durable workflows** provide one standard, explicit state-machine runtime (for both services and standalone JVM functions), built directly on PostgreSQL and FlowCatalyst dispatch jobs with no separate orchestration cluster to operate.
+**Durable workflows** provide one standard, explicit state-machine runtime (for both services and standalone JVM functions), built directly on PostgreSQL and Logres dispatch jobs with no separate orchestration cluster to operate.
 
 <figure>
   <Image
     src={workflowsUiImg}
-    alt="FlowCatalyst Admin Workflows Inspector showing a live-highlighted Mermaid stateDiagram-v2 graph, run summary with active manager wait, transition history waterfall, audited operator controls, and the companion kit.WorkflowProgress live SSE milestone stepper."
+    alt="Logres Admin Workflows Inspector showing a live-highlighted Mermaid stateDiagram-v2 graph, run summary with active manager wait, transition history waterfall, audited operator controls, and the companion kit.WorkflowProgress live SSE milestone stepper."
   />
   <figcaption>
     Top: the operator Workflows Inspector (<code>adminui.Workflows</code>) with a live-highlighted Mermaid state machine, active wait metadata, partitioned transition waterfall, and audited action controls. Bottom: the end-user milestone stepper (<code>kit.WorkflowProgress</code>) streaming live updates over Datastar SSE.
@@ -38,7 +38,7 @@ Many business processes do not finish inside a single request or even a single h
 ## Features and capabilities at a glance
 
 - **Explicit finite state machines (`TxState`, `ExternalState`, `WaitState`):** Transactional states commit your domain writes and events atomically with the transition; external states run strictly outside any DB transaction with retries, `RetryAfter` (`429`/`503`), deterministic idempotency keys, and `OnPermanentFailure` compensation edges; wait states park at zero compute for typed signals, human approvals, or timeouts.
-- **Deterministic Mermaid diagrams synced from code:** Registration validates reachability, declared edges, stage keys, and bounds, then generates a deterministic `stateDiagram-v2` graph synced automatically to FlowCatalyst as a `Process` definition and highlighted live per run in the operator console.
+- **Deterministic Mermaid diagrams synced from code:** Registration validates reachability, declared edges, stage keys, and bounds, then generates a deterministic `stateDiagram-v2` graph synced automatically to Logres as a `Process` definition and highlighted live per run in the operator console.
 - **First-class loops, escalations, and durable sleeps:** Cyclic transitions (`await-manager` → `escalate` → `await-manager`) stay O(1) in active state with an append-only weekly partitioned transition ledger and multi-week sleep hopping without ever blocking dispatch message groups.
 - **Built-in business inbox & live progress UI:** Index active waits by role or principal (`PendingWaits`), map internal states onto coarse customer-facing `Stages`, stream live updates with `kit.WorkflowProgress`, and inspect runs with granular RBAC (`view`, `inspect-payload` with `Cache-Control: no-store`, `retry`, `cancel`, `signal`).
 - **One schema across Go, Java 25 (services and JVM Functions), and Rust:** Every language shares the same weekly TSID-partitioned PostgreSQL tables (`fw_workflow_*`), JSON wire shapes, hourly self-healing repair loop, signed `POST` webhooks, client lifecycle export/purge hooks, and deterministic `WorkflowTestPlatform` testing.
@@ -74,7 +74,7 @@ A workflow is heavier than single-step background work. Choose the simplest prim
 |---|---|---|
 | Do one thing later (send a reminder in an hour, expire a quote tomorrow) | A [durable timer](/framework/core/events-and-outbox/#durable-timers) (`ScheduledFor` / `ExpiresAt`) | One scheduled job is simpler when there is no multi-step state graph or signal waiting. |
 | Stream a single multi-minute batch (an export, file import, or bulk update) | [Long-running operations](/framework/core/long-running-operations/) | A long run repeats one checkpointed step function with progress counts and signed result files; it does not wait for external signals or branch across states. |
-| Run periodic housekeeping (a nightly sweep or digest) | A [scheduled job](/framework/flowcatalyst/receivers/) | No individual caller or business record owns the run. A scheduled job can start workflows when it finds work. |
+| Run periodic housekeeping (a nightly sweep or digest) | A [scheduled job](/framework/logres/receivers/) | No individual caller or business record owns the run. A scheduled job can start workflows when it finds work. |
 | React to one event and update a projection or call one webhook | A plain dispatch receiver or subscription | Single-hop delivery with platform retries needs no workflow tables. |
 | Coordinate several steps with waits, timers, escalations, retries, and compensation | **Durable workflows** | Gives atomic starts, multi-event waits, business inbox queries, audited operator actions, and live Mermaid diagrams out of the box. |
 
@@ -82,12 +82,12 @@ A workflow is heavier than single-step background work. Choose the simplest prim
 
 Most durable execution frameworks (such as Temporal, Restate, DBOS, or Laravel Workflows) use a **step-replay** model: you write a single linear function and the runtime re-executes it from the top on every wake-up, serving cached return values from a history log for completed steps.
 
-FlowCatalyst deliberately chooses **explicit finite state machines** instead. In business services — especially ones maintained by teams and coding agents over many years — explicit state machines eliminate an entire class of production failures:
+Logres deliberately chooses **explicit finite state machines** instead. In business services — especially ones maintained by teams and coding agents over many years — explicit state machines eliminate an entire class of production failures:
 
 1. **No replay determinism traps or history corruption.** In step-replay systems, reordering two `if` branches, inserting a logging or feature-flag check, or refactoring helper functions can change the sequence of recorded steps and fail every in-flight run with a non-determinism error. In an explicit state machine, each state is a small, self-contained handler that reads the persisted typed data struct and returns the next transition. Editing the body of a state cannot corrupt runs parked in another state.
 2. **Safe for AI-assisted authoring and code review.** Coding agents and human reviewers can inspect the declared states, edges, retry counts, and timeout targets directly in one declaration. Registration-time graph validation rejects unreachable states, undeclared transition targets, missing stage keys, and out-of-bounds timeouts before the service even accepts traffic.
 3. **Loops and escalations are first-class.** Real business workflows loop: an approval times out after 48 hours, escalates to a director, and returns to `await-manager`. Step-replay engines force synthetic per-iteration step keys (`await-manager-1`, `await-manager-2`) and accumulate unbounded replay histories. An explicit state machine simply transitions `await-manager -> escalate -> await-manager`, keeping the persisted run state O(1) while recording every hop in a partitioned transition ledger.
-4. **Deterministic diagrams from code, never out of date.** Because the graph is declared up front, the framework generates a deterministic Mermaid `stateDiagram-v2` directly from the workflow definition and automatically syncs it to FlowCatalyst as a `Process` definition. Both the platform catalog and the operator admin UI show the exact live state machine — something imperative step-replay code cannot extract statically.
+4. **Deterministic diagrams from code, never out of date.** Because the graph is declared up front, the framework generates a deterministic Mermaid `stateDiagram-v2` directly from the workflow definition and automatically syncs it to Logres as a `Process` definition. Both the platform catalog and the operator admin UI show the exact live state machine — something imperative step-replay code cannot extract statically.
 5. **Transactional vs. external boundaries are enforced by type.** Every state is declared as one of three explicit kinds:
    - **Transactional (`TxState`)** runs *inside* the engine's PostgreSQL transaction so your domain writes, emitted domain events, search attributes, and the workflow transition commit or roll back atomically.
    - **External (`ExternalState`)** runs *outside* any database transaction so slow HTTP calls never hold PostgreSQL connections or locks, with bounded retries, `RetryAfter` support (for HTTP `429` / `503`), deterministic idempotency keys, and `OnPermanentFailure` compensation edges.
@@ -97,14 +97,14 @@ FlowCatalyst deliberately chooses **explicit finite state machines** instead. In
    - **`Label`** (for example `"Await manager"`) is the human-readable text rendered in Mermaid diagrams and the operator UI. You can reword it freely without touching stored rows.
    - **`Stages`** (for example `review` → `"Manager review"`, `payout` → `"Payout"`, `done` → `"Completed"`) map many internal states onto a small, stable list of business milestones shown to end users — so internal retries, escalations, or refactors never leak noise into customer-facing progress bars.
 
-| Concern | Step-replay engines | FlowCatalyst explicit state machine |
+| Concern | Step-replay engines | Logres explicit state machine |
 |---|---|---|
 | Refactoring code with in-flight runs | Fragile; replay divergence breaks running instances unless patched with version guards | Safe; each state executes independently from persisted JSONB data |
 | Loops & escalations | Requires synthetic step names and replays growing history on every wake-up | Native cyclic transitions with O(1) active state and partitioned audit ledger |
 | Static graph validation | Impossible until runtime execution hits a branch | Validated at registration before the service opens its HTTP port |
 | Architecture & live run diagrams | Not statically extractable | Deterministic Mermaid `stateDiagram-v2` auto-synced to the platform |
 | DB transaction discipline | Easy to hold a transaction across an HTTP call accidentally | Enforced by `TxState` (in-tx) vs. `ExternalState` (outside-tx) |
-| External infrastructure | Often requires a dedicated cluster and history store | Runs on your existing PostgreSQL and FlowCatalyst dispatch jobs |
+| External infrastructure | Often requires a dedicated cluster and history store | Runs on your existing PostgreSQL and Logres dispatch jobs |
 
 ## How a workflow executes
 
@@ -113,7 +113,7 @@ sequenceDiagram
   participant C as Caller / Use Case
   participant S as Service or JVM Function
   participant D as PostgreSQL
-  participant P as FlowCatalyst Platform
+  participant P as Logres Platform
   C->>S: Submit expense
   S->>D: 1 tx: domain write + fw_workflow_runs (QUEUED) + wake job
   D-->>P: outbox dispatch jobs (no messageGroup)
@@ -129,7 +129,7 @@ sequenceDiagram
 
 - **Atomic start:** Starting a workflow is a step inside a normal use case (`Start`). Your domain change, the `QUEUED` run record, optional uniqueness reservation, initial wake job, and optional deadline timer commit in one transaction.
 - **No duplicate or concurrent execution:** Every delivery acquires a transaction-scoped PostgreSQL advisory lock (`pg_try_advisory_xact_lock`) and validates a monotonic `dispatch_seq`. Stale duplicates acknowledge cleanly; concurrent deliveries defer briefly so two workers never advance the same run at once.
-- **No `messageGroup` on workflow jobs:** Workflow dispatch jobs intentionally omit `messageGroup`. FlowCatalyst's router holds a message group behind any future-scheduled job, so omitting `messageGroup` guarantees that a sleeping or waiting workflow never stalls other jobs.
+- **No `messageGroup` on workflow jobs:** Workflow dispatch jobs intentionally omit `messageGroup`. Logres's router holds a message group behind any future-scheduled job, so omitting `messageGroup` guarantees that a sleeping or waiting workflow never stalls other jobs.
 - **Bounded delivery budget & sleep hopping:** A single delivery chains fast consecutive `TxState` transitions until `workflow.delivery-budget` (default `10s`) is spent, then hands off to a follow-up wake job. Long sleeps and timeouts beyond `workflow.max-sleep-hop` (default `7d`) hop cleanly in 7-day intervals until `wake_at` is reached.
 - **Buffered signals:** If a webhook or approval calls `Resume` slightly before the run enters its `WaitState` (or if a token was pre-claimed at `Start`), the signal is stored in `fw_workflow_resumes` and consumed immediately when the `WaitState` is entered.
 
@@ -149,7 +149,7 @@ The example below implements an **Expense Approval** workflow. It validates an e
     	"fmt"
     	"time"
 
-    	"github.com/flowcatalyst/framework/go/workflow"
+    	"github.com/logres-io/seroni/go/workflow"
     )
 
     type ExpenseInput struct {
@@ -486,7 +486,7 @@ The example below implements an **Expense Approval** workflow. It validates an e
   </TabItem>
 </LangTabs>
 
-Registering this definition validates the state graph immediately and generates the exact deterministic Mermaid diagram below — which `ServeWorkflows` / `WorkflowReceiver` / `serve_workflows` syncs to FlowCatalyst as process `{application}:workflow:expense-approval`:
+Registering this definition validates the state graph immediately and generates the exact deterministic Mermaid diagram below — which `ServeWorkflows` / `WorkflowReceiver` / `serve_workflows` syncs to Logres as process `{application}:workflow:expense-approval`:
 
 ```mermaid
 stateDiagram-v2
@@ -587,10 +587,10 @@ Starting or resuming a workflow returns a standard plan step that executes insid
 
 ## Running workflows inside a JVM Function
 
-In Java 25, durable workflows are packaged directly in `framework-data` with a pluggable `WorkflowSink` SPI (`WorkflowSink.outbox(...)` for standard services and `WorkflowSink.direct(...)` for standalone functions). That means you can run the exact same state-machine workflows inside the FlowCatalyst **JVM Function Runner** — with zero HTTP server, zero background threads, and zero extra dependencies — bridging `FunctionContext`'s `dataSource`, `clock`, `dispatcher`, and `events` straight into `Workflows.forFunction(...)`:
+In Java 25, durable workflows are packaged directly in `framework-data` with a pluggable `WorkflowSink` SPI (`WorkflowSink.outbox(...)` for standard services and `WorkflowSink.direct(...)` for standalone functions). That means you can run the exact same state-machine workflows inside the Logres **JVM Function Runner** — with zero HTTP server, zero background threads, and zero extra dependencies — bridging `FunctionContext`'s `dataSource`, `clock`, `dispatcher`, and `events` straight into `Workflows.forFunction(...)`:
 
 ```java
-// Inside a FlowCatalyst JVM Function (Java 25, hosted by the ingestor runtime):
+// Inside a Logres JVM Function (Java 25, hosted by the ingestor runtime):
 var workflows = Workflows.forFunction(
         "expenses",
         functionTargetUrl,

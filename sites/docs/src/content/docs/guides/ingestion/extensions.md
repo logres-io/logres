@@ -39,7 +39,7 @@ Three ways; the class path mixes with either of the others, but the directory an
 1. **A jar in `INGEST_EXTENSIONS_DIR`.** The runtime loads every `*.jar` there at start, each with its own
    class loader whose parent is the runtime's. The jar sees the contract, the extension API and Camel, and not
    other extension jars. It must hold what it needs beyond those (shade it) and must **not** bundle
-   `ingestor-contract` or `ingestor-extension`. Under `logres` the folder is `~/.flowcatalyst/ingestor-extensions`.
+   `ingestor-contract` or `ingestor-extension`. Under `logres` the folder is `~/.logres-io/ingestor-extensions`.
 2. **A pinned manifest in S3** (`INGEST_EXTENSIONS_MANIFEST`), for deployed runtimes. See below.
 3. **On the class path**, in a build that depends on `ingestor-runtime` and the extension module.
 

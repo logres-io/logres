@@ -126,7 +126,7 @@ a rotation. The worker retries with a delay that starts at 30 seconds, doubles a
 and keeps retrying while the item is pending. The panel shows each credential as *Published*,
 *Publishing*, or *Failing* with the AWS error and the next attempt, and **Retry now** tries again at once.
 The error text never contains the value. **Stop publishing** deletes the parameters after a confirmation
-that names them; the credentials in FlowCatalyst are not changed.
+that names them; the credentials in Logres are not changed.
 
 ## Related
 

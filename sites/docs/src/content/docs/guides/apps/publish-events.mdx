@@ -43,7 +43,7 @@ from the SDK's DDL, or with the command:
 | Java | `migrations/postgresql` and `migrations/mysql` in the SDK |
 | TypeScript | `migrations/postgresql/001_create_outbox_messages.sql` (and `mysql`) in the package |
 | PHP | `php artisan vendor:publish --tag=flowcatalyst-migrations && php artisan migrate` |
-| Rust | `flowcatalyst_sdk::outbox::schema::init_postgres_schema(&pool)` |
+| Rust | `logres_sdk::outbox::schema::init_postgres_schema(&pool)` |
 
 `logres outbox` also creates the PostgreSQL table on its first start when it is missing.
 
@@ -94,7 +94,7 @@ from the SDK's DDL, or with the command:
   <TabItem label="TypeScript">
     ```ts
     import { Pool } from "pg";
-    import { CreateEventDto, OutboxManager, PgOutboxDriver } from "@flowcatalyst/sdk";
+    import { CreateEventDto, OutboxManager, PgOutboxDriver } from "@logres/sdk";
 
     const driver = new PgOutboxDriver(new Pool({ connectionString }));
     const outbox = new OutboxManager(driver, outboxClientId);
@@ -134,7 +134,7 @@ from the SDK's DDL, or with the command:
   </TabItem>
   <TabItem label="Rust">
     ```rust
-    use flowcatalyst_sdk::outbox::{CreateEventDto, OutboxManager, PgOutboxDriver};
+    use logres_sdk::outbox::{CreateEventDto, OutboxManager, PgOutboxDriver};
 
     let driver = PgOutboxDriver::new(pool.clone());
     let outbox = OutboxManager::new(driver.clone(), outbox_client_id)?;
@@ -226,7 +226,7 @@ this endpoint with this payload, reliably". It goes into the same table and the 
   </TabItem>
   <TabItem label="Rust">
     ```rust
-    use flowcatalyst_sdk::outbox::DispatchJob;
+    use logres_sdk::outbox::DispatchJob;
 
     let job = DispatchJob::builder("orders:billing:invoice-export", "https://billing.example.com/exports")
         .json_payload(&serde_json::json!({ "invoiceId": invoice_id }))?
@@ -301,8 +301,8 @@ Which relay drains which store:
 |---|---|
 | Your application's PostgreSQL | `logres outbox` |
 | Your application's MySQL 8.0+ or MariaDB 10.6+ | `logres outbox` (a `mysql://` or `mariadb://` URL, or a Go MySQL DSN, naming the database) |
-| MongoDB | the `fc-server` outbox subsystem (`FC_OUTBOX_BACKEND=mongo`) |
-| SQLite | the `fc-server` outbox subsystem (`FC_OUTBOX_BACKEND=sqlite`, `FC_OUTBOX_SQLITE_PATH`) |
+| MongoDB | the `logres-server` outbox subsystem (`FC_OUTBOX_BACKEND=mongo`) |
+| SQLite | the `logres-server` outbox subsystem (`FC_OUTBOX_BACKEND=sqlite`, `FC_OUTBOX_SQLITE_PATH`) |
 
 With MySQL, every relay must reach the same server (the primary), and the SDK's MySQL migration
 creates the table.
@@ -320,7 +320,7 @@ When a row stays:
 | Status back to pending, a retryable error, rising `retry_count` | The platform was unreachable or answered `5xx` or `401`. The relay retries forever with backoff, so nothing is lost. | Fix connectivity or credentials; it drains by itself. |
 | `error_message` starting `[blocking] ` | The platform refused the row (`400` or `403`): a bad type, a client the credential cannot reach. Later rows of its message group wait behind it. | Fix the cause, then retry or skip the row (below). |
 
-**Unblocking a group.** The `fc-server` outbox subsystem serves operator endpoints for this
+**Unblocking a group.** The `logres-server` outbox subsystem serves operator endpoints for this
 (`POST /outbox/groups/{group}/unblock` re-queues the refused row, `.../skip` leaves it failed and
 lets the group move on) on `FC_OUTBOX_ADMIN_PORT`. `logres outbox` has no such endpoint, and it rebuilds
 blocks from the `[blocking] ` marker when it starts, so a restart alone changes nothing. With

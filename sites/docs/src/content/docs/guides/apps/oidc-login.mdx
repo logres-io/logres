@@ -1,5 +1,5 @@
 ---
-title: "Use FlowCatalyst as your app's identity provider"
+title: "Use Logres as your app's identity provider"
 description: "Sign people in to your web application through the platform: choose and register a login client, keep your own session, protect browser and API routes, refresh and revoke, sign out everywhere, send users to their SSO, and brand the sign-in page."
 sources:
   - "go:internal/platform/application/operations/provision_login_client.go"
@@ -20,7 +20,7 @@ sources:
 import { TabItem } from '@astrojs/starlight/components';
 import LangTabs from '../../../../components/LangTabs.astro';
 
-FlowCatalyst is an OpenID Connect provider. Your web application can hand sign-in to it: the platform
+Logres is an OpenID Connect provider. Your web application can hand sign-in to it: the platform
 hosts the sign-in page and every credential (passwords, second factors, passkeys, an organisation's
 SSO through the OIDC bridge), and your application receives a verified identity with the user's
 roles in **your** application. The tutorial [sign users in](/start/sign-in-users/) walks one login
@@ -98,7 +98,7 @@ to the application. Then, under **OAuth clients**:
   </TabItem>
   <TabItem label="TypeScript">
     ```ts
-    import { flowcatalystAuth, defineRbac, PgSessionStore, initSessionSchema } from "@flowcatalyst/sdk/fastify";
+    import { flowcatalystAuth, defineRbac, PgSessionStore, initSessionSchema } from "@logres/sdk/fastify";
 
     await initSessionSchema(pool);
     await app.register(flowcatalystAuth, {

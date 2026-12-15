@@ -18,7 +18,7 @@ down in the published messaging notes dated 2026-08-21).
 
 ## Context
 
-An event type in FlowCatalyst can carry schema versions: a version string, a schema and a schema type
+An event type in Logres can carry schema versions: a version string, a schema and a schema type
 (`JSON_SCHEMA`, `XSD` or `PROTO`), moving through the states `FINALISING`, `CURRENT` and `DEPRECATED`. It is natural
 to ask whether the platform should check every incoming event's `data` against the registered schema
 and refuse a mismatch.

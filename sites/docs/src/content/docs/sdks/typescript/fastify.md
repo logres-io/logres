@@ -1,6 +1,6 @@
 ---
 title: "Fastify integration"
-description: "The @flowcatalyst/sdk/fastify plugin: browser sign-in with an encrypted session, Bearer validation for API callers, one principal shape, local RBAC, session stores and logout."
+description: "The @logres/sdk/fastify plugin: browser sign-in with an encrypted session, Bearer validation for API callers, one principal shape, local RBAC, session stores and logout."
 sources:
   - "go:clients/typescript-sdk/README.md (Fastify integration)"
   - "go:clients/typescript-sdk/src/fastify/plugin.ts"
@@ -15,14 +15,14 @@ sources:
   - "go:clients/typescript-sdk/examples/fastify-app"
 ---
 
-`@flowcatalyst/sdk/fastify` is a Fastify 5 plugin that signs users in with FlowCatalyst and
+`@logres/sdk/fastify` is a Fastify 5 plugin that signs users in with Logres and
 authenticates API callers, and gives route code one `request.principal` for both. It is the backend half
 of [Sign in users](/start/sign-in-users/) and [OIDC login](/guides/apps/oidc-login/) for a Node.js app.
 
 - **Browsers** get the OIDC authorization-code flow with PKCE, ending in an encrypted session cookie.
 - **API callers** send `Authorization: Bearer <access token>`; the plugin verifies it against the
   platform's keys.
-- **Roles** come from the FlowCatalyst token. **Permissions** are resolved locally from a catalogue
+- **Roles** come from the Logres token. **Permissions** are resolved locally from a catalogue
   you declare in code. See [Tokens](/concepts/tokens/) and
   [Permissions and roles](/concepts/permissions-and-roles/).
 
@@ -39,7 +39,7 @@ then:
 
 ```typescript
 import Fastify from 'fastify';
-import { flowcatalystAuth, defineRbac, generateSessionSecret } from '@flowcatalyst/sdk/fastify';
+import { flowcatalystAuth, defineRbac, generateSessionSecret } from '@logres/sdk/fastify';
 
 const rbac = defineRbac()
   .role('shop:admin').grants('shop:*')
@@ -166,7 +166,7 @@ the browser build of the field library). See [CORS](/operations/configuration/#c
 
 ### RBAC catalogue
 
-FlowCatalyst tokens carry roles. What a role may do in your application is your code's business, so
+Logres tokens carry roles. What a role may do in your application is your code's business, so
 you declare it:
 
 ```typescript
@@ -217,7 +217,7 @@ revoke sessions server-side, use a store that keeps the payload and puts only an
 
 ```typescript
 import pg from 'pg';
-import { PgSessionStore, initSessionSchema } from '@flowcatalyst/sdk/fastify';
+import { PgSessionStore, initSessionSchema } from '@logres/sdk/fastify';
 
 const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
 await initSessionSchema(pool);

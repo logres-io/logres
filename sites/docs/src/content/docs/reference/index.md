@@ -1,6 +1,6 @@
 ---
 title: "Reference"
-description: "Complete lookup tables for FlowCatalyst's HTTP API, wire formats, token claims, error codes, permissions, config, and metrics."
+description: "Complete lookup tables for Logres's HTTP API, wire formats, token claims, error codes, permissions, config, and metrics."
 sources:
   - "plan/information-architecture.md"
 ---
@@ -51,7 +51,7 @@ so they always stay in sync with the code. For explanations and context, see
 
 | Page | What it holds |
 |---|---|
-| [Environment variables](/reference/environment/) | Every variable of `fc-server` and `logres`, with defaults and aliases. **Generated.** |
+| [Environment variables](/reference/environment/) | Every variable of `logres-server` and `logres`, with defaults and aliases. **Generated.** |
 | [Metrics](/reference/metrics/) | Prometheus metrics: name, type, labels, meaning. **Generated.** |
 | [logres CLI](/reference/logres-cli/) | Every `logres` command and flag. **Generated.** |
 | [MCP tools](/reference/mcp-tools/) | The tools the read-only MCP server exposes. **Generated.** |

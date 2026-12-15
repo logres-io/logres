@@ -10,7 +10,7 @@ generated: true
 This page mirrors the framework contract `docs/contracts/write-path.md` and is normative. Requirement wording (MUST, SHOULD, MAY) is as in the source. Java names are given where the shape matters; the rules are language-neutral.
 :::
 
-Status: M2a. Adopts the use-case envelope of the FlowCatalyst SDKs (Go `pkg/fcsdk/usecaseop`):
+Status: M2a. Adopts the use-case envelope of the Logres SDKs (Go `pkg/fcsdk/usecaseop`):
 validate, authorize, execute returning a plan, and one runner that applies the plan atomically.
 What this contract adds: optimistic locking, a declared conflict policy, client scoping, and the
 local outbox. Build-time SQL checking is M2b and has its own contract.
@@ -68,7 +68,7 @@ the error details.
 ### 2b. Why three-state `Patch<T>` is intentionally omitted
 
 The framework deliberately does **not** provide a three-state `Patch<T>` (`Absent` / `Null` / `Value`)
-type for partial resource updates. FlowCatalyst targets business-domain-centric, event-driven
+type for partial resource updates. Logres targets business-domain-centric, event-driven
 applications rather than CRUD APIs:
 
 - State changes are modelled as explicit, task-based domain commands (`CancelOrder`,
@@ -280,7 +280,7 @@ unchanged: its plan holds its events apart from its steps.
 ## 7. The outbox
 
 Events and audit rows are written to the `outbox_messages` table in the **same transaction** as
-the aggregate. The table and the payloads are exactly those of the FlowCatalyst Java SDK
+the aggregate. The table and the payloads are exactly those of the Logres Java SDK
 (`flowcatalyst-go/clients/java-sdk`: `migrations/postgresql/001_create_outbox_messages.sql`,
 `JdbcOutboxDriver`, `CreateEventDto`, `CreateAuditLogDto`), so that in M3 the platform's outbox
 processor reads them unchanged:
@@ -296,7 +296,7 @@ processor reads them unchanged:
   first aggregate (or the event subject), operation = the use case name, principal, time,
   correlation id, client. Command data is included only when the command implements
   `AuditData`, which returns the map to record.
-- `clientCode` in both payloads is the `ClientId` value. (In FlowCatalyst mode the client id is
+- `clientCode` in both payloads is the `ClientId` value. (In Logres mode the client id is
   the platform client's identifier.) *Amended 2026-11-18:* not when the context's client is
   `ClientId.PLATFORM` (`_platform`): then neither payload has a `clientCode` member, as a
   dispatch job (7a) and a push (push contract, amendment 17.17) of that context have none. The
@@ -510,7 +510,7 @@ order (the batch item's). **Never written**, because the batch endpoint ignores 
   (`_platform`). The platform resolves it as the events batch does (`ResolveJobClient`: an explicit
   `clientId` wins; an unknown code is `400 CLIENT_NOT_FOUND` for an anchor caller and `403` for
   others, each refusing the whole batch) and delivers the job with `X-FlowCatalyst-Client` and the
-  envelope's `clientCode`, so the receiver's context is that client (flowcatalyst contract section 4).
+  envelope's `clientCode`, so the receiver's context is that client (Logres contract section 4).
 - **`idempotencyKey`** (`DispatchJob.Builder.idempotencyKey`): not blank, at most 100 bytes of UTF-8
   (the platform's limit, counted in bytes after trimming). The platform keeps a key 7 days
   (`JobKeysRetention`), scoped by the application (the code's first segment) and the client; a later
@@ -565,7 +565,7 @@ flowcatalyst-go `internal/platform/shared/sdk/dispatch_jobs_batch.go`, `client_c
   `403` otherwise), so a framework application's clients must exist on the platform. An explicit
   `platformClientId` wins and no `clientCode` is written. A job that names a client is delivered with
   `X-FlowCatalyst-Client: {clientId}:{clientCode}` (and `clientId`/`clientCode` in the envelope), so
-  the receiver runs its handler in that client's context (flowcatalyst contract section 4b); a
+  the receiver runs its handler in that client's context (Logres contract section 4b); a
   platform-scoped job is delivered without them and runs for `_platform`.
 - **`connectionId`** (optional, `[0-9A-Za-z_-]{1,17}`): the connection the job is delivered through.
   Pausing the connection holds the job; with no subscription, the connection's service account signs

@@ -1,7 +1,7 @@
 name: Deploy docs
 
 # Checks the content, builds the Starlight site and deploys it to GitHub Pages at
-# https://docs.flowcatalyst.tech. One-time repository setup is in README.md, "Publishing".
+# https://docs.logres.io. One-time repository setup is in README.md, "Publishing".
 
 on:
   push:

@@ -1,6 +1,6 @@
 ---
 title: "field-react-native"
-description: "@flowcatalyst/field-react-native: the React Native bridge for field-worker devices. A FieldClient over the native session owner on Android and iOS, key and secure-store modules, the WebView bridge host and the push stream reader."
+description: "@logres-io/field-react-native: the React Native bridge for field-worker devices. A FieldClient over the native session owner on Android and iOS, key and secure-store modules, the WebView bridge host and the push stream reader."
 sources:
   - "go:clients/field-react-native/src/FieldClient.ts (isPinResetRequired)"
   - "go:clients/field-react-native/README.md"
@@ -20,8 +20,8 @@ sources:
   - "go:docs/releasing.md (Field JS packages)"
 ---
 
-`@flowcatalyst/field-react-native` gives a React Native app the same field-worker sign-in as
-[`@flowcatalyst/field-js`](/sdks/field/field-js/), but with the session held by native code. On
+`@logres-io/field-react-native` gives a React Native app the same field-worker sign-in as
+[`@logres-io/field-js`](/sdks/field/field-js/), but with the session held by native code. On
 Android the single owner of keys, tokens, refresh and DPoP nonces is the Kotlin
 [`FieldSession`](/sdks/field/field-android/); on iOS it is the Swift `FieldSession` of
 [`field-ios`](/guides/field/overview/#field-ios-the-swift-session-owner-for-ios). Your JavaScript
@@ -42,7 +42,7 @@ PINs held by the platform, biometrics for unlock and, on native, platform-verifi
   a verbatim copy of the field-ios sources (`ios/FieldIos`) and compiles them with the bridge into one
   Swift module, `FlowcatalystFieldReactNative`. iOS 15.1 or later (the pod needs 15.0; React Native 0.76
   itself needs 15.1).
-- **WebView pages** keep using `@flowcatalyst/field-js` through the bridge host. On Android, the
+- **WebView pages** keep using `@logres-io/field-js` through the bridge host. On Android, the
   bridge's key operations use the same Keystore key as `FieldSession` (alias `fc_field_device`), so
   an app has one device key.
 
@@ -55,7 +55,7 @@ entry, and `lib/` carries JavaScript and `.d.ts` files for everything else.
 ```json
 {
   "dependencies": {
-    "@flowcatalyst/field-react-native": "github:flowcatalyst/field-react-native#v0.8.0"
+    "@logres-io/field-react-native": "github:logres-io/field-react-native#v0.8.0"
   }
 }
 ```
@@ -70,7 +70,7 @@ comes from.
 ```json
 {
   "expo": {
-    "plugins": [["@flowcatalyst/field-react-native", {
+    "plugins": [["@logres-io/field-react-native", {
       "faceIdPermission": "Unlock the app with Face ID",
       "fieldAndroidVersion": "0.8.0"
     }]]
@@ -80,7 +80,7 @@ comes from.
 
 The config plugin (`app.plugin.js`) adds `USE_BIOMETRIC`, raises `android.minSdkVersion` to at least
 26 (option `minSdkVersion` to go higher), adds the GitHub Packages Maven repository
-(`https://maven.pkg.github.com/flowcatalyst/flowcatalyst`, with credentials from the Gradle
+(`https://maven.pkg.github.com/logres-io/logres`, with credentials from the Gradle
 properties `gpr.user` and `gpr.key` or the environment variables `GITHUB_ACTOR` and `GITHUB_TOKEN`),
 adds `implementation "io.flowcatalyst:field-android:<version>"` to the app module, and sets
 `NSFaceIDUsageDescription` (`faceIdPermission: false` skips it; an existing value is kept). It is
@@ -110,7 +110,7 @@ a newer Xcode or a small patch to that package.
 ## Create the client
 
 ```ts
-import { FieldClient } from "@flowcatalyst/field-react-native";
+import { FieldClient } from "@logres-io/field-react-native";
 
 const field = new FieldClient({
   platformUrl: "https://platform.example.com",
@@ -364,14 +364,14 @@ its Objective-C++ part out of public headers, as this pod does.
 
 ## Push: job updates
 
-`PushStream` here is the same reader as in [`@flowcatalyst/field-js`](/sdks/field/field-js/#live-job-updates-push)
+`PushStream` here is the same reader as in [`@logres-io/field-js`](/sdks/field/field-js/#live-job-updates-push)
 with no DOM (it runs on Hermes, with or without `TextDecoder`) and `addListener` instead of
 `EventTarget`. The two packages share one source file, `push-core.ts`, so reconnect, backoff,
 `auth-expired` handling and resume behave identically. The signal-not-state model is explained in
 [Push to clients](/concepts/push/).
 
 ```ts
-import { PushStream } from "@flowcatalyst/field-react-native";
+import { PushStream } from "@logres-io/field-react-native";
 import { fetch as streamFetch } from "expo/fetch"; // streams response bodies; RN's built-in fetch does not
 
 const topic = `warehouse:field-worker:${principal}:jobs`;
@@ -401,11 +401,11 @@ it. Save `stream.lastEventId` and pass it back next start.
 
 ## WebView bridge (protocol v1)
 
-When part of your app is a web page, that page uses `@flowcatalyst/field-js` and the app hosts the
+When part of your app is a web page, that page uses `@logres-io/field-js` and the app hosts the
 bridge it talks to:
 
 ```tsx
-import { useFieldBridge } from "@flowcatalyst/field-react-native";
+import { useFieldBridge } from "@logres-io/field-react-native";
 
 const bridge = useFieldBridge({
   allowedOrigins: ["https://field.example.com"],

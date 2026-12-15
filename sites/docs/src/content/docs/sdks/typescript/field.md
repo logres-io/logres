@@ -40,7 +40,7 @@ ES256 proofs are accepted.
 
 ```typescript
 import Fastify from 'fastify';
-import { fieldAuth } from '@flowcatalyst/sdk/fastify';
+import { fieldAuth } from '@logres/sdk/fastify';
 
 const app = Fastify();
 
@@ -90,7 +90,7 @@ the same app. Responses:
 ## Without Fastify
 
 ```typescript
-import { FieldTokenVerifier, FieldError, FieldVerifierUnavailableError } from '@flowcatalyst/sdk';
+import { FieldTokenVerifier, FieldError, FieldVerifierUnavailableError } from '@logres/sdk';
 
 const verifier = new FieldTokenVerifier({ issuer, appCode: 'my-app' });
 

@@ -4,7 +4,7 @@ description: "What has to be backed up (the database, the app key, the signing k
 sources:
   - "go:docs/key-rotation.md"
   - "go:docs/jwt-signing-keys.md"
-  - "go:cmd/fc-server/main.go (migrate and seed on start)"
+  - "go:cmd/logres-server/main.go (migrate and seed on start)"
   - "go:internal/platform/shared/encryption/encryption.go"
   - "go:internal/platform/fieldidentity/pin/hash.go"
   - "go:internal/server/subsystems.go (dispatchAuthSecret)"
@@ -23,7 +23,7 @@ sources:
 import { TabItem } from '@astrojs/starlight/components';
 import CloudTabs from '../../../components/CloudTabs.astro';
 
-FlowCatalyst keeps its state in one PostgreSQL database plus a few keys and an artifact store.
+Logres keeps its state in one PostgreSQL database plus a few keys and an artifact store.
 Everything else (processes, queues, Redis, ingestor runtimes) can be rebuilt from those. Backup and
 recovery therefore come down to protecting four things, and understanding what rolling the database
 back to an earlier point does to work in flight.

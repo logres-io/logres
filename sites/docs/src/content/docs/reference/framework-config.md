@@ -112,7 +112,7 @@ code on the module's builder.
 | `auth.public-base-url` | URI | yes | This application's public origin as browsers see it, for example `https://orders.example.com`. |
 | `auth.cookie-keys` | secret | for field workers and sealed cookies | Keys that seal session cookies: `<kid>:<base64url of 32 bytes>`, comma-separated, the sealing key first. Field workers' DPoP nonces derive from them. |
 
-## FlowCatalyst platform connection (`flowcatalyst.*`)
+## Logres platform connection (`flowcatalyst.*`)
 
 | Key | Type | Default | Meaning |
 |---|---|---|---|

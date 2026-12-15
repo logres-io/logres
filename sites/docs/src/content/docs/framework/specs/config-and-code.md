@@ -21,7 +21,7 @@ section 1) to every capability whose instances are a code fact. It amends the [c
 contract](core.md) section 2 (drivers) and the configuration sections of the [locks](/framework/specs/locks/),
 [HTTP client](/framework/specs/http-client/) and [secrets](/framework/specs/secrets/) contracts; where they disagree with this
 text, this text wins. The [database and Redis](/framework/specs/database-and-redis/), [HTTP](/framework/specs/http/),
-[background and metrics](/framework/specs/background-and-metrics/) and [FlowCatalyst](/framework/specs/flowcatalyst/) contracts'
+[background and metrics](/framework/specs/background-and-metrics/) and [Logres](/framework/specs/logres/) contracts'
 configuration sections stand as written before 2026-10-14 (with section 3's notes on ranges).
 
 Implementations: Java builds this. The Go implementation (G1) followed it on 2026-10-15 (commit
@@ -36,7 +36,7 @@ resumed (the conformance vectors are unchanged by it, section 6).
 holds the settings of a **service** or of a **connection**:
 
 - the settings of a singleton service of the application: the shutdown drain, health-check timeout
-  and criticality, the metrics driver, the HTTP server's limits and timeouts, the FlowCatalyst
+  and criticality, the metrics driver, the HTTP server's limits and timeouts, the Logres
   module's switches, timeouts and receiver settings;
 - connection instances and their settings: database and Redis instances (URL, user, password, pool
   sizing, timeouts, whether migrations run), the platform's address, the application's code on
@@ -167,9 +167,9 @@ range-checked (as in 3.2).
 
 Code: nothing (`new JettyHttpModule()`).
 
-### 3.5 FlowCatalyst (`flowcatalyst.*`, claimed)
+### 3.5 Logres (`flowcatalyst.*`, claimed)
 
-Every key of the [FlowCatalyst contract](/framework/specs/flowcatalyst/) sections 1 and 4 is configuration, with
+Every key of the [Logres contract](/framework/specs/logres/) sections 1 and 4 is configuration, with
 the defaults and checks it gives: `enabled` (`true`), `base-url`, `application`, `client-id`,
 `client-secret` (secret), `timeout` (`30s`, positive), `subscription-target-base-url`,
 `sync.on-boot` (`false`), `outbox.stale-after` (`5m`, positive), and under `receivers`: `enabled`
@@ -371,7 +371,7 @@ environment with its message.
 - `Instances.build(capability, section, lookup, InstanceFactory)`; `Drivers`, `DriverFactory`,
   `AppBuilder.drivers()` removed.
 - The reversal (section 11): `cab9acb` (core), `47e8411` (http), `e57a790` (database, Redis), then
-  the FlowCatalyst module with this text's final pass. Each module declares its keys again with
+  the Logres module with this text's final pass. Each module declares its keys again with
   the old names and defaults; `app`, `http` and `flowcatalyst` stay claimed, now with keys declared,
   so a misspelt key fails start-up listing the module's keys. The database and Redis range checks
   are start-up problems raised by the instance factory, before any connection opens, one problem
@@ -385,7 +385,7 @@ The first reading of the ruling moved **every** behavioural key to code: the cor
 policy and metrics driver (`HealthPolicy`, `MetricsOptions`, `AppBuilder.shutdownDrain`,
 `.health`, `.metrics`), the HTTP server's limits (`HttpOptions`), database and Redis pools and
 `migrate` (`DatabasePool`, `RedisPool`, `DatabaseModule.builder()`, `RedisModule.builder()`) and
-the FlowCatalyst module's switches, timeouts and receiver settings (`FlowCatalystOptions`,
+the Logres module's switches, timeouts and receiver settings (`FlowCatalystOptions`,
 `ReceiverOptions`, `PlatformClient.timeout()`), each with a `Function<Config, T>` form so a deployment could still tune them
 through an application setting. That was the tell: a service setting that every deployment may
 need to vary had become an application-declared setting passed through code, two ways to do one

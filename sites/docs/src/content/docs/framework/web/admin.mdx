@@ -32,7 +32,7 @@ and invitation links, every time.
 
 Every application gets the same small administration area, inside its own SPA and behind its own sign-in. It has a
 registry of **sections**, a permission gate in front of every operation, two operations that need no platform data
-(the navigation and the about page), and a shared shell in `@flowcatalyst/ui` that builds its menu from what the
+(the navigation and the about page), and a shared shell in `@seroni/ui` that builds its menu from what the
 server says and what the session may open. The standard data sections plug in the same way: **event types**,
 **roles**, **configuration**, **users and invitations** and **activity** (the application's events and dispatch
 jobs). The normative text is the [admin specification](/framework/specs/admin/).
@@ -50,8 +50,8 @@ elsewhere:
 | You want to | Use instead | Why |
 |---|---|---|
 | Manage clients, subscriptions, other applications | The platform console | The admin area only ever shows the application's own records |
-| Create or change event types and roles | Declare them in code and run the [definition sync](/framework/flowcatalyst/module/#declaring-definitions) | The event types and roles sections are read-only by design |
-| Change a setting's value | Configuration and the environment; for values the platform holds, the [platform config](/framework/flowcatalyst/platform-config/) section | The config section shows settings and their sources; it never edits them |
+| Create or change event types and roles | Declare them in code and run the [definition sync](/framework/logres/module/#declaring-definitions) | The event types and roles sections are read-only by design |
+| Change a setting's value | Configuration and the environment; for values the platform holds, the [platform config](/framework/logres/platform-config/) section | The config section shows settings and their sources; it never edits them |
 | Give end users features of the application | Your own routes and pages | Every admin operation needs an admin permission and lives under `/api/admin/` |
 | Show data that spans every client, such as database partitions | An [operators-only section](#operators-only-sections) | A client's administrator must never see another client's rows |
 
@@ -124,14 +124,14 @@ Like Go, Rust has no platform-config admin section yet; Java does.
 </TabItem>
 </LangTabs>
 
-The shared UI pages call any of the servers unchanged, because the wire is the specification's. The UI side is in `@flowcatalyst/ui`:
+The shared UI pages call any of the servers unchanged, because the wire is the specification's. The UI side is in `@seroni/ui`:
 `FwAdminShell`, `FwAdminAbout`, `adminRoutes`, `adminNavigation`, `useAdminNavigation`, `AdminPage`, and the data pages
 (`standardAdminPages`, `replaceAdminPage`, `AdminDataApi`, `adminPermissions`).
 
 ## Wiring it
 
 You list the skeleton first, then the standard sections you want and your own. The order you register
-them in is the order of the navigation. The platform-backed sections need the FlowCatalyst module, because
+them in is the order of the navigation. The platform-backed sections need the Logres module, because
 they call the platform with its credentials.
 
 <LangTabs>
@@ -408,9 +408,9 @@ let vault_section = AdminSection::new("vault", "Vault", "/admin/vault", "orders:
 The framework's own operators-only section is the [partitions section](/framework/core/partitions/#the-admin-section-operators-only).
 
 Never give such a section's permissions to a **client-managed** role (one a client's own administrators may assign).
-With the FlowCatalyst module and the permission mapping (Go `WithPermissionMapping`, Java `withPermissionMapping`, Rust `fw_flowcatalyst::check_client_managed_role_conflicts`),
+With the Logres module and the permission mapping (Go `WithPermissionMapping`, Java `withPermissionMapping`, Rust `fw_flowcatalyst::check_client_managed_role_conflicts`),
 start-up refuses it, naming the role and the permission, and the definition sync refuses it too; see
-[the FlowCatalyst module](/framework/flowcatalyst/module/).
+[the Logres module](/framework/logres/module/).
 
 ### An operators-only admin area
 
@@ -452,7 +452,7 @@ start-up. Without the option nothing changes.
 
 Each section has its own view permission: `{app}:admin:event-types:view`, `{app}:admin:roles:view`,
 `{app}:admin:config:view`, and so on, besides `{app}:admin:console:view`. You do not declare them. When the
-FlowCatalyst module is enabled and admin sections are registered, the definition sync (the application's `sync`
+Logres module is enabled and admin sections are registered, the definition sync (the application's `sync`
 command, or `--dry-run`) sends every admin permission and **one role, `admin`** (on the platform
 `orders-demo:admin`), that grants them one by one, because the sync accepts no wildcard inside a role even though your
 permission mapping may use one. Role and permission names follow the platform's rules (letters, digits and `_.-` in
@@ -529,7 +529,7 @@ Paging is by keyset cursor: `nextCursor` is the key of the last item; pass it as
 for sections of your own too. A platform refusal, outage or error is `502 PLATFORM_ERROR` with a message that names no host and no token (the
 cause is logged). A 403 from the platform tells the admin the service account lacks the platform's view permission, so
 the page shows a missing grant instead of an empty list. A platform that explains a refusal (`EMAIL_EXISTS`,
-`ROLE_APP_FORBIDDEN`, ...) is passed on in its own words. A disabled FlowCatalyst module answers `503
+`ROLE_APP_FORBIDDEN`, ...) is passed on in its own words. A disabled Logres module answers `503
 PLATFORM_NOT_CONFIGURED`. **The framework confines every answer to the application's own records**, whatever the
 platform sends; another application's record is `404`.
 
@@ -665,7 +665,7 @@ export const adminPages: readonly AdminPage[] = [
 `standardAdminPages(application, ids?)` returns the pages of the sections the framework defines, in navigation order:
 **about**, **event-types**, **roles**, **users**, **activity**, **config**, and **platform-config** (the `platform-config`
 page needs the four platform-config admin operations in the application's API and the view, manage, reveal and
-all-clients permissions; see [platform config](/framework/flowcatalyst/platform-config/)). Pass `ids` for a subset when
+all-clients permissions; see [platform config](/framework/logres/platform-config/)). Pass `ids` for a subset when
 your server mounts only some sections (for example `["about", "config"]`).
 
 They are `FwListPage` with `FwRecordDrawer` as child routes over the application's generated operations:

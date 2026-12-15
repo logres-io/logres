@@ -93,7 +93,7 @@ refuses every delivery until it is restarted with the new one.
 
 | Command | Removes | Keeps |
 |---|---|---|
-| `logres fresh --yes` | Every row in FlowCatalyst's tables | Schema, migration history, tables that are not FlowCatalyst's (an application database on the same server) |
+| `logres fresh --yes` | Every row in Logres's tables | Schema, migration history, tables that are not Logres's (an application database on the same server) |
 | `logres --embedded-db-reset` | The whole database cluster, every database in it | Downloaded binaries and caches |
 | `logres db upgrade` | The cluster, after moving it to a timestamped backup (unless `--no-backup`) | The backup |
 
@@ -137,7 +137,7 @@ With credentials it mints and refreshes its own token (the start-up log says
 platform refuses its batches. The kind of database is read from the URL; `FC_OUTBOX_DB_TYPE=postgres|mysql`
 overrides it. `create-table` creates the table for either (`--db-type postgres|mysql`), and also the
 MongoDB collection and the SQLite table (`--db-type mongodb|sqlite`) for applications whose rows the
-`fc-server` outbox subsystem sends (`FC_OUTBOX_BACKEND=postgres|mysql|mongo|sqlite`); `logres outbox`
+`logres-server` outbox subsystem sends (`FC_OUTBOX_BACKEND=postgres|mysql|mongo|sqlite`); `logres outbox`
 itself does not poll those two.
 
 ### Several relays, health and production

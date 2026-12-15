@@ -34,7 +34,7 @@ Everything goes through one object: `FieldAuth` in field-js, `FieldClient` in fi
 <Tabs>
   <TabItem label="TypeScript">
 ```ts
-import { FieldAuth, FieldAuthError, defaultProviders } from "@flowcatalyst/field-js";
+import { FieldAuth, FieldAuthError, defaultProviders } from "@logres-io/field-js";
 
 const { keys, store } = defaultProviders(); // bridge providers inside a RN WebView, else WebCrypto + IndexedDB
 
@@ -50,7 +50,7 @@ await auth.restore(); // loads a stored device record and session, if any
 ```
 
 In a React Native app with native screens use `FieldClient` from
-`@flowcatalyst/field-react-native` instead (see the Kotlin and React Native examples below).
+`@logres-io/field-react-native` instead (see the Kotlin and React Native examples below).
   </TabItem>
   <TabItem label="Kotlin">
 ```kotlin
@@ -68,7 +68,7 @@ different config throws. Do not run a service that uses it in a separate process
   </TabItem>
   <TabItem label="React Native">
 ```ts
-import { FieldClient } from "@flowcatalyst/field-react-native";
+import { FieldClient } from "@logres-io/field-react-native";
 
 const field = new FieldClient({
   platformUrl: "https://platform.example.com",
@@ -155,7 +155,7 @@ platform currently cannot verify one, so enrolment answers `422 ATTESTATION_REQU
 <Tabs>
   <TabItem label="TypeScript">
 ```ts
-import { FieldAuthError, definePinPad } from "@flowcatalyst/field-js";
+import { FieldAuthError, definePinPad } from "@logres-io/field-js";
 
 definePinPad(); // registers <fc-pin-pad>
 // <fc-pin-pad length="6" scrambled label="Enter your PIN"></fc-pin-pad>
@@ -202,7 +202,7 @@ keyboard wedge gives the same text; `normaliseBadgeToken` strips the whitespace 
 characters a wedge adds (it ends the string with Enter) and upper-cases it.
 
 ```ts
-import { normaliseBadgeToken } from "@flowcatalyst/field-js";
+import { normaliseBadgeToken } from "@logres-io/field-js";
 
 await auth.login({ badgeToken: normaliseBadgeToken(scanned), pin });
 ```

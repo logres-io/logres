@@ -1,8 +1,8 @@
-# FlowCatalyst documentation
+# Logres documentation
 
-The documentation site for the FlowCatalyst platform, its SDKs and its application frameworks.
+The documentation site for the Logres platform, its SDKs and the Seroni application frameworks.
 Built with [Astro Starlight](https://starlight.astro.build/) (Astro 7), Pagefind search, Mermaid
-diagrams and a few Vue components. It is published at <https://docs.flowcatalyst.tech> by
+diagrams and a few Vue components. It is published at <https://docs.logres.io> by
 `.github/workflows/deploy.yml` on every push to `main`. Writing conventions are in [`WRITING.md`](WRITING.md).
 
 ## Commands
@@ -20,7 +20,7 @@ Use `pnpm`.
 | `pnpm check` | Content checks (customer names, tab labels, front matter), then `pnpm build` |
 | `pnpm scaffold` | Create stub pages for any entry in `src/site-map.mjs` that has no file yet. Never overwrites |
 
-`SITE_URL` sets the public site URL (default `https://docs.flowcatalyst.tech`). The site is served from
+`SITE_URL` sets the public site URL (default `https://docs.logres.io`). The site is served from
 the root of its own host: pages link to each other with root-absolute paths (`/concepts/outbox/`), so
 it cannot be moved under a sub-path such as `/docs/` without rewriting them.
 
@@ -112,9 +112,9 @@ The shape is documented at the top of `scripts/names.mjs`.
 on every push to `main`. One-time setup in the GitHub repository:
 
 1. Settings > Pages > Build and deployment > Source: **GitHub Actions**.
-2. Settings > Pages > Custom domain: `docs.flowcatalyst.tech`, then **Enforce HTTPS** once the
+2. Settings > Pages > Custom domain: `docs.logres.io`, then **Enforce HTTPS** once the
    certificate is issued. `public/CNAME` carries the same name into every build.
-3. DNS: a `CNAME` record for `docs` pointing at `flowcatalyst.github.io`.
+3. DNS: a `CNAME` record for `docs` pointing at `logres-io.github.io`.
 4. Settings > Secrets and variables > Actions: add the secret `FC_DOCS_NAMES` (see above).
 
 Generated reference pages are committed, so the build needs neither the platform nor the framework

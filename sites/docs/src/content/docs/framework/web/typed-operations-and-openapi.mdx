@@ -741,7 +741,7 @@ assert_eq!(emitted, committed, "web/openapi.json is stale; regenerate and commit
 ## The generated TypeScript client
 
 The SPA generates its client from the committed file with `@hey-api/openapi-ts`, through the shared settings
-`fwOpenApiConfig` from `@flowcatalyst/api-runtime/openapi-ts` (see [the UI
+`fwOpenApiConfig` from `@seroni/api-runtime/openapi-ts` (see [the UI
 package](/framework/ui/ui-package/#generating-the-client)). `const` becomes a literal type and `z.literal`, a sealed
 interface or union becomes a discriminated union, and "may be absent" becomes `x?: T`. Two things to know:
 hey-api's bundled fetch runtime does not compile under `exactOptionalPropertyTypes` (the UI package gives it its own

@@ -323,10 +323,10 @@ The server-rendered kit is the frameworks' default UI (section 17, ruling 2), so
 are built first: drawn with the framework's own kit, `go/ui/kit`, in the package `fwui/migrationspage` of the
 `go/ui/fwui` module. Java: JTE in the module `framework-migrations-ui` (section 14).
 
-**Who shows them.** A host that draws with the framework's kit: the FlowCatalyst platform's own pages do, and
+**Who shows them.** A host that draws with the framework's kit: the Logres platform's own pages do, and
 the owner wants them to show migrations and partitions as the applications do (section 17, ruling 9). The
 applications of `acme/mono-repo` (Pinpoint, Haul, example-go) draw with their organisation's own copy of the
-kit, passed to the views through `look.Look` ([own kit](https://docs.flowcatalyst.tech/framework/ui/server-rendered/)), and import no component
+kit, passed to the views through `look.Look` ([own kit](https://docs.logres.io/framework/ui/server-rendered/)), and import no component
 of the framework's; they get their own pages in that kit, beside their partitions pages in
 `libs/go/adminpages`, shared by the three. The same pages are therefore written twice, once per kit. That
 duplication is accepted (the same ruling); what the two share is the engine, the permissions and the gate.
@@ -372,7 +372,7 @@ The rules below are for these pages; a page in another kit follows rules 2 to 5 
 
 ## 12. The Vue page
 
-An eighth standard admin page, `migrations`, in `@flowcatalyst/ui` ([admin contract](/framework/specs/admin/), section
+An eighth standard admin page, `migrations`, in `@seroni/ui` ([admin contract](/framework/specs/admin/), section
 13): `standardAdminPages` lists it, `AdminDataApi` gains `listAdminMigrations`, `getAdminMigrationDatabase`,
 `getAdminMigrationFile` and `applyAdminMigrations`, and `adminPermissions` the two permissions. It shows and
 does what section 11 does, on the operations of section 10: the list page, the file drawer as a child route,
@@ -513,7 +513,7 @@ Defaults applied while writing, each the owner's to change:
    without it, because the framework's own files are not idempotent (`CREATE TABLE`, no `IF NOT EXISTS`),
    and Pinpoint already needed it for the default instance.
 9. **The stock pages stay in the framework's kit, and the duplication is accepted** (the owner, 2026-11-17:
-   "keep it in the kit"; "I would like our flowcatalyst UI to be able to visualise the partitions and
+   "keep it in the kit"; "I would like our Logres UI to be able to visualise the partitions and
    migrations like the apps are going to"; "I understand this is some duplicate work"). The partitions
    section gets stock pages as well ([partitions contract](/framework/specs/partitions/), section 13a).
 10. **The SQL text is on the wire** to operators (section 10).

@@ -117,7 +117,7 @@ check is up, `criticality(name)` says which a check ran with.
   WARN, not a failure: some checks are added conditionally (the `outbox` check exists only when the
   table does), so one configuration must work for deployments with and without them.
 - Defaults: every check the framework adds is critical except `flowcatalyst` and `outbox`
-  (flowcatalyst contract section 1 and 3), which are informational because the platform is not on
+  (Logres contract section 1 and 3), which are informational because the platform is not on
   the request path. A platform outage therefore no longer takes every replica out of rotation;
   `app.health.critical: [flowcatalyst]` restores the old behaviour.
 - The HTTP side (http contract section 8) answers `/health/ready` from `isReady()`.
@@ -201,7 +201,7 @@ and `SERVICE` (a service account), the platform's `type` claim. Rules:
   kind, so a kind can never describe a different principal than the one it came with.
 - The framework's own producers always set it: the request resolver of the sessions-and-login
   contract from the token's or session's `type` (`SERVICE` is a service account, anything else a
-  user, as built in M4c), and the FlowCatalyst receivers `SERVICE` (flowcatalyst contract
+  user, as built in M4c), and the Logres receivers `SERVICE` (Logres contract
   section 4b).
 - The kind is not written to the outbox: neither the event payload nor the audit item has a field
   for it on the platform. It is for `authorize` and for logs.
@@ -360,7 +360,7 @@ differs:
 | Store | Address of `mail.smtp.host` in application `amazing-app` |
 |---|---|
 | default, files, environment | `mail.smtp.host` (env `MAIL_SMTP_HOST`) |
-| FlowCatalyst platform (M5) | client (tenant-scoped settings only) / `amazing-app:mail` / `smtp.host` |
+| Logres platform (M5) | client (tenant-scoped settings only) / `amazing-app:mail` / `smtp.host` |
 
 - The application code comes from `flowcatalyst.application` and is never written in a key. On the
   platform it is the scope of the setting (access is checked on application and client, plan

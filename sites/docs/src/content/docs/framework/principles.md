@@ -68,7 +68,7 @@ What this means in practice:
 - **Never call external systems inside `execute`.** An HTTP call to a supplier or payment gateway is
   outside the database transaction: it cannot roll back if the commit fails, and it runs twice if a
   version conflict retries the use case. Put a **dispatch job** in the plan instead, and make the
-  call from an idempotent [receiver](/framework/flowcatalyst/receivers/).
+  call from an idempotent [receiver](/framework/logres/receivers/).
 - **Share one use case across entry points.** Whether a change comes from an HTTP endpoint, an admin
   action, a dispatch receiver, or a scheduled job, it calls the same use case with the caller's
   [`Context`](/framework/core/context/).
@@ -140,7 +140,7 @@ You have two ways to update a projection:
 - **In the same transaction** (using an [append-only step](/framework/core/write-path/#append-only-rows)
   or repository write inside the use case) when the projection belongs to the same service and the
   UI must see the update immediately on the next request.
-- **Asynchronously from events** (via a [receiver](/framework/flowcatalyst/receivers/)) when
+- **Asynchronously from events** (via a [receiver](/framework/logres/receivers/)) when
   consuming another service's events or keeping write latency independent of read-model updates.
   Make every projection handler idempotent (`once` or upsert by `(id, version)`).
 
@@ -186,7 +186,7 @@ Instead, use the **process manager pattern**:
 1. **Model the flow's state as its own small aggregate** (for example, `OrderFulfilment`) in the
    coordinating service, keyed by the workflow's id (such as `orderId`).
 2. **Subscribe to the domain events** from each participating service on a dedicated [named dispatch
-   endpoint](/framework/flowcatalyst/receivers/#independent-subscribers-on-named-endpoints)
+   endpoint](/framework/logres/receivers/#independent-subscribers-on-named-endpoints)
    (`POST /fc/dispatch/{endpoint}`), so the process manager has its own delivery queue, retries, and
    ordering independent of other subscribers.
 3. **Handle each incoming event in a use case:** load the process manager aggregate, record what
@@ -228,7 +228,7 @@ explicitly.
 :::caution
 Every event and dispatch delivery is **at-least-once**, and events from different services can
 arrive out of order. Design every process manager transition to be **idempotent** (guard with
-[`once`](/framework/flowcatalyst/receivers/#at-least-once-the-rule) and check the aggregate's state
+[`once`](/framework/logres/receivers/#at-least-once-the-rule) and check the aggregate's state
 before acting), and tolerate late timer firings after a step has already completed.
 :::
 
@@ -236,7 +236,7 @@ before acting), and tolerate late timer firings after a step has already complet
 
 - **One service, simple reaction:** If service B simply reacts to an event from service A with no
   multi-step state or compensation (for example, sending a notification or updating a read
-  projection), a plain [receiver](/framework/flowcatalyst/receivers/) is enough.
+  projection), a plain [receiver](/framework/logres/receivers/) is enough.
 - **No external workflow engine needed:** Because the platform owns durable delivery, retries,
   ordering, and timers, and your service owns the state aggregate, you do not need a separate
   workflow orchestrator.
@@ -247,5 +247,5 @@ before acting), and tolerate late timer firings after a step has already complet
 - [Write path](/framework/core/write-path/) and [Events, outbox, and dispatch jobs](/framework/core/events-and-outbox/)
   for the mechanics of aggregates, plans, outbox rows, and durable timers.
 - [Checked SQL](/framework/core/checked-sql/) for static queries and bounded dynamic filters.
-- [Receivers](/framework/flowcatalyst/receivers/) for handling events, dispatch jobs, and scheduled
+- [Receivers](/framework/logres/receivers/) for handling events, dispatch jobs, and scheduled
   jobs idempotently.

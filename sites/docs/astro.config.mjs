@@ -13,14 +13,21 @@ if (lost.length) throw new Error(`These pages of the site map are in no sidebar 
 export default defineConfig({
 	site: process.env.SITE_URL ?? 'https://docs.logres.io',
 	// The framed gallery page is gone: the gallery is a page of its own.
-	// Legacy fcdev paths redirect to their logres equivalents so old bookmarks keep working.
+	// Legacy fcdev, fc-server, and flowcatalyst paths redirect to their logres equivalents so old bookmarks keep working.
 	redirects: {
 		'/framework/ui/gallery': '/ui-kit-gallery/index.html',
 		'/start/install-fcdev': '/start/install-logres/',
 		'/platform/fcdev': '/platform/logres/',
+		'/platform/fc-server': '/platform/logres-server/',
 		'/guides/ingestion/fcdev': '/guides/ingestion/logres/',
 		'/guides/local/fcdev-everyday': '/guides/local/logres-everyday/',
 		'/reference/fcdev-cli': '/reference/logres-cli/',
+		'/overview/what-is-flowcatalyst': '/overview/what-is-logres/',
+		'/framework/flowcatalyst/module': '/framework/logres/module/',
+		'/framework/flowcatalyst/platform-config': '/framework/logres/platform-config/',
+		'/framework/flowcatalyst/platform-flags': '/framework/logres/platform-flags/',
+		'/framework/flowcatalyst/receivers': '/framework/logres/receivers/',
+		'/framework/specs/flowcatalyst': '/framework/specs/logres/',
 	},
 	integrations: [
 		// Must come before Starlight so its remark plugin sees code fences first.
@@ -39,7 +46,7 @@ export default defineConfig({
 				{ icon: 'github', label: 'GitHub', href: 'https://github.com/logres-io' },
 			],
 			// Edit links are off until the source repository is public.
-			// editLink: { baseUrl: 'https://github.com/flowcatalyst/flowcatalyst-docs/edit/main/' },
+			// editLink: { baseUrl: 'https://github.com/logres-io/docs/edit/main/' },
 			lastUpdated: true,
 			customCss: [
 				'@fontsource-variable/hanken-grotesk',

@@ -38,7 +38,7 @@ purpose, variants, states, behaviour and accessibility sections and the colour t
 
 You read the kit when you write a server-rendered page and want to know exactly what a component renders and
 how it behaves, when you need a component the kit does not have and want to build it the kit's way, or when
-you build a Vue screen and want to know which behaviours FlowCatalyst users expect. This page also covers
+you build a Vue screen and want to know which behaviours Logres users expect. This page also covers
 brand theming for both UIs.
 
 ## What is in the kit
@@ -98,7 +98,7 @@ An application can carry its own name, logo and colours. The two UIs do this dif
 
 ### Server-rendered pages
 
-The app shell takes a **brand** in its props. It replaces the FlowCatalyst bolt in the sidebar header and in
+The app shell takes a **brand** in its props. It replaces the Logres bolt in the sidebar header and in
 the narrow-screen top bar. Every field is optional; with none set the markup is unchanged.
 
 | Field | Meaning |
@@ -123,7 +123,7 @@ props := kit.AppShellProps{
 <TabItem label="Java">
 
 `Props.AppShell` takes a `Props.Brand` (name, logo URL, logo SVG, logo height) as its last component. The
-shorter constructor without it still renders the FlowCatalyst bolt. `ShellBrand` holds the rules the
+shorter constructor without it still renders the Logres bolt. `ShellBrand` holds the rules the
 templates apply: the logo URL passes `Markup.url`, the SVG becomes a base64 `data:` image the kit builds,
 and a height of 0 is 32.
 
@@ -180,7 +180,7 @@ Theming follows Nuxt UI. Three layers:
   with `nuxtUiOptions({ colors: { primary: "indigo" } })`. The alias's own colour (`--ui-primary` and the
   others) is set by `theme.css` to the kit's value, the brand's blue; the palette gives the numbered shades. `icons: [...]` adds icons that are named only at
   run time.
-- **Tokens.** `@flowcatalyst/ui/theme.css` sets Nuxt UI's own `--ui-*` variables (text, background, border,
+- **Tokens.** `@seroni/ui/theme.css` sets Nuxt UI's own `--ui-*` variables (text, background, border,
   radius, and the aliases for light and dark), the IBM Plex Sans font, and the navy palette
   (`--color-navy-50` to `950`, `--color-accent-*`) used by the shell's sidebar. An application overrides a
   variable in its own CSS after the import.

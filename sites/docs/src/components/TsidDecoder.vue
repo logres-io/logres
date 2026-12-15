@@ -1,5 +1,5 @@
 <script setup>
-// Decodes a FlowCatalyst TSID: optional "xxx_" type prefix + 13 Crockford Base32 characters.
+// Decodes a Logres TSID: optional "xxx_" type prefix + 13 Crockford Base32 characters.
 // Layout (64 bits): 42-bit millisecond timestamp (Unix epoch), 12-bit sequence, 10-bit random.
 import { computed, ref } from 'vue';
 

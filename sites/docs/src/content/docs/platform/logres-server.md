@@ -1,10 +1,10 @@
 ---
-title: "fc-server and subsystems"
+title: "logres-server and subsystems"
 description: "The single platform binary: subsystem toggles, configuration from the environment, listeners and ports, the start-up and shutdown sequence, housekeeping, leader election and health."
 sources:
-  - "go:cmd/fc-server/main.go"
-  - "go:cmd/fc-server/signingkeys.go"
-  - "go:cmd/fc-server/reencrypt.go"
+  - "go:cmd/logres-server/main.go"
+  - "go:cmd/logres-server/signingkeys.go"
+  - "go:cmd/logres-server/reencrypt.go"
   - "go:internal/netguard/netguard.go"
   - "go:internal/server/run.go"
   - "go:internal/server/subsystems.go"
@@ -21,7 +21,7 @@ sources:
   - "go:docs/environment-variables.md (sections 1, 2, 9, 10, 11)"
 ---
 
-`fc-server` is the platform's one production binary. Every running part of the platform except the
+`logres-server` is the platform's one production binary. Every running part of the platform except the
 ingestor runtime is a **subsystem** inside it, switched on or off with an environment variable, so the
 same image can run as an all-in-one server, as an API tier, as a worker tier, or as a router on its
 own. `logres` wraps the same orchestrator (`server.Run`) with an embedded PostgreSQL and development
@@ -94,7 +94,7 @@ sequenceDiagram
   R->>R: serve
 ```
 
-1. **Load and check configuration.** `fc-server` refuses to start if `FC_AUTH_ALLOW_TEST_HEADERS`
+1. **Load and check configuration.** `logres-server` refuses to start if `FC_AUTH_ALLOW_TEST_HEADERS`
    is on and `APP_ENV` is not `local` or `test`: that header bypasses authentication.
 2. **Outbound policy.** The [delivery guard](/platform/api-and-console/#the-outbound-delivery-guard)
    is configured. The function runner's URLs are exempted for the platform's own deliveries to it, never
@@ -180,19 +180,19 @@ copies. See [leader-gated processors](/decisions/0017-leader-gated-processors/) 
 
 ## Operator commands
 
-Two subcommands of the same binary run once and exit. Both connect to the database `fc-server` would
+Two subcommands of the same binary run once and exit. Both connect to the database `logres-server` would
 use (`FC_DATABASE_URL`, `DB_*` or `DB_SECRET_ARN`), neither runs migrations, and both need
 `FLOWCATALYST_APP_KEY`.
 
 | Command | What it does |
 |---|---|
-| `fc-server signing-keys list` | Lists every key in the JWT keyring: `KID`, algorithm, status, source and its dates |
-| `fc-server signing-keys rotate --alg ALG [--immediate]` | Prepares a successor for `RS256`, `EdDSA`, `ML-DSA-65` or `HS256`. Without `--immediate` it signs after the usual publish lead; with it, it signs now and the old key is retired but still verifies for the retire grace |
-| `fc-server signing-keys expire KID` | Ends a `PENDING` or `RETIRED` key now: it stops verifying on every process within 30 seconds and its private key is erased |
-| `fc-server reencrypt [--dry-run] [--batch-size N]` | Re-encrypts every value stored under `FLOWCATALYST_APP_KEY` with the current key, after a key rotation. Values open with the current key or any in `FLOWCATALYST_APP_KEY_PREVIOUS`. It rewrites row by row with compare-and-set, so it is safe while the platform serves traffic and safe to rerun. `--batch-size` defaults to 500 |
+| `logres-server signing-keys list` | Lists every key in the JWT keyring: `KID`, algorithm, status, source and its dates |
+| `logres-server signing-keys rotate --alg ALG [--immediate]` | Prepares a successor for `RS256`, `EdDSA`, `ML-DSA-65` or `HS256`. Without `--immediate` it signs after the usual publish lead; with it, it signs now and the old key is retired but still verifies for the retire grace |
+| `logres-server signing-keys expire KID` | Ends a `PENDING` or `RETIRED` key now: it stops verifying on every process within 30 seconds and its private key is erased |
+| `logres-server reencrypt [--dry-run] [--batch-size N]` | Re-encrypts every value stored under `FLOWCATALYST_APP_KEY` with the current key, after a key rotation. Values open with the current key or any in `FLOWCATALYST_APP_KEY_PREVIOUS`. It rewrites row by row with compare-and-set, so it is safe while the platform serves traffic and safe to rerun. `--batch-size` defaults to 500 |
 
 :::note[Not released yet]
-On the development line `fc-server signing-keys rotate --alg ML-DSA-65` refuses unless the deployment sets `FC_JWT_MLDSA_ENABLED=true`; `signing-keys list` still shows ML-DSA-65 rows that already exist. This is not in a released version yet (checked 2026-12-03).
+On the development line `logres-server signing-keys rotate --alg ML-DSA-65` refuses unless the deployment sets `FC_JWT_MLDSA_ENABLED=true`; `signing-keys list` still shows ML-DSA-65 rows that already exist. This is not in a released version yet (checked 2026-12-03).
 :::
 
 `reencrypt` exits `0` when done, `1` on an error (rerun to resume), `2` on a usage error and `3` when

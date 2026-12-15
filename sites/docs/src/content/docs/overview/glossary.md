@@ -1,6 +1,6 @@
 ---
 title: Glossary
-description: The terms used across the FlowCatalyst platform, SDKs and frameworks, each in a few sentences.
+description: The terms used across the Logres platform, SDKs and frameworks, each in a few sentences.
 tableOfContents:
   minHeadingLevel: 2
   maxHeadingLevel: 2
@@ -194,7 +194,7 @@ A Java plug-in for the [ingestor runtime](#ingestor-runtime) that adds a new kin
 The part of the [stream processor](#stream-processor) that matches each new event against the
 active subscriptions and inserts one dispatch job per match, in one transaction.
 
-### fc-server
+### logres-server
 The production binary. Every subsystem is inside it and switched on by environment variables.
 
 ### logres
@@ -227,7 +227,7 @@ the application, not a credential for the platform API.
 ### Identity provider
 
 Identifier prefix: `idp_`.
-An external organisation's OIDC sign-in service that FlowCatalyst federates to. Email domains are
+An external organisation's OIDC sign-in service that Logres federates to. Email domains are
 mapped to it, so a person whose email is in that domain signs in there.
 
 ### Ingestion
@@ -285,7 +285,7 @@ in. Its `client_id` is not a [client](#client) id.
 ### Outbox
 The `outbox_messages` table in an application's own database. The SDKs and frameworks write
 events, dispatch jobs and audit entries there in the same transaction as the business change, and
-a **relay** (`logres outbox`, or the outbox processor in `fc-server`) sends them to the platform,
+a **relay** (`logres outbox`, or the outbox processor in `logres-server`) sends them to the platform,
 retrying a failed row without limit and blocking a message group at a row the platform refuses.
 This is the transactional outbox pattern.
 

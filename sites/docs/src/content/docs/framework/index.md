@@ -22,7 +22,7 @@ sources:
 ## Build services that feel like one system from day one
 
 A growing business rarely runs one app — it runs orders, warehousing, invoicing, field operations,
-and more, often built by different teams. The FlowCatalyst platform gives them shared sign-in,
+and more, often built by different teams. The Logres platform gives them shared sign-in,
 permissions, event routing, and operations. The **application framework** is the matching half
 inside each service: atomic use cases with transactional outbox and audit trails, tenant-scoped
 `Context`, compile-time checked SQL, typed OpenAPI and MCP endpoints, signed webhook receivers,
@@ -37,9 +37,9 @@ freeing your team to focus on your domain.
 
 The framework shines when you are building:
 
-- **Business services — standalone or alongside FlowCatalyst** — start on PostgreSQL, any standard
+- **Business services — standalone or alongside Logres** — start on PostgreSQL, any standard
   OIDC provider, and direct SMTP in [standalone mode](/framework/standalone/), and opt into the
-  FlowCatalyst platform later with zero changes to domain code.
+  Logres platform later with zero changes to domain code.
 - **Domain-rich multi-tenant apps** — where every write needs business validation, an audit trail,
   and events other services can react to.
 - **Teams pairing engineers with coding agents** — because every service shares the same small,
@@ -147,7 +147,7 @@ carries over between pages, and between this section and the platform SDK pages.
 All three languages are first-class peers governed by the same contracts. Choose the language that
 best fits your team and service:
 
-- **Go** currently has the most use internally, matches the language of `fc-server` and `logres`, and
+- **Go** currently has the most use internally, matches the language of `logres-server` and `logres`, and
   has the smallest dependency graph (`net/http`, `log/slog`, `encoding/json/v2`).
 - **Java** is a full peer when your team and tooling are on the JVM, offering Java 25 virtual threads
   on Vert.x 5, `seroni-app-parent` with Error Prone / NullAway / `seroni-errorprone`, and
@@ -221,7 +221,7 @@ This has three practical effects:
 | Data | PostgreSQL with migrations, Redis, leader and service locks with fencing tokens, object stores, partitioned tables, per-client settings, money and units of measure | [Database and Redis](/framework/core/database-and-redis/), [Locks](/framework/core/locks/), [Partitioned tables](/framework/core/partitions/) |
 | Write path | One business operation is one use case: validate, authorise, execute, then state, events and audit rows are applied in one transaction, with the events going to the transactional outbox. Checked SQL keeps queries in `.sql` files and verified at build time | [Write path](/framework/core/write-path/), [Checked SQL](/framework/core/checked-sql/) |
 | Web | An HTTP server, typed operations that produce an OpenAPI document, sessions and login against the platform, an admin shell, rate limiting, an HTTP client, push to browsers and devices | [Web](/framework/web/http/) |
-| Platform integration | The application's own service account, sync of its definitions (event types, roles, subscriptions, scheduled jobs) and receivers for dispatch jobs and firings | [FlowCatalyst module](/framework/flowcatalyst/module/) |
+| Platform integration | The application's own service account, sync of its definitions (event types, roles, subscriptions, scheduled jobs) and receivers for dispatch jobs and firings | [Logres module](/framework/logres/module/) |
 | UI | Server-rendered pages (templ on Go, JTE on Java, `seroni-ui` on Rust, all with Datastar) as the default, and a shared Nuxt UI package as the second option | [UI](/framework/ui/overview/) |
 
 The platform's own `/ui` console is built on the framework's `go/ui` module (`seroni.logres.io/go/ui`).

@@ -17,7 +17,7 @@ sources:
 import { TabItem } from '@astrojs/starlight/components';
 import LangTabs from '../../../components/LangTabs.astro';
 
-Every change to business data in FlowCatalyst goes through a **use case**: one business operation
+Every change to business data in Logres goes through a **use case**: one business operation
 ("place an order", "suspend a user", "create a connection") written as one unit. The platform's own
 operations are written this way, the SDKs give applications the same shape, and both application
 frameworks build on it.
@@ -105,7 +105,7 @@ the same phases and the same guarantee.
 
 <LangTabs>
   <TabItem label="Go">
-    The Go SDK's `usecaseop` package (`github.com/flowcatalyst/go-sdk/usecaseop`), which the platform
+    The Go SDK's `usecaseop` package (`github.com/logres-io/go-sdk/usecaseop`), which the platform
     uses for its own operations. `Run` applies the plan through a `usecasepgx.UnitOfWork` whose sink
     writes the outbox rows.
 
@@ -169,11 +169,11 @@ the same phases and the same guarantee.
     `andDelete`, `andEmit`, `andAppend`, `andDispatch` and `andPush`.
   </TabItem>
   <TabItem label="TypeScript">
-    `usecase` in `@flowcatalyst/sdk`. `run` applies the plan through an `OutboxUnitOfWork`, which owns
+    `usecase` in `@logres/sdk`. `run` applies the plan through an `OutboxUnitOfWork`, which owns
     the transaction.
 
     ```ts
-    import { usecase } from "@flowcatalyst/sdk";
+    import { usecase } from "@logres/sdk";
 
     const placeOrder: usecase.Operation<PlaceOrder, OrderPlaced> = {
       name: "PlaceOrder",

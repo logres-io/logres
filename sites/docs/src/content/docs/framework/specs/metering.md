@@ -52,7 +52,7 @@ section 7, count on the same counters.
 ## 2. Meters
 
 A meter is declared in code beside the application's event types and synced by the `sync` command
-([flowcatalyst](/framework/specs/flowcatalyst/) section 2), in a new category `meters`.
+([Logres](/framework/specs/logres/) section 2), in a new category `meters`.
 
 - **Code:** `{application}:{subdomain}:{aggregate}:{meter}`, four segments, the grammar of an event
   type code, for example `orders:fulfilment:shipment:dispatched` or `files:storage:object:bytes-written`.
@@ -243,7 +243,7 @@ Code: the meters, each check's choice for *unavailable*.
 
 Start-up problems, reported together: a meter code of another application, two meters with one
 code, a malformed unit, the `log` driver outside `local` and `test`, the `platform` driver without
-the FlowCatalyst module, the `platform` driver with a refusals interval but without the database
+the Logres module, the `platform` driver with a refusals interval but without the database
 whose outbox it reads, the locks module given without a default lock instance.
 
 ## 9. Tracing, logs and metrics
@@ -370,7 +370,7 @@ against the platform's specification (`docs/metering-spec.md` on the platform's 
    for a caller's id, a message group, a missing instant, correlation id or client have no way in
    through the framework and are skipped with the reason).
 4. *Meter codes.* Each segment is `[a-z][a-z0-9-]*`, the platform's rule, stricter than the event-type
-   segment of the flowcatalyst contract. The first segment is checked against the application's code
+   segment of the Logres contract. The first segment is checked against the application's code
    on the platform (`flowcatalyst.application`) with the platform driver, and against the application's
    name with the log driver. A name is 1 to 100 characters and a description at most 1000, as the
    platform's sync requires.

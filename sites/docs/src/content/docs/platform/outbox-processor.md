@@ -36,15 +36,15 @@ The same `outbox.Processor` runs in two hosts:
 
 | Host | Reads | Authenticates with | Leader-gated | Admin API |
 |---|---|---|---|---|
-| `fc-server` with `FC_OUTBOX_ENABLED=true` | The database `fc-server` is connected to (`FC_OUTBOX_BACKEND=postgres`, the default), MySQL 8.0+ or MariaDB 10.6+ (`mysql`, with `FC_OUTBOX_MYSQL_URL`), MongoDB (`mongo`, with `FC_OUTBOX_MONGO_URI`) or a SQLite file (`sqlite`, with `FC_OUTBOX_SQLITE_PATH`) | A static bearer token, `FC_OUTBOX_PLATFORM_AUTH_TOKEN` | Yes, with standby | `FC_OUTBOX_ADMIN_PORT` on `127.0.0.1` |
+| `logres-server` with `FC_OUTBOX_ENABLED=true` | The database `logres-server` is connected to (`FC_OUTBOX_BACKEND=postgres`, the default), MySQL 8.0+ or MariaDB 10.6+ (`mysql`, with `FC_OUTBOX_MYSQL_URL`), MongoDB (`mongo`, with `FC_OUTBOX_MONGO_URI`) or a SQLite file (`sqlite`, with `FC_OUTBOX_SQLITE_PATH`) | A static bearer token, `FC_OUTBOX_PLATFORM_AUTH_TOKEN` | Yes, with standby | `FC_OUTBOX_ADMIN_PORT` on `127.0.0.1` |
 | `logres outbox`, run beside the application | The application's own PostgreSQL, or MySQL 8.0+ / MariaDB 10.6+ (`FC_OUTBOX_SOURCE_DB_URL`) | `client_credentials` with the application's service account (`FC_OUTBOX_CLIENT_ID`, `FC_OUTBOX_CLIENT_SECRET`, falling back to `FLOWCATALYST_CLIENT_ID` and `FLOWCATALYST_CLIENT_SECRET`), refreshed automatically and re-minted after a `401`; or a static token | Elects a leader through a lock in the source database, so any number may run ([below](#logres-outbox-in-production)) | None |
 
-Both post to `FC_OUTBOX_PLATFORM_URL`. In `fc-server` the URL also accepts the legacy names
+Both post to `FC_OUTBOX_PLATFORM_URL`. In `logres-server` the URL also accepts the legacy names
 `FC_OUTBOX_API_URL`, `FC_API_BASE_URL` and `FLOWCATALYST_URL`; without one the subsystem logs an
 error and does not start.
 
 :::note[Backends]
-`fc-server` reads PostgreSQL, MySQL / MariaDB, MongoDB or SQLite: `FC_OUTBOX_BACKEND` (alias
+`logres-server` reads PostgreSQL, MySQL / MariaDB, MongoDB or SQLite: `FC_OUTBOX_BACKEND` (alias
 `FC_OUTBOX_DB_TYPE`) accepts `postgres`, `mysql` (or `mariadb`), `mongo` or `sqlite`, and any other
 value stops the subsystem with an error. `logres outbox` reads PostgreSQL or MySQL / MariaDB, taking
 the kind from the URL (`mysql://`, `mariadb://` or a Go MySQL DSN is MySQL) unless
@@ -209,7 +209,7 @@ reloads the stored state rather than trusting its stale memory.
 
 ## The admin API
 
-With `FC_OUTBOX_ADMIN_PORT` set, `fc-server` serves the state machine on `127.0.0.1:<port>` only,
+With `FC_OUTBOX_ADMIN_PORT` set, `logres-server` serves the state machine on `127.0.0.1:<port>` only,
 with no authentication (it is not reachable from outside the host):
 
 | Route | Effect |
@@ -234,7 +234,7 @@ reconnection, to catch anything missed, and the poll stays as the fallback.
 
 ## Leader-gating and HA
 
-In `fc-server` the processor polls only while it is the leader of the election on
+In `logres-server` the processor polls only while it is the leader of the election on
 `<FC_STANDBY_LOCK_KEY>:outbox`. Without standby, run one copy. Two relays never claim the same
 PostgreSQL row (`SKIP LOCKED`), but a group's order is kept inside one process, so a second relay
 would interleave a group's rows. On MongoDB a second relay could also claim the same document.
@@ -312,9 +312,9 @@ will never take it.
 
 | Variable | Default | Effect |
 |---|---|---|
-| `FC_OUTBOX_ENABLED` | `false` | Run the relay in `fc-server` |
+| `FC_OUTBOX_ENABLED` | `false` | Run the relay in `logres-server` |
 | `FC_OUTBOX_PLATFORM_URL` | none | Where to post (required) |
-| `FC_OUTBOX_PLATFORM_AUTH_TOKEN` | none | Static bearer token (`fc-server`) |
+| `FC_OUTBOX_PLATFORM_AUTH_TOKEN` | none | Static bearer token (`logres-server`) |
 | `FC_OUTBOX_BACKEND` | `postgres` | `postgres`, `mysql`, `mongo` or `sqlite` |
 | `FC_OUTBOX_MYSQL_URL`, `FC_OUTBOX_SQLITE_PATH` | none | MySQL / MariaDB or SQLite source (`FC_OUTBOX_DB_URL` is an alias of each) |
 | `FC_OUTBOX_MONGO_URI`, `FC_OUTBOX_MONGO_DB` | none, `flowcatalyst` | MongoDB connection |

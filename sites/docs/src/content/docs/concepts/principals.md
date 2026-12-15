@@ -20,7 +20,7 @@ A **principal** (`prn_`) is someone or something that acts on the platform and c
 account for it. Every request the platform authorizes, every audit entry and every role assignment
 points at a principal. There are two kinds: **users** (people) and **service accounts** (machines).
 
-Two other populations sign in through FlowCatalyst but are deliberately **not** principals:
+Two other populations sign in through Logres but are deliberately **not** principals:
 [portal identities](/concepts/portal-identity/) (a client's own customers) and
 [field workers](/concepts/field-workers/) (frontline staff on shared devices). They live on separate
 identity planes and can never hold platform authority.

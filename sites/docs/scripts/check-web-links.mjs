@@ -1,21 +1,21 @@
-// Verifies every https://docs.flowcatalyst.tech/... link in ../flowcatalyst-web
+// Verifies every https://docs.logres.io/... link in ../logres-web
 // (index.html and redirects.txt) resolves to a built file in dist/.
 //
 // Usage:
 //   node scripts/check-web-links.mjs [--strict]
 //
 // Environment:
-//   FC_WEB_DIR  (default ../flowcatalyst-web)
+//   FC_WEB_DIR  (default ../logres-web)
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { root } from './lib.mjs';
 
 const strict = process.argv.includes('--strict');
-const webDir = resolve(root, process.env.FC_WEB_DIR ?? '../flowcatalyst-web');
+const webDir = resolve(root, process.env.FC_WEB_DIR ?? '../logres-web');
 const distDir = join(root, 'dist');
 
 if (!existsSync(webDir)) {
-	const msg = `check-web-links: flowcatalyst-web not found at ${webDir}`;
+	const msg = `check-web-links: logres-web not found at ${webDir}`;
 	if (strict) {
 		console.error(`error: ${msg}`);
 		process.exit(1);
@@ -52,7 +52,7 @@ const indexPath = join(webDir, 'index.html');
 if (existsSync(indexPath)) {
 	const html = readFileSync(indexPath, 'utf8');
 	const seen = new Set();
-	for (const m of html.matchAll(/https:\/\/docs\.flowcatalyst\.tech([^\s"'<>)]*)/g)) {
+	for (const m of html.matchAll(/https:\/\/docs\.logres\.io([^\s"'<>)]*)/g)) {
 		const urlPath = m[1] || '/';
 		if (seen.has(urlPath)) continue;
 		seen.add(urlPath);
@@ -72,8 +72,8 @@ if (existsSync(redirectsPath)) {
 		const parts = trimmed.split(/\s+/);
 		if (parts.length < 2) return;
 		let target = parts[1];
-		if (target.startsWith('https://docs.flowcatalyst.tech')) {
-			target = target.slice('https://docs.flowcatalyst.tech'.length) || '/';
+		if (target.startsWith('https://docs.logres.io')) {
+			target = target.slice('https://docs.logres.io'.length) || '/';
 		}
 		if (!target.startsWith('/')) return;
 		checks.push({ source: `redirects.txt:${idx + 1}`, urlPath: target });
@@ -86,7 +86,7 @@ if (existsSync(redirectsPath)) {
 const broken = checks.filter((c) => !resolvesInDist(c.urlPath));
 if (broken.length > 0) {
 	console.error(
-		`check-web-links: ${broken.length} broken link(s) to docs.flowcatalyst.tech:\n` +
+		`check-web-links: ${broken.length} broken link(s) to docs.logres.io:\n` +
 			broken.map((b) => `  - ${b.source} -> ${b.urlPath}`).join('\n'),
 	);
 	process.exit(1);

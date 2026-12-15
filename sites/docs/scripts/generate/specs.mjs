@@ -18,7 +18,9 @@ export const prune = ['src/content/docs/framework/specs'];
 // platform-side service ships in the next platform release.
 const PLATFORM_PENDING = new Set(['mail.md', 'metering.md', 'document-links.md']);
 
-const ACRONYM_START = /^(HTTP|MCP|SPA|OpenAPI|Go|Rust|FlowCatalyst|SQL|UI|ID|TSID|OIDC)\b/;
+const ACRONYM_START = /^(HTTP|MCP|SPA|OpenAPI|Go|Rust|Logres|FlowCatalyst|SQL|UI|ID|TSID|OIDC)\b/;
+const SLUG_MAP = { flowcatalyst: 'logres' };
+const mapSlug = (slug) => SLUG_MAP[slug] ?? slug;
 
 function sentenceCase(s) {
 	if (!s) return s;
@@ -57,7 +59,7 @@ function rewriteLinks(markdown, siblingSlugs) {
 			if (/^(?:https?:|mailto:|#|\/)/i.test(trimmed)) return full;
 			const sib = /^([a-z0-9-]+)\.md(#[^\s)]+)?$/i.exec(trimmed);
 			if (sib && siblingSlugs.has(sib[1])) {
-				return `[${label}](/framework/specs/${sib[1]}/${sib[2] ?? ''})`;
+				return `[${label}](/framework/specs/${mapSlug(sib[1])}/${sib[2] ?? ''})`;
 			}
 			// Relative link pointing outside docs/contracts/ (internal framework design notes):
 			// keep the label so Starlight's link validator never sees a broken relative path.
@@ -137,8 +139,9 @@ ${pendingNote}
 ${body}
 `;
 
+		const outSlug = mapSlug(slug);
 		return {
-			path: `src/content/docs/framework/specs/${filename}`,
+			path: `src/content/docs/framework/specs/${outSlug}.md`,
 			content,
 		};
 	});

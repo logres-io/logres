@@ -101,11 +101,11 @@ Vue components live in `src/components/`. Use them only where they add real valu
 
 ## Generic examples only
 
-Pages are written for any team adopting FlowCatalyst. Do not name customers, customer applications or customer infrastructure. Use generic names: "an order service", "a warehouse application", "a customer ERP". `pnpm check` fails the build if a name from the private deny-list appears in the content (see "Private names" in `README.md`). If a word is a legitimate false positive (for example "mercury" as an English word), add an entry to `scripts/name-allowlist.json` or put `<!-- name-check-allow: mercury -->` on the same line.
+Pages are written for any team adopting Logres. Do not name customers, customer applications or customer infrastructure. Use generic names: "an order service", "a warehouse application", "a customer ERP". `pnpm check` fails the build if a name from the private deny-list appears in the content (see "Private names" in `README.md`). If a word is a legitimate false positive (for example "mercury" as an English word), add an entry to `scripts/name-allowlist.json` or put `<!-- name-check-allow: mercury -->` on the same line.
 
 ## Writing for people as well as for agents
 
-Pages are read by developers who are new to FlowCatalyst and by coding agents. Both need the same
+Pages are read by developers who are new to Logres and by coding agents. Both need the same
 thing: not only *what* the API is, but *why* it exists, *when* to use it (and when to use something
 else), and *what goes wrong*. A page that lists types and options and stops there is a reference card,
 and it leaves the reader to guess the judgement calls. Write the judgement down.
@@ -151,7 +151,7 @@ this order:
 
 ## The docs repository
 
-The site is the `flowcatalyst-docs` repository: Astro 7 with Starlight, Pagefind search, Mermaid and a few Vue
+The site is the `logres-io/docs` repository: Astro 7 with Starlight, Pagefind search, Mermaid and a few Vue
 components. Use `pnpm`. It only reads the platform and framework repositories, which sit next to it on disk
 (`FC_PLATFORM_DIR` points at the platform checkout, default `../flowcatalyst-go`).
 

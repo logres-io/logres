@@ -151,7 +151,7 @@ export function generate({ platformDir, commit }) {
 		commit,
 		counts: `(${tools.length} tools, ${res.length} resources.)`,
 	});
-	let body = `The FlowCatalyst MCP server gives an AI agent read-only access to the platform's metadata: event types, subscriptions, applications, roles and OpenAPI documents. It speaks the Model Context Protocol over stdio, or over streamable HTTP, and is started with \`logres mcp\` (see [logres CLI](/reference/logres-cli/)). Every tool issues \`GET\` requests to the platform API as the credentials it was started with, so it can read only what those credentials may read. Results are the platform's JSON, pretty-printed as text.
+	let body = `The Logres MCP server gives an AI agent read-only access to the platform's metadata: event types, subscriptions, applications, roles and OpenAPI documents. It speaks the Model Context Protocol over stdio, or over streamable HTTP, and is started with \`logres mcp\` (see [logres CLI](/reference/logres-cli/)). Every tool issues \`GET\` requests to the platform API as the credentials it was started with, so it can read only what those credentials may read. Results are the platform's JSON, pretty-printed as text.
 
 ${tools.length} tools:
 

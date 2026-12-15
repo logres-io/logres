@@ -400,7 +400,7 @@ from using a visitor's network position to reach the endpoint.
 
 An agent can get a token for the endpoint only once the platform knows the endpoint belongs to your
 application (see [Signing an agent in](#signing-an-agent-in)). So the endpoint is declared with the
-application's other definitions: give the MCP declaration to the FlowCatalyst module, and `sync`
+application's other definitions: give the MCP declaration to the Logres module, and `sync`
 (and sync on boot) sends the endpoint's URL to the platform as the application's **protected
 resource**.
 
@@ -453,7 +453,7 @@ logs it at `ERROR` and the application keeps running.
 ## Signing an agent in
 
 The endpoint accepts **only a bearer token issued for it**: `Authorization: Bearer <token>`, issued
-by the FlowCatalyst platform for the endpoint's URL. A request without one is `401`, whatever else it
+by the Logres platform for the endpoint's URL. A request without one is `401`, whatever else it
 carries. A browser session cookie or a field worker's token never opens this endpoint.
 
 The agent asks the platform for such a token by naming the endpoint as the **`resource`** of its token

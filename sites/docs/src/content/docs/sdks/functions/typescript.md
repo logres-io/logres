@@ -1,6 +1,6 @@
 ---
 title: "TypeScript"
-description: "The TypeScript function guest SDK (@flowcatalyst/fn): the fn namespace, bundling to a single script for the shared QuickJS engine, capabilities, the JavaScript environment and testing."
+description: "The TypeScript function guest SDK (@logres/fn): the fn namespace, bundling to a single script for the shared QuickJS engine, capabilities, the JavaScript environment and testing."
 sources:
   - "go:clients/fn-ts/README.md"
   - "go:clients/fn-ts/package.json"
@@ -20,7 +20,7 @@ sources:
   - "go:docs/releasing.md (Function SDKs)"
 ---
 
-`@flowcatalyst/fn` is the TypeScript and JavaScript guest SDK for [functions](/concepts/functions/).
+`@logres/fn` is the TypeScript and JavaScript guest SDK for [functions](/concepts/functions/).
 It has no runtime dependencies. Unlike the Go and Rust SDKs, a JavaScript function does **not**
 compile to WebAssembly: the artifact is one bundled script that the function runner runs on a
 shared QuickJS engine (`clients/fn-js-engine`, compiled once per runner). A JS function therefore
@@ -37,11 +37,11 @@ call deadline behaviour in [JavaScript deadlines](/decisions/0032-javascript-dea
 The package ships TypeScript source (`main` and `types` are `src/index.ts`) and the `fc-fn-build`
 bundler. It is released as tags `fn-ts-sdk/vX.Y.Z` in the platform repository (the current release
 is `v0.8.0`), and the release process splits it to the standalone repository
-`flowcatalyst/fn-ts-sdk` with plain `vX.Y.Z` tags. The package is marked `private`, so it is **not on
+`logres-io/fn-ts-sdk` with plain `vX.Y.Z` tags. The package is marked `private`, so it is **not on
 npm**. Install it from the git tag:
 
 ```sh
-npm install github:flowcatalyst/fn-ts-sdk#v0.8.0
+npm install github:logres-io/fn-ts-sdk#v0.8.0
 npm install --save-dev esbuild typescript
 ```
 
@@ -55,7 +55,7 @@ Register endpoints at module top level, with the `fn` namespace. The module's im
 effect: it installs `globalThis.__fc = { describe, handle }`, which is the engine's binding.
 
 ```ts
-import { fn, FnError, isRetryable, type FnRequest } from "@flowcatalyst/fn";
+import { fn, FnError, isRetryable, type FnRequest } from "@logres/fn";
 
 const greeting = fn.config("GREETING");
 
@@ -93,7 +93,7 @@ through the host.
 ## Build
 
 ```sh
-node node_modules/@flowcatalyst/fn/bin/fc-fn-build.js src/index.ts --outfile dist/function.js
+node node_modules/@logres/fn/bin/fc-fn-build.js src/index.ts --outfile dist/function.js
 ```
 
 `fc-fn-build` runs esbuild with `--bundle --format=iife --platform=neutral --target=es2020`

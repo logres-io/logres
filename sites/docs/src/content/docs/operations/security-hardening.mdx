@@ -20,7 +20,7 @@ sources:
   - "go:internal/platform/auth/operations/oauth_client.go (DefaultSecretGrace)"
   - "go:internal/netguard"
   - "go:internal/secretref/write.go"
-  - "go:cmd/fc-server/main.go (CheckTestHeadersAllowed)"
+  - "go:cmd/logres-server/main.go (CheckTestHeadersAllowed)"
   - "go:Dockerfile"
   - "go:ingestor/README.md (Which addresses a source may reach, SFTP host keys)"
   - "go:docs/jwt-signing-keys.md (Moving to post-quantum access tokens, Size)"
@@ -97,7 +97,7 @@ is described in [security](/platform/security/).
 - [ ] **The JWT signing keys are persistent and shared.** With `FLOWCATALYST_APP_KEY` set (the usual case),
   `FC_JWT_KEY_STORE` defaults to `database`: every process reads one keyring from PostgreSQL, the platform
   rotates it automatically (RS256, EdDSA and ML-DSA-65 every 90 days, the HS256 session-cookie key every 30)
-  and nothing in configuration signs. Check that `fc-server signing-keys list` shows an `ACTIVE` key of each
+  and nothing in configuration signs. Check that `logres-server signing-keys list` shows an `ACTIVE` key of each
   algorithm, and remove a configured RSA key from the environment once the keyring has rotated it away. With
   `FC_JWT_KEY_STORE=config` the key is configured, never rotated, the same on every process; without one each
   process invents its own. See [key rotation](/operations/runbooks/key-rotation/#the-jwt-signing-key).
@@ -231,7 +231,7 @@ is described in [security](/platform/security/).
 ## Containers
 
 - [ ] **Images run as non-root** (both do by default) with a read-only root file system where
-  possible (see [writable paths](/operations/container-images/#the-fc-server-image)).
+  possible (see [writable paths](/operations/container-images/#the-logres-server-image)).
 - [ ] **Images are built from reviewed commits, scanned and signed** in your pipeline.
 
 ## Read next

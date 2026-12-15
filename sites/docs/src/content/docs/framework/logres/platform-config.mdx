@@ -34,7 +34,7 @@ The platform already keeps configuration for each application: named values addr
 as `***` by every ordinary read; the one way to read it is the **reveal** call, which the platform
 records ([Platform configuration and secrets](/concepts/configuration-and-secrets/) describes the model).
 
-The [FlowCatalyst module](/framework/flowcatalyst/module/) gives an application two things on top of it,
+The [Logres module](/framework/logres/module/) gives an application two things on top of it,
 both acting as the application's own service account and both confined to its own platform application
 code:
 
@@ -78,7 +78,7 @@ application can name several stores:
 - Use **`platform`** when clients' credentials are managed by people while the application runs: an
   administrator sets or rotates one on the admin page (or the platform's console), the change is
   audited, and the application sees it when its cache entry expires, with no deploy. It needs the
-  FlowCatalyst module, and the platform must be reachable whenever a value is not in the cache.
+  Logres module, and the platform must be reachable whenever a value is not in the cache.
 - Use **`file`** when your deployment already mounts secrets as files, for example a Kubernetes secret
   volume per client.
 - Use **`env`** for a handful of clients in a simple deployment, or in tests.
@@ -236,7 +236,7 @@ there for an application that builds its own tooling around the same configurati
 is a `config.Secret`. Failures are a `*PlatformError` of kind not-found, rejected or forbidden.
 `CanonicalClient(client)` returns the stored client id the platform answered for an identifier earlier.
 There are no Go wrappers for list, set or delete; use the SDK client
-([module page](/framework/flowcatalyst/module/#calling-a-platform-api-yourself)).
+([module page](/framework/logres/module/#calling-a-platform-api-yourself)).
 
 </TabItem>
 <TabItem label="Java">
@@ -256,7 +256,7 @@ print as `value=withheld`.
 return `PlatformError` classified as `PlatformErrorKind::NotFound`, `Rejected`, `Forbidden`, or `Other`.
 `PlatformClient::canonical_client(client)` returns the stored client id observed in an earlier reveal
 response (or `client` unchanged). There are no Rust wrappers for list, set, or delete; call those
-endpoints with `PlatformClient::exchange` ([module page](/framework/flowcatalyst/module/#calling-a-platform-api-yourself)).
+endpoints with `PlatformClient::exchange` ([module page](/framework/logres/module/#calling-a-platform-api-yourself)).
 
 </TabItem>
 </LangTabs>
@@ -335,7 +335,7 @@ another), scoped to a client: that is where they are managed.
 
 ### The page
 
-`standardAdminPages(application)` in `@flowcatalyst/ui` mounts the section's page at
+`standardAdminPages(application)` in `@seroni/ui` mounts the section's page at
 `/admin/platform-config` (the seventh standard page; pass the four `*AdminPlatformConfig` operations in
 `admin.api`). It reads the session (`GET /auth/session`: its `permissions` and its `client`) to decide what
 to show; the server checks every call again.

@@ -11,7 +11,7 @@ import { sections } from '../src/site-map.mjs';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const docsDir = path.join(root, 'src', 'content', 'docs');
 const publicDir = path.join(root, 'public');
-const siteUrl = (process.env.SITE_URL ?? 'https://docs.flowcatalyst.tech').replace(/\/$/, '');
+const siteUrl = (process.env.SITE_URL ?? 'https://docs.logres.io').replace(/\/$/, '');
 
 function resolveDocFile(slug) {
 	for (const rel of [`${slug}.mdx`, `${slug}.md`, `${slug}/index.mdx`, `${slug}/index.md`]) {
@@ -61,9 +61,9 @@ fs.mkdirSync(publicDir, { recursive: true });
 
 // 1. Build public/llms.txt
 const indexLines = [
-	'# FlowCatalyst Documentation',
+	'# Logres Documentation',
 	'',
-	'> Documentation for the FlowCatalyst event & identity platform, its SDKs, and its Go and Java application frameworks.',
+	'> Documentation for the Logres event & identity platform, its SDKs, and the Seroni Go, Java, Rust, and TypeScript application frameworks.',
 	'',
 	`- Framework reader bundle (all Go/Java framework guides in one file): ${siteUrl}/llms-framework.txt`,
 	'',
@@ -89,9 +89,9 @@ fs.writeFileSync(path.join(publicDir, 'llms.txt'), `${indexLines.join('\n').trim
 // 2. Build public/llms-framework.txt (all Application framework reader pages, excluding specs/)
 const fwSection = sections.find((s) => s.dir === 'framework');
 const bundleParts = [
-	'# FlowCatalyst Application Framework (Go & Java)',
+	'# Seroni Application Framework (Go, Java, Rust & TypeScript)',
 	'',
-	`> Complete reader documentation for the FlowCatalyst application framework. Generated from ${siteUrl}/framework/.`,
+	`> Complete reader documentation for the Seroni application framework. Generated from ${siteUrl}/framework/.`,
 	'',
 ];
 

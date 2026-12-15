@@ -27,7 +27,7 @@ sources:
 
 The **push gateway** lets applications push small signals to browsers, apps and field devices over
 server-sent events without holding the streams themselves. It is an optional, separately switched
-component of `fc-server` (`FC_PUSH_ENABLED`, default off; `logres` turns it on) that runs the
+component of `logres-server` (`FC_PUSH_ENABLED`, default off; `logres` turns it on) that runs the
 application framework's push module, configured for **many applications** at once.
 
 What push is, the topic and ticket model and when to host push in the application instead are on the

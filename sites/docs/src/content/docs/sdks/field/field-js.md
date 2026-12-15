@@ -1,6 +1,6 @@
 ---
 title: "field-js"
-description: "@flowcatalyst/field-js: the browser and WebView library for field workers. Device enrolment, PIN and badge sign-in, an authenticated fetch for your backend, the PIN pad element, the WebView bridge and the push stream reader."
+description: "@logres-io/field-js: the browser and WebView library for field workers. Device enrolment, PIN and badge sign-in, an authenticated fetch for your backend, the PIN pad element, the WebView bridge and the push stream reader."
 sources:
   - "go:clients/field-js/README.md"
   - "go:clients/field-js/package.json"
@@ -21,7 +21,7 @@ sources:
   - "go:internal/platform/fieldauth/endpoints.go (CORSRule)"
 ---
 
-`@flowcatalyst/field-js` is the TypeScript library a web page or a WebView uses to sign a field
+`@logres-io/field-js` is the TypeScript library a web page or a WebView uses to sign a field
 worker in and to call your backend as that worker. It has no runtime dependencies and runs in any
 browser with Web Crypto and IndexedDB. Current version: 0.7.0.
 
@@ -52,7 +52,7 @@ The package is installed from a git tag of a split repository, not from a regist
 ```json
 {
   "dependencies": {
-    "@flowcatalyst/field-js": "github:flowcatalyst/field-js#v0.7.0"
+    "@logres-io/field-js": "github:logres-io/field-js#v0.7.0"
   }
 }
 ```
@@ -67,7 +67,7 @@ build or test; the library itself targets browsers.
 WebView bridge when a native host installed it, otherwise a Web Crypto key in IndexedDB.
 
 ```ts
-import { FieldAuth, defaultProviders } from "@flowcatalyst/field-js";
+import { FieldAuth, defaultProviders } from "@logres-io/field-js";
 
 const { keys, store } = defaultProviders();
 const auth = new FieldAuth({
@@ -299,7 +299,7 @@ event is emitted.
 ```
 
 ```ts
-import type { FcPinPadElement, PinEventDetail } from "@flowcatalyst/field-js";
+import type { FcPinPadElement, PinEventDetail } from "@logres-io/field-js";
 
 const pad = document.querySelector<FcPinPadElement>("fc-pin-pad")!;
 pad.addEventListener("pin", async (e) => {
@@ -361,7 +361,7 @@ it automatically:
 | `BridgeKeyProvider`, `BridgeSecureStore` | `KeyProvider` and `SecureStore` that call the host |
 | `defaultProviders()` | Bridge providers when available, otherwise Web Crypto and IndexedDB |
 
-The host side is `useFieldBridge` in [`@flowcatalyst/field-react-native`](/sdks/field/field-react-native/#webview-bridge-protocol-v1).
+The host side is `useFieldBridge` in [`@logres-io/field-react-native`](/sdks/field/field-react-native/#webview-bridge-protocol-v1).
 It allow-lists the page origins and answers `key.getOrCreate`, `key.sign`, `key.delete`,
 `store.get`, `store.set` and `store.delete`.
 
@@ -373,7 +373,7 @@ state through your API. See [Push to clients](/concepts/push/) and
 [Live job updates for field devices](/guides/field/push/).
 
 ```ts
-import { PushStream } from "@flowcatalyst/field-js";
+import { PushStream } from "@logres-io/field-js";
 
 const principal = auth.session!.worker.id; // use the principal id your app puts in topics
 const topic = `warehouse:field-worker:${principal}:jobs`;

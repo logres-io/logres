@@ -33,7 +33,7 @@ stable contract, with an application theme and an optional per-client override (
 
 The Go module's packages that are plain `net/http` (`kit`, `ds`, `assets`, `views`, `compress`, `htmlnorm`,
 `md`) do not import the framework's lifecycle or router, so an application that is not built on the framework
-(the FlowCatalyst platform, ruling R1) can use them. One package (`go/ui/fwui`) wires them into `fw` and `httpfw`.
+(the Logres platform, ruling R1) can use them. One package (`go/ui/fwui`) wires them into `fw` and `httpfw`.
 
 ## 2. Components
 
@@ -273,7 +273,7 @@ dropped whole, and nothing added (no link, no route, no call of the source) when
 
 ## 14. Rulings (owner, 2026-11-02)
 
-- **R1.** The FlowCatalyst platform stops keeping its own copy of the kit and imports the Go module, as the last
+- **R1.** The Logres platform stops keeping its own copy of the kit and imports the Go module, as the last
   phase.
 - **R2.** UI routes accept form posts (section 8 rule 2); the same change in Java.
 - **R3.** Compression is an opt-in part of the Go module (section 12).

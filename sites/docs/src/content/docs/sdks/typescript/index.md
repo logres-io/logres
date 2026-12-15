@@ -8,7 +8,7 @@ sources:
   - "go:docs/releasing.md (TypeScript SDK)"
 ---
 
-`@flowcatalyst/sdk` is the TypeScript and JavaScript SDK for the platform. It is for Node.js services
+`@logres/sdk` is the TypeScript and JavaScript SDK for the platform. It is for Node.js services
 (and any server-side JavaScript runtime that supports `node:crypto`) that **produce events**,
 **receive deliveries**, **declare their definitions in code** and **call the platform API**. It is
 written in TypeScript, ships its own types, and is ESM only (`"type": "module"`).
@@ -25,8 +25,8 @@ Current version: **v0.35.0**.
 | Declare roles, event types, subscriptions and more in code | `sync` namespace, `client.definitions()` | [Sync](/sdks/typescript/sync/) |
 | Push to clients: topic rules, ticket minting | `CreatePushDto`, `TicketMinter` | [Sync](/sdks/typescript/sync/) and [Client](/sdks/typescript/client/) |
 | Scheduled-job runner, lock providers, delivery-signature verification, cache | `ScheduledJobRunner`, `PgLockProvider`, `verifyDeliverySignature`, `PgCacheStore` | [Client](/sdks/typescript/client/) |
-| Sign-in for web apps and Bearer validation for APIs | `@flowcatalyst/sdk/fastify` | [Fastify](/sdks/typescript/fastify/) |
-| Compile-time guarantees on the write path | `@flowcatalyst/sdk/effect/usecase` | [Effect](/sdks/typescript/effect/) |
+| Sign-in for web apps and Bearer validation for APIs | `@logres/sdk/fastify` | [Fastify](/sdks/typescript/fastify/) |
+| Compile-time guarantees on the write path | `@logres/sdk/effect/usecase` | [Effect](/sdks/typescript/effect/) |
 | Customer-portal sign-in and portal-user administration | `portal: true`, `ensurePortalUser` | [Portal](/sdks/typescript/portal/) |
 | Field-worker token verification and field admin API | `FieldTokenVerifier`, `fieldAuth`, `fieldWorkers()` | [Field](/sdks/typescript/field/) |
 | Error values | `SdkError` and friends | [Errors](/sdks/typescript/errors/) |
@@ -34,14 +34,14 @@ Current version: **v0.35.0**.
 
 ## Install
 
-The SDK is released from a split repository, `flowcatalyst/typescript-sdk`. Each release tags the
+The SDK is released from a split repository, `logres-io/typescript-sdk`. Each release tags the
 split repository `vX.Y.Z` and the committed tree includes the built `dist/`, so a git dependency
 works without a build step. The package is **not published to npm**.
 
 ```bash
-npm install github:flowcatalyst/typescript-sdk#v0.35.0
+npm install github:logres-io/typescript-sdk#v0.35.0
 # or
-pnpm add github:flowcatalyst/typescript-sdk#v0.35.0
+pnpm add github:logres-io/typescript-sdk#v0.35.0
 ```
 
 Pin the tag. Moving to a newer release is a change of tag in `package.json`.
@@ -52,13 +52,13 @@ Pin the tag. Moving to a newer release is a change of tag in `package.json`.
 
 | Import | Contents |
 |---|---|
-| `@flowcatalyst/sdk` | Client, outbox, `sync`, `usecase`, push, runner, cache, field verifier, webhook verification, generated wire types, the `api` namespace |
-| `@flowcatalyst/sdk/fastify` | `flowcatalystAuth`, `fieldAuth`, `defineRbac`, session stores |
-| `@flowcatalyst/sdk/effect` | The Effect flavour (re-exports `usecase`) |
-| `@flowcatalyst/sdk/effect/usecase` | `UnitOfWork`, `ExecutionContext`, tagged errors, `OutboxUnitOfWork`, `TestUnitOfWork` |
-| `@flowcatalyst/sdk/usecase` | The `neverthrow` use-case envelope as a subpath |
+| `@logres/sdk` | Client, outbox, `sync`, `usecase`, push, runner, cache, field verifier, webhook verification, generated wire types, the `api` namespace |
+| `@logres/sdk/fastify` | `flowcatalystAuth`, `fieldAuth`, `defineRbac`, session stores |
+| `@logres/sdk/effect` | The Effect flavour (re-exports `usecase`) |
+| `@logres/sdk/effect/usecase` | `UnitOfWork`, `ExecutionContext`, tagged errors, `OutboxUnitOfWork`, `TestUnitOfWork` |
+| `@logres/sdk/usecase` | The `neverthrow` use-case envelope as a subpath |
 
-There is no `@flowcatalyst/sdk/sync` entry point: import `sync` from the package root.
+There is no `@logres/sdk/sync` entry point: import `sync` from the package root.
 
 ### Dependencies
 
@@ -67,17 +67,17 @@ dependencies**, installed only if you use the matching feature:
 
 | Peer | Needed for |
 |---|---|
-| `fastify` (^5) | `@flowcatalyst/sdk/fastify` |
+| `fastify` (^5) | `@logres/sdk/fastify` |
 | `@fastify/cookie` (^11) | `flowcatalystAuth` (registered for you if your app has not already) |
 | `jose` (^5 or ^6) | Bearer verification, the OIDC flow, and `FieldTokenVerifier` |
-| `effect` (^4.0.0-beta.70) | `@flowcatalyst/sdk/effect*` |
+| `effect` (^4.0.0-beta.70) | `@logres/sdk/effect*` |
 
 Effect 4 is still in beta, so the peer range is a beta range.
 
 ## A first call
 
 ```typescript
-import { FlowCatalystClient } from '@flowcatalyst/sdk';
+import { FlowCatalystClient } from '@logres/sdk';
 
 const client = new FlowCatalystClient({
   baseUrl: 'http://localhost:8080',

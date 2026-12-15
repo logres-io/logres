@@ -194,7 +194,7 @@ and you should not add a second span around one of them.
 | An outgoing call | `{METHOD} {service}` | the [HTTP client](/framework/web/http-client/), one per attempt; each attempt carries its span's `traceparent`, so a retried call is several sibling spans (retries set `http.request.resend_count`) |
 | A Redis command | `redis {COMMAND}` or `redis PIPELINE` | `redisfw.Connect` / `RedisConnections.build`, with `db.system.name`, `db.operation.name`, `fw.redis.instance`, `server.address`, `server.port` and `db.namespace` (never keys or values; `redis.Nil` is an outcome, not an error) |
 | An object store call | `objectstore {operation}` | `objectstore.Build` / `ObjectStores.builder` and the capability functions (`put`, `get`, `delete`, `presign_read`, `presign_write`, `open_stream`, `write_stream`, `list`, `start_upload`, `presign_part`, `write_part`, `complete_upload`, `abort_upload`), with `fw.objectstore.store` and `fw.objectstore.operation` (never keys, signed URLs or upload ids) |
-| A dispatch handler | `dispatch {pattern}`, or `dispatch {endpoint} {pattern}` on a named endpoint | the [receiver](/framework/flowcatalyst/receivers/), inside the request's span |
+| A dispatch handler | `dispatch {pattern}`, or `dispatch {endpoint} {pattern}` on a named endpoint | the [receiver](/framework/logres/receivers/), inside the request's span |
 | A scheduled job | `job {code}` | the receiver's runner: a root of its own that links to the request that delivered the firing, since the job outlives the `202` |
 | A loop run | `loop {name}` | `b.Loop` / `boot.background()`, a root per run; a run its gate skipped makes none |
 | A client's turn | `client turn` | `fw.EachClient` / `PerClient.each`, one per client, with `fw.client` |

@@ -1,6 +1,6 @@
 ---
-title: "@flowcatalyst/api-runtime"
-description: "The browser runtime of a FlowCatalyst single-page application: the configured generated client, the error envelope, the cookie session and its router guard, Zod's strict-CSP setting and the shared client-generation config."
+title: "@seroni/api-runtime"
+description: "The browser runtime of a Logres single-page application: the configured generated client, the error envelope, the cookie session and its router guard, Zod's strict-CSP setting and the shared client-generation config."
 sources:
   - "fw:ui/README.md"
   - "fw:ui/packages/api-runtime/package.json"
@@ -17,9 +17,9 @@ sources:
   - "fw:ui/packages/api-runtime/src/generated/auth/types.gen.ts"
 ---
 
-`@flowcatalyst/api-runtime` is what a front end needs to talk to a service built on the
+`@seroni/api-runtime` is what a front end needs to talk to a service built on the
 [application framework](/framework/): a configured HTTP client, one error shape, the browser session
-and a router guard. It carries no components; those are in [`@flowcatalyst/ui`](/sdks/ui/ui-package/),
+and a router guard. It carries no components; those are in [`@seroni/ui`](/sdks/ui/ui-package/),
 which depends on it.
 
 The runtime assumes the SPA is served by the same service that exposes its API, authenticated by an
@@ -35,12 +35,12 @@ repository:
 ```json
 {
   "dependencies": {
-    "@flowcatalyst/api-runtime": "link:../flowcatalyst-framework/ui/packages/api-runtime"
+    "@seroni/api-runtime": "link:../flowcatalyst-framework/ui/packages/api-runtime"
   }
 }
 ```
 
-`@flowcatalyst/ui` and its peer dependencies are listed in the [UI package page](/sdks/ui/ui-package/#install).
+`@seroni/ui` and its peer dependencies are listed in the [UI package page](/sdks/ui/ui-package/#install).
 Peer dependencies of the runtime itself are `vue`, `vue-router` and `zod`. Client generation uses
 `@hey-api/openapi-ts`, which your application installs as a development dependency. Use the versions in the framework workspace's catalog
 (`ui/pnpm-workspace.yaml`).
@@ -56,21 +56,21 @@ Peer dependencies of the runtime itself are `vue`, `vue-router` and `zod`. Clien
 | `hasPermission`, `permissionMatches` | The platform's permission-matching rule, for showing and hiding. |
 | `zodJitless` | Makes Zod work under a strict Content Security Policy. |
 | `exactOutput` | Bridges a validated form value to the generated request type. |
-| `@flowcatalyst/api-runtime/openapi-ts` | The shared client-generation config for your `openapi.json`. |
+| `@seroni/api-runtime/openapi-ts` | The shared client-generation config for your `openapi.json`. |
 | `getAuthSession`, `logout` | The generated client of the framework's own `/auth/session` and `/auth/logout`. |
 
 ## Start-up
 
-`@flowcatalyst/api-runtime` must be the **first import** of the application's entry file. Importing
+`@seroni/api-runtime` must be the **first import** of the application's entry file. Importing
 it runs `zod-config.ts`, which has to happen before any schema is built (see
 [Strict CSP](#strict-csp-and-zod) below).
 
 ```ts
 // main.ts
-import { createApiRuntime, installSessionGuard } from "@flowcatalyst/api-runtime";
+import { createApiRuntime, installSessionGuard } from "@seroni/api-runtime";
 import { client } from "./api/client.gen";
 import { createApp } from "vue";
-import { flowcatalystUi } from "@flowcatalyst/ui";
+import { flowcatalystUi } from "@seroni/ui";
 import ui from "@nuxt/ui/vue-plugin";
 
 const api = createApiRuntime({ clients: [client] }); // same origin, cookie only, 401 -> sign-in
@@ -109,7 +109,7 @@ It watches responses without changing them:
 - the caller still receives `{ error, response }` and decides what to do.
 
 `REQUEST_FAILURE_TEXT` holds the default summary and detail text for each kind. The toast
-composable in `@flowcatalyst/ui` (`useRequestFailureToasts`) uses these.
+composable in `@seroni/ui` (`useRequestFailureToasts`) uses these.
 
 ## The session
 
@@ -194,7 +194,7 @@ the shared settings:
 
 ```ts
 // web/openapi-ts.config.ts
-import { fwOpenApiConfig } from "@flowcatalyst/api-runtime/openapi-ts";
+import { fwOpenApiConfig } from "@seroni/api-runtime/openapi-ts";
 export default fwOpenApiConfig({ input: "openapi.json", output: "src/api" });
 ```
 
@@ -227,7 +227,7 @@ const body: IngestionBody = exactOutput(zIngestionBody.parse(form));
 
 The generated folder's `client/` and `core/` subfolders need a separate TypeScript project because
 they break strict settings; the framework's `ui/README.md` and `ui/apps/gallery/tsconfig.generated.json`
-show the layout, and `@flowcatalyst/ui/tsconfig.generated-client.json` is the preset to extend.
+show the layout, and `@seroni/ui/tsconfig.generated-client.json` is the preset to extend.
 
 ## Strict CSP and Zod
 
@@ -236,7 +236,7 @@ Zod 4 compiles object parsers with `new Function` when it can, and probes for th
 `'unsafe-eval'`) the probe is caught but still reported as a violation. `zodJitless` (run on import)
 sets Zod to jitless and replaces its developer-facing messages for email, URL and pattern failures
 with text a user can read next to a field. Because it must run before any schema exists, import
-`@flowcatalyst/api-runtime` (or `@flowcatalyst/api-runtime/zod`) before your router, pages or
+`@seroni/api-runtime` (or `@seroni/api-runtime/zod`) before your router, pages or
 generated `zod.gen.ts`.
 
 ## Testing

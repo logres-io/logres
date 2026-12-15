@@ -27,7 +27,7 @@ sources:
 
 `logres` is the local development binary: the whole platform in one process, with its own
 PostgreSQL, ready to use with no Docker and no setup. It runs the **same orchestrator as
-`fc-server`** (`server.Run`) with development defaults, so what you test locally is the production
+`logres-server`** (`server.Run`) with development defaults, so what you test locally is the production
 code path; the differences are in what surrounds it. It is also the command-line tool for
 functions, ingestions, the outbox relay, MCP and remote profiles.
 
@@ -94,10 +94,10 @@ call back into whatever happens to listen on 8080.
    so an interrupt during boot still stops the database cleanly instead of orphaning it.
 2. Start the embedded PostgreSQL (or connect to `--database-url`) and run the migrations.
 3. Default the bootstrap administrator to `admin@flowcatalyst.local` / `DevPassword123!` /
-   `Local Admin` (existing environment values win). `fc-server` never does this.
+   `Local Admin` (existing environment values win). `logres-server` never does this.
 4. Make sure a **JWT signing key** and an **application key** (`FLOWCATALYST_APP_KEY`) exist, created
    once and kept beside the embedded database directory, so tokens and encrypted client secrets survive
-   restarts. `fc-server` requires both to be supplied.
+   restarts. `logres-server` requires both to be supplied.
 5. Seed, then **bootstrap local credentials**, each an OAuth client with exactly the roles it needs,
    re-secreted and role-reconciled on every start:
 
@@ -114,7 +114,7 @@ call back into whatever happens to listen on 8080.
 
 ### Development overrides
 
-| Setting | logres | fc-server |
+| Setting | logres | logres-server |
 |---|---|---|
 | `X-FC-Test-Principal` header | Accepted (call `/api` without a token) | Refused unless `APP_ENV` is `local` or `test` |
 | Debug endpoints (`/router/debug/`) | On, still authenticated | Off |
@@ -155,7 +155,7 @@ The runtime also hosts JVM functions, so logres points the `jvm` runtime's runne
 | Function artifacts | `<user data dir>/flowcatalyst/functions/artifacts` |
 | Ingestor state | `<user data dir>/flowcatalyst/fcdev-ingestor/api-<port>` |
 | logres's Java | `<user cache dir>/flowcatalyst/fcdev-jre` |
-| Ingestor extensions | `~/.flowcatalyst/ingestor-extensions` |
+| Ingestor extensions | `~/.logres-io/ingestor-extensions` |
 | MCP credentials | `<user cache dir>/flowcatalyst-dev/mcp-credentials.json` (`FC_MCP_CREDENTIALS_PATH`) |
 | fn CLI credentials | The user cache directory (`FC_FN_CLI_CREDENTIALS_PATH`) |
 | Profiles | `<user config dir>/flowcatalyst/profiles.toml` (`FC_PROFILES_PATH`) |
@@ -163,7 +163,7 @@ The runtime also hosts JVM functions, so logres points the `jvm` runtime's runne
 The user data directory is `$XDG_DATA_HOME`, else the OS application-data directory
 (`~/Library/Application Support` on macOS, `%AppData%` on Windows, `~/.config` on Linux).
 
-**Resetting.** `logres fresh --yes` truncates every FlowCatalyst table (the schema and the migration
+**Resetting.** `logres fresh --yes` truncates every Logres table (the schema and the migration
 ledger stay) and re-seeds; it leaves tables that belong to your application alone, and starts the
 embedded database itself if needed. `--embedded-db-reset` wipes the data directory before starting.
 `logres db upgrade` re-initialises the embedded database onto the PostgreSQL major version this logres
@@ -201,7 +201,7 @@ See [run an isolated platform for end-to-end tests](/guides/apps/e2e-platform/).
 
 | | logres | A production deployment |
 |---|---|---|
-| Processes | One, plus the ingestor child | Split by tier as you choose; see [fc-server](/platform/fc-server/#common-shapes) |
+| Processes | One, plus the ingestor child | Split by tier as you choose; see [logres-server](/platform/logres-server/#common-shapes) |
 | Database | Embedded PostgreSQL 18, near-empty | Your PostgreSQL, with real data volumes (plain migrations are fine here; production follows the online rules) |
 | Queue | PostgreSQL `queue_messages` | SQS FIFO, NATS JetStream or PostgreSQL |
 | High availability | None; every subsystem is its own leader | `FC_STANDBY_ENABLED` with Redis |

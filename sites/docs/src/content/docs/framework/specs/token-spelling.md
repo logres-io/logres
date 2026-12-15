@@ -105,11 +105,11 @@ checked as it is: no implementation trims the value itself.
 - **Configuration**: `auth.cookie-keys` and `push.ticket.key` are written by an operator and parsed
   at start-up as before (surrounding spaces and padding tolerated where they were).
 - **Values read without being verified**: the claims of the application's own access token, which
-  the FlowCatalyst module reads for its service principal without checking the signature
-  (flowcatalyst contract, section 4b).
+  the Logres module reads for its service principal without checking the signature
+  (Logres contract, section 4b).
 - **Values compared as text**, which have one spelling by construction: the DPoP `ath`, a ticket's
   `cnf.jkt` against the proof key's thumbprint, PKCE challenges, session handles (stored by a hash of
-  the exact text). The delivery signature of the FlowCatalyst receivers is hex (flowcatalyst contract, section
+  the exact text). The delivery signature of the Logres receivers is hex (Logres contract, section
   4), which both implementations lowercase before comparing, so upper-case hex is a second spelling
   that verifies; it is not base64, and this contract does not change it (the ruling of 2026-11-19
   is about base64 spellings).

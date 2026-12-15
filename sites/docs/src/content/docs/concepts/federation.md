@@ -1,6 +1,6 @@
 ---
 title: "Sign-in and federation"
-description: "How people sign in to FlowCatalyst: passwords, passkeys, organisation SSO through the OIDC bridge, email-domain mappings with an explicit scope, IdP role sync and per-client login themes."
+description: "How people sign in to Logres: passwords, passkeys, organisation SSO through the OIDC bridge, email-domain mappings with an explicit scope, IdP role sync and per-client login themes."
 sources:
   - "go:docs/oidc-client-credentials-spec.md"
   - "go:docs/published/30-identity-and-access.md"
@@ -20,7 +20,7 @@ sources:
   - "go:internal/platform/branding/theme.go"
 ---
 
-FlowCatalyst is the identity provider for every application on it. People type their credentials
+Logres is the identity provider for every application on it. People type their credentials
 only into pages the platform hosts, and the platform decides, from the email address alone, how
 each person signs in: with a password (and a second factor if one is owed), with a passkey, or at
 their own organisation's identity provider.
@@ -101,7 +101,7 @@ organisation's provider. This part is the **OIDC bridge** (`/auth/oidc/*`).
 sequenceDiagram
   autonumber
   participant B as Browser
-  participant FC as FlowCatalyst
+  participant FC as Logres
   participant Org as Organisation IdP
 
   B->>FC: email (domain mapped to an OIDC provider)
@@ -232,7 +232,7 @@ break sign-in.
 
 - [Connect an organisation's SSO](/guides/admin/identity-providers/): set up a provider, its
   domains and role sync.
-- [Use FlowCatalyst as your app's identity provider](/guides/apps/oidc-login/).
+- [Use Logres as your app's identity provider](/guides/apps/oidc-login/).
 - [Second factors and password policy](/concepts/second-factors/).
 - [Tokens: identity and authority](/concepts/tokens/).
 - [Routes outside the OpenAPI document](/reference/http-api/non-openapi/): `/oauth/*` and `/auth/*`.

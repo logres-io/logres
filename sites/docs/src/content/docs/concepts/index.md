@@ -1,12 +1,12 @@
 ---
 title: "Concepts"
-description: "Clear explanations of FlowCatalyst's building blocks — tenancy, messaging, functions, ingestion, push, and feature flags."
+description: "Clear explanations of Logres's building blocks — tenancy, messaging, functions, ingestion, push, and feature flags."
 sources:
   - "plan/information-architecture.md (section 3)"
   - "src/content/docs/concepts/"
 ---
 
-Understand how each piece of FlowCatalyst fits together — from multi-tenant sign-in and reliable
+Understand how each piece of Logres fits together — from multi-tenant sign-in and reliable
 event delivery to functions, ingestion, and live push. Pair these with the hands-on
 [Guides](/guides/) when you are ready to build, or jump into [Reference](/reference/) for exact
 schemas and endpoints.
@@ -76,7 +76,7 @@ What the platform does beyond moving messages, and the conventions shared by eve
   [ordering](/concepts/ordering/), then [receive deliveries](/guides/apps/receive-webhooks/).
 - **Signing users in:** [tenancy](/concepts/tenancy/), [principals](/concepts/principals/),
   [tokens](/concepts/tokens/), [permissions and roles](/concepts/permissions-and-roles/), then
-  [use FlowCatalyst as your identity provider](/guides/apps/oidc-login/).
+  [use Logres as your identity provider](/guides/apps/oidc-login/).
 - **Running the platform:** [messaging pipeline](/concepts/messaging-overview/),
   [pools](/concepts/pools/), [ordering](/concepts/ordering/), then the
   [Platform components](/platform/) and [Operations](/operations/).
