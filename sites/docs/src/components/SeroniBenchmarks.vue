@@ -2,17 +2,25 @@
 import { computed, ref } from 'vue';
 import data from '../data/seroni-benchmarks.json';
 
+const activeArch = ref(data.defaultArch || 'arm64');
 const activeTier = ref('4');
 const routeId = ref('post');
 const scalingRouteId = ref('post');
 
 const fmt = (n) => Number(n).toLocaleString('en-US');
 
+const archList = computed(() => data.archs || []);
+const archMeta = computed(
+	() =>
+		archList.value.find((a) => a.id === activeArch.value) ||
+		archList.value[0] || { id: 'amd64', label: 'x86_64 (Xeon)', short: 'x86_64', chip: 'Intel Xeon Sapphire Rapids' },
+);
+const activeByTier = computed(() => (data.byArch && data.byArch[activeArch.value]) || data.byTier || {});
 const tierMeta = computed(() => data.tiers.find((t) => t.id === activeTier.value) || data.tiers[0]);
 const activeRoute = computed(() => data.routes.find((r) => r.id === routeId.value) || data.routes[0]);
 const scalingRoute = computed(() => data.routes.find((r) => r.id === scalingRouteId.value) || data.routes[0]);
 
-const tierRows = computed(() => data.byTier[activeTier.value] || []);
+const tierRows = computed(() => activeByTier.value[activeTier.value] || []);
 
 const throughputRows = computed(() => {
 	const rId = activeRoute.value.id;
@@ -46,9 +54,9 @@ const startupRows = computed(() => {
 
 const scalingRows = computed(() => {
 	const rId = scalingRoute.value.id;
-	const by4 = data.byTier['4'] || [];
-	const by2 = data.byTier['2'] || [];
-	const by1 = data.byTier['1'] || [];
+	const by4 = activeByTier.value['4'] || [];
+	const by2 = activeByTier.value['2'] || [];
+	const by1 = activeByTier.value['1'] || [];
 	const rows = by4.map((a4) => {
 		const a2 = by2.find((x) => x.id === a4.id);
 		const a1 = by1.find((x) => x.id === a4.id);
@@ -86,11 +94,22 @@ function colorClass(id) {
 		<section class="tb-card">
 			<div class="tb-header">
 				<div>
-					<div class="tb-kicker">Linux Container · Intel Xeon Sapphire Rapids · Pinned to {{ tierMeta.label }} (CPUs {{ tierMeta.cpus }}) · PostgreSQL 18.7 (Local NVMe)</div>
+					<div class="tb-kicker">Linux Container · {{ archMeta.chip }} · Pinned to {{ tierMeta.label }} (CPUs {{ tierMeta.cpus }}) · PostgreSQL 18.7 (Local NVMe)</div>
 					<h3 class="tb-title">{{ activeRoute.label }}</h3>
 					<p class="tb-desc">{{ activeRoute.desc }}</p>
 				</div>
 				<div class="tb-controls">
+					<div v-if="archList.length > 1" class="tb-seg" role="group" aria-label="CPU Architecture">
+						<button
+							v-for="a in archList"
+							:key="a.id"
+							type="button"
+							:class="['tb-btn', { active: activeArch === a.id }]"
+							@click="activeArch = a.id"
+						>
+							{{ a.label }}
+						</button>
+					</div>
 					<div class="tb-seg" role="group" aria-label="Pinned Linux CPUs">
 						<button
 							v-for="t in data.tiers"
@@ -219,14 +238,27 @@ function colorClass(id) {
 		<section class="tb-card">
 			<div class="tb-header">
 				<div>
-					<div class="tb-kicker">Multi-Core Scaling · 1 CPU → 2 CPUs → 4 CPUs (Linux)</div>
+					<div class="tb-kicker">Multi-Core Scaling · {{ archMeta.chip }} · 1 → 2 → 4 CPUs</div>
 					<h3 class="tb-title">Core Scaling ({{ scalingRoute.short }})</h3>
 				</div>
-				<div class="tb-seg" role="group" aria-label="Scaling route">
-					<button type="button" :class="['tb-btn', { active: scalingRouteId === 'post' }]" @click="scalingRouteId = 'post'">1-Row PG</button>
-					<button type="button" :class="['tb-btn', { active: scalingRouteId === 'posts' }]" @click="scalingRouteId = 'posts'">15-Row PG</button>
-					<button type="button" :class="['tb-btn', { active: scalingRouteId === 'comment' }]" @click="scalingRouteId = 'comment'">Write Tx</button>
-					<button type="button" :class="['tb-btn', { active: scalingRouteId === 'json' }]" @click="scalingRouteId = 'json'">Plain JSON</button>
+				<div class="tb-controls">
+					<div v-if="archList.length > 1" class="tb-seg" role="group" aria-label="CPU Architecture">
+						<button
+							v-for="a in archList"
+							:key="a.id"
+							type="button"
+							:class="['tb-btn', { active: activeArch === a.id }]"
+							@click="activeArch = a.id"
+						>
+							{{ a.label }}
+						</button>
+					</div>
+					<div class="tb-seg" role="group" aria-label="Scaling route">
+						<button type="button" :class="['tb-btn', { active: scalingRouteId === 'post' }]" @click="scalingRouteId = 'post'">1-Row PG</button>
+						<button type="button" :class="['tb-btn', { active: scalingRouteId === 'posts' }]" @click="scalingRouteId = 'posts'">15-Row PG</button>
+						<button type="button" :class="['tb-btn', { active: scalingRouteId === 'comment' }]" @click="scalingRouteId = 'comment'">Write Tx</button>
+						<button type="button" :class="['tb-btn', { active: scalingRouteId === 'json' }]" @click="scalingRouteId = 'json'">Plain JSON</button>
+					</div>
 				</div>
 			</div>
 			<div class="tb-bars">
@@ -261,19 +293,32 @@ function colorClass(id) {
 		<section class="tb-card">
 			<div class="tb-header">
 				<div>
-					<div class="tb-kicker">Complete Verified Numbers · {{ tierMeta.label }} (CPUs {{ tierMeta.cpus }})</div>
-					<h3 class="tb-title">Seroni Implementations — {{ tierMeta.label }}</h3>
+					<div class="tb-kicker">Complete Verified Numbers · {{ archMeta.chip }} · {{ tierMeta.label }} (CPUs {{ tierMeta.cpus }})</div>
+					<h3 class="tb-title">Seroni Implementations — {{ archMeta.short }} · {{ tierMeta.label }}</h3>
 				</div>
-				<div class="tb-seg" role="group" aria-label="Pinned Linux CPUs">
-					<button
-						v-for="t in data.tiers"
-						:key="t.id"
-						type="button"
-						:class="['tb-btn', { active: activeTier === t.id }]"
-						@click="activeTier = t.id"
-					>
-						{{ t.label }}
-					</button>
+				<div class="tb-controls">
+					<div v-if="archList.length > 1" class="tb-seg" role="group" aria-label="CPU Architecture">
+						<button
+							v-for="a in archList"
+							:key="a.id"
+							type="button"
+							:class="['tb-btn', { active: activeArch === a.id }]"
+							@click="activeArch = a.id"
+						>
+							{{ a.label }}
+						</button>
+					</div>
+					<div class="tb-seg" role="group" aria-label="Pinned Linux CPUs">
+						<button
+							v-for="t in data.tiers"
+							:key="t.id"
+							type="button"
+							:class="['tb-btn', { active: activeTier === t.id }]"
+							@click="activeTier = t.id"
+						>
+							{{ t.label }}
+						</button>
+					</div>
 				</div>
 			</div>
 			<div class="tb-table-wrap">
