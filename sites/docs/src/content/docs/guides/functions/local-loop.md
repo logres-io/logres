@@ -1,21 +1,21 @@
 ---
-title: "Develop locally with fcdev fn dev"
+title: "Develop locally with logres fn dev"
 description: "Build, serve, watch and send requests to a function with no platform: the dev loop, request replay, dispatch checks and what it cannot verify."
 sources:
   - "go:docs/fcdev-fn-dev.md"
   - "go:docs/published/60-functions.md"
-  - "go:cmd/fcdev/fn_dev.go"
-  - "go:cmd/fcdev/fn_run.go"
+  - "go:cmd/logres/fn_dev.go"
+  - "go:cmd/logres/fn_run.go"
 ---
 
-`fcdev fn dev` is the inner loop for a function project in TypeScript, Go or Rust. It needs no
+`logres fn dev` is the inner loop for a function project in TypeScript, Go or Rust. It needs no
 platform, no database and no sign-in.
 
 ```sh
-fcdev fn dev [dir] [--send sample.xml] [--path /events/trip] [--secret K=V] [--config K=V]
+logres fn dev [dir] [--send sample.xml] [--path /events/trip] [--secret K=V] [--config K=V]
 ```
 
-It builds the project exactly as `fcdev fn build` does, serves the artifact on the **real function
+It builds the project exactly as `logres fn build` does, serves the artifact on the **real function
 runner** at `127.0.0.1:8099`, then watches the source tree. Every change rebuilds and hot-reloads, and a
 successful reload prints one line:
 
@@ -30,11 +30,11 @@ serving until a build succeeds.
 
 1. Write unit tests while writing handlers (`npm test`, `go test`, `cargo test`). They run against the
    SDK's fake host in milliseconds. See [Write a function](/guides/functions/write/).
-2. In a second terminal run `fcdev fn dev --send sample.xml --path /events/trip --secret API_KEY=...`,
+2. In a second terminal run `logres fn dev --send sample.xml --path /events/trip --secret API_KEY=...`,
    then edit, save and read the response. The sample file is re-read on every send, so editing it
    resends without a rebuild.
 3. On a terminal, `r` + Enter resends the last request and `q` + Enter quits.
-4. `fcdev fn deploy` to a non-production platform before production ([Publish, promote and use
+4. `logres fn deploy` to a non-production platform before production ([Publish, promote and use
    aliases](/guides/functions/deploy/)).
 
 ## Request replay
@@ -83,7 +83,7 @@ undeclared target is refused by the runner itself as `NOT_DECLARED`, exactly as 
 | `--runtime wasm\|js` | override the runtime picked from the artifact |
 | `--no-watch` | build and serve once |
 
-`fcdev fn run <artifact> --config GREETING=Hi --watch` serves an already-built artifact the same way,
+`logres fn run <artifact> --config GREETING=Hi --watch` serves an already-built artifact the same way,
 for when you want the runner without the build step.
 
 ## What a local run cannot tell you
@@ -92,13 +92,13 @@ for when you want the runner without the build step.
 - **Pools, connections and target functions are not resolved.** Their existence and status,
   application ownership and the target's webhook endpoint are checked only on a real platform.
 - **No connection signing.** Deliveries are not signed by a connection's service account (on a platform
-  a function's verifier account is set with `fcdev fn set <address> --service-account <code>`).
+  a function's verifier account is set with `logres fn set <address> --service-account <code>`).
 - **Subscriptions and schedules are not fired.** Call their paths with `--send`.
 - **Loopback only.** It listens on `127.0.0.1`. Watching is by polling (300 ms, modification time and
   size) and ignores `node_modules`, `dist`, `target`, `bin`, `vendor`, `.git`, hidden paths and build
   outputs.
-- **JVM functions do not run here.** A `.jar` is a `jvm` function: deploy it to a local `fcdev`, where
-  the ingestor serves it (see [Ingestion under fcdev](/guides/ingestion/fcdev/)).
+- **JVM functions do not run here.** A `.jar` is a `jvm` function: deploy it to a local `logres`, where
+  the ingestor serves it (see [Ingestion under logres](/guides/ingestion/logres/)).
 
 For what the platform checks that a local run cannot, deploy to a non-production platform and test
 there.

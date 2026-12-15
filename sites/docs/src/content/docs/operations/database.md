@@ -166,7 +166,7 @@ Delivery and detail reads resolve the reference; the scheduler, the queue and th
 store, and a subscriber always receives the whole payload.
 
 :::note[What has and has not been run]
-The payload table (migration 123) is in the platform and has been in `fcdev` releases since v0.30.0. The
+The payload table (migration 123) is in the platform and has been in `logres` releases since v0.30.0. The
 design document still describes the work as unmerged, which is out of date, but it also records, as of when it was written, that it was
 not deployed and that the object-store offload has **not been run against real S3**. Treat S3 offload as
 untested until you have tried it in a non-production environment. The same document lists as not done: a

@@ -150,9 +150,9 @@ application). If deliveries to your function are signed by another account, for 
 connection, give the function that account:
 
 ```sh
-fcdev fn deploy shop.orders . --create --service-account shop-integration   # at creation
-fcdev fn set shop.orders --service-account shop-integration                 # change it
-fcdev fn set shop.orders --clear-service-account                            # back to the application's
+logres fn deploy shop.orders . --create --service-account shop-integration   # at creation
+logres fn set shop.orders --service-account shop-integration                 # change it
+logres fn set shop.orders --clear-service-account                            # back to the application's
 ```
 
 The value is the account's code or id; the platform checks that it exists, is active and that you may
@@ -197,7 +197,7 @@ without touching the function: **pausing** the connection holds the subscription
 activated, and **disabling** it stops the subscription making jobs until it is enabled (see
 [subscription and connection states](/concepts/subscriptions-and-connections/#subscription-and-connection-states)).
 The connection's service account signs the deliveries, so it must be the account the function verifies
-webhook deliveries with: its own (`fcdev fn set <address> --service-account`) or, when it has none, its
+webhook deliveries with: its own (`logres fn set <address> --service-account`) or, when it has none, its
 application's.
 
 Publish, and each promote to `live`, check both:

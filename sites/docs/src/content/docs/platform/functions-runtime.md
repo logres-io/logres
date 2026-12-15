@@ -37,7 +37,7 @@ them, the control plane, the runners and their engines.
 
 ```mermaid
 flowchart LR
-  CLI["fcdev fn, CI, console"] -->|"publish, promote"| P["Platform<br/>internal/platform/function"]
+  CLI["logres fn, CI, console"] -->|"publish, promote"| P["Platform<br/>internal/platform/function"]
   P -->|"wiring at promote:<br/>subscriptions, scheduled jobs, pool"| P
   R["Runner (one deployment per pool)"] -->|"long-poll desired state,<br/>heartbeat, artifacts"| P
   RT["Router, scheduled jobs,<br/>API callers"] -->|"POST /fn/address/path"| R
@@ -149,7 +149,7 @@ and every capability goes through the `fc` host module. That keeps one contract 
 ([one function contract, several engines](/decisions/0031-one-function-contract-several-engines/)).
 
 :::note[Parked: wasmtime for deployed runners]
-Deployed runners stay on wazero, the same as `fcdev`. A move to **wasmtime** (about twice as fast on the
+Deployed runners stay on wazero, the same as `logres`. A move to **wasmtime** (about twice as fast on the
 JavaScript engine, and able to stop a runaway compiled guest at its deadline cheaply) is parked, not
 scheduled, and nothing of it is built. If it is taken up, it is as a separate Rust-only runner that
 speaks the control protocol, not wasmtime inside the Go runner (no cgo, no build tag). Today every Go
@@ -192,7 +192,7 @@ budget  = limit - reserve
 Every page of guest linear memory is **charged** against the budget; a grow the budget cannot cover
 fails inside the guest instead of taking the process down. Compiled code is evicted least recently used
 (idle versions first, never warm ones) under memory pressure. Per-instance memory is capped by the
-function's `memoryMb` (default 64), a cap charged by use. `fcdev` gives its in-process runner 256 MB.
+function's `memoryMb` (default 64), a cap charged by use. `logres` gives its in-process runner 256 MB.
 
 ## Host capabilities
 
@@ -221,7 +221,7 @@ client, and invoking an explicit version needs its own permission), or **anonymo
 arrives before the runner has the function's secret answers `503 WEBHOOK_SECRET_PENDING` with
 `Retry-After`, and is retried.
 
-**Public entry** (`FC_FUNCTIONS_PUBLIC_PORT`, off unless set; `fcdev` uses 8096): requests are routed
+**Public entry** (`FC_FUNCTIONS_PUBLIC_PORT`, off unless set; `logres` uses 8096): requests are routed
 by `Host` and path prefix to a function's live version (or a route's alias), using the pool's public
 routes. A route's hostname must be covered by a zone claimed by the function's own client. A live route
 may opt into alias prefixes, so `qa-<hostname>` serves the `qa` alias. Explicit versions are not

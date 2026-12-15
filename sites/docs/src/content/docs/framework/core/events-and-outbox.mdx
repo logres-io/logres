@@ -15,6 +15,7 @@ sources:
   - "fw:go/examples/orders-demo"
   - "fw:rust/examples/orders-demo/src/events.rs"
   - "fw:rust/examples/orders-demo/src/usecases.rs"
+  - "fw:ts/packages/runtime/src/isolated-worker.ts"
 ---
 
 import { TabItem } from '@astrojs/starlight/components';
@@ -209,6 +210,24 @@ rows accumulate until the `outbox` health check reports down. See
 An application that already manages the SDK's `outbox_messages` migration itself must not also
 register the framework's outbox migration. The framework ships the SDK's base migration plus a
 second migration widening `client_id` to `VARCHAR(100)`.
+
+:::tip[TypeScript: keep outbox polling off HTTP event loops]
+When running an in-app TypeScript outbox poller alongside an HTTP server, isolate it with `IsolatedOutboxRunner` from `@seroni/runtime` so polling spikes never stall HTTP event loops and multi-worker HTTP clusters run only one poller (`clusterPolicy: "single"`):
+
+```ts
+import { IsolatedOutboxRunner } from "@seroni/runtime";
+
+const outbox = new IsolatedOutboxRunner({
+  entry: new URL("./outbox-worker.ts", import.meta.url),
+  dbPoolSize: 2,
+  clusterPolicy: "single",
+  waitForReady: true,
+});
+await outbox.start();
+```
+
+See [TypeScript isolated background workers and CPU offload pool](/framework/core/background-and-metrics/#typescript-isolated-background-workers-and-cpu-offload-pool) for thread/process modes and lifecycle details.
+:::
 
 ## Dispatch jobs
 

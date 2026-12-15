@@ -1,11 +1,11 @@
 ---
 title: "Run an isolated platform for end-to-end tests"
-description: "Start a second, fully separate fcdev for an application's end-to-end tests or CI: its own ports, database, keys and credential files, seeded with an application, users, a login client and a pool, and torn down afterwards without touching anyone's own platform."
+description: "Start a second, fully separate logres for an application's end-to-end tests or CI: its own ports, database, keys and credential files, seeded with an application, users, a login client and a pool, and torn down afterwards without touching anyone's own platform."
 sources:
   - "go:docs/e2e-platform.md (generalised)"
   - "go:scripts/e2e-platform.sh"
-  - "go:cmd/fcdev/start.go, init.go, stop.go, envcfg.go"
-  - "go:cmd/fcdev/fn_platform.go (FC_FN_CLI_CREDENTIALS_PATH)"
+  - "go:cmd/logres/start.go, init.go, stop.go, envcfg.go"
+  - "go:cmd/logres/fn_platform.go (FC_FN_CLI_CREDENTIALS_PATH)"
   - "go:internal/mcp/config.go (FC_MCP_CREDENTIALS_PATH)"
   - "go:internal/platform/seed/admin.go (bootstrap admin variables)"
   - "go:internal/server/envcfg.go (FC_SCHEDULER_DB_MAX_CONNECTIONS)"
@@ -13,8 +13,8 @@ sources:
 ---
 
 End-to-end tests for an application want a real platform: real tokens, real sign-in, real
-deliveries. They should not use a developer's own `fcdev`, whose data the tests would change, nor a
-shared environment. The answer is a second `fcdev`, started just for the tests, with nothing in
+deliveries. They should not use a developer's own `logres`, whose data the tests would change, nor a
+shared environment. The answer is a second `logres`, started just for the tests, with nothing in
 common with the first except, optionally, the PostgreSQL server.
 
 The platform repository's `scripts/e2e-platform.sh` is a worked example of this recipe
@@ -28,10 +28,10 @@ The platform repository's `scripts/e2e-platform.sh` is a worked example of this 
 | The database | Its own database (next section) |
 | The PID file | `--pid-file <state>/fcdev.pid` |
 | JWT signing key and application key (kept beside the database) | Follow the database path, or set `FC_JWT_SIGNING_KEY_PATH` and `FLOWCATALYST_APP_KEY` |
-| The `fcdev fn` and MCP credential files in the user cache directory | `HOME` and `XDG_*` pointed into the state directory, or `FC_FN_CLI_CREDENTIALS_PATH` and `FC_MCP_CREDENTIALS_PATH` |
+| The `logres fn` and MCP credential files in the user cache directory | `HOME` and `XDG_*` pointed into the state directory, or `FC_FN_CLI_CREDENTIALS_PATH` and `FC_MCP_CREDENTIALS_PATH` |
 | `FC_*` variables in your shell | Start it with a clean environment (`env -i`) |
 
-Without the last two, a test instance silently overwrites the credential files your own `fcdev`
+Without the last two, a test instance silently overwrites the credential files your own `logres`
 tools use.
 
 ## 2. Choose its database
@@ -66,12 +66,12 @@ env -i PATH="$PATH" HOME="$STATE/home" \
   FLOWCATALYST_BOOTSTRAP_ADMIN_EMAIL=admin@e2e.test \
   FLOWCATALYST_BOOTSTRAP_ADMIN_PASSWORD="$(openssl rand -base64 18)" \
   FC_SCHEDULER_DB_MAX_CONNECTIONS=4 \
-  fcdev start \
+  logres start \
     --database-url "$DB" \
     --api-port 18080 --metrics-port 19090 \
     --functions=false --ingestor=false --mcp=false \
     --pid-file "$STATE/fcdev.pid" \
-  > "$STATE/fcdev.log" 2>&1 &
+  > "$STATE/logres.log" 2>&1 &
 
 until curl -fs http://localhost:18080/health >/dev/null; do sleep 1; done
 ```
@@ -90,13 +90,13 @@ Seed through the same interfaces production uses, so the tests exercise them:
 1. **The application and its service account**:
 
    ```sh
-   env -i PATH="$PATH" HOME="$STATE/home" fcdev init --yes \
+   env -i PATH="$PATH" HOME="$STATE/home" logres init --yes \
      --database-url "$DB" --root "$STATE" \
      --code orders --name "Orders" --api-base-url http://localhost:18080
    ```
 
    This writes `$STATE/.env` with the client id and secret, and creates the `default` client.
-   (`fcdev init` reads the application key the same way `fcdev start` does, so run it with the same
+   (`logres init` reads the application key the same way `logres start` does, so run it with the same
    `HOME`.)
 2. **Definitions**: run your application's own definition sync against `http://localhost:18080` with
    those credentials (event types, roles, connections, subscriptions, pools, scheduled jobs).
@@ -130,7 +130,7 @@ A useful smoke test, before the application's own suite:
 ## 7. Tear it down
 
 ```sh
-fcdev stop --pid-file "$STATE/fcdev.pid"
+logres stop --pid-file "$STATE/fcdev.pid"
 psql "postgresql://postgres:postgres@localhost:15432/flowcatalyst" -c 'DROP DATABASE e2e_orders WITH (FORCE)'
 rm -rf "$STATE"
 ```
@@ -146,7 +146,7 @@ drop someone's real database.
 - **Signing.** Deliveries are signed by the service account the connection, or the job code's
   application, resolves to. A job whose code belongs to an application without a service account is
   delivered unsigned, and a verifying receiver refuses it.
-- **It is still `fcdev`.** The test-principal header is honoured, the debug endpoints are on, and
+- **It is still `logres`.** The test-principal header is honoured, the debug endpoints are on, and
   loopback and private delivery targets are allowed. Fine for tests; never expose it.
 - **Clocks and timeouts.** Tests that wait for deliveries should poll for the job's final status
   rather than sleep for a fixed time; the dispatch scheduler and router poll on short intervals but
@@ -154,7 +154,7 @@ drop someone's real database.
 
 ## Related
 
-- [fcdev day to day](/guides/local/fcdev-everyday/) (two instances side by side, isolated runs).
+- [logres day to day](/guides/local/logres-everyday/) (two instances side by side, isolated runs).
 - [Register an application](/guides/apps/register-application/) and
   [declare definitions in code](/guides/apps/sync-definitions/).
 - Framework testing: [end-to-end kit](/framework/testing/e2e-kit/).

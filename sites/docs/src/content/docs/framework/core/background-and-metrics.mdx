@@ -19,6 +19,9 @@ sources:
   - "fw:rust/crates/fw-core/src/metrics/prometheus.rs"
   - "fw:rust/crates/fw-locks/src/gate.rs"
   - "fw:rust/crates/fw-http/src/router.rs"
+  - "fw:ts/packages/runtime/src/topology.ts"
+  - "fw:ts/packages/runtime/src/isolated-worker.ts"
+  - "fw:ts/packages/runtime/src/cpu-pool.ts"
 ---
 
 import { TabItem } from '@astrojs/starlight/components';
@@ -406,6 +409,74 @@ with several replicas it is the normal case. Choose the lease as on the [locks p
 how long the lock outlives a replica that crashed mid-run, not a limit on how long the run may take.
 
 A loop that works per client does the fan-out inside its tick: see [Context](/framework/core/context/).
+
+## TypeScript isolated background workers and CPU offload pool
+
+Because each TypeScript HTTP worker runs on a single JavaScript event loop, bursty outbox polling or synchronous CPU-heavy work (PDF/CSV generation, compression, crypto, large JSON transforms) on the HTTP thread can spike request tail latency. `@seroni/runtime` provides two isolation primitives to keep HTTP event loops responsive.
+
+### Isolated background and outbox workers
+
+- **`runIsolatedWorker(options)`** launches a background worker either on a dedicated OS thread (`mode: "thread"`, default, via `node:worker_threads`) or in a dedicated child process (`mode: "process"`, via `Bun.spawn` on Bun or `node:child_process` on Node). Thread mode supports `entry` (file path / `URL`) or inline `script`, `workerData`, optional startup handshake (`waitForReady: true` waiting for `{ type: "seroni:ready" }`, `ISOLATED_READY_TYPE`), and graceful `stop(drainMs)` (sending `{ type: "seroni:shutdown" }`, `ISOLATED_SHUTDOWN_TYPE`, before terminating after `drainMs`). Inside a thread worker module, **`runIsolatedWorkerEntry(fn)`** wires the ready/shutdown protocol and returns an `AbortSignal` plus cleanup hook.
+- **`IsolatedOutboxRunner`** wraps `runIsolatedWorker` (supporting `mode: "thread" | "process" | "inline"`) with a dedicated small DB pool cap (`dbPoolSize`, default `2`, exposed as `workerData.dbPoolSize` in thread mode, `SERONI_OUTBOX_DB_POOL_SIZE` in process mode, or `ctx.dbPoolSize` inline) and automatic **single-poller cluster coordination**.
+- **Cluster coordination (`shouldRunBackgroundWorker` / `SERONI_WORKER_ROLE=background`).** Under multi-core HTTP clustering (`serveCluster` / `runCluster`), `IsolatedOutboxRunner` checks `shouldRunBackgroundWorker(clusterPolicy)` before starting so `N` HTTP workers never spawn `N` duplicate pollers:
+  - `"single"` (default): runs **once** — in a dedicated `SERONI_WORKER_ROLE=background` process, in single-process mode, or on HTTP worker `#1` (`runner.skipped` is `true` on workers `2..N`).
+  - `"dedicated"`: runs only in a dedicated `SERONI_WORKER_ROLE=background` process or single-process mode (never inside clustered HTTP workers).
+  - `"all"`: explicit opt-in to run in every worker process.
+
+```ts
+import { IsolatedOutboxRunner } from "@seroni/runtime";
+
+const outbox = new IsolatedOutboxRunner({
+  name: "outbox-worker",
+  mode: "thread",
+  entry: new URL("./outbox-worker.ts", import.meta.url),
+  dbPoolSize: 2,
+  clusterPolicy: "single",
+  waitForReady: true,
+});
+
+const started = await outbox.start();
+// On shutdown: await outbox.stop(10_000);
+```
+
+### CPU offload worker pool (`createCpuPool` / `CpuWorkerPool`)
+
+Offload synchronous CPU-bound computations off HTTP event loops onto a fixed-size `node:worker_threads` pool using `createCpuPool` (returns a `CpuWorkerPool`):
+
+```ts
+import { createCpuPool } from "@seroni/runtime";
+
+const pool = createCpuPool({
+  size: 2, // default: Math.max(1, Math.min(detectAvailableCores(), 4))
+  maxQueue: 64, // default: Math.max(size * 16, 64)
+  defaultTimeoutMs: 5_000,
+  tasks: {
+    // Return a bare ArrayBuffer (auto-transferred) or wrap with ctx.transfer / cpuTransfer:
+    transformBytes(buf: ArrayBuffer, ctx) {
+      const view = new Uint8Array(buf);
+      for (let i = 0; i < view.length; i++) view[i] ^= 0xff;
+      return ctx.transfer({ byteLength: buf.byteLength, data: buf }, [buf]);
+    },
+  },
+});
+
+// Zero-copy transfer of input ArrayBuffer to the worker thread:
+const res = await pool.run("transformBytes", inputBuffer, {
+  transfer: [inputBuffer],
+  timeoutMs: 2_000,
+});
+if (!res.ok) {
+  // Typed CpuPoolError: "QUEUE_FULL" | "TIMEOUT" | "POOL_CLOSED" | "TASK_NOT_FOUND" | "TASK_FAILED" | "WORKER_CRASHED"
+}
+
+const { size, active, queued, idle } = pool.stats(); // O(1) utilization snapshot
+// On shutdown: await pool.close(5_000);
+```
+
+- **Inline tasks or dedicated module.** Pass self-contained `tasks` for full TypeScript input/output type inference on `pool.run(name, payload, opts)`, or pass `workerScript` pointing to a module that registers handlers with `defineCpuWorkerTasks(tasks)` (when tasks need imports or shared native modules).
+- **Zero-copy transfers.** Pass `transfer: [arrayBuffer]` in `pool.run(...)` to move ownership into the worker without copying. On return, a bare `ArrayBuffer` is transferred automatically, or wrap structured values with `ctx.transfer(value, [buf])` / `cpuTransfer(value, [buf])`.
+- **O(1) stats and bounded backpressure.** `pool.stats()` reports `{ size, active, queued, idle }` in O(1) time. When all workers are busy and the FIFO queue reaches `maxQueue`, `pool.run(...)` immediately resolves with `err({ kind: "cpu-pool-error", code: "QUEUE_FULL", ... })` so callers can shed load cleanly.
+- **Per-task timeouts with wedged-worker replacement.** If a task exceeds `timeoutMs` (or `defaultTimeoutMs`) while running — or if a worker thread crashes (`WORKER_CRASHED`) — the pool settles the caller with `TIMEOUT` (or `WORKER_CRASHED`), terminates the wedged thread, and automatically respawns a fresh worker into the slot. Calling `pool.close(drainMs = 5_000)` fails queued tasks with `POOL_CLOSED`, waits up to `drainMs` for active tasks, and terminates all threads.
 
 ## Metrics
 

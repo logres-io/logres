@@ -74,8 +74,8 @@ loads any class: the version fails with `LOAD:API_MAJOR`. A jar that declares no
 Declare it in new builds.
 
 Use JDK 25 (`maven.compiler.release` 25). The example project is `ingestor/examples/function-hello`
-in the platform repository. Note that JVM functions need an `fcdev` built from the same checkout
-(`./bin/fcdev` after `make build`): an older installed `fcdev` rejects a jar as an invalid Wasm
+in the platform repository. Note that JVM functions need a `logres` built from the same checkout
+(`./bin/logres` after `make build`): an older installed `logres` rejects a jar as an invalid Wasm
 module.
 
 ## The Function interface
@@ -210,9 +210,9 @@ function API, the framework (`io.flowcatalyst.framework.*`), the Jackson it expo
 package, a native library, or a registered `java.security.Provider` is refused. Then deploy:
 
 ```sh
-fcdev fn deploy hello.greeting target/function-hello-0.1.0.jar --create
-fcdev fn set hello.greeting --config GREETING=Howdy
-fcdev fn promote hello.greeting 1
+logres fn deploy hello.greeting target/function-hello-0.1.0.jar --create
+logres fn set hello.greeting --config GREETING=Howdy
+logres fn promote hello.greeting 1
 ```
 
 The runtime is chosen from the `.jar` extension and is fixed from the function's first version
@@ -221,7 +221,7 @@ in the jar. See [Publish, promote and use aliases](/guides/functions/deploy/).
 
 Deploying needs a platform whose `FC_FUNCTIONS_RUNNER_URL_JVM` points at an ingestor with the
 function role enabled (`INGEST_FUNCTIONS_ENABLED`, default `true`), and the ingestor's service
-account holding `platform:function-runner`. `fcdev start` wires this up locally.
+account holding `platform:function-runner`. `logres start` wires this up locally.
 
 ## Testing
 
@@ -239,8 +239,8 @@ The fake clock is fixed (2026-09-20T00:00:00Z) unless set. `http()` and `dataSou
 `UnsupportedOperationException` unless provided; `platformToken()` answers what you set, or throws
 `NOT_DECLARED`. Every `trace` call is recorded whether or not its context is live.
 
-A jar cannot be run with `fcdev fn run` or `fcdev fn dev`, which run Wasm and JS. To try one
-locally, build the platform checkout (`make build`, `make function-hello`), start `./bin/fcdev start`
+A jar cannot be run with `logres fn run` or `logres fn dev`, which run Wasm and JS. To try one
+locally, build the platform checkout (`make build`, `make function-hello`), start `./bin/logres start`
 and call it on the ingestor's port (`FC_INGESTOR_PORT`, default 8091).
 
 ## Limits and what is missing

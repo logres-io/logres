@@ -40,7 +40,7 @@ each published job `QUEUED`. The [router](/platform/router/) consumes those mess
 platform's delivery callback, which does the real delivery.
 
 It is the `internal/platform/scheduler` package, switched on with `FC_SCHEDULER_ENABLED` (alias
-`DISPATCH_SCHEDULER_ENABLED`, default off; `fcdev` turns it on). It is not the
+`DISPATCH_SCHEDULER_ENABLED`, default off; `logres` turns it on). It is not the
 [scheduled-job scheduler](/platform/scheduled-job-scheduler/), which fires cron jobs and lives in
 `internal/platform/scheduledjob/scheduler`.
 
@@ -223,7 +223,7 @@ The platform composes one queue per **(tenant, priority)** (`dispatchqueue.Compo
 
 `FC_DISPATCH_QUEUE_TYPE=SQS` publishes to SQS FIFO queues, created on first use; the account and
 region come from `FC_DISPATCH_QUEUE_URL` (or `FC_DISPATCH_QUEUE_REGION`). Any other value, including
-unset, publishes to the built-in Postgres broker (`queue_messages`), which is what `fcdev` runs.
+unset, publishes to the built-in Postgres broker (`queue_messages`), which is what `logres` runs.
 
 The same resolver names the queues in the configuration document the platform serves to the router
 (`GET /api/dispatch/router-config`), so the queue a job is published to and the queue the router

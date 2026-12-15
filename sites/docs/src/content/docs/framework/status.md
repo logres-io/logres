@@ -21,13 +21,13 @@ capabilities are built in each peer implementation, and the current known limits
 
 | Artifact | Latest release | Where it is published |
 |---|---|---|
-| Java framework (12 consolidated Maven modules, `seroni-bom`, optional `seroni-app-parent`, `seroni-testing`, `seroni-errorprone`, checked-SQL Maven plugin) | **v0.14.0** | GitHub Packages (`https://maven.pkg.github.com/logres-io/seroni`, group `io.logres`) |
-| Go core module (`seroni.logres.io/go`) | **go/v0.14.0** | Go module proxy |
-| Go server-rendered UI (`seroni.logres.io/go/ui`) | **go/ui/v0.12.0** | Go module proxy |
-| Go platform integration (`seroni.logres.io/go/logres`) | **go/logres/v0.11.0** | Go module proxy |
-| Go server-rendered UI wiring (`seroni.logres.io/go/ui/fwui`) | **go/ui/fwui/v0.6.0** | Go module proxy |
-| `seroni`, the application template and skills CLI (`seroni.logres.io/go/fwcli`) | **go/fwcli/v0.10.0** | Go module proxy (`go run seroni.logres.io/go/fwcli/cmd/seroni@latest new [--lang go\|java\|rust]`) |
-| Rust framework crates (32 workspace crates `rust/crates/seroni-*`, plus `cargo-seroni`) | **rust-v0.6.1** | Git tags `rust-vX.Y.Z` on `https://github.com/logres-io/seroni` (not on crates.io) |
+| Java framework (12 consolidated Maven modules, `seroni-bom`, optional `seroni-app-parent`, `seroni-testing`, `seroni-errorprone`, checked-SQL Maven plugin) | **v0.15.0** | GitHub Packages (`https://maven.pkg.github.com/logres-io/seroni`, group `io.logres`) |
+| Go core module (`seroni.logres.io/go`) | **go/v0.15.0** | Go module proxy |
+| Go server-rendered UI (`seroni.logres.io/go/ui`) | **go/ui/v0.13.0** | Go module proxy |
+| Go platform integration (`seroni.logres.io/go/logres`) | **go/logres/v0.12.0** | Go module proxy |
+| Go server-rendered UI wiring (`seroni.logres.io/go/ui/fwui`) | **go/ui/fwui/v0.7.0** | Go module proxy |
+| `seroni`, the application template and skills CLI (`seroni.logres.io/go/fwcli`) | **go/fwcli/v0.11.0** | Go module proxy (`go run seroni.logres.io/go/fwcli/cmd/seroni@latest new [--lang go\|java\|rust]`) |
+| Rust framework crates (32 workspace crates `rust/crates/seroni-*`, plus `cargo-seroni`) | **rust-v0.7.0** | Git tags `rust-vX.Y.Z` on `https://github.com/logres-io/seroni` (not on crates.io) |
 
 Use Java `v0.1.1` or later (**do not use `v0.1.0`**: its upload is incomplete). From `v0.4.0`, Java
 uses 12 consolidated Maven modules, Vert.x 5 on virtual threads (Jetty removed), the linear
@@ -40,12 +40,12 @@ PostgreSQL 18 (zero Docker required). Java and Go are tagged separately and are 
 
 - The Nuxt UI packages (`@seroni/ui`, `@seroni/api-runtime`, `@seroni/push`): link
   by path from a checkout of the framework repository.
-- Rust framework crates (`rust/crates/seroni-*`): released by git tag (**`rust-v0.6.1`**) on
+- Rust framework crates (`rust/crates/seroni-*`): released by git tag (**`rust-v0.7.0`**) on
   `https://github.com/logres-io/seroni` rather than crates.io (`publish = false` stays on
-  every crate by design; depend via `git = "https://github.com/logres-io/seroni", tag = "rust-v0.6.1"`,
+  every crate by design; depend via `git = "https://github.com/logres-io/seroni", tag = "rust-v0.7.0"`,
   or use `[patch."https://github.com/logres-io/seroni"]` for a local checkout). See
   [the Rust build contract](/framework/specs/rust-build/).
-- TypeScript (`@seroni/*`): 17 workspace packages in `ts/` (dual-runtime Bun & Node `uWebSockets.js`, Kysely typed SQL, ML-DSA-65/OIDC, `SKIP LOCKED` outbox); link from the repository workspace (not yet published to npm).
+- TypeScript (`@seroni/*`): 17 workspace packages in `ts/` (dual-runtime Bun & Node `uWebSockets.js`, multi-core HTTP clustering via `serveCluster`/`runCluster`, isolated outbox/background workers via `IsolatedOutboxRunner`/`runIsolatedWorker`, `CpuWorkerPool` offload pool, Kysely typed SQL, ML-DSA-65/OIDC, `SKIP LOCKED` outbox); link from the repository workspace (not yet published to npm).
 - The FlowCatalyst Java SDK required by `seroni-logres` is published to the platform
   repository's GitHub Packages Maven registry (`https://maven.pkg.github.com/flowcatalyst/flowcatalyst`,
   not Maven Central). See [Getting started](/framework/getting-started/).
@@ -59,9 +59,12 @@ capability parity across all 32 workspace crates — covering foundation, data, 
 field workers, FlowCatalyst platform integration, partitioned push, server-rendered UI with design
 tokens & themes, tracing, data protection, MCP tools, long-running operations, client lifecycle,
 `seroni new --lang rust`, and all 17 coding-agent skills. TypeScript adds 17 `@seroni/*` packages in
-`ts/` supporting both Bun (`Bun.serve` + `Bun.SQL`) and Node (`uWebSockets.js` + `postgres.js`).
+`ts/` supporting both Bun (`Bun.serve` + `Bun.SQL`) and Node (`uWebSockets.js` + `postgres.js`),
+including container-aware multi-core HTTP clustering (`serveCluster` / `runCluster`), isolated
+background/outbox workers (`runIsolatedWorker` / `IsolatedOutboxRunner`), and a bounded
+`CpuWorkerPool` (`createCpuPool`) for CPU-bound offload.
 
-| Area | Go (`go/v0.14.0`) | Java (`v0.14.0`) | Rust (`rust-v0.6.1`, 32 crates) |
+| Area | Go (`go/v0.15.0`) | Java (`v0.15.0`) | Rust (`rust-v0.7.0`, 32 crates) |
 |---|---|---|---|
 | Linear Declare -> Build lifecycle, configuration, secrets, `Context`, health, background loops, metrics | Built (`go/fw`, `go/config`, `go/secrets`) | Built (`seroni-core`) | Built (`seroni-core`, `seroni-secrets`) |
 | Compile-time guardrails | Built (`seronivet`: 6 `go vet` analyzers + NilAway) | Built (`seroni-errorprone`: 5 Error Prone checkers + `@CheckReturnValue` + NullAway via `seroni-app-parent`) | Built (`deny(unsafe_code)` + strict Clippy lints + typestate `Valid`/`Authorized`/`Committed`) |
@@ -95,7 +98,7 @@ tokens & themes, tracing, data protection, MCP tools, long-running operations, c
 | Application's own copy of the server-rendered kit (`look.Look`) | Built | **Not built** | **Not built** |
 | Server-rendered UI (templ / JTE / Rust `seroni-ui` and Datastar) with design tokens & per-client themes | Built (`go/ui`, `go/ui/fwui`), optional | Built (`seroni-ui`), optional | Built (`seroni-ui`: 100 components / 382 fixtures, Datastar SSE, 164 design tokens & themes, `PushLive`), optional |
 | i18n for server-rendered pages | Built (`go/ui/i18n`) | Built (`seroni-ui`) | Built (`seroni-i18n`) |
-| Service scaffolding (`seroni new`) and coding-agent skills | Built (`seroni new`, `go/fwcli/v0.10.0`; 17 skills) | Built (`seroni new --lang java`, `go/fwcli/v0.10.0`; 17 skills) | Built (`seroni new --lang rust`, `go/fwcli/v0.10.0`; 17 skills) |
+| Service scaffolding (`seroni new`) and coding-agent skills | Built (`seroni new`, `go/fwcli/v0.11.0`; 17 skills) | Built (`seroni new --lang java`, `go/fwcli/v0.11.0`; 17 skills) | Built (`seroni new --lang rust`, `go/fwcli/v0.11.0`; 17 skills) |
 | Test fixtures & browser end-to-end kit | Built (`go/fwtest`; zero Docker) | Built (`seroni-testing` plain JAR; zero Docker) | Built (`seroni-test`: per-test PostgreSQL 18 + Redis via URL or Testcontainers) |
 
 Server-rendered pages (templ on Go, JTE on Java, `seroni-ui` on Rust, all with Datastar) are the default
@@ -108,8 +111,8 @@ See [Framework UI](/framework/ui/overview/).
   push log drivers. The `platform` driver, the `PUSH` outbox row writer and multi-application hosts
   are built in Go only so far. See [Push](/framework/web/push/).
 - **Rust distribution and remaining parity items.** All 32 Rust crates (`rust/crates/seroni-*`) and
-  `cargo-seroni` are released by git tag (`rust-v0.6.1`, consumed via
-  `git = "https://github.com/logres-io/seroni", tag = "rust-v0.6.1"`, not crates.io).
+  `cargo-seroni` are released by git tag (`rust-v0.7.0`, consumed via
+  `git = "https://github.com/logres-io/seroni", tag = "rust-v0.7.0"`, not crates.io).
   Remaining Rust differences: pre-built server-rendered admin page builders (`adminui`) and the
   `push.driver=platform` / `PlatformFlags` drivers remain Go/Java-only for now.
 - **Per-client secrets from the platform** have not been run against a real platform. The admin section for them is Java only.

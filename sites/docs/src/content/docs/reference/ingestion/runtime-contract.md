@@ -246,7 +246,7 @@ platform (a watermark, a cursor), `{"value": "<up to 4000 characters>"}`. A writ
 ## The HTTP listener
 
 An `http` source is a push endpoint served by the **runtime**, not the platform: default `0.0.0.0:8091`
-(`HTTP_PORT`, `HTTP_HOST`; under `fcdev`, `http://127.0.0.1:8091`), which also serves `/health/live` and
+(`HTTP_PORT`, `HTTP_HOST`; under `logres`, `http://127.0.0.1:8091`), which also serves `/health/live` and
 `/health/ready`.
 
 ```

@@ -124,8 +124,8 @@ $eventTypes = FlowCatalyst::eventTypes()->list();
 
 ## Local development
 
-Run the platform locally with [`fcdev`](/platform/fcdev/) and point `FLOWCATALYST_BASE_URL` at it
-(`http://localhost:8080` by default). If you use the outbox you also need `fcdev outbox` running,
+Run the platform locally with [`logres`](/platform/logres/) and point `FLOWCATALYST_BASE_URL` at it
+(`http://localhost:8080` by default). If you use the outbox you also need `logres outbox` running,
 because the SDK only writes rows; the relay is what forwards them.
 
 ## Related

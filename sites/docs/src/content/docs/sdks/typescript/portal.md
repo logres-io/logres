@@ -141,5 +141,5 @@ Errors from these calls are the usual [SDK errors](/sdks/typescript/errors/).
 Test the membership gate by decorating `request.principal` with an object whose `id` starts with `ptu_`
 in a test hook, without running the OIDC flow. To test sign-in itself, reuse the mock-issuer approach
 described in [Fastify](/sdks/typescript/fastify/#testing) with `portal: true` and assert that the
-login redirect goes to `/portal/authorize`. For user management, run `fcdev` and a portal app created
+login redirect goes to `/portal/authorize`. For user management, run `logres` and a portal app created
 in its console.

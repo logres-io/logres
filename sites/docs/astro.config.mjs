@@ -13,7 +13,15 @@ if (lost.length) throw new Error(`These pages of the site map are in no sidebar 
 export default defineConfig({
 	site: process.env.SITE_URL ?? 'https://docs.logres.io',
 	// The framed gallery page is gone: the gallery is a page of its own.
-	redirects: { '/framework/ui/gallery': '/ui-kit-gallery/index.html' },
+	// Legacy fcdev paths redirect to their logres equivalents so old bookmarks keep working.
+	redirects: {
+		'/framework/ui/gallery': '/ui-kit-gallery/index.html',
+		'/start/install-fcdev': '/start/install-logres/',
+		'/platform/fcdev': '/platform/logres/',
+		'/guides/ingestion/fcdev': '/guides/ingestion/logres/',
+		'/guides/local/fcdev-everyday': '/guides/local/logres-everyday/',
+		'/reference/fcdev-cli': '/reference/logres-cli/',
+	},
 	integrations: [
 		// Must come before Starlight so its remark plugin sees code fences first.
 		mermaid({ theme: 'neutral', autoTheme: true }),

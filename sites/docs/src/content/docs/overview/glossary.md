@@ -197,9 +197,9 @@ active subscriptions and inserts one dispatch job per match, in one transaction.
 ### fc-server
 The production binary. Every subsystem is inside it and switched on by environment variables.
 
-### fcdev
+### logres
 The local development binary: the whole platform in one process with an embedded PostgreSQL, plus
-developer commands (`fcdev fn`, `fcdev ingest`, `fcdev outbox`).
+developer commands (`logres fn`, `logres ingest`, `logres outbox`).
 
 ### Field worker
 
@@ -285,7 +285,7 @@ in. Its `client_id` is not a [client](#client) id.
 ### Outbox
 The `outbox_messages` table in an application's own database. The SDKs and frameworks write
 events, dispatch jobs and audit entries there in the same transaction as the business change, and
-a **relay** (`fcdev outbox`, or the outbox processor in `fc-server`) sends them to the platform,
+a **relay** (`logres outbox`, or the outbox processor in `fc-server`) sends them to the platform,
 retrying a failed row without limit and blocking a message group at a row the platform refuses.
 This is the transactional outbox pattern.
 

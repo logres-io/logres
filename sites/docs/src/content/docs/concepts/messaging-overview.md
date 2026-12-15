@@ -32,7 +32,7 @@ This page is the map of that pipeline. Each part has its own concept page, linke
 | Part | What it does | Where it runs |
 |---|---|---|
 | **Producer** | Writes the event (or job) into its own `outbox_messages` table, in the same database transaction as the business change | Your application, through an SDK or the framework |
-| **Outbox relay** | Claims pending outbox rows, posts them in batches to the platform, deletes each row the platform accepts | `fcdev outbox` beside the application, or the `fc-server` outbox subsystem |
+| **Outbox relay** | Claims pending outbox rows, posts them in batches to the platform, deletes each row the platform accepts | `logres outbox` beside the application, or the `fc-server` outbox subsystem |
 | **Ingest** | Checks and stores each event as a row (`msg_events`), or each job as a row (`msg_dispatch_jobs`); answers one result per item | The platform API (`/api/events/batch`, `/api/dispatch-jobs/batch`) |
 | **Stream processor (fan-out)** | Matches each new event against the active subscriptions and inserts one dispatch job per match | `fc-server` with `FC_STREAM_PROCESSOR_ENABLED`, one active copy |
 | **Dispatch scheduler** | Claims due `PENDING` jobs in group order and publishes a pointer to each on its client's queue | `fc-server` with `FC_SCHEDULER_ENABLED`, one active copy |
@@ -145,7 +145,7 @@ no-op.
   [dispatch jobs](/concepts/dispatch-jobs/): how events become deliveries.
 - [Dispatch pools](/concepts/pools/), [ordering](/concepts/ordering/) and
   [delivery](/concepts/delivery/): how deliveries are paced, ordered and received.
-- [Your first event, end to end](/start/first-event/): the whole path on `fcdev`.
+- [Your first event, end to end](/start/first-event/): the whole path on `logres`.
 - Component deep dives: [outbox processor](/platform/outbox-processor/),
   [stream processor](/platform/stream-processor/), [dispatch scheduler](/platform/dispatch-scheduler/),
   [message router](/platform/router/).

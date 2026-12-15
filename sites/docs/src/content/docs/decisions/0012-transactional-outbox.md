@@ -2,7 +2,7 @@
 title: "Transactional outbox on the producer side"
 description: "Applications publish events by inserting a row in their own database in the business transaction; a relay delivers the rows to the platform, so an event exists if and only if the change committed."
 sources:
-  - "go:cmd/fcdev/outbox_source.go"
+  - "go:cmd/logres/outbox_source.go"
   - "go:docs/published/20-messaging-and-delivery.md"
   - "go:internal/outbox/processor.go"
   - "go:pkg/fcsdk/README.md (use cases and the outbox)"
@@ -15,7 +15,7 @@ sources:
 Accepted.
 
 :::note[Update, 2026-12-02]
-The last "Bad" point below, that no relay reads MySQL, is out of date. The relay `fcdev outbox` now polls PostgreSQL or MySQL 8.0 and later (and MariaDB 10.6 and later) source databases, and the platform's own embedded outbox processor accepts `FC_OUTBOX_BACKEND` of `postgres`, `mysql`, `mongo` or `sqlite`. The decision itself is unchanged. See [Outbox processor](/platform/outbox-processor/).
+The last "Bad" point below, that no relay reads MySQL, is out of date. The relay `logres outbox` now polls PostgreSQL or MySQL 8.0 and later (and MariaDB 10.6 and later) source databases, and the platform's own embedded outbox processor accepts `FC_OUTBOX_BACKEND` of `postgres`, `mysql`, `mongo` or `sqlite`. The decision itself is unchanged. See [Outbox processor](/platform/outbox-processor/).
 :::
 
 ## Date
@@ -43,7 +43,7 @@ a separate relay delivers them.**
 - Each SDK and both application frameworks write rows to an `outbox_messages` table on the
   transaction or connection the application supplies. A row has a type (`EVENT`, `DISPATCH_JOB`,
   `AUDIT_LOG`), a payload, a message group (the ordering key) and a status.
-- A relay (`fcdev outbox` next to the application, or the platform's own outbox subsystem for its
+- A relay (`logres outbox` next to the application, or the platform's own outbox subsystem for its
   database) claims pending rows, sends them in batches to the platform's batch endpoints and deletes the
   ones accepted.
 - The relay **never drops a row it could not deliver**. Retryable failures (outages, timeouts, `5xx`,

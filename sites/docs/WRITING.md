@@ -210,7 +210,7 @@ Generated files are committed, and the commit they came from is recorded in `sou
 | `scripts/generate/openapi.mjs` | `reference/http-api/index.mdx` and one page per tag, plus `public/openapi/platform.json` for the interactive explorer | `api/openapi.lock.json` |
 | `scripts/generate/permissions.mjs` | `reference/permissions.mdx` (a filterable table, server-rendered so it is complete without JavaScript) and `reference/roles.md` | `seed/permissions.go` and `seed/roles.go`, read with a small Go tokenizer |
 | `scripts/generate/metrics.mjs`, `scripts/generate/mcp.mjs` | `reference/metrics.md`, `reference/mcp-tools.md` | The Go files that register Prometheus metrics and MCP tools |
-| `scripts/generate/events.mjs`, `scripts/generate/fcdev.mjs` | `reference/platform-events.md`, `reference/fcdev-cli.md` | A small Go program (in `scripts/generate/go/`) run with `go run -overlay` against the platform checkout; needs a Go toolchain on `PATH` |
+| `scripts/generate/events.mjs`, `scripts/generate/fcdev.mjs` | `reference/platform-events.md`, `reference/logres-cli.md` | A small Go program (in `scripts/generate/go/`) run with `go run -overlay` against the platform checkout; needs a Go toolchain on `PATH` |
 
 A generator is skipped with a message when its source files are missing; the committed output is then left as it is.
 `scripts/generate/lib/generalise.mjs` replaces customer names in generated text, using the private names list; generation refuses to run without it. Never edit a generated file by hand:

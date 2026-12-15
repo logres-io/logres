@@ -242,7 +242,7 @@ curl -i -X POST http://localhost:3000/webhooks/orders \
 
 Laravel has a command that checks a captured delivery against the configured secret:
 `php artisan flowcatalyst:verify-signature --timestamp=... --signature=... --body-file=body.json`.
-With `fcdev`, a subscription may target `localhost`; a deployed platform refuses loopback and private
+With `logres`, a subscription may target `localhost`; a deployed platform refuses loopback and private
 targets by default.
 
 ## Rotate the secret

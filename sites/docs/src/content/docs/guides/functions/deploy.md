@@ -1,11 +1,11 @@
 ---
 title: "Publish, promote and use aliases"
-description: "Publish a function version, promote it to live, use aliases for qa and canary, prune old versions, and deploy to nonprod and prod from a laptop or CI with fcdev profiles."
+description: "Publish a function version, promote it to live, use aliases for qa and canary, prune old versions, and deploy to nonprod and prod from a laptop or CI with logres profiles."
 sources:
   - "go:docs/published/60-functions.md"
   - "go:docs/fcdev-profiles.md"
-  - "go:cmd/fcdev/fn_ci.go"
-  - "go:cmd/fcdev/fn_profile_test.go"
+  - "go:cmd/logres/fn_ci.go"
+  - "go:cmd/logres/fn_profile_test.go"
 ---
 
 Publishing and promoting are separate on purpose. **Publishing** a version changes nothing that is
@@ -21,34 +21,34 @@ subscriptions and schedules are created, updated or removed to match what the ve
 ## The commands
 
 ```sh
-fcdev fn deploy billing.invoice-pdf . --create      # build, publish, wait until loaded, promote live
-fcdev fn set billing.invoice-pdf --config GREETING=Hi --secret STRIPE_KEY=sk_...
-fcdev fn publish billing.invoice-pdf function.wasm  # publish only
-fcdev fn promote billing.invoice-pdf 7              # point live at version 7 (--alias qa for another alias)
-fcdev fn invoke billing.invoice-pdf@qa hello/Aroha  # call through a runner
-fcdev fn status billing.invoice-pdf
+logres fn deploy billing.invoice-pdf . --create      # build, publish, wait until loaded, promote live
+logres fn set billing.invoice-pdf --config GREETING=Hi --secret STRIPE_KEY=sk_...
+logres fn publish billing.invoice-pdf function.wasm  # publish only
+logres fn promote billing.invoice-pdf 7              # point live at version 7 (--alias qa for another alias)
+logres fn invoke billing.invoice-pdf@qa hello/Aroha  # call through a runner
+logres fn status billing.invoice-pdf
 ```
 
 - A version must be **loaded by a runner** before it can be promoted. `deploy` waits for this, then
   promotes.
 - Promotion is **refused while a config key, secret or database the version declares has no value**.
-  If `deploy` stops for that reason, `fcdev fn set` the missing values and `fcdev fn promote` the
+  If `deploy` stops for that reason, `logres fn set` the missing values and `logres fn promote` the
   version. See [Give a function secrets and config](/guides/functions/secrets/).
 - `deploy` of a Java jar picks the JVM runtime from the `.jar` extension. A function's runtime is fixed
   from its first version.
 - A promote is also a rollback: promoting an older version back restores its wiring too.
 
-Reference for every flag: [fcdev CLI](/reference/fcdev-cli/).
+Reference for every flag: [logres CLI](/reference/logres-cli/).
 
 ### Use aliases for staged rollouts
 
 Publish, point `qa` or `canary` at the new version, test it over HTTP, then promote it to `live`:
 
 ```sh
-fcdev fn publish billing.invoice-pdf function.wasm       # prints the new version number
-fcdev fn promote billing.invoice-pdf 8 --alias qa
-fcdev fn invoke  billing.invoice-pdf@qa hello/Aroha      # @vN also calls one exact version
-fcdev fn promote billing.invoice-pdf 8                   # live
+logres fn publish billing.invoice-pdf function.wasm       # prints the new version number
+logres fn promote billing.invoice-pdf 8 --alias qa
+logres fn invoke  billing.invoice-pdf@qa hello/Aroha      # @vN also calls one exact version
+logres fn promote billing.invoice-pdf 8                   # live
 ```
 
 Only `live` is wired to subscriptions and schedules. A public route can point at a named alias (the
@@ -65,15 +65,15 @@ reused, so `billing.invoice-pdf@v7` never means two different builds. To keep a 
 alias at it.
 
 ```sh
-fcdev fn prune billing.invoice-pdf --dry-run
-fcdev fn prune billing.invoice-pdf            # or --keep 10
+logres fn prune billing.invoice-pdf --dry-run
+logres fn prune billing.invoice-pdf            # or --keep 10
 ```
 
 The API is `POST /api/functions/{id}/versions/prune`.
 
 ## Deploy to a remote platform: profiles
 
-`fcdev fn` talks to the platform as an OAuth client. Against a local `fcdev` it signs in by itself.
+`logres fn` talks to the platform as an OAuth client. Against a local `logres` it signs in by itself.
 Against a remote platform it uses a **profile**, a named target with one of two ways to authenticate:
 
 - **A person** (`--login`): you sign in with your browser and act as yourself, with your own roles. No
@@ -82,12 +82,12 @@ Against a remote platform it uses a **profile**, a named target with one of two 
   keychain, environment variable, file or command), never in the profile file.
 
 ```sh
-fcdev profile add np --platform https://np.example.com --env np --login
-fcdev login --profile np
-fcdev fn status billing.invoice-pdf --profile np
+logres profile add np --platform https://np.example.com --env np --login
+logres login --profile np
+logres fn status billing.invoice-pdf --profile np
 
 # CI or a service account
-fcdev profile add np-ci --platform https://np.example.com --env np \
+logres profile add np-ci --platform https://np.example.com --env np \
   --client-id fc_client_abc --secret-ref env:FC_CLIENT_SECRET
 ```
 
@@ -103,7 +103,7 @@ Rules worth knowing:
   `--yes` does not bypass this on a terminal. Without a terminal the command is refused unless you pass
   `--yes` **and** the profile has `allow_noninteractive = true`. The `prod` tag is a convention you set:
   a prod platform registered with `--env np` is not protected.
-- `fcdev fn deploy --dry-run` builds, validates the describe, looks the function up (read-only) and
+- `logres fn deploy --dry-run` builds, validates the describe, looks the function up (read-only) and
   prints what would be created, published and promoted.
 - A login lasts 7 days from sign-in (`FC_FCDEV_LOGIN_REFRESH_TTL_SECS`), then you sign in again. It needs
   a terminal and a platform release that includes the `fcdev-cli` client.
@@ -130,10 +130,10 @@ only consulted when the function is created.
 A pipeline should deploy only when the function changed, decided by the artifact's **digest**.
 
 ```sh
-fcdev profile add ci --platform "$FC_PLATFORM_URL" --env prod --allow-noninteractive \
+logres profile add ci --platform "$FC_PLATFORM_URL" --env prod --allow-noninteractive \
   --client-id "$FC_CLIENT_ID" --secret-ref env:FC_CLIENT_SECRET
-fcdev profile test ci
-fcdev fn deploy myapp.myfn ./fn --profile ci --yes --skip-unchanged --json > deploy.json
+logres profile test ci
+logres fn deploy myapp.myfn ./fn --profile ci --yes --skip-unchanged --json > deploy.json
 ```
 
 | Situation | What `deploy` does |
@@ -159,4 +159,4 @@ A Java function is served by the **ingestor** runtime, not the WebAssembly runne
 set `FC_FUNCTIONS_RUNNER_URL_JVM` on the platform to the ingestor's URL (`{pool}` is substituted, as in
 `FC_FUNCTIONS_RUNNER_URL`), and give the ingestor's service account `platform:function-runner` as well
 as `platform:ingestion-runtime`. See [Environment variables](/reference/environment/) and [Ingestion
-under fcdev](/guides/ingestion/fcdev/).
+under logres](/guides/ingestion/logres/).

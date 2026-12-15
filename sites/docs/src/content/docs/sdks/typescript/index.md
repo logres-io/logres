@@ -94,9 +94,9 @@ result.match(
 
 Every call returns a `ResultAsync`: errors are values, not exceptions. See [Errors](/sdks/typescript/errors/).
 
-To get a platform to talk to locally, install `fcdev` ([Install fcdev](/start/install-fcdev/)). If you
+To get a platform to talk to locally, install `logres` ([Install logres](/start/install-logres/)). If you
 publish events through the outbox, the relay that forwards them is the platform's
-[outbox processor](/platform/outbox-processor/), which `fcdev outbox` runs next to your application
+[outbox processor](/platform/outbox-processor/), which `logres outbox` runs next to your application
 database. See [The transactional outbox](/concepts/outbox/).
 
 ## Conventions that hold across the SDK

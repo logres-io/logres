@@ -5,7 +5,7 @@ sources:
   - "go:docs/published/65-app-updates.md"
   - "go:docs/app-updates-design.md"
   - "go:internal/platform/appupdate/"
-  - "go:cmd/fcdev/updates.go"
+  - "go:cmd/logres/updates.go"
   - "go:docs/environment-variables.md (FC_APP_UPDATES_*)"
   - "go:internal/platform/seed/permissions.go (app-update permissions)"
 ---
@@ -45,37 +45,37 @@ expires.
 
 ## Publishing, rollout and rollback
 
-An application publishes with `fcdev updates publish` from its pipeline. The command uploads only the
+An application publishes with `logres updates publish` from its pipeline. The command uploads only the
 files the platform does not have, then publishes one update per operating system. Each update is live
 when the command returns.
 
 - **Staged rollout.** An update can be published to a share of a branch's phones (`--rollout 10`) and
-  raised later with `fcdev updates rollout`. A phone's share is fixed for each update, so it does not
+  raised later with `logres updates rollout`. A phone's share is fixed for each update, so it does not
   flap between launches. Only the newest update of a branch can be partial, and a new publish waits
   until it reaches 100% or is rolled back. Lowering a share does not take the update off phones that
   already have it.
 - **Rollback.** A phone only ever moves forward to a newer update, so a rollback publishes again. To
   go back to the previous update, the platform publishes it as a new update. To go back to the bundle
   built into the binary, it publishes a signed directive that tells the phone to use that bundle
-  (`--to-embedded`); a later publish ends it. `fcdev updates republish` does the same for any earlier
+  (`--to-embedded`); a later publish ends it. `logres updates republish` does the same for any earlier
   update of the branch.
 - **Audit.** Every publish, rollout change, rollback, binary and install link is in the audit log.
 
 ## Binaries and install links
 
 People who install an Android app outside a store get it from an install link. The pipeline publishes
-each build with `fcdev updates binaries publish`, which reads the APK (its package, version, runtime
+each build with `logres updates binaries publish`, which reads the APK (its package, version, runtime
 version and signing certificate, and the application, app key and channel its update address names)
 and refuses a file that is not a properly signed APK. It also refuses a `release` build that is
 debuggable or signed with the public Android debug keystore. An operator creates the link with
-`fcdev updates links create`; the address is shown once. Anyone holding the address can download the
+`logres updates links create`; the address is shown once. Anyone holding the address can download the
 builds. Replacing a link stops the old address at once and prints a new one; removing it takes the
 link away.
 
 The page a person sees offers each build with its version, date and size, the steps to install an
 APK, and a QR code of the page so someone on a computer can open it on a phone. A link that was
 replaced or removed shows "This link does not work". An update is for the binaries of one runtime
-version, so `fcdev updates publish` warns when an Android update's runtime version has no binary on
+version, so `logres updates publish` warns when an Android update's runtime version has no binary on
 its channel, and `--require-binary` refuses to publish it.
 
 ## Who may do what
@@ -96,11 +96,11 @@ not make install links; an operator does.
 ## Limits
 
 - **No console page.** The console has no page for updates, branches or binaries. Everything goes
-  through `fcdev updates ...` or the `/api/app-updates/*` routes.
+  through `logres updates ...` or the `/api/app-updates/*` routes.
 - **Not configured, not served.** Until at least one manifest-signing key is configured
   (`FC_APP_UPDATES_SIGNING_KEYS`), the public update routes answer `503` with the code
   `APP_UPDATES_UNCONFIGURED`. A request that names an unknown key id is refused with `400`.
-  `fcdev` creates a development key for local work.
+  `logres` creates a development key for local work.
 - **Whole files only.** The platform sends whole files: it never offers binary diffs of a bundle, and
   it does not compress asset responses.
 - **No adoption numbers.** The platform does not record which update each phone runs.
@@ -116,4 +116,4 @@ The upload size limits (`FC_APP_UPDATES_MAX_FILE_BYTES`, 64 MiB; `FC_APP_UPDATES
 
 - [Tokens: identity and authority](/concepts/tokens/) and [applications](/concepts/applications/):
   the service account an application's pipeline publishes with.
-- [fcdev CLI](/reference/fcdev-cli/) and [environment variables](/reference/environment/).
+- [logres CLI](/reference/logres-cli/) and [environment variables](/reference/environment/).

@@ -155,7 +155,7 @@ segment must equal `flowcatalyst.application`); a bad one fails start-up.
 ## 3. Outbox delivery (ruling 2026-10-09: the platform delivers, the framework does not)
 
 The framework writes outbox rows (write-path contract section 7) and does **not** deliver them.
-Delivery is the platform's outbox processor (Go `internal/outbox`, run as `fcdev outbox` or inside
+Delivery is the platform's outbox processor (Go `internal/outbox`, run as `logres outbox` or inside
 `fc-server`), pointed at the application's database and configured with the application's own
 service-account credentials (which is why the `application-service` role carries the batch-ingest
 permissions and the batch endpoints confine it to its own application, 2026-10-09).
@@ -694,7 +694,7 @@ hands its handler, or the refusal when the service principal cannot be resolved.
    and `platform:iam:field-session:revoked`, and the application declares a subscription to them. That a
    real platform accepts an application's subscription to `platform:iam:field-*` event types, and delivers
    them to it, was **not verified** by the Go build (no platform was run; the receivers are tested against
-   deliveries built from the platform's event data). To check with `fcdev`; if the platform refuses or does
+   deliveries built from the platform's event data). To check with `logres`; if the platform refuses or does
    not deliver, it is platform work, and the receiver stays.
 
 ## 6. Tests

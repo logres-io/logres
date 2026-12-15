@@ -6,7 +6,7 @@ sources:
   - "go:internal/server/envcfg.go"
   - "go:internal/server/subsystems.go"
   - "go:docs/architecture.md"
-  - "go:cmd/fc-server, cmd/fcdev"
+  - "go:cmd/fc-server, cmd/logres"
 ---
 
 ## Status
@@ -47,7 +47,7 @@ program:
 
 Everything except the platform API defaults to off, so a deployment states which roles a process
 plays. The same image runs as an all-in-one node, as a router-only node, or as an API-only node.
-`fcdev` is the same code with every subsystem on and an embedded Postgres.
+`logres` is the same code with every subsystem on and an embedded Postgres.
 
 **Configuration comes only from the environment.** There are no configuration files. One loader
 (`LoadEnv` in `internal/server/envcfg.go`) reads the server's variables; a few packages read their own
@@ -62,7 +62,7 @@ small `FromEnv` constructors. Rules for the variables:
 - Secrets are referenced rather than inlined (for example `env://VAR` or a secrets-manager
   reference) so the same variable set works with different secret stores.
 
-`fcdev` also takes command-line flags, but their defaults are seeded from the same variable names.
+`logres` also takes command-line flags, but their defaults are seeded from the same variable names.
 
 ## Consequences
 

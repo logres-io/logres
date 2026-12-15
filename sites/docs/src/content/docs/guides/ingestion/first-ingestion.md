@@ -2,7 +2,7 @@
 title: "Define, test and go live with an ingestion"
 description: "A first ingestion end to end: prerequisites, a definition file, apply, per-environment settings, test connection, promote, resume and check that jobs arrive."
 sources:
-  - "go:docs/published/80-ingestion.md (The model, Definition files and sets, Versions, Test connection, fcdev ingest)"
+  - "go:docs/published/80-ingestion.md (The model, Definition files and sets, Versions, Test connection, logres ingest)"
   - "go:internal/platform/ingestion/source.go"
   - "go:internal/platform/ingestion/target.go"
   - "go:ingestor/README.md (Running it, SQS queues, SFTP host keys)"
@@ -16,8 +16,8 @@ row. The steps are the same for any source kind. For what an ingestion is, read
 
 | You need | Why |
 |---|---|
-| A platform with `FC_INGESTION_ENABLED=true` (always on under `fcdev`) | Off, the ingestion routes answer `404` |
-| An ingestor runtime that carries the source kind | The platform stores definitions; only a runtime reads sources. See [Ingestion under fcdev](/guides/ingestion/fcdev/) locally |
+| A platform with `FC_INGESTION_ENABLED=true` (always on under `logres`) | Off, the ingestion routes answer `404` |
+| An ingestor runtime that carries the source kind | The platform stores definitions; only a runtime reads sources. See [Ingestion under logres](/guides/ingestion/logres/) locally |
 | An application of type `INTEGRATION` | It owns the ingestion; a job code must start with the application's code |
 | A client | Every ingestion belongs to exactly one client |
 | A dispatch pool and, usually, a connection | The target is resolved when you save, so they must exist first. See [Configure pools and connections](/guides/admin/pools-and-connections/) |
@@ -91,8 +91,8 @@ Refer to an ingestion as `application/client/code` (here `ingest/acme/orders-sft
 Use a profile to pick the platform ([Work against a remote platform](/guides/local/remote-profiles/)).
 
 ```sh
-fcdev ingest apply ./ingestions --set acme --dry-run
-fcdev ingest apply ./ingestions --set acme
+logres ingest apply ./ingestions --set acme --dry-run
+logres ingest apply ./ingestions --set acme
 ```
 
 `apply` takes a folder (every `*.yaml` and `*.yml` in it; the set is named after the folder unless
@@ -118,7 +118,7 @@ enforces it.
 Making a version live needs `platform:ingestion:ingestion:promote`. A caller without it saves a
 **draft**: the version exists but no runtime receives it. The answer's `save` field says what happened
 (`SAVED`, `MADE_LIVE`, `DRAFT`, `DRAFT_EXISTS`, `UNCHANGED`). A set apply makes its versions live. Someone
-holding promote makes a draft live from the Versions tab, with `fcdev ingest live <ref> <version>`, or
+holding promote makes a draft live from the Versions tab, with `logres ingest live <ref> <version>`, or
 `POST /api/ingestions/{id}/versions`.
 
 ## 3. Set the secrets and settings
@@ -131,7 +131,7 @@ The ingestion's drawer lists each secret it binds as **Set** or **Missing** and 
 If the source names a settings entry, write it now:
 
 ```sh
-fcdev ingest config set ingest/acme/orders-feed orders-feed.json --secrets
+logres ingest config set ingest/acme/orders-feed orders-feed.json --secrets
 ```
 
 `--secrets` prompts (hidden) for each secret the entry uses. Nothing is written unless every ingestion
@@ -140,12 +140,12 @@ naming the entry accepts the value.
 ## 4. Test the connection
 
 ```sh
-fcdev ingest test ingest/acme/orders-sftp --wait
+logres ingest test ingest/acme/orders-sftp --wait
 ```
 
 A test tries the source once from a runtime's own network, with its own secrets, and **dispatches
 nothing**. It is pull-based: a runtime takes it at its next poll, so a result can take up to a minute
-(15 seconds under `fcdev`). It needs `platform:ingestion:ingestion:test` because it makes a real
+(15 seconds under `logres`). It needs `platform:ingestion:ingestion:test` because it makes a real
 outbound call.
 
 | Status | Meaning |
@@ -155,7 +155,7 @@ outbound call.
 | `DONE` | Answered, with outcome `RESULTS`, `NO_RESULTS`, `REFUSED`, `FAILED` or `NOT_SUPPORTED`, the steps taken and how many records the split makes |
 | `EXPIRED` | No runtime answered in time |
 
-`fcdev ingest test` exits `1` for `FAILED`, `REFUSED`, `NOT_SUPPORTED` or no answer. `NO_RESULTS` is not
+`logres ingest test` exits `1` for `FAILED`, `REFUSED`, `NOT_SUPPORTED` or no answer. `NO_RESULTS` is not
 a failure: the source answered and had nothing. If no live runtime carries the kind, the test says so.
 The source has not failed; nothing is trying it. The console has the same test on the ingestion form
 and drawer.
@@ -163,7 +163,7 @@ and drawer.
 ## 5. Resume and watch
 
 ```sh
-fcdev ingest resume ingest/acme/orders-sftp
+logres ingest resume ingest/acme/orders-sftp
 ```
 
 Resume is refused with `409` while the settings entry the source names is not set

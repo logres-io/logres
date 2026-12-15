@@ -202,7 +202,7 @@ customer targets: the dispatch delivery callback and the scheduled-job dispatche
 none, because its targets come from first-party configuration and from the platform's own message
 pointers. An IPv6 address that carries a zone (`fe80::1%eth0` names a network interface) is refused
 whatever `FC_DELIVERY_ALLOW_LOOPBACK` and `FC_DELIVERY_ALLOW_PRIVATE` say, because a delivery address may not name an interface.
-`fcdev` allows loopback and private targets unless the
+`logres` allows loopback and private targets unless the
 variables are set.
 
 ## Tunables

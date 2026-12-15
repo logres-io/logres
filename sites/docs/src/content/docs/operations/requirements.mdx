@@ -8,7 +8,7 @@ sources:
   - "go:ingestor/Dockerfile"
   - "go:docker-compose.yml"
   - "go:.github/workflows/ci.yml (postgres:16 service)"
-  - "go:cmd/fcdev/embedded.go (embedded PostgreSQL 18)"
+  - "go:cmd/logres/embedded.go (embedded PostgreSQL 18)"
   - "go:cmd/fc-server/main.go (needsDB, migrate and seed on start)"
   - "go:internal/platform/dispatch/settings.go (ResolveSettings: SQS or Postgres)"
   - "go:internal/server/subsystems.go (queue backends, leader gates)"
@@ -31,7 +31,7 @@ else on this page is needed only for a particular feature or for high availabili
 | Component | Needed for | Version or form |
 |---|---|---|
 | `fc-server` | Everything | A static Linux binary in an Alpine image you build from the repository's `Dockerfile` (see [images](/operations/container-images/)) |
-| PostgreSQL | Everything | 16 or later. CI runs against 16 and local development (fcdev) against 18. **No extensions** |
+| PostgreSQL | Everything | 16 or later. CI runs against 16 and local development (logres) against 18. **No extensions** |
 | A dispatch queue | Delivering dispatch jobs | SQS FIFO (AWS), or the built-in Postgres broker (any platform) |
 | Redis or Valkey | High availability (leader election); optional distributed rate limits; optional push log driver | Any supported version for election and rate limits; 6.2 or later for the push gateway's Redis driver |
 | SMTP server | Password-reset links, email PINs, invitations | Any; without one, mail is written to the log instead of sent |
@@ -70,7 +70,7 @@ own dispatch jobs, chosen with `FC_DISPATCH_QUEUE_TYPE`:
 
 | Value | Backend | Notes |
 |---|---|---|
-| unset (default) | **Postgres broker**: rows in a `queue_messages` table of the platform database, one logical queue per client and priority | Nothing extra to run. It is what fcdev uses, and what any non-AWS deployment uses today |
+| unset (default) | **Postgres broker**: rows in a `queue_messages` table of the platform database, one logical queue per client and priority | Nothing extra to run. It is what logres uses, and what any non-AWS deployment uses today |
 | `SQS` | **SQS FIFO queues**, one per client and priority, named `<prefix>-<client>-<priority>.fifo` and created on first publish | Needs `FC_DISPATCH_QUEUE_PREFIX` and an account and region (from `FC_DISPATCH_QUEUE_URL`, or `FC_DISPATCH_QUEUE_REGION`). The server refuses to start without them |
 
 The router can also consume NATS JetStream queues, but only queues that some configuration document
@@ -182,7 +182,7 @@ Any Kubernetes cluster or set of VMs that can run containers:
 - **Artifacts:** a `file://` store on a volume every platform replica shares (a ReadWriteMany volume
   on Kubernetes). An S3-compatible store has not been tested: the store has no endpoint or
   path-style setting of its own.
-- **Local development** is a different thing entirely: [fcdev](/platform/fcdev/) runs everything in
+- **Local development** is a different thing entirely: [logres](/platform/logres/) runs everything in
   one process with an embedded PostgreSQL and needs none of the above.
 
 </TabItem>

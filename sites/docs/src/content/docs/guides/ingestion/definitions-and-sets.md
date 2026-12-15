@@ -2,7 +2,7 @@
 title: "Definition files and sets for many clients"
 description: "Manage ingestions as files: definitions, one definition for several clients, sets and their plans, settings per environment, versions, export and reapply."
 sources:
-  - "go:docs/published/80-ingestion.md (Definition files and sets, Settings per environment, Versions, fcdev ingest)"
+  - "go:docs/published/80-ingestion.md (Definition files and sets, Settings per environment, Versions, logres ingest)"
   - "go:internal/platform/ingestion/set.go"
   - "go:internal/platform/ingestion/file.go"
   - "go:internal/platform/ingestion/config.go"
@@ -98,9 +98,9 @@ ingestions of one application and client may name one key, if the value suits ea
 **How to write it.** Only through its ingestion:
 
 ```sh
-fcdev ingest config set ingest/acme/mix-positions mix-positions.json --secrets
-fcdev ingest config get ingest/acme/mix-positions
-fcdev ingest config delete ingest/acme/mix-positions
+logres ingest config set ingest/acme/mix-positions mix-positions.json --secrets
+logres ingest config get ingest/acme/mix-positions
+logres ingest config delete ingest/acme/mix-positions
 ```
 
 or `PUT /api/ingestions/{id}/config` with `{"value": {...}}` (also `GET`, `DELETE`). These need the update
@@ -134,7 +134,7 @@ holds for that setting, else `<entry key>-<setting in kebab case>` (key `mix-pos
 and secrets are written in one transaction. A secret's value may be a reference,
 `aws-sm://<name-or-arn>[#<key>]` or `aws-ps://<parameter>`, which the platform resolves each time the runtime
 fetches it, so an AWS rotation needs no change here. From a terminal use
-`fcdev ingest config set <ref> <file.json> --secrets-file <refs.json>` (references only; a plain value is
+`logres ingest config set <ref> <file.json> --secrets-file <refs.json>` (references only; a plain value is
 refused before anything is sent).
 
 **The kind's schema.** For a built-in kind the definition itself is the schema (an unknown setting is a
@@ -158,7 +158,7 @@ A folder of files is applied as one set, and the apply makes the ingestions what
 | `remove` | The set owns it but the file no longer lists it: **deleted**, with its versions, leases and state |
 
 ```sh
-$ fcdev ingest apply client-code/acme/ingest --set acme --dry-run
+$ logres ingest apply client-code/acme/ingest --set acme --dry-run
 set acme, dry run: nothing was changed, 3 definition(s)
   change    ingest/acme/orders-sftp (target, split)
   create    ingest/acme/stock-feed
@@ -181,10 +181,10 @@ changes nothing else.
 10 per set.
 
 ```sh
-fcdev ingest sets list
-fcdev ingest sets applies acme
-fcdev ingest sets reapply acme <apply-id> --dry-run
-fcdev ingest sets release acme
+logres ingest sets list
+logres ingest sets applies acme
+logres ingest sets reapply acme <apply-id> --dry-run
+logres ingest sets release acme
 ```
 
 Re-applying an old apply goes back to it as a **new** apply. The console has the same under **Ingestion
@@ -194,7 +194,7 @@ but the newest (confirmation first).
 ## Export and round trips
 
 ```sh
-fcdev ingest export --all --out ./ingestions --client acme
+logres ingest export --all --out ./ingestions --client acme
 ```
 
 writes `<dir>/<application>/<client>/<code>.yaml`. Exporting then applying the same files changes nothing,
@@ -211,7 +211,7 @@ waiting for someone with `platform:ingestion:ingestion:promote`.
 - A save is deduplicated by the definition's sha256 digest: the same definition as live changes nothing, and
   the same as a draft answers that draft.
 - A create or update without promote saves a draft and never refuses.
-- `fcdev ingest versions <ref>` lists versions with the live one marked; `fcdev ingest live <ref> <version>`
+- `logres ingest versions <ref>` lists versions with the live one marked; `logres ingest live <ref> <version>`
   promotes one.
 - `pause` and `resume` need `update`, and keep versions and state.
 

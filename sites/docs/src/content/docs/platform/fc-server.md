@@ -24,8 +24,8 @@ sources:
 `fc-server` is the platform's one production binary. Every running part of the platform except the
 ingestor runtime is a **subsystem** inside it, switched on or off with an environment variable, so the
 same image can run as an all-in-one server, as an API tier, as a worker tier, or as a router on its
-own. `fcdev` wraps the same orchestrator (`server.Run`) with an embedded PostgreSQL and development
-defaults (see [fcdev](/platform/fcdev/)).
+own. `logres` wraps the same orchestrator (`server.Run`) with an embedded PostgreSQL and development
+defaults (see [logres](/platform/logres/)).
 
 This page is about the binary itself: what it reads, what it starts, in which order, and how
 copies coordinate. The [components overview](/overview/components/) has the one-line summary of each

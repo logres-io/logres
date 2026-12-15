@@ -148,7 +148,7 @@ them.
    must run existing artifacts unchanged. It never requires a source change.
 4. **Rollback is an alias change.** The version an alias points at is never pruned, so going back
    is always possible.
-5. **Rebuilding in bulk** uses the ordinary tools: `fcdev fn deploy --skip-unchanged` publishes and
+5. **Rebuilding in bulk** uses the ordinary tools: `logres fn deploy --skip-unchanged` publishes and
    promotes only a function whose artifact changed, and `--no-promote` stages a version to check
    first.
 

@@ -126,7 +126,7 @@ refused.
 | `jvm` | Java 25 | A jar with the describe document inside | The ingestor runtime's function host |
 
 The function runner executes `wasm` and `js` on **wazero**, a WebAssembly engine written in pure
-Go, in development (`fcdev`) and in deployed runners alike. Each call runs in its own instance with
+Go, in development (`logres`) and in deployed runners alike. Each call runs in its own instance with
 a memory cap. Compiled modules are stopped at their deadline by wazero itself; the platform's own
 JavaScript engine stops itself at the deadline, watched by the host, which avoids paying wazero's
 preemption cost on every JavaScript instruction.
@@ -136,7 +136,7 @@ each call on its own virtual thread. They share everything else with the other r
 addresses, versions, aliases, declarations, settings and promotion.
 
 :::note[Planned engines]
-Deployed runners run on wazero, as `fcdev` does, and nothing else is built. **wasmtime**, which would
+Deployed runners run on wazero, as `logres` does, and nothing else is built. **wasmtime**, which would
 run `wasm` and `js` faster and stop a runaway compiled function at its deadline, is parked
 (amended 17 November 2026). If it is taken up, it will be a separate runner written in Rust that
 speaks the same control protocol, not wasmtime inside the Go runner. **workerd** (V8) is planned for

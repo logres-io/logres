@@ -33,7 +33,7 @@ flowchart TB
   subgraph platform["The platform"]
     server["fc-server"]
     ingestor["Ingestor runtime (Java)"]
-    fcdev["fcdev (local)"]
+    logres["logres (local)"]
   end
   subgraph appside["Inside your applications"]
     sdks["Platform SDKs<br/>Go, Java, TypeScript, PHP, Rust, Python"]
@@ -47,7 +47,7 @@ flowchart TB
   fnsdk --> server
   field --> server
   ui --> fw
-  fcdev -. "runs everything locally" .- server
+  logres -. "runs everything locally" .- server
   ingestor --> server
 ```
 
@@ -57,7 +57,7 @@ flowchart TB
 |---|---|
 | **`fc-server`** | The production server: one Go binary with every subsystem behind an environment toggle. See [Components at a glance](/overview/components/). |
 | **Ingestor runtime** | The Java and Apache Camel process that reads ingestion sources and hosts Java functions. Optional: without it, no ingestions run. |
-| **`fcdev`** | The local development binary for macOS, Linux and Windows. It runs the whole platform in one process on an embedded PostgreSQL, with no Docker. It also carries the developer commands: `fcdev fn` for functions, `fcdev ingest` for ingestion definitions, `fcdev outbox` for relaying an application's outbox, `fcdev mcp`, and `fcdev upgrade`. |
+| **`logres`** | The local development binary for macOS, Linux and Windows. It runs the whole platform in one process on an embedded PostgreSQL, with no Docker. It also carries the developer commands: `logres fn` for functions, `logres ingest` for ingestion definitions, `logres outbox` for relaying an application's outbox, `logres mcp`, and `logres upgrade`. |
 
 ## Platform SDKs
 
@@ -143,7 +143,7 @@ of the three share the same tables, outbox rows and ids.
 | Data that arrives as files, queue messages, polled tables or partner HTTP pushes | An **ingestion**, run by the ingestor runtime. Write an ingestor extension only for a source kind that is not built in |
 | A phone or shared-device app for frontline staff | A **field library**, with the framework's field-worker support or the SDK's token verification in your back end |
 | A front end for a framework service | **`@flowcatalyst/ui`**; the server-rendered kit if you prefer HTML over a single-page app |
-| Developing any of the above on a laptop | **`fcdev`** |
+| Developing any of the above on a laptop | **`logres`** |
 | Running FlowCatalyst for real | **`fc-server`**, plus ingestor runtimes if you use ingestion |
 
 :::tip

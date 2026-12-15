@@ -11,7 +11,7 @@ sources:
   - "go:clients/fn-ts/examples/hello/src/index.ts"
   - "go:ingestor/examples/function-hello/README.md"
   - "go:docs/function-examples-go-rust.md"
-  - "go:cmd/fcdev/fn_init.go"
+  - "go:cmd/logres/fn_init.go"
 ---
 
 import { TabItem } from '@astrojs/starlight/components';
@@ -37,18 +37,18 @@ customers' benefit. The sandbox it runs in isolates faults, not hostile authors.
 All four declare the same things and answer the same way. A function is a JVM function or not **from
 its first version**: publishing a jar for a function that has Wasm or JavaScript versions (or the
 reverse) is refused with `RUNTIME_MISMATCH`. Go cannot use TinyGo today (its `http.ServeMux` does not
-match method patterns), and `fcdev fn build` always uses the standard Go toolchain.
+match method patterns), and `logres fn build` always uses the standard Go toolchain.
 
 ## Scaffold a project
 
 ```sh
-fcdev fn init --lang go --app billing invoice-pdf     # or --lang rust / --lang ts
+logres fn init --lang go --app billing invoice-pdf     # or --lang rust / --lang ts
 cd invoice-pdf
 go mod tidy                                            # npm install for ts
 ```
 
 `--app` is the owning application's code; the function's address will be `billing.invoice-pdf`
-(lower-case letters, digits and hyphens in the name). `fcdev fn init` writes Go, Rust and TypeScript
+(lower-case letters, digits and hyphens in the name). `logres fn init` writes Go, Rust and TypeScript
 projects; there is no scaffold for Java, which is an ordinary Maven project (below).
 
 ## Handlers and the three kinds of endpoint
@@ -289,17 +289,17 @@ Unit-test handlers on the host with the SDK's fake host; no Wasm runtime or plat
 - Java: `FakeFunctionContext`, `FakeRequest`, `RecordingEvents` and `RecordingDispatcher` in
   `io.flowcatalyst.function.testing`.
 
-Then run the real thing locally with [`fcdev fn dev`](/guides/functions/local-loop/).
+Then run the real thing locally with [`logres fn dev`](/guides/functions/local-loop/).
 
 ## Build and publish
 
 ```sh
-fcdev fn build                                   # builds with your toolchain, then reads the describe as publishing will
-fcdev fn deploy billing.invoice-pdf . --create   # publish, wait until loaded, promote live
+logres fn build                                   # builds with your toolchain, then reads the describe as publishing will
+logres fn deploy billing.invoice-pdf . --create   # publish, wait until loaded, promote live
 ```
 
-A function that builds with `fcdev fn build` publishes. For Java, build a fat jar with Maven, marking
+A function that builds with `logres fn build` publishes. For Java, build a fat jar with Maven, marking
 the function API (`io.flowcatalyst.ingestor:function-api`) and the framework (`framework-http`) as
-`provided`, and deploy the jar: `fcdev fn deploy hello.greeting target/function-hello-0.1.0.jar --create`.
-The runtime is chosen from the `.jar` extension. A jar cannot run under `fcdev fn run` or `fcdev fn dev`.
+`provided`, and deploy the jar: `logres fn deploy hello.greeting target/function-hello-0.1.0.jar --create`.
+The runtime is chosen from the `.jar` extension. A jar cannot run under `logres fn run` or `logres fn dev`.
 See [Publish, promote and use aliases](/guides/functions/deploy/) for the rest.

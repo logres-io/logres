@@ -212,8 +212,8 @@ The bundled driver is `PgOutboxDriver`, which accepts any node-postgres-compatib
 (`PgQueryable`). It is the only driver shipped. Another database needs your own implementation of the
 `OutboxDriver` interface (`insert`, `insertBatch`, optional `withTransaction`). The table definition
 is in `migrations/postgresql/001_create_outbox_messages.sql` in the package (a MySQL variant is under
-`migrations/mysql/`), and `fcdev outbox` creates the Postgres table on first run
-([`fcdev outbox`](/reference/fcdev-cli/)).
+`migrations/mysql/`), and `logres outbox` creates the Postgres table on first run
+([`logres outbox`](/reference/logres-cli/)).
 
 ### Writing in a transaction
 
@@ -497,7 +497,7 @@ run once.
   does exactly this: a transaction is a buffer of deferred writes that is flushed on success and
   discarded on a throw, which models rollback without a database.
 - **Client calls.** Point `baseUrl` at a local stub server, or use `accessToken: 'test'` against a
-  stub. For an end-to-end check, run `fcdev` ([Install fcdev](/start/install-fcdev/)).
+  stub. For an end-to-end check, run `logres` ([Install logres](/start/install-logres/)).
 - **Signatures.** Compute the HMAC yourself with `node:crypto` and the same timestamp, then call
   `verifyDeliverySignature`; the SDK's `delivery-signature.test.ts` covers each failure code.
 - **Run the SDK's own tests:** `pnpm test` in `clients/typescript-sdk` (Node's built-in runner through

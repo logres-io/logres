@@ -279,7 +279,7 @@ client's queue on its first publish) gets no consumer and no warning until it ap
 | Backend | Used for | Ordering | Notes |
 |---|---|---|---|
 | **SQS FIFO** | Production on AWS | Per `MessageGroupId` | Up to 20,000 in flight per queue. Release and deferral use `ChangeMessageVisibility` |
-| **PostgreSQL** (`queue_messages`) | `fcdev`, and deployments without a managed queue | Only the earliest eligible row of a group is claimable | The table is created by the platform, never by the router |
+| **PostgreSQL** (`queue_messages`) | `logres`, and deployments without a managed queue | Only the earliest eligible row of a group is claimable | The table is created by the platform, never by the router |
 | **NATS JetStream** | Deployments on NATS | Redelivery of a deferred group is not ordered by the broker; reservations are spaced at least a second apart | Does not honour a delayed return for ordered heads, so delay-bearing deferrals retry in place instead. Each pool also keeps a hand-back gate that remembers, per ordered group, the members it handed back, and admits a member only when none ahead of it is still out, so the router keeps a handed-back group in order itself (in memory, within one pool and one process) |
 
 The router does not extend a message's visibility while it works. It lets the window lapse and

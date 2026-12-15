@@ -101,7 +101,7 @@ How to read the less obvious rows:
   separate module that builds on it. Rust's crate leaves use cases to the application framework.
 - **Sign-in helpers.** Go gives you the building blocks (`OAuthClient`, PKCE, token validators) and no
   session handling. TypeScript's Fastify plugin and Laravel's guards manage the whole flow.
-- **MCP.** No SDK contains an MCP server. Agents read platform metadata through `fcdev mcp`; see
+- **MCP.** No SDK contains an MCP server. Agents read platform metadata through `logres mcp`; see
   [MCP server](/platform/mcp/) and [MCP tools](/reference/mcp-tools/).
 - **Push.** Writing a push row and minting a listening ticket are separate rows because only four SDKs
   do both. Go writes push rows but does not mint tickets or sync topic rules.

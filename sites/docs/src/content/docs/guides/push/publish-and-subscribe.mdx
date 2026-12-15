@@ -31,7 +31,7 @@ between them, only its base URL.
 
 | | App-hosted | Platform gateway |
 |---|---|---|
-| Stream served by | your application, using the framework push module (Java or Go) | `fc-server` with `FC_PUSH_ENABLED=true` (fcdev turns it on by default) |
+| Stream served by | your application, using the framework push module (Java or Go) | `fc-server` with `FC_PUSH_ENABLED=true` (logres turns it on by default) |
 | Your code writes | a push in the use case plan (`andPush` / `usecase.Push`) | a `PUSH` row in your outbox, via the SDK, or the framework with `push.driver=platform` |
 | Base URL for clients | your application, for example `https://app.example.com/api` | the platform, `https://<platform>/api` |
 | Rules and ticket keys | declared on your push module | synced to the platform from your code |
@@ -193,7 +193,7 @@ A gateway push is a `PUSH` row in your `outbox_messages`, relayed like an event 
 - **Wake-up.** On PostgreSQL the insert also notifies the platform's outbox processor, so the push
   leaves when your transaction commits instead of waiting for the next poll. MySQL and MongoDB
   cannot notify; the processor's poll (1 s by default) delivers.
-- **Prerequisite.** The platform's outbox processor must know the `PUSH` type. fcdev and the current
+- **Prerequisite.** The platform's outbox processor must know the `PUSH` type. logres and the current
   images do; an older processor fails the row.
 - **Permission.** The credential that drains the outbox needs `platform:messaging:batch:push-write`.
   The built-in `platform:application-service` role carries it. An application-scoped credential can
@@ -444,7 +444,7 @@ the stream reports `subscribed`; that closes the same gap from the client side.
 | `FC_PUSH_DRIVER` | `postgres` (default) or `redis` (uses `FC_REDIS_URL`) |
 | `FC_PUSH_RETENTION` | how long the log keeps pushes for resuming clients, 10 minutes to 24 h |
 
-Under fcdev the gateway is on by default (`--push`) with a random stream secret per start. The other
+Under logres the gateway is on by default (`--push`) with a random stream secret per start. The other
 `FC_PUSH_*` limits are in the environment variable reference. The console has a Platform > Push
 group (applications, live streams, recent pushes, test send); viewing needs
 `platform:admin:push:view`, and changing limits or pausing needs `platform:admin:push:manage`. Both

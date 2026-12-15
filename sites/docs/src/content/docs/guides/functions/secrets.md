@@ -1,10 +1,10 @@
 ---
 title: "Give a function secrets and config"
-description: "Declare config keys, secrets and databases in code, set their values per function with fcdev, and point secrets at AWS Secrets Manager or Parameter Store."
+description: "Declare config keys, secrets and databases in code, set their values per function with logres, and point secrets at AWS Secrets Manager or Parameter Store."
 sources:
   - "go:docs/published/60-functions.md"
   - "go:docs/external-secret-references.md"
-  - "go:cmd/fcdev/fn_platform.go"
+  - "go:cmd/logres/fn_platform.go"
   - "go:internal/ui/pages/secret_source.templ, secret_source.go"
 ---
 
@@ -25,12 +25,12 @@ across the platform, see [Configuration and secrets](/concepts/configuration-and
 ## Set values
 
 ```sh
-fcdev fn set billing.invoice-pdf --config GREETING=Hi --secret STRIPE_KEY=sk_live_...
-fcdev fn set billing.invoice-pdf --db main=postgres://user:pass@db.example.com/billing
+logres fn set billing.invoice-pdf --config GREETING=Hi --secret STRIPE_KEY=sk_live_...
+logres fn set billing.invoice-pdf --db main=postgres://user:pass@db.example.com/billing
 ```
 
 Setting values needs function manage and, for `--secret` and `--db`,
-`platform:function:secret:manage`. For local runs, pass the same values to `fcdev fn dev` with
+`platform:function:secret:manage`. For local runs, pass the same values to `logres fn dev` with
 `--config`, `--secret` and `--db NAME=DSN`; secret values are masked in everything it prints.
 
 Read them in code with the SDK: `greeting.Get(ctx)` (Go), `greeting.get()` (TypeScript),
@@ -57,8 +57,8 @@ A secret or database setting may be a **reference** to a secret kept in AWS, ins
 itself, so it is set and rotated in one place:
 
 ```sh
-fcdev fn set billing.invoice-pdf --secret STRIPE_KEY=aws-sm://prod/billing/stripe#apiKey
-fcdev fn set billing.invoice-pdf --secret ERP_TOKEN=aws-ps:///billing/np/erp-token
+logres fn set billing.invoice-pdf --secret STRIPE_KEY=aws-sm://prod/billing/stripe#apiKey
+logres fn set billing.invoice-pdf --secret ERP_TOKEN=aws-ps:///billing/np/erp-token
 ```
 
 | Reference | Resolves to |

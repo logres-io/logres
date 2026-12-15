@@ -1,6 +1,6 @@
 ---
 title: "Outbox processor"
-description: "How the outbox relay is built: the claim, holds and backoff, the group distributor, the HTTP dispatcher, the start-up rebuild of blocked groups, the admin API, leader-gating, running fcdev outbox in production and tuning."
+description: "How the outbox relay is built: the claim, holds and backoff, the group distributor, the HTTP dispatcher, the start-up rebuild of blocked groups, the admin API, leader-gating, running logres outbox in production and tuning."
 sources:
   - "go:internal/outbox/processor.go"
   - "go:internal/outbox/repository.go"
@@ -14,11 +14,11 @@ sources:
   - "go:internal/common/outbox.go"
   - "go:internal/server/subsystems.go (StartOutboxProcessor, buildOutboxRepo)"
   - "go:internal/server/envcfg.go"
-  - "go:cmd/fcdev/outbox.go"
-  - "go:cmd/fcdev/outbox_source.go"
-  - "go:cmd/fcdev/outbox_health.go"
+  - "go:cmd/logres/outbox.go"
+  - "go:cmd/logres/outbox_source.go"
+  - "go:cmd/logres/outbox_health.go"
   - "go:internal/outbox/http_dispatcher.go"
-  - "go:docs/environment-variables.md (Outbox processor, fcdev outbox)"
+  - "go:docs/environment-variables.md (Outbox processor, logres outbox)"
 ---
 
 The **outbox processor** (also called the outbox relay) drains a producer's `outbox_messages` table
@@ -37,7 +37,7 @@ The same `outbox.Processor` runs in two hosts:
 | Host | Reads | Authenticates with | Leader-gated | Admin API |
 |---|---|---|---|---|
 | `fc-server` with `FC_OUTBOX_ENABLED=true` | The database `fc-server` is connected to (`FC_OUTBOX_BACKEND=postgres`, the default), MySQL 8.0+ or MariaDB 10.6+ (`mysql`, with `FC_OUTBOX_MYSQL_URL`), MongoDB (`mongo`, with `FC_OUTBOX_MONGO_URI`) or a SQLite file (`sqlite`, with `FC_OUTBOX_SQLITE_PATH`) | A static bearer token, `FC_OUTBOX_PLATFORM_AUTH_TOKEN` | Yes, with standby | `FC_OUTBOX_ADMIN_PORT` on `127.0.0.1` |
-| `fcdev outbox`, run beside the application | The application's own PostgreSQL, or MySQL 8.0+ / MariaDB 10.6+ (`FC_OUTBOX_SOURCE_DB_URL`) | `client_credentials` with the application's service account (`FC_OUTBOX_CLIENT_ID`, `FC_OUTBOX_CLIENT_SECRET`, falling back to `FLOWCATALYST_CLIENT_ID` and `FLOWCATALYST_CLIENT_SECRET`), refreshed automatically and re-minted after a `401`; or a static token | Elects a leader through a lock in the source database, so any number may run ([below](#fcdev-outbox-in-production)) | None |
+| `logres outbox`, run beside the application | The application's own PostgreSQL, or MySQL 8.0+ / MariaDB 10.6+ (`FC_OUTBOX_SOURCE_DB_URL`) | `client_credentials` with the application's service account (`FC_OUTBOX_CLIENT_ID`, `FC_OUTBOX_CLIENT_SECRET`, falling back to `FLOWCATALYST_CLIENT_ID` and `FLOWCATALYST_CLIENT_SECRET`), refreshed automatically and re-minted after a `401`; or a static token | Elects a leader through a lock in the source database, so any number may run ([below](#logres-outbox-in-production)) | None |
 
 Both post to `FC_OUTBOX_PLATFORM_URL`. In `fc-server` the URL also accepts the legacy names
 `FC_OUTBOX_API_URL`, `FC_API_BASE_URL` and `FLOWCATALYST_URL`; without one the subsystem logs an
@@ -46,7 +46,7 @@ error and does not start.
 :::note[Backends]
 `fc-server` reads PostgreSQL, MySQL / MariaDB, MongoDB or SQLite: `FC_OUTBOX_BACKEND` (alias
 `FC_OUTBOX_DB_TYPE`) accepts `postgres`, `mysql` (or `mariadb`), `mongo` or `sqlite`, and any other
-value stops the subsystem with an error. `fcdev outbox` reads PostgreSQL or MySQL / MariaDB, taking
+value stops the subsystem with an error. `logres outbox` reads PostgreSQL or MySQL / MariaDB, taking
 the kind from the URL (`mysql://`, `mariadb://` or a Go MySQL DSN is MySQL) unless
 `FC_OUTBOX_DB_TYPE` says otherwise.
 :::
@@ -222,7 +222,7 @@ with no authentication (it is not reachable from outside the host):
 | `POST /outbox/groups/{group}/skip` | Leave the blocking row failed, mark it `[skipped by operator] `, and let the group move past it |
 
 Unblock and skip answer `404` when the group is not blocked, and `500` (the group stays blocked)
-when the decision could not be stored. `fcdev outbox` has no admin API: there, fix or delete the
+when the decision could not be stored. `logres outbox` has no admin API: there, fix or delete the
 refused row in the table and restart the relay, and the group is rebuilt from what is stored.
 
 ## Push rows are woken, not polled
@@ -238,8 +238,8 @@ In `fc-server` the processor polls only while it is the leader of the election o
 `<FC_STANDBY_LOCK_KEY>:outbox`. Without standby, run one copy. Two relays never claim the same
 PostgreSQL row (`SKIP LOCKED`), but a group's order is kept inside one process, so a second relay
 would interleave a group's rows. On MongoDB a second relay could also claim the same document.
-(`fcdev outbox` has its own election in the source database; see
-[below](#fcdev-outbox-in-production).)
+(`logres outbox` has its own election in the source database; see
+[below](#logres-outbox-in-production).)
 
 On failover the new leader prepares (rebuilding blocked groups from the table) and starts claiming.
 Rows the old leader had claimed and not finished stay `IN_PROGRESS` until crash recovery returns them
@@ -256,11 +256,11 @@ for the recovery. Other groups, and ungrouped rows, are not delayed. Rows that w
 relay died can still be sent twice (see above), which the receiving side deduplicates.
 :::
 
-## `fcdev outbox` in production
+## `logres outbox` in production
 
-`fcdev outbox` is the relay you run beside an application whose outbox table is in the application's own
+`logres outbox` is the relay you run beside an application whose outbox table is in the application's own
 database. It is a separate small binary (the release workflow also builds an image,
-`ghcr.io/flowcatalyst/fcdev`; this documentation has not confirmed that it is published). Every
+`ghcr.io/logres-io/logres`; this documentation has not confirmed that it is published). Every
 setting is a flag with an environment variable, and the flag wins.
 
 **Leadership.** By default (`--leader`, `FC_OUTBOX_LEADER=true`) the pollers of one outbox elect a
@@ -283,8 +283,8 @@ passes over those rows' message groups until then, so a group's order holds acro
 
 **Health.** The poller serves `GET /health` on `--health-addr` (`FC_OUTBOX_HEALTH_ADDR`, default
 `127.0.0.1:9180`; `off` disables it): `200` when healthy, `503` when not, with a JSON report.
-`fcdev outbox health` asks it and exits `0` or `1`, so it is the container health check and needs
-nothing but the binary: `["CMD", "/fcdev", "outbox", "health"]`. A leader is unhealthy when its poll loop
+`logres outbox health` asks it and exits `0` or `1`, so it is the container health check and needs
+nothing but the binary: `["CMD", "/usr/local/bin/logres", "outbox", "health"]`. A leader is unhealthy when its poll loop
 or its claims stall for `--stall-timeout-ms` (default 60000), or when it cannot get a platform token
 (`--health-require-token`, default true; set it false if the application's tasks must not cycle during
 a platform outage, since the rows wait in the outbox either way). A leader whose poll loop stalls also
@@ -337,7 +337,7 @@ Fixed in code: request timeout 30 s, backoff 1 s to 5 minutes, `Retry-After` bou
 | The platform answers `429` | The group or type waits `Retry-After`; no attempt is counted |
 | The platform refuses a row | The row stays with `[blocking] `; its group stops until unblocked or skipped. Other groups carry on |
 | The relay crashes mid-dispatch | Claimed rows return to `PENDING` after 5 minutes; anything already accepted is deduplicated on resend |
-| The token cannot be minted (`fcdev outbox`) | Treated as `GATEWAY_ERROR`: retried with backoff |
+| The token cannot be minted (`logres outbox`) | Treated as `GATEWAY_ERROR`: retried with backoff |
 | Start-up preparation fails (database error) | Nothing is claimed; it is tried again on the next tick |
 | The answer has the wrong number of results | The whole batch is retried; no outcome is guessed |
 

@@ -45,7 +45,7 @@ strip = true
 ```
 
 Once the split repository is tagged, use `flowcatalyst-fn = { git = "https://github.com/flowcatalyst/fn-rust-sdk", tag = "vX.Y.Z" }`.
-`fcdev fn init` writes a Rust project (a `--sdk-path` flag points it at a local checkout of the
+`logres fn init` writes a Rust project (a `--sdk-path` flag points it at a local checkout of the
 SDKs); its default template names a crates.io version that does not exist yet, so use
 `--sdk-path` for now.
 
@@ -185,7 +185,7 @@ returns the describe JSON, and `testing::host_ok` / `host_error` build scripted 
 `set_fake_host`, with `fake_host_calls()` recording the calls. Run with
 `cargo test --manifest-path clients/fn-rust/Cargo.toml` (65 tests in the SDK itself).
 
-For the real runner without a platform, use `fcdev fn dev`
+For the real runner without a platform, use `logres fn dev`
 ([Develop locally](/guides/functions/local-loop/)).
 
 ## Limits

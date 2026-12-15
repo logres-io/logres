@@ -175,7 +175,7 @@ support needs require before the first months age out. See [data model](/platfor
 
 **Why no extension.** Partition maintenance is plain Go issuing DDL, not `pg_partman` or `pg_cron`.
 Managed PostgreSQL services decide which extensions they allow on their own schedule, and doing it in
-process gives identical behaviour in `fcdev`'s embedded PostgreSQL and in production. See
+process gives identical behaviour in `logres`'s embedded PostgreSQL and in production. See
 [no PostgreSQL extensions](/decisions/0009-no-postgres-extensions/).
 
 ## Leader-gating and HA

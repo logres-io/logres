@@ -99,7 +99,7 @@ with specialist tools when you need them:
 
 | If you are... | Start with |
 |---|---|
-| Connecting an existing app to events or sign-in | An SDK (Go, Java, TypeScript, PHP/Laravel, or Rust) and `fcdev` locally. Try [Your first event](/start/first-event/). |
+| Connecting an existing app to events or sign-in | An SDK (Go, Java, TypeScript, PHP/Laravel, or Rust) and `logres` locally. Try [Your first event](/start/first-event/). |
 | Building a new business service | The [application framework](/framework/) in Go, Java, or Rust. |
 | Managing tenants, users, or deliveries | The web console at `/ui` and [Guides](/guides/). |
 | Deploying and scaling FlowCatalyst | The single `fc-server` binary and [Operations](/operations/). |

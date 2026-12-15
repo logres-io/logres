@@ -1,6 +1,6 @@
 ---
 title: "Go"
-description: "The Go function guest SDK: handlers as net/http, the wasip1 build, declarations, host capabilities, the fake host and fcdev fn dev."
+description: "The Go function guest SDK: handlers as net/http, the wasip1 build, declarations, host capabilities, the fake host and logres fn dev."
 sources:
   - "go:clients/fn-go/README.md"
   - "go:clients/fn-go/endpoint.go"
@@ -41,8 +41,8 @@ the form `clients/fn-go/vX.Y.Z`. The current release is `v0.6.0`.
 go get github.com/flowcatalyst/flowcatalyst/clients/fn-go@v0.6.0
 ```
 
-`fcdev fn init` writes a project with this dependency in place; see
-[Develop locally with fcdev fn dev](/guides/functions/local-loop/). The module path in code is
+`logres fn init` writes a project with this dependency in place; see
+[Develop locally with logres fn dev](/guides/functions/local-loop/). The module path in code is
 `github.com/flowcatalyst/flowcatalyst/clients/fn-go`; it is imported under the name `fn`.
 
 ## Shape of a function
@@ -309,8 +309,8 @@ reads the response back. `TestRequest` has `Method`, `Path`, `Query`, `Header`, 
 anonymous caller. `DescribeForTest()` returns the describe JSON. `FakeHost.Calls` records every
 host call for assertions. These helpers are compiled out of `wasip1` builds.
 
-To run your function against the real runner with no platform, use `fcdev fn dev`; to check
-signing, connections and real delivery, `fcdev fn deploy` to a non-production platform
+To run your function against the real runner with no platform, use `logres fn dev`; to check
+signing, connections and real delivery, `logres fn deploy` to a non-production platform
 ([Publish, promote and use aliases](/guides/functions/deploy/)).
 
 ## Limits

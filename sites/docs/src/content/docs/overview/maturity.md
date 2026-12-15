@@ -3,7 +3,7 @@ title: Status and maturity
 description: Current release versions and status across the FlowCatalyst platform, SDKs, libraries, and frameworks.
 sources:
   - "go:docs/releasing.md"
-  - "go: git tags (fcdev, typescript-sdk, laravel-sdk, java-sdk, go-sdk, rust-sdk, ingestor, ingestor-api, clients/fn-go, fn-ts-sdk, field-*)"
+  - "go: git tags (logres, typescript-sdk, laravel-sdk, java-sdk, go-sdk, rust-sdk, ingestor, ingestor-api, clients/fn-go, fn-ts-sdk, field-*)"
   - "go:.github/workflows/"
   - "go:docs/push-gateway-spec.md (Build status)"
   - "notes:spikes/function-runtime-decision-2026-10-25.md"
@@ -15,17 +15,17 @@ sources:
   - "go:clients/*/README.md"
   - "go:clients/*/VERSION"
   - "fw:docs/STATUS.md"
-  - "fw: git tags (v0.1.x to v0.10.3, go/v0.10.3, go/flowcatalyst/v0.8.2, go/ui/v0.10.0, go/ui/fwui/v0.4.0, go/fwcli/v0.7.2, rust-v0.3.1)"
+  - "fw: git tags (v0.1.x to v0.15.0, go/v0.15.0, go/logres/v0.12.0, go/ui/v0.13.0, go/ui/fwui/v0.7.0, go/fwcli/v0.11.0, rust-v0.7.0)"
 ---
 
-:::note[Updated 2026-12-10]
+:::note[Updated 2026-12-15]
 Checked against the live release tags and CI workflows. Everything is actively shipping pre-1.0,
 with HTTP API compatibility guarded by the [wire contract](/concepts/api-surfaces/). Latest
-releases as of **10 December 2026**: platform (`fcdev/v0.44.1`, `ingestor/v0.6.1`, `ingestor-api/v1.3.1`), SDKs
-(`go-sdk v0.13.0`, `typescript-sdk v0.35.0`, `laravel-sdk v0.33.0`, `java-sdk v0.5.0`,
-`rust-sdk v0.3.0`), function SDKs (`clients/fn-go v0.6.0`, `fn-ts-sdk v0.8.0`), field libraries (`field-ios v0.5.0`), and application frameworks (Java `v0.10.3`,
-`go/v0.10.3`, `go/flowcatalyst/v0.8.2`, `go/ui/v0.10.0`, `go/ui/fwui/v0.4.0`, `go/fwcli/v0.7.2`,
-and Rust `rust-v0.3.1` across all 30 workspace crates).
+releases as of **15 December 2026**: platform (`logres/v0.47.1`, `ingestor/v0.8.0`, `ingestor-api/v1.3.1`), SDKs
+(`go-sdk v0.14.0`, `typescript-sdk v0.36.0`, `laravel-sdk v0.34.0`, `java-sdk v0.6.0`,
+`rust-sdk v0.3.0`), function SDKs (`clients/fn-go v0.6.0`, `fn-ts-sdk v0.8.0`), field libraries (`field-ios v0.6.0`), and the Seroni application frameworks (Java `v0.15.0`,
+`go/v0.15.0`, `go/logres/v0.12.0`, `go/ui/v0.13.0`, `go/ui/fwui/v0.7.0`, `go/fwcli/v0.11.0`,
+Rust `rust-v0.7.0` across all 32 workspace crates, and TypeScript `@seroni/*` workspace packages).
 :::
 
 **Status values**
@@ -41,8 +41,8 @@ and Rust `rust-v0.3.1` across all 30 workspace crates).
 
 | Part | Status | Distribution | Notes |
 |---|---|---|---|
-| `fc-server`: API, identity, messaging pipeline (stream processor, dispatch scheduler, router, outbox processor, scheduled jobs) | **Built** | Container image `ghcr.io/flowcatalyst/fc-server` (multi-arch, tagged with each `fcdev` release version and `latest`), or build from the platform repository's `Dockerfile` | First published with v0.17.0 |
-| Queue backends: SQS FIFO, NATS JetStream, PostgreSQL | **Built** | Part of `fc-server` | The PostgreSQL queue is what `fcdev` uses |
+| `fc-server`: API, identity, messaging pipeline (stream processor, dispatch scheduler, router, outbox processor, scheduled jobs) | **Built** | Container image `ghcr.io/flowcatalyst/fc-server` (multi-arch, tagged with each `logres` release version and `latest`), or build from the platform repository's `Dockerfile` | First published with v0.17.0 |
+| Queue backends: SQS FIFO, NATS JetStream, PostgreSQL | **Built** | Part of `fc-server` | The PostgreSQL queue is what `logres` uses |
 | High availability (Redis leader election) | **Built** | Part of `fc-server` | `FC_STANDBY_ENABLED` |
 | Identity: OAuth 2.0 / OIDC provider, federation, TOTP, email PIN, passkeys | **Built** | Part of `fc-server` | |
 | Portal identities and portal apps | **Built** | Part of `fc-server` | |
@@ -51,14 +51,14 @@ and Rust `rust-v0.3.1` across all 30 workspace crates).
 | Platform configuration and encrypted secrets | **Built** | Part of `fc-server` | |
 | External secret references (`aws-sm://`, `aws-ps://`) | **Built** | Part of `fc-server` | AWS only; off unless `FC_SECRET_REFERENCE_ALLOW` is set |
 | Definition export and import (JSON) | **Built** | Console | |
-| MCP server (read only, 12 tools) | **Built** | Part of `fc-server` and `fcdev mcp` | |
-| `fcdev` | **Built** | GitHub Releases of `flowcatalyst/flowcatalyst` (tag `fcdev/v0.44.1`), install scripts for macOS, Linux and Windows, `fcdev upgrade` | Linux archives are signed with cosign; macOS and Windows archives are not code-signed |
+| MCP server (read only, 12 tools) | **Built** | Part of `fc-server` and `logres mcp` | |
+| `logres` | **Built** | GitHub Releases of `logres-io/logres` (tag `logres/v0.47.1`), install scripts for macOS, Linux and Windows, `logres upgrade` | Linux archives are signed with cosign; macOS and Windows archives are not code-signed |
 
 ## Functions
 
 | Part | Status | Distribution | Notes |
 |---|---|---|---|
-| Function runner, WebAssembly (Go, Rust) and JavaScript (TypeScript) | **Built** | Part of `fc-server` (`FC_FUNCTIONS_ENABLED`) and `fcdev` | Runs on the wazero engine everywhere today |
+| Function runner, WebAssembly (Go, Rust) and JavaScript (TypeScript) | **Built** | Part of `fc-server` (`FC_FUNCTIONS_ENABLED`) and `logres` | Runs on the wazero engine everywhere today |
 | Java functions in the ingestor runtime | **Built** | Ships with the ingestor runtime | Public routes, per-function metrics and a readiness check are not built for Java functions |
 | Function trace logs (runner and Java functions) | **Built** | Part of the platform and runtimes | |
 | wasmtime engine for deployed runners | **Parked** | | Amended 2026-11-17: deployed runners stay on wazero. If it is taken up, it is a separate Rust-only runner behind the same contract; nothing is built |
@@ -71,7 +71,7 @@ and Rust `rust-v0.3.1` across all 30 workspace crates).
 |---|---|---|---|
 | Ingestion, platform side (definitions, versions, sets, leases, runtime API, console pages) | **Built** | Part of `fc-server`, behind `FC_INGESTION_ENABLED` | |
 | Ingestion traces | **Built** | Platform and ingestor runtime | |
-| Ingestor runtime (Java 25, Apache Camel) | **Built** | GitHub Release `ingestor/vX.Y.Z` (runtime jar with a SHA-256 checksum) and the container image `ghcr.io/flowcatalyst/ingestor` | v0.6.1; `fcdev` downloads the released jar unless it finds a locally built one |
+| Ingestor runtime (Java 25, Apache Camel) | **Built** | GitHub Release `ingestor/vX.Y.Z` (runtime jar with a SHA-256 checksum) and the container image `ghcr.io/flowcatalyst/ingestor` | v0.8.0; `logres` downloads the released jar unless it finds a locally built one |
 | Ingestor API (`ingestor-contract`, `ingestor-extension`, `function-api`: what Java functions and runtime extensions compile against) | **Built** | Git tag `ingestor-api/vX.Y.Z`; nothing is published, a build installs the API from the tag | v1.3.1; released only when the API changes, separately from the runtime |
 | Push module, app-hosted (framework, Go, Java and Rust; PostgreSQL and Redis log drivers) | **Built** | With the frameworks | |
 | Push gateway in `fc-server` | **Preview** | Part of `fc-server` (`FC_PUSH_ENABLED`) | Built: subscribing, streams, ticket verification, authentication (session, bearer, field tokens with their application's topics only, single-use device proofs), revocation, CORS, per-application limits and pause, publishing from applications (outbox `PUSH` rows with instant wake-up, `POST /api/push/batch`), rules and ticket-key sync, the console's Push pages, `PUSH` rows in the Go, TypeScript, PHP, Java and Rust SDKs, the Go framework's `push.driver=platform`. **Not built yet:** the Java framework's platform driver, portal users as subscribers, a snapshot cursor from the gateway; not yet deployed or load-tested as a separate service |
@@ -111,17 +111,17 @@ registry release is confirmed.
 | `field-android` (`io.flowcatalyst:field-android`) | **Built** | GitHub Packages (`https://maven.pkg.github.com/flowcatalyst/flowcatalyst`) | v0.7.0 |
 | `clients/field-ios` (Swift package; modules `FlowCatalystFieldCore` and `FlowCatalystField`) | **Preview** | Released as 0.5.0 to `flowcatalyst/field-ios` (Swift Package Manager). Tested in CI (Linux, macOS and an iOS build) and run on the iOS simulator; not run on a physical device | v0.5.0 |
 
-## Application frameworks and UI
+## Application frameworks and UI (Seroni)
 
 | Part | Status | Distribution | Latest |
 |---|---|---|---|
-| Java framework | **Built** (pre-release) | GitHub Packages, `https://maven.pkg.github.com/flowcatalyst/framework`; import `framework-bom` or inherit `framework-app-parent` | v0.10.3 (13 Maven modules + `framework-testing` plain JAR; Vert.x 5; linear `App.create` -> `Boot` API; Error Prone guardrails; `flowcatalyst-sdk` `0.5.0`). Do not use v0.1.0 (partly uploaded) or v0.1.3 (its publish failed) |
-| Go framework | **Built** (pre-release) | Go module `github.com/flowcatalyst/framework/go` | go/v0.10.3; `go/flowcatalyst` is v0.8.2 (`go-sdk` v0.13.0); `fw` CLI (`go/fwcli`) is v0.7.2 (supports Go, Java and Rust via `fw new --lang`) |
-| Go server-rendered UI (`go/ui`, `go/ui/fwui`) | **Built** | Go modules `github.com/flowcatalyst/framework/go/ui` and `github.com/flowcatalyst/framework/go/ui/fwui` | go/ui/v0.10.0; go/ui/fwui/v0.4.0 |
-| Java server-rendered UI (`framework-ui`, JTE) | **Built** | With the Java framework (`v0.10.3`) | |
-| `@flowcatalyst/ui`, `@flowcatalyst/api-runtime` and `@flowcatalyst/push` | **Built** | Not published; link by path from a checkout of the framework repository | `@flowcatalyst/push` is the push reader core (the field libraries carry copies of it); `@flowcatalyst/ui/push` keeps lists and records current over push |
-| Rust framework (30 workspace crates `rust/crates/fw-*`, plus `cargo-fw`) | **Built** (pre-release) | Git tags `rust-vX.Y.Z` on `https://github.com/flowcatalyst/framework` (not on crates.io; depend via `git = "https://github.com/flowcatalyst/framework", tag = "rust-v0.3.1"`) | `rust-v0.3.1` — full peer capability parity across R0–R7 alongside Go and Java: foundation, PostgreSQL & migrations, Redis, locks, object stores, write path/outbox, HTTP/OpenAPI, auth & field workers, FlowCatalyst integration (13-category `sync` + `flowcatalyst.sync.on-boot`), partitioned push, server-rendered UI & themes, tracing, data protection, MCP, long-running operations, client lifecycle, metering, mail, doclinks, checked SQL in `fw new --lang rust`, and all 17 coding-agent skills |
-| TypeScript framework | **Parked** (2026-10-13) | | Design only; nothing built |
+| Java framework (`io.logres:seroni-*`) | **Built** (pre-release) | GitHub Packages, `https://maven.pkg.github.com/logres-io/seroni`; import `seroni-bom` or inherit `seroni-app-parent` | `v0.15.0` (12 consolidated Maven modules + `seroni-testing` plain JAR, `seroni-errorprone`, checked-SQL Maven plugin; Vert.x 5; linear `App.create` -> `Boot` API; Error Prone guardrails). Do not use v0.1.0 (partly uploaded) or v0.1.3 (its publish failed) |
+| Go framework | **Built** (pre-release) | Go module `seroni.logres.io/go` | `go/v0.15.0`; `seroni.logres.io/go/logres` is `go/logres/v0.12.0` (`go-sdk` v0.14.0); `seroni` CLI (`seroni.logres.io/go/fwcli`) is `go/fwcli/v0.11.0` (supports Go, Java and Rust via `seroni new --lang`) |
+| Go server-rendered UI (`go/ui`, `go/ui/fwui`) | **Built** | Go modules `seroni.logres.io/go/ui` and `seroni.logres.io/go/ui/fwui` | `go/ui/v0.13.0`; `go/ui/fwui/v0.7.0` |
+| Java server-rendered UI (`seroni-ui`, JTE) | **Built** | With the Java framework (`v0.15.0`) | `v0.15.0` |
+| `@seroni/ui`, `@seroni/api-runtime` and `@seroni/push` | **Built** | Not published; link by path from a checkout of the Seroni repository | `@seroni/push` is the push reader core (the field libraries carry copies of it); `@seroni/ui/push` keeps lists and records current over push |
+| Rust framework (32 workspace crates `rust/crates/seroni-*`, plus `cargo-seroni`) | **Built** (pre-release) | Git tags `rust-vX.Y.Z` on `https://github.com/logres-io/seroni` (not on crates.io; depend via `git = "https://github.com/logres-io/seroni", tag = "rust-v0.7.0"`) | `rust-v0.7.0` — full peer capability parity alongside Go and Java: foundation, PostgreSQL & migrations, Redis, locks, object stores, write path/outbox, HTTP/OpenAPI, auth & field workers, platform integration (13-category `sync` + `register_sync_on_boot`), partitioned push, server-rendered UI & themes, tracing, data protection, MCP, long-running operations, durable workflows, process managers, client lifecycle, metering, mail, doclinks, checked SQL in `seroni new --lang rust`, and all 17 coding-agent skills |
+| TypeScript framework (`@seroni/*`) | **Preview** | 17 workspace packages in `ts/` on `https://github.com/logres-io/seroni` (not yet published to npm) | Dual-runtime Bun (`Bun.serve` + `Bun.SQL`) and Node (`uWebSockets.js` + `postgres.js`), Kysely typed SQL, ML-DSA-65/OIDC, `SKIP LOCKED` outbox |
 
 **Still planned or pending platform release** for the frameworks (everything else from the 3 December
 2026 rulings — durable timers, tracing, signed and multipart object-store uploads, MCP tools,
@@ -131,7 +131,7 @@ outbound mail and document links — is now built across Go, Java and Rust):
 - **Platform halves pending next platform release:** outbound mail delivery and limits, metering
   ledger and usage statements, platform-side trace context pass-through, and application-scoped MCP
   tokens / agent registration.
-- **Not yet built in the frameworks:** the React Native app type in `fw new`, migration management
+- **Not yet built in the frameworks:** the React Native app type in `seroni new`, migration management
   (`migrations.md`), and the cache module.
 
 The rule for what belongs to the platform versus the framework is on
@@ -144,7 +144,7 @@ Rust). The framework's own [status page](/framework/status/) tracks this capabil
 
 ## Known gaps worth knowing before you adopt
 
-- **MySQL and MariaDB outbox relays are new.** `fcdev outbox` reads PostgreSQL or MySQL 8.0+ / MariaDB
+- **MySQL and MariaDB outbox relays are new.** `logres outbox` reads PostgreSQL or MySQL 8.0+ / MariaDB
   10.6+, and `fc-server` reads PostgreSQL, MySQL, MongoDB or SQLite (`FC_OUTBOX_BACKEND`). The MySQL
   path has had far less use than PostgreSQL.
 - **The push gateway has not yet run as a separate deployed service**; it is built and tested, with a load and isolation test still to come (see above).

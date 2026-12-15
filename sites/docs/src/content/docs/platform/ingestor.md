@@ -283,7 +283,7 @@ the lease. Fleet sizing, rolling restarts and failover are in
 - [Ingestion](/concepts/ingestion/) and the [definition format](/reference/ingestion/definition/).
 - [Define, test and go live with an ingestion](/guides/ingestion/first-ingestion/) and
   [failures, notices and traces](/guides/ingestion/troubleshoot/).
-- [Ingestion under fcdev](/guides/ingestion/fcdev/).
+- [Ingestion under logres](/guides/ingestion/logres/).
 - Decisions: [ingestion is a platform capability](/decisions/0035-ingestion-is-a-platform-capability/),
   [HTTP ingestions replace ingest functions](/decisions/0036-http-ingestions-replace-ingest-functions/),
   [failures are paced and visible](/decisions/0037-failures-are-paced-and-visible/).

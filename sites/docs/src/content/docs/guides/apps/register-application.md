@@ -3,7 +3,7 @@ title: "Register an application and get credentials"
 description: "Create an application on a local or shared platform, provision its service account (client id and secret), get its webhook signing secret and an optional login client, entitle clients, and store and rotate the credentials."
 sources:
   - "go:docs/published/50-applications-and-integration.md"
-  - "go:cmd/fcdev/init.go"
+  - "go:cmd/logres/init.go"
   - "go:internal/platform/application/api/api.go (getServiceAccount)"
   - "go:internal/platform/application/operations/provision_service_account.go"
   - "go:internal/platform/application/operations/provision_login_client.go"
@@ -20,20 +20,20 @@ subscriptions, scheduled jobs and documentation, and it holds the credentials yo
 [applications and integrations](/concepts/applications/) for the model. This page creates one and
 collects its credentials.
 
-## On your machine: `fcdev init`
+## On your machine: `logres init`
 
 ```sh
-fcdev init --code orders --name "Orders"
+logres init --code orders --name "Orders"
 ```
 
-This does everything on this page at once against the local `fcdev`: it creates the application,
+This does everything on this page at once against the local `logres`: it creates the application,
 reuses or creates the `default` client, provisions the service account and writes
 `FLOWCATALYST_BASE_URL`, `FLOWCATALYST_APP_CODE`, `FLOWCATALYST_CLIENT_ID`,
 `FLOWCATALYST_CLIENT_SECRET`, `FLOWCATALYST_SIGNING_SECRET` and `FLOWCATALYST_WEBHOOK_AUTH_TOKEN`
 (plus the local `FLOWCATALYST_APP_KEY`) to `./.env`. The last two are the webhook credentials
 described under [the signing secret](#the-signing-secret), so a local application needs no
 **Regenerate Secret** step. See
-[fcdev day to day](/guides/local/fcdev-everyday/#bootstrap-a-project) for its flags.
+[logres day to day](/guides/local/logres-everyday/#bootstrap-a-project) for its flags.
 
 ## On a shared platform
 
@@ -90,9 +90,9 @@ account (named after the application, for example "Orders Service Account", with
 under *Signing Secret (HMAC-SHA256)*; or `POST /api/service-accounts/{id}/regenerate-signing-secret`.
 See [receive deliveries](/guides/apps/receive-webhooks/#1-get-the-secret).
 
-With `fcdev init` you do not need this step: it writes `FLOWCATALYST_SIGNING_SECRET` (the HMAC
+With `logres init` you do not need this step: it writes `FLOWCATALYST_SIGNING_SECRET` (the HMAC
 secret) and `FLOWCATALYST_WEBHOOK_AUTH_TOKEN` (the bearer token) to `.env` when it creates the
-application. For an application that already exists, `fcdev init --code orders
+application. For an application that already exists, `logres init --code orders
 --regenerate-signing-secret` replaces the service account's signing secret and writes the new one.
 A running copy of the application that verifies with the old secret refuses every delivery until
 it is restarted with the new one.
@@ -127,7 +127,7 @@ The SDKs read the same variable names by convention:
 | `FLOWCATALYST_CLIENT_ID` | The service account's OAuth client id |
 | `FLOWCATALYST_CLIENT_SECRET` | Its secret |
 | `FLOWCATALYST_SIGNING_SECRET` | The signing secret, for verifying deliveries |
-| `FLOWCATALYST_WEBHOOK_AUTH_TOKEN` | The bearer token the platform sends with deliveries (written by `fcdev init`) |
+| `FLOWCATALYST_WEBHOOK_AUTH_TOKEN` | The bearer token the platform sends with deliveries (written by `logres init`) |
 
 Keep the secrets in your secret manager, one set per environment. Codes are the same in every
 environment; ids and secrets are not.

@@ -36,7 +36,7 @@ holds `platform:ingestion:ingestion:route`, and is either:
 - a **pipeline**: a service account with the role `platform:ingestion-route-author` (which also carries
   `bind-secrets`). It pushes routes through the API as **drafts**; it holds no promote, so an administrator
   makes them live; or
-- an **ingestion administrator** (`platform:ingestion-admin`), for example pushing with `fcdev ingest apply`.
+- an **ingestion administrator** (`platform:ingestion-admin`), for example pushing with `logres ingest apply`.
 
 Anyone else, an operator included, is refused: below anchor tier with `INGESTION_ROUTE_ANCHOR_REQUIRED`, a
 person with the permission but not an administrator with `INGESTION_ROUTE_PIPELINE_REQUIRED`. A client's or a

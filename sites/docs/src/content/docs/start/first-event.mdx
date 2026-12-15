@@ -1,11 +1,11 @@
 ---
 title: "Your first event, end to end"
-description: "Create an application with fcdev init, declare an event type, a connection and a subscription in code, publish an event through the outbox, receive the signed delivery, verify it, and find the event and dispatch job in the console."
+description: "Create an application with logres init, declare an event type, a connection and a subscription in code, publish an event through the outbox, receive the signed delivery, verify it, and find the event and dispatch job in the console."
 sources:
   - "go:docs/releasing.md (Published artifacts; Java SDK (GitHub Packages))"
-  - "go:cmd/fcdev/init.go (application, service account, .env)"
-  - "go:cmd/fcdev/outbox.go, outbox_create_table.go"
-  - "go:cmd/fcdev/envcfg.go (loopback deliveries allowed)"
+  - "go:cmd/logres/init.go (application, service account, .env)"
+  - "go:cmd/logres/outbox.go, outbox_create_table.go"
+  - "go:cmd/logres/envcfg.go (loopback deliveries allowed)"
   - "go:internal/platform/application/operations/provision_service_account.go (service account code, webhook credentials)"
   - "go:internal/platform/seed/permissions.go (platform:application-service)"
   - "go:internal/ui/pages/service_accounts.templ (Regenerate signing secret)"
@@ -28,7 +28,7 @@ will have used each of the pieces an application normally touches:
 
 - an **application** and its **service account** (the credentials your code uses);
 - **definition sync**: an event type, a connection and a subscription declared in code;
-- the **transactional outbox** and the `fcdev outbox` relay;
+- the **transactional outbox** and the `logres outbox` relay;
 - a **webhook receiver** that verifies the delivery's signature;
 - the console's **events** and **dispatch jobs** pages.
 
@@ -39,8 +39,8 @@ page (and the rest of the site).
 sequenceDiagram
   participant App as Your app
   participant DB as App database
-  participant Relay as fcdev outbox
-  participant FC as Platform (fcdev)
+  participant Relay as logres outbox
+  participant FC as Platform (logres)
   participant Hook as Your webhook receiver
   App->>FC: definition sync (event type, connection, subscription)
   App->>DB: one transaction: business change + outbox row
@@ -53,8 +53,8 @@ sequenceDiagram
 
 ## Before you start
 
-- `fcdev` installed and running: [Install and run fcdev](/start/install-fcdev/).
-- A PostgreSQL database for your application. If you have none to hand, create one on fcdev's
+- `logres` installed and running: [Install and run logres](/start/install-logres/).
+- A PostgreSQL database for your application. If you have none to hand, create one on logres's
   embedded server (it is deleted if you ever reset the embedded database):
 
   ```sh
@@ -112,10 +112,10 @@ sequenceDiagram
 In your project directory, run:
 
 ```sh
-fcdev init --code orders --name "Orders"
+logres init --code orders --name "Orders"
 ```
 
-`fcdev init` connects to the running `fcdev` database and:
+`logres init` connects to the running `logres` database and:
 
 - creates the **Orders** application (code `orders`);
 - reuses or creates a **Default Client** (identifier `default`) and prints its id;
@@ -136,8 +136,8 @@ FLOWCATALYST_APP_KEY=...
 
 The client secret is shown only here: the platform keeps a hash. The signing secret and the webhook
 auth token are the service account's delivery credentials (see the next step). Keep `.env` out of version
-control. If `fcdev init` asks for an administrator, the database has no anchor user yet; `fcdev`
-normally creates one on start, so check that `fcdev` is running.
+control. If `logres init` asks for an administrator, the database has no anchor user yet; `logres`
+normally creates one on start, so check that `logres` is running.
 
 Two rules come with these credentials, and the rest of the tutorial follows them:
 
@@ -153,7 +153,7 @@ See [applications and integrations](/concepts/applications/) and
 
 Every delivery is signed with the signing secret of a service account; for this tutorial, the
 application's own (see [who signs a delivery](/concepts/subscriptions-and-connections/#who-signs-a-delivery)).
-`fcdev init` already wrote it to `.env` as `FLOWCATALYST_SIGNING_SECRET`, with the bearer token the
+`logres init` already wrote it to `.env` as `FLOWCATALYST_SIGNING_SECRET`, with the bearer token the
 platform sends beside it as `FLOWCATALYST_WEBHOOK_AUTH_TOKEN`. Open `.env` and check that the signing
 secret is there. The receiver in the next step reads it from there.
 
@@ -163,12 +163,12 @@ Then add your application database's URL to `.env`:
 FC_OUTBOX_SOURCE_DB_URL=postgresql://postgres:postgres@localhost:15432/orders?sslmode=disable
 ```
 
-The platform shows a signing secret only when it creates or regenerates it, so if you ran `fcdev init`
+The platform shows a signing secret only when it creates or regenerates it, so if you ran `logres init`
 earlier and `.env` has no `FLOWCATALYST_SIGNING_SECRET` (an application that already existed, or an
 `.env` you replaced), run it again for the same code with the regenerate flag:
 
 ```sh
-fcdev init --code orders --regenerate-signing-secret
+logres init --code orders --regenerate-signing-secret
 ```
 
 This replaces the service account's signing secret and writes the new one to `.env`. A running copy of
@@ -331,7 +331,7 @@ re-serialising JSON changes the bytes and breaks the signature.
   </TabItem>
 </LangTabs>
 
-Start it with `FLOWCATALYST_SIGNING_SECRET` in its environment (or loaded from `.env`). `fcdev`
+Start it with `FLOWCATALYST_SIGNING_SECRET` in its environment (or loaded from `.env`). `logres`
 allows deliveries to `localhost`; a deployed platform does not, so there the endpoint must be
 reachable on a real address.
 
@@ -530,10 +530,10 @@ Your application does not call the platform to publish. It writes the event as a
 the event exists if and only if the change committed. See [the transactional outbox](/concepts/outbox/)
 for why.
 
-Create the table once. `fcdev outbox create-table` reads `FC_OUTBOX_SOURCE_DB_URL` from `./.env`:
+Create the table once. `logres outbox create-table` reads `FC_OUTBOX_SOURCE_DB_URL` from `./.env`:
 
 ```sh
-fcdev outbox create-table
+logres outbox create-table
 ```
 
 (Each SDK also ships the same table as a migration; both produce the same schema.) Then write the
@@ -593,7 +593,7 @@ event:
     dataSource.setURL("jdbc:postgresql://localhost:15432/orders?user=postgres&password=postgres");
 
     var driver = new JdbcOutboxDriver(dataSource);
-    var outbox = new OutboxManager(driver, "<default client id from fcdev init>");
+    var outbox = new OutboxManager(driver, "<default client id from logres init>");
     String orderId = "ord_" + System.currentTimeMillis();
 
     driver.withTransaction(tx -> {
@@ -611,7 +611,7 @@ event:
     import { CreateEventDto, OutboxManager, PgOutboxDriver } from "@flowcatalyst/sdk";
 
     const driver = new PgOutboxDriver(new Pool({ connectionString: process.env.FC_OUTBOX_SOURCE_DB_URL }));
-    const outbox = new OutboxManager(driver, "<default client id from fcdev init>");
+    const outbox = new OutboxManager(driver, "<default client id from logres init>");
     const orderId = `ord_${Date.now()}`;
 
     await driver.withTransaction(async (tx) => {
@@ -651,7 +651,7 @@ event:
 
     let pool = sqlx::PgPool::connect(&std::env::var("FC_OUTBOX_SOURCE_DB_URL")?).await?;
     let driver = PgOutboxDriver::new(pool.clone());
-    let outbox = OutboxManager::new(driver.clone(), "<default client id from fcdev init>")?;
+    let outbox = OutboxManager::new(driver.clone(), "<default client id from logres init>")?;
 
     let order_id = flowcatalyst_sdk::tsid::generate_with_prefix("ord");
     let event = CreateEventDto::new("orders:sales:order:placed", &json!({ "orderId": order_id }))?
@@ -666,7 +666,7 @@ event:
 </LangTabs>
 
 The second argument of the outbox manager in Java, TypeScript and Rust is the value of the row's
-`client_id` column: use the default client's id that `fcdev init` printed. It labels the row in your
+`client_id` column: use the default client's id that `logres init` printed. It labels the row in your
 table and is not sent with the event. The **message group** is the ordering key: events of one group
 are delivered in order ([ordering](/concepts/ordering/)).
 
@@ -674,13 +674,13 @@ The row now waits in your table. Nothing has reached the platform yet.
 
 ## 6. Run the outbox relay
 
-`fcdev outbox` is the relay that drains your table. It reads `./.env`, connects to
+`logres outbox` is the relay that drains your table. It reads `./.env`, connects to
 `FC_OUTBOX_SOURCE_DB_URL`, mints a token with `FLOWCATALYST_CLIENT_ID` and
 `FLOWCATALYST_CLIENT_SECRET`, and posts to `http://localhost:8080` (override with
 `FC_OUTBOX_PLATFORM_URL`). In a new terminal, in the project directory:
 
 ```sh
-fcdev outbox
+logres outbox
 ```
 
 It logs `auth=client_credentials` when it starts, then claims the pending row, posts it to
@@ -726,7 +726,7 @@ Then look in the console:
 | The event is in the console but there is no dispatch job | The event type or the subscription is missing, or the subscription is paused. Check the sync's result. |
 | The job is `FAILED` with a connection error | The receiver is not running, or listens on another port or path than the subscription's target. |
 | The job is `FAILED` with `401` | The receiver refused the signature: `FLOWCATALYST_SIGNING_SECRET` is not the secret in `.env` from step 2 (regenerating it replaces it, so restart the receiver afterwards). |
-| The job stays `PENDING` | The connection is paused, or `fcdev` was started with the router or dispatch scheduler off. |
+| The job stays `PENDING` | The connection is paused, or `logres` was started with the router or dispatch scheduler off. |
 
 A failed job is kept, with every attempt, until you act on it: fix the cause and use **Requeue** on
 the job's page.

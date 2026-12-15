@@ -9,7 +9,7 @@ sources:
 
 An `http` source is a push endpoint: a system posts a payload to the **ingestor runtime**, and the runtime
 turns it into dispatch jobs (or events) **before it answers**. The endpoint is served by the runtime
-(port `8091` by default, `http://127.0.0.1:8091` under `fcdev`), not by the platform. For the concepts see
+(port `8091` by default, `http://127.0.0.1:8091` under `logres`), not by the platform. For the concepts see
 [Ingestion](/concepts/ingestion/).
 
 ## The endpoint

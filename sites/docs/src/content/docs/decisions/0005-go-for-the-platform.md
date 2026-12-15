@@ -57,7 +57,7 @@ enough for the workload. Where Rust is faster, the margin is not what limits a d
 
 Consequences for related choices:
 
-- `fc-server` and `fcdev` are Go-only; there is no active Java or Rust core platform port or "ready
+- `fc-server` and `logres` are Go-only; there is no active Java or Rust core platform port or "ready
   mirror" (the Java ingestor runtime remains a separate, optional runtime for ingestion sources and
   JVM functions, and the Java and Go [application frameworks](/framework/) remain supported for
   business services).
@@ -75,7 +75,7 @@ Consequences for related choices:
   concurrency, so there are fewer third-party surfaces to track.
 - Straight-line concurrency (goroutines, contexts) that a maintainer can read at 3am.
 - Low and flat memory in the router, which matters when many pools and queues share a node.
-- One toolchain and one binary for server and `fcdev`.
+- One toolchain and one binary for server and `logres`.
 
 **Bad**
 

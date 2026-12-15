@@ -4,11 +4,11 @@ description: "Run FlowCatalyst locally in 5 minutes and build your first event, 
 sources:
   - "go:docs/releasing.md (Published artifacts; Java SDK (GitHub Packages))"
   - "go:README.md (Quick start)"
-  - "go:cmd/fcdev"
+  - "go:cmd/logres"
 ---
 
 Run the entire FlowCatalyst platform on your laptop in five minutes — API, sign-in, event router,
-web console, function runner, and embedded PostgreSQL — from a single binary (**`fcdev`**) with no
+web console, function runner, and embedded PostgreSQL — from a single binary (**`logres`**) with no
 Docker and no cloud setup.
 
 Follow these hands-on tutorials to go from an empty terminal to working events, sign-in, functions,
@@ -18,7 +18,7 @@ and a full service.
 
 | Tutorial | You will | Time |
 |---|---|---|
-| [Install and run fcdev](/start/install-fcdev/) | Install the local platform, start it, and sign in to the console. | 5 minutes |
+| [Install and run logres](/start/install-logres/) | Install the local platform, start it, and sign in to the console. | 5 minutes |
 | [Your first event, end to end](/start/first-event/) | Declare an event type and subscription in code, publish through the outbox, and receive a signed webhook. | 20 minutes |
 | [Sign users in with FlowCatalyst](/start/sign-in-users/) | Add OIDC sign-in to your web app with customer roles right in the token. | 20 minutes |
 | [Your first function](/start/first-function/) | Scaffold, run, and deploy a serverless function locally. | 15 minutes |

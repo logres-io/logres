@@ -57,7 +57,7 @@ partitioned before touching it. The work is leader-only DDL (see
 [ADR 0017](/decisions/0017-leader-gated-processors/)), so only one replica runs it.
 
 **The same code runs in development and production.** The migrations partition the tables on every
-profile, including `fcdev`'s embedded database, so queries that omit the partition key and
+profile, including `logres`'s embedded database, so queries that omit the partition key and
 constraints that do not survive partitioning fail in development.
 
 Scheduled work (cron-like jobs, retention, projections) is likewise run by the platform's own

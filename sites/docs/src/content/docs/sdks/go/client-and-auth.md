@@ -133,7 +133,7 @@ identifier). The source and split are typed unions (`client.HTTPSource`, `client
 `client.CustomSource{Type, Settings}` is the escape hatch for a runtime extension's kind, and a kind this
 SDK does not know reads back as `client.Unrecognized` and is written back unchanged. Secrets are
 `client.SecretRef` names, never values. Lists are cursor-paged: pass the answer's `NextCursor` as `After`.
-`Definition` returns the YAML that `fcdev ingest apply` reads.
+`Definition` returns the YAML that `logres ingest apply` reads.
 
 Without the promote permission, `Create`, `Update` and `SaveVersion` save a **draft**, not an error.
 The answer's `Save.Outcome` is `DRAFT` and `Save.AwaitingPromote` is true until someone who holds

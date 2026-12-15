@@ -279,7 +279,7 @@ Operation ID: `getIngestionDefinition`
 
 | Status | Description | Body |
 | --- | --- | --- |
-| `200` | The definition file `fcdev ingest apply` reads back | `application/yaml` string |
+| `200` | The definition file `logres ingest apply` reads back | `application/yaml` string |
 | `default` | Error | `application/json` [`ErrorModel`](/reference/http-api/#error-envelope) |
 
 ### `GET /api/ingestions/{id}/failures`

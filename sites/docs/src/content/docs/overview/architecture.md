@@ -13,8 +13,8 @@ sources:
   - "go:internal/platform/dispatchjob/processing/processing.go"
   - "go:internal/queue/"
   - "go:internal/outbox/"
-  - "go:cmd/fcdev/outbox.go"
-  - "go:cmd/fcdev/start.go"
+  - "go:cmd/logres/outbox.go"
+  - "go:cmd/logres/start.go"
   - "go:docs/router-architecture.md (TL;DR, sections 1 to 4)"
   - "go:docs/published/10-platform-overview.md"
   - "go:docs/published/20-messaging-and-delivery.md"
@@ -104,14 +104,14 @@ without a restart.
 There are no configuration files: everything comes from the environment
 ([reference](/reference/environment/)).
 
-| Subsystem | Toggle | Default in `fc-server` | Default in `fcdev` |
+| Subsystem | Toggle | Default in `fc-server` | Default in `logres` |
 |---|---|---|---|
 | Platform API and console | `FC_PLATFORM_ENABLED` | on | on |
 | Stream processor | `FC_STREAM_PROCESSOR_ENABLED` | off | on |
 | Dispatch scheduler | `FC_SCHEDULER_ENABLED` | off | on |
 | Message router | `FC_ROUTER_ENABLED` | off | on |
 | Scheduled-job scheduler | `FC_SCHEDULED_JOB_ENABLED` | off | on |
-| Outbox processor | `FC_OUTBOX_ENABLED` | off | off (`fcdev outbox` runs it standalone) |
+| Outbox processor | `FC_OUTBOX_ENABLED` | off | off (`logres outbox` runs it standalone) |
 | Function runner | `FC_FUNCTIONS_ENABLED` | off | on |
 | Push gateway | `FC_PUSH_ENABLED` | off | on |
 | MCP server | `FC_MCP_ENABLED` | off | off |
@@ -121,7 +121,7 @@ There are no configuration files: everything comes from the environment
 no drift between "the router build" and "the API build". A small installation runs one process
 with everything on. A large one runs the same image several times with different toggles: an API
 tier, a worker tier, a router tier. The code paths are the same in development and production, so
-what works under `fcdev` works deployed. A process that runs only the router needs no database
+what works under `logres` works deployed. A process that runs only the router needs no database
 connection at all; `fc-server` skips connecting, migrating and seeding when no database-backed
 subsystem is enabled.
 
@@ -189,7 +189,7 @@ What each step is for:
    (`/api/events/batch`, `/api/dispatch-jobs/batch`, `/api/audit-logs/batch` by row type), and
    deletes each row once the platform has accepted it. The batch answer has one result per item, in
    order, so a single bad item does not hold up the rest. For an application's own PostgreSQL the
-   relay is `fcdev outbox`, run beside the application. The `fc-server` outbox subsystem runs the
+   relay is `logres outbox`, run beside the application. The `fc-server` outbox subsystem runs the
    same processor over the platform's own database, or over MongoDB. Within one message group the
    relay keeps order and never gives up on a row the platform could not take: a retryable failure
    holds the group with a backoff (1 second up to 5 minutes) and retries without limit, and a row
@@ -352,7 +352,7 @@ Three capabilities extend the core, each with its own runtime:
 | `/api/*` with a service-account token | SDK platform clients (users, invitations, configuration, ingestions, application admin pages) |
 | `/field/*` | The field libraries (web, React Native, Android) |
 | `/api/push/*` | Push readers in the field libraries and the framework UI |
-| `fcdev` | Local development of all of the above, and `fcdev fn` / `fcdev ingest` for functions and ingestions |
+| `logres` | Local development of all of the above, and `logres fn` / `logres ingest` for functions and ingestions |
 
 The [family page](/overview/family/) says which library to use when.
 
@@ -360,13 +360,13 @@ The [family page](/overview/family/) says which library to use when.
 
 ```mermaid
 flowchart TB
-  subgraph local["Local development: one fcdev process"]
+  subgraph local["Local development: one logres process"]
     direction LR
-    fcdev["fcdev<br/>API, console, stream, scheduler,<br/>router, scheduled jobs, functions, push"]
+    logres["logres<br/>API, console, stream, scheduler,<br/>router, scheduled jobs, functions, push"]
     epg[("Embedded PostgreSQL<br/>platform data + queue")]
     ing["Ingestor child process<br/>(own Java runtime)"]
-    fcdev --- epg
-    fcdev --- ing
+    logres --- epg
+    logres --- ing
   end
 
   subgraph prod["Production: one image, several roles"]
@@ -400,11 +400,11 @@ flowchart TB
   end
 ```
 
-**Local.** `fcdev` runs every subsystem in one process against an embedded PostgreSQL that it
+**Local.** `logres` runs every subsystem in one process against an embedded PostgreSQL that it
 downloads on first start: no Docker, no queue service, no Redis. The PostgreSQL queue stands in for
 SQS, the router reads its configuration from the same process, and an ingestor runtime runs as a
 child process when ingestion is on. The console is at `http://localhost:8080`.
-See [fcdev](/platform/fcdev/).
+See [logres](/platform/logres/).
 
 **Production.** The same `fc-server` image runs in as many roles as the load needs. A typical split:
 

@@ -19,7 +19,7 @@ retries, ordering, pools and signatures.
 
 The platform **stores, versions and governs** ingestions. It does not read sources itself. A
 separate **ingestor runtime** does, and an installation without one simply has no ingestions
-running. The whole capability is behind `FC_INGESTION_ENABLED` (off in `fc-server`, on in `fcdev`).
+running. The whole capability is behind `FC_INGESTION_ENABLED` (off in `fc-server`, on in `logres`).
 
 ## The model
 

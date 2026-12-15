@@ -23,5 +23,5 @@ Start with these pages:
 | [Status and maturity](/overview/maturity/) | Release versions and status across the platform, SDKs, and frameworks |
 | [Glossary](/overview/glossary/) | Shared vocabulary across the platform and frameworks |
 
-Want to try it right now? Run [Install and run fcdev](/start/install-fcdev/) (under 5 minutes, no
+Want to try it right now? Run [Install and run logres](/start/install-logres/) (under 5 minutes, no
 Docker required), then build [Your first event](/start/first-event/).

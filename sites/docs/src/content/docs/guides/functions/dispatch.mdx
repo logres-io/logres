@@ -199,7 +199,7 @@ idempotent, for example by keying on a value in the payload.
 
 ## Try it locally
 
-`fcdev fn dev` checks the call against the declared `dispatches` with the real shape rules and prints
+`logres fn dev` checks the call against the declared `dispatches` with the real shape rules and prints
 `would create job: target=... path=... pool=... connection=... group=... payload=...`, returning a fake
-job id. It does not resolve the pool, the connection or the target. See [Develop locally with fcdev fn
+job id. It does not resolve the pool, the connection or the target. See [Develop locally with logres fn
 dev](/guides/functions/local-loop/).

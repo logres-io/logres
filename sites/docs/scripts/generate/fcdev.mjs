@@ -1,9 +1,9 @@
-// Generator: fcdev CLI reference.
-// fcdev builds its command tree in Go (cobra): about 25 files of constructors with flags added by
+// Generator: logres CLI reference.
+// logres builds its command tree in Go (cobra): about 25 files of constructors with flags added by
 // helper functions, so reading the source statically would mean re-implementing cobra. Instead this
-// generator compiles fcdev with two overlaid files (`go run -overlay`, in memory; the checkout is not
+// generator compiles logres with two overlaid files (`go run -overlay`, in memory; the checkout is not
 // modified): main.go with one call inserted before `root.Execute()`, and a file that walks the
-// finished command tree and prints it as JSON. That is the same data `fcdev --help` prints, with no
+// finished command tree and prints it as JSON. That is the same data `logres --help` prints, with no
 // parsing of help text. It needs a Go toolchain; without one the generator is skipped.
 // Defaults that depend on the machine (the user's config or cache directory) are rewritten to
 // `<config dir>` or `<cache dir>` so the output is the same on every machine.
@@ -15,7 +15,7 @@ import { code, pageHeader, table } from './lib/md.mjs';
 
 export const id = 'fcdev';
 export const needsGo = true;
-const SRC = 'cmd/fcdev';
+const SRC = 'cmd/logres';
 export const sources = [SRC];
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -59,12 +59,12 @@ const fence = (t) => '```text\n' + t.replace(/\s+$/g, '') + '\n```\n';
 export function generate({ platformDir, commit }) {
 	const mainSrc = readFileSync(join(platformDir, SRC, 'main.go'), 'utf8');
 	const anchor = 'if err := root.Execute()';
-	if (!mainSrc.includes(anchor)) throw new Error(`fcdev: cannot find "${anchor}" in ${SRC}/main.go; update scripts/generate/fcdev.mjs`);
+	if (!mainSrc.includes(anchor)) throw new Error(`logres: cannot find "${anchor}" in ${SRC}/main.go; update scripts/generate/fcdev.mjs`);
 	const patched = mainSrc.replace(anchor, `zzDocsDump(root)\n\t${anchor}`);
 	const dump = readFileSync(join(here, 'go/dump-fcdev.go.txt'), 'utf8');
-	const raw = goRun(platformDir, { [`${SRC}/main.go`]: patched, [`${SRC}/zz_docs_dump.go`]: dump }, './cmd/fcdev', { FCDEV_DOCS_DUMP: '1' });
+	const raw = goRun(platformDir, { [`${SRC}/main.go`]: patched, [`${SRC}/zz_docs_dump.go`]: dump }, './cmd/logres', { FCDEV_DOCS_DUMP: '1' });
 	const root = JSON.parse(raw.trim().split('\n').pop());
-	root.use = 'fcdev';
+	root.use = 'logres';
 
 	let count = 0;
 	const sameFlags = (a, b) => JSON.stringify(a.flags ?? []) === JSON.stringify(b.flags ?? []);
@@ -74,14 +74,14 @@ export function generate({ platformDir, commit }) {
 		const h = '#'.repeat(Math.min(depth, 5));
 		let out = `\n${h} ${name}\n\n`;
 		if (c.short) out += `${c.short.replace(/\.+$/, '')}.\n\n`;
-		out += fence(`${depth === 2 && path.length === 1 ? 'fcdev [flags]\nfcdev [command]' : c.use.includes(' ') || !c.commands?.length ? `${path.slice(0, -1).concat(c.use).join(' ')}${c.use.includes('[') ? '' : ' [flags]'}` : `${name} [command]`}`);
+		out += fence(`${depth === 2 && path.length === 1 ? 'logres [flags]\nlogres [command]' : c.use.includes(' ') || !c.commands?.length ? `${path.slice(0, -1).concat(c.use).join(' ')}${c.use.includes('[') ? '' : ' [flags]'}` : `${name} [command]`}`);
 		if (c.deprecated) out += `\nDeprecated: ${c.deprecated}\n`;
 		if (c.aliases?.length) out += `\nAliases: ${c.aliases.map((a) => code(a)).join(', ')}\n`;
 		if (c.long && c.long.trim() !== c.short?.trim()) out += `\n${fence(c.long.trim())}`;
 		if (c.example) out += `\nExamples:\n\n${fence(c.example.trim())}`;
 		const flags = (c.flags ?? []).filter((f) => !f.hidden);
 		if (flags.length) {
-			if (path.length === 2 && path[1] === 'start' && sameFlags(c, root)) out += `\nFlags: the same as ${code('fcdev')} above.\n`;
+			if (path.length === 2 && path[1] === 'start' && sameFlags(c, root)) out += `\nFlags: the same as ${code('logres')} above.\n`;
 			else out += `\n${flagTable(flags)}`;
 		}
 		if (c.commands?.length) {
@@ -91,19 +91,19 @@ export function generate({ platformDir, commit }) {
 		}
 		return out;
 	}
-	const body = render(root, ['fcdev'], 2);
+	const body = render(root, ['logres'], 2);
 
 	const header = pageHeader({
-		title: 'fcdev CLI',
-		description: 'Every fcdev command and flag. Generated.',
+		title: 'logres CLI',
+		description: 'Every logres command and flag. Generated.',
 		from: [SRC],
 		generator: 'scripts/generate/fcdev.mjs',
 		commit,
 		counts: `(${count} commands, including the root.)`,
 	});
-	const intro = `\`fcdev\` is the developer binary: it runs the whole platform against an embedded Postgres, and it carries the client tools (functions, ingestion, the outbox poller, the MCP server). Running \`fcdev\` with no subcommand is the same as \`fcdev start\`. Every command accepts \`--help\`, and \`fcdev --version\` prints the version.
+	const intro = `\`logres\` is the developer binary: it runs the whole platform against an embedded Postgres, and it carries the client tools (functions, ingestion, the outbox poller, the MCP server). Running \`logres\` with no subcommand is the same as \`logres start\`. Every command accepts \`--help\`, and \`logres --version\` prints the version.
 
 Defaults that depend on the machine are shown as \`<config dir>\` (the user's configuration directory) and \`<cache dir>\`. Environment variables that the commands read are in [Environment variables](/reference/environment/).
 `;
-	return [{ path: 'src/content/docs/reference/fcdev-cli.md', content: `${header}${intro}${body.trimEnd()}\n` }];
+	return [{ path: 'src/content/docs/reference/logres-cli.md', content: `${header}${intro}${body.trimEnd()}\n` }];
 }

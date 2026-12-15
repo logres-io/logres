@@ -1,10 +1,10 @@
 ---
 title: "Switch on trace logs and read them"
-description: "Declare trace contexts in a function, switch them on for a limited time from the console or fcdev, read the records, and know what is redacted, limited and kept."
+description: "Declare trace contexts in a function, switch them on for a limited time from the console or logres, read the records, and know what is redacted, limited and kept."
 sources:
   - "go:docs/function-trace-design.md"
   - "go:docs/published/60-functions.md"
-  - "go:cmd/fcdev/fn_trace.go"
+  - "go:cmd/logres/fn_trace.go"
   - "go:internal/ui/pages/functions_detail.go"
 ---
 
@@ -65,12 +65,12 @@ trace logs** page for the records.
 **From the command line:**
 
 ```sh
-fcdev fn trace on  billing.invoice-pdf orders --for 10m --sample 2   # live until 12:20:45 (10m)
-fcdev fn trace off billing.invoice-pdf orders
-fcdev fn trace status billing.invoice-pdf        # contexts, live or off, time left, sample
-fcdev fn trace log billing.invoice-pdf --reference T-1042 --since 30m
-fcdev fn trace log billing.invoice-pdf --context http --bodies -f
-fcdev fn trace run billing.invoice-pdf orders    # on, follow, and back as it was on Ctrl-C
+logres fn trace on  billing.invoice-pdf orders --for 10m --sample 2   # live until 12:20:45 (10m)
+logres fn trace off billing.invoice-pdf orders
+logres fn trace status billing.invoice-pdf        # contexts, live or off, time left, sample
+logres fn trace log billing.invoice-pdf --reference T-1042 --since 30m
+logres fn trace log billing.invoice-pdf --context http --bodies -f
+logres fn trace run billing.invoice-pdf orders    # on, follow, and back as it was on Ctrl-C
 ```
 
 An operator picks how long and may sample, recording one call in N. The switch takes effect within
@@ -100,7 +100,7 @@ audit log.
 
 ### Reading from the command line
 
-`fcdev fn trace` takes the same platform, profile and credential flags as the other `fn` commands.
+`logres fn trace` takes the same platform, profile and credential flags as the other `fn` commands.
 
 - `--for` takes a duration (`5m`, `1h`), rounded up to whole minutes. `--sample N` records one call in N.
 - `log` prints the newest `--limit` records (default 100), oldest first, filtered by `--context`,

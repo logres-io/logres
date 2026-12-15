@@ -108,7 +108,7 @@ from the error body's `retryAfter` member (seconds) when the platform sends one.
 
 `routerBaseUrl(...)` sets the base URL for `client.router()` calls, which go to the message router
 rather than the platform. If it is unset the calls use `baseUrl`, which is correct only when both run on
-one host, as they do under `fcdev`.
+one host, as they do under `logres`.
 
 ## Read next
 

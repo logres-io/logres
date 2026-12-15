@@ -33,7 +33,7 @@ export function generate({ platformDir, commit }) {
 
 	const header = `---
 title: "Environment variables"
-description: "Every environment variable of fc-server and fcdev: defaults, aliases and what each one does."
+description: "Every environment variable of fc-server and logres: defaults, aliases and what each one does."
 sources:
   - "go:${sourceRel}"
   - "go:internal/server/envcfg.go"

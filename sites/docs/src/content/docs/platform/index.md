@@ -53,7 +53,7 @@ flowchart LR
 | [Ingestor runtime](/platform/ingestor/) | The Java and Camel runtime: leases and fencing, idempotency, failure pacing, extensions, JVM functions | Separate process, any number |
 | [Push gateway](/platform/push-gateway/) | Server-sent-event push for many applications: ingest, relay, log drivers, authentication | Many tasks, one relay |
 | [MCP server](/platform/mcp/) | Read-only metadata access for agents and LLM clients | Stateless |
-| [fcdev](/platform/fcdev/) | The local development binary and how it differs from production | One per developer |
+| [logres](/platform/logres/) | The local development binary and how it differs from production | One per developer |
 
 ## Read next
 

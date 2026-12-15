@@ -6,7 +6,7 @@ sources:
   - "fw:examples/orders-demo (OrdersDemo, OrdersWeb, OrderUseCases, OrdersApi, config/application.yaml)"
   - "fw:go/examples/orders-demo (main.go, ordersweb/app.go, orders/usecases.go, orders/api.go)"
   - "fw:docs/go/orders-showcase.md"
-  - "fw: git tags (v0.10.3, go/v0.10.3, go/flowcatalyst/v0.8.2, go/ui/v0.10.0, go/ui/fwui/v0.4.0, go/fwcli/v0.7.2)"
+  - "fw: git tags (v0.15.0, go/v0.15.0, go/logres/v0.12.0, go/ui/v0.13.0, go/ui/fwui/v0.7.0, go/fwcli/v0.11.0, rust-v0.7.0)"
 ---
 
 import { TabItem } from '@astrojs/starlight/components';
@@ -18,8 +18,8 @@ identity and configuration. Go, Java and Rust are equal peer implementations of 
 contracts (a service in one language can take over another's database, because all write the same
 tables, outbox rows and ids).
 
-To scaffold a runnable Go or Java service right away with `fw new` (default port `8092`), see
-[Start a service with fw new](/framework/new-service/). This tutorial walks through a shortened
+To scaffold a runnable Go, Java or Rust service right away with `seroni new` (default port `8092`), see
+[Start a service with seroni new](/framework/new-service/). This tutorial walks through a shortened
 **orders** service, the framework's own `orders-demo` example, piece by piece. Each piece is real
 code from the example; the example itself is the complete, runnable version.
 
@@ -28,7 +28,7 @@ flowchart LR
   SPA[SPA in the browser] -->|session cookie| OP[typed operation POST /api/orders]
   OP --> UC[use case place-order]
   UC -->|one transaction| DB[(service DB: orders + outbox_messages)]
-  DB --> R[fcdev outbox relay] --> FC[Platform]
+  DB --> R[logres outbox relay] --> FC[Platform]
   FC -->|signed delivery| RC[receiver /fc/dispatch]
   RC --> UC2[another use case]
 ```
@@ -37,28 +37,28 @@ flowchart LR
 
 <LangTabs>
   <TabItem label="Go">
-    Go 1.27. The core module is `github.com/flowcatalyst/framework/go` (current tag `go/v0.10.3`):
+    Go 1.27. The core module is `seroni.logres.io/go` (current tag `go/v0.15.0`):
     ```sh
-    go get github.com/flowcatalyst/framework/go@v0.10.3
+    go get seroni.logres.io/go@v0.15.0
     ```
-    The FlowCatalyst module (`github.com/flowcatalyst/framework/go/flowcatalyst`, receivers and sync)
-    is a separate Go module with its own tags (current `go/flowcatalyst/v0.8.2`):
-    `go get github.com/flowcatalyst/framework/go/flowcatalyst@v0.8.2`. To scaffold a new service in
-    one command (default port `8092`), run `go run github.com/flowcatalyst/framework/go/fwcli/cmd/fw@v0.7.2 new ...`.
+    The platform integration module (`seroni.logres.io/go/logres`, receivers and sync)
+    is a separate Go module with its own tags (current `go/logres/v0.12.0`):
+    `go get seroni.logres.io/go/logres@v0.12.0`. To scaffold a new service in
+    one command (default port `8092`), run `go run seroni.logres.io/go/fwcli/cmd/seroni@v0.11.0 new ...`.
   </TabItem>
   <TabItem label="Java">
-    JDK 25 and Maven 3.9. The framework is published to GitHub Packages (`framework-app-parent` or
-    `framework-bom`, current release `0.10.3`; reading needs a GitHub token with `read:packages`).
-    `framework-flowcatalyst` brings `framework-data`, `framework-http`, and `framework-core`, and
+    JDK 25 and Maven 3.9. The framework is published to GitHub Packages (`https://maven.pkg.github.com/logres-io/seroni`,
+    group `io.logres`; `seroni-app-parent` or `seroni-bom`, current release `v0.15.0`; reading needs a GitHub token with `read:packages`).
+    `seroni-logres` brings `seroni-data`, `seroni-http`, and `seroni-core`, and
     also needs the platform's Java SDK from `https://maven.pkg.github.com/flowcatalyst/flowcatalyst`
     (same token). To scaffold a new Java 25 service in one command (default port `8092`), run
-    `go run github.com/flowcatalyst/framework/go/fwcli/cmd/fw@v0.7.2 new --lang java ...`. The
+    `go run seroni.logres.io/go/fwcli/cmd/seroni@v0.11.0 new --lang java ...`. The
     [framework's getting-started page](/framework/getting-started/) has the full setup.
   </TabItem>
 </LangTabs>
 
-You also need PostgreSQL for the service's own data (a database on `fcdev`'s embedded server is fine
-for trying it), and `fcdev` running for the platform parts.
+You also need PostgreSQL for the service's own data (a database on `logres`'s embedded server is fine
+for trying it), and `logres` running for the platform parts.
 
 ## 1. The application is a list of modules
 
@@ -296,7 +296,7 @@ handler as the application's **service principal**, with the delivered message a
 `once` makes the handler's database work happen at most once per dispatch job, even when the
 platform delivers it again. Answer `ack`, `defer` (come back later, no attempt spent) or `reject`
 (never retry). The module's settings (`flowcatalyst.base-url`, `application`, `client-id`,
-`client-secret`) are the service account's credentials, the same values `fcdev init` writes. Point a
+`client-secret`) are the service account's credentials, the same values `logres init` writes. Point a
 subscription's target at `https://<service>/fc/dispatch`; see
 [receivers](/framework/flowcatalyst/receivers/).
 
@@ -325,16 +325,16 @@ service's OpenAPI document.
   </TabItem>
 </LangTabs>
 
-The framework's UI packages (`@flowcatalyst/ui`, Nuxt UI) give the SPA the shared components; see
+The framework's UI packages (`@seroni/ui`, Nuxt UI) give the SPA the shared components; see
 [UI overview](/framework/ui/overview/).
 
 ## 6. Run it and see the events
 
-1. Create the service's database (for example `CREATE DATABASE orders` on `fcdev`'s server) and set
+1. Create the service's database (for example `CREATE DATABASE orders` on `logres`'s server) and set
    its URL in `config/application.yaml`.
 2. Start the service. The migrations create its tables, including `outbox_messages`.
 3. Place an order through the operation (or run the example's scenario command).
-4. Relay the outbox to the platform: `fcdev outbox` with `FC_OUTBOX_SOURCE_DB_URL` pointing at the
+4. Relay the outbox to the platform: `logres outbox` with `FC_OUTBOX_SOURCE_DB_URL` pointing at the
    service's database and the application's service-account credentials, exactly as in
    [your first event](/start/first-event/#6-run-the-outbox-relay).
 5. The `orders:sales:order:placed` event appears in the console's **Events** page.

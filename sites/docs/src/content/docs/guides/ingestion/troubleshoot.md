@@ -34,14 +34,14 @@ Open **Ingestions** (`/ui/ingestions`), pick the ingestion, and look at the draw
 
 A saved version does not run until it is **live**. A create or update without
 `platform:ingestion:ingestion:promote` saves a **draft**. The Versions tab marks drafts and the answer's
-`save` field says `DRAFT`. Someone with promote makes it live (Versions tab, `fcdev ingest live <ref> <version>`).
+`save` field says `DRAFT`. Someone with promote makes it live (Versions tab, `logres ingest live <ref> <version>`).
 An ingestion owned by a [set](/guides/ingestion/definitions-and-sets/) cannot be edited by hand; change the
 file and apply.
 
 ## Settings and secrets
 
-- **`MISSING` / `INVALID`:** `fcdev ingest config get <ref>` prints the status, the problems and whether the
-  value is checked against a kind's schema. Write the entry with `fcdev ingest config set`. The ingestion
+- **`MISSING` / `INVALID`:** `logres ingest config get <ref>` prints the status, the problems and whether the
+  value is checked against a kind's schema. Write the entry with `logres ingest config set`. The ingestion
   starts by itself once the entry is valid.
 - **Resume refused with `409`:** `INGESTION_CONFIG_NOT_SET` (the entry is absent) or
   `INGESTION_SECRET_MISSING` (the response names the secrets). Set each secret for the ingestion's **client**
@@ -66,7 +66,7 @@ The runtime reports each route as `STARTED`, `FAILING` (running, but the source 
 | Message | Cause and fix |
 |---|---|
 | `the sftp source has no known host key` | Give `knownHosts`, or `acceptAnyHostKey: true` (needs `bind-secrets`) |
-| An address refused (loopback, link-local, metadata) | A host the definition names resolves to a refused address. Private ranges are fine. Loopback is allowed only when the runtime's `APP_ENV` is `local` or `test` (fcdev) |
+| An address refused (loopback, link-local, metadata) | A host the definition names resolves to a refused address. Private ranges are fine. Loopback is allowed only when the runtime's `APP_ENV` is `local` or `test` (logres) |
 | `definition not supported by this runtime version` | The platform is newer than the runtime. The other ingestions run. Upgrade the runtime |
 | `the lease (...) is too short for the poll interval (...)` | `INGEST_POLL_INTERVAL` is too long for the platform's lease; single-owner ingestions cannot run |
 | Settings problems listed together | An extension's or a built-in's settings failed validation. The runtime lists every problem at once |
@@ -144,12 +144,12 @@ reported (a WARN and a `SOURCE` failure, at most once a minute per ingestion).
 "The ingestion is running but nothing shows." A **trace** shows, for a minute or so, what each runtime's polls
 and exchanges did, with the HTTP calls an extension or `api-poll` made and their requests and responses.
 
-- **Switch on** from the Activity page's trace switch, or `fcdev ingest trace on <ref> [--for 1m|5m|15m] [--every 5s]`,
+- **Switch on** from the Activity page's trace switch, or `logres ingest trace on <ref> [--for 1m|5m|15m] [--every 5s]`,
   or `PUT /api/ingestions/{id}/trace` `{windowSecs, sampleEverySecs}` (`windowSecs` 60, 300 or 900;
   `sampleEverySecs` 1 to 60, default 5).
 - **Tracing is never on by default** and costs a runtime a map lookup per poll or exchange when off. It never
   blocks, slows or fails ingestion.
-- A runtime learns of a window at its next sync (a minute in production, 15 s under fcdev) and captures for the
+- A runtime learns of a window at its next sync (a minute in production, 15 s under logres) and captures for the
   window **from the moment it first sees it**. The platform keeps a hard stop of switch-on time plus the window
   plus a pickup grace (`FC_INGESTION_TRACE_PICKUP_GRACE`, 2 minutes) and refuses later records.
 - A capture is **one poll cycle** (everything it called and dispatched) or **one exchange** (a push, file or
@@ -160,10 +160,10 @@ and exchanges did, with the HTTP calls an extension or `api-poll` made and their
 Read it:
 
 ```sh
-fcdev ingest trace on ingest/acme/orders-sftp --for 5m
-fcdev ingest trace log ingest/acme/orders-sftp -f --bodies
-fcdev ingest trace status ingest/acme/orders-sftp
-fcdev ingest trace off ingest/acme/orders-sftp
+logres ingest trace on ingest/acme/orders-sftp --for 5m
+logres ingest trace log ingest/acme/orders-sftp -f --bodies
+logres ingest trace status ingest/acme/orders-sftp
+logres ingest trace off ingest/acme/orders-sftp
 ```
 
 `trace log` filters by `--kind poll|exchange|http|error`, `--runtime`, `--capture`, `--since` and `--limit`.

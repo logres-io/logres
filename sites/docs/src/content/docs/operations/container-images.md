@@ -1,35 +1,35 @@
 ---
 title: "Images and binaries"
-description: "How the fc-server and ingestor images are built and what is in them, which artifacts are published (the images on GHCR, the ingestor jar and fcdev on GitHub Releases) and how to build them yourself, and how to verify what you deploy."
+description: "How the fc-server and ingestor images are built and what is in them, which artifacts are published (the images on GHCR, the ingestor jar and logres on GitHub Releases) and how to build them yourself, and how to verify what you deploy."
 sources:
   - "go:Dockerfile"
-  - "go:Dockerfile.fcdev"
-  - "go:.github/workflows/release-fcdev-image.yml"
+  - "go:Dockerfile.logres"
+  - "go:.github/workflows/release-logres-image.yml"
   - "go:.dockerignore"
   - "go:ingestor/Dockerfile"
   - "go:ingestor/README.md (The image, Build and test, Releasing)"
   - "go:ingestor/VERSION"
   - "go:.github/workflows/ingestor-release.yml"
-  - "go:.github/workflows/release-fcdev.yml"
-  - "go:README.md (Installing fcdev, Manual install, Verifying Linux archives, Binaries, Building from source)"
+  - "go:.github/workflows/release-logres.yml"
+  - "go:README.md (Installing logres, Manual install, Verifying Linux archives, Binaries, Building from source)"
   - "go:docs/releasing.md"
-  - "go:.github/workflows/release-fc-server-image.yml"
+  - "go:.github/workflows/release-logres-server-image.yml"
   - "go:internal/server/http.go (healthHandler: version)"
   - "go:internal/runtimetune"
 ---
 
 FlowCatalyst ships four runnable things: the `fc-server` image for production, the ingestor runtime
-image, `fcdev` for local development, and an `fcdev` image that holds only the outbox poller. Each has a
+image, `logres` for local development, and a `logres` image that holds only the outbox poller. Each has a
 release workflow in the repository that publishes it; build from the repository if you need a commit that
 has not been released. Whether a given tag is on GHCR, and public, is not something the repository shows: a package
 first pushed is private until its owner changes that.
 
 | Artifact | What it is | How you get it |
 |---|---|---|
-| `fc-server` image | The production server: every platform subsystem in one static Go binary, with the console and the SQL migrations embedded | `ghcr.io/flowcatalyst/fc-server:X.Y.Z` and `:latest` (linux/amd64 and linux/arm64), published with each `fcdev` release and tagged with the same version, or build from the repository's `Dockerfile` |
+| `fc-server` image | The production server: every platform subsystem in one static Go binary, with the console and the SQL migrations embedded | `ghcr.io/flowcatalyst/fc-server:X.Y.Z` and `:latest` (linux/amd64 and linux/arm64), published with each `logres` release and tagged with the same version, or build from the repository's `Dockerfile` |
 | Ingestor image | The Java ingestor runtime (ingestion and JVM functions) | `ghcr.io/flowcatalyst/ingestor:X.Y.Z` and `:latest` (linux/amd64 and linux/arm64), published with each `ingestor/vX.Y.Z` tag; the fat jar is on the same GitHub Release. Or build from `ingestor/Dockerfile` after building the jar |
-| `fcdev` | Local development: all subsystems plus an embedded PostgreSQL in one binary | GitHub releases, `fcdev/vX.Y.Z` (current: v0.36.0) |
-| `fcdev` image | The `fcdev` binary alone, to run `fcdev outbox` (the outbox relay) beside an application whose own image has no `fcdev`, such as a PHP or TypeScript application | `ghcr.io/flowcatalyst/fcdev:X.Y.Z` and `:latest` (linux/amd64 and linux/arm64), pushed by a workflow that runs on each `fcdev/vX.Y.Z` tag, or build from `Dockerfile.fcdev` |
+| `logres` | Local development: all subsystems plus an embedded PostgreSQL in one binary | GitHub releases of `logres-io/logres`, `logres/vX.Y.Z` (current: v0.47.1) |
+| `logres` image | The `logres` binary alone, to run `logres outbox` (the outbox relay) beside an application whose own image has no `logres`, such as a PHP or TypeScript application | `ghcr.io/logres-io/logres:X.Y.Z` and `:latest` (linux/amd64 and linux/arm64), pushed by a workflow that runs on each `logres/vX.Y.Z` tag, or build from `Dockerfile.logres` |
 
 ## The fc-server image
 
@@ -67,7 +67,7 @@ docker build -t flowcatalyst/fc-server:$(git rev-parse --short HEAD) \
 ```
 
 `GET /health` answers `{"status":"UP","version":"<VERSION>"}`, so you can always tell which build a
-process runs. A released image reports its release version (the `fcdev` tag, for example `0.18.0`); for an
+process runs. A released image reports its release version (the `logres` tag, for example `0.47.1`); for an
 image you build, use the commit as the version (see
 [upgrades](/operations/upgrades/#what-is-released-and-how)).
 
@@ -118,48 +118,48 @@ is `ingestor/v0.6.1`). The separate workflow that splits the ingestor into its o
 `SPLIT_INGESTOR` is set. The workflow needs a token that can read the framework's packages. Whether the images
 are on GHCR is not something the repository shows; if a pull fails, build the image yourself as above.
 
-## The fcdev image
+## The logres image
 
-`ghcr.io/flowcatalyst/fcdev` exists for one job: running `fcdev outbox`, the relay that reads an
+`ghcr.io/logres-io/logres` exists for one job: running `logres outbox`, the relay that reads an
 application's outbox table and sends the rows to the platform, in a container next to an application whose
-own image has no `fcdev`. It is the `fcdev` binary on Alpine with `ca-certificates`, run as a non-root user
-(uid 10001), with `fcdev` as the entry point, so the container's arguments are the subcommand:
+own image has no `logres`. It is the `logres` binary on Alpine with `ca-certificates`, run as a non-root user
+(uid 10001), with `logres` as the entry point, so the container's arguments are the subcommand:
 
 ```sh
 docker run \
   -e FC_OUTBOX_SOURCE_DB_URL=postgresql://app@db.example.com/orders \
   -e FC_OUTBOX_PLATFORM_URL=https://platform.example.com \
   -e FC_OUTBOX_CLIENT_ID=... -e FC_OUTBOX_CLIENT_SECRET=... \
-  ghcr.io/flowcatalyst/fcdev:X.Y.Z outbox
+  ghcr.io/logres-io/logres:X.Y.Z outbox
 ```
 
-The binary is at `/usr/local/bin/fcdev`; the image has no `wget`, so a container health check runs
-`fcdev outbox health` instead (see [the outbox processor](/platform/outbox-processor/#fcdev-outbox-in-production)).
+The binary is at `/usr/local/bin/logres`; the image has no `wget`, so a container health check runs
+`logres outbox health` instead (see [the outbox processor](/platform/outbox-processor/#logres-outbox-in-production)).
 It is not a way to run the local development stack. Go applications built on the framework carry
-`fcdev` in their own images and do not need this one.
+`logres` in their own images and do not need this one.
 
-## fcdev
+## logres
 
-`fcdev` is the local development binary: the same subsystems as `fc-server` plus an embedded
+`logres` is the local development binary: the same subsystems as `fc-server` plus an embedded
 PostgreSQL, the ingestor runtime as a child process, and developer conveniences. It is **not** a
-production server. Releases are on the repository's GitHub releases page, tagged `fcdev/vX.Y.Z`, for
+production server. Releases are on the `logres-io/logres` GitHub releases page, tagged `logres/vX.Y.Z`, for
 `darwin-arm64`, `darwin-amd64`, `linux-amd64`, `linux-arm64` and `windows-amd64`. See
-[install fcdev](/start/install-fcdev/).
+[install logres](/start/install-logres/).
 
 ## Verifying what you deploy
 
-**fcdev archives** carry a `.sha256` sidecar, and the Linux archives are also signed with Sigstore
+**logres archives** carry a `.sha256` sidecar, and the Linux archives are also signed with Sigstore
 cosign (keyless, bound to the GitHub Actions run that built them and recorded in the Rekor log):
 
 ```sh
-shasum -a 256 -c "fcdev-v${VERSION}-${TARGET}.tar.gz.sha256"
+shasum -a 256 -c "logres-v${VERSION}-${TARGET}.tar.gz.sha256"
 
 cosign verify-blob \
-  --signature  "fcdev-v${VERSION}-${TARGET}.tar.gz.sig" \
-  --certificate "fcdev-v${VERSION}-${TARGET}.tar.gz.pem" \
-  --certificate-identity-regexp '^https://github.com/flowcatalyst/flowcatalyst(-go)?/\.github/workflows/release-fcdev\.yml@refs/tags/fcdev/v' \
+  --signature  "logres-v${VERSION}-${TARGET}.tar.gz.sig" \
+  --certificate "logres-v${VERSION}-${TARGET}.tar.gz.pem" \
+  --certificate-identity-regexp '^https://github.com/logres-io/logres/\.github/workflows/release-logres\.yml@refs/tags/logres/v' \
   --certificate-oidc-issuer 'https://token.actions.githubusercontent.com' \
-  "fcdev-v${VERSION}-${TARGET}.tar.gz"
+  "logres-v${VERSION}-${TARGET}.tar.gz"
 ```
 
 macOS and Windows archives are not code-signed.

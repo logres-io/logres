@@ -275,4 +275,4 @@ dance with `fetch`: the login redirect, the callback, the session cookie, Bearer
 token endpoint, and call `app.inject` or `fetch`. For route logic that only reads the principal,
 decorate `request.principal` in a test `onRequest` hook and skip the OIDC flow.
 
-A runnable example against a local `fcdev` is in `clients/typescript-sdk/examples/fastify-app`.
+A runnable example against a local `logres` is in `clients/typescript-sdk/examples/fastify-app`.

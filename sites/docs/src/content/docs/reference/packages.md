@@ -6,7 +6,7 @@ sources:
   - "go:scripts/release.sh"
   - "go:Makefile"
   - "go:.github/workflows"
-  - "go:cmd/fcdev/VERSION"
+  - "go:cmd/logres/VERSION"
   - "go:pkg/fcsdk/VERSION"
   - "go:clients/*/VERSION"
   - "go:ingestor/VERSION"
@@ -30,11 +30,11 @@ Versions below are read directly from the latest release tags in the platform an
 
 | Package | What it is | Channel | Install | Current |
 |---|---|---|---|---|
-| `fcdev` | The developer and single-binary platform (embedded Postgres, every subsystem, the console, `fn`, `ingest`, `login` and more) | GitHub Releases of `flowcatalyst/flowcatalyst`, tag `fcdev/vX.Y.Z`. Archives for macOS (arm64, amd64), Linux (amd64, arm64) and Windows (amd64), with SHA-256 sidecars; Linux archives are cosign-signed (keyless) | `curl -fsSL https://raw.githubusercontent.com/flowcatalyst/flowcatalyst/main/install.sh \| sh` (macOS, Linux); `install.ps1` on Windows; `fcdev upgrade` afterwards. See [Install and run fcdev](/start/install-fcdev/) | 0.47.1 |
-| `fc-server` (platform image) | The production server | Multi-arch container image `ghcr.io/flowcatalyst/fc-server:<version>` and `:latest`, tagged with each `fcdev` release (or build from `Dockerfile`) | Pull `ghcr.io/flowcatalyst/fc-server:0.47.1`. See [Images and binaries](/operations/container-images/) | 0.47.1 |
+| `logres` | The developer and single-binary platform (embedded Postgres, every subsystem, the console, `fn`, `ingest`, `login` and more) | GitHub Releases of `logres-io/logres`, tag `logres/vX.Y.Z`. Archives for macOS (arm64, amd64), Linux (amd64, arm64) and Windows (amd64), with SHA-256 sidecars; Linux archives are cosign-signed (keyless) | `curl -fsSL https://raw.githubusercontent.com/logres-io/logres/main/install.sh \| sh` (macOS, Linux); `install.ps1` on Windows; `logres upgrade` afterwards. See [Install and run logres](/start/install-logres/) | 0.47.1 |
+| `fc-server` (platform image) | The production server | Multi-arch container image `ghcr.io/flowcatalyst/fc-server:<version>` and `:latest`, tagged with each `logres` release (or build from `Dockerfile`) | Pull `ghcr.io/flowcatalyst/fc-server:0.47.1`. See [Images and binaries](/operations/container-images/) | 0.47.1 |
 | Ingestor runtime | The Java and Camel runtime that reads ingestion sources and hosts JVM functions | GitHub Release (jar and checksum) and container image `ghcr.io/flowcatalyst/ingestor:<version>` and `:latest`, tag `ingestor/vX.Y.Z` | Pull `ghcr.io/flowcatalyst/ingestor:0.8.0` | 0.8.0 |
 | Ingestor API | What Java functions and runtime extensions compile against (`ingestor-contract`, `ingestor-extension`, `function-api`); released only when the API changes | Tag `ingestor-api/vX.Y.Z`; nothing is published, a build installs the API from the tag | Build the three modules at the tag (`./mvnw -B -DskipTests install -pl ingestor-contract,ingestor-extension,function-api -am` in `ingestor/`). See [Java functions](/sdks/functions/java/) | 1.3.1 |
-| PostGIS add-on | Pre-built PostGIS bundle for `fcdev`'s embedded PostgreSQL | GitHub Release, tag `postgis-addon/v...` | Installed by `fcdev` when PostGIS is enabled. See [Add PostGIS](/guides/local/postgis/) | 3.6.4-pg18-1 |
+| PostGIS add-on | Pre-built PostGIS bundle for `logres`'s embedded PostgreSQL | GitHub Release, tag `postgis-addon/v...` | Installed by `logres` when PostGIS is enabled. See [Add PostGIS](/guides/local/postgis/) | 3.6.4-pg18-1 |
 
 ## SDKs for applications
 
@@ -55,7 +55,7 @@ Versions below are read directly from the latest release tags in the platform an
 | `@flowcatalyst/fn` | TypeScript | Split to `flowcatalyst/fn-ts-sdk` by a workflow that is switched off unless `SPLIT_FN_SDKS=true`; npm publishing is a further opt-in | 0.8.0 (tag `fn-ts-sdk/v0.8.0`) |
 | `flowcatalyst-fn` | Rust | Split to `flowcatalyst/fn-rust-sdk`, same switch; crates.io publishing is a further opt-in | not yet released (0.0.0 `VERSION`, crate 0.1.0) |
 
-The embedded JavaScript engine (`clients/fn-js-engine`) is an internal artifact compiled into the runner and versioned by the `fcdev` release. See [Your first function](/start/first-function/).
+The embedded JavaScript engine (`clients/fn-js-engine`) is an internal artifact compiled into the runner and versioned by the `logres` release. See [Your first function](/start/first-function/).
 
 ## Field libraries
 
@@ -68,22 +68,22 @@ The embedded JavaScript engine (`clients/fn-js-engine`) is an internal artifact 
 
 The git-installed packages are published as packed output: no `scripts` and no `devDependencies`, so installing never builds on the consumer's machine. A private repository needs the installer's own git access.
 
-## Application framework
+## Application framework (Seroni)
 
-The framework lives in `flowcatalyst/flowcatalyst-framework` and has one release line per language or Go module, each tagged in that repository.
+The Seroni framework lives in `logres-io/seroni` and has one release line per language or Go module, each tagged in that repository.
 
 | Package | Channel | Install | Current |
 |---|---|---|---|
-| Java modules `io.flowcatalyst.framework:framework-*` (`framework-bom`, optional `framework-app-parent`, 12 modules + `framework-testing`) | GitHub Packages (Maven). Pushing a tag `vX.Y.Z` runs the `publish` workflow: it sets that version on every module, runs the full build (embedded PostgreSQL 18, no Docker required) and deploys with sources jars | Inherit `framework-app-parent` or import `framework-bom` in `dependencyManagement` at `0.13.0`, then list the modules without versions; configure the GitHub Packages repository with a token. Contract: [build and publishing](/framework/specs/build/) | 0.13.0 |
-| Go core module `github.com/flowcatalyst/framework/go` | Go module proxy, tag `go/vX.Y.Z` (`make -C go release-go BUMP=...`) | `go get github.com/flowcatalyst/framework/go@v0.13.1` | 0.13.1 |
-| Go UI module `github.com/flowcatalyst/framework/go/ui` | Tag `go/ui/vX.Y.Z` (`make -C go release-go-ui BUMP=...`) | `go get github.com/flowcatalyst/framework/go/ui@v0.11.0` | 0.11.0 |
-| Go platform integration `github.com/flowcatalyst/framework/go/flowcatalyst` | Tag `go/flowcatalyst/vX.Y.Z`, released on its own | `go get github.com/flowcatalyst/framework/go/flowcatalyst@v0.10.0` | 0.10.0 |
-| Go UI wiring `github.com/flowcatalyst/framework/go/ui/fwui` | Tag `go/ui/fwui/vX.Y.Z`, released on its own | `go get github.com/flowcatalyst/framework/go/ui/fwui@v0.5.0` | 0.5.0 |
-| `fw` CLI `github.com/flowcatalyst/framework/go/fwcli` | Tag `go/fwcli/vX.Y.Z`, released on its own (scaffolds Go, Java and Rust services) | `go run github.com/flowcatalyst/framework/go/fwcli/cmd/fw@v0.10.0 new ...` | 0.10.0 |
-| `@flowcatalyst/ui`, `@flowcatalyst/api-runtime`, `@flowcatalyst/push` | Private workspace packages of the framework (`private: true`) | Link by path from a framework checkout | unreleased |
-| Rust crates (`rust/crates/fw-*`, 30 workspace crates, plus `cargo-fw`) | Git tag `rust-vX.Y.Z` on `flowcatalyst/framework` (`scripts/release-rust.sh`; not on crates.io). Contract: [the Rust build](/framework/specs/rust-build/) | `fw-core = { git = "https://github.com/flowcatalyst/framework", tag = "rust-v0.6.0" }` (same tag on every `fw-*` line); `cargo install --locked --git https://github.com/flowcatalyst/framework --tag rust-v0.6.0 cargo-fw` | rust-v0.6.0 |
+| Java modules `io.logres:seroni-*` (`seroni-bom`, optional `seroni-app-parent`, 12 modules + `seroni-testing`, `seroni-errorprone`, `seroni-sql-maven-plugin`) | GitHub Packages (Maven) at `https://maven.pkg.github.com/logres-io/seroni`. Pushing a tag `vX.Y.Z` runs the `publish` workflow: it sets that version on every module, runs the full build (embedded PostgreSQL 18, no Docker required) and deploys with sources jars | Inherit `seroni-app-parent` or import `seroni-bom` in `dependencyManagement` at `0.15.0`, then list the modules without versions; configure the GitHub Packages repository with a token. Contract: [build and publishing](/framework/specs/build/) | `v0.15.0` |
+| Go core module `seroni.logres.io/go` | Go module proxy, tag `go/vX.Y.Z` (`make -C go release-go BUMP=...`) | `go get seroni.logres.io/go@v0.15.0` | `go/v0.15.0` |
+| Go UI module `seroni.logres.io/go/ui` | Tag `go/ui/vX.Y.Z` (`make -C go release-go-ui BUMP=...`) | `go get seroni.logres.io/go/ui@v0.13.0` | `go/ui/v0.13.0` |
+| Go platform integration `seroni.logres.io/go/logres` | Tag `go/logres/vX.Y.Z`, released on its own | `go get seroni.logres.io/go/logres@v0.12.0` | `go/logres/v0.12.0` |
+| Go UI wiring `seroni.logres.io/go/ui/fwui` | Tag `go/ui/fwui/vX.Y.Z`, released on its own | `go get seroni.logres.io/go/ui/fwui@v0.7.0` | `go/ui/fwui/v0.7.0` |
+| `seroni` CLI `seroni.logres.io/go/fwcli` | Tag `go/fwcli/vX.Y.Z`, released on its own (scaffolds Go, Java and Rust services via `seroni new`) | `go run seroni.logres.io/go/fwcli/cmd/seroni@v0.11.0 new ...` | `go/fwcli/v0.11.0` |
+| `@seroni/*` (TypeScript framework, 17 workspace packages in `ts/`) and `@seroni/ui`, `@seroni/api-runtime`, `@seroni/push` | Workspace packages of the framework (not yet published to npm) | Link from a Seroni checkout | unreleased |
+| Rust crates (`rust/crates/seroni-*`, 32 workspace crates, plus `cargo-seroni`) | Git tag `rust-vX.Y.Z` on `logres-io/seroni` (`scripts/release-rust.sh`; not on crates.io). Contract: [the Rust build](/framework/specs/rust-build/) | `seroni-core = { git = "https://github.com/logres-io/seroni", tag = "rust-v0.7.0" }` (same tag on every `seroni-*` line); `cargo install --locked --git https://github.com/logres-io/seroni --tag rust-v0.7.0 cargo-seroni` | `rust-v0.7.0` |
 
-The Go FlowCatalyst module of the framework depends on the released Go SDK, not on the platform.
+The Go platform integration module (`seroni.logres.io/go/logres`) depends on the released Go SDK, not on the platform.
 
 ## What does not exist as a package
 

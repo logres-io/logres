@@ -66,7 +66,7 @@ flowchart LR
   op --> tx["One transaction"]
   tx --> agg[("Aggregate table")]
   tx --> ob[("outbox_messages<br/>EVENT, DISPATCH_JOB,<br/>AUDIT_LOG, PUSH")]
-  ob --> relay["Outbox relay<br/>(fcdev outbox or fc-server)"]
+  ob --> relay["Outbox relay<br/>(logres outbox or fc-server)"]
   relay --> plat["Platform batch endpoints"]
 ```
 

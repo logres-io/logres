@@ -23,6 +23,8 @@ sources:
   - "fw:rust/crates/fw-http/src/cors.rs"
   - "fw:rust/crates/fw-http/src/sse.rs"
   - "fw:rust/crates/fw-http/src/idempotency.rs"
+  - "fw:ts/packages/runtime/src/topology.ts"
+  - "fw:ts/packages/runtime/src/cluster.ts"
 ---
 
 import { TabItem } from '@astrojs/starlight/components';
@@ -1355,6 +1357,53 @@ disp.serve(listener, drain).await?;
 
 </TabItem>
 </LangTabs>
+
+## TypeScript multi-core HTTP workers
+
+In the TypeScript implementation (`@seroni/runtime`), a single JavaScript event loop uses one CPU core. To scale across multiple cores inside a container or VM without an external process manager, use `serveCluster` (high-level HTTP server wiring) or `runCluster` (generic cluster supervisor).
+
+```ts
+import {
+  createSqlClient,
+  resolveWorkerCountFromEnv,
+  serveCluster,
+} from "@seroni/runtime";
+
+const res = await serveCluster({
+  // Reads HTTP_WORKERS ("auto" or a positive integer); defaults to 1.
+  workers: resolveWorkerCountFromEnv(),
+  maxWorkers: 8,
+  drainTimeoutMs: 10_000,
+  listen: { host: "0.0.0.0", port: 8080 },
+  createHandler: async (ctx) => {
+    // Divide the total PostgreSQL pool budget across workers (min 2 per worker when clustered).
+    const sql = await createSqlClient({
+      url: process.env.DATABASE_URL!,
+      maxConnections: ctx.splitPoolSize(20),
+    });
+    const app = buildApp(sql);
+    return {
+      handler: app.handler,
+      beginDrain: () => app.beginDrain(),
+      close: () => sql.close(),
+    };
+  },
+  // Optional: runs ONCE in an isolated background process (or inline when workers === 1).
+  background: async (bgCtx) => {
+    const outbox = startOutboxPoller(bgCtx.signal);
+    return { close: () => outbox.stop() };
+  },
+});
+```
+
+- **Zero-overhead 1-CPU inline mode.** When the resolved worker count is `1` (the default when `HTTP_WORKERS` is unset), `serveCluster` and `runCluster` run `worker` (and `background`, if provided) directly on the current thread with no child-process spawning or IPC overhead.
+- **Container-aware core detection (`HTTP_WORKERS=auto|N`).** `resolveWorkerCountFromEnv()` / `parseWorkerSpec()` parses `HTTP_WORKERS` as `"auto"` or a positive integer. `"auto"` calls `detectAvailableCores()`, which reads `os.availableParallelism()` and on Linux caps it with the container's cgroup CPU quota — checking cgroup v2 (`/sys/fs/cgroup/cpu.max`, via `parseCgroupCpuMax`) with fallback to cgroup v1 (`cpu.cfs_quota_us` / `cpu.cfs_period_us`), returning `Math.max(1, Math.min(parallelism, Math.ceil(quota / period)))`.
+- **Runtime-native socket sharing.**
+  - **Bun:** spawns `N` child processes with `Bun.spawn` and passes `reusePort: true` (`SO_REUSEPORT`) to `Bun.serve`. `buildBunSpawnCommand()` and `isBunStandaloneBinary()` automatically handle both `bun run` and AOT-compiled `bun build --compile --bytecode` standalone executables.
+  - **Node.js:** forks `N` workers with `node:cluster`, supporting both `uWebSockets.js` (`SO_REUSEPORT` via `LIBUS_LISTEN_DEFAULT`) and the `node:http` fallback (shared cluster listening socket over IPC).
+- **Database pool budgeting (`splitPoolSize`).** Calling `splitPoolSize(totalPoolMax, workers)` (or `ctx.splitPoolSize(totalPoolMax)` inside `createHandler` / `worker`) returns `totalPoolMax` when `workers <= 1`, and `Math.max(2, Math.floor(totalPoolMax / workers))` when clustered, preventing `N` workers from multiplying total PostgreSQL connections by `N`.
+- **Worker metadata & lifecycle.** Each spawned HTTP worker receives `SERONI_WORKER_ROLE=http`, `SERONI_HTTP_WORKER_ID=1..N`, and `SERONI_HTTP_WORKER_COUNT=N` (readable via `getClusterWorkerInfo()`). If a `background` entrypoint is given in multi-worker mode, it runs **once** — either in a dedicated child process (`backgroundIsolation: "process"`, default, with `SERONI_WORKER_ROLE=background`) or in the primary supervisor (`backgroundIsolation: "primary"`). The primary forwards `SIGINT`/`SIGTERM` to every child, waits up to `drainTimeoutMs` (default `10_000` ms) before sending `SIGKILL`, and exits non-zero if all HTTP workers crash.
+- **Memory and in-memory state trade-offs.** Each HTTP worker is a separate OS process with its own JS heap (plan roughly `N×` base RSS and bound `maxWorkers` to fit container memory). In-memory stores (in-process rate limiters, `MemoryIdempotencyStore`, local caches, or single-process SSE fan-out) are **not shared** between workers — use PostgreSQL- or Redis-backed stores whenever `HTTP_WORKERS > 1`.
 
 ## Testing
 

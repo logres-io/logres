@@ -147,7 +147,7 @@ carries over between pages, and between this section and the platform SDK pages.
 All three languages are first-class peers governed by the same contracts. Choose the language that
 best fits your team and service:
 
-- **Go** currently has the most use internally, matches the language of `fc-server` and `fcdev`, and
+- **Go** currently has the most use internally, matches the language of `fc-server` and `logres`, and
   has the smallest dependency graph (`net/http`, `log/slog`, `encoding/json/v2`).
 - **Java** is a full peer when your team and tooling are on the JVM, offering Java 25 virtual threads
   on Vert.x 5, `seroni-app-parent` with Error Prone / NullAway / `seroni-errorprone`, and

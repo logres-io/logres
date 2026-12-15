@@ -1,20 +1,20 @@
 ---
 title: "Add PostGIS to the embedded Postgres"
-description: "The embedded PostgreSQL is a vanilla build without PostGIS. Install it with fcdev install postgis on macOS and glibc Linux, or copy a PostGIS built for PostgreSQL 18 into the binary tree by hand on other platforms, then enable the extension."
+description: "The embedded PostgreSQL is a vanilla build without PostGIS. Install it with logres install postgis on macOS and glibc Linux, or copy a PostGIS built for PostgreSQL 18 into the binary tree by hand on other platforms, then enable the extension."
 sources:
   - "go:docs/embedded-postgres-postgis.md"
-  - "go:cmd/fcdev/postgis_addon.go, postgis_addon_pins.go"
-  - "go:cmd/fcdev/embedded.go (pinned PostgreSQL 18; binaries under the cache directory)"
-  - "go:cmd/fcdev/start.go (embeddedPGCacheDir, --embedded-db-reset)"
-  - "go:cmd/fcdev/outbox.go (--source-db-url)"
+  - "go:cmd/logres/postgis_addon.go, postgis_addon_pins.go"
+  - "go:cmd/logres/embedded.go (pinned PostgreSQL 18; binaries under the cache directory)"
+  - "go:cmd/logres/start.go (embeddedPGCacheDir, --embedded-db-reset)"
+  - "go:cmd/logres/outbox.go (--source-db-url)"
 ---
 
-`fcdev` runs a self-contained PostgreSQL that it downloads on first start. That distribution is a
+`logres` runs a self-contained PostgreSQL that it downloads on first start. That distribution is a
 plain PostgreSQL build: it has the standard contrib extensions (`hstore`, `pg_trgm`, `bloom` and the
 rest) but **not PostGIS**. On macOS and glibc Linux, one command adds it:
 
 ```sh
-fcdev install postgis
+logres install postgis
 ```
 
 Then, in the database that needs it:
@@ -23,25 +23,25 @@ Then, in the database that needs it:
 CREATE EXTENSION postgis;
 ```
 
-While PostGIS is not installed, `fcdev start` starts as always and logs one warning that says so.
+While PostGIS is not installed, `logres start` starts as always and logs one warning that says so.
 On Windows and Alpine (musl) Linux there is no add-on build: use the [manual procedure](#by-hand-platforms-the-add-on-does-not-cover)
 below.
 
 :::tip[Consider your own PostgreSQL instead]
 If your application's database really depends on PostGIS, the simpler route is to run your own
 PostgreSQL with PostGIS (for example the `postgis/postgis` container image) for the application,
-and keep `fcdev`'s embedded database for the platform. The outbox relay reads any database:
-`fcdev outbox --source-db-url=postgres://...`. The add-on, or the copy below, is for keeping everything inside the
+and keep `logres`'s embedded database for the platform. The outbox relay reads any database:
+`logres outbox --source-db-url=postgres://...`. The add-on, or the copy below, is for keeping everything inside the
 all-in-one embedded setup.
 :::
 
 The platform itself never needs PostGIS (it uses no PostgreSQL extensions at all); this page is only
 about databases your application keeps on the embedded server.
 
-## `fcdev install postgis`
+## `logres install postgis`
 
-The command downloads the **PostGIS add-on** that your `fcdev` pins, checks its SHA-256 against the
-value compiled into `fcdev` (a mismatch installs nothing), and unpacks it into the embedded server's
+The command downloads the **PostGIS add-on** that your `logres` pins, checks its SHA-256 against the
+value compiled into `logres` (a mismatch installs nothing), and unpacks it into the embedded server's
 tree. The add-on is built from source for the embedded server's binaries by the platform
 repository's release workflow and published as a release asset.
 
@@ -58,47 +58,47 @@ geocoder or address standardizer), for PostgreSQL 18, with everything it needs: 
 `proj.db`), SQLite, json-c, libxml2 and protobuf-c. It uses nothing else on the machine: no Homebrew,
 apt packages or PostgreSQL of your own.
 
-- If the embedded tree does not exist yet, the command fetches it first, as `fcdev start` would.
+- If the embedded tree does not exist yet, the command fetches it first, as `logres start` would.
 - It refuses when the tree's server is not the PostgreSQL major the add-on is for.
 - Running it again when that add-on is installed does nothing and says so. Two installs never run at
   once.
-- **While `fcdev` is running.** A first install works at once, because PostgreSQL reads an
+- **While `logres` is running.** A first install works at once, because PostgreSQL reads an
   extension's files when `CREATE EXTENSION` runs. When the command replaces a PostGIS the running
   server may already have loaded (an earlier add-on, or one copied in by hand), it tells you to
-  restart `fcdev` (`fcdev stop`, then `fcdev`). After a version change, run
+  restart `logres` (`logres stop`, then `logres`). After a version change, run
   `ALTER EXTENSION postgis UPDATE;` in each database that has it.
-- If the install fails part way, `fcdev start` says the tree is incomplete; run the command again.
-- `fcdev install postgis --archive <tarball>` installs an add-on you built yourself, instead of the
-  pinned release. It must name your platform and `fcdev`'s PostgreSQL major, and has no checksum to
+- If the install fails part way, `logres start` says the tree is incomplete; run the command again.
+- `logres install postgis --archive <tarball>` installs an add-on you built yourself, instead of the
+  pinned release. It must name your platform and `logres`'s PostgreSQL major, and has no checksum to
   check it against.
-- An `fcdev` built before an add-on release was pinned says that it has none; use the manual
+- A `logres` built before an add-on release was pinned says that it has none; use the manual
   procedure.
 
-Every `fcdev` on the machine uses the same tree.
+Every `logres` on the machine uses the same tree.
 
-**What survives what.** Data wipes (`fcdev --embedded-db-reset`, `fcdev db upgrade`, `fcdev fresh`)
+**What survives what.** Data wipes (`logres --embedded-db-reset`, `logres db upgrade`, `logres fresh`)
 touch the data only, never the tree: PostGIS stays installed, and a fresh database needs
 `CREATE EXTENSION postgis;` again. Deleting the cache directory brings the warning back; run the
-command again. A newer `fcdev` that pins a newer add-on says so on start; run the command to update.
+command again. A newer `logres` that pins a newer add-on says so on start; run the command to update.
 
-**Gotchas.** If `PROJ_DATA` or `PROJ_LIB` is set in `fcdev`'s environment, PROJ looks there for
+**Gotchas.** If `PROJ_DATA` or `PROJ_LIB` is set in `logres`'s environment, PROJ looks there for
 `proj.db` before the add-on's copy, and a `proj.db` of another PROJ version can fail transformations;
 the same goes for a `proj.db` in PROJ's user directory (`~/.local/share/proj`, or
-`~/Library/Application Support/proj` on macOS). Unset the variable for `fcdev`, or remove that file.
-An Intel `fcdev` on Apple Silicon (under Rosetta) installs the `darwin-amd64` add-on, which is not
-tested: use the arm64 `fcdev`.
+`~/Library/Application Support/proj` on macOS). Unset the variable for `logres`, or remove that file.
+An Intel `logres` on Apple Silicon (under Rosetta) installs the `darwin-amd64` add-on, which is not
+tested: use the arm64 `logres`.
 
 ## By hand: platforms the add-on does not cover
 
 PostGIS is "just files", though: a loadable module plus its extension SQL and control files. For
-Windows, Alpine (musl) Linux, an `fcdev` with no add-on pinned, or an extension the add-on leaves out
-(raster, topology), copy a matching PostGIS build into the embedded tree yourself, restart `fcdev`,
-and run `CREATE EXTENSION postgis`. `fcdev start` recognises a hand-copied PostGIS (by its
-`postgis.control`) and does not warn; `fcdev install postgis` replaces it.
+Windows, Alpine (musl) Linux, a `logres` with no add-on pinned, or an extension the add-on leaves out
+(raster, topology), copy a matching PostGIS build into the embedded tree yourself, restart `logres`,
+and run `CREATE EXTENSION postgis`. `logres start` recognises a hand-copied PostGIS (by its
+`postgis.control`) and does not warn; `logres install postgis` replaces it.
 
 ## What must match
 
-1. **The PostgreSQL major: 18.** `fcdev` pins the embedded server to PostgreSQL 18. A PostGIS built
+1. **The PostgreSQL major: 18.** `logres` pins the embedded server to PostgreSQL 18. A PostGIS built
    for another major fails to load with `undefined symbol` or `incompatible library`. Check against
    the embedded binary, not a system PostgreSQL you may also have.
 2. **OS, CPU architecture and C library** of the embedded build:
@@ -111,11 +111,11 @@ and run `CREATE EXTENSION postgis`. `fcdev start` recognises a hand-copied PostG
    | Linux x86_64, musl (Alpine) | `linux-amd64-alpine` | Alpine amd64 |
    | Linux arm64, glibc | `linux-arm64v8` | Linux arm64 |
    | Windows x64 | `windows-amd64` | Windows x64 |
-   | Windows on ARM | none (run the x64 `fcdev` under emulation) | Windows x64 |
+   | Windows on ARM | none (run the x64 `logres` under emulation) | Windows x64 |
 
 3. **PostGIS's own dependencies stay installed** (GEOS, PROJ, GDAL, libxml2, protobuf-c): the module
    links against them when it loads.
-4. **Do it after the first start**, so the tree exists, then restart `fcdev`.
+4. **Do it after the first start**, so the tree exists, then restart `logres`.
 
 ## Step 1: find the embedded tree
 
@@ -231,7 +231,7 @@ If `CREATE EXTENSION` names a missing DLL, copy that DLL next to `postgres.exe` 
 
 ## Step 3: enable and check
 
-Restart `fcdev` if it was running while you copied, then enable the extension in the database that
+Restart `logres` if it was running while you copied, then enable the extension in the database that
 needs it (default port `15432`, user and password `postgres`), with the `psql` from the PostgreSQL 18
 you installed:
 
@@ -245,11 +245,11 @@ psql "postgresql://postgres:postgres@localhost:15432/orders" \
 
 | Action | Effect |
 |---|---|
-| `fcdev --embedded-db-reset` | Deletes the data directory, so every database and its registered extension. The copied files survive: run `CREATE EXTENSION postgis` again. |
-| `fcdev db upgrade` | Same as a reset for the extension (the cluster is re-initialised). |
-| Deleting the cache directory | `fcdev` downloads the plain binaries again; copy PostGIS again. |
-| A new `fcdev` with a new PostgreSQL minor | The binaries may be re-extracted; copy a matching PostGIS again. |
-| A new PostgreSQL **major** in `fcdev` | You need a PostGIS built for that major. |
+| `logres --embedded-db-reset` | Deletes the data directory, so every database and its registered extension. The copied files survive: run `CREATE EXTENSION postgis` again. |
+| `logres db upgrade` | Same as a reset for the extension (the cluster is re-initialised). |
+| Deleting the cache directory | `logres` downloads the plain binaries again; copy PostGIS again. |
+| A new `logres` with a new PostgreSQL minor | The binaries may be re-extracted; copy a matching PostGIS again. |
+| A new PostgreSQL **major** in `logres` | You need a PostGIS built for that major. |
 
 ## Troubleshooting
 
@@ -263,5 +263,5 @@ psql "postgresql://postgres:postgres@localhost:15432/orders" \
 
 ## Related
 
-- [Install and run fcdev](/start/install-fcdev/) and [fcdev day to day](/guides/local/fcdev-everyday/).
+- [Install and run logres](/start/install-logres/) and [logres day to day](/guides/local/logres-everyday/).
 - Decision: [no PostgreSQL extensions in the platform](/decisions/0009-no-postgres-extensions/).

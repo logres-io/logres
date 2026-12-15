@@ -53,7 +53,7 @@ your own.
 | Guide | Use it to |
 |---|---|
 | [Write a function](/guides/functions/write/) | Write a function in TypeScript, Go, Rust or Java. |
-| [Develop locally with fcdev fn dev](/guides/functions/local-loop/) | Build, serve, watch and send requests on your machine. |
+| [Develop locally with logres fn dev](/guides/functions/local-loop/) | Build, serve, watch and send requests on your machine. |
 | [Declare endpoints, auth, subscriptions and schedules](/guides/functions/declare/) | Write the describe document. |
 | [Publish, promote and use aliases](/guides/functions/deploy/) | Move versions through environments. |
 | [Create a dispatch job from a function](/guides/functions/dispatch/) | Hand work on with `fn.dispatch`. |
@@ -74,7 +74,7 @@ events.
 | [Custom Camel routes](/guides/ingestion/camel-routes/) | Go beyond the built-in source kinds. |
 | [Write an extension](/guides/ingestion/extensions/) | Add a new source kind. |
 | [Troubleshoot ingestion](/guides/ingestion/troubleshoot/) | Find failures, notices and traces. |
-| [Ingestion under fcdev](/guides/ingestion/fcdev/) | Run ingestions locally with `fcdev ingest`. |
+| [Ingestion under logres](/guides/ingestion/logres/) | Run ingestions locally with `logres ingest`. |
 
 ## Push
 
@@ -101,13 +101,13 @@ For platform and client administrators working in the console.
 
 ## Local development
 
-For working with `fcdev` on your own machine.
+For working with `logres` on your own machine.
 
 | Guide | Use it to |
 |---|---|
-| [fcdev day to day](/guides/local/fcdev-everyday/) | Start, stop, reset, relay an outbox, read logs and upgrade. |
+| [logres day to day](/guides/local/logres-everyday/) | Start, stop, reset, relay an outbox, read logs and upgrade. |
 | [Add PostGIS to the embedded Postgres](/guides/local/postgis/) | Use PostGIS in a database on the embedded server. |
-| [Work against a remote platform](/guides/local/remote-profiles/) | Point `fcdev fn` and `fcdev ingest` at a shared platform. |
+| [Work against a remote platform](/guides/local/remote-profiles/) | Point `logres fn` and `logres ingest` at a shared platform. |
 
 ## Not finding it?
 

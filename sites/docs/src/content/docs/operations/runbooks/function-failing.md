@@ -38,7 +38,7 @@ runner answered (console job drawer, or `GET /api/dispatch-jobs/{id}/attempts`).
 
 ## 2. A version that will not load
 
-`fcdev fn status <function>` (or the function's page in the console) shows each version's state on
+`logres fn status <function>` (or the function's page in the console) shows each version's state on
 each runner.
 
 - **Permanent failures** (the artifact is missing, its digest does not match, the module or bundle is
@@ -74,7 +74,7 @@ secret or database the version declares has no value.
   (`function failed`, `function ran out of memory`, `function version unavailable`, `function
   instantiate failed`, `function returned a malformed response`).
 - **Trace logs.** Switch a function's trace context on for a bounded time
-  (`fcdev fn trace`, or `PUT /api/functions/{id}/trace/{context}`). The built-in `http` context
+  (`logres fn trace`, or `PUT /api/functions/{id}/trace/{context}`). The built-in `http` context
   records each call's request and response (at most 15 minutes at a time); declared contexts record
   what the function chose to trace. See [trace a function](/guides/functions/trace/).
 - **JVM functions** log through the ingestor. A function that throws is logged in full once with the
@@ -87,7 +87,7 @@ The `live` alias decides what subscriptions, schedules and ordinary calls reach.
 pointing it at the previous good version:
 
 ```sh
-fcdev fn promote billing.invoice-pdf 6          # or PUT /api/functions/{id}/aliases/live
+logres fn promote billing.invoice-pdf 6          # or PUT /api/functions/{id}/aliases/live
 ```
 
 The change takes effect at once. Then requeue the jobs that failed meanwhile

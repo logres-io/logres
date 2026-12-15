@@ -1,9 +1,9 @@
 ---
 title: "AI agent access (MCP)"
-description: "The TypeScript SDK contains no MCP server. Agents read platform metadata through fcdev mcp; this page says how to run it and how it relates to the SDK."
+description: "The TypeScript SDK contains no MCP server. Agents read platform metadata through logres mcp; this page says how to run it and how it relates to the SDK."
 sources:
   - "go:clients/typescript-sdk/README.md (AI Agent Access)"
-  - "go:cmd/fcdev/mcp.go"
+  - "go:cmd/logres/mcp.go"
   - "go:internal/mcp/config.go"
   - "go:internal/mcp/tools.go"
 ---
@@ -11,7 +11,7 @@ sources:
 The TypeScript SDK itself has no MCP code, and no MCP server package exists in this repository. The
 SDK README points at an `@flowcatalyst/mcp-server` package run with `npx`; there is no such package
 in the source tree and the SDK is not published to npm, so do not rely on that instruction. The MCP
-server that exists is built into `fcdev`.
+server that exists is built into `logres`.
 
 ## What the server offers
 
@@ -35,7 +35,7 @@ claude mcp add flowcatalyst \
   --env FLOWCATALYST_URL=https://platform.example.com \
   --env FLOWCATALYST_CLIENT_ID=svc_abc123 \
   --env FLOWCATALYST_CLIENT_SECRET=your_secret \
-  -- fcdev mcp
+  -- logres mcp
 ```
 
 For editors that take a JSON config (Cursor, Windsurf, Claude Desktop):
@@ -44,7 +44,7 @@ For editors that take a JSON config (Cursor, Windsurf, Claude Desktop):
 {
   "mcpServers": {
     "flowcatalyst": {
-      "command": "fcdev",
+      "command": "logres",
       "args": ["mcp"],
       "env": {
         "FLOWCATALYST_URL": "https://platform.example.com",
@@ -56,8 +56,8 @@ For editors that take a JSON config (Cursor, Windsurf, Claude Desktop):
 }
 ```
 
-`fcdev mcp` uses stdio by default. `--http 127.0.0.1:8090` listens for streamable HTTP at `/mcp`
-instead (with `/health`), and `fcdev start --mcp` runs the HTTP server alongside a local platform.
+`logres mcp` uses stdio by default. `--http 127.0.0.1:8090` listens for streamable HTTP at `/mcp`
+instead (with `/health`), and `logres start --mcp` runs the HTTP server alongside a local platform.
 The flags `--platform-url`, `--client-id` and `--client-secret` override the environment.
 
 ### Configuration
@@ -66,9 +66,9 @@ The flags `--platform-url`, `--client-id` and `--client-secret` override the env
 |---|---|
 | `FLOWCATALYST_URL` | Platform base URL (without `/api`). Defaults to `http://localhost:8080`. |
 | `FLOWCATALYST_CLIENT_ID`, `FLOWCATALYST_CLIENT_SECRET` | OAuth client credentials. When both are set the server mints and caches tokens. With only a secret, it is sent as a static bearer token. With neither, calls are unauthenticated, which is only suitable for a local platform. |
-| `mcp-credentials.json` | Fallback for any value the environment leaves unset: `<user cache dir>/flowcatalyst-dev/mcp-credentials.json`, or the path in `FC_MCP_CREDENTIALS_PATH`. `fcdev` writes this file for local development. |
+| `mcp-credentials.json` | Fallback for any value the environment leaves unset: `<user cache dir>/flowcatalyst-dev/mcp-credentials.json`, or the path in `FC_MCP_CREDENTIALS_PATH`. `logres` writes this file for local development. |
 
-See [fcdev CLI](/reference/fcdev-cli/) for the full command and [Install fcdev](/start/install-fcdev/).
+See [logres CLI](/reference/logres-cli/) for the full command and [Install logres](/start/install-logres/).
 
 ## Using it with the SDK
 
@@ -90,6 +90,6 @@ The code must be fully qualified, as the agent's `list_event_types` result shows
 
 ## Testing
 
-There is nothing in the SDK to test. To check that an agent can reach the server, run `fcdev mcp`
+There is nothing in the SDK to test. To check that an agent can reach the server, run `logres mcp`
 with the environment above and call the `whoami` tool first: it reports the identity, scope, roles
 and accessible clients and applications the credentials resolve to.

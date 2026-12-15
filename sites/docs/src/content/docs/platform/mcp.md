@@ -1,6 +1,6 @@
 ---
 title: "MCP server"
-description: "The read-only Model Context Protocol server for LLM clients and coding agents: what it exposes, its transports, how it authenticates against the platform API, running it in fc-server and with fcdev mcp, and why it is read-only."
+description: "The read-only Model Context Protocol server for LLM clients and coding agents: what it exposes, its transports, how it authenticates against the platform API, running it in fc-server and with logres mcp, and why it is read-only."
 sources:
   - "go:internal/mcp/server.go"
   - "go:internal/mcp/tools.go"
@@ -9,8 +9,8 @@ sources:
   - "go:internal/mcp/auth.go"
   - "go:internal/server/subsystems.go (StartMCP)"
   - "go:internal/server/envcfg.go"
-  - "go:cmd/fcdev/mcp.go"
-  - "go:cmd/fcdev/mcp_bootstrap.go"
+  - "go:cmd/logres/mcp.go"
+  - "go:cmd/logres/mcp_bootstrap.go"
   - "go:internal/platform/seed/roles.go (platform:ai-agent-readonly)"
   - "go:clients/typescript-sdk/README.md (AI Agent Access)"
   - "go:clients/laravel-sdk/README.md (AI Agent Access)"
@@ -66,9 +66,9 @@ results are in the [MCP tools reference](/reference/mcp-tools/).
 | Where | How | Transport |
 |---|---|---|
 | In `fc-server` | `FC_MCP_ENABLED=true` | Streamable HTTP at `/mcp` on `FC_MCP_BIND:FC_MCP_PORT` (default `127.0.0.1:8090`), with `/health` |
-| Beside fcdev | `fcdev start --mcp` | The same, on the local instance |
-| As a subprocess of an agent | `fcdev mcp` | stdio (stdout carries JSON-RPC; logs go to stderr) |
-| As a listener from the CLI | `fcdev mcp --http 127.0.0.1:8090` | Streamable HTTP |
+| Beside logres | `logres start --mcp` | The same, on the local instance |
+| As a subprocess of an agent | `logres mcp` | stdio (stdout carries JSON-RPC; logs go to stderr) |
+| As a listener from the CLI | `logres mcp --http 127.0.0.1:8090` | Streamable HTTP |
 
 The listener binds to **localhost by default**. It is an agent-facing surface, not a public API;
 set `FC_MCP_BIND=0.0.0.0` only when it must be reachable from outside the host (for example in a
@@ -81,9 +81,9 @@ connects.
 The server resolves its platform URL and credentials in this order:
 
 1. `FLOWCATALYST_URL` (in `fc-server` also `FC_MCP_PLATFORM_URL`), `FLOWCATALYST_CLIENT_ID`,
-   `FLOWCATALYST_CLIENT_SECRET`; `fcdev mcp` also takes `--platform-url`, `--client-id` and
+   `FLOWCATALYST_CLIENT_SECRET`; `logres mcp` also takes `--platform-url`, `--client-id` and
    `--client-secret`.
-2. The credentials file fcdev writes, `<user cache dir>/flowcatalyst-dev/mcp-credentials.json`, or
+2. The credentials file logres writes, `<user cache dir>/flowcatalyst-dev/mcp-credentials.json`, or
    `FC_MCP_CREDENTIALS_PATH`.
 3. The local default, `http://localhost:8080` with no credentials (in `fc-server`, its own API
    listener).
@@ -97,7 +97,7 @@ built-in role `platform:ai-agent-readonly` grants reading event types and subscr
 `list_applications`, `list_roles`, `get_role` and OpenAPI tools need the matching read permissions as
 well; without them those tools answer with the API's `403`.
 
-Under fcdev the bootstrap creates a local MCP client holding `platform:super-admin`, so every tool
+Under logres the bootstrap creates a local MCP client holding `platform:super-admin`, so every tool
 works against the development instance without setup. That convenience is local only.
 
 ## Why read-only
@@ -112,10 +112,10 @@ code-first sync, where they are authorized per caller and audited.
 
 The TypeScript and Laravel SDK READMEs describe connecting a coding agent to the platform's MCP
 server so it can generate types from event schemas. Point the agent at a running server: the
-streamable-HTTP endpoint of `fc-server` or `fcdev start --mcp`, or `fcdev mcp` as a stdio subprocess.
+streamable-HTTP endpoint of `fc-server` or `logres start --mcp`, or `logres mcp` as a stdio subprocess.
 
 :::caution
-Those READMEs show `npx @flowcatalyst/mcp-server`. No such package is published; use `fcdev mcp` or
+Those READMEs show `npx @flowcatalyst/mcp-server`. No such package is published; use `logres mcp` or
 the `fc-server` endpoint instead.
 :::
 
@@ -124,4 +124,4 @@ the `fc-server` endpoint instead.
 - [MCP tools reference](/reference/mcp-tools/).
 - [Principals](/concepts/principals/) and [permissions and roles](/concepts/permissions-and-roles/):
   scoping the MCP server's service account.
-- [fcdev](/platform/fcdev/) and [fc-server and subsystems](/platform/fc-server/).
+- [logres](/platform/logres/) and [fc-server and subsystems](/platform/fc-server/).

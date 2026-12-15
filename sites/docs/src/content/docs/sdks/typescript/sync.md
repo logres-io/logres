@@ -298,7 +298,7 @@ if (result.isErr()) process.exit(1);
 
 ## Testing
 
-Sync talks to the platform over HTTP, so test it against `fcdev` for a real check, or stub the
+Sync talks to the platform over HTTP, so test it against `logres` for a real check, or stub the
 `FlowCatalystClient` requests. The set itself is plain data: call `.build()` and assert on the
 object, for example that `permission()` factories resolved to the strings you expect. The SDK's
 tests (`connections-subscriptions-sync.test.ts`, `push-plan-sync.test.ts`,

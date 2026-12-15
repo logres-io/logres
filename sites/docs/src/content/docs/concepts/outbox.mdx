@@ -10,10 +10,10 @@ sources:
   - "go:internal/common/outbox.go"
   - "go:internal/server/subsystems.go (StartOutboxProcessor, buildOutboxRepo)"
   - "go:internal/server/envcfg.go"
-  - "go:cmd/fcdev/outbox.go"
-  - "go:cmd/fcdev/outbox_source.go"
-  - "go:.github/workflows/release-fcdev-image.yml"
-  - "go:cmd/fcdev/outbox_create_table.go"
+  - "go:cmd/logres/outbox.go"
+  - "go:cmd/logres/outbox_source.go"
+  - "go:.github/workflows/release-logres-image.yml"
+  - "go:cmd/logres/outbox_create_table.go"
   - "go:internal/platform/event/api/api.go"
   - "go:internal/platform/event/repository.go"
   - "go:internal/platform/shared/sdk/dispatch_jobs_batch.go"
@@ -86,7 +86,7 @@ One table, `outbox_messages`, holds three kinds of row:
 
 Each row also carries its `message_group` (the ordering key), a `status` (`0` pending, `9` claimed),
 a `retry_count`, the last `error_message` and timestamps. The SDKs ship the table's migration, and
-`fcdev outbox` creates it on first start if it is missing; both produce the same schema.
+`logres outbox` creates it on first start if it is missing; both produce the same schema.
 
 ## Writing to the outbox
 
@@ -284,11 +284,11 @@ it again.
 
 | Your outbox lives in | Relay |
 |---|---|
-| The application's own PostgreSQL, or MySQL 8.0+ / MariaDB 10.6+ | `fcdev outbox`, run beside the application, in development and in production. It reads `FC_OUTBOX_SOURCE_DB_URL` (the kind of database is read from the URL; `FC_OUTBOX_DB_TYPE=postgres\|mysql` overrides it), posts to `FC_OUTBOX_PLATFORM_URL`, and mints its own token with the application's service-account credentials. |
+| The application's own PostgreSQL, or MySQL 8.0+ / MariaDB 10.6+ | `logres outbox`, run beside the application, in development and in production. It reads `FC_OUTBOX_SOURCE_DB_URL` (the kind of database is read from the URL; `FC_OUTBOX_DB_TYPE=postgres\|mysql` overrides it), posts to `FC_OUTBOX_PLATFORM_URL`, and mints its own token with the application's service-account credentials. |
 | The platform's own PostgreSQL database | The `fc-server` outbox subsystem (`FC_OUTBOX_ENABLED=true`, `FC_OUTBOX_PLATFORM_URL`, a static `FC_OUTBOX_PLATFORM_AUTH_TOKEN`). It reads the platform's database pool by default. |
 | MySQL / MariaDB, MongoDB or SQLite read by `fc-server` | The `fc-server` outbox subsystem with `FC_OUTBOX_BACKEND` set to `mysql` (`FC_OUTBOX_MYSQL_URL`), `mongo` (`FC_OUTBOX_MONGO_URI`) or `sqlite` (`FC_OUTBOX_SQLITE_PATH`). Any other value is an error at start. |
 
-Any number of `fcdev outbox` pollers may run against one outbox, for example one per application
+Any number of `logres outbox` pollers may run against one outbox, for example one per application
 task. By default (`FC_OUTBOX_LEADER=true`, flag `--leader`) they elect a leader through a lock held
 in the source database; only the leader claims and sends, and the others stand by and take over
 when it goes. The lock is per outbox table, so outboxes in other schemas or databases elect
@@ -296,10 +296,10 @@ separately. On MySQL / MariaDB the election uses a named lock, so every poller m
 server (the primary), and it does not work across the nodes of a Galera or Group Replication
 cluster. Set `FC_OUTBOX_LEADER=false` only when something else guarantees a single poller.
 
-For production, `fcdev outbox` has these controls:
+For production, `logres outbox` has these controls:
 
 - **Health check.** The poller serves `GET /health` on `FC_OUTBOX_HEALTH_ADDR` (default
-  `127.0.0.1:9180`), and `fcdev outbox health` asks it and exits 0 or 1, so a container can use it as
+  `127.0.0.1:9180`), and `logres outbox health` asks it and exits 0 or 1, so a container can use it as
   its health check. A leader that stalls for `FC_OUTBOX_STALL_TIMEOUT_MS` gives up the leadership and
   the command exits with status 1.
 - **Schema creation.** By default the poller creates `outbox_messages` if it is missing. Pass
@@ -307,8 +307,8 @@ For production, `fcdev outbox` has these controls:
   table: the poller then runs no DDL and waits until the table exists.
 - **Request size.** `--max-request-bytes` (`FC_OUTBOX_MAX_REQUEST_BYTES`, default 8 MiB) caps the
   request body it sends; keep it at or under half of the platform's `FC_INGEST_BATCH_MAX_BYTES`.
-- **Image.** The release workflow builds `ghcr.io/flowcatalyst/fcdev` for linux/amd64 and linux/arm64: the
-  `fcdev` binary alone, for running the poller beside an application whose own image has none (a PHP
+- **Image.** The release workflow builds `ghcr.io/logres-io/logres` for linux/amd64 and linux/arm64: the
+  `logres` binary alone, for running the poller beside an application whose own image has none (a PHP
   application, for instance). Check that the image is published and public for your release before you
   depend on it.
 
@@ -326,5 +326,5 @@ polls.
   in one transaction.
 - SDK pages: [Go](/sdks/go/outbox/), [Java](/sdks/java/outbox/), [PHP](/sdks/php/outbox/),
   [TypeScript](/sdks/typescript/), [Rust](/sdks/rust/).
-- [fcdev CLI](/reference/fcdev-cli/) and [environment variables](/reference/environment/).
+- [logres CLI](/reference/logres-cli/) and [environment variables](/reference/environment/).
 - Decision: [transactional outbox on the producer side](/decisions/0012-transactional-outbox/).

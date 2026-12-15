@@ -19,7 +19,7 @@ Publishing is **additional**. Every credential stays where it is today (the webh
 secret encrypted on the service account, the OAuth client secret as a hash), and delivery, signing and
 token checks work as before. Publishing is **opt in per service account or OAuth client**, because a
 credential handed to someone else is not the platform's to store elsewhere without being asked. It
-exists since `fcdev` 0.30.0, and only Parameter Store is supported: Secrets Manager and Vault are not
+exists since `logres` 0.30.0, and only Parameter Store is supported: Secrets Manager and Vault are not
 built.
 
 ## What the operator sets up first

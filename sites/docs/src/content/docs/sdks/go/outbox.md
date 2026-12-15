@@ -15,7 +15,7 @@ sources:
   - "go:pkg/fcsdk/ERRORS.md (outbox, outboxpgx, outboxsql)"
 ---
 
-The Go SDK writes outbox rows; it does not send them. A relay (`fcdev outbox`, or the `fc-server` outbox
+The Go SDK writes outbox rows; it does not send them. A relay (`logres outbox`, or the `fc-server` outbox
 subsystem) reads `outbox_messages` and posts each row to the platform. Why the pattern exists, how
 the relay claims, orders and retries rows, and which relay drains which database are in
 [the transactional outbox](/concepts/outbox/). This page is the Go API.
@@ -112,7 +112,7 @@ the DDL (`outboxsql.CreateOutboxTableSQLPostgres`, `CreateOutboxTableSQLMySQL`;
 `examples/outbox-sql` is complete.
 
 :::note
-`fcdev outbox` reads a MySQL 8.0+ or MariaDB 10.6+ outbox as well as a PostgreSQL one (the kind is read
+`logres outbox` reads a MySQL 8.0+ or MariaDB 10.6+ outbox as well as a PostgreSQL one (the kind is read
 from the source URL), so rows written with the MySQL dialect are sent. See
 [which relay drains which database](/concepts/outbox/#which-relay-drains-which-database).
 :::

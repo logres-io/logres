@@ -66,7 +66,7 @@ var page = client.ingestions().list(IngestionsResource.ListFilters.page(null, 50
 var next = client.ingestions().list(IngestionsResource.ListFilters.page(page.getNextCursor(), 50));
 
 var ingestion = client.ingestions().get(id);
-String yaml = client.ingestions().getDefinition(id);   // the file form that `fcdev ingest apply` reads
+String yaml = client.ingestions().getDefinition(id);   // the file form that `logres ingest apply` reads
 client.ingestions().pause(id);
 client.ingestions().resume(id);
 ```

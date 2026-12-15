@@ -21,8 +21,8 @@ sources:
 
 | Line | Versioned how | Current |
 |---|---|---|
-| Platform (`fc-server`) | Image `ghcr.io/flowcatalyst/fc-server:X.Y.Z` and `:latest`, published with each `fcdev` release (same tag and commit); or build from a commit of the platform repository, in which case `GET /health` reports the commit you stamped as `VERSION` | the `fcdev` release version, from v0.17.0 |
-| fcdev | Tags `fcdev/vX.Y.Z`, with GitHub release archives | v0.44.1 |
+| Platform (`fc-server`) | Image `ghcr.io/flowcatalyst/fc-server:X.Y.Z` and `:latest`, published with each `logres` release (same tag and commit); or build from a commit of the platform repository, in which case `GET /health` reports the commit you stamped as `VERSION` | the `logres` release version, from v0.17.0 |
+| logres | Tags `logres/vX.Y.Z`, with GitHub release archives | v0.44.1 |
 | Go SDK | Tags, served by the Go module proxy | v0.13.0 (from v0.1.0 it needs Go 1.27; `auth.JwksCache.Get` now returns jwx v4's `jwk.Set`) |
 | TypeScript, Laravel SDKs | Tags in their split repositories | v0.35.0, v0.33.0 |
 | Java SDK | Tags `java-sdk/vX.Y.Z`; the jar is published to GitHub Packages (Maven) from 0.0.30 | 0.5.0 |
@@ -184,10 +184,10 @@ Migrations are forward-only, so "roll back" means one of two things:
   Writes made after the backup are lost: events accepted, jobs delivered, sign-ins and configuration
   changes. See [backup and disaster recovery](/operations/backup-and-dr/#what-a-restore-means).
 
-## fcdev
+## logres
 
-Developers upgrade their local tool with `fcdev upgrade` (`--check` to look only). A newer fcdev
-migrates its embedded database forward the same way the server does. Keep fcdev reasonably close to
+Developers upgrade their local tool with `logres upgrade` (`--check` to look only). A newer logres
+migrates its embedded database forward the same way the server does. Keep logres reasonably close to
 the platform version you deploy, so local behaviour matches.
 
 ## Read next

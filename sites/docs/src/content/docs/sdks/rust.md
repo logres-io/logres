@@ -120,7 +120,7 @@ operation, principal_id)`) and creates the table with `init_postgres_schema`.
   notifies `fc_outbox_push` in the insert.
 - **Tables.** The DDL is the Java SDK's migration files byte for byte (`VARCHAR(26)` id, `TEXT` payload,
   the relay's partial indexes). `init_postgres_schema` and `init_mysql_schema` create the table when it
-  is absent; use your own migrations in production. `fcdev outbox` reads a MySQL 8.0+ or MariaDB 10.6+ outbox as well as a PostgreSQL one (see [which relay drains which database](/concepts/outbox/#which-relay-drains-which-database)).
+  is absent; use your own migrations in production. `logres outbox` reads a MySQL 8.0+ or MariaDB 10.6+ outbox as well as a PostgreSQL one (see [which relay drains which database](/concepts/outbox/#which-relay-drains-which-database)).
 
 ## The platform client
 

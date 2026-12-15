@@ -72,6 +72,7 @@ const scalingRows = computed(() => {
 
 function colorClass(id) {
 	if (id === 'seroni-java') return 'tb-java';
+	if (id === 'seroni-java-native') return 'tb-java-native';
 	if (id === 'seroni-go') return 'tb-go';
 	if (id === 'seroni-rust') return 'tb-rust';
 	if (id === 'seroni-ts-bun') return 'tb-ts-bun';
@@ -141,11 +142,12 @@ function colorClass(id) {
 
 			<div class="tb-footer">
 				<div class="tb-legend">
-					<span class="tb-leg"><span class="tb-dot tb-java"></span>Seroni Java (Vert.x io_uring)</span>
+					<span class="tb-leg"><span class="tb-dot tb-java"></span>Seroni Java JVM (Vert.x io_uring)</span>
+					<span class="tb-leg"><span class="tb-dot tb-java-native"></span>Seroni Java Native PGO</span>
 					<span class="tb-leg"><span class="tb-dot tb-go"></span>Seroni Go (net/http + pgxpool)</span>
 					<span class="tb-leg"><span class="tb-dot tb-rust"></span>Seroni Rust (hyper + sqlx)</span>
-					<span class="tb-leg"><span class="tb-dot tb-ts-bun"></span>Seroni TS (Bun.serve + Bun.SQL)</span>
-					<span class="tb-leg"><span class="tb-dot tb-ts-node"></span>Seroni TS (Node uWS + postgres.js)</span>
+					<span class="tb-leg"><span class="tb-dot tb-ts-bun"></span>Seroni TS (Bun AOT, multi-core)</span>
+					<span class="tb-leg"><span class="tb-dot tb-ts-node"></span>Seroni TS (Node uWS, multi-core)</span>
 				</div>
 				<span class="tb-foot">Higher is better · 0 errors</span>
 			</div>
@@ -459,6 +461,9 @@ function colorClass(id) {
 .tb-java {
 	background: #4f46e5;
 }
+.tb-java-native {
+	background: #7c3aed;
+}
 .tb-go {
 	background: #059669;
 }
@@ -473,6 +478,9 @@ function colorClass(id) {
 }
 :root[data-theme='dark'] .tb-java {
 	background: #818cf8;
+}
+:root[data-theme='dark'] .tb-java-native {
+	background: #a78bfa;
 }
 :root[data-theme='dark'] .tb-go {
 	background: #34d399;

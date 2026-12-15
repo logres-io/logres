@@ -60,13 +60,13 @@ secret), because those are credentials and identities held once.
 | `AGENTS.md` / `CLAUDE.md` | Nothing | Writes the first version | Owns them after generation |
 | Registration: application, service account, login client, signing secret | Holds them; an operator creates them | Lists what is needed (section 8) | Puts the values in its environment |
 | Definitions (event types, roles, connection, subscriptions) | Holds the synced copy | The `sync` command | Declares them in code |
-| Phone app updates and binaries | The update server, signing, rollout, install links (`fcdev updates`) | Nothing | Publishes from its pipeline |
+| Phone app updates and binaries | The update server, signing, rollout, install links (`logres updates`) | Nothing | Publishes from its pipeline |
 
 ## 2. Names
 
 | Thing | Name | Why |
 |---|---|---|
-| The command | `fw` (`fw new`, `fw skills update`, `fw version`) | the name `docs/go/design.md` already uses for the framework's tooling (`fw sql`); not `fcdev`, which is the platform's |
+| The command | `fw` (`fw new`, `fw skills update`, `fw version`) | the name `docs/go/design.md` already uses for the framework's tooling (`fw sql`); not `logres`, which is the platform's |
 | Its Go module | `github.com/flowcatalyst/framework/go/fwcli`, directory `go/fwcli/`, tag `go/fwcli/vX.Y.Z` | its own module so that it can embed the template and the skills, be tagged after the modules it names (section 11), and keep its code out of every application's module graph (recommended; decision 1) |
 | The program | `go/fwcli/cmd/fw` | run with `go run github.com/flowcatalyst/framework/go/fwcli/cmd/fw@vX.Y.Z new ...` or installed with `go install` |
 | The template's files | `go/fwcli/_template/go-service/` and, for the phone app, `go/fwcli/_template/phone-app/` | As built: the leading `_` keeps the template's packages out of `go build ./...` and every other `./...` pattern in `go/fwcli` (the go command ignores such a directory), so the template is compiled only when it is generated; `//go:embed all:_template/go-service` still reaches it |
@@ -99,22 +99,22 @@ Read 2026-12-04 at `261f3c08`.
   must be on `PATH`.
 - **Skills**: thirteen in `skills/`, checked by `go/internal/skillscheck` (APIs named, pages
   linked, length). There is no install or update command.
-- **The platform's local tools**: `fcdev start` (a local platform on port 8080, its embedded
-  PostgreSQL on 15432) and `fcdev init`, which creates an application and its service account and
+- **The platform's local tools**: `logres start` (a local platform on port 8080, its embedded
+  PostgreSQL on 15432) and `logres init`, which creates an application and its service account and
   writes a `.env` with `FLOWCATALYST_BASE_URL`, `FLOWCATALYST_APP_CODE`, `FLOWCATALYST_CLIENT_ID`,
   `FLOWCATALYST_CLIENT_SECRET`, `FLOWCATALYST_SIGNING_SECRET`, `FLOWCATALYST_WEBHOOK_AUTH_TOKEN`
   and `FLOWCATALYST_APP_KEY`. **These are not the framework's keys**: the framework reads
   `FLOWCATALYST_APPLICATION`, `FLOWCATALYST_RECEIVERS_SIGNING_SECRET` and
   `FLOWCATALYST_RECEIVERS_BEARER_TOKEN`, and reads no `.env` file at all (it reads
   `config/*.yaml`, the environment, and `config/secrets.local.yaml` when `APP_ENV` is `local` or
-  `test`). `fcdev init` also provisions no login client, so a service with sign-in cannot be run
+  `test`). `logres init` also provisions no login client, so a service with sign-in cannot be run
   against it without a further manual step. Section 8.2 and decision 9.
-- **Since the build (2026-12-04)**: `fcdev init --framework` (on the platform's main, not yet in a
-  release; `fcdev` 0.37.0 does not have it) closes the two gaps of the previous paragraph: it
+- **Since the build (2026-12-04)**: `logres init --framework` (on the platform's main, not yet in a
+  release; `logres` 0.37.0 does not have it) closes the two gaps of the previous paragraph: it
   provisions a public login client and writes the framework's keys, the application's own database
-  on fcdev's PostgreSQL included, to `config/secrets.local.yaml` (section 8.2). There are seventeen
+  on logres's PostgreSQL included, to `config/secrets.local.yaml` (section 8.2). There are seventeen
   skills, `flowcatalyst-application-layout` among them.
-- **Phone apps**: the platform's app updates are built (`internal/platform/appupdate`, `fcdev
+- **Phone apps**: the platform's app updates are built (`internal/platform/appupdate`, `logres
   updates`); the field libraries are (`@flowcatalyst/field-react-native` 0.7.0, installed from a
   git tag). The Expo config plugins, the release tooling, the offline queue, the JSON client and
   the sign-in screens are copied by hand between applications today; the owner ruled where the
@@ -140,7 +140,7 @@ fw new <directory> --module <go module path> --app <application code> --title "<
   is not a lower-case domain (`example.com/team/service`; without a dot, `goimports` sorts the
   service's own imports as the standard library's), or one inside the framework's; an application
   code longer than 63 characters or naming a database that is PostgreSQL's or the platform's
-  (`flowcatalyst`, `postgres`, `template0`, `template1`, a `pg-` prefix), since `fcdev` names the
+  (`flowcatalyst`, `postgres`, `template0`, `template1`, a `pg-` prefix), since `logres` names the
   database after it; a segment with an empty word (`work--order`) or longer than 40 characters (the
   `<plural>-review` endpoint name and the table's index names must stay within their limits); a
   plural equal to the aggregate; an aggregate whose package would be a Go keyword, a package the
@@ -150,8 +150,8 @@ fw new <directory> --module <go module path> --app <application code> --title "<
   Markdown and a shell argument as it is), or longer than 60. A word `id` becomes `ID` in Go names
   (`id-card` gives `IDCard`), as sqlc and Go write it.
 - `--port` is the local HTTP port written to the configuration (default 8091). `8080` and `15432`
-  are refused: they belong to a running `fcdev`; so is a port outside 1024 to 65535. As built,
-  `fcdev`'s ingestor runtime also defaults to 8091 when it runs (`--ingestor-port`,
+  are refused: they belong to a running `logres`; so is a port outside 1024 to 65535. As built,
+  `logres`'s ingestor runtime also defaults to 8091 when it runs (`--ingestor-port`,
   `FC_INGESTOR_PORT`); the generated README says so. An open question for the owner (section 16).
 - `--phone-app` is refused, naming section 9.5, until the phone app type is built.
 - The directory must not exist or must be empty. `fw new` writes nothing outside it, needs no
@@ -304,8 +304,8 @@ subscribe to them.
   definitions in `<aggregate>/definitions.go` (the event types; the roles in `app/roles.go`), the
   receivers' routes, and the `sync` command. It is off in `config/application.yaml`
   (`flowcatalyst.enabled: false`) so the service builds, tests and starts without a platform, and on
-  in `config/application-local.yaml`, so `make run` (`APP_ENV=local`) uses the `fcdev` that `fcdev
-  init --framework` registered it with (fcdev does not write that key). The tests run with
+  in `config/application-local.yaml`, so `make run` (`APP_ENV=local`) uses the `logres` that `logres
+  init --framework` registered it with (logres does not write that key). The tests run with
   `APP_ENV=test` and keep it off; the receiver is tested through signed deliveries (section 4.6).
 - **Locks**: the database driver (`dblock`), because the receivers' overlap lock and every
   framework loop need one store every replica shares; no Redis in the template.
@@ -338,8 +338,8 @@ No browser test is generated while the e2e kit can only be used from a checkout 
 `make check` runs what CI runs: gofumpt, golangci-lint, `go vet` with `fwvet` (built from the core
 module at the required version), NilAway, `go test -race ./...`, `go run ./tools/fwsql check`,
 `templ generate` with no diff, the OpenAPI comparison, and `cmp AGENTS.md CLAUDE.md`. `make run`
-starts the service with `APP_ENV=local`: its database is the one `fcdev init --framework` made on
-fcdev's PostgreSQL, and sign-in and dispatch go to that `fcdev` (section 8.2; decision 11).
+starts the service with `APP_ENV=local`: its database is the one `logres init --framework` made on
+logres's PostgreSQL, and sign-in and dispatch go to that `logres` (section 8.2; decision 11).
 
 As built, the tests keep their database explicit: under `APP_ENV=test` the framework also reads
 `config/secrets.local.yaml`, so each test starts the service from a temporary directory holding only
@@ -359,7 +359,7 @@ As built:
 - `config/application.yaml` holds every non-secret setting the template uses, commented with the
   environment variable that overrides it: the database (`database.instances.main`, by default
   `jdbc:postgresql://localhost:15432/<application code with - as _>` with the same user name, the
-  database `fcdev init --framework` makes; the values it writes to `secrets.local.yaml` win),
+  database `logres init --framework` makes; the values it writes to `secrets.local.yaml` win),
   `http.port`, the `auth.*` keys (`auth.issuer`, `auth.client-id`, `auth.public-base-url`; the login
   client is a public client with PKCE, so there is never an `auth.client-secret`),
   `flowcatalyst.application` (the application code), `flowcatalyst.enabled: false`,
@@ -368,7 +368,7 @@ As built:
 - `config/application-local.yaml` sets `flowcatalyst.enabled: true` and nothing else.
 - Secrets are never in a committed file. `config/secrets.local.example.yaml` lists the secret keys
   with empty values (`database.instances.main.password`, `flowcatalyst.client-secret`,
-  `flowcatalyst.receivers.signing-secret`, `flowcatalyst.receivers.bearer-token`). `fcdev init
+  `flowcatalyst.receivers.signing-secret`, `flowcatalyst.receivers.bearer-token`). `logres init
   --framework` writes the git-ignored `config/secrets.local.yaml` with them and the local
   addresses; without it the developer copies the example there. It is read only when `APP_ENV` is
   `local` or `test`. In any other environment the values come from the environment.
@@ -441,7 +441,7 @@ for, and which setting each answer fills.
 | Its service account: role `platform:application-service`, attached to the application, anchor scope with no client ids | an anchor administrator | `POST /api/applications/{id}/provision-service-account` | `flowcatalyst.client-id`, `flowcatalyst.client-secret` |
 | The login client, a public client, with `{public base URL}/auth/callback` as redirect URI (and the post-logout URI, only for an application that sets `auth.PostLogoutRedirect`; the template does not) | an anchor administrator | `POST /api/applications/{id}/provision-login-client` | `auth.client-id` (never a client secret); `auth.issuer` and `auth.public-base-url` are addresses |
 | The signing secret the platform signs deliveries with | comes with the service account | | `flowcatalyst.receivers.signing-secret` |
-| The outbox relay pointed at the service's database | the platform's operator | the outbox processor, or `fcdev outbox` | nothing in the service |
+| The outbox relay pointed at the service's database | the platform's operator | the outbox processor, or `logres outbox` | nothing in the service |
 | The definitions: event types, roles, the connection | the service | `<app> sync` at deploy, as the service account | nothing |
 | People's roles | an administrator, after the first sync | the console | nothing |
 
@@ -453,19 +453,19 @@ scheduled job (the template declares none).
 
 For the phone app, section 9.4.
 
-### 8.2 Locally, with `fcdev`
+### 8.2 Locally, with `logres`
 
-As built (decisions 9 and 11, with the platform's `fcdev init --framework`):
+As built (decisions 9 and 11, with the platform's `logres init --framework`):
 
 ```sh
-fcdev start
-fcdev init --framework --code <application code> --name "<title>" --app-url http://localhost:<port>
+logres start
+logres init --framework --code <application code> --name "<title>" --app-url http://localhost:<port>
 make run
 ```
 
-`fcdev init --framework` creates the application, its service account and a public login client
+`logres init --framework` creates the application, its service account and a public login client
 with `http://localhost:<port>/auth/callback`, a database and role named after the application code
-(`-` as `_`) on fcdev's PostgreSQL (port 15432; `--no-app-db` to skip), and writes every value the
+(`-` as `_`) on logres's PostgreSQL (port 15432; `--no-app-db` to skip), and writes every value the
 service needs to `config/secrets.local.yaml` under the framework's keys: `flowcatalyst.base-url`,
 `flowcatalyst.application`, `flowcatalyst.client-id`, `flowcatalyst.client-secret`,
 `flowcatalyst.receivers.signing-secret`, `flowcatalyst.receivers.bearer-token`, `auth.issuer`,
@@ -474,7 +474,7 @@ does not write `flowcatalyst.enabled`: `config/application-local.yaml` does (sec
 exist on the platform after the first `go run . sync`. The framework reads no `.env` file, and the
 template ships no translator and no fake sign-in.
 
-Until the platform releases it, `fcdev init --framework` needs an `fcdev` built from the platform's
+Until the platform releases it, `logres init --framework` needs a `logres` built from the platform's
 main (section 12).
 
 ## 9. The React Native app type
@@ -512,7 +512,7 @@ one.
   offline queue. Built from React Native's own components: the component kit is each
   organisation's own copy (owner, 2026-12-03), so the template brings none.
 - Tests: type check, lint, and unit tests of the queue's use; no device tests.
-- `mobile/README.md`: running against a local service and `fcdev`, the release steps of 9.3.
+- `mobile/README.md`: running against a local service and `logres`, the release steps of 9.3.
 
 The native directories are not committed; they are made from the configuration on every build
 (decision 20).
@@ -524,8 +524,8 @@ A workflow `.github/workflows/mobile.yml`, on a tag:
 1. Type check, lint, test.
 2. `expo prebuild`, then the Android release build with the upload keystore from the CI's secrets
    (never in the repository).
-3. `fcdev updates binaries publish` for the APK to its channel.
-4. `expo export`, then `fcdev updates publish --app <code> --app-key <key> --channel <channel>
+3. `logres updates binaries publish` for the APK to its channel.
+4. `expo export`, then `logres updates publish --app <code> --app-key <key> --channel <channel>
    --runtime-version <the fingerprint>` (with `--require-binary` for Android).
 
 It publishes as the application's own service account, whose role already grants publishing
@@ -657,9 +657,9 @@ The template must fail the framework's own build the moment it stops being right
 2. **Server-rendered admin pages**, if the owner chooses option (c) of decision 5. Framework work,
    a plan item of its own. **Done 2026-12-04** (`go/ui/fwui/adminui`, `docs/contracts/admin-ui.md`;
    in the release above).
-3. **`fcdev init` writing the framework's keys and provisioning a login client** (decision 9).
+3. **`logres init` writing the framework's keys and provisioning a login client** (decision 9).
    Platform work; the template can be built before it, with the manual steps in its README.
-   **Done 2026-12-04 on the platform's main** (`fcdev init --framework`, and the application's
+   **Done 2026-12-04 on the platform's main** (`logres init --framework`, and the application's
    database of decision 11; the platform's `docs/fcdev-apps-spec.md`, its decisions confirmed by the
    owner); not yet in a platform release. The template is built to it.
 4. For the phone app: section 9.5.
@@ -706,14 +706,14 @@ Each is a proposal; "recommended" is the one this text is written to.
   server-rendered service has no admin pages today, template or not.
 - Decisions 6 to 10 confirmed as recommended: the two JSON operations and the committed OpenAPI
   document, no MCP tool in the default; the durable timer as the receiver's example; no optional
-  capabilities in the default; the `fcdev init` option for the framework's keys and a login client;
+  capabilities in the default; the `logres init` option for the framework's keys and a login client;
   `fw new` calls no platform API.
-- Decision 11: **the database on `fcdev`'s embedded PostgreSQL by default** (owner's proposal), in
-  place of the developer's own server. `fcdev` already runs an embedded PostgreSQL 18 for the local
-  platform, and a developer runs `fcdev` anyway for sign-in and dispatch. Conditions: the application
+- Decision 11: **the database on `logres`'s embedded PostgreSQL by default** (owner's proposal), in
+  place of the developer's own server. `logres` already runs an embedded PostgreSQL 18 for the local
+  platform, and a developer runs `logres` anyway for sign-in and dispatch. Conditions: the application
   gets a database and role of its own on that server, never the platform's `flowcatalyst` database;
-  `fcdev` creates it (with decision 9's `fcdev init` work) and writes its URL into the application's
-  `config/secrets.local.yaml`; `fcdev db upgrade` keeps the application databases across a major
+  `logres` creates it (with decision 9's `logres init` work) and writes its URL into the application's
+  `config/secrets.local.yaml`; `logres db upgrade` keeps the application databases across a major
   version. A team with its own PostgreSQL sets the URL instead. No compose file. The service's tests
   are unchanged (the framework's own embedded PostgreSQL in `fwtest`).
 - Decisions 12 to 24 confirmed as recommended, and open question 1: the default HTTP port is 8091.
@@ -748,7 +748,7 @@ Each is a proposal; "recommended" is the one this text is written to.
    version (push and live pages, flags, client settings, long runs, object stores, mail, metering,
    protected fields, client lifecycle, MCP, partitions); the skills cover adding each. Alternatively
    `--with live` and similar overlays, each multiplying CI. Recommended: none.
-9. **Local platform keys and login client.** Ask the platform for an `fcdev init` option that writes
+9. **Local platform keys and login client.** Ask the platform for a `logres init` option that writes
    the framework's keys to `config/secrets.local.yaml` and provisions a login client for a local
    redirect URI; until then the README's manual steps. Not: the framework reading `.env`, or a
    local fake sign-in in the template. Recommended: yes.
@@ -806,9 +806,9 @@ Each is a proposal; "recommended" is the one this text is written to.
    README keeps only what is the application's own (its name, its application code, how to run it
    locally) and links the deployment page. The template's CI checks that every link the README makes
    is a page the docs site has, the way `go/internal/skillscheck` checks the skills.
-4. **The default port and `fcdev`'s ingestor** (found in the build, 2026-12-04). `fcdev start` runs
+4. **The default port and `logres`'s ingestor** (found in the build, 2026-12-04). `logres start` runs
    its ingestor runtime by default (when it can get the runtime), and it listens on 8091, the port ruled for the template; the
-   runtime skips itself when the port is taken, but if `fcdev` starts first the service cannot bind.
+   runtime skips itself when the port is taken, but if `logres` starts first the service cannot bind.
    As built, the template keeps 8091 and its README tells the developer to move the ingestor
    (`--ingestor-port`, `FC_INGESTOR_PORT`). Either the platform moves its default or the template's
-   default moves (and `fw new` refuses fcdev's other ports: 8095, 8096, 9090). For the owner.
+   default moves (and `fw new` refuses logres's other ports: 8095, 8096, 9090). For the owner.

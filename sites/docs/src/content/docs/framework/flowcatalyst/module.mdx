@@ -22,7 +22,7 @@ sources:
   - "fw:rust/crates/fw-flowcatalyst/src/once.rs"
   - "fw:rust/crates/fw-flowcatalyst/src/sync.rs"
   - "fw:rust/crates/fw-usecase/src/dispatch.rs"
-  - "go:cmd/fcdev/outbox.go"
+  - "go:cmd/logres/outbox.go"
 ---
 
 import { TabItem } from '@astrojs/starlight/components';
@@ -65,7 +65,7 @@ Some jobs look like they belong to the module but do not:
 
 | You want to | Use instead | Why |
 |---|---|---|
-| Deliver the outbox to the platform from the application | The platform's outbox relay, `fcdev outbox` ([below](#the-outbox-the-platform-delivers-it)) | The framework writes outbox rows and never delivers them; delivery, retries and ordering are the relay's. |
+| Deliver the outbox to the platform from the application | The platform's outbox relay, `logres outbox` ([below](#the-outbox-the-platform-delivers-it)) | The framework writes outbox rows and never delivers them; delivery, retries and ordering are the relay's. |
 | Create event types, roles or subscriptions in the platform console | [Declarations in code](#declaring-definitions) and the [`sync` command](#syncing) | Code is the source of truth: the next sync overwrites what it sends (a role's client-managed flag, a subscription's declared mode). |
 | Sync definitions from every replica as it starts | `app sync` as a deploy step | A failed category fails the deploy step (exit code `1`); on start-up a failure is only logged. |
 | Keep an application-wide credential (a database password) on the platform | A configuration setting of type secret ([Configuration](/framework/core/config/)) | The platform's configuration holds per-client values; see [where a value belongs](/framework/flowcatalyst/platform-config/#where-a-value-belongs). |
@@ -82,7 +82,7 @@ flowchart LR
     PC[Platform client]
     RV[Receivers /fc/...]
   end
-  OB -->|read by| Relay[Outbox relay, fcdev outbox]
+  OB -->|read by| Relay[Outbox relay, logres outbox]
   Relay -->|batch endpoints| P[Platform]
   PC -->|token, sync, API calls| P
   P -->|signed deliveries| RV
@@ -781,19 +781,19 @@ Consequently:
 
 - An application that wants events, dispatch jobs, subscriptions or scheduled jobs needs a platform.
   The framework has no local fan-out, subscription or job dispatch.
-- The relay has to be pointed at **your** database. `fcdev outbox` is the standalone poller for an
+- The relay has to be pointed at **your** database. `logres outbox` is the standalone poller for an
   application's own database. The platform server's own processor (`fc-server` with `FC_OUTBOX_ENABLED=true`
   and `FC_OUTBOX_PLATFORM_URL`) runs the same processor over the **platform's** database pool and does not
   read an application's separate PostgreSQL, so use it only when the application's `outbox_messages` lives in
   the platform's database. Both are described in [The transactional outbox](/concepts/outbox/) and
-  [the outbox processor](/platform/outbox-processor/), and every `fcdev outbox` flag and environment variable
-  is in the [fcdev reference](/reference/fcdev-cli/).
+  [the outbox processor](/platform/outbox-processor/), and every `logres outbox` flag and environment variable
+  is in the [logres reference](/reference/logres-cli/).
 - The `outbox` health check (above) watches the backlog.
 
 Minimal use of the standalone poller, run beside the application:
 
 ```
-fcdev outbox \
+logres outbox \
   --source-db-url 'postgres://user:pass@db-host:5432/app' \
   --target-url https://platform.example.com \
   --client-id orders-service --client-secret "$FLOWCATALYST_CLIENT_SECRET"
@@ -817,11 +817,11 @@ database the framework already migrated. But the framework's migration is a plai
 starts first (beside a new application, on an empty database) and creates the table, the application's first
 migration fails with `relation "outbox_messages" already exists` and every restart fails the same way. So set
 `FC_OUTBOX_INIT_SCHEMA=false` for a poller beside a framework application; it then runs no DDL and waits for the
-table to appear. `fcdev outbox create-table` creates the table without running the poller, for a database nothing
+table to appear. `logres outbox create-table` creates the table without running the poller, for a database nothing
 else migrates. The service account needs the batch-ingest permissions that the platform's
 `application-service` role carries. Several pollers on one outbox elect a leader through a lock in the source
 database (on by default), so you can run one beside each replica: only the leader claims and sends, and the order of a
-message group holds across a takeover ([`fcdev outbox` in production](/platform/outbox-processor/#fcdev-outbox-in-production)).
+message group holds across a takeover ([`logres outbox` in production](/platform/outbox-processor/#logres-outbox-in-production)).
 
 ## Common mistakes
 

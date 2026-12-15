@@ -146,7 +146,7 @@ emits its event again (`platform:admin:subscription:paused`, `:resumed`, `:disab
 also be set to `DISABLED` with `PUT /api/connections/{id}`, but the routes above are the way to do it.
 
 :::caution[The meaning of pause changed]
-Before platform release 0.44.0 (`fc-server` and `fcdev`), pausing a **subscription** stopped it from making jobs,
+Before platform release 0.44.0 (`fc-server` and `logres`), pausing a **subscription** stopped it from making jobs,
 and events during the pause were never delivered to it. That is now **disable**. The upgrade to 0.44.0
 turns every subscription that was paused into a **disabled** one, so it still makes no jobs. Pause now
 holds the jobs instead. Code that paused a subscription to switch it off must call `disable` instead

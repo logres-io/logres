@@ -207,7 +207,7 @@ source:
 A source holds its settings inline **or** names an entry, never both. The entry is platform configuration of
 the ingestion's application, section `ingest`, property = the key, scope `CLIENT` = the ingestion's client,
 type `PLAIN`. Its value is a JSON object: the kind's settings (and optionally `targetUrl`). It is written only
-through the ingestion (`PUT /api/ingestions/{id}/config`, `fcdev ingest config set`), and secrets stay in
+through the ingestion (`PUT /api/ingestions/{id}/config`, `logres ingest config set`), and secrets stay in
 section `secrets` at the client. An ingestion whose entry is missing or invalid is not listed to any runtime
 and shows as needing configuration; it starts by itself once the entry is valid. See
 [Platform configuration and secrets](/concepts/configuration-and-secrets/).
@@ -293,7 +293,7 @@ An apply is one transaction; an ingestion owned by another set is `409 INGESTION
 unresolvable definition fails the whole apply. While a set owns an ingestion it is read-only (pause and
 resume still work). Each apply that changed something is kept with its files, the newest 10 per set. A save
 is deduplicated by the definition's digest (sha256 of its canonical form). See
-[`fcdev ingest`](/reference/fcdev-cli/) for the commands.
+[`logres ingest`](/reference/logres-cli/) for the commands.
 
 ## Limits worth knowing
 

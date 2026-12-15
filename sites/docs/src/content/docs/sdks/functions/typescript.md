@@ -45,7 +45,7 @@ npm install github:flowcatalyst/fn-ts-sdk#v0.8.0
 npm install --save-dev esbuild typescript
 ```
 
-`fcdev fn init` scaffolds a TypeScript project; its default template names an npm version
+`logres fn init` scaffolds a TypeScript project; its default template names an npm version
 (`^0.1.0`) that is not published, so pass `--sdk-path` with a checkout of the SDKs (it writes a
 `file:` dependency) until the split repository is in use.
 
@@ -230,9 +230,9 @@ host.restore();
 `calls` list every host operation. There is not yet a high-level `invoke` helper like the Go and
 Rust SDKs have.
 
-To run against the real runner without a platform, use `fcdev fn dev`
+To run against the real runner without a platform, use `logres fn dev`
 ([Develop locally](/guides/functions/local-loop/)); for signing and real delivery,
-`fcdev fn deploy` to a non-production platform.
+`logres fn deploy` to a non-production platform.
 
 ## Limits
 

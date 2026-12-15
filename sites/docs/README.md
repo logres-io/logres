@@ -70,7 +70,7 @@ written by `pnpm generate` and start with a note that names the repository and c
   (`scripts/generate/lib/go.mjs`). The Go source has no per-permission descriptions, so none are shown.
 - `scripts/generate/metrics.mjs` and `scripts/generate/mcp.mjs` write `reference/metrics.md` and `reference/mcp-tools.md` by tokenizing the Go
   files that register Prometheus metrics and MCP tools/resources. Metrics registered in the framework module (push gateway) are not listed.
-- `scripts/generate/events.mjs` (`reference/platform-events.md`) and `scripts/generate/fcdev.mjs` (`reference/fcdev-cli.md`) need the platform's
+- `scripts/generate/events.mjs` (`reference/platform-events.md`) and `scripts/generate/fcdev.mjs` (`reference/logres-cli.md`) need the platform's
   Go code to run: the event list is built by a DSL and the cobra tree by constructors. They run a small Go program from `scripts/generate/go/`
   with `go run -overlay` (the program is overlaid in memory; the platform checkout is not modified). They need a Go toolchain on PATH.
 - Every generator is skipped with a message when its source files are missing from the platform repository (and the two Go-based ones when `go` is

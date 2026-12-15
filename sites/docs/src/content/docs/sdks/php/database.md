@@ -35,7 +35,7 @@ To use another table name or connection, set `FLOWCATALYST_OUTBOX_TABLE` and
 schema-qualified (`schema.table`) but must be a plain identifier.
 
 The relay that drains the table can be provisioned for the same table with the platform tooling; see
-[Outbox processor](/platform/outbox-processor/). `fcdev outbox` creates the table on first run for
+[Outbox processor](/platform/outbox-processor/). `logres outbox` creates the table on first run for
 PostgreSQL.
 
 Columns, as the migration defines them:

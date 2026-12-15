@@ -193,7 +193,7 @@ curl -s https://platform.example.com/oauth/token -d grant_type=client_credential
   -d scope="platform:application-service:event:create"
 ```
 
-Go: `ClientCredentialsConfig{Scopes: []string{...}}`; `fcdev outbox --scope`. A request that asks
+Go: `ClientCredentialsConfig{Scopes: []string{...}}`; `logres outbox --scope`. A request that asks
 only for permissions the account lacks is refused (`invalid_scope`). A leaked narrow token can do only
 what it was minted for.
 

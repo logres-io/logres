@@ -108,7 +108,7 @@ platform: an OAuth client id and secret, plus the webhook credentials. It needs 
 the `platform:iam:service-account:create` and `platform:admin:application:update` permissions. The
 account is confined to this application (see [Principals](/concepts/principals/)).
 
-On a local `fcdev`, `fcdev init` does this for you and writes the client id, client secret, signing
+On a local `logres`, `logres init` does this for you and writes the client id, client secret, signing
 secret and webhook bearer token to the project's `.env`; see
 [register an application](/guides/apps/register-application/).
 

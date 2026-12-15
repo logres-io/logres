@@ -8,7 +8,7 @@ sources:
   - "fw:framework-core/src/main/java/io/flowcatalyst/framework/filesign/"
   - "fw:framework-filesign-pgp/"
   - "go:pkg/fcsdk/filesign/"
-  - "go:cmd/fcdev/filesign.go"
+  - "go:cmd/logres/filesign.go"
   - "go:internal/platform/filesign/"
 ---
 
@@ -22,7 +22,7 @@ transport security is gone.
 
 FlowCatalyst provides a single, language-neutral **file signing and verification** capability across the
 application framework (Go and Java), all five SDKs (Go, Java, TypeScript, PHP/Laravel, Rust), the
-`fcdev filesign` CLI, and the platform itself:
+`logres filesign` CLI, and the platform itself:
 
 - **Outbound (`fc-file-sig/v1`)**: Sign one or many files in a single pass, carrying the signature as a
   self-contained **signed ZIP bundle** (`META-INF/signature.fcsig.json`), a **detached sidecar**
@@ -41,7 +41,7 @@ The normative wire format and refusal reasons are specified in
 :::note[Rust]
 File signing is built in the Go and Java application frameworks; the Rust framework workspace does not
 yet include a `filesign` crate. Rust services can sign and verify `fc-file-sig/v1` payloads via the
-[Rust SDK](/sdks/rust/) or the `fcdev filesign` CLI.
+[Rust SDK](/sdks/rust/) or the `logres filesign` CLI.
 :::
 
 ## Why XMLDSig is intentionally omitted
@@ -207,6 +207,6 @@ pins), refusing MD5, SHA-1 (unless opted in), and unsigned trailing text after c
   `signatureVerification` fail-closed before splitting payloads via
   `POST /api/ingestion-runtime/v1/ingestions/{id}/verify-signature` across HTTP headers
   (`X-FC-Signature-Manifest` / `X-FC-Signature`) and file/SFTP/S3 attached bundles or detached sidecars.
-- **CLI (`fcdev filesign`)**: Generate keys (`keygen`, guarding existing files unless `--force` is
+- **CLI (`logres filesign`)**: Generate keys (`keygen`, guarding existing files unless `--force` is
   passed), sign files or multi-file ZIP bundles (`sign`), and verify `fc-file-sig/v1` (`verify`),
   SAP CMS/PKCS#7 (`verify-cms`), and OpenPGP (`verify-pgp`, with optional `--allow-legacy-sha1`).

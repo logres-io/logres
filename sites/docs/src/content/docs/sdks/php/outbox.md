@@ -17,7 +17,7 @@ sources:
 
 The outbox is how a Laravel application publishes to FlowCatalyst. You write a row into an
 `outbox_messages` table in your own database, in the same transaction as the business change. A
-separate relay (the platform's outbox processor, or `fcdev outbox` locally) reads the rows and sends
+separate relay (the platform's outbox processor, or `logres outbox` locally) reads the rows and sends
 them on. The reasoning, the row types and the relay's behaviour are in
 [The transactional outbox](/concepts/outbox/); this page covers the PHP side.
 

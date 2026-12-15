@@ -1,9 +1,9 @@
 ---
 title: "Embedded PostgreSQL for local development"
-description: "Why fcdev and the integration tests run a bundled PostgreSQL, with a pinned major version, instead of requiring Docker or a separate database."
+description: "Why logres and the integration tests run a bundled PostgreSQL, with a pinned major version, instead of requiring Docker or a separate database."
 sources:
   - "go:README.md"
-  - "go:cmd/fcdev/embedded.go"
+  - "go:cmd/logres/embedded.go"
   - "go:internal/testpg/testpg.go"
   - "go:docs/embedded-postgres-postgis.md"
 ---
@@ -24,9 +24,9 @@ The platform also avoids database extensions (see [No Postgres extensions](/deci
 
 ## Decision
 
-- `fcdev`, the local monolith, starts all subsystems in one process against an **embedded PostgreSQL** with no Docker, no SQS and no Redis. The dev queue is Postgres-backed.
+- `logres`, the local monolith, starts all subsystems in one process against an **embedded PostgreSQL** with no Docker, no SQS and no Redis. The dev queue is Postgres-backed.
 - The embedded server is a bundled vanilla PostgreSQL started through a library, which downloads a platform-specific binary bundle on first run and caches it per version. The first start needs network access; later starts do not.
-- The **major version is pinned explicitly** (currently 18) rather than inherited from the library's default. A Postgres major upgrade is not in place, so a library bump must never silently change the major. If the data directory was created by another major, start-up fails with an actionable message, and `fcdev db upgrade` performs the on-disk transition.
+- The **major version is pinned explicitly** (currently 18) rather than inherited from the library's default. A Postgres major upgrade is not in place, so a library bump must never silently change the major. If the data directory was created by another major, start-up fails with an actionable message, and `logres db upgrade` performs the on-disk transition.
 - The cluster lives in the user's data directory and the default port is 15432, set with `FC_EMBEDDED_DB_PORT` or a flag. `make db-reset` wipes it.
 - The integration tests use the same technology: a throw-away cluster in a temporary directory on a free port, migrated once per test package, with a pool large enough that parallel tests cannot starve each other.
 - The embedded build is vanilla: standard contrib extensions, but not PostGIS. An application that needs PostGIS can transplant a matching build or run its own database (see the PostGIS guide).
@@ -42,7 +42,7 @@ Good:
 Bad:
 
 - The first run downloads a bundle, and offline first starts fail.
-- A pinned major means upgrades are deliberate and need `fcdev db upgrade`.
+- A pinned major means upgrades are deliberate and need `logres db upgrade`.
 - It is not production-grade: no replication, no tuning, and extensions beyond the vanilla set need manual work.
 - Local runs do not exercise SQS or Redis paths.
 
@@ -57,7 +57,7 @@ Bad:
 
 ## Links
 
-- [fcdev](/platform/fcdev/)
+- [logres](/platform/logres/)
 - [PostGIS with the embedded database](/guides/local/postgis/)
-- [fcdev day to day](/guides/local/fcdev-everyday/)
+- [logres day to day](/guides/local/logres-everyday/)
 - [Go for the platform](/decisions/0005-go-for-the-platform/)

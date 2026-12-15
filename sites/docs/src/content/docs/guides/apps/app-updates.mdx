@@ -1,17 +1,17 @@
 ---
 title: "Ship over-the-air updates to a phone app"
-description: "Create a signing key and certificate, publish an Expo update with fcdev, stage a rollout, roll back or republish, publish Android binaries, and hand out an install link."
+description: "Create a signing key and certificate, publish an Expo update with logres, stage a rollout, roll back or republish, publish Android binaries, and hand out an install link."
 sources:
   - "go:docs/published/65-app-updates.md"
-  - "go:cmd/fcdev/updates.go"
-  - "go:cmd/fcdev/updates_binaries.go"
+  - "go:cmd/logres/updates.go"
+  - "go:cmd/logres/updates_binaries.go"
   - "go:docs/environment-variables.md (FC_APP_UPDATES_*)"
 ---
 
 The platform can serve over-the-air updates to phone apps built with Expo. Most releases of such an
 app change only JavaScript and images; with app updates they reach phones without a new store build
 or APK. The phone app uses the open-source `expo-updates` library and the open Expo Updates protocol,
-and the platform serves the updates itself. This page is the how-to, done with `fcdev updates`.
+and the platform serves the updates itself. This page is the how-to, done with `logres updates`.
 
 ## The terms
 
@@ -35,7 +35,7 @@ matching key did not sign, so the update addresses are public.
 Do this once per key:
 
 ```sh
-fcdev updates keygen --key-id main --common-name "acme driver-app updates" --years 10 --out-dir ./keys
+logres updates keygen --key-id main --common-name "acme driver-app updates" --years 10 --out-dir ./keys
 ```
 
 | Flag | Default | Use |
@@ -81,8 +81,8 @@ binary as usual (`npx expo prebuild`, Gradle, Xcode).
 
 The application's own service account may publish, roll out and roll back its own application's
 updates (role `platform:application-service`). Operators hold `platform:app-update-admin`. Point
-`fcdev` at a shared platform with a profile (`--profile prod`): see
-[work against a remote platform](/guides/local/remote-profiles/). Against a local `fcdev` no profile
+`logres` at a shared platform with a profile (`--profile prod`): see
+[work against a remote platform](/guides/local/remote-profiles/). Against a local `logres` no profile
 is needed.
 
 ## 4. Publish an update
@@ -90,7 +90,7 @@ is needed.
 ```sh
 npx expo export --platform android --platform ios --output-dir dist
 npx expo config --type public --json > dist/expoConfig.json
-fcdev updates publish dist --app acme --app-key driver-app --channel production \
+logres updates publish dist --app acme --app-key driver-app --channel production \
   --runtime-version 1.4.0 --message "Fix the delivery list" --commit "$GIT_SHA" --profile prod
 ```
 
@@ -101,8 +101,8 @@ let the command read a plain `runtimeVersion` from `expoConfig.json`. It refuses
 one, and from an export that is not well formed. `--os android|ios|all` limits the platforms, and
 `--expo-config` names the app config file when it is not `<export-dir>/expoConfig.json`.
 
-`fcdev updates list --app acme` shows what was published, by whom, and what is live;
-`fcdev updates branches --app acme` shows each branch and what it serves.
+`logres updates list --app acme` shows what was published, by whom, and what is live;
+`logres updates branches --app acme` shows each branch and what it serves.
 
 ## 5. Stage a rollout
 
@@ -110,8 +110,8 @@ one, and from an export that is not well formed. `--os android|ios|all` limits t
 per update, so it does not flap between launches. Widen it with:
 
 ```sh
-fcdev updates rollout <updateId> 50
-fcdev updates rollout <updateId> 100
+logres updates rollout <updateId> 50
+logres updates rollout <updateId> 100
 ```
 
 Only the newest update of a branch can be partial, and a new publish waits until it is at 100% or
@@ -121,9 +121,9 @@ rolled back. Lowering a share does not take the update off phones that already h
 
 | Command | What phones get |
 |---|---|
-| `fcdev updates rollback --app acme --app-key driver-app --os android --runtime-version 1.4.0 --channel production` | The update before the current one, published again as a new update (a phone only moves forward to a newer update). |
-| `fcdev updates rollback ... --to-embedded` | The bundle built into the binary. Publishing a new update ends it. |
-| `fcdev updates republish <updateId>` | Any earlier update of the branch, again as a new update. |
+| `logres updates rollback --app acme --app-key driver-app --os android --runtime-version 1.4.0 --channel production` | The update before the current one, published again as a new update (a phone only moves forward to a newer update). |
+| `logres updates rollback ... --to-embedded` | The bundle built into the binary. Publishing a new update ends it. |
+| `logres updates republish <updateId>` | Any earlier update of the branch, again as a new update. |
 
 `rollback` and `republish` take `--message` to record why. Every publish, rollout change and rollback
 is in the audit log.
@@ -138,9 +138,9 @@ developers. The page offers both when both exist, the regular build first.
 **The pipeline publishes each build** with the application's service account:
 
 ```sh
-fcdev updates binaries publish android/app/build/outputs/apk/release/app-release.apk \
+logres updates binaries publish android/app/build/outputs/apk/release/app-release.apk \
   --message "1.4.0" --commit "$GIT_SHA" --profile prod
-fcdev updates binaries publish android/app/build/outputs/apk/debug/app-debug.apk --profile prod
+logres updates binaries publish android/app/build/outputs/apk/debug/app-debug.apk --profile prod
 ```
 
 The command reads the APK: its package, version, runtime version and signing certificate, and the
@@ -150,15 +150,15 @@ v3 signature), and a `release` build that is debuggable or signed with the Andro
 (that key is public; sign release builds with the app's own key). It uploads the file once and
 publishes it; publishing the same file again changes nothing.
 
-- `fcdev updates binaries inspect <apk>` shows what it reads, without a platform.
-- `fcdev updates binaries list --app acme` shows what is published; `NEWEST` marks what an install
+- `logres updates binaries inspect <apk>` shows what it reads, without a platform.
+- `logres updates binaries list --app acme` shows what is published; `NEWEST` marks what an install
   link gives.
 
 **An operator makes the link** (role App Update Administrator; an application's service account
 cannot):
 
 ```sh
-fcdev updates links create --app acme --app-key driver-app --channel production --profile prod
+logres updates links create --app acme --app-key driver-app --channel production --profile prod
 # https://platform.example.com/app-updates/acme/driver-app/install/3q2-…   (shown once)
 ```
 
@@ -167,9 +167,9 @@ the address can download the builds, so send it only to the people who need it.
 
 | Command | Effect |
 |---|---|
-| `fcdev updates links replace <linkId>` | The old address stops working at once and the command prints the new one. |
-| `fcdev updates links remove <linkId>` | Takes the link away; its address stops working at once. |
-| `fcdev updates links list --app acme` | Lists the links (never their addresses). |
+| `logres updates links replace <linkId>` | The old address stops working at once and the command prints the new one. |
+| `logres updates links remove <linkId>` | Takes the link away; its address stops working at once. |
+| `logres updates links list --app acme` | Lists the links (never their addresses). |
 
 A person opening the link sees a page with the app's name, each build with its version, date and
 size and a download button, the steps to install an APK on Android, and a QR code of the page. A link
@@ -178,23 +178,23 @@ created, replaced or removed is in the audit log.
 
 ### Keep updates and binaries in step
 
-An update is for the binaries of one runtime version. `fcdev updates binaries has --app acme --app-key
+An update is for the binaries of one runtime version. `logres updates binaries has --app acme --app-key
 driver-app --channel production --runtime-version "$RV"` exits 0 when a binary of that runtime version
 is published on the channel, 1 when none is and 2 when the question failed, for a script to branch on.
-`fcdev updates publish` warns when an Android update's runtime version has no binary on its channel,
+`logres updates publish` warns when an Android update's runtime version has no binary on its channel,
 and `--require-binary` refuses to publish it instead. Use that when every phone of the channel is
 installed from this platform; iOS binaries are not published here.
 
 ## Trying it locally
 
-`fcdev start` creates a development signing key (key id `main`) and serves the same routes.
-`fcdev updates certificate > certificate.pem` prints the certificate for a development build. An
-Android emulator reaches the host's `fcdev` at `http://10.0.2.2:<port>`, so a development build's
+`logres start` creates a development signing key (key id `main`) and serves the same routes.
+`logres updates certificate > certificate.pem` prints the certificate for a development build. An
+Android emulator reaches the host's `logres` at `http://10.0.2.2:<port>`, so a development build's
 update URL is `http://10.0.2.2:8080/app-updates/<application>/<app key>/manifest` (an `http://` URL
-needs cleartext traffic allowed in the development build). Publish with `fcdev updates publish`
-against the local `fcdev`, as above without `--profile`.
+needs cleartext traffic allowed in the development build). Publish with `logres updates publish`
+against the local `logres`, as above without `--profile`.
 
 ## Related
 
-- [fcdev day to day](/guides/local/fcdev-everyday/) and the [fcdev CLI reference](/reference/fcdev-cli/).
+- [logres day to day](/guides/local/logres-everyday/) and the [logres CLI reference](/reference/logres-cli/).
 - [Register an application and get credentials](/guides/apps/register-application/).
