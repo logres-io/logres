@@ -88,6 +88,9 @@ func (s *State) mintInteractiveAccessTokenFor(ctx context.Context, p *principal.
 		}
 		clone.AllApplications = false
 		clone.AccessibleApplicationIDs = ids.Typed[ids.ApplicationID](intersectApps(p, client.ApplicationIDs))
+		if err := s.populateApplicationCodes(ctx, &clone); err != nil {
+			return "", err
+		}
 		narrowed = &clone
 	}
 	granted, explicit, err := s.grantedScope(ctx, narrowed, requestedScope)

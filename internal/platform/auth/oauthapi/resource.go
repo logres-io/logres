@@ -157,6 +157,9 @@ func (s *State) resourceGrant(ctx context.Context, p *principal.Principal, res *
 	}
 	narrowed.AllApplications = false
 	narrowed.AccessibleApplicationIDs = ids.Typed[ids.ApplicationID](intersectApps(p, []string{res.ApplicationID}))
+	if err := s.populateApplicationCodes(ctx, &narrowed); err != nil {
+		return nil, nil, err
+	}
 	if len(narrowed.Roles) == 0 {
 		return &narrowed, nil, errEmptyGrant
 	}

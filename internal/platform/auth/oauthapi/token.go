@@ -18,6 +18,7 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"maps"
 	"net/http"
 	"net/url"
 	"slices"
@@ -143,6 +144,12 @@ type State struct {
 	// provider.FilterRolesForApplications; when nil, ID tokens always carry
 	// the principal's full (unfiltered) role list.
 	FilterRolesForApplications func(ctx context.Context, roleNames []string, appIDs []string) ([]string, error)
+	// ResolveApplicationCodes maps application IDs to their codes so confined
+	// API/resource bearer tokens for an AllApplications principal (which has
+	// no rows in iam_principal_application_access) still emit "<id>:<code>"
+	// rather than bare IDs. Optional — nil keeps whatever codes are already on
+	// the principal.
+	ResolveApplicationCodes func(ctx context.Context, appIDs []string) (map[string]string, error)
 
 	// TouchServiceAccountUsed stamps a service account's last_used_at when its
 	// credentials successfully authenticate here. This is the account's
@@ -1353,11 +1360,12 @@ func (s *State) grantedScope(ctx context.Context, p *principal.Principal, reques
 //   - roles: only those bound to the client's applications (needs
 //     FilterRolesForApplications wired; without it the full list is kept,
 //     preserving previous behaviour rather than failing closed).
-//   - applications / all_applications: the user's accessible applications
-//     INTERSECTED with the client's, all-applications forced off — the same
-//     confinement mintInteractiveAccessToken applies, via the same helper.
-//     This needs no role resolution, so it holds whether or not the filter is
-//     wired.
+//   - applications / all_applications: explicit per-application lists are
+//     INTERSECTED with the client's so unrelated apps are not disclosed; when
+//     the user holds AllApplications, applications is emitted as ["*"] with
+//     all_applications=true (mirroring clients: ["*"] for anchor principals).
+//     Platform API / resource bearer tokens keep strict confinement (forcing
+//     all_applications=false).
 //
 // A client with no ApplicationIDs (the default, unrestricted case) gets the
 // principal's full, unfiltered claims.
@@ -1420,9 +1428,12 @@ func logUnavailableIDTokenAlg(ctx context.Context, err error, clientID, alg stri
 }
 
 // confineToClient returns the principal as an app-scoped client is entitled to
-// see it: a copy whose application access is intersected with the client's
-// (all-applications forced off), plus the role list narrowed to the client's
-// applications. The caller must have established that client is app-scoped.
+// see it: a copy whose explicit application access is intersected with the
+// client's, plus the role list narrowed to the client's applications. When the
+// principal holds AllApplications, AllApplications is preserved so id_token and
+// /oauth/userinfo emit applications: ["*"] and all_applications: true
+// (mirroring clients: ["*"] for anchor principals). The caller must have
+// established that client is app-scoped.
 //
 // The single definition of "what this relying party may know about its user",
 // shared by the id_token mint and /oauth/userinfo so the two cannot drift.
@@ -1433,8 +1444,9 @@ func (s *State) confineToClient(ctx context.Context, p *principal.Principal, cli
 	// Shallow copy: only the application-scope fields are replaced, and the
 	// synthetic value never reaches the principal store.
 	scoped := *p
-	scoped.AllApplications = false
-	scoped.AccessibleApplicationIDs = ids.Typed[ids.ApplicationID](intersectApps(p, client.ApplicationIDs))
+	if !p.AllApplications {
+		scoped.AccessibleApplicationIDs = ids.Typed[ids.ApplicationID](intersectApps(p, client.ApplicationIDs))
+	}
 
 	roles := roleNamesOf(p)
 	if s.FilterRolesForApplications != nil {
@@ -1445,6 +1457,42 @@ func (s *State) confineToClient(ctx context.Context, p *principal.Principal, cli
 		roles = filtered
 	}
 	return &scoped, roles, nil
+}
+
+// populateApplicationCodes fills any missing entries in p.ApplicationCodeMap
+// for p.AccessibleApplicationIDs using s.ResolveApplicationCodes, cloning the
+// map first so the caller's principal is never mutated. Needed when an
+// AllApplications principal (no iam_principal_application_access rows) is
+// confined to specific application IDs for an API/resource bearer token.
+func (s *State) populateApplicationCodes(ctx context.Context, p *principal.Principal) error {
+	if s.ResolveApplicationCodes == nil || len(p.AccessibleApplicationIDs) == 0 {
+		return nil
+	}
+	var missing []string
+	for _, id := range p.AccessibleApplicationIDs {
+		if code := p.ApplicationCodeMap[id]; code == "" {
+			missing = append(missing, string(id))
+		}
+	}
+	if len(missing) == 0 {
+		return nil
+	}
+	resolved, err := s.ResolveApplicationCodes(ctx, missing)
+	if err != nil {
+		return err
+	}
+	if len(resolved) == 0 {
+		return nil
+	}
+	codes := make(map[ids.ApplicationID]string, len(p.ApplicationCodeMap)+len(resolved))
+	maps.Copy(codes, p.ApplicationCodeMap)
+	for id, code := range resolved {
+		if code != "" {
+			codes[ids.ApplicationID(id)] = code
+		}
+	}
+	p.ApplicationCodeMap = codes
+	return nil
 }
 
 // roleNamesOf extracts a principal's assigned role names.

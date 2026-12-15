@@ -170,21 +170,33 @@ func TestMintIDTokenConfinesApplications(t *testing.T) {
 		}
 	})
 
-	t.Run("all-applications principal is confined to the client's set", func(t *testing.T) {
+	t.Run("all-applications principal emits wildcard [*] and all_applications=true", func(t *testing.T) {
 		p := newPrincipal()
+		p.Roles = []serviceaccount.RoleAssignment{
+			{Role: fcrole.MustParseName("za-logistics:orders-admin")},
+			{Role: fcrole.MustParseName("platform:super-admin")},
+		}
 		p.AllApplications = true
 		p.AccessibleApplicationIDs = nil
-		s := &State{Auth: testAuthService(t)}
+		s := &State{
+			Auth: testAuthService(t),
+			FilterRolesForApplications: func(_ context.Context, _ []string, _ []string) ([]string, error) {
+				return []string{"za-logistics:orders-admin"}, nil
+			},
+		}
 		tok, err := s.mintIDToken(context.Background(), p, "clt_rp", scopedClient(), nil, time.Time{})
 		if err != nil {
 			t.Fatalf("mintIDToken: %v", err)
 		}
 		apps, all := decodeApplications(t, tok)
-		if !reflect.DeepEqual(apps, []string{"app_own"}) {
-			t.Errorf("applications = %v, want [app_own]", apps)
+		if !reflect.DeepEqual(apps, []string{"*"}) {
+			t.Errorf("applications = %v, want [*]", apps)
 		}
-		if all {
-			t.Error("all_applications must not survive confinement")
+		if !all {
+			t.Error("all_applications = false, want true for AllApplications principal on id_token")
+		}
+		if roles := decodeRoles(t, tok); !reflect.DeepEqual(roles, []string{"za-logistics:orders-admin"}) {
+			t.Errorf("roles = %v, want narrowed [za-logistics:orders-admin]", roles)
 		}
 	})
 

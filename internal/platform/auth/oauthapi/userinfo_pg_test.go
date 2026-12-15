@@ -12,6 +12,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	appdomain "github.com/logres-io/logres/internal/platform/application"
 	"github.com/logres-io/logres/internal/platform/auth"
 	"github.com/logres-io/logres/internal/platform/principal"
 	principalops "github.com/logres-io/logres/internal/platform/principal/operations"
@@ -104,5 +105,20 @@ func TestUserinfoAnswersFromThePrincipal(t *testing.T) {
 		resp := call(t, tok)
 		assert.ElementsMatch(t, []string{mine.Name, theirs.Name}, resp.Roles,
 			"unconfined: the full role list, recomputed from the principal")
+	})
+
+	t.Run("all-applications principal emits [*] on app-scoped userinfo", func(t *testing.T) {
+		allApps := true
+		_, err := usecaseop.Run(testpg.AnchorCtx(), uow, principalops.AssignApplicationAccess(principals, appdomain.NewRepository(pool)),
+			principalops.AssignApplicationAccessCommand{UserID: userEv.UserID, ApplicationIDs: []string{}, AllApplications: &allApps}, testpg.TestEC())
+		require.NoError(t, err)
+
+		pAll, err := principals.FindByID(ctx, userEv.UserID)
+		require.NoError(t, err)
+		tok, err := s.Auth.GenerateIdentityAccessTokenFor(pAll, client.ClientID, "")
+		require.NoError(t, err)
+		resp := call(t, tok)
+		assert.Equal(t, []string{"*"}, resp.Applications)
+		assert.Equal(t, []string{mine.Name}, resp.Roles, "roles remain narrowed to the client's application")
 	})
 }

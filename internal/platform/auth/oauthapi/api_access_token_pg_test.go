@@ -121,6 +121,38 @@ func TestAPIAccessInteractiveTokens(t *testing.T) {
 	assert.Equal(t, []any{"app_apiacc"}, claims["applications"])
 	assert.Equal(t, false, claims["all_applications"])
 
+	// When ResolveApplicationCodes is wired (as in server wiring), an
+	// AllApplications principal confined to the client's app still receives
+	// "<id>:<code>" rather than a bare ID, with all_applications kept false.
+	s.ResolveApplicationCodes = func(_ context.Context, appIDs []string) (map[string]string, error) {
+		out := make(map[string]string, len(appIDs))
+		for _, id := range appIDs {
+			if id == "app_apiacc" {
+				out[id] = "apiacc"
+			}
+		}
+		return out, nil
+	}
+	rrResolved := doTokenRequest(t, s, url.Values{
+		"grant_type":   {"authorization_code"},
+		"code":         {mint("openid")},
+		"redirect_uri": {"https://apiacc.test/cb"},
+		"client_id":    {"apiacc-app"},
+	})
+	require.Equal(t, 200, rrResolved.Code, rrResolved.Body.String())
+	var resolvedResp struct {
+		AccessToken string `json:"access_token"`
+		IDToken     string `json:"id_token"`
+	}
+	require.NoError(t, json.Unmarshal(rrResolved.Body.Bytes(), &resolvedResp))
+	resolvedAccess := decodeClaims(t, resolvedResp.AccessToken)
+	assert.Equal(t, []any{"app_apiacc:apiacc"}, resolvedAccess["applications"])
+	assert.Equal(t, false, resolvedAccess["all_applications"])
+	resolvedID := decodeClaims(t, resolvedResp.IDToken)
+	assert.Equal(t, []any{"*"}, resolvedID["applications"])
+	assert.Equal(t, true, resolvedID["all_applications"])
+	assert.Equal(t, []any{roleAEv.Name}, resolvedID["roles"])
+
 	// Refresh re-mints through the same narrowing.
 	require.NotNil(t, resp.RefreshToken)
 	rr = doTokenRequest(t, s, url.Values{

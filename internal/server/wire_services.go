@@ -301,6 +301,21 @@ func buildServices(cfg EnvCfg, pool *pgxpool.Pool, repos *repoSet) (*serviceSet,
 		// Narrows a minted ID token's "roles" claim to an app-scoped OAuth
 		// client's own application(s).
 		FilterRolesForApplications: authProvider.FilterRolesForApplications,
+		// Resolves application IDs to codes when confining an AllApplications
+		// principal to specific apps on API/resource bearer tokens.
+		ResolveApplicationCodes: func(ctx context.Context, appIDs []string) (map[string]string, error) {
+			out := make(map[string]string, len(appIDs))
+			for _, id := range appIDs {
+				app, err := repos.applicationRepo.FindByID(ctx, id)
+				if err != nil {
+					return nil, err
+				}
+				if app != nil && app.Code != "" {
+					out[id] = app.Code
+				}
+			}
+			return out, nil
+		},
 		// A service account authenticating via client_credentials is its
 		// day-to-day use — the liveness signal an operator reads before
 		// revoking. Best-effort; a failed stamp must not fail the token.
