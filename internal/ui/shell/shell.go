@@ -174,7 +174,7 @@ func (s *Shell) Deny(w http.ResponseWriter, r *http.Request, status int, message
 		_, _ = w.Write([]byte(message + "\n"))
 		return
 	}
-	if ac := auth.FromContext(r.Context()); ac == nil || ac.IsRoleless() {
+	if ac := auth.FromContext(r.Context()); ac == nil || ac.IsRoleless() || (ac.PrincipalType == auth.PrincipalTypeUser && !ac.HasPlatformPermission()) {
 		writeHTML(w, r, status, bareDocument(title, s.branding(r).PlatformName, resolveTheme(r), problem(title, message)))
 		return
 	}

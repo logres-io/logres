@@ -373,6 +373,7 @@ func Mount(r chi.Router, cfg Config) error {
 
 		r.Group(func(r chi.Router) {
 			r.Use(sessionGuards(true)...)
+			r.Post("/logout", signOut(cfg.CookieSecure, cfg.OnSignOut, cfg.SessionEnder))
 			if cfg.TwoFactor != nil {
 				cfg.TwoFactor.MountSession(r)
 			}
@@ -389,7 +390,6 @@ func Mount(r chi.Router, cfg Config) error {
 			r.Get("/", func(w http.ResponseWriter, r *http.Request) {
 				http.Redirect(w, r, sh.Landing(auth.FromContext(r.Context())), http.StatusFound)
 			})
-			r.Post("/logout", signOut(cfg.CookieSecure, cfg.OnSignOut, cfg.SessionEnder))
 			(&pages.Dashboard{Stats: cfg.DashboardStats, EventTypes: cfg.EventTypeOps, Roles: cfg.RoleOps, OpenAPI: cfg.OpenAPISync, Shell: sh}).Mount(r)
 			(&pages.DispatchPools{Pools: cfg.DispatchPools, Ops: cfg.DispatchPoolOps, Clients: cfg.Clients, Shell: sh}).Mount(r)
 			(&pages.Connections{Connections: cfg.Connections, Ops: cfg.ConnectionOps, Clients: cfg.Clients, ServiceAccounts: cfg.ServiceAccounts, Shell: sh}).Mount(r)

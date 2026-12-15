@@ -364,6 +364,23 @@ func (a *AuthContext) IsRoleless() bool {
 	return a != nil && a.PrincipalType == PrincipalTypeUser && len(a.Roles) == 0 && len(a.Permissions) == 0
 }
 
+// HasPlatformPermission reports whether the principal holds at least one
+// permission in the platform namespace ("platform:...") or a wildcard that
+// covers it. Users who sign in through another application via OIDC may hold
+// only application roles/permissions (or no roles at all) and no platform
+// permissions.
+func (a *AuthContext) HasPlatformPermission() bool {
+	if a == nil {
+		return false
+	}
+	for _, p := range a.Permissions {
+		if p == "*" || strings.HasPrefix(p, "platform:") || strings.HasPrefix(p, "*:") {
+			return true
+		}
+	}
+	return false
+}
+
 // The boolean methods below are nil-receiver-safe and fail closed: an
 // unauthenticated request (FromContext returns nil) has no scope, no
 // tenants, and no permissions. Handlers still owe a Can*/Require* check

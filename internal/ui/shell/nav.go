@@ -202,8 +202,12 @@ func Navigation(ac *auth.AuthContext, currentPath string) []kit.NavGroup {
 
 // NavigationWith is Navigation with the platform features that are on: an
 // entry that needs a feature is absent without it. A section with no entry the
-// caller may see is dropped.
+// caller may see is dropped. Users without platform permissions see no
+// platform sidebar entries (only their profile is available).
 func NavigationWith(ac *auth.AuthContext, currentPath string, features Features) []kit.NavGroup {
+	if ac.IsRoleless() || (ac != nil && ac.PrincipalType == auth.PrincipalTypeUser && !ac.HasPlatformPermission()) {
+		return nil
+	}
 	var out []kit.NavGroup
 	for _, sec := range navigation {
 		var items []kit.NavItem

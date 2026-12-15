@@ -148,3 +148,25 @@ func TestNonAnchorWithoutPermissionDenied(t *testing.T) {
 	assert.Error(t, RequireAnchor(a), "non-anchor must fail RequireAnchor")
 	assert.Error(t, CanViewDashboardStats(a))
 }
+
+func TestHasPlatformPermission(t *testing.T) {
+	assert.False(t, (*AuthContext)(nil).HasPlatformPermission())
+	assert.False(t, (&AuthContext{PrincipalType: PrincipalTypeUser}).HasPlatformPermission())
+	assert.False(t, (&AuthContext{
+		PrincipalType: PrincipalTypeUser,
+		Roles:         []string{"myapp:user"},
+		Permissions:   []string{"myapp:orders:view", "billing:invoice:read"},
+	}).HasPlatformPermission())
+	assert.True(t, (&AuthContext{
+		PrincipalType: PrincipalTypeUser,
+		Permissions:   []string{"platform:iam:user:view"},
+	}).HasPlatformPermission())
+	assert.True(t, (&AuthContext{
+		PrincipalType: PrincipalTypeUser,
+		Permissions:   []string{"platform:*:*:*"},
+	}).HasPlatformPermission())
+	assert.True(t, (&AuthContext{
+		PrincipalType: PrincipalTypeUser,
+		Permissions:   []string{"*"},
+	}).HasPlatformPermission())
+}

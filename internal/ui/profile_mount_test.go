@@ -35,11 +35,20 @@ func TestProfileMount(t *testing.T) {
 	h := profileRouter(t)
 
 	rec := do(t, h, req{method: http.MethodGet, target: "/ui/profile", session: "roleless"})
-	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "Ada Lovelace") || strings.Contains(rec.Body.String(), "fc-sidebar-link") {
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "Ada Lovelace") || strings.Contains(rec.Body.String(), "fc-nav-item") {
 		t.Fatalf("role-less profile: status %d", rec.Code)
 	}
-	if rec := do(t, h, req{method: http.MethodGet, target: "/ui/dispatch-pools", session: "roleless"}); rec.Code != http.StatusForbidden {
-		t.Errorf("role-less user reached a platform page: status %d", rec.Code)
+	if rec := do(t, h, req{method: http.MethodGet, target: "/ui/dispatch-pools", session: "roleless"}); rec.Code != http.StatusFound || rec.Header().Get("Location") != "/ui/profile" {
+		t.Errorf("role-less user hitting a platform page: status %d Location %q, want 302 /ui/profile", rec.Code, rec.Header().Get("Location"))
+	}
+	if rec := do(t, h, req{method: http.MethodGet, target: "/ui/dispatch-pools", session: "app-only"}); rec.Code != http.StatusFound || rec.Header().Get("Location") != "/ui/profile" {
+		t.Errorf("app-only user hitting a platform page: status %d Location %q, want 302 /ui/profile", rec.Code, rec.Header().Get("Location"))
+	}
+	if rec := do(t, h, req{method: http.MethodGet, target: "/ui/profile", session: "app-only"}); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "Ada Lovelace") || strings.Contains(rec.Body.String(), "fc-nav-item") {
+		t.Errorf("app-only profile: status %d", rec.Code)
+	}
+	if rec := do(t, h, req{method: http.MethodPost, target: "/ui/logout", session: "roleless", headers: map[string]string{"Sec-Fetch-Site": "same-origin", "Origin": "https://fc.example"}}); rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/ui/auth/login" {
+		t.Errorf("role-less sign-out: status %d Location %q", rec.Code, rec.Header().Get("Location"))
 	}
 	if rec := do(t, h, req{method: http.MethodGet, target: "/ui/profile", session: "admin"}); rec.Code != http.StatusOK ||
 		!strings.Contains(rec.Body.String(), `href="/ui/profile"`) {

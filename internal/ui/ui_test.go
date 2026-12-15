@@ -39,9 +39,14 @@ func fakeAuth(next http.Handler) http.Handler {
 			return
 		}
 		ac := &auth.AuthContext{PrincipalID: "prn_1", Email: "ada@example.com", Scope: auth.ScopeAnchor, PrincipalType: auth.PrincipalTypeUser}
-		if c.Value == "admin" {
+		switch c.Value {
+		case "admin":
 			ac.Roles = []string{"platform:super-admin"}
 			ac.Permissions = []string{"platform:*:*:*"}
+		case "app-only":
+			ac.Scope = auth.ScopeClient
+			ac.Roles = []string{"myapp:user"}
+			ac.Permissions = []string{"myapp:orders:view"}
 		}
 		next.ServeHTTP(w, r.WithContext(auth.WithContext(r.Context(), ac)))
 	})
@@ -128,10 +133,33 @@ func TestUIRouteGroup(t *testing.T) {
 			t.Error("collapsed state not rendered")
 		}
 	})
-	t.Run("role-less user is refused", func(t *testing.T) {
+	t.Run("role-less user HTML navigation redirects to profile; non-HTML is refused", func(t *testing.T) {
 		rec := do(t, h, req{method: http.MethodGet, target: "/ui/dispatch-pools", session: "roleless"})
-		if rec.Code != http.StatusForbidden || strings.Contains(rec.Body.String(), "fc-sidebar") {
-			t.Fatalf("status %d", rec.Code)
+		if rec.Code != http.StatusFound || rec.Header().Get("Location") != "/ui/profile" {
+			t.Fatalf("GET status %d Location %q", rec.Code, rec.Header().Get("Location"))
+		}
+		rec = do(t, h, req{method: http.MethodGet, target: "/ui/", session: "roleless"})
+		if rec.Code != http.StatusFound || rec.Header().Get("Location") != "/ui/profile" {
+			t.Fatalf("GET /ui/ status %d Location %q", rec.Code, rec.Header().Get("Location"))
+		}
+		rec = do(t, h, req{method: http.MethodGet, target: "/ui/dispatch-pools", session: "roleless", headers: map[string]string{ds.RequestHeader: "true"}})
+		if rec.Code != http.StatusForbidden {
+			t.Fatalf("datastar status %d", rec.Code)
+		}
+	})
+	t.Run("app-only OIDC user without platform permissions redirects to profile and can sign out", func(t *testing.T) {
+		for _, target := range []string{"/ui/", "/ui/dashboard", "/ui/dispatch-pools"} {
+			rec := do(t, h, req{method: http.MethodGet, target: target, session: "app-only"})
+			if rec.Code != http.StatusFound || rec.Header().Get("Location") != "/ui/profile" {
+				t.Fatalf("GET %s: status %d Location %q", target, rec.Code, rec.Header().Get("Location"))
+			}
+		}
+		rec := do(t, h, req{
+			method: http.MethodPost, target: "/ui/logout", session: "app-only",
+			headers: map[string]string{"Sec-Fetch-Site": "same-origin", "Origin": "https://fc.example"},
+		})
+		if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/ui/auth/login" {
+			t.Fatalf("logout status %d Location %q", rec.Code, rec.Header().Get("Location"))
 		}
 	})
 	t.Run("/ui/ lands on the dashboard", func(t *testing.T) {

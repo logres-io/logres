@@ -93,6 +93,9 @@ func safeMethod(m string) bool {
 // LoginPath is where an unauthenticated navigation is sent.
 const LoginPath = "/ui/auth/login"
 
+// ProfilePath is where a signed-in user without platform permissions is sent.
+const ProfilePath = "/ui/profile"
+
 // IsHTMLNavigation reports whether r is a top-level browser navigation that
 // can follow a redirect to a login page: GET/HEAD, not a Datastar action,
 // and accepting HTML (the TypeScript SDK's requireSession uses the same rule).
@@ -132,13 +135,20 @@ func RequireSession(next http.Handler) http.Handler {
 	})
 }
 
-// ProfileOnly refuses a signed-in USER who holds no platform role (the same
-// rule as the API's ProfileOnlyWithoutRole: such a user may only reach their
-// own profile, which lives in the SPA).
+// ProfileOnly confines a signed-in USER who holds no platform permissions
+// (either role-less, or holding only application roles after signing in via
+// another OIDC application) to their own profile: browser HTML navigations
+// are redirected (302) to /ui/profile; non-HTML / Datastar / unsafe requests
+// are refused with 403.
 func ProfileOnly(deny Denier) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if auth.FromContext(r.Context()).IsRoleless() {
+			ac := auth.FromContext(r.Context())
+			if ac != nil && ac.PrincipalType == auth.PrincipalTypeUser && (ac.IsRoleless() || !ac.HasPlatformPermission()) {
+				if IsHTMLNavigation(r) {
+					http.Redirect(w, r, ProfilePath, http.StatusFound)
+					return
+				}
 				deny(w, r, http.StatusForbidden, "Your account has no platform access. Only your profile is available.")
 				return
 			}

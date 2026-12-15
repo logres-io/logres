@@ -234,3 +234,27 @@ func TestPartitionsEntryIsAnchorOnly(t *testing.T) {
 		t.Error("the Partitions entry is shown to a client-scoped user")
 	}
 }
+
+func TestNavigationEmptyWithoutPlatformPermission(t *testing.T) {
+	sh := &Shell{}
+	roleless := &auth.AuthContext{Scope: auth.ScopeAnchor, PrincipalType: auth.PrincipalTypeUser}
+	if nav := Navigation(roleless, "/ui/profile"); len(nav) != 0 {
+		t.Errorf("roleless anchor user saw nav entries: %v", labels(nav))
+	}
+	if got := sh.Landing(roleless); got != "/ui/profile" {
+		t.Errorf("roleless landing = %q, want /ui/profile", got)
+	}
+
+	appOnlyAnchor := &auth.AuthContext{
+		Scope:         auth.ScopeAnchor,
+		PrincipalType: auth.PrincipalTypeUser,
+		Roles:         []string{"myapp:user"},
+		Permissions:   []string{"myapp:orders:view"},
+	}
+	if nav := Navigation(appOnlyAnchor, "/ui/profile"); len(nav) != 0 {
+		t.Errorf("app-only anchor user saw nav entries: %v", labels(nav))
+	}
+	if got := sh.Landing(appOnlyAnchor); got != "/ui/profile" {
+		t.Errorf("app-only anchor landing = %q, want /ui/profile", got)
+	}
+}

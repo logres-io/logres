@@ -128,22 +128,52 @@ func TestRequireSession(t *testing.T) {
 	}
 }
 
+func withUserPerms(r *http.Request, roles, perms []string) *http.Request {
+	ac := &auth.AuthContext{
+		PrincipalID:   "p1",
+		Scope:         auth.ScopeAnchor,
+		Roles:         roles,
+		Permissions:   perms,
+		PrincipalType: auth.PrincipalTypeUser,
+	}
+	return r.WithContext(auth.WithContext(r.Context(), ac))
+}
+
+func htmlReq(method, target string) *http.Request {
+	r := httptest.NewRequest(method, target, nil)
+	r.Header.Set("Accept", "text/html,application/xhtml+xml")
+	return r
+}
+
 func TestProfileOnly(t *testing.T) {
 	h := ProfileOnly(PlainDenier)(ok)
 	for _, tc := range []struct {
-		name   string
-		req    *http.Request
-		status int
+		name     string
+		req      *http.Request
+		status   int
+		location string
 	}{
-		{"user with a role", withUser(httptest.NewRequest(http.MethodGet, "/ui/", nil), "platform:admin"), http.StatusTeapot},
-		{"role-less user", withUser(httptest.NewRequest(http.MethodGet, "/ui/", nil)), http.StatusForbidden},
-		{"no session (RequireSession's job)", httptest.NewRequest(http.MethodGet, "/ui/", nil), http.StatusTeapot},
+		{"user with a platform permission", withUser(htmlReq(http.MethodGet, "/ui/"), "platform:admin"), http.StatusTeapot, ""},
+		{"role-less user HTML navigation redirects to profile", withUser(htmlReq(http.MethodGet, "/ui/dispatch-pools")), http.StatusFound, ProfilePath},
+		{"role-less user HEAD navigation redirects to profile", withUser(htmlReq(http.MethodHead, "/ui/")), http.StatusFound, ProfilePath},
+		{"app-only OIDC user HTML navigation redirects to profile", withUserPerms(htmlReq(http.MethodGet, "/ui/dashboard"), []string{"myapp:user"}, []string{"myapp:orders:view"}), http.StatusFound, ProfilePath},
+		{"role-less user without HTML Accept gets 403", withUser(httptest.NewRequest(http.MethodGet, "/ui/", nil)), http.StatusForbidden, ""},
+		{"app-only user Datastar request gets 403", func() *http.Request {
+			r := htmlReq(http.MethodGet, "/ui/dispatch-pools")
+			r.Header.Set(ds.RequestHeader, "true")
+			return withUserPerms(r, []string{"myapp:user"}, []string{"myapp:orders:view"})
+		}(), http.StatusForbidden, ""},
+		{"role-less user POST gets 403", withUser(htmlReq(http.MethodPost, "/ui/dispatch-pools/new")), http.StatusForbidden, ""},
+		{"no session (RequireSession's job)", htmlReq(http.MethodGet, "/ui/"), http.StatusTeapot, ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			rec := httptest.NewRecorder()
 			h.ServeHTTP(rec, tc.req)
 			if rec.Code != tc.status {
 				t.Fatalf("status %d, want %d", rec.Code, tc.status)
+			}
+			if got := rec.Header().Get("Location"); got != tc.location {
+				t.Fatalf("Location %q, want %q", got, tc.location)
 			}
 		})
 	}
