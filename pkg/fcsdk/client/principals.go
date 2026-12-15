@@ -125,6 +125,9 @@ type PrincipalResponse struct {
 	HasDeveloperCredential       bool     `json:"hasDeveloperCredential"`
 	DeveloperCredentialUpdatedAt string   `json:"developerCredentialUpdatedAt,omitempty"`
 	TwoFactorMethods             []string `json:"twoFactorMethods,omitempty"`
+	// PasswordChangeRequired is true when the user must choose a new password
+	// on next sign-in (for example, after an admin password reset).
+	PasswordChangeRequired bool `json:"passwordChangeRequired,omitempty"`
 	// InviteLink is set only on the create-user response, when
 	// CreateUserRequest.ReturnInviteLink was requested.
 	InviteLink string `json:"inviteLink,omitempty"`
