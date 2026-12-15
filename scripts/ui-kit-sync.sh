@@ -2,7 +2,7 @@
 # Rebuild the platform's UI stylesheet (internal/ui/uiassets/static/platform.css).
 #
 # The kit itself (components, datastar.js, icon sprite, islands, fixtures) is the
-# framework's published Go module github.com/logres-io/framework/go/ui; this
+# framework's published Go module github.com/flowcatalyst/framework/go/ui; this
 # repo no longer vendors any of it. What it still builds is its own Tailwind
 # stylesheet, because the module's kit.css cannot carry the classes the
 # platform's pages use. See docs/ui/README.md, "Refreshing the kit".
@@ -15,10 +15,12 @@
 #      version;
 #   2. runs the framework ui-kit's own build.sh (downloads its pinned Tailwind
 #      standalone CLI into <kit>/.bin on first use: no Node, no npm);
-#   3. builds platform.css from the kit's theme (theme/kit.css, @import) with
-#      @source of this repo's *.templ/*.go under internal/ui AND the module's
-#      kit sources (*.templ/*.go of kit/ and views/), so both the kit's classes
-#      and ours are emitted;
+#   3. builds platform.css from the kit's theme (theme/kit.css, @import), then
+#      the platform's own look (internal/ui/uiassets/theme/logres.css: the
+#      Logres token values and the button rules, which win by coming last),
+#      with @source of this repo's *.templ/*.go under internal/ui AND the
+#      module's kit sources (*.templ/*.go of kit/ and views/), so both the
+#      kit's classes and ours are emitted;
 #   4. records the module version and the Tailwind version in
 #      internal/ui/uiassets/KIT_SOURCE.
 #
@@ -37,7 +39,7 @@ if [ ! -f "$kit/build.sh" ] || [ ! -f "$kit/theme/kit.css" ]; then
 fi
 kit=$(cd "$kit" && pwd)
 
-mod=github.com/logres-io/framework/go/ui
+mod=github.com/flowcatalyst/framework/go/ui
 moddir=$(cd "$repo" && go list -m -f '{{.Dir}}' "$mod")
 modver=$(cd "$repo" && go list -m -f '{{.Version}}' "$mod")
 if [ -z "$moddir" ] || [ ! -d "$moddir/kit" ]; then
@@ -47,6 +49,11 @@ fi
 
 static=$repo/internal/ui/uiassets/static
 mkdir -p "$static"
+look=$repo/internal/ui/uiassets/theme/logres.css
+if [ ! -f "$look" ]; then
+  echo "platform theme not found at $look" >&2
+  exit 1
+fi
 
 "$kit/build.sh" >/dev/null 2>&1
 tw=$kit/.bin/tailwindcss
@@ -56,6 +63,7 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 cat > "$tmp/ui.css" <<CSS
 @import "$kit/theme/kit.css";
+@import "$look";
 @source "$repo/internal/ui/**/*.templ";
 @source "$repo/internal/ui/**/*.go";
 @source not "$repo/internal/ui/**/*_test.go";

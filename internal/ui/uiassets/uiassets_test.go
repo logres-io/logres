@@ -12,6 +12,8 @@ import (
 	"sort"
 	"strings"
 	"testing"
+
+	"github.com/flowcatalyst/framework/go/ui/kit"
 )
 
 // fc-webauthn.js must be the recorded tools/vendor-webauthn build.
@@ -54,6 +56,63 @@ func TestPlatformStylesheetIsBuilt(t *testing.T) {
 	}
 	if len(body) < 20000 {
 		t.Fatalf("platform.css is %d bytes: run make ui-kit-sync", len(body))
+	}
+}
+
+// platform.css carries the platform's own look (theme/logres.css, imported
+// after the kit's theme by scripts/ui-kit-sync.sh): the Logres primary colour
+// in both modes, and the button rules. A sync that drops the import would
+// silently return the console to the kit's defaults.
+func TestPlatformStylesheetHasTheLogresLook(t *testing.T) {
+	body, err := os.ReadFile("static/platform.css")
+	if err != nil {
+		t.Fatal(err)
+	}
+	css := string(body)
+	for _, want := range []string{
+		"--primary:#0f5132",                         // light primary: the brand's deep green
+		"--primary:#10b981",                         // dark primary: the brand's emerald
+		"--fc-sidebar-background:#131816",           // the ink shell
+		".fc-btn[aria-current]",                     // the chosen one of a set
+		".fc-toolbar-state>.fc-btn-primary-outline", // Filters is neutral until a filter is set
+		".select-none.border-border",                // the kit Button's outline
+	} {
+		if !strings.Contains(css, want) {
+			t.Errorf("platform.css lacks %q: is theme/logres.css still imported by scripts/ui-kit-sync.sh? (run make ui-kit-sync)", want)
+		}
+	}
+}
+
+// theme/logres.css restyles the kit's Button component by the utility classes
+// the kit writes (it has no class of its own to select by). If the kit stops
+// writing them, the rules match nothing and the buttons lose their border
+// without any error: this fails first.
+func TestLogresLookSelectorsMatchTheKitsButtons(t *testing.T) {
+	has := func(classes string, want ...string) bool {
+		have := map[string]bool{}
+		for c := range strings.FieldsSeq(classes) {
+			have[c] = true
+		}
+		for _, w := range want {
+			if !have[w] {
+				return false
+			}
+		}
+		return true
+	}
+	if c := kit.ButtonClasses(kit.ButtonOutline, kit.ButtonMd); !has(c, "select-none", "border-border") {
+		t.Errorf("kit outline button classes = %q: theme/logres.css selects it by .select-none.border-border", c)
+	}
+	ghost := kit.ButtonClasses(kit.ButtonGhost, kit.ButtonMd)
+	if !has(ghost, "select-none", "border-transparent", "text-foreground") {
+		t.Errorf("kit ghost button classes = %q: theme/logres.css selects a dialog's Cancel by .select-none.border-transparent.text-foreground", ghost)
+	}
+	// The solid variants must not match either selector.
+	for _, v := range []kit.ButtonVariant{kit.ButtonPrimary, kit.ButtonDestructive} {
+		c := kit.ButtonClasses(v, kit.ButtonMd)
+		if has(c, "border-border") || has(c, "border-transparent", "text-foreground") {
+			t.Errorf("kit %s button classes = %q: they match a neutral-button selector of theme/logres.css", v, c)
+		}
 	}
 }
 

@@ -907,6 +907,29 @@ standalone CLI on first use) and builds `internal/ui/uiassets/static/platform.cs
 `internal/ui/uiassets/KIT_SOURCE` (module version, theme checkout commit, Tailwind version). Keep the
 checkout at the commit the module tag points to.
 
+### The Logres look
+
+The kit's theme is imported first and `internal/ui/uiassets/theme/logres.css` second, so the platform's own
+look wins without a change to the kit. That file has two parts:
+
+- **Tokens.** The brand's palette (`sites/web/tokens/design-tokens.css`) as kit token values on `:root` and
+  `.dark`: the warm off-white page, white surfaces, the deep green primary (`#0F5132`; the emerald `#10B981`
+  in dark mode), zinc hairlines. Three choices are the console's own: the shell is the brand's ink rather than
+  its green (green primary buttons and green status tags stay distinct), the type stays Inter, and muted text
+  and control borders are a step darker than the site's so the kit's contrast rules hold (text 4.5:1, a
+  control's border 3:1).
+- **Buttons.** The kit's variants are kept and set further apart: one solid primary; outline and secondary as
+  neutral buttons with a surface, a visible border and the strong text colour; the chosen one of a set
+  (`aria-current` / `aria-pressed="true"` on a `.fc-btn`) in the primary tint; disabled flat, faded and dashed;
+  the toolbar's Filters button neutral until a filter is set. A page that offers a set of choices as buttons
+  marks the chosen one with `aria-current` or `aria-pressed` and gets the look from that.
+
+Two rules reach the kit's `Button` component by the utility classes it writes (its outline variant, and the
+ghost Cancel in a dialog's footer), since it has no class of its own; `TestLogresLookSelectorsMatchTheKitsButtons`
+fails if the kit stops writing them, and `TestPlatformStylesheetHasTheLogresLook` if a sync drops the import.
+The login pages are not styled by this file: they take the login theme (`branding.DefaultPrimaryColor`, the
+platform's or a client's override).
+
 Icons: a new icon is a change to the framework kit's sprite and a new module tag. `TestEveryIconUsedIsInTheSprite`
 (`internal/ui/uiassets`) fails when a `.templ`/`.go` file under `internal/ui` names an icon the module's sprite lacks.
 

@@ -1,0 +1,438 @@
+/* The Logres look of the platform console.
+
+   scripts/ui-kit-sync.sh imports this file after the kit's theme
+   (ui-kit/theme/kit.css) when it builds static/platform.css, so everything
+   here wins over the kit's defaults and nothing in the kit changes.
+
+   Part 1 is a business theme in the kit's sense (contract
+   server-rendered-ui.md section 18): token values on :root and .dark, every
+   colour in both. The palette is the brand's (sites/web/tokens/
+   design-tokens.css): a warm off-white page, white surfaces, zinc hairlines,
+   the deep green as the primary colour and the emerald as the accent. Three
+   choices are the console's own:
+
+     - the shell is the brand's ink (near-black, green-tinted), not its green:
+       a green sidebar beside green primary buttons and green status tags
+       leaves nothing to tell them apart by;
+     - the type stays Inter (the brand's Plus Jakarta Sans is wide for a table
+       of thirteen-pixel text, and the console ships no web font);
+     - muted text and control borders are a step darker than the site's, to
+       keep the kit's contrast rules (text 4.5:1, a control's border 3:1).
+
+   Part 2 is the buttons. The kit's variants are kept; what changes is how far
+   apart they sit, so a row of them reads in one order:
+
+     primary      solid green                 the page's one main action
+     outline,     white or grey, dark label,  every other action
+     secondary    a border you can see
+     chosen       green tint, green border    the selected one of a set
+                                              (aria-current / aria-pressed)
+     text         green label, tint on hover  an action beside a heading
+     disabled     flat, faded, no shadow
+
+   The login pages are not styled here: they take the login theme
+   (branding.DefaultPrimaryColor and the platform's or a client's override). */
+
+/* ------------------------------------------------------------ 1. tokens */
+
+:root {
+  /* ---- semantic */
+  --background: #faf9f6;
+  --foreground: #141a17;
+  --card: #ffffff;
+  --card-foreground: #141a17;
+  --popover: #ffffff;
+  --popover-foreground: #141a17;
+  --muted-foreground: #5c6661;
+  --primary: #0f5132;
+  --primary-hover: #0b3d26;
+  --primary-foreground: #ffffff;
+  --destructive: #b42318;
+  --destructive-foreground: #ffffff;
+  --border: #e4e4e7;
+  --field-border: #808a85;
+  --input: #808a85;
+  --ring: #10b981;
+  --success: #047857;
+  --success-foreground: #ffffff;
+  --info: #0e7490;
+  --info-foreground: #ffffff;
+  --warning: #b45309;
+  --warning-foreground: #ffffff;
+  --subtle: #f3f2ee;
+  --subtle-foreground: #4b5550;
+
+  /* ---- focus */
+  --fc-focus-ring: #0f5132;
+
+  /* ---- components */
+  --fc-title: #141a17;
+  --fc-subtitle: #5c6661;
+  --fc-surface: #ffffff;
+  --fc-hover: #f3f2ee;
+  --fc-row-rule: #eceae5;
+  --fc-text: #4b5550;
+  --fc-text-strong: #141a17;
+  --fc-secondary-bg: #efeee9;
+  --fc-secondary-bg-hover: #e4e2dc;
+  --fc-secondary-fg: #141a17;
+  --fc-outline-border: #c8cbc8;
+  --fc-outline-border-hover: #8f9893;
+  --fc-primary-tint: #ecfdf5;
+  --fc-mask: rgb(20 26 23 / 0.45);
+  --fc-backdrop: rgb(20 26 23 / 0.35);
+  --fc-on-solid: #ffffff;
+  --fc-success: #047857;
+  --fc-info: #0e7490;
+  --fc-warn: #b45309;
+  --fc-warn-hover: #92400e;
+  --fc-warn-tint: #fffbeb;
+  --fc-danger: #b42318;
+  --fc-danger-hover: #912018;
+  --fc-danger-tint: #fef3f2;
+  --fc-tag-success-bg: #e3f6eb;
+  --fc-tag-success-fg: #0f6b3d;
+  --fc-tag-info-bg: #e1f4f8;
+  --fc-tag-info-fg: #0a5f6e;
+  --fc-tag-warn-bg: #fdefe2;
+  --fc-tag-warn-fg: #9a4208;
+  --fc-tag-danger-bg: #fdeceb;
+  --fc-tag-danger-fg: #b42318;
+  --fc-tag-primary-bg: #dcefe5;
+  --fc-tag-primary-fg: #0f5132;
+  --fc-empty-icon: #c8cbc8;
+  --fc-icon-danger-tint: rgb(180 35 24 / 0.08);
+  --fc-theme-option-hover: rgb(20 26 23 / 0.06);
+  --fc-flash-rule: rgb(20 26 23 / 0.08);
+  --fc-flash-dismiss-hover: rgb(20 26 23 / 0.06);
+  --fc-code-block-bg: #141716;
+  --fc-code-block-fg: #f4f4f5;
+
+  /* ---- shell */
+  --sidebar: #131816;
+  --sidebar-foreground: #d7dbd8;
+  --sidebar-primary: #34d399;
+  --sidebar-primary-foreground: #062818;
+  --sidebar-accent: color-mix(in oklab, var(--sidebar-foreground) 10%, var(--sidebar));
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: rgb(255 255 255 / 0.1);
+  --sidebar-ring: #34d399;
+  --fc-sidebar-background: #131816;
+  --fc-topbar-background: #131816;
+  --fc-sidebar-accent: #34d399;
+  --fc-sidebar-ink: #ffffff;
+  --fc-avatar-background: #0f6b3d;
+
+  /* ---- shadows: the ink, not the old navy */
+  --shadow-xs: 0 1px 2px rgb(20 26 23 / 0.07);
+  --shadow-sm: 0 1px 2px rgb(20 26 23 / 0.05), 0 4px 12px rgb(20 26 23 / 0.07);
+  --fc-shadow-popover: 0 2px 4px rgb(20 26 23 / 0.05), 0 12px 28px rgb(20 26 23 / 0.14);
+  --fc-shadow-menu: 0 2px 4px rgb(20 26 23 / 0.05), 0 12px 28px rgb(20 26 23 / 0.14);
+  --fc-shadow-dialog: 0 4px 8px rgb(20 26 23 / 0.06), 0 24px 56px rgb(20 26 23 / 0.22);
+  --fc-shadow-command: 0 4px 8px rgb(20 26 23 / 0.06), 0 24px 56px rgb(20 26 23 / 0.22);
+  --fc-shadow-drawer: -1px 0 0 rgb(20 26 23 / 0.08), -12px 0 32px rgb(20 26 23 / 0.12);
+  --fc-shadow-sidebar: 8px 0 32px rgb(20 26 23 / 0.25);
+  --fc-shadow-raised: 0 1px 2px rgb(20 26 23 / 0.12);
+  --fc-shadow-flash: 0 1px 2px rgb(20 26 23 / 0.05);
+}
+
+.dark {
+  /* ---- semantic */
+  --background: #111312;
+  --foreground: #f4f4f5;
+  --card: #181b19;
+  --card-foreground: #f4f4f5;
+  --popover: #202422;
+  --popover-foreground: #f4f4f5;
+  --muted-foreground: #a1a8a4;
+  --primary: #10b981;
+  --primary-hover: #34d399;
+  --primary-foreground: #062818;
+  --destructive: #f47067;
+  --destructive-foreground: #3b0a07;
+  --border: #2a2f2c;
+  --field-border: #6f7873;
+  --input: #6f7873;
+  --ring: #34d399;
+  --success: #34c27a;
+  --success-foreground: #04281a;
+  --info: #3cc0d6;
+  --info-foreground: #042a31;
+  --warning: #f08a3c;
+  --warning-foreground: #3a1a04;
+  --subtle: #1d211f;
+  --subtle-foreground: #c4cac6;
+
+  /* ---- focus */
+  --fc-focus-ring: #34d399;
+
+  /* ---- components */
+  --fc-title: #f4f4f5;
+  --fc-subtitle: #a1a8a4;
+  --fc-surface: #181b19;
+  --fc-hover: #232826;
+  --fc-row-rule: #232826;
+  --fc-text: #c4cac6;
+  --fc-text-strong: #f4f4f5;
+  --fc-secondary-bg: #272c29;
+  --fc-secondary-bg-hover: #323834;
+  --fc-secondary-fg: #f4f4f5;
+  --fc-outline-border: #454c47;
+  --fc-outline-border-hover: #6f7873;
+  --fc-primary-tint: rgb(16 185 129 / 0.14);
+  --fc-mask: rgb(0 0 0 / 0.65);
+  --fc-backdrop: rgb(0 0 0 / 0.5);
+  --fc-on-solid: #ffffff;
+  --fc-success: #1f9d5c;
+  --fc-info: #1490a6;
+  --fc-warn: #d9691a;
+  --fc-warn-hover: #f08a3c;
+  --fc-warn-tint: rgb(240 138 60 / 0.15);
+  --fc-danger: #e5483c;
+  --fc-danger-hover: #f47067;
+  --fc-danger-tint: rgb(244 112 103 / 0.18);
+  --fc-tag-success-bg: rgb(52 194 122 / 0.16);
+  --fc-tag-success-fg: #6fdca3;
+  --fc-tag-info-bg: rgb(60 192 214 / 0.16);
+  --fc-tag-info-fg: #7fd9e8;
+  --fc-tag-warn-bg: rgb(240 138 60 / 0.18);
+  --fc-tag-warn-fg: #f7b27a;
+  --fc-tag-danger-bg: rgb(244 112 103 / 0.18);
+  --fc-tag-danger-fg: #f79a92;
+  --fc-tag-primary-bg: rgb(16 185 129 / 0.16);
+  --fc-tag-primary-fg: #6ee7b7;
+  --fc-empty-icon: #4b534e;
+  --fc-icon-danger-tint: rgb(244 112 103 / 0.18);
+  --fc-theme-option-hover: rgb(255 255 255 / 0.06);
+  --fc-flash-rule: rgb(255 255 255 / 0.06);
+  --fc-flash-dismiss-hover: rgb(255 255 255 / 0.08);
+  --fc-code-block-bg: #0c0e0d;
+  --fc-code-block-fg: #f4f4f5;
+
+  /* ---- shell */
+  --sidebar: #0c0e0d;
+  --sidebar-foreground: #d7dbd8;
+  --sidebar-primary: #34d399;
+  --sidebar-primary-foreground: #062818;
+  --sidebar-accent: color-mix(in oklab, var(--sidebar-foreground) 10%, var(--sidebar));
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: rgb(255 255 255 / 0.12);
+  --sidebar-ring: #34d399;
+  --fc-sidebar-background: #0c0e0d;
+  --fc-topbar-background: #0c0e0d;
+  --fc-sidebar-accent: #34d399;
+  --fc-sidebar-ink: #ffffff;
+  --fc-avatar-background: #0f6b3d;
+
+  /* ---- shadows */
+  --shadow-xs: 0 1px 2px rgb(0 0 0 / 0.35);
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.3), 0 4px 12px rgb(0 0 0 / 0.35);
+  --fc-shadow-popover: 0 0 0 1px rgb(255 255 255 / 0.05), 0 12px 28px rgb(0 0 0 / 0.5);
+  --fc-shadow-menu: 0 0 0 1px rgb(255 255 255 / 0.05), 0 12px 28px rgb(0 0 0 / 0.5);
+  --fc-shadow-dialog: 0 0 0 1px rgb(255 255 255 / 0.05), 0 24px 56px rgb(0 0 0 / 0.6);
+  --fc-shadow-command: 0 0 0 1px rgb(255 255 255 / 0.05), 0 24px 56px rgb(0 0 0 / 0.6);
+  --fc-shadow-drawer: -1px 0 0 rgb(255 255 255 / 0.06), -12px 0 32px rgb(0 0 0 / 0.45);
+  --fc-shadow-sidebar: 8px 0 32px rgb(0 0 0 / 0.5);
+  --fc-shadow-raised: 0 1px 2px rgb(0 0 0 / 0.4);
+  --fc-shadow-flash: 0 1px 2px rgb(0 0 0 / 0.3);
+}
+
+/* ----------------------------------------------------------- 2. buttons */
+
+@layer components {
+  /* One height for every control in a toolbar (the search box and the
+     selects are 32px), and a label heavy enough to read as a control. */
+  .fc-btn {
+    min-height: 2.2857rem;
+    padding: 0 0.8rem;
+    font-weight: 500;
+  }
+  .fc-btn-sm {
+    min-height: 1.8571rem;
+    padding: 0 0.55rem;
+  }
+  .fc-btn-link {
+    min-height: 0;
+    padding: 0;
+  }
+
+  /* Solid: the one main action. */
+  .fc-btn-primary,
+  .fc-btn-danger,
+  .fc-btn-warn {
+    font-weight: 600;
+    box-shadow: var(--shadow-xs);
+  }
+  .dark .fc-btn-primary {
+    color: var(--primary-foreground);
+  }
+
+  /* Neutral: a surface, a border that shows on it, and the strong text
+     colour (the kit's is a hairline and the muted text). */
+  .fc-btn-outline {
+    background: var(--fc-surface);
+    border-color: var(--fc-outline-border);
+    color: var(--fc-text-strong);
+    box-shadow: var(--shadow-xs);
+  }
+  .fc-btn-outline:hover {
+    background: var(--fc-hover);
+    border-color: var(--fc-outline-border-hover);
+  }
+  .fc-btn-secondary {
+    background: var(--fc-secondary-bg);
+    border-color: var(--fc-outline-border);
+    color: var(--fc-text-strong);
+    box-shadow: var(--shadow-xs);
+  }
+  .fc-btn-secondary:hover {
+    background: var(--fc-secondary-bg-hover);
+    border-color: var(--fc-outline-border-hover);
+  }
+
+  /* Coloured outlines keep their colour and get the surface, so they stand
+     off a tinted panel the way the neutral one does. */
+  .fc-btn-primary-outline,
+  .fc-btn-warn-outline,
+  .fc-btn-danger-outline {
+    background: var(--fc-surface);
+    box-shadow: var(--shadow-xs);
+  }
+
+  /* Text actions (Edit, Manage Roles beside a section title). */
+  .fc-btn-text-primary {
+    font-weight: 600;
+  }
+  .fc-btn-text {
+    color: var(--fc-text-strong);
+  }
+  .dark .fc-btn-text-primary,
+  .dark .fc-btn-primary-outline,
+  .dark .fc-btn-link {
+    color: var(--primary-hover);
+  }
+
+  /* The chosen one of a set (the Browse / Find by key views, the Window
+     choices, a pressed toggle): the pages mark it aria-current or
+     aria-pressed. */
+  .fc-btn[aria-current]:not([aria-current="false"]),
+  .fc-btn[aria-pressed="true"] {
+    background: var(--fc-tag-primary-bg);
+    border-color: var(--primary);
+    color: var(--fc-tag-primary-fg);
+    font-weight: 600;
+    box-shadow: none;
+  }
+  /* A solid lens (Failed, Stuck) keeps its own colour when chosen. */
+  .fc-btn-danger[aria-current]:not([aria-current="false"]),
+  .fc-btn-danger[aria-pressed="true"] {
+    background: var(--fc-danger);
+    border-color: var(--fc-danger);
+    color: var(--fc-on-solid);
+  }
+  .fc-btn-warn[aria-current]:not([aria-current="false"]),
+  .fc-btn-warn[aria-pressed="true"] {
+    background: var(--fc-warn);
+    border-color: var(--fc-warn);
+    color: var(--fc-on-solid);
+  }
+
+  /* Disabled: flat and faded, so it cannot be taken for a quiet button. */
+  .fc-btn:disabled,
+  .fc-btn[aria-disabled="true"] {
+    opacity: 0.45;
+    box-shadow: none;
+  }
+  .fc-btn-outline:disabled,
+  .fc-btn-outline[aria-disabled="true"],
+  .fc-btn-secondary:disabled,
+  .fc-btn-secondary[aria-disabled="true"] {
+    background: var(--fc-hover);
+    border-style: dashed;
+  }
+
+  /* The toolbar's Filters button is one of the neutral buttons until a
+     filter is set (it then carries the count badge and the tint). */
+  .fc-toolbar-state > .fc-btn-primary-outline {
+    border-color: var(--fc-outline-border);
+    color: var(--fc-text-strong);
+  }
+  .fc-toolbar-state > .fc-btn-primary-outline:hover {
+    background: var(--fc-hover);
+    border-color: var(--fc-outline-border-hover);
+  }
+  .fc-toolbar-state > .fc-btn-primary-outline:has(.fc-badge) {
+    background: var(--fc-tag-primary-bg);
+    border-color: var(--primary);
+    color: var(--fc-tag-primary-fg);
+    box-shadow: none;
+  }
+  .dark .fc-badge {
+    color: var(--primary-foreground);
+  }
+
+  /* Icon buttons: the control's corner, not a circle, and an icon dark
+     enough to be seen as something to press. The toolbar's refresh is boxed
+     like the buttons beside it. */
+  .fc-icon-btn {
+    border-radius: var(--fc-radius-control);
+    color: var(--fc-text);
+  }
+  .fc-table-toolbar .fc-icon-btn {
+    width: 2.2857rem;
+    height: 2.2857rem;
+    background: var(--fc-surface);
+    border: 1px solid var(--fc-outline-border);
+    color: var(--fc-text-strong);
+    box-shadow: var(--shadow-xs);
+  }
+  .fc-table-toolbar .fc-icon-btn:hover {
+    background: var(--fc-hover);
+    border-color: var(--fc-outline-border-hover);
+  }
+
+  /* The list card and its head: a little weight, so the page has an edge. */
+  .fc-card,
+  .fc-card-flush {
+    box-shadow: var(--shadow-xs);
+  }
+  .fc-table thead th {
+    color: var(--subtle-foreground);
+  }
+  .fc-page-link[aria-current="page"] {
+    color: var(--fc-tag-primary-fg);
+    background: var(--fc-tag-primary-bg);
+  }
+}
+
+/* The kit's Button component is written in utilities, which no component
+   rule can outrank, so the rules below are outside any layer. Its outline
+   variant takes the hairline --border; here it gets the same surface and
+   border as .fc-btn-outline. uiassets_test.go checks the kit still writes
+   the classes these selectors name. */
+:is(button, a, label).select-none.border-border {
+  background: var(--fc-surface);
+  border-color: var(--fc-outline-border);
+  box-shadow: var(--shadow-xs);
+}
+:is(button, a, label).select-none.border-border:hover {
+  background: var(--fc-hover);
+  border-color: var(--fc-outline-border-hover);
+}
+:is(button, a, label).select-none.border-border:disabled,
+:is(button, a, label).select-none.border-border[aria-disabled="true"] {
+  box-shadow: none;
+}
+
+/* A dialog's Cancel is the kit's ghost button: bare text beside the solid
+   confirm. In a dialog's footer it is boxed like the neutral button, so the
+   two choices are both drawn as buttons. */
+:is(dialog .justify-end, .fc-dialog-footer) > :is(button, a).select-none.border-transparent.text-foreground {
+  background: var(--fc-surface);
+  border-color: var(--fc-outline-border);
+  box-shadow: var(--shadow-xs);
+}
+:is(dialog .justify-end, .fc-dialog-footer) > :is(button, a).select-none.border-transparent.text-foreground:hover {
+  background: var(--fc-hover);
+  border-color: var(--fc-outline-border-hover);
+}
