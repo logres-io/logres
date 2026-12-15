@@ -44,7 +44,7 @@ lines=(
 	"field-ios|field-ios|clients/field-ios|clients/field-ios/VERSION"
 )
 if [ "${WITH_DEV:-}" = "1" ]; then
-	lines+=("dev|fcdev|cmd/fcdev|cmd/logres/VERSION")
+	lines+=("dev|logres|cmd/logres|cmd/logres/VERSION")
 fi
 
 in_list() { local x="$1"; shift; for i in "$@"; do [ "$i" = "$x" ] && return 0; done; return 1; }

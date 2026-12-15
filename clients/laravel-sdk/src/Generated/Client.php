@@ -1527,7 +1527,7 @@ class Client extends \FlowCatalyst\Generated\Runtime\Client\Client
      *    "code"?: string,
      *    "since"?: string, //RFC3339 timestamp
      *    "until"?: string, //RFC3339 timestamp
-     *    "messageGroup"?: string, //Exact message group
+     *    "messageGroup"?: string, //Message group, exact; a trailing * makes it a prefix. When combined with a subscription or connection filter, a bare event group also matches its subscription-prefixed fan-out form (<subscriptionId>:<group>).
      *    "clientIds"?: string, //CSV of client ids
      *    "statuses"?: string, //CSV of statuses
      *    "applications"?: string, //CSV of application codes
@@ -1597,7 +1597,7 @@ class Client extends \FlowCatalyst\Generated\Runtime\Client\Client
      *    "code"?: string,
      *    "since"?: string, //RFC3339 timestamp
      *    "until"?: string, //RFC3339 timestamp
-     *    "messageGroup"?: string, //Exact message group
+     *    "messageGroup"?: string, //Message group, exact; a trailing * makes it a prefix. When combined with a subscription or connection filter, a bare event group also matches its subscription-prefixed fan-out form (<subscriptionId>:<group>).
      *    "clientIds"?: string, //CSV of client ids
      *    "statuses"?: string, //CSV of statuses
      *    "applications"?: string, //CSV of application codes
@@ -1634,7 +1634,7 @@ class Client extends \FlowCatalyst\Generated\Runtime\Client\Client
      *    "code"?: string,
      *    "since"?: string, //RFC3339 timestamp
      *    "until"?: string, //RFC3339 timestamp
-     *    "messageGroup"?: string, //Exact message group
+     *    "messageGroup"?: string, //Message group, exact; a trailing * makes it a prefix. When combined with a subscription or connection filter, a bare event group also matches its subscription-prefixed fan-out form (<subscriptionId>:<group>).
      *    "clientIds"?: string, //CSV of client ids
      *    "statuses"?: string, //CSV of statuses
      *    "applications"?: string, //CSV of application codes
@@ -2069,6 +2069,7 @@ class Client extends \FlowCatalyst\Generated\Runtime\Client\Client
      *    "clientId"?: string,
      *    "principalId"?: string,
      *    "correlationId"?: string,
+     *    "messageGroup"?: string, //Message group, exact; a trailing * makes it a prefix
      *    "since"?: string, //RFC3339 timestamp
      *    "until"?: string, //RFC3339 timestamp
      *    "limit"?: int,
@@ -2125,6 +2126,7 @@ class Client extends \FlowCatalyst\Generated\Runtime\Client\Client
      *    "clientId"?: string,
      *    "principalId"?: string,
      *    "correlationId"?: string,
+     *    "messageGroup"?: string, //Message group, exact; a trailing * makes it a prefix
      *    "since"?: string, //RFC3339 timestamp
      *    "until"?: string, //RFC3339 timestamp
      *    "limit"?: int,
@@ -2152,6 +2154,7 @@ class Client extends \FlowCatalyst\Generated\Runtime\Client\Client
      *    "clientId"?: string,
      *    "principalId"?: string,
      *    "correlationId"?: string,
+     *    "messageGroup"?: string, //Message group, exact; a trailing * makes it a prefix
      *    "since"?: string, //RFC3339 timestamp
      *    "until"?: string, //RFC3339 timestamp
      *    "limit"?: int,
@@ -2330,6 +2333,29 @@ class Client extends \FlowCatalyst\Generated\Runtime\Client\Client
     }
     /**
      * @param string $clientId A clt_ id or the client's identifier
+     * @param string $appCode The application's code
+     * @param string $fetch Fetch mode to use (can be OBJECT or RESPONSE)
+     *
+     * @return ($fetch is 'object' ? null|\FlowCatalyst\Generated\Model\DisableFieldSharedWorkersResponse|\FlowCatalyst\Generated\Model\ErrorModel : \Psr\Http\Message\ResponseInterface)
+     */
+    public function disableFieldSharedWorkers(string $clientId, string $appCode, string $fetch = self::FETCH_OBJECT)
+    {
+        return $this->executeEndpoint(new \FlowCatalyst\Generated\Endpoint\DisableFieldSharedWorkers($clientId, $appCode), $fetch);
+    }
+    /**
+     * @param string $clientId A clt_ id or the client's identifier
+     * @param string $appCode The application's code
+     * @param null|\FlowCatalyst\Generated\Model\EnableFieldSharedWorkersRequest $requestBody
+     * @param string $fetch Fetch mode to use (can be OBJECT or RESPONSE)
+     *
+     * @return ($fetch is 'object' ? null|\FlowCatalyst\Generated\Model\FieldSharedWorkerAppResponse|\FlowCatalyst\Generated\Model\ErrorModel : \Psr\Http\Message\ResponseInterface)
+     */
+    public function enableFieldSharedWorkers(string $clientId, string $appCode, ?\FlowCatalyst\Generated\Model\EnableFieldSharedWorkersRequest $requestBody = null, string $fetch = self::FETCH_OBJECT)
+    {
+        return $this->executeEndpoint(new \FlowCatalyst\Generated\Endpoint\EnableFieldSharedWorkers($clientId, $appCode, $requestBody), $fetch);
+    }
+    /**
+     * @param string $clientId A clt_ id or the client's identifier
      * @param null|\FlowCatalyst\Generated\Model\PutFieldPolicyLocksRequest $requestBody
      * @param string $fetch Fetch mode to use (can be OBJECT or RESPONSE)
      *
@@ -2351,6 +2377,16 @@ class Client extends \FlowCatalyst\Generated\Runtime\Client\Client
         return $this->executeEndpoint(new \FlowCatalyst\Generated\Endpoint\DeleteClientFieldWorkerPhotos($clientId), $fetch);
     }
     /**
+     * @param string $clientId A clt_ id or the client's identifier
+     * @param string $fetch Fetch mode to use (can be OBJECT or RESPONSE)
+     *
+     * @return ($fetch is 'object' ? null|\FlowCatalyst\Generated\Model\FieldSharedWorkerAppsResponse|\FlowCatalyst\Generated\Model\ErrorModel : \Psr\Http\Message\ResponseInterface)
+     */
+    public function listFieldSharedWorkerApps(string $clientId, string $fetch = self::FETCH_OBJECT)
+    {
+        return $this->executeEndpoint(new \FlowCatalyst\Generated\Endpoint\ListFieldSharedWorkerApps($clientId), $fetch);
+    }
+    /**
      * @param null|\FlowCatalyst\Generated\Model\FieldTokenIntrospectRequest $requestBody
      * @param string $fetch Fetch mode to use (can be OBJECT or RESPONSE)
      *
@@ -2367,6 +2403,7 @@ class Client extends \FlowCatalyst\Generated\Runtime\Client\Client
      *    "appCode"?: string, //Only workers granted this application
      *    "status"?: string, //Only workers in this state
      *    "isTest"?: string, //Only test identities (true) or only real workers (false)
+     *    "isShared"?: string, //Only shared device accounts (true) or only individual workers (false)
      *    "linkedPrincipalId"?: string, //Only the worker linked to this platform user
      *    "page"?: int, //0-based page index (default 0)
      *    "pageSize"?: int, //Page size (default 100, max 1000)

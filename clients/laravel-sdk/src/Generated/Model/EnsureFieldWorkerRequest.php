@@ -50,6 +50,12 @@ class EnsureFieldWorkerRequest implements AdditionalPropertiesInterface
      */
     protected $idempotencyKey;
     /**
+     * New worker only: a shared (non-individual) device account; requires shared accounts enabled for every listed application
+     *
+     * @var bool|null
+     */
+    protected $isShared;
+    /**
      * New worker only: a test identity
      *
      * @var bool|null
@@ -204,6 +210,28 @@ class EnsureFieldWorkerRequest implements AdditionalPropertiesInterface
         return $this;
     }
     /**
+     * New worker only: a shared (non-individual) device account; requires shared accounts enabled for every listed application
+     *
+     * @return bool|null
+     */
+    public function getIsShared(): ?bool
+    {
+        return $this->isShared;
+    }
+    /**
+     * New worker only: a shared (non-individual) device account; requires shared accounts enabled for every listed application
+     *
+     * @param bool|null $isShared
+     *
+     * @return self
+     */
+    public function setIsShared(?bool $isShared): self
+    {
+        $this->initialized['isShared'] = true;
+        $this->isShared = $isShared;
+        return $this;
+    }
+    /**
      * New worker only: a test identity
      *
      * @return bool|null
@@ -307,6 +335,6 @@ class EnsureFieldWorkerRequest implements AdditionalPropertiesInterface
     }
     public function definedProperties(): array
     {
-        return ['dollarSchema' => ['$schema', 'getDollarSchema', 'setDollarSchema'], 'appCodes' => ['appCodes', 'getAppCodes', 'setAppCodes'], 'canImpersonate' => ['canImpersonate', 'getCanImpersonate', 'setCanImpersonate'], 'clientId' => ['clientId', 'getClientId', 'setClientId'], 'email' => ['email', 'getEmail', 'setEmail'], 'idempotencyKey' => ['idempotencyKey', 'getIdempotencyKey', 'setIdempotencyKey'], 'isTest' => ['isTest', 'getIsTest', 'setIsTest'], 'name' => ['name', 'getName', 'setName'], 'phone' => ['phone', 'getPhone', 'setPhone'], 'pin' => ['pin', 'getPin', 'setPin'], 'workerCode' => ['workerCode', 'getWorkerCode', 'setWorkerCode']];
+        return ['dollarSchema' => ['$schema', 'getDollarSchema', 'setDollarSchema'], 'appCodes' => ['appCodes', 'getAppCodes', 'setAppCodes'], 'canImpersonate' => ['canImpersonate', 'getCanImpersonate', 'setCanImpersonate'], 'clientId' => ['clientId', 'getClientId', 'setClientId'], 'email' => ['email', 'getEmail', 'setEmail'], 'idempotencyKey' => ['idempotencyKey', 'getIdempotencyKey', 'setIdempotencyKey'], 'isShared' => ['isShared', 'getIsShared', 'setIsShared'], 'isTest' => ['isTest', 'getIsTest', 'setIsTest'], 'name' => ['name', 'getName', 'setName'], 'phone' => ['phone', 'getPhone', 'setPhone'], 'pin' => ['pin', 'getPin', 'setPin'], 'workerCode' => ['workerCode', 'getWorkerCode', 'setWorkerCode']];
     }
 }

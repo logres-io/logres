@@ -34,6 +34,10 @@ class ResetPasswordRequest implements AdditionalPropertiesInterface
      */
     protected $newPassword;
     /**
+     * @var bool|null
+     */
+    protected $requirePasswordChange;
+    /**
      * A URL to the JSON Schema for this object.
      *
      * @return string|null
@@ -109,8 +113,26 @@ class ResetPasswordRequest implements AdditionalPropertiesInterface
         $this->newPassword = $newPassword;
         return $this;
     }
+    /**
+     * @return bool|null
+     */
+    public function getRequirePasswordChange(): ?bool
+    {
+        return $this->requirePasswordChange;
+    }
+    /**
+     * @param bool|null $requirePasswordChange
+     *
+     * @return self
+     */
+    public function setRequirePasswordChange(?bool $requirePasswordChange): self
+    {
+        $this->initialized['requirePasswordChange'] = true;
+        $this->requirePasswordChange = $requirePasswordChange;
+        return $this;
+    }
     public function definedProperties(): array
     {
-        return ['dollarSchema' => ['$schema', 'getDollarSchema', 'setDollarSchema'], 'enforcePasswordComplexity' => ['enforcePasswordComplexity', 'getEnforcePasswordComplexity', 'setEnforcePasswordComplexity'], 'generatePassword' => ['generatePassword', 'getGeneratePassword', 'setGeneratePassword'], 'newPassword' => ['newPassword', 'getNewPassword', 'setNewPassword']];
+        return ['dollarSchema' => ['$schema', 'getDollarSchema', 'setDollarSchema'], 'enforcePasswordComplexity' => ['enforcePasswordComplexity', 'getEnforcePasswordComplexity', 'setEnforcePasswordComplexity'], 'generatePassword' => ['generatePassword', 'getGeneratePassword', 'setGeneratePassword'], 'newPassword' => ['newPassword', 'getNewPassword', 'setNewPassword'], 'requirePasswordChange' => ['requirePasswordChange', 'getRequirePasswordChange', 'setRequirePasswordChange']];
     }
 }

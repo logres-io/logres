@@ -306,6 +306,8 @@ class JaneObjectNormalizer implements DenormalizerInterface, NormalizerInterface
         
         \FlowCatalyst\Generated\Model\DeveloperUserListResponse::class => \FlowCatalyst\Generated\Normalizer\DeveloperUserListResponseNormalizer::class,
         
+        \FlowCatalyst\Generated\Model\DisableFieldSharedWorkersResponse::class => \FlowCatalyst\Generated\Normalizer\DisableFieldSharedWorkersResponseNormalizer::class,
+        
         \FlowCatalyst\Generated\Model\Dispatch::class => \FlowCatalyst\Generated\Normalizer\DispatchNormalizer::class,
         
         \FlowCatalyst\Generated\Model\DispatchJobDescriptorListResponse::class => \FlowCatalyst\Generated\Normalizer\DispatchJobDescriptorListResponseNormalizer::class,
@@ -339,6 +341,8 @@ class JaneObjectNormalizer implements DenormalizerInterface, NormalizerInterface
         \FlowCatalyst\Generated\Model\EmitRequest::class => \FlowCatalyst\Generated\Normalizer\EmitRequestNormalizer::class,
         
         \FlowCatalyst\Generated\Model\EmitResponse::class => \FlowCatalyst\Generated\Normalizer\EmitResponseNormalizer::class,
+        
+        \FlowCatalyst\Generated\Model\EnableFieldSharedWorkersRequest::class => \FlowCatalyst\Generated\Normalizer\EnableFieldSharedWorkersRequestNormalizer::class,
         
         \FlowCatalyst\Generated\Model\EnableRequest::class => \FlowCatalyst\Generated\Normalizer\EnableRequestNormalizer::class,
         
@@ -401,6 +405,10 @@ class JaneObjectNormalizer implements DenormalizerInterface, NormalizerInterface
         \FlowCatalyst\Generated\Model\FieldPolicyOverrideValues::class => \FlowCatalyst\Generated\Normalizer\FieldPolicyOverrideValuesNormalizer::class,
         
         \FlowCatalyst\Generated\Model\FieldPolicyResponse::class => \FlowCatalyst\Generated\Normalizer\FieldPolicyResponseNormalizer::class,
+        
+        \FlowCatalyst\Generated\Model\FieldSharedWorkerAppResponse::class => \FlowCatalyst\Generated\Normalizer\FieldSharedWorkerAppResponseNormalizer::class,
+        
+        \FlowCatalyst\Generated\Model\FieldSharedWorkerAppsResponse::class => \FlowCatalyst\Generated\Normalizer\FieldSharedWorkerAppsResponseNormalizer::class,
         
         \FlowCatalyst\Generated\Model\FieldSignInCodeResponse::class => \FlowCatalyst\Generated\Normalizer\FieldSignInCodeResponseNormalizer::class,
         

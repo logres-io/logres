@@ -65,6 +65,10 @@ class FieldWorkerResponse
     /**
      * @var bool|null
      */
+    protected $isShared;
+    /**
+     * @var bool|null
+     */
     protected $isTest;
     /**
      * @var \DateTime|null
@@ -328,6 +332,24 @@ class FieldWorkerResponse
     {
         $this->initialized['id'] = true;
         $this->id = $id;
+        return $this;
+    }
+    /**
+     * @return bool|null
+     */
+    public function getIsShared(): ?bool
+    {
+        return $this->isShared;
+    }
+    /**
+     * @param bool|null $isShared
+     *
+     * @return self
+     */
+    public function setIsShared(?bool $isShared): self
+    {
+        $this->initialized['isShared'] = true;
+        $this->isShared = $isShared;
         return $this;
     }
     /**

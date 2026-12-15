@@ -40,6 +40,9 @@ class FieldTokenIntrospectResponseNormalizer implements DenormalizerInterface, N
         if (\array_key_exists('active', $data) && \is_int($data['active'])) {
             $data['active'] = (bool) $data['active'];
         }
+        if (\array_key_exists('shared', $data) && \is_int($data['shared'])) {
+            $data['shared'] = (bool) $data['shared'];
+        }
         if (\array_key_exists('test', $data) && \is_int($data['test'])) {
             $data['test'] = (bool) $data['test'];
         }
@@ -131,6 +134,12 @@ class FieldTokenIntrospectResponseNormalizer implements DenormalizerInterface, N
         elseif (\array_key_exists('linkedPrincipalId', $data) && $data['linkedPrincipalId'] === null) {
             $object->setLinkedPrincipalId(null);
         }
+        if (\array_key_exists('shared', $data) && $data['shared'] !== null) {
+            $object->setShared($data['shared']);
+        }
+        elseif (\array_key_exists('shared', $data) && $data['shared'] === null) {
+            $object->setShared(null);
+        }
         if (\array_key_exists('sub', $data) && $data['sub'] !== null) {
             $object->setSub($data['sub']);
         }
@@ -182,6 +191,9 @@ class FieldTokenIntrospectResponseNormalizer implements DenormalizerInterface, N
         }
         if ($data->isInitialized('linkedPrincipalId') && null !== $data->getLinkedPrincipalId()) {
             $dataArray['linkedPrincipalId'] = $data->getLinkedPrincipalId();
+        }
+        if ($data->isInitialized('shared') && null !== $data->getShared()) {
+            $dataArray['shared'] = $data->getShared();
         }
         if ($data->isInitialized('sub') && null !== $data->getSub()) {
             $dataArray['sub'] = $data->getSub();

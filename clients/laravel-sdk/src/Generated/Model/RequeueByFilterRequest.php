@@ -100,7 +100,7 @@ class RequeueByFilterRequest implements AdditionalPropertiesInterface
      */
     protected $limit;
     /**
-     * Exact message group
+     * Message group, exact; a trailing * makes it a prefix. When combined with a subscription or connection filter, a bare event group also matches its subscription-prefixed fan-out form (<subscriptionId>:<group>).
      *
      * @var string|null
      */
@@ -486,7 +486,7 @@ class RequeueByFilterRequest implements AdditionalPropertiesInterface
         return $this;
     }
     /**
-     * Exact message group
+     * Message group, exact; a trailing * makes it a prefix. When combined with a subscription or connection filter, a bare event group also matches its subscription-prefixed fan-out form (<subscriptionId>:<group>).
      *
      * @return string|null
      */
@@ -495,7 +495,7 @@ class RequeueByFilterRequest implements AdditionalPropertiesInterface
         return $this->messageGroup;
     }
     /**
-     * Exact message group
+     * Message group, exact; a trailing * makes it a prefix. When combined with a subscription or connection filter, a bare event group also matches its subscription-prefixed fan-out form (<subscriptionId>:<group>).
      *
      * @param string|null $messageGroup
      *

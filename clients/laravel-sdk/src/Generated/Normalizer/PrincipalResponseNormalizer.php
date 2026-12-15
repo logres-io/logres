@@ -46,6 +46,9 @@ class PrincipalResponseNormalizer implements DenormalizerInterface, NormalizerIn
         if (\array_key_exists('isAnchorUser', $data) && \is_int($data['isAnchorUser'])) {
             $data['isAnchorUser'] = (bool) $data['isAnchorUser'];
         }
+        if (\array_key_exists('passwordChangeRequired', $data) && \is_int($data['passwordChangeRequired'])) {
+            $data['passwordChangeRequired'] = (bool) $data['passwordChangeRequired'];
+        }
         if (\array_key_exists('synthetic', $data) && \is_int($data['synthetic'])) {
             $data['synthetic'] = (bool) $data['synthetic'];
         }
@@ -161,6 +164,12 @@ class PrincipalResponseNormalizer implements DenormalizerInterface, NormalizerIn
         elseif (\array_key_exists('name', $data) && $data['name'] === null) {
             $object->setName(null);
         }
+        if (\array_key_exists('passwordChangeRequired', $data) && $data['passwordChangeRequired'] !== null) {
+            $object->setPasswordChangeRequired($data['passwordChangeRequired']);
+        }
+        elseif (\array_key_exists('passwordChangeRequired', $data) && $data['passwordChangeRequired'] === null) {
+            $object->setPasswordChangeRequired(null);
+        }
         if (\array_key_exists('roles', $data) && $data['roles'] !== null) {
             $values_1 = [];
             foreach ($data['roles'] as $value_1) {
@@ -257,6 +266,9 @@ class PrincipalResponseNormalizer implements DenormalizerInterface, NormalizerIn
         }
         $dataArray['isAnchorUser'] = $data->getIsAnchorUser();
         $dataArray['name'] = $data->getName();
+        if ($data->isInitialized('passwordChangeRequired') && null !== $data->getPasswordChangeRequired()) {
+            $dataArray['passwordChangeRequired'] = $data->getPasswordChangeRequired();
+        }
         $values_1 = [];
         foreach ($data->getRoles() as $value_1) {
             $values_1[] = $value_1;

@@ -49,6 +49,9 @@ class FieldWorkerResponseNormalizer implements DenormalizerInterface, Normalizer
         if (\array_key_exists('hasPin', $data) && \is_int($data['hasPin'])) {
             $data['hasPin'] = (bool) $data['hasPin'];
         }
+        if (\array_key_exists('isShared', $data) && \is_int($data['isShared'])) {
+            $data['isShared'] = (bool) $data['isShared'];
+        }
         if (\array_key_exists('isTest', $data) && \is_int($data['isTest'])) {
             $data['isTest'] = (bool) $data['isTest'];
         }
@@ -145,6 +148,12 @@ class FieldWorkerResponseNormalizer implements DenormalizerInterface, Normalizer
         }
         elseif (\array_key_exists('id', $data) && $data['id'] === null) {
             $object->setId(null);
+        }
+        if (\array_key_exists('isShared', $data) && $data['isShared'] !== null) {
+            $object->setIsShared($data['isShared']);
+        }
+        elseif (\array_key_exists('isShared', $data) && $data['isShared'] === null) {
+            $object->setIsShared(null);
         }
         if (\array_key_exists('isTest', $data) && $data['isTest'] !== null) {
             $object->setIsTest($data['isTest']);
@@ -278,6 +287,7 @@ class FieldWorkerResponseNormalizer implements DenormalizerInterface, Normalizer
         $dataArray['hardLocked'] = $data->getHardLocked();
         $dataArray['hasPin'] = $data->getHasPin();
         $dataArray['id'] = $data->getId();
+        $dataArray['isShared'] = $data->getIsShared();
         $dataArray['isTest'] = $data->getIsTest();
         if ($data->isInitialized('lastLoginAt') && null !== $data->getLastLoginAt()) {
             $dataArray['lastLoginAt'] = $data->getLastLoginAt()->format('Y-m-d\TH:i:sP');

@@ -71,6 +71,10 @@ class PrincipalResponse
      */
     protected $name;
     /**
+     * @var bool|null
+     */
+    protected $passwordChangeRequired;
+    /**
      * @var list<string>|null
      */
     protected $roles;
@@ -352,6 +356,24 @@ class PrincipalResponse
     {
         $this->initialized['name'] = true;
         $this->name = $name;
+        return $this;
+    }
+    /**
+     * @return bool|null
+     */
+    public function getPasswordChangeRequired(): ?bool
+    {
+        return $this->passwordChangeRequired;
+    }
+    /**
+     * @param bool|null $passwordChangeRequired
+     *
+     * @return self
+     */
+    public function setPasswordChangeRequired(?bool $passwordChangeRequired): self
+    {
+        $this->initialized['passwordChangeRequired'] = true;
+        $this->passwordChangeRequired = $passwordChangeRequired;
         return $this;
     }
     /**

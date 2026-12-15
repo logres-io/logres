@@ -40,6 +40,9 @@ class EnsureFieldWorkerRequestNormalizer implements DenormalizerInterface, Norma
         if (\array_key_exists('canImpersonate', $data) && \is_int($data['canImpersonate'])) {
             $data['canImpersonate'] = (bool) $data['canImpersonate'];
         }
+        if (\array_key_exists('isShared', $data) && \is_int($data['isShared'])) {
+            $data['isShared'] = (bool) $data['isShared'];
+        }
         if (\array_key_exists('isTest', $data) && \is_int($data['isTest'])) {
             $data['isTest'] = (bool) $data['isTest'];
         }
@@ -94,6 +97,14 @@ class EnsureFieldWorkerRequestNormalizer implements DenormalizerInterface, Norma
         elseif (\array_key_exists('idempotencyKey', $data) && $data['idempotencyKey'] === null) {
             $object->setIdempotencyKey(null);
             unset($data['idempotencyKey']);
+        }
+        if (\array_key_exists('isShared', $data) && $data['isShared'] !== null) {
+            $object->setIsShared($data['isShared']);
+            unset($data['isShared']);
+        }
+        elseif (\array_key_exists('isShared', $data) && $data['isShared'] === null) {
+            $object->setIsShared(null);
+            unset($data['isShared']);
         }
         if (\array_key_exists('isTest', $data) && $data['isTest'] !== null) {
             $object->setIsTest($data['isTest']);
@@ -161,6 +172,9 @@ class EnsureFieldWorkerRequestNormalizer implements DenormalizerInterface, Norma
         }
         if ($data->isInitialized('idempotencyKey') && null !== $data->getIdempotencyKey()) {
             $dataArray['idempotencyKey'] = $data->getIdempotencyKey();
+        }
+        if ($data->isInitialized('isShared') && null !== $data->getIsShared()) {
+            $dataArray['isShared'] = $data->getIsShared();
         }
         if ($data->isInitialized('isTest') && null !== $data->getIsTest()) {
             $dataArray['isTest'] = $data->getIsTest();

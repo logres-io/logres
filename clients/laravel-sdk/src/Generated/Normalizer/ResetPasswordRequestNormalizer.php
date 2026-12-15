@@ -43,6 +43,9 @@ class ResetPasswordRequestNormalizer implements DenormalizerInterface, Normalize
         if (\array_key_exists('generatePassword', $data) && \is_int($data['generatePassword'])) {
             $data['generatePassword'] = (bool) $data['generatePassword'];
         }
+        if (\array_key_exists('requirePasswordChange', $data) && \is_int($data['requirePasswordChange'])) {
+            $data['requirePasswordChange'] = (bool) $data['requirePasswordChange'];
+        }
         if (\array_key_exists('$schema', $data) && $data['$schema'] !== null) {
             $object->setDollarSchema($data['$schema']);
             unset($data['$schema']);
@@ -75,6 +78,14 @@ class ResetPasswordRequestNormalizer implements DenormalizerInterface, Normalize
             $object->setNewPassword(null);
             unset($data['newPassword']);
         }
+        if (\array_key_exists('requirePasswordChange', $data) && $data['requirePasswordChange'] !== null) {
+            $object->setRequirePasswordChange($data['requirePasswordChange']);
+            unset($data['requirePasswordChange']);
+        }
+        elseif (\array_key_exists('requirePasswordChange', $data) && $data['requirePasswordChange'] === null) {
+            $object->setRequirePasswordChange(null);
+            unset($data['requirePasswordChange']);
+        }
         foreach ($data as $key => $value) {
             if (preg_match('/.*/', (string) $key)) {
                 $object[$key] = $value;
@@ -93,6 +104,9 @@ class ResetPasswordRequestNormalizer implements DenormalizerInterface, Normalize
         }
         if ($data->isInitialized('newPassword') && null !== $data->getNewPassword()) {
             $dataArray['newPassword'] = $data->getNewPassword();
+        }
+        if ($data->isInitialized('requirePasswordChange') && null !== $data->getRequirePasswordChange()) {
+            $dataArray['requirePasswordChange'] = $data->getRequirePasswordChange();
         }
         foreach ($data->additionalPropertyEntries() as $key => $value) {
             if (preg_match('/.*/', (string) $key)) {

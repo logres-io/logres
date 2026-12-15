@@ -12,6 +12,7 @@ class ListEventsRawAlias extends \FlowCatalyst\Generated\Runtime\Client\BaseEndp
      *    "clientId"?: string,
      *    "principalId"?: string,
      *    "correlationId"?: string,
+     *    "messageGroup"?: string, //Message group, exact; a trailing * makes it a prefix
      *    "since"?: string, //RFC3339 timestamp
      *    "until"?: string, //RFC3339 timestamp
      *    "limit"?: int,
@@ -48,7 +49,7 @@ class ListEventsRawAlias extends \FlowCatalyst\Generated\Runtime\Client\BaseEndp
     protected function getQueryOptionsResolver(): \Symfony\Component\OptionsResolver\OptionsResolver
     {
         $optionsResolver = parent::getQueryOptionsResolver();
-        $optionsResolver->setDefined(['type', 'source', 'subject', 'clientId', 'principalId', 'correlationId', 'since', 'until', 'limit', 'offset', 'size', 'clientIds', 'applications', 'subdomains', 'aggregates', 'types']);
+        $optionsResolver->setDefined(['type', 'source', 'subject', 'clientId', 'principalId', 'correlationId', 'messageGroup', 'since', 'until', 'limit', 'offset', 'size', 'clientIds', 'applications', 'subdomains', 'aggregates', 'types']);
         $optionsResolver->setRequired([]);
         $optionsResolver->setDefaults([]);
         $optionsResolver->addAllowedTypes('type', ['string']);
@@ -57,6 +58,7 @@ class ListEventsRawAlias extends \FlowCatalyst\Generated\Runtime\Client\BaseEndp
         $optionsResolver->addAllowedTypes('clientId', ['string']);
         $optionsResolver->addAllowedTypes('principalId', ['string']);
         $optionsResolver->addAllowedTypes('correlationId', ['string']);
+        $optionsResolver->addAllowedTypes('messageGroup', ['string']);
         $optionsResolver->addAllowedTypes('since', ['string']);
         $optionsResolver->addAllowedTypes('until', ['string']);
         $optionsResolver->addAllowedTypes('limit', ['int']);
@@ -71,7 +73,7 @@ class ListEventsRawAlias extends \FlowCatalyst\Generated\Runtime\Client\BaseEndp
     }
     protected function getQueryStyles(): array
     {
-        return ['type' => ['style' => 'form', 'explode' => false], 'source' => ['style' => 'form', 'explode' => false], 'subject' => ['style' => 'form', 'explode' => false], 'clientId' => ['style' => 'form', 'explode' => false], 'principalId' => ['style' => 'form', 'explode' => false], 'correlationId' => ['style' => 'form', 'explode' => false], 'since' => ['style' => 'form', 'explode' => false], 'until' => ['style' => 'form', 'explode' => false], 'limit' => ['style' => 'form', 'explode' => false], 'offset' => ['style' => 'form', 'explode' => false], 'size' => ['style' => 'form', 'explode' => false], 'clientIds' => ['style' => 'form', 'explode' => false], 'applications' => ['style' => 'form', 'explode' => false], 'subdomains' => ['style' => 'form', 'explode' => false], 'aggregates' => ['style' => 'form', 'explode' => false], 'types' => ['style' => 'form', 'explode' => false]];
+        return ['type' => ['style' => 'form', 'explode' => false], 'source' => ['style' => 'form', 'explode' => false], 'subject' => ['style' => 'form', 'explode' => false], 'clientId' => ['style' => 'form', 'explode' => false], 'principalId' => ['style' => 'form', 'explode' => false], 'correlationId' => ['style' => 'form', 'explode' => false], 'messageGroup' => ['style' => 'form', 'explode' => false], 'since' => ['style' => 'form', 'explode' => false], 'until' => ['style' => 'form', 'explode' => false], 'limit' => ['style' => 'form', 'explode' => false], 'offset' => ['style' => 'form', 'explode' => false], 'size' => ['style' => 'form', 'explode' => false], 'clientIds' => ['style' => 'form', 'explode' => false], 'applications' => ['style' => 'form', 'explode' => false], 'subdomains' => ['style' => 'form', 'explode' => false], 'aggregates' => ['style' => 'form', 'explode' => false], 'types' => ['style' => 'form', 'explode' => false]];
     }
     /**
      * {@inheritdoc}

@@ -13,7 +13,7 @@ class ListDispatchJobsRaw extends \FlowCatalyst\Generated\Runtime\Client\BaseEnd
      *    "code"?: string,
      *    "since"?: string, //RFC3339 timestamp
      *    "until"?: string, //RFC3339 timestamp
-     *    "messageGroup"?: string, //Exact message group
+     *    "messageGroup"?: string, //Message group, exact; a trailing * makes it a prefix. When combined with a subscription or connection filter, a bare event group also matches its subscription-prefixed fan-out form (<subscriptionId>:<group>).
      *    "clientIds"?: string, //CSV of client ids
      *    "statuses"?: string, //CSV of statuses
      *    "applications"?: string, //CSV of application codes

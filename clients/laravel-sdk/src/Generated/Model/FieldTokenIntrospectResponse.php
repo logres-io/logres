@@ -55,6 +55,10 @@ class FieldTokenIntrospectResponse
      */
     protected $linkedPrincipalId;
     /**
+     * @var bool|null
+     */
+    protected $shared;
+    /**
      * @var string|null
      */
     protected $sub;
@@ -248,6 +252,24 @@ class FieldTokenIntrospectResponse
     {
         $this->initialized['linkedPrincipalId'] = true;
         $this->linkedPrincipalId = $linkedPrincipalId;
+        return $this;
+    }
+    /**
+     * @return bool|null
+     */
+    public function getShared(): ?bool
+    {
+        return $this->shared;
+    }
+    /**
+     * @param bool|null $shared
+     *
+     * @return self
+     */
+    public function setShared(?bool $shared): self
+    {
+        $this->initialized['shared'] = true;
+        $this->shared = $shared;
         return $this;
     }
     /**
