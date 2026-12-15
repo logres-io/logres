@@ -36,6 +36,8 @@ class OidcAuthController extends Controller
     private const VERIFIER_SESSION_KEY = 'flowcatalyst_oidc_verifier';
     private const NONCE_SESSION_KEY = 'flowcatalyst_oidc_nonce';
     private const RETURN_URL_SESSION_KEY = 'flowcatalyst_oidc_return_url';
+    private const LOGIN_HINT_COOKIE = 'fc_login_hint';
+    private const LOGIN_HINT_TTL_MINUTES = 43200; // 30 days
 
     /**
      * Session key holding the raw OIDC ID token, kept so logout can pass it as
@@ -98,6 +100,15 @@ class OidcAuthController extends Controller
         $provider = $request->input('provider') ?? config('flowcatalyst.oidc.provider');
         $prompt = $request->input('prompt');
 
+        // Remember who was logged in before session expiry: carry login_hint
+        // so Logres can silently re-authenticate the same user (skipping the
+        // email screen for SSO) and prompt only if the active Logres session
+        // belongs to a different user. Omitted when the caller explicitly asks
+        // to switch accounts (prompt=select_account) or in portal mode.
+        $explicitHint = is_string($request->input('login_hint')) ? $request->input('login_hint') : null;
+        $cookieHint = $prompt === 'select_account' ? null : $request->cookie(self::LOGIN_HINT_COOKIE);
+        $loginHint = $this->sanitizeLoginHint($explicitHint ?? (is_string($cookieHint) ? $cookieHint : null));
+
         // Branded sign-in: name the FlowCatalyst client whose login theme the
         // sign-in pages should wear. Purely cosmetic — the platform falls back
         // to its own theme when this is absent or unrecognised, and it never
@@ -106,7 +117,7 @@ class OidcAuthController extends Controller
         $client = $request->input('client') ?? config('flowcatalyst.oidc.client');
 
         // Build authorization URL
-        $authUrl = $this->buildAuthorizationUrl($config, $state, $nonce, $codeChallenge, $provider, $prompt, $client);
+        $authUrl = $this->buildAuthorizationUrl($config, $state, $nonce, $codeChallenge, $provider, $prompt, $client, $loginHint);
 
         return redirect()->away($authUrl);
     }
@@ -199,10 +210,31 @@ class OidcAuthController extends Controller
 
             // Redirect to post-login URL. `returnTo`/`return_url` are
             // caller-supplied — validate before ever redirecting to them
-            // (open-redirect guard); anything that isn't a same-origin
-            // relative path falls back to the configured post-login redirect.
-            $redirectUrl = $this->sanitizeReturnTo($returnUrl) ?? $this->userHandler->getPostLoginRedirect();
-            return redirect()->to($redirectUrl);
+            // (open-redirect guard); also honour Laravel's `url.intended`
+            // (set by `auth:fc-session` / `redirect()->guest(...)`) so expired
+            // sessions return to the exact page the user was trying to visit.
+            $intended = session()->pull('url.intended');
+            $redirectUrl = $this->sanitizeReturnTo($returnUrl, $request)
+                ?? $this->sanitizeReturnTo(is_string($intended) ? $intended : null, $request)
+                ?? $this->userHandler->getPostLoginRedirect();
+
+            $response = redirect()->to($redirectUrl);
+            $portal = (bool) config('flowcatalyst.oidc.portal', false);
+            $hintEmail = $this->sanitizeLoginHint($fcUser->email);
+            if (!$portal && $hintEmail !== null) {
+                $response->withCookie(cookie(
+                    self::LOGIN_HINT_COOKIE,
+                    $hintEmail,
+                    self::LOGIN_HINT_TTL_MINUTES,
+                    $this->loginCookiePath(),
+                    null,
+                    $request->isSecure(),
+                    true,
+                    false,
+                    'lax',
+                ));
+            }
+            return $response;
 
         } catch (AuthenticationException $e) {
             Log::error('OIDC authentication failed', ['error' => $e->getMessage()]);
@@ -246,10 +278,12 @@ class OidcAuthController extends Controller
                 $params['client_id'] = $clientId;                    // spec-sanctioned fallback
             }
 
-            return redirect()->away($base . '/auth/oidc/session/end?' . http_build_query($params));
+            return redirect()->away($base . '/auth/oidc/session/end?' . http_build_query($params))
+                ->withCookie(cookie()->forget(self::LOGIN_HINT_COOKIE, $this->loginCookiePath()));
         }
 
-        return redirect()->to($postLogout);
+        return redirect()->to($postLogout)
+            ->withCookie(cookie()->forget(self::LOGIN_HINT_COOKIE, $this->loginCookiePath()));
     }
 
     /**
@@ -293,22 +327,24 @@ class OidcAuthController extends Controller
         ?string $provider = null,
         ?string $prompt = null,
         ?string $client = null,
+        ?string $loginHint = null,
     ): string {
         $baseUrl = rtrim($config['base_url'], '/');
         // Portal mode (flowcatalyst.oidc.portal): this app is a PORTAL for a
         // client's customers, so the flow enters through the portal identity
         // plane — a separate end-user population, no platform SSO reuse. The
         // token exchange and callback are identical; only the entry differs.
-        // provider/prompt are meaningless there (the portal login page
-        // routes IdPs from the email domain) and are omitted. So is client:
-        // per-client login branding covers the platform sign-in pages only,
-        // never the portal identity plane.
+        // provider/prompt/login_hint are meaningless there (the portal login
+        // page routes IdPs from the email domain) and are omitted. So is
+        // client: per-client login branding covers the platform sign-in pages
+        // only, never the portal identity plane.
         $portal = (bool) config('flowcatalyst.oidc.portal', false);
         $authorizeUrl = $baseUrl . ($portal ? '/portal/authorize' : '/oauth/authorize');
         if ($portal) {
             $provider = null;
             $prompt = null;
             $client = null;
+            $loginHint = null;
         }
 
         $params = [
@@ -326,6 +362,9 @@ class OidcAuthController extends Controller
         }
         if (!empty($prompt)) {
             $params['prompt'] = $prompt;
+        }
+        if (!empty($loginHint)) {
+            $params['login_hint'] = $loginHint;
         }
         if (!empty($client)) {
             $params['client'] = $client;
@@ -420,16 +459,53 @@ class OidcAuthController extends Controller
      * (`typescript-sdk/src/fastify/plugin.ts`). Anything else returns null
      * so the caller falls back to its own configured redirect.
      */
-    private function sanitizeReturnTo(?string $raw): ?string
+    private function sanitizeReturnTo(?string $raw, ?Request $request = null): ?string
     {
         if ($raw === null || $raw === '') {
             return null;
         }
         $decoded = rawurldecode($raw);
-        if ($decoded === '' || !str_starts_with($decoded, '/') || str_starts_with($decoded, '//')) {
+        if ($decoded === '' || preg_match('/[\x00-\x1f\x7f\\\\]/', $decoded) === 1) {
+            return null;
+        }
+        // Accept a same-origin absolute URL (e.g. Laravel's `url.intended` set
+        // by `redirect()->guest(...)`) by reducing it to its relative path+query.
+        if ($request !== null && preg_match('#^https?://#i', $decoded) === 1) {
+            $origin = $request->getSchemeAndHttpHost();
+            if ($origin !== '' && str_starts_with($decoded, $origin . '/')) {
+                $decoded = substr($decoded, strlen($origin));
+            } elseif ($origin !== '' && $decoded === $origin) {
+                $decoded = '/';
+            } else {
+                return null;
+            }
+        }
+        if (!str_starts_with($decoded, '/') || str_starts_with($decoded, '//')) {
             return null;
         }
         return $decoded;
+    }
+
+    private function sanitizeLoginHint(?string $raw): ?string
+    {
+        if ($raw === null) {
+            return null;
+        }
+        $s = strtolower(trim($raw));
+        if ($s === '' || strlen($s) > 320 || preg_match('/[\x00-\x20\x7f]/', $s) === 1) {
+            return null;
+        }
+        $at = strpos($s, '@');
+        if ($at === false || $at === 0 || $at >= strlen($s) - 1 || strpos($s, '@', $at + 1) !== false) {
+            return null;
+        }
+        return $s;
+    }
+
+    private function loginCookiePath(): string
+    {
+        $path = (string) config('flowcatalyst.oidc.login_route', '/flowcatalyst/login');
+        return str_starts_with($path, '/') ? $path : '/' . $path;
     }
 
     /**

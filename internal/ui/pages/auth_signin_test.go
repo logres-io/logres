@@ -868,3 +868,89 @@ func TestRenderIdentityMismatch(t *testing.T) {
 		assert.Contains(t, body, want)
 	}
 }
+
+func TestSignInForwardsInteractivePromptToSSOAndStripsFromAuthorize(t *testing.T) {
+	for _, prompt := range []string{"select_account", "login"} {
+		t.Run("SSO forwards "+prompt, func(t *testing.T) {
+			up := siThemed()
+			up.reply("POST /auth/check-domain", 200, `{"authMethod":"external","loginUrl":"/auth/oidc/login?domain=acme.example"}`)
+			r := signInRouter(up, false)
+
+			// GET /ui/auth/login carries prompt in the email form's hidden fields.
+			getRec := siReq{target: "/ui/auth/login?oauth=true&response_type=code&client_id=app&redirect_uri=http://localhost:8090/cb&state=st1&prompt=" + prompt}.do(r)
+			require.Equal(t, http.StatusOK, getRec.Code)
+			assert.Contains(t, getRec.Body.String(), `name="prompt" value="`+prompt+`"`)
+
+			// Submitting an external SSO domain forwards prompt to /auth/oidc/login.
+			postRec := siPost("/ui/auth/login/email",
+				"email", "alice@acme.example",
+				"oauth", "true",
+				"response_type", "code",
+				"client_id", "app",
+				"redirect_uri", "http://localhost:8090/cb",
+				"state", "st1",
+				"prompt", prompt,
+			).do(r)
+			body := postRec.Body.String()
+			assert.Contains(t, body, "/auth/oidc/login?")
+			assert.Contains(t, body, "prompt="+prompt)
+			assert.Contains(t, body, "oauth_client_id=app")
+		})
+	}
+
+	t.Run("local sign-in strips prompt from authorizeURL to avoid loops", func(t *testing.T) {
+		up := siThemed()
+		up.reply("POST /auth/login", 200, `{"principalId":"p1"}`)
+		rec := siPost("/ui/auth/login/password",
+			"email", "a@b.c",
+			"password", "pw",
+			"oauth", "true",
+			"response_type", "code",
+			"client_id", "app",
+			"redirect_uri", "http://localhost:8090/cb",
+			"state", "st1",
+			"prompt", "select_account",
+		).do(signInRouter(up, false))
+		body := rec.Body.String()
+		assert.Contains(t, body, "/oauth/authorize?")
+		assert.Contains(t, body, "client_id=app")
+		assert.NotContains(t, body, "prompt=")
+	})
+
+	t.Run("non-interactive or unknown prompt values are dropped", func(t *testing.T) {
+		up := siThemed()
+		r := signInRouter(up, false)
+		for _, bad := range []string{"none", "consent", "evil&x=1"} {
+			rec := siReq{target: "/ui/auth/login?oauth=true&client_id=app&prompt=" + url.QueryEscape(bad)}.do(r)
+			require.Equal(t, http.StatusOK, rec.Code)
+			assert.NotContains(t, rec.Body.String(), `name="prompt"`)
+		}
+	})
+
+	t.Run("login_hint pre-fills email without leaking into hidden fields", func(t *testing.T) {
+		up := siThemed()
+		r := signInRouter(up, false)
+		rec := siReq{target: "/ui/auth/login?oauth=true&client_id=app&state=st_keep&login_hint=alice%40acme.example&prompt=select_account"}.do(r)
+		require.Equal(t, http.StatusOK, rec.Code)
+		body := rec.Body.String()
+		assert.Contains(t, body, `value="alice@acme.example"`)
+		assert.Contains(t, body, `name="state" value="st_keep"`)
+		assert.Contains(t, body, `name="prompt" value="select_account"`)
+		assert.NotContains(t, body, `name="login_hint"`)
+	})
+
+	t.Run("direct console redirect survives prompt=select_account SSO flow", func(t *testing.T) {
+		up := siThemed()
+		up.reply("POST /auth/check-domain", 200, `{"authMethod":"external","loginUrl":"/auth/oidc/login?domain=acme.example"}`)
+		r := signInRouter(up, false)
+		postRec := siPost("/ui/auth/login/email",
+			"email", "alice@acme.example",
+			"redirect", "/ui/users?page=2",
+			"prompt", "select_account",
+		).do(r)
+		body := postRec.Body.String()
+		assert.Contains(t, body, "/auth/oidc/login?")
+		assert.Contains(t, body, "prompt=select_account")
+		assert.Contains(t, body, url.QueryEscape("/ui/auth/callback?redirect=%2Fui%2Fusers%3Fpage%3D2"))
+	})
+}

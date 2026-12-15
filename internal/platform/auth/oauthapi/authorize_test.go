@@ -3,12 +3,14 @@ package oauthapi
 import (
 	"context"
 	"encoding/json"
+	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/logres-io/logres/internal/platform/auth"
+	"github.com/logres-io/logres/internal/platform/oauthresource"
 )
 
 // TestMatchRedirectURIParityCases keeps the original /oauth/authorize
@@ -251,4 +253,276 @@ func TestAuthorizeRefusesPortalClient(t *testing.T) {
 	if !strings.Contains(rec.Body.String(), "portal/authorize") {
 		t.Errorf("body should point at /portal/authorize: %s", rec.Body.String())
 	}
+}
+
+func TestParsePrompt(t *testing.T) {
+	cases := []struct {
+		in             string
+		wantNone       bool
+		wantForceLogin bool
+		wantForward    string
+		wantInvalid    bool
+	}{
+		{"", false, false, "", false},
+		{"none", true, false, "", false},
+		{"login", false, true, "login", false},
+		{"select_account", false, true, "select_account", false},
+		{"login select_account", false, true, "select_account", false},
+		{"select_account login", false, true, "select_account", false},
+		{"none login", false, false, "", true},
+		{"none select_account", false, false, "", true},
+		{"consent", false, false, "", false},
+		{"none consent", false, false, "", true},
+		{"unknown", false, false, "", false},
+	}
+	for _, c := range cases {
+		none, forceLogin, forward, invalid := parsePrompt(c.in)
+		if none != c.wantNone || forceLogin != c.wantForceLogin || forward != c.wantForward || invalid != c.wantInvalid {
+			t.Errorf("parsePrompt(%q) = (%v, %v, %q, %v), want (%v, %v, %q, %v)",
+				c.in, none, forceLogin, forward, invalid,
+				c.wantNone, c.wantForceLogin, c.wantForward, c.wantInvalid)
+		}
+	}
+}
+
+// prompt=select_account (and prompt=login) must bypass an existing active
+// session and forward prompt to the OIDC bridge when ?provider= is set, while
+// an omitted prompt keeps silent auto-login intact.
+func TestAuthorizePromptForwardsToBridgeAndBypassesSession(t *testing.T) {
+	validSession := func(context.Context, string, bool) (string, time.Time, bool) {
+		return "prn_existing", time.Now().Add(-time.Minute), true
+	}
+	for _, prompt := range []string{"select_account", "login"} {
+		t.Run(prompt, func(t *testing.T) {
+			s := &State{
+				OAuthClients:    fakeClientFinder{client: activeClient("https://app/cb")},
+				ValidateSession: validSession,
+			}
+			rec := httptest.NewRecorder()
+			req := httptest.NewRequest(http.MethodGet,
+				"/oauth/authorize?response_type=code&client_id=c&redirect_uri=https://app/cb&state=xyz&provider=idp_123&prompt="+prompt, nil)
+			req.AddCookie(&http.Cookie{Name: "fc_session", Value: "tok"})
+			s.Authorize(rec, req)
+
+			if rec.Code != http.StatusTemporaryRedirect {
+				t.Fatalf("status = %d, want 307", rec.Code)
+			}
+			loc := rec.Header().Get("Location")
+			if !strings.HasPrefix(loc, "/auth/oidc/login?provider_id=idp_123") {
+				t.Fatalf("Location = %q, want bridge redirect (session must be bypassed)", loc)
+			}
+			if !strings.Contains(loc, "&prompt="+prompt) {
+				t.Errorf("Location missing &prompt=%s: %q", prompt, loc)
+			}
+		})
+	}
+}
+
+// Combining prompt=none with any interactive prompt value is invalid per OIDC
+// Core §3.1.2.1 and must return invalid_request to the validated redirect_uri.
+func TestAuthorizePromptNoneCombinedRejected(t *testing.T) {
+	s := &State{OAuthClients: fakeClientFinder{client: activeClient("https://app/cb")}}
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet,
+		"/oauth/authorize?response_type=code&client_id=c&redirect_uri=https://app/cb&state=xyz&prompt=none%20select_account", nil)
+	s.Authorize(rec, req)
+
+	if rec.Code != http.StatusTemporaryRedirect {
+		t.Fatalf("status = %d, want 307", rec.Code)
+	}
+	loc := rec.Header().Get("Location")
+	if !strings.HasPrefix(loc, "https://app/cb?") || !strings.Contains(loc, "error=invalid_request") {
+		t.Fatalf("Location = %q, want invalid_request redirect", loc)
+	}
+}
+
+func TestSanitizeLoginHint(t *testing.T) {
+	cases := []struct {
+		in         string
+		wantEmail  string
+		wantDomain string
+	}{
+		{"Alice@Acme.com", "alice@acme.com", "acme.com"},
+		{"  bob+tag@sub.example.org  ", "bob+tag@sub.example.org", "sub.example.org"},
+		{"", "", ""},
+		{"no-at-sign", "", ""},
+		{"@acme.com", "", ""},
+		{"alice@", "", ""},
+		{"a@b@c.com", "", ""},
+		{"alice@acme.com\r\nEvil: 1", "", ""},
+		{"alice smith@acme.com", "", ""},
+		{strings.Repeat("a", 315) + "@acme.com", "", ""},
+	}
+	for _, c := range cases {
+		email, domain := sanitizeLoginHint(c.in)
+		if email != c.wantEmail || domain != c.wantDomain {
+			t.Errorf("sanitizeLoginHint(%q) = (%q, %q), want (%q, %q)", c.in, email, domain, c.wantEmail, c.wantDomain)
+		}
+	}
+}
+
+// When the Logres session is expired and login_hint belongs to an OIDC-managed
+// domain, /oauth/authorize skips the email-entry page and chains straight to
+// /auth/oidc/login with login_hint and every oauth_* param (preserving state
+// and return chain).
+func TestAuthorizeLoginHintSilentSSOFastPath(t *testing.T) {
+	s := &State{
+		OAuthClients: fakeClientFinder{client: activeClient("https://app/cb")},
+		IsOIDCDomain: func(_ context.Context, domain string) bool { return domain == "acme.com" },
+	}
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet,
+		"/oauth/authorize?response_type=code&client_id=c&redirect_uri=https://app/cb&scope=openid%20email&state=st_orig&code_challenge=cc1&code_challenge_method=S256&nonce=n1&login_hint=Alice@Acme.com",
+		nil)
+	s.Authorize(rec, req)
+
+	if rec.Code != http.StatusTemporaryRedirect {
+		t.Fatalf("status = %d, want 307", rec.Code)
+	}
+	loc := rec.Header().Get("Location")
+	if !strings.HasPrefix(loc, "/auth/oidc/login?") {
+		t.Fatalf("Location = %q, want direct bridge redirect", loc)
+	}
+	for _, want := range []string{
+		"domain=acme.com",
+		"login_hint=alice%40acme.com",
+		"oauth_client_id=c",
+		"oauth_redirect_uri=https%3A%2F%2Fapp%2Fcb",
+		"oauth_state=st_orig",
+		"oauth_scope=openid%20email",
+		"oauth_code_challenge=cc1",
+		"oauth_code_challenge_method=S256",
+		"oauth_nonce=n1",
+	} {
+		if !strings.Contains(loc, want) {
+			t.Errorf("Location missing %q: %s", want, loc)
+		}
+	}
+	if strings.Contains(loc, "prompt=") {
+		t.Errorf("silent expiry fast-path must not force prompt: %s", loc)
+	}
+}
+
+// When login_hint is on a non-OIDC (internal password) domain, /oauth/authorize
+// redirects to /auth/login with login_hint pre-filled and full OAuth params.
+func TestAuthorizeLoginHintInternalDomainPrefillsLogin(t *testing.T) {
+	s := &State{
+		OAuthClients: fakeClientFinder{client: activeClient("https://app/cb")},
+		IsOIDCDomain: func(context.Context, string) bool { return false },
+	}
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet,
+		"/oauth/authorize?response_type=code&client_id=c&redirect_uri=https://app/cb&state=st_orig&login_hint=alice@local.example",
+		nil)
+	s.Authorize(rec, req)
+
+	if rec.Code != http.StatusTemporaryRedirect {
+		t.Fatalf("status = %d, want 307", rec.Code)
+	}
+	loc := rec.Header().Get("Location")
+	if !strings.HasPrefix(loc, "/auth/login?oauth=true&") {
+		t.Fatalf("Location = %q, want /auth/login redirect", loc)
+	}
+	if !strings.Contains(loc, "login_hint=alice%40local.example") || !strings.Contains(loc, "state=st_orig") {
+		t.Errorf("Location missing login_hint or state: %s", loc)
+	}
+	if strings.Contains(loc, "prompt=") {
+		t.Errorf("normal expiry must not force prompt: %s", loc)
+	}
+}
+
+// When an active Logres session belongs to a DIFFERENT user than login_hint,
+// /oauth/authorize must NOT silently swap identities: it bypasses fc_session
+// and forces prompt=select_account on the login flow while preserving state.
+func TestAuthorizeLoginHintMismatchedSessionForcesSelectAccount(t *testing.T) {
+	validSession := func(context.Context, string, bool) (string, time.Time, bool) {
+		return "prn_bob", time.Now().Add(-time.Minute), true
+	}
+	lookup := func(_ context.Context, sub string) (string, bool) {
+		if sub == "prn_bob" {
+			return "bob@acme.com", true
+		}
+		return "", false
+	}
+
+	t.Run("interactive redirects with prompt=select_account", func(t *testing.T) {
+		s := &State{
+			OAuthClients:         fakeClientFinder{client: activeClient("https://app/cb")},
+			ValidateSession:      validSession,
+			LookupPrincipalEmail: lookup,
+			IsOIDCDomain:         func(context.Context, string) bool { return true },
+		}
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodGet,
+			"/oauth/authorize?response_type=code&client_id=c&redirect_uri=https://app/cb&state=st_orig&login_hint=alice@acme.com",
+			nil)
+		req.AddCookie(&http.Cookie{Name: "fc_session", Value: "tok"})
+		s.Authorize(rec, req)
+
+		if rec.Code != http.StatusTemporaryRedirect {
+			t.Fatalf("status = %d, want 307", rec.Code)
+		}
+		loc := rec.Header().Get("Location")
+		if !strings.HasPrefix(loc, "/auth/login?oauth=true&") {
+			t.Fatalf("Location = %q, want /auth/login redirect on cross-account mismatch", loc)
+		}
+		if !strings.Contains(loc, "prompt=select_account") || !strings.Contains(loc, "login_hint=alice%40acme.com") || !strings.Contains(loc, "state=st_orig") {
+			t.Errorf("Location missing expected params: %s", loc)
+		}
+	})
+
+	t.Run("prompt=none rejects mismatched session with login_required", func(t *testing.T) {
+		s := &State{
+			OAuthClients:         fakeClientFinder{client: activeClient("https://app/cb")},
+			ValidateSession:      validSession,
+			LookupPrincipalEmail: lookup,
+		}
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodGet,
+			"/oauth/authorize?response_type=code&client_id=c&redirect_uri=https://app/cb&state=st_orig&prompt=none&login_hint=alice@acme.com",
+			nil)
+		req.AddCookie(&http.Cookie{Name: "fc_session", Value: "tok"})
+		s.Authorize(rec, req)
+
+		if rec.Code != http.StatusTemporaryRedirect {
+			t.Fatalf("status = %d, want 307", rec.Code)
+		}
+		loc := rec.Header().Get("Location")
+		if !strings.HasPrefix(loc, "https://app/cb?") || !strings.Contains(loc, "error=login_required") || !strings.Contains(loc, "state=st_orig") {
+			t.Fatalf("Location = %q, want login_required redirect with state", loc)
+		}
+	})
+
+	t.Run("matching session stays silent (no bypass)", func(t *testing.T) {
+		// Use a MetadataDocument client with a declared resource and prompt=none:
+		// reaching consent_required proves the handler stayed on the silent
+		// authenticated path instead of bypassing fc_session.
+		c := activeClient("https://app/cb")
+		c.MetadataDocument = true
+		s := &State{
+			OAuthClients:         fakeClientFinder{client: c},
+			Resources:            fakeResourceFinder{res: &oauthresource.Resource{URI: "https://api.example"}},
+			ValidateSession:      validSession,
+			LookupPrincipalEmail: lookup,
+		}
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodGet,
+			"/oauth/authorize?response_type=code&client_id=c&redirect_uri=https://app/cb&state=st_orig&resource=https://api.example&prompt=none&login_hint=BOB@ACME.COM",
+			nil)
+		req.AddCookie(&http.Cookie{Name: "fc_session", Value: "tok"})
+		s.Authorize(rec, req)
+
+		loc := rec.Header().Get("Location")
+		if !strings.Contains(loc, "error=consent_required") {
+			t.Fatalf("Location = %q, expected authenticated branch (consent_required), not login bypass", loc)
+		}
+	})
+}
+
+type fakeResourceFinder struct {
+	res *oauthresource.Resource
+}
+
+func (f fakeResourceFinder) FindByURI(context.Context, string) (*oauthresource.Resource, error) {
+	return f.res, nil
 }

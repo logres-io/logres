@@ -1463,7 +1463,8 @@ func buildRetryURL(s *OIDCLoginState, prompt string) string {
 }
 
 // buildMismatchLoginURL returns /ui/auth/login carrying the original OAuth /
-// interaction context so "Use a different email" resumes the caller's flow.
+// interaction / console redirect context so "Use a different email" resumes
+// the caller's flow.
 func buildMismatchLoginURL(s *OIDCLoginState) string {
 	q := url.Values{}
 	if s.InteractionUID != nil && *s.InteractionUID != "" {
@@ -1484,9 +1485,45 @@ func buildMismatchLoginURL(s *OIDCLoginState) string {
 		setOpt("code_challenge_method", s.OAuthCodeChallengeMethod)
 		setOpt("nonce", s.OAuthNonce)
 		setOpt("resource", s.OAuthResource)
+	} else if s.ReturnURL != nil {
+		if target := extractSafeUIRedirect(*s.ReturnURL); target != "" {
+			q.Set("redirect", target)
+		}
 	}
 	if len(q) == 0 {
 		return "/ui/auth/login"
 	}
 	return "/ui/auth/login?" + q.Encode()
+}
+
+// extractSafeUIRedirect extracts a safe /ui destination from a stored bridge
+// return_url — either the ?redirect= target carried on /ui/auth/callback or a
+// direct /ui/... path (excluding /ui/auth/... loop targets).
+func extractSafeUIRedirect(raw string) string {
+	safe := safeRelativeReturnURL(raw)
+	if safe == "" {
+		return ""
+	}
+	u, err := url.Parse(safe)
+	if err != nil {
+		return ""
+	}
+	candidate := safe
+	if u.Path == "/ui/auth/callback" {
+		candidate = safeRelativeReturnURL(u.Query().Get("redirect"))
+		if candidate == "" {
+			return ""
+		}
+		u, err = url.Parse(candidate)
+		if err != nil {
+			return ""
+		}
+	}
+	if u.Path != "/ui" && !strings.HasPrefix(u.Path, "/ui/") {
+		return ""
+	}
+	if strings.HasPrefix(u.Path, "/ui/auth/") {
+		return ""
+	}
+	return candidate
 }

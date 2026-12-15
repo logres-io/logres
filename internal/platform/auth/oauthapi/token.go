@@ -195,9 +195,15 @@ type State struct {
 
 	// Mappings and IdentityProviders (both optional) tell whether a developer
 	// USER is SSO-managed (its email domain is mapped to an OIDC provider), for
-	// the sign-in recency rule below.
+	// the sign-in recency rule below and for /oauth/authorize login_hint SSO
+	// fast-pathing.
 	Mappings          *emaildomainmapping.Repository
 	IdentityProviders *identityprovider.Repository
+	// LookupPrincipalEmail and IsOIDCDomain are optional test hooks for
+	// /oauth/authorize's login_hint handling. When nil (production), they fall
+	// back to Principals and Mappings/IdentityProviders respectively.
+	LookupPrincipalEmail func(ctx context.Context, subject string) (string, bool)
+	IsOIDCDomain         func(ctx context.Context, domain string) bool
 	// DeveloperCredentialSSOMaxAge (FC_DEVELOPER_CREDENTIAL_SSO_MAX_AGE_DAYS):
 	// when > 0, a developer client_credentials request from an SSO-managed user
 	// whose last successful interactive sign-in is older than this (or who never

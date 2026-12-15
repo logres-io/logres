@@ -1,6 +1,7 @@
 package oauthapi
 
 import (
+	"context"
 	"crypto/rand"
 	"encoding/base64"
 	"errors"
@@ -17,6 +18,7 @@ import (
 	"github.com/logres-io/logres/internal/platform/auth"
 	"github.com/logres-io/logres/internal/platform/auth/clientmetadata"
 	"github.com/logres-io/logres/internal/platform/auth/grantstore"
+	"github.com/logres-io/logres/internal/platform/emaildomainmapping"
 	"github.com/logres-io/logres/internal/platform/oauthresource"
 	platformmw "github.com/logres-io/logres/internal/platform/shared/middleware"
 	"github.com/logres-io/logres/internal/platform/shared/ratelimit"
@@ -49,6 +51,7 @@ func (s *State) Authorize(w http.ResponseWriter, r *http.Request) {
 	providerID := q.Get("provider")
 	prompt := q.Get("prompt")
 	maxAge := q.Get("max_age")
+	loginHint, loginHintDomain := sanitizeLoginHint(q.Get("login_hint"))
 	// Optional tenant-client hint used ONLY to brand the login page
 	// (/api/public/login-theme?client=…). Relying-party supplied and
 	// deliberately unvalidated against the OAuth client — it selects
@@ -162,16 +165,34 @@ func (s *State) Authorize(w http.ResponseWriter, r *http.Request) {
 	sessionStale := sessOK && maxAgeExceeded(maxAge, sessIssuedAt)
 
 	// prompt handling (OIDC Core §3.1.2.1).
-	forceLogin := false
-	switch prompt {
-	case "none":
+	promptNone, forceLogin, forwardPrompt, promptInvalid := parsePrompt(prompt)
+	if promptInvalid {
+		s.errorRedirect(w, r, redirectURI, "invalid_request", "prompt=none cannot be combined with other prompt values", stateParam)
+		return
+	}
+	if promptNone {
 		// prompt=none forbids any UI — a missing or stale session is an error.
 		if !sessOK || sessionStale {
 			s.errorRedirect(w, r, redirectURI, "login_required", "User is not authenticated", stateParam)
 			return
 		}
-	case "login":
-		forceLogin = true
+	}
+
+	// When the relying party supplies login_hint (e.g. the email from an
+	// expired app session) and the browser holds an active Logres session for
+	// a DIFFERENT user, refuse to silently swap identities: bypass the cached
+	// session and prompt for account selection instead.
+	if !forceLogin && sessOK && !sessionStale && loginHint != "" {
+		if sessEmail, ok := s.principalEmail(r.Context(), sessSubject); ok && sessEmail != "" && !strings.EqualFold(sessEmail, loginHint) {
+			if promptNone {
+				s.errorRedirect(w, r, redirectURI, "login_required", "Active session does not match login_hint", stateParam)
+				return
+			}
+			forceLogin = true
+			if forwardPrompt == "" {
+				forwardPrompt = "select_account"
+			}
+		}
 	}
 
 	// Authenticated, fresh session → issue the code immediately.
@@ -179,7 +200,7 @@ func (s *State) Authorize(w http.ResponseWriter, r *http.Request) {
 		if client.MetadataDocument {
 			// Never a code without the person's consent, given each time
 			// (docs/mcp-auth-spec.md section 4.6).
-			if prompt == "none" {
+			if promptNone {
 				s.errorRedirect(w, r, redirectURI, "consent_required", "This client needs the person's consent each time", stateParam)
 				return
 			}
@@ -259,6 +280,43 @@ func (s *State) Authorize(w http.ResponseWriter, r *http.Request) {
 		if resourceParam != "" {
 			bridgeURL += "&oauth_resource=" + pctEncode(resourceParam)
 		}
+		if loginHint != "" {
+			bridgeURL += "&login_hint=" + pctEncode(loginHint)
+		}
+		if forwardPrompt != "" {
+			bridgeURL += "&prompt=" + pctEncode(forwardPrompt)
+		}
+		http.Redirect(w, r, bridgeURL, http.StatusTemporaryRedirect)
+		return
+	}
+
+	// Silent SSO fast-path for login_hint: when the session is absent/expired
+	// (no forced prompt or identity mismatch) and login_hint belongs to an
+	// OIDC-managed domain, skip the email-entry page and send the browser
+	// straight to the OIDC bridge with login_hint. The bridge preserves every
+	// oauth_* parameter (including state) and checks that the returned email
+	// matches login_hint on callback.
+	if loginHint != "" && !forceLogin && s.isOIDCDomain(r.Context(), loginHintDomain) {
+		bridgeURL := "/auth/oidc/login?domain=" + pctEncode(loginHintDomain) +
+			"&login_hint=" + pctEncode(loginHint) +
+			"&oauth_client_id=" + pctEncode(clientID) +
+			"&oauth_redirect_uri=" + pctEncode(redirectURI) +
+			"&oauth_state=" + pctEncode(stateParam)
+		if scope != "" {
+			bridgeURL += "&oauth_scope=" + pctEncode(scope)
+		}
+		if codeChallenge != "" {
+			bridgeURL += "&oauth_code_challenge=" + pctEncode(codeChallenge)
+		}
+		if codeChallengeMethod != "" {
+			bridgeURL += "&oauth_code_challenge_method=" + pctEncode(codeChallengeMethod)
+		}
+		if nonce != "" {
+			bridgeURL += "&oauth_nonce=" + pctEncode(nonce)
+		}
+		if resourceParam != "" {
+			bridgeURL += "&oauth_resource=" + pctEncode(resourceParam)
+		}
 		http.Redirect(w, r, bridgeURL, http.StatusTemporaryRedirect)
 		return
 	}
@@ -267,19 +325,21 @@ func (s *State) Authorize(w http.ResponseWriter, r *http.Request) {
 	// (The provider-direct branch above skips the stash: the bridge's login
 	// state carries the whole OAuth chain, and nothing consumes pending-auth
 	// rows — the stash exists for wire compatibility.)
-	pending := &grantstore.PendingAuth{
-		ClientID:            clientID,
-		RedirectURI:         redirectURI,
-		Scope:               strPtrOrNil(scope),
-		CodeChallenge:       strPtrOrNil(codeChallenge),
-		CodeChallengeMethod: strPtrOrNil(codeChallengeMethod),
-		Nonce:               strPtrOrNil(nonce),
-		Resource:            strPtrOrNil(resourceParam),
-		CreatedAt:           time.Now().UTC(),
-	}
-	if err := s.PendingAuth.Insert(r.Context(), stateParam, pending); err != nil {
-		s.errorRedirect(w, r, redirectURI, "server_error", "Internal error", stateParam)
-		return
+	if s.PendingAuth != nil {
+		pending := &grantstore.PendingAuth{
+			ClientID:            clientID,
+			RedirectURI:         redirectURI,
+			Scope:               strPtrOrNil(scope),
+			CodeChallenge:       strPtrOrNil(codeChallenge),
+			CodeChallengeMethod: strPtrOrNil(codeChallengeMethod),
+			Nonce:               strPtrOrNil(nonce),
+			Resource:            strPtrOrNil(resourceParam),
+			CreatedAt:           time.Now().UTC(),
+		}
+		if err := s.PendingAuth.Insert(r.Context(), stateParam, pending); err != nil {
+			s.errorRedirect(w, r, redirectURI, "server_error", "Internal error", stateParam)
+			return
+		}
 	}
 
 	// Redirect to the SPA login page with the OAuth params so it can rebuild
@@ -305,6 +365,12 @@ func (s *State) Authorize(w http.ResponseWriter, r *http.Request) {
 	}
 	if clientHint != "" {
 		loginURL += "&client=" + pctEncode(clientHint)
+	}
+	if loginHint != "" {
+		loginURL += "&login_hint=" + pctEncode(loginHint)
+	}
+	if forwardPrompt != "" {
+		loginURL += "&prompt=" + pctEncode(forwardPrompt)
 	}
 	http.Redirect(w, r, loginURL, http.StatusTemporaryRedirect)
 }
@@ -480,6 +546,84 @@ func pctEncode(s string) string {
 		}
 	}
 	return b.String()
+}
+
+// parsePrompt interprets the space-delimited OIDC Core §3.1.2.1 `prompt`
+// parameter. `none` cannot be combined with any other prompt value (invalid).
+// `login` and `select_account` force interactive re-authentication (bypassing
+// any cached fc_session) and are forwarded to the login UI / upstream OIDC
+// bridge so federated IdPs (e.g. Entra) honour the account-selection or
+// re-authentication request.
+func parsePrompt(raw string) (none, forceLogin bool, forward string, invalid bool) {
+	fields := strings.Fields(raw)
+	if len(fields) == 0 {
+		return false, false, "", false
+	}
+	var hasLogin, hasSelectAccount bool
+	for _, tok := range fields {
+		switch tok {
+		case "none":
+			none = true
+		case "login":
+			hasLogin = true
+		case "select_account":
+			hasSelectAccount = true
+		}
+	}
+	if none && len(fields) > 1 {
+		return false, false, "", true
+	}
+	if hasSelectAccount {
+		return false, true, "select_account", false
+	}
+	if hasLogin {
+		return false, true, "login", false
+	}
+	return none, false, "", false
+}
+
+// sanitizeLoginHint validates and normalizes an optional OIDC login_hint email
+// parameter. Malformed values are silently dropped so a bad hint never breaks
+// authorization.
+func sanitizeLoginHint(raw string) (email, domain string) {
+	s := strings.ToLower(strings.TrimSpace(raw))
+	if s == "" || len(s) > 320 {
+		return "", ""
+	}
+	for i := range len(s) {
+		if s[i] <= 0x20 || s[i] == 0x7f {
+			return "", ""
+		}
+	}
+	at := strings.IndexByte(s, '@')
+	if at <= 0 || at >= len(s)-1 || strings.IndexByte(s[at+1:], '@') >= 0 {
+		return "", ""
+	}
+	return s, s[at+1:]
+}
+
+func (s *State) principalEmail(ctx context.Context, subject string) (string, bool) {
+	if s.LookupPrincipalEmail != nil {
+		return s.LookupPrincipalEmail(ctx, subject)
+	}
+	if s.Principals == nil {
+		return "", false
+	}
+	p, err := s.Principals.FindByID(ctx, ids.PrincipalID(subject))
+	if err != nil || p == nil || p.UserIdentity == nil || p.UserIdentity.Email == "" {
+		return "", false
+	}
+	return p.UserIdentity.Email, true
+}
+
+func (s *State) isOIDCDomain(ctx context.Context, domain string) bool {
+	if domain == "" {
+		return false
+	}
+	if s.IsOIDCDomain != nil {
+		return s.IsOIDCDomain(ctx, domain)
+	}
+	return emaildomainmapping.ManagedByOIDC(ctx, s.Mappings, s.IdentityProviders, "hint@"+domain)
 }
 
 // throttleClient charges the cluster-wide per-client_id bucket and writes the

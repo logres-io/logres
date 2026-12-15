@@ -27,7 +27,7 @@ final class RequireAuth
             return $next($request);
         }
         if ($this->isHtmlNavigation($request)) {
-            $returnTo = urlencode($request->fullUrl());
+            $returnTo = rawurlencode($request->getRequestUri());
             return redirect("/flowcatalyst/login?returnTo={$returnTo}");
         }
         return response()->json(['error' => 'unauthorized'], Response::HTTP_UNAUTHORIZED, [

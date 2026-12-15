@@ -313,13 +313,33 @@ type signinContext struct {
 }
 
 // signinContextKeys lists the keys kept, in the order they are written.
-var signinContextKeys = append([]string{"redirect", "client", "oauth", "interaction", "reset"}, oauthForwardFields...)
+// "prompt" is intentionally outside oauthForwardFields: it is forwarded to the
+// upstream OIDC bridge during sign-in (select_account / login) and omitted
+// when rebuilding /oauth/authorize afterwards so a completed local sign-in
+// never loops back to the login screen.
+var signinContextKeys = append([]string{"redirect", "client", "oauth", "interaction", "reset", "prompt"}, oauthForwardFields...)
+
+// sanitizeSignInPrompt allow-lists the interactive OIDC Core §3.1.2.1 prompt
+// values forwarded from /oauth/authorize through the sign-in UI to the OIDC
+// bridge. Everything else (including "none") is dropped.
+func sanitizeSignInPrompt(raw string) string {
+	switch strings.TrimSpace(raw) {
+	case "select_account", "login":
+		return strings.TrimSpace(raw)
+	default:
+		return ""
+	}
+}
 
 func signinContextFrom(r *http.Request) signinContext {
 	_ = r.ParseForm()
 	c := signinContext{vals: url.Values{}}
 	for _, k := range signinContextKeys {
-		if v := strings.TrimSpace(r.Form.Get(k)); v != "" && len(v) <= 2048 {
+		v := strings.TrimSpace(r.Form.Get(k))
+		if k == "prompt" {
+			v = sanitizeSignInPrompt(v)
+		}
+		if v != "" && len(v) <= 2048 {
 			c.vals.Set(k, v)
 		}
 	}
@@ -424,6 +444,9 @@ func (c signinContext) ssoURLFor(loginURL, email string) string {
 	q := u.Query()
 	if e := strings.TrimSpace(email); e != "" && strings.Contains(e, "@") && len(e) <= 320 {
 		q.Set("login_hint", e)
+	}
+	if p := sanitizeSignInPrompt(c.get("prompt")); p != "" {
+		q.Set("prompt", p)
 	}
 	switch {
 	case interactionUID.MatchString(c.get("interaction")):
@@ -825,8 +848,32 @@ func refreshURL(target string) string {
 
 // ── Handlers ─────────────────────────────────────────────────────────────
 
+// sanitizeSignInLoginHint validates an optional login_hint email query param
+// used to pre-fill the email input on /ui/auth/login. Malformed values are
+// dropped silently.
+func sanitizeSignInLoginHint(raw string) string {
+	s := strings.TrimSpace(raw)
+	if s == "" || len(s) > 320 {
+		return ""
+	}
+	for i := range len(s) {
+		if s[i] <= 0x20 || s[i] == 0x7f {
+			return ""
+		}
+	}
+	at := strings.IndexByte(s, '@')
+	if at <= 0 || at >= len(s)-1 || strings.IndexByte(s[at+1:], '@') >= 0 {
+		return ""
+	}
+	return s
+}
+
 func (s *SignIn) loginPage(w http.ResponseWriter, r *http.Request) {
-	v := signinView{Ctx: signinContextFrom(r), Step: stepEmail}
+	v := signinView{
+		Ctx:   signinContextFrom(r),
+		Step:  stepEmail,
+		Email: sanitizeSignInLoginHint(r.URL.Query().Get("login_hint")),
+	}
 	if v.Ctx.get("reset") == "success" {
 		v.Notice = "Your password has been reset. You can now sign in with your new password."
 	}

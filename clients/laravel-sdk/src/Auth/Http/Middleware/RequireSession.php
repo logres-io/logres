@@ -23,7 +23,7 @@ final class RequireSession
         if ($principal instanceof FlowCatalystUser) {
             return $next($request);
         }
-        $returnTo = urlencode($request->fullUrl());
+        $returnTo = rawurlencode($request->getRequestUri());
         return redirect("/flowcatalyst/login?returnTo={$returnTo}");
     }
 }
