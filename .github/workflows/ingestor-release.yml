@@ -119,16 +119,16 @@ jobs:
             .java-sdk-pinned/clients/java-sdk/pom.xml
 
       - name: Install the pinned Java SDK into the local repository
-        run: .seroni/mvnw -B -q -f .java-sdk-pinned/clients/java-sdk/pom.xml install -DskipTests
+        run: mvn -B -q -f .java-sdk-pinned/clients/java-sdk/pom.xml install -DskipTests
 
       - name: Install Seroni into the local repository
         working-directory: .seroni
         env:
           SERONI_VERSION: ${{ steps.seroni.outputs.version }}
         run: |
-          ./mvnw -B -q org.codehaus.mojo:versions-maven-plugin:2.19.1:set -DnewVersion="$SERONI_VERSION" -DgenerateBackupPoms=false -DprocessAllModules=true
+          mvn -B -q org.codehaus.mojo:versions-maven-plugin:2.19.1:set -DnewVersion="$SERONI_VERSION" -DgenerateBackupPoms=false -DprocessAllModules=true
           sed -i "s|<framework.version>0.1.0-SNAPSHOT</framework.version>|<framework.version>${SERONI_VERSION}</framework.version>|; s|<seroni.version>0.1.0-SNAPSHOT</seroni.version>|<seroni.version>${SERONI_VERSION}</seroni.version>|" seroni-app-parent/pom.xml
-          ./mvnw -B -q -DskipTests install -pl '!examples/locks-demo,!examples/orders-demo,!examples/orders-demo-jte,!examples/tickets-trial'
+          mvn -B -q -DskipTests install -pl '!examples/locks-demo,!examples/orders-demo,!examples/orders-demo-jte,!examples/tickets-trial'
 
       - name: Build and test
         working-directory: ingestor
