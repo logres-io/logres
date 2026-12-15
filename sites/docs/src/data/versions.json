@@ -1,39 +1,39 @@
 {
   "platform": {
     "logres": {
-      "version": "0.47.1",
-      "tag": "logres/v0.47.1",
-      "date": "2026-12-12"
+      "version": "0.50.0",
+      "tag": "logres/v0.50.0",
+      "date": "2026-12-15"
     },
     "ingestor": {
-      "version": "0.8.0",
-      "tag": "ingestor/v0.8.0",
-      "date": "2026-12-11"
+      "version": "0.9.1",
+      "tag": "ingestor/v0.9.1",
+      "date": "2026-12-15"
     },
     "ingestor-api": {
-      "version": "1.3.1",
-      "tag": "ingestor-api/v1.3.1",
-      "date": "2026-12-10"
+      "version": "1.4.1",
+      "tag": "ingestor-api/v1.4.1",
+      "date": "2026-12-15"
     },
     "go-sdk": {
-      "version": "0.14.0",
-      "tag": "go-sdk/v0.14.0",
-      "date": "2026-12-12"
+      "version": "0.15.0",
+      "tag": "go-sdk/v0.15.0",
+      "date": "2026-12-14"
     },
     "typescript-sdk": {
-      "version": "0.36.0",
-      "tag": "typescript-sdk/v0.36.0",
-      "date": "2026-12-12"
+      "version": "0.38.0",
+      "tag": "typescript-sdk/v0.38.0",
+      "date": "2026-12-15"
     },
     "laravel-sdk": {
-      "version": "0.34.0",
-      "tag": "laravel-sdk/v0.34.0",
-      "date": "2026-12-12"
+      "version": "0.36.0",
+      "tag": "laravel-sdk/v0.36.0",
+      "date": "2026-12-15"
     },
     "java-sdk": {
-      "version": "0.6.0",
-      "tag": "java-sdk/v0.6.0",
-      "date": "2026-12-12"
+      "version": "0.7.0",
+      "tag": "java-sdk/v0.7.0",
+      "date": "2026-12-15"
     },
     "rust-sdk": {
       "version": "0.3.0",
@@ -41,24 +41,24 @@
       "date": "2026-12-10"
     },
     "fn-go": {
-      "version": "0.6.0",
-      "tag": "clients/fn-go/v0.6.0",
-      "date": "2026-12-10"
+      "version": "0.6.1",
+      "tag": "clients/fn-go/v0.6.1",
+      "date": "2026-12-15"
     },
     "fn-ts": {
-      "version": "0.8.0",
-      "tag": "fn-ts-sdk/v0.8.0",
-      "date": "2026-12-10"
+      "version": "0.8.1",
+      "tag": "fn-ts-sdk/v0.8.1",
+      "date": "2026-12-15"
     },
     "field-js": {
-      "version": "0.7.0",
-      "tag": "field-js/v0.7.0",
-      "date": "2026-12-12"
+      "version": "0.8.0",
+      "tag": "field-js/v0.8.0",
+      "date": "2026-12-14"
     },
     "field-react-native": {
-      "version": "0.8.0",
-      "tag": "field-react-native/v0.8.0",
-      "date": "2026-12-12"
+      "version": "0.9.0",
+      "tag": "field-react-native/v0.9.0",
+      "date": "2026-12-14"
     },
     "field-ios": {
       "version": "0.6.0",
@@ -66,9 +66,9 @@
       "date": "2026-12-12"
     },
     "field-android": {
-      "version": "0.8.0",
-      "tag": "field-android/v0.8.0",
-      "date": "2026-12-12"
+      "version": "0.8.1",
+      "tag": "field-android/v0.8.1",
+      "date": "2026-12-14"
     },
     "postgis-addon": {
       "version": "3.6.4-pg18-1",
@@ -78,8 +78,8 @@
   },
   "framework": {
     "java": {
-      "version": "0.15.0",
-      "tag": "v0.15.0",
+      "version": "0.15.1",
+      "tag": "v0.15.1",
       "date": "2026-12-15"
     },
     "go": {
@@ -103,9 +103,9 @@
       "date": "2026-12-15"
     },
     "go-fwcli": {
-      "version": "0.10.0",
-      "tag": "go/fwcli/v0.10.0",
-      "date": "2026-12-12"
+      "version": "0.11.0",
+      "tag": "go/fwcli/v0.11.0",
+      "date": "2026-12-15"
     },
     "rust": {
       "version": "0.7.0",

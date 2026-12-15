@@ -85,7 +85,7 @@ and moves it into place (atomic move where the file system has one). Keys cannot
 a dot, so temporary files never collide with keys and a key cannot leave the directory; a path
 reached through a symbolic link that leads outside the directory is refused.
 
-**s3** (`seroni-objectstore-s3`, AWS SDK for Java 2.59.1, the synchronous client without
+**s3** (`framework-objectstore-s3`, AWS SDK for Java 2.59.1, the synchronous client without
 the Netty client). Credentials from the SDK's default provider chain; region from `withRegion` or the
 chain. `withPrefix` places all keys under a prefix (itself a valid key). `withEndpoint` selects an
 S3-compatible service: path-style addressing, and request and response checksums only when required

@@ -171,7 +171,7 @@ table on a non-default instance must check the table exists at boot".
 6. A table made by hand on an instance that had no migrations (the lock table, the session table, the
    partitions tables) makes the file that creates it fail with "already exists". Adoption (section 6) is
    how such an instance is taken on.
-7. The checked-SQL tools (the Maven plugin, `fw sql`, `cargo seroni`) take their sets by path and migrate one
+7. The checked-SQL tools (the Maven plugin, `fw sql`, `cargo fw`) take their sets by path and migrate one
    throwaway database; they are not changed.
 
 ## 6. Adoption

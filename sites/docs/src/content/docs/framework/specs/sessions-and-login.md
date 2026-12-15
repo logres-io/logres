@@ -1047,7 +1047,7 @@ undeliverable. The events are for **application state** (cached work
 assignments, open gate sessions), not for token validity: tokens expire on their own within 10
 minutes. The definition sync declares the subscription. **To check when building:** that an
 application's subscription to `platform:iam:field-*` events is accepted and delivered by a real
-platform (`logres`). If it is not, record it as platform work in `flowcatalyst.md` section 5 and keep
+platform (`fcdev`). If it is not, record it as platform work in `flowcatalyst.md` section 5 and keep
 the receiver.
 
 ### 15.8 Test support

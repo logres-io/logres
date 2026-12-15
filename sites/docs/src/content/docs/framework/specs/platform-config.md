@@ -269,7 +269,7 @@ module, are shown on the value field. **Names**: the form's property rule is `Se
 - **UI:** the page list and permissions include `platform-config`; the secret field is never
   pre-filled; reveal is hidden without `reveal`; the plaintext is cleared on close; the missing-operation
   alert; one page mounted on a fake client.
-- **Against a real platform** (isolated `logres`, as in `go/g77-real-platform.md`): set a per-client
+- **Against a real platform** (isolated `fcdev`, as in `go/g77-real-platform.md`): set a per-client
   secret in the admin page, resolve it with `SecretResolver`, rotate it, evict, resolve again.
 
 ## 7. Rulings taken (defaults applied; owner to confirm)
