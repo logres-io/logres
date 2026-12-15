@@ -318,8 +318,11 @@ function colorClass(id) {
 .tb-card {
 	border: 1px solid var(--sl-color-hairline);
 	border-radius: 0.75rem;
-	background: var(--sl-color-bg-nav);
+	background: #ffffff;
 	padding: 1.25rem;
+}
+:root[data-theme='dark'] .tb-card {
+	background: var(--sl-color-bg-nav);
 }
 .tb-header {
 	display: flex;
@@ -359,6 +362,9 @@ function colorClass(id) {
 	border: 1px solid var(--sl-color-hairline);
 	border-radius: 0.5rem;
 	padding: 2px;
+	background: #f4f4f5;
+}
+:root[data-theme='dark'] .tb-seg {
 	background: var(--sl-color-bg);
 }
 .tb-btn {
@@ -387,13 +393,16 @@ function colorClass(id) {
 }
 .tb-pill {
 	border: 1px solid var(--sl-color-hairline);
-	background: var(--sl-color-bg);
+	background: #ffffff;
 	color: var(--sl-color-gray-2);
 	font-size: 0.78rem;
 	font-weight: 600;
 	padding: 0.3rem 0.7rem;
 	border-radius: 999px;
 	cursor: pointer;
+}
+:root[data-theme='dark'] .tb-pill {
+	background: var(--sl-color-bg);
 }
 .tb-pill.active {
 	border-color: var(--sl-color-accent);
@@ -432,8 +441,11 @@ function colorClass(id) {
 .tb-track {
 	height: 14px;
 	border-radius: 999px;
-	background: var(--sl-color-bg);
+	background: #f1f5f9;
 	overflow: hidden;
+}
+:root[data-theme='dark'] .tb-track {
+	background: var(--sl-color-bg);
 }
 .tb-track.tb-thin {
 	height: 7px;
