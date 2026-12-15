@@ -227,6 +227,12 @@ type RequestSummary struct {
 	Target string `json:"target,omitempty"`
 }
 
+// UnknownSource is the source stored for a job created without one (absent,
+// null or blank): a job made from an event carries the event's source, which
+// is event.UnknownSource (the same value) when the event's sender gave none.
+// Owner ruling 2026-12-15.
+const UnknownSource = "unknown"
+
 // DispatchJob is the aggregate. Lives in msg_dispatch_jobs (write side)
 // and msg_dispatch_jobs_read (denormalized read side maintained by
 // the stream processor). Field set + JSON shape are pinned by the SDK

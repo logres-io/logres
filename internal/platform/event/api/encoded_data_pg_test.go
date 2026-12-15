@@ -59,8 +59,8 @@ func TestBatchIngest_UnwrapsEncodedEventData(t *testing.T) {
 	assert.Equal(t, "object", typ)
 	assert.JSONEq(t, `{"orderId":"ord_1","total":1500}`, data)
 
-	// The minimal fixture carries no source: the platform defaults it to the
-	// type's {application}:{subdomain} (F14).
+	// The minimal fixture carries no source: the platform stores it as
+	// unknown (owner ruling 2026-12-15).
 	res = ingest(string(rustWireFixture(t, "event-minimal.json")))
 	require.Equal(t, "SUCCESS", res.Status, res.Error)
 	typ, data = stored(res.ID)
@@ -68,7 +68,7 @@ func TestBatchIngest_UnwrapsEncodedEventData(t *testing.T) {
 	assert.JSONEq(t, `{}`, data)
 	var source string
 	require.NoError(t, pool.QueryRow(ctx, `SELECT source FROM msg_events WHERE id = $1`, res.ID).Scan(&source))
-	assert.Equal(t, "orders:sales", source)
+	assert.Equal(t, event.UnknownSource, source)
 
 	for _, c := range []struct{ data, typ, want string }{
 		{`{"orderId":"ord_2"}`, "object", `{"orderId":"ord_2"}`}, // the Go SDK's form: the value itself

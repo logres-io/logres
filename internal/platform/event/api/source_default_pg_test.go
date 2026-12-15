@@ -19,13 +19,13 @@ import (
 	"github.com/logres-io/logres/internal/testpg"
 )
 
-// F14 (owner ruling 2026-10-12): an event without a source is not refused;
-// the platform stores the type's `{application}:{subdomain}` (its first two
-// segments), the source every platform and SDK domain event carries. The
-// Java, TypeScript and Laravel SDKs omit an unset source; before the fix the
-// batch answered the item BAD_REQUEST "source is required" (terminal for the
-// outbox row) and the singular create a 400.
-func TestEventIngest_DefaultsAMissingSource(t *testing.T) {
+// Owner ruling 2026-12-15: an event without a source is not refused and the
+// platform does not guess one: it stores event.UnknownSource. (2026-10-12,
+// F14, stored the type's `{application}:{subdomain}`; before that the batch
+// answered the item BAD_REQUEST "source is required", terminal for the outbox
+// row, and the singular create a 400. The Java, TypeScript and Laravel SDKs
+// omit an unset source.) A source that is given is stored as sent.
+func TestEventIngest_AMissingSourceIsUnknown(t *testing.T) {
 	ctx := anchorCtx()
 	pool := testpg.Pool(t)
 	s := &State{Repo: event.NewRepository(pool)}
@@ -37,14 +37,14 @@ func TestEventIngest_DefaultsAMissingSource(t *testing.T) {
 	}
 
 	for _, c := range []struct{ raw, want string }{
-		{`{"type":"orders:sales:order:created","data":{}}`, "orders:sales"},               // absent
-		{`{"type":"orders:sales:order:created","source":null,"data":{}}`, "orders:sales"}, // Java's null
-		{`{"type":"orders:sales:order:created","source":"  ","data":{}}`, "orders:sales"}, // blank
-		{`{"event_type":"orders:sales:order:created","data":{}}`, "orders:sales"},         // snake_case type
-		{`{"type":"orders:sales:order:created","source":"orders","data":{}}`, "orders"},   // given: kept
-		{`{"type":" orders:sales:order:created ","data":{}}`, "orders:sales"},             // type trimmed
-		{`{"type":"orders:sales","data":{}}`, "orders:sales"},                             // two segments
-		{`{"type":"orders","data":{}}`, "orders"},                                         // one segment
+		{`{"type":"orders:sales:order:created","data":{}}`, "unknown"},                              // absent
+		{`{"type":"orders:sales:order:created","source":null,"data":{}}`, "unknown"},                // Java's null
+		{`{"type":"orders:sales:order:created","source":"  ","data":{}}`, "unknown"},                // blank
+		{`{"event_type":"orders:sales:order:created","data":{}}`, "unknown"},                        // snake_case type
+		{`{"type":"orders:sales:order:created","source":"orders","data":{}}`, "orders"},             // given: kept
+		{`{"type":"orders:sales:order:created","source":"orders:sales","data":{}}`, "orders:sales"}, // given: kept
+		{`{"type":"orders","data":{}}`, "unknown"},                                                  // one segment
+		{`{"type":":sales:order:created","data":{}}`, "unknown"},                                    // no application segment: no longer refused
 	} {
 		var item BatchEventItem
 		require.NoError(t, json.Unmarshal([]byte(c.raw), &item))
@@ -55,15 +55,8 @@ func TestEventIngest_DefaultsAMissingSource(t *testing.T) {
 		assert.Equal(t, c.want, storedSource(out.Body.Results[0].ID), c.raw)
 	}
 
-	// A type with no application segment still needs a source.
-	out, err := s.batchIngest(ctx, &apicommon.In[BatchRequest]{Body: BatchRequest{Items: []BatchEventItem{
-		{Type: ":sales:order:created", Data: json.RawMessage(`{}`)},
-	}}})
-	require.NoError(t, err)
-	assert.Equal(t, BatchResultItem{Status: "BAD_REQUEST", Error: "source is required"}, out.Body.Results[0])
-
-	// The singular POST /api/events: source is optional on the wire and
-	// defaulted the same way.
+	// The singular POST /api/events: source is optional on the wire and a
+	// missing one is unknown the same way.
 	httpcompat.Init()
 	_, hapi := humatest.New(t)
 	hapi.UseMiddleware(func(hctx huma.Context, next func(huma.Context)) {
@@ -74,15 +67,11 @@ func TestEventIngest_DefaultsAMissingSource(t *testing.T) {
 	require.Equal(t, http.StatusCreated, resp.Code, resp.Body.String())
 	var created CreateEventResponse
 	require.NoError(t, json.Unmarshal(resp.Body.Bytes(), &created))
-	assert.Equal(t, "orders:sales", created.Event.Source)
-	assert.Equal(t, "orders:sales", storedSource(created.Event.ID))
+	assert.Equal(t, "unknown", created.Event.Source)
+	assert.Equal(t, "unknown", storedSource(created.Event.ID))
 
 	resp = hapi.Post("/api/events", map[string]any{"eventType": "orders:sales:order:created", "source": "orders", "data": map[string]any{}})
 	require.Equal(t, http.StatusCreated, resp.Code, resp.Body.String())
 	require.NoError(t, json.Unmarshal(resp.Body.Bytes(), &created))
 	assert.Equal(t, "orders", created.Event.Source)
-
-	resp = hapi.Post("/api/events", map[string]any{"eventType": ":sales:order:created", "data": map[string]any{}})
-	require.Equal(t, http.StatusBadRequest, resp.Code, resp.Body.String())
-	assert.Contains(t, resp.Body.String(), "source is required")
 }

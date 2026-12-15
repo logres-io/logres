@@ -564,13 +564,21 @@ terminal (`BAD_REQUEST`) like any other refused item. A function's
 `event.emit` carries no context data. Before 2026-12-10 there was no limit
 beyond the request-size caps.
 
-**Event source** (both event routes): an absent, `null` or blank `source` is
-stored as the trimmed type's `{application}:{subdomain}`, its first two `:`
-segments (`orders:sales:order:created` → `orders:sales`), or the first alone
-when there is no non-blank second (`orders` → `orders`). A type whose first
-segment is blank still answers `source is required` (batch item
-`BAD_REQUEST`, singular `400 VALIDATION`). A given source is stored as sent.
-`source` is optional on `CreateEventRequest`.
+**Event source** (both event routes; owner ruling 2026-12-15, replacing the
+2026-10-12 default): an absent, `null` or blank `source` is stored as
+`unknown`. The platform does not derive one from the type (until 2026-12-15
+it stored the type's `{application}:{subdomain}`, e.g. `orders:sales`), and
+no event is refused for its source: `source is required` is no longer
+answered. A given source is stored as sent. `source` is optional on
+`CreateEventRequest`. Events stored before the change keep the source they
+were given then.
+
+**Dispatch-job source** (`POST /api/dispatch-jobs`, `/api/dispatch-jobs/batch`;
+same ruling): a job created without a `source`, or with a blank one, is
+stored with `unknown` where it was stored without one, so a new job's
+responses and its delivery envelope carry `source`. A job raised from
+an event carries the event's source. The SDKs that fill a job's source from
+its code's application segment still send that.
 
 ## SDK sync: roles
 

@@ -196,7 +196,7 @@ func rawFromEntity(e *event.Event) RawEventResponse {
 // rest optional (source defaulted, F14).
 type CreateEventRequest struct {
 	EventType       string            `json:"eventType" doc:"Event type code (e.g., \"orders:fulfillment:shipment:shipped\")"`
-	Source          string            `json:"source,omitempty" doc:"Event source URI. When absent or blank, the type's {application}:{subdomain} (its first two segments)"`
+	Source          string            `json:"source,omitempty" doc:"Event source URI: who produced the event. When absent or blank, stored as unknown"`
 	Subject         string            `json:"subject,omitempty" doc:"Event subject (optional context)"`
 	Data            json.RawMessage   `json:"data" doc:"Event payload data"`
 	MessageGroup    *string           `json:"messageGroup,omitempty" doc:"Message group for FIFO ordering"`
@@ -273,7 +273,7 @@ type BatchEventItem struct {
 	ID              string          `json:"id,omitempty"`
 	SpecVersion     string          `json:"specVersion,omitempty"`
 	Type            string          `json:"type,omitempty"`
-	Source          string          `json:"source,omitempty" doc:"Event source. When absent or blank, the type's {application}:{subdomain} (its first two segments)"`
+	Source          string          `json:"source,omitempty" doc:"Event source: who produced the event. When absent or blank, stored as unknown"`
 	Subject         string          `json:"subject,omitempty"`
 	Data            json.RawMessage `json:"data,omitempty"`
 	DeduplicationID string          `json:"deduplicationId,omitempty"`

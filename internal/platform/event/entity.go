@@ -22,6 +22,13 @@ type ContextEntry struct {
 	Value string `json:"value"`
 }
 
+// UnknownSource is the source stored for an event whose sender gave none
+// (absent, null or blank). The platform does not guess one from the event
+// type: a source says who produced the event, and only the sender knows
+// (owner ruling 2026-12-15, replacing the 2026-10-12 default of the type's
+// first two segments). The same value as dispatchjob.UnknownSource.
+const UnknownSource = "unknown"
+
 // Event is the CloudEvents-shaped envelope. Maps to msg_events on the
 // write side; reads come from the denormalised msg_events_read.
 //

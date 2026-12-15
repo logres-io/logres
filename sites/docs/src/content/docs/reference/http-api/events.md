@@ -211,7 +211,7 @@ Operation ID: `getEvent`
 | `deduplicationId` | string | no |  |
 | `id` | string | no |  |
 | `messageGroup` | string | no |  |
-| `source` | string | no | Event source. When absent or blank, the type's {application}:{subdomain} (its first two segments) |
+| `source` | string | no | Event source: who produced the event. When absent or blank, stored as unknown |
 | `specVersion` | string | no |  |
 | `subject` | string | no |  |
 | `time` | string | no | When the event occurred, RFC 3339 (e.g. 2026-11-09T10:15:02.481Z). Optional; absent means the ingest time. At most 5 minutes ahead of the platform's clock. createdAt is always the ingest time. |
@@ -275,7 +275,7 @@ Operation ID: `getEvent`
 | `deduplicationId` | string | no | Deduplication ID for exactly-once delivery |
 | `eventType` | string | yes | Event type code (e.g., "orders:fulfillment:shipment:shipped") |
 | `messageGroup` | string | no | Message group for FIFO ordering |
-| `source` | string | no | Event source URI. When absent or blank, the type's {application}:{subdomain} (its first two segments) |
+| `source` | string | no | Event source URI: who produced the event. When absent or blank, stored as unknown |
 | `subject` | string | no | Event subject (optional context) |
 
 ### CreateEventResponse

@@ -293,10 +293,17 @@ func jobFromItem(it BatchItem) (dispatchjob.DispatchJob, error) {
 			queue = &stored
 		}
 	}
+	// A job sent without a source is stored as unknown, not without one, so
+	// the envelope and the list always name a source (owner ruling 2026-12-15).
+	source := it.Source
+	if source == nil || strings.TrimSpace(*source) == "" {
+		unknown := dispatchjob.UnknownSource
+		source = &unknown
+	}
 	j := dispatchjob.DispatchJob{
 		Kind:               kind,
 		Code:               it.Code,
-		Source:             it.Source,
+		Source:             source,
 		Subject:            it.Subject,
 		TargetURL:          it.TargetURL,
 		Protocol:           dispatchjob.ProtocolHTTPWebhook,

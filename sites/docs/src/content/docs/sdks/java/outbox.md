@@ -100,7 +100,7 @@ String eventId = outbox.createEvent(event, tx);
 
 | Method | Sets |
 |---|---|
-| `withSource`, `withSubject` | Source and subject. A blank source is left out and the platform defaults it to the type's `application:subdomain`. |
+| `withSource`, `withSubject` | Source and subject. A blank source is left out and the platform stores it as `unknown`. |
 | `withCorrelationId`, `withCausationId` | Tracing ids. |
 | `withDeduplicationId` | Your own dedup key. **Unset, the row id is used**, so a batch the relay sends twice does not create a second event. |
 | `withMessageGroup` | The ordering key. |

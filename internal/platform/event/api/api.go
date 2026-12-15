@@ -123,11 +123,8 @@ func (s *State) create(ctx context.Context, in *apicommon.In[CreateEventRequest]
 	if len(req.Data) == 0 || string(req.Data) == "null" {
 		return nil, httperror.BadRequest("VALIDATION", "data is required")
 	}
-	// An absent or blank source defaults to the type's application and
-	// subdomain (F14, eventSource).
-	if req.Source = eventSource(req.Source, req.EventType); req.Source == "" {
-		return nil, httperror.BadRequest("VALIDATION", "source is required")
-	}
+	// An absent or blank source is stored as event.UnknownSource (eventSource).
+	req.Source = eventSource(req.Source)
 	if msg := contextDataProblem(req.ContextData); msg != "" {
 		return nil, httperror.BadRequest("VALIDATION", msg)
 	}
@@ -399,17 +396,15 @@ func batchItemTime(v *string, now time.Time) (*time.Time, string) {
 const eventTypeAppRefused = "event type belongs to an application this credential cannot ingest for"
 
 // validateBatchItem mirrors the singular create's required fields (type,
-// data; source defaulted by eventSource) for a batch item, whose wire type
-// keeps every field optional so the SDK's snake_case aliases can coalesce.
-// It stores the defaulted source on it. Returns the per-item error message,
+// data; a missing source becomes event.UnknownSource) for a batch item, whose
+// wire type keeps every field optional so the SDK's snake_case aliases can
+// coalesce. It stores that source on it. Returns the per-item error message,
 // or "" when the item is acceptable.
 func validateBatchItem(it *BatchEventItem) string {
 	if strings.TrimSpace(it.Type) == "" {
 		return "type is required"
 	}
-	if it.Source = eventSource(it.Source, it.Type); it.Source == "" {
-		return "source is required"
-	}
+	it.Source = eventSource(it.Source)
 	if len(it.Data) == 0 || string(it.Data) == "null" {
 		return "data is required"
 	}
@@ -435,26 +430,17 @@ func contextDataProblem(entries []ContextEntryDTO) string {
 	return ""
 }
 
-// eventSource answers an event's source: the one given when it is not blank,
-// else the type's `{application}:{subdomain}` (its first two segments, the
-// source every platform and SDK domain event carries, e.g. "platform:admin"
-// for "platform:admin:client:created"; the first segment alone when there is
-// no second). Owner ruling 2026-10-12 (F14): the Java, TypeScript and
-// Laravel SDKs omit an unset source. "" when the type has no application
-// segment either, which the caller refuses as "source is required".
-func eventSource(source, eventType string) string {
+// eventSource answers an event's source: the one given, stored as sent, when
+// it is not blank; else event.UnknownSource. The Java, TypeScript and Laravel
+// SDKs omit an unset source, so an event is never refused for lacking one.
+// Owner ruling 2026-12-15: the platform no longer derives a source from the
+// type (2026-10-12, F14, stored the type's `{application}:{subdomain}`): a
+// derived source read as if the sender had named itself.
+func eventSource(source string) string {
 	if strings.TrimSpace(source) != "" {
 		return source
 	}
-	app, rest, _ := strings.Cut(strings.TrimSpace(eventType), ":")
-	if strings.TrimSpace(app) == "" {
-		return ""
-	}
-	subdomain, _, _ := strings.Cut(rest, ":")
-	if strings.TrimSpace(subdomain) == "" {
-		return app
-	}
-	return app + ":" + subdomain
+	return event.UnknownSource
 }
 
 // ── list / detail ────────────────────────────────────────────────────────

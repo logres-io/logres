@@ -51,8 +51,7 @@ Points that are particular to the Go SDK:
   both forms at ingest, so the stored result is the same.
 - The event row's id is the event id, and that id is also the `deduplicationId`. A relay that sends a
   batch twice does not create a second event.
-- An event with no `source` is written without one, and the platform defaults it to
-  `{application}:{subdomain}` of the event type.
+- An event with no `source` is written without one, and the platform stores it as `unknown`.
 - `contextData` carries `principalId` and `executionId` when the event has them. The event time is
   not sent; the platform stamps it at ingest.
 - The audit row requires a `principalId`, and an application-scoped credential requires

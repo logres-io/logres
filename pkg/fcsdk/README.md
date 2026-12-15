@@ -138,8 +138,7 @@ processor sends each row's payload unchanged:
   events and audit rows too (the framework's write-path contract, section 7,
   2026-12-10): `_platform` is no client's identifier, and the platform
   skipped or refused such rows.
-- An event without `source` gets the platform's default,
-  `{application}:{subdomain}` of its type.
+- An event without `source` is stored by the platform as `unknown`.
 
 A usage record (`outbox.NewUsage(meter, quantity, occurredAt)`, written with
 `WriteUsage` in the transaction of the change that caused it) is counted once
