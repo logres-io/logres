@@ -601,7 +601,7 @@ func djFilters(v djView) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 32, "\"><p class=\"mt-1 text-xs text-muted-foreground\">Exact match, or end with * for a prefix. Fan-out jobs store subscriptionId:group — add Subscription to match the bare event group.</p>")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 32, "\"><p class=\"mt-1 text-xs text-muted-foreground\">Exact event group (matches across subscriptions), full group, or end with * for a prefix: orders:*</p>")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

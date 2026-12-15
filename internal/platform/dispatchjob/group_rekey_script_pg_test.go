@@ -52,7 +52,8 @@ func TestGroupRekeyOpsScript(t *testing.T) {
 	seed("rkdone0001", "COMPLETED", "sub_rekey_a", "order-1", true)
 	seed("rkdirct001", "PENDING", "sub_rekey_a", "order-1", false)
 	seed("rklong0001", "PENDING", "sub_rekey_a", long, true)
-	seed("rkdone0002", "PENDING", "sub_rekey_a", "sub_rekey_a:order-2", true)
+	seed("rklegc0001", "PENDING", "sub_rekey_a", "sub_rekey_a:order-legacy", true)
+	seed("rkdone0002", "PENDING", "sub_rekey_a", "order-2:sub_rekey_a", true)
 
 	for range 2 { // re-runnable
 		for _, s := range stmts {
@@ -65,12 +66,13 @@ func TestGroupRekeyOpsScript(t *testing.T) {
 		require.NoError(t, pool.QueryRow(ctx, `SELECT message_group FROM msg_dispatch_jobs WHERE id = $1`, id).Scan(&g))
 		return g
 	}
-	assert.Equal(t, "sub_rekey_a:order-1", group("rkpend0001"))
-	assert.Equal(t, "sub_rekey_a:order-1", group("rkfail0001"))
+	assert.Equal(t, "order-1:sub_rekey_a", group("rkpend0001"))
+	assert.Equal(t, "order-1:sub_rekey_a", group("rkfail0001"))
 	assert.Equal(t, "order-1", group("rkqued0001"), "in flight: finishes under its old key")
 	assert.Equal(t, "order-1", group("rkdone0001"), "settled: untouched")
 	assert.Equal(t, "order-1", group("rkdirct001"), "a directly created job keeps its creator's group")
 	assert.Equal(t, *dispatchjob.SubscriptionMessageGroup("sub_rekey_a", &long), group("rklong0001"),
 		"the same digest the fan-out writes")
-	assert.Equal(t, "sub_rekey_a:order-2", group("rkdone0002"), "already keyed: not prefixed twice")
+	assert.Equal(t, "order-legacy:sub_rekey_a", group("rklegc0001"), "legacy prefixed group moved to suffix")
+	assert.Equal(t, "order-2:sub_rekey_a", group("rkdone0002"), "already keyed: not postfixed twice")
 }

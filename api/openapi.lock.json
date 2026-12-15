@@ -16353,7 +16353,7 @@
             "type": "string"
           },
           "messageGroup": {
-            "description": "Message group, exact; a trailing * makes it a prefix. When combined with a subscription or connection filter, a bare event group also matches its subscription-prefixed fan-out form (\u003csubscriptionId\u003e:\u003cgroup\u003e).",
+            "description": "Message group, exact; a trailing * makes it a prefix. A bare exact event group also matches its per-subscription fan-out form (\u003cgroup\u003e:\u003csubscriptionId\u003e) across subscriptions.",
             "type": "string"
           },
           "since": {
@@ -16529,7 +16529,7 @@
             "type": "integer"
           },
           "messageGroup": {
-            "description": "Message group, exact; a trailing * makes it a prefix. When combined with a subscription or connection filter, a bare event group also matches its subscription-prefixed fan-out form (\u003csubscriptionId\u003e:\u003cgroup\u003e).",
+            "description": "Message group, exact; a trailing * makes it a prefix. A bare exact event group also matches its per-subscription fan-out form (\u003cgroup\u003e:\u003csubscriptionId\u003e) across subscriptions.",
             "type": "string"
           },
           "redriveCompleted": {
@@ -29634,12 +29634,12 @@
             }
           },
           {
-            "description": "Message group, exact; a trailing * makes it a prefix. When combined with a subscription or connection filter, a bare event group also matches its subscription-prefixed fan-out form (\u003csubscriptionId\u003e:\u003cgroup\u003e).",
+            "description": "Message group, exact; a trailing * makes it a prefix. A bare exact event group also matches its per-subscription fan-out form (\u003cgroup\u003e:\u003csubscriptionId\u003e) across subscriptions.",
             "explode": false,
             "in": "query",
             "name": "messageGroup",
             "schema": {
-              "description": "Message group, exact; a trailing * makes it a prefix. When combined with a subscription or connection filter, a bare event group also matches its subscription-prefixed fan-out form (\u003csubscriptionId\u003e:\u003cgroup\u003e).",
+              "description": "Message group, exact; a trailing * makes it a prefix. A bare exact event group also matches its per-subscription fan-out form (\u003cgroup\u003e:\u003csubscriptionId\u003e) across subscriptions.",
               "type": "string"
             }
           },
@@ -30167,12 +30167,12 @@
             }
           },
           {
-            "description": "Message group, exact; a trailing * makes it a prefix. When combined with a subscription or connection filter, a bare event group also matches its subscription-prefixed fan-out form (\u003csubscriptionId\u003e:\u003cgroup\u003e).",
+            "description": "Message group, exact; a trailing * makes it a prefix. A bare exact event group also matches its per-subscription fan-out form (\u003cgroup\u003e:\u003csubscriptionId\u003e) across subscriptions.",
             "explode": false,
             "in": "query",
             "name": "messageGroup",
             "schema": {
-              "description": "Message group, exact; a trailing * makes it a prefix. When combined with a subscription or connection filter, a bare event group also matches its subscription-prefixed fan-out form (\u003csubscriptionId\u003e:\u003cgroup\u003e).",
+              "description": "Message group, exact; a trailing * makes it a prefix. A bare exact event group also matches its per-subscription fan-out form (\u003cgroup\u003e:\u003csubscriptionId\u003e) across subscriptions.",
               "type": "string"
             }
           },
@@ -30472,12 +30472,12 @@
             }
           },
           {
-            "description": "Message group, exact; a trailing * makes it a prefix. When combined with a subscription or connection filter, a bare event group also matches its subscription-prefixed fan-out form (\u003csubscriptionId\u003e:\u003cgroup\u003e).",
+            "description": "Message group, exact; a trailing * makes it a prefix. A bare exact event group also matches its per-subscription fan-out form (\u003cgroup\u003e:\u003csubscriptionId\u003e) across subscriptions.",
             "explode": false,
             "in": "query",
             "name": "messageGroup",
             "schema": {
-              "description": "Message group, exact; a trailing * makes it a prefix. When combined with a subscription or connection filter, a bare event group also matches its subscription-prefixed fan-out form (\u003csubscriptionId\u003e:\u003cgroup\u003e).",
+              "description": "Message group, exact; a trailing * makes it a prefix. A bare exact event group also matches its per-subscription fan-out form (\u003cgroup\u003e:\u003csubscriptionId\u003e) across subscriptions.",
               "type": "string"
             }
           },

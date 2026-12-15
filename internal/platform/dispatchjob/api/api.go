@@ -244,7 +244,7 @@ type DispatchJobFilter struct {
 	Code           string `query:"code" json:"code,omitempty"`
 	Since          string `query:"since" json:"since,omitempty" doc:"RFC3339 timestamp"`
 	Until          string `query:"until" json:"until,omitempty" doc:"RFC3339 timestamp"`
-	MessageGroup   string `query:"messageGroup" json:"messageGroup,omitempty" doc:"Message group, exact; a trailing * makes it a prefix. When combined with a subscription or connection filter, a bare event group also matches its subscription-prefixed fan-out form (<subscriptionId>:<group>)."`
+	MessageGroup   string `query:"messageGroup" json:"messageGroup,omitempty" doc:"Message group, exact; a trailing * makes it a prefix. A bare exact event group also matches its per-subscription fan-out form (<group>:<subscriptionId>) across subscriptions."`
 	ClientIDs      string `query:"clientIds" json:"clientIds,omitempty" doc:"CSV of client ids"`
 	Statuses       string `query:"statuses" json:"statuses,omitempty" doc:"CSV of statuses"`
 	Applications   string `query:"applications" json:"applications,omitempty" doc:"CSV of application codes"`

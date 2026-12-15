@@ -114,10 +114,11 @@ type FilterParams struct {
 	Source         *string
 	// MessageGroup narrows to one ordered group — the grid's way of following
 	// an aggregate's jobs in sequence (2026-09-22). Exact match, or a prefix
-	// when it ends with * (e.g. "orders:*"). When combined with a subscription
-	// or connection filter, a bare event group also matches its
-	// "<subscriptionID>:<eventGroup>" fan-out form. Backed by
-	// idx_msg_dispatch_jobs_read_message_group_created.
+	// when it ends with * (e.g. "orders:*"). A bare exact event group also
+	// matches its postfixed fan-out jobs ("<eventGroup>:sub_*") across
+	// subscriptions, and when combined with a subscription or connection filter
+	// also matches legacy prefixed jobs ("<subscriptionID>:<eventGroup>").
+	// Backed by idx_msg_dispatch_jobs_read_message_group_created.
 	MessageGroup *string
 	Since        *time.Time
 	Until        *time.Time
@@ -301,10 +302,22 @@ func (p FilterParams) where() repocommon.Filter {
 const maxPrefixBranchSubscriptions = 20
 
 // messageGroupWhere appends the message_group condition to f: exact match or
-// trailing-* prefix match. When subscription-scoping filters are also active
-// (SubscriptionID, SubscriptionIDs, or resolved SubscriptionName/Code or
-// Connection), a bare event group also matches its "<subscriptionID>:<group>"
-// fan-out form (including the digest form for long exact groups).
+// trailing-* prefix match.
+//
+// Fan-out jobs store "<eventGroup>:<subscriptionID>" (e.g. "orders:42:sub_..."),
+// so:
+//   - A bare exact event group without a subscription filter matches both bare
+//     "<group>" and postfixed "<group>:sub_*" across all subscriptions, using
+//     idx_msg_dispatch_jobs_read_message_group_created.
+//   - A subscription-qualified group (ending in ":sub_..." or legacy
+//     "sub_...:") matches strictly by equality.
+//   - When subscription-scoping filters are active, exact match expands to bare
+//     "<group>", postfixed SubscriptionMessageGroup(subID, &group), and legacy
+//     prefixed legacySubscriptionMessageGroup(subID, &group) (including sha256
+//     digest forms).
+//   - Trailing-* prefixes naturally match both direct jobs and postfixed
+//     fan-out jobs via a single index range scan, and when subscription filters
+//     are active also include legacy "<subID>:<prefix>" branches.
 func (p FilterParams) messageGroupWhere(f *repocommon.Filter) {
 	if p.MessageGroup == nil {
 		return
@@ -312,19 +325,32 @@ func (p FilterParams) messageGroupWhere(f *repocommon.Filter) {
 	raw := *p.MessageGroup
 	prefix, isPrefix := strings.CutSuffix(raw, "*")
 	if !isPrefix {
-		subIDs := p.narrowedSubscriptionIDs()
-		if raw == "" || len(subIDs) == 0 {
+		if raw == "" {
 			f.Eq("message_group", raw)
 			return
 		}
-		candidates := make([]string, 0, 1+len(subIDs))
+		subIDs := p.narrowedSubscriptionIDs()
+		if len(subIDs) == 0 {
+			if isSubscriptionQualifiedGroup(raw) {
+				f.Eq("message_group", raw)
+				return
+			}
+			eqArg := f.Arg(raw)
+			subPref := f.PrefixExpr("message_group", raw+":sub_")
+			f.Cond(fmt.Sprintf("(message_group = $%d OR %s)", eqArg, subPref))
+			return
+		}
+		candidates := make([]string, 0, 1+2*len(subIDs))
 		candidates = append(candidates, raw)
 		for _, subID := range subIDs {
-			if strings.HasPrefix(raw, subID+":") {
+			if strings.HasSuffix(raw, ":"+subID) || strings.HasPrefix(raw, subID+":") {
 				continue
 			}
 			if composed := SubscriptionMessageGroup(subID, &raw); composed != nil && !slices.Contains(candidates, *composed) {
 				candidates = append(candidates, *composed)
+			}
+			if legacy := legacySubscriptionMessageGroup(subID, &raw); legacy != nil && !slices.Contains(candidates, *legacy) {
+				candidates = append(candidates, *legacy)
 			}
 		}
 		f.Any("message_group", candidates)
@@ -361,6 +387,18 @@ func (p FilterParams) messageGroupWhere(f *repocommon.Filter) {
 	bare := f.PrefixExpr("message_group", prefix)
 	pArg := f.Arg(prefix)
 	f.Cond(fmt.Sprintf("(%s OR (subscription_id IS NOT NULL AND starts_with(message_group, subscription_id || ':' || $%d)))", bare, pArg))
+}
+
+// isSubscriptionQualifiedGroup reports whether raw already carries a
+// subscription ID qualifier (postfixed ":sub_..." or legacy prefixed "sub_...:").
+func isSubscriptionQualifiedGroup(raw string) bool {
+	if idx := strings.LastIndexByte(raw, ':'); idx >= 0 && strings.HasPrefix(raw[idx+1:], "sub_") {
+		return true
+	}
+	if idx := strings.IndexByte(raw, ':'); idx > 0 && strings.HasPrefix(raw[:idx], "sub_") {
+		return true
+	}
+	return false
 }
 
 // narrowedSubscriptionIDs returns the intersection of subscription IDs named by

@@ -18,16 +18,16 @@ func TestSubscriptionMessageGroup(t *testing.T) {
 	g := "order-1"
 	a, b := SubscriptionMessageGroup("sub_a", &g), SubscriptionMessageGroup("sub_b", &g)
 	require.NotNil(t, a)
-	assert.Equal(t, "sub_a:order-1", *a)
+	assert.Equal(t, "order-1:sub_a", *a)
 	assert.NotEqual(t, *a, *b, "two subscribers of one event group are two groups")
 
-	fits := strings.Repeat("x", MaxMessageGroupLen-len("sub_a:"))
-	assert.Equal(t, "sub_a:"+fits, *SubscriptionMessageGroup("sub_a", &fits), "exactly at the limit: plain")
+	fits := strings.Repeat("x", MaxMessageGroupLen-len(":sub_a"))
+	assert.Equal(t, fits+":sub_a", *SubscriptionMessageGroup("sub_a", &fits), "exactly at the limit: plain")
 
 	long := fits + "y"
 	sum := sha256.Sum256([]byte(long))
 	d := SubscriptionMessageGroup("sub_a", &long)
-	assert.Equal(t, "sub_a:sha256:"+hex.EncodeToString(sum[:]), *d)
+	assert.Equal(t, "sha256:"+hex.EncodeToString(sum[:])+":sub_a", *d)
 	assert.LessOrEqual(t, len(*d), MaxMessageGroupLen)
 	other := long + "z"
 	assert.NotEqual(t, *d, *SubscriptionMessageGroup("sub_a", &other), "distinct long groups stay distinct")
@@ -46,11 +46,21 @@ func TestEventMessageGroup(t *testing.T) {
 	_, ok = EventMessageGroup(job)
 	assert.False(t, ok, "the digest form must be read from the event")
 
+	// Legacy prefixed jobs written before the suffix switch still recover cleanly.
+	legacy := "sub_a:order-legacy"
+	got, ok = EventMessageGroup(&DispatchJob{SubscriptionID: &sub, MessageGroup: &legacy})
+	require.True(t, ok)
+	assert.Equal(t, "order-legacy", *got)
+
+	legacyDigest := legacySubscriptionMessageGroup(sub, &long)
+	_, ok = EventMessageGroup(&DispatchJob{SubscriptionID: &sub, MessageGroup: legacyDigest})
+	assert.False(t, ok, "legacy digest form must also be read from the event")
+
 	bare := "order-2"
 	direct := &DispatchJob{SubscriptionID: &sub, MessageGroup: &bare}
 	got, ok = EventMessageGroup(direct)
 	require.True(t, ok)
-	assert.Equal(t, "order-2", *got, "a group without the prefix (direct, or pre-change) is unchanged")
+	assert.Equal(t, "order-2", *got, "a group without the suffix or prefix (direct, or pre-change) is unchanged")
 
 	noSub := &DispatchJob{MessageGroup: &bare}
 	got, ok = EventMessageGroup(noSub)

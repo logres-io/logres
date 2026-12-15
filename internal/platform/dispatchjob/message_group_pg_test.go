@@ -22,10 +22,9 @@ func TestFindWithFilters_MessageGroup(t *testing.T) {
 	repo := dispatchjob.NewRepository(p)
 
 	const (
-		subA   = "sub_mgtest0000001"
-		subB   = "sub_mgtest0000002"
-		connA  = "con_mgtest000001"
-		baseAt = "2026-10-01T12:00:00Z"
+		subA  = "sub_mgtest0000001"
+		subB  = "sub_mgtest0000002"
+		connA = "con_mgtest000001"
 	)
 	now := time.Now().UTC()
 
@@ -52,21 +51,23 @@ func TestFindWithFilters_MessageGroup(t *testing.T) {
 
 	sA, sB, cA := subA, subB, connA
 	bareOrder := "orders:42"
-	subAOrder := *dispatchjob.SubscriptionMessageGroup(subA, &bareOrder)
-	subBOrder := *dispatchjob.SubscriptionMessageGroup(subB, &bareOrder)
-	subAOther := subA + ":orders:43"
+	subAOrder := *dispatchjob.SubscriptionMessageGroup(subA, &bareOrder) // orders:42:sub_mgtest0000001
+	subBOrder := *dispatchjob.SubscriptionMessageGroup(subB, &bareOrder) // orders:42:sub_mgtest0000002
+	subAOther := "orders:43:" + subA
 	litGroup := "orders:50%_lit"
 	longEventGroup := strings.Repeat("segment:", 30) + "end" // > 200 chars -> sha256 digest form
 	subALong := *dispatchjob.SubscriptionMessageGroup(subA, &longEventGroup)
-	require.Contains(t, subALong, ":sha256:")
+	require.True(t, strings.HasPrefix(subALong, "sha256:") && strings.HasSuffix(subALong, ":"+subA))
+	legacyOrder := subA + ":orders:99" // historical pre-suffix format
 
-	seedJob("djmg000000001", nil, &cA, &bareOrder, -6*time.Minute) // direct fn.dispatch with bare group on connA
-	seedJob("djmg000000002", &sA, nil, &subAOrder, -5*time.Minute) // fan-out job for subA (on connA)
-	seedJob("djmg000000003", &sB, nil, &subBOrder, -4*time.Minute) // fan-out job for subB
-	seedJob("djmg000000004", &sA, nil, &subAOther, -3*time.Minute) // another order on subA
-	seedJob("djmg000000005", nil, nil, &litGroup, -2*time.Minute)  // literal LIKE metachars
-	seedJob("djmg000000006", &sA, nil, &subALong, -1*time.Minute)  // long group (digest form)
-	seedJob("djmg000000007", &sA, nil, nil, 0)                     // ungrouped
+	seedJob("djmg000000001", nil, &cA, &bareOrder, -7*time.Minute)   // direct fn.dispatch with bare group on connA
+	seedJob("djmg000000002", &sA, nil, &subAOrder, -6*time.Minute)   // postfixed fan-out job for subA (on connA)
+	seedJob("djmg000000003", &sB, nil, &subBOrder, -5*time.Minute)   // postfixed fan-out job for subB
+	seedJob("djmg000000004", &sA, nil, &subAOther, -4*time.Minute)   // another order on subA
+	seedJob("djmg000000005", nil, nil, &litGroup, -3*time.Minute)    // literal LIKE metachars
+	seedJob("djmg000000006", &sA, nil, &subALong, -2*time.Minute)    // long group (digest form)
+	seedJob("djmg000000007", &sA, nil, &legacyOrder, -1*time.Minute) // legacy prefixed job
+	seedJob("djmg000000008", &sA, nil, nil, 0)                       // ungrouped
 
 	idsOf := func(jobs []dispatchjob.DispatchJob) []string {
 		out := make([]string, 0, len(jobs))
@@ -78,23 +79,23 @@ func TestFindWithFilters_MessageGroup(t *testing.T) {
 
 	since := now.Add(-time.Hour)
 
-	// 1. Exact bare match without subscription filter -> matches only bare group.
+	// 1. Bare exact event group WITHOUT subscription filter matches bare AND all postfixed fan-out jobs across subscriptions!
 	g := bareOrder
 	jobs, err := repo.FindWithFilters(ctx, dispatchjob.FilterParams{MessageGroup: &g, Since: &since})
 	require.NoError(t, err)
-	assert.Equal(t, []string{"djmg000000001"}, idsOf(jobs))
+	assert.Equal(t, []string{"djmg000000003", "djmg000000002", "djmg000000001"}, idsOf(jobs))
 
-	// 2. Prefix match without subscription filter ("orders:*") -> bare orders groups only.
+	// 2. Full subscription-qualified group matches ONLY that subscription's group.
+	full := subAOrder
+	jobs, err = repo.FindWithFilters(ctx, dispatchjob.FilterParams{MessageGroup: &full, Since: &since})
+	require.NoError(t, err)
+	assert.Equal(t, []string{"djmg000000002"}, idsOf(jobs))
+
+	// 3. Prefix match without subscription filter ("orders:*") naturally finds direct AND all postfixed fan-out jobs!
 	pref := "orders:*"
 	jobs, err = repo.FindWithFilters(ctx, dispatchjob.FilterParams{MessageGroup: &pref, Since: &since})
 	require.NoError(t, err)
-	assert.Equal(t, []string{"djmg000000005", "djmg000000001"}, idsOf(jobs))
-
-	// 3. Subscription-prefixed prefix match ("sub_mgtest0000001:orders:*").
-	subPref := subA + ":orders:*"
-	jobs, err = repo.FindWithFilters(ctx, dispatchjob.FilterParams{MessageGroup: &subPref, Since: &since})
-	require.NoError(t, err)
-	assert.Equal(t, []string{"djmg000000004", "djmg000000002"}, idsOf(jobs))
+	assert.Equal(t, []string{"djmg000000005", "djmg000000004", "djmg000000003", "djmg000000002", "djmg000000001"}, idsOf(jobs))
 
 	// 4. Literal LIKE metachars (%, _) in prefix are not wildcards.
 	litPref := "orders:50%_*"
@@ -102,26 +103,26 @@ func TestFindWithFilters_MessageGroup(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, []string{"djmg000000005"}, idsOf(jobs))
 
-	// 5. Bare "*" matches all grouped jobs, excluding ungrouped djmg000000007.
+	// 5. Bare "*" matches all grouped jobs, excluding ungrouped djmg000000008.
 	star := "*"
 	jobs, err = repo.FindWithFilters(ctx, dispatchjob.FilterParams{MessageGroup: &star, Since: &since})
 	require.NoError(t, err)
-	assert.Equal(t, []string{"djmg000000006", "djmg000000005", "djmg000000004", "djmg000000003", "djmg000000002", "djmg000000001"}, idsOf(jobs))
+	assert.Equal(t, []string{"djmg000000007", "djmg000000006", "djmg000000005", "djmg000000004", "djmg000000003", "djmg000000002", "djmg000000001"}, idsOf(jobs))
 
-	// 6. Bare event group + SubscriptionID matches fan-out "<subID>:<group>".
+	// 6. Bare event group + SubscriptionID matches that subscription's postfixed group.
 	jobs, err = repo.FindWithFilters(ctx, dispatchjob.FilterParams{
 		SubscriptionID: &sA, MessageGroup: &g, Since: &since,
 	})
 	require.NoError(t, err)
 	assert.Equal(t, []string{"djmg000000002"}, idsOf(jobs))
 
-	// 7. Already-prefixed group + SubscriptionID works without double-prefixing.
-	already := subAOrder
+	// 7. Bare event group + SubscriptionID also matches historical legacy prefixed jobs.
+	legBare := "orders:99"
 	jobs, err = repo.FindWithFilters(ctx, dispatchjob.FilterParams{
-		SubscriptionID: &sA, MessageGroup: &already, Since: &since,
+		SubscriptionID: &sA, MessageGroup: &legBare, Since: &since,
 	})
 	require.NoError(t, err)
-	assert.Equal(t, []string{"djmg000000002"}, idsOf(jobs))
+	assert.Equal(t, []string{"djmg000000007"}, idsOf(jobs))
 
 	// 8. Long event group (>200 chars) + SubscriptionID matches sha256 digest form.
 	lg := longEventGroup
@@ -151,7 +152,7 @@ func TestFindWithFilters_MessageGroup(t *testing.T) {
 	assert.Equal(t, []string{"djmg000000002", "djmg000000003"}, mids)
 
 	// 10. Bare event group + ConnectionCode matches BOTH direct connection job (bare group)
-	// and the connection's subscription fan-out job (<subA>:<group>).
+	// and the connection's subscription fan-out job (<group>:<subA>).
 	connCode := "mg-conn"
 	fp, err = repo.ResolveRefs(ctx, dispatchjob.FilterParams{
 		ConnectionCode: &connCode, MessageGroup: &g, Since: &since,
@@ -161,7 +162,7 @@ func TestFindWithFilters_MessageGroup(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, []string{"djmg000000002", "djmg000000001"}, idsOf(jobs))
 
-	// 11. Prefix ("orders:*") + SubscriptionName ("Orders Alpha") matches subA's orders:42 and orders:43.
+	// 11. Prefix ("orders:*") + SubscriptionName ("Orders Alpha") matches subA's postfixed AND legacy prefixed jobs.
 	subAlpha := "Orders Alpha"
 	fp, err = repo.ResolveRefs(ctx, dispatchjob.FilterParams{
 		SubscriptionName: &subAlpha, MessageGroup: &pref, Since: &since,
@@ -169,7 +170,7 @@ func TestFindWithFilters_MessageGroup(t *testing.T) {
 	require.NoError(t, err)
 	jobs, err = repo.FindWithFilters(ctx, fp)
 	require.NoError(t, err)
-	assert.Equal(t, []string{"djmg000000004", "djmg000000002"}, idsOf(jobs))
+	assert.Equal(t, []string{"djmg000000007", "djmg000000004", "djmg000000002"}, idsOf(jobs))
 
 	// 12. Prefix ("orders:*") with >20 subscriptions exercises the starts_with fallback cleanly.
 	manySubs := make([]string, 0, 25)
@@ -181,21 +182,17 @@ func TestFindWithFilters_MessageGroup(t *testing.T) {
 		SubscriptionIDs: manySubs, MessageGroup: &pref, Since: &since,
 	})
 	require.NoError(t, err)
-	assert.Equal(t, []string{"djmg000000004", "djmg000000003", "djmg000000002"}, idsOf(jobs))
-
-	_ = baseAt
+	assert.Equal(t, []string{"djmg000000007", "djmg000000004", "djmg000000003", "djmg000000002"}, idsOf(jobs))
 }
 
 // TestMessageGroupIndexPlan pins that migration 196's partial composite index
-// idx_msg_dispatch_jobs_read_message_group_created serves exact, prefix*, and
-// subscription-expanded message_group queries in both custom and generic plans,
-// and that the superseded single-column idx_msg_dispatch_jobs_read_message_group
-// is gone.
+// idx_msg_dispatch_jobs_read_message_group_created serves exact, bare-event-group,
+// prefix*, and subscription-expanded message_group queries in both custom and
+// generic plans.
 func TestMessageGroupIndexPlan(t *testing.T) {
 	ctx := context.Background()
 	p := testpg.ScratchDB(t, "dj_mg_plan")
 
-	// Verify migration 196 dropped the old single-column index.
 	var oldIdxCount int
 	require.NoError(t, p.QueryRow(ctx, `
 		SELECT count(*)::int FROM pg_class
@@ -212,10 +209,10 @@ func TestMessageGroupIndexPlan(t *testing.T) {
 	       'http://x',
 	       CASE WHEN n % 5 = 0 OR n % 5000 = 7 THEN 'sub_mgplan0000001'
 	            ELSE 'sub_' || lpad((n % 100)::text, 13, '0') END,
-	       CASE WHEN n % 5000 = 7 THEN 'sub_mgplan0000001:rare-order:42'
-	            WHEN n % 4000 = 11 THEN 'rare-prefix:' || n
+	       CASE WHEN n % 5000 = 7 THEN 'rare-order:42:sub_mgplan0000001'
+	            WHEN n % 4000 = 11 THEN 'rare-prefix:' || n || ':sub_mgplan0000001'
 	            WHEN n % 3 = 0 THEN NULL
-	            ELSE 'grp:' || (n % 500) END,
+	            ELSE 'grp:' || (n % 500) || ':sub_' || lpad((n % 100)::text, 13, '0') END,
 	       'EVENT', 'HTTP_WEBHOOK', 'IMMEDIATE', 'COMPLETED', 3, 'orders',
 	       now() - interval '20 days' + n * (interval '20 days' / $1::int),
 	       now() - interval '20 days' + n * (interval '20 days' / $1::int)
@@ -226,7 +223,7 @@ func TestMessageGroupIndexPlan(t *testing.T) {
 
 	since := time.Now().UTC().Add(-10 * 24 * time.Hour)
 	subID := "sub_mgplan0000001"
-	exact := subID + ":rare-order:42"
+	exact := "rare-order:42:" + subID
 	bare := "rare-order:42"
 	prefix := "rare-prefix:*"
 
@@ -234,8 +231,9 @@ func TestMessageGroupIndexPlan(t *testing.T) {
 		name string
 		f    dispatchjob.FilterParams
 	}{
-		{"exact message group", dispatchjob.FilterParams{MessageGroup: &exact}},
-		{"prefix message group", dispatchjob.FilterParams{MessageGroup: &prefix}},
+		{"full postfixed message group", dispatchjob.FilterParams{MessageGroup: &exact}},
+		{"bare event group across all subscriptions", dispatchjob.FilterParams{MessageGroup: &bare}},
+		{"prefix message group across all subscriptions", dispatchjob.FilterParams{MessageGroup: &prefix}},
 		{"bare group + subscription", dispatchjob.FilterParams{SubscriptionID: &subID, MessageGroup: &bare}},
 	}
 	for _, tc := range cases {
@@ -246,7 +244,7 @@ func TestMessageGroupIndexPlan(t *testing.T) {
 				f.Limit = 100
 				q, args := dispatchjob.ListSQL(f)
 				plan, ms := explain(t, p, mode, q, args)
-				t.Logf("PLAN %-46s %7.2f ms  %s", tc.name+"/"+mode, ms, plan.shape())
+				t.Logf("PLAN %-52s %7.2f ms  %s", tc.name+"/"+mode, ms, plan.shape())
 				assert.Contains(t, plan.shape(), "message_group_created_at", "partial composite index must serve message_group")
 				assert.Empty(t, plan.seqScansWithData(), "no partition is scanned")
 				assert.Less(t, ms, 500.0)

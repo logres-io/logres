@@ -284,19 +284,22 @@ by — not set membership. "This group contains a held job" would include the he
 the moment its backoff expired, and the group would never move again.
 
 **A group is per subscription** (owner ruling 2026-11-09). The event fan-out stores each
-job's group as `<subscription id>:<event message group>`
+job's group as `<event message group>:<subscription id>`
 (`dispatchjob.SubscriptionMessageGroup`; an event group too long for the 200-character
-column becomes `<subscription id>:sha256:<hex>`), so the scheduler, the router, the
+column becomes `sha256:<hex>:<subscription id>`), so the scheduler, the router, the
 delivery-time check, the settled hook and the reaper all key ordering and holds by the
 subscriber: one subscriber's `BLOCK_ON_ERROR` failure holds only its own later jobs, and
 blocks them until resolved; another subscriber of the same event group keeps flowing.
+Postfixing the subscription id keeps the event's own message group at the front so B-tree
+prefix filtering and the UI grid lead with the event group.
 (Before, the group was the bare event group shared across subscriptions, and since
 `sequence` is a subscription priority a stalled job of the earlier-sequenced subscription
 held every later-sequenced one.) The subscriber is still told the event's own group in the
-envelope's `messageGroup`. Jobs created any other way (SDK routes, functions, ingestion)
-keep the group their creator gave. Jobs raised before the change keep the bare group;
-`scripts/ops/109-dispatch-group-per-subscription.sql` optionally re-keys the PENDING and
-FAILED ones.
+envelope's `messageGroup` (recovering both the postfixed form and the legacy
+`<subscription id>:<event message group>` prefix). Jobs created any other way (SDK routes,
+functions, ingestion) keep the group their creator gave. Jobs raised before the change keep
+their previous group; `scripts/ops/109-dispatch-group-per-subscription.sql` optionally
+re-keys the PENDING and FAILED ones.
 
 **What else the delivery callback enforces** (2026-11-09), before it claims a job:
 

@@ -60,8 +60,8 @@ func TestFanOut_GroupCarriesTheSubscriptionAndDelayAgeAreCopied(t *testing.T) {
 	a, b := read("evt_forul_1", "sub_fo_rul_a"), read("evt_forul_1", "sub_fo_rul_b")
 	require.NotNil(t, a.group)
 	require.NotNil(t, b.group)
-	assert.Equal(t, "sub_fo_rul_a:order-1", *a.group, "the subscription's view of the event's group")
-	assert.Equal(t, "sub_fo_rul_b:order-1", *b.group)
+	assert.Equal(t, "order-1:sub_fo_rul_a", *a.group, "the subscription's view of the event's group")
+	assert.Equal(t, "order-1:sub_fo_rul_b", *b.group)
 
 	require.NotNil(t, a.notBefore)
 	require.NotNil(t, a.expiresAt)
