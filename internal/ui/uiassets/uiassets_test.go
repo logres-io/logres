@@ -76,6 +76,7 @@ func TestPlatformStylesheetHasTheLogresLook(t *testing.T) {
 		".fc-btn[aria-current]",                     // the chosen one of a set
 		".fc-toolbar-state>.fc-btn-primary-outline", // Filters is neutral until a filter is set
 		".select-none.border-border",                // the kit Button's outline
+		"select.h-9.appearance-none",                // kit Select base-select single-line clip
 	} {
 		if !strings.Contains(css, want) {
 			t.Errorf("platform.css lacks %q: is theme/logres.css still imported by scripts/ui-kit-sync.sh? (run make ui-kit-sync)", want)

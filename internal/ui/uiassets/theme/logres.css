@@ -436,3 +436,15 @@
   background: var(--fc-hover);
   border-color: var(--fc-outline-border-hover);
 }
+
+/* Under appearance: base-select (Chromium), a fixed-height kit.Select wraps
+   long selected option labels across multiple lines and overflows above and
+   below the control border. Keep it on a single line clipped cleanly inside
+   the content box (stopping before the right-aligned chevron). */
+@supports (appearance: base-select) {
+  select.h-9.appearance-none {
+    white-space: nowrap;
+    overflow: clip;
+    overflow-clip-margin: content-box;
+  }
+}

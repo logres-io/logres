@@ -39,13 +39,17 @@ templ keyPanelC(p keyPanel) {
 				<a href="/ui/applications" class="text-primary">Applications</a>.
 			</p>
 		} else {
-			<div class="flex flex-wrap items-end gap-3">
-				@kit.FormField(kit.FormFieldProps{Label: "Client", For: p.ID + "-client"}) {
-					@kit.Select(kit.SelectProps{ID: p.ID + "-client", Name: "client", Options: p.Clients, Selected: p.Client, Placeholder: "Choose a client", Required: true, Class: "w-56", Attrs: templ.Attributes{"form": p.FormID}})
-				}
-				@kit.FormField(kit.FormFieldProps{Label: "Key", For: p.ID + "-key"}) {
-					@kit.Select(kit.SelectProps{ID: p.ID + "-key", Name: "key", Options: p.Keys, Selected: p.Key, Placeholder: "Choose a key", Required: true, Class: "w-56", Attrs: templ.Attributes{"form": p.FormID}})
-				}
+			<div class="flex flex-wrap items-start gap-3">
+				@kit.SearchSelect(kit.SearchSelectProps{
+					ID: p.ID + "-client", Name: "client", Label: "Client", Signal: "keyClientQ",
+					Options: p.Clients, Selected: p.Client, Placeholder: "Choose a client", Required: true, Class: "w-56",
+					OptionAttrs: templ.Attributes{"form": p.FormID},
+				})
+				@kit.SearchSelect(kit.SearchSelectProps{
+					ID: p.ID + "-key", Name: "key", Label: "Key", Signal: "keyNameQ",
+					Options: p.Keys, Selected: p.Key, Placeholder: "Choose a key", Required: true, Class: "w-56",
+					OptionAttrs: templ.Attributes{"form": p.FormID},
+				})
 				@kit.FormField(kit.FormFieldProps{Label: "Value", For: p.ID + "-value"}) {
 					<input
 						type="text"
@@ -86,7 +90,10 @@ templ keyPanelC(p keyPanel) {
 						}
 					/>
 				}
-				<button type="submit" form={ p.FormID } class="fc-btn fc-btn-primary fc-btn-sm" data-testid="key-search">Search</button>
+				<div class="fc-form-field">
+					<span class="fc-field-label" aria-hidden="true">&nbsp;</span>
+					<button type="submit" form={ p.FormID } class="fc-btn fc-btn-primary fc-btn-sm" data-testid="key-search">Search</button>
+				</div>
 			</div>
 			<p class="text-xs text-muted-foreground">The value must match exactly. Leave the dates empty to search everything that is kept.</p>
 		}

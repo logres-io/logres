@@ -95,8 +95,8 @@ func (p keyPanel) noticeID() string { return p.ID + "-notice" }
 
 // declaredKeyOptions lists the declared keys the caller's applications have,
 // one option per key name (the same key name declared by several applications
-// is one option, labelled with them). A caller confined to some applications
-// sees only those applications' keys.
+// appears once). A caller confined to some applications sees only those
+// applications' keys.
 func declaredKeyOptions(ctx context.Context, dir KeyDirectory, apps ApplicationStore, ac *auth.AuthContext) ([]kit.Option, error) {
 	all, err := dir.ListAll(ctx)
 	if err != nil {
@@ -117,19 +117,16 @@ func declaredKeyOptions(ctx context.Context, dir KeyDirectory, apps ApplicationS
 			}
 		}
 	}
-	byKey := map[string][]string{}
+	seen := map[string]bool{}
 	for _, k := range all {
 		if allowed != nil && !allowed[k.ApplicationCode] {
 			continue
 		}
-		if !slices.Contains(byKey[k.Key], k.ApplicationCode) {
-			byKey[k.Key] = append(byKey[k.Key], k.ApplicationCode)
-		}
+		seen[k.Key] = true
 	}
-	opts := make([]kit.Option, 0, len(byKey))
-	for key, appCodes := range byKey {
-		slices.Sort(appCodes)
-		opts = append(opts, kit.Option{Value: key, Label: key + " (" + strings.Join(appCodes, ", ") + ")"})
+	opts := make([]kit.Option, 0, len(seen))
+	for key := range seen {
+		opts = append(opts, kit.Option{Value: key, Label: key})
 	}
 	slices.SortFunc(opts, func(a, b kit.Option) int { return cmp.Compare(a.Value, b.Value) })
 	return opts, nil

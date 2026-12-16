@@ -161,7 +161,7 @@ func loginFilters(v loginView) templ.Component {
 			return templ_7745c5c3_Err
 		}
 		if len(v.ClientOptions) > 0 || v.Query.OAuthClientID != "" {
-			templ_7745c5c3_Err = kit.FilterSelect(kit.FilterSelectProps{Name: "oauthClientId", Label: "OAuth Client", Placeholder: "All Clients", Options: withChosen(v.ClientOptions, nonEmpty(v.Query.OAuthClientID), nil), Selected: v.Query.OAuthClientID, Attrs: templ.Attributes{"data-on:change": loginLiveGet}}).Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = kit.SearchSelect(filterSearch("oauthClientId", "OAuth Client", "All Clients", "loginClientQ", withChosen(v.ClientOptions, nonEmpty(v.Query.OAuthClientID), nil), v.Query.OAuthClientID, loginLiveGet)).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

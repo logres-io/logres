@@ -162,7 +162,7 @@ func TestKeySearchPagesEndToEndAgainstPostgres(t *testing.T) {
 	}
 	t.Run("events", func(t *testing.T) {
 		body := okBody(t, evPage, anchorAdmin(), req{target: search("/ui/events", clientA)})
-		mustContain(t, body, `href="/ui/events/0UIKEYEV0001"`, ">order (acme)<")
+		mustContain(t, body, `href="/ui/events/0UIKEYEV0001"`, ">order<")
 		mustNotContain(t, body, "0UIKEYEV0002", "0UIKEYEV0003", keyCapText)
 		other := okBody(t, evPage, anchorAdmin(), req{target: search("/ui/events", clientB)})
 		mustContain(t, other, `href="/ui/events/0UIKEYEV0002"`)
@@ -177,7 +177,7 @@ func TestKeySearchPagesEndToEndAgainstPostgres(t *testing.T) {
 	})
 	t.Run("dispatch jobs", func(t *testing.T) {
 		body := okBody(t, djPage, anchorAdmin(), req{target: search("/ui/dispatch-jobs", clientA)})
-		mustContain(t, body, `href="/ui/dispatch-jobs/0UIKEYJB0001"`, ">order (acme)<")
+		mustContain(t, body, `href="/ui/dispatch-jobs/0UIKEYJB0001"`, ">order<")
 		mustNotContain(t, body, "0UIKEYJB0002", "0UIKEYJB0003", keyCapText)
 		other := okBody(t, djPage, anchorAdmin(), req{target: search("/ui/dispatch-jobs", clientB)})
 		mustContain(t, other, "0UIKEYJB0002")

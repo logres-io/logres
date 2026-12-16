@@ -1,4 +1,4 @@
 kit-module: github.com/flowcatalyst/framework/go/ui v0.10.0
 theme-repo: flowcatalyst-framework (ui-kit/theme)
-theme-commit: 267d2f6e277449ece611cc27389a6055550d96c2
+theme-commit: 86c4f5672573073735c8ab1e44dfcaab9f99759c
 tailwind: v4.3.5

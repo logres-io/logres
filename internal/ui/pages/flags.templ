@@ -372,10 +372,10 @@ templ flagDetailBodyC(v flagDetailView) {
 			if v.CanManage {
 				<form id={ flagClientFormID } method="post" action={ templ.SafeURL(v.ActionBase + "/clients") } data-on:submit={ kit.SubmitForm } class="mt-4 flex flex-col gap-3 border-t border-border pt-4">
 					<strong class="text-sm">Add or update client override</strong>
-					<div class="flex flex-wrap items-end gap-3">
+					<div class="flex flex-wrap items-start gap-3">
 						<div style="min-width:16rem">
 							@kit.Field(kit.FieldProps{Label: "Client", For: "flag-ov-client"}) {
-								@kit.Select(kit.SelectProps{ID: "flag-ov-client", Name: "clientId", Options: v.ClientOptions})
+								@kit.SearchSelect(recordField(fieldSearch("flag-ov-client", "clientId", "Client", "flagOvClientQ", v.ClientOptions, ""), "Select a client", true, false, false, ""))
 							}
 						</div>
 						<div style="min-width:12rem">
@@ -383,13 +383,15 @@ templ flagDetailBodyC(v flagDetailView) {
 								@kit.Select(kit.SelectProps{ID: "flag-ov-value", Name: "value", Options: flagValueOptions(v, true)})
 							}
 						</div>
-						<label class="mb-2 inline-flex items-center gap-2 text-sm">
+						<label class="mt-7 inline-flex items-center gap-2 text-sm">
 							<input type="checkbox" name="locked" value="true"/>
 							<span>Lock override (operators only)</span>
 						</label>
-						@kit.Button(kit.ButtonProps{Type: "submit", Size: kit.ButtonSm, Icon: "plus"}) {
-							Save override
-						}
+						<div class="mt-6">
+							@kit.Button(kit.ButtonProps{Type: "submit", Size: kit.ButtonSm, Icon: "plus"}) {
+								Save override
+							}
+						</div>
 					</div>
 				</form>
 			}

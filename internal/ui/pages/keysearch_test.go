@@ -90,8 +90,8 @@ func TestEventsKeyTab_RendersAndReadsNothingUntilChosen(t *testing.T) {
 			keys := newEvKeys()
 			body := serveMounted(t, anchorAdmin(), req{target: target}, evKeyPage(newEvStore(), keys, declared())).Body.String()
 			mustContain(t, body, `data-testid="key-tabs"`, ">Browse<", ">Find by key<", `aria-current="page">Find by key`, keyHintText,
-				`id="ev-key-client"`, `id="ev-key-key"`, `id="ev-key-value"`, `id="ev-key-from"`, `id="ev-key-to"`, `data-testid="key-search"`,
-				"Acme &lt;Corp&gt;", `>order (acme, billing)<`, `>sku (acme)<`)
+				`id="ev-key-client-field"`, `id="ev-key-key-field"`, `id="ev-key-value"`, `id="ev-key-from"`, `id="ev-key-to"`, `data-testid="key-search"`,
+				"Acme &lt;Corp&gt;", `>order<`, `>sku<`)
 			mustNotContain(t, body, "0EVENTID0000001", "window-label")
 			assert.Empty(t, keys.calls, "no read before a client, a key and a value are chosen")
 		})
@@ -218,8 +218,8 @@ func TestEventsKeyTab_ApplicationScopedCallerSeesOnlyItsKeys(t *testing.T) {
 	page := evKeyPage(newEvStore(), newEvKeys(), declared())
 	page.KeyApps = newAppHarness().store
 	body := serveMounted(t, ac, req{target: "/ui/events?view=key"}, page).Body.String()
-	mustContain(t, body, `>order (billing)<`)
-	mustNotContain(t, body, `value="sku"`, "order (acme")
+	mustContain(t, body, `>order<`)
+	mustNotContain(t, body, `value="sku"`, "(acme", "(billing")
 }
 
 func TestEventsKeyTab_URLRoundTrips(t *testing.T) {
@@ -259,8 +259,8 @@ func TestDispatchJobsKeyTab_RendersAndReadsNothingUntilChosen(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			h, keys := newDJHarness(), newDJKeys()
 			body := djKeyRec(t, h, keys, declared(), anchorAdmin(), req{target: target}).Body.String()
-			mustContain(t, body, `data-testid="key-tabs"`, `aria-current="page">Find by key`, keyHintText, `id="dj-key-client"`, `id="dj-key-key"`, `id="dj-key-value"`,
-				`data-testid="key-search"`, "Acme &lt;Corp&gt;", `>order (acme, billing)<`)
+			mustContain(t, body, `data-testid="key-tabs"`, `aria-current="page">Find by key`, keyHintText, `id="dj-key-client-field"`, `id="dj-key-key-field"`, `id="dj-key-value"`,
+				`data-testid="key-search"`, "Acme &lt;Corp&gt;", `>order<`)
 			mustNotContain(t, body, "djb_1", "window-label", "Requeue all matching")
 			assert.Empty(t, keys.calls)
 			assert.Empty(t, h.store.params, "no list read either")
@@ -365,9 +365,9 @@ func TestKeyTab_AClientWithOneClientHasItPreselected(t *testing.T) {
 	keys := newEvKeys()
 	// clt_1 is the only active client the fake directory holds.
 	body := serveMounted(t, clientUser(evViewPermTest, "clt_1"), req{target: "/ui/events?view=key"}, evKeyPage(newEvStore(), keys, declared())).Body.String()
-	mustContain(t, body, `<option value="clt_1" selected`)
+	mustContain(t, body, `name="client" value="clt_1" checked`)
 	assert.Empty(t, keys.calls, "preselecting a client reads nothing")
 	h, djKeys := newDJHarness(), newDJKeys()
-	mustContain(t, djKeyRec(t, h, djKeys, declared(), clientUser(djViewPerm, "clt_1"), req{target: "/ui/dispatch-jobs?view=key"}).Body.String(), `<option value="clt_1" selected`)
+	mustContain(t, djKeyRec(t, h, djKeys, declared(), clientUser(djViewPerm, "clt_1"), req{target: "/ui/dispatch-jobs?view=key"}).Body.String(), `name="client" value="clt_1" checked`)
 	assert.Empty(t, djKeys.calls)
 }

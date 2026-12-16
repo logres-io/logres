@@ -70,7 +70,7 @@ templ loginFilters(v loginView) {
 	@kit.FilterSelect(kit.FilterSelectProps{Name: "attemptType", Label: "Attempt Type", Placeholder: "All Types", Options: withChosen(loginTypeOptions, nonEmpty(v.Query.Type), nil), Selected: v.Query.Type, Attrs: templ.Attributes{"data-on:change": loginLiveGet}})
 	@kit.FilterSelect(kit.FilterSelectProps{Name: "outcome", Label: "Outcome", Placeholder: "All Outcomes", Options: withChosen(loginOutcomeOptions, nonEmpty(v.Query.Outcome), nil), Selected: v.Query.Outcome, Attrs: templ.Attributes{"data-on:change": loginLiveGet}})
 	if len(v.ClientOptions) > 0 || v.Query.OAuthClientID != "" {
-		@kit.FilterSelect(kit.FilterSelectProps{Name: "oauthClientId", Label: "OAuth Client", Placeholder: "All Clients", Options: withChosen(v.ClientOptions, nonEmpty(v.Query.OAuthClientID), nil), Selected: v.Query.OAuthClientID, Attrs: templ.Attributes{"data-on:change": loginLiveGet}})
+		@kit.SearchSelect(filterSearch("oauthClientId", "OAuth Client", "All Clients", "loginClientQ", withChosen(v.ClientOptions, nonEmpty(v.Query.OAuthClientID), nil), v.Query.OAuthClientID, loginLiveGet))
 	}
 	@kit.DateRange(kit.DateRangeProps{
 		ID: "login-range", Label: "Attempted (UTC days)", FromName: "from", ToName: "to", From: v.Query.From, To: v.Query.To,
