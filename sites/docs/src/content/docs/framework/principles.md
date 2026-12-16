@@ -107,7 +107,7 @@ What this means in practice:
   action, a dispatch receiver, or a scheduled job, it calls the same use case with the caller's
   [`Context`](/framework/core/context/).
 
-See [Write path](/framework/core/write-path/) for the full API.
+See [Use cases](/framework/core/write-path/) for the full API.
 
 ## Reads: direct queries, reference tables, and projections
 
@@ -278,7 +278,7 @@ before acting), and tolerate late timer firings after a step has already complet
 ## Where to go next
 
 - [Getting started](/framework/getting-started/) to wire and run your first service.
-- [Write path](/framework/core/write-path/) and [Events, outbox, and dispatch jobs](/framework/core/events-and-outbox/)
+- [Use cases](/framework/core/write-path/) and [Events, outbox, and dispatch jobs](/framework/core/events-and-outbox/)
   for the mechanics of aggregates, plans, outbox rows, and durable timers.
 - [Checked SQL](/framework/core/checked-sql/) for static queries and bounded dynamic filters.
 - [Receivers](/framework/logres/receivers/) for handling events, dispatch jobs, and scheduled

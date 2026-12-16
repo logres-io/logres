@@ -622,7 +622,7 @@ ctx.has_permission(&Permission::new("billing:invoice:line:view")?); // false
 
 A wildcard in the *required* permission grants nothing, and a blank one never matches. Use it in a
 use case's `authorize` step, which sees only the `Context` and the command; a rule on the stored
-record is the loaded-authorisation step ([Write path](/framework/core/write-path/)).
+record is the loaded-authorisation step ([Use cases](/framework/core/write-path/)).
 
 ### In an HTTP request
 
@@ -891,7 +891,7 @@ logger.info("order placed", { orderId }, ctx);
 | Kind, subject name or tier before the principal | `withPrincipal` clears them | Set the principal first |
 | Permissions by string equality | A wildcard (`billing:*:view`) is missed | `hasPermission` |
 | The tier as a permission | `isPlatformOperator()` says who, not what it may do | A permission check |
-| A record rule on the `Context` | It does not know the stored record | The loaded-authorisation step ([Write path](/framework/core/write-path/)) |
+| A record rule on the `Context` | It does not know the stored record | The loaded-authorisation step ([Use cases](/framework/core/write-path/)) |
 | A per-client setting on the `Context` | It says for whom, not how they are configured | [Per-client settings](/framework/core/client-settings/) |
 | Assuming `forClient` checks anything | It only copies | The use case's `authorize` |
 | Expecting kind, subject name or tier in events | None is written to the outbox | The event's own payload |

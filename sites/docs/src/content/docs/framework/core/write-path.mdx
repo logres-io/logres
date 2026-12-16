@@ -1,5 +1,5 @@
 ---
-title: "Write path"
+title: "Use cases"
 description: "Every change runs as a use case that returns a plan, and one runner applies the plan in one transaction with its events and audit row: aggregates, repositories, plans, no-change outcomes, append-only rows, conflict policies, errors and tests."
 sources:
   - "fw:docs/contracts/write-path.md"
@@ -1735,6 +1735,6 @@ aggregate at once. See [Testing](/framework/testing/testing/).
   dispatch jobs and durable timers.
 - [Checked SQL](/framework/core/checked-sql/): reads for screens and lists, always filtered by
   `client_id`.
-- [Write path reference](/framework/core/write-path-reference/): wiring, the repository contract,
+- [Use cases reference](/framework/core/write-path-reference/): wiring, the repository contract,
   every plan builder, the runner's failure table and the API at a glance.
 - [The write path: use cases](/concepts/write-path/): the idea, for all of Logres.

@@ -89,9 +89,9 @@ The service has six use cases (`open-ticket`, `assign-ticket`, `change-status`, 
 
 | You want | In the example | Documentation |
 |---|---|---|
-| A status machine on an aggregate, with comments appended and never rewritten | `domain/domain.go` (Go), `TicketStatus`, `TicketRepository` (Java) | [Write path](/framework/core/write-path/) |
+| A status machine on an aggregate, with comments appended and never rewritten | `domain/domain.go` (Go), `TicketStatus`, `TicketRepository` (Java) | [Use cases](/framework/core/write-path/) |
 | A client's own setting (the SLA), defined in code and stored by the framework | `tickets/settings.go`, `TicketSettings`, and the `set-sla-policy` use case | [Client settings](/framework/core/client-settings/) |
-| Permissions checked in the use case, so a receiver and an HTTP call are checked alike | `requires(...)` and the service-only check | [Write path](/framework/core/write-path/), [Context](/framework/core/context/) |
+| Permissions checked in the use case, so a receiver and an HTTP call are checked alike | `requires(...)` and the service-only check | [Use cases](/framework/core/write-path/), [Context](/framework/core/context/) |
 | Roles written once for the platform sync and for the sign-in | `tickets/permissions.go`, `Roles` | [Module](/framework/logres/module/), [Sessions and login](/framework/web/sessions-and-login/) |
 | Checked SQL with optional filters, a cursor, a query across every client | `sql/tickets.sql`, `TicketSql.sql` | [Checked SQL](/framework/core/checked-sql/) |
 | Typed operations, a committed OpenAPI document, a generated client | `tickets/api.go`, `TicketsApi` | [Typed operations](/framework/web/typed-operations-and-openapi/) |
