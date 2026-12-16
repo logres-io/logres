@@ -158,7 +158,7 @@ final class AsRole
      */
     private static function resolvePermissionClass(string $class, ?string $defaultApplication): string
     {
-        $attributes = (new \ReflectionClass($class))->getAttributes(AsPermission::class);
+        $attributes = (new \ReflectionClass($class))->getAttributes(AsPermission::class, \ReflectionAttribute::IS_INSTANCEOF);
         if ($attributes === []) {
             throw new \InvalidArgumentException(
                 "Role '{$class}' is referenced as a permission but is missing the #[AsPermission] attribute."

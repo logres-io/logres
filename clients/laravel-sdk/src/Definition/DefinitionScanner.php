@@ -143,7 +143,7 @@ class DefinitionScanner
         }
 
         // Check for AsPermission attribute (standalone permission definitions).
-        $permissionAttributes = $reflection->getAttributes(AsPermission::class);
+        $permissionAttributes = $reflection->getAttributes(AsPermission::class, \ReflectionAttribute::IS_INSTANCEOF);
         foreach ($permissionAttributes as $attribute) {
             /** @var AsPermission $instance */
             $instance = $attribute->newInstance();
@@ -158,7 +158,7 @@ class DefinitionScanner
         }
 
         // Check for AsRole attribute
-        $roleAttributes = $reflection->getAttributes(AsRole::class);
+        $roleAttributes = $reflection->getAttributes(AsRole::class, \ReflectionAttribute::IS_INSTANCEOF);
         foreach ($roleAttributes as $attribute) {
             /** @var AsRole $instance */
             $instance = $attribute->newInstance();
@@ -170,7 +170,7 @@ class DefinitionScanner
         }
 
         // Check for AsEventType attribute
-        $eventTypeAttributes = $reflection->getAttributes(AsEventType::class);
+        $eventTypeAttributes = $reflection->getAttributes(AsEventType::class, \ReflectionAttribute::IS_INSTANCEOF);
         foreach ($eventTypeAttributes as $attribute) {
             /** @var AsEventType $instance */
             $instance = $attribute->newInstance();
@@ -181,7 +181,7 @@ class DefinitionScanner
         }
 
         // Check for AsSubscription attribute
-        $subscriptionAttributes = $reflection->getAttributes(AsSubscription::class);
+        $subscriptionAttributes = $reflection->getAttributes(AsSubscription::class, \ReflectionAttribute::IS_INSTANCEOF);
         foreach ($subscriptionAttributes as $attribute) {
             /** @var AsSubscription $instance */
             $instance = $attribute->newInstance();
@@ -193,7 +193,7 @@ class DefinitionScanner
         }
 
         // Check for AsConnection attribute
-        $connectionAttributes = $reflection->getAttributes(AsConnection::class);
+        $connectionAttributes = $reflection->getAttributes(AsConnection::class, \ReflectionAttribute::IS_INSTANCEOF);
         foreach ($connectionAttributes as $attribute) {
             /** @var AsConnection $instance */
             $instance = $attribute->newInstance();
@@ -205,7 +205,7 @@ class DefinitionScanner
         }
 
         // Check for AsDispatchPool attribute
-        $dispatchPoolAttributes = $reflection->getAttributes(AsDispatchPool::class);
+        $dispatchPoolAttributes = $reflection->getAttributes(AsDispatchPool::class, \ReflectionAttribute::IS_INSTANCEOF);
         foreach ($dispatchPoolAttributes as $attribute) {
             /** @var AsDispatchPool $instance */
             $instance = $attribute->newInstance();
@@ -216,7 +216,7 @@ class DefinitionScanner
         }
 
         // Check for AsProcess attribute
-        $processAttributes = $reflection->getAttributes(AsProcess::class);
+        $processAttributes = $reflection->getAttributes(AsProcess::class, \ReflectionAttribute::IS_INSTANCEOF);
         foreach ($processAttributes as $attribute) {
             /** @var AsProcess $instance */
             $instance = $attribute->newInstance();
@@ -227,7 +227,7 @@ class DefinitionScanner
         }
 
         // Check for AsScheduledJob attribute
-        $scheduledJobAttributes = $reflection->getAttributes(AsScheduledJob::class);
+        $scheduledJobAttributes = $reflection->getAttributes(AsScheduledJob::class, \ReflectionAttribute::IS_INSTANCEOF);
         foreach ($scheduledJobAttributes as $attribute) {
             /** @var AsScheduledJob $instance */
             $instance = $attribute->newInstance();
