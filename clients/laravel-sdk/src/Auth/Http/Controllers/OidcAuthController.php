@@ -32,12 +32,33 @@ use Illuminate\Support\Facades\Log;
  */
 class OidcAuthController extends Controller
 {
+    /**
+     * Session key holding the map of in-flight OIDC login attempts keyed by
+     * state (each entry carries verifier, nonce, return_to, created_at).
+     */
+    public const PENDING_STATES_SESSION_KEY = 'flowcatalyst_oidc_states';
+
+    /** Maximum concurrent in-flight login attempts retained per session. */
+    private const MAX_PENDING_STATES = 10;
+
+    /** Default lifetime (seconds) of a pending login state entry. */
+    private const STATE_TTL_SECONDS = 900; // 15 minutes
+
+    // Legacy single-slot keys kept read-only for in-flight rolling-upgrade sessions.
     private const STATE_SESSION_KEY = 'flowcatalyst_oidc_state';
     private const VERIFIER_SESSION_KEY = 'flowcatalyst_oidc_verifier';
     private const NONCE_SESSION_KEY = 'flowcatalyst_oidc_nonce';
     private const RETURN_URL_SESSION_KEY = 'flowcatalyst_oidc_return_url';
+
     private const LOGIN_HINT_COOKIE = 'fc_login_hint';
     private const LOGIN_HINT_TTL_MINUTES = 43200; // 30 days
+
+    /** Session flash key carrying the machine-readable error code alongside `error`. */
+    public const ERROR_CODE_SESSION_KEY = 'error_code';
+    public const ERROR_STATE_MISMATCH = 'state_mismatch';
+    public const ERROR_SESSION_EXPIRED = 'session_expired';
+    public const ERROR_PROVIDER_ERROR = 'provider_error';
+    public const ERROR_REFUSED = 'refused';
 
     /**
      * Session key holding the raw OIDC ID token, kept so logout can pass it as
@@ -66,6 +87,14 @@ class OidcAuthController extends Controller
      */
     public function login(Request $request): RedirectResponse
     {
+        // If the browser hit login on a secondary host whose session cookie
+        // will not be sent to the canonical callback host, bounce to the login
+        // route on the callback host BEFORE generating or storing state so the
+        // state lives in the same host's session that will receive the callback.
+        if ($canonicalLogin = $this->redirectToCallbackHostIfNeeded($request)) {
+            return $canonicalLogin;
+        }
+
         $config = OidcConfig::resolve();
 
         // Generate PKCE values
@@ -74,21 +103,26 @@ class OidcAuthController extends Controller
         $state = PkceGenerator::generateState();
         $nonce = PkceGenerator::generateNonce();
 
-        // Store in session for callback validation
-        session()->put(self::STATE_SESSION_KEY, $state);
-        session()->put(self::VERIFIER_SESSION_KEY, $codeVerifier);
-        session()->put(self::NONCE_SESSION_KEY, $nonce);
-
-        // Store the return URL if provided. `returnTo` is the current name
+        // Capture the return URL if provided. `returnTo` is the current name
         // (what RequireSession/RequireAuth send when bouncing a guest);
         // `return_url` is kept as a deprecated alias so existing deep links
         // keep working. Validated later, right before the redirect
         // ({@see sanitizeReturnTo}) — never here, since this is only a
         // session write.
-        $returnTo = $request->input('returnTo') ?? $request->input('return_url');
-        if ($returnTo !== null) {
-            session()->put(self::RETURN_URL_SESSION_KEY, $returnTo);
-        }
+        $rawReturnTo = $request->input('returnTo') ?? $request->input('return_url');
+        $returnTo = is_string($rawReturnTo) && $rawReturnTo !== '' ? $rawReturnTo : null;
+
+        // Store per-attempt state in a small capped map with TTL so concurrent
+        // tabs or stale callbacks cannot clobber another live login attempt.
+        $now = time();
+        $pending = $this->pruneExpiredStates($this->readPendingStates(), $now);
+        $pending[$state] = [
+            'verifier' => $codeVerifier,
+            'nonce' => $nonce,
+            'return_to' => $returnTo,
+            'created_at' => $now,
+        ];
+        $this->writePendingStates($this->capPendingStates($pending));
 
         // Provider-direct login: route the user straight to a named upstream
         // IdP instead of the FlowCatalyst login page. Per-request ?provider=
@@ -134,35 +168,76 @@ class OidcAuthController extends Controller
             $error = $request->input('error');
             $description = $request->input('error_description', 'Authentication failed');
             Log::warning("OIDC callback error: {$error} - {$description}");
-            return $this->errorRedirect($description);
+            return $this->errorRedirect((string) $description, self::ERROR_PROVIDER_ERROR);
         }
 
         // Validate required parameters
         $code = $request->input('code');
         $state = $request->input('state');
 
-        if (empty($code)) {
-            return $this->errorRedirect('No authorization code received');
+        if (!is_string($code) || $code === '') {
+            return $this->errorRedirect('No authorization code received', self::ERROR_PROVIDER_ERROR);
         }
 
-        // Validate state to prevent CSRF
-        $expectedState = session()->pull(self::STATE_SESSION_KEY);
-        if (empty($state) || $state !== $expectedState) {
-            Log::warning('OIDC state mismatch', [
-                'expected' => $expectedState,
-                'received' => $state,
+        // Validate state without destroying unrelated pending attempts.
+        $now = time();
+        $pending = $this->readPendingStates();
+        $matched = null;
+        $expired = false;
+
+        if (is_string($state) && $state !== '' && array_key_exists($state, $pending)) {
+            $entry = $pending[$state];
+            unset($pending[$state]);
+            $this->writePendingStates($this->pruneExpiredStates($pending, $now));
+
+            if ($this->isStateExpired($entry, $now)) {
+                $expired = true;
+            } else {
+                $matched = $entry;
+            }
+        } elseif (is_string($state) && $state !== '') {
+            // Backwards-compatible read of legacy single-slot keys for
+            // in-flight logins across a rolling upgrade; never consumed on mismatch.
+            $legacyState = session()->get(self::STATE_SESSION_KEY);
+            if (is_string($legacyState) && $legacyState !== '' && hash_equals($legacyState, $state)) {
+                session()->forget(self::STATE_SESSION_KEY);
+                $matched = [
+                    'verifier' => session()->pull(self::VERIFIER_SESSION_KEY),
+                    'nonce' => session()->pull(self::NONCE_SESSION_KEY),
+                    'return_to' => session()->pull(self::RETURN_URL_SESSION_KEY),
+                ];
+            }
+        }
+
+        if ($expired) {
+            Log::warning('OIDC state expired', [
+                'request_host' => $request->getHost(),
+                'redirect_uri_host' => $this->callbackHost(),
+                'session_authenticated' => $this->isSessionAuthenticated(),
             ]);
-            return $this->errorRedirect('Invalid state parameter. Please try again.');
+            return $this->errorRedirect('Session expired. Please try again.', self::ERROR_SESSION_EXPIRED);
         }
 
-        // Get stored PKCE verifier and nonce
-        $codeVerifier = session()->pull(self::VERIFIER_SESSION_KEY);
-        $nonce = session()->pull(self::NONCE_SESSION_KEY);
-        $returnUrl = session()->pull(self::RETURN_URL_SESSION_KEY);
-
-        if (empty($codeVerifier)) {
-            return $this->errorRedirect('Session expired. Please try again.');
+        if ($matched === null) {
+            Log::warning('OIDC state mismatch', [
+                'request_host' => $request->getHost(),
+                'redirect_uri_host' => $this->callbackHost(),
+                'session_authenticated' => $this->isSessionAuthenticated(),
+                'pending_state_count' => count($this->pruneExpiredStates($pending, $now)),
+                'state_received' => is_string($state) && $state !== '',
+            ]);
+            return $this->errorRedirect('Invalid state parameter. Please try again.', self::ERROR_STATE_MISMATCH);
         }
+
+        $codeVerifier = $matched['verifier'] ?? null;
+        $nonce = $matched['nonce'] ?? null;
+        $returnUrl = is_string($matched['return_to'] ?? null) ? $matched['return_to'] : null;
+
+        if (!is_string($codeVerifier) || $codeVerifier === '') {
+            return $this->errorRedirect('Session expired. Please try again.', self::ERROR_SESSION_EXPIRED);
+        }
+
+        $handshakeComplete = false;
 
         try {
             $config = OidcConfig::resolve();
@@ -174,7 +249,7 @@ class OidcAuthController extends Controller
             $claims = $this->parseIdToken($tokens['id_token']);
 
             // Validate nonce
-            if (!empty($nonce) && ($claims['nonce'] ?? null) !== $nonce) {
+            if (is_string($nonce) && $nonce !== '' && ($claims['nonce'] ?? null) !== $nonce) {
                 throw new AuthenticationException('Invalid nonce in ID token');
             }
 
@@ -200,10 +275,15 @@ class OidcAuthController extends Controller
             }
 
             // Session fixation: a session id known before sign-in must be
-            // useless afterwards. State/nonce/verifier/return URL were already
-            // pulled above; regenerate() keeps the session data (including the
+            // useless afterwards. The matched attempt was already consumed
+            // above; regenerate() keeps the session data (including the
             // id_token stored just now) and only rotates the id.
             session()->regenerate();
+
+            // Handshake succeeded; any AuthenticationException from the app's
+            // user handler represents an account/authorization refusal rather
+            // than an OIDC protocol error.
+            $handshakeComplete = true;
 
             // Call the user handler (this is where the app customizes login)
             $this->userHandler->handleAuthenticatedUser($fcUser);
@@ -237,11 +317,18 @@ class OidcAuthController extends Controller
             return $response;
 
         } catch (AuthenticationException $e) {
-            Log::error('OIDC authentication failed', ['error' => $e->getMessage()]);
-            return $this->errorRedirect($e->getMessage());
+            $errorCode = $handshakeComplete ? self::ERROR_REFUSED : self::ERROR_PROVIDER_ERROR;
+            Log::error('OIDC authentication failed', [
+                'error' => $e->getMessage(),
+                'error_code' => $errorCode,
+            ]);
+            return $this->errorRedirect($e->getMessage(), $errorCode);
         } catch (\Exception $e) {
-            Log::error('OIDC callback error', ['error' => $e->getMessage()]);
-            return $this->errorRedirect('Authentication failed. Please try again.');
+            Log::error('OIDC callback error', [
+                'error' => $e->getMessage(),
+                'error_code' => self::ERROR_PROVIDER_ERROR,
+            ]);
+            return $this->errorRedirect('Authentication failed. Please try again.', self::ERROR_PROVIDER_ERROR);
         }
     }
 
@@ -300,7 +387,7 @@ class OidcAuthController extends Controller
     {
         $current = \FlowCatalyst\Auth\DefaultOidcUserHandler::getCurrentUser();
         if ($current === null) {
-            return $this->errorRedirect('Your session can\'t be refreshed — please sign in again.');
+            return $this->errorRedirect('Your session can\'t be refreshed — please sign in again.', self::ERROR_SESSION_EXPIRED);
         }
 
         try {
@@ -312,7 +399,7 @@ class OidcAuthController extends Controller
             return redirect()->to($returnUrl)->with('status', 'Session refreshed.');
         } catch (\Throwable $e) {
             Log::error('OIDC refresh failed', ['error' => $e->getMessage()]);
-            return $this->errorRedirect('Could not refresh your session. Please sign in again.');
+            return $this->errorRedirect('Could not refresh your session. Please sign in again.', self::ERROR_SESSION_EXPIRED);
         }
     }
 
@@ -509,6 +596,143 @@ class OidcAuthController extends Controller
     }
 
     /**
+     * If the incoming request host differs from the host of the resolved
+     * callback URL, redirect to the login route on the callback host before
+     * generating state so the session cookie written at login is the same
+     * host's session that receives the callback.
+     */
+    private function redirectToCallbackHostIfNeeded(Request $request): ?RedirectResponse
+    {
+        $callbackUrl = $this->getCallbackUrl();
+        $parsed = parse_url($callbackUrl);
+        if (!is_array($parsed)) {
+            return null;
+        }
+        $callbackHost = is_string($parsed['host'] ?? null) ? strtolower($parsed['host']) : '';
+        $requestHost = strtolower($request->getHost());
+        if ($callbackHost === '' || $requestHost === '' || $callbackHost === $requestHost) {
+            return null;
+        }
+
+        $scheme = is_string($parsed['scheme'] ?? null) && $parsed['scheme'] !== ''
+            ? strtolower($parsed['scheme'])
+            : $request->getScheme();
+        $port = isset($parsed['port']) ? ':' . (int) $parsed['port'] : '';
+        $target = $scheme . '://' . $callbackHost . $port . $this->loginCookiePath();
+
+        $params = [];
+        $returnTo = $request->input('returnTo') ?? $request->input('return_url');
+        if (!is_string($returnTo) || $returnTo === '') {
+            $intended = session()->get('url.intended');
+            $returnTo = $this->sanitizeReturnTo(is_string($intended) ? $intended : null, $request);
+        }
+        if (is_string($returnTo) && $returnTo !== '') {
+            $params['returnTo'] = $returnTo;
+        }
+        foreach (['prompt', 'provider', 'client', 'login_hint'] as $key) {
+            $val = $request->input($key);
+            if (is_string($val) && $val !== '') {
+                $params[$key] = $val;
+            }
+        }
+        if ($params !== []) {
+            $target .= '?' . http_build_query($params);
+        }
+
+        return redirect()->away($target);
+    }
+
+    /**
+     * @return array<string, array{verifier?: mixed, nonce?: mixed, return_to?: mixed, created_at?: mixed}>
+     */
+    private function readPendingStates(): array
+    {
+        $raw = session()->get(self::PENDING_STATES_SESSION_KEY, []);
+        if (!is_array($raw)) {
+            return [];
+        }
+        $clean = [];
+        foreach ($raw as $k => $v) {
+            if (is_string($k) && $k !== '' && is_array($v)) {
+                $clean[$k] = $v;
+            }
+        }
+        return $clean;
+    }
+
+    /**
+     * @param array<string, array<string, mixed>> $pending
+     */
+    private function writePendingStates(array $pending): void
+    {
+        if ($pending === []) {
+            session()->forget(self::PENDING_STATES_SESSION_KEY);
+            return;
+        }
+        session()->put(self::PENDING_STATES_SESSION_KEY, $pending);
+    }
+
+    /**
+     * @param array<string, mixed> $entry
+     */
+    private function isStateExpired(array $entry, int $now): bool
+    {
+        $createdAt = isset($entry['created_at']) ? (int) $entry['created_at'] : 0;
+        if ($createdAt <= 0) {
+            return false;
+        }
+        return ($now - $createdAt) > self::STATE_TTL_SECONDS;
+    }
+
+    /**
+     * @param array<string, array<string, mixed>> $pending
+     * @return array<string, array<string, mixed>>
+     */
+    private function pruneExpiredStates(array $pending, int $now): array
+    {
+        foreach ($pending as $k => $entry) {
+            if ($this->isStateExpired($entry, $now)) {
+                unset($pending[$k]);
+            }
+        }
+        return $pending;
+    }
+
+    /**
+     * @param array<string, array<string, mixed>> $pending
+     * @return array<string, array<string, mixed>>
+     */
+    private function capPendingStates(array $pending): array
+    {
+        if (count($pending) <= self::MAX_PENDING_STATES) {
+            return $pending;
+        }
+        uasort(
+            $pending,
+            static fn (array $a, array $b): int => ((int) ($a['created_at'] ?? 0)) <=> ((int) ($b['created_at'] ?? 0)),
+        );
+        return array_slice($pending, -self::MAX_PENDING_STATES, null, true);
+    }
+
+    private function callbackHost(): string
+    {
+        $host = parse_url($this->getCallbackUrl(), PHP_URL_HOST);
+        return is_string($host) ? strtolower($host) : '';
+    }
+
+    private function isSessionAuthenticated(): bool
+    {
+        if (\FlowCatalyst\Auth\DefaultOidcUserHandler::getCurrentUser() !== null) {
+            return true;
+        }
+        try {
+            return auth()->check();
+        } catch (\Throwable) {
+            return false;
+        }
+    }
+
+    /**
      * Get the callback URL for this application.
      */
     private function getCallbackUrl(): string
@@ -517,11 +741,13 @@ class OidcAuthController extends Controller
     }
 
     /**
-     * Redirect to error page with message.
+     * Redirect to error page with message and machine-readable error code.
      */
-    private function errorRedirect(string $message): RedirectResponse
+    private function errorRedirect(string $message, string $errorCode = self::ERROR_PROVIDER_ERROR): RedirectResponse
     {
         $errorRoute = config('flowcatalyst.oidc.error_redirect', '/');
-        return redirect()->to($errorRoute)->with('error', $message);
+        return redirect()->to($errorRoute)
+            ->with('error', $message)
+            ->with(self::ERROR_CODE_SESSION_KEY, $errorCode);
     }
 }

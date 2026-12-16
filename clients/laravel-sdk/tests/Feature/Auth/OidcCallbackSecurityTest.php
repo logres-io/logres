@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace FlowCatalyst\Tests\Feature\Auth;
 
 use FlowCatalyst\Auth\DefaultOidcUserHandler;
+use FlowCatalyst\Auth\Http\Controllers\OidcAuthController;
 use FlowCatalyst\FlowCatalystServiceProvider;
 use FlowCatalyst\Tests\Support\MockIssuer;
 use Orchestra\Testbench\TestCase;
@@ -144,7 +145,14 @@ final class OidcCallbackSecurityTest extends TestCase
     {
         $response = $this->get('/flowcatalyst/login?returnTo=' . urlencode('/deep/link'));
 
-        $response->assertSessionHas(self::RETURN_URL_SESSION_KEY, '/deep/link');
+        $location = (string) $response->headers->get('Location');
+        parse_str((string) parse_url($location, PHP_URL_QUERY), $params);
+        $state = $params['state'] ?? '';
+        $this->assertNotSame('', $state);
+
+        $pending = session(OidcAuthController::PENDING_STATES_SESSION_KEY);
+        $this->assertIsArray($pending);
+        $this->assertSame('/deep/link', $pending[$state]['return_to'] ?? null);
     }
 
     /** P4a: `return_url` still works as a deprecated alias. */
@@ -152,7 +160,14 @@ final class OidcCallbackSecurityTest extends TestCase
     {
         $response = $this->get('/flowcatalyst/login?return_url=' . urlencode('/deep/link'));
 
-        $response->assertSessionHas(self::RETURN_URL_SESSION_KEY, '/deep/link');
+        $location = (string) $response->headers->get('Location');
+        parse_str((string) parse_url($location, PHP_URL_QUERY), $params);
+        $state = $params['state'] ?? '';
+        $this->assertNotSame('', $state);
+
+        $pending = session(OidcAuthController::PENDING_STATES_SESSION_KEY);
+        $this->assertIsArray($pending);
+        $this->assertSame('/deep/link', $pending[$state]['return_to'] ?? null);
     }
 
     /** P4a: a validated returnTo (stored during login) is honoured on the callback redirect. */
