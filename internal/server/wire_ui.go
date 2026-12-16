@@ -256,9 +256,13 @@ func registerUI(r chi.Router, humaAPI huma.API, cfg EnvCfg, pool *pgxpool.Pool, 
 	})
 }
 
-// buildVersion is the main module's version from the build info ("dev" for
-// a local build).
+// buildVersion returns the build version reported in the UI footer/status:
+// server.Version when set (via -ldflags or cmd/logres's embedded VERSION),
+// otherwise the main module's version from Go build info, or "dev" locally.
 func buildVersion() string {
+	if Version != "" && Version != "dev" {
+		return Version
+	}
 	if bi, ok := debug.ReadBuildInfo(); ok && bi.Main.Version != "" && bi.Main.Version != "(devel)" {
 		return bi.Main.Version
 	}

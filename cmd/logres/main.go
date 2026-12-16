@@ -20,10 +20,16 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/logres-io/logres/internal/logging"
+	routerapi "github.com/logres-io/logres/internal/router/api"
+	"github.com/logres-io/logres/internal/server"
 )
 
 func main() {
 	logging.Init()
+	if v := version(); v != "" {
+		server.Version = v
+		routerapi.Version = v
+	}
 
 	root := &cobra.Command{
 		Use:   "logres",

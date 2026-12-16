@@ -25,7 +25,7 @@ RUN go mod download
 COPY . .
 ARG VERSION=docker
 RUN GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build -trimpath \
-      -ldflags="-s -w -X github.com/logres-io/logres/internal/server.Version=${VERSION}" \
+      -ldflags="-s -w -X github.com/logres-io/logres/internal/server.Version=${VERSION} -X github.com/logres-io/logres/internal/router/api.Version=${VERSION}" \
       -o /out/logres-server ./cmd/logres-server
 
 # ── Stage 2 — runtime ──────────────────────────────────────────────────────
