@@ -3,18 +3,18 @@ title: "Platform config"
 description: "Where a value belongs (configuration, secrets, per-client settings or flags), the platform secrets driver that resolves per-client secrets from the platform with an audited reveal, how it behaves when the platform is down, the platform-config admin section and page, and common mistakes."
 sources:
   - "fw:docs/contracts/platform-config.md"
-  - "fw:framework-flowcatalyst/src/main/java/io/flowcatalyst/framework/flowcatalyst/PlatformSecrets.java"
-  - "fw:framework-flowcatalyst/src/main/java/io/flowcatalyst/framework/flowcatalyst/PlatformAdmin.java"
-  - "fw:framework-flowcatalyst/src/main/java/io/flowcatalyst/framework/flowcatalyst/PlatformConfigAdmin.java"
-  - "fw:framework-flowcatalyst/src/main/java/io/flowcatalyst/framework/flowcatalyst/PlatformConfigApi.java"
-  - "fw:framework-flowcatalyst/src/main/java/io/flowcatalyst/framework/flowcatalyst/PlatformClient.java"
-  - "fw:go/flowcatalyst/platformsecrets.go"
-  - "fw:go/flowcatalyst/platformconfig.go"
+  - "fw:seroni-logres/src/main/java/io/logres/seroni/flowcatalyst/PlatformSecrets.java"
+  - "fw:seroni-logres/src/main/java/io/logres/seroni/flowcatalyst/PlatformAdmin.java"
+  - "fw:seroni-logres/src/main/java/io/logres/seroni/flowcatalyst/PlatformConfigAdmin.java"
+  - "fw:seroni-logres/src/main/java/io/logres/seroni/flowcatalyst/PlatformConfigApi.java"
+  - "fw:seroni-logres/src/main/java/io/logres/seroni/flowcatalyst/PlatformClient.java"
+  - "fw:go/logres/platformsecrets.go"
+  - "fw:go/logres/platformconfig.go"
   - "fw:go/secrets/cache.go"
-  - "fw:rust/crates/fw-flowcatalyst/src/secrets.rs"
-  - "fw:rust/crates/fw-flowcatalyst/src/client.rs"
-  - "fw:rust/crates/fw-secrets/src/cache.rs"
-  - "fw:rust/crates/fw-secrets/src/resolver.rs"
+  - "fw:rust/crates/seroni-logres/src/secrets.rs"
+  - "fw:rust/crates/seroni-logres/src/client.rs"
+  - "fw:rust/crates/seroni-secrets/src/cache.rs"
+  - "fw:rust/crates/seroni-secrets/src/resolver.rs"
   - "fw:docs/contracts/secrets.md"
   - "fw:docs/contracts/flags.md"
   - "fw:docs/contracts/client-settings.md"
@@ -148,8 +148,8 @@ Build `FlowCatalyst.Service fc` first and pass `fc.client()` explicitly; start-u
 ```rust
 use std::sync::Arc;
 use std::time::Duration;
-use fw_flowcatalyst::{DEFAULT_SECRETS_SECTION, PlatformSecretStore};
-use fw_secrets::{CachePolicy, CachedSecretStore, SecretsResolver};
+use seroni_logres::{DEFAULT_SECRETS_SECTION, PlatformSecretStore};
+use seroni_secrets::{CachePolicy, CachedSecretStore, SecretsResolver};
 
 let platform_raw = Arc::new(PlatformSecretStore::new(
     "platform",
@@ -253,7 +253,7 @@ print as `value=withheld`.
 <TabItem label="Rust">
 
 `PlatformClient::reveal_config_secret(section, property, client)` calls
-`GET /api/config/{application}/{section}/{property}/secret` and returns a `fw_core::Secret`. Failures
+`GET /api/config/{application}/{section}/{property}/secret` and returns a `seroni_core::Secret`. Failures
 return `PlatformError` classified as `PlatformErrorKind::NotFound`, `Rejected`, `Forbidden`, or `Other`.
 `PlatformClient::canonical_client(client)` returns the stored client id observed in an earlier reveal
 response (or `client` unchanged). There are no Rust wrappers for list, set, or delete; call those

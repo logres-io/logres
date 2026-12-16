@@ -8,23 +8,23 @@ sources:
   - "fw:go/push/watch.go"
   - "fw:go/push/multi.go"
   - "fw:go/push/redislog.go"
-  - "fw:framework-data/src/main/java/io/flowcatalyst/framework/push/Pushes.java"
-  - "fw:framework-data/src/main/java/io/flowcatalyst/framework/push/redis/"
+  - "fw:seroni-data/src/main/java/io/logres/seroni/push/Pushes.java"
+  - "fw:seroni-data/src/main/java/io/logres/seroni/push/redis/"
   - "fw:go/examples/push-demo"
   - "fw:docs/push-load-test-results.md"
   - "fw:docs/contracts/token-spelling.md"
   - "fw:go/push"
-  - "fw:framework-data/src/test/java/io/flowcatalyst/framework/push/LogParts.java"
+  - "fw:seroni-data/src/test/java/io/logres/seroni/push/LogParts.java"
   - "fw:go/usecase"
   - "fw:go/push/module.go (settings)"
   - "fw:go/push/hub.go"
-  - "fw:rust/crates/fw-push/src/lib.rs"
-  - "fw:rust/crates/fw-push/src/hub.rs"
-  - "fw:rust/crates/fw-push/src/log.rs"
-  - "fw:rust/crates/fw-push/src/tickets.rs"
-  - "fw:rust/crates/fw-push/src/topic.rs"
-  - "fw:rust/crates/fw-push/migrations/V0002__partition_push_log.sql"
-  - "fw:rust/crates/fw-usecase/src/push.rs"
+  - "fw:rust/crates/seroni-push/src/lib.rs"
+  - "fw:rust/crates/seroni-push/src/hub.rs"
+  - "fw:rust/crates/seroni-push/src/log.rs"
+  - "fw:rust/crates/seroni-push/src/tickets.rs"
+  - "fw:rust/crates/seroni-push/src/topic.rs"
+  - "fw:rust/crates/seroni-push/migrations/V0002__partition_push_log.sql"
+  - "fw:rust/crates/seroni-usecase/src/push.rs"
   - "fw:rust/conformance/tests/push.rs"
 ---
 
@@ -105,8 +105,8 @@ every stream subscribed to its topic, in log order, once, as long as the stream 
 the retention window. A client that resumes from an older id than it needs gets those pushes again, so it
 should ignore ids it has already applied.
 
-In Go the package is `push`; in Java `Pushes` (and `RedisPushLogs`) live in `framework-data`; in Rust the crate is
-`fw-push` (`PushHub`, `Granter`, `TicketKeys`, `MemoryPushLog`, `PostgresPushLog` behind feature `postgres`, and
+In Go the package is `push`; in Java `Pushes` (and `RedisPushLogs`) live in `seroni-data`; in Rust the crate is
+`seroni-push` (`PushHub`, `Granter`, `TicketKeys`, `MemoryPushLog`, `PostgresPushLog` behind feature `postgres`, and
 `RedisPushLog` behind feature `redis`). Hosts in Go, Java and Rust on one database share the tables (`V0001` and
 `V0002__partition_push_log.sql`), the notification channels and the relay lock, so a service can move from one language
 to another one instance at a time. All three pass the same shared test cases (`conformance/push/`: topics, tickets, the
@@ -138,7 +138,7 @@ close the gap between loading a page and listening, use the [snapshot with a cur
 |---|---|---|
 | `postgres` (default) | Tables `fw_push_outbox` and `fw_push_log` in the default database; `fw_push_log` is partitioned by day and [registered with the partition manager](#the-logs-table-and-the-partition-manager); ids from the counter row `fw_push_log_head`, `pg_notify('fw_push_log')` | Go, Java and Rust |
 | `redis` | A Redis stream `<prefix>fw:push` and channel `<prefix>fw:push:end`; the database still holds the outbox and the relay lock | Go, Java and Rust. Redis 6.2 or Valkey, one standalone server |
-| `platform` | The platform's push gateway holds the log and serves the routes | Go (with Rust `fw-usecase` able to emit platform `PUSH` outbox rows). See [the platform gateway driver](#the-platform-gateway-driver-go) |
+| `platform` | The platform's push gateway holds the log and serves the routes | Go (with Rust `seroni-usecase` able to emit platform `PUSH` outbox rows). See [the platform gateway driver](#the-platform-gateway-driver-go) |
 
 Start with `postgres`: it needs nothing beyond the database the service already has. Move the log to `redis`
 when push traffic is high enough that you want it off the database; the outbox stays in the database either
@@ -210,12 +210,12 @@ builder.topic("orders:field-worker:{principal}:jobs");
 <TabItem label="Rust">
 
 Declare your `TopicRule`s, parse `TicketKeys`, create a `Granter` and a `PushLog` (`PostgresPushLog` with feature
-`postgres`, `RedisPushLog` with feature `redis`, or `MemoryPushLog`), and mount `PushHub` on `fw_http::Router`:
+`postgres`, `RedisPushLog` with feature `redis`, or `MemoryPushLog`), and mount `PushHub` on `seroni_http::Router`:
 
 ```rust
 use std::sync::Arc;
 use std::time::Duration;
-use fw_push::{Granter, PostgresPushLog, PushHub, TicketKeys, TopicRule};
+use seroni_push::{Granter, PostgresPushLog, PushHub, TicketKeys, TopicRule};
 
 let rules = vec![
     TopicRule::new("orders:order:{id}", &["orders:order:view"])?,
@@ -230,7 +230,7 @@ let hub = Arc::new(PushHub::new(granter, log, Arc::clone(&clock)));
 hub.mount(&mut router); // mounts GET /push/keys, POST /push/subscriptions, GET /push/stream
 ```
 
-Apply `fw_push::migration_set()` (module `PUSH_MODULE_ID`, embedding `V0001__create_push_tables.sql` and
+Apply `seroni_push::migration_set()` (module `PUSH_MODULE_ID`, embedding `V0001__create_push_tables.sql` and
 `V0002__partition_push_log.sql`, byte-identical to Go and Java) to your default database.
 
 </TabItem>
@@ -284,22 +284,22 @@ are fixed, not in the same list.
 </TabItem>
 <TabItem label="Rust">
 
-Register `fw_push::log_table()` with `fw_partitions::PartitionManager`, then build `PostgresPushLog::with_partitions`
+Register `seroni_push::log_table()` with `seroni_partitions::PartitionManager`, then build `PostgresPushLog::with_partitions`
 so start-up verifies registration (failing with a `StartupError` keyed `module = "push", key = "fw_push_log"` if
 omitted):
 
 ```rust
-use fw_partitions::PartitionManager;
-use fw_push::PostgresPushLog;
+use seroni_partitions::PartitionManager;
+use seroni_push::PostgresPushLog;
 
-let partitions = PartitionManager::new(db.clone(), vec![fw_push::log_table()], clock.clone());
+let partitions = PartitionManager::new(db.clone(), vec![seroni_push::log_table()], clock.clone());
 partitions.ensure_all().await?;
 
 let log = PostgresPushLog::with_partitions(db.clone(), Some(&partitions))?;
 ```
 
-`fw_push::log_table()` declares `fw_push_log` partitioned by UTC day on `logged_at`, three days lookahead, and 24-hour
-retention. You can also call `fw_push::log_partitions(Some(&partitions))` directly.
+`seroni_push::log_table()` declares `fw_push_log` partitioned by UTC day on `logged_at`, three days lookahead, and 24-hour
+retention. You can also call `seroni_push::log_partitions(Some(&partitions))` directly.
 
 </TabItem>
 </LangTabs>
@@ -460,10 +460,10 @@ try (Connection tx = n.dataSource.getConnection()) {
 </TabItem>
 <TabItem label="Rust">
 
-Inside a use case, attach `fw_usecase::Push::new(topic, event_type, &data)` to your `Plan` with `.and_push(...)`:
+Inside a use case, attach `seroni_usecase::Push::new(topic, event_type, &data)` to your `Plan` with `.and_push(...)`:
 
 ```rust
-use fw_usecase::{Plan, Push};
+use seroni_usecase::{Plan, Push};
 use serde_json::json;
 
 let plan = Plan::emit(event)
@@ -476,7 +476,7 @@ let plan = Plan::emit(event)
 
 Configure the runner with `runner.with_push_max_data_bytes(max_bytes)` (and `runner.with_platform_pushes(true)` when
 writing `PUSH` rows to `outbox_messages` instead of `fw_push_outbox`). Outside a use case, call
-`fw_usecase::push::insert_hosted_push(&mut tx, topic, event_type, client, data_json, now).await` inside a database
+`seroni_usecase::push::insert_hosted_push(&mut tx, topic, event_type, client, data_json, now).await` inside a database
 transaction, or `hub.publish(topic, event_type, client, raw_json).await` to append directly to the hub's log and
 broadcast locally.
 
@@ -588,7 +588,7 @@ String bound = n.pushes.ticketWith(Context.of(ACME), new Pushes.TicketOptions("j
 <TabItem label="Rust">
 
 ```rust
-use fw_push::{TICKET_AUDIENCE, TICKET_TTL, TicketClaims, TicketCnf, TicketKeys};
+use seroni_push::{TICKET_AUDIENCE, TICKET_TTL, TicketClaims, TicketCnf, TicketKeys};
 
 let now = clock.now().as_second();
 let ticket = ticket_keys.sign(&TicketClaims {
@@ -662,7 +662,7 @@ receivers.onFieldRevocation((ctx, event) -> pushes.endStreams(PushHolders.of(eve
 <TabItem label="Rust">
 
 ```rust
-use fw_push::StreamHolder;
+use seroni_push::StreamHolder;
 
 push_log
     .end_streams(&StreamHolder {
@@ -682,7 +682,7 @@ Ending streams when a session signs out is not built yet.
 Sometimes the listener is your own server code, not a browser: a server-rendered page that patches its fragments when
 a push arrives is the usual case. Opening an HTTP stream to your own instance would be wasteful, so the module lets a
 handler watch topics in-process. This is what the UI module's live updates (`fwui.Live` in Go, `PushLive.stream` in
-Java, `fw-ui` `PushLive` in Rust) are built on; prefer those for a page, see [live updates from push](/framework/ui/server-rendered/#live-updates-from-push).
+Java, `seroni-ui` `PushLive` in Rust) are built on; prefer those for a page, see [live updates from push](/framework/ui/server-rendered/#live-updates-from-push).
 
 A watch is a stream like any other on the hub: it receives the context's client's pushes (and the platform client's)
 on the named topics, in delivery order, counts against `push.max-streams-per-principal` and `push.max-streams`, is
@@ -732,7 +732,7 @@ pushes.watch(context, topics, entry -> dirty.offer(true), opened::countDown);
 
 `PushHub::watch(cancel, &cx, &topics, opts, on_entry)` subscribes in-process for `cx.client()` and invokes `on_entry`
 in delivery order until `cancel` is cancelled, `hub.drain()` fires, or `on_entry` returns `Err`. Pass
-`fw_push::on_open(cb)` (or `WatchOptions::new().on_open(cb)`) to be notified as soon as the subscription is registered
+`seroni_push::on_open(cb)` (or `WatchOptions::new().on_open(cb)`) to be notified as soon as the subscription is registered
 in the hub, before the first entry is delivered:
 
 ```rust
@@ -750,7 +750,7 @@ tokio::spawn({
             cancel,
             &cx,
             &topics,
-            fw_push::on_open(move || { let _ = opened_tx.send(()); }),
+            seroni_push::on_open(move || { let _ = opened_tx.send(()); }),
             |_entry| {
                 let _ = dirty_tx.try_send(());
                 Ok::<(), std::convert::Infallible>(())
@@ -807,7 +807,7 @@ opts = append(opts, RedisClients(clients, c.backend.redis.Prefix))
 <TabItem label="Java">
 
 Declare `RedisConnections.declare(app)` and pass `RedisPushLogs.create(redis, boot)` (both in
-`framework-data`) when building `Pushes` (the connection is configuration). From the tests, the
+`seroni-data`) when building `Pushes` (the connection is configuration). From the tests, the
 configuration, the environment and the builder call of a node:
 
 ```java
@@ -822,12 +822,12 @@ builder.redis(RedisPushLogs.redis(prefix));
 </TabItem>
 <TabItem label="Rust">
 
-Enable the `redis` feature on `fw-push` and construct `RedisPushLog::new(redis_conn, prefix)` over a
-`fw_redis::RedisConnection`:
+Enable the `redis` feature on `seroni-push` and construct `RedisPushLog::new(redis_conn, prefix)` over a
+`seroni_redis::RedisConnection`:
 
 ```rust
 use std::sync::Arc;
-use fw_push::{PushHub, RedisPushLog};
+use seroni_push::{PushHub, RedisPushLog};
 
 let log = Arc::new(RedisPushLog::new(redis_conn, "")); // empty prefix in production
 let hub = Arc::new(PushHub::new(granter, log, clock));
@@ -859,7 +859,7 @@ The prefix is empty in production; it goes before both keys, so tests give each 
   is what `trimmed` reports (0 when nothing was deleted). An edge at or before the epoch deletes nothing. The ids are the
   server's clock, so keep it within seconds of the application's.
 - **Latest** is the stream's `last-generated-id`, which stays right when the stream is empty or trimmed.
-- **Tests.** The Java delivery, hardening, cursor, wire and replay tests in `framework-data` run
+- **Tests.** The Java delivery, hardening, cursor, wire and replay tests in `seroni-data` run
   against both the PostgreSQL and Redis log backends; Go's package tests run against both drivers
   the same way.
 
@@ -891,7 +891,7 @@ fc, err := flowcatalyst.Build(ctx, b, fcd, flowcatalyst.WithPushes(p))
 nothing to hand the client; the client's first listen is live, and it reads its state once more when the stream reports
 `subscribed` to close the gap. `EndStreams` and `EndPrincipal` return `ErrPlatformDriver`: the gateway ends the streams of
 a platform sign-out and of a revoked field login. The Java framework does not have this driver yet; in Rust,
-`fw-usecase` supports `with_platform_pushes(true)` to emit platform `PUSH` outbox rows, while hosted streams use
+`seroni-usecase` supports `with_platform_pushes(true)` to emit platform `PUSH` outbox rows, while hosted streams use
 `PostgresPushLog` or `RedisPushLog`.
 
 ## Multi-application hosts (Go)
@@ -1111,7 +1111,7 @@ toward the 20 streams per principal. `useLiveList` keeps no state across a page 
 
 | Group | Symbol | Purpose |
 |---|---|---|
-| Declare & Build | `Pushes.declare(app)`, `Pushes.builder(boot, db, lock)...build()`, `RedisPushLogs.create(redis, boot)` (`framework-data`) | Build push hub/relay and mount SSE routes on `Http.Server` |
+| Declare & Build | `Pushes.declare(app)`, `Pushes.builder(boot, db, lock)...build()`, `RedisPushLogs.create(redis, boot)` (`seroni-data`) | Build push hub/relay and mount SSE routes on `Http.Server` |
 | Publish | `plan.andPush(Push.of(topic, type, data))`, `pushes.publish(tx, cx, push)`, `pushes.publishAlone(cx, push)` | Publish transactionally inside a use case or explicit transaction |
 | Cursor & Streams | `pushes.cursor()`, `pushes.watch(cx, topics, listener)`, `pushes.endStreams(principal)` | Snapshot cursor, in-process watcher (used by `PushLive`), and stream revocation |
 | Access & Tickets | `Rule.of(...)`, `pushes.issueTicket(...)` | Topic authorization rules and signed stream tickets |
@@ -1121,10 +1121,10 @@ toward the 20 streams per principal. `useLiveList` keeps no state across a page 
 
 | Group | Symbol | Purpose |
 |---|---|---|
-| Log & Partitions | `fw_push::log_table()`, `fw_push::log_partitions`, `PostgresPushLog::with_partitions`, `RedisPushLog::new`, `MemoryPushLog`, `fw_push::migration_set()` (`V0001` & `V0002`) | Partitioned PostgreSQL log, Redis Streams log, and migrations |
+| Log & Partitions | `seroni_push::log_table()`, `seroni_push::log_partitions`, `PostgresPushLog::with_partitions`, `RedisPushLog::new`, `MemoryPushLog`, `seroni_push::migration_set()` (`V0001` & `V0002`) | Partitioned PostgreSQL log, Redis Streams log, and migrations |
 | Hub & Routes | `PushHub::new(granter, log, clock)`, `hub.mount(&mut router)`, `hub.drain()` | Mount `/push/keys`, `/push/subscriptions`, `/push/stream` and manage live SSE fan-out |
-| Publish | `plan.and_push(fw_usecase::Push::new(...))`, `hub.publish(...)`, `PostgresPushLog::relay_batch` | Transactional push publishing inside use cases or direct log append |
-| Watch & Revoke | `hub.watch(cancel, &cx, &topics, fw_push::on_open(...), fn)`, `PostgresPushLog::end_streams(&StreamHolder)` | In-process topic watcher with `on_open` signal and cross-instance stream revocation |
+| Publish | `plan.and_push(seroni_usecase::Push::new(...))`, `hub.publish(...)`, `PostgresPushLog::relay_batch` | Transactional push publishing inside use cases or direct log append |
+| Watch & Revoke | `hub.watch(cancel, &cx, &topics, seroni_push::on_open(...), fn)`, `PostgresPushLog::end_streams(&StreamHolder)` | In-process topic watcher with `on_open` signal and cross-instance stream revocation |
 | Rules & Tickets | `TopicRule::new` / `public`, `Granter::new`, `TicketKeys::parse` / `generate` / `sign` / `check` | Declarative topic authorization and Ed25519 JWS push tickets |
 
 </TabItem>

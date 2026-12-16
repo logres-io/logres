@@ -17,17 +17,17 @@ sources:
   - "fw:go/ui/kit/dateinput.templ"
   - "fw:go/ui/kit/calendar.templ"
   - "fw:go/ui/kit/added_test.go"
-  - "fw:framework-ui/src/main/java/io/flowcatalyst/framework/ui/kit/Kit.java"
-  - "fw:framework-ui/src/test/java/io/flowcatalyst/framework/ui/kit/DocumentedCallsTest.java"
+  - "fw:seroni-ui/src/main/java/io/logres/seroni/ui/kit/Kit.java"
+  - "fw:seroni-ui/src/test/java/io/logres/seroni/ui/kit/DocumentedCallsTest.java"
   - "fw:ui-kit/components/tag-input.md"
   - "fw:ui-kit/components/file-upload.md"
   - "fw:ui-kit/components/calendar.md"
   - "fw:go/ui/fwui/failure.go"
-  - "fw:framework-ui/src/main/java/io/flowcatalyst/framework/ui/kit/Props.java"
-  - "fw:rust/crates/fw-ui/src/kit/overlay.rs"
-  - "fw:rust/crates/fw-ui/src/kit/searchselect.rs"
-  - "fw:rust/crates/fw-ui/src/kit/dateinput.rs"
-  - "fw:rust/crates/fw-ui/src/kit/calendar.rs"
+  - "fw:seroni-ui/src/main/java/io/logres/seroni/ui/kit/Props.java"
+  - "fw:rust/crates/seroni-ui/src/kit/overlay.rs"
+  - "fw:rust/crates/seroni-ui/src/kit/searchselect.rs"
+  - "fw:rust/crates/seroni-ui/src/kit/dateinput.rs"
+  - "fw:rust/crates/seroni-ui/src/kit/calendar.rs"
 ---
 
 import { TabItem } from '@astrojs/starlight/components';
@@ -45,7 +45,7 @@ the [use cases](/framework/core/write-path/); the form only adds the browser's o
 belong to.
 
 The page has two parts. [Server-rendered forms](#server-rendered-forms) covers the kit (templ in Go, JTE in
-Java, and `fw-ui` in Rust). The rest covers forms built on [`@seroni/ui`](/framework/ui/ui-package/) and a generated API
+Java, and `seroni-ui` in Rust). The rest covers forms built on [`@seroni/ui`](/framework/ui/ui-package/) and a generated API
 client, where strict TypeScript, Nuxt UI inputs and generated types disagree in a few places.
 
 ## Server-rendered forms
@@ -55,7 +55,7 @@ The kit has one pattern for every create and edit form, the **form dialog**: a m
 components and the confirm dialog's look for the "discard your changes?" question. In Go the props are
 `kit.FormDialogProps` (`ID`, `Title`, `Description`, `Width`, `Action`, `SubmitLabel`, `Signal`,
 `RequireChange`, `Open`, `Error`, `Hidden`); Java has the matching record in `Props`, and Rust has
-`fw_ui::kit::overlay::FormDialogProps` rendered by `form_dialog` (with `form_dialog_error` for the
+`seroni_ui::kit::overlay::FormDialogProps` rendered by `form_dialog` (with `form_dialog_error` for the
 error region).
 
 How a submit is answered:
@@ -105,11 +105,11 @@ A destructive or irreversible action does not use this pattern; it uses the conf
 
 The kit's plain select suits a short list, the multi-select several values. The **search select** is for one
 value from a list long enough to need a search box: a closed control that opens into a searchable list. This
-applies to the server-rendered kit (`github.com/logres-io/seroni/go/ui` in Go, `framework-ui` in Java,
-and `fw-ui` in Rust; see [The server-rendered UI kit](/framework/ui/ui-kit/)), not to the Vue package below.
+applies to the server-rendered kit (`github.com/logres-io/seroni/go/ui` in Go, `seroni-ui` in Java,
+and `seroni-ui` in Rust; see [The server-rendered UI kit](/framework/ui/ui-kit/)), not to the Vue package below.
 The search select has two modes across all three languages: `kit.SearchSelectProps` / `kit.SearchSelect` in
 Go (from `go/ui` v0.6.0), `Props.SearchSelect` / `Kit.searchSelect` in Java, and
-`fw_ui::kit::searchselect::SearchSelectProps` / `search_select` in Rust (all carrying `name`, `required`,
+`seroni_ui::kit::searchselect::SearchSelectProps` / `search_select` in Rust (all carrying `name`, `required`,
 `disabled`, `invalid`, `described_by`, `embedded`, and the rest).
 
 - **Link mode** (no `Name`): each option is a link built from its value by `Href`, so choosing navigates, or with
@@ -205,7 +205,7 @@ The records are positional. `Props.DateInput` is `id`, `name`, `value`, `min`, `
 <TabItem label="Rust">
 
 ```rust
-use fw_ui::kit::dateinput::{
+use seroni_ui::kit::dateinput::{
     DateInputProps, NumberInputProps, TimeInputProps, date_input, number_input, time_input,
 };
 
@@ -294,12 +294,12 @@ The components are `id`, `month`, `selected`, `today`, `min`, `max`, `disabledDa
 </TabItem>
 <TabItem label="Rust">
 
-`fw_ui::kit::calendar::valid_month` checks a `YYYY-MM` string and `shift_month` returns
+`seroni_ui::kit::calendar::valid_month` checks a `YYYY-MM` string and `shift_month` returns
 `Option<String>` for the month before or after it (`None` if invalid or out of years `0001`–`9999`).
 
 ```rust
-use fw_ui::Attrs;
-use fw_ui::kit::calendar::{CalendarProps, calendar, shift_month};
+use seroni_ui::Attrs;
+use seroni_ui::kit::calendar::{CalendarProps, calendar, shift_month};
 
 let cal = calendar(
     &ctx,
@@ -362,7 +362,7 @@ List<String> labels = Kit.tagValues(posted);
 <TabItem label="Rust">
 
 ```rust
-use fw_ui::kit::dateinput::{TagInputProps, tag_input, tag_values};
+use seroni_ui::kit::dateinput::{TagInputProps, tag_input, tag_values};
 
 let field = tag_input(
     &ctx,
@@ -414,7 +414,7 @@ The components are `id`, `name`, `title`, `hint`, `accept`, `multiple`, `require
 <TabItem label="Rust">
 
 ```rust
-use fw_ui::kit::dateinput::{FileUploadProps, file_upload};
+use seroni_ui::kit::dateinput::{FileUploadProps, file_upload};
 
 let upload = file_upload(
     &ctx,

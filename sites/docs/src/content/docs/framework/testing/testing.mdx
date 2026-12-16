@@ -2,20 +2,20 @@
 title: "Testing"
 description: "Testing a framework service against real PostgreSQL and Redis: test fixtures, whole-application tests, use cases, HTTP handlers, the fake platform, locks and replacing services."
 sources:
-  - "fw:framework-testing/src/main/java/io/flowcatalyst/framework/database/PostgresFixture.java"
-  - "fw:framework-testing/src/main/java/io/flowcatalyst/framework/redis/RedisFixture.java"
-  - "fw:framework-testing/src/main/java/io/flowcatalyst/framework/flowcatalyst/FakePlatform.java"
-  - "fw:framework-testing/src/main/java/io/flowcatalyst/framework/auth/TestOidcProvider.java"
+  - "fw:seroni-testing/src/main/java/io/logres/seroni/database/PostgresFixture.java"
+  - "fw:seroni-testing/src/main/java/io/logres/seroni/redis/RedisFixture.java"
+  - "fw:seroni-testing/src/main/java/io/logres/seroni/flowcatalyst/FakePlatform.java"
+  - "fw:seroni-testing/src/main/java/io/logres/seroni/auth/TestOidcProvider.java"
   - "fw:docs/contracts/write-path.md"
   - "fw:go/fwtest"
   - "fw:go/internal/pgembed/pgembed.go"
-  - "fw:framework-http/src/main/java/io/flowcatalyst/framework/auth/AuthTesting.java"
-  - "fw:framework-data/src/main/java/io/flowcatalyst/framework/usecase/OutboxTesting.java"
+  - "fw:seroni-http/src/main/java/io/logres/seroni/auth/AuthTesting.java"
+  - "fw:seroni-data/src/main/java/io/logres/seroni/usecase/OutboxTesting.java"
   - "fw:go/usecase/usecasetest"
-  - "fw:go/flowcatalyst/fakeplatform"
+  - "fw:go/logres/fakeplatform"
   - "fw:go/auth/authtest"
   - "fw:go/locks/lockstest"
-  - "fw:rust/crates/fw-test/src/lib.rs"
+  - "fw:rust/crates/seroni-test/src/lib.rs"
   - "fw:ts/packages/testing/src/index.ts"
   - "fw:ts/packages/http/src/app-handler.ts"
   - "fw:ts/packages/locks/src/contract-suite.ts"
@@ -51,7 +51,7 @@ what its author expected. The write path relies on PostgreSQL's own behaviour at
 
 All three languages make this cheap. Go and Java both run an embedded PostgreSQL 18 per test binary or
 JVM and give each test or test class its own isolated database, so tests need **no Docker** by default.
-Rust (`fw-test`) shares one PostgreSQL 18 and one Redis server per test binary (from
+Rust (`seroni-test`) shares one PostgreSQL 18 and one Redis server per test binary (from
 `FW_TEST_DATABASE_URL` / `FW_TEST_REDIS_URL` or Testcontainers) and gives each test a fresh database. The
 price is a slower first start, which is far less than the price of a test suite that passes while the
 service loses events.
@@ -113,29 +113,29 @@ JUnit 6 and AssertJ. `PostgresFixture` starts one embedded PostgreSQL 18 per JVM
 `RedisFixture` prefers `FW_TEST_REDIS_URL`, then a local `redis-server` or `valkey-server` on `PATH` (no
 Docker needed), falling back to Testcontainers only if neither is installed.
 
-All external test fixtures live in a single plain test-scoped JAR, **`framework-testing`** — no
+All external test fixtures live in a single plain test-scoped JAR, **`seroni-testing`** — no
 `<type>test-jar</type>` classifier is needed anywhere. In-process test helpers (`TestClient`, `AuthTesting`,
 `OpenApiTesting`, `OutboxTesting`, `ReceiverTesting`) ship in the main JARs of the modules they belong to:
 
 | Helper | Artifact | Gives you |
 |---|---|---|
-| `PostgresFixture` | `framework-testing` | an embedded PostgreSQL 18 database for one test class (zero Docker) |
-| `RedisFixture` | `framework-testing` | a real Redis for one test class (`FW_TEST_REDIS_URL`, local binary, or Testcontainers) |
-| `FakePlatform` | `framework-testing` | an in-process stand-in for the Logres platform (token, sync, and job callback endpoints) |
-| `TestOidcProvider`, `E2eLauncher` | `framework-testing` | a test OIDC provider and the Playwright E2E backend launcher |
-| `TestClient`, `TestResponse`, `OpenApiTesting` | `framework-http` | the full Vert.x HTTP pipeline in-process (no socket) and OpenAPI drift checks |
-| `FakeHttpClients` | `framework-http` | in-memory outbound HTTP fake with `preventStrayRequests` enabled by default |
-| `AuthTesting` | `framework-http` | a real session cookie in the configured store (requires `APP_ENV=test`) |
-| `OutboxTesting` | `framework-data` | typed assertions over committed `outbox_messages` rows (`assertEmitted`, `eventsOf`, `auditLogs`) |
-| `ReceiverTesting` | `framework-flowcatalyst` | signed dispatch and scheduled-job deliveries for the receivers, built from your outbox rows |
+| `PostgresFixture` | `seroni-testing` | an embedded PostgreSQL 18 database for one test class (zero Docker) |
+| `RedisFixture` | `seroni-testing` | a real Redis for one test class (`FW_TEST_REDIS_URL`, local binary, or Testcontainers) |
+| `FakePlatform` | `seroni-testing` | an in-process stand-in for the Logres platform (token, sync, and job callback endpoints) |
+| `TestOidcProvider`, `E2eLauncher` | `seroni-testing` | a test OIDC provider and the Playwright E2E backend launcher |
+| `TestClient`, `TestResponse`, `OpenApiTesting` | `seroni-http` | the full Vert.x HTTP pipeline in-process (no socket) and OpenAPI drift checks |
+| `FakeHttpClients` | `seroni-http` | in-memory outbound HTTP fake with `preventStrayRequests` enabled by default |
+| `AuthTesting` | `seroni-http` | a real session cookie in the configured store (requires `APP_ENV=test`) |
+| `OutboxTesting` | `seroni-data` | typed assertions over committed `outbox_messages` rows (`assertEmitted`, `eventsOf`, `auditLogs`) |
+| `ReceiverTesting` | `seroni-logres` | signed dispatch and scheduled-job deliveries for the receivers, built from your outbox rows |
 
-Add `framework-testing` as an ordinary test dependency (the BOM or `framework-app-parent` manages the
+Add `seroni-testing` as an ordinary test dependency (the BOM or `seroni-app-parent` manages the
 version; see [Getting started](/framework/getting-started/)):
 
 ```xml
 <dependency>
-  <groupId>io.flowcatalyst.framework</groupId>
-  <artifactId>framework-testing</artifactId>
+  <groupId>io.logres</groupId>
+  <artifactId>seroni-testing</artifactId>
   <scope>test</scope>
 </dependency>
 ```
@@ -169,16 +169,16 @@ FW_TEST_DATABASE_URL="postgresql://..." FW_TEST_REDIS_URL="redis://..." bun run 
 </TabItem>
 <TabItem label="Rust">
 
-The `fw-test` workspace crate provides one shared PostgreSQL 18 server and one shared Redis server per
+The `seroni-test` workspace crate provides one shared PostgreSQL 18 server and one shared Redis server per
 test binary, with isolation per test so `#[tokio::test]` cases run in parallel:
 
-- **PostgreSQL:** `fw_test::postgres().await?` returns a `&'static PgServer` (from `FW_TEST_DATABASE_URL`
+- **PostgreSQL:** `seroni_test::postgres().await?` returns a `&'static PgServer` (from `FW_TEST_DATABASE_URL`
   or a `postgres:18-alpine` Testcontainers instance cleaned up on process exit). Call
   `server.fresh_database().await?` for a `TestDatabase` (`name`, `url`, `jdbc_url`, `username`, `password`)
   with a unique database name per test.
-- **Redis:** `fw_test::redis().await?` returns a `&'static RedisServer` (from `FW_TEST_REDIS_URL` or a
+- **Redis:** `seroni_test::redis().await?` returns a `&'static RedisServer` (from `FW_TEST_REDIS_URL` or a
   `redis:8-alpine` container). Call `server.unique_prefix()` for a per-test key prefix (`fwtest:<pid>:<n>:`).
-- **Outbound HTTP fake:** `fw_httpclient::testing::FakeHttp::new()` provides an in-memory outbound HTTP fake
+- **Outbound HTTP fake:** `seroni_httpclient::testing::FakeHttp::new()` provides an in-memory outbound HTTP fake
   with `prevent_stray_requests` enabled by default and `#[track_caller]` assertions.
 
 </TabItem>
@@ -369,10 +369,10 @@ From `rust/examples/orders-demo/tests/orders.rs`:
 ```rust
 use std::sync::Arc;
 use jiff::Timestamp;
-use fw_core::config::Environment;
-use fw_core::{AppBuilder, AppName, Boot, FixedClock};
+use seroni_core::config::Environment;
+use seroni_core::{AppBuilder, AppName, Boot, FixedClock};
 
-let db = fw_test::postgres().await?.fresh_database().await?;
+let db = seroni_test::postgres().await?.fresh_database().await?;
 let mut app = AppBuilder::new(AppName::of("orders-demo"))
     .config_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/config"))
     .clock(Arc::new(FixedClock::at(Timestamp::constant(2026, 1, 1, 0, 0, 0, 0))))
@@ -394,14 +394,14 @@ let _built = app
     .await?;
 ```
 
-- `fw_test::postgres().await?.fresh_database().await?` creates a unique empty PostgreSQL 18 database per
+- `seroni_test::postgres().await?.fresh_database().await?` creates a unique empty PostgreSQL 18 database per
   `#[tokio::test]` on the shared binary server (`FW_TEST_DATABASE_URL` or Testcontainers), so tests run
   in parallel with zero cross-test interference.
 - `Environment::from_pairs(...)` replaces the process environment; set `APP_ENV` to keep config
   deterministic across developer machines.
 - `FixedClock::at(ts)` fixes wall time, and `ManualClock::starting_at(ts)` lets a test call `set(ts)` or
   `advance(SignedDuration)` between steps.
-- For Redis, `let redis = fw_test::redis().await?;` gives `redis.url()` and `redis.unique_prefix()` for
+- For Redis, `let redis = seroni_test::redis().await?;` gives `redis.url()` and `redis.unique_prefix()` for
   per-test key isolation.
 
 </TabItem>
@@ -486,7 +486,7 @@ let events: i64 = sqlx::query_scalar(
 assert_eq!(events, 1);
 ```
 
-Run against `fw_test::postgres().await?.fresh_database().await?` and assert on both the returned
+Run against `seroni_test::postgres().await?.fresh_database().await?` and assert on both the returned
 `Committed<E>` / `UseCaseError` and the rows in your domain tables and `outbox_messages`.
 
 </TabItem>
@@ -537,12 +537,12 @@ routes needing a missing `ContextResolver` fail there as `StartupException`.
 
 **Signed-in requests.** With `Auth.Service auth`, `AuthTesting.of(auth).cookie(principal)` gives a real
 session cookie in the configured store (requires `APP_ENV=test`), and `TestOidcProvider` (in
-`framework-testing`) mints platform access tokens and plays the platform for the login flow. See
+`seroni-testing`) mints platform access tokens and plays the platform for the login flow. See
 [Sessions and login](/framework/web/sessions-and-login/).
 
 For a real socket on a free port (virtual-thread behaviour, body limits, health endpoints, graceful
 shutdown) start the app with `Http.serve(boot, routes)` and `HTTP_PORT=0`, and read the port from
-the returned `HttpServer.port()`; `framework-http`'s own tests show the pattern.
+the returned `HttpServer.port()`; `seroni-http`'s own tests show the pattern.
 
 </TabItem>
 <TabItem label="TypeScript">
@@ -587,12 +587,12 @@ and close the returned server with `await server.close(1000)` (as `orders-demo.t
 </TabItem>
 <TabItem label="Rust">
 
-Without a socket, wrap the compiled `Dispatcher` in `fw_http::TestClient`:
+Without a socket, wrap the compiled `Dispatcher` in `seroni_http::TestClient`:
 
 ```rust
 use std::sync::Arc;
-use fw_core::{ClientId, Context};
-use fw_http::{DispatcherConfig, Request, Router, TestClient, bytes_response};
+use seroni_core::{ClientId, Context};
+use seroni_http::{DispatcherConfig, Request, Router, TestClient, bytes_response};
 
 let mut router = Router::new();
 router.context_resolver(Arc::new(|_req| {
@@ -613,7 +613,7 @@ assert_eq!(resp.text(), "pong");
 `TestClient` provides `get(uri)`, `post_json(uri, &body)`, and `send(Request)`, returning `TestResponse`
 (`status`, `headers`, `body`, `header(name)`, `text()`, `json::<T>()`). Building the `Router` runs the
 same start-up route and OpenAPI checks as production (`router.emit_openapi()` generates the OpenAPI 3.1
-bytes for drift tests). For field-worker DPoP routes, `fw_auth::testing::TestFieldDevice::generate()`
+bytes for drift tests). For field-worker DPoP routes, `seroni_auth::testing::TestFieldDevice::generate()`
 generates an ephemeral P-256 keypair and signs `dpop+jwt` proofs (`sign_proof(...)`).
 
 </TabItem>
@@ -712,11 +712,11 @@ bodies with `computeSignatureHex(secret, timestamp, body)` and dispatch via `Tes
 </TabItem>
 <TabItem label="Rust">
 
-For **signed receiver deliveries**, `fw_flowcatalyst` ships `TestDelivery` and delivery helpers that send
-signed requests straight through `fw_http::TestClient`:
+For **signed receiver deliveries**, `seroni_logres` ships `TestDelivery` and delivery helpers that send
+signed requests straight through `seroni_http::TestClient`:
 
 ```rust
-use fw_flowcatalyst::{TestDelivery, deliver, deliver_to};
+use seroni_logres::{TestDelivery, deliver, deliver_to};
 
 let delivery = TestDelivery::of_job(&outbox_payload_json)?; // or TestDelivery::of_event(&event_json, "dj_1")
 let resp = deliver(&client, signing_secret, now, &delivery).await?;
@@ -724,7 +724,7 @@ let named = deliver_to(&client, signing_secret, now, "notifications", &delivery)
 ```
 
 `TestDelivery::with_context_data(&entries)` overrides the delivery's context data and `signed_request(...)`
-builds the raw signed `fw_http::Request`. For testing **definition sync** or `PlatformClient` API calls,
+builds the raw signed `seroni_http::Request`. For testing **definition sync** or `PlatformClient` API calls,
 bind an ephemeral `axum::Router` on `127.0.0.1:0` (recording incoming requests and returning scripted JSON
 responses) and point `FLOWCATALYST_BASE_URL` at `http://{addr}`. See [Receivers](/framework/logres/receivers/).
 
@@ -787,8 +787,8 @@ for (const c of cases) {
 
 For application tests, construct `Locks::single("local", Arc::new(MemoryLockStore::new()))` and run under
 `#[tokio::test(start_paused = true)]` so tokio's clock advances without real sleeps. For driver tests,
-enable the `testing` feature on `fw-locks`, implement `fw_locks::testing::LockHarness`, and expand
-`fw_locks::testing::suite!(harness(), #[tokio::test(start_paused = true)]);`.
+enable the `testing` feature on `seroni-locks`, implement `seroni_locks::testing::LockHarness`, and expand
+`seroni_locks::testing::suite!(harness(), #[tokio::test(start_paused = true)]);`.
 
 </TabItem>
 </LangTabs>
@@ -846,7 +846,7 @@ Rust services are wired linearly in your `build(boot, &declared, ...)` function 
 replacing a collaborator is ordinary function-argument or struct-field injection. Pass test policies or
 fakes straight into your `build` helper (as `orders-demo` passes `Policies`), pass `FixedClock` or
 `ManualClock` and `Environment::from_pairs(...)` to `AppBuilder`, or construct `UseCases::with_sink(...)`
-for a recording/failing outbox sink — while keeping a real `fw_test::postgres()` database rather than
+for a recording/failing outbox sink — while keeping a real `seroni_test::postgres()` database rather than
 mocking repositories.
 
 </TabItem>
@@ -889,11 +889,11 @@ mocking repositories.
 
 | Group | Symbol | Purpose |
 |---|---|---|
-| Databases & Redis | `PostgresFixture` (`start`, `reset`, `query`), `RedisFixture` (`framework-testing`) | Embedded PostgreSQL 18 (zero Docker) and local/Testcontainers Redis fixtures |
-| HTTP & OpenAPI | `TestClient.of(routes[, resolver])`, `TestResponse`, `OpenApiTesting.assertCommitted` / `assertBuilds` (`framework-http`) | In-process Vert.x HTTP pipeline client and OpenAPI drift check |
-| Use cases & Outbox | `OutboxTesting.assertEmitted`, `eventsOf`, `assertNoneEmitted`, `auditLogs` (`framework-data`) | Typed assertions over committed `outbox_messages` rows |
+| Databases & Redis | `PostgresFixture` (`start`, `reset`, `query`), `RedisFixture` (`seroni-testing`) | Embedded PostgreSQL 18 (zero Docker) and local/Testcontainers Redis fixtures |
+| HTTP & OpenAPI | `TestClient.of(routes[, resolver])`, `TestResponse`, `OpenApiTesting.assertCommitted` / `assertBuilds` (`seroni-http`) | In-process Vert.x HTTP pipeline client and OpenAPI drift check |
+| Use cases & Outbox | `OutboxTesting.assertEmitted`, `eventsOf`, `assertNoneEmitted`, `auditLogs` (`seroni-data`) | Typed assertions over committed `outbox_messages` rows |
 | Auth & Platform | `AuthTesting.of(auth).cookie(...)`, `TestOidcProvider`, `FakePlatform`, `ReceiverTesting.deliver` | Session cookies, OIDC provider, and signed dispatch/event deliveries |
-| Options & Clocks | `AppOptions.builder().environment(...)`, `instantSource(...)`, `monotonicClock(...)` (`framework-core`) | Isolated test environments and controllable clocks for linear `App.create` builds |
+| Options & Clocks | `AppOptions.builder().environment(...)`, `instantSource(...)`, `monotonicClock(...)` (`seroni-core`) | Isolated test environments and controllable clocks for linear `App.create` builds |
 
 </TabItem>
 <TabItem label="TypeScript">
@@ -912,8 +912,8 @@ mocking repositories.
 
 | Group | Symbol | Purpose |
 |---|---|---|
-| PostgreSQL | `fw_test::postgres()`, `PgServer::fresh_database()`, `TestDatabase` (`url`, `jdbc_url`, `name`) | Shared PostgreSQL 18 per test binary (`FW_TEST_DATABASE_URL` or Testcontainers), fresh DB per test |
-| Redis | `fw_test::redis()`, `RedisServer::url()`, `RedisServer::unique_prefix()` | Shared Redis per test binary (`FW_TEST_REDIS_URL` or Testcontainers) with per-test key prefix |
+| PostgreSQL | `seroni_test::postgres()`, `PgServer::fresh_database()`, `TestDatabase` (`url`, `jdbc_url`, `name`) | Shared PostgreSQL 18 per test binary (`FW_TEST_DATABASE_URL` or Testcontainers), fresh DB per test |
+| Redis | `seroni_test::redis()`, `RedisServer::url()`, `RedisServer::unique_prefix()` | Shared Redis per test binary (`FW_TEST_REDIS_URL` or Testcontainers) with per-test key prefix |
 
 </TabItem>
 </LangTabs>

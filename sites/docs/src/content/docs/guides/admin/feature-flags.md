@@ -4,7 +4,7 @@ description: "Operate feature flags in the Logres console: emergency kill switch
 sources:
   - "fw:docs/contracts/flags.md"
   - "fw:go/flags/flagsadmin/flagsadmin.go"
-  - "fw:framework-http/src/main/java/io/flowcatalyst/framework/flags/admin/FlagsAdmin.java"
+  - "fw:seroni-http/src/main/java/io/logres/seroni/flags/admin/FlagsAdmin.java"
   - "go:internal/platform/seed/permissions.go"
 ---
 

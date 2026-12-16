@@ -3,13 +3,13 @@ title: "Per-client settings"
 description: "Values that differ per client and change at run time: settings defined in code with a default and a rule, stored as one row per client, read directly and written by an ordinary use case."
 sources:
   - "fw:docs/contracts/client-settings.md"
-  - "fw:framework-data/src/main/java/io/flowcatalyst/framework/settings"
+  - "fw:seroni-data/src/main/java/io/logres/seroni/settings"
   - "fw:go/clientsettings"
-  - "fw:examples/tickets-trial/src/main/java/io/flowcatalyst/framework/examples/ticketstrial/TicketSettings.java"
+  - "fw:examples/tickets-trial/src/main/java/io/logres/seroni/examples/ticketstrial/TicketSettings.java"
   - "fw:docs/contracts/write-path.md"
-  - "fw:framework-data/src/test/java/io/flowcatalyst/framework/settings/ClientSettingsTest.java"
+  - "fw:seroni-data/src/test/java/io/logres/seroni/settings/ClientSettingsTest.java"
   - "fw:go/clientsettings/clientsettings_test.go"
-  - "fw:rust/crates/fw-client-settings/src/lib.rs"
+  - "fw:rust/crates/seroni-client-settings/src/lib.rs"
 ---
 
 import { TabItem } from '@astrojs/starlight/components';
@@ -137,10 +137,10 @@ The rule returns `Optional<String>`.
 </TabItem>
 <TabItem label="Rust">
 
-Define a `ClientSetting<T>` (`fw-client-settings`) for any `T` implementing `Clone + Serialize + DeserializeOwned`:
+Define a `ClientSetting<T>` (`seroni-client-settings`) for any `T` implementing `Clone + Serialize + DeserializeOwned`:
 
 ```rust
-use fw_client_settings::ClientSetting;
+use seroni_client_settings::ClientSetting;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -192,7 +192,7 @@ the store with `clientsettings.NewStore(db)`.
 </TabItem>
 <TabItem label="Java">
 
-`ClientSettingsStore` lives in `framework-data`:
+`ClientSettingsStore` lives in `seroni-data`:
 
 ```java
 // declare:
@@ -210,12 +210,12 @@ ClientSettingsRepository repo = new ClientSettingsRepository();
 </TabItem>
 <TabItem label="Rust">
 
-Contribute `fw_client_settings::migration_set()` (module id `client-settings`) from a module's
+Contribute `seroni_client_settings::migration_set()` (module id `client-settings`) from a module's
 `declare`, then construct `ClientSettingsStore::new(db)` and `ClientSettingsRepository`:
 
 ```rust
 // inside your module's Module::declare:
-d.migrations(fw_client_settings::migration_set());
+d.migrations(seroni_client_settings::migration_set());
 
 // in build(boot):
 let store = ClientSettingsStore::new(db.clone());
@@ -331,8 +331,8 @@ Inside a use case, load the client's row via `ClientSettingsRepository`, derive 
 with `.with(&setting, &value)` (or `.without(&setting)`), and return `Plan::save`:
 
 ```rust
-use fw_client_settings::{ClientSettings, ClientSettingsRepository};
-use fw_usecase::{Fresh, Plan, Repository, Write};
+use seroni_client_settings::{ClientSettings, ClientSettingsRepository};
+use seroni_usecase::{Fresh, Plan, Repository, Write};
 
 let id = ctx.client().as_str().to_owned();
 let write = match self.repo.find(&self.db, ctx.client(), &id).await? {
@@ -352,7 +352,7 @@ Ok(Plan::save(write, &self.repo, event))
 when refused; call `setting.check(&value)` in your use case's `validate` step to turn a refusal into a
 `VALIDATION` error. `without(&setting)` removes the client's value so the default applies again, and
 `is_set(&setting)` reports whether an explicit value is stored. `ClientSettingsRepository` implements
-`fw_usecase::Repository<ClientSettings>` (scoped to `ctx.client()`; a find of another client's id
+`seroni_usecase::Repository<ClientSettings>` (scoped to `ctx.client()`; a find of another client's id
 returns `Ok(None)`).
 
 </TabItem>
@@ -418,7 +418,7 @@ what is worth covering: Java's `ClientSettingsTest` (14 tests on PostgreSQL) che
 read-back, client isolation, the rule, `without`, an undecodable value, a value type that changes shape,
 the key rules, the version check, two first writes, the refusal of another client's settings, one
 transaction and rollback, and that a find is scoped to the client. Removing the `client_id` filter or
-the version check makes tests fail. Go's `clientsettings_test.go` and the Rust `fw-client-settings`
+the version check makes tests fail. Go's `clientsettings_test.go` and the Rust `seroni-client-settings`
 tests cover the same ground and verify stored rows against the shared test cases. The tickets example's
 use-case, API and browser tests exercise the same through its SLA page.
 
@@ -447,7 +447,7 @@ filled.
 
 | Group | Symbol | Purpose |
 |---|---|---|
-| Declare & Build | `ClientSettingsStore.declare(app)`, `ClientSettingsStore.create(db)`, `ClientSetting.of(key, Type.class, defaultVal)` (`framework-data`) | Declare migrations, build the store, and define typed per-client setting keys |
+| Declare & Build | `ClientSettingsStore.declare(app)`, `ClientSettingsStore.create(db)`, `ClientSetting.of(key, Type.class, defaultVal)` (`seroni-data`) | Declare migrations, build the store, and define typed per-client setting keys |
 | Read & Write | `store.get(cx, setting)`, `ClientSettingsRepository` / `settings.with(setting, value)` inside a use case | Read effective setting or mutate transactionally inside a use case |
 
 </TabItem>
@@ -455,7 +455,7 @@ filled.
 
 | Group | Symbol | Purpose |
 |---|---|---|
-| Declare & Build | `fw_client_settings::migration_set()`, `ClientSetting::new(key, default).with_rule(...)`, `ClientSettingsStore::new(db)` | Contribute migrations, define typed setting keys, and build the store |
+| Declare & Build | `seroni_client_settings::migration_set()`, `ClientSetting::new(key, default).with_rule(...)`, `ClientSettingsStore::new(db)` | Contribute migrations, define typed setting keys, and build the store |
 | Read & Write | `store.get(client, &setting)`, `ClientSettingsRepository` / `settings.with(&setting, &value)` / `settings.without(&setting)` inside a use case | Read effective setting (falling back to default) or mutate transactionally inside a use case |
 
 </TabItem>

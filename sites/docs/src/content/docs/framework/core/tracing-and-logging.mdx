@@ -22,25 +22,25 @@ sources:
   - "fw:go/httpclient/service.go"
   - "fw:go/database/tracer.go"
   - "fw:go/database/tracer_test.go"
-  - "fw:go/flowcatalyst/receivers.go"
-  - "fw:go/flowcatalyst/dispatch.go"
-  - "fw:go/flowcatalyst/jobs.go"
+  - "fw:go/logres/receivers.go"
+  - "fw:go/logres/dispatch.go"
+  - "fw:go/logres/jobs.go"
   - "fw:go/background/loops.go"
   - "fw:go/locks/locks.go"
   - "fw:go/flags/capture.go"
-  - "fw:go/cmd/fwvet"
-  - "fw:framework-core/src/main/java/io/flowcatalyst/framework/core/ErrorLog.java"
-  - "fw:framework-core/src/main/java/io/flowcatalyst/framework/trace"
-  - "fw:framework-core/src/test/java/io/flowcatalyst/framework/trace/TraceTest.java"
-  - "fw:rust/crates/fw-trace/src/lib.rs"
-  - "fw:rust/crates/fw-trace/src/config.rs"
-  - "fw:rust/crates/fw-trace/src/tracer.rs"
-  - "fw:rust/crates/fw-trace/src/span.rs"
-  - "fw:rust/crates/fw-trace/src/exporter.rs"
-  - "fw:rust/crates/fw-trace/src/wire.rs"
-  - "fw:rust/crates/fw-trace/src/log.rs"
-  - "fw:rust/crates/fw-trace/src/sql.rs"
-  - "fw:rust/crates/fw-flags/src/flag.rs"
+  - "fw:go/cmd/seronivet"
+  - "fw:seroni-core/src/main/java/io/logres/seroni/core/ErrorLog.java"
+  - "fw:seroni-core/src/main/java/io/logres/seroni/trace"
+  - "fw:seroni-core/src/test/java/io/logres/seroni/trace/TraceTest.java"
+  - "fw:rust/crates/seroni-trace/src/lib.rs"
+  - "fw:rust/crates/seroni-trace/src/config.rs"
+  - "fw:rust/crates/seroni-trace/src/tracer.rs"
+  - "fw:rust/crates/seroni-trace/src/span.rs"
+  - "fw:rust/crates/seroni-trace/src/exporter.rs"
+  - "fw:rust/crates/seroni-trace/src/wire.rs"
+  - "fw:rust/crates/seroni-trace/src/log.rs"
+  - "fw:rust/crates/seroni-trace/src/sql.rs"
+  - "fw:rust/crates/seroni-flags/src/flag.rs"
   - "fw:rust/conformance/tests/trace.rs"
 ---
 
@@ -65,7 +65,7 @@ you can go from a slow span to its log lines and back.
 The rules are in the [tracing specification](/framework/specs/tracing/).
 
 :::note[Go, Java, and Rust]
-Tracing is built in Go, Java, and Rust (`fw-trace`). The sections below walk through the shared model
+Tracing is built in Go, Java, and Rust (`seroni-trace`). The sections below walk through the shared model
 using Go examples, followed by [Tracing in Java](#tracing-in-java) and [Tracing in Rust](#tracing-in-rust).
 All three implement the same W3C `traceparent`/`tracestate` wire format, keep rules, `tracing.*` settings,
 and OTLP/HTTP JSON exporter.
@@ -398,7 +398,7 @@ never an `ERROR` line; it is on the request's access line, which also carries `t
 and `error_origin`. So do not log an error again before returning it: return it, and let the framework
 write the one line.
 
-Java writes the same fields with `ErrorLog.add(LOG.atError(), failure)` in `framework-core`, as SLF4J
+Java writes the same fields with `ErrorLog.add(LOG.atError(), failure)` in `seroni-core`, as SLF4J
 key-value pairs; see [what a failed run logs](/framework/core/background-and-metrics/#what-a-failed-run-logs)
 for both languages' output.
 
@@ -567,7 +567,7 @@ What differs from Go:
 
 ## Tracing in Rust
 
-The `fw-trace` crate implements the same model: W3C `traceparent`/`tracestate` parsing and injection,
+The `seroni-trace` crate implements the same model: W3C `traceparent`/`tracestate` parsing and injection,
 local-part buffering with all six keep rules, bounded `ExportQueue` batching, `OtlpHttpExporter`
 (OTLP/HTTP JSON), `LogExporter` (`local`/`test` only), `tracing-capture` flag integration, SQL
 statement naming, and structured log correlation.
@@ -576,7 +576,7 @@ statement naming, and structured log correlation.
 declares the `tracing.*` settings) and call `build_tracing`:
 
 ```rust
-use fw_trace::{BuildOptions, TracingModule, build_tracing};
+use seroni_trace::{BuildOptions, TracingModule, build_tracing};
 
 // Declare on AppBuilder:
 let trace_handles = app.module(TracingModule);
@@ -607,7 +607,7 @@ in tests) to replace the configured exporter.
 spans with `traced`, `traced_with`, `start`, or the RAII `start_guarded`:
 
 ```rust
-use fw_trace::{SpanKind, attr_str, traced_with};
+use seroni_trace::{SpanKind, attr_str, traced_with};
 
 let total = traced_with(
     "price order",
@@ -628,8 +628,8 @@ let total = traced_with(
 
 Attribute helpers are `attr_str`, `attr_i64`, `attr_f64`, and `attr_bool`; record instant events with
 `span.add_event(name, attrs)`. A task spawned with `tokio::spawn` does not inherit `ACTIVE_SPAN`
-automatically — capture `let parent = fw_trace::current_span();` before spawning and wrap the child
-future with `fw_trace::scope(parent, fut)` when present.
+automatically — capture `let parent = seroni_trace::current_span();` before spawning and wrap the child
+future with `seroni_trace::scope(parent, fut)` when present.
 
 **SQL span naming, log correlation, and per-client capture.**
 
@@ -640,13 +640,13 @@ future with `fw_trace::scope(parent, fut)` when present.
   `execution_id` when present), never secrets or `subject_name`.
 - `outbox_headers(&sc)` builds the JSONB `headers` object (`traceparent` and `tracestate` with the
   write timestamp) written alongside outbox rows.
-- Per-client capture uses `fw_flags::tracing_capture()` (key `fw_flags::TRACING_CAPTURE_KEY`,
+- Per-client capture uses `seroni_flags::tracing_capture()` (key `seroni_flags::TRACING_CAPTURE_KEY`,
   `"tracing-capture"`). Passing `flags` in `BuildOptions` (or calling `tracer.attach_flags(flags, Some(boot.metrics()))`)
   wires `tracer.apply_context(&span, &cx)` and registers `fw_tracing_capture_clients` and
   `fw_tracing_capture_all` (`register_capture_gauges`). `apply_trace_keep(&span, &headers, &cx, Some("orders"))`
   applies the `X-Trace-Keep: 1` header check for `capture_permission("orders")`.
 
-**Testing.** Use `fw_trace::MemoryExporter` (aliased as `Recorder`) either via `BuildOptions.exporter`
+**Testing.** Use `seroni_trace::MemoryExporter` (aliased as `Recorder`) either via `BuildOptions.exporter`
 or directly via `TracerOptions::new(clock).with_sink(recorder.sink())` for synchronous unit tests
 (`recorder.spans()`, `recorder.find("price order")`). `rust/conformance/tests/trace.rs` verifies the
 shared W3C parsing, keep-rule, SQL naming, and OTLP encoding rules.
@@ -655,9 +655,9 @@ What differs from Go and Java:
 
 | | Rust |
 |---|---|
-| Active span propagation | Tokio task-local (`fw_trace::scope`, `current`, `current_span`); `tokio::spawn` requires re-binding `current_span()` |
+| Active span propagation | Tokio task-local (`seroni_trace::scope`, `current`, `current_span`); `tokio::spawn` requires re-binding `current_span()` |
 | Logging & profiling | Uses the application's `tracing` subscriber; no `app.log.level`/`app.log.format` settings and no `/debug/pprof/` endpoints |
-| Automatic client spans | `fw-longrun` and `fw-client-lifecycle` emit spans and outbox trace headers; other database/Redis/object-store calls are instrumented explicitly with `traced` / `start_guarded` and `sql_span_name` |
+| Automatic client spans | `seroni-longrun` and `seroni-client-lifecycle` emit spans and outbox trace headers; other database/Redis/object-store calls are instrumented explicitly with `traced` / `start_guarded` and `sql_span_name` |
 
 </LangOnly>
 
@@ -758,10 +758,10 @@ See [Testing](/framework/testing/testing/).
 
 | Group | Symbol | Purpose |
 |---|---|---|
-| Module & Export | `fw_trace::{TracingModule, build_tracing, BuildOptions, TracingRuntime, OtlpHttpExporter, OtlpOptions, LogExporter, MemoryExporter, ExportQueue}` | Declare `tracing.*` settings, wire OTLP/log/memory exporters, health check, metrics, and shutdown flush |
-| Start & Scope | `tracer.in_root` / `in_root_with`, `fw_trace::{start, start_guarded, traced, traced_with, scope, current, current_span}` | Start root and child spans with Tokio task-local propagation and RAII `SpanGuard` |
+| Module & Export | `seroni_trace::{TracingModule, build_tracing, BuildOptions, TracingRuntime, OtlpHttpExporter, OtlpOptions, LogExporter, MemoryExporter, ExportQueue}` | Declare `tracing.*` settings, wire OTLP/log/memory exporters, health check, metrics, and shutdown flush |
+| Start & Scope | `tracer.in_root` / `in_root_with`, `seroni_trace::{start, start_guarded, traced, traced_with, scope, current, current_span}` | Start root and child spans with Tokio task-local propagation and RAII `SpanGuard` |
 | Record & Wire | `span.{set_attr, add_event, fail, fail_with_type, end}`, `attr_str`/`attr_i64`/`attr_f64`/`attr_bool`, `parse_traceparent`, `extract_headers`, `inject_http_headers`, `outbox_headers` | Record attributes/events/errors and propagate W3C Trace Context over HTTP and the outbox |
-| SQL, Logs & Capture | `fw_trace::{sql_span_name, sql_query_name, log_fields, apply_trace_keep, capture_permission, register_capture_gauges}`, `fw_flags::{TRACING_CAPTURE_KEY, tracing_capture}` | Low-cardinality SQL span names, safe structured log correlation fields, and per-client capture via `tracing-capture` |
+| SQL, Logs & Capture | `seroni_trace::{sql_span_name, sql_query_name, log_fields, apply_trace_keep, capture_permission, register_capture_gauges}`, `seroni_flags::{TRACING_CAPTURE_KEY, tracing_capture}` | Low-cardinality SQL span names, safe structured log correlation fields, and per-client capture via `tracing-capture` |
 
 </TabItem>
 </LangTabs>

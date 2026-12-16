@@ -4,9 +4,9 @@ description: "Leases with fencing tokens: stores named in code, the memory, data
 sources:
   - "fw:docs/contracts/locks.md"
   - "fw:docs/contracts/resilience.md"
-  - "fw:framework-core/src/main/java/io/flowcatalyst/framework/locks"
-  - "fw:framework-data/src/main/java/io/flowcatalyst/framework/locks"
-  - "fw:rust/crates/fw-locks/src/lib.rs"
+  - "fw:seroni-core/src/main/java/io/logres/seroni/locks"
+  - "fw:seroni-data/src/main/java/io/logres/seroni/locks"
+  - "fw:rust/crates/seroni-locks/src/lib.rs"
   - "fw:go/locks/funnel.go"
   - "fw:examples/locks-demo"
   - "fw:go/examples/locks-demo"
@@ -165,9 +165,9 @@ Locks locks = Locks.builder()
 
 | Factory | Driver | Artifact |
 |---|---|---|
-| `Locks.memory(boot)` | `memory`: one JVM only | `framework-core` |
-| `DatabaseLockStores.store(db, boot)` (with `DatabaseLockStores.declare(app)` for `fw_lock`) | `database` on a PostgreSQL `Database` | `framework-data` |
-| `RedisLockStores.store(conn, boot)` / `store(conn, prefix, boot)` | `redis` on a `RedisConnection`, keys under `fw:lock:` (or your prefix: not blank, at most 100 characters) | `framework-data` |
+| `Locks.memory(boot)` | `memory`: one JVM only | `seroni-core` |
+| `DatabaseLockStores.store(db, boot)` (with `DatabaseLockStores.declare(app)` for `fw_lock`) | `database` on a PostgreSQL `Database` | `seroni-data` |
+| `RedisLockStores.store(conn, boot)` / `store(conn, prefix, boot)` | `redis` on a `RedisConnection`, keys under `fw:lock:` (or your prefix: not blank, at most 100 characters) | `seroni-data` |
 
 `Locks` is the registry (`get(name)`, `defaultInstance()`, `names()`), and `LockStore` methods carry
 `@CheckReturnValue`.
@@ -232,7 +232,7 @@ let locks = Locks::builder()
     .await?;
 ```
 
-Drivers are enabled by Cargo features on `fw-locks`: `memory` is always available, `postgres` enables
+Drivers are enabled by Cargo features on `seroni-locks`: `memory` is always available, `postgres` enables
 `LockStores::database()` / `LockStores::database_instance(name)` (and contributes the `fw_lock`
 migration from `LocksModule`), and `redis` enables `LockStores::redis()` / `LockStores::redis_with(conn, prefix)`
 (default prefix `fw:lock:`, non-blank, at most 100 characters). On a non-default database instance,
@@ -349,7 +349,7 @@ rethrown.
 
 ```rust
 use std::time::Duration;
-use fw_locks::{LeaseLength, LockKey, LockName, MaxWait, WithLock};
+use seroni_locks::{LeaseLength, LockKey, LockName, MaxWait, WithLock};
 
 const EXPORT: LockName = LockName::of("nightly-export");
 
@@ -558,8 +558,8 @@ let res = lock
 
 The lower-level calls are `lock.try_acquire_funnel(&key, slots, lease)` and
 `lock.acquire_funnel(&key, slots, lease, max_wait)`, returning `Result<Acquire, LockStoreError>`.
-`key.funnel_slot(n)` builds slot `n`'s key, and the bounds are `fw_locks::MIN_FUNNEL_SLOTS` and
-`fw_locks::MAX_FUNNEL_SLOTS`.
+`key.funnel_slot(n)` builds slot `n`'s key, and the bounds are `seroni_locks::MIN_FUNNEL_SLOTS` and
+`seroni_locks::MAX_FUNNEL_SLOTS`.
 
 </TabItem>
 </LangTabs>
@@ -674,12 +674,12 @@ For tests of your own code, construct an in-memory registry with
 `Locks::single("local", Arc::new(MemoryLockStore::new()))` (or `LockStores::memory()` in
 `Locks::builder()`) and run under `#[tokio::test(start_paused = true)]` so time advances without
 sleeping. To verify a lock driver against the full contract suite, enable the `testing` feature on
-`fw-locks`, implement `fw_locks::testing::LockHarness`, and expand the suite:
+`seroni-locks`, implement `seroni_locks::testing::LockHarness`, and expand the suite:
 
 ```rust
 use std::sync::Arc;
-use fw_locks::testing::LockHarness;
-use fw_locks::{Lock, MemoryLockStore};
+use seroni_locks::testing::LockHarness;
+use seroni_locks::{Lock, MemoryLockStore};
 
 struct Memory;
 
@@ -690,7 +690,7 @@ impl LockHarness for Memory {
 
 async fn harness() -> Memory { Memory }
 
-fw_locks::testing::suite!(harness(), #[tokio::test(start_paused = true)]);
+seroni_locks::testing::suite!(harness(), #[tokio::test(start_paused = true)]);
 ```
 
 </TabItem>
@@ -737,7 +737,7 @@ the driver factory receives the instances already built so that they can be.
 
 | Group | Symbol | Purpose |
 |---|---|---|
-| Declare & Build | `Locks.declare(app)`, `DatabaseLockStores.declare(app)`, `Locks.builder().store(...).build()` (`framework-core` / `framework-data`) | Declare migrations and build database/Redis/memory lock stores |
+| Declare & Build | `Locks.declare(app)`, `DatabaseLockStores.declare(app)`, `Locks.builder().store(...).build()` (`seroni-core` / `seroni-data`) | Declare migrations and build database/Redis/memory lock stores |
 | Acquire & Use | `store.tryAcquire(key, ttl)`, `store.acquire(key, ttl, wait)`, `store.withLock(key, ttl, wait, fn)` (`@CheckReturnValue`) | Acquire a lease (`Lease.fencingToken()`) or run inside an auto-refreshed lock |
 | Scoped keys | `LockKey.service(name)`, `LockKey.forClient(cx, name)` | Construct validated service or client-scoped lock keys |
 
@@ -755,7 +755,7 @@ the driver factory receives the instances already built so that they can be.
 
 | Group | Symbol | Purpose |
 |---|---|---|
-| Declare & Build | `fw_locks::LocksModule`, `Locks`, `MemoryLockStore`, `postgres`, `redis_store` | Memory, PostgreSQL (`fw_lock`), and Redis lock stores sharing exact SQL/Lua vectors |
+| Declare & Build | `seroni_locks::LocksModule`, `Locks`, `MemoryLockStore`, `postgres`, `redis_store` | Memory, PostgreSQL (`fw_lock`), and Redis lock stores sharing exact SQL/Lua vectors |
 | Acquire & Use | `lock.with_lock(&key, lease, max_wait, fn)`, `LockGate`, `WithLock` | Fencing-token leases and auto-refreshed `with_lock` |
 
 </TabItem>

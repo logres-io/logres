@@ -5,8 +5,8 @@ sources:
   - "fw:docs/contracts/file-signing.md"
   - "fw:conformance/filesign/"
   - "fw:go/filesign/"
-  - "fw:framework-core/src/main/java/io/flowcatalyst/framework/filesign/"
-  - "fw:framework-filesign-pgp/"
+  - "fw:seroni-core/src/main/java/io/logres/seroni/filesign/"
+  - "fw:seroni-filesign-pgp/"
   - "go:pkg/fcsdk/filesign/"
   - "go:cmd/logres/filesign.go"
   - "go:internal/platform/filesign/"
@@ -162,7 +162,7 @@ certificates are never consulted.
   </TabItem>
   <TabItem label="Java">
     ```java
-    import io.flowcatalyst.framework.filesign.CmsVerifier;
+    import io.logres.seroni.filesign.CmsVerifier;
 
     var sapCerts = CmsVerifier.parseCertificatesPem(sapStrustCertPem);
     var opts = new CmsVerifier.VerifyOptions(
@@ -193,7 +193,7 @@ OpenPGP support lives in an optional sub-module so services that do not need Ope
 third-party crypto dependencies:
 
 - **Go**: `github.com/logres-io/logres-framework/go/filesign/pgp`
-- **Java**: `io.flowcatalyst.framework:framework-filesign-pgp`
+- **Java**: `io.logres:seroni-filesign-pgp`
 
 Both verify detached ASCII-armored (`.asc`) and binary (`.sig`) signatures as well as inline
 clearsigned/binary messages against explicit pinned public keys (and optional 40-char hex fingerprint

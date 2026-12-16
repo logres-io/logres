@@ -888,5 +888,5 @@ failure, client isolation (a second client cannot see or change the first client
 `add-line` calls that both land through retry, and the same conflict without retry, which fails and leaves
 the other use case's line and the outbox untouched. The API tests
 use real session cookies for users of two clients. Go (`orders_test.go` and `ordersweb/`) and Rust
-(`rust/examples/orders-demo/tests/orders.rs`, using `fw-test`) exercise the same suite against
+(`rust/examples/orders-demo/tests/orders.rs`, using `seroni-test`) exercise the same suite against
 PostgreSQL. See [Testing](/framework/testing/testing/).

@@ -1,30 +1,34 @@
 ---
 title: "Framework configuration keys"
-description: "Every configuration key the application framework declares, per module, with type, default and meaning, plus the named instance sections for databases, Redis and HTTP clients, how keys map to environment variables, and the differences across the Go, Java, and Rust frameworks."
+description: "Every configuration key the application framework declares, per module, with type, default and meaning, plus the named instance sections for databases and Redis, how keys map to environment variables, and the differences across the Go, Java, TypeScript, and Rust frameworks."
 sources:
   - "fw:docs/contracts/config-and-code.md"
-  - "fw:framework-core/src/main/java/io/flowcatalyst/framework/core/App.java"
-  - "fw:framework-http/src/main/java/io/flowcatalyst/framework/http/Http.java"
-  - "fw:framework-flowcatalyst/src/main/java/io/flowcatalyst/framework/flowcatalyst/FlowCatalyst.java"
-  - "fw:framework-http/src/main/java/io/flowcatalyst/framework/auth/Auth.java"
-  - "fw:framework-data/src/main/java/io/flowcatalyst/framework/push/Pushes.java"
-  - "fw:framework-data/src/main/java/io/flowcatalyst/framework/http/idempotency/database/DatabaseIdempotencyStore.java"
-  - "fw:framework-http/src/main/java/io/flowcatalyst/framework/httpclient/module/ServiceClients.java"
+  - "fw:seroni-core/src/main/java/io/logres/seroni/core/App.java"
+  - "fw:seroni-http/src/main/java/io/logres/seroni/http/Http.java"
+  - "fw:seroni-logres/src/main/java/io/logres/seroni/flowcatalyst/FlowCatalyst.java"
+  - "fw:seroni-http/src/main/java/io/logres/seroni/auth/Auth.java"
+  - "fw:seroni-data/src/main/java/io/logres/seroni/push/Pushes.java"
+  - "fw:seroni-data/src/main/java/io/logres/seroni/http/idempotency/database/DatabaseIdempotencyStore.java"
+  - "fw:seroni-http/src/main/java/io/logres/seroni/httpclient/module/ServiceClients.java"
   - "fw:go/fw/app.go"
   - "fw:go/httpfw/declare.go"
   - "fw:go/httpfw/cors.go"
-  - "fw:go/flowcatalyst/settings.go"
+  - "fw:go/logres/settings.go"
   - "fw:go/auth/module.go"
   - "fw:go/push/module.go"
   - "fw:go/database/database.go"
   - "fw:go/redisfw/redisfw.go"
   - "fw:go/httpclient/module/module.go"
-  - "fw:rust/crates/fw-core/src/lib.rs"
-  - "fw:rust/crates/fw-db/src/lib.rs"
-  - "fw:rust/crates/fw-redis/src/lib.rs"
+  - "fw:rust/crates/seroni-core/src/lib.rs"
+  - "fw:rust/crates/seroni-db/src/lib.rs"
+  - "fw:rust/crates/seroni-redis/src/lib.rs"
+  - "fw:rust/crates/seroni-http/src/lib.rs"
+  - "fw:rust/crates/seroni-httpclient/src/lib.rs"
+  - "fw:ts/packages/core/src/config.ts"
+  - "fw:ts/packages/httpclient/src/client.ts"
 ---
 
-The application framework (Go, Java, and Rust) keeps **service settings and connections** in configuration
+The application framework (Go, Java, TypeScript, and Rust) keeps **service settings and connections** in configuration
 and the things an application can have many of (rate limiters, background loops, lock stores, named HTTP
 clients, and which driver backs each) in code. This page lists every key the framework itself declares. The
 rule for what belongs where, and how to declare a setting of your own, is in the framework's
@@ -215,7 +219,7 @@ multipart uploads; an application whose stores are all S3 needs none of the firs
 
 ## Idempotency (`idempotency.*`) (Java)
 
-From `framework-data` (`DatabaseIdempotencyStore`), for idempotency keys on HTTP writes.
+From `seroni-data` (`DatabaseIdempotencyStore`), for idempotency keys on HTTP writes.
 
 | Key | Type | Default | Meaning |
 |---|---|---|---|
@@ -225,11 +229,13 @@ From `framework-data` (`DatabaseIdempotencyStore`), for idempotency keys on HTTP
 
 ## HTTP clients (`http-client.*`)
 
-Named clients are declared in code; only the engine setting is global.
+Named clients are registered programmatically in code (reading their base URLs and credentials from
+application-declared settings); only the shared singleton engine settings remain framework configuration.
+Any `http-clients.*` YAML section is removed and fails start-up.
 
 | Key | Type | Default | Meaning |
 |---|---|---|---|
-| `http-client.max-connections-per-host` | integer, 1 to 1000 | `50` | Pooled connections per host. |
+| `http-client.max-connections-per-host` | integer, 1 to 1000 | `50` | Pooled connections per host (Go and Java). |
 | `http-client.event-loops` | integer, 1 to 64 | `2` | Vert.x event loops of the HTTP client engine. **Java only:** Go does not declare it, and setting it there fails start-up as unknown. |
 
 ## Named instances
@@ -256,25 +262,25 @@ redis:
 
 | Section | Keys |
 |---|---|
-| `database.instances.<n>` | `url` (required), `username`, `password` (secret), `pool.max` (10; 1 to 1000), `pool.min-idle` (1; 0 to `pool.max`), `pool.connect-timeout` (5s; 250 ms to 5 min), `pool.login-timeout` (10s; 1s to 5 min, whole seconds; Java), `migrate` (true; counts on the default instance). Go accepts `jdbc:postgresql://host:port/db` or `postgres://...` (the `jdbc:` prefix is dropped). |
+| `database.instances.<n>` | `url` (required), `username`, `password` (secret), `pool.max` (10; 1 to 1000), `pool.min-idle` (1; 0 to `pool.max`), `pool.connect-timeout` (5s; 250 ms to 5 min), `pool.login-timeout` (10s; 1s to 5 min, whole seconds; Java), `migrate` (true; counts on the default instance). Go, TypeScript, and Rust accept `jdbc:postgresql://host:port/db` or `postgres://...` (the `jdbc:` prefix is dropped). |
 | `redis.instances.<n>` | `url` (required, `redis://` or `rediss://`, may carry user, password and database number), `password` (secret, wins over the URL's), `timeout` (2s; more than 0, at most 5 min), `pool.max` (16; 1 to 1000) |
-| `http-clients.instances.<n>` | `base-url` (required) and the credentials of the client's declared auth: `auth.token` (bearer), `auth.username` and `auth.password` (basic), `auth.value` (API key header), or `auth.token-url`, `auth.client-id` and `auth.client-secret` (OAuth client credentials). The client itself is named in code. |
 
 ## Keys that moved to code
 
 The framework keeps a list of keys whose behaviour moved to code (`database.instances.*.driver`,
-`redis.instances.*.driver`, `locks.default`, `locks.instances.*`, and others). One of them still in a file or
+`redis.instances.*.driver`, `locks.*`, `secrets.*`, `http-clients.*`, `rate-limits.*`). One of them still in a file or
 in the environment **fails start-up** naming where it went: lock stores, secret stores, rate limiters,
 background loops and named HTTP clients are defined in code, and an application that wants a value to differ per
 deployment declares a setting of its own and reads it where the thing is built.
 
 ## Differences across languages
 
-| Item | Go | Java | Rust |
-|---|---|---|---|
-| `http.sse.heartbeat` | not declared | declared | HTTP crate not built yet |
-| `http-client.event-loops` | not declared (fails as unknown) | declared | HTTP client crate not built yet |
-| `idempotency.*` | no module | declared by `framework-data` (`DatabaseIdempotencyStore`) | not built yet |
-| `push.driver` | `postgres`, `redis`, `platform` | `postgres`, `redis` | not built yet |
-| Database `url` | `jdbc:postgresql://` or `postgres://` URL | JDBC URL | `jdbc:postgresql://` or `postgres://` URL |
-| Modules without settings | locks, secrets, named HTTP clients, object stores, client settings (named in code) | same | locks, object stores (`fw-locks`, `fw-objectstore`) |
+| Item | Go | Java | TypeScript | Rust |
+|---|---|---|---|---|
+| `http.sse.heartbeat` | not declared | declared | configured in code (`@seroni/http`) | configured in code (`seroni-http`, `SseOptions::heartbeat`, default `25s`) |
+| `http-client.max-connections-per-host` | declared (`httpclient/module`) | declared (`ServiceClients`) | not declared (uses WHATWG `fetch()`) | not declared (`seroni-httpclient` uses `reqwest`) |
+| `http-client.event-loops` | not declared (fails as unknown) | declared (`ServiceClients`) | not declared | not declared |
+| `idempotency.*` | configured in code (`httpfw/idempotency`) | declared by `seroni-data` (`DatabaseIdempotencyStore`) | configured in code (`@seroni/http`) | configured in code (`seroni-http`, `PostgresIdempotencyStore` / `MemoryIdempotencyStore`) |
+| `push.driver` | `postgres`, `redis`, `platform` | `postgres`, `redis` | not built yet | `seroni-push` (log, hub, tickets, wire; `platform` outbox rows in `seroni-usecase`) |
+| Database `url` | `jdbc:postgresql://` or `postgres://` URL | JDBC URL | `jdbc:postgresql://` or `postgres://` URL | `jdbc:postgresql://` or `postgres://` URL |
+| Modules without settings (defined in code) | locks, secrets, named HTTP clients, object stores, client settings | same | locks, secrets, named HTTP clients (`@seroni/locks`, `@seroni/secrets`, `@seroni/httpclient`) | locks, secrets, named HTTP clients, object stores (`seroni-locks`, `seroni-secrets`, `seroni-httpclient`, `seroni-objectstore`) |

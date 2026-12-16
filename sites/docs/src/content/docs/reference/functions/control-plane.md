@@ -3,7 +3,7 @@ title: "Function control-plane protocol"
 description: "The protocol between the platform and function runners: authentication, the desired-state long poll, the heartbeat and capabilities, artifacts, and the host calls a runner makes on a function's behalf (emit, dispatch, platform token, trace log), with every field and error."
 sources:
   - "go:internal/functions/control/control.go"
-  - "go:internal/platform/function/operations/dispatch_connection.go"
+  - "go:internal/platform/function/operations/describe_targets.go"
   - "go:internal/platform/serviceaccount/signing.go"
   - "go:internal/functions/control/client.go"
   - "go:docs/wire-contract.md (Function-runner control plane: runtimes and capabilities)"

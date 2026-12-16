@@ -11,30 +11,30 @@ sources:
   - "fw:go/httpfw/call.go"
   - "fw:go/httpfw/routes.go"
   - "fw:go/auth/resolver.go"
-  - "fw:go/flowcatalyst/resources.go"
-  - "fw:go/flowcatalyst/resources_test.go"
+  - "fw:go/logres/resources.go"
+  - "fw:go/logres/resources_test.go"
   - "fw:conformance/mcp/resource-uris.json"
   - "fw:go/examples/orders-demo/orders/api.go"
   - "fw:go/examples/orders-demo/ordersweb/app.go"
   - "fw:go/examples/orders-demo/ordersweb/web_test.go"
   - "fw:go/examples/orders-demo/web/mcp-tools.json"
-  - "fw:framework-http/src/main/java/io/flowcatalyst/framework/mcp"
-  - "fw:framework-http/src/test/java/io/flowcatalyst/framework/mcp/McpEndpointTest.java"
-  - "fw:framework-http/src/test/java/io/flowcatalyst/framework/mcp/McpResourceTest.java"
-  - "fw:framework-http/src/main/java/io/flowcatalyst/framework/http/OperationCalls.java"
-  - "fw:framework-http/src/main/java/io/flowcatalyst/framework/http/ResourceResolver.java"
-  - "fw:framework-http/src/main/java/io/flowcatalyst/framework/auth/AuthContextResolver.java"
-  - "fw:framework-flowcatalyst/src/main/java/io/flowcatalyst/framework/flowcatalyst/PlatformResources.java"
-  - "fw:framework-flowcatalyst/src/test/java/io/flowcatalyst/framework/flowcatalyst/PlatformResourcesTest.java"
-  - "fw:examples/orders-demo/src/main/java/io/flowcatalyst/framework/examples/ordersdemo/OrdersWeb.java"
-  - "fw:examples/orders-demo/src/test/java/io/flowcatalyst/framework/examples/ordersdemo/OrdersMcpTest.java"
+  - "fw:seroni-http/src/main/java/io/logres/seroni/mcp"
+  - "fw:seroni-http/src/test/java/io/logres/seroni/mcp/McpEndpointTest.java"
+  - "fw:seroni-http/src/test/java/io/logres/seroni/mcp/McpResourceTest.java"
+  - "fw:seroni-http/src/main/java/io/logres/seroni/http/OperationCalls.java"
+  - "fw:seroni-http/src/main/java/io/logres/seroni/http/ResourceResolver.java"
+  - "fw:seroni-http/src/main/java/io/logres/seroni/auth/AuthContextResolver.java"
+  - "fw:seroni-logres/src/main/java/io/logres/seroni/flowcatalyst/PlatformResources.java"
+  - "fw:seroni-logres/src/test/java/io/logres/seroni/flowcatalyst/PlatformResourcesTest.java"
+  - "fw:examples/orders-demo/src/main/java/io/logres/seroni/examples/ordersdemo/OrdersWeb.java"
+  - "fw:examples/orders-demo/src/test/java/io/logres/seroni/examples/ordersdemo/OrdersMcpTest.java"
   - "fw:examples/orders-demo/web/mcp-tools.json"
-  - "fw:rust/crates/fw-mcp/src/lib.rs"
-  - "fw:rust/crates/fw-mcp/src/tool.rs"
-  - "fw:rust/crates/fw-mcp/src/config.rs"
-  - "fw:rust/crates/fw-mcp/src/server.rs"
-  - "fw:rust/crates/fw-mcp/src/resource.rs"
-  - "fw:rust/crates/fw-mcp/src/schema.rs"
+  - "fw:rust/crates/seroni-mcp/src/lib.rs"
+  - "fw:rust/crates/seroni-mcp/src/tool.rs"
+  - "fw:rust/crates/seroni-mcp/src/config.rs"
+  - "fw:rust/crates/seroni-mcp/src/server.rs"
+  - "fw:rust/crates/seroni-mcp/src/resource.rs"
+  - "fw:rust/crates/seroni-mcp/src/schema.rs"
   - "fw:rust/conformance/tests/mcp.rs"
 ---
 
@@ -54,7 +54,7 @@ them to the agent from the schemas you already have, and a tool call runs the op
 its permission check, its validation, its use case and its audit record.
 
 :::note[Released]
-MCP tools are built in Go (`go/mcp`, `go/v0.7.0`), Java (`Mcp` in `framework-http`, `v0.4.3`), and Rust (`fw-mcp`).
+MCP tools are built in Go (`go/mcp`, `go/v0.7.0`), Java (`Mcp` in `seroni-http`, `v0.4.3`), and Rust (`seroni-mcp`).
 Tokens issued for the endpoint use the platform's resource indicators (built on the platform,
 shipping with the next platform release).
 :::
@@ -185,7 +185,7 @@ operations, so that the tool list can be printed without configuration or a data
     the server reports (default `0`).
   </TabItem>
   <TabItem label="Java">
-    `Mcp` lives in `framework-http`. Call `Mcp.declare(app, application, tools)` during declaration
+    `Mcp` lives in `seroni-http`. Call `Mcp.declare(app, application, tools)` during declaration
     (which registers the `mcp.*` settings and the `mcp-tools` command), then build and mount it with
     `Mcp.builder(boot, declared)...mount(routes)`. The schemas come from the operations declared with
     `OpenApi.declare`.
@@ -234,11 +234,11 @@ operations, so that the tool list can be printed without configuration or a data
     the server reports (default `0`). The markers are `.writes()`, `.destructive()` and `.idempotent()`.
   </TabItem>
   <TabItem label="Rust">
-    `fw-mcp` declares the `mcp.*` settings and the `mcp-tools` declaration command via `McpModule::new(tools)`.
-    Each tool wraps an `fw_http::openapi::OperationSpec` with `McpTool::for_operation(spec, name, description)`:
+    `seroni-mcp` declares the `mcp.*` settings and the `mcp-tools` declaration command via `McpModule::new(tools)`.
+    Each tool wraps an `seroni_http::openapi::OperationSpec` with `McpTool::for_operation(spec, name, description)`:
 
     ```rust
-    use fw_mcp::{McpModule, McpTool};
+    use seroni_mcp::{McpModule, McpTool};
 
     fn orders_tools() -> Vec<McpTool> {
         vec![
@@ -337,13 +337,13 @@ your other route tables.
   </TabItem>
   <TabItem label="Rust">
     Read `McpConfig::from_config(app_name, boot.config(), &mcp_declared, auth_base_url, auth_issuer)`, build
-    `McpServer` with a rate limiter (or custom `Middleware`), and mount it onto `fw_http::Router`:
+    `McpServer` with a rate limiter (or custom `Middleware`), and mount it onto `seroni_http::Router`:
 
     ```rust
     use std::sync::Arc;
     use std::time::Duration;
-    use fw_mcp::{McpConfig, McpServer};
-    use fw_ratelimit::{DEFAULT_MAX_KEYS, MemoryRateLimiter, RateLimitPolicy};
+    use seroni_mcp::{McpConfig, McpServer};
+    use seroni_ratelimit::{DEFAULT_MAX_KEYS, MemoryRateLimiter, RateLimitPolicy};
 
     let cfg = McpConfig::from_config(
         "orders-demo",
@@ -418,7 +418,7 @@ resource**.
   </TabItem>
   <TabItem label="Java">
     Declare `PlatformResources.declare(app.module("mcp-resources"), application)` (from
-    `framework-flowcatalyst`) so `sync` publishes the MCP protected-resource metadata to the platform.
+    `seroni-logres`) so `sync` publishes the MCP protected-resource metadata to the platform.
   </TabItem>
   <TabItem label="Rust">
     `McpServer::resource_definition()` (and `resource_definitions()`, or `McpConfig::protected_resource()?`) returns
@@ -503,11 +503,11 @@ service cannot be replayed at another. The framework applies it on the route:
   lower case, no default port (`:443`, `:80`), no path that is only `/`, and the rest of the path as
   written. `HTTPS://Orders.Example.com:443/mcp` becomes `https://orders.example.com/mcp`, but
   `https://orders.example.com/mcp/` is a different resource. The function is `mcp.CanonicalResource` in Go,
-  `ResourceUris.canonical` in Java, and `fw_mcp::canonical_resource` in Rust, and all three languages and the platform
+  `ResourceUris.canonical` in Java, and `seroni_mcp::canonical_resource` in Rust, and all three languages and the platform
   are checked against the same vectors (`conformance/mcp/resource-uris.json`).
 
 The auth module's resolver enforces the rule (Go `httpfw.ResourceResolver`, Java `ResourceResolver`, Rust
-`fw_http::ResourceResolver` installed via `auth.install_resolvers(&mut router)`).
+`seroni_http::ResourceResolver` installed via `auth.install_resolvers(&mut router)`).
 If the application provides a resolver of its own that is not one, the server does not start while the
 endpoint is enabled, so a custom resolver can never let a platform token through by accident. A
 resolver of your own that adds its own credentials and passes everything else to the auth module's
@@ -604,12 +604,12 @@ document.
     cargo run -- mcp-tools --out web/mcp-tools.json
     ```
 
-    In a test, compare the deterministic manifest from `fw_mcp::manifest_json(&tools)?` (or `mcp.manifest_json()`)
-    against the committed file with `fw_mcp::assert_committed` (or `fw_mcp::check_committed`):
+    In a test, compare the deterministic manifest from `seroni_mcp::manifest_json(&tools)?` (or `mcp.manifest_json()`)
+    against the committed file with `seroni_mcp::assert_committed` (or `seroni_mcp::check_committed`):
 
     ```rust
-    let generated = fw_mcp::manifest_json(&orders_tools()).expect("valid MCP tools");
-    fw_mcp::assert_committed(&generated, "web/mcp-tools.json");
+    let generated = seroni_mcp::manifest_json(&orders_tools()).expect("valid MCP tools");
+    seroni_mcp::assert_committed(&generated, "web/mcp-tools.json");
     ```
   </TabItem>
 </LangTabs>
@@ -625,7 +625,7 @@ protocol on the one path: **2026-07-28**, which has no handshake and no sessions
 configured for either: the module tells the two apart on each request. The Go module is checked
 against the official MCP Go SDK's client in all four. The Java module is checked against the official
 MCP Java SDK's client in the three revisions that client speaks (2025-11-25, 2025-06-18 and
-2025-03-26); its answers in 2026-07-28 are pinned by its tests to the Go module's. Rust's `fw-mcp` serves all four revisions on the same path.
+2025-03-26); its answers in 2026-07-28 are pinned by its tests to the Go module's. Rust's `seroni-mcp` serves all four revisions on the same path.
 
 It serves tools only. Resources, prompts, sampling, elicitation, tasks, subscriptions and server-sent
 streams are not served, and the stdio transport is not offered: the endpoint is a network service for
@@ -715,11 +715,11 @@ permissions, lists the tools and calls one:
     ```
   </TabItem>
   <TabItem label="Rust">
-    Mount both `auth` (`auth.install_resolvers(&mut router)`) and `mcp` (`mcp.mount(&mut router)?`) on `fw_http::Router`
-    and call `POST /mcp` through `fw_http::TestClient` with a bearer token whose `aud` equals `mcp.canonical_public_url()`:
+    Mount both `auth` (`auth.install_resolvers(&mut router)`) and `mcp` (`mcp.mount(&mut router)?`) on `seroni_http::Router`
+    and call `POST /mcp` through `seroni_http::TestClient` with a bearer token whose `aud` equals `mcp.canonical_public_url()`:
 
     ```rust
-    let mut req = fw_http::Request::new(http::Method::POST, "/mcp");
+    let mut req = seroni_http::Request::new(http::Method::POST, "/mcp");
     req.headers.insert("authorization", format!("Bearer {agent_token}").parse()?);
     req.headers.insert("content-type", "application/json".parse()?);
     req.body = bytes::Bytes::from_static(br#"{"jsonrpc":"2.0","id":1,"method":"tools/list"}"#);
@@ -727,8 +727,8 @@ permissions, lists the tools and calls one:
     assert_eq!(resp.status, 200);
     ```
 
-    `rust/conformance/tests/mcp.rs` runs both `conformance/mcp/resource-uris.json` against `fw_mcp::canonical_resource`
-    and end-to-end `fw-mcp` + `fw-auth` RFC 8707 resource-audience enforcement tests.
+    `rust/conformance/tests/mcp.rs` runs both `conformance/mcp/resource-uris.json` against `seroni_mcp::canonical_resource`
+    and end-to-end `seroni-mcp` + `seroni-auth` RFC 8707 resource-audience enforcement tests.
   </TabItem>
 </LangTabs>
 

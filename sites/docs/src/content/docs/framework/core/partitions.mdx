@@ -5,17 +5,17 @@ sources:
   - "fw:docs/contracts/partitions.md"
   - "fw:go/partitions"
   - "fw:go/partitions/partitionsadmin"
-  - "fw:framework-data/src/main/java/io/flowcatalyst/framework/partitions"
-  - "fw:framework-data/src/main/java/io/flowcatalyst/framework/partitions/admin"
-  - "fw:rust/crates/fw-partitions/src/lib.rs"
-  - "fw:rust/crates/fw-partitions/src/bounds.rs"
-  - "fw:rust/crates/fw-partitions/src/manager.rs"
-  - "fw:rust/crates/fw-partitions/migrations/V0001__create_partition_archives_table.sql"
-  - "fw:rust/crates/fw-partitions/migrations/V0002__create_partition_passes_table.sql"
-  - "fw:rust/crates/fw-partitions/migrations/V0003__add_partition_pass_trigger.sql"
-  - "fw:rust/crates/fw-admin/src/partitions.rs"
-  - "fw:rust/crates/fw-push/src/log.rs"
-  - "fw:rust/crates/fw-longrun/src/module.rs"
+  - "fw:seroni-data/src/main/java/io/logres/seroni/partitions"
+  - "fw:seroni-data/src/main/java/io/logres/seroni/partitions/admin"
+  - "fw:rust/crates/seroni-partitions/src/lib.rs"
+  - "fw:rust/crates/seroni-partitions/src/bounds.rs"
+  - "fw:rust/crates/seroni-partitions/src/manager.rs"
+  - "fw:rust/crates/seroni-partitions/migrations/V0001__create_partition_archives_table.sql"
+  - "fw:rust/crates/seroni-partitions/migrations/V0002__create_partition_passes_table.sql"
+  - "fw:rust/crates/seroni-partitions/migrations/V0003__add_partition_pass_trigger.sql"
+  - "fw:rust/crates/seroni-admin/src/partitions.rs"
+  - "fw:rust/crates/seroni-push/src/log.rs"
+  - "fw:rust/crates/seroni-longrun/src/module.rs"
   - "fw:rust/conformance/tests/partitions.rs"
   - "fw:conformance/partitions/bounds.json"
   - "fw:conformance/admin/partitions.json"
@@ -26,8 +26,8 @@ import LangTabs from '../../../../components/LangTabs.astro';
 
 :::note[Go, Java, and Rust]
 Partition management is built in Go (package `partitions`), in Java (`Partitions` and
-`PartitionsAdmin` in `framework-data`), and in Rust (`fw-partitions` with `PartitionManager` and
-`ManagedTable`, plus `fw-admin`'s `register_partitions_section`). Partition names, bounds, advisory
+`PartitionsAdmin` in `seroni-data`), and in Rust (`seroni-partitions` with `PartitionManager` and
+`ManagedTable`, plus `seroni-admin`'s `register_partitions_section`). Partition names, bounds, advisory
 lock keys, DDL, migrations (`V0001`–`V0003`), and `fw_partition_passes` are identical across all three.
 Object-store archiving (`ArchiveThenDropAfter`) is built in Go and Java; Rust `PartitionManager`
 currently performs ensure + drop retention. PostgreSQL only: the framework's database layer is
@@ -45,7 +45,7 @@ year. Removing a month of data is then dropping one partition, which takes about
 its size. The work is in the bookkeeping: the next partition must exist before the first row for it
 arrives, old ones must go on schedule, and someone must notice when either stops happening.
 
-The module (Go package `partitions`, Java `Partitions` in `framework-data`, Rust crate `fw-partitions`)
+The module (Go package `partitions`, Java `Partitions` in `seroni-data`, Rust crate `seroni-partitions`)
 implements the [partitions specification](/framework/specs/partitions/): range-partitioned tables
 whose partitions are created ahead of time and dropped whole (or archived to an object store first), with a critical
 health check that goes down when the next partition is missing.
@@ -284,13 +284,13 @@ the archive segment size).
 </TabItem>
 <TabItem label="Rust">
 
-Include `fw_partitions::migration_set()` (module id `fw_partitions::MODULE_ID`, contributing
+Include `seroni_partitions::migration_set()` (module id `seroni_partitions::MODULE_ID`, contributing
 `V0001`–`V0003` for `fw_partition_archives` and `fw_partition_passes`) in your database migrations, then
 declare each partitioned table as a `ManagedTable` and construct `PartitionManager`:
 
 ```rust
 use std::time::Duration;
-use fw_partitions::{Interval, ManagedTable, PartitionKey, PartitionManager, PassTrigger};
+use seroni_partitions::{Interval, ManagedTable, PartitionKey, PartitionManager, PassTrigger};
 use jiff::SignedDuration;
 
 let readings = ManagedTable::new("readings", Interval::Month, PartitionKey::by_id("rdg"))
@@ -305,8 +305,8 @@ let manager = PartitionManager::new(
     vec![
         readings,
         telemetry,
-        fw_push::log_table(),                                    // fw_push_log (daily, 24h)
-        fw_longrun::table(SignedDuration::from_hours(90 * 24)),  // fw_long_runs (weekly)
+        seroni_push::log_table(),                                    // fw_push_log (daily, 24h)
+        seroni_longrun::table(SignedDuration::from_hours(90 * 24)),  // fw_long_runs (weekly)
     ],
     boot.clock(),
 )?;
@@ -318,9 +318,9 @@ manager.run_pass(PassTrigger::Loop, None).await?;
 `ManagedTable::new` defaults to schema `"public"` (`.schema("analytics")` changes it) and `lookahead = 3`.
 `PartitionManager::new` validates SQL identifiers (leaving room for `_pYYYYMMDD` within PostgreSQL's
 63-byte limit), lookahead (`1..=366`), and retention (`>= interval.span()`). Each table pass acquires
-`pg_advisory_xact_lock(fw_partitions::lock_key(&t.schema, &t.table))`, ensures missing partitions, drops
+`pg_advisory_xact_lock(seroni_partitions::lock_key(&t.schema, &t.table))`, ensures missing partitions, drops
 due partitions when `.retention(...)` is set, and upserts `fw_partition_passes`. Object-store archiving
-(`ArchiveThenDropAfter`) is not yet implemented in `fw-partitions`.
+(`ArchiveThenDropAfter`) is not yet implemented in `seroni-partitions`.
 
 </TabItem>
 </LangTabs>
@@ -328,9 +328,9 @@ due partitions when `.retention(...)` is set, and upserts `fw_partition_passes`.
 ### Runtime behaviour, locks, and metrics
 
 In Go and Java, the `partitions` background loop runs hourly by default (first pass one minute
-after start) and can be lock-gated with the service lock `fw-partitions` on the default lock store
+after start) and can be lock-gated with the service lock `seroni-partitions` on the default lock store
 so only one replica runs each pass; in Rust, schedule `manager.run_pass(PassTrigger::Loop, None)` on
-`boot.background()` (optionally gated with `fw_locks::LockGate`). Go and Java expose these Prometheus metrics:
+`boot.background()` (optionally gated with `seroni_locks::LockGate`). Go and Java expose these Prometheus metrics:
 
 - `fw_partitions_ahead{table}`
 - `fw_partition_failures_total{table,step}` (`ensure`, `retention`, `archive`, `record`)
@@ -401,7 +401,7 @@ Key.IdRange window = Key.idRange("rdg", from, to);
 <TabItem label="Rust">
 
 ```rust
-let (lo, hi) = fw_partitions::id_range("rdg", from, to);
+let (lo, hi) = seroni_partitions::id_range("rdg", from, to);
 // SELECT id, value FROM readings WHERE id >= $1 AND id < $2 AND device_id = $3   with lo, hi
 ```
 
@@ -446,11 +446,11 @@ EnsureResult res = partitions.ensure("readings", from, to); // the partitions co
 <TabItem label="Rust">
 
 In Rust, compute the interval bounds with `Interval::start`/`Interval::next`, `partition_name`, and
-`PartitionKey::bound` (or expose backfill through `fw_admin::PartitionsAdminBackend::ensure_range`,
+`PartitionKey::bound` (or expose backfill through `seroni_admin::PartitionsAdminBackend::ensure_range`,
 which enforces the `MAX_ENSURE_PARTITIONS` = 400 cap and range validation before delegating):
 
 ```rust
-use fw_partitions::{Interval, PartitionKey, partition_name};
+use seroni_partitions::{Interval, PartitionKey, partition_name};
 
 let key = PartitionKey::by_id("rdg");
 let mut cursor = Interval::Month.start(from);
@@ -513,10 +513,10 @@ hand, changing a retention (it is code), restoring an archive.
 The admin module puts all of this behind the application admin, headless: five typed operations (the tables, one table, its
 archives, run a pass, ensure a range), the permissions `{app}:admin:partitions:view` and `:manage` (Go
 `partitionsadmin.View(app)`, `Manage(app)`; Java `PartitionsAdmin.view(app)`, `manage(app)`; Rust
-`fw_admin::partitions_view_permission(&app)`, `partitions_manage_permission(&app)`; so a server-rendered page
+`seroni_admin::partitions_view_permission(&app)`, `partitions_manage_permission(&app)`; so a server-rendered page
 gates on the same permission), and a navigation entry. In Go it is the package `partitions/partitionsadmin`. In Java it is
-`PartitionsAdmin` (`framework-data`, package `io.flowcatalyst.framework.partitions.admin`). In Rust it is
-`fw_admin::register_partitions_section` (`fw-admin`, backed by `PartitionsAdminBackend`). A partition holds every client's rows, so the section is **operators-only**: besides the permission the
+`PartitionsAdmin` (`seroni-data`, package `io.logres.seroni.partitions.admin`). In Rust it is
+`seroni_admin::register_partitions_section` (`seroni-admin`, backed by `PartitionsAdminBackend`). A partition holds every client's rows, so the section is **operators-only**: besides the permission the
 caller must be a platform operator (tier exactly `ANCHOR`); a `PARTNER`, a `CLIENT`, a caller with no tier and a lower-case
 `anchor` get `403 FORBIDDEN` "this is for platform operators only" whatever permissions they hold (the wildcard included), and
 the navigation does not show the section
@@ -577,7 +577,7 @@ partAdmin.mount(routes, partitions);
 
 ```rust
 use std::sync::Arc;
-use fw_admin::{AdminRegistry, PartitionsAdminBackend, register_partitions_section};
+use seroni_admin::{AdminRegistry, PartitionsAdminBackend, register_partitions_section};
 
 let backend: Arc<dyn PartitionsAdminBackend> = Arc::new(my_partitions_backend);
 register_partitions_section(&registry, backend);
@@ -654,9 +654,9 @@ approach in the platform repository's `docs/large-table-schema-changes.md`.
 
 In Go, `fwtest` gives a real PostgreSQL. The module reads the application's clock (`fw.WithClock`), so a test
 advances a `fwtest.Clock` and calls `ps.Pass(ctx)` (one ensure-then-retention pass, the loop's work) to see
-partitions created and dropped. In Java, `PostgresFixture` (`framework-testing`) gives a real PostgreSQL; the
+partitions created and dropped. In Java, `PostgresFixture` (`seroni-testing`) gives a real PostgreSQL; the
 module reads the application's `InstantSource` (`AppOptions.builder().instantSource(...)`), so a test moves a clock and calls
-`partitions.pass()`. In Rust, pass `fw_core::ManualClock` to `PartitionManager::new(db, tables, clock)` and
+`partitions.pass()`. In Rust, pass `seroni_core::ManualClock` to `PartitionManager::new(db, tables, clock)` and
 call `manager.run_pass(PassTrigger::Loop, None).await?` after advancing the clock; `rust/conformance/tests/partitions.rs`
 verifies `conformance/partitions/bounds.json` and `rust/conformance/tests/admin.rs` verifies
 `conformance/admin/partitions.json`.

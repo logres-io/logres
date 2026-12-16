@@ -5,7 +5,7 @@ sources:
   - "fw:docs/m4f-trial-service.md"
   - "fw:examples/tickets-trial"
   - "fw:ui/apps/tickets"
-  - "fw:go/flowcatalyst/examples/tickets-trial"
+  - "fw:go/logres/examples/tickets-trial"
   - "fw:docs/go/orders-showcase.md"
 ---
 
@@ -18,7 +18,7 @@ assignees, a status machine, comments, a per-client SLA, an SLA timer run by a s
 notification run by a dispatch job. It exists in both languages, with the same table, events, operations
 and OpenAPI document, and a single-page application on top (`ui/apps/tickets` in the framework repository:
 Nuxt UI on plain Vue 3 and Vite, served by the service). The Java service is `examples/tickets-trial`, the Go
-service `go/flowcatalyst/examples/tickets-trial`.
+service `go/logres/examples/tickets-trial`.
 
 The [Orders tutorial](/framework/tutorials/orders/) is the smaller example: one aggregate, three use cases.
 Read it first. This service adds everything that one leaves out.
@@ -240,7 +240,7 @@ A policy change applies to the tickets opened afterwards; a ticket keeps the due
 
 A role is a name and a set of permissions. The platform sync needs them (to create the roles) and the
 sign-in needs them (to turn a user's roles into permissions). The example holds each role once and feeds
-both: the definitions send `Definition.Role.of(name, permissions...)` (Go: `flowcatalyst.NewRole`), and the
+both: the definitions send `Definition.Role.of(name, permissions...)` (Go: `logres.NewRole`), and the
 sign-in maps the same table with `PermissionMapper.byRole(...)` (Go: `auth.ByRole(...)`). The roles are
 `requester` (read, open, comment), `agent` (adds work) and `lead` (adds managing the SLA); permissions
 have the platform's four-segment form, `tickets-trial:support:ticket:work`.
@@ -260,10 +260,10 @@ defs := d.Definitions(ModuleID).
 	EventTypeOf(Assigned, "Ticket assigned", "A ticket was given to an agent.").
 	// ... the other event types
 	Connection("main", "Tickets").
-	Subscription(flowcatalyst.NewSubscription("notify-assignee", "Notify the assignee", "/fc/dispatch", Assigned.String()).
+	Subscription(logres.NewSubscription("notify-assignee", "Notify the assignee", "/fc/dispatch", Assigned.String()).
 		ViaConnection("main").
 		WithDescription("Tells the agent a ticket was given to them.")).
-	ScheduledJob(flowcatalyst.NewScheduledJob("sla-sweep", "SLA sweep", "0 * * * * *").Tracking(true))
+	ScheduledJob(logres.NewScheduledJob("sla-sweep", "SLA sweep", "0 * * * * *").Tracking(true))
 ```
 
 </TabItem>
@@ -309,7 +309,7 @@ found, err := n.Secrets.Resolve(ctx, cx.Client(), notifyKey)
 // ...
 key, ok := found.(secrets.Found)
 if !ok {
-	return flowcatalyst.Reject{Reason: "this client has no notification key"}, nil
+	return logres.Reject{Reason: "this client has no notification key"}, nil
 }
 notifier, err := n.Clients.For(NotifierClient, cx)
 response, err := notifier.Post("/notifications").
@@ -350,7 +350,8 @@ The request carries the job id as its **idempotency key**, because a delivery ca
 `once` covers database work only, not an HTTP call
 ([at-least-once](/framework/logres/receivers/#at-least-once-the-rule)). The client's key comes from
 a secret store (the example uses the environment: `TICKETS_NOTIFY_<CLIENT>__NOTIFY_KEY`); the notification
-service's address is configuration.
+service's address is declared as `tickets.notifier.base-url` (override with `TICKETS_NOTIFIER_BASE_URL`) and
+registered programmatically on the HTTP client registry during boot.
 
 ### A job that works across clients
 
@@ -448,8 +449,9 @@ and one build function that connects and wires:
 ```go
 d := ticketsweb.Declare(app)    // every module's Declare
 app.Launch(ctx, args, ticketsweb.BuildWeb(d, ticketsweb.Deps{}))
-// BuildWeb: database + migrations, runner, use cases, locks, secrets, HTTP clients,
-// flowcatalyst.Build, RegisterReceivers (before Routes seals the registry), the gauge loop,
+// BuildWeb: database + migrations, runner, use cases, locks, secrets,
+// HTTP clients (module.Build + clients.Register(tickets.NotifierClient, &notifierURL)),
+// logres.Build, RegisterReceivers (before Routes seals the registry), the gauge loop,
 // auth, routes, SPA, server
 ```
 
@@ -490,6 +492,7 @@ Locks.declare(app);
 DatabaseLockStores.declare(app);
 SecretResolver.declare(app);
 ServiceClients.declare(app);
+app.module("tickets-web").declare(NotifyAssignee.BASE_URL);
 http.info("tickets-trial", "1").declare(TicketsApi.LIST, TicketsApi.GET, /* ... */);
 
 // Build (inside app.start(boot -> ...))
@@ -510,8 +513,10 @@ Auth.Service auth =
 admin.mount(boot, routes);
 Locks locks = Locks.builder().store("main", DatabaseLockStores.store(db, boot)).build();
 SecretResolver secrets = SecretResolver.builder(boot).store("env", SecretStores.env("TICKETS_NOTIFY_")).build();
-ServiceClients serviceClients =
-    ServiceClients.builder(boot).client(NotifyAssignee.CLIENT, HttpClientOptions.defaults()).build();
+ServiceClients serviceClients = ServiceClients.build(boot);
+serviceClients.register(
+    ServiceOptions.builder(NotifyAssignee.CLIENT, boot.config().get(NotifyAssignee.BASE_URL))
+        .build());
 FlowCatalyst.Service platform =
     FlowCatalyst.builder(boot).database(db).routes(routes).locks(locks).permissionMapping(permissions).build();
 bindReceiversAndGauges(boot, core, platform.receivers(), locks, serviceClients, secrets, tuning.gaugeInterval());

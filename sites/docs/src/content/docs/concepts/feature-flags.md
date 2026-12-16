@@ -5,7 +5,7 @@ sources:
   - "fw:docs/contracts/flags.md"
   - "fw:conformance/flags/evaluation.json"
   - "fw:go/flags/flags.go"
-  - "fw:go/flowcatalyst/platformflags.go"
+  - "fw:go/logres/platformflags.go"
 ---
 
 A **feature flag** decides whether a capability or a named behaviour variant is active for a given

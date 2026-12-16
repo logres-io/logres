@@ -11,7 +11,7 @@ sources:
   - "go:internal/platform/auth/oauthapi/token.go"
   - "go:pkg/fcsdk/usecase/error.go"
   - "go:pkg/fcsdk/ERRORS.md"
-  - "go:internal/platform/function/operations/dispatch_connection.go"
+  - "go:internal/platform/function/operations/describe_targets.go"
   - "go:internal/platform/ingestion/runtime_owner.go"
   - "go:internal/platform/appupdate"
   - "go:internal/platform/credentialpublish"

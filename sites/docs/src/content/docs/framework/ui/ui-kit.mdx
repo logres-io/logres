@@ -11,8 +11,8 @@ sources:
   - "fw:ui/packages/ui/src/theme/index.ts"
   - "fw:ui/packages/ui/src/vite.ts"
   - "fw:ui-kit/fixtures/README.md"
-  - "fw:rust/crates/fw-ui/src/kit/appshell.rs"
-  - "fw:rust/crates/fw-ui/src/theme.rs"
+  - "fw:rust/crates/seroni-ui/src/kit/appshell.rs"
+  - "fw:rust/crates/seroni-ui/src/theme.rs"
   - "fw:rust/conformance/tests/ui_kit.rs"
   - "fw:docs/contracts/server-rendered-ui.md"
 ---
@@ -29,7 +29,7 @@ text. The UI kit is that text.
 The **UI kit** (`ui-kit/` in the framework repository) is a language-neutral set of components in plain
 **HTML, Tailwind CSS and Datastar**: no Node at run time, no JavaScript files, behaviour carried by
 attributes. Server renderers in any language are written from its specs. There are three
-implementations — [templ in Go, JTE in Java, and `fw-ui` in Rust](/framework/ui/server-rendered/) —
+implementations — [templ in Go, JTE in Java, and `seroni-ui` in Rust](/framework/ui/server-rendered/) —
 and all three must render every fixture identically.
 
 For the Nuxt UI package the kit is a **checklist of behaviours** rather than a markup contract: the specs'
@@ -131,7 +131,7 @@ and a height of 0 is 32.
 <TabItem label="Rust">
 
 ```rust
-use fw_ui::kit::appshell::{AppShellProps, Brand};
+use seroni_ui::kit::appshell::{AppShellProps, Brand};
 
 let props = AppShellProps {
     logo_href: "/ui/".to_owned(),

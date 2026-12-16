@@ -3,22 +3,22 @@ title: "Platform flags"
 description: "Run framework feature flags from the Logres platform: when to choose the platform driver, code-first definition sync, conditional ETag/304 snapshot refresh, live SSE watch, delegated client overrides with X-On-Behalf-Of, behaviour when the platform is down, and common mistakes."
 sources:
   - "fw:docs/contracts/flags.md"
-  - "fw:go/flowcatalyst/platformflags.go"
-  - "fw:go/flowcatalyst/platformflags_test.go"
-  - "fw:go/flowcatalyst/module.go"
-  - "fw:go/flowcatalyst/sync.go"
+  - "fw:go/logres/platformflags.go"
+  - "fw:go/logres/platformflags_test.go"
+  - "fw:go/logres/module.go"
+  - "fw:go/logres/sync.go"
   - "fw:go/flags/module.go"
   - "fw:go/flags/flags.go"
   - "fw:go/flags/flagsadmin/flagsadmin.go"
-  - "fw:framework-flowcatalyst/src/main/java/io/flowcatalyst/framework/flowcatalyst/PlatformFlags.java"
-  - "fw:framework-flowcatalyst/src/main/java/io/flowcatalyst/framework/flowcatalyst/FlowCatalyst.java"
-  - "fw:framework-flowcatalyst/src/main/java/io/flowcatalyst/framework/flowcatalyst/DefinitionSync.java"
-  - "fw:framework-core/src/main/java/io/flowcatalyst/framework/flags/Flags.java"
-  - "fw:framework-http/src/main/java/io/flowcatalyst/framework/flags/admin/FlagsAdmin.java"
-  - "fw:rust/crates/fw-flags/src/lib.rs"
-  - "fw:rust/crates/fw-flags/src/flag.rs"
-  - "fw:rust/crates/fw-flags/src/store.rs"
-  - "fw:rust/crates/fw-flowcatalyst/src/lib.rs"
+  - "fw:seroni-logres/src/main/java/io/logres/seroni/flowcatalyst/PlatformFlags.java"
+  - "fw:seroni-logres/src/main/java/io/logres/seroni/flowcatalyst/FlowCatalyst.java"
+  - "fw:seroni-logres/src/main/java/io/logres/seroni/flowcatalyst/DefinitionSync.java"
+  - "fw:seroni-core/src/main/java/io/logres/seroni/flags/Flags.java"
+  - "fw:seroni-http/src/main/java/io/logres/seroni/flags/admin/FlagsAdmin.java"
+  - "fw:rust/crates/seroni-flags/src/lib.rs"
+  - "fw:rust/crates/seroni-flags/src/flag.rs"
+  - "fw:rust/crates/seroni-flags/src/store.rs"
+  - "fw:rust/crates/seroni-logres/src/lib.rs"
   - "go:internal/platform/shared/auth/auth.go"
 ---
 
@@ -28,7 +28,7 @@ import LangTabs from '../../../../components/LangTabs.astro';
 :::note[Language support]
 The framework's `platform` flags driver (`PlatformFlags`) is released in Go (`go/flowcatalyst/v0.4.0`+)
 and Java (`v0.4.0`+) and connects to Logres `v0.40.0`+ (`/api/applications/{app}/flags/*`). In
-Rust, `fw-flowcatalyst` (`rust-v0.1.0`) supports syncing flag definitions (`Category::Flags`), while the
+Rust, `seroni-logres` (`rust-v0.1.0`) supports syncing flag definitions (`Category::Flags`), while the
 `platform` runtime snapshot/watch driver is not built yet — use the `database` or `redis` driver of the
 [feature flags module](/framework/core/feature-flags/#choosing-a-driver) for Rust services.
 :::
@@ -165,16 +165,16 @@ driver for the flags module, so the snapshot comes from the platform.
     `flowcatalyst.enabled` is false.
 
     For in-app client self-service toggles, declare `FlagsAdmin.declare(app, application)` (from
-    `framework-http`) and call `flagsAdmin.mount(routes, appFlags)`; it writes through the flags'
+    `seroni-http`) and call `flagsAdmin.mount(routes, appFlags)`; it writes through the flags'
     driver in the same way.
   </TabItem>
   <TabItem label="Rust">
-    The `platform` flags driver is **not built in `fw-flowcatalyst` yet**. Until it lands alongside the
-    released platform API, wire `fw-flags` with `PostgresFlagStore` (feature `postgres`),
+    The `platform` flags driver is **not built in `seroni-logres` yet**. Until it lands alongside the
+    released platform API, wire `seroni-flags` with `PostgresFlagStore` (feature `postgres`),
     `RedisFlagStore` (feature `redis`), or `MemoryFlagStore` (all implementing `FlagStore`):
 
     ```rust
-    use fw_flags::{FlagDefinition, Flags, Governance, Lifecycle, PostgresFlagStore};
+    use seroni_flags::{FlagDefinition, Flags, Governance, Lifecycle, PostgresFlagStore};
 
     let express_checkout = FlagDefinition::bool_flag(
         "express-checkout",
@@ -198,8 +198,8 @@ driver for the flags module, so the snapshot comes from the platform.
     ```
 
     `Flags::evaluate(key, &eval_ctx)` and `Flags::is_enabled(key, &cx)` read the atomically swapped
-    in-memory `IndexedSnapshot`. Custom backends can implement `fw_flags::FlagStore` (`load` and
-    `save`), calling the platform over `fw_flowcatalyst::PlatformClient::exchange` once the platform
+    in-memory `IndexedSnapshot`. Custom backends can implement `seroni_flags::FlagStore` (`load` and
+    `save`), calling the platform over `seroni_logres::PlatformClient::exchange` once the platform
     endpoints are available.
   </TabItem>
 </LangTabs>

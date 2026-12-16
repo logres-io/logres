@@ -1,12 +1,12 @@
 ---
 title: "Server-rendered pages"
-description: "The framework's default UI: the kit, Datastar and Go templ, Java JTE, or Rust fw-ui. One template as a full page or a patch, native form posts, flash messages, failure answers, the page policy, the admin pages, design tokens, live updates from push and the framework wiring."
+description: "The framework's default UI: the kit, Datastar and Go templ, Java JTE, or Rust seroni-ui. One template as a full page or a patch, native form posts, flash messages, failure answers, the page policy, the admin pages, design tokens, live updates from push and the framework wiring."
 sources:
   - "fw:docs/contracts/server-rendered-ui.md"
   - "fw:ui-kit/theme/tokens.json"
   - "fw:ui-kit/theme/example-theme.css"
   - "fw:go/ui/fwui/theme_test.go"
-  - "fw:framework-ui/src/test/java/io/flowcatalyst/framework/ui/ViewsThemeTest.java"
+  - "fw:seroni-ui/src/test/java/io/logres/seroni/ui/ViewsThemeTest.java"
   - "fw:ui-kit/components/_conventions.md"
   - "fw:ui-kit/components/form-dialog.md"
   - "fw:go/ui/views/views.go"
@@ -21,13 +21,13 @@ sources:
   - "fw:ui-kit/components/table-toolbar.md"
   - "fw:go/ui/fwui/examples/orders-demo-templ/internal/orders/ui.go"
   - "fw:go/ui/kit/added_test.go"
-  - "fw:framework-ui/src/test/java/io/flowcatalyst/framework/ui/kit/DocumentedCallsTest.java"
+  - "fw:seroni-ui/src/test/java/io/logres/seroni/ui/kit/DocumentedCallsTest.java"
   - "fw:ui-kit/components/context-menu.md"
   - "fw:docs/contracts/admin-ui.md"
   - "fw:go/ui/fwui/adminui/adminui_test.go"
   - "fw:go/ui/fwui/examples/orders-demo-templ/admin.go"
-  - "fw:framework-ui/src/test/java/io/flowcatalyst/framework/ui/admin/AdminPagesTest.java"
-  - "fw:examples/orders-demo-jte/src/main/java/io/flowcatalyst/framework/examples/ordersjte/OrdersJteDemo.java"
+  - "fw:seroni-ui/src/test/java/io/logres/seroni/ui/admin/AdminPagesTest.java"
+  - "fw:examples/orders-demo-jte/src/main/java/io/logres/seroni/examples/ordersjte/OrdersJteDemo.java"
   - "fw:ui-kit/components/command-palette.md"
   - "fw:ui-kit/components/tree.md"
   - "fw:go/ui/ds/ds.go"
@@ -43,24 +43,24 @@ sources:
   - "fw:go/push/watch.go"
   - "fw:go/httpfw/routes.go"
   - "fw:go/httpfw/request.go"
-  - "fw:framework-ui/src/main/java/io/flowcatalyst/framework/ui/Views.java"
-  - "fw:framework-ui/src/main/java/io/flowcatalyst/framework/ui/UiAssets.java"
-  - "fw:framework-ui/src/main/java/io/flowcatalyst/framework/ui/kit/Kit.java"
-  - "fw:framework-ui/src/main/java/io/flowcatalyst/framework/ui/kit/Markup.java"
-  - "fw:framework-ui/src/main/java/io/flowcatalyst/framework/ui/kit/Props.java"
-  - "fw:framework-http/src/main/java/io/flowcatalyst/framework/http/RouteOptions.java"
+  - "fw:seroni-ui/src/main/java/io/logres/seroni/ui/Views.java"
+  - "fw:seroni-ui/src/main/java/io/logres/seroni/ui/UiAssets.java"
+  - "fw:seroni-ui/src/main/java/io/logres/seroni/ui/kit/Kit.java"
+  - "fw:seroni-ui/src/main/java/io/logres/seroni/ui/kit/Markup.java"
+  - "fw:seroni-ui/src/main/java/io/logres/seroni/ui/kit/Props.java"
+  - "fw:seroni-http/src/main/java/io/logres/seroni/http/RouteOptions.java"
   - "fw:examples/orders-demo-jte"
-  - "fw:framework-ui/src/main/java/io/flowcatalyst/framework/ui/PushLive.java"
-  - "fw:framework-ui/src/test/java/io/flowcatalyst/framework/ui/PushLiveTest.java"
-  - "fw:framework-data/src/main/java/io/flowcatalyst/framework/push/Pushes.java"
-  - "fw:rust/crates/fw-ui/src/lib.rs"
-  - "fw:rust/crates/fw-ui/src/assets.rs"
-  - "fw:rust/crates/fw-ui/src/ds.rs"
-  - "fw:rust/crates/fw-ui/src/html.rs"
-  - "fw:rust/crates/fw-ui/src/md.rs"
-  - "fw:rust/crates/fw-ui/src/theme.rs"
-  - "fw:rust/crates/fw-ui/src/views.rs"
-  - "fw:rust/crates/fw-ui/src/live.rs"
+  - "fw:seroni-ui/src/main/java/io/logres/seroni/ui/PushLive.java"
+  - "fw:seroni-ui/src/test/java/io/logres/seroni/ui/PushLiveTest.java"
+  - "fw:seroni-data/src/main/java/io/logres/seroni/push/Pushes.java"
+  - "fw:rust/crates/seroni-ui/src/lib.rs"
+  - "fw:rust/crates/seroni-ui/src/assets.rs"
+  - "fw:rust/crates/seroni-ui/src/ds.rs"
+  - "fw:rust/crates/seroni-ui/src/html.rs"
+  - "fw:rust/crates/seroni-ui/src/md.rs"
+  - "fw:rust/crates/seroni-ui/src/theme.rs"
+  - "fw:rust/crates/seroni-ui/src/views.rs"
+  - "fw:rust/crates/seroni-ui/src/live.rs"
   - "fw:rust/conformance/tests/ui_kit.rs"
   - "fw:rust/conformance/tests/ui_theme.rs"
 ---
@@ -99,7 +99,7 @@ JavaScript build, and the same handler code serves a link, a form post and a liv
 
 ## Packages
 
-Go (`go/ui` and `go/ui/fwui`), Java (`framework-ui`), and Rust (`fw-ui`) provide the same parts under
+Go (`go/ui` and `go/ui/fwui`), Java (`seroni-ui`), and Rust (`seroni-ui`) provide the same parts under
 each language's own idioms. Add the package once per application.
 
 <LangTabs>
@@ -147,8 +147,8 @@ own):
 
 ```xml
 <dependency>
-  <groupId>io.flowcatalyst.framework</groupId>
-  <artifactId>framework-ui</artifactId>
+  <groupId>io.logres</groupId>
+  <artifactId>seroni-ui</artifactId>
 </dependency>
 ```
 
@@ -197,24 +197,24 @@ return app.start(
 </TabItem>
 <TabItem label="Rust">
 
-One workspace crate, `fw-ui` (with optional Cargo feature `push` to enable `fw_ui::live::live_stream`
-over `fw-push`), plus `fw-i18n` for message catalogs and locale negotiation:
+One workspace crate, `seroni-ui` (with optional Cargo feature `push` to enable `seroni_ui::live::live_stream`
+over `seroni-push`), plus `seroni-i18n` for message catalogs and locale negotiation:
 
 | Module | What it is |
 |---|---|
-| `fw_ui::kit` | Rust render functions and `Deserialize` `*Props` structs for every UI-kit spec, with contract hardening |
-| `fw_ui::html` | Safe `Html`, `HtmlBuf`, `Attrs`, `RenderCtx`, escaping, URL/id/signal/path validation, modal helpers |
-| `fw_ui::ds` | Datastar 1.0 SSE adapter (`is_datastar`, `format_patch_elements`, `format_patch_signals`, `format_redirect`, `read_signals`, `sse_response`) |
-| `fw_ui::assets` | Embedded `kit.css`, `datastar.js`, `lucide-sprite.svg`, islands, and licences with SHA-256 `?v=` URLs, `ETag`/304, and on-demand gzip |
-| `fw_ui::md` | GFM Markdown to sanitised HTML (`pulldown-cmark` + `html5ever` allowlist) |
-| `fw_ui::theme` | 164 embedded design tokens (`tokens.json`), `check_file`, `ThemeValues` / `ClientTheme`, strict value grammar |
-| `fw_ui::views` | `Views`, `ViewsConfig`, `Patches`, `Flash`, `csp` / `csp_with_image_sources`, flash cookies, and `/fw-ui/client/theme.css` |
-| `fw_ui::live` | Push-to-Datastar `live_stream` bridge (behind the `push` Cargo feature) |
-| `fw_ui::htmlnorm` | HTML5 fragment normaliser and diff used by fixture conformance tests |
+| `seroni_ui::kit` | Rust render functions and `Deserialize` `*Props` structs for every UI-kit spec, with contract hardening |
+| `seroni_ui::html` | Safe `Html`, `HtmlBuf`, `Attrs`, `RenderCtx`, escaping, URL/id/signal/path validation, modal helpers |
+| `seroni_ui::ds` | Datastar 1.0 SSE adapter (`is_datastar`, `format_patch_elements`, `format_patch_signals`, `format_redirect`, `read_signals`, `sse_response`) |
+| `seroni_ui::assets` | Embedded `kit.css`, `datastar.js`, `lucide-sprite.svg`, islands, and licences with SHA-256 `?v=` URLs, `ETag`/304, and on-demand gzip |
+| `seroni_ui::md` | GFM Markdown to sanitised HTML (`pulldown-cmark` + `html5ever` allowlist) |
+| `seroni_ui::theme` | 164 embedded design tokens (`tokens.json`), `check_file`, `ThemeValues` / `ClientTheme`, strict value grammar |
+| `seroni_ui::views` | `Views`, `ViewsConfig`, `Patches`, `Flash`, `csp` / `csp_with_image_sources`, flash cookies, and `/fw-ui/client/theme.css` |
+| `seroni_ui::live` | Push-to-Datastar `live_stream` bridge (behind the `push` Cargo feature) |
+| `seroni_ui::htmlnorm` | HTML5 fragment normaliser and diff used by fixture conformance tests |
 
 ```rust
 use std::sync::Arc;
-use fw_ui::{Assets, Views, ViewsConfig};
+use seroni_ui::{Assets, Views, ViewsConfig};
 
 let assets = Arc::new(Assets::load());
 let views = Arc::new(Views::new(
@@ -281,14 +281,14 @@ ${Kit.tableCell(new Props.TD(0, null, null), @`<a href="/orders/${o.id()}" data-
 </TabItem>
 <TabItem label="Rust">
 
-Each component is a snake_case function in `fw_ui::kit::*` taking `&RenderCtx`, a `*Props` struct
+Each component is a snake_case function in `seroni_ui::kit::*` taking `&RenderCtx`, a `*Props` struct
 (deriving `Default` and `Deserialize` with camelCase field names matching the specs), and any `&Html`
 slots. Use `HtmlBuf` to build safe escaped fragments (`Html::text` escapes text; `Html::raw` is for
 markup you vouch for):
 
 ```rust
-use fw_ui::{HtmlBuf, RenderCtx};
-use fw_ui::kit::table::{TdProps, TrProps, td, tr};
+use seroni_ui::{HtmlBuf, RenderCtx};
+use seroni_ui::kit::table::{TdProps, TrProps, td, tr};
 
 let mut link = HtmlBuf::new();
 link.open("a")
@@ -327,7 +327,7 @@ bad value fails with a 500 before anything is written.
   case, is refused (an inline handler is script from a string, and the page policy forbids it). A false
   boolean value is skipped, `true` is a bare attribute and a number is written as decimal text. The values
   of `href`, `action`, `formaction`, `src` and `xlink:href` go through the URL check.
-- **URLs** (`kit.URL` / `Markup.url` / `fw_ui::check_url`). Relative references and `http`, `https`,
+- **URLs** (`kit.URL` / `Markup.url` / `seroni_ui::check_url`). Relative references and `http`, `https`,
   `mailto` and `tel` (any case) pass. `javascript:`, `data:`, `vbscript:` and a scheme hidden by whitespace
   (characters up to `0x20` and `0x7f` are ignored when looking for the scheme) become
   `about:invalid#blocked` (`BLOCKED_URL`). In Go every URL a component renders from a prop goes through
@@ -375,7 +375,7 @@ their own in code.
   the dirty form's signal. The avatar's `src` and the alert dialog's `action` pass the URL check.
 - **Markdown.** CommonMark with the GFM tables, strikethrough, task lists and autolinks, and heading ids, then
   sanitised (Go: goldmark and bluemonday; Java: commonmark-java and the OWASP HTML sanitiser; Rust:
-  `pulldown-cmark` and `html5ever` DOM allowlist in `fw_ui::render_markdown`). Raw HTML in the
+  `pulldown-cmark` and `html5ever` DOM allowlist in `seroni_ui::render_markdown`). Raw HTML in the
   source, `script`, `iframe`, `svg`, forms, `on*` attributes, `javascript:` and `data:` URLs and any attribute or
   class outside the policy are removed. Kept are heading ids, `language-*` classes on `code`, `text-align` on
   table cells, display-only task-list checkboxes, images, and links with `http`, `https`, `mailto` or a relative
@@ -410,7 +410,7 @@ their own in code.
   [the example below](#a-context-menu-on-a-table-row).
 - **Command palette.** Render one per page, in the layout, outside any form, with an `id` and a `signal`
   for the search text. It opens on Ctrl+K and ⌘K unless `noShortcut` is set; a visible button opens it with
-  `kit.OpenModal(id)` / `Markup.openModal(id)` / `fw_ui::open_modal(id)`. A mutating item is a button whose action
+  `kit.OpenModal(id)` / `Markup.openModal(id)` / `seroni_ui::open_modal(id)`. A mutating item is a button whose action
   is a POST, never a link, and an item the user has no permission for is left out. For a list searched on the
   server, put the request on the search box (`inputAttrs`) and answer with `kit.CommandPaletteList` /
   `Kit.commandPaletteList` / `navigate::command_palette_list`, which renders the list alone as the patch.
@@ -476,9 +476,9 @@ Kit.contextMenu(
 <TabItem label="Rust">
 
 ```rust
-use fw_ui::kit::navigate::{ContextMenuProps, context_menu, open_context_menu};
-use fw_ui::kit::table::{RowAction, TrProps, tr};
-use fw_ui::open_modal;
+use seroni_ui::kit::navigate::{ContextMenuProps, context_menu, open_context_menu};
+use seroni_ui::kit::table::{RowAction, TrProps, tr};
+use seroni_ui::open_modal;
 
 let menu_id = format!("order-{}-ctx", o.id);
 let row = tr(
@@ -603,7 +603,7 @@ return views.page(r, 200, "Editor", Markup.text("x"), List.of(), List.of("fc-cod
 ```rust
 use std::collections::BTreeMap;
 use std::sync::Arc;
-use fw_ui::{Assets, Flash, FlashKind, Views, ViewsConfig};
+use seroni_ui::{Assets, Flash, FlashKind, Views, ViewsConfig};
 
 let mut flashes = BTreeMap::new();
 flashes.insert("saved".to_owned(), Flash::new(FlashKind::Success, "Saved.", ""));
@@ -767,7 +767,7 @@ a `fw_flash` cookie, or `200` with the cookie and a Datastar redirect patch when
 
 ```rust
 use std::collections::BTreeMap;
-use fw_ui::{Flash, FlashKind, Views, ViewsConfig};
+use seroni_ui::{Flash, FlashKind, Views, ViewsConfig};
 
 let mut flashes = BTreeMap::new();
 flashes.insert("saved".to_owned(), Flash::new(FlashKind::Success, "Saved.", "The order was saved."));
@@ -867,7 +867,7 @@ let views = Views::new(
 )?;
 ```
 
-`fw_ui::csp_with_image_sources(script_hashes, image_sources)` builds the policy; an invalid hash or
+`seroni_ui::csp_with_image_sources(script_hashes, image_sources)` builds the policy; an invalid hash or
 source returns `Err(ViewsError::InvalidCsp(..))`.
 
 </TabItem>
@@ -921,10 +921,10 @@ handler normally uses `Views` and `Patches` rather than writing events itself.
 </TabItem>
 <TabItem label="Rust">
 
-`fw_ui::ds` provides the Datastar 1.0 SSE frame builders and signal decoder:
+`seroni_ui::ds` provides the Datastar 1.0 SSE frame builders and signal decoder:
 
 ```rust
-use fw_ui::ds::{
+use seroni_ui::ds::{
     PatchOptions, SignalsOptions, format_patch_elements, format_patch_signals, format_redirect,
     is_datastar, read_signals, sse_response,
 };
@@ -1008,7 +1008,7 @@ return List.of(
 <TabItem label="Rust">
 
 ```rust
-use fw_ui::kit::appshell::{NavGroup, NavItem};
+use seroni_ui::kit::appshell::{NavGroup, NavItem};
 
 // Pages at the top level (empty label):
 let nav = vec![NavGroup {
@@ -1062,7 +1062,7 @@ parameter to override it. Icons reference `/icons/lucide-sprite.svg#i-<name>`.
 committed, so building the application never runs Node. An application with its own templates writes its own
 input file that imports the kit theme and adds its `@source` lines (see the [UI kit](/framework/ui/ui-kit/)).
 Without that, a Tailwind class used only in your templates is not in any stylesheet and has no effect. The
-module's own input file (`framework-ui/assets/kit.css` in the framework repository) is the model; it names the
+module's own input file (`seroni-ui/assets/kit.css` in the framework repository) is the model; it names the
 Java templates and the Go kit's templ sources as its sources. Tailwind also picks up words in comments and prose
 as class names, so the committed `kit.css` holds a few unused rules (`blur`, `italic` and the like).
 
@@ -1080,7 +1080,7 @@ Go, Java, and Rust all answer a file with an `ETag` (the quoted first 32 hex dig
 `If-None-Match` matching `*`, the tag or `W/` plus the tag (in a comma-separated list) with `304`. A URL with the
 content hash (`?v=`) is cached for a year (`public, max-age=31536000, immutable`), and one without it for a
 short window (`public, max-age=3600, must-revalidate` in Go and Java; `public, max-age=300` in Rust). Datastar
-is pinned by sha256 (Go: `assets.DatastarSHA256`; Rust: `fw_ui::assets::DATASTAR_SHA256`), as are Mermaid and the
+is pinned by sha256 (Go: `assets.DatastarSHA256`; Rust: `seroni_ui::assets::DATASTAR_SHA256`), as are Mermaid and the
 islands, and a test checks that every icon the kit names is in the sprite.
 
 In Go the files are an instance you load once; `assets.Load` reads every file and fails when one is missing.
@@ -1163,7 +1163,7 @@ Without `fwui`, the views take `views.WithTheme(name)` over assets loaded with `
 <TabItem label="Java">
 
 ```java
-// framework-ui ViewsThemeTest
+// seroni-ui ViewsThemeTest
 UiAssets.load().withFile("app-theme.css", APP_THEME.getBytes(StandardCharsets.UTF_8));
 Views.builder(ASSETS).theme("app-theme.css").build();
 ```
@@ -1173,7 +1173,7 @@ Views.builder(ASSETS).theme("app-theme.css").build();
 
 ```rust
 use std::sync::Arc;
-use fw_ui::{Assets, Views, ViewsConfig};
+use seroni_ui::{Assets, Views, ViewsConfig};
 
 let assets = Arc::new(
     Assets::load().with_theme("app-theme.css", app_theme_css.into_bytes())?,
@@ -1184,8 +1184,8 @@ let views = Views::new(
 )?;
 ```
 
-`Assets::with_theme` and `Views::new` both validate the CSS with `fw_ui::theme::check_file` against
-the 164 embedded design tokens (`fw_ui::theme::tokens()`), returning `ThemeError::InvalidFile` /
+`Assets::with_theme` and `Views::new` both validate the CSS with `seroni_ui::theme::check_file` against
+the 164 embedded design tokens (`seroni_ui::theme::tokens()`), returning `ThemeError::InvalidFile` /
 `ViewsError::InvalidTheme` on any violation.
 
 </TabItem>
@@ -1193,7 +1193,7 @@ the 164 embedded design tokens (`fw_ui::theme::tokens()`), returning `ThemeError
 
 Start-up fails, naming the line and the rule, when the file has another selector, an at-rule, `!important`, a
 name that is not a token or a missing dark value (Go `theme.CheckFile`, Java `ThemeFile.check`, Rust
-`fw_ui::theme::check_file`).
+`seroni_ui::theme::check_file`).
 
 ### A client's override (optional)
 
@@ -1223,7 +1223,7 @@ source := func(_ context.Context, cx fw.Context) (views.ClientTheme, error) {
 <TabItem label="Java">
 
 ```java
-// framework-ui ViewsThemeTest
+// seroni-ui ViewsThemeTest
 Views views =
     Views.builder(ASSETS).theme("app-theme.css").clientTheme(cx -> themes.getOrDefault(cx.client().value(), ClientTheme.NONE)).build();
 views.register(routes);
@@ -1237,8 +1237,8 @@ A `ClientTheme` checks itself with `problem()`; use it as the client setting's r
 ```rust
 use std::collections::BTreeMap;
 use std::sync::Arc;
-use fw_ui::theme::{ClientTheme, ThemeValues};
-use fw_ui::{Assets, Views, ViewsConfig};
+use seroni_ui::theme::{ClientTheme, ThemeValues};
+use seroni_ui::{Assets, Views, ViewsConfig};
 
 let views = Arc::new(Views::new(
     Arc::new(Assets::load().with_theme("app-theme.css", app_theme_css.into_bytes())?),
@@ -1258,7 +1258,7 @@ let views = Arc::new(Views::new(
 views.register_routes(&mut router);
 ```
 
-`ClientTheme::problem(&self) -> Option<String>` plugs directly into `fw_client_settings` rules;
+`ClientTheme::problem(&self) -> Option<String>` plugs directly into `seroni_client_settings` rules;
 `Views::page_with_context` (or `page_for_request`) links `/fw-ui/client/theme.css?v=<12 hex>` and
 applies `ClientTheme::apply_brand` when the shell has no brand of its own.
 
@@ -1484,17 +1484,17 @@ Build the pages from the UI module (Go) or your `Views` (Java) and the admin reg
     ```
   </TabItem>
   <TabItem label="Rust">
-    Server-rendered HTML admin pages (`adminui` / `AdminPages`) are not built in `fw-ui` yet. Rust
-    services serve the JSON admin operations via `fw-admin` and `fw-flowcatalyst::admin`
+    Server-rendered HTML admin pages (`adminui` / `AdminPages`) are not built in `seroni-ui` yet. Rust
+    services serve the JSON admin operations via `seroni-admin` and `seroni-logres::admin`
     (`register_catalog_sections`, `register_users_section`, `register_activity_section`) and can render
-    custom admin pages directly with `fw_ui::Views` and `fw_ui::kit`.
+    custom admin pages directly with `seroni_ui::Views` and `seroni_ui::kit`.
   </TabItem>
 </LangTabs>
 
 `PageSize` (Java `pageSize`) sets the rows of a list page (1 to 200, default 25). `Without(adminui.Roles)` (Java
 `without(AdminPages.ROLES)`) leaves a standard page to you: no route is mounted for it, the section stays in the
-navigation, and your own page answers at its path. In Java the pages are a package of `framework-ui` that uses
-`AdminRegistry` from `framework-http`.
+navigation, and your own page answers at its path. In Java the pages are a package of `seroni-ui` that uses
+`AdminRegistry` from `seroni-http`.
 
 ### Your own section in the admin shell
 
@@ -1518,8 +1518,8 @@ which puts it in the admin shell with its breadcrumbs and refuses a viewer who m
     ```
   </TabItem>
   <TabItem label="Rust">
-    Register custom sections on `fw_admin::AdminRegistry` and render their pages using `Views` with
-    your application's `AppShellProps` until server-rendered admin pages are added to `fw-ui`.
+    Register custom sections on `seroni_admin::AdminRegistry` and render their pages using `Views` with
+    your application's `AppShellProps` until server-rendered admin pages are added to `seroni-ui`.
   </TabItem>
 </LangTabs>
 
@@ -1613,16 +1613,16 @@ routes.get("/ui/orders/live", request ->
 `PushLive.stream(request, views, pushes, context, topics, render)` uses `PushLive.Options.defaults()`; the
 overload with an `Options` takes `withDebounce(d)`, `withFallbackPoll(d)`, `withHeartbeat(d)` and
 `withoutInitialRender()`. The defaults are `PushLive.DEFAULT_DEBOUNCE` (150 ms), `PushLive.DEFAULT_FALLBACK_POLL`
-(15 s), and a 25 s SSE `: ping` heartbeat while idle. `Pushes` lives in `framework-data`, which is an optional
-dependency of `framework-ui` — add `framework-data` when using `PushLive`.
+(15 s), and a 25 s SSE `: ping` heartbeat while idle. `Pushes` lives in `seroni-data`, which is an optional
+dependency of `seroni-ui` — add `seroni-data` when using `PushLive`.
 
 </TabItem>
 <TabItem label="Rust">
 
-Enable the `push` Cargo feature on `fw-ui` to use `fw_ui::live_stream` over `Arc<fw_push::PushHub>`:
+Enable the `push` Cargo feature on `seroni-ui` to use `seroni_ui::live_stream` over `Arc<seroni_push::PushHub>`:
 
 ```rust
-use fw_ui::{LiveOptions, live_stream};
+use seroni_ui::{LiveOptions, live_stream};
 
 // GET /ui/orders/live (registered with require_context and the page's permission)
 let resp = live_stream(
@@ -1671,7 +1671,7 @@ In Go, `assets.Load(assets.WithCompression())` compresses each CSS, JavaScript a
 (Brotli 9, gzip 9) on first request and keeps the bytes, so a file is not compressed again per request.
 `compress.Handler` compresses pages and Datastar streams (and `text/css`, `text/javascript` and `image/svg+xml`, so
 it can wrap the assets handler too), flushes each event, gives each coding its own `ETag` suffix and matches
-`If-None-Match` per variant. In Rust, `fw_ui::Assets` compresses compressible static assets on demand with gzip
+`If-None-Match` per variant. In Rust, `seroni_ui::Assets` compresses compressible static assets on demand with gzip
 (cached once per file; enabled by default and configurable via `Assets::with_compression(bool)`). Compression is
 off unless switched on in Go, and the Java module has none.
 
@@ -1795,8 +1795,8 @@ kit's own look: the check allows none.
 | Group | Symbol | Purpose |
 |---|---|---|
 | Views & Pages | `Views::new`, `Assets::load`, `views.register_routes(&mut router)`, `views.page_for_request`, `views.stream`, `views.see_other` | Render full HTML5 pages, CSP, flash cookies, static assets, `/fw-ui/client/theme.css`, and Datastar SSE patches |
-| Live & Theme | `fw_ui::live_stream` (feature `push`), `fw_ui::theme::{tokens, check_file, ClientTheme}` | Push-backed live Datastar streams and 164 validated design tokens with per-client overrides |
-| Components & i18n | `fw_ui::kit::*`, `Html` / `HtmlBuf` / `Attrs` / `RenderCtx`, `fw_ui::ds::*`, `fw_i18n::{Bundle, Localizer, LocaleResolver}` | Server-rendered UI kit components (100 fixture directories), URL/XSS guards, Datastar SSE helpers, and localized catalogs |
+| Live & Theme | `seroni_ui::live_stream` (feature `push`), `seroni_ui::theme::{tokens, check_file, ClientTheme}` | Push-backed live Datastar streams and 164 validated design tokens with per-client overrides |
+| Components & i18n | `seroni_ui::kit::*`, `Html` / `HtmlBuf` / `Attrs` / `RenderCtx`, `seroni_ui::ds::*`, `seroni_i18n::{Bundle, Localizer, LocaleResolver}` | Server-rendered UI kit components (100 fixture directories), URL/XSS guards, Datastar SSE helpers, and localized catalogs |
 
 </TabItem>
 </LangTabs>

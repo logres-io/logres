@@ -4,22 +4,22 @@ description: "Exact decimals, money in a currency with allocation and exchange r
 sources:
   - "fw:docs/contracts/measure.md"
   - "fw:docs/money-and-units-plan.md"
-  - "fw:framework-core/src/main/java/io/flowcatalyst/framework/measure"
+  - "fw:seroni-core/src/main/java/io/logres/seroni/measure"
   - "fw:go/decimal"
   - "fw:go/money"
   - "fw:go/units"
   - "fw:conformance/measure"
   - "fw:go/internal/conformance/measure_test.go"
-  - "fw:rust/crates/fw-measure/src/lib.rs"
-  - "fw:rust/crates/fw-measure/src/decimal.rs"
-  - "fw:rust/crates/fw-measure/src/currency.rs"
-  - "fw:rust/crates/fw-measure/src/money.rs"
-  - "fw:rust/crates/fw-measure/src/unit.rs"
-  - "fw:rust/crates/fw-measure/src/quantity.rs"
-  - "fw:rust/crates/fw-measure/src/packaging.rs"
-  - "fw:rust/crates/fw-measure/src/price.rs"
-  - "fw:rust/crates/fw-measure/src/rounding.rs"
-  - "fw:rust/crates/fw-measure/src/error.rs"
+  - "fw:rust/crates/seroni-measure/src/lib.rs"
+  - "fw:rust/crates/seroni-measure/src/decimal.rs"
+  - "fw:rust/crates/seroni-measure/src/currency.rs"
+  - "fw:rust/crates/seroni-measure/src/money.rs"
+  - "fw:rust/crates/seroni-measure/src/unit.rs"
+  - "fw:rust/crates/seroni-measure/src/quantity.rs"
+  - "fw:rust/crates/seroni-measure/src/packaging.rs"
+  - "fw:rust/crates/seroni-measure/src/price.rs"
+  - "fw:rust/crates/seroni-measure/src/rounding.rs"
+  - "fw:rust/crates/seroni-measure/src/error.rs"
   - "fw:rust/conformance/tests/measure.rs"
 ---
 
@@ -80,16 +80,16 @@ Compare money with `Equal`, not `==`.
 </TabItem>
 <TabItem label="Java">
 
-The packages `io.flowcatalyst.framework.measure.money` and `io.flowcatalyst.framework.measure.units`
-live in `framework-core`. The typed-operation mapper in `framework-http` puts the types on the wire.
+The packages `io.logres.seroni.measure.money` and `io.logres.seroni.measure.units`
+live in `seroni-core`. The typed-operation mapper in `seroni-http` puts the types on the wire.
 
 </TabItem>
 <TabItem label="Rust">
 
-All types live in the `fw-measure` crate (`Decimal`, `RoundingMode`, `Currency`, `Money`,
+All types live in the `seroni-measure` crate (`Decimal`, `RoundingMode`, `Currency`, `Money`,
 `ExchangeRate`, `Dimension`, `Unit`, `UnitRegistry`, `Quantity`, `Packaging`, `UnitPrice`,
 `DensityFactor`, `chargeable_weight`, `MeasureError`). Exact base-10 arithmetic uses `num-bigint`,
-wire JSON serialization uses `serde`, and `MeasureError` implements `fw_core::ServiceError` (HTTP `400`).
+wire JSON serialization uses `serde`, and `MeasureError` implements `seroni_core::ServiceError` (HTTP `400`).
 
 </TabItem>
 </LangTabs>
@@ -148,11 +148,11 @@ The modes are `java.math.RoundingMode`'s. A failure is a `MeasureException` (an
 </TabItem>
 <TabItem label="Rust">
 
-`fw_measure::Decimal` holds an arbitrary-precision `num_bigint::BigInt` and an `i32` scale with the
+`seroni_measure::Decimal` holds an arbitrary-precision `num_bigint::BigInt` and an `i32` scale with the
 same rules:
 
 ```rust
-use fw_measure::{Decimal, RoundingMode};
+use seroni_measure::{Decimal, RoundingMode};
 
 let d = Decimal::parse("3132.40")?;
 assert_eq!(d.to_string(), "3132.40");
@@ -179,7 +179,7 @@ The error codes are shared: `DECIMAL_INVALID`, `DIVISION_BY_ZERO`, `CURRENCY_UNK
 package) with `Code()`, `Status()` (400), `Message()` and `Details()`, so it satisfies the HTTP error
 interface without importing it; each package exports its codes as constants
 (`decimal.CodeDecimalInvalid`, `money.CodeCurrencyMismatch`, `units.CodeUnitUnknown`, ...). In Rust
-every failure is a `fw_measure::MeasureError` (with `code()`, `message()`, and `CODE_*` constants such
+every failure is a `seroni_measure::MeasureError` (with `code()`, `message()`, and `CODE_*` constants such
 as `CODE_DECIMAL_INVALID`, `CODE_CURRENCY_MISMATCH`, `CODE_UNIT_UNKNOWN`), implementing `ServiceError`
 at HTTP `400`. In a request body a bad value is a 400 with the code at the property's path
 (`rate: CURRENCY_UNKNOWN: unknown currency code`), across Go, Java, and Rust.
@@ -226,7 +226,7 @@ in code and `Money.parse(amount, code)` / `Currency.of(code)` when parsing text 
 <TabItem label="Rust">
 
 ```rust
-use fw_measure::{Currency, Decimal, Money, RoundingMode};
+use seroni_measure::{Currency, Decimal, Money, RoundingMode};
 
 let rate = Money::parse("0.40", "ZAR")?;
 let total = rate.times(&Decimal::parse("7831.2")?); // 3132.480 ZAR
@@ -310,7 +310,7 @@ Money converted = rate.convert(Money.parse("100.00", Currency.USD), RoundingMode
 <TabItem label="Rust">
 
 ```rust
-use fw_measure::{Currency, Decimal, ExchangeRate, Money, RoundingMode};
+use seroni_measure::{Currency, Decimal, ExchangeRate, Money, RoundingMode};
 
 let fx = ExchangeRate::new(
     Currency::of("USD")?,
@@ -354,7 +354,7 @@ Unit parsed = registry.parse("kilo"); // Unit.KGM
 <TabItem label="Rust">
 
 ```rust
-use fw_measure::{Unit, UnitRegistry};
+use seroni_measure::{Unit, UnitRegistry};
 
 let kg = Unit::parse("kg")?; // Unit::KGM
 let registry = UnitRegistry::builtin().with("KILO", Unit::KGM)?;
@@ -396,7 +396,7 @@ Quantity kg = Quantity.parse("1", Unit.LBR).toExact(Unit.KGM);          // 0.453
 <TabItem label="Rust">
 
 ```rust
-use fw_measure::{Decimal, Quantity, RoundingMode, Unit};
+use seroni_measure::{Decimal, Quantity, RoundingMode, Unit};
 
 let weight = Quantity::new(Decimal::parse("7831.2")?, Unit::KGM);
 let tonnes = weight.to(Unit::TNE, 6, RoundingMode::HalfEven)?; // 7.831200 TNE
@@ -450,7 +450,7 @@ List<Quantity> parts = p.breakdown(Quantity.parse("1000", Unit.C62));          /
 <TabItem label="Rust">
 
 ```rust
-use fw_measure::{Decimal, Packaging, Quantity, Unit};
+use seroni_measure::{Decimal, Packaging, Quantity, Unit};
 
 let p = Packaging::new(Unit::C62)?
     .level(Unit::XCT, 24)?
@@ -493,7 +493,7 @@ Money rounded = price.times(Quantity.parse("7.8312", Unit.TNE), 2, RoundingMode.
 <TabItem label="Rust">
 
 ```rust
-use fw_measure::{Money, Quantity, RoundingMode, Unit, UnitPrice};
+use seroni_measure::{Money, Quantity, RoundingMode, Unit, UnitPrice};
 
 let price = UnitPrice::new(Money::parse("0.40", "ZAR")?, Unit::KGM)?;
 let qty = Quantity::parse("7.8312", "TNE")?;
@@ -538,7 +538,7 @@ Quantity light = ChargeableWeight.of(
 <TabItem label="Rust">
 
 ```rust
-use fw_measure::{Decimal, DensityFactor, Quantity, RoundingMode, chargeable_weight};
+use seroni_measure::{Decimal, DensityFactor, Quantity, RoundingMode, chargeable_weight};
 
 let air = DensityFactor::kg_per_cubic_metre(Decimal::from_i64(167))?;
 let light = chargeable_weight(
@@ -640,7 +640,7 @@ errors) are verified by Go (`go/internal/conformance`, `TestMeasure...Vector`), 
 
 | Group | Symbol | Purpose |
 |---|---|---|
-| Money | `Money.parse(amount, Currency.ZAR)`, `Money.parse(amount, code)`, `Money.zero(Currency.ZAR)`, `Currency.ZAR`..`Currency.ZWR` (`framework-core`) | Construct exact `BigDecimal` money values with typed ISO 4217 currencies |
+| Money | `Money.parse(amount, Currency.ZAR)`, `Money.parse(amount, code)`, `Money.zero(Currency.ZAR)`, `Currency.ZAR`..`Currency.ZWR` (`seroni-core`) | Construct exact `BigDecimal` money values with typed ISO 4217 currencies |
 | Money math | `m.plus`, `m.minus`, `m.times`, `m.round`, `m.allocate(ratios, mode)`, `rate.convert(m, mode)` | Currency-checked arithmetic, lossless allocation, and FX conversion |
 | Units | `Quantity.parse(val, Unit.KGM)`, `Quantity.parse(val, code)`, `q.to`, `q.toExact`, `UnitPrice`, `ChargeableWeight.of` | Dimension-safe physical quantities, conversions, pricing, and chargeable weight |
 
@@ -649,7 +649,7 @@ errors) are verified by Go (`go/internal/conformance`, `TestMeasure...Vector`), 
 
 | Group | Symbol | Purpose |
 |---|---|---|
-| Decimals | `fw_measure::{Decimal, RoundingMode}` (`parse`, `add`, `sub`, `mul`, `div`, `div_exact`, `round`) | Exact base-10 arithmetic with explicit scale and rounding mode |
+| Decimals | `seroni_measure::{Decimal, RoundingMode}` (`parse`, `add`, `sub`, `mul`, `div`, `div_exact`, `round`) | Exact base-10 arithmetic with explicit scale and rounding mode |
 | Money | `Currency::of(code)`, `Money::{new, parse, zero, sum}`, `m.plus`, `m.minus`, `m.times`, `m.round`, `m.round_to`, `m.allocate`, `ExchangeRate::{new, convert}` | Currency-checked arithmetic, lossless allocation, and FX conversion |
 | Units | `Unit::KGM`..`Unit::XDR`, `Unit::parse`, `UnitRegistry::builtin`, `Quantity::{new, parse, to, to_exact, plus, minus, times, cmp_quantity}` | Dimension-safe physical quantities and exact conversions |
 | Packaging & Pricing | `Packaging::{new, level, convert, convert_exact, breakdown}`, `UnitPrice::{new, times, times_exact}`, `DensityFactor::{kg_per_cubic_metre, divisor}`, `chargeable_weight` | Multi-level packaging hierarchies, unit pricing, and volumetric chargeable weight |

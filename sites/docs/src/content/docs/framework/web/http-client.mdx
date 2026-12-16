@@ -6,14 +6,14 @@ sources:
   - "fw:docs/contracts/resilience.md"
   - "fw:go/httpclient"
   - "fw:go/httpclient/module"
-  - "fw:framework-http/src/main/java/io/flowcatalyst/framework/httpclient"
-  - "fw:rust/crates/fw-httpclient/src/lib.rs"
-  - "fw:rust/crates/fw-httpclient/src/client.rs"
-  - "fw:rust/crates/fw-httpclient/src/module.rs"
-  - "fw:rust/crates/fw-httpclient/src/breaker.rs"
-  - "fw:rust/crates/fw-httpclient/src/retry.rs"
-  - "fw:rust/crates/fw-httpclient/src/auth.rs"
-  - "fw:rust/crates/fw-httpclient/src/error.rs"
+  - "fw:seroni-http/src/main/java/io/logres/seroni/httpclient"
+  - "fw:rust/crates/seroni-httpclient/src/lib.rs"
+  - "fw:rust/crates/seroni-httpclient/src/client.rs"
+  - "fw:rust/crates/seroni-httpclient/src/module.rs"
+  - "fw:rust/crates/seroni-httpclient/src/breaker.rs"
+  - "fw:rust/crates/seroni-httpclient/src/retry.rs"
+  - "fw:rust/crates/seroni-httpclient/src/auth.rs"
+  - "fw:rust/crates/seroni-httpclient/src/error.rs"
   - "fw:rust/conformance/tests/circuit_breaker.rs"
   - "fw:ts/packages/httpclient/src/client.ts"
   - "fw:ts/packages/httpclient/src/circuit-breaker.ts"
@@ -34,11 +34,11 @@ clearly down. Written by hand, each of these is easy to get slightly wrong, and 
 differently.
 
 The framework's HTTP client puts all of that into one **service client** per service you call. In Java it
-is a blocking client built for virtual threads on Vert.x 5 inside `framework-http` (`HttpClients` and
+is a blocking client built for virtual threads on Vert.x 5 inside `seroni-http` (`HttpClients` and
 `ServiceClients`). In Go it is package `httpclient` on `net/http`,
 with `httpclient/module` as the adapter. In TypeScript it is `@seroni/httpclient` on WHATWG `fetch()`
 (`fetchTransport()`, `ServiceClient`, `ServiceClients`, and `CircuitBreaker`), working identically on Bun
-and Node.js. In Rust it is crate `fw-httpclient` on `reqwest` with `rustls` TLS
+and Node.js. In Rust it is crate `seroni-httpclient` on `reqwest` with `rustls` TLS
 (`HttpClient`, `HttpClientConfig`, and the `HttpClients` registry behind the `module` feature). The normative text is the [HTTP client specification](/framework/specs/http-client/).
 
 One **service client** exists per service you call, each with its base URL, timeouts, retry policy and
@@ -99,98 +99,133 @@ attempts remain. What this means in practice:
 
 ## Clients named in code
 
-Each client is named in code with how it behaves. Configuration gives only its **base URL** and the
-**credentials** of its authentication strategy: an application can have many clients with different policies, so
-policy is code (see [config and code](/framework/core/config/)). The base URL and the secrets differ per
-deployment, so they are configuration.
+Every named HTTP client is registered programmatically in code during boot, with its base URL and any
+credentials read from normal application-declared settings (see [config and code](/framework/core/config/)).
+An application can have many clients, each with its own policy, so the clients and their policies live in code;
+deployment-specific URLs and secrets stay in your application's own configuration component (for example
+`billing.*`).
+
+The older `http-clients.*` YAML section (`http-clients.default`, `http-clients.instances.*`) is removed and
+fails start-up as a removed key. Only the singleton engine settings (`http-client.*`, below) remain framework
+configuration.
 
 <LangTabs>
 <TabItem label="Go">
 
+Declare the shared HTTP client engine and your application's own URL and credential settings, then build the
+registry and call `Register`:
+
 ```go
-d := module.Declare(app)                                   // in main
-clients, err := module.Build(ctx, b, d,                    // in the build function
-	module.WithClient("billing", module.DefaultClientOptions().
-		WithRequestTimeout(10*time.Second).
-		WithRetry(httpclient.DefaultRetry().WithMaxAttempts(5)).
-		WithAuth(module.ClientCredentials().WithScope("billing"))))
+// declare (in main):
+clientsDecl := module.Declare(app)
+billingMod := app.Module("billing")
+billingMod.ClaimComponent("billing")
+billingURL := config.Declare(billingMod, config.URL("billing.base-url", "Billing API base URL.").Required())
+tokenURL := config.Declare(billingMod, config.URL("billing.token-url", "Billing OAuth token URL.").Required())
+clientID := config.Declare(billingMod, config.String("billing.client-id", "Billing OAuth client id.").Required())
+clientSecret := config.Declare(billingMod, config.SecretValue("billing.client-secret", "Billing OAuth client secret.").Required())
+
+// build (in the build function):
+clients, err := module.Build(ctx, b, clientsDecl)
+if err != nil {
+	return err
+}
+tURL := tokenURL.Get(b)
+cc, err := httpclient.NewClientCredentials(&tURL, clientID.Get(b), httpclient.Static(clientSecret.Get(b).Reveal()),
+	httpclient.Scope("billing"))
+if err != nil {
+	return err
+}
+bURL := billingURL.Get(b)
+if _, err := clients.Register("billing", &bURL,
+	httpclient.RequestTimeout(10*time.Second),
+	httpclient.Retry(httpclient.DefaultRetry().WithMaxAttempts(5)),
+	httpclient.WithAuth(httpclient.OAuthClientCredentials(cc))); err != nil {
+	return err
+}
+
+// in a handler or receiver:
 billing, err := clients.For("billing", cx) // sends X-Correlation-Id from the context
 ```
 
-```yaml
-http-clients:
-  instances:
-    billing:
-      base-url: https://billing.example.com/api
-      auth:
-        token-url: https://login.example.com/oauth/token
-        client-id: orders-service
-        # client-secret: from HTTP_CLIENTS_INSTANCES_BILLING_AUTH_CLIENT_SECRET
-```
+`Register(name, baseURL, opts...)` accepts `httpclient.ServiceOption` values (`ConnectTimeout` 5 s,
+`RequestTimeout` 30 s per attempt, `MaxResponseBytes` 10 MiB up to 1 GiB, `Retry`, `WithAuth`,
+`CircuitBreaker` / `NoCircuitBreaker`, `DefaultHeaders`). Registered clients get `DefaultCircuitBreaker()`
+unless you override or disable it, along with request/circuit metrics and an informational
+`http-client:<name>` health check.
 
-`ClientOptions` is a value with `With...` copies, checked by `Build`: connect timeout 5s, request timeout 30s
-(per attempt, the whole exchange), `MaxResponseBytes` 10 MiB (1 B to 1 GiB), the retry policy, the circuit
-breaker policy and the `ClientAuth`: `module.None()`, `Bearer()`, `Basic()`, `Header(name)` or
-`ClientCredentials()` (with `WithScope`, `WithAudience`, `WithMethod`). The secrets they read are `config.Secret`
-values. `WithClientFrom(name, f)` resolves the policy from the application's own settings once configuration is
-loaded.
-
-`Clients.Get(name)`, `For(name, cx)`, `Register(name, baseURL, opts...)` (a client built in code, measured too)
-and `Names()` look clients up. The engine is closed at shutdown.
+`Clients.Get(name)`, `For(name, cx)`, `Register`, `Replace`, `Unregister` and `Names()` manage the registry.
+The shared engine is closed at shutdown.
 
 </TabItem>
 <TabItem label="Java">
 
+Declare the shared HTTP client engine and your application's own settings, then call `ServiceClients.build(boot)`
+and register each client with `ServiceOptions`:
+
 ```java
+// settings declared by your module:
+static final Setting<URI> BILLING_URL = Setting.uri("billing.base-url").asRequired();
+static final Setting<URI> BILLING_TOKEN_URL = Setting.uri("billing.token-url").asRequired();
+static final Setting<String> BILLING_CLIENT_ID = Setting.string("billing.client-id").asRequired();
+static final Setting<Secret> BILLING_CLIENT_SECRET = Setting.secret("billing.client-secret").asRequired();
+
 // declare:
 ServiceClients.declare(app);
+Declarer d = app.module("billing");
+d.claimComponent("billing");
+d.declare(BILLING_URL);
+d.declare(BILLING_TOKEN_URL);
+d.declare(BILLING_CLIENT_ID);
+d.declare(BILLING_CLIENT_SECRET);
 
 // build(Boot boot):
-ServiceClients clients = ServiceClients.builder(boot)
-    .client("billing", HttpClientOptions.defaults().withAuth(ClientAuth.clientCredentials().withScope("api")))
-    .build();
-```
-
-```yaml
-http-clients:
-  instances:
-    billing:
-      base-url: https://billing.example.com
-      auth:
-        token-url: https://billing.example.com/oauth/token
-        client-id: orders-service
-        # client-secret: from the environment, HTTP_CLIENTS_INSTANCES_BILLING_AUTH_CLIENT_SECRET
+ServiceClients clients = ServiceClients.build(boot);
+Config cfg = boot.config();
+Secret billingSecret = cfg.get(BILLING_CLIENT_SECRET);
+ClientCredentials cc =
+    ClientCredentials.builder(
+            cfg.get(BILLING_TOKEN_URL), cfg.get(BILLING_CLIENT_ID), billingSecret::reveal)
+        .scope("billing")
+        .build();
+clients.register(
+    ServiceOptions.builder("billing", cfg.get(BILLING_URL))
+        .requestTimeout(Duration.ofSeconds(10))
+        .retry(RetryPolicy.defaults().withMaxAttempts(5))
+        .auth(Auth.clientCredentials(cc))
+        .build());
 ```
 
 Then, in a handler or use case, with the `Context` you are working in:
 
 ```java
-ServiceClient billing = app.get(ServiceClients.class).get("billing", ctx);
+ServiceClient billing = clients.get("billing", ctx);
 billing.get("/invoices/{id}").pathParam("id", "i1").send().status();
 ```
 
 `get(name, ctx)` sends `X-Correlation-Id` with the context's correlation id on every request, and nothing else
 from the context (the client id is not sent to other services).
 
-`HttpClientOptions` is checked when built (`IllegalArgumentException`):
+`ServiceOptions.builder(name, baseUrl)` is validated on `build()` (`IllegalArgumentException`):
 
 | Method | Default | Meaning |
 |---|---|---|
-| `withConnectTimeout(Duration)` | `5s` | More than 0, at most 1 h |
-| `withRequestTimeout(Duration)` | `30s` | Per attempt, the whole exchange including the body. More than 0, at most 1 h |
-| `withMaxResponseBytes(long)` | `10485760` | 1 B to 1 GiB. Larger answers fail (`RESPONSE_TOO_LARGE`) |
-| `withRetry(RetryPolicy)` | 3 attempts, `200ms` to `5s`, `Retry-After` up to `30s` | See [Retries](#retries) |
-| `withCircuitBreaker(CircuitBreakerPolicy)` | `CircuitBreakerPolicy.defaults()` | See [Circuit breaker](#circuit-breaker) |
-| `withAuth(ClientAuth)` | `ClientAuth.none()` | The strategy. Its credentials come from configuration |
+| `connectTimeout(Duration)` | `5s` | Positive |
+| `requestTimeout(Duration)` | `30s` | Per attempt, the whole exchange including the body. Positive |
+| `maxResponseBytes(long)` | `10485760` (10 MiB) | 1 B to 1 GiB. Larger answers fail (`RESPONSE_TOO_LARGE`) |
+| `retry(RetryPolicy)` | 3 attempts, `200ms` to `5s`, `Retry-After` up to `30s` | See [Retries](#retries) |
+| `circuitBreaker(CircuitBreakerPolicy)` | `CircuitBreakerPolicy.defaults()` (when registered via `ServiceClients`) | See [Circuit breaker](#circuit-breaker) |
+| `auth(Auth)` | `Auth.none()` | See [Authentication](#authentication) |
 
-The strategies are `ClientAuth.none()`, `bearer()`, `basic()`, `header(name)` and `clientCredentials()` (then
-`withScope`, `withAudience`, `withMethod(POST or BASIC)`). `ServiceClients.builder(boot).build()` gives the
-engine defaults with no pre-named client.
+`ServiceClients.register(...)` replaces the options' observer with its metrics observer, enables
+`CircuitBreakerPolicy.defaults()` if you did not set a circuit breaker explicitly, and attaches the
+informational `http-client:<name>` health check.
 
 </TabItem>
 <TabItem label="TypeScript">
 
-Register named clients in a `ServiceClients` registry from `@seroni/httpclient`:
+Register named clients in a `ServiceClients` registry from `@seroni/httpclient`, reading deployment URLs and
+secrets from your application's declared settings:
 
 ```ts
 import {
@@ -203,22 +238,22 @@ const clients = new ServiceClients();
 
 const billing = clients.register({
   name: "billing",
-  baseUrl: process.env.BILLING_BASE_URL!,
+  baseUrl: boot.read(cfg.billingBaseUrl),
   requestTimeoutMs: 10_000,
   retry: { ...DEFAULT_RETRY_POLICY, maxAttempts: 5 },
   circuitBreaker: DEFAULT_CIRCUIT_BREAKER_POLICY,
   auth: {
     kind: "client-credentials",
     options: {
-      tokenUrl: process.env.BILLING_TOKEN_URL!,
-      clientId: process.env.BILLING_CLIENT_ID!,
-      clientSecret: () => process.env.BILLING_CLIENT_SECRET!,
+      tokenUrl: boot.read(cfg.billingTokenUrl),
+      clientId: boot.read(cfg.billingClientId),
+      clientSecret: () => boot.read(cfg.billingClientSecret).reveal(),
       scope: "billing",
     },
   },
-  metrics,
-  logger,
-  health,
+  metrics: boot.metrics,
+  logger: boot.logger("billing"),
+  health: boot.health,
 });
 
 // Look up later and forward X-Correlation-Id via `context`:
@@ -245,26 +280,26 @@ const res = await client.get("/invoices/{id}", {
 </TabItem>
 <TabItem label="Rust">
 
-Enable the `module` feature on `fw-httpclient` to use `HttpClients`, which connects named clients to `Boot`'s metrics, informational health checks (`http-client:<name>`), and `Boot::unavailability()` detector:
+Enable the `module` feature on `seroni-httpclient` to use `HttpClients`, which connects named clients to `Boot`'s metrics, informational health checks (`http-client:<name>`), and `Boot::unavailability()` detector:
 
 ```rust
 use std::time::Duration;
-use fw_httpclient::{
+use seroni_httpclient::{
     AuthStrategy, CircuitBreakerPolicy, HttpClientConfig, HttpClients, RetryPolicy,
 };
 use url::Url;
 
 let clients = HttpClients::new(&boot);
 
-let mut cfg = HttpClientConfig::new("billing", Url::parse("https://billing.example.com/api")?);
+let mut cfg = HttpClientConfig::new("billing", Url::parse(billing_url.as_str())?);
 cfg.request_timeout = Duration::from_secs(10);
 cfg.retry = RetryPolicy { max_attempts: 5, ..RetryPolicy::default() };
 cfg.circuit_breaker = CircuitBreakerPolicy::default();
 cfg.auth = AuthStrategy::client_credentials(
     "billing",
-    "https://login.example.com/oauth/token",
+    token_url.as_str(),
     client_id,
-    client_secret,
+    client_secret.reveal().to_owned(),
     Some("billing".to_owned()),
     reqwest::Client::new(),
 );
@@ -279,33 +314,19 @@ let billing = clients.get("billing").expect("registered");
 </TabItem>
 </LangTabs>
 
-Use the context-aware lookup (`For(name, cx)` in Go, `get(name, ctx)` in Java) whenever you have a context,
+Use the context-aware lookup (`For(name, cx)` in Go, `get(name, ctx)` in Java, or `context: ctx` in TypeScript) whenever you have a context,
 so the other service's logs carry the same correlation id as yours (in Rust, insert `X-Correlation-Id` on `OutboundRequest::headers` when forwarding a correlation id).
 
-Configuration of a client `<n>` lives under `http-clients.instances.<n>`: `base-url` (required; an absolute
-`http(s)` URL whose path is a prefix of every request) and the credentials its authentication strategy reads,
-all required.
-
-| Strategy | Keys under `auth` |
-|---|---|
-| none | none |
-| bearer | `token` (secret) |
-| basic | `username`, `password` (secret) |
-| header (name is code) | `value` (secret) |
-| client credentials (with scope, audience, method `POST` or `BASIC`) | `token-url`, `client-id`, `client-secret` (secret) |
-
-Give secrets through the environment or a local secrets file. A key the strategy does not read, a section with
-no client of that name in code, and a client named in code without a `base-url` all **fail start-up**, and all
-such problems are reported at once. The engine that every client shares is configuration:
+The singleton engine that every named client shares remains framework configuration under the claimed `http-client` component:
 
 | Key | Default | Notes |
 |---|---|---|
-| `http-client.max-connections-per-host` | `50` (1 to 1000) | Env `HTTP_CLIENT_MAX_CONNECTIONS_PER_HOST` |
-| `http-client.event-loops` | `2` (1 to 64) | Java only. Go has no event-loop pool, so the key is not declared and giving it fails start-up |
+| `http-client.max-connections-per-host` | `50` (1 to 1000) | Env `HTTP_CLIENT_MAX_CONNECTIONS_PER_HOST` (Go and Java). In Go this sets the transport's `MaxConnsPerHost` and idle-connection limit |
+| `http-client.event-loops` | `2` (1 to 64) | Env `HTTP_CLIENT_EVENT_LOOPS` (**Java only**). Go has no event-loop pool, so the key is not declared and giving it fails start-up |
 
-The old per-client keys (`driver`, `connect-timeout`, `retry.*`, `auth.type`) are removed in Go and fail start-up
-naming `module.ClientOptions`, where those choices now live. In Go, `http-client.max-connections-per-host` sets the
-transport's `MaxConnsPerHost` and its idle-connection limit.
+Any key under `http-clients.*` (`http-clients.default`, `http-clients.instances.*`) is removed and **fails start-up**
+naming programmatic registration instead. Unknown keys under `http-client.*` also fail start-up because the module
+claims the `http-client` component.
 
 ### Choosing timeouts and retries
 
@@ -377,28 +398,77 @@ let api = clients.register(cfg)?;
 
 ### Clients that come and go
 
-In Java and Rust a name is unique and a client lives until it is removed. A client per route version, tenant or
-ingestion must be removed when it is done, or its metrics series pile up. In Java use a scoped registration,
-`unregister` or `replace` (in Rust, `HttpClients::unregister(name)` removes the client and cleans up its `fw_httpclient_circuit_state` series, and `HttpClients::replace(config)` swaps it atomically):
+A client name is unique and every registered client lives until it is replaced or removed. A client per route
+version, tenant or ingestion must be removed when it is done, or its metrics series pile up. Because every
+client is registered programmatically, any client can be swapped or unregistered:
+
+<LangTabs>
+<TabItem label="Go">
+
+```go
+// Replace registers a new client or atomically swaps an existing one of the same name:
+_, err = clients.Replace("route-v1", &newURL, httpclient.RequestTimeout(5*time.Second))
+
+// Unregister removes the client; returns true when one was removed:
+clients.Unregister("route-v1")
+```
+
+Calls already in flight finish normally and the shared engine is untouched. In a unit test with no `App`,
+build the registry directly with `module.Create(engine, reg)`.
+
+</TabItem>
+<TabItem label="Java">
 
 ```java
 try (ServiceClients.Registration r = clients.registerScoped(options)) {
   r.client().get("/ping").send();
 }
-clients.unregister("route-v1");          // true when it was registered here
-clients.replace(options);                // register, or swap the registered client of that name
+clients.unregister("route-v1");          // true when it was registered
+clients.replace(options);                // register, or swap the client of that name
 ```
 
-Removing a client removes its `service` series from the two [request metrics](#metrics) (with
-`Counter.removeSeries` and `Timer.removeSeries`). It is safe while the client is in use: calls in flight finish, a
-reference still held keeps working but is no longer measured (it never re-creates a series), and `get(name)` stops
-finding it. The connection pool belongs to the engine, so nothing else is released. A scoped registration's
-`close` removes only its own client, not one that has since replaced it. Configured clients (from the module
-builder) cannot be removed or replaced: trying throws.
+Removing a client drops its `service` series from the client metrics (with `Counter.removeSeries`,
+`Timer.removeSeries` and `Gauge.removeSeries`). It is safe while the client is in use: calls in flight finish,
+a reference still held keeps working but is no longer measured (it never re-creates a series), and `get(name)`
+stops finding it. The connection pool belongs to the engine, so nothing else is released. A scoped
+registration's `close` removes only its own client, not one that has since replaced it.
 
 In a unit test with no `App`, build the registry directly with
-`ServiceClients.create(HttpClients.create(), Metrics.memory(1000, MonotonicClock.system()))`. It starts empty and
-behaves as the module's does, so code that registers clients can be tested without the module.
+`ServiceClients.create(HttpClients.create(), Metrics.memory(1000, MonotonicClock.system()))`. It starts empty
+and behaves as the module's does, so code that registers clients can be tested without the module.
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts
+// Register a named client on the registry:
+const client = clients.register({ name: "route-v1", baseUrl: routeUrl, metrics, health });
+
+// Close an individual client when done, or close every registered client at shutdown:
+client.close();
+clients.closeAll();
+```
+
+For short-lived per-tenant or per-route clients that should not stay in the registry, construct a standalone
+`new ServiceClient({ name, baseUrl, ... })` and call `client.close()` when finished.
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust
+// Atomically swap an existing named client (or register it if absent):
+let client = clients.replace(cfg)?;
+
+// Remove a client and drop its circuit breaker metric series:
+clients.unregister("route-v1");
+```
+
+`HttpClients::unregister(name)` removes the client from the registry and drops its `service` series from
+`fw_http_client_circuit_state`, `fw_http_client_circuit_opened_total`, and
+`fw_http_client_circuit_rejected_total`. Calls already in flight finish normally.
+
+</TabItem>
+</LangTabs>
 
 ## Requests and responses
 
@@ -477,7 +547,7 @@ const decoded = res.value.json<Order>();
 <TabItem label="Rust">
 
 ```rust
-use fw_httpclient::{HttpClient, HttpClientConfig, OutboundRequest, check_path_segment};
+use seroni_httpclient::{HttpClient, HttpClientConfig, OutboundRequest, check_path_segment};
 use http::Method;
 use url::Url;
 
@@ -589,8 +659,8 @@ state: each replica learns on its own.
 ```go
 p := httpclient.DefaultCircuitBreaker()
 p.MinimumAttempts, p.WindowSize = 2, 2
-module.WithClient("billing", module.DefaultClientOptions().WithRetry(noRetry).WithCircuitBreaker(p))
-module.WithClient("plain", module.DefaultClientOptions().WithRetry(noRetry).WithCircuitBreaker(httpclient.NoCircuitBreaker()))
+_, err = clients.Register("billing", &billingURL, httpclient.Retry(httpclient.NoRetry()), httpclient.CircuitBreaker(p))
+_, err = clients.Register("plain", &plainURL, httpclient.Retry(httpclient.NoRetry()), httpclient.CircuitBreaker(httpclient.NoCircuitBreaker()))
 ```
 
 `httpclient.CircuitBreaker(policy)` is the library's option. `Service.Circuit()` gives `State()` (`CircuitClosed`,
@@ -602,8 +672,11 @@ its open period over. `httpclient.WithCircuitObserver` gives the breaker's event
 <TabItem label="Java">
 
 ```java
-.client("billing", HttpClientOptions.defaults())
-.client("legacy", HttpClientOptions.defaults().withCircuitBreaker(CircuitBreakerPolicy.none()))
+clients.register(ServiceOptions.builder("billing", billingUrl).build());
+clients.register(
+    ServiceOptions.builder("legacy", legacyUrl)
+        .circuitBreaker(CircuitBreakerPolicy.none())
+        .build());
 ```
 
 Tune it with `CircuitBreakerPolicy.builder()`. `ServiceClient.circuit()` gives `state()` and `reset()`.
@@ -652,7 +725,7 @@ if (!res.ok && res.error.kind === "circuit_open") {
 <TabItem label="Rust">
 
 ```rust
-use fw_httpclient::{CircuitBreakerPolicy, HttpClientConfig, RetryPolicy};
+use seroni_httpclient::{CircuitBreakerPolicy, HttpClientConfig, RetryPolicy};
 
 let mut billing = HttpClientConfig::new("billing", base_url);
 billing.retry = RetryPolicy::none();
@@ -666,7 +739,7 @@ let mut legacy = HttpClientConfig::new("legacy", legacy_url);
 legacy.circuit_breaker = CircuitBreakerPolicy::disabled();
 ```
 
-`client.circuit_breaker().state()` returns `CircuitState::{Closed, Open, HalfOpen}` and `.reset()` resets it to `Closed`. Implement `CircuitObserver` (`on_change`, `on_refused`) to observe transitions directly. A refusal returns `ClientErrorKind::CircuitOpen` with `retry_after()`, which implements `fw_core::UnavailableError` when the `module` feature is enabled.
+`client.circuit_breaker().state()` returns `CircuitState::{Closed, Open, HalfOpen}` and `.reset()` resets it to `Closed`. Implement `CircuitObserver` (`on_change`, `on_refused`) to observe transitions directly. A refusal returns `ClientErrorKind::CircuitOpen` with `retry_after()`, which implements `seroni_core::UnavailableError` when the `module` feature is enabled.
 
 </TabItem>
 </LangTabs>
@@ -685,13 +758,11 @@ How the defaults behave:
   retries, the call ends as if its attempts had run out: the last response is returned, or the last failure.
 - **In a handler.** A `CIRCUIT_OPEN` failure that your handler does not handle is answered `503 UNAVAILABLE` with
   `Retry-After`, not `500` (see [errors](/framework/web/http/#errors)), and logged at `WARN`.
-- **Observing it.** In Go and Java the module adds the gauge `fw_http_client_circuit_state{service}` (0 closed, 1 open,
+- **Observing it.** The framework module adds the gauge `fw_http_client_circuit_state{service}` (0 closed, 1 open,
   2 half-open), `fw_http_client_circuit_opened_total{service}`, `fw_http_client_circuit_rejected_total{service}`
-  (refusals are not attempts, so they are not in the request metrics), the informational health check
-  `http-client:<name>` (`DOWN` while open or half-open, never critical), a `WARN` on each open and an `INFO` on
-  close. In Rust (`fw-httpclient` with the `module` feature), `HttpClients` records
-  `fw_httpclient_circuit_state{service}`, `fw_httpclient_circuit_transitions_total{service, from, to}`, and
-  `fw_httpclient_circuit_refused_total{service}`, and registers the informational health check `http-client:<name>` (`DOWN` while `Open`).
+  (refusals are not attempts, so they are not in the request metrics), and the informational health check
+  `http-client:<name>` (`DOWN` while open or half-open, never critical), plus a `WARN` on each open and an `INFO`
+  on close.
 
 There is no fallback API: what an unavailable service means for your request is your decision. The health check is
 informational on purpose: taking a replica out of the load balancer because a service it calls is down only spreads
@@ -700,8 +771,9 @@ the outage.
 
 ## Authentication
 
-These are the library's strategies, for a client you build yourself; a client named in code picks its strategy
-with `ClientAuth` and reads the credentials from configuration ([above](#clients-named-in-code)).
+Pass an authentication strategy when registering a client, reading deployment credentials from your application's
+declared settings ([above](#clients-named-in-code)) or supplying them at run time (for example a platform access
+token):
 
 | Strategy (Go / Java / TypeScript / Rust) | Sends |
 |---|---|
@@ -810,10 +882,10 @@ Calling a request method after `close()` throws an `Error`.
 </TabItem>
 <TabItem label="Rust">
 
-Use `fw-httpclient` with default features (without `module`):
+Use `seroni-httpclient` with default features (without `module`):
 
 ```rust
-use fw_httpclient::{HttpClient, HttpClientConfig};
+use seroni_httpclient::{HttpClient, HttpClientConfig};
 use url::Url;
 
 let orders = HttpClient::new(HttpClientConfig::new(
@@ -841,16 +913,16 @@ let resp = orders.get("/health").await?;
   pass user values as path parameters or query values, never as part of the path string.
 - **Keeping the 30-second default inside a request handler.** With three attempts the call can outlast your own
   caller's patience. Shorten the timeout or the attempts for calls on a user's request path.
-- **A new registered client per request or per tenant without removing it (Java).** Each name keeps a metrics series
-  until it is unregistered. Use `registerScoped`, `unregister` or `replace`.
+- **A new registered client per request or per tenant without removing it.** Each name keeps a metrics series
+  until it is unregistered. Use `registerScoped` (Java), `Unregister`/`unregister`, or `Replace`/`replace`.
 - **Logging bodies captured with `HttpCapture`.** Headers are redacted; bodies are not.
 
 ## Testing
 
-All three languages provide an in-memory outbound HTTP fake with **stray-request prevention enabled
+Go, Java, and Rust provide an in-memory outbound HTTP fake with **stray-request prevention enabled
 by default** — any outbound call that does not match a registered stub fails immediately instead of
 touching the network, while still exercising the real retry, circuit breaker, timeout, and header
-propagation stack without binding TCP sockets:
+propagation stack without binding TCP sockets (in TypeScript, pass an in-memory `HttpTransport` directly):
 
 <LangTabs>
 <TabItem label="Go">
@@ -925,7 +997,7 @@ const res = await client.get("/rates/{pair}", { pathParams: { pair: "USD-EUR" } 
 <TabItem label="Rust">
 
 ```rust
-let fake = fw_httpclient::testing::FakeHttp::new().on_sequence(
+let fake = seroni_httpclient::testing::FakeHttp::new().on_sequence(
     Some(http::Method::GET),
     "api.example.test/v1/rates/*",
     vec![

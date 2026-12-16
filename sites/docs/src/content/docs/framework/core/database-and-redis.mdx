@@ -5,15 +5,15 @@ sources:
   - "fw:docs/contracts/database-and-redis.md"
   - "fw:docs/contracts/migrations.md (not built)"
   - "fw:docs/framework-plumbing.md (section 7)"
-  - "fw:framework-data/src/main/java/io/flowcatalyst/framework/database/Databases.java"
-  - "fw:framework-data/src/main/java/io/flowcatalyst/framework/database/Database.java"
-  - "fw:framework-data/src/main/java/io/flowcatalyst/framework/database/MigrationRunner.java"
-  - "fw:framework-data/src/main/java/io/flowcatalyst/framework/redis/RedisConnection.java"
-  - "fw:framework-data/src/main/java/io/flowcatalyst/framework/redis/RedisConnections.java"
+  - "fw:seroni-data/src/main/java/io/logres/seroni/database/Databases.java"
+  - "fw:seroni-data/src/main/java/io/logres/seroni/database/Database.java"
+  - "fw:seroni-data/src/main/java/io/logres/seroni/database/MigrationRunner.java"
+  - "fw:seroni-data/src/main/java/io/logres/seroni/redis/RedisConnection.java"
+  - "fw:seroni-data/src/main/java/io/logres/seroni/redis/RedisConnections.java"
   - "fw:go/database"
   - "fw:go/redisfw"
-  - "fw:rust/crates/fw-db/src/lib.rs"
-  - "fw:rust/crates/fw-redis/src/lib.rs"
+  - "fw:rust/crates/seroni-db/src/lib.rs"
+  - "fw:rust/crates/seroni-redis/src/lib.rs"
   - "fw:ts/packages/db/src/databases.ts"
   - "fw:ts/packages/db/src/migrations.ts"
   - "fw:ts/packages/db/src/sql-client.ts"
@@ -170,7 +170,7 @@ Database db = databases.defaultInstance(); // or databases.get("reporting")
 DataSource ds = db.dataSource();
 ```
 
-`Databases` (`framework-data`) provides `get(name)`, `defaultInstance()`, `names()` and a `Database`
+`Databases` (`seroni-data`) provides `get(name)`, `defaultInstance()`, `names()` and a `Database`
 per instance (a zero-platform-thread `VirtualConnectionPool` over PostgreSQL JDBC with O(1)
 `PoolStats`, staggered `maxLifetime` rotation, and optional `keepalive` and `leak-detection`). A
 `Database` exposes `name()`, `dataSource()`, `poolStats()`, `ping()`, `tableExists(qualifiedName)`,
@@ -363,7 +363,7 @@ to inspect applied rows.
 <TabItem label="Rust">
 
 ```rust
-use fw_core::{Declarations, MigrationFile, MigrationSet, Module, ModuleId};
+use seroni_core::{Declarations, MigrationFile, MigrationSet, Module, ModuleId};
 
 pub struct OrdersModule;
 
@@ -464,7 +464,7 @@ RedisConnections redis = RedisConnections.build(boot);
 RedisClient client = redis.defaultInstance().client();
 ```
 
-`RedisConnections` (`framework-data`) provides `get(name)`, `defaultInstance()`, `names()`, each a
+`RedisConnections` (`seroni-data`) provides `get(name)`, `defaultInstance()`, `names()`, each a
 `RedisConnection` with `name()`, `client()` (a blocking Jedis `RedisClient`, used from virtual
 threads) and `ping()`.
 
@@ -505,7 +505,7 @@ automatic Redis command tracing/metrics hooks.
 <TabItem label="Rust">
 
 ```rust
-use fw_redis::{RedisConnections, RedisModule};
+use seroni_redis::{RedisConnections, RedisModule};
 
 // declare:
 let redis_decl = app.module(RedisModule);
@@ -558,9 +558,9 @@ the rules on this page are the behaviour.
 ## Testing
 
 Test against a real PostgreSQL and a real Redis: Go's `fwtest.NewDatabase(t)` and `fwtest.NewRedis(t)`,
-Java's `PostgresFixture` and `RedisFixture` (`framework-testing`), TypeScript's `acquireTestPostgres()`,
+Java's `PostgresFixture` and `RedisFixture` (`seroni-testing`), TypeScript's `acquireTestPostgres()`,
 `createIsolatedDatabase(...)`, and `acquireTestRedis()` (`@seroni/testing`), and Rust's
-`fw_test::postgres()` and `fw_test::redis()`. See
+`seroni_test::postgres()` and `seroni_test::redis()`. See
 [Testing with a real application](/framework/testing/testing/#testing-with-a-real-application).
 
 Both Go (`redisfw`, `database`) and Java (`RedisConnections` via `TracingCommandExecutor`, `Databases`
@@ -583,9 +583,9 @@ metrics automatically.
 
 | Group | Symbol | Purpose |
 |---|---|---|
-| Database | `Databases.declare(app)`, `Databases.build(boot)`, `dbs.defaultInstance()`, `dbs.get(name)`, `db.dataSource()`, `db.poolStats()` (`framework-data`) | Open virtual-thread connection pools (`VirtualConnectionPool`) with O(1) stats, automatic JDBC tracing + `SqlScrubber`, and migrations |
-| Migrations | `MigrationSet.contribute(app.module(id), Owner.class, location)` (`framework-data`) | Contribute SQL migration sets applied in declaration order |
-| Redis | `RedisConnections.declare(app)`, `RedisConnections.build(boot)`, `reds.defaultInstance()`, `reds.get(name)`, `conn.client()` (`framework-data`) | Open Jedis clients with automatic `TracingCommandExecutor` spans and `fw_redis_command_*` metrics |
+| Database | `Databases.declare(app)`, `Databases.build(boot)`, `dbs.defaultInstance()`, `dbs.get(name)`, `db.dataSource()`, `db.poolStats()` (`seroni-data`) | Open virtual-thread connection pools (`VirtualConnectionPool`) with O(1) stats, automatic JDBC tracing + `SqlScrubber`, and migrations |
+| Migrations | `MigrationSet.contribute(app.module(id), Owner.class, location)` (`seroni-data`) | Contribute SQL migration sets applied in declaration order |
+| Redis | `RedisConnections.declare(app)`, `RedisConnections.build(boot)`, `reds.defaultInstance()`, `reds.get(name)`, `conn.client()` (`seroni-data`) | Open Jedis clients with automatic `TracingCommandExecutor` spans and `fw_redis_command_*` metrics |
 
 </TabItem>
 <TabItem label="TypeScript">

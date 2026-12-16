@@ -3,40 +3,40 @@ title: "Receivers"
 description: "Receiving dispatch jobs and scheduled-job firings over HTTP: handler registration, named endpoints for independent subscribers, signature checks, who runs the handler, choosing ack, defer or reject, at-least-once handling with once, overlap locks, common mistakes and testing."
 sources:
   - "fw:docs/contracts/flowcatalyst.md"
-  - "fw:framework-flowcatalyst/src/main/java/io/flowcatalyst/framework/flowcatalyst/OncePurge.java"
-  - "fw:framework-flowcatalyst/src/main/java/io/flowcatalyst/framework/flowcatalyst/DeliverySignature.java"
-  - "fw:framework-flowcatalyst/src/main/java/io/flowcatalyst/framework/flowcatalyst/ReceiverTesting.java"
-  - "fw:framework-testing/src/main/java/io/flowcatalyst/framework/flowcatalyst/FakePlatform.java"
-  - "fw:framework-flowcatalyst/src/main/java/io/flowcatalyst/framework/flowcatalyst/Receivers.java"
-  - "fw:framework-flowcatalyst/src/main/java/io/flowcatalyst/framework/flowcatalyst/DispatchReceiver.java"
-  - "fw:framework-flowcatalyst/src/main/java/io/flowcatalyst/framework/flowcatalyst/ReceiverMount.java"
-  - "fw:framework-flowcatalyst/src/main/java/io/flowcatalyst/framework/flowcatalyst/FlowCatalyst.java"
-  - "fw:framework-flowcatalyst/src/test/java/io/flowcatalyst/framework/flowcatalyst/NamedDispatchReceiverTest.java"
-  - "fw:framework-flowcatalyst/src/test/java/io/flowcatalyst/framework/flowcatalyst/DispatchTargetTest.java"
-  - "fw:framework-flowcatalyst/src/test/java/io/flowcatalyst/framework/flowcatalyst/ReceiverTestingNamedEndpointTest.java"
-  - "fw:go/flowcatalyst/receivers.go"
-  - "fw:go/flowcatalyst/dispatch.go"
-  - "fw:go/flowcatalyst/dispatch_named_test.go"
-  - "fw:go/flowcatalyst/dispatch_target_test.go"
-  - "fw:go/flowcatalyst/deliver_test.go"
-  - "fw:go/flowcatalyst/module.go"
-  - "fw:go/flowcatalyst/settings.go"
-  - "fw:go/flowcatalyst/once.go"
-  - "fw:go/flowcatalyst/jobs.go"
-  - "fw:go/flowcatalyst/definitions.go"
-  - "fw:go/flowcatalyst/fakeplatform/deliveries.go"
-  - "fw:rust/crates/fw-flowcatalyst/src/receivers.rs"
-  - "fw:rust/crates/fw-flowcatalyst/src/gate.rs"
-  - "fw:rust/crates/fw-flowcatalyst/src/once.rs"
-  - "fw:rust/crates/fw-flowcatalyst/src/definitions.rs"
-  - "fw:rust/crates/fw-usecase/src/dispatch.rs"
+  - "fw:seroni-logres/src/main/java/io/logres/seroni/flowcatalyst/OncePurge.java"
+  - "fw:seroni-logres/src/main/java/io/logres/seroni/flowcatalyst/DeliverySignature.java"
+  - "fw:seroni-logres/src/main/java/io/logres/seroni/flowcatalyst/ReceiverTesting.java"
+  - "fw:seroni-testing/src/main/java/io/logres/seroni/flowcatalyst/FakePlatform.java"
+  - "fw:seroni-logres/src/main/java/io/logres/seroni/flowcatalyst/Receivers.java"
+  - "fw:seroni-logres/src/main/java/io/logres/seroni/flowcatalyst/DispatchReceiver.java"
+  - "fw:seroni-logres/src/main/java/io/logres/seroni/flowcatalyst/ReceiverMount.java"
+  - "fw:seroni-logres/src/main/java/io/logres/seroni/flowcatalyst/FlowCatalyst.java"
+  - "fw:seroni-logres/src/test/java/io/logres/seroni/flowcatalyst/NamedDispatchReceiverTest.java"
+  - "fw:seroni-logres/src/test/java/io/logres/seroni/flowcatalyst/DispatchTargetTest.java"
+  - "fw:seroni-logres/src/test/java/io/logres/seroni/flowcatalyst/ReceiverTestingNamedEndpointTest.java"
+  - "fw:go/logres/receivers.go"
+  - "fw:go/logres/dispatch.go"
+  - "fw:go/logres/dispatch_named_test.go"
+  - "fw:go/logres/dispatch_target_test.go"
+  - "fw:go/logres/deliver_test.go"
+  - "fw:go/logres/module.go"
+  - "fw:go/logres/settings.go"
+  - "fw:go/logres/once.go"
+  - "fw:go/logres/jobs.go"
+  - "fw:go/logres/definitions.go"
+  - "fw:go/logres/fakeplatform/deliveries.go"
+  - "fw:rust/crates/seroni-logres/src/receivers.rs"
+  - "fw:rust/crates/seroni-logres/src/gate.rs"
+  - "fw:rust/crates/seroni-logres/src/once.rs"
+  - "fw:rust/crates/seroni-logres/src/definitions.rs"
+  - "fw:rust/crates/seroni-usecase/src/dispatch.rs"
   - "fw:ts/packages/logres/src/receivers.ts"
   - "fw:ts/packages/logres/src/signature.ts"
   - "fw:ts/packages/logres/src/migrations.ts"
   - "fw:ts/packages/logres/src/json-strict.ts"
   - "fw:ts/packages/logres/test/logres.test.ts"
   - "fw:examples/tickets-trial"
-  - "fw:go/flowcatalyst/examples/tickets-trial"
+  - "fw:go/logres/examples/tickets-trial"
 ---
 
 import { TabItem } from '@astrojs/starlight/components';
@@ -246,11 +246,11 @@ to wait for in-flight asynchronous scheduled-job tasks to settle. Note that `dis
 </TabItem>
 <TabItem label="Rust">
 
-Construct `Arc<Receivers>` from `ReceiverConfig`, register handlers before calling `receivers.mount(&mut router)`, and pass the router to `fw-http`:
+Construct `Arc<Receivers>` from `ReceiverConfig`, register handlers before calling `receivers.mount(&mut router)`, and pass the router to `seroni-http`:
 
 ```rust
 use std::sync::Arc;
-use fw_flowcatalyst::{DispatchResult, JobOptions, JobResult, Receivers, claim_once};
+use seroni_logres::{DispatchResult, JobOptions, JobResult, Receivers, claim_once};
 
 let db_for_handler = db.clone();
 receivers.on_dispatch(
@@ -549,7 +549,7 @@ let target = receivers.dispatch_target("reminders")?;
 // target == "https://orders.example.com/fc/dispatch/reminders"
 ```
 
-The use case passes `target` to `fw_usecase::DispatchJob::builder("orders:reminders:send", &target)`,
+The use case passes `target` to `seroni_usecase::DispatchJob::builder("orders:reminders:send", &target)`,
 adding `.scheduled_for(due)` (and optional `.expires_at(expiry)`) for a durable timer.
 
 </TabItem>
@@ -696,7 +696,7 @@ authorize(ctx) {
 </TabItem>
 <TabItem label="Rust">
 
-In a use case's `authorize` method, `fw_usecase::Grant::require_service(ctx)` admits only a
+In a use case's `authorize` method, `seroni_usecase::Grant::require_service(ctx)` admits only a
 `PrincipalKind::Service` principal and otherwise returns `AUTHORIZATION / SERVICE_REQUIRED`.
 
 </TabItem>
@@ -797,7 +797,7 @@ a value the publisher put there without asking for it in the payload. Released i
 | The first value of a key | `d.Meta.ContextValue(key)` (`string, bool`) | `d.contextValue(key)` (`Optional<String>`) | `d.contextValue(key)` (`string \| undefined`) | `d.meta.context_value(key)` (`Option<&str>`) |
 
 From the framework's tests (`flowcatalyst/deliver_test.go`; Java `ReceiverTestingTest`; Rust
-`fw-flowcatalyst` `receivers.rs`), where a job carries `sourceEventId` twice and `channel` once:
+`seroni-logres` `receivers.rs`), where a job carries `sourceEventId` twice and `channel` once:
 
 <LangTabs>
 <TabItem label="Go">
@@ -1247,9 +1247,9 @@ service with another `receivers.path` passes its own.)
 </TabItem>
 <TabItem label="Java">
 
-`FakePlatform` (in `framework-testing`, a plain test-scoped JAR) serves the token endpoint and records the scheduled-job instance calls
+`FakePlatform` (in `seroni-testing`, a plain test-scoped JAR) serves the token endpoint and records the scheduled-job instance calls
 (`instanceCalls`, `awaitInstanceCalls`, and `failInstanceCalls` to make them fail). `TestClient` (in
-`framework-http`) posts to the routes without a socket, and `ReceiverTesting` (in `framework-flowcatalyst`) signs and sends. The application is built with `FLOWCATALYST_BASE_URL` pointing at the fake,
+`seroni-http`) posts to the routes without a socket, and `ReceiverTesting` (in `seroni-logres`) signs and sends. The application is built with `FLOWCATALYST_BASE_URL` pointing at the fake,
 `FLOWCATALYST_RECEIVERS_SIGNING_SECRET` and an injected `InstantSource`.
 
 ```java
@@ -1388,8 +1388,8 @@ const res = await client.send({
 </TabItem>
 <TabItem label="Rust">
 
-`fw_flowcatalyst` ships `TestDelivery`, `deliver`, `deliver_to`, and `deliver_to_path` to build
-signed requests and send them through `fw_http::TestClient` without a socket:
+`seroni_logres` ships `TestDelivery`, `deliver`, `deliver_to`, and `deliver_to_path` to build
+signed requests and send them through `seroni_http::TestClient` without a socket:
 
 - `TestDelivery::of_job(batch_item_json)` builds a delivery from a `DISPATCH_JOB` outbox row payload,
   mapping `clientCode` to `clt_{code}:{code}` (or no client header for platform-scoped jobs).
@@ -1403,10 +1403,10 @@ signed requests and send them through `fw_http::TestClient` without a socket:
   `Err` before sending).
 - `deliver_to_path(&client, prefix, endpoint, secret, now, &delivery)` targets a custom
   `receivers.path` prefix, and `TestDelivery::signed_request(path, secret, now)` returns the signed
-  `fw_http::Request` directly.
+  `seroni_http::Request` directly.
 
 ```rust
-use fw_flowcatalyst::{TestDelivery, deliver, deliver_to};
+use seroni_logres::{TestDelivery, deliver, deliver_to};
 
 let delivery = TestDelivery::of_job(&batch_item_json)?;
 let resp = deliver(&client, SECRET, now, &delivery).await?;

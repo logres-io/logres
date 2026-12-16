@@ -8,8 +8,8 @@ sources:
   - "fw:.github/workflows/publish.yml"
   - "fw:scripts/release-go.sh"
   - "fw:scripts/release-rust.sh"
-  - "fw:framework-bom/pom.xml"
-  - "fw:framework-app-parent/pom.xml"
+  - "fw:seroni-bom/pom.xml"
+  - "fw:seroni-app-parent/pom.xml"
   - "fw:pom.xml (compiler setup)"
   - "fw:.mvn/jvm.config"
   - "fw:examples/locks-demo"
@@ -21,8 +21,8 @@ sources:
   - "fw:go/fw/launch.go, app.go"
   - "fw:go/config/load.go, sections.go"
   - "fw:go/database/database.go, migrations.go"
-  - "fw:framework-core/src/main/java/io/flowcatalyst/framework/core/App.java, Boot.java, Running.java, StartupException.java"
-  - "fw:framework-data/src/main/java/io/flowcatalyst/framework/database/Databases.java"
+  - "fw:seroni-core/src/main/java/io/logres/seroni/core/App.java, Boot.java, Running.java, StartupException.java"
+  - "fw:seroni-data/src/main/java/io/logres/seroni/database/Databases.java"
   - "fw:conformance/config/config.json"
 ---
 
@@ -770,7 +770,7 @@ Prone entirely — an application is not required to run it. (In Go, `seronivet`
 - The framework's examples are complete services to read: `examples/locks-demo` (database, Redis and
   memory lock stores and a `config/application.yaml`) and `examples/orders-demo` (an aggregate with
   lines, three use cases, optimistic locking, checked SQL, and a test that exercises all of it against
-  PostgreSQL), each with Go counterparts under `go/examples/` or `go/flowcatalyst/examples/`, a
+  PostgreSQL), each with Go counterparts under `go/examples/` or `go/logres/examples/`, a
   TypeScript counterpart at `ts/examples/orders-demo`, and Rust counterparts under `rust/examples/`.
 - [Your first service on the framework](/start/first-service/) adds a use case, a typed operation
   and a receiver; the [orders tutorial](/framework/tutorials/orders/) goes all the way.

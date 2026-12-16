@@ -11,30 +11,30 @@ sources:
   - "fw:go/longrun/repair_test.go"
   - "fw:go/longrun/local_test.go"
   - "fw:go/longrun/longruntest/longruntest.go"
-  - "fw:go/flowcatalyst/longruns.go"
-  - "fw:go/flowcatalyst/longruns_test.go"
-  - "fw:framework-data/src/main/java/io/flowcatalyst/framework/longrun"
-  - "fw:framework-data/src/test/java/io/flowcatalyst/framework/longrun/Rig.java"
-  - "fw:framework-flowcatalyst/src/main/java/io/flowcatalyst/framework/flowcatalyst/LongRunReceiver.java"
-  - "fw:framework-flowcatalyst/src/test/java/io/flowcatalyst/framework/flowcatalyst/LongRunReceiverTest.java"
+  - "fw:go/logres/longruns.go"
+  - "fw:go/logres/longruns_test.go"
+  - "fw:seroni-data/src/main/java/io/logres/seroni/longrun"
+  - "fw:seroni-data/src/test/java/io/logres/seroni/longrun/Rig.java"
+  - "fw:seroni-logres/src/main/java/io/logres/seroni/flowcatalyst/LongRunReceiver.java"
+  - "fw:seroni-logres/src/test/java/io/logres/seroni/flowcatalyst/LongRunReceiverTest.java"
   - "fw:ui-kit/components/long-run.md"
   - "fw:go/ui/fwui/longruns.go"
   - "fw:go/ui/fwui/longruns_test.go"
-  - "fw:framework-ui/src/main/java/io/flowcatalyst/framework/ui/LongRunViews.java"
-  - "fw:framework-ui/src/test/java/io/flowcatalyst/framework/ui/LongRunViewsTest.java"
+  - "fw:seroni-ui/src/main/java/io/logres/seroni/ui/LongRunViews.java"
+  - "fw:seroni-ui/src/test/java/io/logres/seroni/ui/LongRunViewsTest.java"
   - "fw:ui/packages/ui/src/push/useLongRun.ts"
-  - "fw:rust/crates/fw-longrun/src/lib.rs"
-  - "fw:rust/crates/fw-longrun/src/kind.rs"
-  - "fw:rust/crates/fw-longrun/src/module.rs"
-  - "fw:rust/crates/fw-longrun/src/start.rs"
-  - "fw:rust/crates/fw-longrun/src/http.rs"
-  - "fw:rust/crates/fw-longrun/src/receiver.rs"
-  - "fw:rust/crates/fw-longrun/src/event.rs"
-  - "fw:rust/crates/fw-longrun/src/push.rs"
-  - "fw:rust/crates/fw-longrun/src/repair.rs"
-  - "fw:rust/crates/fw-longrun/src/testing.rs"
-  - "fw:rust/crates/fw-longrun/migrations/V0001__create_long_runs.sql"
-  - "fw:rust/crates/fw-ui/src/kit/longrun.rs"
+  - "fw:rust/crates/seroni-longrun/src/lib.rs"
+  - "fw:rust/crates/seroni-longrun/src/kind.rs"
+  - "fw:rust/crates/seroni-longrun/src/module.rs"
+  - "fw:rust/crates/seroni-longrun/src/start.rs"
+  - "fw:rust/crates/seroni-longrun/src/http.rs"
+  - "fw:rust/crates/seroni-longrun/src/receiver.rs"
+  - "fw:rust/crates/seroni-longrun/src/event.rs"
+  - "fw:rust/crates/seroni-longrun/src/push.rs"
+  - "fw:rust/crates/seroni-longrun/src/repair.rs"
+  - "fw:rust/crates/seroni-longrun/src/testing.rs"
+  - "fw:rust/crates/seroni-longrun/migrations/V0001__create_long_runs.sql"
+  - "fw:rust/crates/seroni-ui/src/kit/longrun.rs"
 ---
 
 import { TabItem } from '@astrojs/starlight/components';
@@ -42,7 +42,7 @@ import LangTabs from '../../../../components/LangTabs.astro';
 
 ## What it is
 
-A **run** (`longrun.Run`, Java `Run`, Rust `fw_longrun::Run`) is the framework's one standard way to execute work that takes longer than an HTTP request should — an export, a file import, a bulk update, or a report. Instead of holding a request open or building ad-hoc background workers, a use case starts a durable run record and Logres drives it in short, checkpointed **steps** over dispatch jobs.
+A **run** (`longrun.Run`, Java `Run`, Rust `seroni_longrun::Run`) is the framework's one standard way to execute work that takes longer than an HTTP request should — an export, a file import, a bulk update, or a report. Instead of holding a request open or building ad-hoc background workers, a use case starts a durable run record and Logres drives it in short, checkpointed **steps** over dispatch jobs.
 
 *(In code the type is named `Run` rather than "operation" or "job", because "operation" means a [typed HTTP operation](/framework/web/typed-operations-and-openapi/) and "job" means a dispatch or scheduled job.)*
 
@@ -55,10 +55,10 @@ A **run** (`longrun.Run`, Java `Run`, Rust `fw_longrun::Run`) is the framework's
 
 :::note[Released]
 Long-running operations are built in Go (`go/longrun`, with `flowcatalyst.ServeLongRuns` in
-`go/flowcatalyst` and `fwui.NewLongRuns` in `go/ui/fwui`), in Java (`LongRuns` in
-`framework-data`, `LongRunReceiver` in `framework-flowcatalyst`, and `LongRunViews` in
-`framework-ui`), and in Rust (`fw-longrun`, with `serve_long_runs`, `LongRunTestPlatform`, and
-`fw_ui::kit::longrun::long_run` in `fw-ui`). All three languages share the same `fw_long_runs`
+`go/logres` and `fwui.NewLongRuns` in `go/ui/fwui`), in Java (`LongRuns` in
+`seroni-data`, `LongRunReceiver` in `seroni-logres`, and `LongRunViews` in
+`seroni-ui`), and in Rust (`seroni-longrun`, with `serve_long_runs`, `LongRunTestPlatform`, and
+`seroni_ui::kit::longrun::long_run` in `seroni-ui`). All three languages share the same `fw_long_runs`
 migration and write the same JSON in jobs, pushes and events.
 :::
 
@@ -194,7 +194,7 @@ small value a finished run returns). All three are stored as JSON. The options a
   <TabItem label="Rust">
     ```rust
     use std::time::Duration;
-    use fw_longrun::Kind;
+    use seroni_longrun::Kind;
     use serde::{Deserialize, Serialize};
 
     #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -286,7 +286,7 @@ the step's open transaction, and it returns one of four outcomes:
   </TabItem>
   <TabItem label="Rust">
     ```rust
-    use fw_longrun::{Progress, StepContext, StepError, StepOutcome};
+    use seroni_longrun::{Progress, StepContext, StepError, StepOutcome};
 
     async fn export_page(
         s: StepContext<'_, ExportParams, ExportCheckpoint>,
@@ -349,7 +349,7 @@ cannot record, such as the database being down.
 
 Declare the module with the others, register its table with the
 [partition manager](/framework/core/partitions/), build it, give each kind its step function, and
-call `flowcatalyst.ServeLongRuns` (Java `LongRunReceiver.mount(...)`; Rust `fw_longrun::serve_long_runs(...)`), which registers the
+call `flowcatalyst.ServeLongRuns` (Java `LongRunReceiver.mount(...)`; Rust `seroni_longrun::serve_long_runs(...)`), which registers the
 dispatch endpoint and tells the module where its jobs are delivered. The table of runs grows without bound, so the module **refuses to start**
 unless the partition manager has it; you choose how long a finished run stays readable.
 
@@ -393,7 +393,7 @@ unless the partition manager has it; you choose how long a finished run stays re
     cancel operations on `web`, so they are in your OpenAPI document and your generated client.
   </TabItem>
   <TabItem label="Java">
-    Declare `LongRuns` (`framework-data`) and `LongRunReceiver` (`framework-flowcatalyst`), register
+    Declare `LongRuns` (`seroni-data`) and `LongRunReceiver` (`seroni-logres`), register
     `LongRuns.table(...)` on `Partitions`, build `LongRuns`, register each kind's step function, and
     mount the receiver:
 
@@ -428,13 +428,13 @@ unless the partition manager has it; you choose how long a finished run stays re
   </TabItem>
   <TabItem label="Rust">
     Register `LongRunModule` on `AppBuilder` (which claims `"longrun"`, contributes
-    `fw_longrun::migration_set()`, and declares the `longrun.*` settings), include
-    `fw_longrun::table(retention)` in `PartitionManager`, build `LongRuns`, register step handlers,
+    `seroni_longrun::migration_set()`, and declares the `longrun.*` settings), include
+    `seroni_longrun::table(retention)` in `PartitionManager`, build `LongRuns`, register step handlers,
     wire `serve_long_runs`, and mount the HTTP routes:
 
     ```rust
-    use fw_longrun::{LongRunModule, LongRunPushes, serve_long_runs, table};
-    use fw_partitions::PartitionManager;
+    use seroni_longrun::{LongRunModule, LongRunPushes, serve_long_runs, table};
+    use seroni_partitions::PartitionManager;
     use jiff::SignedDuration;
 
     // Declare on AppBuilder:
@@ -511,7 +511,7 @@ described under [the time limit](#when-the-platform-loses-a-runs-jobs):
         .build(boot)?;
     ```
 
-    `locks` is `fw_locks::Locks`. The repair loop then runs behind service lock `fw-long-runs-repair`.
+    `locks` is `seroni_locks::Locks`. The repair loop then runs behind service lock `fw-long-runs-repair`.
   </TabItem>
 </LangTabs>
 
@@ -574,7 +574,7 @@ the use case's event so that the caller can say where the run is.
     );
     Ok(Plan::emit(ExportRequested { run_id, meta }).and_step(started.step()))
     ```
-    `StartError` converts directly into `fw_usecase::UseCaseError` via `?`. `started.step()`
+    `StartError` converts directly into `seroni_usecase::UseCaseError` via `?`. `started.step()`
     returns a `ModuleStep<'static>` that enforces `max_active` (`LONG_RUN_LIMIT`), inserts the
     `QUEUED` run, and writes both dispatch jobs in the use case's transaction.
   </TabItem>
@@ -612,7 +612,7 @@ and returns the run's view.
   <TabItem label="Java">
     ```java
     /** The application's own route: it answers 202 and where the run is. */
-    static final Operation<io.flowcatalyst.framework.http.NoBody, RunView> START_EXPORT =
+    static final Operation<io.logres.seroni.http.NoBody, RunView> START_EXPORT =
         Operation.post("/api/orders/exports", RunView.class)
             .id("startOrdersExport")
             .summary("Export the client's orders")
@@ -625,7 +625,7 @@ and returns the run's view.
     ```
 
     ```java
-    OperationHandler<io.flowcatalyst.framework.http.NoBody, RunView> start =
+    OperationHandler<io.logres.seroni.http.NoBody, RunView> start =
         request -> {
           UseCaseResult<ExportRequested> result =
               self[0].useCases().run(self[0].export(), request.context(), new RequestExport(request.query(PAGES)));
@@ -639,8 +639,8 @@ and returns the run's view.
   </TabItem>
   <TabItem label="Rust">
     ```rust
-    use fw_http::{OperationBuilder, RouteOptions};
-    use fw_longrun::{CODE_LIMIT, RunView};
+    use seroni_http::{OperationBuilder, RouteOptions};
+    use seroni_longrun::{CODE_LIMIT, RunView};
 
     let spec = OperationBuilder::new("POST", "/api/orders/exports", "startOrdersExport")
         .summary("Export the client's orders")
@@ -765,13 +765,13 @@ patterns the module gives you:
             .topic(LongRuns.anyTopicPattern("orders"), READ_ALL);
     ```
 
-    and `.pushes(pushes)` on `LongRuns.Builder`. In Java the pushes go through `Pushes` (in `framework-data`), as every
+    and `.pushes(pushes)` on `LongRuns.Builder`. In Java the pushes go through `Pushes` (in `seroni-data`), as every
     push of a Java service does.
   </TabItem>
   <TabItem label="Rust">
     ```rust
-    use fw_longrun::{LongRunPushes, any_topic_pattern, own_topic_pattern};
-    use fw_push::TopicRule;
+    use seroni_longrun::{LongRunPushes, any_topic_pattern, own_topic_pattern};
+    use seroni_push::TopicRule;
 
     let rules = vec![
         TopicRule::new(&own_topic_pattern("orders"), &[])?,
@@ -851,14 +851,14 @@ handler. `Show` reads the run as the page's reader, so a run the reader may not 
     runViews.routes(routes);
     ```
 
-    `LongRunViews` is in `framework-ui`, which depends on `framework-data` (where `LongRuns` lives) as an optional
-    dependency: declare `framework-data` in your own build. In a page handler,
+    `LongRunViews` is in `seroni-ui`, which depends on `seroni-data` (where `LongRuns` lives) as an optional
+    dependency: declare `seroni-data` in your own build. In a page handler,
     `runViews.show(context, id)` answers an `Outcome` with the component or the read's failure, and
     `runViews.component(view)` renders a view you hold. `prefix(...)` moves the routes.
   </TabItem>
   <TabItem label="Rust">
     ```rust
-    use fw_ui::kit::longrun::{LongRunProps, long_run};
+    use seroni_ui::kit::longrun::{LongRunProps, long_run};
 
     let html = long_run(
         &render_ctx,
@@ -879,9 +879,9 @@ handler. `Show` reads the run as the page's reader, so a run the reader may not 
         },
     );
     ```
-    `fw_ui::kit::longrun::long_run` renders the same HTML structure, Datastar live-stream attributes,
+    `seroni_ui::kit::longrun::long_run` renders the same HTML structure, Datastar live-stream attributes,
     and `kit.long_run.*` catalog keys as Go and Java; wire the live SSE and cancel routes with
-    `fw_ui::live` and `runs.view` / `runs.cancel`.
+    `seroni_ui::live` and `runs.view` / `runs.cancel`.
   </TabItem>
 </LangTabs>
 
@@ -941,7 +941,7 @@ in the last step and end the run with a reference to it:
   </TabItem>
   <TabItem label="Rust">
     ```rust
-    use fw_longrun::{ResultObject, StepOutcome, object_key};
+    use seroni_longrun::{ResultObject, StepOutcome, object_key};
 
     let content = b"order,total\n1,10.00\n2,12.50\n";
     let key = object_key(s.cx.client(), &s.run_id, "orders.csv");
@@ -955,16 +955,16 @@ in the last step and end the run with a reference to it:
     ```
     Pass `.with_object_stores(stores)` and `.with_signed_results()` on `LongRunBuilder` (start-up
     refuses `with_signed_results()` without `with_object_stores(...)`). The redirect expiry is
-    `fw_longrun::RESULT_LINK_EXPIRY` (1 minute), and `fw_longrun::object_prefix(client)` builds
+    `seroni_longrun::RESULT_LINK_EXPIRY` (1 minute), and `seroni_longrun::object_prefix(client)` builds
     `long-runs/{client}/` for client-lifecycle purge. Write large results with
-    `fw_objectstore::write_stream`.
+    `seroni_objectstore::write_stream`.
   </TabItem>
 </LangTabs>
 
-`longrun.ObjectKey` (Java `ResultObject.key`, Rust `fw_longrun::object_key`) builds `long-runs/{client}/{run id}/{file name}` using the run's client. Because
+`longrun.ObjectKey` (Java `ResultObject.key`, Rust `seroni_longrun::object_key`) builds `long-runs/{client}/{run id}/{file name}` using the run's client. Because
 the key is deterministic per run, retrying the step simply overwrites the same object. The client
 prefix lets [client lifecycle](/framework/core/client-lifecycle/) purge all result objects under
-`long-runs/{client}/` (`longrun.ObjectPrefix`, Java `ResultObject.prefix`, Rust `fw_longrun::object_prefix`) even after old run
+`long-runs/{client}/` (`longrun.ObjectPrefix`, Java `ResultObject.prefix`, Rust `seroni_longrun::object_prefix`) even after old run
 partitions are dropped (older records storing keys without the client segment remain readable because
 the record stores its full key). If you pick a custom key, include the client segment under a purge
 prefix. The view exposes `resultObject` (content type, file name, size, `href`) without leaking store
@@ -998,7 +998,7 @@ and writes nothing. No event is written when a run starts, takes a step, waits f
 asked to cancel.
 
 The event's type is `{application}:long-run:run:ended`, which `longrun.EndedType` (Java
-`Ended.type`, Rust `fw_longrun::ended_type`) returns for your application's code. Its data is small on purpose:
+`Ended.type`, Rust `seroni_longrun::ended_type`) returns for your application's code. Its data is small on purpose:
 
 <LangTabs>
   <TabItem label="Go">
@@ -1058,7 +1058,7 @@ The event's type is `{application}:long-run:run:ended`, which `longrun.EndedType
         pub finished_at: Timestamp,
     }
     ```
-    `fw_longrun::ended_type(application)` returns `"{application}:long-run:run:ended"`. The JSON
+    `seroni_longrun::ended_type(application)` returns `"{application}:long-run:run:ended"`. The JSON
     matches Go and Java, so services in any of the three languages interoperate seamlessly.
   </TabItem>
 </LangTabs>
@@ -1072,7 +1072,7 @@ and an event is copied to every subscriber. A handler that needs more reads the 
 You subscribe to it like any event type of your own: declare a subscription that names the type,
 and handle it on a [named dispatch endpoint](/framework/logres/receivers/) of its own. You do
 not declare the event type: `flowcatalyst.ServeLongRuns` (Java `LongRunReceiverModule`, Rust
-`fw_longrun::serve_long_runs` / `long_runs_definitions`) adds it to
+`seroni_longrun::serve_long_runs` / `long_runs_definitions`) adds it to
 the definitions that `sync` sends.
 
 <LangTabs>
@@ -1134,8 +1134,8 @@ the definitions that `sync` sends.
 
     ```rust
     use std::sync::Arc;
-    use fw_flowcatalyst::DispatchResult;
-    use fw_longrun::{Ended, ended_type};
+    use seroni_logres::DispatchResult;
+    use seroni_longrun::{Ended, ended_type};
 
     receivers.on_dispatch_named(
         "export-ended",
@@ -1311,7 +1311,7 @@ loop also has the health check `background:long-runs-repair`, and the local driv
 
 ## Testing
 
-`longrun/longruntest` (Java `LongRunTestPlatform` in `framework-data`; Rust `fw_longrun::testing::LongRunTestPlatform`) stands in for the platform in a test: it reads the runs' dispatch jobs from
+`longrun/longruntest` (Java `LongRunTestPlatform` in `seroni-data`; Rust `seroni_longrun::testing::LongRunTestPlatform`) stands in for the platform in a test: it reads the runs' dispatch jobs from
 the outbox and delivers them to the module in process. A job that is scheduled for later (a retry
 after its backoff, the deadline timer) is delivered once the application's clock has reached its
 time, so a test moves the clock instead of waiting.
@@ -1373,7 +1373,7 @@ time, so a test moves the clock instead of waiting.
   </TabItem>
   <TabItem label="Rust">
     ```rust
-    use fw_longrun::testing::LongRunTestPlatform;
+    use seroni_longrun::testing::LongRunTestPlatform;
     use jiff::SignedDuration;
 
     let mut platform = LongRunTestPlatform::new(runs.clone(), db.clone(), clock.clone());
@@ -1394,10 +1394,10 @@ time, so a test moves the clock instead of waiting.
 `Platform.Jobs` lists the jobs not yet acknowledged and `Platform.Deliver` delivers one, for a test
 that needs to control the order: deliver a job twice to see that a duplicate does nothing, or cancel
 between two deliveries. The module's own tests (`go/longrun/longrun_test.go`) cover a delivery that
-dies in the middle of a step, and `go/flowcatalyst/longruns_test.go` delivers signed jobs to the real
-endpoint across a restart of the application. In Java the same tests are in `framework-data`
+dies in the middle of a step, and `go/logres/longruns_test.go` delivers signed jobs to the real
+endpoint across a restart of the application. In Java the same tests are in `seroni-data`
 (`LongRunTest`, `EndEventTest`, `RepairTest`, `LocalDriverTest`) and `LongRunReceiverTest` in
-`framework-flowcatalyst`. In Rust, `fw-longrun/tests/integration.rs` covers lifecycle, retries,
+`seroni-logres`. In Rust, `seroni-longrun/tests/integration.rs` covers lifecycle, retries,
 cancellations, object results, signed redirects, end events, repair, and local delivery.
 
 To test what happens to a run that nothing delivers, move the clock past its deadline and the grace
@@ -1459,7 +1459,7 @@ as in an end-to-end test of a page; the test then waits for the state it expects
   <TabItem label="Rust">
     ```rust
     let id = start_export(&acme_ann, 3).await?;
-    // Poll runs.view(&acme_ann, &id) until view.state == fw_longrun::State::Succeeded
+    // Poll runs.view(&acme_ann, &id) until view.state == seroni_longrun::State::Succeeded
     ```
   </TabItem>
 </LangTabs>
@@ -1504,10 +1504,10 @@ development binary beside the service.
 
 | Group | Symbol | Purpose |
 |---|---|---|
-| Declare & Build | `Kind.of(name, P.class, C.class, R.class)`, `LongRuns.declare(app)`, `LongRuns.builder(...)`, `LongRunReceiver.declare` / `mount` (`framework-data` / `framework-flowcatalyst`) | Define a typed run kind, wire partitions, and mount the receiver |
+| Declare & Build | `Kind.of(name, P.class, C.class, R.class)`, `LongRuns.declare(app)`, `LongRuns.builder(...)`, `LongRunReceiver.declare` / `mount` (`seroni-data` / `seroni-logres`) | Define a typed run kind, wire partitions, and mount the receiver |
 | Start & Step | `runs.start(cx, kind, params)` (`Started.plan(ev)`), `runs.handle(kind, stepFn)` | Start a run atomically inside a use case and register its step handler |
 | Step outcomes | `step.continueWith(next, progress)`, `step.done(result)`, `step.doneWithObject(result, obj)`, `step.fail(code, msg)` | Advance checkpoint, finish with result/object, or fail permanently |
-| Read, Cancel & UI | `runs.accepted(cx, id)`, `runs.view`, `runs.list`, `runs.cancel`, `LongRunViews.builder(views, runs)` (`framework-ui`) | Answer `202`, inspect/cancel runs, and render live progress |
+| Read, Cancel & UI | `runs.accepted(cx, id)`, `runs.view`, `runs.list`, `runs.cancel`, `LongRunViews.builder(views, runs)` (`seroni-ui`) | Answer `202`, inspect/cancel runs, and render live progress |
 | Testing | `LongRunTestPlatform.of(runs, clock)` (`run()`, `deliver(...)`) | Drive steps and retries deterministically in tests |
 
 </TabItem>
@@ -1515,11 +1515,11 @@ development binary beside the service.
 
 | Group | Symbol | Purpose |
 |---|---|---|
-| Declare & Build | `fw_longrun::{Kind, LongRunModule, LongRunBuilder, LongRuns, table, migration_set, serve_long_runs, long_runs_definitions}` | Define a typed kind, wire `fw_long_runs` partitions/migrations, build `LongRuns`, and mount the `long-runs` receiver |
+| Declare & Build | `seroni_longrun::{Kind, LongRunModule, LongRunBuilder, LongRuns, table, migration_set, serve_long_runs, long_runs_definitions}` | Define a typed kind, wire `fw_long_runs` partitions/migrations, build `LongRuns`, and mount the `long-runs` receiver |
 | Start & Step | `runs.start(&cx, &kind, &params)` (`started.step()`), `runs.handle(kind, step_fn)`, `StepContext` | Start a run atomically inside a use case and register its bounded step handler |
 | Step outcomes | `StepOutcome::{cont, cont_after, done, done_with_object, fail}`, `Progress`, `ResultObject`, `object_key`, `object_prefix` | Advance checkpoint, finish with result/object, or fail permanently |
-| Read, Cancel & UI | `runs.accepted`, `runs.view`, `runs.list`, `runs.cancel`, `runs.read`, `runs.mount(&mut router)`, `fw_ui::kit::longrun::long_run` | Answer `202`, serve read/list/cancel/result routes, render live progress component |
-| Testing | `fw_longrun::testing::LongRunTestPlatform::new(runs, db, clock)` (`run`, `jobs`, `deliver`), `runs.repair()` | Drive steps, retries, and overdue repair deterministically in tests |
+| Read, Cancel & UI | `runs.accepted`, `runs.view`, `runs.list`, `runs.cancel`, `runs.read`, `runs.mount(&mut router)`, `seroni_ui::kit::longrun::long_run` | Answer `202`, serve read/list/cancel/result routes, render live progress component |
+| Testing | `seroni_longrun::testing::LongRunTestPlatform::new(runs, db, clock)` (`run`, `jobs`, `deliver`), `runs.repair()` | Drive steps, retries, and overdue repair deterministically in tests |
 
 </TabItem>
 </LangTabs>

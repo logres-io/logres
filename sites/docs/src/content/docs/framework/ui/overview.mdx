@@ -1,6 +1,6 @@
 ---
 title: "UI overview"
-description: "The two UI options of the framework: server-rendered pages with Go templ, Java JTE, or Rust fw-ui plus Datastar, which are the default, and the shared Nuxt UI package as the second option."
+description: "The two UI options of the framework: server-rendered pages with Go templ, Java JTE, or Rust seroni-ui plus Datastar, which are the default, and the shared Nuxt UI package as the second option."
 sources:
   - "fw:ui/README.md"
   - "fw:ui-kit/README.md"
@@ -9,9 +9,9 @@ sources:
   - "fw:docs/contracts/static-assets-and-spa.md"
   - "fw:docs/implementation-plan.md"
   - "fw:go/ui/fwui/live.go"
-  - "fw:framework-ui/src/main/java/io/flowcatalyst/framework/ui/PushLive.java"
-  - "fw:rust/crates/fw-ui/src/lib.rs"
-  - "fw:rust/crates/fw-ui/src/live.rs"
+  - "fw:seroni-ui/src/main/java/io/logres/seroni/ui/PushLive.java"
+  - "fw:rust/crates/seroni-ui/src/lib.rs"
+  - "fw:rust/crates/seroni-ui/src/live.rs"
   - "fw:CLAUDE.md"
 ---
 
@@ -28,8 +28,8 @@ previews.
 
 | | **Nuxt UI package** (second option) | **Server-rendered pages** (default) |
 |---|---|---|
-| What you write | Vue 3 single-file components | Go templ components, Java JTE templates, or Rust `fw-ui` render functions |
-| Build | Node 24, pnpm, Vite | None beyond the language's own build (templ generates Go; JTE compiles during Maven; `fw-ui` compiles with Cargo) |
+| What you write | Vue 3 single-file components | Go templ components, Java JTE templates, or Rust `seroni-ui` render functions |
+| Build | Node 24, pnpm, Vite | None beyond the language's own build (templ generates Go; JTE compiles during Maven; `seroni-ui` compiles with Cargo) |
 | Served by | The application's server as static files (the SPA) | The application's server as HTML |
 | Interactivity | Client-side Vue | Plain HTML links and forms, plus [Datastar](https://data-star.dev) for drawers, dialogs and live patches |
 | Content policy | Strict: no `'unsafe-eval'`, no inline styles | Weaker: `script-src` adds `'unsafe-eval'` because Datastar compiles expressions |
@@ -68,8 +68,8 @@ the team wants a Node toolchain, and the pages can live with the weaker script p
 without JavaScript: links, GET and POST forms, post/redirect/get. Datastar then adds the drawer, dialogs
 and live patches on top.
 
-Server-rendered pages are available in Go (`go/ui` with templ), Java (`framework-ui` with JTE), and
-Rust (`fw-ui`). All three render the same kit markup and pass the same conformance fixtures, so a page
+Server-rendered pages are available in Go (`go/ui` with templ), Java (`seroni-ui` with JTE), and
+Rust (`seroni-ui`). All three render the same kit markup and pass the same conformance fixtures, so a page
 behaves the same in any of them.
 
 The same choice, question by question:
@@ -79,7 +79,7 @@ The same choice, question by question:
 | Who uses the pages? | Staff and operators working through lists, forms and records | Users who need a richer client: long-lived client-side state, many controls on one screen |
 | How interactive between round trips? | Open a drawer, filter a list, submit a form: each step can be a server patch | Work that must happen in the browser without asking the server, or components the kit lacks (rich interactive charts, rich tables) |
 | What does the team know? | Go, Java, or Rust, HTML and a little Datastar; no front-end build to learn | Vue 3, TypeScript and Vite |
-| What must the build carry? | Only the language's build: templ output is committed Go, JTE compiles in Maven, `fw-ui` compiles in Cargo, and the kit's stylesheet is committed | Node 24 and pnpm in CI, and the generated client kept in step with the OpenAPI document |
+| What must the build carry? | Only the language's build: templ output is committed Go, JTE compiles in Maven, `seroni-ui` compiles in Cargo, and the kit's stylesheet is committed | Node 24 and pnpm in CI, and the generated client kept in step with the OpenAPI document |
 | Whose content does a page show? | The application's own data, and Markdown, which the kit sanitises on the server | Markup or rich text written by users, where the stricter script policy matters |
 | Do you want the standard admin pages? | Not available here; you write your own | Included ([admin](/framework/web/admin/)) |
 
@@ -122,7 +122,7 @@ flowchart LR
     V[Vue app<br/>@seroni/ui] --> C[Generated client<br/>@seroni/api-runtime]
   end
   subgraph ssr [Server-rendered route]
-    T[Browser<br/>HTML + Datastar] --> H[Page handlers<br/>templ / JTE / fw-ui + kit]
+    T[Browser<br/>HTML + Datastar] --> H[Page handlers<br/>templ / JTE / seroni-ui + kit]
   end
   C --> API[Typed operations<br/>JSON API]
   API --> Domain[Application server<br/>use cases & queries]
@@ -152,7 +152,7 @@ only the pages watching that topic refresh.
   stream. See [reading pushes in a Vue app](/framework/web/push/#reading-pushes-in-a-vue-app).
 - **Server-rendered pages:** a bridge watches push topics on the server and sends Datastar patches down
   one open stream, re-rendering only the fragment you name (Go `fwui.Live`, Java `PushLive.stream`,
-  Rust `fw_ui::live_stream`). See
+  Rust `seroni_ui::live_stream`). See
   [live updates from push](/framework/ui/server-rendered/#live-updates-from-push).
 
 Write a fixed-interval refresh only where no push exists for the data. The server-rendered bridge falls
@@ -174,7 +174,7 @@ covered on the [UI kit](/framework/ui/ui-kit/#brand-and-theming) page.
   `@seroni/ui` only.
 - **Polling for live data.** Use push, as above.
 - **Expecting Java or Rust to take your own copy of the kit.** Only the Go module renders through another kit;
-  `framework-ui` and `fw-ui` render with their own kit implementations.
+  `seroni-ui` and `seroni-ui` render with their own kit implementations.
 - **Writing a component the kit already has.** Check the [component catalogue](/framework/ui/components/)
   first; a kit component is already escaped, accessible, translated and tested in Go, Java, and Rust.
 

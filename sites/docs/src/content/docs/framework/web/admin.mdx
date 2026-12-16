@@ -4,17 +4,17 @@ description: "The small administration area every application gets inside its ow
 sources:
   - "fw:docs/contracts/admin.md"
   - "fw:go/admin"
-  - "fw:go/flowcatalyst/platformadmin"
-  - "fw:go/flowcatalyst/admindefs.go"
-  - "fw:go/flowcatalyst/platform.go"
-  - "fw:framework-http/src/main/java/io/flowcatalyst/framework/admin"
-  - "fw:rust/crates/fw-admin/src/lib.rs"
-  - "fw:rust/crates/fw-admin/src/registry.rs"
-  - "fw:rust/crates/fw-admin/src/section.rs"
-  - "fw:rust/crates/fw-admin/src/config.rs"
-  - "fw:rust/crates/fw-flowcatalyst/src/admin.rs"
-  - "fw:rust/crates/fw-flowcatalyst/src/client.rs"
-  - "fw:rust/crates/fw-flowcatalyst/src/definitions.rs"
+  - "fw:go/logres/platformadmin"
+  - "fw:go/logres/admindefs.go"
+  - "fw:go/logres/platform.go"
+  - "fw:seroni-http/src/main/java/io/logres/seroni/admin"
+  - "fw:rust/crates/seroni-admin/src/lib.rs"
+  - "fw:rust/crates/seroni-admin/src/registry.rs"
+  - "fw:rust/crates/seroni-admin/src/section.rs"
+  - "fw:rust/crates/seroni-admin/src/config.rs"
+  - "fw:rust/crates/seroni-logres/src/admin.rs"
+  - "fw:rust/crates/seroni-logres/src/client.rs"
+  - "fw:rust/crates/seroni-logres/src/definitions.rs"
   - "fw:rust/conformance/tests/admin.rs"
   - "fw:ui/packages/ui/src/admin/standard-pages.ts"
   - "fw:ui/packages/ui/src/index.ts"
@@ -104,20 +104,20 @@ The Go framework has no platform-config admin section yet; the Java one does.
 
 | Piece | Artifact |
 |---|---|
-| `Admin` (`Admin.declare`, `admin.config()`, `admin.section(...)`, `admin.mount(...)`), `AdminSection`, `AdminRegistry` | `framework-http` |
-| `PlatformAdmin` (`declareEventTypesAndRoles`, `declareUsers`, `declareConfig`, `declareActivity`) | `framework-flowcatalyst` |
+| `Admin` (`Admin.declare`, `admin.config()`, `admin.section(...)`, `admin.mount(...)`), `AdminSection`, `AdminRegistry` | `seroni-http` |
+| `PlatformAdmin` (`declareEventTypesAndRoles`, `declareUsers`, `declareConfig`, `declareActivity`) | `seroni-logres` |
 
-`Admin` lives in `framework-http` (which depends on `framework-core` only: no database, no write path).
-`PlatformAdmin` in `framework-flowcatalyst` provides the sections that read the platform.
+`Admin` lives in `seroni-http` (which depends on `seroni-core` only: no database, no write path).
+`PlatformAdmin` in `seroni-logres` provides the sections that read the platform.
 
 </TabItem>
 <TabItem label="Rust">
 
 | Piece | Crate |
 |---|---|
-| `AdminRegistry`, `AdminRuntime`, `AdminSection`, `AdminOperation`, navigation, about, config (`register_config_section`), partitions and flags sections | `fw-admin` |
-| Event types and roles (`register_catalog_sections`), users and invitations (`register_users_section`), events and dispatch jobs (`register_activity_section`) | `fw-flowcatalyst` |
-| `PlatformClient` and `PlatformError`: the platform HTTP methods behind those sections | `fw-flowcatalyst` |
+| `AdminRegistry`, `AdminRuntime`, `AdminSection`, `AdminOperation`, navigation, about, config (`register_config_section`), partitions and flags sections | `seroni-admin` |
+| Event types and roles (`register_catalog_sections`), users and invitations (`register_users_section`), events and dispatch jobs (`register_activity_section`) | `seroni-logres` |
+| `PlatformClient` and `PlatformError`: the platform HTTP methods behind those sections | `seroni-logres` |
 
 Like Go, Rust has no platform-config admin section yet; Java does.
 
@@ -202,12 +202,12 @@ must equal the code you pass. Map a platform role to the admin permissions in `A
 </TabItem>
 <TabItem label="Rust">
 
-Create an `AdminRegistry` with the application's runtime metadata (which registers the `about` section first), register the sections in navigation order, and mount them onto `fw_http::Router`:
+Create an `AdminRegistry` with the application's runtime metadata (which registers the `about` section first), register the sections in navigation order, and mount them onto `seroni_http::Router`:
 
 ```rust
 use std::sync::Arc;
-use fw_admin::{AdminRegistry, AdminRuntime, register_config_section};
-use fw_flowcatalyst::{
+use seroni_admin::{AdminRegistry, AdminRuntime, register_config_section};
+use seroni_logres::{
     PlatformClient, register_activity_section, register_catalog_sections, register_users_section,
 };
 
@@ -229,7 +229,7 @@ registry.section(orders_admin_section);
 registry.mount(&mut router)?; // validates all rules, registers routes and OpenAPI specs
 ```
 
-Registration order is navigation order, with `about` first. `fw_admin::console_view_permission(&app_code)` returns `"{app}:admin:console:view"`. When `PlatformClient::enabled()` is `false`, the platform-backed operations answer `503 PLATFORM_NOT_CONFIGURED`.
+Registration order is navigation order, with `about` first. `seroni_admin::console_view_permission(&app_code)` returns `"{app}:admin:console:view"`. When `PlatformClient::enabled()` is `false`, the platform-backed operations answer `503 PLATFORM_NOT_CONFIGURED`.
 
 </TabItem>
 </LangTabs>
@@ -248,7 +248,7 @@ The server decides in three layers:
    and the standard error envelope with code `FORBIDDEN` (the message says `this needs the permission {permission}`); an
    unauthenticated one gets `401` first.
 2. **The navigation.** `GET /api/admin/navigation` lists only the sections the caller may use (Go computes them with
-   `admin.VisibleTo(sections, cx)` and Rust with `fw_admin::visible_to(&sections, ctx)`, using the platform's wildcard rule), and needs
+   `admin.VisibleTo(sections, cx)` and Rust with `seroni_admin::visible_to(&sections, ctx)`, using the platform's wildcard rule), and needs
    `{app}:admin:console:view` itself. A caller without it gets `403`, not an empty list, so the shell can
    tell "not an administrator" from "an administrator with nothing to see yet".
 3. **The UI.** The shell hides what the session cannot open and the router refuses the route. This is courtesy;
@@ -304,12 +304,12 @@ them.
 </TabItem>
 <TabItem label="Rust">
 
-Build an `OperationSpec` with `fw_http::ops::OperationBuilder`, pair it with a handler in `AdminOperation::new`, and attach it to an `AdminSection`:
+Build an `OperationSpec` with `seroni_http::ops::OperationBuilder`, pair it with a handler in `AdminOperation::new`, and attach it to an `AdminSection`:
 
 ```rust
 use std::sync::Arc;
-use fw_admin::{AdminOperation, AdminSection};
-use fw_http::ops::OperationBuilder;
+use seroni_admin::{AdminOperation, AdminSection};
+use seroni_http::ops::OperationBuilder;
 
 let overview_spec = OperationBuilder::new("GET", "/api/admin/orders/overview", "getAdminOrdersOverview")
     .summary("Count the client's orders by status")
@@ -332,7 +332,7 @@ let orders_section = AdminSection::new(
 registry.section(orders_section);
 ```
 
-`registry.mount(&mut router)` checks `section.problems()` and `registry.problems()` before mounting, returning `Err(Vec<String>)` listing every violation, and registers both the HTTP routes (with `RouteOptions` carrying `require_context`, `permission`, and `operators_only`) and the OpenAPI specs. `fw_admin::all_permissions(&registry.sections())` lists every distinct permission required across the registry.
+`registry.mount(&mut router)` checks `section.problems()` and `registry.problems()` before mounting, returning `Err(Vec<String>)` listing every violation, and registers both the HTTP routes (with `RouteOptions` carrying `require_context`, `permission`, and `operators_only`) and the OpenAPI specs. `seroni_admin::all_permissions(&registry.sections())` lists every distinct permission required across the registry.
 
 </TabItem>
 </LangTabs>
@@ -408,7 +408,7 @@ let vault_section = AdminSection::new("vault", "Vault", "/admin/vault", "orders:
 The framework's own operators-only section is the [partitions section](/framework/core/partitions/#the-admin-section-operators-only).
 
 Never give such a section's permissions to a **client-managed** role (one a client's own administrators may assign).
-With the Logres module and the permission mapping (Go `WithPermissionMapping`, Java `withPermissionMapping`, Rust `fw_flowcatalyst::check_client_managed_role_conflicts`),
+With the Logres module and the permission mapping (Go `WithPermissionMapping`, Java `withPermissionMapping`, Rust `seroni_logres::check_client_managed_role_conflicts`),
 start-up refuses it, naming the role and the permission, and the definition sync refuses it too; see
 [the Logres module](/framework/logres/module/).
 
@@ -443,7 +443,7 @@ let registry = AdminRegistry::new(runtime, true);
 With the option the navigation operation and the about operation need a platform operator (tier `ANCHOR`) as well as
 `{app}:admin:console:view`: any other caller gets `403`. Every section you register must be operators-only too (Go
 `Section.OperatorsOnly()`, and a section package can ask `adm.OperatorsOnly()`; Java `AdminSection.operatorsOnly()`; Rust `AdminSection::operators_only()`, and `registry.is_operators_only()`), or start-up fails naming the section. The configuration section
-(Go `config`, Java `admin.config()`, Rust `register_config_section`) and the platform sections (`platformadmin`, Java `PlatformAdmin`, Rust `fw_flowcatalyst::register_*_section`)
+(Go `config`, Java `admin.config()`, Rust `register_config_section`) and the platform sections (`platformadmin`, Java `PlatformAdmin`, Rust `seroni_logres::register_*_section`)
 are not operators-only, so they cannot be part of such an area. The partitions section is operators-only and works in
 such an area. `console:view` is then an operators-only permission, so a client-managed role that holds it fails
 start-up. Without the option nothing changes.
@@ -483,11 +483,11 @@ role of your own; with a name it is a start-up problem).
 </TabItem>
 <TabItem label="Rust">
 
-Collect every permission the registered sections need with `fw_admin::all_permissions(&registry.sections())` and declare a `fw_flowcatalyst::RoleDef` with `client_managed: false`, then validate your declared roles against operators-only conflicts:
+Collect every permission the registered sections need with `seroni_admin::all_permissions(&registry.sections())` and declare a `seroni_logres::RoleDef` with `client_managed: false`, then validate your declared roles against operators-only conflicts:
 
 ```rust
-use fw_admin::all_permissions;
-use fw_flowcatalyst::{RoleDef, check_client_managed_role_conflicts};
+use seroni_admin::all_permissions;
+use seroni_logres::{RoleDef, check_client_managed_role_conflicts};
 
 let admin_role = RoleDef {
     name: format!("{}:platform-operator", app_code.as_str()),
@@ -525,7 +525,7 @@ is allowed to read decides what the pages can show.
 Operations: `GET /api/admin/event-types[/{id}]` and `GET /api/admin/roles[/{name}]`. Both are read-only.
 
 Paging is by keyset cursor: `nextCursor` is the key of the last item; pass it as `after`; `limit` is 1 to 200 (default
-50). In Go, `admin.PageOf(sorted, key, after, hasAfter, limit)` (and in Rust, `fw_admin::page_of(sorted, key, after, limit)`) cuts one such page out of a list sorted by a unique key,
+50). In Go, `admin.PageOf(sorted, key, after, hasAfter, limit)` (and in Rust, `seroni_admin::page_of(sorted, key, after, limit)`) cuts one such page out of a list sorted by a unique key,
 for sections of your own too. A platform refusal, outage or error is `502 PLATFORM_ERROR` with a message that names no host and no token (the
 cause is logged). A 403 from the platform tells the admin the service account lacks the platform's view permission, so
 the page shows a missing grant instead of an empty list. A platform that explains a refusal (`EMAIL_EXISTS`,
@@ -550,12 +550,12 @@ code meant for the person, such as `ROLE_APP_FORBIDDEN`, or `KindOther` for anyt
 </TabItem>
 <TabItem label="Java">
 
-The interim HTTP layer is `PlatformHttp` in `framework-flowcatalyst`.
+The interim HTTP layer is `PlatformHttp` in `seroni-logres`.
 
 </TabItem>
 <TabItem label="Rust">
 
-`fw_flowcatalyst::PlatformClient` provides the async methods behind the sections: `event_types`, `event_type`, `roles`,
+`seroni_logres::PlatformClient` provides the async methods behind the sections: `event_types`, `event_type`, `roles`,
 `role`, `users`, `user`, `invite_user`, `invitations`, `resend_invitation`, `revoke_invitation`, `events`, `event`,
 `dispatch_jobs`, `dispatch_job`, `dispatch_job_attempts`, and `dispatch_jobs_for_event`. Failures return
 `PlatformError` with `kind: PlatformErrorKind` (`Forbidden`, `NotFound`, `Rejected`, or `Other`), `status`, `code`, and
@@ -616,7 +616,7 @@ variable NAME`, a file, `default` or `not set`), plus the application's health.
 **A secret is shown as set or not set, never its value**: it has no `value`, and `withheld` is true when it is set. The same holds for a setting whose key names a credential
 (`secret`, `password`, `token`, `api-key`, ...) even if declared as plain text, and URLs lose their user info, query and
 fragment. Durations are ISO-8601 (`PT30S`). Withhold every value with `admin.configWithoutValues()` (Java),
-`admin.WithoutValues()` (Go), or `show_values = false` in `fw_admin::register_config_section(&registry, statuses, false)` (Rust). Not shown: the database and Redis instance sections (they carry passwords and are not
+`admin.WithoutValues()` (Go), or `show_values = false` in `seroni_admin::register_config_section(&registry, statuses, false)` (Rust). Not shown: the database and Redis instance sections (they carry passwords and are not
 declared settings), per-client secrets, and range-check results (a value out of range fails start-up, so everything
 shown has passed). Go reads the statuses from `fw.Boot.SettingStatuses()`; Rust passes `Arc<Vec<SettingStatus>>` from configuration loading.
 
@@ -737,9 +737,9 @@ against it.
 </TabItem>
 <TabItem label="Java">
 
-`framework-http`'s admin tests start an application with `Admin` and a test resolver (`AdminFixture`). An application can
+`seroni-http`'s admin tests start an application with `Admin` and a test resolver (`AdminFixture`). An application can
 use the real sessions, roles and mapping with two principals (`AuthTesting.user("prn_admin", "orders-demo:admin")` and a
-clerk) and a fake platform built on `FakePlatform` from `framework-testing`; the orders demo's
+clerk) and a fake platform built on `FakePlatform` from `seroni-testing`; the orders demo's
 `OrdersAdminTest` does, and its `DemoDirectory` is a stateful fake of the user and invitation routes, events and jobs
 (`/control/reset` puts it back; `/control/platform-reads?value=403` makes every read refuse). The dry run of the
 definition sync is shown by `OrdersAdminTest.theAdminRoleAndItsPermissionsAreInTheDefinitionSync`.
@@ -752,7 +752,7 @@ rules. The shared test cases are the same files as in Go.
 
 `rust/conformance/tests/admin.rs` runs the same shared conformance vectors (`conformance/admin/navigation.json`,
 `config.json`, `platform-reads.json`, `users.json`, `activity.json`, and `operators-only-area.json`) against
-`fw-admin` and `fw-flowcatalyst` using an in-process fake platform HTTP server and `fw_http::TestClient`.
+`seroni-admin` and `seroni-logres` using an in-process fake platform HTTP server and `seroni_http::TestClient`.
 
 </TabItem>
 </LangTabs>

@@ -7,15 +7,15 @@ sources:
   - "fw:go/ratelimit"
   - "fw:go/ratelimit/redisrl"
   - "fw:go/concurrency"
-  - "fw:framework-http/src/main/java/io/flowcatalyst/framework/http/ratelimit"
-  - "fw:framework-http/src/main/java/io/flowcatalyst/framework/http/concurrency"
-  - "fw:framework-data/src/main/java/io/flowcatalyst/framework/http/ratelimit/redis"
-  - "fw:rust/crates/fw-ratelimit/src/lib.rs"
-  - "fw:rust/crates/fw-ratelimit/src/memory.rs"
-  - "fw:rust/crates/fw-ratelimit/src/redis.rs"
-  - "fw:rust/crates/fw-ratelimit/src/middleware.rs"
-  - "fw:rust/crates/fw-ratelimit/src/keys.rs"
-  - "fw:rust/crates/fw-http/src/concurrency.rs"
+  - "fw:seroni-http/src/main/java/io/logres/seroni/http/ratelimit"
+  - "fw:seroni-http/src/main/java/io/logres/seroni/http/concurrency"
+  - "fw:seroni-data/src/main/java/io/logres/seroni/http/ratelimit/redis"
+  - "fw:rust/crates/seroni-ratelimit/src/lib.rs"
+  - "fw:rust/crates/seroni-ratelimit/src/memory.rs"
+  - "fw:rust/crates/seroni-ratelimit/src/redis.rs"
+  - "fw:rust/crates/seroni-ratelimit/src/middleware.rs"
+  - "fw:rust/crates/seroni-ratelimit/src/keys.rs"
+  - "fw:rust/crates/seroni-http/src/concurrency.rs"
   - "fw:rust/conformance/tests/ratelimit.rs"
   - "fw:ts/packages/ratelimit/src/gcra.ts"
   - "fw:ts/packages/ratelimit/src/stores.ts"
@@ -119,7 +119,7 @@ RateLimiter login = RedisRateLimiter.create("login", app.get(RedisConnections.cl
 - `MemoryRateLimiter.create(name, policy)`, or `create(name, policy, maxKeys)` (default 100 000), or with a clock
   for tests.
 - `RedisRateLimiter.create(name, connection, policy)`, or with a key prefix as a fourth argument (default
-  `fw:rl:`), in `framework-data`. The connection comes from `RedisConnections` (configured under
+  `fw:rl:`), in `seroni-data`. The connection comes from `RedisConnections` (configured under
   `redis.instances`). Building it loads the script, so build it inside `build(Boot)` once Redis is connected.
 
 </TabItem>
@@ -145,9 +145,9 @@ const login = loginRes.value;
 
 ```rust
 use std::time::Duration;
-use fw_ratelimit::{DEFAULT_MAX_KEYS, MemoryRateLimiter, RateLimitPolicy};
+use seroni_ratelimit::{DEFAULT_MAX_KEYS, MemoryRateLimiter, RateLimitPolicy};
 #[cfg(feature = "redis")]
-use fw_ratelimit::RedisRateLimiter;
+use seroni_ratelimit::RedisRateLimiter;
 
 let api = MemoryRateLimiter::new(
     "api",
@@ -164,7 +164,7 @@ let login = RedisRateLimiter::new(
 ```
 
 - `MemoryRateLimiter::new(name, policy, max_keys)` bounds tracked keys (default `DEFAULT_MAX_KEYS = 100_000`, valid `1..=10_000_000`); `MemoryRateLimiter::with_clock(name, policy, max_keys, clock)` accepts a `NanoClock` for deterministic tests.
-- `RedisRateLimiter::new(name, policy, redis, prefix)` lives behind the `redis` feature on `fw-ratelimit` and takes a `fw_redis::RedisConnection` and an optional prefix (default `"fw:rl"`).
+- `RedisRateLimiter::new(name, policy, redis, prefix)` lives behind the `redis` feature on `seroni-ratelimit` and takes a `seroni_redis::RedisConnection` and an optional prefix (default `"fw:rl"`).
 - `RateLimiter::acquire(key, cost)` and `acquire_with(key, cost, policy)` return `Result<Decision, RateLimitError>`, where `Decision` is `Allowed { remaining, reset_after }` or `Limited { retry_after, reset_after }`. Both drivers implement `RateLimiter`.
 
 </TabItem>
@@ -319,8 +319,8 @@ const loginRoute = route({
 
 ```rust
 use std::sync::Arc;
-use fw_http::RouteOptions;
-use fw_ratelimit::{
+use seroni_http::RouteOptions;
+use seroni_ratelimit::{
     OnStoreFailure, RateLimitOptions, client_address, rate_limit_middleware,
 };
 
@@ -372,7 +372,7 @@ A Redis limiter can fail in two places, and they behave differently:
 
 - **At start-up.** In Go and Java, building the limiter loads its script into Redis: if Redis cannot be reached, building fails
   (Go: an error wrapping `ratelimit.ErrStore` from the build function; Java: a `RateLimitStoreException` from
-  `boot` or the provider), and the application does not start. In Rust, `RedisRateLimiter::new` constructs the script handle locally and loads/invokes it via `redis::Script::invoke_async` on acquisition, returning `RateLimitError::Store` when Redis cannot answer (connection reachability is checked when building `fw-redis`).
+  `boot` or the provider), and the application does not start. In Rust, `RedisRateLimiter::new` constructs the script handle locally and loads/invokes it via `redis::Script::invoke_async` on acquisition, returning `RateLimitError::Store` when Redis cannot answer (connection reachability is checked when building `seroni-redis`).
 - **While running.** If a decision cannot be made because Redis does not answer, the middleware follows its
   store-failure setting. The default, `ALLOW`, **fails open**: the request goes to the handler unlimited, the
   failure is counted in `fw_http_rate_limit_store_failures_total{limiter}`, and a warning is logged at most once a
@@ -455,7 +455,7 @@ Provide a `PolicyFn` (`Arc<dyn Fn(&Request) -> Result<Option<RateLimitPolicy>, S
 
 ```rust
 use std::sync::Arc;
-use fw_ratelimit::{PolicyFn, RateLimitOptions, RateLimitPolicy, header, rate_limit_middleware};
+use seroni_ratelimit::{PolicyFn, RateLimitOptions, RateLimitPolicy, header, rate_limit_middleware};
 
 let policy_fn: PolicyFn = Arc::new(move |req| {
     let Some(ingestion) = req.headers.get("x-ingestion").and_then(|v| v.to_str().ok()) else {
@@ -579,11 +579,11 @@ A framework HTTP concurrency-limiter middleware (`ConcurrencyLimiter` / `PerKeyC
 </TabItem>
 <TabItem label="Rust">
 
-In `fw-http`:
+In `seroni-http`:
 
 ```rust
 use std::time::Duration;
-use fw_http::{ConcurrencyLimiter, ConcurrencyPolicy, PerKeyConcurrencyLimiter};
+use seroni_http::{ConcurrencyLimiter, ConcurrencyPolicy, PerKeyConcurrencyLimiter};
 
 let policy = ConcurrencyPolicy::new(10)?
     .with_queue(20, Duration::from_secs(1))
@@ -671,9 +671,9 @@ concurrency limiter's wait timer and once-a-minute warning read. In TypeScript, 
 
 | Group | Symbol | Purpose |
 |---|---|---|
-| Policy & Limiters | `RateLimitPolicy.of(limit, period)`, `MemoryRateLimiter.create(...)` (`framework-http`), `RedisRateLimiter.create(...)` (`framework-data`) | Define limits over memory or Redis (`RateLimiter.acquire` is `@CheckReturnValue`) |
+| Policy & Limiters | `RateLimitPolicy.of(limit, period)`, `MemoryRateLimiter.create(...)` (`seroni-http`), `RedisRateLimiter.create(...)` (`seroni-data`) | Define limits over memory or Redis (`RateLimiter.acquire` is `@CheckReturnValue`) |
 | HTTP Middleware | `RateLimit.by(limiter, KeyResolvers.principal() \| client() \| ip()).build()` | Attach per-route rate limiting via `RouteOptions.none().with(...)` |
-| Concurrency | `ConcurrencyLimiter.create(name, ConcurrencyPolicy.of(max))` (`framework-http`) | Bound concurrent work with wait timer and metrics |
+| Concurrency | `ConcurrencyLimiter.create(name, ConcurrencyPolicy.of(max))` (`seroni-http`) | Bound concurrent work with wait timer and metrics |
 
 </TabItem>
 <TabItem label="TypeScript">
@@ -689,9 +689,9 @@ concurrency limiter's wait timer and once-a-minute warning read. In TypeScript, 
 
 | Group | Symbol | Purpose |
 |---|---|---|
-| Policy & Limiters | `RateLimitPolicy::new` / `of`, `MemoryRateLimiter::new`, `RedisRateLimiter::new` (`fw-ratelimit`, `redis` feature) | Define GCRA limits over bounded memory or Redis |
+| Policy & Limiters | `RateLimitPolicy::new` / `of`, `MemoryRateLimiter::new`, `RedisRateLimiter::new` (`seroni-ratelimit`, `redis` feature) | Define GCRA limits over bounded memory or Redis |
 | HTTP Middleware | `rate_limit_middleware(limiter, keys, opts)` with `client_address()`, `forwarded_for(n)`, `header(name)`, `client()`, `principal()` | Attach route or global rate-limiting middleware with `RateLimitOptions` |
-| Concurrency | `ConcurrencyPolicy::new`, `ConcurrencyLimiter::new`, `PerKeyConcurrencyLimiter::new` (`fw-http`) | Bound global or per-key in-flight requests with RAII `ConcurrencyPermit` |
+| Concurrency | `ConcurrencyPolicy::new`, `ConcurrencyLimiter::new`, `PerKeyConcurrencyLimiter::new` (`seroni-http`) | Bound global or per-key in-flight requests with RAII `ConcurrencyPermit` |
 
 </TabItem>
 </LangTabs>

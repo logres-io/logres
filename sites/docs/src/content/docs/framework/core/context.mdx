@@ -2,11 +2,11 @@
 title: "Context"
 description: "Who is acting, for which client, as part of which request: the Context value, its ids, the client code rule, permissions and working for one client after another."
 sources:
-  - "fw:framework-http/src/main/java/io/flowcatalyst/framework/auth/Principal.java"
-  - "fw:framework-flowcatalyst/src/main/java/io/flowcatalyst/framework/flowcatalyst/DispatchDelivery.java"
+  - "fw:seroni-http/src/main/java/io/logres/seroni/auth/Principal.java"
+  - "fw:seroni-logres/src/main/java/io/logres/seroni/flowcatalyst/DispatchDelivery.java"
   - "fw:docs/contracts/core.md"
-  - "fw:framework-core/src/main/java/io/flowcatalyst/framework/context/Context.java"
-  - "fw:framework-core/src/main/java/io/flowcatalyst/framework/context/PerClient.java"
+  - "fw:seroni-core/src/main/java/io/logres/seroni/context/Context.java"
+  - "fw:seroni-core/src/main/java/io/logres/seroni/context/PerClient.java"
   - "fw:go/fw/context.go"
   - "fw:go/fw/ids.go"
   - "fw:go/fw/perclient.go"
@@ -135,10 +135,10 @@ for literals).
 </TabItem>
 <TabItem label="Rust">
 
-`fw_core::Context` is an immutable, `#[non_exhaustive]` struct passed explicitly as `&Context`. Its
+`seroni_core::Context` is an immutable, `#[non_exhaustive]` struct passed explicitly as `&Context`. Its
 fields are read via `client()`, `principal()`, `principal_kind()`, `application()`, `correlation()`,
 `causation()`, `execution()`, `permissions()`, `actor()`, `subject_name()`, and `tier()`; optional
-fields return `Option`. `fw_core::TIER_ANCHOR` is `"ANCHOR"` and `is_platform_operator()` returns true
+fields return `Option`. `seroni_core::TIER_ANCHOR` is `"ANCHOR"` and `is_platform_operator()` returns true
 only when `tier()` is `Some(TIER_ANCHOR)`. All validated id newtypes (`ClientId`, `PrincipalId`,
 `ApplicationCode`, `CorrelationId`, `CausationId`, `ExecutionId`, `Permission`) implement `Serialize`,
 `Deserialize`, and (with feature `sqlx`) `sqlx::Type`/`Encode`/`Decode`.
@@ -173,13 +173,13 @@ Each is a validated wrapper, so a mix-up is a compile error rather than a bug.
 
 In Go they are `fw.ClientID`, `fw.PrincipalID`, `fw.ApplicationCode`, `fw.CorrelationID`,
 `fw.CausationID`, `fw.ExecutionID` and `fw.Permission`, each built by `Parse...` for input (returns
-an error) or `Must...` for literals (the `fwvet` analyser checks the literal at lint time). All seven
+an error) or `Must...` for literals (the `seronivet` analyser checks the literal at lint time). All seven
 implement `encoding.TextMarshaler`, `encoding.TextUnmarshaler`, `driver.Valuer` and `sql.Scanner`
 (refusing zero values). In Java they are the records `ClientId`, `PrincipalId`, `ApplicationCode` and
-`CorrelationId` (literals checked by `framework-errorprone`'s `ConstantIdentifier`). In TypeScript
+`CorrelationId` (literals checked by `seroni-errorprone`'s `ConstantIdentifier`). In TypeScript
 (`@seroni/core`) they are the branded types `ClientId`, `PrincipalId`, `ApplicationCode`,
 `CorrelationId`, `CausationId`, `ExecutionId` and `Permission` (with `.parse(raw)` returning
-`Result<T, FieldError>` and `.of(raw)` / `permission(raw)` for literals). In Rust (`fw-core`) they
+`Result<T, FieldError>` and `.of(raw)` / `permission(raw)` for literals). In Rust (`seroni-core`) they
 are `ClientId`, `PrincipalId`, `ApplicationCode`, `CorrelationId`, `CausationId` and `ExecutionId`.
 
 ## What goes in a client id
@@ -280,7 +280,7 @@ a new frozen copy with an updated correlation id.
 <TabItem label="Rust">
 
 ```rust
-use fw_core::{ClientId, Context, PrincipalId};
+use seroni_core::{ClientId, Context, PrincipalId};
 
 let ctx = Context::new(ClientId::new("acme")?)
     .with_principal(PrincipalId::new("usr_1")?);
@@ -349,7 +349,7 @@ There is no separate `ofService` shorthand yet in `@seroni/core`: pass `kind: "s
 <TabItem label="Rust">
 
 ```rust
-use fw_core::{ClientId, Context, PrincipalId};
+use seroni_core::{ClientId, Context, PrincipalId};
 
 let ctx = Context::service(
     ClientId::new("acme")?,
@@ -359,7 +359,7 @@ let ctx = Context::service(
 ```
 
 The principal has kind `PrincipalKind::Service`, a fresh correlation id, and no permissions. A use case
-that only a service may run authorizes with `fw_usecase::Grant::require_service(ctx)`.
+that only a service may run authorizes with `seroni_usecase::Grant::require_service(ctx)`.
 
 </TabItem>
 </LangTabs>
@@ -446,7 +446,7 @@ when `ctx.principal` is absent.
 <TabItem label="Rust">
 
 ```rust
-use fw_core::{ClientId, Context, Permission};
+use seroni_core::{ClientId, Context, Permission};
 
 let ctx = Context::new(ClientId::new("acme")?)
     .with_permissions([Permission::new("billing:*:view")?]);
@@ -522,11 +522,11 @@ route handler. See [HTTP](/framework/web/http/) and `ts/examples/orders-demo/src
 </TabItem>
 <TabItem label="Rust">
 
-`fw_http::Router::context_resolver` takes a `ContextResolver` (`Arc<dyn Fn(&mut Request) -> BoxFuture<'static, Result<Context, HttpError>> + Send + Sync>`). A placeholder for tests that resolves every request to one fixed user:
+`seroni_http::Router::context_resolver` takes a `ContextResolver` (`Arc<dyn Fn(&mut Request) -> BoxFuture<'static, Result<Context, HttpError>> + Send + Sync>`). A placeholder for tests that resolves every request to one fixed user:
 
 ```rust
 use std::sync::Arc;
-use fw_core::{ClientId, Context, PrincipalId};
+use seroni_core::{ClientId, Context, PrincipalId};
 
 router.context_resolver(Arc::new(|_req| {
     Box::pin(async {
@@ -611,18 +611,18 @@ for (const client of clients) {
 <TabItem label="Rust">
 
 ```rust
-use fw_core::{ClientId, Context, each_client};
+use seroni_core::{ClientId, Context, each_client};
 use tokio_util::sync::CancellationToken;
 
 let results = each_client(&base, clients, &stop, |cx: Context| async move {
     let committed = use_cases.run(&sweep_uc, &cx, cmd).await?;
-    Ok::<_, fw_usecase::UseCaseError>(committed.is_changed())
+    Ok::<_, seroni_usecase::UseCaseError>(committed.is_changed())
 })
 .await;
 ```
 
 `base.for_client(client)` copies the context for another client while keeping the principal, kind,
-application, ids, permissions, actor, subject name, and tier. `fw_core::each_client` runs each distinct
+application, ids, permissions, actor, subject name, and tier. `seroni_core::each_client` runs each distinct
 client sequentially in order, catches both errors (`ClientTaskError::Error(e)`) and panics
 (`ClientTaskError::Panicked(msg)`), logs failures, stops starting further clients once `stop` is
 cancelled, and returns `Vec<ClientResult<R, E>>`.
@@ -770,7 +770,7 @@ fixed context ([In an HTTP request](#in-an-http-request)) stands in for the auth
 
 | Group | Symbol | Purpose |
 |---|---|---|
-| Construct | `Context.of(clientId)`, `Context.platform()`, `new ClientId(s)` (`framework-core`) | Create a client-scoped or platform context |
+| Construct | `Context.of(clientId)`, `Context.platform()`, `new ClientId(s)` (`seroni-core`) | Create a client-scoped or platform context |
 | Principal & Auth | `.withPrincipal(id)`, `.requirePrincipal()`, `.withPrincipalKind(kind)`, `.withPermissions(set)`, `.hasPermission(p)`, `.isPlatformOperator()` | Set/require identity and check wildcard permissions |
 | Re-scope & Fan-out | `cx.forClient(clientId)`, `PerClient.each(base, clients, task)` | Re-scope context for another client or iterate per client |
 
@@ -789,7 +789,7 @@ fixed context ([In an HTTP request](#in-an-http-request)) stands in for the auth
 
 | Group | Symbol | Purpose |
 |---|---|---|
-| Construct | `fw_core::Context`, `ClientId`, `PrincipalId`, `ApplicationCode`, `CorrelationId`, `CausationId`, `ExecutionId` | Explicit client-scoped context and validated identifiers passed as arguments |
+| Construct | `seroni_core::Context`, `ClientId`, `PrincipalId`, `ApplicationCode`, `CorrelationId`, `CausationId`, `ExecutionId` | Explicit client-scoped context and validated identifiers passed as arguments |
 
 </TabItem>
 </LangTabs>

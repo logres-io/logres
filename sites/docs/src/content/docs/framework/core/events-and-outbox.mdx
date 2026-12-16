@@ -5,12 +5,12 @@ sources:
   - "fw:docs/contracts/write-path.md"
   - "fw:go/usecase"
   - "fw:go/event"
-  - "fw:framework-data/src/main/java/io/flowcatalyst/framework/usecase"
-  - "fw:rust/crates/fw-usecase/src/lib.rs"
-  - "fw:rust/crates/fw-usecase/src/event.rs"
-  - "fw:rust/crates/fw-usecase/src/outbox.rs"
-  - "fw:rust/crates/fw-usecase/src/dispatch.rs"
-  - "fw:rust/crates/fw-usecase/src/plan.rs"
+  - "fw:seroni-data/src/main/java/io/logres/seroni/usecase"
+  - "fw:rust/crates/seroni-usecase/src/lib.rs"
+  - "fw:rust/crates/seroni-usecase/src/event.rs"
+  - "fw:rust/crates/seroni-usecase/src/outbox.rs"
+  - "fw:rust/crates/seroni-usecase/src/dispatch.rs"
+  - "fw:rust/crates/seroni-usecase/src/plan.rs"
   - "fw:examples/orders-demo"
   - "fw:go/examples/orders-demo"
   - "fw:rust/examples/orders-demo/src/events.rs"
@@ -85,7 +85,7 @@ public record OrderPlaced(EventMetadata metadata, String orderId, String custome
 ```
 
 `events.metadata(context, OrderEvents.PLACED, order.id())` (from `Events.create(boot)` in
-`framework-data`) fills the metadata. The event's **data payload is the record's own fields** as JSON
+`seroni-data`) fills the metadata. The event's **data payload is the record's own fields** as JSON
 (Jackson 3; records only), excluding `metadata`. Keep event records plain: strings, numbers, nested
 records, and lists.
 
@@ -117,12 +117,12 @@ needed. When written to the outbox by `OutboxWriter`, `undefined` and `null` obj
 </TabItem>
 <TabItem label="Rust">
 
-A domain event is a `serde::Serialize` struct implementing `fw_usecase::DomainEvent`, with
+A domain event is a `serde::Serialize` struct implementing `seroni_usecase::DomainEvent`, with
 `#[serde(skip)]` on its `EventMetadata` field and a `const TYPE: EventType` checked at compile time
 (from `rust/examples/orders-demo/src/events.rs`):
 
 ```rust
-use fw_usecase::{DomainEvent, EventMetadata, EventType};
+use seroni_usecase::{DomainEvent, EventMetadata, EventType};
 use serde::Serialize;
 
 #[derive(Debug, Clone, Serialize)]
@@ -270,7 +270,7 @@ fn audit_data(&self, cmd: &PlaceOrder) -> Option<AuditData> {
 }
 ```
 
-Register `fw_usecase::OutboxModule` on `AppBuilder` (`app.module(OutboxModule)`) to contribute the
+Register `seroni_usecase::OutboxModule` on `AppBuilder` (`app.module(OutboxModule)`) to contribute the
 `outbox` migration set (`V0001` creating `outbox_messages` and `V0002` widening `client_id`).
 Framework modules that participate in a use case's transaction add their own outbox rows, SQL
 statements, or after-commit callbacks to a `Plan` via `Plan::and_step(ModuleStep)`.
@@ -410,7 +410,7 @@ Supported `DispatchJobInput` fields are `id`, `kind` (`"TASK"` | `"EVENT"`), `co
 <TabItem label="Rust">
 
 ```rust
-use fw_usecase::{DispatchJob, DispatchMode, DispatchQueue, Plan};
+use seroni_usecase::{DispatchJob, DispatchMode, DispatchQueue, Plan};
 
 let job = DispatchJob::builder("orders:billing:export", &export_url)
     .json_payload(&export_payload)
@@ -579,7 +579,7 @@ timestamps via `formatRfc3339`.
 <TabItem label="Rust">
 
 ```rust
-use fw_usecase::{DispatchJob, Plan};
+use seroni_usecase::{DispatchJob, Plan};
 use jiff::SignedDuration;
 
 let due = self.clock.now() + SignedDuration::from_hours(72);
@@ -595,7 +595,7 @@ let reminder = DispatchJob::builder("orders:sales:payment-reminder", &self.remin
 Ok(Plan::save(order, &self.repo, placed).and_dispatch(reminder))
 ```
 
-`self.clock` is the injected `Arc<dyn fw_core::Clock>` (`boot.clock()`), and `self.reminder_url` is
+`self.clock` is the injected `Arc<dyn seroni_core::Clock>` (`boot.clock()`), and `self.reminder_url` is
 `receivers.dispatch_target("reminders")?`.
 
 </TabItem>
@@ -607,7 +607,7 @@ Rules:
   `IllegalArgumentException` at once. In all three languages, `expiresAt` must be strictly after
   `scheduledFor` when both are set (`build()` returns `Err(DispatchJobError)` in Rust or throws
   `IllegalArgumentException` in Java).
-- The instants are written in UTC, as Java's `Instant.toString()` writes them (`fw_core::instant_text`
+- The instants are written in UTC, as Java's `Instant.toString()` writes them (`seroni_core::instant_text`
   in Rust), after the idempotency key in the platform's batch item. Go, Java and Rust write the same
   bytes.
 - `ScheduledFor` in the past is deliverable immediately. The builder has no clock, so it never

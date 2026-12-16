@@ -2,7 +2,7 @@
 title: "Browser end-to-end kit"
 description: "Testing a single-page application in a real browser against its real backend: Playwright, a test sign-in provider, the strict content security policy monitor, control endpoints and axe."
 sources:
-  - "fw:framework-testing/src/main/java/io/flowcatalyst/framework/auth/E2eLauncher.java"
+  - "fw:seroni-testing/src/main/java/io/logres/seroni/auth/E2eLauncher.java"
   - "fw:ui/packages/ui/src/e2e"
   - "fw:go/examples/orders-demo/e2e"
   - "fw:ui/apps/orders/playwright.config.ts"
@@ -25,12 +25,12 @@ application: the **kit**. It has two halves:
 
 | Half | Where | What it gives |
 |---|---|---|
-| Java | `E2eLauncher` in `framework-testing` (plain test-scoped JAR) | the test OIDC provider with your client registered, the standard control endpoints, the `READY` handshake, orderly shutdown |
+| Java | `E2eLauncher` in `seroni-testing` (plain test-scoped JAR) | the test OIDC provider with your client registered, the standard control endpoints, the `READY` handshake, orderly shutdown |
 | TypeScript | `@seroni/ui/e2e` (`ui/packages/ui/src/e2e`) | `defineE2eConfig`, the CSP monitor (`test`), the control client, `openPage`, `fetchJson`, `axeViolations` |
 
 :::caution[SPA-focused kit]
 The TypeScript half (`@seroni/ui/e2e`) lives in the framework repository and is consumed from a
-checkout via `link:` dependencies; the Java half (`E2eLauncher`) is published in `framework-testing`. The
+checkout via `link:` dependencies; the Java half (`E2eLauncher`) is published in `seroni-testing`. The
 walkthrough below focuses on Java + Nuxt UI SPAs; see [On the Go framework](#on-the-go-framework) for Go
 backends.
 :::
@@ -105,7 +105,7 @@ import { defineE2eConfig } from "@seroni/ui/e2e";
 export default defineE2eConfig({
   port: 4392,
   control: 4393,
-  backend: { module: "examples/orders-demo", mainClass: "io.flowcatalyst.framework.examples.ordersdemo.OrdersE2e" },
+  backend: { module: "examples/orders-demo", mainClass: "io.logres.seroni.examples.ordersdemo.OrdersE2e" },
 });
 ```
 
@@ -115,7 +115,7 @@ needs with `./mvnw test-compile` (set `MAVEN_ARGS=-o` to build offline), writes 
 the launcher and waits for `GET /control/ready` on the control port for up to five minutes. It also puts
 the control port in `FC_E2E_CONTROL_PORT` for the fixtures.
 
-**3. The launcher** (a class with `main` in the application's test sources, with `framework-testing` on the test
+**3. The launcher** (a class with `main` in the application's test sources, with `seroni-testing` on the test
 classpath). `OrdersE2e` is the model:
 
 ```java
@@ -238,7 +238,7 @@ monitor's classifier, the Maven and Java commands). The integration proof is the
 suites, which run on the kit.
 
 Not covered: browsers other than Chromium, a real platform, more than one worker, and npm publishing of
-`@seroni/ui/e2e` (the Java side is published in `framework-testing`, while the TypeScript half is
+`@seroni/ui/e2e` (the Java side is published in `seroni-testing`, while the TypeScript half is
 consumed from a framework checkout via `link:`).
 
 ## Common mistakes

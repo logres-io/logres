@@ -7,15 +7,15 @@ sources:
   - "fw:go/auth/field_nonce.go"
   - "fw:go/auth/field_replay.go"
   - "fw:go/auth/authtest"
-  - "fw:go/flowcatalyst/field.go"
+  - "fw:go/logres/field.go"
   - "fw:go/auth/resolver.go"
-  - "fw:framework-http/src/main/java/io/flowcatalyst/framework/auth/FieldPermissions.java"
-  - "fw:framework-http/src/main/java/io/flowcatalyst/framework/auth/FieldPrincipal.java"
-  - "fw:framework-flowcatalyst/src/main/java/io/flowcatalyst/framework/flowcatalyst/PlatformClient.java"
-  - "fw:rust/crates/fw-auth/src/field.rs"
-  - "fw:rust/crates/fw-auth/src/routes.rs"
-  - "fw:rust/crates/fw-auth/src/testing.rs"
-  - "fw:rust/crates/fw-flowcatalyst/src/receivers.rs"
+  - "fw:seroni-http/src/main/java/io/logres/seroni/auth/FieldPermissions.java"
+  - "fw:seroni-http/src/main/java/io/logres/seroni/auth/FieldPrincipal.java"
+  - "fw:seroni-logres/src/main/java/io/logres/seroni/flowcatalyst/PlatformClient.java"
+  - "fw:rust/crates/seroni-auth/src/field.rs"
+  - "fw:rust/crates/seroni-auth/src/routes.rs"
+  - "fw:rust/crates/seroni-auth/src/testing.rs"
+  - "fw:rust/crates/seroni-logres/src/receivers.rs"
   - "fw:rust/conformance/tests/auth.rs"
 ---
 
@@ -121,7 +121,7 @@ Auth.builder(boot)
 
 ```rust
 use std::sync::Arc;
-use fw_auth::{
+use seroni_auth::{
     AuthService, CookieKeys, FieldNonces, FieldPermissions, FieldTokens, RedisFieldReplayCache,
 };
 
@@ -218,12 +218,12 @@ auth.FieldReplay(cache)
 </TabItem>
 <TabItem label="Java">
 
-`RedisFieldReplayCache`, in `framework-data`.
+`RedisFieldReplayCache`, in `seroni-data`.
 
 </TabItem>
 <TabItem label="Rust">
 
-`MemoryFieldReplayCache::new(clock)` (in-memory) and `RedisFieldReplayCache::new(redis_conn)` (in `fw-auth` with the
+`MemoryFieldReplayCache::new(clock)` (in-memory) and `RedisFieldReplayCache::new(redis_conn)` (in `seroni-auth` with the
 `redis` feature, `SET ... PX ... NX` under prefix `fw:dpop:jti`). Both implement the `FieldReplayCache` trait
 (`FIELD_REPLAY_WINDOW` is 15 minutes).
 
@@ -292,10 +292,10 @@ Inspect the resolved source and field principal through `AuthService::authentica
 
 ```rust
 let resolved = auth.authenticate(&req).await?;
-if resolved.source != fw_auth::AuthSource::Field {
+if resolved.source != seroni_auth::AuthSource::Field {
     return Err(HttpError::forbidden("FORBIDDEN", "field workers only"));
 }
-let worker: &fw_auth::FieldPrincipal = resolved.field.as_ref().expect("field principal");
+let worker: &seroni_auth::FieldPrincipal = resolved.field.as_ref().expect("field principal");
 ```
 
 `FieldPrincipal` carries `worker_id`, `worker_code`, `name`, `client_id`, `client_identifier`, `app_code`, `device_id`,
@@ -366,11 +366,11 @@ The resolver is a `FieldPermissionResolver`. It gets the `Request` (headers, att
 </TabItem>
 <TabItem label="Rust">
 
-Implement `fw_auth::FieldPermissionResolver` and pass `Arc::new(resolver)` to `AuthService::with_field_workers`:
+Implement `seroni_auth::FieldPermissionResolver` and pass `Arc::new(resolver)` to `AuthService::with_field_workers`:
 
 ```rust
-use fw_auth::{FieldError, FieldPermissionResolver, FieldPrincipal};
-use fw_core::BoxFuture;
+use seroni_auth::{FieldError, FieldPermissionResolver, FieldPrincipal};
+use seroni_core::BoxFuture;
 
 struct DbFieldPermissions { /* ... */ }
 
@@ -420,15 +420,15 @@ routes.post("/api/v1/gates/open", gates::open,
         .with(RequireLiveField.of(app, Duration.ofSeconds(30))));
 ```
 
-`RequireLiveField` is in `framework-flowcatalyst`. The call is `PlatformClient.introspectFieldToken`, one plain HTTP
+`RequireLiveField` is in `seroni-logres`. The call is `PlatformClient.introspectFieldToken`, one plain HTTP
 call, because the platform SDK has no method for it yet.
 
 </TabItem>
 <TabItem label="Rust">
 
-`fw-flowcatalyst` does not yet ship a dedicated `RequireLiveField` middleware helper in Rust. For routes that require
+`seroni-logres` does not yet ship a dedicated `RequireLiveField` middleware helper in Rust. For routes that require
 immediate revocation checks, call the platform's `POST /api/field-tokens/introspect` endpoint as the application's
-service account using `fw_flowcatalyst::PlatformClient::exchange` and fail closed (`503 UNAVAILABLE`) on platform errors.
+service account using `seroni_logres::PlatformClient::exchange` and fail closed (`503 UNAVAILABLE`) on platform errors.
 
 </TabItem>
 </LangTabs>
@@ -490,17 +490,17 @@ receivers.onFieldRevocation((ctx, event) -> {
 ```
 
 Subscribe with `FieldRevocation.subscription(code, "/fc/dispatch")`. To end a revoked worker's push streams from the same
-handler: `pushes.endStreams(PushHolders.of(event))` (`PushHolders` is in `framework-flowcatalyst`).
+handler: `pushes.endStreams(PushHolders.of(event))` (`PushHolders` is in `seroni-logres`).
 `SessionRevoked` also carries `clientId` and `reason`.
 
 </TabItem>
 <TabItem label="Rust">
 
-Register dispatch handlers on `fw_flowcatalyst::Receivers` for the revocation event types (and end the holder's push streams via `fw_push::PostgresPushLog::end_streams`):
+Register dispatch handlers on `seroni_logres::Receivers` for the revocation event types (and end the holder's push streams via `seroni_push::PostgresPushLog::end_streams`):
 
 ```rust
 use std::sync::Arc;
-use fw_flowcatalyst::DispatchResult;
+use seroni_logres::DispatchResult;
 
 receivers.on_dispatch(
     "platform:iam:field-worker:suspended",
@@ -593,10 +593,10 @@ a device does, send without one and read `DPoP-Nonce` from the `401` (`TestField
 </TabItem>
 <TabItem label="Rust">
 
-`fw_auth::TestFieldDevice` generates an ephemeral P-256 keypair, computes its RFC 7638 thumbprint, and signs ES256 DPoP proofs:
+`seroni_auth::TestFieldDevice` generates an ephemeral P-256 keypair, computes its RFC 7638 thumbprint, and signs ES256 DPoP proofs:
 
 ```rust
-use fw_auth::{FieldResult, FieldTokens, TestFieldDevice};
+use seroni_auth::{FieldResult, FieldTokens, TestFieldDevice};
 
 let device = TestFieldDevice::generate()?;
 let jkt = device.thumbprint(); // bind into the minted test token's `cnf.jkt`

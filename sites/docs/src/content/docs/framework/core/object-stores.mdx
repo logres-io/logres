@@ -4,17 +4,17 @@ description: "Named byte values with a content type: stores named in code, the m
 sources:
   - "fw:docs/contracts/object-stores.md"
   - "fw:conformance/objectstore/keys.json"
-  - "fw:framework-core/src/main/java/io/flowcatalyst/framework/objectstore"
-  - "fw:framework-http/src/main/java/io/flowcatalyst/framework/objectstore/routes"
-  - "fw:framework-objectstore-s3"
-  - "fw:rust/crates/fw-objectstore/src/lib.rs"
-  - "fw:rust/crates/fw-objectstore/src/store.rs"
-  - "fw:rust/crates/fw-objectstore/src/stores.rs"
-  - "fw:rust/crates/fw-objectstore/src/factories.rs"
-  - "fw:rust/crates/fw-objectstore/src/capabilities.rs"
-  - "fw:rust/crates/fw-objectstore/src/routes.rs"
-  - "fw:rust/crates/fw-objectstore/src/testing.rs"
-  - "fw:framework-core/src/test/java/io/flowcatalyst/framework/objectstore/ObjectStoreCapabilityContract.java"
+  - "fw:seroni-core/src/main/java/io/logres/seroni/objectstore"
+  - "fw:seroni-http/src/main/java/io/logres/seroni/objectstore/routes"
+  - "fw:seroni-objectstore-s3"
+  - "fw:rust/crates/seroni-objectstore/src/lib.rs"
+  - "fw:rust/crates/seroni-objectstore/src/store.rs"
+  - "fw:rust/crates/seroni-objectstore/src/stores.rs"
+  - "fw:rust/crates/seroni-objectstore/src/factories.rs"
+  - "fw:rust/crates/seroni-objectstore/src/capabilities.rs"
+  - "fw:rust/crates/seroni-objectstore/src/routes.rs"
+  - "fw:rust/crates/seroni-objectstore/src/testing.rs"
+  - "fw:seroni-core/src/test/java/io/logres/seroni/objectstore/ObjectStoreCapabilityContract.java"
   - "fw:go/objectstore"
   - "fw:go/objectstore/objectstoretest/objectstoretest.go"
   - "fw:go/objectstore/objectstoretest/capabilities.go"
@@ -53,7 +53,7 @@ on.
 
 Beside those:
 
-| Capability | Go | Java (`ObjectStoreCapabilities.`) | Rust (`fw_objectstore::`) | Does |
+| Capability | Go | Java (`ObjectStoreCapabilities.`) | Rust (`seroni_objectstore::`) | Does |
 |---|---|---|---|---|
 | signed URLs | `objectstore.ReadURL`, `objectstore.WriteURL` | `readUrl`, `writeUrl` | `read_url`, `write_url` | a URL a browser, a phone or a mail reader uses to read or write one value directly, until it expires |
 | streaming | `objectstore.Open`, `objectstore.Write` | `open`, `write` | `open_stream`, `write_stream` | reads or writes a value of any size without holding it in memory |
@@ -61,7 +61,7 @@ Beside those:
 | multipart uploads | `objectstore.StartUpload`, `PartURL`, `WritePart`, `CompleteUpload`, `AbortUpload` | `startUpload`, `partUrl`, `writePart`, `completeUpload`, `abortUpload` | `start_upload`, `part_url`, `write_part`, `complete_upload`, `abort_upload` | a client uploads a large value in parts and can retry one part |
 
 These take the store as their first argument and are not required methods of the base store interface:
-the `Store` interface (Java `ObjectStore`, Rust `fw_objectstore::ObjectStore` with optional
+the `Store` interface (Java `ObjectStore`, Rust `seroni_objectstore::ObjectStore` with optional
 `as_presigner`/`as_streamer`/`as_lister`/`as_multiparter` hooks) stays small, so a driver or test fake
 without them still compiles and returns an error wrapping `objectstore.ErrUnsupported` (Java
 `ObjectStoreUnsupportedException`, Rust `ObjectStoreError::Unsupported`) when asked for a capability it
@@ -155,8 +155,8 @@ let photo = photos.get_object(&key).await?.expect("stored");
 // photo.content: Vec<u8>, photo.content_type: String ("image/jpeg")
 ```
 
-A value stored without a content type (or via `put`) reads back as `fw_objectstore::DEFAULT_CONTENT_TYPE`
-(`"application/octet-stream"`). Validation is `fw_objectstore::check_content_type`; a bad type returns
+A value stored without a content type (or via `put`) reads back as `seroni_objectstore::DEFAULT_CONTENT_TYPE`
+(`"application/octet-stream"`). Validation is `seroni_objectstore::check_content_type`; a bad type returns
 `ObjectStoreError::Argument`.
 
 </TabItem>
@@ -252,7 +252,7 @@ The memory and folder factories take `withMaxBytes(n)` and `withMaxStreamBytes(n
 <TabItem label="Rust">
 
 ```rust
-use fw_objectstore::{ObjectStores, ObjectStoresModule, S3Store}; // S3Store requires feature "s3"
+use seroni_objectstore::{ObjectStores, ObjectStoresModule, S3Store}; // S3Store requires feature "s3"
 
 // Declare on AppBuilder:
 let declared = app.module(ObjectStoresModule);
@@ -397,7 +397,7 @@ A read URL, here one that downloads under a file name of your choosing:
 
 ```rust
 use std::time::Duration;
-use fw_objectstore::{ReadUrlOptions, WriteUrlOptions, read_url, write_url};
+use seroni_objectstore::{ReadUrlOptions, WriteUrlOptions, read_url, write_url};
 
 let u = read_url(
     store.as_ref(),
@@ -420,7 +420,7 @@ let u = write_url(
 .await?;
 ```
 
-Both return `fw_objectstore::SignedUrl`: `method()`, `url()`, `headers()` (`BTreeMap<String, String>`),
+Both return `seroni_objectstore::SignedUrl`: `method()`, `url()`, `headers()` (`BTreeMap<String, String>`),
 and `expires_at()`. `Display` and `Debug` both format `SignedUrl` as `[signed url]` so it cannot leak
 into logs.
 
@@ -469,7 +469,7 @@ S3 verifies its own URLs. The memory and folder drivers have no such service, so
 routes **of your application**, `GET` and `PUT` on `/object-stores/{store}`, which verify the signature
 and then read or write the store. Code that uses signed URLs therefore runs unchanged on a developer's
 machine and in tests. Mount the routes: in Go by passing one more route table beside your own, in Java
-by adding one more module, and in Rust via `fw_objectstore::routes::mount` or `routes::router`.
+by adding one more module, and in Rust via `seroni_objectstore::routes::mount` or `routes::router`.
 
 <LangTabs>
 <TabItem label="Go">
@@ -501,7 +501,7 @@ Http.Server http = Http.build(boot);
 ObjectRoutes.mount(stores, http.routes());
 ```
 
-`ObjectRoutes` lives in `framework-http` (keeping `framework-core` independent of HTTP). Its routes
+`ObjectRoutes` lives in `seroni-http` (keeping `seroni-core` independent of HTTP). Its routes
 take no session and no bearer token: the signature is the only credential. Mounting it on an
 application whose stores are all S3 is harmless, since every request is then refused. The settings
 below are also constants on `ObjectStores` (`SIGNED_URLS_KEY`, `SIGNED_URLS_PUBLIC_BASE_URL`,
@@ -510,11 +510,11 @@ below are also constants on `ObjectStores` (`SIGNED_URLS_KEY`, `SIGNED_URLS_PUBL
 </TabItem>
 <TabItem label="Rust">
 
-Enable the `routes` feature on `fw-objectstore` and mount on `fw_http::Router` (or merge the standalone
+Enable the `routes` feature on `seroni-objectstore` and mount on `seroni_http::Router` (or merge the standalone
 `axum::Router`):
 
 ```rust
-use fw_objectstore::{ObjectStores, ObjectStoresModule, routes};
+use seroni_objectstore::{ObjectStores, ObjectStoresModule, routes};
 
 // Declare on AppBuilder:
 let declared = app.module(ObjectStoresModule);
@@ -526,13 +526,13 @@ let stores = ObjectStores::builder()
     .build(boot)
     .await?;
 
-routes::mount(&mut router, stores.clone());       // registers GET, HEAD, PUT on fw_http::Router
+routes::mount(&mut router, stores.clone());       // registers GET, HEAD, PUT on seroni_http::Router
 // or: let axum_router = routes::router(stores.clone());
 ```
 
 The routes take no session and no bearer token: the HMAC signature in the query string is the only
 credential, and S3 stores are never served through them. The settings below are declared in
-`fw_objectstore::settings` (`SIGNED_URLS_KEY`, `SIGNED_URLS_PUBLIC_BASE_URL`, `SIGNED_URLS_PATH`,
+`seroni_objectstore::settings` (`SIGNED_URLS_KEY`, `SIGNED_URLS_PUBLIC_BASE_URL`, `SIGNED_URLS_PATH`,
 `UPLOADS_MAX_AGE`, `UPLOADS_CLEANUP_INTERVAL`).
 
 </TabItem>
@@ -625,7 +625,7 @@ Write from any `tokio::io::AsyncRead + Send`:
 
 ```rust
 use std::io::Cursor;
-use fw_objectstore::{WriteStreamOptions, open_stream, write_stream};
+use seroni_objectstore::{WriteStreamOptions, open_stream, write_stream};
 use tokio::io::AsyncReadExt;
 
 write_stream(
@@ -717,7 +717,7 @@ A `Page` record has `entries()` (each a `Page.Entry` with `key()` and `size()`) 
 <TabItem label="Rust">
 
 ```rust
-use fw_objectstore::{ListOptions, list};
+use seroni_objectstore::{ListOptions, list};
 
 let mut after = String::new();
 let mut keys = Vec::new();
@@ -821,7 +821,7 @@ itself; the S3 driver holds such a part in memory, so it is at most 2 GiB.
 <TabItem label="Rust">
 
 ```rust
-use fw_objectstore::{
+use seroni_objectstore::{
     Part, PartUrlOptions, UploadOptions, abort_upload, complete_upload, part_url, start_upload,
 };
 
@@ -833,7 +833,7 @@ let total_bytes = complete_upload(store.as_ref(), &up, &[p1, p2, p3]).await?;
 
 `Upload` (`key`, `id`) and `Part` (`number`, `etag`) are plain structs; discard an unfinished upload
 with `abort_upload(store.as_ref(), &up).await?`. To upload a part directly from the service, call
-`fw_objectstore::write_part(store.as_ref(), &up, number, reader, size).await?`. A missing or finished
+`seroni_objectstore::write_part(store.as_ref(), &up, number, reader, size).await?`. A missing or finished
 upload returns `ObjectStoreError::UploadNotFound`.
 
 </TabItem>
@@ -957,8 +957,8 @@ with a problem naming it, and stores built before it are closed.
 - **Signing a key that came from the request.** A signed URL is only as safe as the key you signed.
   Build the key from the `Context` and your own ids, check the permission, then sign.
 - **Logging a signed URL**, or storing one in an event. It is a credential until it expires. In Go,
-  `fwvet`'s `nosink` analyzer flags passing `SignedURL.URL` into `slog`, `fmt.Errorf`, `trace`, or
-  framework error constructors at lint time; in Java, `framework-errorprone`'s `NoSink` flags
+  `seronivet`'s `nosink` analyzer flags passing `SignedURL.URL` into `slog`, `fmt.Errorf`, `trace`, or
+  framework error constructors at lint time; in Java, `seroni-errorprone`'s `NoSink` flags
   passing `DocumentLink.url()` into logs, spans, or exceptions.
 - **Asking for a write URL without a size.** `Size` must be the exact number of bytes; zero is refused.
   A client that sends another length gets `403` from S3 and `400` from the signed routes.
@@ -983,8 +983,8 @@ with a problem naming it, and stores built before it are closed.
 
 ## Writing and testing a driver
 
-A driver implements `ObjectStore` (Java), `Store` (Go), or `fw_objectstore::ObjectStore` (Rust).
-`ObjectStoreContract` (in `framework-core`'s test suite) and `objectstoretest.Run(t, harness)` in Go
+A driver implements `ObjectStore` (Java), `Store` (Go), or `seroni_objectstore::ObjectStore` (Rust).
+`ObjectStoreContract` (in `seroni-core`'s test suite) and `objectstoretest.Run(t, harness)` in Go
 check round trip, missing key, replacement, binary-safe and empty values, idempotent delete, nested
 keys, no aliasing, refused keys, the size limit, eight concurrent writers, the content type kept with
 the value, and refused content types. Extend or call it and supply the store; the memory, folder and
@@ -1031,13 +1031,13 @@ store = app.get(ObjectStores.class).get("mem");
 </TabItem>
 <TabItem label="Rust">
 
-Enable the `testing` feature on `fw-objectstore`, implement `fw_objectstore::testing::ObjectStoreHarness`,
-and invoke `fw_objectstore::testing::suite!` (or call `fw_objectstore::testing::run_all(&harness).await`):
+Enable the `testing` feature on `seroni-objectstore`, implement `seroni_objectstore::testing::ObjectStoreHarness`,
+and invoke `seroni_objectstore::testing::suite!` (or call `seroni_objectstore::testing::run_all(&harness).await`):
 
 ```rust
 use std::sync::Arc;
-use fw_objectstore::testing::ObjectStoreHarness;
-use fw_objectstore::{MemoryObjectStore, ObjectStore};
+use seroni_objectstore::testing::ObjectStoreHarness;
+use seroni_objectstore::{MemoryObjectStore, ObjectStore};
 
 struct MemHarness(Arc<MemoryObjectStore>);
 
@@ -1050,14 +1050,14 @@ impl ObjectStoreHarness for MemHarness {
     }
 }
 
-fw_objectstore::testing::suite!(
+seroni_objectstore::testing::suite!(
     MemHarness(Arc::new(MemoryObjectStore::new("mem", 4096))),
     #[tokio::test]
 );
 ```
 
-`fw-objectstore/tests/capabilities.rs` tests signed URLs, streaming, listing, multipart uploads, key
-rotation, signed routes (`axum` and `fw-http`), and abandoned-upload clean-up end to end.
+`seroni-objectstore/tests/capabilities.rs` tests signed URLs, streaming, listing, multipart uploads, key
+rotation, signed routes (`axum` and `seroni-http`), and abandoned-upload clean-up end to end.
 
 </TabItem>
 </LangTabs>
@@ -1115,10 +1115,10 @@ traced like any other request.
 
 | Group | Symbol | Purpose |
 |---|---|---|
-| Declare & Build | `fw_objectstore::{ObjectStoresModule, ObjectStores, ObjectStoresBuilder, MemoryStore, FolderStore, S3Store}` | Declare `object-stores.*` settings and build memory, folder (`local`/`test` only), and S3 (`s3` feature) stores with shutdown and upload clean-up hooks |
+| Declare & Build | `seroni_objectstore::{ObjectStoresModule, ObjectStores, ObjectStoresBuilder, MemoryStore, FolderStore, S3Store}` | Declare `object-stores.*` settings and build memory, folder (`local`/`test` only), and S3 (`s3` feature) stores with shutdown and upload clean-up hooks |
 | Whole-value | `store.put`, `store.put_object`, `store.get`, `store.get_object`, `store.delete` (`ObjectStore`) | Read/write byte values and media types up to `max_bytes` (default 64 MiB) |
-| Capabilities | `fw_objectstore::{read_url, write_url, open_stream, write_stream, list, start_upload, part_url, write_part, complete_upload, abort_upload, abort_expired_uploads}` | Signed URLs, async streaming I/O, prefix listing, and multipart uploads |
-| Routes | `fw_objectstore::routes::{mount, router}` (`routes` feature) | Mount signed-URL HTTP routes on `fw_http::Router` or `axum::Router` for memory/folder stores |
+| Capabilities | `seroni_objectstore::{read_url, write_url, open_stream, write_stream, list, start_upload, part_url, write_part, complete_upload, abort_upload, abort_expired_uploads}` | Signed URLs, async streaming I/O, prefix listing, and multipart uploads |
+| Routes | `seroni_objectstore::routes::{mount, router}` (`routes` feature) | Mount signed-URL HTTP routes on `seroni_http::Router` or `axum::Router` for memory/folder stores |
 
 </TabItem>
 </LangTabs>

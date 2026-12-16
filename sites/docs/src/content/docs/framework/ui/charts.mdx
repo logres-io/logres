@@ -9,11 +9,11 @@ sources:
   - "fw:go/ui/kit/chart.templ"
   - "fw:go/ui/kit/chartgeom.go"
   - "fw:go/ui/kit/added_test.go"
-  - "fw:framework-ui/src/test/java/io/flowcatalyst/framework/ui/kit/DocumentedCallsTest.java"
-  - "fw:framework-ui/src/main/java/io/flowcatalyst/framework/ui/kit/Kit.java"
-  - "fw:framework-ui/src/main/java/io/flowcatalyst/framework/ui/kit/Props.java"
-  - "fw:rust/crates/fw-ui/src/kit/chart.rs"
-  - "fw:rust/crates/fw-ui/src/kit/chartgeom.rs"
+  - "fw:seroni-ui/src/test/java/io/logres/seroni/ui/kit/DocumentedCallsTest.java"
+  - "fw:seroni-ui/src/main/java/io/logres/seroni/ui/kit/Kit.java"
+  - "fw:seroni-ui/src/main/java/io/logres/seroni/ui/kit/Props.java"
+  - "fw:rust/crates/seroni-ui/src/kit/chart.rs"
+  - "fw:rust/crates/seroni-ui/src/kit/chartgeom.rs"
   - "fw:docs/contracts/server-rendered-ui.md"
 ---
 
@@ -118,7 +118,7 @@ drawn by `Kit.lineChart`. In a JTE template the call goes in `${...}`.
 <TabItem label="Rust">
 
 ```rust
-use fw_ui::kit::chart::{BarChartProps, ChartSeries, bar_chart};
+use seroni_ui::kit::chart::{BarChartProps, ChartSeries, bar_chart};
 
 let html = bar_chart(
     &ctx,
@@ -136,7 +136,7 @@ let html = bar_chart(
 );
 ```
 
-`fw_ui::kit::chart::line_chart(&ctx, &LineChartProps { .. })` takes the same fields, with `area` in
+`seroni_ui::kit::chart::line_chart(&ctx, &LineChartProps { .. })` takes the same fields, with `area` in
 place of `stacked`.
 
 </TabItem>
@@ -194,7 +194,7 @@ The components are `values`, `label`, `width`, `height` and `cls`.
 <TabItem label="Rust">
 
 ```rust
-use fw_ui::kit::chart::{SparklineProps, sparkline};
+use seroni_ui::kit::chart::{SparklineProps, sparkline};
 
 let html = sparkline(
     &ctx,

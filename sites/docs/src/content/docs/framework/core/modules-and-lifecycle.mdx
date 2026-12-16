@@ -2,21 +2,21 @@
 title: "Modules and lifecycle"
 description: "How an application is assembled and started: linear Declare -> Build, the start-up and shutdown order, health checks, commands and migrations."
 sources:
-  - "fw:framework-core/src/main/java/io/flowcatalyst/framework/core/Health.java"
-  - "fw:framework-core/src/main/java/io/flowcatalyst/framework/config/EnvironmentVariables.java"
+  - "fw:seroni-core/src/main/java/io/logres/seroni/core/Health.java"
+  - "fw:seroni-core/src/main/java/io/logres/seroni/config/EnvironmentVariables.java"
   - "fw:docs/contracts/core.md"
-  - "fw:framework-core/src/main/java/io/flowcatalyst/framework/core/App.java"
-  - "fw:framework-core/src/main/java/io/flowcatalyst/framework/core/AppOptions.java"
-  - "fw:framework-core/src/main/java/io/flowcatalyst/framework/core/Declarer.java"
-  - "fw:framework-core/src/main/java/io/flowcatalyst/framework/core/Boot.java"
-  - "fw:framework-core/src/main/java/io/flowcatalyst/framework/core/Running.java"
+  - "fw:seroni-core/src/main/java/io/logres/seroni/core/App.java"
+  - "fw:seroni-core/src/main/java/io/logres/seroni/core/AppOptions.java"
+  - "fw:seroni-core/src/main/java/io/logres/seroni/core/Declarer.java"
+  - "fw:seroni-core/src/main/java/io/logres/seroni/core/Boot.java"
+  - "fw:seroni-core/src/main/java/io/logres/seroni/core/Running.java"
   - "fw:go/fw/app.go"
   - "fw:go/fw/boot.go"
   - "fw:go/fw/launch.go"
   - "fw:go/fw/health.go"
   - "fw:go/fw/tsid.go"
   - "fw:go/database/migrations.go"
-  - "fw:rust/crates/fw-core/src/lib.rs"
+  - "fw:rust/crates/seroni-core/src/lib.rs"
   - "fw:ts/packages/core/src/app.ts"
   - "fw:ts/packages/core/src/health.ts"
   - "fw:ts/packages/core/src/tsid.ts"
@@ -250,7 +250,7 @@ reserved):
 - `d.contribute(Class<T>, T)` — contribute a value (used by `MigrationSet.contribute(d, ...)` and `Definitions.in(d)`).
 - `d.command(DeclarationCommand)` — register a declaration-phase command.
 
-`Boot` provides everything built by `framework-core` plus lifecycle registration:
+`Boot` provides everything built by `seroni-core` plus lifecycle registration:
 
 - Core services: `boot.appName()`, `boot.config()`, `boot.environment()`, `boot.clock()`
   (`InstantSource`), `boot.monotonicClock()`, `boot.ids()` (`Ids.generate("ord")`), `boot.metrics()`,
@@ -439,7 +439,7 @@ async fn main() -> ExitCode {
 
 `Boot` provides `clock()` (`jiff::Timestamp`), `ids()` (TSID generator with the same byte layout as
 Go and Java), `health()`, `background()`, `metrics()`, `config()`, `on_started`, and `on_shutdown`.
-For custom modules, implement `fw_core::Module` with `id() -> ModuleId` and
+For custom modules, implement `seroni_core::Module` with `id() -> ModuleId` and
 `declare(self, d: &mut Declarations<'_>) -> Self::Declared`.
 
 </TabItem>
@@ -507,7 +507,7 @@ apply each file once. A changed checksum of an applied file, a missing applied f
 version fails start-up.
 
 Declaration order is migration order: declare the module whose tables you depend on (`UseCases` /
-`UseCases.declare(app)` / `usecase.Declare(app)` / `fw_usecase::OutboxModule`, for example) before your own domain migrations.
+`UseCases.declare(app)` / `usecase.Declare(app)` / `seroni_usecase::OutboxModule`, for example) before your own domain migrations.
 
 In Go, declaring a migration set does not apply it: the build function calls
 `database.Migrate(ctx, b, dbs)` after `database.Connect`. In TypeScript, call
@@ -578,7 +578,7 @@ rejections become `{ status: "DOWN", reason: error.name }`.
 <TabItem label="Rust">
 
 ```rust
-boot.health().add("mail", fw_core::health::Criticality::Informational, || async {
+boot.health().add("mail", seroni_core::health::Criticality::Informational, || async {
     Ok(())
 });
 ```
@@ -723,7 +723,7 @@ capability with no configured instances is valid.
 - **Declaring late.** Every `declare` call must happen before `launch` or `start`; calling `declare`
   inside the build function fails immediately (panic in Go, `IllegalStateException` in Java).
 - **Declaring migrations in the wrong order.** Declaration order is migration order. If your migration
-  refers to a table another capability creates (`UseCases.declare(app)` / `fw_usecase::OutboxModule`, for example), declare
+  refers to a table another capability creates (`UseCases.declare(app)` / `seroni_usecase::OutboxModule`, for example), declare
   that capability first.
 - **Forgetting to apply migrations in Go.** `Declare` only registers a migration set; nothing is
   created until the build function calls `database.Migrate`.
@@ -750,7 +750,7 @@ build function:
   and `.instantSource(...)`.
 - **TypeScript:** `App.declare({ name, env: memoryEnvironment(...), fs: memoryFileSystem(...), clock: new FakeClock(...) })`
   with `app.configure()` (or `launch`) and `@seroni/testing`.
-- **Rust:** `AppBuilder::new(...)` with test env/clock + `fw_test::postgres()`.
+- **Rust:** `AppBuilder::new(...)` with test env/clock + `seroni_test::postgres()`.
 
 [Testing](/framework/testing/testing/) has worked examples.
 

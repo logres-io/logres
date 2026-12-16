@@ -6,23 +6,23 @@ sources:
   - "fw:go/httpfw/routes.go"
   - "fw:go/httpfw/idempotency"
   - "fw:go/httpfw/sse"
-  - "fw:framework-http/src/main/java/io/flowcatalyst/framework/http/FrameworkMiddleware.java"
-  - "fw:framework-core/src/main/java/io/flowcatalyst/framework/core/ErrorLog.java"
-  - "fw:framework-data/src/main/java/io/flowcatalyst/framework/http/idempotency/database"
+  - "fw:seroni-http/src/main/java/io/logres/seroni/http/FrameworkMiddleware.java"
+  - "fw:seroni-core/src/main/java/io/logres/seroni/core/ErrorLog.java"
+  - "fw:seroni-data/src/main/java/io/logres/seroni/http/idempotency/database"
   - "fw:go/httpfw/errlog_test.go"
   - "fw:go/httpfw/profiling.go"
   - "fw:docs/contracts/resilience.md"
   - "fw:go/httpfw/errors.go"
   - "fw:go/httpfw/dispatcher.go"
-  - "fw:rust/crates/fw-http/src/lib.rs"
-  - "fw:rust/crates/fw-http/src/router.rs"
-  - "fw:rust/crates/fw-http/src/error.rs"
-  - "fw:rust/crates/fw-http/src/validate.rs"
-  - "fw:rust/crates/fw-http/src/json.rs"
-  - "fw:rust/crates/fw-http/src/csrf.rs"
-  - "fw:rust/crates/fw-http/src/cors.rs"
-  - "fw:rust/crates/fw-http/src/sse.rs"
-  - "fw:rust/crates/fw-http/src/idempotency.rs"
+  - "fw:rust/crates/seroni-http/src/lib.rs"
+  - "fw:rust/crates/seroni-http/src/router.rs"
+  - "fw:rust/crates/seroni-http/src/error.rs"
+  - "fw:rust/crates/seroni-http/src/validate.rs"
+  - "fw:rust/crates/seroni-http/src/json.rs"
+  - "fw:rust/crates/seroni-http/src/csrf.rs"
+  - "fw:rust/crates/seroni-http/src/cors.rs"
+  - "fw:rust/crates/seroni-http/src/sse.rs"
+  - "fw:rust/crates/seroni-http/src/idempotency.rs"
   - "fw:ts/packages/http/src/types.ts"
   - "fw:ts/packages/http/src/router.ts"
   - "fw:ts/packages/http/src/middleware.ts"
@@ -51,8 +51,8 @@ access logs and metrics, CORS, `Idempotency-Key`, server-sent events, health end
 shutdown.
 
 The HTTP layer follows the same contract across its implementations: Go (package `httpfw` on
-`net/http` and `encoding/json/v2`), Java (`framework-http`, running **Vert.x 5**
-on Netty event loops with virtual threads), TypeScript (`@seroni/http` with `@seroni/runtime` running on `Bun.serve` or Node.js `uWebSockets.js` / `node:http`), and Rust (crate `fw-http` on `hyper`, `axum::body::Body`, and `tokio`). The behaviour a client sees is identical. The normative text is the [HTTP
+`net/http` and `encoding/json/v2`), Java (`seroni-http`, running **Vert.x 5**
+on Netty event loops with virtual threads), TypeScript (`@seroni/http` with `@seroni/runtime` running on `Bun.serve` or Node.js `uWebSockets.js` / `node:http`), and Rust (crate `seroni-http` on `hyper`, `axum::body::Body`, and `tokio`). The behaviour a client sees is identical. The normative text is the [HTTP
 specification](/framework/specs/http/); typed operations and the OpenAPI document are on [their own
 page](/framework/web/typed-operations-and-openapi/).
 
@@ -60,12 +60,12 @@ Application code depends on the HTTP types only (`Routes`, `Request`, `Response`
 is no Servlet API, no TLS (terminate in front), no HTTP/2 and no response compression in the server itself.
 Sessions, the SPA and OpenAPI are their own pages.
 
-In Java, `framework-http` pulls in `framework-core`, Vert.x 5 and Jackson and nothing else, so an application that only
-wants HTTP (an ingestor with no database) does not get the write path, `framework-data`, HikariCP or the
-PostgreSQL driver. The build enforces it: `framework-http` runs a Maven Enforcer
+In Java, `seroni-http` pulls in `seroni-core`, Vert.x 5 and Jackson and nothing else, so an application that only
+wants HTTP (an ingestor with no database) does not get the write path, `seroni-data`, HikariCP or the
+PostgreSQL driver. The build enforces it: `seroni-http` runs a Maven Enforcer
 banned-dependencies rule (`http-only-classpath`, in the parent POM) that fails if any of those appears in any
 scope, directly or through another dependency. An application that uses the write path therefore declares
-`framework-data` (or `framework-flowcatalyst`, which brings it) itself.
+`seroni-data` (or `seroni-logres`, which brings it) itself.
 
 ## Which kind of endpoint to write
 
@@ -160,7 +160,7 @@ server was built panics.
 <TabItem label="Java">
 
 Declare HTTP with `Http.declare(app)` and build the server with `Http.build(boot)` (both in
-`framework-http`, backed by Vert.x 5 on virtual threads). Bind your routes on `http.routes()` inside
+`seroni-http`, backed by Vert.x 5 on virtual threads). Bind your routes on `http.routes()` inside
 your build function; `Http.build(boot)` registers `onServe` to compile the route table and open the
 listening port only after the entire build function and all `onStarted` hooks have finished, and
 registers `onStopServing` to drain HTTP traffic first before pools close. Registering routes after
@@ -251,10 +251,10 @@ if (!serverRes.ok) throw serverRes.error;
 </TabItem>
 <TabItem label="Rust">
 
-Build routes, middleware, OpenAPI operations, and an optional SPA on `fw_http::Router`, compile it into an immutable `Dispatcher` with `router.build(config)`, and serve it over a `tokio::net::TcpListener`:
+Build routes, middleware, OpenAPI operations, and an optional SPA on `seroni_http::Router`, compile it into an immutable `Dispatcher` with `router.build(config)`, and serve it over a `tokio::net::TcpListener`:
 
 ```rust
-use fw_http::{DispatcherConfig, Router, Spa, SpaOptions};
+use seroni_http::{DispatcherConfig, Router, Spa, SpaOptions};
 use tokio::net::TcpListener;
 
 let mut router = Router::new();
@@ -346,7 +346,7 @@ const orderRoutes = scope(
 
 ```rust
 use std::sync::Arc;
-use fw_http::{RouteOptions, Router};
+use seroni_http::{RouteOptions, Router};
 use http::Method;
 
 let mut router = Router::new();
@@ -482,18 +482,18 @@ problem(err); // writes {"error": ..., "message": ..., "details"?: ...} with app
 </TabItem>
 <TabItem label="Rust">
 
-`fw_http::Request` carries `method`, `raw_path`, `query`, `headers: HeaderMap`, `body: Bytes`, `remote_addr`, `correlation_id`, `accept_forms`, and `open_to_held_clients`, with helpers:
+`seroni_http::Request` carries `method`, `raw_path`, `query`, `headers: HeaderMap`, `body: Bytes`, `remote_addr`, `correlation_id`, `accept_forms`, and `open_to_held_clients`, with helpers:
 
 - `req.path_param(name)` — extracted path parameter
 - `req.query_param(name)`, `req.query_param_all(name)`, `req.query_pairs()` — percent-decoded query parameters
 - `req.context()` — `Option<&Context>` populated by the resolver on routes requiring context
 - `req.insert_ext(val)` / `req.ext::<T>()` — typed per-request extensions for middleware
-- `req.json::<T>()` — strict JSON decoding via `fw_http::decode_json` (`415` unless `application/json` or `application/*+json`, `400` on empty/malformed/mismatched body without echoing values)
+- `req.json::<T>()` — strict JSON decoding via `seroni_http::decode_json` (`415` unless `application/json` or `application/*+json`, `400` on empty/malformed/mismatched body without echoing values)
 
-Build responses with `fw_http::{json_response, bytes_response, no_content_response}` (or `http::Response<axum::body::Body>`):
+Build responses with `seroni_http::{json_response, bytes_response, no_content_response}` (or `http::Response<axum::body::Body>`):
 
 ```rust
-use fw_http::{bytes_response, json_response, no_content_response};
+use seroni_http::{bytes_response, json_response, no_content_response};
 use http::StatusCode;
 
 json_response(StatusCode::CREATED, &created_order)?;
@@ -584,10 +584,10 @@ Available `@seroni/schema` builders: `Str({ minLength, maxLength, pattern })`, `
 </TabItem>
 <TabItem label="Rust">
 
-`fw_http::validate::Validator<T>` defines rules as data next to the request struct, collecting all violations at runtime and describing the same constraints for OpenAPI 3.1 emission:
+`seroni_http::validate::Validator<T>` defines rules as data next to the request struct, collecting all violations at runtime and describing the same constraints for OpenAPI 3.1 emission:
 
 ```rust
-use fw_http::validate::{Validator, max_length, not_blank};
+use seroni_http::validate::{Validator, max_length, not_blank};
 
 #[derive(serde::Deserialize)]
 struct PlaceOrderBody {
@@ -602,7 +602,7 @@ let body: PlaceOrderBody = req.json()?;
 validator.check(&body)?; // returns Err(HttpError::validation(...)) with field details
 ```
 
-`ValidatorBuilder<T>` provides `string_field`, `opt_string_field`, `field`, and `opt_field` (optional fields run rules only when `Some`). Built-in rules in `fw_http::validate`: `not_null`, `not_blank`, `min_length`, `max_length` (UTF-16 code units, matching Java/JSON Schema), `pattern`, `range_i32`, `range_i64`, `range_f64`, `size`, `one_of_str`, `each_str`, `nested`, `each_valid`, and `custom`.
+`ValidatorBuilder<T>` provides `string_field`, `opt_string_field`, `field`, and `opt_field` (optional fields run rules only when `Some`). Built-in rules in `seroni_http::validate`: `not_null`, `not_blank`, `min_length`, `max_length` (UTF-16 code units, matching Java/JSON Schema), `pattern`, `range_i32`, `range_i64`, `range_f64`, `size`, `one_of_str`, `each_str`, `nested`, `each_valid`, and `custom`.
 
 </TabItem>
 </LangTabs>
@@ -673,7 +673,7 @@ return HttpErrors.error(409, "TAKEN", "That name is taken.");
 throw new HttpException(404, "NO_SUCH_ORDER", "There is no such order.");
 ```
 
-`HttpErrors.of(...)` takes a `ServiceError`, a small interface in `framework-core` (`httpStatus()`, `code()`,
+`HttpErrors.of(...)` takes a `ServiceError`, a small interface in `seroni-core` (`httpStatus()`, `code()`,
 `message()`, `details()`). The write path's `UseCaseError` implements it, and any other module's error value
 can. `HttpErrors` also has `validation`, `unauthenticated`, `forbidden` and `notFound`. `ValidationException`
 is an `HttpException` with status 400; the error-mapping middleware turns a thrown `HttpException` into the
@@ -681,7 +681,7 @@ envelope.
 
 A failure that some module recognises as "a service this request needs is unavailable" is answered `503
 UNAVAILABLE` with `Retry-After` (whole seconds, at least 1) instead of `500`, its cause logged at `WARN`. Modules
-register a detector with `Unavailability` (in `framework-core`); the HTTP client module registers one for the
+register a detector with `Unavailability` (in `seroni-core`); the HTTP client module registers one for the
 circuit breaker's `CIRCUIT_OPEN` (see [the HTTP client](/framework/web/http-client/#circuit-breaker)).
 
 </TabItem>
@@ -711,17 +711,17 @@ Any other thrown error is caught by `compileApp`'s error-mapping middleware and 
 </TabItem>
 <TabItem label="Rust">
 
-Handlers return `HandlerResult` (`Result<Response<Body>, HttpError>`). Construct expected errors with `HttpError` constructors or convert any `fw_core::ServiceError` (including `fw_usecase` errors):
+Handlers return `HandlerResult` (`Result<Response<Body>, HttpError>`). Construct expected errors with `HttpError` constructors or convert any `seroni_core::ServiceError` (including `seroni_usecase` errors):
 
 ```rust
-use fw_http::{HttpError, map_service_error};
+use seroni_http::{HttpError, map_service_error};
 
 Err(HttpError::conflict("TAKEN", "That name is taken."))
 Err(HttpError::not_found("There is no such order."))
 Err(map_service_error(use_case_err)) // or HttpError::from_service_error(&err)
 ```
 
-`HttpError` constructors: `new(status, code, message)`, `validation`, `unauthenticated`, `forbidden`, `not_found`, `method_not_allowed`, `conflict`, `payload_too_large`, `unsupported_media_type`, `rate_limited`, `unavailable`, and `internal`, with `.with_details(...)` and `.with_header(name, value)`. `fw_http::error_to_response(err, unavailability)` maps `HttpError`, `ServiceError`, and any error matched by `fw_core::Unavailability` (for example `fw_httpclient::ClientError` when a circuit is open) to `503 UNAVAILABLE` with `Retry-After`, and falls back to `500 INTERNAL` without leaking cause text.
+`HttpError` constructors: `new(status, code, message)`, `validation`, `unauthenticated`, `forbidden`, `not_found`, `method_not_allowed`, `conflict`, `payload_too_large`, `unsupported_media_type`, `rate_limited`, `unavailable`, and `internal`, with `.with_details(...)` and `.with_header(name, value)`. `seroni_http::error_to_response(err, unavailability)` maps `HttpError`, `ServiceError`, and any error matched by `seroni_core::Unavailability` (for example `seroni_httpclient::ClientError` when a circuit is open) to `503 UNAVAILABLE` with `Retry-After`, and falls back to `500 INTERNAL` without leaking cause text.
 
 </TabItem>
 </LangTabs>
@@ -794,7 +794,7 @@ Called with `POST /orders/ord_1/cancel?token=secret`, its access line, as slf4j-
 (key-value pairs first, then the message), holds the route pattern and not the path or the query:
 
 ```text
-[main] INFO io.flowcatalyst.framework.http.access - error_code=ORDER_NOT_OPEN error_origin=http.FailedRequestLogTest.lambda$sendEveryKindOfRequestOnce$1 (FailedRequestLogTest.java:51) POST /orders/{id}/cancel 409 0ms cid=a5454b96-7648-4378-9b8a-2b7931789312
+[main] INFO io.logres.seroni.http.access - error_code=ORDER_NOT_OPEN error_origin=http.FailedRequestLogTest.lambda$sendEveryKindOfRequestOnce$1 (FailedRequestLogTest.java:51) POST /orders/{id}/cancel 409 0ms cid=a5454b96-7648-4378-9b8a-2b7931789312
 ```
 
 An exception nobody handled is logged once, at `ERROR`, with its stack trace after the line:
@@ -809,7 +809,7 @@ routes.get(
 ```
 
 ```text
-[main] ERROR io.flowcatalyst.framework.http.FrameworkMiddleware - correlation_id=3cb94bc4-cf89-46da-a95e-d588b6f3189f method=GET route=/rates error=loading the rates: dial 10.0.0.7:443: connection refused error_type=java.lang.IllegalStateException unhandled exception (correlation id 3cb94bc4-cf89-46da-a95e-d588b6f3189f)
+[main] ERROR io.logres.seroni.http.FrameworkMiddleware - correlation_id=3cb94bc4-cf89-46da-a95e-d588b6f3189f method=GET route=/rates error=loading the rates: dial 10.0.0.7:443: connection refused error_type=java.lang.IllegalStateException unhandled exception (correlation id 3cb94bc4-cf89-46da-a95e-d588b6f3189f)
 ```
 
 An error type of your own that logs itself can say so by overriding `ServiceError.reported()`, and the error mapping
@@ -859,7 +859,7 @@ Expected `HttpError` outcomes return the JSON error envelope directly while `Dis
 The framework describes every failure it logs the same way (the use-case runner, the HTTP error mapping, a dispatch
 or scheduled-job handler, a loop run, a turn over every client), and an application uses the same call for its own
 lines, so every failure in the logs reads alike. In Go that is package `errlog`; its fields and options are on
-[tracing and logging](/framework/core/tracing-and-logging/). In Java it is `ErrorLog` in `framework-core`:
+[tracing and logging](/framework/core/tracing-and-logging/). In Java it is `ErrorLog` in `seroni-core`:
 
 ```java
 ErrorLog.add(LOG.atError(), new RuntimeException("nightly import", ImportException.of("rates.csv")))
@@ -867,7 +867,7 @@ ErrorLog.add(LOG.atError(), new RuntimeException("nightly import", ImportExcepti
 ```
 
 ```text
-[main] ERROR io.flowcatalyst.framework.core.ErrorLogTest - error=nightly import: import of rates.csv failed error_type=io.flowcatalyst.framework.core.ErrorLogTest$ImportException error_code=IMPORT_FAILED error_origin=core.ErrorLogTest.aLineCarriesTheFieldsAndTheThrowable (ErrorLogTest.java:176) import of rates.csv failed
+[main] ERROR io.logres.seroni.core.ErrorLogTest - error=nightly import: import of rates.csv failed error_type=io.logres.seroni.core.ErrorLogTest$ImportException error_code=IMPORT_FAILED error_origin=core.ErrorLogTest.aLineCarriesTheFieldsAndTheThrowable (ErrorLogTest.java:176) import of rates.csv failed
 ```
 
 `ErrorLog.add` puts the fields on the line as SLF4J key-value pairs and still gives the exception to the logger, so
@@ -936,7 +936,7 @@ is the TLS terminator's job.
 </TabItem>
 <TabItem label="Java">
 
-One abstraction, `Middleware<I, O>` in `io.flowcatalyst.framework.pipeline`:
+One abstraction, `Middleware<I, O>` in `io.logres.seroni.pipeline`:
 
 ```java
 interface Middleware<I, O> { O handle(I input, Next<I, O> next) throws Exception; }
@@ -983,11 +983,11 @@ const appRes = compileApp({
 </TabItem>
 <TabItem label="Rust">
 
-`fw_http::Middleware` is `Arc<dyn Fn(Request, Next) -> BoxFuture<'static, HandlerResult> + Send + Sync>`:
+`seroni_http::Middleware` is `Arc<dyn Fn(Request, Next) -> BoxFuture<'static, HandlerResult> + Send + Sync>`:
 
 ```rust
 use std::sync::Arc;
-use fw_http::{Middleware, RouteOptions, apply_security_headers};
+use seroni_http::{Middleware, RouteOptions, apply_security_headers};
 
 let security: Middleware = Arc::new(|req, next| {
     Box::pin(async move {
@@ -1076,7 +1076,7 @@ let opts = RouteOptions {
 router.route(http::Method::POST, "/photo", handler, opts);
 ```
 
-In `fw-http`, `DispatcherConfig::default()` sets `max_body_bytes` to `DEFAULT_MAX_BODY_BYTES` (`1 MiB`), which you can adjust globally on `DispatcherConfig` or per route via `RouteOptions::max_body_bytes`.
+In `seroni-http`, `DispatcherConfig::default()` sets `max_body_bytes` to `DEFAULT_MAX_BODY_BYTES` (`1 MiB`), which you can adjust globally on `DispatcherConfig` or per route via `RouteOptions::max_body_bytes`.
 
 </TabItem>
 </LangTabs>
@@ -1100,7 +1100,7 @@ route gets a context when it is registered with `HandleContext` or `RequiresCont
 `RouteOptions::new().require_context()`, `.require_permission(perm)`, or `.operators_only()`. In Go the framework then
 replaces the context's correlation id with the request's.
 
-The framework's resolver is the auth capability (`Auth` in Java, package `auth` in Go, crate `fw-auth` in Rust): every context route
+The framework's resolver is the auth capability (`Auth` in Java, package `auth` in Go, crate `seroni-auth` in Rust): every context route
 is authenticated by the session cookie or a platform bearer token, with CSRF rules for cookie requests and a
 `302` to `/auth/login` for HTML navigations. See [sessions and login](/framework/web/sessions-and-login/). A
 placeholder resolver of your own is fine in tests; see [context](/framework/core/context/).
@@ -1175,7 +1175,7 @@ const routes = scope(
 <TabItem label="Rust">
 
 ```rust
-use fw_http::{CsrfGuard, RouteOptions};
+use seroni_http::{CsrfGuard, RouteOptions};
 use url::Url;
 
 let form_opts = RouteOptions {
@@ -1228,7 +1228,7 @@ log, its fan-out to the instances and its retention are the application's.
 </TabItem>
 <TabItem label="Java">
 
-`EventStreams` (package `io.flowcatalyst.framework.http.sse`; the HTTP module provides one):
+`EventStreams` (package `io.logres.seroni.http.sse`; the HTTP module provides one):
 
 ```java
 EventStreams streams = app.get(EventStreams.class);
@@ -1255,10 +1255,10 @@ A framework SSE helper (`EventStreams` / `serve_sse` with `Last-Event-ID` replay
 </TabItem>
 <TabItem label="Rust">
 
-In `fw-http`, parse `Last-Event-ID` (or `?lastEventId=`) with `parse_last_event_id` and return `serve_sse`:
+In `seroni-http`, parse `Last-Event-ID` (or `?lastEventId=`) with `parse_last_event_id` and return `serve_sse`:
 
 ```rust
-use fw_http::{SseEvent, SseOptions, parse_last_event_id, serve_sse};
+use seroni_http::{SseEvent, SseOptions, parse_last_event_id, serve_sse};
 use tokio::sync::mpsc;
 
 let last_id = parse_last_event_id(&req.headers, req.query.as_deref());
@@ -1331,8 +1331,8 @@ RouteOptions once = RouteOptions.requiresContext().with(Idempotency.middleware(s
 routes.post("/claims", handler, once);
 ```
 
-Stores: `MemoryIdempotencyStore` (one process; tests, in `framework-http`) and
-`DatabaseIdempotencyStore` (in `framework-data`, module id `http-idempotency`, table
+Stores: `MemoryIdempotencyStore` (one process; tests, in `seroni-http`) and
+`DatabaseIdempotencyStore` (in `seroni-data`, module id `http-idempotency`, table
 `fw_idempotency_keys`), which migrates the default database, builds `IdempotencyStore` and
 `Idempotency.Options`, and registers an hourly prune loop.
 
@@ -1357,11 +1357,11 @@ Inbound `Idempotency-Key` middleware and stores (`fw_idempotency_keys`) are **no
 
 ```rust
 use std::sync::Arc;
-use fw_http::{
+use seroni_http::{
     IdempotencyConfig, MemoryIdempotencyStore, RouteOptions, idempotency_middleware,
 };
 #[cfg(feature = "postgres")]
-use fw_http::PostgresIdempotencyStore;
+use seroni_http::PostgresIdempotencyStore;
 
 let store = Arc::new(PostgresIdempotencyStore::new(db.clone())); // or MemoryIdempotencyStore::new()
 let once = idempotency_middleware(store, IdempotencyConfig::default(), None);
@@ -1374,7 +1374,7 @@ router.route(
 );
 ```
 
-`PostgresIdempotencyStore` is enabled by the `postgres` feature on `fw-http` and uses the `fw_idempotency_keys` table (`fw_http::idempotency::MIGRATION_V0001`). `IdempotencyConfig::default()` uses `DEFAULT_RETENTION` (24 h), `DEFAULT_WAIT` (10 s), and `DEFAULT_IN_FLIGHT_TIMEOUT` (5 m).
+`PostgresIdempotencyStore` is enabled by the `postgres` feature on `seroni-http` and uses the `fw_idempotency_keys` table (`seroni_http::idempotency::MIGRATION_V0001`). `IdempotencyConfig::default()` uses `DEFAULT_RETENTION` (24 h), `DEFAULT_WAIT` (10 s), and `DEFAULT_IN_FLIGHT_TIMEOUT` (5 m).
 
 </TabItem>
 </LangTabs>
@@ -1421,7 +1421,7 @@ do **not** need it for the SPA the application serves itself, which is on the sa
 only for a browser application hosted on another origin that calls your API with a bearer token.
 
 Off by default. Setting `http.cors.allowed-origins` turns it on for every response. In Java,
-`Routes.cors(CorsPolicy)` installs a policy in code instead; in TypeScript, pass `cors({ allowedOrigins, allowedMethods?, allowedHeaders?, exposedHeaders?, maxAgeSeconds?, allowCredentials? })` as `corsMiddleware` to `compileApp(...)`; in Rust, construct `fw_http::Cors::new(origins, methods, headers, exposed, max_age)?` and pass it on `DispatcherConfig::cors`. There is one per application.
+`Routes.cors(CorsPolicy)` installs a policy in code instead; in TypeScript, pass `cors({ allowedOrigins, allowedMethods?, allowedHeaders?, exposedHeaders?, maxAgeSeconds?, allowCredentials? })` as `corsMiddleware` to `compileApp(...)`; in Rust, construct `seroni_http::Cors::new(origins, methods, headers, exposed, max_age)?` and pass it on `DispatcherConfig::cors`. There is one per application.
 
 | Setting | Default |
 |---|---|
@@ -1453,8 +1453,8 @@ Off by default. Setting `http.cors.allowed-origins` turns it on for every respon
 Datastar is the browser library the [server-rendered UI](/framework/ui/server-rendered/) uses: the page sends its
 state (signals) to the server, and the server answers with a stream of HTML patches and signal updates. For
 server-driven pages, the framework follows the Datastar 1.0 SDK wire format (HTTP specification section 10).
-In Java it is `io.flowcatalyst.framework.http.datastar`; in Go it is package `ds` in the [`go/ui`
-module](/framework/ui/server-rendered/#datastar-helpers); in Rust `fw-http` provides `datastar_patch_elements(selector, DatastarPatchMode, html)` and `datastar_patch_signals(signals_json, only_if_missing)` returning `SseEvent` values for `serve_sse`.
+In Java it is `io.logres.seroni.http.datastar`; in Go it is package `ds` in the [`go/ui`
+module](/framework/ui/server-rendered/#datastar-helpers); in Rust `seroni-http` provides `datastar_patch_elements(selector, DatastarPatchMode, html)` and `datastar_patch_signals(signals_json, only_if_missing)` returning `SseEvent` values for `serve_sse`.
 
 ```java
 routes.get(
@@ -1507,7 +1507,7 @@ such as `http.prot`) fails start-up as unknown, listing the keys below.
 | `http.profiling.enabled` | boolean | `false` (Go). When true, serves the runtime's profiles; see [Profiling](#profiling-go) |
 | `http.profiling.bearer-token` | secret | none (Go). Required when profiling is enabled |
 
-In Java `Http` (`framework-http`, module id `http`) runs Vert.x 5 on Netty event loops with virtual
+In Java `Http` (`seroni-http`, module id `http`) runs Vert.x 5 on Netty event loops with virtual
 threads for request execution and declares these keys on `HttpSettings`. `http.max-body-bytes` may
 not be negative.
 
@@ -1643,7 +1643,7 @@ When using `serveCluster(...)` from `@seroni/runtime`, return `{ handler, beginD
 </TabItem>
 <TabItem label="Rust">
 
-Pass a shared `fw_core::DrainSignal` into `DispatcherConfig::drain`, `Dispatcher::serve(listener, drain)`, and any long-lived `SseOptions::drain`:
+Pass a shared `seroni_core::DrainSignal` into `DispatcherConfig::drain`, `Dispatcher::serve(listener, drain)`, and any long-lived `SseOptions::drain`:
 
 ```rust
 let drain = DrainSignal::new();
@@ -1758,11 +1758,11 @@ const res = await client.get("/ping", { "X-Correlation-Id": "t-1" });
 </TabItem>
 <TabItem label="Rust">
 
-`fw_http::TestClient` runs the compiled `Dispatcher` in-process without opening a socket:
+`seroni_http::TestClient` runs the compiled `Dispatcher` in-process without opening a socket:
 
 ```rust
 use std::sync::Arc;
-use fw_http::{DispatcherConfig, Request, Router, TestClient, bytes_response};
+use seroni_http::{DispatcherConfig, Request, Router, TestClient, bytes_response};
 use http::{HeaderValue, Method, StatusCode};
 
 let mut router = Router::new();
@@ -1829,7 +1829,7 @@ See [testing](/framework/testing/testing/).
 
 | Group | Symbol | Purpose |
 |---|---|---|
-| Declare & Build | `Http.declare(app)`, `Http.build(boot)`, `HttpSettings` (`framework-http`) | Vert.x 5 + virtual threads HTTP server providing `Routes`, `EventStreams`, `openapi`, and `routes` |
+| Declare & Build | `Http.declare(app)`, `Http.build(boot)`, `HttpSettings` (`seroni-http`) | Vert.x 5 + virtual threads HTTP server providing `Routes`, `EventStreams`, `openapi`, and `routes` |
 | Route tables | `http.routes().forModule(id)` / `.get(...)`, `.post(...)`, `.bind(op, handler)` | Register plain routes and typed operations during build |
 | Request & Response | `r.json(validator)`, `r.bodyBytes()`, `r.context()`, `Response.json(status, body)`, `Response.text(...)` | Read requests and construct immutable responses |
 | Errors | `HttpErrors.of(serviceError)`, `HttpException`, `ValidationException` | Return or throw structured error envelopes |
@@ -1853,7 +1853,7 @@ See [testing](/framework/testing/testing/).
 
 | Group | Symbol | Purpose |
 |---|---|---|
-| Build & Serve | `Router::new()`, `router.build(DispatcherConfig)`, `Dispatcher::serve(listener, drain)` (`fw-http`) | Compile routes, OpenAPI specs, SPA, and middleware into a hyper/tokio server |
+| Build & Serve | `Router::new()`, `router.build(DispatcherConfig)`, `Dispatcher::serve(listener, drain)` (`seroni-http`) | Compile routes, OpenAPI specs, SPA, and middleware into a hyper/tokio server |
 | Routes & Ops | `router.get/post/put/patch/delete`, `router.route(...)`, `router.operation(spec, handler, opts)` | Register plain routes and typed operations with `RouteOptions` |
 | Request & Response | `req.json::<T>()`, `req.path_param`, `req.context()`, `json_response`, `bytes_response`, `no_content_response` | Strictly decode JSON bodies, inspect context, and construct responses |
 | Validation & Errors | `validate::Validator<T>`, `HttpError`, `map_service_error`, `error_to_response` | Declarative field validation and structured JSON error envelopes |

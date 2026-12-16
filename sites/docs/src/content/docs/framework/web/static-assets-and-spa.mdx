@@ -7,9 +7,9 @@ sources:
   - "fw:ui/packages/ui/src/vite.ts"
   - "fw:go/httpfw/spa/index.go"
   - "fw:go/httpfw/spa/mount.go"
-  - "fw:framework-http/src/main/java/io/flowcatalyst/framework/http/SpaHandler.java"
-  - "fw:rust/crates/fw-http/src/spa.rs"
-  - "fw:rust/crates/fw-http/src/router.rs"
+  - "fw:seroni-http/src/main/java/io/logres/seroni/http/SpaHandler.java"
+  - "fw:rust/crates/seroni-http/src/spa.rs"
+  - "fw:rust/crates/seroni-http/src/router.rs"
   - "fw:rust/conformance/tests/spa.rs"
   - "fw:ts/packages/http/src/spa.ts"
   - "fw:ts/packages/http/src/app-handler.ts"
@@ -149,11 +149,11 @@ const appRes = compileApp({ routes, spa });
 </TabItem>
 <TabItem label="Rust">
 
-In `fw-http`, index a built directory with `Spa::from_dir` (or an in-memory map with `Spa::from_files`) and mount it onto `Router`:
+In `seroni-http`, index a built directory with `Spa::from_dir` (or an in-memory map with `Spa::from_files`) and mount it onto `Router`:
 
 ```rust
 use std::path::Path;
-use fw_http::{Spa, SpaOptions};
+use seroni_http::{Spa, SpaOptions};
 
 let site = Spa::from_dir(Path::new("web/dist"), SpaOptions::default())?;
 router.spa(site, "web");
@@ -316,7 +316,7 @@ await createSpaFromDirectory("web/dist", {
 <TabItem label="Rust">
 
 ```rust
-use fw_http::{Csp, Spa, SpaOptions};
+use seroni_http::{Csp, Spa, SpaOptions};
 
 Spa::from_dir(dist, SpaOptions::default())?; // strict, with csp-hashes.json
 Spa::from_dir(dist, SpaOptions {
@@ -470,11 +470,11 @@ const res = await client.get("/orders/7");
 </TabItem>
 <TabItem label="Rust">
 
-Build a `Router` with `Spa::from_dir` (or `Spa::from_files`), compile it with `DispatcherConfig { environment: "test".to_owned(), ..DispatcherConfig::default() }`, and drive it in-process with `fw_http::TestClient`:
+Build a `Router` with `Spa::from_dir` (or `Spa::from_files`), compile it with `DispatcherConfig { environment: "test".to_owned(), ..DispatcherConfig::default() }`, and drive it in-process with `seroni_http::TestClient`:
 
 ```rust
 use std::path::Path;
-use fw_http::{DispatcherConfig, Request, Router, Spa, SpaOptions, TestClient};
+use seroni_http::{DispatcherConfig, Request, Router, Spa, SpaOptions, TestClient};
 use http::Method;
 
 let mut router = Router::new();
@@ -488,7 +488,7 @@ let resp = client.send(Request::new(Method::GET, "/")).await;
 assert_eq!(resp.status, 200);
 ```
 
-`rust/conformance/tests/spa.rs` verifies all 86 shared SPA conformance requests (status, headers, ETags, CSP, and bodies) against `fw-http`.
+`rust/conformance/tests/spa.rs` verifies all 86 shared SPA conformance requests (status, headers, ETags, CSP, and bodies) against `seroni-http`.
 
 </TabItem>
 </LangTabs>

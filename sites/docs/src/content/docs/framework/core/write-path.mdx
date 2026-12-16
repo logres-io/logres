@@ -4,13 +4,13 @@ description: "Why every change runs as a use case in one transaction with its ev
 sources:
   - "fw:docs/contracts/write-path.md"
   - "fw:docs/framework-plumbing.md (section 7)"
-  - "fw:framework-data/src/main/java/io/flowcatalyst/framework/usecase"
+  - "fw:seroni-data/src/main/java/io/logres/seroni/usecase"
   - "fw:go/usecase/dispatch_timer_test.go"
   - "fw:go/usecase/nochange_test.go"
   - "fw:go/usecase/errlog_test.go"
-  - "fw:framework-data/src/test/java/io/flowcatalyst/framework/usecase/UseCaseErrorLogTest.java"
-  - "fw:framework-core/src/main/java/io/flowcatalyst/framework/core/ErrorLog.java"
-  - "fw:rust/crates/fw-usecase/src/lib.rs"
+  - "fw:seroni-data/src/test/java/io/logres/seroni/usecase/UseCaseErrorLogTest.java"
+  - "fw:seroni-core/src/main/java/io/logres/seroni/core/ErrorLog.java"
+  - "fw:rust/crates/seroni-usecase/src/lib.rs"
   - "fw:go/usecase"
   - "fw:go/event"
   - "fw:examples/orders-demo"
@@ -159,7 +159,7 @@ OrderUseCases orders = new OrderUseCases(
     new OrderRepository(), db, events, boot.ids(), OrderUseCases.Policies.defaults());
 ```
 
-`UseCases`, `OutboxWriter` and `Events` live in `framework-data`. `UseCases.declare(app)` registers
+`UseCases`, `OutboxWriter` and `Events` live in `seroni-data`. `UseCases.declare(app)` registers
 the `outbox_messages` migration; `UseCases.build(boot, db)` builds the transactional runner on the
 default database instance.
 
@@ -328,7 +328,7 @@ characters).
 </TabItem>
 <TabItem label="Rust">
 
-An aggregate implements `fw_usecase::Aggregate` (`type Id` and `fn id(&self) -> &Self::Id`). The client
+An aggregate implements `seroni_usecase::Aggregate` (`type Id` and `fn id(&self) -> &Self::Id`). The client
 and version stay outside the domain struct in two framework wrappers:
 
 - `Fresh::new(ctx, aggregate)` is a new aggregate bound to `ctx.client()`, inserted at version 1.
@@ -337,11 +337,11 @@ and version stay outside the domain struct in two framework wrappers:
 
 Because `Plan::save` accepts `impl Into<Write<A>>` (`Write::Insert(Fresh<A>)` or `Write::Update(Loaded<A>)`),
 the type — not a magic `version == 0` check — decides whether the runner inserts or updates. Typed ids use
-`fw_core::Id<K>` with `IdKind` and `IdPrefix::of(...)`:
+`seroni_core::Id<K>` with `IdKind` and `IdPrefix::of(...)`:
 
 ```rust
-use fw_core::{Id, IdKind, IdPrefix};
-use fw_usecase::Aggregate;
+use seroni_core::{Id, IdKind, IdPrefix};
+use seroni_usecase::Aggregate;
 
 impl IdKind for Order {
     const PREFIX: IdPrefix = IdPrefix::of("ord");
@@ -392,8 +392,8 @@ filters by client and returns the stored version. `Insert` stores version 1. `Up
 `Delete` match id, client and version (`VersionCheck{Expected, Next}`, which the runner computes) and
 return the **root row's row count**. The demo's repository runs sqlc's generated queries.
 `usecasetest.Repository` checks that an implementation keeps the contract (stale writes affect no row,
-`Find` filters by client). In Go, `fwvet`'s `writeboundary` analyzer flags direct PostgreSQL write or
-transaction calls inside HTTP handlers, `Load` or `Execute` (in Java, `framework-errorprone`'s
+`Find` filters by client). In Go, `seronivet`'s `writeboundary` analyzer flags direct PostgreSQL write or
+transaction calls inside HTTP handlers, `Load` or `Execute` (in Java, `seroni-errorprone`'s
 `WriteBoundary` enforces the same rule at compile time).
 
 </TabItem>
@@ -476,7 +476,7 @@ async update(
 </TabItem>
 <TabItem label="Rust">
 
-Implement `fw_usecase::Repository<A>`:
+Implement `seroni_usecase::Repository<A>`:
 
 | Method | Runs in | Contract |
 |---|---|---|
@@ -1342,7 +1342,7 @@ match use_cases.run(&orders.place_order, &ctx, PlaceOrder::parse("Ada Lovelace")
 `UseCases::run` (and `run_loaded`) returns `Result<Committed<E>, UseCaseError>`. On `Ok`, check
 `committed.is_changed()` or match `committed.event()` / `committed.into_inner()` (`None` for a
 [no-change](#plans-and-no-change-outcomes) run, with `committed.no_change_reason()`). On `Err`,
-`UseCaseError` implements `fw_core::ServiceError` (`http_status()`, `code()`, `message()`, `details()`).
+`UseCaseError` implements `seroni_core::ServiceError` (`http_status()`, `code()`, `message()`, `details()`).
 
 </TabItem>
 </LangTabs>
@@ -1449,7 +1449,7 @@ const addLine: UseCase<AddLineCmd, DomainEvent> = {
 
 ```rust
 use std::time::Duration;
-use fw_usecase::ConflictPolicy;
+use seroni_usecase::ConflictPolicy;
 
 impl UseCase for AddLineUseCase {
     // ...
@@ -1489,7 +1489,7 @@ if err := usecase.RequireVersion(cmd.Version, found, loaded.Version()); err != n
 }
 ```
 
-In Go, `fwvet`'s `versioncheck` analyzer also checks at lint time that `Repository.Update` and
+In Go, `seronivet`'s `versioncheck` analyzer also checks at lint time that `Repository.Update` and
 `Repository.Delete` methods touching `pgx.Tx` honor `usecase.VersionCheck` instead of discarding it.
 
 </TabItem>
@@ -1527,7 +1527,7 @@ if (cmd.expectedVersion !== undefined && found.value.version !== cmd.expectedVer
 <TabItem label="Rust">
 
 ```rust
-// On Loaded<A> (or fw_usecase::require_version(cmd.expected_version, loaded.map(|l| l.version()))):
+// On Loaded<A> (or seroni_usecase::require_version(cmd.expected_version, loaded.map(|l| l.version()))):
 loaded.require_optional_version(cmd.expected_version)?;
 ```
 
@@ -1650,7 +1650,7 @@ knows key-value pairs writes them as fields (a JSON encoder; Logback's pattern n
 prints them as `key=value` in front of the message:
 
 ```text
-[main] ERROR io.flowcatalyst.framework.usecase.UseCases - usecase=price-thing client=acme correlation_id=dcf485eb-3864-4a63-b3a3-dbe678836951 principal=prn_importer step=EXECUTE error=The operation could not be completed (RATES_UNAVAILABLE). error_type=io.flowcatalyst.framework.usecase.UseCaseError error_kind=INTERNAL error_code=RATES_UNAVAILABLE error_origin=usecase.UseCaseErrorLogTest.lambda$anInternalTheUseCaseReturnedIsLoggedOnceWithItsCauseAndWhereItWasMade$0 (UseCaseErrorLogTest.java:177) error_cause=dial 10.0.0.7:443: connection refused error_cause_type=java.net.ConnectException use case price-thing failed at step EXECUTE
+[main] ERROR io.logres.seroni.usecase.UseCases - usecase=price-thing client=acme correlation_id=dcf485eb-3864-4a63-b3a3-dbe678836951 principal=prn_importer step=EXECUTE error=The operation could not be completed (RATES_UNAVAILABLE). error_type=io.logres.seroni.usecase.UseCaseError error_kind=INTERNAL error_code=RATES_UNAVAILABLE error_origin=usecase.UseCaseErrorLogTest.lambda$anInternalTheUseCaseReturnedIsLoggedOnceWithItsCauseAndWhereItWasMade$0 (UseCaseErrorLogTest.java:177) error_cause=dial 10.0.0.7:443: connection refused error_cause_type=java.net.ConnectException use case price-thing failed at step EXECUTE
 ```
 
 When a step throws, the error is `INTERNAL` with the step as its code, the exception as its cause and
@@ -1695,7 +1695,7 @@ message and details.
 
 `UseCaseError`'s `PartialEq` compares `kind`, `code`, `message`, and `details` only (ignoring `cause`).
 For structured error logging across boundaries with single-report deduplication and URL/secret scrubbing,
-`fw_core::errlog` provides `ErrorFields`, `ErrorOrigin::here()`, `ReportedError`, and
+`seroni_core::errlog` provides `ErrorFields`, `ErrorOrigin::here()`, `ReportedError`, and
 `log_service_error(message, &err, Some(&ctx))`.
 
 </TabItem>
@@ -1755,7 +1755,7 @@ releasing the savepoint returns `INTERNAL` / `BEGIN` or `INTERNAL` / `COMMIT`.
 
 ```rust
 // Inside a receiver handler owning `tx: &mut Tx`:
-if fw_flowcatalyst::claim_once(&mut tx, "send-invoice", delivery.job_id()).await? {
+if seroni_logres::claim_once(&mut tx, "send-invoice", delivery.job_id()).await? {
     let committed = use_cases
         .run_joined(&send_invoice, &ctx, SendInvoice::parse("42")?, &mut tx)
         .await?;
@@ -1843,7 +1843,7 @@ the rollback, the outbox rows) live in the database; see [Testing](/framework/te
 `usecasetest.Repository` checks a repository against the contract (stale writes affect no row, `find`
 filters by client), `usecasetest.Begin` plays the caller of a joined run, and `usecasetest.AssertEmitted[E]` /
 `OutboxEvents[E]` / `AuditLogs` decode and assert on outbox rows. In Java, `OutboxTesting` (`eventsOf`,
-`assertEmitted`, `assertNoneEmitted`, `auditLogs`, in `framework-data`) gives the same typed assertions.
+`assertEmitted`, `assertNoneEmitted`, `auditLogs`, in `seroni-data`) gives the same typed assertions.
 A test that runs two use cases on the same aggregate at the same time is the one that finds a missing
 version guard or a missing `retry` opt-in.
 
@@ -1868,9 +1868,9 @@ version guard or a missing `retry` opt-in.
 
 | Group | Symbol | Purpose |
 |---|---|---|
-| Declare & Build | `UseCases.declare(app)`, `UseCases.build(boot, db)`, `Events.create(boot)` (`framework-data`) | Declare outbox migrations and build the transactional runner |
+| Declare & Build | `UseCases.declare(app)`, `UseCases.build(boot, db)`, `Events.create(boot)` (`seroni-data`) | Declare outbox migrations and build the transactional runner |
 | Define | `UseCase.named(name, Cmd.class, Event.class)` | Build a use case with `.validate(...)`, `.authorize(...)`, `.load(...)`, `.authorizeLoaded(...)`, `.execute(...)` |
-| Validate & Auth | `.validate(Validator<C>)`, `CheckResult.allow()` / `CheckResult.deny(err)` | Reuse `io.flowcatalyst.framework.validate.Validator` or return readable check results |
+| Validate & Auth | `.validate(Validator<C>)`, `CheckResult.allow()` / `CheckResult.deny(err)` | Reuse `io.logres.seroni.validate.Validator` or return readable check results |
 | Execute | `useCases.run(uc, cx, cmd)` / `useCases.run(uc, cx, cmd, Tx.of(conn))` (`@CheckReturnValue`) | Execute in a new transaction or joined under a savepoint |
 | Result bridge | `result.fold(onCommitted, onFailed)` / `fold(onCommitted, onUnchanged, onFailed)` | Map `UseCaseResult<E>` cleanly to an HTTP `Outcome` or view |
 | Plan & Outcome | `Plan.save(...)`, `Plan.emit(ev).andInsert(...)`, `.andUpdate(...)`, `.andDelete(...)`, `.andPush(...)`, `.andDispatch(...)` | Build the atomic write plan |
@@ -1894,7 +1894,7 @@ version guard or a missing `retry` opt-in.
 
 | Group | Symbol | Purpose |
 |---|---|---|
-| Declare & Build | `fw_usecase::{OutboxModule, UseCases, Events, OutboxWriter}` | Outbox migration set, event factory, and transactional runner |
+| Declare & Build | `seroni_usecase::{OutboxModule, UseCases, Events, OutboxWriter}` | Outbox migration set, event factory, and transactional runner |
 | Typestate Write Path | `UseCase`, `Valid`, `Authorized`, `Fresh`, `Loaded`, `Plan`, `Committed`, `Repository`, `DispatchJob` | Compile-time enforced validate -> authorize -> execute -> commit write path |
 
 </TabItem>

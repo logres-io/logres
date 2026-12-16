@@ -4,24 +4,24 @@ description: "Connecting an application to the platform: why the module exists, 
 sources:
   - "fw:docs/contracts/flowcatalyst.md"
   - "fw:go/Makefile"
-  - "fw:framework-flowcatalyst/src/main/java/io/flowcatalyst/framework/flowcatalyst/DefinitionCatalog.java"
-  - "fw:framework-flowcatalyst/src/main/java/io/flowcatalyst/framework/flowcatalyst/FlowCatalyst.java"
-  - "fw:framework-flowcatalyst/src/main/java/io/flowcatalyst/framework/flowcatalyst/PlatformClient.java"
-  - "fw:framework-flowcatalyst/src/main/java/io/flowcatalyst/framework/flowcatalyst/Definitions.java"
-  - "fw:framework-flowcatalyst/src/main/java/io/flowcatalyst/framework/flowcatalyst/DefinitionSync.java"
-  - "fw:go/flowcatalyst/settings.go"
-  - "fw:go/flowcatalyst/module.go"
-  - "fw:go/flowcatalyst/definitions.go"
-  - "fw:go/flowcatalyst/sync.go"
-  - "fw:go/flowcatalyst/go.mod"
-  - "fw:go/flowcatalyst/health.go"
-  - "fw:rust/crates/fw-flowcatalyst/src/lib.rs"
-  - "fw:rust/crates/fw-flowcatalyst/src/catalog.rs"
-  - "fw:rust/crates/fw-flowcatalyst/src/client.rs"
-  - "fw:rust/crates/fw-flowcatalyst/src/definitions.rs"
-  - "fw:rust/crates/fw-flowcatalyst/src/once.rs"
-  - "fw:rust/crates/fw-flowcatalyst/src/sync.rs"
-  - "fw:rust/crates/fw-usecase/src/dispatch.rs"
+  - "fw:seroni-logres/src/main/java/io/logres/seroni/flowcatalyst/DefinitionCatalog.java"
+  - "fw:seroni-logres/src/main/java/io/logres/seroni/flowcatalyst/FlowCatalyst.java"
+  - "fw:seroni-logres/src/main/java/io/logres/seroni/flowcatalyst/PlatformClient.java"
+  - "fw:seroni-logres/src/main/java/io/logres/seroni/flowcatalyst/Definitions.java"
+  - "fw:seroni-logres/src/main/java/io/logres/seroni/flowcatalyst/DefinitionSync.java"
+  - "fw:go/logres/settings.go"
+  - "fw:go/logres/module.go"
+  - "fw:go/logres/definitions.go"
+  - "fw:go/logres/sync.go"
+  - "fw:go/logres/go.mod"
+  - "fw:go/logres/health.go"
+  - "fw:rust/crates/seroni-logres/src/lib.rs"
+  - "fw:rust/crates/seroni-logres/src/catalog.rs"
+  - "fw:rust/crates/seroni-logres/src/client.rs"
+  - "fw:rust/crates/seroni-logres/src/definitions.rs"
+  - "fw:rust/crates/seroni-logres/src/once.rs"
+  - "fw:rust/crates/seroni-logres/src/sync.rs"
+  - "fw:rust/crates/seroni-usecase/src/dispatch.rs"
   - "fw:ts/packages/logres/src/platform.ts"
   - "fw:ts/packages/logres/src/receivers.ts"
   - "fw:ts/packages/logres/src/migrations.ts"
@@ -124,7 +124,7 @@ of the load balancer ([health and readiness](#health-and-readiness)).
 | Per-client sync, principals sync, OpenAPI sync | Not exposed. |
 | Wrappers for most platform APIs (events, dispatch jobs, users) | The client wraps what the framework's own admin pages read. For everything else use the SDK client or `exchange` helper it exposes ([below](#calling-a-platform-api-yourself)). |
 | Docs sync in Java | `Definitions.docs(...)` is accepted and skipped with a warning, because the Java SDK cannot sync documentation pages yet. Go sends them. |
-| Automatic `flowcatalyst`/`outbox` health check wiring in Rust | `fw-flowcatalyst` provides `Definitions`, `Catalog`, `sync`, `SyncCommand`, and `register_sync_on_boot` across all 13 categories, plus `PlatformClient::exchange`; automatic `flowcatalyst`/`outbox` health-check registration is not built in Rust yet. |
+| Automatic `flowcatalyst`/`outbox` health check wiring in Rust | `seroni-logres` provides `Definitions`, `Catalog`, `sync`, `SyncCommand`, and `register_sync_on_boot` across all 13 categories, plus `PlatformClient::exchange`; automatic `flowcatalyst`/`outbox` health-check registration is not built in Rust yet. |
 | Extended sync categories and admin read wrappers in TypeScript | `@seroni/logres` syncs `roles`, `eventTypes`, `dispatchPools`, `subscriptions`, and `scheduledJobs` via `PlatformClient.sync` and provides `createOutboxHealthCheck`; `connections`, `processes`, `docs`, `mailTypes`, `push`, `flags`, `meters`, and `resources` sync categories, CLI `sync` command wiring, and platform admin read wrappers are not yet in `@seroni/logres`. |
 
 ## Setting it up
@@ -159,7 +159,7 @@ framework package pulls in the platform SDK. It requires `github.com/logres-io/g
 own repository and resolved from the module proxy, so no platform checkout is needed (up to v0.0.8 the SDK was
 `github.com/flowcatalyst/flowcatalyst/pkg/fcsdk`). An application needs both framework modules released with tags.
 To develop against an unreleased SDK, `make -C go fc-modfile FCSDK=<path to the SDK checkout>` writes an uncommitted
-`go/flowcatalyst/go.local.work` and `go.local.mod` with a `replace` to it.
+`go/logres/go.local.work` and `go.local.mod` with a `replace` to it.
 
 </TabItem>
 <TabItem label="Java">
@@ -266,8 +266,8 @@ non-positive or non-finite value throws `RangeError`).
 ```rust
 use std::sync::Arc;
 use std::time::Duration;
-use fw_core::{ApplicationCode, Clock, Secret};
-use fw_flowcatalyst::{PlatformClient, PlatformConfig, ReceiverConfig, Receivers, SignatureGate};
+use seroni_core::{ApplicationCode, Clock, Secret};
+use seroni_logres::{PlatformClient, PlatformConfig, ReceiverConfig, Receivers, SignatureGate};
 
 let client = Arc::new(PlatformClient::new(
     PlatformConfig {
@@ -296,11 +296,11 @@ let receivers = Arc::new(Receivers::new(ReceiverConfig {
     lock: Some(lock),
     completion_reporter: Some(Receivers::reporter_from_client(Arc::clone(&client))),
 }));
-// register handlers on receivers, then mount on the fw-http Router:
+// register handlers on receivers, then mount on the seroni-http Router:
 receivers.mount(&mut router);
 ```
 
-Crate: `fw-flowcatalyst`. Enable the `postgres` Cargo feature to pull in `fw_flowcatalyst::migration_set()` (creating `fw_dispatch_once` under `FLOWCATALYST_MODULE_ID = "flowcatalyst"`), `claim_once`, and `purge_once_before`. `PlatformConfig::disabled(application)` constructs a disabled client configuration whose calls fail with a `PlatformError` carrying code `"DISABLED"`.
+Crate: `seroni-logres`. Enable the `postgres` Cargo feature to pull in `seroni_logres::migration_set()` (creating `fw_dispatch_once` under `FLOWCATALYST_MODULE_ID = "flowcatalyst"`), `claim_once`, and `purge_once_before`. `PlatformConfig::disabled(application)` constructs a disabled client configuration whose calls fail with a `PlatformError` carrying code `"DISABLED"`.
 
 </TabItem>
 </LangTabs>
@@ -689,7 +689,7 @@ Definitions are collected in a `Definitions` value, one `module(id)` at a time, 
 `Catalog` when the application is built:
 
 ```rust
-use fw_flowcatalyst::{
+use seroni_logres::{
     CatalogConfig, Definitions, DispatchPoolDef, JobTargetConfig, RoleDef, ScheduledJobDef,
     SubscriptionDef,
 };
@@ -932,7 +932,7 @@ Register the command where the application is built, with the platform client an
 
 ```rust
 use std::sync::Arc;
-use fw_flowcatalyst::{SyncCommand, register_sync_on_boot, settings};
+use seroni_logres::{SyncCommand, register_sync_on_boot, settings};
 
 // In declaration:
 let sync_on_boot = decl.setting(settings::SYNC_ON_BOOT);
@@ -1083,7 +1083,7 @@ an application that wants only the token, the sync or the health check.
 
 Go and Java ship an in-process stand-in for the platform that serves a token endpoint and the sync
 endpoints and records scheduled-job completion and log calls: package `fakeplatform` (Go) and
-`FakePlatform` in `framework-testing` (Java, a plain test-scoped JAR — no `test-jar` classifier).
+`FakePlatform` in `seroni-testing` (Java, a plain test-scoped JAR — no `test-jar` classifier).
 In Rust, tests configure `PlatformConfig::static_token` and `static_service_principal` (or pass a
 stub `ServicePrincipalProvider` and `CompletionReporter` to `ReceiverConfig`) and build signed
 deliveries with `TestDelivery` and `deliver` / `deliver_to`. In TypeScript, tests pass an in-memory

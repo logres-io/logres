@@ -3,8 +3,8 @@ title: "Flags"
 description: "Feature flags in Java applications: OpenAPI models in the Java SDK and full in-memory evaluation, SSE watch, and DefinitionSync via the Java application framework."
 sources:
   - "go:clients/java-sdk/openapi/openapi.json"
-  - "fw:framework-core/src/main/java/io/flowcatalyst/framework/flags/Flags.java"
-  - "fw:framework-flowcatalyst/src/main/java/io/flowcatalyst/framework/flowcatalyst/PlatformFlags.java"
+  - "fw:seroni-core/src/main/java/io/logres/seroni/flags/Flags.java"
+  - "fw:seroni-logres/src/main/java/io/logres/seroni/flowcatalyst/PlatformFlags.java"
 ---
 
 The Java SDK generates the typed OpenAPI request and response models for all platform feature flag endpoints (`/api/applications/{app}/flags/*` and `/api/admin/flags/*`) at compile time from the platform OpenAPI specification.

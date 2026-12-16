@@ -5,20 +5,20 @@ sources:
   - "fw:docs/contracts/background-and-metrics.md"
   - "fw:go/background/api.go"
   - "fw:go/locks/declare.go"
-  - "fw:framework-core/src/main/java/io/flowcatalyst/framework/metrics"
+  - "fw:seroni-core/src/main/java/io/logres/seroni/metrics"
   - "fw:go/background"
   - "fw:go/background/jitter_test.go"
   - "fw:go/errlog/errlog.go"
-  - "fw:framework-core/src/main/java/io/flowcatalyst/framework/core/LoopOptions.java"
-  - "fw:framework-core/src/test/java/io/flowcatalyst/framework/core/LoopJitterTest.java"
+  - "fw:seroni-core/src/main/java/io/logres/seroni/core/LoopOptions.java"
+  - "fw:seroni-core/src/test/java/io/logres/seroni/core/LoopJitterTest.java"
   - "fw:go/metrics"
   - "fw:go/httpfw/declare.go"
-  - "fw:framework-http/src/main/java/io/flowcatalyst/framework/http/Http.java"
-  - "fw:rust/crates/fw-core/src/background.rs"
-  - "fw:rust/crates/fw-core/src/metrics/mod.rs"
-  - "fw:rust/crates/fw-core/src/metrics/prometheus.rs"
-  - "fw:rust/crates/fw-locks/src/gate.rs"
-  - "fw:rust/crates/fw-http/src/router.rs"
+  - "fw:seroni-http/src/main/java/io/logres/seroni/http/Http.java"
+  - "fw:rust/crates/seroni-core/src/background.rs"
+  - "fw:rust/crates/seroni-core/src/metrics/mod.rs"
+  - "fw:rust/crates/seroni-core/src/metrics/prometheus.rs"
+  - "fw:rust/crates/seroni-locks/src/gate.rs"
+  - "fw:rust/crates/seroni-http/src/router.rs"
   - "fw:ts/packages/runtime/src/topology.ts"
   - "fw:ts/packages/runtime/src/cluster.ts"
   - "fw:ts/packages/runtime/src/isolated-worker.ts"
@@ -170,7 +170,7 @@ It returns `Result<(), StartupError>`, failing on an invalid or duplicate name, 
 ```rust
 use std::sync::Arc;
 use std::time::Duration;
-use fw_core::background::{LoopOptions, LoopTick};
+use seroni_core::background::{LoopOptions, LoopTick};
 
 let cleaner = Arc::clone(&cleaner);
 boot.background().spawn_loop(
@@ -340,7 +340,7 @@ stack trace follows. From `LoopJitterTest`, a task that throws
 prints it):
 
 ```text
-[loop-importer] ERROR io.flowcatalyst.framework.core.Background - error=nightly import: import of rates.csv failed error_type=io.flowcatalyst.framework.core.LoopJitterTest$ImportException loop importer run 1 failed
+[loop-importer] ERROR io.logres.seroni.core.Background - error=nightly import: import of rates.csv failed error_type=io.logres.seroni.core.LoopJitterTest$ImportException loop importer run 1 failed
 ```
 
 and a turn of `PerClient.each` that throws the same logs `work for client <client> failed` with the
@@ -463,8 +463,8 @@ a lost lease aborts `tick.signal` and flips `tick.stopping()` to `true`.
 ```rust
 use std::sync::Arc;
 use std::time::Duration;
-use fw_core::background::LoopOptions;
-use fw_locks::{LeaseLength, LockGate, LockName};
+use seroni_core::background::LoopOptions;
+use seroni_locks::{LeaseLength, LockGate, LockName};
 
 const SWEEPER: LockName = LockName::of("sweeper");
 let lease = LeaseLength::new(Duration::from_secs(5))?;
@@ -485,7 +485,7 @@ boot.background().spawn_loop(
 
 `LockGate::new(lock, key, lease)` takes any `Lock` and `LockKey`; `LockGate::service(&locks, name, lease)`
 gates on the default lock instance with a service-scoped key and returns a `StartupError` when no lock
-instance is configured. A gate implements `fw_core::background::LoopGate`: `admit` returns
+instance is configured. A gate implements `seroni_core::background::LoopGate`: `admit` returns
 `GateOutcome::Ran(Result<(), LoopError>)`, `GateOutcome::Skipped(String)`, or `GateOutcome::Lost`.
 
 </TabItem>
@@ -710,7 +710,7 @@ Render Prometheus text exposition format 0.0.4 with `PrometheusText.write(metric
 </TabItem>
 <TabItem label="Rust">
 
-`boot.metrics()` returns the application's `&Metrics` (`fw_core::metrics::Metrics`, cloneable and
+`boot.metrics()` returns the application's `&Metrics` (`seroni_core::metrics::Metrics`, cloneable and
 never global):
 
 ```rust
@@ -737,8 +737,8 @@ label-less counter), `Gauge` (`labels(&[...])?.set(v)` / `.inc(d)` / `.dec(d)`),
 `timer_with_buckets`, recording via `labels(&[...])?.record(duration)`).
 
 `counter.remove_series("label", "value")` (also on `Gauge` and `Timer`) removes matching series, returns
-the count removed, and frees their share of `app.metrics.max-series`. `fw_core::metrics::prometheus_text(&metrics.snapshot())`
-renders the Prometheus text exposition format with content type `fw_core::metrics::CONTENT_TYPE`.
+the count removed, and frees their share of `app.metrics.max-series`. `seroni_core::metrics::prometheus_text(&metrics.snapshot())`
+renders the Prometheus text exposition format with content type `seroni_core::metrics::CONTENT_TYPE`.
 
 </TabItem>
 </LangTabs>
@@ -837,11 +837,11 @@ test checks it, so dashboards and alerts keep working when a service moves from 
 fw_http_server_requests_total{method="GET",route="/ping",status="200"} 1
 ```
 
-In Rust, passing `metrics: Some(boot.metrics().clone())` in `fw_http::DispatcherConfig` enables the
+In Rust, passing `metrics: Some(boot.metrics().clone())` in `seroni_http::DispatcherConfig` enables the
 built-in `/metrics` endpoint (bypassing global application middleware) and records the HTTP request
 metrics. Without the HTTP module, serve the exposition text yourself: `MetricsEndpoint.handler(metrics, token)`
-in Java, `metrics.Handler(registry, bearerToken)` in Go, or `fw_core::metrics::prometheus_text(&metrics.snapshot())`
-with `fw_core::metrics::CONTENT_TYPE` in Rust. See also [HTTP](/framework/web/http/).
+in Java, `metrics.Handler(registry, bearerToken)` in Go, or `seroni_core::metrics::prometheus_text(&metrics.snapshot())`
+with `seroni_core::metrics::CONTENT_TYPE` in Rust. See also [HTTP](/framework/web/http/).
 
 ## Testing
 
@@ -877,8 +877,8 @@ tear down with `await background.stopAll(drainMs)`.
 
 `Metrics::memory(max_series)` (or `Metrics::noop()`) creates a standalone registry for unit tests;
 inspect it with `metrics.snapshot()` or `prometheus_text(&metrics.snapshot())`. Pass
-`metrics: Some(metrics.clone())` in `fw_http::DispatcherConfig` to record HTTP metrics through
-`fw_http::TestClient`. For loops, build `Background::new(health, &metrics)?` in a
+`metrics: Some(metrics.clone())` in `seroni_http::DispatcherConfig` to record HTTP metrics through
+`seroni_http::TestClient`. For loops, build `Background::new(health, &metrics)?` in a
 `#[tokio::test(start_paused = true)]` test and advance virtual time with `tokio::time::sleep`, or start
 a real `Running` application.
 

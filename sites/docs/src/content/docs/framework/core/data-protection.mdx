@@ -10,21 +10,21 @@ sources:
   - "fw:go/protect/harness_test.go"
   - "fw:go/secrets/write.go"
   - "fw:go/secrets/memory.go"
-  - "fw:go/flowcatalyst/platformsecretswrite.go"
-  - "fw:go/flowcatalyst/platformsecretswrite_test.go"
+  - "fw:go/logres/platformsecretswrite.go"
+  - "fw:go/logres/platformsecretswrite_test.go"
   - "fw:conformance/protect"
-  - "fw:framework-core/src/main/java/io/flowcatalyst/framework/protect"
-  - "fw:framework-core/src/test/java/io/flowcatalyst/framework/protect/ProtectorTest.java"
-  - "fw:framework-core/src/test/java/io/flowcatalyst/framework/protect/ProtectedValueTest.java"
-  - "fw:framework-core/src/test/java/io/flowcatalyst/framework/protect/Fleet.java"
-  - "fw:framework-core/src/main/java/io/flowcatalyst/framework/secrets"
-  - "fw:framework-flowcatalyst/src/test/java/io/flowcatalyst/framework/flowcatalyst/PlatformSecretsWriteTest.java"
-  - "fw:rust/crates/fw-protect/src/lib.rs"
-  - "fw:rust/crates/fw-protect/src/field.rs"
-  - "fw:rust/crates/fw-protect/src/value.rs"
-  - "fw:rust/crates/fw-protect/src/error.rs"
-  - "fw:rust/crates/fw-protect/src/protector.rs"
-  - "fw:rust/crates/fw-protect/tests/protect.rs"
+  - "fw:seroni-core/src/main/java/io/logres/seroni/protect"
+  - "fw:seroni-core/src/test/java/io/logres/seroni/protect/ProtectorTest.java"
+  - "fw:seroni-core/src/test/java/io/logres/seroni/protect/ProtectedValueTest.java"
+  - "fw:seroni-core/src/test/java/io/logres/seroni/protect/Fleet.java"
+  - "fw:seroni-core/src/main/java/io/logres/seroni/secrets"
+  - "fw:seroni-logres/src/test/java/io/logres/seroni/flowcatalyst/PlatformSecretsWriteTest.java"
+  - "fw:rust/crates/seroni-protect/src/lib.rs"
+  - "fw:rust/crates/seroni-protect/src/field.rs"
+  - "fw:rust/crates/seroni-protect/src/value.rs"
+  - "fw:rust/crates/seroni-protect/src/error.rs"
+  - "fw:rust/crates/seroni-protect/src/protector.rs"
+  - "fw:rust/crates/seroni-protect/tests/protect.rs"
 ---
 
 import { TabItem } from '@astrojs/starlight/components';
@@ -47,7 +47,7 @@ touching a row.
 
 :::note[Released]
 Data protection is built in Go (`go/protect`, `go/v0.7.0`), in Java (`Protector` in
-`framework-core`, `v0.4.3`), and in Rust (`fw-protect`). All three share the stored form: a replica in
+`seroni-core`, `v0.4.3`), and in Rust (`seroni-protect`). All three share the stored form: a replica in
 any of the three languages opens what another language sealed.
 :::
 
@@ -182,7 +182,7 @@ by, the function that brings a value to the form it is compared in.
   </TabItem>
   <TabItem label="Rust">
     ```rust
-    use fw_protect::ProtectedField;
+    use seroni_protect::ProtectedField;
 
     let identity_number = ProtectedField::new("customer.identity-number")
         .with_normalise(|v| v.trim().to_owned());
@@ -251,10 +251,10 @@ holds the clients' keys. This example keeps the keys on the platform:
   <TabItem label="Rust">
     ```rust
     use std::sync::Arc;
-    use fw_flowcatalyst::{DEFAULT_SECRETS_SECTION, PlatformSecretStore};
-    use fw_locks::{LocksModule, MemoryLockStore};
-    use fw_protect::{ProtectModule, Protector};
-    use fw_secrets::{SecretsModule, SecretsResolver};
+    use seroni_logres::{DEFAULT_SECRETS_SECTION, PlatformSecretStore};
+    use seroni_locks::{LocksModule, MemoryLockStore};
+    use seroni_protect::{ProtectModule, Protector};
+    use seroni_secrets::{SecretsModule, SecretsResolver};
 
     // declare:
     app.module(SecretsModule);
@@ -326,7 +326,7 @@ the `Context`'s.
   </TabItem>
   <TabItem label="Rust">
     ```rust
-    use fw_protect::{OpenOutcome, ProtectedValue};
+    use seroni_protect::{OpenOutcome, ProtectedValue};
 
     let sealed = protector
         .seal(&cx, &identity_number, &ProtectedValue::new(number))
@@ -596,7 +596,7 @@ key.
   </TabItem>
   <TabItem label="Rust">
     ```rust
-    use fw_protect::{ERASURE_WAIT, Erasure};
+    use seroni_protect::{ERASURE_WAIT, Erasure};
 
     // Pass `None` for the default complete_after = at + ERASURE_WAIT (30 days):
     let erasure: Erasure = protector.destroy(&cx, None).await?;
@@ -614,7 +614,7 @@ and `Destroy` / `destroy` returns both:
 
 - `At` (`at` in Rust): when the key was destroyed here.
 - `CompleteAfter` (`complete_after` in Rust): the date after which no copy of the key can exist, 30 days later
-  (`protect.ErasureWait` in Go, `Protector.ERASURE_WAIT` in Java, `fw_protect::ERASURE_WAIT` in Rust). A key the platform stored is gone from the platform at once and from the
+  (`protect.ErasureWait` in Go, `Protector.ERASURE_WAIT` in Java, `seroni_protect::ERASURE_WAIT` in Rust). A key the platform stored is gone from the platform at once and from the
   platform's database backups when those age out. For a key kept in AWS the marker replaces the
   *reference*, not the AWS secret: an operator deletes that in AWS, where a deleted secret stays
   recoverable for up to 30 days unless deletion is forced.
@@ -696,8 +696,8 @@ No label carries a value or a client. See [Background work and metrics](/framewo
   client's row usually reads as erased there, because that client has no key with that id. It never
   opens, which is the guarantee.
 - **Logging what `Reveal` returned.** The value type cannot follow the string. Reveal as late as
-  possible, into the response. In Go, `fwvet`'s `nosink` analyzer (and in Java,
-  `framework-errorprone`'s `NoSink` checker) flags passing revealed values into logs, spans, or
+  possible, into the response. In Go, `seronivet`'s `nosink` analyzer (and in Java,
+  `seroni-errorprone`'s `NoSink` checker) flags passing revealed values into logs, spans, or
   error constructors at compile/lint time.
 - **Putting a revealed value in an event or an audit record.** Put the sealed text there, or nothing.
 - **Using the in-memory lock store in a service with more than one replica.** The lock must be one
@@ -776,11 +776,11 @@ written to, so the first write creates a key as it does in production; start-up 
   <TabItem label="Rust">
     ```rust
     use std::sync::Arc;
-    use fw_core::{ClientId, Context, ManualClock};
-    use fw_core::metrics::Metrics;
-    use fw_locks::MemoryLockStore;
-    use fw_protect::{DEFAULT_KEY_NAME, OpenOutcome, ProtectedField, ProtectedValue, Protector};
-    use fw_secrets::{CachePolicy, MemorySecretStore, MemoryStoreFactory, SecretsResolver};
+    use seroni_core::{ClientId, Context, ManualClock};
+    use seroni_core::metrics::Metrics;
+    use seroni_locks::MemoryLockStore;
+    use seroni_protect::{DEFAULT_KEY_NAME, OpenOutcome, ProtectedField, ProtectedValue, Protector};
+    use seroni_secrets::{CachePolicy, MemorySecretStore, MemoryStoreFactory, SecretsResolver};
 
     let keys = Arc::new(MemorySecretStore::new());
     let resolver = SecretsResolver::builder()
@@ -832,7 +832,7 @@ opens what another sealed. See [Testing](/framework/testing/testing/).
 | Group | Symbol | Purpose |
 |---|---|---|
 | Declare & Build | `protect.Declare(app)` / `protect.Build(ctx, b, d, resolver, opts...)` | Declare `protect.*` key config and build `*protect.Protector` |
-| Protect & Reveal | `p.Seal(ctx, cx, field, val)`, `p.Open(ctx, cx, field, ciphertext)`, `protect.NewValue(s)` (`v.Reveal()`) | Encrypt/decrypt per-client PII with AAD binding (checked by `fwvet` `nosink`) |
+| Protect & Reveal | `p.Seal(ctx, cx, field, val)`, `p.Open(ctx, cx, field, ciphertext)`, `protect.NewValue(s)` (`v.Reveal()`) | Encrypt/decrypt per-client PII with AAD binding (checked by `seronivet` `nosink`) |
 | Blind index | `p.Index(ctx, cx, field, val)`, `p.SearchValues(ctx, cx, field, val)` | Deterministic equality search token across key versions |
 
 </TabItem>
@@ -840,7 +840,7 @@ opens what another sealed. See [Testing](/framework/testing/testing/).
 
 | Group | Symbol | Purpose |
 |---|---|---|
-| Declare & Build | `Protector.declare(app)`, `Protector.builder(boot, secrets).field(...).locks(lock).build()` (`framework-core`) | Configure key management and per-client envelope encryption |
+| Declare & Build | `Protector.declare(app)`, `Protector.builder(boot, secrets).field(...).locks(lock).build()` (`seroni-core`) | Configure key management and per-client envelope encryption |
 | Protect & Reveal | `protector.seal(cx, field, ProtectedValue.of(s))`, `protector.open(cx, field, sealed)` (`@CheckReturnValue`; `NoSink` checked) | Encrypt/decrypt per-client PII with AAD binding |
 | Blind index | `protector.index(cx, field, val)`, `protector.searchValues(cx, field, val)` | Equality search index across key versions |
 
@@ -849,7 +849,7 @@ opens what another sealed. See [Testing](/framework/testing/testing/).
 
 | Group | Symbol | Purpose |
 |---|---|---|
-| Declare & Build | `ProtectModule`, `ProtectedField::new(label).with_normalise(...)`, `Protector::builder(resolver).field(...).locks(&locks).build(boot)` (`fw-protect`) | Declare protected fields, validate labels, and build `Protector` |
+| Declare & Build | `ProtectModule`, `ProtectedField::new(label).with_normalise(...)`, `Protector::builder(resolver).field(...).locks(&locks).build(boot)` (`seroni-protect`) | Declare protected fields, validate labels, and build `Protector` |
 | Protect & Reveal | `protector.seal(&cx, &field, &ProtectedValue::new(s))`, `protector.open(&cx, &field, &sealed)` (`OpenOutcome::Plain` / `OpenOutcome::Erased`), `v.reveal()` | Encrypt/decrypt per-client PII with AES-256-GCM and AAD binding; `ProtectedValue` redacts as `[protected]` and zeroizes on drop |
 | Blind index & Lifecycle | `protector.index(...)`, `protector.search_values(...)`, `protector.needs_reseal(...)`, `protector.re_seal(...)`, `protector.destroy(&cx, None)`, `protector.provision(&cx)` | Equality search across key ring versions, key rotation sweeps, and crypto-shredding |
 

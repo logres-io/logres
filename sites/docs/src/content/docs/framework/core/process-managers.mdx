@@ -7,10 +7,10 @@ sources:
   - "go:internal/platform/processmanager"
   - "go:internal/platform/processmanager/api"
   - "go:internal/functions/abi/describe.go"
-  - "fw:framework-flowcatalyst/src/main/java/io/flowcatalyst/framework/flowcatalyst/processmanager"
+  - "fw:seroni-logres/src/main/java/io/logres/seroni/flowcatalyst/processmanager"
   - "fw:go/process"
-  - "fw:go/flowcatalyst/processes.go"
-  - "fw:rust/crates/fw-process"
+  - "fw:go/logres/processes.go"
+  - "fw:rust/crates/seroni-process"
 ---
 
 import { TabItem } from '@astrojs/starlight/components';
@@ -77,7 +77,7 @@ Every Process Manager shares the same graph schema, correlation engine, Mermaid 
 
 1. **Start Declarative whenever the decision is pure routing.** If the transition only needs correlation keys, `DEFER_IF_MISSING`, join barriers (`all(a, b)`), state timeouts, simple field guards (`==`, `!=`, `>`, `>=`, `<`, `<=`, `in`, `exists`), and `${...}` dispatch templates — keep it declarative. Zero extra deployment, instant Mermaid fidelity, and no cold start.
 2. **Default to JVM Functions for custom logic and customer overrides.** Whenever a transition needs branching logic, payload transformation, or customer-specific rules that do not belong in the core product, author a stateless `ProcessManagerSpec` JVM Function in `client_code` (or an `INTEGRATION` application) and promote it to the ingestor runner. Your core application declares the **Scenario**, and customers select their Function without redeploying the core service.
-3. **Use an In-App Service (Go, Java, Rust) when volume or domain coupling demands it.** If a process runs at very high event volume, needs direct access to in-app domain policies/aggregates during decision evaluation, or must scale independently with the core application, declare the Process Manager in the service (`go/process`, Java `ProcessManagerSpec`, or Rust `fw-process`) and serve its decision endpoint from the application itself — while still exposing a **Scenario** so individual customers can override the default flow with a Function later.
+3. **Use an In-App Service (Go, Java, Rust) when volume or domain coupling demands it.** If a process runs at very high event volume, needs direct access to in-app domain policies/aggregates during decision evaluation, or must scale independently with the core application, declare the Process Manager in the service (`go/process`, Java `ProcessManagerSpec`, or Rust `seroni-process`) and serve its decision endpoint from the application itself — while still exposing a **Scenario** so individual customers can override the default flow with a Function later.
 
 ### When *not* to use a Process Manager
 

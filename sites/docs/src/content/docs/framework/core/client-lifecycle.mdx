@@ -7,22 +7,22 @@ sources:
   - "fw:go/clientlifecycle/harness_test.go"
   - "fw:go/clientlifecycle/lifecycle_test.go"
   - "fw:go/clientlifecycle/clientlifecycletest"
-  - "fw:go/flowcatalyst/clientlifecycle.go"
-  - "fw:go/flowcatalyst/clientlifecycle_test.go"
+  - "fw:go/logres/clientlifecycle.go"
+  - "fw:go/logres/clientlifecycle_test.go"
   - "fw:go/auth/gate_test.go"
   - "fw:conformance/client-lifecycle"
-  - "fw:framework-data/src/main/java/io/flowcatalyst/framework/clientlifecycle"
-  - "fw:framework-data/src/test/java/io/flowcatalyst/framework/clientlifecycle/Rig.java"
-  - "fw:framework-data/src/test/java/io/flowcatalyst/framework/clientlifecycle/LifecycleTest.java"
-  - "fw:framework-flowcatalyst/src/main/java/io/flowcatalyst/framework/flowcatalyst/ClientLifecycleReceiver.java"
-  - "fw:framework-flowcatalyst/src/test/java/io/flowcatalyst/framework/flowcatalyst/ClientLifecycleReceiverTest.java"
-  - "fw:rust/crates/fw-client-lifecycle/src/lib.rs"
-  - "fw:rust/crates/fw-client-lifecycle/src/module.rs"
-  - "fw:rust/crates/fw-client-lifecycle/src/hooks.rs"
-  - "fw:rust/crates/fw-client-lifecycle/src/gate.rs"
-  - "fw:rust/crates/fw-client-lifecycle/src/receiver.rs"
-  - "fw:rust/crates/fw-client-lifecycle/src/http.rs"
-  - "fw:rust/crates/fw-client-lifecycle/src/testing.rs"
+  - "fw:seroni-data/src/main/java/io/logres/seroni/clientlifecycle"
+  - "fw:seroni-data/src/test/java/io/logres/seroni/clientlifecycle/Rig.java"
+  - "fw:seroni-data/src/test/java/io/logres/seroni/clientlifecycle/LifecycleTest.java"
+  - "fw:seroni-logres/src/main/java/io/logres/seroni/flowcatalyst/ClientLifecycleReceiver.java"
+  - "fw:seroni-logres/src/test/java/io/logres/seroni/flowcatalyst/ClientLifecycleReceiverTest.java"
+  - "fw:rust/crates/seroni-client-lifecycle/src/lib.rs"
+  - "fw:rust/crates/seroni-client-lifecycle/src/module.rs"
+  - "fw:rust/crates/seroni-client-lifecycle/src/hooks.rs"
+  - "fw:rust/crates/seroni-client-lifecycle/src/gate.rs"
+  - "fw:rust/crates/seroni-client-lifecycle/src/receiver.rs"
+  - "fw:rust/crates/seroni-client-lifecycle/src/http.rs"
+  - "fw:rust/crates/seroni-client-lifecycle/src/testing.rs"
   - "go:internal/platform/clientlifecycle"
 ---
 
@@ -44,8 +44,8 @@ waits, purges and records the purge.
 
 :::note[Released]
 Client lifecycle is built in Go (`go/clientlifecycle`, with `flowcatalyst.ServeClientLifecycle` in
-`go/flowcatalyst`, `go/v0.7.0`), in Java (`ClientLifecycle` in `framework-data`, with
-`ClientLifecycleReceiver` in `framework-flowcatalyst`, `v0.4.3`), and in Rust (`fw-client-lifecycle`,
+`go/logres`, `go/v0.7.0`), in Java (`ClientLifecycle` in `seroni-data`, with
+`ClientLifecycleReceiver` in `seroni-logres`, `v0.4.3`), and in Rust (`seroni-client-lifecycle`,
 with `serve_client_lifecycle` / `serve_client_lifecycle_with_client`).
 :::
 
@@ -143,8 +143,8 @@ export permission is optional (without it only an operator fetches an export).
     ```
   </TabItem>
   <TabItem label="Java">
-    Declare `ClientLifecycle` (`framework-data`) and `ClientLifecycleReceiver`
-    (`framework-flowcatalyst`), then pass the built database, long runs, use cases, protector, and
+    Declare `ClientLifecycle` (`seroni-data`) and `ClientLifecycleReceiver`
+    (`seroni-logres`), then pass the built database, long runs, use cases, protector, and
     object stores in `build(Boot)`:
 
     ```java
@@ -181,7 +181,7 @@ export permission is optional (without it only an operator fetches an export).
     `ClientRegistry` in your `build` function via `cl_decl.builder()`:
 
     ```rust
-    use fw_client_lifecycle::{
+    use seroni_client_lifecycle::{
         ClientLifecycleModule, serve_client_lifecycle_with_client,
     };
 
@@ -244,7 +244,7 @@ client without further code. In Java the same are `registry.state(client)`, `reg
 `registry.onlyActive(clients)` and `registry.each(base, task)` (`active()` followed by
 `PerClient.each`). In Rust the same are `registry.state(&client).await`, `registry.active().await`,
 `registry.only_active(&clients).await`, and `registry.each(&base, &stop, task).await` (or the free
-function `fw_client_lifecycle::each`, running `active()` followed by `fw_core::each_client`).
+function `seroni_client_lifecycle::each`, running `active()` followed by `seroni_core::each_client`).
 
 ## Writing hooks
 
@@ -350,8 +350,8 @@ from the framework's tests:
     (`C: Default + Serialize + DeserializeOwned + Send + Sync + 'static`, or `()` when stateless):
 
     ```rust
-    use fw_client_lifecycle::{ExportStep, HookOutcome, HookStep};
-    use fw_protect::ProtectedValue;
+    use seroni_client_lifecycle::{ExportStep, HookOutcome, HookStep};
+    use seroni_protect::ProtectedValue;
 
     let prot = protector.clone();
     registry.on_onboard::<(), _>("welcome-ticket", move |s: HookStep<'_, ()>| {
@@ -587,19 +587,19 @@ the reconcile; `Unreachable(true)` makes every call to the platform fail.
     ```
 
     Over the platform's real wire, `FakeClientLifecycle.on(platform, application, now)` (in the
-    `FakePlatform` (in `framework-testing`) serves the client-state, claim and report calls, and
+    `FakePlatform` (in `seroni-testing`) serves the client-state, claim and report calls, and
     `FakeClientLifecycle.announcementJob(jobId, clientId)` builds the announcement to deliver with
     `ReceiverTesting.deliver` to the endpoint `client-lifecycle`.
   </TabItem>
   <TabItem label="Rust">
-    `fw_client_lifecycle::testing::ClientLifecycleTestPlatform::new(registry, runs, db, clock, application)`
+    `seroni_client_lifecycle::testing::ClientLifecycleTestPlatform::new(registry, runs, db, clock, application)`
     is the in-process stand-in, with `serve`, `suspend`, `deactivate`, `disable`, `delete`,
     `offboard`, `cancel_offboarding`, `drop_announcements`, `unreachable`, `announce`, `run`,
     `claims`, and `reports`:
 
     ```rust
-    use fw_client_lifecycle::ClientState;
-    use fw_client_lifecycle::testing::ClientLifecycleTestPlatform;
+    use seroni_client_lifecycle::ClientState;
+    use seroni_client_lifecycle::testing::ClientLifecycleTestPlatform;
     use jiff::SignedDuration;
 
     let mut platform = ClientLifecycleTestPlatform::new(

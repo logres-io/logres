@@ -7,13 +7,13 @@ sources:
   - "fw:go/workflow"
   - "fw:go/workflow/workflowadmin"
   - "fw:go/workflow/workflowtest"
-  - "fw:go/flowcatalyst/workflows.go"
+  - "fw:go/logres/workflows.go"
   - "fw:go/ui/fwui/workflows.go"
   - "fw:go/ui/fwui/adminui/workflows.go"
-  - "fw:go/cmd/fwvet/workflowdet"
-  - "fw:framework-data/src/main/java/io/flowcatalyst/framework/workflow"
-  - "fw:framework-flowcatalyst/src/main/java/io/flowcatalyst/framework/flowcatalyst/WorkflowReceiver.java"
-  - "fw:rust/crates/fw-workflow"
+  - "fw:go/cmd/seronivet/workflowdet"
+  - "fw:seroni-data/src/main/java/io/logres/seroni/workflow"
+  - "fw:seroni-logres/src/main/java/io/logres/seroni/flowcatalyst/WorkflowReceiver.java"
+  - "fw:rust/crates/seroni-workflow"
 ---
 
 import { Image } from 'astro:assets';
@@ -61,7 +61,7 @@ stateDiagram-v2
 ```
 
 :::note[Released across Go, Java 25, and Rust]
-Durable workflows are built in Go (`go/workflow`, `go/workflow/workflowadmin`, `go/flowcatalyst`, `go/ui/fwui`, `go/ui/fwui/adminui`, and the `workflowdet` analyzer in `fwvet`), Java 25 (`io.flowcatalyst.framework.workflow` in `framework-data` — supporting both services and JVM functions — plus `WorkflowReceiver` in `framework-flowcatalyst` and `Kit.workflowProgress` in `framework-ui`), and Rust (`fw-workflow`). All three implementations share the same `V0001__create_workflows.sql` schema, JSON wire shapes, and deterministic Mermaid diagram output.
+Durable workflows are built in Go (`go/workflow`, `go/workflow/workflowadmin`, `go/logres`, `go/ui/fwui`, `go/ui/fwui/adminui`, and the `workflowdet` analyzer in `seronivet`), Java 25 (`io.logres.seroni.workflow` in `seroni-data` — supporting both services and JVM functions — plus `WorkflowReceiver` in `seroni-logres` and `Kit.workflowProgress` in `seroni-ui`), and Rust (`seroni-workflow`). All three implementations share the same `V0001__create_workflows.sql` schema, JSON wire shapes, and deterministic Mermaid diagram output.
 :::
 
 ## When to use a workflow, and when not to
@@ -263,7 +263,7 @@ The example below implements an **Expense Approval** workflow. It validates an e
     ```java
     package com.example.expenses;
 
-    import io.flowcatalyst.framework.workflow.*;
+    import io.logres.seroni.workflow.*;
     import java.time.Duration;
     import java.util.List;
 
@@ -362,7 +362,7 @@ The example below implements an **Expense Approval** workflow. It validates an e
   <TabItem label="Rust">
     ```rust
     use std::sync::Arc;
-    use fw_workflow::{
+    use seroni_workflow::{
         Stage, StateError, StateOptions, Token, Transition, WaitMeta, WaitSpec,
         WorkflowKind, WorkflowSpec, Workflows,
     };
@@ -403,7 +403,7 @@ The example below implements an **Expense Approval** workflow. It validates an e
     pub fn register_expense_approval(
         wf: &Workflows,
         gateway: Arc<dyn PayoutGateway>,
-    ) -> Result<(), fw_workflow::WorkflowError> {
+    ) -> Result<(), seroni_workflow::WorkflowError> {
         let manager_tok: Token<DecisionPayload> = Token::new("manager-decision");
         let spec = WorkflowSpec::define(expense_kind(), |inp| ExpenseData {
             expense_id: inp.expense_id,
@@ -587,7 +587,7 @@ Starting or resuming a workflow returns a standard plan step that executes insid
 
 ## Running workflows inside a JVM Function
 
-In Java 25, durable workflows are packaged directly in `framework-data` with a pluggable `WorkflowSink` SPI (`WorkflowSink.outbox(...)` for standard services and `WorkflowSink.direct(...)` for standalone functions). That means you can run the exact same state-machine workflows inside the Logres **JVM Function Runner** — with zero HTTP server, zero background threads, and zero extra dependencies — bridging `FunctionContext`'s `dataSource`, `clock`, `dispatcher`, and `events` straight into `Workflows.forFunction(...)`:
+In Java 25, durable workflows are packaged directly in `seroni-data` with a pluggable `WorkflowSink` SPI (`WorkflowSink.outbox(...)` for standard services and `WorkflowSink.direct(...)` for standalone functions). That means you can run the exact same state-machine workflows inside the Logres **JVM Function Runner** — with zero HTTP server, zero background threads, and zero extra dependencies — bridging `FunctionContext`'s `dataSource`, `clock`, `dispatcher`, and `events` straight into `Workflows.forFunction(...)`:
 
 ```java
 // Inside a Logres JVM Function (Java 25, hosted by the ingestor runtime):
@@ -645,7 +645,7 @@ Business screens should never expose internal retry loops or technical state nam
 ### Telemetry and static determinism checks
 
 - **OpenTelemetry spans & Prometheus metrics:** Every state turn records spans and metrics (`fw_workflow_runs_started_total`, `fw_workflow_runs_ended_total`, `fw_workflow_transitions_total`, `fw_workflow_state_duration_seconds`, `fw_workflow_retries_total`, `fw_workflow_repaired_total`).
-- **Static analysis (`fwvet` `workflowdet`):** In Go, `fwvet` flags calls to `time.Now` and `math/rand` inside workflow state handlers so handlers consistently read the deterministic `meta.Now` clock.
+- **Static analysis (`seronivet` `workflowdet`):** In Go, `seronivet` flags calls to `time.Now` and `math/rand` inside workflow state handlers so handlers consistently read the deterministic `meta.Now` clock.
 
 ## Operational guarantees and testing
 

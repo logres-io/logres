@@ -9,17 +9,17 @@ sources:
   - "fw:go/httpfw/openapi"
   - "fw:go/httpfw/validate"
   - "fw:ui/packages/api-runtime/src/openapi-ts.ts"
-  - "fw:framework-http/src/main/java/io/flowcatalyst/framework/http/OperationRoute.java"
-  - "fw:framework-http/src/main/java/io/flowcatalyst/framework/http/openapi"
+  - "fw:seroni-http/src/main/java/io/logres/seroni/http/OperationRoute.java"
+  - "fw:seroni-http/src/main/java/io/logres/seroni/http/openapi"
   - "fw:go/fwtest/openapi_test.go"
-  - "fw:examples/orders-demo/src/main/java/io/flowcatalyst/framework/examples/ordersdemo/OrdersApi.java"
+  - "fw:examples/orders-demo/src/main/java/io/logres/seroni/examples/ordersdemo/OrdersApi.java"
   - "fw:go/examples/orders-demo/orders/api.go"
-  - "fw:rust/crates/fw-openapi-derive/src/lib.rs"
-  - "fw:rust/crates/fw-http/src/ops.rs"
-  - "fw:rust/crates/fw-http/src/openapi/schema.rs"
-  - "fw:rust/crates/fw-http/src/openapi/emit.rs"
-  - "fw:rust/crates/fw-http/src/validate.rs"
-  - "fw:rust/crates/fw-http/src/router.rs"
+  - "fw:rust/crates/seroni-openapi-derive/src/lib.rs"
+  - "fw:rust/crates/seroni-http/src/ops.rs"
+  - "fw:rust/crates/seroni-http/src/openapi/schema.rs"
+  - "fw:rust/crates/seroni-http/src/openapi/emit.rs"
+  - "fw:rust/crates/seroni-http/src/validate.rs"
+  - "fw:rust/crates/seroni-http/src/router.rs"
   - "fw:rust/conformance/tests/openapi.rs"
 ---
 
@@ -120,7 +120,7 @@ validator and the response type. A response of `httpfw.NoBody` is `204`.
 
 Parameters are typed values: `httpfw.Path[int64]("id")`, `httpfw.Query[OrderStatus]("status")`, then
 `.Optional()`, `.Default(v)` or `.List()`. The type is a string, `int32`, `int64`, `bool` or a string type with
-`EnumValues()`. The handler reads them with `status.Value(in.Params)`; `fwvet`'s `opparams` analyzer
+`EnumValues()`. The handler reads them with `status.Value(in.Params)`; `seronivet`'s `opparams` analyzer
 flags any `Value(in.Params)` call for a parameter not declared on the bound operation. A missing or
 malformed parameter is one `400 VALIDATION` naming every bad one (`REQUIRED`, `INVALID`).
 
@@ -171,10 +171,10 @@ and the `openapi` command with every problem named, so a `static final` never br
 </TabItem>
 <TabItem label="Rust">
 
-Build an `OperationSpec` with `fw_http::ops::OperationBuilder`:
+Build an `OperationSpec` with `seroni_http::ops::OperationBuilder`:
 
 ```rust
-use fw_http::ops::{CursorPage, OperationBuilder};
+use seroni_http::ops::{CursorPage, OperationBuilder};
 
 let list_orders = OperationBuilder::new("GET", "/api/orders", "listOrders")
     .summary("List the client's orders")
@@ -266,7 +266,7 @@ routes.bind(OrdersApi.PLACE, r -> {
 
 A use case's failure passes straight through via `UseCaseResult.fold`, because a `UseCaseError` is a
 `ServiceError` (and the 3-argument `fold(onCommitted, onUnchanged, onFailed)` handles idempotent
-no-change results explicitly). `framework-errorprone`'s `OperationParamDeclared` checker verifies at
+no-change results explicitly). `seroni-errorprone`'s `OperationParamDeclared` checker verifies at
 compile time that every `r.path(PARAM)` and `r.query(PARAM)` call refers to a parameter declared on
 the bound `Operation`.
 
@@ -288,11 +288,11 @@ declared but not bound, unless you call `routes.declare(...)`. The HTTP module's
 </TabItem>
 <TabItem label="Rust">
 
-Set `info` once on `fw_http::Router` and register each operation's spec together with its handler using `router.operation(spec, handler, options)`:
+Set `info` once on `seroni_http::Router` and register each operation's spec together with its handler using `router.operation(spec, handler, options)`:
 
 ```rust
 use std::sync::Arc;
-use fw_http::{RouteOptions, Router, json_response};
+use seroni_http::{RouteOptions, Router, json_response};
 use http::StatusCode;
 
 router.openapi_info("orders-demo", "1");
@@ -414,10 +414,10 @@ record PlaceOrderBody(String customer) {
 }
 ```
 
-In Java `Validator` lives in `io.flowcatalyst.framework.validate` (in `framework-core`, so use cases can
+In Java `Validator` lives in `io.logres.seroni.validate` (in `seroni-core`, so use cases can
 reuse the same validator via `UseCase.Builder.validate(validator)`). The name stays text (`"customer"`)
-beside the method reference, and `framework-errorprone`'s `ValidatorFieldName` checker (enabled
-automatically by `framework-app-parent`) verifies at compile time that the string literal matches the
+beside the method reference, and `seroni-errorprone`'s `ValidatorFieldName` checker (enabled
+automatically by `seroni-app-parent`) verifies at compile time that the string literal matches the
 method reference's name. The name must also be a component of the record (a problem at start-up
 otherwise), and `field` called twice with one name is refused when the validator is declared
 (`IllegalArgumentException`). A name may be given once to `field` and once to `nested`.
@@ -430,7 +430,7 @@ otherwise), and `field` called twice with one name is refused when the validator
 <TabItem label="Rust">
 
 ```rust
-use fw_http::validate::{Validator, max_length, not_blank, pattern, range_i32, range_i64};
+use seroni_http::validate::{Validator, max_length, not_blank, pattern, range_i32, range_i64};
 
 fn add_line_validator() -> Validator<AddLineBody> {
     Validator::builder()
@@ -444,7 +444,7 @@ fn add_line_validator() -> Validator<AddLineBody> {
 Pass `Some(validator.describe())` to `OperationBuilder::body::<AddLineBody>(...)` so the OpenAPI emitter attaches the
 same constraints to the generated schema, and call `validator.check(&body)?` in the handler to validate at runtime.
 `ValidatorBuilder` supports `string_field`, `opt_string_field`, `field`, and `opt_field`; built-in rules in
-`fw_http::validate` are `not_blank`, `not_null`, `min_length`, `max_length`, `pattern`, `range_i32`, `range_i64`,
+`seroni_http::validate` are `not_blank`, `not_null`, `min_length`, `max_length`, `pattern`, `range_i32`, `range_i64`,
 `range_f64`, `size`, `one_of_str`, `each_str`, `nested`, `each_valid`, and `custom`.
 
 </TabItem>
@@ -471,7 +471,7 @@ rules overlap, the tighter bound wins and an explicit pattern replaces `notBlank
 
 The document's schemas are derived from the types your operations name, so the shapes in the document are the
 shapes on the wire. The emitter (the code that writes the document) walks the types your operations name, once, the way the JSON
-library sees them (Jackson in Java; in Go, reflection at the JSON edge only; in Rust, compile-time `#[derive(ApiSchema)]` from `fw-openapi-derive` without runtime reflection).
+library sees them (Jackson in Java; in Go, reflection at the JSON edge only; in Rust, compile-time `#[derive(ApiSchema)]` from `seroni-openapi-derive` without runtime reflection).
 It refuses a type it cannot describe exactly rather than guessing, which is why some ordinary types are refused
 below: give the API its own view types instead.
 
@@ -542,10 +542,10 @@ Registrations (`httpfw.SchemaType[T]`, `httpfw.NameType[T]`, `httpfw.PropertyTyp
 </TabItem>
 <TabItem label="Rust">
 
-Derive `ApiSchema` (re-exported by `fw_http::openapi::ApiSchema` from `fw-openapi-derive`) on wire structs and enums:
+Derive `ApiSchema` (re-exported by `seroni_http::openapi::ApiSchema` from `seroni-openapi-derive`) on wire structs and enums:
 
 ```rust
-use fw_http::openapi::ApiSchema;
+use seroni_http::openapi::ApiSchema;
 use serde::{Deserialize, Serialize};
 
 #[derive(Serialize, Deserialize, ApiSchema)]
@@ -563,7 +563,7 @@ pub struct OrderView {
 | `String`, `bool`, `i32`, `i64`, `f64` | `string`, `boolean`, `integer` `int32`, `integer` `int64`, `number` `double` |
 | `jiff::Timestamp`, `jiff::civil::Date`, `std::time::Duration` / `IsoDuration`, `uuid::Uuid`, `Base64Bytes` | `string` with `date-time`, `date`, `duration`, `uuid`, `contentEncoding: "base64"` |
 | `serde_json::Value` | `{}` (any JSON) |
-| `fw_core::{ClientId, PrincipalId, ApplicationCode, CorrelationId}`, `fw_measure::{Decimal, Currency, Money, Unit, Quantity, UnitPrice}` | built-in `ApiSchema` implementations |
+| `seroni_core::{ClientId, PrincipalId, ApplicationCode, CorrelationId}`, `seroni_measure::{Decimal, Currency, Money, Unit, Quantity, UnitPrice}` | built-in `ApiSchema` implementations |
 | `Vec<T>`, `HashSet<T>` / `BTreeSet<T>`, `HashMap<String, V>` / `BTreeMap<String, V>` / `IndexMap<String, V>` | `array`, `array` (`uniqueItems: true`), `object` with `additionalProperties` |
 | `Option<T>`, `Box<T>` | `Option<T>` sets `IS_OPTIONAL = true` (not listed in `required`); `Box<T>` delegates to `T` |
 | Named-field struct with `#[derive(ApiSchema)]` | named component (`$ref`) with `additionalProperties: false`; generics concatenate type names (for example `CursorPage<OrderView>` -> `CursorPageOrderView`) |
@@ -573,7 +573,7 @@ pub struct OrderView {
 
 Supported attributes on `#[derive(ApiSchema)]`: `#[openapi(name = "CustomName")]`, `#[openapi(crate = path::to::openapi)]`,
 and serde's `rename_all`, `rename`, `skip` / `skip_serializing`, `tag`, and `untagged`. For custom value types,
-implement `ApiSchema` manually using `fw_http::openapi::Schema` (`Schema::string().pattern(...).into_type_schema()`).
+implement `ApiSchema` manually using `seroni_http::openapi::Schema` (`Schema::string().pattern(...).into_type_schema()`).
 
 </TabItem>
 </LangTabs>
@@ -635,7 +635,7 @@ committed file. The `openapi` command is declared by `Http.declare(app)`.
 </TabItem>
 <TabItem label="Rust">
 
-Call `router.emit_openapi()` (or `fw_http::openapi::emit(OpenApiInput { ... })`) without starting the server or connecting to a database:
+Call `router.emit_openapi()` (or `seroni_http::openapi::emit(OpenApiInput { ... })`) without starting the server or connecting to a database:
 
 ```rust
 let doc_bytes: Vec<u8> = router.emit_openapi().map_err(|problems| problems.join("\n"))?;
@@ -811,10 +811,10 @@ design: the validators on the server are the source).
 
 | Group | Symbol | Purpose |
 |---|---|---|
-| Operations | `Operation.get`, `post`, `put`, `patch`, `delete` (`framework-http`) | Build typed operation descriptors (`.id`, `.summary`, `.tag`, `.path`, `.query`, `.permission`, `.error`, `.build`) |
+| Operations | `Operation.get`, `post`, `put`, `patch`, `delete` (`seroni-http`) | Build typed operation descriptors (`.id`, `.summary`, `.tag`, `.path`, `.query`, `.permission`, `.error`, `.build`) |
 | Parameters | `PathParam.of(...)`, `QueryParam.of(...)` | Typed path and query parameters read via `r.path(P)` / `r.query(P)` (`OperationParamDeclared` checked) |
 | Declare & Bind | `OpenApi.declare(http.declarer(), ...)`, `OpenApi.info(http.declarer(), ...)`, `routes.bind(op, handler)` | Declare before boot, bind in `build(Boot)`, emit OpenAPI & `routes` CLI output |
-| Validation | `io.flowcatalyst.framework.validate.Validator.of(Type.class)` + `Rules.*` (`framework-core`) | Detached record validators shared by HTTP & `UseCase.Builder.validate(...)`; `ValidatorFieldName` checked |
+| Validation | `io.logres.seroni.validate.Validator.of(Type.class)` + `Rules.*` (`seroni-core`) | Detached record validators shared by HTTP & `UseCase.Builder.validate(...)`; `ValidatorFieldName` checked |
 | Handler return | `Outcome.ok(v)`, `Outcome.noContent()`, `Outcome.failed(...)` | Typed handler responses (pair with `UseCaseResult.fold(...)`) |
 | Testing | `OpenApiTesting.assertCommitted`, `OpenApiTesting.assertBuilds`, `TestClient` | Drift-test committed OpenAPI document and invoke operations in-process |
 
@@ -823,10 +823,10 @@ design: the validators on the server are the source).
 
 | Group | Symbol | Purpose |
 |---|---|---|
-| Schema derive | `#[derive(ApiSchema)]` (`fw-openapi-derive`, re-exported at `fw_http::openapi::ApiSchema`) | Compile-time OpenAPI 3.1 schema generation for structs, enums, tagged/untagged unions |
-| Operations | `OperationBuilder::new(method, pattern, id)` -> `OperationSpec` (`fw-http::ops`) | Build typed operation descriptors (`.path_param`, `.query_*`, `.body`, `.response`, `.no_content`, `.require_permission`, `.operators_only`, `.error`) |
+| Schema derive | `#[derive(ApiSchema)]` (`seroni-openapi-derive`, re-exported at `seroni_http::openapi::ApiSchema`) | Compile-time OpenAPI 3.1 schema generation for structs, enums, tagged/untagged unions |
+| Operations | `OperationBuilder::new(method, pattern, id)` -> `OperationSpec` (`seroni-http::ops`) | Build typed operation descriptors (`.path_param`, `.query_*`, `.body`, `.response`, `.no_content`, `.require_permission`, `.operators_only`, `.error`) |
 | Register & Emit | `router.openapi_info(...)`, `router.security_scheme(...)`, `router.operation(spec, handler, opts)`, `router.emit_openapi()` | Register routes and OpenAPI specs together and emit deterministic OpenAPI 3.1 JSON |
-| Validation | `fw_http::validate::Validator<T>` + `not_blank`, `max_length`, `pattern`, `range_*`, `size`, `one_of_str`, `each_str`, `nested`, `each_valid` | Self-describing validators feeding runtime `check(&body)` and OpenAPI schema constraints |
+| Validation | `seroni_http::validate::Validator<T>` + `not_blank`, `max_length`, `pattern`, `range_*`, `size`, `one_of_str`, `each_str`, `nested`, `each_valid` | Self-describing validators feeding runtime `check(&body)` and OpenAPI schema constraints |
 | Pagination | `CursorPage<T>`, `NoBody`, `Base64Bytes`, `IsoDuration` | Standard pagination and wire-format wrappers |
 | Testing | `router.emit_openapi()`, `TestClient::new(dispatcher)`, `rust/conformance/tests/openapi.rs` | Drift-test committed OpenAPI documents and run conformance vectors |
 
