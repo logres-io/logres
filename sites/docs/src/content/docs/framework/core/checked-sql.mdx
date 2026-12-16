@@ -1,13 +1,18 @@
 ---
 title: "Checked SQL"
-description: "Typed SQL queries checked at build time: sqlc and go-jet for Go, the Maven plugin for Java, Kysely typed SQL for TypeScript, sqlx offline macros and cargo seroni sql for Rust, typed parameters and results, nullability, and dynamic queries."
+description: "Typed SQL queries verified against PostgreSQL 18: sqlc and go-jet for Go, @SqlQueries and SqlSchemaCheck for Java, defineQueries and Kysely for TypeScript, sqlx offline macros and cargo seroni sql for Rust."
 sources:
   - "fw:docs/contracts/checked-sql.md"
   - "fw:seroni-sql"
   - "fw:seroni-sql-maven-plugin"
+  - "fw:seroni-data/src/main/java/io/logres/seroni/database/sql"
+  - "fw:examples/orders-demo/pom.xml"
+  - "fw:examples/orders-demo/src/main/java/io/logres/seroni/examples/ordersdemo/OrderSql.java"
+  - "fw:examples/orders-demo/src/main/java/io/logres/seroni/examples/ordersdemo/OrderRepository.java"
+  - "fw:examples/orders-demo/src/main/java/io/logres/seroni/examples/ordersdemo/OrderQueries.java"
+  - "fw:examples/orders-demo/src/test/java/io/logres/seroni/examples/ordersdemo/OrderSqlSchemaCheckTest.java"
   - "fw:go/sqlfw"
   - "fw:go/internal/pgembed/pgembed.go"
-  - "fw:examples/orders-demo"
   - "fw:go/examples/orders-demo"
   - "fw:rust/fw-sql.toml"
   - "fw:rust/.cargo/config.toml"
@@ -16,78 +21,137 @@ sources:
   - "fw:rust/crates/seroni-core/src/ids.rs"
   - "fw:rust/examples/orders-demo/src/repository.rs"
   - "fw:rust/examples/orders-demo/src/domain.rs"
+  - "fw:ts/packages/db/src/typed-sql.ts"
   - "fw:ts/packages/db/src/kysely.ts"
   - "fw:ts/packages/db/src/databases.ts"
   - "fw:ts/packages/db/src/sql-client.ts"
   - "fw:ts/examples/orders-demo/src/app/repository.ts"
   - "fw:ts/examples/orders-demo/src/migrations.ts"
+  - "fw:ts/examples/orders-demo/test/orders-demo.test.ts"
 ---
 
 import { TabItem } from '@astrojs/starlight/components';
 import LangTabs from '../../../../components/LangTabs.astro';
+import LangOnly from '../../../../components/LangOnly.astro';
 
-SQL written as a string in application code is checked by nobody until it runs. A column renamed in a
-migration, a typo in a table name or a parameter of the wrong type compiles without complaint and fails
-in production, on the one screen that uses the query. The usual cure, an ORM, makes a different
-trade-off: it hides the SQL that actually runs and tends to load more than a screen needs.
+SQL written as an unchecked string in application code is verified by nobody until it runs. A
+column renamed in a migration, a typo in a table name, or a parameter of the wrong type compiles
+without complaint and fails in production, on the one screen that uses the query. The usual cure,
+an ORM, makes a different trade-off: it hides the SQL that actually runs and tends to load more
+than a screen needs.
 
-**Checked SQL** keeps the SQL and moves the check to the build. You write queries as SQL. A build tool
-checks each one **against the real, migrated schema** and produces typed bindings (generated code in Go
-and Java; offline query metadata read by `sqlx` compile-time macros in Rust). The checked output is
-committed, so ordinary builds need no database; a check step fails the build when the committed output
-is stale.
+**Checked SQL** keeps real SQL and checks every static query **against your real, migrated
+PostgreSQL 18 schema** before it ever reaches production. You get: a misspelled column or wrong
+type fails the build or test suite, parameters and results are typed, and the SQL you read is the
+SQL that runs.
 
-You get: a misspelled column or a wrong type is a build error, parameters and results are typed, and
-the SQL you read is the SQL that runs.
+<LangOnly lang="Go">
 
-The toolchains differ by language (sqlc and go-jet, driven by a small framework tool, for Go; a
-Maven plugin and its own generator for Java; Kysely typed SQL over `@seroni/db` for TypeScript;
-`sqlx` compile-time macros and `cargo seroni sql` for Rust) but share the goal of compile-time
-checked queries without an ORM. The normative rules are in the [checked SQL
-specification](/framework/specs/checked-sql/). Queries that cannot be static (optional filters, variable
-`IN` lists) are handled as [Dynamic queries](#dynamic-queries).
+In Go, `sqlc` generates typed functions from `.sql` files and `go run ./tools/fwsql check` verifies
+every statement against an embedded PostgreSQL 18 via `sqlc vet` (`sqlc/db-prepare`), while
+`go-jet` or `database.Filter` handles dynamic queries.
+
+</LangOnly>
+
+<LangOnly lang="Java">
+
+In Java, `@SqlQueries` interfaces carry pure SQL in `@Sql` or `@SqlFile` annotations with real Java
+domain types; the `seroni-sql` annotation processor generates a zero-reflection implementation
+during `javac` compilation, and `SqlSchemaCheck.verify` prepares and describes every query against
+a migrated embedded PostgreSQL 18 in tests.
+
+</LangOnly>
+
+<LangOnly lang="TypeScript">
+
+In TypeScript, `defineQueries` + `sqlQuery` in `@seroni/db` declares named static queries with
+typed parameters and row mappers, verified against a migrated PostgreSQL 18 via `checkQueries` /
+`assertQueriesValid` (`PREPARE` / `DEALLOCATE`), alongside Kysely (`createKysely`) for dynamic
+queries and variable-length batch inserts.
+
+</LangOnly>
+
+<LangOnly lang="Rust">
+
+In Rust, `sqlx::query!` and `sqlx::query_as!` check inline SQL at compile time against the
+committed `.sqlx/` offline cache maintained by `cargo seroni sql prepare` and verified in CI by
+`cargo seroni sql check`.
+
+</LangOnly>
+
+The normative rules are in the [checked SQL specification](/framework/specs/checked-sql/). Queries
+that cannot be static (optional filters, variable-length batch inserts) are handled as [Dynamic
+queries](#dynamic-queries).
 
 ## When to use checked SQL, and when not
 
-Use checked SQL for every query whose shape is fixed: the same tables, columns and conditions each
-time, with only the values changing. That covers most reads for screens and reports, the inserts and
-updates inside a repository, and the optimistic-locking update of an aggregate (the demo's `updateOrder`
-below is one). The framework deliberately has no ORM and no query builder of its own; static queries are
-checked SQL.
+Use checked SQL for every query whose shape is fixed: the same tables, columns, and conditions each
+time, with only the values changing. That covers most reads for screens and reports, the inserts
+and updates inside a repository, and the optimistic-locking update of an aggregate. The framework
+deliberately has no ORM; static queries are checked SQL.
 
 | You want to | Use instead | Why |
 |---|---|---|
-| Filter a list by whichever of several optional fields the user filled in | [Dynamic queries](#dynamic-queries): go-jet or `database.Filter` in Go, the `Jdbc` helper in Java, conditional Kysely `.where(...)` in TypeScript, `sqlx::QueryBuilder` / `sqlx::query` in Rust | The text of the query changes with the input, so there is no single statement to check |
-| Create or change tables | A [migration](/framework/core/database-and-redis/#migrations) | Migrations are plain SQL files the framework applies at start-up; checked SQL reads the schema they produce |
-| Decide whether a change is allowed and save it | The [write path](/framework/core/write-path/) | A use case loads, decides and saves inside a transaction the framework owns. Its repository may use checked SQL for the statements |
-| Run several statements in one call, or `COPY` | Hand-written code on the connection | Out of scope: a query is exactly one statement |
+| Filter a list by whichever of several optional fields the user filled in | [Dynamic queries](#dynamic-queries) | The text of the query changes with the input, so there is no single static statement to check |
+| Create or change tables | A [migration](/framework/core/database-and-redis/#migrations) | Migrations are plain SQL files the framework applies at start-up; checked SQL checks against the schema they produce |
+| Decide whether a change is allowed and save it | The [write path](/framework/core/write-path/) | A use case loads, decides, and saves inside a transaction the framework owns; its repository uses checked SQL for the statements |
+| Run several statements in one call, or `COPY` | Hand-written code on the connection | Out of scope: a checked query is exactly one statement |
 
 ## How it fits together
 
-The tool needs the same schema your application will have, so it builds one from your migration
-sets, applied in the order the application applies them, with the framework's own migration runner. In
-Java it applies them to an empty scratch PostgreSQL and asks the database to describe each query without
-running it. In Go, sqlc reads the migration files as the schema, and `check` also prepares every query
-against a scratch PostgreSQL migrated the same way. In Rust, `cargo seroni sql` applies the migration sets
-to a scratch PostgreSQL and runs `cargo sqlx prepare --workspace` so PostgreSQL describes every
-`sqlx::query!` / `sqlx::query_as!` invocation into `.sqlx/` JSON files. Then the checked output is
-committed:
+Every static query is checked against the exact schema your application runs on, built by applying
+your migration sets in registration order with the framework's own migration runner:
 
 ```mermaid
 flowchart LR
-  M[Migration files] --> DB[(Scratch PostgreSQL)]
-  Q[Query files] --> G[Generator]
-  DB --> G
-  G --> C[Generated code, committed]
-  C --> K{check in CI}
-  K -- matches --> OK[Build passes]
-  K -- stale --> F[Build fails, naming the files]
+  M[Migration files] --> DB[(Migrated PostgreSQL 18)]
+  Q[SQL queries] --> T[Compile-time typing & binding]
+  Q --> V[Schema check via PG18 PREPARE]
+  DB --> V
+  V -- valid --> OK[Build / test passes]
+  V -- mismatch --> F[Fails naming broken queries]
 ```
 
-The diagram shows both steps. You run `generate` when you change a query or a migration and commit
-the result. CI runs `check`, which does the same work without writing and fails if the committed code no
-longer matches. Because the result is committed, a build that only compiles the committed code never
-needs a database.
+<LangOnly lang="Go">
+
+`sqlc` reads `.fw/schema` (written from your migration sets in apply order) to generate typed Go
+bindings without needing a live database, and `go run ./tools/fwsql check` prepares every query
+against an embedded PostgreSQL 18 via `sqlc vet` (`sqlc/db-prepare`) and fails if any generated
+file is stale. Because the generated code and `.fw/schema` are committed, ordinary `go build` runs
+need no database.
+
+</LangOnly>
+
+<LangOnly lang="Java">
+
+Static queries live directly on `@SqlQueries` interfaces with no committed `src/main/java-generated/`
+directory. During normal `javac` compilation, the `seroni-sql` annotation processor validates
+every `:param` binding and return type and generates `<InterfaceName>Impl` (including a `QUERIES`
+list of every `SqlStatement`). In tests, `SqlSchemaCheck.verify` sends every statement through
+PostgreSQL 18 server-side `Parse` / `Describe` without executing it, collecting all broken queries
+into a single report.
+
+</LangOnly>
+
+<LangOnly lang="TypeScript">
+
+Static queries are declared in TypeScript with `defineQueries` + `sqlQuery` (with zero codegen and
+no offline cache to commit). TypeScript checks parameter objects and row-mapper return types at
+compile time, and `checkQueries` / `assertQueriesValid` verifies every registered query against an
+isolated migrated PostgreSQL 18 in tests using `PREPARE` / `DEALLOCATE` without executing any
+statement.
+
+</LangOnly>
+
+<LangOnly lang="Rust">
+
+`cargo seroni sql prepare` applies the migration sets from `fw-sql.toml` to a scratch PostgreSQL 18
+and runs `cargo sqlx prepare --workspace` so PostgreSQL describes every `sqlx::query!` and
+`sqlx::query_as!` call into `.sqlx/` JSON files. Commit `.sqlx/`; ordinary `cargo build` and
+`cargo test` runs check every query offline with no database, and CI runs `cargo seroni sql check`
+to fail when `.sqlx/` is stale.
+
+</LangOnly>
 
 ## The workflow
 
@@ -98,36 +162,35 @@ needs a database.
    (`go/examples/orders-demo/sql/orders.sql`).
 2. Run the framework's tool: `go run ./tools/fwsql generate`.
 3. Commit the generated code and the `.fw/schema` directory.
-4. CI runs `go run ./tools/fwsql check`, which fails when anything is stale.
+4. CI runs `go run ./tools/fwsql check`, which fails when anything is stale or fails `sqlc vet`.
 
 </TabItem>
 <TabItem label="Java">
 
-1. Put queries in `src/main/sql/<package path>/<ClassName>.sql`. The path below `src/main/sql` is the
-   Java package, the file name the generated class.
-2. Run the generator (uses Zonky embedded PostgreSQL 18 automatically — no Docker required — or an empty database given by `FW_SQL_DATABASE_URL`).
-3. Commit `src/main/java-generated/`.
-4. `./mvnw verify` runs `check` and fails, naming the files, if the committed code is stale.
+1. Declare queries on a `@SqlQueries` interface using real Java domain types and pure SQL in
+   `@Sql(""" ... """)` or `@SqlFile("...")` (`examples/orders-demo/.../OrderSql.java`). There is no
+   comment DSL and no committed `src/main/java-generated/` tree.
+2. Compile normally (`./mvnw test-compile`). The `seroni-sql` annotation processor checks every
+   `:param` placeholder and return type at compile time and generates `<InterfaceName>Impl` into
+   `target/generated-sources/annotations`.
+3. Verify every query against a migrated embedded PostgreSQL 18 (zero Docker required) in a JUnit
+   test with `SqlSchemaCheck.verify(conn, OrderSqlImpl.QUERIES)` (`OrderSqlSchemaCheckTest.java`).
+4. CI runs `./mvnw verify`, catching compile-time binding mismatches and PostgreSQL 18 schema
+   errors automatically.
 
 </TabItem>
 <TabItem label="TypeScript">
 
-TypeScript does **not** use an external `.sql` code generator or offline query cache. Instead,
-`@seroni/db` integrates **Kysely** typed SQL (`createKysely<DB>(dbOrTx)` and `execKysely(...)`)
-directly over Seroni's `Db` and `Tx` handles, with zero codegen on both `Bun.SQL` (Bun) and
-`postgres.js` (Node.js):
-
-1. Define a TypeScript schema interface for your migrated tables (such as `OrdersDatabase` in
-   `ts/examples/orders-demo/src/app/repository.ts`).
-2. Write repository and read-model queries with `createKysely<OrdersDatabase>(dbOrTx)` and wrap
-   execution in `execKysely(...)` so database errors return as `Result<T, DbError>`.
-3. Run TypeScript typechecking (`tsc`) to verify table names, column names, parameter types, and
-   selected row shapes at compile time, and run repository integration tests against a migrated
-   PostgreSQL database (`createIsolatedDatabase` + `runMigrations`) to verify the interface matches
-   the real schema.
-
-An external build-time `.sql` schema verifier or generator is not built in TypeScript; keeping the
-`DB` schema interface in sync with your SQL migrations is covered by your migrated-database tests.
+1. Declare static repository and read-model queries with `defineQueries` and `sqlQuery` (`one`,
+   `optional`, `many`, `exec`, `execRows`) from `@seroni/db`
+   (`ts/examples/orders-demo/src/app/repository.ts`).
+2. Keep dynamic queries (optional filters, variable-length batch inserts) on Kysely
+   (`createKysely<DB>(dbOrTx)` + `execKysely(...)`).
+3. Run TypeScript typechecking (`tsc`) to verify parameter shapes, row mappers, and Kysely
+   table/column names at compile time.
+4. Verify every static query against a migrated PostgreSQL 18 database in tests with
+   `checkQueries(db, orderQueries)` or `assertQueriesValid(db, orderQueries)`
+   (`ts/examples/orders-demo/test/orders-demo.test.ts`).
 
 </TabItem>
 <TabItem label="Rust">
@@ -147,8 +210,7 @@ An external build-time `.sql` schema verifier or generator is not built in TypeS
 
 ## Setting up
 
-You set this up once per application. The generator has to know two things: where your queries are,
-and which migration sets make up your schema, in the order the application applies them.
+You set this up once per application.
 
 <LangTabs>
 <TabItem label="Go">
@@ -219,111 +281,123 @@ schedule, not on every run.
 </TabItem>
 <TabItem label="Java">
 
-Add the plugin to your `pom.xml` (from `examples/orders-demo/pom.xml`; the version is your
-`seroni.version`):
+Add `io.logres:seroni-sql` to `maven-compiler-plugin`'s `<annotationProcessorPaths>` in `pom.xml`
+(from `examples/orders-demo/pom.xml`):
 
 ```xml
 <plugin>
-  <groupId>io.logres</groupId>
-  <artifactId>seroni-sql-maven-plugin</artifactId>
-  <version>${seroni.version}</version>
+  <artifactId>maven-compiler-plugin</artifactId>
   <configuration>
-    <migrations>
-      <migration>
-        <moduleId>outbox</moduleId>
-        <location>db/migration/outbox</location>
-      </migration>
-      <migration>
-        <moduleId>orders</moduleId>
-        <location>db/migration/orders</location>
-      </migration>
-    </migrations>
+    <annotationProcessorPaths combine.children="append">
+      <path>
+        <groupId>io.logres</groupId>
+        <artifactId>seroni-sql</artifactId>
+        <version>${project.version}</version>
+      </path>
+    </annotationProcessorPaths>
   </configuration>
-  <executions>
-    <execution>
-      <id>add-generated-source</id>
-      <goals>
-        <goal>add-source</goal>
-      </goals>
-    </execution>
-    <execution>
-      <id>check-sql</id>
-      <goals>
-        <goal>check</goal>
-      </goals>
-    </execution>
-  </executions>
 </plugin>
 ```
 
-`<migrations>` lists the migration sets to apply to the scratch database, in order, as the application
-applies them: each is a module id plus a classpath location. The framework modules' sets are on your
-dependency classpath; your own `src/main/resources` is searched too.
+The runtime annotations (`@SqlQueries`, `@Sql`, `@SqlFile`), `SqlStatement`, and `SqlSchemaCheck`
+live in `io.logres.seroni.database.sql` inside `seroni-data` (already on the classpath when you
+depend on `seroni-logres`).
 
-| Goal | Phase | What it does |
-|---|---|---|
-| `generate` | `generate-sources` | starts an embedded PostgreSQL 18 automatically (Zonky `embedded-postgres`, zero Docker required), or uses the empty database at `FW_SQL_DATABASE_URL`; applies the migration sets with the framework's own runner; describes every query without executing it; writes the sources; removes committed generated files (recognised by their header) whose query file is gone |
-| `check` | `verify` | does the same in memory, writes nothing, and fails if any generated file differs from the committed one, is missing, or has no source. Lists the files |
-| `add-source` | `generate-sources` | adds `src/main/java-generated` to the compile source roots. A build that only compiles the committed code needs this |
+Add a schema-verification test using `PostgresFixture` (Zonky embedded PostgreSQL 18 — zero Docker
+required) and `SqlSchemaCheck.verify` (from
+`examples/orders-demo/src/test/java/io/logres/seroni/examples/ordersdemo/OrderSqlSchemaCheckTest.java`):
 
-:::caution[`-Dfw.sql.skip=true` breaks compilation]
-As configured above, `check` is bound to `verify` and runs against an embedded PostgreSQL 18. Passing
-`-Dfw.sql.skip=true` skips *all three* goals — including `add-source` — which removes the committed
-generated sources from the compile path and fails compilation. To make `check` optional, bind it in
-a Maven profile instead and leave `add-source` bound unconditionally.
+```java
+class OrderSqlSchemaCheckTest {
+
+  static PostgresFixture pg;
+
+  @BeforeAll
+  static void startPostgres() {
+    pg = PostgresFixture.start();
+  }
+
+  @AfterAll
+  static void stopPostgres() {
+    pg.close();
+  }
+
+  @Test
+  void everyOrderSqlStatementPreparesCleanlyAgainstMigratedPostgres18() throws Exception {
+    pg.reset();
+    try (Running<OrdersDemo.Services> running =
+        OrdersDemo.start(
+            AppOptions.builder()
+                .configDirectory(Path.of("config"))
+                .environment(pg.env())
+                .build())) {
+      assertThat(OrderSqlImpl.QUERIES).hasSize(8);
+      try (Connection conn = running.services().db().dataSource().getConnection()) {
+        SqlSchemaCheck.verify(conn, OrderSqlImpl.QUERIES);
+      }
+      SqlSchemaCheck.verify(running.services().db().dataSource(), OrderSqlImpl.QUERIES);
+    }
+  }
+}
+```
+
+`SqlSchemaCheck.verify` accepts a `Connection`, `DataSource`, or `Database`, forces PostgreSQL
+wire-protocol `Parse` / `Describe` on every statement without executing it (isolating failures with
+savepoints on transactional connections), and throws `SqlSchemaCheck.SchemaCheckException` listing
+every failing query at once.
+
+:::note[Legacy `.sql`-file generator]
+The earlier `.sql`-file generator (`src/main/sql/**/*.sql` with `-- param:` / `-- column:` comments
+and `seroni-sql-maven-plugin`) remains in `seroni-sql` and `seroni-sql-maven-plugin` for backwards
+compatibility, but is deprecated for new modules. Use `@SqlQueries` + `SqlSchemaCheck` above.
 :::
-
-Parameters (all optional): `fw.sql.sqlDirectory`, `fw.sql.outputDirectory`, `fw.sql.databaseUrl`,
-`fw.sql.databaseUser`, `fw.sql.databasePassword`, `fw.sql.skip`. The environment variables
-`FW_SQL_DATABASE_URL`, `FW_SQL_DATABASE_USER` (default `postgres`) and `FW_SQL_DATABASE_PASSWORD`
-are used when the properties are not set. The database must be **empty**. When inheriting
-`seroni-app-parent`, the plugin version is already managed.
-
-### Regenerating
-
-```
-./mvnw io.logres:seroni-sql-maven-plugin:generate
-```
-
-or bind `generate` in a profile, as the example does:
-
-```xml
-<profile>
-  <id>generate-sql</id>
-  <build>
-    <plugins>
-      <plugin>
-        <groupId>io.logres</groupId>
-        <artifactId>seroni-sql-maven-plugin</artifactId>
-        <executions>
-          <execution>
-            <id>generate-sql</id>
-            <goals>
-              <goal>generate</goal>
-            </goals>
-          </execution>
-        </executions>
-      </plugin>
-    </plugins>
-  </build>
-</profile>
-```
-
-```
-./mvnw -Pgenerate-sql -DskipTests package
-```
-
-Commit the result.
 
 </TabItem>
 <TabItem label="TypeScript">
 
-`@seroni/db` includes Kysely (`kysely`) and exports `createKysely`, `execKysely`,
-`SeroniKyselyDialect`, and `SeroniKyselyDbError`. There is no separate build plugin, codegen step,
-or `.sqlx/` cache to configure.
+`@seroni/db` exports both the static checked-SQL API (`defineQueries`, `sqlQuery`, `checkQueries`,
+`assertQueriesValid`, `QueryCheckFailedError`) and the Kysely integration (`createKysely`,
+`execKysely`, `SeroniKyselyDialect`, `SeroniKyselyDbError`). There is no build plugin, codegen
+step, or offline cache to configure, and everything works identically on `Bun.SQL` (Bun) and
+`postgres.js` (Node.js).
 
-Define a TypeScript database schema interface matching your migrated tables (from
-`ts/examples/orders-demo/src/app/repository.ts`):
+Add a schema-verification test against an isolated migrated PostgreSQL 18 database (from
+`ts/examples/orders-demo/test/orders-demo.test.ts`):
+
+```ts
+import assert from "node:assert/strict";
+import { assertQueriesValid, checkQueries } from "@seroni/db";
+import { createSqlClient } from "@seroni/runtime";
+import { acquireTestPostgres, createIsolatedDatabase } from "@seroni/testing";
+import { migrateOrdersDemo, orderQueries } from "../src/index.ts";
+
+it("verifies all orderQueries against the migrated PostgreSQL 18 schema via PREPARE", async () => {
+  const iso = await createIsolatedDatabase(pgHandle.baseUrl, createSqlClient);
+  try {
+    const mig = await migrateOrdersDemo(iso.db);
+    assert.equal(mig.ok, true);
+
+    const checked = await checkQueries(iso.db, orderQueries);
+    assert.equal(
+      checked.ok,
+      true,
+      !checked.ok ? checked.error.map((e) => `${e.queryName}: ${e.message}`).join("; ") : "",
+    );
+    await assertQueriesValid(iso.db, orderQueries);
+  } finally {
+    await iso.drop();
+  }
+});
+```
+
+`checkQueries(db, registry)` (which also accepts an array of registries) opens a transaction on a
+reserved connection, wraps each query in a `SAVEPOINT`, runs `PREPARE seroni_check_N AS <sql>` +
+`DEALLOCATE seroni_check_N`, rolls back, and returns `Result<void, readonly QueryCheckError[]>`
+reporting every failing query together. `assertQueriesValid` throws `QueryCheckFailedError` if any
+query fails.
+
+For dynamic queries and variable-length batch inserts, define a Kysely `DB` schema interface
+matching your migrated tables (from `ts/examples/orders-demo/src/app/repository.ts`):
 
 ```ts
 export interface OrdersDatabase {
@@ -345,15 +419,13 @@ export interface OrdersDatabase {
 }
 ```
 
-Pass a Seroni `Db` (for reads) or `Tx` (for writes) to `createKysely<OrdersDatabase>(dbOrTx)`:
-
-- Every compiled statement runs through `db.query(...)` or `tx.query(...)`, so it automatically goes
-  through Seroni's `SqlClient` port (`Bun.SQL` on Bun, `postgres.js` on Node.js), any configured
-  `StatementTracer`, and PostgreSQL SQLSTATE error mapping (`DbError`).
+- Every statement (from both `defineQueries` and `createKysely<DB>(dbOrTx)`) runs through Seroni's
+  `SqlClient` port (`Bun.SQL` on Bun, `postgres.js` on Node.js), any configured `StatementTracer`,
+  and PostgreSQL SQLSTATE error mapping (`DbError`).
 - **`Kysely.transaction()` is intentionally blocked.** `SeroniKyselyDriver` throws on
   `beginTransaction`, `commitTransaction`, and `rollbackTransaction`. Transactions must always be
   managed by `UseCaseRunner` or `withTransaction(db, fn, mapErr)` from `@seroni/db`, passing the
-  resulting `Tx` into `createKysely<DB>(tx)`.
+  resulting `Tx` to your query functions or `createKysely<DB>(tx)`.
 
 </TabItem>
 <TabItem label="Rust">
@@ -395,7 +467,7 @@ installed.
 </TabItem>
 </LangTabs>
 
-## A query file
+## Writing queries
 
 <LangTabs>
 <TabItem label="Go">
@@ -422,100 +494,154 @@ query annotations.
 </TabItem>
 <TabItem label="Java">
 
-From `examples/orders-demo/src/main/sql/.../OrderSql.sql`:
+From `examples/orders-demo/src/main/java/io/logres/seroni/examples/ordersdemo/OrderSql.java`:
 
-```sql
--- name: findHeader :one
--- The order's root row, for its client only.
--- param: id io.logres.seroni.examples.ordersdemo.OrderId
--- param: client_id io.logres.seroni.context.ClientId
--- column: status enum io.logres.seroni.examples.ordersdemo.OrderStatus
-SELECT version, customer, status
-  FROM orders
- WHERE id = :id AND client_id = :client_id;
+```java
+@SqlQueries
+public interface OrderSql {
 
--- name: updateOrder :exec
--- The optimistic-locking write: the row count says whether the version still matched.
--- param: id io.logres.seroni.examples.ordersdemo.OrderId
--- param: client_id io.logres.seroni.context.ClientId
--- param: status enum io.logres.seroni.examples.ordersdemo.OrderStatus
-UPDATE orders
-   SET version = :new_version, customer = :customer, status = :status
- WHERE id = :id AND client_id = :client_id AND version = :version;
+  static OrderSql create() {
+    return OrderSqlImpl.INSTANCE;
+  }
+
+  record FindHeaderRow(long version, String customer, OrderStatus status) {}
+
+  /** The order's root row, for its client only. */
+  @Sql(
+      """
+      SELECT version, customer, status
+        FROM orders
+       WHERE id = :id AND client_id = :clientId
+      """)
+  Optional<FindHeaderRow> findHeader(Connection connection, OrderId id, ClientId clientId)
+      throws SQLException;
+
+  /** The order's lines in the order they were added. */
+  @Sql(
+      """
+      SELECT line_id, sku, quantity, unit_price_cents
+        FROM order_lines
+       WHERE order_id = :orderId
+       ORDER BY position
+      """)
+  List<OrderLine> linesOf(Connection connection, OrderId orderId) throws SQLException;
+
+  /** Optimistic-locking header update: affected row count indicates whether the version matched. */
+  @Sql(
+      """
+      UPDATE orders
+         SET version = :newVersion, customer = :customer, status = :status
+       WHERE id = :id AND client_id = :clientId AND version = :version
+      """)
+  int updateOrder(
+      Tx tx,
+      long newVersion,
+      String customer,
+      OrderStatus status,
+      OrderId id,
+      ClientId clientId,
+      long version)
+      throws SQLException;
+}
 ```
 
-- A query starts at a `-- name: <javaName> <kind>` line and runs to the next. `javaName` is a
-  lower-camel identifier, unique in the file.
-- **Kinds:** `:one` returns `Optional<Row>` (more than one row at run time throws
-  `IllegalStateException`), `:many` returns `List<Row>`, `:exec` returns the affected row count as
-  `int`.
-- **Parameters** are `:snake_name`; the Java parameter is its lower-camel form (`:new_version` becomes
-  `newVersion`), in order of first appearance. A name used twice is one parameter. `::` (a PostgreSQL
-  cast), and `:name` inside a string literal, quoted identifier, dollar-quoted string or comment, are
-  not parameters. A literal `?` is an error (write the jsonb `?` operator as `jsonb_exists()`), as is a
-  second statement; one trailing `;` is dropped.
-- Comment lines between the `-- name:` line and the SQL are the generated method's Javadoc, except
-  `-- param:` and `-- column:` lines, which are declarations.
+- Every abstract method must carry `@Sql(""" ... """)` or `@SqlFile("sql/find_order.sql")` (a pure
+  `.sql` classpath resource with zero comment DSL) — never both, never blank.
+- The first parameter must be `java.sql.Connection` or `io.logres.seroni.usecase.Tx` (the generated
+  code calls `tx.connection()`).
+- **Named parameters** use `:paramName` matching Java parameters by exact name (`:clientId`) or
+  `snake_case` → `lowerCamel` (`:client_id` → `clientId`). The processor verifies at compile time
+  that every placeholder matches a parameter and every parameter is used. PostgreSQL `::type` casts,
+  string/dollar-quoted literals, quoted identifiers, and `--` / `/* */` comments are ignored.
+- `Collection<?>` parameters expand automatically for `IN (:ids)` (including empty lists, without
+  SQL syntax errors).
+- **Return types:**
+  - Queries (`SELECT`, `WITH ... SELECT`, or `... RETURNING`): `Optional<R>`, `List<R>`,
+    `@Nullable R`, or required `R`.
+  - Mutations (`INSERT`, `UPDATE`, `DELETE`, `MERGE`, `TRUNCATE` without `RETURNING`): `void`,
+    `int`, or `long`.
+- Methods may declare `throws SQLException` (propagated directly in `Repository` / `UseCases`) or
+  omit it (wrapping `SQLException` in `UncheckedSqlException`).
 
 </TabItem>
 <TabItem label="TypeScript">
 
-Instead of separate `.sql` files, TypeScript queries live directly in repository and read-model
-modules using `createKysely<DB>(dbOrTx)` and `execKysely(...)` from `@seroni/db` (from
-`ts/examples/orders-demo/src/app/repository.ts`):
+Static queries live directly in repository and read-model modules using `defineQueries` and
+`sqlQuery` from `@seroni/db` (from `ts/examples/orders-demo/src/app/repository.ts`):
 
 ```ts
-import { ok, type ClientId, type Result } from "@seroni/core";
-import { createKysely, execKysely, type Db, type DbError, type Tx } from "@seroni/db";
+import { ClientId, err, ok, type Result } from "@seroni/core";
+import { defineQueries, sqlQuery, type DbError, type SqlRow } from "@seroni/db";
+import { CustomerName, OrderId, type Order, type OrderLine } from "../domain/orders.ts";
 
-const kdb = createKysely<OrdersDatabase>(db);
-const headRes = await execKysely(() =>
-  kdb
-    .selectFrom("orders")
-    .select(["id", "client_id", "version", "customer", "status"])
-    .where("id", "=", id)
-    .where("client_id", "=", client)
-    .executeTakeFirst(),
-);
+export const orderQueries = defineQueries({
+  findOrderHead: sqlQuery.optional<{ readonly id: OrderId; readonly clientId: ClientId }, OrderHeadRow>(
+    `
+      SELECT id, client_id, version, customer, status
+      FROM orders
+      WHERE id = :id AND client_id = :clientId
+    `,
+    parseHeadRow,
+  ),
+  findOrderLines: sqlQuery.many<{ readonly orderId: OrderId }, OrderLine>(
+    `
+      SELECT order_id, position, line_id, sku, quantity, unit_price_cents
+      FROM order_lines
+      WHERE order_id = :orderId
+      ORDER BY position ASC
+    `,
+    parseLineRow,
+  ),
+  updateOrderVersioned: sqlQuery.execRows<{
+    readonly id: OrderId;
+    readonly clientId: ClientId;
+    readonly expectedVersion: number;
+    readonly nextVersion: number;
+    readonly customer: CustomerName;
+    readonly status: Order["status"];
+  }>(`
+    UPDATE orders
+    SET version = :nextVersion, customer = :customer, status = :status
+    WHERE id = :id AND client_id = :clientId AND version = :expectedVersion
+  `),
+});
+```
+
+Call the compiled query functions with a `Db` (for reads) or a `Tx` (inside `UseCaseRunner` or
+`withTransaction`):
+
+```ts
+const headRes = await orderQueries.findOrderHead(db, { id, clientId: client });
 if (!headRes.ok) return headRes;
 if (!headRes.value) return ok(undefined);
 
-const linesRes = await execKysely(() =>
-  kdb
-    .selectFrom("order_lines")
-    .select(["order_id", "position", "line_id", "sku", "quantity", "unit_price_cents"])
-    .where("order_id", "=", id)
-    .orderBy("position", "asc")
-    .execute(),
-);
+const linesRes = await orderQueries.findOrderLines(db, { orderId: id });
+if (!linesRes.ok) return linesRes;
+
+// Inside a Tx:
+const updRes = await orderQueries.updateOrderVersioned(tx, {
+  id: order.id,
+  clientId: client,
+  expectedVersion: check.expected,
+  nextVersion: check.next,
+  customer: order.customer,
+  status: order.status,
+});
 ```
 
-And an optimistic-locking update inside a `Tx` owned by `UseCaseRunner` or `withTransaction`:
-
-```ts
-const ktx = createKysely<OrdersDatabase>(tx);
-const updRes = await execKysely(() =>
-  ktx
-    .updateTable("orders")
-    .set({
-      version: check.next,
-      customer: order.customer,
-      status: order.status,
-    })
-    .where("id", "=", order.id)
-    .where("client_id", "=", client)
-    .where("version", "=", check.expected)
-    .executeTakeFirst(),
-);
-if (!updRes.ok) return updRes;
-const updatedRows = Number(updRes.value.numUpdatedRows);
-```
-
-- Use `.executeTakeFirst()` (`Row | undefined`), `.executeTakeFirstOrThrow()`, or `.execute()`
-  (`Row[]`).
-- Always wrap Kysely execution in `execKysely(...)`, which catches `SeroniKyselyDbError` (thrown by
-  `SeroniKyselyConnection` when the underlying `Db`/`Tx` returns an `err(dbError)`) and converts it
-  cleanly back into `Result<T, DbError>` (including `kind: "unique-violation"` on SQLSTATE `23505`).
+- **Query kinds (`sqlQuery.*`):**
+  - `sqlQuery.one<P, R>(sql, mapRow?)` → `Promise<Result<R, DbError>>` (errors unless exactly 1 row)
+  - `sqlQuery.optional<P, R>(sql, mapRow?)` → `Promise<Result<R | undefined, DbError>>` (errors if > 1 row)
+  - `sqlQuery.many<P, R>(sql, mapRow?)` → `Promise<Result<readonly R[], DbError>>`
+  - `sqlQuery.exec<P>(sql)` → `Promise<Result<void, DbError>>`
+  - `sqlQuery.execRows<P>(sql)` → `Promise<Result<number, DbError>>` (affected row count)
+- **Named parameters:** `:param` placeholders are pre-parsed once at `defineQueries(...)` time into
+  PostgreSQL `$1, $2, ...` form, safely ignoring `::type` casts, single/dollar-quoted string
+  literals, double-quoted identifiers, and `--` / nested `/* */` comments. Repeated parameters reuse
+  the same `$k` placeholder; array parameters (`IN (:ids)`) expand to `$k, $k+1, ...` (empty arrays,
+  missing required parameters, and unexpected extra parameters return `Err<DbError>`).
+- **Row mappers:** `mapRow` may return either a plain value `R` or `Result<R, DbError>` so corrupt
+  rows return a typed error cleanly (thrown exceptions are also caught into `DbError`).
 
 </TabItem>
 <TabItem label="Rust">
@@ -589,78 +715,67 @@ override).
 **sqlc's nullability.** Columns of an outer-joined table are nullable to sqlc (pointers), even those
 declared `NOT NULL`. But a column with a type override keeps its non-pointer type even when it comes
 from the outer-joined table (a NULL then fails to scan), and an expression with a cast is typed
-non-null although it can be NULL (`min(l.sku)::text` over an order without lines). sqlc is less strict
-than the Java generator here, where every column of an outer-joined query is nullable unless
-overridden. Write such columns so they cannot be NULL (`coalesce(min(l.sku), '')::text`), as the
-demo's `Summaries` query does, or cast an overridden column to text and parse it in the repository.
+non-null although it can be NULL (`min(l.sku)::text` over an order without lines). Write such
+columns so they cannot be NULL (`coalesce(min(l.sku), '')::text`), as the demo's `Summaries` query
+does, or cast an overridden column to text and parse it in the repository.
 
 </TabItem>
 <TabItem label="Java">
 
-| PostgreSQL | Java |
-|---|---|
-| `text`, `varchar`, `char` | `String` |
-| `int2`, `int4` | `int` |
-| `int8` | `long` |
-| `bool` | `boolean` |
-| `numeric` | `BigDecimal` |
-| `float4`, `float8` | `float`, `double` |
-| `timestamptz` | `Instant` |
-| `timestamp` | `LocalDateTime` |
-| `date` | `LocalDate` |
-| `uuid` | `UUID` |
-| `bytea` | `byte[]` |
-| `json`, `jsonb` | `String` (the JSON text) |
-| one-dimensional arrays of the above | `List<T>` |
+With `@SqlQueries`, parameter and result types come directly from the Java method signature and
+result `record` — no comment declarations or alias syntax required.
 
-Any other type fails generation, naming the query and column.
+**Supported bind and result types:**
 
-**Nullability.**
+- Primitives and boxed numbers/booleans (`int`, `long`, `short`, `double`, `float`, `boolean`, and
+  their boxed equivalents)
+- `String`, `BigDecimal`, `Instant`, `OffsetDateTime`, `LocalDate`, `LocalDateTime`, `UUID`, `byte[]`
+- Any Java `enum` — bound via `name()` as text, read via `valueOf` (with case-insensitive fallback)
+- Single-component value `record`s such as `OrderId` and `ClientId` (and value classes with `of` /
+  `parse`)
+- Java `record` DTOs (such as `OrderSql.FindHeaderRow`, `OrderLine`, `OrderQueries.Summary`) —
+  mapped once per `ResultSet` by exact or `snake_case` column label, with positional fallback
+- `Collection<?>` parameters for `IN (:ids)` expansion
 
-- A result column read directly from a table column declared `NOT NULL` is non-null. Every other column
-  (expressions, aggregates) is nullable: its type is boxed and `@Nullable`.
-- The database cannot say that an outer-joined table's column may be null, so in a query whose text
-  contains `LEFT`, `RIGHT` or `FULL JOIN`, **every column is nullable** unless overridden.
-- Override with `AS "total!"` (non-null; only when the query guarantees it: `COALESCE`, `count(*)`,
-  `RETURNING` a `NOT NULL` column) or `AS "note?"` (nullable). A `!` is checked at run time: a null
-  there throws `IllegalStateException` naming the query and column.
-- Parameters are non-null by default; `-- param: <name> ?` declares one nullable.
+**Nullability.** Declare nullable parameters, return values, and record components with JSpecify
+`@Nullable` (from `OrderQueries.java`, for a `LEFT JOIN` aggregate):
 
-**Typed values and enums.** Map a column or parameter to your own type:
+```java
+public record Summary(
+    String id,
+    String customer,
+    OrderStatus status,
+    long version,
+    int lineCount,
+    long totalCents,
+    @Nullable String firstSku) {}
+```
 
-- `-- param: id com.acme.OrderId` or `AS "id: com.acme.OrderId"`. The type must be a record with
-  exactly one component named `value`, of the Java type the column maps to (`record OrderId(String
-  value)`). The generated code calls `new X(...)` and `x.value()`.
-- `enum com.acme.OrderStatus` stores the enum as its `name()` in a text column; the generated code
-  calls `valueOf` and `name()`.
-- Overrides combine: `AS "col?: com.acme.X"`. Typed values do not apply to arrays.
-
-PostgreSQL cuts an identifier at 63 bytes and a fully qualified type name often exceeds that. So every
-alias override can instead be a `-- column:` line: `-- column: status ! enum com.acme.OrderStatus`
-(`-- column: <name> [!|?] [enum] [<type>]`). Mix the two across columns, but override a column in one
-place only. The generator refuses an alias of 63 bytes or more that contains a `:` and names the
-`-- column:` line as the fix. The generator never loads your classes; `javac` checks the generated
-calls when the project compiles.
+The generated `<InterfaceName>Impl` is NullAway-clean and checks non-null components when reading
+rows.
 
 </TabItem>
 <TabItem label="TypeScript">
 
-Types and nullability come from your Kysely `DB` schema interface and Kysely's TypeScript type
-inference:
+In `defineQueries`, parameter types come from your `sqlQuery.*<Params, Row>` declaration and result
+types come from your `mapRow` function; in Kysely, types and nullability come from your `DB` schema
+interface:
 
 - **PostgreSQL `BIGINT` (`int8`):** Both runtime SQL adapters (`Bun.SQL` and `postgres.js`)
   normalize `bigint` result values to strings so 64-bit integers never silently lose precision in
-  JavaScript `number`. Type `BIGINT` columns as `string | number` in the `DB` interface (as
-  `OrdersDatabase` does for `version` and `unit_price_cents`) and convert with `Number(...)` or
-  `BigInt(...)` when parsing rows.
+  JavaScript `number`. Convert with `Number(...)` or `BigInt(...)` in your row mapper, and type
+  `BIGINT` columns as `string | number` in Kysely `DB` interfaces (as `OrdersDatabase` does for
+  `version` and `unit_price_cents`).
 - **Branded IDs and domain types:** Branded string types (`OrderId`, `ClientId`, `CustomerName`,
-  `Sku`) are assignable to `string` columns in `.where(...)`, `.values(...)`, and `.set(...)`
-  without unwrapping. When reading rows back, parse raw columns into validated domain types in the
-  repository (`OrderId.parse(head.id)`, `ClientId.parse(head.client_id)`, `CustomerName.parse(...)`)
-  and return `err({ kind: "other", message: ... })` if stored data is corrupt.
-- **Nullability and outer joins:** Declare nullable columns as `T | null` in your `DB` interface.
-  Kysely automatically widens columns selected from `leftJoin`, `rightJoin`, and `fullJoin` tables
-  to `T | null`.
+  `Sku`) pass directly as `:param` values in `defineQueries` and in Kysely `.where(...)`,
+  `.values(...)`, and `.set(...)` without unwrapping. When reading rows back, parse raw columns
+  into validated domain types in `mapRow` (`OrderId.parse(...)`, `ClientId.parse(...)`,
+  `CustomerName.parse(...)`) and return `err({ kind: "other", message: ... })` if stored data is
+  corrupt.
+- **Nullability and outer joins:** In `defineQueries`, handle nullable columns explicitly in
+  `mapRow`. In Kysely, declare nullable columns as `T | null` in your `DB` interface; Kysely
+  automatically widens columns selected from `leftJoin`, `rightJoin`, and `fullJoin` tables to
+  `T | null`.
 - **Timestamps:** The `postgres.js` adapter returns `timestamptz`, `timestamp`, and `date` as text
   strings to preserve PostgreSQL microsecond precision instead of truncating through `Date`; parse
   them with `parseRfc3339` or `parseRfc3339Precise` from `@seroni/core`.
@@ -732,7 +847,7 @@ sqlx::query_as!(
 </TabItem>
 </LangTabs>
 
-## The generated code
+## Generated code and runtime execution
 
 <LangTabs>
 <TabItem label="Go">
@@ -743,39 +858,50 @@ statements (below). Both are committed, and `check` fails when either is stale. 
 </TabItem>
 <TabItem label="Java">
 
-For `OrderSql.sql`, one `public final class OrderSql` in the matching package, with:
+For `@SqlQueries public interface OrderSql`, the `seroni-sql` annotation processor generates
+`OrderSqlImpl` in the same package during `javac` compilation (`target/generated-sources/annotations`,
+NullAway-clean, zero runtime reflection — nothing to commit to Git), containing:
 
-- a `record` per `:one` and `:many` query for its row (`FindHeaderRow`), components in select order;
-- one static method per query taking a `java.sql.Connection` first (a use case's `Tx` and a `Database`
-  both give one), then the parameters;
-- the SQL text as it is executed, `public static final String FIND_HEADER_SQL`, with a comment giving
-  the file and line; it starts with the query's name line (`-- name: findHeader :one`), which is how
-  the statement's span and metric are named;
-- the query's comment lines as Javadoc.
+- `public static final OrderSqlImpl INSTANCE` (returned by `OrderSql.create()`);
+- `public static final String <METHOD_UPPER_SNAKE>_SQL` starting with `-- name: <methodName>\n` so
+  Seroni's `StatementTracer` names every span `db <methodName>` and every database metric's `query`
+  label `<methodName>`;
+- `public static final List<SqlStatement> QUERIES` containing every `(name, sql)` pair in the
+  interface for `SqlSchemaCheck.verify(...)`.
+
+Call it from repositories and read models (from `OrderRepository.java`):
 
 ```java
+private static final OrderSql SQL = OrderSql.create();
+
 try (Connection c = db.dataSource().getConnection()) {
-  Optional<FindHeaderRow> header = OrderSql.findHeader(c, id, client);
+  Optional<FindHeaderRow> header = SQL.findHeader(c, id, client);
   ...
 }
-```
 
-Output is deterministic: same input, same bytes. Do not edit it; it carries a
-`// Generated from <file>. Do not edit.` header.
+// Inside a use case's Tx:
+int rows =
+    SQL.updateOrder(
+        tx,
+        order.version() + 1,
+        order.customer(),
+        order.status(),
+        order.id(),
+        order.client(),
+        order.version());
+```
 
 </TabItem>
 <TabItem label="TypeScript">
 
 TypeScript has **no generated source tree** and no offline `.sqlx/` cache to commit.
-`createKysely<DB>(dbOrTx)` compiles queries to parameterized PostgreSQL SQL (`$1, $2, ...`) at
-runtime via Kysely's `PostgresQueryCompiler` (`SeroniKyselyDialect`), while TypeScript checks table
-names, column names, parameter types, and selected result shapes at compile time against your `DB`
-interface.
 
-Because the `DB` interface is hand-authored rather than generated from a scratch PostgreSQL
-database, pair it with repository integration tests against an isolated migrated database
-(`acquireTestPostgres`, `createIsolatedDatabase`, and `runMigrations`) so any drift between your
-migrations and your `DB` interface is caught in CI.
+- `defineQueries(...)` pre-parses every `:param` template once at module load, exposes typed async
+  functions on the returned object, prepends `-- name: <queryName>\n` so Seroni's `StatementTracer`
+  labels every span and metric with the query name, and attaches non-enumerable query metadata
+  (`DEFINED_QUERIES_META`) consumed by `checkQueries` / `assertQueriesValid`.
+- For dynamic queries, `createKysely<DB>(dbOrTx)` compiles queries to parameterized PostgreSQL SQL
+  (`$1, $2, ...`) at runtime via Kysely's `PostgresQueryCompiler` (`SeroniKyselyDialect`).
 
 </TabItem>
 <TabItem label="Rust">
@@ -793,9 +919,10 @@ and do not edit its files by hand; `cargo seroni sql check` fails if any file is
 
 ## Dynamic queries
 
-Optional filters and variable `IN` lists cannot be a static query, so they stay hand-written. Keep them to
-the queries that need them (typically a list screen with filters) and write everything else as checked
-SQL. In every form below, values are bound as parameters; only column names and fixed SQL fragments are
+Optional filters and variable-length statements cannot be a single static query, so they stay
+hand-written or built dynamically. Keep them to the queries that need them (typically a list screen
+with optional filters or a variable-length batch insert) and write everything else as checked SQL.
+In every form below, values are bound as parameters; only column names and fixed SQL fragments are
 text, and those must be constants in your source, never something a user sent.
 
 <LangTabs>
@@ -841,8 +968,9 @@ one that covers every filter.
 </TabItem>
 <TabItem label="Java">
 
-For dynamic queries (optional filters, a variable `IN` list) use the `Jdbc` helper in
-`io.logres.seroni.usecase.jdbc`: `Jdbc.query(dataSource, sql, mapper, params...)`,
+Simple `IN (:ids)` lists on a fixed query are already supported by `@SqlQueries` via `Collection<?>`
+parameters. For truly dynamic shapes (optional filter clauses, dynamic sort columns), use the
+`Jdbc` helper in `io.logres.seroni.usecase.jdbc`: `Jdbc.query(dataSource, sql, mapper, params...)`,
 `Jdbc.queryOne(...)`, `Jdbc.update(...)`, a `Row` with typed column getters (`string`, `integer`,
 `longValue`, `instant`, `optionalString`, `optionalInstant`, `uuid`, `bytes`, `decimal`, ...) and
 `Jdbc.nullOf(sqlType)` for a typed SQL `NULL`.
@@ -870,9 +998,10 @@ or pass `LocalDate.toString()` to `?::date`.
 </TabItem>
 <TabItem label="TypeScript">
 
-Because Kysely is a typed query builder, optional filters and variable `IN` lists use the same
-`createKysely<DB>(db)` + `execKysely(...)` API with conditional `.where(...)` chaining. Table and
-column names stay compile-time checked against `DB`, and every filter value is bound as a positional
+Use Kysely (`createKysely<DB>(dbOrTx)` + `execKysely(...)` from `@seroni/db`) for queries whose
+shape varies at runtime — optional filters, dynamic sorting, and variable-length multi-row batch
+inserts (such as `insertOrderLinesBatch` in `ts/examples/orders-demo/src/app/repository.ts`). Table
+and column names stay compile-time checked against `DB`, and every value is bound as a positional
 parameter:
 
 ```ts
@@ -903,10 +1032,33 @@ export async function filterOrders(
 }
 ```
 
-When a query needs raw SQL outside Kysely, `db.query(sql, params)` and `tx.query(sql, params)` also
-execute parameterized SQL (`$1, $2, ...` or `?` placeholders) and return `Result<SqlRows, DbError>`.
-Keep column names and SQL fragments as constants in source code, and test every filter combination
-against a migrated test database.
+And a variable-length multi-row insert inside a `Tx` (from
+`ts/examples/orders-demo/src/app/repository.ts`):
+
+```ts
+const kdb = createKysely<OrdersDatabase>(tx);
+const res = await execKysely(() =>
+  kdb
+    .insertInto("order_lines")
+    .values(
+      lines.map((l, idx) => ({
+        order_id: orderId,
+        position: idx,
+        line_id: l.id,
+        sku: l.sku,
+        quantity: l.quantity,
+        unit_price_cents: l.unitPrice,
+      })),
+    )
+    .execute(),
+);
+```
+
+Always wrap Kysely execution in `execKysely(...)`, which catches `SeroniKyselyDbError` and converts
+it cleanly back into `Result<T, DbError>` (including `kind: "unique-violation"` on SQLSTATE
+`23505`). When a query needs raw SQL outside Kysely, `db.query(sql, params)` and
+`tx.query(sql, params)` also execute parameterized SQL and return `Result<SqlRows, DbError>`. Test
+every dynamic branch against an isolated migrated database.
 
 </TabItem>
 <TabItem label="Rust">
@@ -936,43 +1088,111 @@ test that exercises every filter combination against a migrated test database.
 </TabItem>
 </LangTabs>
 
-Multi-statement queries, `COPY` and non-PostgreSQL databases are out of scope in all languages.
+Multi-statement queries, `COPY`, and non-PostgreSQL databases are out of scope in all languages.
 
 ## Errors
 
-In Java, errors name the file and the line of the query's `-- name:` header (SQL syntax, unknown
-column, unsupported type, parameter used with two types, or wrong override); all queries are
-described first and every failure is reported together. In Go, `go run ./tools/fwsql check` reports
-stale schema/generated files and every `sqlc vet` failure. In TypeScript, unknown table or column
-names and mismatched value types are TypeScript compiler errors on the Kysely query, while runtime
-PostgreSQL failures (such as `23505` unique violations, `40001` serialization failures, or `40P01`
-deadlocks) return as `Result<T, DbError>` through `execKysely(...)`. In Rust, `sqlx::query!` / `sqlx::query_as!`
-report column, type, and nullability mismatches as compiler errors pointing at the macro call, and
-`cargo seroni sql check` fails when `.sqlx/` is stale or a query does not prepare against the migrated
-schema.
+<LangOnly lang="Go">
+
+`go run ./tools/fwsql check` reports stale `.fw/schema`, `sqlc`, or `go-jet` files and every
+`sqlc vet` (`sqlc/db-prepare`) failure.
+
+</LangOnly>
+
+<LangOnly lang="Java">
+
+The `seroni-sql` annotation processor reports malformed annotations, missing or unused `:param`
+placeholders, and invalid signatures or return types directly as `javac` compiler errors. At test
+time, `SqlSchemaCheck.verify` prepares every statement in `QUERIES` against PostgreSQL 18 and
+collects every failing query (syntax errors, unknown columns, missing tables, type mismatches) into
+a single `SqlSchemaCheck.SchemaCheckException`.
+
+</LangOnly>
+
+<LangOnly lang="TypeScript">
+
+Missing or mistyped parameter objects, row-mapper return mismatches, and unknown Kysely
+table/column names are TypeScript (`tsc`) compiler errors. At test time, `checkQueries` /
+`assertQueriesValid` runs PostgreSQL `PREPARE` on every statement in your `defineQueries`
+registries and reports all failures together (`QueryCheckFailedError`). At runtime, missing or
+extra parameters, empty `IN (:ids)` arrays, row-count mismatches (`one` / `optional`), and
+PostgreSQL failures (`23505` unique violations, `40001` serialization failures, `40P01` deadlocks)
+return as `Result<T, DbError>`.
+
+</LangOnly>
+
+<LangOnly lang="Rust">
+
+`sqlx::query!` and `sqlx::query_as!` report column, type, and nullability mismatches as compiler
+errors pointing at the macro call, and `cargo seroni sql check` fails when `.sqlx/` is stale or a
+query does not prepare against the migrated schema.
+
+</LangOnly>
 
 ## Common mistakes
 
-- **Editing the generated code or `.sqlx/` cache.** The next `check` fails because the committed
-  output no longer matches. Change the query and regenerate (`generate` in Go/Java, `cargo seroni sql prepare`
-  in Rust).
-- **Forgetting to commit the output.** Commit the generated sources (and, in Go, the `.fw/schema`
-  directory; in Rust, the `.sqlx/` directory); CI's `check` fails on anything missing or stale.
-- **Listing migration sets in a different order from the application.** The scratch schema then differs
-  from the real one. List them in the order the application applies them (its module registration order),
-  such as the outbox set before your own sets.
-- **Pointing `FW_SQL_DATABASE_URL` at a database that already has tables.** It must be empty; the tool
-  applies every migration set to it.
-- **Skipping the plugin with `-Dfw.sql.skip=true` in Java.** That also skips `add-source`, so the committed
-  generated sources leave the compile path and the build does not compile. Bind `check` in a profile
-  instead.
-- **Forgetting `SQLX_OFFLINE = "true"` in Rust.** Without it (in `.cargo/config.toml` or the environment),
-  `cargo build` tries to connect to `DATABASE_URL` instead of reading the committed `.sqlx/` cache.
-- **Claiming non-null with `!` when the query cannot promise it.** The first null read fails at run
-  time (`IllegalStateException` in Java, decode error in Rust). Use `!` only after `COALESCE`,
-  `count(*)` or a `RETURNING` of a `NOT NULL` column.
-- **Trusting sqlc's nullability around outer joins in Go.** A column with a type override, or a cast
-  expression, can still arrive as NULL and fail to scan. Write it with `coalesce`, as the demo does.
-- **Writing the jsonb `?` operator in a Java query.** A literal `?` is an error; use `jsonb_exists()`.
-- **Building a dynamic query from user input.** Pass values only as parameters; column names and SQL
-  fragments are constants in the source.
+<LangOnly lang="Go">
+
+- **Editing generated `sqlc` or `go-jet` files by hand.** The next `check` fails because the
+  committed output no longer matches. Change the query or migration and run
+  `go run ./tools/fwsql generate`.
+- **Forgetting to commit generated code or `.fw/schema`.** CI's `go run ./tools/fwsql check` fails
+  on anything missing or stale.
+- **Listing migration sets in a different order from the application.** The scratch schema then
+  differs from the real one. List them in module registration order (such as outbox before your own
+  sets).
+- **Pointing `FW_SQL_DATABASE_URL` at a database that already has tables.** It must be empty; the
+  tool applies every migration set to it.
+- **Trusting sqlc's nullability around outer joins.** A column with a type override, or a cast
+  expression, can still arrive as `NULL` and fail to scan. Write it with `coalesce`, as the demo
+  does.
+
+</LangOnly>
+
+<LangOnly lang="Java">
+
+- **Forgetting to add `seroni-sql` to `maven-compiler-plugin`'s `<annotationProcessorPaths>`.**
+  Without it, `<InterfaceName>Impl` is not generated and `OrderSql.create()` will not compile.
+- **Writing a `@SqlQueries` interface without calling `SqlSchemaCheck.verify` in a test.** The
+  annotation processor checks Java types and `:param` bindings at compile time;
+  `SqlSchemaCheck.verify(..., OrderSqlImpl.QUERIES)` is what catches renamed columns, missing
+  tables, and PostgreSQL type mismatches.
+- **Forgetting `@Nullable` on outer-join or nullable record components.** A `NULL` column read into
+  a non-null record component fails at run time; annotate nullable columns (such as
+  `min(l.sku) AS first_sku` across a `LEFT JOIN`) with JSpecify `@Nullable`.
+
+</LangOnly>
+
+<LangOnly lang="TypeScript">
+
+- **Defining queries with `defineQueries` without calling `assertQueriesValid` or `checkQueries` in
+  a test.** TypeScript checks parameter shapes and row-mapper types; `checkQueries(db, orderQueries)`
+  is what verifies every SQL statement against your migrated PostgreSQL 18 schema via `PREPARE`.
+- **Calling `kysely.transaction(...)` instead of `withTransaction` or `UseCaseRunner`.**
+  `SeroniKyselyDriver` intentionally rejects `Kysely.transaction()` so transactions stay owned by
+  Seroni.
+- **Passing an empty array to `IN (:ids)` in `defineQueries`.** `bindNamedSql` rejects empty arrays
+  with `Err<DbError>`; handle empty inputs before calling the query.
+- **Forgetting to wrap Kysely calls in `execKysely(...)`.** Unwrapped Kysely calls throw
+  `SeroniKyselyDbError` instead of returning `Result<T, DbError>`.
+
+</LangOnly>
+
+<LangOnly lang="Rust">
+
+- **Editing `.sqlx/` files by hand or forgetting to commit them.** Run `cargo seroni sql prepare`
+  and commit `.sqlx/`; CI's `cargo seroni sql check` fails on anything missing or stale.
+- **Listing migration sets in `fw-sql.toml` in a different order from the application.** List them
+  in module registration order (such as outbox before your own sets).
+- **Pointing `FW_SQL_DATABASE_URL` at a database that already has tables.** It must be empty;
+  `cargo-seroni` applies every migration set to it.
+- **Forgetting `SQLX_OFFLINE = "true"` in `.cargo/config.toml`.** Without it, `cargo build` tries
+  to connect to `DATABASE_URL` instead of reading `.sqlx/`.
+- **Claiming non-null with `!` when the query cannot promise it.** The first `NULL` read fails with
+  a decode error at run time. Use `!` only after `COALESCE`, `count(*)`, or a `RETURNING` of a
+  `NOT NULL` column.
+
+</LangOnly>
+
+- **Building a dynamic query from user input.** Pass values only as parameters; column names and
+  SQL fragments must always be constants in source code.
