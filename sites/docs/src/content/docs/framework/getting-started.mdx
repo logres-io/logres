@@ -250,7 +250,7 @@ From `v0.4.0`, the Java framework ships as 12 consolidated Maven artifacts plus 
 | `seroni-objectstore-s3` | `S3ObjectStores` (AWS SDK v2 S3 driver) | [Object stores](/framework/core/object-stores/) |
 | `seroni-testing` | Plain test JAR (`<scope>test</scope>`, no `<type>test-jar</type>`): `PostgresFixture` (Zonky embedded PostgreSQL 18), `RedisFixture` (local `redis-server`/`valkey-server` with Testcontainers fallback), `FakePlatform`, `TestOidcProvider`, `E2eLauncher` | [Testing](/framework/testing/testing/) |
 | `seroni-sql`, `seroni-sql-maven-plugin` | Checked SQL generator and Maven plugin using Zonky embedded PostgreSQL 18 (zero Docker required) | [Checked SQL](/framework/core/checked-sql/) |
-| `seroni-errorprone` | Five compile-time Error Prone guardrails (`ValidatorFieldName`, `NoSink`, `WriteBoundary`, `OperationParamDeclared`, `ConstantIdentifier`) | [Tracing and logging](/framework/core/tracing-and-logging/) |
+| `seroni-errorprone` | Six compile-time Error Prone guardrails (`ValidatorFieldName`, `NoSink`, `WriteBoundary`, `OperationParamDeclared`, `ConstantIdentifier`, `AuditDataCheck`) | [Tracing and logging](/framework/core/tracing-and-logging/) |
 | `seroni-logging-logback` | Optional `SpanLogEventAppender` attaching safe SLF4J `WARN`/`ERROR` log events to active spans | [Tracing and logging](/framework/core/tracing-and-logging/) |
 
 **Building the framework yourself.** Instead of the registry, you can install the framework into your
@@ -722,7 +722,7 @@ Problems outside start-up:
 
 The framework's own build runs Error Prone with NullAway as an error, and every framework package is
 annotated `@NullMarked` (JSpecify), which says that nothing in it is null unless marked `@Nullable`.
-In addition, `seroni-errorprone` ships five framework-specific compile-time checkers (mirroring
+In addition, `seroni-errorprone` ships six framework-specific compile-time checkers (mirroring
 Go's `seronivet`), and result-producing APIs (`UseCases.run`, `LockStore.*`, `Protector.open`,
 `SecretResolver.resolve`, `RateLimiter.acquire`) carry `@CheckReturnValue`:
 
@@ -731,6 +731,7 @@ Go's `seronivet`), and result-producing APIs (`UseCases.run`, `LockStore.*`, `Pr
 - `WriteBoundary`: forbids direct JDBC write statements inside HTTP route handlers and inside `UseCase.execute` / `LoadedUseCase.load`.
 - `OperationParamDeclared`: inside `routes.bind(OP, ...)`, verifies every `r.path(PARAM)` and `r.query(PARAM)` parameter is declared on `OP`.
 - `ConstantIdentifier`: validates compile-time string literals passed to `ApplicationCode`, `Setting.*`, and `App.create` / `App.module`.
+- `AuditDataCheck`: requires every concrete `UseCase`/`LoadedUseCase` command to implement `AuditData` (with every field referenced in `auditData()` or annotated `@AuditOmit`, and `Secret`/`ProtectedValue`/`DocumentLink` fields always omitted) or `NoAuditData`.
 
 **With `seroni-app-parent`**, Error Prone, NullAway (with `AnnotatedPackages=${project.groupId}`),
 and all five `seroni-errorprone` checkers are configured for you. Just put `@NullMarked` in each

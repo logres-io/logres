@@ -189,30 +189,44 @@ platform outbox processor expect (see [The transactional outbox](/concepts/outbo
 <LangTabs>
 <TabItem label="Go">
 
-Implement `usecase.AuditData`, returning ordered fields with `usecase.Field(...)`:
+Implement `usecase.AuditData`, returning ordered fields with `usecase.Field(...)`, and tag any omitted field with `` `audit:"omit"` `` (or embed `usecase.NoAuditData` to record no `operationData`):
 
 ```go
-func (c PlaceOrder) AuditData() []usecase.AuditField {
-	return []usecase.AuditField{usecase.Field("customer", c.Customer)}
+type AddLine struct {
+	Order     domain.OrderID
+	SKU       domain.SKU
+	Quantity  domain.Quantity
+	UnitPrice domain.Cents `audit:"omit"`
+}
+
+func (c AddLine) AuditData() []usecase.AuditField {
+	return []usecase.AuditField{
+		usecase.Field("orderId", c.Order.String()),
+		usecase.Field("sku", c.SKU.String()),
+		usecase.Field("quantity", c.Quantity.Int()),
+	}
 }
 ```
 
-Go, Java and Rust write identical `outbox_messages` rows and payload shapes, so the platform outbox
-processor treats all three languages the same way.
+`seronivet`'s `auditdata` analyzer checks every use-case command struct: each field on an `AuditData` command must be referenced in `AuditData()` or tagged `` `audit:"omit"` ``, sensitive fields (`config.Secret`, `protect.Value`, `doclinks.Link`) must always carry `` `audit:"omit"` `` and never be referenced in `AuditData()`, and commands without `AuditData()` must embed `usecase.NoAuditData`.
 
 </TabItem>
 <TabItem label="Java">
 
-Implement `AuditData`:
+Implement `AuditData` and annotate omitted record components/fields with `@AuditOmit` (or implement `NoAuditData` to record no `operationData`):
 
 ```java
-public record PlaceOrder(String customer) implements AuditData {
+public record AddLine(
+    String orderId, String sku, int quantity, @AuditOmit long unitPriceCents)
+    implements AuditData {
   @Override
   public Map<String, Object> auditData() {
-    return Map.of("customer", customer);
+    return Map.of("orderId", orderId, "sku", sku, "quantity", quantity);
   }
 }
 ```
+
+`seroni-errorprone`'s `AuditDataCheck` enforces at compile time that every field on an `AuditData` command is either referenced in `auditData()` or annotated `@AuditOmit`, that sensitive fields (`Secret`, `ProtectedValue`, `DocumentLink`) always carry `@AuditOmit` and never appear in `auditData()`, and that every `UseCase` / `LoadedUseCase` command implements `AuditData` or `NoAuditData`.
 
 </TabItem>
 <TabItem label="TypeScript">
