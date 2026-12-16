@@ -1,10 +1,10 @@
 <?php
 
-namespace FlowCatalyst\Generated\Normalizer;
+namespace Logres\Generated\Normalizer;
 
 use Jane\Component\JsonSchemaRuntime\Reference;
-use FlowCatalyst\Generated\Runtime\Normalizer\CheckArray;
-use FlowCatalyst\Generated\Runtime\Normalizer\ValidatorTrait;
+use Logres\Generated\Runtime\Normalizer\CheckArray;
+use Logres\Generated\Runtime\Normalizer\ValidatorTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareInterface;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
@@ -19,15 +19,15 @@ class DisableFieldSharedWorkersResponseNormalizer implements DenormalizerInterfa
     use ValidatorTrait;
     public function supportsDenormalization(mixed $data, string $type, ?string $format = null, array $context = []): bool
     {
-        return $type === \FlowCatalyst\Generated\Model\DisableFieldSharedWorkersResponse::class;
+        return $type === \Logres\Generated\Model\DisableFieldSharedWorkersResponse::class;
     }
     public function supportsNormalization(mixed $data, ?string $format = null, array $context = []): bool
     {
-        return is_object($data) && get_class($data) === \FlowCatalyst\Generated\Model\DisableFieldSharedWorkersResponse::class;
+        return is_object($data) && get_class($data) === \Logres\Generated\Model\DisableFieldSharedWorkersResponse::class;
     }
     public function denormalize(mixed $data, string $type, ?string $format = null, array $context = []): mixed
     {
-        $object = new \FlowCatalyst\Generated\Model\DisableFieldSharedWorkersResponse();
+        $object = new \Logres\Generated\Model\DisableFieldSharedWorkersResponse();
         if (null === $data || false === \is_array($data)) {
             return $object;
         }
@@ -80,6 +80,6 @@ class DisableFieldSharedWorkersResponseNormalizer implements DenormalizerInterfa
     }
     public function getSupportedTypes(?string $format = null): array
     {
-        return [\FlowCatalyst\Generated\Model\DisableFieldSharedWorkersResponse::class => false];
+        return [\Logres\Generated\Model\DisableFieldSharedWorkersResponse::class => false];
     }
 }

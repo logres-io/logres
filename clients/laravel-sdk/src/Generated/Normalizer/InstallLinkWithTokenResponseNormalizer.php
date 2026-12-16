@@ -1,10 +1,10 @@
 <?php
 
-namespace FlowCatalyst\Generated\Normalizer;
+namespace Logres\Generated\Normalizer;
 
 use Jane\Component\JsonSchemaRuntime\Reference;
-use FlowCatalyst\Generated\Runtime\Normalizer\CheckArray;
-use FlowCatalyst\Generated\Runtime\Normalizer\ValidatorTrait;
+use Logres\Generated\Runtime\Normalizer\CheckArray;
+use Logres\Generated\Runtime\Normalizer\ValidatorTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareInterface;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
@@ -19,15 +19,15 @@ class InstallLinkWithTokenResponseNormalizer implements DenormalizerInterface, N
     use ValidatorTrait;
     public function supportsDenormalization(mixed $data, string $type, ?string $format = null, array $context = []): bool
     {
-        return $type === \FlowCatalyst\Generated\Model\InstallLinkWithTokenResponse::class;
+        return $type === \Logres\Generated\Model\InstallLinkWithTokenResponse::class;
     }
     public function supportsNormalization(mixed $data, ?string $format = null, array $context = []): bool
     {
-        return is_object($data) && get_class($data) === \FlowCatalyst\Generated\Model\InstallLinkWithTokenResponse::class;
+        return is_object($data) && get_class($data) === \Logres\Generated\Model\InstallLinkWithTokenResponse::class;
     }
     public function denormalize(mixed $data, string $type, ?string $format = null, array $context = []): mixed
     {
-        $object = new \FlowCatalyst\Generated\Model\InstallLinkWithTokenResponse();
+        $object = new \Logres\Generated\Model\InstallLinkWithTokenResponse();
         if (null === $data || false === \is_array($data)) {
             return $object;
         }
@@ -44,7 +44,7 @@ class InstallLinkWithTokenResponseNormalizer implements DenormalizerInterface, N
             $object->setDollarSchema(null);
         }
         if (\array_key_exists('link', $data) && $data['link'] !== null) {
-            $object->setLink($this->denormalizer->denormalize($data['link'], \FlowCatalyst\Generated\Model\AppInstallLinkResponse::class, 'json', $context));
+            $object->setLink($this->denormalizer->denormalize($data['link'], \Logres\Generated\Model\AppInstallLinkResponse::class, 'json', $context));
         }
         elseif (\array_key_exists('link', $data) && $data['link'] === null) {
             $object->setLink(null);
@@ -66,13 +66,13 @@ class InstallLinkWithTokenResponseNormalizer implements DenormalizerInterface, N
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        $dataArray['link'] = $data->getLink() === null ? null : new \FlowCatalyst\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getLink(), 'json', $context));
+        $dataArray['link'] = $data->getLink() === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getLink(), 'json', $context));
         $dataArray['token'] = $data->getToken();
         $dataArray['url'] = $data->getUrl();
         return $dataArray;
     }
     public function getSupportedTypes(?string $format = null): array
     {
-        return [\FlowCatalyst\Generated\Model\InstallLinkWithTokenResponse::class => false];
+        return [\Logres\Generated\Model\InstallLinkWithTokenResponse::class => false];
     }
 }

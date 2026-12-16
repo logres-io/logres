@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\DTOs\Ingestion;
+namespace Logres\DTOs\Ingestion;
 
 /**
  * The dispatch job each record of an ingestion becomes. `pool`, `connection`

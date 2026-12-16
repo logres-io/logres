@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Auth;
+namespace Logres\Auth;
 
-use FlowCatalyst\Auth\Contracts\OidcUserHandler;
-use FlowCatalyst\Auth\DTOs\FlowCatalystUser;
+use Logres\Auth\Contracts\OidcUserHandler;
+use Logres\Auth\DTOs\LogresUser;
 
 /**
  * Default OIDC user handler that stores user info in the session.
@@ -28,7 +28,7 @@ use FlowCatalyst\Auth\DTOs\FlowCatalystUser;
  * ```php
  * class MyOidcUserHandler extends DefaultOidcUserHandler
  * {
- *     public function handleAuthenticatedUser(FlowCatalystUser $user): mixed
+ *     public function handleAuthenticatedUser(LogresUser $user): mixed
  *     {
  *         // Your custom logic here
  *         $localUser = User::updateOrCreate(
@@ -56,7 +56,7 @@ class DefaultOidcUserHandler implements OidcUserHandler
      * Default implementation stores the user in the session.
      * Override this method to integrate with your User model and Auth system.
      */
-    public function handleAuthenticatedUser(FlowCatalystUser $user): mixed
+    public function handleAuthenticatedUser(LogresUser $user): mixed
     {
         // A flat array, NOT the DTO itself: Laravel's session 'serialization'
         // config can be 'json' (the framework's own recommended hardening
@@ -64,7 +64,7 @@ class DefaultOidcUserHandler implements OidcUserHandler
         // increasingly the default in new apps) — under that mode a stored
         // object always comes back as a plain array
         // (`json_decode($value, true)`), never a reconstructed object. Every
-        // field FlowCatalystUser needs to be rebuilt must round-trip through
+        // field LogresUser needs to be rebuilt must round-trip through
         // this array; getCurrentUser() is the only place that rehydrates it.
         session()->put(self::SESSION_KEY, [
             'sub' => $user->sub,
@@ -99,7 +99,7 @@ class DefaultOidcUserHandler implements OidcUserHandler
      */
     public function getPostLoginRedirect(): string
     {
-        return config('flowcatalyst.oidc.redirect_after_login', '/dashboard');
+        return config('logres.oidc.redirect_after_login', '/dashboard');
     }
 
     /**
@@ -109,22 +109,22 @@ class DefaultOidcUserHandler implements OidcUserHandler
      */
     public function getPostLogoutRedirect(): string
     {
-        return config('flowcatalyst.oidc.redirect_after_logout', '/');
+        return config('logres.oidc.redirect_after_logout', '/');
     }
 
     /**
      * Get the current FlowCatalyst user from the session.
      *
-     * @return FlowCatalystUser|null The user if authenticated, null otherwise
+     * @return LogresUser|null The user if authenticated, null otherwise
      */
-    public static function getCurrentUser(): ?FlowCatalystUser
+    public static function getCurrentUser(): ?LogresUser
     {
         $data = session()->get(self::SESSION_KEY);
         if (!is_array($data) || !isset($data['sub'])) {
             return null;
         }
 
-        return new FlowCatalystUser(
+        return new LogresUser(
             sub: $data['sub'],
             email: $data['email'] ?? null,
             name: $data['name'] ?? null,

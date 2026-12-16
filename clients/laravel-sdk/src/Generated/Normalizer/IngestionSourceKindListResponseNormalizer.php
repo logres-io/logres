@@ -1,10 +1,10 @@
 <?php
 
-namespace FlowCatalyst\Generated\Normalizer;
+namespace Logres\Generated\Normalizer;
 
 use Jane\Component\JsonSchemaRuntime\Reference;
-use FlowCatalyst\Generated\Runtime\Normalizer\CheckArray;
-use FlowCatalyst\Generated\Runtime\Normalizer\ValidatorTrait;
+use Logres\Generated\Runtime\Normalizer\CheckArray;
+use Logres\Generated\Runtime\Normalizer\ValidatorTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareInterface;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
@@ -19,15 +19,15 @@ class IngestionSourceKindListResponseNormalizer implements DenormalizerInterface
     use ValidatorTrait;
     public function supportsDenormalization(mixed $data, string $type, ?string $format = null, array $context = []): bool
     {
-        return $type === \FlowCatalyst\Generated\Model\IngestionSourceKindListResponse::class;
+        return $type === \Logres\Generated\Model\IngestionSourceKindListResponse::class;
     }
     public function supportsNormalization(mixed $data, ?string $format = null, array $context = []): bool
     {
-        return is_object($data) && get_class($data) === \FlowCatalyst\Generated\Model\IngestionSourceKindListResponse::class;
+        return is_object($data) && get_class($data) === \Logres\Generated\Model\IngestionSourceKindListResponse::class;
     }
     public function denormalize(mixed $data, string $type, ?string $format = null, array $context = []): mixed
     {
-        $object = new \FlowCatalyst\Generated\Model\IngestionSourceKindListResponse();
+        $object = new \Logres\Generated\Model\IngestionSourceKindListResponse();
         if (null === $data || false === \is_array($data)) {
             return $object;
         }
@@ -46,7 +46,7 @@ class IngestionSourceKindListResponseNormalizer implements DenormalizerInterface
         if (\array_key_exists('kinds', $data) && $data['kinds'] !== null) {
             $values = [];
             foreach ($data['kinds'] as $value) {
-                $values[] = $this->denormalizer->denormalize($value, \FlowCatalyst\Generated\Model\IngestionSourceKindResponse::class, 'json', $context);
+                $values[] = $this->denormalizer->denormalize($value, \Logres\Generated\Model\IngestionSourceKindResponse::class, 'json', $context);
             }
             $object->setKinds($values);
         }
@@ -60,13 +60,13 @@ class IngestionSourceKindListResponseNormalizer implements DenormalizerInterface
         $dataArray = [];
         $values = [];
         foreach ($data->getKinds() as $value) {
-            $values[] = $value === null ? null : new \FlowCatalyst\Generated\Runtime\JsonObject($this->normalizer->normalize($value, 'json', $context));
+            $values[] = $value === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($value, 'json', $context));
         }
         $dataArray['kinds'] = $values;
         return $dataArray;
     }
     public function getSupportedTypes(?string $format = null): array
     {
-        return [\FlowCatalyst\Generated\Model\IngestionSourceKindListResponse::class => false];
+        return [\Logres\Generated\Model\IngestionSourceKindListResponse::class => false];
     }
 }

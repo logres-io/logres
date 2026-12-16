@@ -2,17 +2,17 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Tests\Unit\Auth;
+namespace Logres\Tests\Unit\Auth;
 
-use FlowCatalyst\Auth\DTOs\FlowCatalystUser;
-use FlowCatalyst\Auth\FlowCatalystAuthenticatable;
+use Logres\Auth\DTOs\LogresUser;
+use Logres\Auth\LogresAuthenticatable;
 use PHPUnit\Framework\TestCase;
 
-final class FlowCatalystAuthenticatableTest extends TestCase
+final class LogresAuthenticatableTest extends TestCase
 {
-    private function make(array $roles, array $permissions, array $extraClaims = []): FlowCatalystAuthenticatable
+    private function make(array $roles, array $permissions, array $extraClaims = []): LogresAuthenticatable
     {
-        $user = new FlowCatalystUser(
+        $user = new LogresUser(
             sub: 'svc_123',
             email: null,
             name: 'CI Service Account',
@@ -20,7 +20,7 @@ final class FlowCatalystAuthenticatableTest extends TestCase
             permissions: $permissions,
             mechanism: 'token',
         );
-        return new FlowCatalystAuthenticatable($user);
+        return new LogresAuthenticatable($user);
     }
 
     public function test_authenticatable_identity(): void

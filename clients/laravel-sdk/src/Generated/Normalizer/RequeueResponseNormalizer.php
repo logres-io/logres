@@ -1,10 +1,10 @@
 <?php
 
-namespace FlowCatalyst\Generated\Normalizer;
+namespace Logres\Generated\Normalizer;
 
 use Jane\Component\JsonSchemaRuntime\Reference;
-use FlowCatalyst\Generated\Runtime\Normalizer\CheckArray;
-use FlowCatalyst\Generated\Runtime\Normalizer\ValidatorTrait;
+use Logres\Generated\Runtime\Normalizer\CheckArray;
+use Logres\Generated\Runtime\Normalizer\ValidatorTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareInterface;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
@@ -19,15 +19,15 @@ class RequeueResponseNormalizer implements DenormalizerInterface, NormalizerInte
     use ValidatorTrait;
     public function supportsDenormalization(mixed $data, string $type, ?string $format = null, array $context = []): bool
     {
-        return $type === \FlowCatalyst\Generated\Model\RequeueResponse::class;
+        return $type === \Logres\Generated\Model\RequeueResponse::class;
     }
     public function supportsNormalization(mixed $data, ?string $format = null, array $context = []): bool
     {
-        return is_object($data) && get_class($data) === \FlowCatalyst\Generated\Model\RequeueResponse::class;
+        return is_object($data) && get_class($data) === \Logres\Generated\Model\RequeueResponse::class;
     }
     public function denormalize(mixed $data, string $type, ?string $format = null, array $context = []): mixed
     {
-        $object = new \FlowCatalyst\Generated\Model\RequeueResponse();
+        $object = new \Logres\Generated\Model\RequeueResponse();
         if (null === $data || false === \is_array($data)) {
             return $object;
         }
@@ -58,7 +58,7 @@ class RequeueResponseNormalizer implements DenormalizerInterface, NormalizerInte
         if (\array_key_exists('skipped', $data) && $data['skipped'] !== null) {
             $values = [];
             foreach ($data['skipped'] as $value) {
-                $values[] = $this->denormalizer->denormalize($value, \FlowCatalyst\Generated\Model\SkippedJobResponse::class, 'json', $context);
+                $values[] = $this->denormalizer->denormalize($value, \Logres\Generated\Model\SkippedJobResponse::class, 'json', $context);
             }
             $object->setSkipped($values);
         }
@@ -86,7 +86,7 @@ class RequeueResponseNormalizer implements DenormalizerInterface, NormalizerInte
         $dataArray['requeued'] = $data->getRequeued();
         $values = [];
         foreach ($data->getSkipped() as $value) {
-            $values[] = $value === null ? null : new \FlowCatalyst\Generated\Runtime\JsonObject($this->normalizer->normalize($value, 'json', $context));
+            $values[] = $value === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($value, 'json', $context));
         }
         $dataArray['skipped'] = $values;
         $dataArray['skippedCompleted'] = $data->getSkippedCompleted();
@@ -95,6 +95,6 @@ class RequeueResponseNormalizer implements DenormalizerInterface, NormalizerInte
     }
     public function getSupportedTypes(?string $format = null): array
     {
-        return [\FlowCatalyst\Generated\Model\RequeueResponse::class => false];
+        return [\Logres\Generated\Model\RequeueResponse::class => false];
     }
 }

@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Tests\Unit\Sync;
+namespace Logres\Tests\Unit\Sync;
 
-use FlowCatalyst\DTOs\Requests\SyncPrincipalEntry;
-use FlowCatalyst\Sync\PrincipalDefinition;
+use Logres\DTOs\Requests\SyncPrincipalEntry;
+use Logres\Sync\PrincipalDefinition;
 use PHPUnit\Framework\TestCase;
 
 /**

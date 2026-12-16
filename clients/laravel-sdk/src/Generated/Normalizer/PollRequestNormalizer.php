@@ -1,10 +1,10 @@
 <?php
 
-namespace FlowCatalyst\Generated\Normalizer;
+namespace Logres\Generated\Normalizer;
 
 use Jane\Component\JsonSchemaRuntime\Reference;
-use FlowCatalyst\Generated\Runtime\Normalizer\CheckArray;
-use FlowCatalyst\Generated\Runtime\Normalizer\ValidatorTrait;
+use Logres\Generated\Runtime\Normalizer\CheckArray;
+use Logres\Generated\Runtime\Normalizer\ValidatorTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareInterface;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
@@ -19,15 +19,15 @@ class PollRequestNormalizer implements DenormalizerInterface, NormalizerInterfac
     use ValidatorTrait;
     public function supportsDenormalization(mixed $data, string $type, ?string $format = null, array $context = []): bool
     {
-        return $type === \FlowCatalyst\Generated\Model\PollRequest::class;
+        return $type === \Logres\Generated\Model\PollRequest::class;
     }
     public function supportsNormalization(mixed $data, ?string $format = null, array $context = []): bool
     {
-        return is_object($data) && get_class($data) === \FlowCatalyst\Generated\Model\PollRequest::class;
+        return is_object($data) && get_class($data) === \Logres\Generated\Model\PollRequest::class;
     }
     public function denormalize(mixed $data, string $type, ?string $format = null, array $context = []): mixed
     {
-        $object = new \FlowCatalyst\Generated\Model\PollRequest();
+        $object = new \Logres\Generated\Model\PollRequest();
         if (null === $data || false === \is_array($data)) {
             return $object;
         }
@@ -76,7 +76,7 @@ class PollRequestNormalizer implements DenormalizerInterface, NormalizerInterfac
         if (\array_key_exists('kinds', $data) && $data['kinds'] !== null) {
             $values_1 = [];
             foreach ($data['kinds'] as $value_1) {
-                $values_1[] = $this->denormalizer->denormalize($value_1, \FlowCatalyst\Generated\Model\RuntimeKind::class, 'json', $context);
+                $values_1[] = $this->denormalizer->denormalize($value_1, \Logres\Generated\Model\RuntimeKind::class, 'json', $context);
             }
             $object->setKinds($values_1);
             unset($data['kinds']);
@@ -125,7 +125,7 @@ class PollRequestNormalizer implements DenormalizerInterface, NormalizerInterfac
         if ($data->isInitialized('kinds') && null !== $data->getKinds()) {
             $values_1 = [];
             foreach ($data->getKinds() as $value_1) {
-                $values_1[] = $value_1 === null ? null : new \FlowCatalyst\Generated\Runtime\JsonObject($this->normalizer->normalize($value_1, 'json', $context));
+                $values_1[] = $value_1 === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($value_1, 'json', $context));
             }
             $dataArray['kinds'] = $values_1;
         }
@@ -142,6 +142,6 @@ class PollRequestNormalizer implements DenormalizerInterface, NormalizerInterfac
     }
     public function getSupportedTypes(?string $format = null): array
     {
-        return [\FlowCatalyst\Generated\Model\PollRequest::class => false];
+        return [\Logres\Generated\Model\PollRequest::class => false];
     }
 }

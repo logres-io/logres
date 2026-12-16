@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Support;
+namespace Logres\Support;
 
 use Odan\Tsid\Tsid;
 use Odan\Tsid\TsidFactory;

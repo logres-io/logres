@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\DTOs\Responses;
+namespace Logres\DTOs\Responses;
 
-use FlowCatalyst\DTOs\ClientConfig;
+use Logres\DTOs\ClientConfig;
 
 /**
  * Wraps `GET /api/applications/{id}/clients` — the list of per-client

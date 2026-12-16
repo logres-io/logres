@@ -1,8 +1,8 @@
 <?php
 
-namespace FlowCatalyst\Generated\Endpoint;
+namespace Logres\Generated\Endpoint;
 
-class GetFieldWorkerPhoto extends \FlowCatalyst\Generated\Runtime\Client\BaseEndpoint implements \FlowCatalyst\Generated\Runtime\Client\Endpoint
+class GetFieldWorkerPhoto extends \Logres\Generated\Runtime\Client\BaseEndpoint implements \Logres\Generated\Runtime\Client\Endpoint
 {
     protected $id;
     /**
@@ -21,7 +21,7 @@ class GetFieldWorkerPhoto extends \FlowCatalyst\Generated\Runtime\Client\BaseEnd
         $this->queryParameters = $queryParameters;
         $this->headerParameters = $headerParameters;
     }
-    use \FlowCatalyst\Generated\Runtime\Client\EndpointTrait;
+    use \Logres\Generated\Runtime\Client\EndpointTrait;
     public function getMethod(): string
     {
         return 'GET';

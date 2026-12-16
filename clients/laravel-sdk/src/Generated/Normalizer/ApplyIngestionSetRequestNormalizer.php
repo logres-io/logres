@@ -1,10 +1,10 @@
 <?php
 
-namespace FlowCatalyst\Generated\Normalizer;
+namespace Logres\Generated\Normalizer;
 
 use Jane\Component\JsonSchemaRuntime\Reference;
-use FlowCatalyst\Generated\Runtime\Normalizer\CheckArray;
-use FlowCatalyst\Generated\Runtime\Normalizer\ValidatorTrait;
+use Logres\Generated\Runtime\Normalizer\CheckArray;
+use Logres\Generated\Runtime\Normalizer\ValidatorTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareInterface;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
@@ -19,15 +19,15 @@ class ApplyIngestionSetRequestNormalizer implements DenormalizerInterface, Norma
     use ValidatorTrait;
     public function supportsDenormalization(mixed $data, string $type, ?string $format = null, array $context = []): bool
     {
-        return $type === \FlowCatalyst\Generated\Model\ApplyIngestionSetRequest::class;
+        return $type === \Logres\Generated\Model\ApplyIngestionSetRequest::class;
     }
     public function supportsNormalization(mixed $data, ?string $format = null, array $context = []): bool
     {
-        return is_object($data) && get_class($data) === \FlowCatalyst\Generated\Model\ApplyIngestionSetRequest::class;
+        return is_object($data) && get_class($data) === \Logres\Generated\Model\ApplyIngestionSetRequest::class;
     }
     public function denormalize(mixed $data, string $type, ?string $format = null, array $context = []): mixed
     {
-        $object = new \FlowCatalyst\Generated\Model\ApplyIngestionSetRequest();
+        $object = new \Logres\Generated\Model\ApplyIngestionSetRequest();
         if (null === $data || false === \is_array($data)) {
             return $object;
         }
@@ -48,7 +48,7 @@ class ApplyIngestionSetRequestNormalizer implements DenormalizerInterface, Norma
         if (\array_key_exists('files', $data) && $data['files'] !== null) {
             $values = [];
             foreach ($data['files'] as $value) {
-                $values[] = $this->denormalizer->denormalize($value, \FlowCatalyst\Generated\Model\SetFile::class, 'json', $context);
+                $values[] = $this->denormalizer->denormalize($value, \Logres\Generated\Model\SetFile::class, 'json', $context);
             }
             $object->setFiles($values);
             unset($data['files']);
@@ -60,7 +60,7 @@ class ApplyIngestionSetRequestNormalizer implements DenormalizerInterface, Norma
         if (\array_key_exists('items', $data) && $data['items'] !== null) {
             $values_1 = [];
             foreach ($data['items'] as $value_1) {
-                $values_1[] = $this->denormalizer->denormalize($value_1, \FlowCatalyst\Generated\Model\IngestionSetItem::class, 'json', $context);
+                $values_1[] = $this->denormalizer->denormalize($value_1, \Logres\Generated\Model\IngestionSetItem::class, 'json', $context);
             }
             $object->setItems($values_1);
             unset($data['items']);
@@ -82,13 +82,13 @@ class ApplyIngestionSetRequestNormalizer implements DenormalizerInterface, Norma
         if ($data->isInitialized('files') && null !== $data->getFiles()) {
             $values = [];
             foreach ($data->getFiles() as $value) {
-                $values[] = $value === null ? null : new \FlowCatalyst\Generated\Runtime\JsonObject($this->normalizer->normalize($value, 'json', $context));
+                $values[] = $value === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($value, 'json', $context));
             }
             $dataArray['files'] = $values;
         }
         $values_1 = [];
         foreach ($data->getItems() as $value_1) {
-            $values_1[] = $value_1 === null ? null : new \FlowCatalyst\Generated\Runtime\JsonObject($this->normalizer->normalize($value_1, 'json', $context));
+            $values_1[] = $value_1 === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($value_1, 'json', $context));
         }
         $dataArray['items'] = $values_1;
         foreach ($data->additionalPropertyEntries() as $key => $value_2) {
@@ -100,6 +100,6 @@ class ApplyIngestionSetRequestNormalizer implements DenormalizerInterface, Norma
     }
     public function getSupportedTypes(?string $format = null): array
     {
-        return [\FlowCatalyst\Generated\Model\ApplyIngestionSetRequest::class => false];
+        return [\Logres\Generated\Model\ApplyIngestionSetRequest::class => false];
     }
 }

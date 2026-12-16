@@ -1,10 +1,10 @@
 <?php
 
-namespace FlowCatalyst\Generated\Normalizer;
+namespace Logres\Generated\Normalizer;
 
 use Jane\Component\JsonSchemaRuntime\Reference;
-use FlowCatalyst\Generated\Runtime\Normalizer\CheckArray;
-use FlowCatalyst\Generated\Runtime\Normalizer\ValidatorTrait;
+use Logres\Generated\Runtime\Normalizer\CheckArray;
+use Logres\Generated\Runtime\Normalizer\ValidatorTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareInterface;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
@@ -19,15 +19,15 @@ class RollbackResponseNormalizer implements DenormalizerInterface, NormalizerInt
     use ValidatorTrait;
     public function supportsDenormalization(mixed $data, string $type, ?string $format = null, array $context = []): bool
     {
-        return $type === \FlowCatalyst\Generated\Model\RollbackResponse::class;
+        return $type === \Logres\Generated\Model\RollbackResponse::class;
     }
     public function supportsNormalization(mixed $data, ?string $format = null, array $context = []): bool
     {
-        return is_object($data) && get_class($data) === \FlowCatalyst\Generated\Model\RollbackResponse::class;
+        return is_object($data) && get_class($data) === \Logres\Generated\Model\RollbackResponse::class;
     }
     public function denormalize(mixed $data, string $type, ?string $format = null, array $context = []): mixed
     {
-        $object = new \FlowCatalyst\Generated\Model\RollbackResponse();
+        $object = new \Logres\Generated\Model\RollbackResponse();
         if (null === $data || false === \is_array($data)) {
             return $object;
         }
@@ -53,7 +53,7 @@ class RollbackResponseNormalizer implements DenormalizerInterface, NormalizerInt
             $object->setCreated(null);
         }
         if (\array_key_exists('update', $data) && $data['update'] !== null) {
-            $object->setUpdate($this->denormalizer->denormalize($data['update'], \FlowCatalyst\Generated\Model\AppUpdateResponse::class, 'json', $context));
+            $object->setUpdate($this->denormalizer->denormalize($data['update'], \Logres\Generated\Model\AppUpdateResponse::class, 'json', $context));
         }
         elseif (\array_key_exists('update', $data) && $data['update'] === null) {
             $object->setUpdate(null);
@@ -64,11 +64,11 @@ class RollbackResponseNormalizer implements DenormalizerInterface, NormalizerInt
     {
         $dataArray = [];
         $dataArray['created'] = $data->getCreated();
-        $dataArray['update'] = $data->getUpdate() === null ? null : new \FlowCatalyst\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getUpdate(), 'json', $context));
+        $dataArray['update'] = $data->getUpdate() === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getUpdate(), 'json', $context));
         return $dataArray;
     }
     public function getSupportedTypes(?string $format = null): array
     {
-        return [\FlowCatalyst\Generated\Model\RollbackResponse::class => false];
+        return [\Logres\Generated\Model\RollbackResponse::class => false];
     }
 }

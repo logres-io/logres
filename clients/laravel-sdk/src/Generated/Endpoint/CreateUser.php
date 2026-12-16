@@ -1,17 +1,17 @@
 <?php
 
-namespace FlowCatalyst\Generated\Endpoint;
+namespace Logres\Generated\Endpoint;
 
-class CreateUser extends \FlowCatalyst\Generated\Runtime\Client\BaseEndpoint implements \FlowCatalyst\Generated\Runtime\Client\Endpoint
+class CreateUser extends \Logres\Generated\Runtime\Client\BaseEndpoint implements \Logres\Generated\Runtime\Client\Endpoint
 {
     /**
-     * @param null|\FlowCatalyst\Generated\Model\CreateUserRequest $requestBody
+     * @param null|\Logres\Generated\Model\CreateUserRequest $requestBody
      */
-    public function __construct(?\FlowCatalyst\Generated\Model\CreateUserRequest $requestBody = null)
+    public function __construct(?\Logres\Generated\Model\CreateUserRequest $requestBody = null)
     {
         $this->body = $requestBody;
     }
-    use \FlowCatalyst\Generated\Runtime\Client\EndpointTrait;
+    use \Logres\Generated\Runtime\Client\EndpointTrait;
     public function getMethod(): string
     {
         return 'POST';
@@ -22,8 +22,8 @@ class CreateUser extends \FlowCatalyst\Generated\Runtime\Client\BaseEndpoint imp
     }
     public function getBody(\Symfony\Component\Serializer\SerializerInterface $serializer, $streamFactory = null): array
     {
-        if ($this->body instanceof \FlowCatalyst\Generated\Model\CreateUserRequest) {
-            return [['Content-Type' => ['application/json']], \FlowCatalyst\Generated\Runtime\Client\JsonPayload::encode($serializer, $this->body)];
+        if ($this->body instanceof \Logres\Generated\Model\CreateUserRequest) {
+            return [['Content-Type' => ['application/json']], \Logres\Generated\Runtime\Client\JsonPayload::encode($serializer, $this->body)];
         }
         return [[], null];
     }
@@ -35,17 +35,17 @@ class CreateUser extends \FlowCatalyst\Generated\Runtime\Client\BaseEndpoint imp
      * {@inheritdoc}
      *
      *
-     * @return null|\FlowCatalyst\Generated\Model\PrincipalResponse|\FlowCatalyst\Generated\Model\ErrorModel
+     * @return null|\Logres\Generated\Model\PrincipalResponse|\Logres\Generated\Model\ErrorModel
      */
     protected function transformResponseBody(\Psr\Http\Message\ResponseInterface $response, \Symfony\Component\Serializer\SerializerInterface $serializer, ?string $contentType = null)
     {
         $status = $response->getStatusCode();
         $body = (string) $response->getBody();
         if (is_null($contentType) === false && (200 === $status && stripos(strtolower($contentType), 'application/json') !== false)) {
-            return $serializer->deserialize($body, 'FlowCatalyst\Generated\Model\PrincipalResponse', 'json');
+            return $serializer->deserialize($body, 'Logres\Generated\Model\PrincipalResponse', 'json');
         }
         if (stripos(strtolower($contentType), 'application/json') !== false) {
-            return $serializer->deserialize($body, 'FlowCatalyst\Generated\Model\ErrorModel', 'json');
+            return $serializer->deserialize($body, 'Logres\Generated\Model\ErrorModel', 'json');
         }
     }
     public function getAuthenticationScopes(): array

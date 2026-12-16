@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\DTOs\Responses;
+namespace Logres\DTOs\Responses;
 
-use FlowCatalyst\DTOs\Permission;
+use Logres\DTOs\Permission;
 
 /**
  * Permissions catalogue returned by GET /api/roles/permissions.

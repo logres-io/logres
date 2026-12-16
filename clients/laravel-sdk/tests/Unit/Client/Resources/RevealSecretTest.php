@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Tests\Unit\Client\Resources;
+namespace Logres\Tests\Unit\Client\Resources;
 
-use FlowCatalyst\Client\Auth\TokenProviderInterface;
-use FlowCatalyst\Client\FlowCatalystClient;
-use FlowCatalyst\DTOs\PlatformConfigSecret;
-use FlowCatalyst\Exceptions\FlowCatalystException;
+use Logres\Client\Auth\TokenProviderInterface;
+use Logres\Client\LogresClient;
+use Logres\DTOs\PlatformConfigSecret;
+use Logres\Exceptions\LogresException;
 use GuzzleHttp\Client;
 use GuzzleHttp\Handler\MockHandler;
 use GuzzleHttp\HandlerStack;
@@ -22,17 +22,17 @@ final class RevealSecretTest extends TestCase
     private \ArrayObject $history;
 
     /** @param array<int, Response> $responses */
-    private function client(array $responses): FlowCatalystClient
+    private function client(array $responses): LogresClient
     {
         $this->history = new \ArrayObject();
         $provider = new class implements TokenProviderInterface {
             public function getAccessToken(): string { return 'tok'; }
             public function refreshToken(): string { return 'tok'; }
         };
-        $client = new FlowCatalystClient(tokenProvider: $provider, baseUrl: 'https://fc.test', retryAttempts: 1, retryDelay: 1);
+        $client = new LogresClient(tokenProvider: $provider, baseUrl: 'https://fc.test', retryAttempts: 1, retryDelay: 1);
         $stack = HandlerStack::create(new MockHandler($responses));
         $stack->push(Middleware::history($this->history));
-        $prop = new \ReflectionProperty(FlowCatalystClient::class, 'httpClient');
+        $prop = new \ReflectionProperty(LogresClient::class, 'httpClient');
         $prop->setAccessible(true);
         $prop->setValue($client, new Client(['handler' => $stack, 'http_errors' => false, 'base_uri' => 'https://fc.test']));
 
@@ -112,7 +112,7 @@ final class RevealSecretTest extends TestCase
         try {
             $c->platformConfig()->revealSecret('rfp', 'mail', 'pw');
             $this->fail('expected exception');
-        } catch (FlowCatalystException $e) {
+        } catch (LogresException $e) {
             $this->assertSame($status, $e->getCode());
             $this->assertSame("m $code", $e->getMessage());
         }

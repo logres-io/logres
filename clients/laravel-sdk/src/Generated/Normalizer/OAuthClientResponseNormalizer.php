@@ -1,10 +1,10 @@
 <?php
 
-namespace FlowCatalyst\Generated\Normalizer;
+namespace Logres\Generated\Normalizer;
 
 use Jane\Component\JsonSchemaRuntime\Reference;
-use FlowCatalyst\Generated\Runtime\Normalizer\CheckArray;
-use FlowCatalyst\Generated\Runtime\Normalizer\ValidatorTrait;
+use Logres\Generated\Runtime\Normalizer\CheckArray;
+use Logres\Generated\Runtime\Normalizer\ValidatorTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareInterface;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
@@ -19,15 +19,15 @@ class OAuthClientResponseNormalizer implements DenormalizerInterface, Normalizer
     use ValidatorTrait;
     public function supportsDenormalization(mixed $data, string $type, ?string $format = null, array $context = []): bool
     {
-        return $type === \FlowCatalyst\Generated\Model\OAuthClientResponse::class;
+        return $type === \Logres\Generated\Model\OAuthClientResponse::class;
     }
     public function supportsNormalization(mixed $data, ?string $format = null, array $context = []): bool
     {
-        return is_object($data) && get_class($data) === \FlowCatalyst\Generated\Model\OAuthClientResponse::class;
+        return is_object($data) && get_class($data) === \Logres\Generated\Model\OAuthClientResponse::class;
     }
     public function denormalize(mixed $data, string $type, ?string $format = null, array $context = []): mixed
     {
-        $object = new \FlowCatalyst\Generated\Model\OAuthClientResponse();
+        $object = new \Logres\Generated\Model\OAuthClientResponse();
         if (null === $data || false === \is_array($data)) {
             return $object;
         }
@@ -93,7 +93,7 @@ class OAuthClientResponseNormalizer implements DenormalizerInterface, Normalizer
         if (\array_key_exists('applications', $data) && $data['applications'] !== null) {
             $values_2 = [];
             foreach ($data['applications'] as $value_2) {
-                $values_2[] = $this->denormalizer->denormalize($value_2, \FlowCatalyst\Generated\Model\OAuthClientApplicationRef::class, 'json', $context);
+                $values_2[] = $this->denormalizer->denormalize($value_2, \Logres\Generated\Model\OAuthClientApplicationRef::class, 'json', $context);
             }
             $object->setApplications($values_2);
         }
@@ -125,10 +125,10 @@ class OAuthClientResponseNormalizer implements DenormalizerInterface, Normalizer
                     try {
                         $date = new \DateTime($data['createdAt']);
                     } catch (\Exception) {
-                        throw new \FlowCatalyst\Generated\Runtime\Normalizer\InvalidDateException($data['createdAt'], 'Y-m-d\TH:i:sP');
+                        throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['createdAt'], 'Y-m-d\TH:i:sP');
                     }
                 } else {
-                    throw new \FlowCatalyst\Generated\Runtime\Normalizer\InvalidDateException($data['createdAt'], 'Y-m-d\TH:i:sP');
+                    throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['createdAt'], 'Y-m-d\TH:i:sP');
                 }
             }
             $object->setCreatedAt($date);
@@ -203,10 +203,10 @@ class OAuthClientResponseNormalizer implements DenormalizerInterface, Normalizer
                     try {
                         $date_1 = new \DateTime($data['previousSecretExpiresAt']);
                     } catch (\Exception) {
-                        throw new \FlowCatalyst\Generated\Runtime\Normalizer\InvalidDateException($data['previousSecretExpiresAt'], 'Y-m-d\TH:i:sP');
+                        throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['previousSecretExpiresAt'], 'Y-m-d\TH:i:sP');
                     }
                 } else {
-                    throw new \FlowCatalyst\Generated\Runtime\Normalizer\InvalidDateException($data['previousSecretExpiresAt'], 'Y-m-d\TH:i:sP');
+                    throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['previousSecretExpiresAt'], 'Y-m-d\TH:i:sP');
                 }
             }
             $object->setPreviousSecretExpiresAt($date_1);
@@ -221,10 +221,10 @@ class OAuthClientResponseNormalizer implements DenormalizerInterface, Normalizer
                     try {
                         $date_2 = new \DateTime($data['previousSecretLastUsedAt']);
                     } catch (\Exception) {
-                        throw new \FlowCatalyst\Generated\Runtime\Normalizer\InvalidDateException($data['previousSecretLastUsedAt'], 'Y-m-d\TH:i:sP');
+                        throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['previousSecretLastUsedAt'], 'Y-m-d\TH:i:sP');
                     }
                 } else {
-                    throw new \FlowCatalyst\Generated\Runtime\Normalizer\InvalidDateException($data['previousSecretLastUsedAt'], 'Y-m-d\TH:i:sP');
+                    throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['previousSecretLastUsedAt'], 'Y-m-d\TH:i:sP');
                 }
             }
             $object->setPreviousSecretLastUsedAt($date_2);
@@ -255,10 +255,10 @@ class OAuthClientResponseNormalizer implements DenormalizerInterface, Normalizer
                     try {
                         $date_3 = new \DateTime($data['updatedAt']);
                     } catch (\Exception) {
-                        throw new \FlowCatalyst\Generated\Runtime\Normalizer\InvalidDateException($data['updatedAt'], 'Y-m-d\TH:i:sP');
+                        throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['updatedAt'], 'Y-m-d\TH:i:sP');
                     }
                 } else {
-                    throw new \FlowCatalyst\Generated\Runtime\Normalizer\InvalidDateException($data['updatedAt'], 'Y-m-d\TH:i:sP');
+                    throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['updatedAt'], 'Y-m-d\TH:i:sP');
                 }
             }
             $object->setUpdatedAt($date_3);
@@ -288,7 +288,7 @@ class OAuthClientResponseNormalizer implements DenormalizerInterface, Normalizer
         $dataArray['applicationIds'] = $values_1;
         $values_2 = [];
         foreach ($data->getApplications() as $value_2) {
-            $values_2[] = $value_2 === null ? null : new \FlowCatalyst\Generated\Runtime\JsonObject($this->normalizer->normalize($value_2, 'json', $context));
+            $values_2[] = $value_2 === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($value_2, 'json', $context));
         }
         $dataArray['applications'] = $values_2;
         $dataArray['clientId'] = $data->getClientId();
@@ -338,6 +338,6 @@ class OAuthClientResponseNormalizer implements DenormalizerInterface, Normalizer
     }
     public function getSupportedTypes(?string $format = null): array
     {
-        return [\FlowCatalyst\Generated\Model\OAuthClientResponse::class => false];
+        return [\Logres\Generated\Model\OAuthClientResponse::class => false];
     }
 }

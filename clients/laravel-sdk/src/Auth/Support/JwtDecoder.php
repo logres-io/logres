@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Auth\Support;
+namespace Logres\Auth\Support;
 
 /**
  * Decodes a JWT's payload with NO signature verification. Safe only for

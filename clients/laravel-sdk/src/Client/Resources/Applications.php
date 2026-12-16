@@ -2,19 +2,19 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Client\Resources;
+namespace Logres\Client\Resources;
 
-use FlowCatalyst\Client\FlowCatalystClient;
-use FlowCatalyst\Client\Resources\Concerns\DeprecatedAdminAccess;
-use FlowCatalyst\DTOs\Application;
-use FlowCatalyst\DTOs\ApplicationRole;
-use FlowCatalyst\DTOs\ClientConfig;
-use FlowCatalyst\DTOs\ProvisionedServiceAccount;
-use FlowCatalyst\DTOs\Requests\CreateApplicationRequest;
-use FlowCatalyst\DTOs\Requests\UpdateApplicationRequest;
-use FlowCatalyst\DTOs\Responses\ApplicationList;
-use FlowCatalyst\DTOs\Responses\ClientConfigList;
-use FlowCatalyst\DTOs\ServiceAccount;
+use Logres\Client\LogresClient;
+use Logres\Client\Resources\Concerns\DeprecatedAdminAccess;
+use Logres\DTOs\Application;
+use Logres\DTOs\ApplicationRole;
+use Logres\DTOs\ClientConfig;
+use Logres\DTOs\ProvisionedServiceAccount;
+use Logres\DTOs\Requests\CreateApplicationRequest;
+use Logres\DTOs\Requests\UpdateApplicationRequest;
+use Logres\DTOs\Responses\ApplicationList;
+use Logres\DTOs\Responses\ClientConfigList;
+use Logres\DTOs\ServiceAccount;
 
 class Applications
 {
@@ -23,7 +23,7 @@ class Applications
     private const ADMIN_ACCESSOR = 'applications';
 
     public function __construct(
-        private readonly FlowCatalystClient $client
+        private readonly LogresClient $client
     ) {}
 
     /**
@@ -155,7 +155,7 @@ class Applications
      * code, name, principal id (its SERVICE principal, which is what the
      * application's `serviceAccountId` holds), OAuth client id and the rest of
      * `GET /api/service-accounts/{id}`'s answer; never a secret. An
-     * application without one throws a 404 {@see \FlowCatalyst\Exceptions\FlowCatalystException}.
+     * application without one throws a 404 {@see \Logres\Exceptions\LogresException}.
      * Needs read access to the application and `platform:iam:service-account:view`.
      *
      * @deprecated Use `$client->admin()->applications()->getServiceAccount()`; the notice fires once per process.

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\DTOs;
+namespace Logres\DTOs;
 
 /**
  * Client the authenticated user has access to.

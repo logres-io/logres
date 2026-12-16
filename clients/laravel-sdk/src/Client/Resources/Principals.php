@@ -2,19 +2,19 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Client\Resources;
+namespace Logres\Client\Resources;
 
-use FlowCatalyst\Client\FlowCatalystClient;
-use FlowCatalyst\Client\Resources\Concerns\DeprecatedAdminAccess;
-use FlowCatalyst\DTOs\ClientAccessGrant;
-use FlowCatalyst\DTOs\Principal;
-use FlowCatalyst\DTOs\Requests\CreateUserRequest;
-use FlowCatalyst\DTOs\Requests\SyncPrincipalEntry;
-use FlowCatalyst\DTOs\Requests\UpdatePrincipalRequest;
-use FlowCatalyst\DTOs\Responses\BatchAssignRolesResult;
-use FlowCatalyst\DTOs\Responses\PrincipalList;
-use FlowCatalyst\DTOs\Responses\SyncResult;
-use FlowCatalyst\DTOs\RoleAssignment;
+use Logres\Client\LogresClient;
+use Logres\Client\Resources\Concerns\DeprecatedAdminAccess;
+use Logres\DTOs\ClientAccessGrant;
+use Logres\DTOs\Principal;
+use Logres\DTOs\Requests\CreateUserRequest;
+use Logres\DTOs\Requests\SyncPrincipalEntry;
+use Logres\DTOs\Requests\UpdatePrincipalRequest;
+use Logres\DTOs\Responses\BatchAssignRolesResult;
+use Logres\DTOs\Responses\PrincipalList;
+use Logres\DTOs\Responses\SyncResult;
+use Logres\DTOs\RoleAssignment;
 
 class Principals
 {
@@ -23,7 +23,7 @@ class Principals
     private const ADMIN_ACCESSOR = 'principals';
 
     public function __construct(
-        private readonly FlowCatalystClient $client
+        private readonly LogresClient $client
     ) {}
 
     /**

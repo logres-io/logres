@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\DTOs\Ingestion;
+namespace Logres\DTOs\Ingestion;
 
 /**
  * What a create, update or version save did (`save` on those answers).

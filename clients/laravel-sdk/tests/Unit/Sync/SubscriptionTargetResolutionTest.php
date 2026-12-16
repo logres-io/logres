@@ -2,16 +2,16 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Tests\Unit\Sync;
+namespace Logres\Tests\Unit\Sync;
 
-use FlowCatalyst\Attributes\AsSubscription;
-use FlowCatalyst\Client\FlowCatalystClient;
-use FlowCatalyst\Client\Resources\Subscriptions;
-use FlowCatalyst\DTOs\Requests\SyncSubscriptionEntry;
-use FlowCatalyst\DTOs\Responses\SyncResult;
-use FlowCatalyst\Sync\DefinitionSynchronizer;
-use FlowCatalyst\Sync\SubscriptionDefinition;
-use FlowCatalyst\Sync\SyncDefinitionSet;
+use Logres\Attributes\AsSubscription;
+use Logres\Client\LogresClient;
+use Logres\Client\Resources\Subscriptions;
+use Logres\DTOs\Requests\SyncSubscriptionEntry;
+use Logres\DTOs\Responses\SyncResult;
+use Logres\Sync\DefinitionSynchronizer;
+use Logres\Sync\SubscriptionDefinition;
+use Logres\Sync\SyncDefinitionSet;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -200,7 +200,7 @@ final class SubscriptionTargetResolutionTest extends TestCase
 
     private function synchronizer(Subscriptions $subscriptions, ?string $baseUrl): DefinitionSynchronizer
     {
-        $client = $this->createMock(FlowCatalystClient::class);
+        $client = $this->createMock(LogresClient::class);
         $client->method('subscriptions')->willReturn($subscriptions);
 
         return new DefinitionSynchronizer($client, subscriptionTargetBaseUrl: $baseUrl);

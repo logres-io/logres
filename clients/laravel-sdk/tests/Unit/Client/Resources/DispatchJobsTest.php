@@ -2,29 +2,29 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Tests\Unit\Client\Resources;
+namespace Logres\Tests\Unit\Client\Resources;
 
-use FlowCatalyst\Client\FlowCatalystClient;
-use FlowCatalyst\Client\Resources\DispatchJobs;
-use FlowCatalyst\DTOs\Responses\DispatchJobResult;
-use FlowCatalyst\Exceptions\FlowCatalystException;
-use FlowCatalyst\Outbox\DTOs\CreateDispatchJobDto;
+use Logres\Client\LogresClient;
+use Logres\Client\Resources\DispatchJobs;
+use Logres\DTOs\Responses\DispatchJobResult;
+use Logres\Exceptions\LogresException;
+use Logres\Outbox\DTOs\CreateDispatchJobDto;
 use PHPUnit\Framework\TestCase;
 
 /**
  * `dispatchJobs()` posts to POST /api/dispatch-jobs/batch with each job's
  * batch item (the same mapping the outbox writes) and hands back the
  * platform's per-item results. Requests are captured at
- * FlowCatalystClient::request(); nothing touches the network.
+ * LogresClient::request(); nothing touches the network.
  */
 final class DispatchJobsTest extends TestCase
 {
     /** @var list<array{0: string, 1: string, 2: array}> */
     private array $calls = [];
 
-    private function client(array $answer): FlowCatalystClient
+    private function client(array $answer): LogresClient
     {
-        $client = $this->getMockBuilder(FlowCatalystClient::class)
+        $client = $this->getMockBuilder(LogresClient::class)
             ->disableOriginalConstructor()
             ->onlyMethods(['request'])
             ->getMock();
@@ -101,7 +101,7 @@ final class DispatchJobsTest extends TestCase
     public function test_a_result_count_mismatch_is_an_error(): void
     {
         $client = $this->client(['results' => [['id' => 'j', 'status' => 'SUCCESS']]]);
-        $this->expectException(FlowCatalystException::class);
+        $this->expectException(LogresException::class);
         $client->dispatchJobs()->batch([$this->job('k1'), $this->job('k2')]);
     }
 
@@ -118,7 +118,7 @@ final class DispatchJobsTest extends TestCase
         try {
             $client->dispatchJobs()->create($this->job('k1'));
             $this->fail('expected an exception');
-        } catch (FlowCatalystException $e) {
+        } catch (LogresException $e) {
             $this->assertStringContainsString('BAD_REQUEST', $e->getMessage());
             $this->assertStringContainsString('bad target', $e->getMessage());
         }

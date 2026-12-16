@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Client\Resources;
+namespace Logres\Client\Resources;
 
-use FlowCatalyst\Client\FlowCatalystClient;
-use FlowCatalyst\DTOs\Responses\DispatchJobResult;
-use FlowCatalyst\Exceptions\FlowCatalystException;
-use FlowCatalyst\Outbox\DTOs\CreateDispatchJobDto;
+use Logres\Client\LogresClient;
+use Logres\DTOs\Responses\DispatchJobResult;
+use Logres\Exceptions\LogresException;
+use Logres\Outbox\DTOs\CreateDispatchJobDto;
 
 /**
  * Creates dispatch jobs by calling the platform directly
@@ -18,13 +18,13 @@ use FlowCatalyst\Outbox\DTOs\CreateDispatchJobDto;
  * The call needs `platform:messaging:batch:dispatch-jobs-write`. The batch is
  * all-or-nothing: an item the platform refuses (unknown connection, a client
  * the caller cannot reach, a bad target URL, ...) rejects the whole request,
- * which surfaces as a {@see FlowCatalystException}, and no job is created.
+ * which surfaces as a {@see LogresException}, and no job is created.
  *
  * Retries: a batch is sent again after a 502-504 or a transport failure
  * after sending only when every job carries an idempotency key, so that a
  * repeat whose first attempt did land answers the same jobs instead of
  * creating others. Without the keys such a failure throws
- * {@see \FlowCatalyst\Exceptions\OutcomeUnknownException} at once: the jobs
+ * {@see \Logres\Exceptions\OutcomeUnknownException} at once: the jobs
  * may exist. 408, 429 and a connection never made are retried either way.
  */
 class DispatchJobs
@@ -33,7 +33,7 @@ class DispatchJobs
     public const MAX_BATCH = 1000;
 
     public function __construct(
-        private readonly FlowCatalystClient $client
+        private readonly LogresClient $client
     ) {}
 
     /**
@@ -43,7 +43,7 @@ class DispatchJobs
      *
      * @param list<CreateDispatchJobDto> $jobs
      * @return list<DispatchJobResult>
-     * @throws FlowCatalystException
+     * @throws LogresException
      */
     public function batch(array $jobs): array
     {
@@ -79,7 +79,7 @@ class DispatchJobs
         /** @var list<array<string, mixed>> $rows */
         $rows = $response['results'] ?? [];
         if (count($rows) !== count($items)) {
-            throw FlowCatalystException::withContext(
+            throw LogresException::withContext(
                 sprintf('Dispatch job batch answered %d results for %d items', count($rows), count($items)),
                 $response,
             );
@@ -92,14 +92,14 @@ class DispatchJobs
      * Create one job and return its id (for a repeated idempotency key, the
      * id of the job that already holds it).
      *
-     * @throws FlowCatalystException when the request fails or the platform
+     * @throws LogresException when the request fails or the platform
      *         reports the item as anything but SUCCESS
      */
     public function create(CreateDispatchJobDto $job): string
     {
         $result = $this->batch([$job])[0];
         if (!$result->isSuccess()) {
-            throw FlowCatalystException::withContext(
+            throw LogresException::withContext(
                 "Dispatch job {$job->code} was not created: {$result->status}"
                     . ($result->error !== null ? " ({$result->error})" : ''),
                 ['id' => $result->id, 'status' => $result->status, 'error' => $result->error],

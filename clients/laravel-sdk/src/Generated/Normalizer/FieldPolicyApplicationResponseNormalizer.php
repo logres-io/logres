@@ -1,10 +1,10 @@
 <?php
 
-namespace FlowCatalyst\Generated\Normalizer;
+namespace Logres\Generated\Normalizer;
 
 use Jane\Component\JsonSchemaRuntime\Reference;
-use FlowCatalyst\Generated\Runtime\Normalizer\CheckArray;
-use FlowCatalyst\Generated\Runtime\Normalizer\ValidatorTrait;
+use Logres\Generated\Runtime\Normalizer\CheckArray;
+use Logres\Generated\Runtime\Normalizer\ValidatorTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareInterface;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
@@ -19,15 +19,15 @@ class FieldPolicyApplicationResponseNormalizer implements DenormalizerInterface,
     use ValidatorTrait;
     public function supportsDenormalization(mixed $data, string $type, ?string $format = null, array $context = []): bool
     {
-        return $type === \FlowCatalyst\Generated\Model\FieldPolicyApplicationResponse::class;
+        return $type === \Logres\Generated\Model\FieldPolicyApplicationResponse::class;
     }
     public function supportsNormalization(mixed $data, ?string $format = null, array $context = []): bool
     {
-        return is_object($data) && get_class($data) === \FlowCatalyst\Generated\Model\FieldPolicyApplicationResponse::class;
+        return is_object($data) && get_class($data) === \Logres\Generated\Model\FieldPolicyApplicationResponse::class;
     }
     public function denormalize(mixed $data, string $type, ?string $format = null, array $context = []): mixed
     {
-        $object = new \FlowCatalyst\Generated\Model\FieldPolicyApplicationResponse();
+        $object = new \Logres\Generated\Model\FieldPolicyApplicationResponse();
         if (null === $data || false === \is_array($data)) {
             return $object;
         }
@@ -62,13 +62,13 @@ class FieldPolicyApplicationResponseNormalizer implements DenormalizerInterface,
             $object->setClientId(null);
         }
         if (\array_key_exists('effective', $data) && $data['effective'] !== null) {
-            $object->setEffective($this->denormalizer->denormalize($data['effective'], \FlowCatalyst\Generated\Model\FieldPolicyResponse::class, 'json', $context));
+            $object->setEffective($this->denormalizer->denormalize($data['effective'], \Logres\Generated\Model\FieldPolicyResponse::class, 'json', $context));
         }
         elseif (\array_key_exists('effective', $data) && $data['effective'] === null) {
             $object->setEffective(null);
         }
         if (\array_key_exists('members', $data) && $data['members'] !== null) {
-            $object->setMembers($this->denormalizer->denormalize($data['members'], \FlowCatalyst\Generated\Model\FieldPolicyMembers::class, 'json', $context));
+            $object->setMembers($this->denormalizer->denormalize($data['members'], \Logres\Generated\Model\FieldPolicyMembers::class, 'json', $context));
         }
         elseif (\array_key_exists('members', $data) && $data['members'] === null) {
             $object->setMembers(null);
@@ -80,10 +80,10 @@ class FieldPolicyApplicationResponseNormalizer implements DenormalizerInterface,
                     try {
                         $date = new \DateTime($data['updatedAt']);
                     } catch (\Exception) {
-                        throw new \FlowCatalyst\Generated\Runtime\Normalizer\InvalidDateException($data['updatedAt'], 'Y-m-d\TH:i:sP');
+                        throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['updatedAt'], 'Y-m-d\TH:i:sP');
                     }
                 } else {
-                    throw new \FlowCatalyst\Generated\Runtime\Normalizer\InvalidDateException($data['updatedAt'], 'Y-m-d\TH:i:sP');
+                    throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['updatedAt'], 'Y-m-d\TH:i:sP');
                 }
             }
             $object->setUpdatedAt($date);
@@ -105,8 +105,8 @@ class FieldPolicyApplicationResponseNormalizer implements DenormalizerInterface,
         $dataArray['appCode'] = $data->getAppCode();
         $dataArray['applicationId'] = $data->getApplicationId();
         $dataArray['clientId'] = $data->getClientId();
-        $dataArray['effective'] = $data->getEffective() === null ? null : new \FlowCatalyst\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getEffective(), 'json', $context));
-        $dataArray['members'] = $data->getMembers() === null ? null : new \FlowCatalyst\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getMembers(), 'json', $context));
+        $dataArray['effective'] = $data->getEffective() === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getEffective(), 'json', $context));
+        $dataArray['members'] = $data->getMembers() === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getMembers(), 'json', $context));
         if ($data->isInitialized('updatedAt') && null !== $data->getUpdatedAt()) {
             $dataArray['updatedAt'] = $data->getUpdatedAt()->format('Y-m-d\TH:i:sP');
         }
@@ -117,6 +117,6 @@ class FieldPolicyApplicationResponseNormalizer implements DenormalizerInterface,
     }
     public function getSupportedTypes(?string $format = null): array
     {
-        return [\FlowCatalyst\Generated\Model\FieldPolicyApplicationResponse::class => false];
+        return [\Logres\Generated\Model\FieldPolicyApplicationResponse::class => false];
     }
 }

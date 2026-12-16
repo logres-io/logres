@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\UseCase;
+namespace Logres\UseCase;
 
-use FlowCatalyst\Support\TsidGenerator;
+use Logres\Support\TsidGenerator;
 
 /**
  * Tracing + principal data carried through a single use case execution.

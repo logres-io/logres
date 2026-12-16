@@ -2,20 +2,20 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Tests\Unit\Client\Resources;
+namespace Logres\Tests\Unit\Client\Resources;
 
-use FlowCatalyst\Client\FlowCatalystClient;
-use FlowCatalyst\Client\Resources\Connections;
-use FlowCatalyst\Client\Resources\Subscriptions;
-use FlowCatalyst\Enums\ConnectionStatus;
-use FlowCatalyst\Enums\SubscriptionStatus;
+use Logres\Client\LogresClient;
+use Logres\Client\Resources\Connections;
+use Logres\Client\Resources\Subscriptions;
+use Logres\Enums\ConnectionStatus;
+use Logres\Enums\SubscriptionStatus;
 use PHPUnit\Framework\TestCase;
 
 /**
  * Subscriptions and connections each have two pairs of state routes: pause
  * (hold: jobs are created and wait) with resume/activate, and disable (off:
  * no jobs are created) with enable. Requests are captured at
- * FlowCatalystClient::request().
+ * LogresClient::request().
  */
 final class StatusRoutesTest extends TestCase
 {
@@ -23,10 +23,10 @@ final class StatusRoutesTest extends TestCase
     private array $calls = [];
 
     /** @param array<string, mixed> $answer */
-    private function client(array $answer = []): FlowCatalystClient
+    private function client(array $answer = []): LogresClient
     {
         $this->calls = [];
-        $client = $this->createMock(FlowCatalystClient::class);
+        $client = $this->createMock(LogresClient::class);
         $client->method('request')->willReturnCallback(
             function (string $method, string $endpoint, array $options = []) use ($answer) {
                 $this->calls[] = [$method, $endpoint, $options];

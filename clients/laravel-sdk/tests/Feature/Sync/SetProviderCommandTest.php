@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Tests\Feature\Sync;
+namespace Logres\Tests\Feature\Sync;
 
-use FlowCatalyst\Client\FlowCatalystClient;
-use FlowCatalyst\Client\Resources\Connections;
-use FlowCatalyst\Definition\DefinitionRepository;
-use FlowCatalyst\DTOs\Responses\SyncResult as ResponseSyncResult;
-use FlowCatalyst\FlowCatalystServiceProvider;
-use FlowCatalyst\Tests\Fixtures\Sync\FakeSetProvider;
+use Logres\Client\LogresClient;
+use Logres\Client\Resources\Connections;
+use Logres\Definition\DefinitionRepository;
+use Logres\DTOs\Responses\SyncResult as ResponseSyncResult;
+use Logres\LogresServiceProvider;
+use Logres\Tests\Fixtures\Sync\FakeSetProvider;
 use Illuminate\Support\Facades\Artisan;
 use Orchestra\Testbench\TestCase;
 
@@ -23,14 +23,14 @@ final class SetProviderCommandTest extends TestCase
 {
     protected function getPackageProviders($app): array
     {
-        return [FlowCatalystServiceProvider::class];
+        return [LogresServiceProvider::class];
     }
 
     protected function getEnvironmentSetUp($app): void
     {
-        $app['config']->set('flowcatalyst.base_url', 'https://fc.test');
-        $app['config']->set('flowcatalyst.definitions.set_providers', [FakeSetProvider::class]);
-        $app['config']->set('flowcatalyst.definitions.seed_spatie', false);
+        $app['config']->set('logres.base_url', 'https://fc.test');
+        $app['config']->set('logres.definitions.set_providers', [FakeSetProvider::class]);
+        $app['config']->set('logres.definitions.seed_spatie', false);
     }
 
     public function test_provider_sets_are_resolved_and_synced(): void
@@ -47,11 +47,11 @@ final class SetProviderCommandTest extends TestCase
                 return new ResponseSyncResult($appCode, 1, 0, 0, ['conn-1']);
             });
 
-        $client = $this->createMock(FlowCatalystClient::class);
+        $client = $this->createMock(LogresClient::class);
         $client->method('connections')->willReturn($connections);
-        $this->app->instance(FlowCatalystClient::class, $client);
+        $this->app->instance(LogresClient::class, $client);
 
-        $exitCode = Artisan::call('flowcatalyst:sync');
+        $exitCode = Artisan::call('logres:sync');
 
         $this->assertSame(0, $exitCode);
         $this->assertSame(['orders'], $syncedAppCodes);
@@ -65,7 +65,7 @@ final class SetProviderCommandTest extends TestCase
      */
     public function test_provider_set_for_the_same_application_as_scanned_attributes_merges_into_one_call(): void
     {
-        $this->app['config']->set('flowcatalyst.application_code', 'orders');
+        $this->app['config']->set('logres.application_code', 'orders');
         $this->app->make(DefinitionRepository::class)->scanAndCache([
             __DIR__ . '/../../Fixtures/Connections',
         ]);
@@ -81,11 +81,11 @@ final class SetProviderCommandTest extends TestCase
                 return new ResponseSyncResult($appCode, count($entries), 0, 0, []);
             });
 
-        $client = $this->createMock(FlowCatalystClient::class);
+        $client = $this->createMock(LogresClient::class);
         $client->method('connections')->willReturn($connections);
-        $this->app->instance(FlowCatalystClient::class, $client);
+        $this->app->instance(LogresClient::class, $client);
 
-        $exitCode = Artisan::call('flowcatalyst:sync');
+        $exitCode = Artisan::call('logres:sync');
 
         $this->assertSame(0, $exitCode);
         $this->assertArrayHasKey('orders', $callsByApp);
@@ -99,7 +99,7 @@ final class SetProviderCommandTest extends TestCase
     public function test_unresolvable_provider_is_reported_and_does_not_abort_the_sync(): void
     {
         $this->app->make(DefinitionRepository::class)->scanAndCache([]);
-        $this->app['config']->set('flowcatalyst.definitions.set_providers', [
+        $this->app['config']->set('logres.definitions.set_providers', [
             'App\\NonExistent\\NotARealClass',
             FakeSetProvider::class,
         ]);
@@ -108,11 +108,11 @@ final class SetProviderCommandTest extends TestCase
         $connections->expects($this->once())->method('sync')
             ->willReturn(new ResponseSyncResult('orders', 1, 0, 0, ['conn-1']));
 
-        $client = $this->createMock(FlowCatalystClient::class);
+        $client = $this->createMock(LogresClient::class);
         $client->method('connections')->willReturn($connections);
-        $this->app->instance(FlowCatalystClient::class, $client);
+        $this->app->instance(LogresClient::class, $client);
 
-        $exitCode = Artisan::call('flowcatalyst:sync');
+        $exitCode = Artisan::call('logres:sync');
 
         $this->assertSame(0, $exitCode);
         $this->assertStringContainsString('Could not resolve FlowCatalyst set provider', Artisan::output());

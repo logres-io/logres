@@ -2,17 +2,17 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Attributes;
+namespace Logres\Attributes;
 
 use Attribute;
-use FlowCatalyst\DTOs\PermissionInput;
+use Logres\DTOs\PermissionInput;
 
 /**
  * Marks a class as a role definition for FlowCatalyst.
  *
  * Usage:
  * ```php
- * use FlowCatalyst\DTOs\PermissionInput;
+ * use Logres\DTOs\PermissionInput;
  *
  * #[AsRole(
  *     name: 'admin',

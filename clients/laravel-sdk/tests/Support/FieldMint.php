@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Tests\Support;
+namespace Logres\Tests\Support;
 
-use FlowCatalyst\Auth\Field\FieldTokenVerifier;
-use FlowCatalyst\Auth\Support\JwksCache;
+use Logres\Auth\Field\FieldTokenVerifier;
+use Logres\Auth\Support\JwksCache;
 use GuzzleHttp\Client;
 use GuzzleHttp\Handler\MockHandler;
 use GuzzleHttp\HandlerStack;

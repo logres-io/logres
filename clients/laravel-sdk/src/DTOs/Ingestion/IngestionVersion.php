@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\DTOs\Ingestion;
+namespace Logres\DTOs\Ingestion;
 
 /**
  * One saved version of an ingestion. A saved version is not run until it is

@@ -1,8 +1,8 @@
 <?php
 
-namespace FlowCatalyst\Generated\Endpoint;
+namespace Logres\Generated\Endpoint;
 
-class PutAppUpdateFile extends \FlowCatalyst\Generated\Runtime\Client\BaseEndpoint implements \FlowCatalyst\Generated\Runtime\Client\Endpoint
+class PutAppUpdateFile extends \Logres\Generated\Runtime\Client\BaseEndpoint implements \Logres\Generated\Runtime\Client\Endpoint
 {
     protected $applicationCode;
     protected $sha256;
@@ -17,7 +17,7 @@ class PutAppUpdateFile extends \FlowCatalyst\Generated\Runtime\Client\BaseEndpoi
         $this->sha256 = $sha256;
         $this->body = $requestBody;
     }
-    use \FlowCatalyst\Generated\Runtime\Client\EndpointTrait;
+    use \Logres\Generated\Runtime\Client\EndpointTrait;
     public function getMethod(): string
     {
         return 'PUT';
@@ -41,17 +41,17 @@ class PutAppUpdateFile extends \FlowCatalyst\Generated\Runtime\Client\BaseEndpoi
      * {@inheritdoc}
      *
      *
-     * @return null|\FlowCatalyst\Generated\Model\FileStoredResponse|\FlowCatalyst\Generated\Model\ErrorModel
+     * @return null|\Logres\Generated\Model\FileStoredResponse|\Logres\Generated\Model\ErrorModel
      */
     protected function transformResponseBody(\Psr\Http\Message\ResponseInterface $response, \Symfony\Component\Serializer\SerializerInterface $serializer, ?string $contentType = null)
     {
         $status = $response->getStatusCode();
         $body = (string) $response->getBody();
         if (is_null($contentType) === false && (200 === $status && stripos(strtolower($contentType), 'application/json') !== false)) {
-            return $serializer->deserialize($body, 'FlowCatalyst\Generated\Model\FileStoredResponse', 'json');
+            return $serializer->deserialize($body, 'Logres\Generated\Model\FileStoredResponse', 'json');
         }
         if (stripos(strtolower($contentType), 'application/json') !== false) {
-            return $serializer->deserialize($body, 'FlowCatalyst\Generated\Model\ErrorModel', 'json');
+            return $serializer->deserialize($body, 'Logres\Generated\Model\ErrorModel', 'json');
         }
     }
     public function getAuthenticationScopes(): array

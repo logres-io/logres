@@ -1,8 +1,8 @@
 <?php
 
-namespace FlowCatalyst\Generated\Endpoint;
+namespace Logres\Generated\Endpoint;
 
-class ClaimClientOffboarding extends \FlowCatalyst\Generated\Runtime\Client\BaseEndpoint implements \FlowCatalyst\Generated\Runtime\Client\Endpoint
+class ClaimClientOffboarding extends \Logres\Generated\Runtime\Client\BaseEndpoint implements \Logres\Generated\Runtime\Client\Endpoint
 {
     protected $appCode;
     protected $offboardingId;
@@ -15,7 +15,7 @@ class ClaimClientOffboarding extends \FlowCatalyst\Generated\Runtime\Client\Base
         $this->appCode = $appCode;
         $this->offboardingId = $offboardingId;
     }
-    use \FlowCatalyst\Generated\Runtime\Client\EndpointTrait;
+    use \Logres\Generated\Runtime\Client\EndpointTrait;
     public function getMethod(): string
     {
         return 'POST';
@@ -36,17 +36,17 @@ class ClaimClientOffboarding extends \FlowCatalyst\Generated\Runtime\Client\Base
      * {@inheritdoc}
      *
      *
-     * @return null|\FlowCatalyst\Generated\Model\ClaimOffboardingResponse|\FlowCatalyst\Generated\Model\ErrorModel
+     * @return null|\Logres\Generated\Model\ClaimOffboardingResponse|\Logres\Generated\Model\ErrorModel
      */
     protected function transformResponseBody(\Psr\Http\Message\ResponseInterface $response, \Symfony\Component\Serializer\SerializerInterface $serializer, ?string $contentType = null)
     {
         $status = $response->getStatusCode();
         $body = (string) $response->getBody();
         if (is_null($contentType) === false && (200 === $status && stripos(strtolower($contentType), 'application/json') !== false)) {
-            return $serializer->deserialize($body, 'FlowCatalyst\Generated\Model\ClaimOffboardingResponse', 'json');
+            return $serializer->deserialize($body, 'Logres\Generated\Model\ClaimOffboardingResponse', 'json');
         }
         if (stripos(strtolower($contentType), 'application/json') !== false) {
-            return $serializer->deserialize($body, 'FlowCatalyst\Generated\Model\ErrorModel', 'json');
+            return $serializer->deserialize($body, 'Logres\Generated\Model\ErrorModel', 'json');
         }
     }
     public function getAuthenticationScopes(): array

@@ -1,17 +1,17 @@
 <?php
 
-namespace FlowCatalyst\Generated\Endpoint;
+namespace Logres\Generated\Endpoint;
 
-class PostFunctionRunnerTraceLog extends \FlowCatalyst\Generated\Runtime\Client\BaseEndpoint implements \FlowCatalyst\Generated\Runtime\Client\Endpoint
+class PostFunctionRunnerTraceLog extends \Logres\Generated\Runtime\Client\BaseEndpoint implements \Logres\Generated\Runtime\Client\Endpoint
 {
     /**
-     * @param null|\FlowCatalyst\Generated\Model\TraceBatch $requestBody
+     * @param null|\Logres\Generated\Model\TraceBatch $requestBody
      */
-    public function __construct(?\FlowCatalyst\Generated\Model\TraceBatch $requestBody = null)
+    public function __construct(?\Logres\Generated\Model\TraceBatch $requestBody = null)
     {
         $this->body = $requestBody;
     }
-    use \FlowCatalyst\Generated\Runtime\Client\EndpointTrait;
+    use \Logres\Generated\Runtime\Client\EndpointTrait;
     public function getMethod(): string
     {
         return 'POST';
@@ -22,8 +22,8 @@ class PostFunctionRunnerTraceLog extends \FlowCatalyst\Generated\Runtime\Client\
     }
     public function getBody(\Symfony\Component\Serializer\SerializerInterface $serializer, $streamFactory = null): array
     {
-        if ($this->body instanceof \FlowCatalyst\Generated\Model\TraceBatch) {
-            return [['Content-Type' => ['application/json']], \FlowCatalyst\Generated\Runtime\Client\JsonPayload::encode($serializer, $this->body)];
+        if ($this->body instanceof \Logres\Generated\Model\TraceBatch) {
+            return [['Content-Type' => ['application/json']], \Logres\Generated\Runtime\Client\JsonPayload::encode($serializer, $this->body)];
         }
         return [[], null];
     }
@@ -35,17 +35,17 @@ class PostFunctionRunnerTraceLog extends \FlowCatalyst\Generated\Runtime\Client\
      * {@inheritdoc}
      *
      *
-     * @return null|\FlowCatalyst\Generated\Model\TraceAck|\FlowCatalyst\Generated\Model\ErrorModel
+     * @return null|\Logres\Generated\Model\TraceAck|\Logres\Generated\Model\ErrorModel
      */
     protected function transformResponseBody(\Psr\Http\Message\ResponseInterface $response, \Symfony\Component\Serializer\SerializerInterface $serializer, ?string $contentType = null)
     {
         $status = $response->getStatusCode();
         $body = (string) $response->getBody();
         if (is_null($contentType) === false && (202 === $status && stripos(strtolower($contentType), 'application/json') !== false)) {
-            return $serializer->deserialize($body, 'FlowCatalyst\Generated\Model\TraceAck', 'json');
+            return $serializer->deserialize($body, 'Logres\Generated\Model\TraceAck', 'json');
         }
         if (stripos(strtolower($contentType), 'application/json') !== false) {
-            return $serializer->deserialize($body, 'FlowCatalyst\Generated\Model\ErrorModel', 'json');
+            return $serializer->deserialize($body, 'Logres\Generated\Model\ErrorModel', 'json');
         }
     }
     public function getAuthenticationScopes(): array

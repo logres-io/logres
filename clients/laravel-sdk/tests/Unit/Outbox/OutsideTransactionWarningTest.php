@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Tests\Unit\Outbox;
+namespace Logres\Tests\Unit\Outbox;
 
-use FlowCatalyst\Exceptions\OutboxException;
-use FlowCatalyst\FlowCatalystServiceProvider;
-use FlowCatalyst\Outbox\Contracts\OutboxDriver;
-use FlowCatalyst\Outbox\Drivers\DatabaseDriver;
-use FlowCatalyst\Outbox\OutboxManager;
+use Logres\Exceptions\OutboxException;
+use Logres\LogresServiceProvider;
+use Logres\Outbox\Contracts\OutboxDriver;
+use Logres\Outbox\Drivers\DatabaseDriver;
+use Logres\Outbox\OutboxManager;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
@@ -26,7 +26,7 @@ final class OutsideTransactionWarningTest extends TestCase
 
     protected function getPackageProviders($app): array
     {
-        return [FlowCatalystServiceProvider::class];
+        return [LogresServiceProvider::class];
     }
 
     protected function defineEnvironment($app): void
@@ -37,9 +37,9 @@ final class OutsideTransactionWarningTest extends TestCase
             'database' => ':memory:',
             'prefix' => '',
         ]);
-        $app['config']->set('flowcatalyst.outbox.client_id', 'cli_1');
+        $app['config']->set('logres.outbox.client_id', 'cli_1');
         if ($this->warnConfig !== null) {
-            $app['config']->set('flowcatalyst.outbox.warn_outside_transaction', $this->warnConfig);
+            $app['config']->set('logres.outbox.warn_outside_transaction', $this->warnConfig);
         }
     }
 

@@ -1,24 +1,24 @@
 <?php
 
-namespace FlowCatalyst\Generated\Exception;
+namespace Logres\Generated\Exception;
 
 class IngestionRuntimePollForbiddenException extends ForbiddenException
 {
     /**
-     * @var \FlowCatalyst\Generated\Model\ErrorModel
+     * @var \Logres\Generated\Model\ErrorModel
      */
     private $errorModel;
     /**
      * @var \Psr\Http\Message\ResponseInterface
      */
     private $response;
-    public function __construct(\FlowCatalyst\Generated\Model\ErrorModel $errorModel, \Psr\Http\Message\ResponseInterface $response)
+    public function __construct(\Logres\Generated\Model\ErrorModel $errorModel, \Psr\Http\Message\ResponseInterface $response)
     {
         parent::__construct('Forbidden');
         $this->errorModel = $errorModel;
         $this->response = $response;
     }
-    public function getErrorModel(): \FlowCatalyst\Generated\Model\ErrorModel
+    public function getErrorModel(): \Logres\Generated\Model\ErrorModel
     {
         return $this->errorModel;
     }

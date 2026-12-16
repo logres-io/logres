@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Sync;
+namespace Logres\Sync;
 
 /**
  * Result of a sync operation for a single application.

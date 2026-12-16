@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\UseCase;
+namespace Logres\UseCase;
 
-use FlowCatalyst\Support\TsidGenerator;
+use Logres\Support\TsidGenerator;
 
 /**
  * Stateless helpers for building / decoding domain event fields.

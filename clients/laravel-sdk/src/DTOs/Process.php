@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\DTOs;
+namespace Logres\DTOs;
 
-use FlowCatalyst\Enums\ProcessSource;
-use FlowCatalyst\Enums\ProcessStatus;
+use Logres\Enums\ProcessSource;
+use Logres\Enums\ProcessStatus;
 
 /**
  * A process documentation record.

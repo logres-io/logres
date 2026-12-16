@@ -1,10 +1,10 @@
 <?php
 
-namespace FlowCatalyst\Generated\Normalizer;
+namespace Logres\Generated\Normalizer;
 
 use Jane\Component\JsonSchemaRuntime\Reference;
-use FlowCatalyst\Generated\Runtime\Normalizer\CheckArray;
-use FlowCatalyst\Generated\Runtime\Normalizer\ValidatorTrait;
+use Logres\Generated\Runtime\Normalizer\CheckArray;
+use Logres\Generated\Runtime\Normalizer\ValidatorTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareInterface;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
@@ -19,15 +19,15 @@ class IngestionSetApplyListResponseNormalizer implements DenormalizerInterface, 
     use ValidatorTrait;
     public function supportsDenormalization(mixed $data, string $type, ?string $format = null, array $context = []): bool
     {
-        return $type === \FlowCatalyst\Generated\Model\IngestionSetApplyListResponse::class;
+        return $type === \Logres\Generated\Model\IngestionSetApplyListResponse::class;
     }
     public function supportsNormalization(mixed $data, ?string $format = null, array $context = []): bool
     {
-        return is_object($data) && get_class($data) === \FlowCatalyst\Generated\Model\IngestionSetApplyListResponse::class;
+        return is_object($data) && get_class($data) === \Logres\Generated\Model\IngestionSetApplyListResponse::class;
     }
     public function denormalize(mixed $data, string $type, ?string $format = null, array $context = []): mixed
     {
-        $object = new \FlowCatalyst\Generated\Model\IngestionSetApplyListResponse();
+        $object = new \Logres\Generated\Model\IngestionSetApplyListResponse();
         if (null === $data || false === \is_array($data)) {
             return $object;
         }
@@ -46,7 +46,7 @@ class IngestionSetApplyListResponseNormalizer implements DenormalizerInterface, 
         if (\array_key_exists('applies', $data) && $data['applies'] !== null) {
             $values = [];
             foreach ($data['applies'] as $value) {
-                $values[] = $this->denormalizer->denormalize($value, \FlowCatalyst\Generated\Model\IngestionSetApplyResponse::class, 'json', $context);
+                $values[] = $this->denormalizer->denormalize($value, \Logres\Generated\Model\IngestionSetApplyResponse::class, 'json', $context);
             }
             $object->setApplies($values);
         }
@@ -60,13 +60,13 @@ class IngestionSetApplyListResponseNormalizer implements DenormalizerInterface, 
         $dataArray = [];
         $values = [];
         foreach ($data->getApplies() as $value) {
-            $values[] = $value === null ? null : new \FlowCatalyst\Generated\Runtime\JsonObject($this->normalizer->normalize($value, 'json', $context));
+            $values[] = $value === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($value, 'json', $context));
         }
         $dataArray['applies'] = $values;
         return $dataArray;
     }
     public function getSupportedTypes(?string $format = null): array
     {
-        return [\FlowCatalyst\Generated\Model\IngestionSetApplyListResponse::class => false];
+        return [\Logres\Generated\Model\IngestionSetApplyListResponse::class => false];
     }
 }

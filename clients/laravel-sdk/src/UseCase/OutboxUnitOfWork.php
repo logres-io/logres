@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\UseCase;
+namespace Logres\UseCase;
 
-use FlowCatalyst\Outbox\DTOs\CreateAuditLogDto;
-use FlowCatalyst\Outbox\DTOs\CreateEventDto;
-use FlowCatalyst\Outbox\DTOs\CreatePushDto;
-use FlowCatalyst\Outbox\OutboxManager;
+use Logres\Outbox\DTOs\CreateAuditLogDto;
+use Logres\Outbox\DTOs\CreateEventDto;
+use Logres\Outbox\DTOs\CreatePushDto;
+use Logres\Outbox\OutboxManager;
 use Illuminate\Support\Facades\DB;
 
 /**

@@ -1,10 +1,10 @@
 <?php
 
-namespace FlowCatalyst\Generated\Normalizer;
+namespace Logres\Generated\Normalizer;
 
 use Jane\Component\JsonSchemaRuntime\Reference;
-use FlowCatalyst\Generated\Runtime\Normalizer\CheckArray;
-use FlowCatalyst\Generated\Runtime\Normalizer\ValidatorTrait;
+use Logres\Generated\Runtime\Normalizer\CheckArray;
+use Logres\Generated\Runtime\Normalizer\ValidatorTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareInterface;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
@@ -19,15 +19,15 @@ class PutAliasResponseNormalizer implements DenormalizerInterface, NormalizerInt
     use ValidatorTrait;
     public function supportsDenormalization(mixed $data, string $type, ?string $format = null, array $context = []): bool
     {
-        return $type === \FlowCatalyst\Generated\Model\PutAliasResponse::class;
+        return $type === \Logres\Generated\Model\PutAliasResponse::class;
     }
     public function supportsNormalization(mixed $data, ?string $format = null, array $context = []): bool
     {
-        return is_object($data) && get_class($data) === \FlowCatalyst\Generated\Model\PutAliasResponse::class;
+        return is_object($data) && get_class($data) === \Logres\Generated\Model\PutAliasResponse::class;
     }
     public function denormalize(mixed $data, string $type, ?string $format = null, array $context = []): mixed
     {
-        $object = new \FlowCatalyst\Generated\Model\PutAliasResponse();
+        $object = new \Logres\Generated\Model\PutAliasResponse();
         if (null === $data || false === \is_array($data)) {
             return $object;
         }
@@ -44,13 +44,13 @@ class PutAliasResponseNormalizer implements DenormalizerInterface, NormalizerInt
             $object->setDollarSchema(null);
         }
         if (\array_key_exists('alias', $data) && $data['alias'] !== null) {
-            $object->setAlias($this->denormalizer->denormalize($data['alias'], \FlowCatalyst\Generated\Model\AliasResponse::class, 'json', $context));
+            $object->setAlias($this->denormalizer->denormalize($data['alias'], \Logres\Generated\Model\AliasResponse::class, 'json', $context));
         }
         elseif (\array_key_exists('alias', $data) && $data['alias'] === null) {
             $object->setAlias(null);
         }
         if (\array_key_exists('wiring', $data) && $data['wiring'] !== null) {
-            $object->setWiring($this->denormalizer->denormalize($data['wiring'], \FlowCatalyst\Generated\Model\WiringResponse::class, 'json', $context));
+            $object->setWiring($this->denormalizer->denormalize($data['wiring'], \Logres\Generated\Model\WiringResponse::class, 'json', $context));
         }
         elseif (\array_key_exists('wiring', $data) && $data['wiring'] === null) {
             $object->setWiring(null);
@@ -60,14 +60,14 @@ class PutAliasResponseNormalizer implements DenormalizerInterface, NormalizerInt
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        $dataArray['alias'] = $data->getAlias() === null ? null : new \FlowCatalyst\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getAlias(), 'json', $context));
+        $dataArray['alias'] = $data->getAlias() === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getAlias(), 'json', $context));
         if ($data->isInitialized('wiring') && null !== $data->getWiring()) {
-            $dataArray['wiring'] = $data->getWiring() === null ? null : new \FlowCatalyst\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getWiring(), 'json', $context));
+            $dataArray['wiring'] = $data->getWiring() === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getWiring(), 'json', $context));
         }
         return $dataArray;
     }
     public function getSupportedTypes(?string $format = null): array
     {
-        return [\FlowCatalyst\Generated\Model\PutAliasResponse::class => false];
+        return [\Logres\Generated\Model\PutAliasResponse::class => false];
     }
 }

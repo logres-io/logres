@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Auth\Rbac;
+namespace Logres\Auth\Rbac;
 
 /**
  * Frozen role→permission catalogue. Built via {@see RbacBuilder::build()}.

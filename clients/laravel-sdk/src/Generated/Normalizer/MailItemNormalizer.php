@@ -1,10 +1,10 @@
 <?php
 
-namespace FlowCatalyst\Generated\Normalizer;
+namespace Logres\Generated\Normalizer;
 
 use Jane\Component\JsonSchemaRuntime\Reference;
-use FlowCatalyst\Generated\Runtime\Normalizer\CheckArray;
-use FlowCatalyst\Generated\Runtime\Normalizer\ValidatorTrait;
+use Logres\Generated\Runtime\Normalizer\CheckArray;
+use Logres\Generated\Runtime\Normalizer\ValidatorTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareInterface;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
@@ -19,15 +19,15 @@ class MailItemNormalizer implements DenormalizerInterface, NormalizerInterface, 
     use ValidatorTrait;
     public function supportsDenormalization(mixed $data, string $type, ?string $format = null, array $context = []): bool
     {
-        return $type === \FlowCatalyst\Generated\Model\MailItem::class;
+        return $type === \Logres\Generated\Model\MailItem::class;
     }
     public function supportsNormalization(mixed $data, ?string $format = null, array $context = []): bool
     {
-        return is_object($data) && get_class($data) === \FlowCatalyst\Generated\Model\MailItem::class;
+        return is_object($data) && get_class($data) === \Logres\Generated\Model\MailItem::class;
     }
     public function denormalize(mixed $data, string $type, ?string $format = null, array $context = []): mixed
     {
-        $object = new \FlowCatalyst\Generated\Model\MailItem();
+        $object = new \Logres\Generated\Model\MailItem();
         if (null === $data || false === \is_array($data)) {
             return $object;
         }
@@ -40,7 +40,7 @@ class MailItemNormalizer implements DenormalizerInterface, NormalizerInterface, 
         if (\array_key_exists('bcc', $data) && $data['bcc'] !== null) {
             $values = [];
             foreach ($data['bcc'] as $value) {
-                $values[] = $this->denormalizer->denormalize($value, \FlowCatalyst\Generated\Model\MailAddress::class, 'json', $context);
+                $values[] = $this->denormalizer->denormalize($value, \Logres\Generated\Model\MailAddress::class, 'json', $context);
             }
             $object->setBcc($values);
             unset($data['bcc']);
@@ -52,7 +52,7 @@ class MailItemNormalizer implements DenormalizerInterface, NormalizerInterface, 
         if (\array_key_exists('cc', $data) && $data['cc'] !== null) {
             $values_1 = [];
             foreach ($data['cc'] as $value_1) {
-                $values_1[] = $this->denormalizer->denormalize($value_1, \FlowCatalyst\Generated\Model\MailAddress::class, 'json', $context);
+                $values_1[] = $this->denormalizer->denormalize($value_1, \Logres\Generated\Model\MailAddress::class, 'json', $context);
             }
             $object->setCc($values_1);
             unset($data['cc']);
@@ -152,7 +152,7 @@ class MailItemNormalizer implements DenormalizerInterface, NormalizerInterface, 
         if (\array_key_exists('to', $data) && $data['to'] !== null) {
             $values_2 = [];
             foreach ($data['to'] as $value_2) {
-                $values_2[] = $this->denormalizer->denormalize($value_2, \FlowCatalyst\Generated\Model\MailAddress::class, 'json', $context);
+                $values_2[] = $this->denormalizer->denormalize($value_2, \Logres\Generated\Model\MailAddress::class, 'json', $context);
             }
             $object->setTo($values_2);
             unset($data['to']);
@@ -182,14 +182,14 @@ class MailItemNormalizer implements DenormalizerInterface, NormalizerInterface, 
         if ($data->isInitialized('bcc') && null !== $data->getBcc()) {
             $values = [];
             foreach ($data->getBcc() as $value) {
-                $values[] = $value === null ? null : new \FlowCatalyst\Generated\Runtime\JsonObject($this->normalizer->normalize($value, 'json', $context));
+                $values[] = $value === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($value, 'json', $context));
             }
             $dataArray['bcc'] = $values;
         }
         if ($data->isInitialized('cc') && null !== $data->getCc()) {
             $values_1 = [];
             foreach ($data->getCc() as $value_1) {
-                $values_1[] = $value_1 === null ? null : new \FlowCatalyst\Generated\Runtime\JsonObject($this->normalizer->normalize($value_1, 'json', $context));
+                $values_1[] = $value_1 === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($value_1, 'json', $context));
             }
             $dataArray['cc'] = $values_1;
         }
@@ -229,7 +229,7 @@ class MailItemNormalizer implements DenormalizerInterface, NormalizerInterface, 
         if ($data->isInitialized('to') && null !== $data->getTo()) {
             $values_2 = [];
             foreach ($data->getTo() as $value_2) {
-                $values_2[] = $value_2 === null ? null : new \FlowCatalyst\Generated\Runtime\JsonObject($this->normalizer->normalize($value_2, 'json', $context));
+                $values_2[] = $value_2 === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($value_2, 'json', $context));
             }
             $dataArray['to'] = $values_2;
         }
@@ -245,6 +245,6 @@ class MailItemNormalizer implements DenormalizerInterface, NormalizerInterface, 
     }
     public function getSupportedTypes(?string $format = null): array
     {
-        return [\FlowCatalyst\Generated\Model\MailItem::class => false];
+        return [\Logres\Generated\Model\MailItem::class => false];
     }
 }

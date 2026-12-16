@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Outbox;
+namespace Logres\Outbox;
 
 use InvalidArgumentException;
 

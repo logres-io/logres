@@ -1,6 +1,6 @@
 <?php
 
-namespace FlowCatalyst\Generated\Runtime\Client;
+namespace Logres\Generated\Runtime\Client;
 
 use Psr\Http\Message\ResponseInterface;
 use Symfony\Component\Serializer\SerializerInterface;

@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Auth\Contracts;
+namespace Logres\Auth\Contracts;
 
-use FlowCatalyst\Auth\Field\FieldPrincipal;
+use Logres\Auth\Field\FieldPrincipal;
 use Illuminate\Http\Request;
 
 /**

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\UseCase;
+namespace Logres\UseCase;
 
 /**
  * Base class for concrete domain events. Subclasses declare the base fields

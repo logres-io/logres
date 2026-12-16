@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Tests\Unit\Client\Resources;
+namespace Logres\Tests\Unit\Client\Resources;
 
-use FlowCatalyst\Client\FlowCatalystClient;
-use FlowCatalyst\Client\Resources\Connections;
-use FlowCatalyst\Client\Resources\Subscriptions;
-use FlowCatalyst\DTOs\EventTypeBinding;
-use FlowCatalyst\DTOs\Requests\SyncConnectionEntry;
-use FlowCatalyst\DTOs\Requests\SyncSubscriptionEntry;
+use Logres\Client\LogresClient;
+use Logres\Client\Resources\Connections;
+use Logres\Client\Resources\Subscriptions;
+use Logres\DTOs\EventTypeBinding;
+use Logres\DTOs\Requests\SyncConnectionEntry;
+use Logres\DTOs\Requests\SyncSubscriptionEntry;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -23,7 +23,7 @@ final class SyncPayloadTest extends TestCase
     public function test_subscriptions_sync_omits_client_id_when_null(): void
     {
         $captured = null;
-        $client = $this->createMock(FlowCatalystClient::class);
+        $client = $this->createMock(LogresClient::class);
         $client->expects($this->once())->method('request')
             ->willReturnCallback(function (string $method, string $endpoint, array $options) use (&$captured) {
                 $captured = $options['json'];
@@ -40,7 +40,7 @@ final class SyncPayloadTest extends TestCase
     public function test_subscriptions_sync_sends_client_id_when_given(): void
     {
         $captured = null;
-        $client = $this->createMock(FlowCatalystClient::class);
+        $client = $this->createMock(LogresClient::class);
         $client->expects($this->once())->method('request')
             ->willReturnCallback(function (string $method, string $endpoint, array $options) use (&$captured) {
                 $captured = $options['json'];
@@ -60,7 +60,7 @@ final class SyncPayloadTest extends TestCase
     public function test_connections_sync_omits_client_id_when_null_and_sends_it_when_given(): void
     {
         $captured = [];
-        $client = $this->createMock(FlowCatalystClient::class);
+        $client = $this->createMock(LogresClient::class);
         $client->expects($this->exactly(2))->method('request')
             ->willReturnCallback(function (string $method, string $endpoint, array $options) use (&$captured) {
                 $captured[] = $options['json'];

@@ -2,16 +2,16 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Definition;
+namespace Logres\Definition;
 
-use FlowCatalyst\Attributes\AsConnection;
-use FlowCatalyst\Attributes\AsDispatchPool;
-use FlowCatalyst\Attributes\AsEventType;
-use FlowCatalyst\Attributes\AsPermission;
-use FlowCatalyst\Attributes\AsProcess;
-use FlowCatalyst\Attributes\AsRole;
-use FlowCatalyst\Attributes\AsScheduledJob;
-use FlowCatalyst\Attributes\AsSubscription;
+use Logres\Attributes\AsConnection;
+use Logres\Attributes\AsDispatchPool;
+use Logres\Attributes\AsEventType;
+use Logres\Attributes\AsPermission;
+use Logres\Attributes\AsProcess;
+use Logres\Attributes\AsRole;
+use Logres\Attributes\AsScheduledJob;
+use Logres\Attributes\AsSubscription;
 use Illuminate\Support\Facades\File;
 use ReflectionClass;
 use Symfony\Component\Finder\Finder;
@@ -32,7 +32,9 @@ class DefinitionScanner
         // App code used to resolve #[AsPermission] segments + role permission
         // class-refs. Falls back to the configured application code.
         $applicationCode ??= (function () {
-            $code = function_exists('config') ? config('flowcatalyst.application_code') : null;
+            $code = function_exists('config')
+                ? (config('logres.application_code') ?? config('flowcatalyst.application_code'))
+                : null;
             return is_string($code) && $code !== '' ? $code : null;
         })();
 
@@ -271,7 +273,9 @@ class DefinitionScanner
             return $explicit;
         }
 
-        $default = function_exists('config') ? config('flowcatalyst.client') : null;
+        $default = function_exists('config')
+            ? (config('logres.client') ?? config('flowcatalyst.client'))
+            : null;
         return is_string($default) && $default !== '' ? $default : null;
     }
 
@@ -282,7 +286,9 @@ class DefinitionScanner
      */
     private function matchApplicationMap(string $className): ?string
     {
-        $map = function_exists('config') ? config('flowcatalyst.definitions.application_map', []) : [];
+        $map = function_exists('config')
+            ? (config('logres.definitions.application_map') ?? config('flowcatalyst.definitions.application_map', []))
+            : [];
         if (!is_array($map)) {
             return null;
         }

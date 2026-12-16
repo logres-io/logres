@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\DTOs\Responses;
+namespace Logres\DTOs\Responses;
 
 /**
  * Result of POST /api/applications/{appCode}/searchable-keys/sync.

@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Attributes;
+namespace Logres\Attributes;
 
 use Attribute;
-use FlowCatalyst\Enums\DispatchMode;
+use Logres\Enums\DispatchMode;
 
 /**
  * Marks a class as a subscription definition for FlowCatalyst.

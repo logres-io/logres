@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\ScheduledJobs;
+namespace Logres\ScheduledJobs;
 
 /**
  * Contract for zero-HTTP scheduled-job handling: put #[AsScheduledJob] on a

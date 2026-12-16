@@ -1,10 +1,10 @@
 <?php
 
-namespace FlowCatalyst\Generated\Normalizer;
+namespace Logres\Generated\Normalizer;
 
 use Jane\Component\JsonSchemaRuntime\Reference;
-use FlowCatalyst\Generated\Runtime\Normalizer\CheckArray;
-use FlowCatalyst\Generated\Runtime\Normalizer\ValidatorTrait;
+use Logres\Generated\Runtime\Normalizer\CheckArray;
+use Logres\Generated\Runtime\Normalizer\ValidatorTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareInterface;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
@@ -19,15 +19,15 @@ class PublishBinaryResponseNormalizer implements DenormalizerInterface, Normaliz
     use ValidatorTrait;
     public function supportsDenormalization(mixed $data, string $type, ?string $format = null, array $context = []): bool
     {
-        return $type === \FlowCatalyst\Generated\Model\PublishBinaryResponse::class;
+        return $type === \Logres\Generated\Model\PublishBinaryResponse::class;
     }
     public function supportsNormalization(mixed $data, ?string $format = null, array $context = []): bool
     {
-        return is_object($data) && get_class($data) === \FlowCatalyst\Generated\Model\PublishBinaryResponse::class;
+        return is_object($data) && get_class($data) === \Logres\Generated\Model\PublishBinaryResponse::class;
     }
     public function denormalize(mixed $data, string $type, ?string $format = null, array $context = []): mixed
     {
-        $object = new \FlowCatalyst\Generated\Model\PublishBinaryResponse();
+        $object = new \Logres\Generated\Model\PublishBinaryResponse();
         if (null === $data || false === \is_array($data)) {
             return $object;
         }
@@ -47,7 +47,7 @@ class PublishBinaryResponseNormalizer implements DenormalizerInterface, Normaliz
             $object->setDollarSchema(null);
         }
         if (\array_key_exists('binary', $data) && $data['binary'] !== null) {
-            $object->setBinary($this->denormalizer->denormalize($data['binary'], \FlowCatalyst\Generated\Model\AppBinaryResponse::class, 'json', $context));
+            $object->setBinary($this->denormalizer->denormalize($data['binary'], \Logres\Generated\Model\AppBinaryResponse::class, 'json', $context));
         }
         elseif (\array_key_exists('binary', $data) && $data['binary'] === null) {
             $object->setBinary(null);
@@ -63,12 +63,12 @@ class PublishBinaryResponseNormalizer implements DenormalizerInterface, Normaliz
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        $dataArray['binary'] = $data->getBinary() === null ? null : new \FlowCatalyst\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getBinary(), 'json', $context));
+        $dataArray['binary'] = $data->getBinary() === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getBinary(), 'json', $context));
         $dataArray['created'] = $data->getCreated();
         return $dataArray;
     }
     public function getSupportedTypes(?string $format = null): array
     {
-        return [\FlowCatalyst\Generated\Model\PublishBinaryResponse::class => false];
+        return [\Logres\Generated\Model\PublishBinaryResponse::class => false];
     }
 }

@@ -1,10 +1,10 @@
 <?php
 
-namespace FlowCatalyst\Generated\Normalizer;
+namespace Logres\Generated\Normalizer;
 
 use Jane\Component\JsonSchemaRuntime\Reference;
-use FlowCatalyst\Generated\Runtime\Normalizer\CheckArray;
-use FlowCatalyst\Generated\Runtime\Normalizer\ValidatorTrait;
+use Logres\Generated\Runtime\Normalizer\CheckArray;
+use Logres\Generated\Runtime\Normalizer\ValidatorTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareInterface;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
@@ -19,15 +19,15 @@ class IngestionVersionResponseNormalizer implements DenormalizerInterface, Norma
     use ValidatorTrait;
     public function supportsDenormalization(mixed $data, string $type, ?string $format = null, array $context = []): bool
     {
-        return $type === \FlowCatalyst\Generated\Model\IngestionVersionResponse::class;
+        return $type === \Logres\Generated\Model\IngestionVersionResponse::class;
     }
     public function supportsNormalization(mixed $data, ?string $format = null, array $context = []): bool
     {
-        return is_object($data) && get_class($data) === \FlowCatalyst\Generated\Model\IngestionVersionResponse::class;
+        return is_object($data) && get_class($data) === \Logres\Generated\Model\IngestionVersionResponse::class;
     }
     public function denormalize(mixed $data, string $type, ?string $format = null, array $context = []): mixed
     {
-        $object = new \FlowCatalyst\Generated\Model\IngestionVersionResponse();
+        $object = new \Logres\Generated\Model\IngestionVersionResponse();
         if (null === $data || false === \is_array($data)) {
             return $object;
         }
@@ -65,10 +65,10 @@ class IngestionVersionResponseNormalizer implements DenormalizerInterface, Norma
                     try {
                         $date = new \DateTime($data['createdAt']);
                     } catch (\Exception) {
-                        throw new \FlowCatalyst\Generated\Runtime\Normalizer\InvalidDateException($data['createdAt'], 'Y-m-d\TH:i:sP');
+                        throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['createdAt'], 'Y-m-d\TH:i:sP');
                     }
                 } else {
-                    throw new \FlowCatalyst\Generated\Runtime\Normalizer\InvalidDateException($data['createdAt'], 'Y-m-d\TH:i:sP');
+                    throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['createdAt'], 'Y-m-d\TH:i:sP');
                 }
             }
             $object->setCreatedAt($date);
@@ -125,13 +125,13 @@ class IngestionVersionResponseNormalizer implements DenormalizerInterface, Norma
             $object->setNote(null);
         }
         if (\array_key_exists('save', $data) && $data['save'] !== null) {
-            $object->setSave($this->denormalizer->denormalize($data['save'], \FlowCatalyst\Generated\Model\IngestionSaveOutcome::class, 'json', $context));
+            $object->setSave($this->denormalizer->denormalize($data['save'], \Logres\Generated\Model\IngestionSaveOutcome::class, 'json', $context));
         }
         elseif (\array_key_exists('save', $data) && $data['save'] === null) {
             $object->setSave(null);
         }
         if (\array_key_exists('signatureVerification', $data) && $data['signatureVerification'] !== null) {
-            $object->setSignatureVerification($this->denormalizer->denormalize($data['signatureVerification'], \FlowCatalyst\Generated\Model\SignatureVerification::class, 'json', $context));
+            $object->setSignatureVerification($this->denormalizer->denormalize($data['signatureVerification'], \Logres\Generated\Model\SignatureVerification::class, 'json', $context));
         }
         elseif (\array_key_exists('signatureVerification', $data) && $data['signatureVerification'] === null) {
             $object->setSignatureVerification(null);
@@ -149,7 +149,7 @@ class IngestionVersionResponseNormalizer implements DenormalizerInterface, Norma
             $object->setSplit(null);
         }
         if (\array_key_exists('target', $data) && $data['target'] !== null) {
-            $object->setTarget($this->denormalizer->denormalize($data['target'], \FlowCatalyst\Generated\Model\Target::class, 'json', $context));
+            $object->setTarget($this->denormalizer->denormalize($data['target'], \Logres\Generated\Model\Target::class, 'json', $context));
         }
         elseif (\array_key_exists('target', $data) && $data['target'] === null) {
             $object->setTarget(null);
@@ -196,14 +196,14 @@ class IngestionVersionResponseNormalizer implements DenormalizerInterface, Norma
             $dataArray['note'] = $data->getNote();
         }
         if ($data->isInitialized('save') && null !== $data->getSave()) {
-            $dataArray['save'] = $data->getSave() === null ? null : new \FlowCatalyst\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getSave(), 'json', $context));
+            $dataArray['save'] = $data->getSave() === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getSave(), 'json', $context));
         }
         if ($data->isInitialized('signatureVerification') && null !== $data->getSignatureVerification()) {
-            $dataArray['signatureVerification'] = $data->getSignatureVerification() === null ? null : new \FlowCatalyst\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getSignatureVerification(), 'json', $context));
+            $dataArray['signatureVerification'] = $data->getSignatureVerification() === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getSignatureVerification(), 'json', $context));
         }
         $dataArray['source'] = $data->getSource();
         $dataArray['split'] = $data->getSplit();
-        $dataArray['target'] = $data->getTarget() === null ? null : new \FlowCatalyst\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getTarget(), 'json', $context));
+        $dataArray['target'] = $data->getTarget() === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getTarget(), 'json', $context));
         $dataArray['version'] = $data->getVersion();
         if ($data->isInitialized('warnings') && null !== $data->getWarnings()) {
             $values = [];
@@ -216,6 +216,6 @@ class IngestionVersionResponseNormalizer implements DenormalizerInterface, Norma
     }
     public function getSupportedTypes(?string $format = null): array
     {
-        return [\FlowCatalyst\Generated\Model\IngestionVersionResponse::class => false];
+        return [\Logres\Generated\Model\IngestionVersionResponse::class => false];
     }
 }

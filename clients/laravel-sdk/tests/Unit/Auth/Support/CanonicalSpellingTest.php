@@ -2,15 +2,15 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Tests\Unit\Auth\Support;
+namespace Logres\Tests\Unit\Auth\Support;
 
-use FlowCatalyst\Auth\FlowCatalystTokenGuard;
-use FlowCatalyst\Auth\Support\AccessTokenValidator;
-use FlowCatalyst\Auth\Support\IdTokenValidator;
-use FlowCatalyst\Auth\Support\JwksCache;
-use FlowCatalyst\Auth\Support\JwtSignature;
-use FlowCatalyst\Tests\Support\MockIssuer;
-use FlowCatalyst\Tests\Support\Respellings;
+use Logres\Auth\LogresTokenGuard;
+use Logres\Auth\Support\AccessTokenValidator;
+use Logres\Auth\Support\IdTokenValidator;
+use Logres\Auth\Support\JwksCache;
+use Logres\Auth\Support\JwtSignature;
+use Logres\Tests\Support\MockIssuer;
+use Logres\Tests\Support\Respellings;
 use GuzzleHttp\Client;
 use Illuminate\Cache\ArrayStore;
 use Illuminate\Cache\Repository;
@@ -103,7 +103,7 @@ final class CanonicalSpellingTest extends TestCase
      */
     public function test_the_bearer_guard_refuses_a_re_spelled_token(): void
     {
-        $guard = new FlowCatalystTokenGuard(new AccessTokenValidator($this->jwks(), $this->issuer->baseUrl));
+        $guard = new LogresTokenGuard(new AccessTokenValidator($this->jwks(), $this->issuer->baseUrl));
         $request = static function (string $token): Request {
             $r = Request::create('/api/orders');
             $r->headers->set('Authorization', 'Bearer ' . $token);

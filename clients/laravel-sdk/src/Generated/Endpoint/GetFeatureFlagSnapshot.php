@@ -1,8 +1,8 @@
 <?php
 
-namespace FlowCatalyst\Generated\Endpoint;
+namespace Logres\Generated\Endpoint;
 
-class GetFeatureFlagSnapshot extends \FlowCatalyst\Generated\Runtime\Client\BaseEndpoint implements \FlowCatalyst\Generated\Runtime\Client\Endpoint
+class GetFeatureFlagSnapshot extends \Logres\Generated\Runtime\Client\BaseEndpoint implements \Logres\Generated\Runtime\Client\Endpoint
 {
     protected $appCode;
     /**
@@ -17,7 +17,7 @@ class GetFeatureFlagSnapshot extends \FlowCatalyst\Generated\Runtime\Client\Base
         $this->appCode = $appCode;
         $this->headerParameters = $headerParameters;
     }
-    use \FlowCatalyst\Generated\Runtime\Client\EndpointTrait;
+    use \Logres\Generated\Runtime\Client\EndpointTrait;
     public function getMethod(): string
     {
         return 'GET';
@@ -47,14 +47,14 @@ class GetFeatureFlagSnapshot extends \FlowCatalyst\Generated\Runtime\Client\Base
      * {@inheritdoc}
      *
      *
-     * @return null|\FlowCatalyst\Generated\Model\Snapshot
+     * @return null|\Logres\Generated\Model\Snapshot
      */
     protected function transformResponseBody(\Psr\Http\Message\ResponseInterface $response, \Symfony\Component\Serializer\SerializerInterface $serializer, ?string $contentType = null)
     {
         $status = $response->getStatusCode();
         $body = (string) $response->getBody();
         if (is_null($contentType) === false && (200 === $status && stripos(strtolower($contentType), 'application/json') !== false)) {
-            return $serializer->deserialize($body, 'FlowCatalyst\Generated\Model\Snapshot', 'json');
+            return $serializer->deserialize($body, 'Logres\Generated\Model\Snapshot', 'json');
         }
         if (304 === $status) {
             return null;

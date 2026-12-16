@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Tests\Unit\Outbox;
+namespace Logres\Tests\Unit\Outbox;
 
-use FlowCatalyst\Outbox\DTOs\CreateEventDto;
-use FlowCatalyst\Outbox\DTOs\CreatePushDto;
-use FlowCatalyst\Outbox\Drivers\DatabaseDriver;
-use FlowCatalyst\Outbox\OutboxManager;
+use Logres\Outbox\DTOs\CreateEventDto;
+use Logres\Outbox\DTOs\CreatePushDto;
+use Logres\Outbox\Drivers\DatabaseDriver;
+use Logres\Outbox\OutboxManager;
 use Illuminate\Database\Connection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -113,7 +113,7 @@ FROM woken"),
     public function test_the_postgres_statement_quotes_and_prefixes_the_table_and_refuses_odd_names(): void
     {
         $this->assertStringContainsString('INSERT INTO "app"."pre_outbox" (', (new DatabaseDriver(null, 'app.outbox'))->pushInsertStatement('pre_'));
-        $this->expectException(\FlowCatalyst\Exceptions\OutboxException::class);
+        $this->expectException(\Logres\Exceptions\OutboxException::class);
         (new DatabaseDriver(null, 'outbox; DROP TABLE x'))->pushInsertStatement();
     }
 

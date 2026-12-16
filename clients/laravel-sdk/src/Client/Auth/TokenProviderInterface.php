@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Client\Auth;
+namespace Logres\Client\Auth;
 
-use FlowCatalyst\Exceptions\AuthenticationException;
+use Logres\Exceptions\AuthenticationException;
 
 /**
  * Interface for token providers.

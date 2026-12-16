@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\DTOs\Responses;
+namespace Logres\DTOs\Responses;
 
-use FlowCatalyst\DTOs\RoleAssignment;
+use Logres\DTOs\RoleAssignment;
 
 /**
  * Result of PUT /api/principals/{id}/roles (declarative batch assign).

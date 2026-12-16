@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Exceptions;
+namespace Logres\Exceptions;
 
-class AuthenticationException extends FlowCatalystException
+class AuthenticationException extends LogresException
 {
     /**
      * Create an exception for invalid credentials.

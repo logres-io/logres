@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Tests\Unit\Client;
+namespace Logres\Tests\Unit\Client;
 
-use FlowCatalyst\Client\Auth\TokenProviderInterface;
-use FlowCatalyst\Client\FlowCatalystClient;
+use Logres\Client\Auth\TokenProviderInterface;
+use Logres\Client\LogresClient;
 use GuzzleHttp\Client;
 use GuzzleHttp\HandlerStack;
 use GuzzleHttp\Middleware;
@@ -66,7 +66,7 @@ final class WrapperPathsTest extends TestCase
             new Response(200, ['Content-Type' => 'application/json'], '{}')
         ));
         $stack->push(Middleware::history($sent));
-        $client = new FlowCatalystClient(
+        $client = new LogresClient(
             tokenProvider: new class implements TokenProviderInterface {
                 public function getAccessToken(): string { return 'tok'; }
                 public function refreshToken(): string { return 'tok'; }
@@ -75,14 +75,14 @@ final class WrapperPathsTest extends TestCase
             retryAttempts: 1,
             retryDelay: 1,
         );
-        $prop = new \ReflectionProperty(FlowCatalystClient::class, 'httpClient');
+        $prop = new \ReflectionProperty(LogresClient::class, 'httpClient');
         $prop->setValue($client, new Client(['handler' => $stack, 'http_errors' => false, 'base_uri' => 'https://fc.test']));
 
         $problems = [];
         $seen = [];
         $called = 0;
         foreach (glob(__DIR__ . '/../../../src/Client/Resources/*.php') as $file) {
-            $class = 'FlowCatalyst\\Client\\Resources\\' . basename($file, '.php');
+            $class = 'Logres\\Client\\Resources\\' . basename($file, '.php');
             $resource = new $class($client);
             if (method_exists($resource, 'viaAdmin')) {
                 $resource = $resource->viaAdmin();

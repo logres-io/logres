@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Push;
+namespace Logres\Push;
 
 /**
  * A topic rule (push contract section 6.3): who may listen to a topic pattern

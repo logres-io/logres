@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Webhook;
+namespace Logres\Webhook;
 
 use DateTimeImmutable;
 use DateTimeZone;
-use FlowCatalyst\Exceptions\DeliveryParseException;
+use Logres\Exceptions\DeliveryParseException;
 use Illuminate\Http\Request;
 
 /**

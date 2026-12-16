@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Auth\Http\Middleware;
+namespace Logres\Auth\Http\Middleware;
 
 use Closure;
-use FlowCatalyst\Auth\DefaultOidcUserHandler;
-use FlowCatalyst\Auth\DTOs\FlowCatalystUser;
-use FlowCatalyst\Auth\Rbac\RbacCatalogue;
-use FlowCatalyst\Auth\Support\AccessTokenValidator;
-use FlowCatalyst\Auth\Support\SessionFreshnessGuard;
+use Logres\Auth\DefaultOidcUserHandler;
+use Logres\Auth\DTOs\LogresUser;
+use Logres\Auth\Rbac\RbacCatalogue;
+use Logres\Auth\Support\AccessTokenValidator;
+use Logres\Auth\Support\SessionFreshnessGuard;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -33,7 +33,7 @@ use Symfony\Component\HttpFoundation\Response;
  * header is never silently downgraded to whatever session cookie the browser
  * sent.
  */
-final class AuthenticateFc
+final class AuthenticateLogres
 {
     public function __construct(
         private readonly AccessTokenValidator $validator,
@@ -48,12 +48,13 @@ final class AuthenticateFc
             if ($this->rbac !== null) {
                 $principal = $principal->withRbac($this->rbac);
             }
+            $request->attributes->set('logres.principal', $principal);
             $request->attributes->set('fc.principal', $principal);
         }
         return $next($request);
     }
 
-    private function resolve(Request $request): ?FlowCatalystUser
+    private function resolve(Request $request): ?LogresUser
     {
         $bearer = $this->readBearer($request);
         if ($bearer !== null) {

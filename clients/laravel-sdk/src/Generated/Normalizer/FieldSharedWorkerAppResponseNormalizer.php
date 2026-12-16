@@ -1,10 +1,10 @@
 <?php
 
-namespace FlowCatalyst\Generated\Normalizer;
+namespace Logres\Generated\Normalizer;
 
 use Jane\Component\JsonSchemaRuntime\Reference;
-use FlowCatalyst\Generated\Runtime\Normalizer\CheckArray;
-use FlowCatalyst\Generated\Runtime\Normalizer\ValidatorTrait;
+use Logres\Generated\Runtime\Normalizer\CheckArray;
+use Logres\Generated\Runtime\Normalizer\ValidatorTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareInterface;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
@@ -19,15 +19,15 @@ class FieldSharedWorkerAppResponseNormalizer implements DenormalizerInterface, N
     use ValidatorTrait;
     public function supportsDenormalization(mixed $data, string $type, ?string $format = null, array $context = []): bool
     {
-        return $type === \FlowCatalyst\Generated\Model\FieldSharedWorkerAppResponse::class;
+        return $type === \Logres\Generated\Model\FieldSharedWorkerAppResponse::class;
     }
     public function supportsNormalization(mixed $data, ?string $format = null, array $context = []): bool
     {
-        return is_object($data) && get_class($data) === \FlowCatalyst\Generated\Model\FieldSharedWorkerAppResponse::class;
+        return is_object($data) && get_class($data) === \Logres\Generated\Model\FieldSharedWorkerAppResponse::class;
     }
     public function denormalize(mixed $data, string $type, ?string $format = null, array $context = []): mixed
     {
-        $object = new \FlowCatalyst\Generated\Model\FieldSharedWorkerAppResponse();
+        $object = new \Logres\Generated\Model\FieldSharedWorkerAppResponse();
         if (null === $data || false === \is_array($data)) {
             return $object;
         }
@@ -80,10 +80,10 @@ class FieldSharedWorkerAppResponseNormalizer implements DenormalizerInterface, N
                     try {
                         $date = new \DateTime($data['enabledAt']);
                     } catch (\Exception) {
-                        throw new \FlowCatalyst\Generated\Runtime\Normalizer\InvalidDateException($data['enabledAt'], 'Y-m-d\TH:i:sP');
+                        throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['enabledAt'], 'Y-m-d\TH:i:sP');
                     }
                 } else {
-                    throw new \FlowCatalyst\Generated\Runtime\Normalizer\InvalidDateException($data['enabledAt'], 'Y-m-d\TH:i:sP');
+                    throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['enabledAt'], 'Y-m-d\TH:i:sP');
                 }
             }
             $object->setEnabledAt($date);
@@ -122,6 +122,6 @@ class FieldSharedWorkerAppResponseNormalizer implements DenormalizerInterface, N
     }
     public function getSupportedTypes(?string $format = null): array
     {
-        return [\FlowCatalyst\Generated\Model\FieldSharedWorkerAppResponse::class => false];
+        return [\Logres\Generated\Model\FieldSharedWorkerAppResponse::class => false];
     }
 }

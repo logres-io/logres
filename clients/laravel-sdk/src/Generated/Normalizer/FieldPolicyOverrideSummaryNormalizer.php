@@ -1,10 +1,10 @@
 <?php
 
-namespace FlowCatalyst\Generated\Normalizer;
+namespace Logres\Generated\Normalizer;
 
 use Jane\Component\JsonSchemaRuntime\Reference;
-use FlowCatalyst\Generated\Runtime\Normalizer\CheckArray;
-use FlowCatalyst\Generated\Runtime\Normalizer\ValidatorTrait;
+use Logres\Generated\Runtime\Normalizer\CheckArray;
+use Logres\Generated\Runtime\Normalizer\ValidatorTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareInterface;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
@@ -19,15 +19,15 @@ class FieldPolicyOverrideSummaryNormalizer implements DenormalizerInterface, Nor
     use ValidatorTrait;
     public function supportsDenormalization(mixed $data, string $type, ?string $format = null, array $context = []): bool
     {
-        return $type === \FlowCatalyst\Generated\Model\FieldPolicyOverrideSummary::class;
+        return $type === \Logres\Generated\Model\FieldPolicyOverrideSummary::class;
     }
     public function supportsNormalization(mixed $data, ?string $format = null, array $context = []): bool
     {
-        return is_object($data) && get_class($data) === \FlowCatalyst\Generated\Model\FieldPolicyOverrideSummary::class;
+        return is_object($data) && get_class($data) === \Logres\Generated\Model\FieldPolicyOverrideSummary::class;
     }
     public function denormalize(mixed $data, string $type, ?string $format = null, array $context = []): mixed
     {
-        $object = new \FlowCatalyst\Generated\Model\FieldPolicyOverrideSummary();
+        $object = new \Logres\Generated\Model\FieldPolicyOverrideSummary();
         if (null === $data || false === \is_array($data)) {
             return $object;
         }
@@ -50,7 +50,7 @@ class FieldPolicyOverrideSummaryNormalizer implements DenormalizerInterface, Nor
             $object->setApplicationId(null);
         }
         if (\array_key_exists('overrides', $data) && $data['overrides'] !== null) {
-            $object->setOverrides($this->denormalizer->denormalize($data['overrides'], \FlowCatalyst\Generated\Model\FieldPolicyOverrideValues::class, 'json', $context));
+            $object->setOverrides($this->denormalizer->denormalize($data['overrides'], \Logres\Generated\Model\FieldPolicyOverrideValues::class, 'json', $context));
         }
         elseif (\array_key_exists('overrides', $data) && $data['overrides'] === null) {
             $object->setOverrides(null);
@@ -72,10 +72,10 @@ class FieldPolicyOverrideSummaryNormalizer implements DenormalizerInterface, Nor
                     try {
                         $date = new \DateTime($data['updatedAt']);
                     } catch (\Exception) {
-                        throw new \FlowCatalyst\Generated\Runtime\Normalizer\InvalidDateException($data['updatedAt'], 'Y-m-d\TH:i:sP');
+                        throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['updatedAt'], 'Y-m-d\TH:i:sP');
                     }
                 } else {
-                    throw new \FlowCatalyst\Generated\Runtime\Normalizer\InvalidDateException($data['updatedAt'], 'Y-m-d\TH:i:sP');
+                    throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['updatedAt'], 'Y-m-d\TH:i:sP');
                 }
             }
             $object->setUpdatedAt($date);
@@ -96,7 +96,7 @@ class FieldPolicyOverrideSummaryNormalizer implements DenormalizerInterface, Nor
         $dataArray = [];
         $dataArray['appCode'] = $data->getAppCode();
         $dataArray['applicationId'] = $data->getApplicationId();
-        $dataArray['overrides'] = $data->getOverrides() === null ? null : new \FlowCatalyst\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getOverrides(), 'json', $context));
+        $dataArray['overrides'] = $data->getOverrides() === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getOverrides(), 'json', $context));
         $values = [];
         foreach ($data->getOverruled() as $value) {
             $values[] = $value;
@@ -110,6 +110,6 @@ class FieldPolicyOverrideSummaryNormalizer implements DenormalizerInterface, Nor
     }
     public function getSupportedTypes(?string $format = null): array
     {
-        return [\FlowCatalyst\Generated\Model\FieldPolicyOverrideSummary::class => false];
+        return [\Logres\Generated\Model\FieldPolicyOverrideSummary::class => false];
     }
 }

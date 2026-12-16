@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\DTOs;
+namespace Logres\DTOs;
 
 /**
  * A row from the platform's `iam_audit_logs` table — one entry per UoW

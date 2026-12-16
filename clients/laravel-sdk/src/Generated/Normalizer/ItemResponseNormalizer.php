@@ -1,10 +1,10 @@
 <?php
 
-namespace FlowCatalyst\Generated\Normalizer;
+namespace Logres\Generated\Normalizer;
 
 use Jane\Component\JsonSchemaRuntime\Reference;
-use FlowCatalyst\Generated\Runtime\Normalizer\CheckArray;
-use FlowCatalyst\Generated\Runtime\Normalizer\ValidatorTrait;
+use Logres\Generated\Runtime\Normalizer\CheckArray;
+use Logres\Generated\Runtime\Normalizer\ValidatorTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareInterface;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
@@ -19,15 +19,15 @@ class ItemResponseNormalizer implements DenormalizerInterface, NormalizerInterfa
     use ValidatorTrait;
     public function supportsDenormalization(mixed $data, string $type, ?string $format = null, array $context = []): bool
     {
-        return $type === \FlowCatalyst\Generated\Model\ItemResponse::class;
+        return $type === \Logres\Generated\Model\ItemResponse::class;
     }
     public function supportsNormalization(mixed $data, ?string $format = null, array $context = []): bool
     {
-        return is_object($data) && get_class($data) === \FlowCatalyst\Generated\Model\ItemResponse::class;
+        return is_object($data) && get_class($data) === \Logres\Generated\Model\ItemResponse::class;
     }
     public function denormalize(mixed $data, string $type, ?string $format = null, array $context = []): mixed
     {
-        $object = new \FlowCatalyst\Generated\Model\ItemResponse();
+        $object = new \Logres\Generated\Model\ItemResponse();
         if (null === $data || false === \is_array($data)) {
             return $object;
         }
@@ -62,10 +62,10 @@ class ItemResponseNormalizer implements DenormalizerInterface, NormalizerInterfa
                     try {
                         $date = new \DateTime($data['nextAttemptAt']);
                     } catch (\Exception) {
-                        throw new \FlowCatalyst\Generated\Runtime\Normalizer\InvalidDateException($data['nextAttemptAt'], 'Y-m-d\TH:i:sP');
+                        throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['nextAttemptAt'], 'Y-m-d\TH:i:sP');
                     }
                 } else {
-                    throw new \FlowCatalyst\Generated\Runtime\Normalizer\InvalidDateException($data['nextAttemptAt'], 'Y-m-d\TH:i:sP');
+                    throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['nextAttemptAt'], 'Y-m-d\TH:i:sP');
                 }
             }
             $object->setNextAttemptAt($date);
@@ -86,10 +86,10 @@ class ItemResponseNormalizer implements DenormalizerInterface, NormalizerInterfa
                     try {
                         $date_1 = new \DateTime($data['publishedAt']);
                     } catch (\Exception) {
-                        throw new \FlowCatalyst\Generated\Runtime\Normalizer\InvalidDateException($data['publishedAt'], 'Y-m-d\TH:i:sP');
+                        throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['publishedAt'], 'Y-m-d\TH:i:sP');
                     }
                 } else {
-                    throw new \FlowCatalyst\Generated\Runtime\Normalizer\InvalidDateException($data['publishedAt'], 'Y-m-d\TH:i:sP');
+                    throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['publishedAt'], 'Y-m-d\TH:i:sP');
                 }
             }
             $object->setPublishedAt($date_1);
@@ -132,6 +132,6 @@ class ItemResponseNormalizer implements DenormalizerInterface, NormalizerInterfa
     }
     public function getSupportedTypes(?string $format = null): array
     {
-        return [\FlowCatalyst\Generated\Model\ItemResponse::class => false];
+        return [\Logres\Generated\Model\ItemResponse::class => false];
     }
 }

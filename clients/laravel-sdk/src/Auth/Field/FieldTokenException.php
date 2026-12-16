@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Auth\Field;
+namespace Logres\Auth\Field;
 
 /**
  * A refused field credential. {@see self::$reason} is one of the REASON_*
@@ -29,7 +29,7 @@ final class FieldTokenException extends \RuntimeException
     public const REASON_ATH_MISMATCH = 'ath_mismatch';
     public const REASON_STALE_PROOF = 'stale_proof';
     /**
-     * Not from the verifier: the application's {@see \FlowCatalyst\Auth\Contracts\FieldClientCheck}
+     * Not from the verifier: the application's {@see \Logres\Auth\Contracts\FieldClientCheck}
      * refused a worker whose token and proof verified. Only the guard gives it.
      */
     public const REASON_WRONG_CLIENT = 'wrong_client';

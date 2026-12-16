@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Enums;
+namespace Logres\Enums;
 
 enum MessageType: string
 {
@@ -24,7 +24,7 @@ enum MessageType: string
     /**
      * Push to clients: the platform's outbox processor sends it to the push
      * gateway (POST /api/push/batch), which streams it to the clients listening
-     * on the topic. Written by {@see \FlowCatalyst\Outbox\OutboxManager::createPush()}.
+     * on the topic. Written by {@see \Logres\Outbox\OutboxManager::createPush()}.
      */
     case PUSH = 'PUSH';
 }

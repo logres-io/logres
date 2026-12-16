@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Tests\Unit\Outbox;
+namespace Logres\Tests\Unit\Outbox;
 
-use FlowCatalyst\Exceptions\PushException;
-use FlowCatalyst\Outbox\Contracts\OutboxDriver;
-use FlowCatalyst\Outbox\DTOs\CreatePushDto;
-use FlowCatalyst\Outbox\OutboxManager;
+use Logres\Exceptions\PushException;
+use Logres\Outbox\Contracts\OutboxDriver;
+use Logres\Outbox\DTOs\CreatePushDto;
+use Logres\Outbox\OutboxManager;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 

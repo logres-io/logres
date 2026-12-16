@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Tests\Unit\Webhook;
+namespace Logres\Tests\Unit\Webhook;
 
-use FlowCatalyst\Webhook\BearerTokenCheck;
+use Logres\Webhook\BearerTokenCheck;
 use PHPUnit\Framework\TestCase;
 
 /**

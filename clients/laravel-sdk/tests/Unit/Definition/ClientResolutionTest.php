@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Tests\Unit\Definition;
+namespace Logres\Tests\Unit\Definition;
 
-use FlowCatalyst\Attributes\AsConnection;
-use FlowCatalyst\Attributes\AsSubscription;
-use FlowCatalyst\Definition\DefinitionScanner;
+use Logres\Attributes\AsConnection;
+use Logres\Attributes\AsSubscription;
+use Logres\Definition\DefinitionScanner;
 use Illuminate\Config\Repository;
 use Illuminate\Container\Container;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -33,7 +33,7 @@ final class ClientResolutionTest extends TestCase
         $container = new Container();
         Container::setInstance($container);
         $container->instance('config', new Repository([
-            'flowcatalyst' => ['client' => $default],
+            'logres' => ['client' => $default],
         ]));
     }
 

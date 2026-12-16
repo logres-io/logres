@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Flags;
+namespace Logres\Flags;
 
 use Closure;
 use InvalidArgumentException;
@@ -14,12 +14,12 @@ use InvalidArgumentException;
  * `getAll`, `get`, `set`, `setForAllScopes`, `delete`, `purge`) without requiring
  * `laravel/pennant` as a mandatory Composer dependency. Register in a ServiceProvider:
  *
- *   Feature::extend('flowcatalyst', fn ($app, array $config) => new FlowCatalystPennantDriver(
+ *   Feature::extend('flowcatalyst', fn ($app, array $config) => new LogresPennantDriver(
  *       $app->make(FeatureFlagsClient::class),
  *       fn (mixed $scope): EvalContext => ...
  *   ));
  */
-class FlowCatalystPennantDriver
+class LogresPennantDriver
 {
     /** @var Closure(mixed): EvalContext */
     private readonly Closure $scopeResolver;
@@ -139,14 +139,18 @@ class FlowCatalystPennantDriver
                 return EvalContext::forClient($scope);
             }
             if (is_object($scope)) {
-                if (method_exists($scope, 'flowcatalystEvalContext')) {
-                    $ctx = $scope->flowcatalystEvalContext();
-                    if ($ctx instanceof EvalContext) {
-                        return $ctx;
+                foreach (['logresEvalContext', 'flowcatalystEvalContext'] as $method) {
+                    if (method_exists($scope, $method)) {
+                        $ctx = $scope->{$method}();
+                        if ($ctx instanceof EvalContext) {
+                            return $ctx;
+                        }
                     }
                 }
-                if (method_exists($scope, 'flowcatalystClientId')) {
-                    return EvalContext::forClient((string) $scope->flowcatalystClientId());
+                foreach (['logresClientId', 'flowcatalystClientId'] as $method) {
+                    if (method_exists($scope, $method)) {
+                        return EvalContext::forClient((string) $scope->{$method}());
+                    }
                 }
                 foreach (['client_id', 'client_code', 'tenant_id', 'identifier'] as $prop) {
                     if (isset($scope->{$prop}) && is_string($scope->{$prop}) && $scope->{$prop} !== '') {

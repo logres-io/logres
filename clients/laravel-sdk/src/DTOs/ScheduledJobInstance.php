@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\DTOs;
+namespace Logres\DTOs;
 
-use FlowCatalyst\Enums\ScheduledJobInstanceStatus;
+use Logres\Enums\ScheduledJobInstanceStatus;
 
 final class ScheduledJobInstance
 {

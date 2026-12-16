@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\DTOs\Ingestion;
+namespace Logres\DTOs\Ingestion;
 
 /**
  * A page of ingestions from GET /api/ingestions. Pass `nextCursor` as `after`

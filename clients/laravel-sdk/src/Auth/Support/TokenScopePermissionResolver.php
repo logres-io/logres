@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Auth\Support;
+namespace Logres\Auth\Support;
 
-use FlowCatalyst\Auth\Contracts\PermissionResolver;
+use Logres\Auth\Contracts\PermissionResolver;
 
 /**
  * Stateless {@see PermissionResolver}: reads the principal's granted permissions

@@ -2,21 +2,21 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Client\Resources;
+namespace Logres\Client\Resources;
 
-use FlowCatalyst\Client\FlowCatalystClient;
-use FlowCatalyst\Exceptions\FlowCatalystException;
-use FlowCatalyst\DTOs\Requests\CreateRoleRequest;
-use FlowCatalyst\DTOs\Requests\SyncRoleEntry;
-use FlowCatalyst\DTOs\Requests\UpdateRoleRequest;
-use FlowCatalyst\DTOs\Responses\RoleList;
-use FlowCatalyst\DTOs\Responses\SyncResult;
-use FlowCatalyst\DTOs\Role;
+use Logres\Client\LogresClient;
+use Logres\Exceptions\LogresException;
+use Logres\DTOs\Requests\CreateRoleRequest;
+use Logres\DTOs\Requests\SyncRoleEntry;
+use Logres\DTOs\Requests\UpdateRoleRequest;
+use Logres\DTOs\Responses\RoleList;
+use Logres\DTOs\Responses\SyncResult;
+use Logres\DTOs\Role;
 
 class Roles
 {
     public function __construct(
-        private readonly FlowCatalystClient $client
+        private readonly LogresClient $client
     ) {}
 
     /**
@@ -147,7 +147,7 @@ class Roles
                 // Declarative sync, one idempotent batch on the platform (sdksync): safe to send again.
                 repeatable: true,
             );
-        } catch (FlowCatalystException $e) {
+        } catch (LogresException $e) {
             throw self::explainSyncFailure($e, array_values($roles));
         }
 
@@ -161,14 +161,14 @@ class Roles
      * caller can tell which role failed and why. The original message is kept
      * verbatim as the prefix; the exception code stays the HTTP status, and
      * the original is chained as `previous`. Only a plain
-     * FlowCatalystException is re-wrapped; subclasses (validation,
+     * LogresException is re-wrapped; subclasses (validation,
      * authentication) pass through untouched.
      *
      * @param SyncRoleEntry[] $roles
      */
-    private static function explainSyncFailure(FlowCatalystException $e, array $roles): \Throwable
+    private static function explainSyncFailure(LogresException $e, array $roles): \Throwable
     {
-        if (get_class($e) !== FlowCatalystException::class) {
+        if (get_class($e) !== LogresException::class) {
             return $e;
         }
 
@@ -199,7 +199,7 @@ class Roles
             return $e;
         }
 
-        return new FlowCatalystException(
+        return new LogresException(
             $message . ' [' . implode('; ', $extra) . ']',
             $e->getCode(),
             $e,

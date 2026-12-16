@@ -1,10 +1,10 @@
 <?php
 
-namespace FlowCatalyst\Generated\Normalizer;
+namespace Logres\Generated\Normalizer;
 
 use Jane\Component\JsonSchemaRuntime\Reference;
-use FlowCatalyst\Generated\Runtime\Normalizer\CheckArray;
-use FlowCatalyst\Generated\Runtime\Normalizer\ValidatorTrait;
+use Logres\Generated\Runtime\Normalizer\CheckArray;
+use Logres\Generated\Runtime\Normalizer\ValidatorTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareInterface;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
@@ -19,15 +19,15 @@ class CreateServiceAccountRequestNormalizer implements DenormalizerInterface, No
     use ValidatorTrait;
     public function supportsDenormalization(mixed $data, string $type, ?string $format = null, array $context = []): bool
     {
-        return $type === \FlowCatalyst\Generated\Model\CreateServiceAccountRequest::class;
+        return $type === \Logres\Generated\Model\CreateServiceAccountRequest::class;
     }
     public function supportsNormalization(mixed $data, ?string $format = null, array $context = []): bool
     {
-        return is_object($data) && get_class($data) === \FlowCatalyst\Generated\Model\CreateServiceAccountRequest::class;
+        return is_object($data) && get_class($data) === \Logres\Generated\Model\CreateServiceAccountRequest::class;
     }
     public function denormalize(mixed $data, string $type, ?string $format = null, array $context = []): mixed
     {
-        $object = new \FlowCatalyst\Generated\Model\CreateServiceAccountRequest();
+        $object = new \Logres\Generated\Model\CreateServiceAccountRequest();
         if (null === $data || false === \is_array($data)) {
             return $object;
         }
@@ -128,7 +128,7 @@ class CreateServiceAccountRequestNormalizer implements DenormalizerInterface, No
             unset($data['scope']);
         }
         if (\array_key_exists('webhookCredentials', $data) && $data['webhookCredentials'] !== null) {
-            $object->setWebhookCredentials($this->denormalizer->denormalize($data['webhookCredentials'], \FlowCatalyst\Generated\Model\WebhookCredentialsDTO::class, 'json', $context));
+            $object->setWebhookCredentials($this->denormalizer->denormalize($data['webhookCredentials'], \Logres\Generated\Model\WebhookCredentialsDTO::class, 'json', $context));
             unset($data['webhookCredentials']);
         }
         elseif (\array_key_exists('webhookCredentials', $data) && $data['webhookCredentials'] === null) {
@@ -173,7 +173,7 @@ class CreateServiceAccountRequestNormalizer implements DenormalizerInterface, No
             $dataArray['scope'] = $data->getScope();
         }
         if ($data->isInitialized('webhookCredentials') && null !== $data->getWebhookCredentials()) {
-            $dataArray['webhookCredentials'] = $data->getWebhookCredentials() === null ? null : new \FlowCatalyst\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getWebhookCredentials(), 'json', $context));
+            $dataArray['webhookCredentials'] = $data->getWebhookCredentials() === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getWebhookCredentials(), 'json', $context));
         }
         foreach ($data->additionalPropertyEntries() as $key => $value_1) {
             if (preg_match('/.*/', (string) $key)) {
@@ -184,6 +184,6 @@ class CreateServiceAccountRequestNormalizer implements DenormalizerInterface, No
     }
     public function getSupportedTypes(?string $format = null): array
     {
-        return [\FlowCatalyst\Generated\Model\CreateServiceAccountRequest::class => false];
+        return [\Logres\Generated\Model\CreateServiceAccountRequest::class => false];
     }
 }

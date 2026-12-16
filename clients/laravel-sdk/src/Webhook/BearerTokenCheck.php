@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Webhook;
+namespace Logres\Webhook;
 
 /**
  * Optional second gate LAYERED ON TOP of signature validation (never instead

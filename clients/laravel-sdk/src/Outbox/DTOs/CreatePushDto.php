@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Outbox\DTOs;
+namespace Logres\Outbox\DTOs;
 
-use FlowCatalyst\Exceptions\PushException;
+use Logres\Exceptions\PushException;
 
 /**
  * A push to the clients of an application, written to the outbox in the same

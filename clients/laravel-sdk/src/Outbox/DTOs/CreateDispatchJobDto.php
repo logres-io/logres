@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Outbox\DTOs;
+namespace Logres\Outbox\DTOs;
 
-use FlowCatalyst\Outbox\QualifiedCode;
+use Logres\Outbox\QualifiedCode;
 
 /**
  * A dispatch job to create: written to the outbox (`Outbox::createDispatchJob`)

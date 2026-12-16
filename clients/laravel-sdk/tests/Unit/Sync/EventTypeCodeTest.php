@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Tests\Unit\Sync;
+namespace Logres\Tests\Unit\Sync;
 
-use FlowCatalyst\Sync\DefinitionSynchronizer;
+use Logres\Sync\DefinitionSynchronizer;
 use PHPUnit\Framework\TestCase;
 use ReflectionClass;
 

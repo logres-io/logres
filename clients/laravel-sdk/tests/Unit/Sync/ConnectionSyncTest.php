@@ -2,18 +2,18 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Tests\Unit\Sync;
+namespace Logres\Tests\Unit\Sync;
 
-use FlowCatalyst\Client\FlowCatalystClient;
-use FlowCatalyst\Client\Resources\Connections;
-use FlowCatalyst\Client\Resources\DispatchPools;
-use FlowCatalyst\Client\Resources\Subscriptions;
-use FlowCatalyst\DTOs\Responses\SyncResult as ResponseSyncResult;
-use FlowCatalyst\Sync\ConnectionDefinition;
-use FlowCatalyst\Sync\DefinitionSynchronizer;
-use FlowCatalyst\Sync\DispatchPoolDefinition;
-use FlowCatalyst\Sync\SubscriptionDefinition;
-use FlowCatalyst\Sync\SyncDefinitionSet;
+use Logres\Client\LogresClient;
+use Logres\Client\Resources\Connections;
+use Logres\Client\Resources\DispatchPools;
+use Logres\Client\Resources\Subscriptions;
+use Logres\DTOs\Responses\SyncResult as ResponseSyncResult;
+use Logres\Sync\ConnectionDefinition;
+use Logres\Sync\DefinitionSynchronizer;
+use Logres\Sync\DispatchPoolDefinition;
+use Logres\Sync\SubscriptionDefinition;
+use Logres\Sync\SyncDefinitionSet;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -26,7 +26,7 @@ final class ConnectionSyncTest extends TestCase
 {
     private function synchronizer(Connections $connections, Subscriptions $subscriptions): DefinitionSynchronizer
     {
-        $client = $this->createMock(FlowCatalystClient::class);
+        $client = $this->createMock(LogresClient::class);
         $client->method('connections')->willReturn($connections);
         $client->method('subscriptions')->willReturn($subscriptions);
 
@@ -82,7 +82,7 @@ final class ConnectionSyncTest extends TestCase
         $pools = $this->createMock(DispatchPools::class);
         $pools->method('sync')->willReturnCallback($ok('dispatch-pools'));
 
-        $client = $this->createMock(FlowCatalystClient::class);
+        $client = $this->createMock(LogresClient::class);
         $client->method('connections')->willReturn($connections);
         $client->method('subscriptions')->willReturn($subscriptions);
         $client->method('dispatchPools')->willReturn($pools);

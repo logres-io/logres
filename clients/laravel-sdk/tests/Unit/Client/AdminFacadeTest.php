@@ -2,19 +2,19 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Tests\Unit\Client;
+namespace Logres\Tests\Unit\Client;
 
-use FlowCatalyst\Client\Admin;
-use FlowCatalyst\Client\FlowCatalystClient;
-use FlowCatalyst\Client\Resources\Router;
-use FlowCatalyst\DTOs\Requests\CreateApplicationRequest;
-use FlowCatalyst\DTOs\Requests\CreateClientRequest;
-use FlowCatalyst\DTOs\Requests\CreateUserRequest;
-use FlowCatalyst\DTOs\Requests\UpdateApplicationRequest;
-use FlowCatalyst\DTOs\Requests\UpdateClientApplicationsRequest;
-use FlowCatalyst\DTOs\Requests\UpdateClientRequest;
-use FlowCatalyst\DTOs\Requests\UpdatePrincipalRequest;
-use FlowCatalyst\Support\Deprecations;
+use Logres\Client\Admin;
+use Logres\Client\LogresClient;
+use Logres\Client\Resources\Router;
+use Logres\DTOs\Requests\CreateApplicationRequest;
+use Logres\DTOs\Requests\CreateClientRequest;
+use Logres\DTOs\Requests\CreateUserRequest;
+use Logres\DTOs\Requests\UpdateApplicationRequest;
+use Logres\DTOs\Requests\UpdateClientApplicationsRequest;
+use Logres\DTOs\Requests\UpdateClientRequest;
+use Logres\DTOs\Requests\UpdatePrincipalRequest;
+use Logres\Support\Deprecations;
 use GuzzleHttp\Client as Guzzle;
 use GuzzleHttp\Handler\MockHandler;
 use GuzzleHttp\HandlerStack;
@@ -25,7 +25,7 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * `$client->admin()` delegates to the same resource classes as the legacy
- * accessors. Requests are captured at FlowCatalystClient::request(); the router
+ * accessors. Requests are captured at LogresClient::request(); the router
  * (its own HTTP client) is exercised through a Guzzle mock handler. No test
  * touches the network.
  */
@@ -65,9 +65,9 @@ final class AdminFacadeTest extends TestCase
     }
 
     /** A request-capturing client whose real accessors and admin() are intact. */
-    private function client(?array $answer = null): FlowCatalystClient
+    private function client(?array $answer = null): LogresClient
     {
-        $client = $this->getMockBuilder(FlowCatalystClient::class)
+        $client = $this->getMockBuilder(LogresClient::class)
             ->disableOriginalConstructor()
             ->onlyMethods(['request'])
             ->getMock();
@@ -140,7 +140,7 @@ final class AdminFacadeTest extends TestCase
     }
 
     /** @return array{0: mixed, 1: array} outcome (value or exception) and captured calls */
-    private function invoke(FlowCatalystClient $client, object $resource, string $method, array $args): array
+    private function invoke(LogresClient $client, object $resource, string $method, array $args): array
     {
         $this->calls = [];
         try {

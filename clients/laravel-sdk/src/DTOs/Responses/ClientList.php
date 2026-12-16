@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\DTOs\Responses;
+namespace Logres\DTOs\Responses;
 
-use FlowCatalyst\DTOs\Client;
+use Logres\DTOs\Client;
 
 /**
  * Paginated list of clients returned by GET /api/clients and /search.

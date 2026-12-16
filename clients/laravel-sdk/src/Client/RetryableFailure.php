@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Client;
+namespace Logres\Client;
 
-use FlowCatalyst\Exceptions\FlowCatalystException;
+use Logres\Exceptions\LogresException;
 
 /**
- * @internal Control-flow-only signal used by {@see FlowCatalystClient::request()}
+ * @internal Control-flow-only signal used by {@see LogresClient::request()}
  * to mark a failure as one the retry rule decides on, without changing the
  * type, message, code, or `$data` of the exception that is ultimately
  * thrown to callers once retries are exhausted (or immediately, when the
@@ -27,7 +27,7 @@ final class RetryableFailure extends \RuntimeException
     public const MAYBE_SENT = 'maybe_sent';
 
     public function __construct(
-        public readonly FlowCatalystException $exception,
+        public readonly LogresException $exception,
         public readonly string $kind,
     ) {
         parent::__construct($exception->getMessage(), 0, $exception);

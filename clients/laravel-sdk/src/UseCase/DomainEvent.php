@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\UseCase;
+namespace Logres\UseCase;
 
 /**
  * CloudEvents-style fact about what happened in the domain.

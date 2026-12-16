@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\DTOs;
+namespace Logres\DTOs;
 
-use FlowCatalyst\Enums\DispatchMode;
-use FlowCatalyst\Enums\SubscriptionStatus;
+use Logres\Enums\DispatchMode;
+use Logres\Enums\SubscriptionStatus;
 
 /**
  * A webhook subscription.

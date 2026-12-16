@@ -1,10 +1,10 @@
 <?php
 
-namespace FlowCatalyst\Generated\Normalizer;
+namespace Logres\Generated\Normalizer;
 
 use Jane\Component\JsonSchemaRuntime\Reference;
-use FlowCatalyst\Generated\Runtime\Normalizer\CheckArray;
-use FlowCatalyst\Generated\Runtime\Normalizer\ValidatorTrait;
+use Logres\Generated\Runtime\Normalizer\CheckArray;
+use Logres\Generated\Runtime\Normalizer\ValidatorTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareInterface;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
@@ -19,15 +19,15 @@ class SignatureVerificationNormalizer implements DenormalizerInterface, Normaliz
     use ValidatorTrait;
     public function supportsDenormalization(mixed $data, string $type, ?string $format = null, array $context = []): bool
     {
-        return $type === \FlowCatalyst\Generated\Model\SignatureVerification::class;
+        return $type === \Logres\Generated\Model\SignatureVerification::class;
     }
     public function supportsNormalization(mixed $data, ?string $format = null, array $context = []): bool
     {
-        return is_object($data) && get_class($data) === \FlowCatalyst\Generated\Model\SignatureVerification::class;
+        return is_object($data) && get_class($data) === \Logres\Generated\Model\SignatureVerification::class;
     }
     public function denormalize(mixed $data, string $type, ?string $format = null, array $context = []): mixed
     {
-        $object = new \FlowCatalyst\Generated\Model\SignatureVerification();
+        $object = new \Logres\Generated\Model\SignatureVerification();
         if (null === $data || false === \is_array($data)) {
             return $object;
         }
@@ -107,7 +107,7 @@ class SignatureVerificationNormalizer implements DenormalizerInterface, Normaliz
             $object->setTrustAsCa(null);
         }
         if (\array_key_exists('trustSecret', $data) && $data['trustSecret'] !== null) {
-            $object->setTrustSecret($this->denormalizer->denormalize($data['trustSecret'], \FlowCatalyst\Generated\Model\SecretRef::class, 'json', $context));
+            $object->setTrustSecret($this->denormalizer->denormalize($data['trustSecret'], \Logres\Generated\Model\SecretRef::class, 'json', $context));
         }
         elseif (\array_key_exists('trustSecret', $data) && $data['trustSecret'] === null) {
             $object->setTrustSecret(null);
@@ -146,12 +146,12 @@ class SignatureVerificationNormalizer implements DenormalizerInterface, Normaliz
             $dataArray['trustAsCa'] = $data->getTrustAsCa();
         }
         if ($data->isInitialized('trustSecret') && null !== $data->getTrustSecret()) {
-            $dataArray['trustSecret'] = $data->getTrustSecret() === null ? null : new \FlowCatalyst\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getTrustSecret(), 'json', $context));
+            $dataArray['trustSecret'] = $data->getTrustSecret() === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getTrustSecret(), 'json', $context));
         }
         return $dataArray;
     }
     public function getSupportedTypes(?string $format = null): array
     {
-        return [\FlowCatalyst\Generated\Model\SignatureVerification::class => false];
+        return [\Logres\Generated\Model\SignatureVerification::class => false];
     }
 }

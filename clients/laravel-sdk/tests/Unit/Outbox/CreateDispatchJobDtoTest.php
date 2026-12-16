@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Tests\Unit\Outbox;
+namespace Logres\Tests\Unit\Outbox;
 
-use FlowCatalyst\Outbox\DTOs\CreateDispatchJobDto;
+use Logres\Outbox\DTOs\CreateDispatchJobDto;
 use PHPUnit\Framework\TestCase;
 
 final class CreateDispatchJobDtoTest extends TestCase

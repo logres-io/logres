@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Tests\Unit\Auth\Field;
+namespace Logres\Tests\Unit\Auth\Field;
 
-use FlowCatalyst\Auth\Field\FieldTokenException;
-use FlowCatalyst\Auth\Field\FieldTokenVerifier;
-use FlowCatalyst\Auth\Support\JwksCache;
-use FlowCatalyst\Tests\Support\Respellings;
+use Logres\Auth\Field\FieldTokenException;
+use Logres\Auth\Field\FieldTokenVerifier;
+use Logres\Auth\Support\JwksCache;
+use Logres\Tests\Support\Respellings;
 use GuzzleHttp\Client;
 use GuzzleHttp\Handler\MockHandler;
 use GuzzleHttp\HandlerStack;

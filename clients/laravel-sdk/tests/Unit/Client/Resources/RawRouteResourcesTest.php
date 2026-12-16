@@ -2,25 +2,25 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Tests\Unit\Client\Resources;
+namespace Logres\Tests\Unit\Client\Resources;
 
-use FlowCatalyst\Client\FlowCatalystClient;
-use FlowCatalyst\Client\Resources\Clients;
-use FlowCatalyst\Client\Resources\EmailDomainMappings;
-use FlowCatalyst\Client\Resources\PlatformConfig;
-use FlowCatalyst\Client\Resources\Principals;
-use FlowCatalyst\Client\Resources\Roles;
-use FlowCatalyst\DTOs\Requests\AddSchemaVersionRequest;
-use FlowCatalyst\DTOs\Requests\SyncRoleEntry;
-use FlowCatalyst\Exceptions\FlowCatalystException;
-use FlowCatalyst\Exceptions\ValidationException;
-use FlowCatalyst\Sync\EventTypeDefinition;
+use Logres\Client\LogresClient;
+use Logres\Client\Resources\Clients;
+use Logres\Client\Resources\EmailDomainMappings;
+use Logres\Client\Resources\PlatformConfig;
+use Logres\Client\Resources\Principals;
+use Logres\Client\Resources\Roles;
+use Logres\DTOs\Requests\AddSchemaVersionRequest;
+use Logres\DTOs\Requests\SyncRoleEntry;
+use Logres\Exceptions\LogresException;
+use Logres\Exceptions\ValidationException;
+use Logres\Sync\EventTypeDefinition;
 use PHPUnit\Framework\TestCase;
 
 /**
  * Request building for the resources that replace the apps' raw `request()`
  * workarounds, plus the EventTypeDefinition code payload and the atomic role
- * sync error message. Requests are captured at FlowCatalystClient::request().
+ * sync error message. Requests are captured at LogresClient::request().
  */
 final class RawRouteResourcesTest extends TestCase
 {
@@ -28,10 +28,10 @@ final class RawRouteResourcesTest extends TestCase
     private array $calls = [];
 
     /** @param array<string, mixed> $answer */
-    private function client(array $answer = []): FlowCatalystClient
+    private function client(array $answer = []): LogresClient
     {
         $this->calls = [];
-        $client = $this->createMock(FlowCatalystClient::class);
+        $client = $this->createMock(LogresClient::class);
         $client->method('request')->willReturnCallback(
             function (string $method, string $endpoint, array $options = []) use ($answer) {
                 $this->calls[] = [$method, $endpoint, $options];
@@ -215,9 +215,9 @@ final class RawRouteResourcesTest extends TestCase
         $this->assertSame('2.1', (new AddSchemaVersionRequest([], '2.1'))->toArray()['version']);
     }
 
-    private function failingRolesClient(\Throwable $e): FlowCatalystClient
+    private function failingRolesClient(\Throwable $e): LogresClient
     {
-        $client = $this->createMock(FlowCatalystClient::class);
+        $client = $this->createMock(LogresClient::class);
         $client->method('request')->willThrowException($e);
 
         return $client;
@@ -225,7 +225,7 @@ final class RawRouteResourcesTest extends TestCase
 
     public function test_role_sync_failure_names_role_and_reason(): void
     {
-        $platform = new FlowCatalystException(
+        $platform = new LogresException(
             'sync save failed at index 1',
             500,
             null,
@@ -236,8 +236,8 @@ final class RawRouteResourcesTest extends TestCase
         try {
             (new Roles($this->failingRolesClient($platform)))->sync('orders', $roles);
             $this->fail('expected exception');
-        } catch (FlowCatalystException $e) {
-            $this->assertSame(FlowCatalystException::class, get_class($e));
+        } catch (LogresException $e) {
+            $this->assertSame(LogresException::class, get_class($e));
             $this->assertSame(500, $e->getCode());
             $this->assertStringStartsWith('sync save failed at index 1', $e->getMessage());
             $this->assertStringContainsString("role 'orders:admin' (index 1)", $e->getMessage());
@@ -264,7 +264,7 @@ final class RawRouteResourcesTest extends TestCase
 
     public function test_role_sync_failure_without_index_is_untouched(): void
     {
-        $platform = new FlowCatalystException('Access forbidden', 403);
+        $platform = new LogresException('Access forbidden', 403);
 
         try {
             (new Roles($this->failingRolesClient($platform)))->sync('orders', [new SyncRoleEntry('r')]);

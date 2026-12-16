@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Sync;
+namespace Logres\Sync;
 
 /**
  * Implemented by an app-owned class that supplies definition sets to

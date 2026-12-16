@@ -1,10 +1,10 @@
 <?php
 
-namespace FlowCatalyst\Generated\Normalizer;
+namespace Logres\Generated\Normalizer;
 
 use Jane\Component\JsonSchemaRuntime\Reference;
-use FlowCatalyst\Generated\Runtime\Normalizer\CheckArray;
-use FlowCatalyst\Generated\Runtime\Normalizer\ValidatorTrait;
+use Logres\Generated\Runtime\Normalizer\CheckArray;
+use Logres\Generated\Runtime\Normalizer\ValidatorTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareInterface;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
@@ -19,15 +19,15 @@ class RuleNormalizer implements DenormalizerInterface, NormalizerInterface, Deno
     use ValidatorTrait;
     public function supportsDenormalization(mixed $data, string $type, ?string $format = null, array $context = []): bool
     {
-        return $type === \FlowCatalyst\Generated\Model\Rule::class;
+        return $type === \Logres\Generated\Model\Rule::class;
     }
     public function supportsNormalization(mixed $data, ?string $format = null, array $context = []): bool
     {
-        return is_object($data) && get_class($data) === \FlowCatalyst\Generated\Model\Rule::class;
+        return is_object($data) && get_class($data) === \Logres\Generated\Model\Rule::class;
     }
     public function denormalize(mixed $data, string $type, ?string $format = null, array $context = []): mixed
     {
-        $object = new \FlowCatalyst\Generated\Model\Rule();
+        $object = new \Logres\Generated\Model\Rule();
         if (null === $data || false === \is_array($data)) {
             return $object;
         }
@@ -40,7 +40,7 @@ class RuleNormalizer implements DenormalizerInterface, NormalizerInterface, Deno
         if (\array_key_exists('clauses', $data) && $data['clauses'] !== null) {
             $values = [];
             foreach ($data['clauses'] as $value) {
-                $values[] = $this->denormalizer->denormalize($value, \FlowCatalyst\Generated\Model\Clause::class, 'json', $context);
+                $values[] = $this->denormalizer->denormalize($value, \Logres\Generated\Model\Clause::class, 'json', $context);
             }
             $object->setClauses($values);
         }
@@ -54,7 +54,7 @@ class RuleNormalizer implements DenormalizerInterface, NormalizerInterface, Deno
             $object->setId(null);
         }
         if (\array_key_exists('rollout', $data) && $data['rollout'] !== null) {
-            $object->setRollout($this->denormalizer->denormalize($data['rollout'], \FlowCatalyst\Generated\Model\Rollout::class, 'json', $context));
+            $object->setRollout($this->denormalizer->denormalize($data['rollout'], \Logres\Generated\Model\Rollout::class, 'json', $context));
         }
         elseif (\array_key_exists('rollout', $data) && $data['rollout'] === null) {
             $object->setRollout(null);
@@ -72,18 +72,18 @@ class RuleNormalizer implements DenormalizerInterface, NormalizerInterface, Deno
         $dataArray = [];
         $values = [];
         foreach ($data->getClauses() as $value) {
-            $values[] = $value === null ? null : new \FlowCatalyst\Generated\Runtime\JsonObject($this->normalizer->normalize($value, 'json', $context));
+            $values[] = $value === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($value, 'json', $context));
         }
         $dataArray['clauses'] = $values;
         $dataArray['id'] = $data->getId();
         if ($data->isInitialized('rollout') && null !== $data->getRollout()) {
-            $dataArray['rollout'] = $data->getRollout() === null ? null : new \FlowCatalyst\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getRollout(), 'json', $context));
+            $dataArray['rollout'] = $data->getRollout() === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getRollout(), 'json', $context));
         }
         $dataArray['value'] = $data->getValue();
         return $dataArray;
     }
     public function getSupportedTypes(?string $format = null): array
     {
-        return [\FlowCatalyst\Generated\Model\Rule::class => false];
+        return [\Logres\Generated\Model\Rule::class => false];
     }
 }

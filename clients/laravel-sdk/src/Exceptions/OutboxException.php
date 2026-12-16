@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Exceptions;
+namespace Logres\Exceptions;
 
-class OutboxException extends FlowCatalystException
+class OutboxException extends LogresException
 {
     /**
      * Create an exception for missing client ID.
@@ -62,7 +62,7 @@ class OutboxException extends FlowCatalystException
             "Outbox write attempted without an active database transaction on connection '{$conn}'. "
             . 'Wrap the call in DB::transaction(fn () => ...) so the outbox row commits atomically '
             . 'with your business writes. To downgrade this error to a warning, set '
-            . "config('flowcatalyst.outbox.strict_transactions') to false."
+            . "config('logres.outbox.strict_transactions') to false."
         );
     }
 }

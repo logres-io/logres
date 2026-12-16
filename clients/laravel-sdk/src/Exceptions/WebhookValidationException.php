@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Exceptions;
+namespace Logres\Exceptions;
 
-class WebhookValidationException extends FlowCatalystException
+class WebhookValidationException extends LogresException
 {
     /**
      * Create an exception for missing signature header.

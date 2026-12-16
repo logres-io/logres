@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Tests\Unit\Webhook;
+namespace Logres\Tests\Unit\Webhook;
 
-use FlowCatalyst\Exceptions\WebhookValidationException;
-use FlowCatalyst\Webhook\WebhookValidator;
+use Logres\Exceptions\WebhookValidationException;
+use Logres\Webhook\WebhookValidator;
 use PHPUnit\Framework\TestCase;
 
 /**

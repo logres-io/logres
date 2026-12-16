@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Sync;
+namespace Logres\Sync;
 
-use FlowCatalyst\DTOs\PermissionInput;
+use Logres\DTOs\PermissionInput;
 
 /**
  * Represents a role definition for syncing to FlowCatalyst.

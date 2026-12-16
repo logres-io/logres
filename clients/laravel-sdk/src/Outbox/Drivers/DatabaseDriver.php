@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Outbox\Drivers;
+namespace Logres\Outbox\Drivers;
 
-use FlowCatalyst\Exceptions\OutboxException;
-use FlowCatalyst\Outbox\Contracts\OutboxDriver;
-use FlowCatalyst\Outbox\DTOs\CreatePushDto;
+use Logres\Exceptions\OutboxException;
+use Logres\Outbox\Contracts\OutboxDriver;
+use Logres\Outbox\DTOs\CreatePushDto;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 

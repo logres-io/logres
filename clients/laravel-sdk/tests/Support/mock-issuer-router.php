@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 /**
  * Router script for the PHP built-in web server (`php -S`), driven by
- * {@see \FlowCatalyst\Tests\Support\MockIssuer}. Speaks just enough of the
+ * {@see \Logres\Tests\Support\MockIssuer}. Speaks just enough of the
  * OIDC dance the SDK's OidcAuthController / TokenRefresher actually make
  * real HTTP calls for:
  *

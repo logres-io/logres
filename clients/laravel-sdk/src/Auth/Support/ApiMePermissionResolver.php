@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Auth\Support;
+namespace Logres\Auth\Support;
 
-use FlowCatalyst\Auth\Contracts\PermissionResolver;
+use Logres\Auth\Contracts\PermissionResolver;
 use GuzzleHttp\ClientInterface;
 use Illuminate\Contracts\Cache\Repository as Cache;
 
@@ -15,7 +15,7 @@ use Illuminate\Contracts\Cache\Repository as Cache;
  *
  * Fail-closed: returns [] on any non-200 / transport error, so a caller has no
  * permissions until /api/me succeeds again. Bind a different PermissionResolver
- * (e.g. {@see \FlowCatalyst\Auth\Rbac\CataloguePermissionResolver}, or a
+ * (e.g. {@see \Logres\Auth\Rbac\CataloguePermissionResolver}, or a
  * composite) if you need offline resilience.
  */
 final class ApiMePermissionResolver implements PermissionResolver

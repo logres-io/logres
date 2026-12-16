@@ -1,6 +1,6 @@
 <?php
 
-namespace FlowCatalyst\Generated\Runtime\Client;
+namespace Logres\Generated\Runtime\Client;
 
 use Http\Message\MultipartStream\MultipartStreamBuilder;
 use Psr\Http\Message\ResponseInterface;

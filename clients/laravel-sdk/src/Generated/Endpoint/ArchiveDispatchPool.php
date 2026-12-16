@@ -1,8 +1,8 @@
 <?php
 
-namespace FlowCatalyst\Generated\Endpoint;
+namespace Logres\Generated\Endpoint;
 
-class ArchiveDispatchPool extends \FlowCatalyst\Generated\Runtime\Client\BaseEndpoint implements \FlowCatalyst\Generated\Runtime\Client\Endpoint
+class ArchiveDispatchPool extends \Logres\Generated\Runtime\Client\BaseEndpoint implements \Logres\Generated\Runtime\Client\Endpoint
 {
     protected $id;
     /**
@@ -12,7 +12,7 @@ class ArchiveDispatchPool extends \FlowCatalyst\Generated\Runtime\Client\BaseEnd
     {
         $this->id = $id;
     }
-    use \FlowCatalyst\Generated\Runtime\Client\EndpointTrait;
+    use \Logres\Generated\Runtime\Client\EndpointTrait;
     public function getMethod(): string
     {
         return 'POST';
@@ -33,7 +33,7 @@ class ArchiveDispatchPool extends \FlowCatalyst\Generated\Runtime\Client\BaseEnd
      * {@inheritdoc}
      *
      *
-     * @return null|\FlowCatalyst\Generated\Model\ErrorModel
+     * @return null|\Logres\Generated\Model\ErrorModel
      */
     protected function transformResponseBody(\Psr\Http\Message\ResponseInterface $response, \Symfony\Component\Serializer\SerializerInterface $serializer, ?string $contentType = null)
     {
@@ -43,7 +43,7 @@ class ArchiveDispatchPool extends \FlowCatalyst\Generated\Runtime\Client\BaseEnd
             return null;
         }
         if (stripos(strtolower($contentType), 'application/json') !== false) {
-            return $serializer->deserialize($body, 'FlowCatalyst\Generated\Model\ErrorModel', 'json');
+            return $serializer->deserialize($body, 'Logres\Generated\Model\ErrorModel', 'json');
         }
     }
     public function getAuthenticationScopes(): array

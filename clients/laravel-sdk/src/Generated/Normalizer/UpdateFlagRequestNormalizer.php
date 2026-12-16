@@ -1,10 +1,10 @@
 <?php
 
-namespace FlowCatalyst\Generated\Normalizer;
+namespace Logres\Generated\Normalizer;
 
 use Jane\Component\JsonSchemaRuntime\Reference;
-use FlowCatalyst\Generated\Runtime\Normalizer\CheckArray;
-use FlowCatalyst\Generated\Runtime\Normalizer\ValidatorTrait;
+use Logres\Generated\Runtime\Normalizer\CheckArray;
+use Logres\Generated\Runtime\Normalizer\ValidatorTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareInterface;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
@@ -19,15 +19,15 @@ class UpdateFlagRequestNormalizer implements DenormalizerInterface, NormalizerIn
     use ValidatorTrait;
     public function supportsDenormalization(mixed $data, string $type, ?string $format = null, array $context = []): bool
     {
-        return $type === \FlowCatalyst\Generated\Model\UpdateFlagRequest::class;
+        return $type === \Logres\Generated\Model\UpdateFlagRequest::class;
     }
     public function supportsNormalization(mixed $data, ?string $format = null, array $context = []): bool
     {
-        return is_object($data) && get_class($data) === \FlowCatalyst\Generated\Model\UpdateFlagRequest::class;
+        return is_object($data) && get_class($data) === \Logres\Generated\Model\UpdateFlagRequest::class;
     }
     public function denormalize(mixed $data, string $type, ?string $format = null, array $context = []): mixed
     {
-        $object = new \FlowCatalyst\Generated\Model\UpdateFlagRequest();
+        $object = new \Logres\Generated\Model\UpdateFlagRequest();
         if (null === $data || false === \is_array($data)) {
             return $object;
         }
@@ -89,7 +89,7 @@ class UpdateFlagRequestNormalizer implements DenormalizerInterface, NormalizerIn
         if (\array_key_exists('rules', $data) && $data['rules'] !== null) {
             $values = [];
             foreach ($data['rules'] as $value) {
-                $values[] = $this->denormalizer->denormalize($value, \FlowCatalyst\Generated\Model\RuleDTO::class, 'json', $context);
+                $values[] = $this->denormalizer->denormalize($value, \Logres\Generated\Model\RuleDTO::class, 'json', $context);
             }
             $object->setRules($values);
             unset($data['rules']);
@@ -123,7 +123,7 @@ class UpdateFlagRequestNormalizer implements DenormalizerInterface, NormalizerIn
         if ($data->isInitialized('rules') && null !== $data->getRules()) {
             $values = [];
             foreach ($data->getRules() as $value) {
-                $values[] = $value === null ? null : new \FlowCatalyst\Generated\Runtime\JsonObject($this->normalizer->normalize($value, 'json', $context));
+                $values[] = $value === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($value, 'json', $context));
             }
             $dataArray['rules'] = $values;
         }
@@ -136,6 +136,6 @@ class UpdateFlagRequestNormalizer implements DenormalizerInterface, NormalizerIn
     }
     public function getSupportedTypes(?string $format = null): array
     {
-        return [\FlowCatalyst\Generated\Model\UpdateFlagRequest::class => false];
+        return [\Logres\Generated\Model\UpdateFlagRequest::class => false];
     }
 }

@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Auth\Support;
+namespace Logres\Auth\Support;
 
-use FlowCatalyst\Auth\DTOs\FlowCatalystUser;
+use Logres\Auth\DTOs\LogresUser;
 
 /**
  * Validates FlowCatalyst access tokens (Bearer) using JWKS — RS256, EdDSA and (where this PHP's
@@ -43,7 +43,7 @@ final class AccessTokenValidator
      * Validate a Bearer access token and return a Principal. Returns null
      * on any validation failure (caller decides how to respond).
      */
-    public function validate(string $token): ?FlowCatalystUser
+    public function validate(string $token): ?LogresUser
     {
         $verified = JwtSignature::verify($token, $this->jwks, $this->baseUrl, JwtSignature::ALGS_PLATFORM);
         if ($verified === null) {
@@ -99,7 +99,7 @@ final class AccessTokenValidator
             }
         }
 
-        return FlowCatalystUser::fromAccessTokenClaims(
+        return LogresUser::fromAccessTokenClaims(
             claims: $payload,
             accessToken: $token,
             mechanism: 'bearer',

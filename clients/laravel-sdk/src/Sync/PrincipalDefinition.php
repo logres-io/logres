@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Sync;
+namespace Logres\Sync;
 
 /**
  * Represents a principal (user) definition for syncing to FlowCatalyst.

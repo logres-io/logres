@@ -1,10 +1,10 @@
 <?php
 
-namespace FlowCatalyst\Generated\Normalizer;
+namespace Logres\Generated\Normalizer;
 
 use Jane\Component\JsonSchemaRuntime\Reference;
-use FlowCatalyst\Generated\Runtime\Normalizer\CheckArray;
-use FlowCatalyst\Generated\Runtime\Normalizer\ValidatorTrait;
+use Logres\Generated\Runtime\Normalizer\CheckArray;
+use Logres\Generated\Runtime\Normalizer\ValidatorTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareInterface;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
@@ -19,15 +19,15 @@ class FlagDetailResponseNormalizer implements DenormalizerInterface, NormalizerI
     use ValidatorTrait;
     public function supportsDenormalization(mixed $data, string $type, ?string $format = null, array $context = []): bool
     {
-        return $type === \FlowCatalyst\Generated\Model\FlagDetailResponse::class;
+        return $type === \Logres\Generated\Model\FlagDetailResponse::class;
     }
     public function supportsNormalization(mixed $data, ?string $format = null, array $context = []): bool
     {
-        return is_object($data) && get_class($data) === \FlowCatalyst\Generated\Model\FlagDetailResponse::class;
+        return is_object($data) && get_class($data) === \Logres\Generated\Model\FlagDetailResponse::class;
     }
     public function denormalize(mixed $data, string $type, ?string $format = null, array $context = []): mixed
     {
-        $object = new \FlowCatalyst\Generated\Model\FlagDetailResponse();
+        $object = new \Logres\Generated\Model\FlagDetailResponse();
         if (null === $data || false === \is_array($data)) {
             return $object;
         }
@@ -80,7 +80,7 @@ class FlagDetailResponseNormalizer implements DenormalizerInterface, NormalizerI
         if (\array_key_exists('clientOverrides', $data) && $data['clientOverrides'] !== null) {
             $values_1 = [];
             foreach ($data['clientOverrides'] as $value_1) {
-                $values_1[] = $this->denormalizer->denormalize($value_1, \FlowCatalyst\Generated\Model\ClientOverrideResponse::class, 'json', $context);
+                $values_1[] = $this->denormalizer->denormalize($value_1, \Logres\Generated\Model\ClientOverrideResponse::class, 'json', $context);
             }
             $object->setClientOverrides($values_1);
         }
@@ -100,10 +100,10 @@ class FlagDetailResponseNormalizer implements DenormalizerInterface, NormalizerI
                     try {
                         $date = new \DateTime($data['createdAt']);
                     } catch (\Exception) {
-                        throw new \FlowCatalyst\Generated\Runtime\Normalizer\InvalidDateException($data['createdAt'], 'Y-m-d\TH:i:sP');
+                        throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['createdAt'], 'Y-m-d\TH:i:sP');
                     }
                 } else {
-                    throw new \FlowCatalyst\Generated\Runtime\Normalizer\InvalidDateException($data['createdAt'], 'Y-m-d\TH:i:sP');
+                    throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['createdAt'], 'Y-m-d\TH:i:sP');
                 }
             }
             $object->setCreatedAt($date);
@@ -180,7 +180,7 @@ class FlagDetailResponseNormalizer implements DenormalizerInterface, NormalizerI
         if (\array_key_exists('rules', $data) && $data['rules'] !== null) {
             $values_2 = [];
             foreach ($data['rules'] as $value_2) {
-                $values_2[] = $this->denormalizer->denormalize($value_2, \FlowCatalyst\Generated\Model\RuleDTO::class, 'json', $context);
+                $values_2[] = $this->denormalizer->denormalize($value_2, \Logres\Generated\Model\RuleDTO::class, 'json', $context);
             }
             $object->setRules($values_2);
         }
@@ -200,10 +200,10 @@ class FlagDetailResponseNormalizer implements DenormalizerInterface, NormalizerI
                     try {
                         $date_1 = new \DateTime($data['updatedAt']);
                     } catch (\Exception) {
-                        throw new \FlowCatalyst\Generated\Runtime\Normalizer\InvalidDateException($data['updatedAt'], 'Y-m-d\TH:i:sP');
+                        throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['updatedAt'], 'Y-m-d\TH:i:sP');
                     }
                 } else {
-                    throw new \FlowCatalyst\Generated\Runtime\Normalizer\InvalidDateException($data['updatedAt'], 'Y-m-d\TH:i:sP');
+                    throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['updatedAt'], 'Y-m-d\TH:i:sP');
                 }
             }
             $object->setUpdatedAt($date_1);
@@ -237,7 +237,7 @@ class FlagDetailResponseNormalizer implements DenormalizerInterface, NormalizerI
         $dataArray['applicationId'] = $data->getApplicationId();
         $values_1 = [];
         foreach ($data->getClientOverrides() as $value_1) {
-            $values_1[] = $value_1 === null ? null : new \FlowCatalyst\Generated\Runtime\JsonObject($this->normalizer->normalize($value_1, 'json', $context));
+            $values_1[] = $value_1 === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($value_1, 'json', $context));
         }
         $dataArray['clientOverrides'] = $values_1;
         $dataArray['codeDefault'] = $data->getCodeDefault();
@@ -257,7 +257,7 @@ class FlagDetailResponseNormalizer implements DenormalizerInterface, NormalizerI
         }
         $values_2 = [];
         foreach ($data->getRules() as $value_2) {
-            $values_2[] = $value_2 === null ? null : new \FlowCatalyst\Generated\Runtime\JsonObject($this->normalizer->normalize($value_2, 'json', $context));
+            $values_2[] = $value_2 === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($value_2, 'json', $context));
         }
         $dataArray['rules'] = $values_2;
         $dataArray['salt'] = $data->getSalt();
@@ -268,6 +268,6 @@ class FlagDetailResponseNormalizer implements DenormalizerInterface, NormalizerI
     }
     public function getSupportedTypes(?string $format = null): array
     {
-        return [\FlowCatalyst\Generated\Model\FlagDetailResponse::class => false];
+        return [\Logres\Generated\Model\FlagDetailResponse::class => false];
     }
 }

@@ -1,10 +1,10 @@
 <?php
 
-namespace FlowCatalyst\Generated\Normalizer;
+namespace Logres\Generated\Normalizer;
 
 use Jane\Component\JsonSchemaRuntime\Reference;
-use FlowCatalyst\Generated\Runtime\Normalizer\CheckArray;
-use FlowCatalyst\Generated\Runtime\Normalizer\ValidatorTrait;
+use Logres\Generated\Runtime\Normalizer\CheckArray;
+use Logres\Generated\Runtime\Normalizer\ValidatorTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareInterface;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
@@ -19,15 +19,15 @@ class SetIngestionConfigRequestNormalizer implements DenormalizerInterface, Norm
     use ValidatorTrait;
     public function supportsDenormalization(mixed $data, string $type, ?string $format = null, array $context = []): bool
     {
-        return $type === \FlowCatalyst\Generated\Model\SetIngestionConfigRequest::class;
+        return $type === \Logres\Generated\Model\SetIngestionConfigRequest::class;
     }
     public function supportsNormalization(mixed $data, ?string $format = null, array $context = []): bool
     {
-        return is_object($data) && get_class($data) === \FlowCatalyst\Generated\Model\SetIngestionConfigRequest::class;
+        return is_object($data) && get_class($data) === \Logres\Generated\Model\SetIngestionConfigRequest::class;
     }
     public function denormalize(mixed $data, string $type, ?string $format = null, array $context = []): mixed
     {
-        $object = new \FlowCatalyst\Generated\Model\SetIngestionConfigRequest();
+        $object = new \Logres\Generated\Model\SetIngestionConfigRequest();
         if (null === $data || false === \is_array($data)) {
             return $object;
         }
@@ -46,7 +46,7 @@ class SetIngestionConfigRequestNormalizer implements DenormalizerInterface, Norm
             unset($data['$schema']);
         }
         if (\array_key_exists('secretFields', $data) && $data['secretFields'] !== null) {
-            $values = new \FlowCatalyst\Generated\Runtime\JsonObject();
+            $values = new \Logres\Generated\Runtime\JsonObject();
             foreach ($data['secretFields'] as $key => $value) {
                 $values[$key] = $value;
             }
@@ -58,7 +58,7 @@ class SetIngestionConfigRequestNormalizer implements DenormalizerInterface, Norm
             unset($data['secretFields']);
         }
         if (\array_key_exists('secrets', $data) && $data['secrets'] !== null) {
-            $values_1 = new \FlowCatalyst\Generated\Runtime\JsonObject();
+            $values_1 = new \Logres\Generated\Runtime\JsonObject();
             foreach ($data['secrets'] as $key_1 => $value_1) {
                 $values_1[$key_1] = $value_1;
             }
@@ -70,7 +70,7 @@ class SetIngestionConfigRequestNormalizer implements DenormalizerInterface, Norm
             unset($data['secrets']);
         }
         if (\array_key_exists('value', $data) && $data['value'] !== null) {
-            $values_2 = new \FlowCatalyst\Generated\Runtime\JsonObject();
+            $values_2 = new \Logres\Generated\Runtime\JsonObject();
             foreach ($data['value'] as $key_2 => $value_2) {
                 $values_2[$key_2] = $value_2;
             }
@@ -92,20 +92,20 @@ class SetIngestionConfigRequestNormalizer implements DenormalizerInterface, Norm
     {
         $dataArray = [];
         if ($data->isInitialized('secretFields') && null !== $data->getSecretFields()) {
-            $values = new \FlowCatalyst\Generated\Runtime\JsonObject();
+            $values = new \Logres\Generated\Runtime\JsonObject();
             foreach ($data->getSecretFields() as $key => $value) {
                 $values[$key] = $value;
             }
             $dataArray['secretFields'] = $values;
         }
         if ($data->isInitialized('secrets') && null !== $data->getSecrets()) {
-            $values_1 = new \FlowCatalyst\Generated\Runtime\JsonObject();
+            $values_1 = new \Logres\Generated\Runtime\JsonObject();
             foreach ($data->getSecrets() as $key_1 => $value_1) {
                 $values_1[$key_1] = $value_1;
             }
             $dataArray['secrets'] = $values_1;
         }
-        $values_2 = new \FlowCatalyst\Generated\Runtime\JsonObject();
+        $values_2 = new \Logres\Generated\Runtime\JsonObject();
         foreach ($data->getValue() as $key_2 => $value_2) {
             $values_2[$key_2] = $value_2;
         }
@@ -119,6 +119,6 @@ class SetIngestionConfigRequestNormalizer implements DenormalizerInterface, Norm
     }
     public function getSupportedTypes(?string $format = null): array
     {
-        return [\FlowCatalyst\Generated\Model\SetIngestionConfigRequest::class => false];
+        return [\Logres\Generated\Model\SetIngestionConfigRequest::class => false];
     }
 }

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Auth\Field;
+namespace Logres\Auth\Field;
 
 use Illuminate\Contracts\Auth\Authenticatable;
 

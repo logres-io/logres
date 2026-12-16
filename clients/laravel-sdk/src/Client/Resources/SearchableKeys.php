@@ -2,15 +2,15 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Client\Resources;
+namespace Logres\Client\Resources;
 
-use FlowCatalyst\Client\FlowCatalystClient;
-use FlowCatalyst\DTOs\Responses\SearchableKeysSyncResult;
+use Logres\Client\LogresClient;
+use Logres\DTOs\Responses\SearchableKeysSyncResult;
 
 class SearchableKeys
 {
     public function __construct(
-        private readonly FlowCatalystClient $client
+        private readonly LogresClient $client
     ) {}
 
     /**

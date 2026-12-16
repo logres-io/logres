@@ -2,16 +2,16 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Client\Resources;
+namespace Logres\Client\Resources;
 
-use FlowCatalyst\Client\FlowCatalystClient;
-use FlowCatalyst\Client\Resources\Concerns\DeprecatedAdminAccess;
-use FlowCatalyst\DTOs\Client;
-use FlowCatalyst\DTOs\ClientApplication;
-use FlowCatalyst\DTOs\Requests\CreateClientRequest;
-use FlowCatalyst\DTOs\Requests\UpdateClientApplicationsRequest;
-use FlowCatalyst\DTOs\Requests\UpdateClientRequest;
-use FlowCatalyst\DTOs\Responses\ClientList;
+use Logres\Client\LogresClient;
+use Logres\Client\Resources\Concerns\DeprecatedAdminAccess;
+use Logres\DTOs\Client;
+use Logres\DTOs\ClientApplication;
+use Logres\DTOs\Requests\CreateClientRequest;
+use Logres\DTOs\Requests\UpdateClientApplicationsRequest;
+use Logres\DTOs\Requests\UpdateClientRequest;
+use Logres\DTOs\Responses\ClientList;
 
 class Clients
 {
@@ -20,7 +20,7 @@ class Clients
     private const ADMIN_ACCESSOR = 'clients';
 
     public function __construct(
-        private readonly FlowCatalystClient $client
+        private readonly LogresClient $client
     ) {}
 
     /**

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Tests\Support;
+namespace Logres\Tests\Support;
 
 /**
  * A real local OIDC issuer for end-to-end SDK tests, backed by a genuine

@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Auth;
+namespace Logres\Auth;
 
-use FlowCatalyst\Auth\Contracts\PermissionResolver;
-use FlowCatalyst\Auth\Support\AccessTokenValidator;
+use Logres\Auth\Contracts\PermissionResolver;
+use Logres\Auth\Support\AccessTokenValidator;
 use Illuminate\Http\Request;
 
 /**
- * Resolves a {@see FlowCatalystAuthenticatable} from a request's Bearer access
+ * Resolves a {@see LogresAuthenticatable} from a request's Bearer access
  * token (works for both user and service-account / client_credentials tokens).
  *
  * Returns null for any request that does NOT carry a valid FlowCatalyst token
@@ -20,7 +20,7 @@ use Illuminate\Http\Request;
  * `auth:fc-token,api`) and the {@see Http\Middleware\AuthenticateServiceTokenOrFallback}
  * dispatcher.
  */
-final class FlowCatalystTokenGuard
+final class LogresTokenGuard
 {
     public function __construct(
         private readonly AccessTokenValidator $validator,
@@ -28,7 +28,7 @@ final class FlowCatalystTokenGuard
     ) {
     }
 
-    public function resolve(Request $request): ?FlowCatalystAuthenticatable
+    public function resolve(Request $request): ?LogresAuthenticatable
     {
         $token = $this->bearer($request);
         if ($token === null) {
@@ -49,7 +49,7 @@ final class FlowCatalystTokenGuard
             $user = $user->withPermissions($this->permissions->resolve($user->getRoles(), $token));
         }
 
-        return new FlowCatalystAuthenticatable($user->withMechanism('token'));
+        return new LogresAuthenticatable($user->withMechanism('token'));
     }
 
     private function bearer(Request $request): ?string

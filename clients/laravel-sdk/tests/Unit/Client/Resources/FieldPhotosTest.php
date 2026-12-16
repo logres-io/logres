@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Tests\Unit\Client\Resources;
+namespace Logres\Tests\Unit\Client\Resources;
 
-use FlowCatalyst\Client\Auth\TokenProviderInterface;
-use FlowCatalyst\Client\FlowCatalystClient;
-use FlowCatalyst\Generated\Client as GeneratedClient;
-use FlowCatalyst\Exceptions\FlowCatalystException;
-use FlowCatalyst\Generated\Model\PutFieldPolicyRequest;
+use Logres\Client\Auth\TokenProviderInterface;
+use Logres\Client\LogresClient;
+use Logres\Generated\Client as GeneratedClient;
+use Logres\Exceptions\LogresException;
+use Logres\Generated\Model\PutFieldPolicyRequest;
 use GuzzleHttp\Client;
 use GuzzleHttp\Handler\MockHandler;
 use GuzzleHttp\HandlerStack;
@@ -25,7 +25,7 @@ final class FieldPhotosTest extends TestCase
     private \ArrayObject $history;
 
     /** @param list<Response> $responses */
-    private function client(array $responses): FlowCatalystClient
+    private function client(array $responses): LogresClient
     {
         $this->history = new \ArrayObject();
         $stack = HandlerStack::create(new MockHandler($responses));
@@ -36,7 +36,7 @@ final class FieldPhotosTest extends TestCase
             public function refreshToken(): string { return 'tok'; }
         };
 
-        return new class($provider, $generated) extends FlowCatalystClient {
+        return new class($provider, $generated) extends LogresClient {
             public function __construct(TokenProviderInterface $p, private readonly GeneratedClient $g)
             {
                 parent::__construct(tokenProvider: $p, baseUrl: 'https://fc.test');
@@ -118,7 +118,7 @@ final class FieldPhotosTest extends TestCase
         try {
             $c->fieldWorkers()->getPhoto('fwu_1');
             $this->fail('expected an exception');
-        } catch (FlowCatalystException $e) {
+        } catch (LogresException $e) {
             $this->assertSame(404, $e->getCode());
             $this->assertSame('PHOTO_NOT_FOUND', $e->getContext()['code']);
             $this->assertSame('this worker has no photo', $e->getMessage());

@@ -1,6 +1,6 @@
 <?php
 
-namespace FlowCatalyst\Generated\Runtime;
+namespace Logres\Generated\Runtime;
 
 interface AdditionalPropertiesInterface extends \IteratorAggregate, \Countable, \ArrayAccess, \JsonSerializable
 {

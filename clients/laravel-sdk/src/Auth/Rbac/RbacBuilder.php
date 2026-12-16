@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Auth\Rbac;
+namespace Logres\Auth\Rbac;
 
 /**
  * Builder for the local RBAC catalogue.

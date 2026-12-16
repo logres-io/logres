@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\UseCase;
+namespace Logres\UseCase;
 
 /**
  * Anything with a stable string ID that a UnitOfWork can commit.

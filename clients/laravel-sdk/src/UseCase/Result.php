@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\UseCase;
+namespace Logres\UseCase;
 
 /**
  * Sealed Result<T> — either a success carrying a value or a failure carrying

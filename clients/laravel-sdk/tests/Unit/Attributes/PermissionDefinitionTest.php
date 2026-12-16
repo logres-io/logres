@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Tests\Unit\Attributes;
+namespace Logres\Tests\Unit\Attributes;
 
-use FlowCatalyst\Attributes\AsPermission;
-use FlowCatalyst\Attributes\AsRole;
-use FlowCatalyst\DTOs\PermissionInput;
+use Logres\Attributes\AsPermission;
+use Logres\Attributes\AsRole;
+use Logres\DTOs\PermissionInput;
 use PHPUnit\Framework\TestCase;
 
 #[AsPermission(context: 'posts', aggregate: 'post', action: 'view')]

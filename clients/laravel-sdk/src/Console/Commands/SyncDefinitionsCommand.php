@@ -2,16 +2,16 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Console\Commands;
+namespace Logres\Console\Commands;
 
-use FlowCatalyst\Definition\DefinitionRepository;
-use FlowCatalyst\Push\PushTicketException;
-use FlowCatalyst\Push\TicketMinter;
-use FlowCatalyst\Sync\DefinitionSynchronizer;
-use FlowCatalyst\Sync\ProvidesSyncDefinitionSets;
-use FlowCatalyst\Sync\SyncDefinitionSet;
-use FlowCatalyst\Sync\SyncOptions;
-use FlowCatalyst\Sync\SyncResult;
+use Logres\Definition\DefinitionRepository;
+use Logres\Push\PushTicketException;
+use Logres\Push\TicketMinter;
+use Logres\Sync\DefinitionSynchronizer;
+use Logres\Sync\ProvidesSyncDefinitionSets;
+use Logres\Sync\SyncDefinitionSet;
+use Logres\Sync\SyncOptions;
+use Logres\Sync\SyncResult;
 use Illuminate\Console\Command;
 
 /**
@@ -23,7 +23,7 @@ use Illuminate\Console\Command;
  */
 class SyncDefinitionsCommand extends Command
 {
-    protected $signature = 'flowcatalyst:sync
+    protected $signature = 'logres:sync
                             {--app= : Application code to sync (defaults to config value)}
                             {--roles : Sync only roles}
                             {--event-types : Sync only event types}
@@ -40,14 +40,20 @@ class SyncDefinitionsCommand extends Command
                             {--no-spatie : Skip seeding roles/permissions into the local Spatie tables}
                             {--dry-run : Show what would be synced without actually syncing}';
 
-    protected $description = 'Sync FlowCatalyst definitions to the platform';
+    protected $description = 'Sync Logres definitions to the platform';
+
+    public function __construct()
+    {
+        parent::__construct();
+        $this->setAliases(['flowcatalyst:sync']);
+    }
 
     public function handle(
         DefinitionRepository $repository,
         DefinitionSynchronizer $synchronizer
     ): int {
         if (!$repository->cacheExists()) {
-            $this->error('No cached definitions found. Run `php artisan flowcatalyst:scan` first.');
+            $this->error('No cached definitions found. Run `php artisan logres:scan` first.');
             return Command::FAILURE;
         }
 
@@ -56,7 +62,7 @@ class SyncDefinitionsCommand extends Command
         // `definitions.application_map`). May be empty when every definition
         // carries its own app — groupByApplication then flags any that can't be
         // placed.
-        $appCode = $this->option('app') ?: config('flowcatalyst.application_code');
+        $appCode = $this->option('app') ?: config('logres.application_code');
 
         $dryRun = $this->option('dry-run');
         $removeUnlisted = $this->option('remove-unlisted');
@@ -203,9 +209,9 @@ class SyncDefinitionsCommand extends Command
      */
     private function pushSetFromConfig(string $appCode): SyncDefinitionSet|null|false
     {
-        $rules = config('flowcatalyst.push.rules', []);
+        $rules = config('logres.push.rules', []);
         $rules = is_array($rules) ? $rules : [];
-        $ticketKey = config('flowcatalyst.push.ticket_key');
+        $ticketKey = config('logres.push.ticket_key');
         $ticketKey = is_string($ticketKey) ? trim($ticketKey) : '';
 
         if ($rules === [] && $ticketKey === '') {
@@ -218,7 +224,7 @@ class SyncDefinitionsCommand extends Command
 
         $keys = ['keys' => []];
         if ($ticketKey !== '') {
-            $previous = config('flowcatalyst.push.previous_ticket_keys', []);
+            $previous = config('logres.push.previous_ticket_keys', []);
             if (is_string($previous)) {
                 $previous = explode(',', $previous);
             }
@@ -352,7 +358,7 @@ class SyncDefinitionsCommand extends Command
      */
     private function resolveProviderSets(): array
     {
-        $classes = config('flowcatalyst.definitions.set_providers', []);
+        $classes = config('logres.definitions.set_providers', []);
         if (!is_array($classes)) {
             return [];
         }
@@ -424,12 +430,12 @@ class SyncDefinitionsCommand extends Command
      */
     private function seedSpatie(SyncDefinitionSet $definitions): void
     {
-        if ($this->option('no-spatie') || !config('flowcatalyst.definitions.seed_spatie', true)) {
+        if ($this->option('no-spatie') || !config('logres.definitions.seed_spatie', true)) {
             return;
         }
 
-        $guard = (string) config('flowcatalyst.oidc.roles_guard', 'web');
-        $seeder = new \FlowCatalyst\Sync\SpatieSeeder($guard);
+        $guard = (string) config('logres.oidc.roles_guard', 'web');
+        $seeder = new \Logres\Sync\SpatieSeeder($guard);
 
         if (!$seeder->isAvailable()) {
             return; // spatie/laravel-permission not installed — nothing to seed.

@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Tests\Unit\FileSign;
+namespace Logres\Tests\Unit\FileSign;
 
-use FlowCatalyst\FileSign\FileSignException;
-use FlowCatalyst\FileSign\FileSignVerifier;
+use Logres\FileSign\FileSignException;
+use Logres\FileSign\FileSignVerifier;
 use PHPUnit\Framework\TestCase;
 use ReflectionProperty;
 use SplFileInfo;

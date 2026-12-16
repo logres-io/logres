@@ -1,10 +1,10 @@
 <?php
 
-namespace FlowCatalyst\Generated\Normalizer;
+namespace Logres\Generated\Normalizer;
 
 use Jane\Component\JsonSchemaRuntime\Reference;
-use FlowCatalyst\Generated\Runtime\Normalizer\CheckArray;
-use FlowCatalyst\Generated\Runtime\Normalizer\ValidatorTrait;
+use Logres\Generated\Runtime\Normalizer\CheckArray;
+use Logres\Generated\Runtime\Normalizer\ValidatorTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareInterface;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
@@ -19,15 +19,15 @@ class AttemptDTONormalizer implements DenormalizerInterface, NormalizerInterface
     use ValidatorTrait;
     public function supportsDenormalization(mixed $data, string $type, ?string $format = null, array $context = []): bool
     {
-        return $type === \FlowCatalyst\Generated\Model\AttemptDTO::class;
+        return $type === \Logres\Generated\Model\AttemptDTO::class;
     }
     public function supportsNormalization(mixed $data, ?string $format = null, array $context = []): bool
     {
-        return is_object($data) && get_class($data) === \FlowCatalyst\Generated\Model\AttemptDTO::class;
+        return is_object($data) && get_class($data) === \Logres\Generated\Model\AttemptDTO::class;
     }
     public function denormalize(mixed $data, string $type, ?string $format = null, array $context = []): mixed
     {
-        $object = new \FlowCatalyst\Generated\Model\AttemptDTO();
+        $object = new \Logres\Generated\Model\AttemptDTO();
         if (null === $data || false === \is_array($data)) {
             return $object;
         }
@@ -53,10 +53,10 @@ class AttemptDTONormalizer implements DenormalizerInterface, NormalizerInterface
                     try {
                         $date = new \DateTime($data['attemptedAt']);
                     } catch (\Exception) {
-                        throw new \FlowCatalyst\Generated\Runtime\Normalizer\InvalidDateException($data['attemptedAt'], 'Y-m-d\TH:i:sP');
+                        throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['attemptedAt'], 'Y-m-d\TH:i:sP');
                     }
                 } else {
-                    throw new \FlowCatalyst\Generated\Runtime\Normalizer\InvalidDateException($data['attemptedAt'], 'Y-m-d\TH:i:sP');
+                    throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['attemptedAt'], 'Y-m-d\TH:i:sP');
                 }
             }
             $object->setAttemptedAt($date);
@@ -71,10 +71,10 @@ class AttemptDTONormalizer implements DenormalizerInterface, NormalizerInterface
                     try {
                         $date_1 = new \DateTime($data['completedAt']);
                     } catch (\Exception) {
-                        throw new \FlowCatalyst\Generated\Runtime\Normalizer\InvalidDateException($data['completedAt'], 'Y-m-d\TH:i:sP');
+                        throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['completedAt'], 'Y-m-d\TH:i:sP');
                     }
                 } else {
-                    throw new \FlowCatalyst\Generated\Runtime\Normalizer\InvalidDateException($data['completedAt'], 'Y-m-d\TH:i:sP');
+                    throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['completedAt'], 'Y-m-d\TH:i:sP');
                 }
             }
             $object->setCompletedAt($date_1);
@@ -101,7 +101,7 @@ class AttemptDTONormalizer implements DenormalizerInterface, NormalizerInterface
             $object->setErrorType(null);
         }
         if (\array_key_exists('request', $data) && $data['request'] !== null) {
-            $object->setRequest($this->denormalizer->denormalize($data['request'], \FlowCatalyst\Generated\Model\RequestSummary::class, 'json', $context));
+            $object->setRequest($this->denormalizer->denormalize($data['request'], \Logres\Generated\Model\RequestSummary::class, 'json', $context));
         }
         elseif (\array_key_exists('request', $data) && $data['request'] === null) {
             $object->setRequest(null);
@@ -144,7 +144,7 @@ class AttemptDTONormalizer implements DenormalizerInterface, NormalizerInterface
             $dataArray['errorType'] = $data->getErrorType();
         }
         if ($data->isInitialized('request') && null !== $data->getRequest()) {
-            $dataArray['request'] = $data->getRequest() === null ? null : new \FlowCatalyst\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getRequest(), 'json', $context));
+            $dataArray['request'] = $data->getRequest() === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getRequest(), 'json', $context));
         }
         if ($data->isInitialized('responseBody') && null !== $data->getResponseBody()) {
             $dataArray['responseBody'] = $data->getResponseBody();
@@ -157,6 +157,6 @@ class AttemptDTONormalizer implements DenormalizerInterface, NormalizerInterface
     }
     public function getSupportedTypes(?string $format = null): array
     {
-        return [\FlowCatalyst\Generated\Model\AttemptDTO::class => false];
+        return [\Logres\Generated\Model\AttemptDTO::class => false];
     }
 }

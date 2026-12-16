@@ -2,21 +2,21 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Client\Resources;
+namespace Logres\Client\Resources;
 
-use FlowCatalyst\Client\FlowCatalystClient;
-use FlowCatalyst\DTOs\EventType;
-use FlowCatalyst\DTOs\Requests\AddSchemaVersionRequest;
-use FlowCatalyst\DTOs\Requests\CreateEventTypeRequest;
-use FlowCatalyst\DTOs\Requests\SyncEventTypeEntry;
-use FlowCatalyst\DTOs\Requests\UpdateEventTypeRequest;
-use FlowCatalyst\DTOs\Responses\EventTypeList;
-use FlowCatalyst\DTOs\Responses\SyncResult;
+use Logres\Client\LogresClient;
+use Logres\DTOs\EventType;
+use Logres\DTOs\Requests\AddSchemaVersionRequest;
+use Logres\DTOs\Requests\CreateEventTypeRequest;
+use Logres\DTOs\Requests\SyncEventTypeEntry;
+use Logres\DTOs\Requests\UpdateEventTypeRequest;
+use Logres\DTOs\Responses\EventTypeList;
+use Logres\DTOs\Responses\SyncResult;
 
 class EventTypes
 {
     public function __construct(
-        private readonly FlowCatalystClient $client
+        private readonly LogresClient $client
     ) {}
 
     /**

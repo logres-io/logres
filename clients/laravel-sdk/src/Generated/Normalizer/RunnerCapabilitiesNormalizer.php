@@ -1,10 +1,10 @@
 <?php
 
-namespace FlowCatalyst\Generated\Normalizer;
+namespace Logres\Generated\Normalizer;
 
 use Jane\Component\JsonSchemaRuntime\Reference;
-use FlowCatalyst\Generated\Runtime\Normalizer\CheckArray;
-use FlowCatalyst\Generated\Runtime\Normalizer\ValidatorTrait;
+use Logres\Generated\Runtime\Normalizer\CheckArray;
+use Logres\Generated\Runtime\Normalizer\ValidatorTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareInterface;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
@@ -19,15 +19,15 @@ class RunnerCapabilitiesNormalizer implements DenormalizerInterface, NormalizerI
     use ValidatorTrait;
     public function supportsDenormalization(mixed $data, string $type, ?string $format = null, array $context = []): bool
     {
-        return $type === \FlowCatalyst\Generated\Model\RunnerCapabilities::class;
+        return $type === \Logres\Generated\Model\RunnerCapabilities::class;
     }
     public function supportsNormalization(mixed $data, ?string $format = null, array $context = []): bool
     {
-        return is_object($data) && get_class($data) === \FlowCatalyst\Generated\Model\RunnerCapabilities::class;
+        return is_object($data) && get_class($data) === \Logres\Generated\Model\RunnerCapabilities::class;
     }
     public function denormalize(mixed $data, string $type, ?string $format = null, array $context = []): mixed
     {
-        $object = new \FlowCatalyst\Generated\Model\RunnerCapabilities();
+        $object = new \Logres\Generated\Model\RunnerCapabilities();
         if (null === $data || false === \is_array($data)) {
             return $object;
         }
@@ -38,7 +38,7 @@ class RunnerCapabilitiesNormalizer implements DenormalizerInterface, NormalizerI
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
         if (\array_key_exists('extra', $data) && $data['extra'] !== null) {
-            $values = new \FlowCatalyst\Generated\Runtime\JsonObject();
+            $values = new \Logres\Generated\Runtime\JsonObject();
             foreach ($data['extra'] as $key => $value) {
                 $values[$key] = $value;
             }
@@ -81,7 +81,7 @@ class RunnerCapabilitiesNormalizer implements DenormalizerInterface, NormalizerI
     {
         $dataArray = [];
         if ($data->isInitialized('extra') && null !== $data->getExtra()) {
-            $values = new \FlowCatalyst\Generated\Runtime\JsonObject();
+            $values = new \Logres\Generated\Runtime\JsonObject();
             foreach ($data->getExtra() as $key => $value) {
                 $values[$key] = $value;
             }
@@ -103,6 +103,6 @@ class RunnerCapabilitiesNormalizer implements DenormalizerInterface, NormalizerI
     }
     public function getSupportedTypes(?string $format = null): array
     {
-        return [\FlowCatalyst\Generated\Model\RunnerCapabilities::class => false];
+        return [\Logres\Generated\Model\RunnerCapabilities::class => false];
     }
 }

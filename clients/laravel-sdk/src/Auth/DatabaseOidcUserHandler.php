@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Auth;
+namespace Logres\Auth;
 
-use FlowCatalyst\Auth\DTOs\FlowCatalystUser;
+use Logres\Auth\DTOs\LogresUser;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
@@ -20,7 +20,7 @@ use Illuminate\Support\Str;
  * its OIDC provider. On a successful OIDC callback it:
  *
  *   1. keeps the SDK session principal (via {@see DefaultOidcUserHandler}) so
- *      the `fc.*` middleware and {@see FlowCatalystUser} helpers keep working;
+ *      the `fc.*` middleware and {@see LogresUser} helpers keep working;
  *   2. upserts a local user record (model from `flowcatalyst.oidc.user_model`,
  *      default `App\Models\User`), matched by email;
  *   3. optionally syncs the FlowCatalyst `roles` claim into Spatie roles — only
@@ -29,7 +29,7 @@ use Illuminate\Support\Str;
  *   4. logs the user into the default Laravel guard via {@see Auth::login()}.
  *
  * Selected as the SDK default when `flowcatalyst.oidc.handler === 'database'`.
- * Any app that binds its own {@see \FlowCatalyst\Auth\Contracts\OidcUserHandler}
+ * Any app that binds its own {@see \Logres\Auth\Contracts\OidcUserHandler}
  * (e.g. for tenant checks or extra columns) overrides this — the SDK only binds
  * a default when the contract is not already bound.
  *
@@ -43,7 +43,7 @@ class DatabaseOidcUserHandler extends DefaultOidcUserHandler
      * Upsert + log the FlowCatalyst user into the native Laravel guard, while
      * preserving the SDK session principal the rest of the SDK relies on.
      */
-    public function handleAuthenticatedUser(FlowCatalystUser $fcUser): mixed
+    public function handleAuthenticatedUser(LogresUser $fcUser): mixed
     {
         // Keep the session principal so the fc.* middleware + helpers still work.
         parent::handleAuthenticatedUser($fcUser);
@@ -56,7 +56,7 @@ class DatabaseOidcUserHandler extends DefaultOidcUserHandler
 
         $this->syncRoles($user, $fcUser->getRoles());
 
-        Auth::login($user, remember: (bool) config('flowcatalyst.oidc.remember_login', false));
+        Auth::login($user, remember: (bool) config('logres.oidc.remember_login', false));
 
         return $user;
     }
@@ -77,9 +77,9 @@ class DatabaseOidcUserHandler extends DefaultOidcUserHandler
      * Upsert and return the local user for this FlowCatalyst identity, or null
      * when no usable user model is configured/available.
      */
-    protected function resolveLocalUser(FlowCatalystUser $fcUser): ?Authenticatable
+    protected function resolveLocalUser(LogresUser $fcUser): ?Authenticatable
     {
-        $modelClass = ltrim((string) config('flowcatalyst.oidc.user_model', \App\Models\User::class), '\\');
+        $modelClass = ltrim((string) config('logres.oidc.user_model', \App\Models\User::class), '\\');
 
         if ($modelClass === '' || !class_exists($modelClass)) {
             Log::warning('FlowCatalyst OIDC: configured user_model not found; skipping native login', [
@@ -141,7 +141,7 @@ class DatabaseOidcUserHandler extends DefaultOidcUserHandler
      */
     protected function syncRoles(Authenticatable $user, array $fcRoles): void
     {
-        if (!config('flowcatalyst.oidc.sync_roles', true) || $fcRoles === []) {
+        if (!config('logres.oidc.sync_roles', true) || $fcRoles === []) {
             return;
         }
 
@@ -150,9 +150,9 @@ class DatabaseOidcUserHandler extends DefaultOidcUserHandler
             return;
         }
 
-        $guard = (string) config('flowcatalyst.oidc.roles_guard', 'web');
-        $mode = (string) config('flowcatalyst.oidc.sync_roles_mode', 'additive');
-        $createMissing = (bool) config('flowcatalyst.oidc.create_missing_roles', false);
+        $guard = (string) config('logres.oidc.roles_guard', 'web');
+        $mode = (string) config('logres.oidc.sync_roles_mode', 'additive');
+        $createMissing = (bool) config('logres.oidc.create_missing_roles', false);
 
         try {
             /** @var class-string $roleClass */
@@ -192,7 +192,7 @@ class DatabaseOidcUserHandler extends DefaultOidcUserHandler
             // Spatie role, so $user->can('app:context:aggregate:action') resolves
             // locally — not just the role name. Best-effort (needs a service
             // account); skips silently if unavailable.
-            if (config('flowcatalyst.oidc.sync_role_permissions', true)) {
+            if (config('logres.oidc.sync_role_permissions', true)) {
                 foreach ($resolved as $name => $role) {
                     $this->mirrorRolePermissions($name, $role, $guard);
                 }
@@ -252,7 +252,7 @@ class DatabaseOidcUserHandler extends DefaultOidcUserHandler
      */
     protected function fetchRolePermissions(string $roleName): ?array
     {
-        $ttl = (int) config('flowcatalyst.oidc.role_permissions_cache_ttl', 300);
+        $ttl = (int) config('logres.oidc.role_permissions_cache_ttl', 300);
         $key = 'fc.role.perms.' . md5($roleName);
 
         $cached = \Illuminate\Support\Facades\Cache::get($key);
@@ -261,7 +261,7 @@ class DatabaseOidcUserHandler extends DefaultOidcUserHandler
         }
 
         try {
-            $role = app(\FlowCatalyst\Client\FlowCatalystClient::class)->roles()->get($roleName);
+            $role = app(\Logres\Client\LogresClient::class)->roles()->get($roleName);
             $permissions = array_values(array_filter($role->permissions, 'is_string'));
         } catch (\Throwable $e) {
             Log::warning('FlowCatalyst OIDC: could not fetch role permissions', [

@@ -1,6 +1,6 @@
 <?php
 
-namespace FlowCatalyst\Generated\Runtime;
+namespace Logres\Generated\Runtime;
 
 trait AdditionalAndPatternProperties
 {

@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Tests\Feature\Console;
+namespace Logres\Tests\Feature\Console;
 
-use FlowCatalyst\FlowCatalystServiceProvider;
+use Logres\LogresServiceProvider;
 use Illuminate\Console\Command;
 use Orchestra\Testbench\TestCase;
 
@@ -24,13 +24,13 @@ final class VerifySignatureCommandTest extends TestCase
 
     protected function getPackageProviders($app): array
     {
-        return [FlowCatalystServiceProvider::class];
+        return [LogresServiceProvider::class];
     }
 
     protected function getEnvironmentSetUp($app): void
     {
-        $app['config']->set('flowcatalyst.signing_secret', self::SECRET);
-        $app['config']->set('flowcatalyst.base_url', 'https://fc.test');
+        $app['config']->set('logres.signing_secret', self::SECRET);
+        $app['config']->set('logres.base_url', 'https://fc.test');
     }
 
     protected function tearDown(): void
@@ -72,7 +72,7 @@ final class VerifySignatureCommandTest extends TestCase
         $timestamp = $this->nowTimestamp();
         $signature = $this->sign($timestamp, $body);
 
-        $this->artisan('flowcatalyst:verify-signature', [
+        $this->artisan('logres:verify-signature', [
             '--timestamp' => $timestamp,
             '--signature' => $signature,
             '--body-file' => $this->bodyFile($body),
@@ -87,7 +87,7 @@ final class VerifySignatureCommandTest extends TestCase
         $timestamp = $this->nowTimestamp();
         $signature = $this->sign($timestamp, $body, 'a-different-secret');
 
-        $this->artisan('flowcatalyst:verify-signature', [
+        $this->artisan('logres:verify-signature', [
             '--timestamp' => $timestamp,
             '--signature' => $signature,
             '--body-file' => $this->bodyFile($body),
@@ -102,7 +102,7 @@ final class VerifySignatureCommandTest extends TestCase
         $timestamp = gmdate('Y-m-d\TH:i:s', time() - 600) . '.000Z'; // 10 minutes old, > default 300s tolerance
         $signature = $this->sign($timestamp, $body);
 
-        $this->artisan('flowcatalyst:verify-signature', [
+        $this->artisan('logres:verify-signature', [
             '--timestamp' => $timestamp,
             '--signature' => $signature,
             '--body-file' => $this->bodyFile($body),
@@ -113,7 +113,7 @@ final class VerifySignatureCommandTest extends TestCase
 
     public function test_missing_signature_option_is_invalid(): void
     {
-        $this->artisan('flowcatalyst:verify-signature', [
+        $this->artisan('logres:verify-signature', [
             '--timestamp' => $this->nowTimestamp(),
             '--body-file' => $this->bodyFile('{"hello":"world"}'),
         ])
@@ -122,7 +122,7 @@ final class VerifySignatureCommandTest extends TestCase
 
     public function test_unreadable_body_file_is_invalid(): void
     {
-        $this->artisan('flowcatalyst:verify-signature', [
+        $this->artisan('logres:verify-signature', [
             '--timestamp' => $this->nowTimestamp(),
             '--signature' => 'deadbeef',
             '--body-file' => '/nonexistent/path/does-not-exist.json',
@@ -132,17 +132,17 @@ final class VerifySignatureCommandTest extends TestCase
 
     public function test_empty_signing_secret_fails(): void
     {
-        config(['flowcatalyst.signing_secret' => '']);
+        config(['logres.signing_secret' => '']);
 
         $body = '{"hello":"world"}';
         $timestamp = $this->nowTimestamp();
 
-        $this->artisan('flowcatalyst:verify-signature', [
+        $this->artisan('logres:verify-signature', [
             '--timestamp' => $timestamp,
             '--signature' => 'irrelevant',
             '--body-file' => $this->bodyFile($body),
         ])
             ->assertExitCode(1)
-            ->expectsOutputToContain('FLOWCATALYST_SIGNING_SECRET is not set');
+            ->expectsOutputToContain('LOGRES_SIGNING_SECRET is not set');
     }
 }

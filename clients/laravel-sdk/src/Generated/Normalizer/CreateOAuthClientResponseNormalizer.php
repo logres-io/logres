@@ -1,10 +1,10 @@
 <?php
 
-namespace FlowCatalyst\Generated\Normalizer;
+namespace Logres\Generated\Normalizer;
 
 use Jane\Component\JsonSchemaRuntime\Reference;
-use FlowCatalyst\Generated\Runtime\Normalizer\CheckArray;
-use FlowCatalyst\Generated\Runtime\Normalizer\ValidatorTrait;
+use Logres\Generated\Runtime\Normalizer\CheckArray;
+use Logres\Generated\Runtime\Normalizer\ValidatorTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareInterface;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
@@ -19,15 +19,15 @@ class CreateOAuthClientResponseNormalizer implements DenormalizerInterface, Norm
     use ValidatorTrait;
     public function supportsDenormalization(mixed $data, string $type, ?string $format = null, array $context = []): bool
     {
-        return $type === \FlowCatalyst\Generated\Model\CreateOAuthClientResponse::class;
+        return $type === \Logres\Generated\Model\CreateOAuthClientResponse::class;
     }
     public function supportsNormalization(mixed $data, ?string $format = null, array $context = []): bool
     {
-        return is_object($data) && get_class($data) === \FlowCatalyst\Generated\Model\CreateOAuthClientResponse::class;
+        return is_object($data) && get_class($data) === \Logres\Generated\Model\CreateOAuthClientResponse::class;
     }
     public function denormalize(mixed $data, string $type, ?string $format = null, array $context = []): mixed
     {
-        $object = new \FlowCatalyst\Generated\Model\CreateOAuthClientResponse();
+        $object = new \Logres\Generated\Model\CreateOAuthClientResponse();
         if (null === $data || false === \is_array($data)) {
             return $object;
         }
@@ -44,7 +44,7 @@ class CreateOAuthClientResponseNormalizer implements DenormalizerInterface, Norm
             $object->setDollarSchema(null);
         }
         if (\array_key_exists('client', $data) && $data['client'] !== null) {
-            $object->setClient($this->denormalizer->denormalize($data['client'], \FlowCatalyst\Generated\Model\OAuthClientResponse::class, 'json', $context));
+            $object->setClient($this->denormalizer->denormalize($data['client'], \Logres\Generated\Model\OAuthClientResponse::class, 'json', $context));
         }
         elseif (\array_key_exists('client', $data) && $data['client'] === null) {
             $object->setClient(null);
@@ -60,7 +60,7 @@ class CreateOAuthClientResponseNormalizer implements DenormalizerInterface, Norm
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        $dataArray['client'] = $data->getClient() === null ? null : new \FlowCatalyst\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getClient(), 'json', $context));
+        $dataArray['client'] = $data->getClient() === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getClient(), 'json', $context));
         if ($data->isInitialized('clientSecret') && null !== $data->getClientSecret()) {
             $dataArray['clientSecret'] = $data->getClientSecret();
         }
@@ -68,6 +68,6 @@ class CreateOAuthClientResponseNormalizer implements DenormalizerInterface, Norm
     }
     public function getSupportedTypes(?string $format = null): array
     {
-        return [\FlowCatalyst\Generated\Model\CreateOAuthClientResponse::class => false];
+        return [\Logres\Generated\Model\CreateOAuthClientResponse::class => false];
     }
 }

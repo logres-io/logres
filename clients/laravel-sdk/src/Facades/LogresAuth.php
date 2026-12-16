@@ -2,22 +2,22 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Facades;
+namespace Logres\Facades;
 
-use FlowCatalyst\Auth\DefaultOidcUserHandler;
-use FlowCatalyst\Auth\DTOs\FlowCatalystUser;
+use Logres\Auth\DefaultOidcUserHandler;
+use Logres\Auth\DTOs\LogresUser;
 use Illuminate\Support\Facades\Facade;
 
 /**
  * Facade for FlowCatalyst OIDC user authentication helpers.
  *
- * @method static FlowCatalystUser|null user() Get the current FlowCatalyst user
+ * @method static LogresUser|null user() Get the current FlowCatalyst user
  * @method static bool check() Check if a FlowCatalyst user is authenticated
  * @method static bool guest() Check if no FlowCatalyst user is authenticated
  *
- * @see \FlowCatalyst\Auth\DefaultOidcUserHandler
+ * @see \Logres\Auth\DefaultOidcUserHandler
  */
-class FlowCatalystAuth extends Facade
+class LogresAuth extends Facade
 {
     /**
      * Get the current FlowCatalyst user.
@@ -27,14 +27,14 @@ class FlowCatalystAuth extends Facade
      * session-only lookup so apps that haven't wired the middleware yet
      * keep working.
      */
-    public static function user(): ?FlowCatalystUser
+    public static function user(): ?LogresUser
     {
         if (function_exists('app')) {
             try {
                 $request = app('request');
                 if ($request instanceof \Illuminate\Http\Request) {
-                    $attached = $request->attributes->get('fc.principal');
-                    if ($attached instanceof FlowCatalystUser) {
+                    $attached = $request->attributes->get('logres.principal') ?? $request->attributes->get('fc.principal');
+                    if ($attached instanceof LogresUser) {
                         return $attached;
                     }
                 }
@@ -84,6 +84,6 @@ class FlowCatalystAuth extends Facade
     protected static function getFacadeAccessor(): string
     {
         // This facade uses static methods, so we don't need a real accessor
-        return 'flowcatalyst.auth';
+        return 'logres.auth';
     }
 }

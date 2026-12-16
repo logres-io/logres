@@ -1,10 +1,10 @@
 <?php
 
-namespace FlowCatalyst\Generated\Normalizer;
+namespace Logres\Generated\Normalizer;
 
 use Jane\Component\JsonSchemaRuntime\Reference;
-use FlowCatalyst\Generated\Runtime\Normalizer\CheckArray;
-use FlowCatalyst\Generated\Runtime\Normalizer\ValidatorTrait;
+use Logres\Generated\Runtime\Normalizer\CheckArray;
+use Logres\Generated\Runtime\Normalizer\ValidatorTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareInterface;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
@@ -19,15 +19,15 @@ class FieldTokenIntrospectResponseNormalizer implements DenormalizerInterface, N
     use ValidatorTrait;
     public function supportsDenormalization(mixed $data, string $type, ?string $format = null, array $context = []): bool
     {
-        return $type === \FlowCatalyst\Generated\Model\FieldTokenIntrospectResponse::class;
+        return $type === \Logres\Generated\Model\FieldTokenIntrospectResponse::class;
     }
     public function supportsNormalization(mixed $data, ?string $format = null, array $context = []): bool
     {
-        return is_object($data) && get_class($data) === \FlowCatalyst\Generated\Model\FieldTokenIntrospectResponse::class;
+        return is_object($data) && get_class($data) === \Logres\Generated\Model\FieldTokenIntrospectResponse::class;
     }
     public function denormalize(mixed $data, string $type, ?string $format = null, array $context = []): mixed
     {
-        $object = new \FlowCatalyst\Generated\Model\FieldTokenIntrospectResponse();
+        $object = new \Logres\Generated\Model\FieldTokenIntrospectResponse();
         if (null === $data || false === \is_array($data)) {
             return $object;
         }
@@ -53,7 +53,7 @@ class FieldTokenIntrospectResponseNormalizer implements DenormalizerInterface, N
             $object->setDollarSchema(null);
         }
         if (\array_key_exists('act', $data) && $data['act'] !== null) {
-            $object->setAct($this->denormalizer->denormalize($data['act'], \FlowCatalyst\Generated\Model\FieldTokenActor::class, 'json', $context));
+            $object->setAct($this->denormalizer->denormalize($data['act'], \Logres\Generated\Model\FieldTokenActor::class, 'json', $context));
         }
         elseif (\array_key_exists('act', $data) && $data['act'] === null) {
             $object->setAct(null);
@@ -87,10 +87,10 @@ class FieldTokenIntrospectResponseNormalizer implements DenormalizerInterface, N
                     try {
                         $date = new \DateTime($data['authTime']);
                     } catch (\Exception) {
-                        throw new \FlowCatalyst\Generated\Runtime\Normalizer\InvalidDateException($data['authTime'], 'Y-m-d\TH:i:sP');
+                        throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['authTime'], 'Y-m-d\TH:i:sP');
                     }
                 } else {
-                    throw new \FlowCatalyst\Generated\Runtime\Normalizer\InvalidDateException($data['authTime'], 'Y-m-d\TH:i:sP');
+                    throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['authTime'], 'Y-m-d\TH:i:sP');
                 }
             }
             $object->setAuthTime($date);
@@ -117,10 +117,10 @@ class FieldTokenIntrospectResponseNormalizer implements DenormalizerInterface, N
                     try {
                         $date_1 = new \DateTime($data['exp']);
                     } catch (\Exception) {
-                        throw new \FlowCatalyst\Generated\Runtime\Normalizer\InvalidDateException($data['exp'], 'Y-m-d\TH:i:sP');
+                        throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['exp'], 'Y-m-d\TH:i:sP');
                     }
                 } else {
-                    throw new \FlowCatalyst\Generated\Runtime\Normalizer\InvalidDateException($data['exp'], 'Y-m-d\TH:i:sP');
+                    throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['exp'], 'Y-m-d\TH:i:sP');
                 }
             }
             $object->setExp($date_1);
@@ -164,7 +164,7 @@ class FieldTokenIntrospectResponseNormalizer implements DenormalizerInterface, N
     {
         $dataArray = [];
         if ($data->isInitialized('act') && null !== $data->getAct()) {
-            $dataArray['act'] = $data->getAct() === null ? null : new \FlowCatalyst\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getAct(), 'json', $context));
+            $dataArray['act'] = $data->getAct() === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getAct(), 'json', $context));
         }
         $dataArray['active'] = $data->getActive();
         if ($data->isInitialized('amr') && null !== $data->getAmr()) {
@@ -208,6 +208,6 @@ class FieldTokenIntrospectResponseNormalizer implements DenormalizerInterface, N
     }
     public function getSupportedTypes(?string $format = null): array
     {
-        return [\FlowCatalyst\Generated\Model\FieldTokenIntrospectResponse::class => false];
+        return [\Logres\Generated\Model\FieldTokenIntrospectResponse::class => false];
     }
 }

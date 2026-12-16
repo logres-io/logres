@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Tests\Unit\DTOs;
+namespace Logres\Tests\Unit\DTOs;
 
-use FlowCatalyst\DTOs\Principal;
+use Logres\DTOs\Principal;
 use PHPUnit\Framework\TestCase;
 
 /** `synthetic` and `generatedPassword` of the platform's principal response. */

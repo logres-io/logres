@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\DTOs\Requests;
+namespace Logres\DTOs\Requests;
 
 /**
  * Partial update — only non-null fields are sent.

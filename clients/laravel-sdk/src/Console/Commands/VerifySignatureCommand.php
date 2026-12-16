@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Console\Commands;
+namespace Logres\Console\Commands;
 
-use FlowCatalyst\Exceptions\WebhookValidationException;
-use FlowCatalyst\Webhook\WebhookValidator;
+use Logres\Exceptions\WebhookValidationException;
+use Logres\Webhook\WebhookValidator;
 use Illuminate\Console\Command;
 
 /**
@@ -31,13 +31,19 @@ use Illuminate\Console\Command;
  */
 class VerifySignatureCommand extends Command
 {
-    protected $signature = 'flowcatalyst:verify-signature
-        {--timestamp= : The X-FlowCatalyst-Timestamp value the signature covers}
-        {--signature= : The X-FlowCatalyst-Signature value to check}
+    protected $signature = 'logres:verify-signature
+        {--timestamp= : The X-Logres-Timestamp (or X-FlowCatalyst-Timestamp) value the signature covers}
+        {--signature= : The X-Logres-Signature (or X-FlowCatalyst-Signature) value to check}
         {--body-file= : File holding the exact request body (or - for stdin)}
         {--tolerance=300 : Replay window in seconds, as the middleware applies it}';
 
-    protected $description = 'Check a delivery timestamp + signature + body against FLOWCATALYST_SIGNING_SECRET';
+    protected $description = 'Check a delivery timestamp + signature + body against LOGRES_SIGNING_SECRET';
+
+    public function __construct()
+    {
+        parent::__construct();
+        $this->setAliases(['flowcatalyst:verify-signature']);
+    }
 
     public function handle(): int
     {
@@ -55,9 +61,9 @@ class VerifySignatureCommand extends Command
             return self::INVALID;
         }
 
-        $secret = (string) config('flowcatalyst.signing_secret');
+        $secret = (string) config('logres.signing_secret');
         if ($secret === '') {
-            $this->error('FLOWCATALYST_SIGNING_SECRET is not set — the middleware would answer 500 to every delivery.');
+            $this->error('LOGRES_SIGNING_SECRET is not set — the middleware would answer 500 to every delivery.');
             return self::FAILURE;
         }
 

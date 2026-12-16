@@ -1,10 +1,10 @@
 <?php
 
-namespace FlowCatalyst\Generated\Normalizer;
+namespace Logres\Generated\Normalizer;
 
 use Jane\Component\JsonSchemaRuntime\Reference;
-use FlowCatalyst\Generated\Runtime\Normalizer\CheckArray;
-use FlowCatalyst\Generated\Runtime\Normalizer\ValidatorTrait;
+use Logres\Generated\Runtime\Normalizer\CheckArray;
+use Logres\Generated\Runtime\Normalizer\ValidatorTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareInterface;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
@@ -19,15 +19,15 @@ class AuditLogEntityTypesResponseNormalizer implements DenormalizerInterface, No
     use ValidatorTrait;
     public function supportsDenormalization(mixed $data, string $type, ?string $format = null, array $context = []): bool
     {
-        return $type === \FlowCatalyst\Generated\Model\AuditLogEntityTypesResponse::class;
+        return $type === \Logres\Generated\Model\AuditLogEntityTypesResponse::class;
     }
     public function supportsNormalization(mixed $data, ?string $format = null, array $context = []): bool
     {
-        return is_object($data) && get_class($data) === \FlowCatalyst\Generated\Model\AuditLogEntityTypesResponse::class;
+        return is_object($data) && get_class($data) === \Logres\Generated\Model\AuditLogEntityTypesResponse::class;
     }
     public function denormalize(mixed $data, string $type, ?string $format = null, array $context = []): mixed
     {
-        $object = new \FlowCatalyst\Generated\Model\AuditLogEntityTypesResponse();
+        $object = new \Logres\Generated\Model\AuditLogEntityTypesResponse();
         if (null === $data || false === \is_array($data)) {
             return $object;
         }
@@ -67,6 +67,6 @@ class AuditLogEntityTypesResponseNormalizer implements DenormalizerInterface, No
     }
     public function getSupportedTypes(?string $format = null): array
     {
-        return [\FlowCatalyst\Generated\Model\AuditLogEntityTypesResponse::class => false];
+        return [\Logres\Generated\Model\AuditLogEntityTypesResponse::class => false];
     }
 }

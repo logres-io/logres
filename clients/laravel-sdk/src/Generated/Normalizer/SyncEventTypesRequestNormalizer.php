@@ -1,10 +1,10 @@
 <?php
 
-namespace FlowCatalyst\Generated\Normalizer;
+namespace Logres\Generated\Normalizer;
 
 use Jane\Component\JsonSchemaRuntime\Reference;
-use FlowCatalyst\Generated\Runtime\Normalizer\CheckArray;
-use FlowCatalyst\Generated\Runtime\Normalizer\ValidatorTrait;
+use Logres\Generated\Runtime\Normalizer\CheckArray;
+use Logres\Generated\Runtime\Normalizer\ValidatorTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareInterface;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
@@ -19,15 +19,15 @@ class SyncEventTypesRequestNormalizer implements DenormalizerInterface, Normaliz
     use ValidatorTrait;
     public function supportsDenormalization(mixed $data, string $type, ?string $format = null, array $context = []): bool
     {
-        return $type === \FlowCatalyst\Generated\Model\SyncEventTypesRequest::class;
+        return $type === \Logres\Generated\Model\SyncEventTypesRequest::class;
     }
     public function supportsNormalization(mixed $data, ?string $format = null, array $context = []): bool
     {
-        return is_object($data) && get_class($data) === \FlowCatalyst\Generated\Model\SyncEventTypesRequest::class;
+        return is_object($data) && get_class($data) === \Logres\Generated\Model\SyncEventTypesRequest::class;
     }
     public function denormalize(mixed $data, string $type, ?string $format = null, array $context = []): mixed
     {
-        $object = new \FlowCatalyst\Generated\Model\SyncEventTypesRequest();
+        $object = new \Logres\Generated\Model\SyncEventTypesRequest();
         if (null === $data || false === \is_array($data)) {
             return $object;
         }
@@ -48,7 +48,7 @@ class SyncEventTypesRequestNormalizer implements DenormalizerInterface, Normaliz
         if (\array_key_exists('eventTypes', $data) && $data['eventTypes'] !== null) {
             $values = [];
             foreach ($data['eventTypes'] as $value) {
-                $values[] = $this->denormalizer->denormalize($value, \FlowCatalyst\Generated\Model\SyncEventTypeInputRequest::class, 'json', $context);
+                $values[] = $this->denormalizer->denormalize($value, \Logres\Generated\Model\SyncEventTypeInputRequest::class, 'json', $context);
             }
             $object->setEventTypes($values);
             unset($data['eventTypes']);
@@ -69,7 +69,7 @@ class SyncEventTypesRequestNormalizer implements DenormalizerInterface, Normaliz
         $dataArray = [];
         $values = [];
         foreach ($data->getEventTypes() as $value) {
-            $values[] = $value === null ? null : new \FlowCatalyst\Generated\Runtime\JsonObject($this->normalizer->normalize($value, 'json', $context));
+            $values[] = $value === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($value, 'json', $context));
         }
         $dataArray['eventTypes'] = $values;
         foreach ($data->additionalPropertyEntries() as $key => $value_1) {
@@ -81,6 +81,6 @@ class SyncEventTypesRequestNormalizer implements DenormalizerInterface, Normaliz
     }
     public function getSupportedTypes(?string $format = null): array
     {
-        return [\FlowCatalyst\Generated\Model\SyncEventTypesRequest::class => false];
+        return [\Logres\Generated\Model\SyncEventTypesRequest::class => false];
     }
 }

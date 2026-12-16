@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Tests\Unit;
+namespace Logres\Tests\Unit;
 
-use FlowCatalyst\DTOs\Responses\SyncResult;
+use Logres\DTOs\Responses\SyncResult;
 use PHPUnit\Framework\TestCase;
 
 /**

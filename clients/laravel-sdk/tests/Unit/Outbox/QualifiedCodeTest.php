@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Tests\Unit\Outbox;
+namespace Logres\Tests\Unit\Outbox;
 
-use FlowCatalyst\Outbox\DTOs\CreateDispatchJobDto;
-use FlowCatalyst\Outbox\DTOs\CreateEventDto;
+use Logres\Outbox\DTOs\CreateDispatchJobDto;
+use Logres\Outbox\DTOs\CreateEventDto;
 use InvalidArgumentException;
 use PHPUnit\Framework\TestCase;
 

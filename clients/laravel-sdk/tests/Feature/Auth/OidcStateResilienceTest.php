@@ -2,15 +2,15 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Tests\Feature\Auth;
+namespace Logres\Tests\Feature\Auth;
 
-use FlowCatalyst\Auth\Contracts\OidcUserHandler;
-use FlowCatalyst\Auth\DefaultOidcUserHandler;
-use FlowCatalyst\Auth\DTOs\FlowCatalystUser;
-use FlowCatalyst\Auth\Http\Controllers\OidcAuthController;
-use FlowCatalyst\Exceptions\AuthenticationException;
-use FlowCatalyst\FlowCatalystServiceProvider;
-use FlowCatalyst\Tests\Support\MockIssuer;
+use Logres\Auth\Contracts\OidcUserHandler;
+use Logres\Auth\DefaultOidcUserHandler;
+use Logres\Auth\DTOs\LogresUser;
+use Logres\Auth\Http\Controllers\OidcAuthController;
+use Logres\Exceptions\AuthenticationException;
+use Logres\LogresServiceProvider;
+use Logres\Tests\Support\MockIssuer;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\URL;
 use Orchestra\Testbench\TestCase;
@@ -41,17 +41,17 @@ final class OidcStateResilienceTest extends TestCase
 
     protected function getPackageProviders($app): array
     {
-        return [FlowCatalystServiceProvider::class];
+        return [LogresServiceProvider::class];
     }
 
     protected function getEnvironmentSetUp($app): void
     {
         $app['config']->set('app.key', 'base64:' . base64_encode(str_repeat('a', 32)));
         $app['config']->set('session.driver', 'array');
-        $app['config']->set('flowcatalyst.base_url', $this->issuer->baseUrl);
-        $app['config']->set('flowcatalyst.oidc.enabled', true);
-        $app['config']->set('flowcatalyst.oidc.client_id', self::CLIENT_ID);
-        $app['config']->set('flowcatalyst.oidc.error_redirect', '/auth/unauthorized');
+        $app['config']->set('logres.base_url', $this->issuer->baseUrl);
+        $app['config']->set('logres.oidc.enabled', true);
+        $app['config']->set('logres.oidc.client_id', self::CLIENT_ID);
+        $app['config']->set('logres.oidc.error_redirect', '/auth/unauthorized');
     }
 
     private function queueLogin(string $code, string $nonce): void
@@ -270,7 +270,7 @@ final class OidcStateResilienceTest extends TestCase
     public function test_user_handler_refusal_sets_refused_error_code(): void
     {
         $this->app->bind(OidcUserHandler::class, fn () => new class implements OidcUserHandler {
-            public function handleAuthenticatedUser(FlowCatalystUser $user): mixed
+            public function handleAuthenticatedUser(LogresUser $user): mixed
             {
                 throw new AuthenticationException('No account in this tenant');
             }

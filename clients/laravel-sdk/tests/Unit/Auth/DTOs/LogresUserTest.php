@@ -2,21 +2,21 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Tests\Unit\Auth\DTOs;
+namespace Logres\Tests\Unit\Auth\DTOs;
 
-use FlowCatalyst\Auth\DTOs\FlowCatalystUser;
-use FlowCatalyst\Auth\Rbac\RbacBuilder;
+use Logres\Auth\DTOs\LogresUser;
+use Logres\Auth\Rbac\RbacBuilder;
 use PHPUnit\Framework\TestCase;
 
-final class FlowCatalystUserTest extends TestCase
+final class LogresUserTest extends TestCase
 {
     /**
      * @param array<int, string> $roles
      * @param array<int, string> $clients
      */
-    private function principal(array $roles = ['billing-admin'], array $clients = ['clt_a'], string $scope = 'CLIENT'): FlowCatalystUser
+    private function principal(array $roles = ['billing-admin'], array $clients = ['clt_a'], string $scope = 'CLIENT'): LogresUser
     {
-        return FlowCatalystUser::fromAccessTokenClaims([
+        return LogresUser::fromAccessTokenClaims([
             'sub' => 'prn_x',
             'name' => 'Tester',
             'email' => 'test@example.com',
@@ -112,7 +112,7 @@ final class FlowCatalystUserTest extends TestCase
 
     public function test_service_account_has_no_email(): void
     {
-        $p = FlowCatalystUser::fromAccessTokenClaims([
+        $p = LogresUser::fromAccessTokenClaims([
             'sub' => 'prn_svc',
             'name' => 'Service',
             'scope' => 'CLIENT',
@@ -129,7 +129,7 @@ final class FlowCatalystUserTest extends TestCase
      *
      * @param array<int, string> $applications
      */
-    private function withApplications(array $applications, ?bool $allApplications = null): FlowCatalystUser
+    private function withApplications(array $applications, ?bool $allApplications = null): LogresUser
     {
         $claims = [
             'sub' => 'prn_x',
@@ -142,7 +142,7 @@ final class FlowCatalystUserTest extends TestCase
             $claims['all_applications'] = $allApplications;
         }
 
-        return FlowCatalystUser::fromAccessTokenClaims($claims);
+        return LogresUser::fromAccessTokenClaims($claims);
     }
 
     public function test_it_splits_application_id_code_pairs(): void

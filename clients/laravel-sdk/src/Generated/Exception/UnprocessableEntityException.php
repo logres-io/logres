@@ -1,6 +1,6 @@
 <?php
 
-namespace FlowCatalyst\Generated\Exception;
+namespace Logres\Generated\Exception;
 
 abstract class UnprocessableEntityException extends \RuntimeException implements ClientException, WithResponseInterface
 {

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Flags;
+namespace Logres\Flags;
 
 /**
  * Deterministic evaluation outcome (docs/contracts/flags.md §4).

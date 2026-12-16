@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\DTOs\Responses;
+namespace Logres\DTOs\Responses;
 
-use FlowCatalyst\DTOs\EventType;
+use Logres\DTOs\EventType;
 
 /**
  * List of event types returned by GET /api/event-types.

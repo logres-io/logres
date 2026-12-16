@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\UseCase;
+namespace Logres\UseCase;
 
-use FlowCatalyst\Exceptions\PushException;
-use FlowCatalyst\Outbox\DTOs\CreatePushDto;
+use Logres\Exceptions\PushException;
+use Logres\Outbox\DTOs\CreatePushDto;
 
 /**
  * Plan — a pending change + the domain event it produces, built by an

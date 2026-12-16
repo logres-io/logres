@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Flags;
+namespace Logres\Flags;
 
 /**
  * Pure, deterministic feature-flag evaluator conforming to

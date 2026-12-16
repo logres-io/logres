@@ -2,49 +2,48 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst;
+namespace Logres;
 
-use FlowCatalyst\Auth\Contracts\OidcUserHandler;
-use FlowCatalyst\Auth\DatabaseOidcUserHandler;
-use FlowCatalyst\Auth\DefaultOidcUserHandler;
-use FlowCatalyst\Auth\Http\Middleware\AuthenticateFc;
-use FlowCatalyst\Auth\Http\Middleware\RequireAuth;
-use FlowCatalyst\Auth\Http\Middleware\RequireBearer;
-use FlowCatalyst\Auth\Http\Middleware\RequireSession;
-use FlowCatalyst\Auth\Rbac\RbacCatalogue;
-use FlowCatalyst\Auth\Support\AccessTokenValidator;
-use FlowCatalyst\Auth\Support\JwksCache;
-use FlowCatalyst\Client\Auth\OidcTokenManager;
-use FlowCatalyst\Client\Auth\TokenProviderInterface;
-use FlowCatalyst\Client\FlowCatalystClient;
-use FlowCatalyst\Console\Commands\ScanDefinitionsCommand;
-use FlowCatalyst\Console\Commands\SessionTableCommand;
-use FlowCatalyst\Console\Commands\SyncDefinitionsCommand;
-use FlowCatalyst\Console\Commands\VerifySignatureCommand;
-use FlowCatalyst\Definition\DefinitionRepository;
-use FlowCatalyst\Definition\DefinitionScanner;
-use FlowCatalyst\Sync\DefinitionSynchronizer;
-use FlowCatalyst\Outbox\Contracts\OutboxDriver;
-use FlowCatalyst\Outbox\Drivers\DatabaseDriver;
-use FlowCatalyst\Outbox\Drivers\MongoDriver;
-use FlowCatalyst\Outbox\OutboxManager;
-use FlowCatalyst\ScheduledJobs\CacheLockProvider;
-use FlowCatalyst\ScheduledJobs\ScheduledJobRunner;
-use FlowCatalyst\UseCase\OutboxUnitOfWork;
-use FlowCatalyst\UseCase\UnitOfWork;
+use Logres\Auth\Contracts\OidcUserHandler;
+use Logres\Auth\DatabaseOidcUserHandler;
+use Logres\Auth\DefaultOidcUserHandler;
+use Logres\Auth\Http\Middleware\AuthenticateLogres;
+use Logres\Auth\Http\Middleware\RequireAuth;
+use Logres\Auth\Http\Middleware\RequireBearer;
+use Logres\Auth\Http\Middleware\RequireSession;
+use Logres\Auth\Rbac\RbacCatalogue;
+use Logres\Auth\Support\AccessTokenValidator;
+use Logres\Auth\Support\JwksCache;
+use Logres\Client\Auth\OidcTokenManager;
+use Logres\Client\Auth\TokenProviderInterface;
+use Logres\Client\LogresClient;
+use Logres\Console\Commands\ScanDefinitionsCommand;
+use Logres\Console\Commands\SessionTableCommand;
+use Logres\Console\Commands\SyncDefinitionsCommand;
+use Logres\Console\Commands\VerifySignatureCommand;
+use Logres\Definition\DefinitionRepository;
+use Logres\Definition\DefinitionScanner;
+use Logres\Sync\DefinitionSynchronizer;
+use Logres\Outbox\Contracts\OutboxDriver;
+use Logres\Outbox\Drivers\DatabaseDriver;
+use Logres\Outbox\Drivers\MongoDriver;
+use Logres\Outbox\OutboxManager;
+use Logres\ScheduledJobs\CacheLockProvider;
+use Logres\ScheduledJobs\ScheduledJobRunner;
+use Logres\UseCase\OutboxUnitOfWork;
+use Logres\UseCase\UnitOfWork;
+use Illuminate\Config\Repository as ConfigRepository;
+use Illuminate\Contracts\Foundation\CachesConfiguration;
 use Illuminate\Support\ServiceProvider;
 
-class FlowCatalystServiceProvider extends ServiceProvider
+class LogresServiceProvider extends ServiceProvider
 {
     /**
      * Register any application services.
      */
     public function register(): void
     {
-        $this->mergeConfigFrom(
-            __DIR__ . '/../config/flowcatalyst.php',
-            'flowcatalyst'
-        );
+        $this->mergeAndSyncConfig();
 
         $this->registerTokenManager();
         $this->registerClient();
@@ -54,6 +53,140 @@ class FlowCatalystServiceProvider extends ServiceProvider
         $this->registerOidcUserAuth();
         $this->registerBearerValidator();
         $this->registerDefinitions();
+        $this->registerLegacyContainerAliases();
+    }
+
+    /**
+     * Merge `config/logres.php` into `'logres'` while keeping `'logres'` and
+     * legacy `'flowcatalyst'` config trees bidirectionally synchronized.
+     *
+     * Precedence: package defaults < legacy `config/flowcatalyst.php` < `config/logres.php`.
+     * When backed by Laravel's standard Config Repository, `'flowcatalyst'` is
+     * linked by reference to `'logres'` so runtime `config(['flowcatalyst.x' => ...])`
+     * and `config(['logres.x' => ...])` mutations stay in sync in both directions.
+     */
+    protected function mergeAndSyncConfig(): void
+    {
+        $config = $this->app['config'];
+
+        $legacy = $config->get('flowcatalyst', []);
+        $primary = $config->get('logres', []);
+
+        if ($this->app instanceof CachesConfiguration && $this->app->configurationIsCached()) {
+            $merged = self::mergeConfigRecursive(
+                is_array($legacy) ? $legacy : [],
+                is_array($primary) ? $primary : [],
+            );
+        } else {
+            /** @var array<string, mixed> $defaults */
+            $defaults = require __DIR__ . '/../config/logres.php';
+            $merged = self::mergeConfigRecursive($defaults, is_array($legacy) ? $legacy : []);
+            $merged = self::mergeConfigRecursive($merged, is_array($primary) ? $primary : []);
+        }
+
+        if ($config instanceof ConfigRepository) {
+            (\Closure::bind(
+                function () use ($merged): void {
+                    $this->items['logres'] = $merged;
+                    $this->items['flowcatalyst'] = &$this->items['logres'];
+                },
+                $config,
+                ConfigRepository::class,
+            ))();
+        } else {
+            $config->set('logres', $merged);
+            $config->set('flowcatalyst', $merged);
+        }
+    }
+
+    /**
+     * Recursively merge associative config arrays while letting list arrays
+     * (e.g. `logout_methods`, `paths`, `rules`) replace cleanly.
+     *
+     * @param array<string, mixed> $base
+     * @param array<string, mixed> $override
+     * @return array<string, mixed>
+     */
+    private static function mergeConfigRecursive(array $base, array $override): array
+    {
+        foreach ($override as $key => $value) {
+            if (
+                isset($base[$key])
+                && is_array($base[$key])
+                && is_array($value)
+                && $base[$key] !== []
+                && !array_is_list($base[$key])
+                && !array_is_list($value)
+            ) {
+                $base[$key] = self::mergeConfigRecursive($base[$key], $value);
+            } else {
+                $base[$key] = $value;
+            }
+        }
+
+        return $base;
+    }
+
+    /**
+     * Alias all legacy `FlowCatalyst\*` service container abstracts to their
+     * `Logres\*` bindings so apps type-hinting or resolving old FQNs receive
+     * the exact same configured singletons.
+     */
+    protected function registerLegacyContainerAliases(): void
+    {
+        $map = [
+            'FlowCatalyst\\Client\\Auth\\OidcTokenManager' => OidcTokenManager::class,
+            'FlowCatalyst\\Client\\Auth\\TokenProviderInterface' => TokenProviderInterface::class,
+            'FlowCatalyst\\Client\\FlowCatalystClient' => LogresClient::class,
+            'FlowCatalyst\\Flags\\FeatureFlagsClient' => \Logres\Flags\FeatureFlagsClient::class,
+            'FlowCatalyst\\ScheduledJobs\\ScheduledJobRunner' => ScheduledJobRunner::class,
+            'FlowCatalyst\\Outbox\\Contracts\\OutboxDriver' => OutboxDriver::class,
+            'FlowCatalyst\\Outbox\\OutboxManager' => OutboxManager::class,
+            'FlowCatalyst\\UseCase\\OutboxUnitOfWork' => OutboxUnitOfWork::class,
+            'FlowCatalyst\\UseCase\\UnitOfWork' => UnitOfWork::class,
+            'FlowCatalyst\\Auth\\Contracts\\OidcUserHandler' => OidcUserHandler::class,
+            'FlowCatalyst\\Auth\\Support\\JwksCache' => JwksCache::class,
+            'FlowCatalyst\\Auth\\Field\\FieldTokenVerifier' => \Logres\Auth\Field\FieldTokenVerifier::class,
+            'FlowCatalyst\\Auth\\Support\\AccessTokenValidator' => AccessTokenValidator::class,
+            'FlowCatalyst\\Auth\\Support\\IdTokenValidator' => \Logres\Auth\Support\IdTokenValidator::class,
+            'FlowCatalyst\\Auth\\Support\\TokenRefresher' => \Logres\Auth\Support\TokenRefresher::class,
+            'FlowCatalyst\\Auth\\Support\\RevocationChecker' => \Logres\Auth\Support\RevocationChecker::class,
+            'FlowCatalyst\\Auth\\Support\\SessionFreshnessGuard' => \Logres\Auth\Support\SessionFreshnessGuard::class,
+            'FlowCatalyst\\Auth\\Http\\Middleware\\AuthenticateFc' => AuthenticateLogres::class,
+            'FlowCatalyst\\Auth\\Support\\ApiMePermissionResolver' => \Logres\Auth\Support\ApiMePermissionResolver::class,
+            'FlowCatalyst\\Auth\\Contracts\\PermissionResolver' => \Logres\Auth\Contracts\PermissionResolver::class,
+            'FlowCatalyst\\Auth\\FlowCatalystTokenGuard' => \Logres\Auth\LogresTokenGuard::class,
+            'FlowCatalyst\\Auth\\FlowCatalystSessionGuard' => \Logres\Auth\LogresSessionGuard::class,
+            'FlowCatalyst\\Definition\\DefinitionScanner' => DefinitionScanner::class,
+            'FlowCatalyst\\Definition\\DefinitionRepository' => DefinitionRepository::class,
+            'FlowCatalyst\\Sync\\DefinitionSynchronizer' => DefinitionSynchronizer::class,
+        ];
+
+        foreach ($map as $legacy => $current) {
+            if (!$this->app->bound($legacy)) {
+                $this->app->alias($current, $legacy);
+            }
+        }
+    }
+
+    /**
+     * Resolve an optional app-supplied binding registered under either its new
+     * `Logres\*` abstract or its legacy `FlowCatalyst\*` abstract.
+     *
+     * @internal
+     */
+    public static function resolveOptional($app, string $primary, string $legacy): ?object
+    {
+        if ($app->bound($primary) && !$app->isAlias($primary)) {
+            return $app->make($primary);
+        }
+        if ($app->bound($legacy) && !$app->isAlias($legacy)) {
+            return $app->make($legacy);
+        }
+        if ($app->bound($primary)) {
+            return $app->make($primary);
+        }
+        return null;
     }
 
     /**
@@ -61,6 +194,7 @@ class FlowCatalystServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        $this->mergeAndSyncConfig();
         $this->publishConfig();
         $this->publishMigrations();
         $this->registerMiddleware();
@@ -83,7 +217,10 @@ class FlowCatalystServiceProvider extends ServiceProvider
      */
     protected function registerTokenGuard(): void
     {
-        // Expose the guards by name without the app having to edit config/auth.php.
+        // Expose the primary Logres guards + legacy fc-* guards by name without
+        // the app having to edit config/auth.php.
+        config(['auth.guards.logres-token' => ['driver' => 'logres-token']]);
+        config(['auth.guards.logres-session' => ['driver' => 'logres-session']]);
         config(['auth.guards.fc-token' => ['driver' => 'fc-token']]);
         config(['auth.guards.fc-session' => ['driver' => 'fc-session']]);
 
@@ -92,33 +229,40 @@ class FlowCatalystServiceProvider extends ServiceProvider
             config(['auth.guards.field' => ['driver' => 'field']]);
         }
         \Illuminate\Support\Facades\Auth::extend('field', function ($app) {
-            return new \FlowCatalyst\Auth\Field\FieldGuard(
-                verifier: $app->make(\FlowCatalyst\Auth\Field\FieldTokenVerifier::class),
+            return new \Logres\Auth\Field\FieldGuard(
+                verifier: $app->make(\Logres\Auth\Field\FieldTokenVerifier::class),
                 requestResolver: static fn () => $app['request'],
-                appBaseUrl: is_array($v = $app['config']['flowcatalyst']['field']['app_base_url'] ?? '') ? $v : (string) $v,
+                appBaseUrl: is_array($v = $app['config']['logres']['field']['app_base_url'] ?? '') ? $v : (string) $v,
                 // Looked up per request, so a binding made in the application's provider is seen.
-                clientCheck: static fn () => $app->bound(\FlowCatalyst\Auth\Contracts\FieldClientCheck::class)
-                    ? $app->make(\FlowCatalyst\Auth\Contracts\FieldClientCheck::class)
-                    : null,
+                clientCheck: static fn () => LogresServiceProvider::resolveOptional(
+                    $app,
+                    \Logres\Auth\Contracts\FieldClientCheck::class,
+                    'FlowCatalyst\\Auth\\Contracts\\FieldClientCheck',
+                ),
             );
         });
 
         // Bearer/API identities (user + client_credentials tokens).
-        \Illuminate\Support\Facades\Auth::viaRequest('fc-token', function ($request) {
-            return $this->app->make(\FlowCatalyst\Auth\FlowCatalystTokenGuard::class)->resolve($request);
-        });
+        $tokenResolver = function ($request) {
+            return $this->app->make(\Logres\Auth\LogresTokenGuard::class)->resolve($request);
+        };
+        \Illuminate\Support\Facades\Auth::viaRequest('logres-token', $tokenResolver);
+        \Illuminate\Support\Facades\Auth::viaRequest('fc-token', $tokenResolver);
 
         // Browser/session identities (OIDC login) — stateless: no users row,
-        // no Spatie. Use `auth:fc-session` or set it as the default guard.
-        \Illuminate\Support\Facades\Auth::viaRequest('fc-session', function ($request) {
-            return $this->app->make(\FlowCatalyst\Auth\FlowCatalystSessionGuard::class)->resolve($request);
-        });
+        // no Spatie. Use `auth:logres-session` (or legacy `auth:fc-session`) or
+        // set it as the default guard.
+        $sessionResolver = function ($request) {
+            return $this->app->make(\Logres\Auth\LogresSessionGuard::class)->resolve($request);
+        };
+        \Illuminate\Support\Facades\Auth::viaRequest('logres-session', $sessionResolver);
+        \Illuminate\Support\Facades\Auth::viaRequest('fc-session', $sessionResolver);
 
-        // $user->can(...) / @can / policies → checkPermissionTo (FlowCatalyst
+        // $user->can(...) / @can / policies → checkPermissionTo (Logres
         // wildcard RBAC). Scoped to our identity so it never interferes with
         // Eloquent/Spatie users resolved by other guards.
         \Illuminate\Support\Facades\Gate::before(function ($user, $ability) {
-            if ($user instanceof \FlowCatalyst\Auth\FlowCatalystAuthenticatable) {
+            if ($user instanceof \Logres\Auth\LogresAuthenticatable) {
                 return $user->checkPermissionTo($ability) ? true : null;
             }
             return null;
@@ -131,13 +275,13 @@ class FlowCatalystServiceProvider extends ServiceProvider
     protected function registerTokenManager(): void
     {
         $this->app->singleton(OidcTokenManager::class, function ($app) {
-            $config = $app['config']['flowcatalyst'];
+            $config = $app['config']['logres'];
 
             return new OidcTokenManager(
-                baseUrl: $config['base_url'],
+                baseUrl: $config['base_url'] ?? '',
                 clientId: $config['client_id'] ?? '',
                 clientSecret: $config['client_secret'] ?? '',
-                tokenUrl: $config['token_url'],
+                tokenUrl: $config['token_url'] ?? null,
                 cache: $app['cache']->driver($config['token_cache']['driver'] ?? null),
                 cacheKey: $config['token_cache']['key'] ?? 'flowcatalyst_access_token'
             );
@@ -157,10 +301,10 @@ class FlowCatalystServiceProvider extends ServiceProvider
      */
     protected function registerClient(): void
     {
-        $this->app->singleton(FlowCatalystClient::class, function ($app) {
-            $config = $app['config']['flowcatalyst'];
+        $this->app->singleton(LogresClient::class, function ($app) {
+            $config = $app['config']['logres'];
 
-            return new FlowCatalystClient(
+            return new LogresClient(
                 tokenProvider: $app->make(OidcTokenManager::class),
                 baseUrl: $config['base_url'],
                 timeout: $config['http']['timeout'] ?? 30,
@@ -169,15 +313,15 @@ class FlowCatalystServiceProvider extends ServiceProvider
             );
         });
 
-        $this->app->singletonIf(\FlowCatalyst\Flags\FeatureFlagsClient::class, function ($app) {
-            $config = $app['config']['flowcatalyst'] ?? [];
+        $this->app->singletonIf(\Logres\Flags\FeatureFlagsClient::class, function ($app) {
+            $config = $app['config']['logres'] ?? [];
             $cacheStore = $config['flags']['cache_store'] ?? null;
             $cache = $cacheStore !== null
                 ? $app->make('cache')->store($cacheStore)
                 : $app->make('cache.store');
 
-            return new \FlowCatalyst\Flags\FeatureFlagsClient(
-                client: $app->make(FlowCatalystClient::class),
+            return new \Logres\Flags\FeatureFlagsClient(
+                client: $app->make(LogresClient::class),
                 appCode: (string) ($config['application_code'] ?? ''),
                 cache: $cache,
                 ttlSeconds: (int) ($config['flags']['ttl_seconds'] ?? 30),
@@ -197,7 +341,7 @@ class FlowCatalystServiceProvider extends ServiceProvider
     {
         $this->app->singletonIf(ScheduledJobRunner::class, function ($app) {
             $runner = new ScheduledJobRunner(
-                $app->make(FlowCatalystClient::class)->scheduledJobs(),
+                $app->make(LogresClient::class)->scheduledJobs(),
                 ['lockProvider' => new CacheLockProvider($app->make('cache.store'))],
             );
 
@@ -208,7 +352,7 @@ class FlowCatalystServiceProvider extends ServiceProvider
             // themselves keep full control (manual registrations win; disable
             // wholesale via flowcatalyst.scheduled_jobs.auto_handlers). A scan
             // failure must not break firings for manually-registered codes.
-            $auto = $app['config']['flowcatalyst']['scheduled_jobs']['auto_handlers'] ?? true;
+            $auto = $app['config']['logres']['scheduled_jobs']['auto_handlers'] ?? true;
             if ($auto) {
                 try {
                     ScheduledJobRunner::registerScannedHandlers(
@@ -232,7 +376,7 @@ class FlowCatalystServiceProvider extends ServiceProvider
      */
     protected function scheduledJobProcessUrl($app): ?string
     {
-        $explicit = $app['config']['flowcatalyst']['scheduled_jobs']['process_url'] ?? null;
+        $explicit = $app['config']['logres']['scheduled_jobs']['process_url'] ?? null;
         if (is_string($explicit) && $explicit !== '') {
             return $explicit;
         }
@@ -250,7 +394,7 @@ class FlowCatalystServiceProvider extends ServiceProvider
      */
     protected function subscriptionTargetBaseUrl($app): ?string
     {
-        $explicit = $app['config']['flowcatalyst']['subscriptions']['target_base_url'] ?? null;
+        $explicit = $app['config']['logres']['subscriptions']['target_base_url'] ?? null;
         if (is_string($explicit) && $explicit !== '') {
             return $explicit;
         }
@@ -275,7 +419,7 @@ class FlowCatalystServiceProvider extends ServiceProvider
      */
     protected function registerScheduledJobRoute(): void
     {
-        $enabled = $this->app['config']['flowcatalyst']['scheduled_jobs']['register_route'] ?? true;
+        $enabled = $this->app['config']['logres']['scheduled_jobs']['register_route'] ?? true;
         if (!$enabled) {
             return;
         }
@@ -284,8 +428,8 @@ class FlowCatalystServiceProvider extends ServiceProvider
         // cache with infinite recursion on its captured scope).
         \Illuminate\Support\Facades\Route::post(
             ScheduledJobRunner::DEFAULT_PROCESS_PATH,
-            \FlowCatalyst\Http\Controllers\ScheduledJobProcessController::class,
-        )->middleware(\FlowCatalyst\Http\Middleware\ValidateWebhookSignature::class)
+            \Logres\Http\Controllers\ScheduledJobProcessController::class,
+        )->middleware(\Logres\Http\Middleware\ValidateWebhookSignature::class)
             ->name('flowcatalyst.scheduled-jobs.process');
     }
 
@@ -296,7 +440,7 @@ class FlowCatalystServiceProvider extends ServiceProvider
     {
         // Register the driver based on configuration
         $this->app->singleton(OutboxDriver::class, function ($app) {
-            $config = $app['config']['flowcatalyst']['outbox'];
+            $config = $app['config']['logres']['outbox'];
             $driver = $config['driver'] ?? 'database';
 
             return match ($driver) {
@@ -314,7 +458,7 @@ class FlowCatalystServiceProvider extends ServiceProvider
         });
 
         $this->app->singleton(OutboxManager::class, function ($app) {
-            $config = $app['config']['flowcatalyst']['outbox'];
+            $config = $app['config']['logres']['outbox'];
 
             return new OutboxManager(
                 driver: $app->make(OutboxDriver::class),
@@ -322,7 +466,7 @@ class FlowCatalystServiceProvider extends ServiceProvider
                 // to the configured service-account client id; override with
                 // FLOWCATALYST_OUTBOX_CLIENT_ID.
                 clientId: (string) ($config['client_id']
-                    ?? $app['config']['flowcatalyst']['client_id']
+                    ?? $app['config']['logres']['client_id']
                     ?? ''),
                 // The default client (by code) of a PUSH row whose push names none.
                 clientCode: $config['client_code'] ?? null,
@@ -342,7 +486,7 @@ class FlowCatalystServiceProvider extends ServiceProvider
     protected function registerUnitOfWork(): void
     {
         $this->app->singleton(OutboxUnitOfWork::class, function ($app) {
-            $config = $app['config']['flowcatalyst']['outbox'] ?? [];
+            $config = $app['config']['logres']['outbox'] ?? [];
             return new OutboxUnitOfWork(
                 outboxManager: $app->make(OutboxManager::class),
                 auditEnabled:  (bool) ($config['audit_enabled'] ?? false),
@@ -351,7 +495,7 @@ class FlowCatalystServiceProvider extends ServiceProvider
                 // transaction (Runner -> transaction()) covers the event insert.
                 connection: $config['connection'] ?? null,
                 // Application + client linkage for emitted events / audit logs.
-                applicationCode: $app['config']['flowcatalyst']['application_code'] ?? null,
+                applicationCode: $app['config']['logres']['application_code'] ?? null,
                 clientCode: $config['client_code'] ?? null,
             );
         });
@@ -366,7 +510,11 @@ class FlowCatalystServiceProvider extends ServiceProvider
     protected function publishConfig(): void
     {
         $this->publishes([
-            __DIR__ . '/../config/flowcatalyst.php' => config_path('flowcatalyst.php'),
+            __DIR__ . '/../config/logres.php' => config_path('logres.php'),
+        ], 'logres-config');
+
+        $this->publishes([
+            __DIR__ . '/../config/logres.php' => config_path('logres.php'),
         ], 'flowcatalyst-config');
     }
 
@@ -376,41 +524,62 @@ class FlowCatalystServiceProvider extends ServiceProvider
      * auto-runs it.
      *
      * NB: the `sessions.user_id` widening is NOT a publishable migration — it's
-     * the `flowcatalyst:session-table` command (idempotent, with --rollback).
+     * the `logres:session-table` command (idempotent, with --rollback).
      */
     protected function publishMigrations(): void
     {
+        $this->publishes([
+            __DIR__ . '/../database/migrations/' => database_path('migrations'),
+        ], 'logres-migrations');
+
         $this->publishes([
             __DIR__ . '/../database/migrations/' => database_path('migrations'),
         ], 'flowcatalyst-migrations');
     }
 
     /**
-     * Register the webhook validation middleware.
+     * Register the webhook and authentication middleware aliases.
      */
     protected function registerMiddleware(): void
     {
         $router = $this->app['router'];
+
+        // Primary Logres middleware aliases
+        $router->aliasMiddleware(
+            'logres.webhook',
+            \Logres\Http\Middleware\ValidateWebhookSignature::class,
+        );
+        $router->aliasMiddleware(
+            'logres-signature',
+            \Logres\Http\Middleware\ValidateWebhookSignature::class,
+        );
+        $router->aliasMiddleware('logres.auth', AuthenticateLogres::class);
+        $router->aliasMiddleware('logres.session', RequireSession::class);
+        $router->aliasMiddleware('logres.bearer', RequireBearer::class);
+        $router->aliasMiddleware('logres.any', RequireAuth::class);
+        $router->aliasMiddleware('logres.field', \Logres\Auth\Http\Middleware\AuthenticateField::class);
+        $router->aliasMiddleware(
+            'logres.or-passport',
+            \Logres\Auth\Http\Middleware\AuthenticateServiceTokenOrFallback::class,
+        );
+
+        // Legacy FlowCatalyst middleware aliases (1-cycle backwards compatibility)
         $router->aliasMiddleware(
             'flowcatalyst.webhook',
-            \FlowCatalyst\Http\Middleware\ValidateWebhookSignature::class,
+            \Logres\Http\Middleware\ValidateWebhookSignature::class,
         );
-        // Same validator under the name the scheduled-job handover doc
-        // standardises on; guards any route receiving platform-signed POSTs.
         $router->aliasMiddleware(
             'fc-signature',
-            \FlowCatalyst\Http\Middleware\ValidateWebhookSignature::class,
+            \Logres\Http\Middleware\ValidateWebhookSignature::class,
         );
-        // Auth middleware aliases — match the TS plugin's guard names.
-        $router->aliasMiddleware('fc.auth', AuthenticateFc::class);
+        $router->aliasMiddleware('fc.auth', AuthenticateLogres::class);
         $router->aliasMiddleware('fc.session', RequireSession::class);
         $router->aliasMiddleware('fc.bearer', RequireBearer::class);
         $router->aliasMiddleware('fc.any', RequireAuth::class);
-        // Field-worker (DPoP) requests: 401 / 403 PIN_CHANGE_REQUIRED / 503.
-        $router->aliasMiddleware('fc.field', \FlowCatalyst\Auth\Http\Middleware\AuthenticateField::class);
+        $router->aliasMiddleware('fc.field', \Logres\Auth\Http\Middleware\AuthenticateField::class);
         $router->aliasMiddleware(
             'fc.or-passport',
-            \FlowCatalyst\Auth\Http\Middleware\AuthenticateServiceTokenOrFallback::class,
+            \Logres\Auth\Http\Middleware\AuthenticateServiceTokenOrFallback::class,
         );
     }
 
@@ -427,7 +596,7 @@ class FlowCatalystServiceProvider extends ServiceProvider
     protected function registerBearerValidator(): void
     {
         $this->app->singleton(JwksCache::class, function ($app) {
-            $config = $app['config']['flowcatalyst'];
+            $config = $app['config']['logres'];
             $ttl = (int) ($config['oidc']['jwks_ttl_seconds'] ?? 300);
             return new JwksCache(
                 http: new \GuzzleHttp\Client(['timeout' => 10]),
@@ -436,10 +605,10 @@ class FlowCatalystServiceProvider extends ServiceProvider
             );
         });
 
-        $this->app->singleton(\FlowCatalyst\Auth\Field\FieldTokenVerifier::class, function ($app) {
-            $config = $app['config']['flowcatalyst'];
+        $this->app->singleton(\Logres\Auth\Field\FieldTokenVerifier::class, function ($app) {
+            $config = $app['config']['logres'];
             $field = $config['field'] ?? [];
-            return new \FlowCatalyst\Auth\Field\FieldTokenVerifier(
+            return new \Logres\Auth\Field\FieldTokenVerifier(
                 jwks: $app->make(JwksCache::class),
                 baseUrl: $config['base_url'],
                 appCode: (string) ($field['app_code'] ?? ''),
@@ -449,7 +618,7 @@ class FlowCatalystServiceProvider extends ServiceProvider
         });
 
         $this->app->singleton(AccessTokenValidator::class, function ($app) {
-            $config = $app['config']['flowcatalyst'];
+            $config = $app['config']['logres'];
             return new AccessTokenValidator(
                 jwks: $app->make(JwksCache::class),
                 baseUrl: $config['base_url'],
@@ -461,25 +630,25 @@ class FlowCatalystServiceProvider extends ServiceProvider
         // Verifies OIDC id_tokens (login + refresh) — separate from
         // AccessTokenValidator because `aud` is mandatory here (the SDK's own
         // OIDC client_id), never the opt-in `expected_audience`.
-        $this->app->singleton(\FlowCatalyst\Auth\Support\IdTokenValidator::class, function ($app) {
-            $config = $app['config']['flowcatalyst'];
-            return new \FlowCatalyst\Auth\Support\IdTokenValidator(
+        $this->app->singleton(\Logres\Auth\Support\IdTokenValidator::class, function ($app) {
+            $config = $app['config']['logres'];
+            return new \Logres\Auth\Support\IdTokenValidator(
                 jwks: $app->make(JwksCache::class),
                 baseUrl: $config['base_url'],
                 clientId: (string) ($config['oidc']['client_id'] ?? ''),
             );
         });
 
-        $this->app->singleton(\FlowCatalyst\Auth\Support\TokenRefresher::class, function ($app) {
-            return new \FlowCatalyst\Auth\Support\TokenRefresher(
-                userHandler: $app->make(\FlowCatalyst\Auth\Contracts\OidcUserHandler::class),
-                idTokenValidator: $app->make(\FlowCatalyst\Auth\Support\IdTokenValidator::class),
+        $this->app->singleton(\Logres\Auth\Support\TokenRefresher::class, function ($app) {
+            return new \Logres\Auth\Support\TokenRefresher(
+                userHandler: $app->make(\Logres\Auth\Contracts\OidcUserHandler::class),
+                idTokenValidator: $app->make(\Logres\Auth\Support\IdTokenValidator::class),
             );
         });
 
-        $this->app->singleton(\FlowCatalyst\Auth\Support\RevocationChecker::class, function ($app) {
-            $config = $app['config']['flowcatalyst'];
-            return new \FlowCatalyst\Auth\Support\RevocationChecker(
+        $this->app->singleton(\Logres\Auth\Support\RevocationChecker::class, function ($app) {
+            $config = $app['config']['logres'];
+            return new \Logres\Auth\Support\RevocationChecker(
                 http: new \GuzzleHttp\Client(['timeout' => 10]),
                 cache: $app['cache']->driver($config['oidc']['revocation_cache_driver'] ?? null),
                 baseUrl: $config['base_url'],
@@ -487,24 +656,24 @@ class FlowCatalystServiceProvider extends ServiceProvider
             );
         });
 
-        $this->app->singleton(\FlowCatalyst\Auth\Support\SessionFreshnessGuard::class, function ($app) {
-            return new \FlowCatalyst\Auth\Support\SessionFreshnessGuard(
-                refresher: $app->make(\FlowCatalyst\Auth\Support\TokenRefresher::class),
-                revocationChecker: $app->make(\FlowCatalyst\Auth\Support\RevocationChecker::class),
+        $this->app->singleton(\Logres\Auth\Support\SessionFreshnessGuard::class, function ($app) {
+            return new \Logres\Auth\Support\SessionFreshnessGuard(
+                refresher: $app->make(\Logres\Auth\Support\TokenRefresher::class),
+                revocationChecker: $app->make(\Logres\Auth\Support\RevocationChecker::class),
             );
         });
 
-        $this->app->singleton(AuthenticateFc::class, function ($app) {
-            return new AuthenticateFc(
+        $this->app->singleton(AuthenticateLogres::class, function ($app) {
+            return new AuthenticateLogres(
                 validator: $app->make(AccessTokenValidator::class),
-                rbac: $app->bound(RbacCatalogue::class) ? $app->make(RbacCatalogue::class) : null,
-                freshness: $app->make(\FlowCatalyst\Auth\Support\SessionFreshnessGuard::class),
+                rbac: self::resolveOptional($app, RbacCatalogue::class, 'FlowCatalyst\\Auth\\Rbac\\RbacCatalogue'),
+                freshness: $app->make(\Logres\Auth\Support\SessionFreshnessGuard::class),
             );
         });
 
-        $this->app->singleton(\FlowCatalyst\Auth\Support\ApiMePermissionResolver::class, function ($app) {
-            $config = $app['config']['flowcatalyst'];
-            return new \FlowCatalyst\Auth\Support\ApiMePermissionResolver(
+        $this->app->singleton(\Logres\Auth\Support\ApiMePermissionResolver::class, function ($app) {
+            $config = $app['config']['logres'];
+            return new \Logres\Auth\Support\ApiMePermissionResolver(
                 http: new \GuzzleHttp\Client(['timeout' => 10]),
                 cache: $app['cache']->driver($config['oidc']['me_cache_driver'] ?? null),
                 baseUrl: $config['base_url'],
@@ -513,39 +682,47 @@ class FlowCatalystServiceProvider extends ServiceProvider
         });
 
         // Default PermissionResolver — apps can bind their own
-        // (FlowCatalyst\Auth\Contracts\PermissionResolver) to override. With a
+        // (Logres\Auth\Contracts\PermissionResolver) to override. With a
         // local RbacCatalogue bound we use it (offline); otherwise the
         // TokenScopePermissionResolver (reads the token's `scope` claim,
         // stateless). `oidc.permission_resolver = 'api_me'` opts into the
         // server-backed /api/me resolver instead.
-        $this->app->bindIf(\FlowCatalyst\Auth\Contracts\PermissionResolver::class, function ($app) {
+        $this->app->bindIf(\Logres\Auth\Contracts\PermissionResolver::class, function ($app) {
+            if (
+                $app->bound('FlowCatalyst\\Auth\\Contracts\\PermissionResolver')
+                && !$app->isAlias('FlowCatalyst\\Auth\\Contracts\\PermissionResolver')
+            ) {
+                return $app->make('FlowCatalyst\\Auth\\Contracts\\PermissionResolver');
+            }
+
             // A locally-bound RBAC catalogue (offline) always wins.
-            if ($app->bound(RbacCatalogue::class)) {
-                return new \FlowCatalyst\Auth\Rbac\CataloguePermissionResolver($app->make(RbacCatalogue::class));
+            $catalogue = self::resolveOptional($app, RbacCatalogue::class, 'FlowCatalyst\\Auth\\Rbac\\RbacCatalogue');
+            if ($catalogue instanceof RbacCatalogue) {
+                return new \Logres\Auth\Rbac\CataloguePermissionResolver($catalogue);
             }
 
             // Default: read permissions straight off the token's `scope` claim
             // (stateless, no HTTP/DB). 'api_me' opts into server-side /api/me
             // resolution (one cached HTTP call, fresher on permission changes).
-            return match (config('flowcatalyst.oidc.permission_resolver', 'token')) {
-                'api_me' => $app->make(\FlowCatalyst\Auth\Support\ApiMePermissionResolver::class),
-                default => $app->make(\FlowCatalyst\Auth\Support\TokenScopePermissionResolver::class),
+            return match (config('logres.oidc.permission_resolver', 'token')) {
+                'api_me' => $app->make(\Logres\Auth\Support\ApiMePermissionResolver::class),
+                default => $app->make(\Logres\Auth\Support\TokenScopePermissionResolver::class),
             };
         });
 
-        $this->app->singleton(\FlowCatalyst\Auth\FlowCatalystTokenGuard::class, function ($app) {
-            return new \FlowCatalyst\Auth\FlowCatalystTokenGuard(
+        $this->app->singleton(\Logres\Auth\LogresTokenGuard::class, function ($app) {
+            return new \Logres\Auth\LogresTokenGuard(
                 validator: $app->make(AccessTokenValidator::class),
-                permissions: $app->make(\FlowCatalyst\Auth\Contracts\PermissionResolver::class),
+                permissions: $app->make(\Logres\Auth\Contracts\PermissionResolver::class),
             );
         });
 
         // Session counterpart of the token guard — rebuilds the stateless
-        // FlowCatalystAuthenticatable from the OIDC session principal.
-        $this->app->singleton(\FlowCatalyst\Auth\FlowCatalystSessionGuard::class, function ($app) {
-            return new \FlowCatalyst\Auth\FlowCatalystSessionGuard(
-                permissions: $app->make(\FlowCatalyst\Auth\Contracts\PermissionResolver::class),
-                freshness: $app->make(\FlowCatalyst\Auth\Support\SessionFreshnessGuard::class),
+        // LogresAuthenticatable from the OIDC session principal.
+        $this->app->singleton(\Logres\Auth\LogresSessionGuard::class, function ($app) {
+            return new \Logres\Auth\LogresSessionGuard(
+                permissions: $app->make(\Logres\Auth\Contracts\PermissionResolver::class),
+                freshness: $app->make(\Logres\Auth\Support\SessionFreshnessGuard::class),
             );
         });
     }
@@ -569,11 +746,18 @@ class FlowCatalystServiceProvider extends ServiceProvider
         // not whatever was set at registration time.
         if (!$this->app->bound(OidcUserHandler::class)) {
             $this->app->singleton(OidcUserHandler::class, function ($app) {
+                if (
+                    $app->bound('FlowCatalyst\\Auth\\Contracts\\OidcUserHandler')
+                    && !$app->isAlias('FlowCatalyst\\Auth\\Contracts\\OidcUserHandler')
+                ) {
+                    return $app->make('FlowCatalyst\\Auth\\Contracts\\OidcUserHandler');
+                }
+
                 // Default follows the native-login bridge: 'database' (upsert +
                 // native login) when the bridge is on, else 'session'
                 // (principal-only). An explicit `oidc.handler` pins it.
-                $default = config('flowcatalyst.oidc.native_login', false) ? 'database' : 'session';
-                $mode = config('flowcatalyst.oidc.handler') ?: $default;
+                $default = config('logres.oidc.native_login', false) ? 'database' : 'session';
+                $mode = config('logres.oidc.handler') ?: $default;
 
                 return $app->make($mode === 'session'
                     ? DefaultOidcUserHandler::class
@@ -596,16 +780,16 @@ class FlowCatalystServiceProvider extends ServiceProvider
      */
     protected function registerGuestRedirect(): void
     {
-        if (!config('flowcatalyst.oidc.enabled', false)) {
+        if (!config('logres.oidc.enabled', false)) {
             return;
         }
         // Bridge-only: never touch a host app's guest redirect unless it opted
         // into the native-login bridge. Existing apps with their own auth keep
         // their own redirect behaviour.
-        if (!config('flowcatalyst.oidc.native_login', false)) {
+        if (!config('logres.oidc.native_login', false)) {
             return;
         }
-        if (!config('flowcatalyst.oidc.auto_guest_redirect', true)) {
+        if (!config('logres.oidc.auto_guest_redirect', true)) {
             return;
         }
 
@@ -642,7 +826,7 @@ class FlowCatalystServiceProvider extends ServiceProvider
         $this->app->singleton(DefinitionScanner::class);
 
         $this->app->singleton(DefinitionRepository::class, function ($app) {
-            $cachePath = $app['config']['flowcatalyst']['definitions']['cache_path']
+            $cachePath = $app['config']['logres']['definitions']['cache_path']
                 ?? storage_path('flowcatalyst');
 
             return new DefinitionRepository(
@@ -653,7 +837,7 @@ class FlowCatalystServiceProvider extends ServiceProvider
 
         $this->app->singleton(DefinitionSynchronizer::class, function ($app) {
             return new DefinitionSynchronizer(
-                client: $app->make(FlowCatalystClient::class),
+                client: $app->make(LogresClient::class),
                 defaultScheduledJobTargetUrl: $this->scheduledJobProcessUrl($app),
                 subscriptionTargetBaseUrl: $this->subscriptionTargetBaseUrl($app),
             );
@@ -683,43 +867,43 @@ class FlowCatalystServiceProvider extends ServiceProvider
      */
     protected function registerOidcRoutes(): void
     {
-        if (!config('flowcatalyst.oidc.enabled', false)) {
+        if (!config('logres.oidc.enabled', false)) {
             return;
         }
 
         // Default auth middleware to exclude, plus any custom ones from config
         $excludeMiddleware = array_merge(
             ['auth', 'auth:sanctum', 'auth:api', 'auth:web'],
-            config('flowcatalyst.oidc.exclude_middleware', [])
+            config('logres.oidc.exclude_middleware', [])
         );
 
         $this->app['router']->group([
-            'middleware' => config('flowcatalyst.oidc.middleware', ['web']),
+            'middleware' => config('logres.oidc.middleware', ['web']),
         ], function ($router) use ($excludeMiddleware) {
-            $loginRoute = config('flowcatalyst.oidc.login_route', '/flowcatalyst/login');
-            $callbackRoute = config('flowcatalyst.oidc.callback_route', '/flowcatalyst/callback');
-            $logoutRoute = config('flowcatalyst.oidc.logout_route', '/flowcatalyst/logout');
+            $loginRoute = config('logres.oidc.login_route', '/flowcatalyst/login');
+            $callbackRoute = config('logres.oidc.callback_route', '/flowcatalyst/callback');
+            $logoutRoute = config('logres.oidc.logout_route', '/flowcatalyst/logout');
 
             // These routes must not have auth middleware - they ARE the auth mechanism
-            $router->get($loginRoute, [\FlowCatalyst\Auth\Http\Controllers\OidcAuthController::class, 'login'])
+            $router->get($loginRoute, [\Logres\Auth\Http\Controllers\OidcAuthController::class, 'login'])
                 ->name('flowcatalyst.login')
                 ->withoutMiddleware($excludeMiddleware);
 
-            $router->get($callbackRoute, [\FlowCatalyst\Auth\Http\Controllers\OidcAuthController::class, 'callback'])
+            $router->get($callbackRoute, [\Logres\Auth\Http\Controllers\OidcAuthController::class, 'callback'])
                 ->name('flowcatalyst.callback')
                 ->withoutMiddleware($excludeMiddleware);
 
             $router->match(
-                array_values(array_map('strtolower', (array) config('flowcatalyst.oidc.logout_methods', ['get', 'post']))),
-                $logoutRoute, [\FlowCatalyst\Auth\Http\Controllers\OidcAuthController::class, 'logout'],
+                array_values(array_map('strtolower', (array) config('logres.oidc.logout_methods', ['get', 'post']))),
+                $logoutRoute, [\Logres\Auth\Http\Controllers\OidcAuthController::class, 'logout'],
             )
                 ->name('flowcatalyst.logout')
                 ->withoutMiddleware($excludeMiddleware);
 
             // Refresh the session principal from the stored refresh token (picks
             // up new permissions without a full re-login).
-            $refreshRoute = config('flowcatalyst.oidc.refresh_route', '/flowcatalyst/refresh');
-            $router->match(['get', 'post'], $refreshRoute, [\FlowCatalyst\Auth\Http\Controllers\OidcAuthController::class, 'refresh'])
+            $refreshRoute = config('logres.oidc.refresh_route', '/flowcatalyst/refresh');
+            $router->match(['get', 'post'], $refreshRoute, [\Logres\Auth\Http\Controllers\OidcAuthController::class, 'refresh'])
                 ->name('flowcatalyst.refresh')
                 ->withoutMiddleware($excludeMiddleware);
         });

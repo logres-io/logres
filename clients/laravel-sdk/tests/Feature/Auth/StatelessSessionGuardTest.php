@@ -2,31 +2,31 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Tests\Feature\Auth;
+namespace Logres\Tests\Feature\Auth;
 
-use FlowCatalyst\Auth\DefaultOidcUserHandler;
-use FlowCatalyst\Auth\FlowCatalystAuthenticatable;
-use FlowCatalyst\FlowCatalystServiceProvider;
+use Logres\Auth\DefaultOidcUserHandler;
+use Logres\Auth\LogresAuthenticatable;
+use Logres\LogresServiceProvider;
 use Orchestra\Testbench\TestCase;
 
 /**
  * The stateless browser-login path: the `fc-session` guard rebuilds a
- * FlowCatalystAuthenticatable from the OIDC session principal, with permissions
+ * LogresAuthenticatable from the OIDC session principal, with permissions
  * read off the stored access token's `scope` claim — no users row, no Spatie.
  */
 final class StatelessSessionGuardTest extends TestCase
 {
     protected function getPackageProviders($app): array
     {
-        return [FlowCatalystServiceProvider::class];
+        return [LogresServiceProvider::class];
     }
 
     protected function getEnvironmentSetUp($app): void
     {
         $app['config']->set('app.key', 'base64:'.base64_encode(str_repeat('a', 32)));
         $app['config']->set('session.driver', 'array');
-        $app['config']->set('flowcatalyst.base_url', 'https://fc.test');
-        $app['config']->set('flowcatalyst.oidc.enabled', true);
+        $app['config']->set('logres.base_url', 'https://fc.test');
+        $app['config']->set('logres.oidc.enabled', true);
         // default permission_resolver = 'token' (stateless)
     }
 
@@ -34,13 +34,13 @@ final class StatelessSessionGuardTest extends TestCase
     {
         $router->middleware('web')->group(function ($r): void {
             $r->get('/whoami', function () {
-                $user = auth('fc-session')->user();
+                $user = auth('logres-session')->user();
 
                 return [
                     'id' => $user?->getAuthIdentifier(),
                     'can_view' => (bool) $user?->hasPermissionTo('blog:posts:post:view'),
                     'can_delete' => (bool) $user?->hasPermissionTo('blog:posts:post:delete'),
-                    'is_fc' => $user instanceof FlowCatalystAuthenticatable,
+                    'is_fc' => $user instanceof LogresAuthenticatable,
                 ];
             });
         });

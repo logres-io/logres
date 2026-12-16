@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Tests\Unit\Sync;
+namespace Logres\Tests\Unit\Sync;
 
-use FlowCatalyst\Client\FlowCatalystClient;
-use FlowCatalyst\Client\Resources\ScheduledJobs;
-use FlowCatalyst\Sync\DefinitionSynchronizer;
-use FlowCatalyst\Sync\SyncDefinitionSet;
+use Logres\Client\LogresClient;
+use Logres\Client\Resources\ScheduledJobs;
+use Logres\Sync\DefinitionSynchronizer;
+use Logres\Sync\SyncDefinitionSet;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -32,7 +32,7 @@ final class ScheduledJobClientScopingTest extends TestCase
             )
             ->willReturn(['created' => ['sj_1'], 'updated' => [], 'archived' => []]);
 
-        $client = $this->createMock(FlowCatalystClient::class);
+        $client = $this->createMock(LogresClient::class);
         $client->method('scheduledJobs')->willReturn($scheduledJobs);
 
         $synchronizer = new DefinitionSynchronizer($client);
@@ -58,7 +58,7 @@ final class ScheduledJobClientScopingTest extends TestCase
                 return ['created' => ['sj_' . $clientId], 'updated' => [], 'archived' => []];
             });
 
-        $client = $this->createMock(FlowCatalystClient::class);
+        $client = $this->createMock(LogresClient::class);
         $client->method('scheduledJobs')->willReturn($scheduledJobs);
 
         $synchronizer = new DefinitionSynchronizer($client);
@@ -80,7 +80,7 @@ final class ScheduledJobClientScopingTest extends TestCase
             ->with($this->anything(), $this->anything(), null, $this->anything())
             ->willReturn(['created' => ['sj_1'], 'updated' => [], 'archived' => []]);
 
-        $client = $this->createMock(FlowCatalystClient::class);
+        $client = $this->createMock(LogresClient::class);
         $client->method('scheduledJobs')->willReturn($scheduledJobs);
 
         $synchronizer = new DefinitionSynchronizer($client);

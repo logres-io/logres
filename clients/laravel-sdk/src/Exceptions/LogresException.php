@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Exceptions;
+namespace Logres\Exceptions;
 
 use Exception;
 
-class FlowCatalystException extends Exception
+class LogresException extends Exception
 {
     protected ?array $context = null;
 

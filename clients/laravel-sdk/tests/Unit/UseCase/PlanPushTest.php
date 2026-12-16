@@ -2,23 +2,23 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Tests\Unit\UseCase;
+namespace Logres\Tests\Unit\UseCase;
 
-use FlowCatalyst\Outbox\DTOs\CreatePushDto;
-use FlowCatalyst\Outbox\Drivers\DatabaseDriver;
-use FlowCatalyst\Outbox\OutboxManager;
-use FlowCatalyst\UseCase\Aggregate;
-use FlowCatalyst\UseCase\BaseDomainEvent;
-use FlowCatalyst\UseCase\Command;
-use FlowCatalyst\UseCase\DomainEvent;
-use FlowCatalyst\UseCase\DomainEventHelpers;
-use FlowCatalyst\UseCase\ExecutionContext;
-use FlowCatalyst\UseCase\Operation;
-use FlowCatalyst\UseCase\OutboxUnitOfWork;
-use FlowCatalyst\UseCase\Plan;
-use FlowCatalyst\UseCase\Repo;
-use FlowCatalyst\UseCase\Runner;
-use FlowCatalyst\UseCase\UseCaseError;
+use Logres\Outbox\DTOs\CreatePushDto;
+use Logres\Outbox\Drivers\DatabaseDriver;
+use Logres\Outbox\OutboxManager;
+use Logres\UseCase\Aggregate;
+use Logres\UseCase\BaseDomainEvent;
+use Logres\UseCase\Command;
+use Logres\UseCase\DomainEvent;
+use Logres\UseCase\DomainEventHelpers;
+use Logres\UseCase\ExecutionContext;
+use Logres\UseCase\Operation;
+use Logres\UseCase\OutboxUnitOfWork;
+use Logres\UseCase\Plan;
+use Logres\UseCase\Repo;
+use Logres\UseCase\Runner;
+use Logres\UseCase\UseCaseError;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Orchestra\Testbench\TestCase;
@@ -88,7 +88,7 @@ final class PlanPushTest extends TestCase
         };
     }
 
-    private function runPlan(callable $pushes): \FlowCatalyst\UseCase\Result
+    private function runPlan(callable $pushes): \Logres\UseCase\Result
     {
         return Runner::run($this->uow(), $this->operation($pushes), new class implements Command {}, ExecutionContext::create('prn_test'));
     }
@@ -138,28 +138,28 @@ final class PlanPushTest extends TestCase
 
     public function test_a_unit_of_work_that_cannot_write_pushes_fails_the_plan(): void
     {
-        $uow = new class implements \FlowCatalyst\UseCase\UnitOfWork {
+        $uow = new class implements \Logres\UseCase\UnitOfWork {
             public function transaction(callable $callback): mixed
             {
                 return $callback();
             }
 
-            public function commit(DomainEvent $event, mixed $command, ?callable $persist = null): \FlowCatalyst\UseCase\Result
+            public function commit(DomainEvent $event, mixed $command, ?callable $persist = null): \Logres\UseCase\Result
             {
-                return \FlowCatalyst\UseCase\Result::success(\FlowCatalyst\UseCase\ResultSuccessToken::internal(), $event);
+                return \Logres\UseCase\Result::success(\Logres\UseCase\ResultSuccessToken::internal(), $event);
             }
 
-            public function commitAggregate(Aggregate $aggregate, DomainEvent $event, mixed $command, ?callable $persist = null): \FlowCatalyst\UseCase\Result
-            {
-                return $this->commit($event, $command);
-            }
-
-            public function commitDelete(Aggregate $aggregate, DomainEvent $event, mixed $command, ?callable $persist = null): \FlowCatalyst\UseCase\Result
+            public function commitAggregate(Aggregate $aggregate, DomainEvent $event, mixed $command, ?callable $persist = null): \Logres\UseCase\Result
             {
                 return $this->commit($event, $command);
             }
 
-            public function emitEvent(DomainEvent $event, mixed $command): \FlowCatalyst\UseCase\Result
+            public function commitDelete(Aggregate $aggregate, DomainEvent $event, mixed $command, ?callable $persist = null): \Logres\UseCase\Result
+            {
+                return $this->commit($event, $command);
+            }
+
+            public function emitEvent(DomainEvent $event, mixed $command): \Logres\UseCase\Result
             {
                 return $this->commit($event, $command);
             }

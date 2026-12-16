@@ -2,20 +2,20 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Client\Resources;
+namespace Logres\Client\Resources;
 
-use FlowCatalyst\Client\FlowCatalystClient;
-use FlowCatalyst\DTOs\Connection;
-use FlowCatalyst\DTOs\Requests\CreateConnectionRequest;
-use FlowCatalyst\DTOs\Requests\SyncConnectionEntry;
-use FlowCatalyst\DTOs\Requests\UpdateConnectionRequest;
-use FlowCatalyst\DTOs\Responses\ConnectionList;
-use FlowCatalyst\DTOs\Responses\SyncResult;
+use Logres\Client\LogresClient;
+use Logres\DTOs\Connection;
+use Logres\DTOs\Requests\CreateConnectionRequest;
+use Logres\DTOs\Requests\SyncConnectionEntry;
+use Logres\DTOs\Requests\UpdateConnectionRequest;
+use Logres\DTOs\Responses\ConnectionList;
+use Logres\DTOs\Responses\SyncResult;
 
 class Connections
 {
     public function __construct(
-        private readonly FlowCatalystClient $client
+        private readonly LogresClient $client
     ) {}
 
     /**

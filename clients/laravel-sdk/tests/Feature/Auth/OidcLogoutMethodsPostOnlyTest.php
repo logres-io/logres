@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Tests\Feature\Auth;
+namespace Logres\Tests\Feature\Auth;
 
-use FlowCatalyst\FlowCatalystServiceProvider;
+use Logres\LogresServiceProvider;
 
 final class OidcLogoutMethodsPostOnlyTest extends OidcLogoutMethodsBase
 {

@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\DTOs;
+namespace Logres\DTOs;
 
-use FlowCatalyst\Enums\SpecVersionStatus;
+use Logres\Enums\SpecVersionStatus;
 
 /**
  * A schema version for an event type.

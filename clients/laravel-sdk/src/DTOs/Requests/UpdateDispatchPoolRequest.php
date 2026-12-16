@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\DTOs\Requests;
+namespace Logres\DTOs\Requests;
 
 /**
  * Payload for PUT /api/dispatch-pools/{id}. Only provided fields are updated.

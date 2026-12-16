@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Tests\Unit\Auth\Support;
+namespace Logres\Tests\Unit\Auth\Support;
 
-use FlowCatalyst\Auth\Support\IdTokenValidator;
-use FlowCatalyst\Auth\Support\JwksCache;
-use FlowCatalyst\Tests\Support\MockIssuer;
+use Logres\Auth\Support\IdTokenValidator;
+use Logres\Auth\Support\JwksCache;
+use Logres\Tests\Support\MockIssuer;
 use GuzzleHttp\Client;
 use Illuminate\Cache\ArrayStore;
 use Illuminate\Cache\Repository;

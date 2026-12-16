@@ -1,10 +1,10 @@
 <?php
 
-namespace FlowCatalyst\Generated\Normalizer;
+namespace Logres\Generated\Normalizer;
 
 use Jane\Component\JsonSchemaRuntime\Reference;
-use FlowCatalyst\Generated\Runtime\Normalizer\CheckArray;
-use FlowCatalyst\Generated\Runtime\Normalizer\ValidatorTrait;
+use Logres\Generated\Runtime\Normalizer\CheckArray;
+use Logres\Generated\Runtime\Normalizer\ValidatorTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareInterface;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
@@ -19,15 +19,15 @@ class CreatePortalAppResponseNormalizer implements DenormalizerInterface, Normal
     use ValidatorTrait;
     public function supportsDenormalization(mixed $data, string $type, ?string $format = null, array $context = []): bool
     {
-        return $type === \FlowCatalyst\Generated\Model\CreatePortalAppResponse::class;
+        return $type === \Logres\Generated\Model\CreatePortalAppResponse::class;
     }
     public function supportsNormalization(mixed $data, ?string $format = null, array $context = []): bool
     {
-        return is_object($data) && get_class($data) === \FlowCatalyst\Generated\Model\CreatePortalAppResponse::class;
+        return is_object($data) && get_class($data) === \Logres\Generated\Model\CreatePortalAppResponse::class;
     }
     public function denormalize(mixed $data, string $type, ?string $format = null, array $context = []): mixed
     {
-        $object = new \FlowCatalyst\Generated\Model\CreatePortalAppResponse();
+        $object = new \Logres\Generated\Model\CreatePortalAppResponse();
         if (null === $data || false === \is_array($data)) {
             return $object;
         }
@@ -68,7 +68,7 @@ class CreatePortalAppResponseNormalizer implements DenormalizerInterface, Normal
             $object->setOauthClientRowId(null);
         }
         if (\array_key_exists('portalApp', $data) && $data['portalApp'] !== null) {
-            $object->setPortalApp($this->denormalizer->denormalize($data['portalApp'], \FlowCatalyst\Generated\Model\PortalAppResponse::class, 'json', $context));
+            $object->setPortalApp($this->denormalizer->denormalize($data['portalApp'], \Logres\Generated\Model\PortalAppResponse::class, 'json', $context));
         }
         elseif (\array_key_exists('portalApp', $data) && $data['portalApp'] === null) {
             $object->setPortalApp(null);
@@ -84,11 +84,11 @@ class CreatePortalAppResponseNormalizer implements DenormalizerInterface, Normal
         $dataArray['clientType'] = $data->getClientType();
         $dataArray['oauthClientId'] = $data->getOauthClientId();
         $dataArray['oauthClientRowId'] = $data->getOauthClientRowId();
-        $dataArray['portalApp'] = $data->getPortalApp() === null ? null : new \FlowCatalyst\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getPortalApp(), 'json', $context));
+        $dataArray['portalApp'] = $data->getPortalApp() === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getPortalApp(), 'json', $context));
         return $dataArray;
     }
     public function getSupportedTypes(?string $format = null): array
     {
-        return [\FlowCatalyst\Generated\Model\CreatePortalAppResponse::class => false];
+        return [\Logres\Generated\Model\CreatePortalAppResponse::class => false];
     }
 }

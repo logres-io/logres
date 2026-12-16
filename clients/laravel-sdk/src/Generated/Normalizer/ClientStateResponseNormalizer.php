@@ -1,10 +1,10 @@
 <?php
 
-namespace FlowCatalyst\Generated\Normalizer;
+namespace Logres\Generated\Normalizer;
 
 use Jane\Component\JsonSchemaRuntime\Reference;
-use FlowCatalyst\Generated\Runtime\Normalizer\CheckArray;
-use FlowCatalyst\Generated\Runtime\Normalizer\ValidatorTrait;
+use Logres\Generated\Runtime\Normalizer\CheckArray;
+use Logres\Generated\Runtime\Normalizer\ValidatorTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareInterface;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
@@ -19,15 +19,15 @@ class ClientStateResponseNormalizer implements DenormalizerInterface, Normalizer
     use ValidatorTrait;
     public function supportsDenormalization(mixed $data, string $type, ?string $format = null, array $context = []): bool
     {
-        return $type === \FlowCatalyst\Generated\Model\ClientStateResponse::class;
+        return $type === \Logres\Generated\Model\ClientStateResponse::class;
     }
     public function supportsNormalization(mixed $data, ?string $format = null, array $context = []): bool
     {
-        return is_object($data) && get_class($data) === \FlowCatalyst\Generated\Model\ClientStateResponse::class;
+        return is_object($data) && get_class($data) === \Logres\Generated\Model\ClientStateResponse::class;
     }
     public function denormalize(mixed $data, string $type, ?string $format = null, array $context = []): mixed
     {
-        $object = new \FlowCatalyst\Generated\Model\ClientStateResponse();
+        $object = new \Logres\Generated\Model\ClientStateResponse();
         if (null === $data || false === \is_array($data)) {
             return $object;
         }
@@ -65,10 +65,10 @@ class ClientStateResponseNormalizer implements DenormalizerInterface, Normalizer
                     try {
                         $date = new \DateTime($data['entitledAt']);
                     } catch (\Exception) {
-                        throw new \FlowCatalyst\Generated\Runtime\Normalizer\InvalidDateException($data['entitledAt'], 'Y-m-d\TH:i:sP');
+                        throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['entitledAt'], 'Y-m-d\TH:i:sP');
                     }
                 } else {
-                    throw new \FlowCatalyst\Generated\Runtime\Normalizer\InvalidDateException($data['entitledAt'], 'Y-m-d\TH:i:sP');
+                    throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['entitledAt'], 'Y-m-d\TH:i:sP');
                 }
             }
             $object->setEntitledAt($date);
@@ -83,7 +83,7 @@ class ClientStateResponseNormalizer implements DenormalizerInterface, Normalizer
             $object->setIdentifier(null);
         }
         if (\array_key_exists('offboarding', $data) && $data['offboarding'] !== null) {
-            $object->setOffboarding($this->denormalizer->denormalize($data['offboarding'], \FlowCatalyst\Generated\Model\ClientStateOffboarding::class, 'json', $context));
+            $object->setOffboarding($this->denormalizer->denormalize($data['offboarding'], \Logres\Generated\Model\ClientStateOffboarding::class, 'json', $context));
         }
         elseif (\array_key_exists('offboarding', $data) && $data['offboarding'] === null) {
             $object->setOffboarding(null);
@@ -110,7 +110,7 @@ class ClientStateResponseNormalizer implements DenormalizerInterface, Normalizer
         $dataArray['entitledAt'] = $data->getEntitledAt()->format('Y-m-d\TH:i:sP');
         $dataArray['identifier'] = $data->getIdentifier();
         if ($data->isInitialized('offboarding') && null !== $data->getOffboarding()) {
-            $dataArray['offboarding'] = $data->getOffboarding() === null ? null : new \FlowCatalyst\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getOffboarding(), 'json', $context));
+            $dataArray['offboarding'] = $data->getOffboarding() === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getOffboarding(), 'json', $context));
         }
         $dataArray['revision'] = $data->getRevision();
         $dataArray['status'] = $data->getStatus();
@@ -118,6 +118,6 @@ class ClientStateResponseNormalizer implements DenormalizerInterface, Normalizer
     }
     public function getSupportedTypes(?string $format = null): array
     {
-        return [\FlowCatalyst\Generated\Model\ClientStateResponse::class => false];
+        return [\Logres\Generated\Model\ClientStateResponse::class => false];
     }
 }

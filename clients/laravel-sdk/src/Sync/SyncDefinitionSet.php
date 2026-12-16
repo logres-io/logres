@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Sync;
+namespace Logres\Sync;
 
-use FlowCatalyst\Push\PushRuleDefinition;
-use FlowCatalyst\Push\TicketMinter;
+use Logres\Push\PushRuleDefinition;
+use Logres\Push\TicketMinter;
 
 /**
  * Container for definitions to sync for a single FlowCatalyst application.

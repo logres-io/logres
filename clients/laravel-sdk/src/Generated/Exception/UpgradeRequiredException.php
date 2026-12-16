@@ -1,6 +1,6 @@
 <?php
 
-namespace FlowCatalyst\Generated\Exception;
+namespace Logres\Generated\Exception;
 
 abstract class UpgradeRequiredException extends \RuntimeException implements ClientException, WithResponseInterface
 {

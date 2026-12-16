@@ -2,16 +2,16 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Tests\Unit\Sync;
+namespace Logres\Tests\Unit\Sync;
 
-use FlowCatalyst\Client\FlowCatalystClient;
-use FlowCatalyst\Client\Resources\Connections;
-use FlowCatalyst\Client\Resources\Subscriptions;
-use FlowCatalyst\DTOs\Responses\SyncResult as ResponseSyncResult;
-use FlowCatalyst\Sync\ConnectionDefinition;
-use FlowCatalyst\Sync\DefinitionSynchronizer;
-use FlowCatalyst\Sync\SubscriptionDefinition;
-use FlowCatalyst\Sync\SyncDefinitionSet;
+use Logres\Client\LogresClient;
+use Logres\Client\Resources\Connections;
+use Logres\Client\Resources\Subscriptions;
+use Logres\DTOs\Responses\SyncResult as ResponseSyncResult;
+use Logres\Sync\ConnectionDefinition;
+use Logres\Sync\DefinitionSynchronizer;
+use Logres\Sync\SubscriptionDefinition;
+use Logres\Sync\SyncDefinitionSet;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -29,7 +29,7 @@ final class MultiTenantSetTest extends TestCase
         $connections = $this->createMock(Connections::class);
         $connections->method('sync')->willReturn(new ResponseSyncResult('orders', 0, 0, 0, []));
 
-        $client = $this->createMock(FlowCatalystClient::class);
+        $client = $this->createMock(LogresClient::class);
         $client->method('connections')->willReturn($connections);
         $client->method('subscriptions')->willReturn($subscriptions);
 
@@ -117,7 +117,7 @@ final class MultiTenantSetTest extends TestCase
                 return new ResponseSyncResult($appCode, 1, 0, 0, []);
             });
 
-        $client = $this->createMock(FlowCatalystClient::class);
+        $client = $this->createMock(LogresClient::class);
         $client->method('connections')->willReturn($connections);
         $client->method('subscriptions')->willReturn($subscriptions);
         $synchronizer = new DefinitionSynchronizer($client, subscriptionTargetBaseUrl: 'https://default.example.com');
@@ -150,7 +150,7 @@ final class MultiTenantSetTest extends TestCase
         $subscriptions = $this->createMock(Subscriptions::class);
         $subscriptions->method('sync')->willReturn(new ResponseSyncResult('x', 1, 0, 0, []));
 
-        $client = $this->createMock(FlowCatalystClient::class);
+        $client = $this->createMock(LogresClient::class);
         $client->method('connections')->willReturn($connections);
         $client->method('subscriptions')->willReturn($subscriptions);
         $synchronizer = new DefinitionSynchronizer($client, subscriptionTargetBaseUrl: 'https://default.example.com');

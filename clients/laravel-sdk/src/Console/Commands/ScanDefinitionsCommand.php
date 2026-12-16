@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Console\Commands;
+namespace Logres\Console\Commands;
 
-use FlowCatalyst\Definition\DefinitionRepository;
-use FlowCatalyst\Sync\DispatchPoolDefinition;
-use FlowCatalyst\Sync\RoleDefinition;
+use Logres\Definition\DefinitionRepository;
+use Logres\Sync\DispatchPoolDefinition;
+use Logres\Sync\RoleDefinition;
 use Illuminate\Console\Command;
 
 /**
@@ -14,10 +14,16 @@ use Illuminate\Console\Command;
  */
 class ScanDefinitionsCommand extends Command
 {
-    protected $signature = 'flowcatalyst:scan
+    protected $signature = 'logres:scan
                             {--clear : Clear the cache before scanning}';
 
-    protected $description = 'Scan for FlowCatalyst definitions (roles, event types, subscriptions) and cache them';
+    protected $description = 'Scan for Logres definitions (roles, event types, subscriptions) and cache them';
+
+    public function __construct()
+    {
+        parent::__construct();
+        $this->setAliases(['flowcatalyst:scan']);
+    }
 
     public function handle(DefinitionRepository $repository): int
     {
@@ -26,7 +32,7 @@ class ScanDefinitionsCommand extends Command
             $this->info('Cache cleared.');
         }
 
-        $paths = config('flowcatalyst.definitions.paths', [app_path('FlowCatalyst')]);
+        $paths = config('logres.definitions.paths', [app_path('Logres'), app_path('FlowCatalyst')]);
 
         $this->info('Scanning paths for FlowCatalyst definitions...');
         foreach ($paths as $path) {

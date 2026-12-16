@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Tests\Unit\Client\Auth;
+namespace Logres\Tests\Unit\Client\Auth;
 
-use FlowCatalyst\Client\Auth\OidcTokenManager;
+use Logres\Client\Auth\OidcTokenManager;
 use GuzzleHttp\Client;
 use GuzzleHttp\Handler\MockHandler;
 use GuzzleHttp\HandlerStack;

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Outbox\Contracts;
+namespace Logres\Outbox\Contracts;
 
 interface OutboxDriver
 {

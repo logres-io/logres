@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Tests\Support;
+namespace Logres\Tests\Support;
 
 /**
  * The checks every verifier of a signed token runs (docs/wire-contract.md,

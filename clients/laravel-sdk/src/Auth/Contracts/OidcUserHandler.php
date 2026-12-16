@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Auth\Contracts;
+namespace Logres\Auth\Contracts;
 
-use FlowCatalyst\Auth\DTOs\FlowCatalystUser;
+use Logres\Auth\DTOs\LogresUser;
 
 /**
  * Contract for handling OIDC-authenticated users.
@@ -21,7 +21,7 @@ use FlowCatalyst\Auth\DTOs\FlowCatalystUser;
  * ```php
  * class MyOidcUserHandler implements OidcUserHandler
  * {
- *     public function handleAuthenticatedUser(FlowCatalystUser $user): mixed
+ *     public function handleAuthenticatedUser(LogresUser $user): mixed
  *     {
  *         $localUser = User::updateOrCreate(
  *             ['email' => $user->email],
@@ -69,10 +69,10 @@ interface OidcUserHandler
      * - Assign roles/permissions based on FlowCatalyst claims
      * - Log the user into your Laravel application
      *
-     * @param FlowCatalystUser $user The authenticated FlowCatalyst user with claims
+     * @param LogresUser $user The authenticated FlowCatalyst user with claims
      * @return mixed Your local user model or any value you want to pass through
      */
-    public function handleAuthenticatedUser(FlowCatalystUser $user): mixed;
+    public function handleAuthenticatedUser(LogresUser $user): mixed;
 
     /**
      * Handle user logout.

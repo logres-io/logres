@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\DTOs\Ingestion;
+namespace Logres\DTOs\Ingestion;
 
 /**
  * How a payload becomes records: `none`, `csv {header}`, `json {arrayPath}` or

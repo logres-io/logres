@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\UseCase;
+namespace Logres\UseCase;
 
-use FlowCatalyst\Outbox\DTOs\CreatePushDto;
+use Logres\Outbox\DTOs\CreatePushDto;
 
 /**
  * A {@see UnitOfWork} that can also write PUSH outbox rows (see
@@ -17,7 +17,7 @@ interface PushesUnitOfWork extends UnitOfWork
      * Write a PUSH outbox row in the current transaction. The push's client
      * code defaults to the unit of work's.
      *
-     * @throws \FlowCatalyst\Exceptions\PushException when the push is invalid
+     * @throws \Logres\Exceptions\PushException when the push is invalid
      */
     public function emitPush(CreatePushDto $push): void;
 }

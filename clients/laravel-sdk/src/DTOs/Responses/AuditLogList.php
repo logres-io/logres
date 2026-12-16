@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\DTOs\Responses;
+namespace Logres\DTOs\Responses;
 
-use FlowCatalyst\DTOs\AuditLog;
+use Logres\DTOs\AuditLog;
 
 /**
  * Wraps `GET /api/audit-logs` — paginated list of audit log entries.

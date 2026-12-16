@@ -1,10 +1,10 @@
 <?php
 
-namespace FlowCatalyst\Generated\Normalizer;
+namespace Logres\Generated\Normalizer;
 
 use Jane\Component\JsonSchemaRuntime\Reference;
-use FlowCatalyst\Generated\Runtime\Normalizer\CheckArray;
-use FlowCatalyst\Generated\Runtime\Normalizer\ValidatorTrait;
+use Logres\Generated\Runtime\Normalizer\CheckArray;
+use Logres\Generated\Runtime\Normalizer\ValidatorTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareInterface;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
@@ -19,15 +19,15 @@ class CreateServiceAccountResponseNormalizer implements DenormalizerInterface, N
     use ValidatorTrait;
     public function supportsDenormalization(mixed $data, string $type, ?string $format = null, array $context = []): bool
     {
-        return $type === \FlowCatalyst\Generated\Model\CreateServiceAccountResponse::class;
+        return $type === \Logres\Generated\Model\CreateServiceAccountResponse::class;
     }
     public function supportsNormalization(mixed $data, ?string $format = null, array $context = []): bool
     {
-        return is_object($data) && get_class($data) === \FlowCatalyst\Generated\Model\CreateServiceAccountResponse::class;
+        return is_object($data) && get_class($data) === \Logres\Generated\Model\CreateServiceAccountResponse::class;
     }
     public function denormalize(mixed $data, string $type, ?string $format = null, array $context = []): mixed
     {
-        $object = new \FlowCatalyst\Generated\Model\CreateServiceAccountResponse();
+        $object = new \Logres\Generated\Model\CreateServiceAccountResponse();
         if (null === $data || false === \is_array($data)) {
             return $object;
         }
@@ -44,7 +44,7 @@ class CreateServiceAccountResponseNormalizer implements DenormalizerInterface, N
             $object->setDollarSchema(null);
         }
         if (\array_key_exists('oauth', $data) && $data['oauth'] !== null) {
-            $object->setOauth($this->denormalizer->denormalize($data['oauth'], \FlowCatalyst\Generated\Model\ServiceAccountOAuthSecrets::class, 'json', $context));
+            $object->setOauth($this->denormalizer->denormalize($data['oauth'], \Logres\Generated\Model\ServiceAccountOAuthSecrets::class, 'json', $context));
         }
         elseif (\array_key_exists('oauth', $data) && $data['oauth'] === null) {
             $object->setOauth(null);
@@ -56,13 +56,13 @@ class CreateServiceAccountResponseNormalizer implements DenormalizerInterface, N
             $object->setPrincipalId(null);
         }
         if (\array_key_exists('serviceAccount', $data) && $data['serviceAccount'] !== null) {
-            $object->setServiceAccount($this->denormalizer->denormalize($data['serviceAccount'], \FlowCatalyst\Generated\Model\ServiceAccountResponse::class, 'json', $context));
+            $object->setServiceAccount($this->denormalizer->denormalize($data['serviceAccount'], \Logres\Generated\Model\ServiceAccountResponse::class, 'json', $context));
         }
         elseif (\array_key_exists('serviceAccount', $data) && $data['serviceAccount'] === null) {
             $object->setServiceAccount(null);
         }
         if (\array_key_exists('webhook', $data) && $data['webhook'] !== null) {
-            $object->setWebhook($this->denormalizer->denormalize($data['webhook'], \FlowCatalyst\Generated\Model\ServiceAccountWebhookSecrets::class, 'json', $context));
+            $object->setWebhook($this->denormalizer->denormalize($data['webhook'], \Logres\Generated\Model\ServiceAccountWebhookSecrets::class, 'json', $context));
         }
         elseif (\array_key_exists('webhook', $data) && $data['webhook'] === null) {
             $object->setWebhook(null);
@@ -72,14 +72,14 @@ class CreateServiceAccountResponseNormalizer implements DenormalizerInterface, N
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        $dataArray['oauth'] = $data->getOauth() === null ? null : new \FlowCatalyst\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getOauth(), 'json', $context));
+        $dataArray['oauth'] = $data->getOauth() === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getOauth(), 'json', $context));
         $dataArray['principalId'] = $data->getPrincipalId();
-        $dataArray['serviceAccount'] = $data->getServiceAccount() === null ? null : new \FlowCatalyst\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getServiceAccount(), 'json', $context));
-        $dataArray['webhook'] = $data->getWebhook() === null ? null : new \FlowCatalyst\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getWebhook(), 'json', $context));
+        $dataArray['serviceAccount'] = $data->getServiceAccount() === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getServiceAccount(), 'json', $context));
+        $dataArray['webhook'] = $data->getWebhook() === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getWebhook(), 'json', $context));
         return $dataArray;
     }
     public function getSupportedTypes(?string $format = null): array
     {
-        return [\FlowCatalyst\Generated\Model\CreateServiceAccountResponse::class => false];
+        return [\Logres\Generated\Model\CreateServiceAccountResponse::class => false];
     }
 }

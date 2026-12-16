@@ -6,7 +6,7 @@
          failOnWarning="true"
          failOnRisky="true">
     <testsuites>
-        <testsuite name="FlowCatalyst SDK">
+        <testsuite name="Logres SDK">
             <directory>tests</directory>
         </testsuite>
     </testsuites>

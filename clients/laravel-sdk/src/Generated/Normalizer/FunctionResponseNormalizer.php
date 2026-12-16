@@ -1,10 +1,10 @@
 <?php
 
-namespace FlowCatalyst\Generated\Normalizer;
+namespace Logres\Generated\Normalizer;
 
 use Jane\Component\JsonSchemaRuntime\Reference;
-use FlowCatalyst\Generated\Runtime\Normalizer\CheckArray;
-use FlowCatalyst\Generated\Runtime\Normalizer\ValidatorTrait;
+use Logres\Generated\Runtime\Normalizer\CheckArray;
+use Logres\Generated\Runtime\Normalizer\ValidatorTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareInterface;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
@@ -19,15 +19,15 @@ class FunctionResponseNormalizer implements DenormalizerInterface, NormalizerInt
     use ValidatorTrait;
     public function supportsDenormalization(mixed $data, string $type, ?string $format = null, array $context = []): bool
     {
-        return $type === \FlowCatalyst\Generated\Model\FunctionResponse::class;
+        return $type === \Logres\Generated\Model\FunctionResponse::class;
     }
     public function supportsNormalization(mixed $data, ?string $format = null, array $context = []): bool
     {
-        return is_object($data) && get_class($data) === \FlowCatalyst\Generated\Model\FunctionResponse::class;
+        return is_object($data) && get_class($data) === \Logres\Generated\Model\FunctionResponse::class;
     }
     public function denormalize(mixed $data, string $type, ?string $format = null, array $context = []): mixed
     {
-        $object = new \FlowCatalyst\Generated\Model\FunctionResponse();
+        $object = new \Logres\Generated\Model\FunctionResponse();
         if (null === $data || false === \is_array($data)) {
             return $object;
         }
@@ -77,10 +77,10 @@ class FunctionResponseNormalizer implements DenormalizerInterface, NormalizerInt
                     try {
                         $date = new \DateTime($data['createdAt']);
                     } catch (\Exception) {
-                        throw new \FlowCatalyst\Generated\Runtime\Normalizer\InvalidDateException($data['createdAt'], 'Y-m-d\TH:i:sP');
+                        throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['createdAt'], 'Y-m-d\TH:i:sP');
                     }
                 } else {
-                    throw new \FlowCatalyst\Generated\Runtime\Normalizer\InvalidDateException($data['createdAt'], 'Y-m-d\TH:i:sP');
+                    throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['createdAt'], 'Y-m-d\TH:i:sP');
                 }
             }
             $object->setCreatedAt($date);
@@ -107,7 +107,7 @@ class FunctionResponseNormalizer implements DenormalizerInterface, NormalizerInt
             $object->setId(null);
         }
         if (\array_key_exists('limits', $data) && $data['limits'] !== null) {
-            $object->setLimits($this->denormalizer->denormalize($data['limits'], \FlowCatalyst\Generated\Model\LimitsDTO::class, 'json', $context));
+            $object->setLimits($this->denormalizer->denormalize($data['limits'], \Logres\Generated\Model\LimitsDTO::class, 'json', $context));
         }
         elseif (\array_key_exists('limits', $data) && $data['limits'] === null) {
             $object->setLimits(null);
@@ -143,10 +143,10 @@ class FunctionResponseNormalizer implements DenormalizerInterface, NormalizerInt
                     try {
                         $date_1 = new \DateTime($data['updatedAt']);
                     } catch (\Exception) {
-                        throw new \FlowCatalyst\Generated\Runtime\Normalizer\InvalidDateException($data['updatedAt'], 'Y-m-d\TH:i:sP');
+                        throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['updatedAt'], 'Y-m-d\TH:i:sP');
                     }
                 } else {
-                    throw new \FlowCatalyst\Generated\Runtime\Normalizer\InvalidDateException($data['updatedAt'], 'Y-m-d\TH:i:sP');
+                    throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['updatedAt'], 'Y-m-d\TH:i:sP');
                 }
             }
             $object->setUpdatedAt($date_1);
@@ -179,7 +179,7 @@ class FunctionResponseNormalizer implements DenormalizerInterface, NormalizerInt
             $dataArray['description'] = $data->getDescription();
         }
         $dataArray['id'] = $data->getId();
-        $dataArray['limits'] = $data->getLimits() === null ? null : new \FlowCatalyst\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getLimits(), 'json', $context));
+        $dataArray['limits'] = $data->getLimits() === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getLimits(), 'json', $context));
         $dataArray['name'] = $data->getName();
         if ($data->isInitialized('pool') && null !== $data->getPool()) {
             $dataArray['pool'] = $data->getPool();
@@ -196,6 +196,6 @@ class FunctionResponseNormalizer implements DenormalizerInterface, NormalizerInt
     }
     public function getSupportedTypes(?string $format = null): array
     {
-        return [\FlowCatalyst\Generated\Model\FunctionResponse::class => false];
+        return [\Logres\Generated\Model\FunctionResponse::class => false];
     }
 }

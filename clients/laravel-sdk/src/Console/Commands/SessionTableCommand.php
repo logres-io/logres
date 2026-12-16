@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Console\Commands;
+namespace Logres\Console\Commands;
 
 use Illuminate\Console\Command;
 use Illuminate\Database\Schema\Blueprint;
@@ -27,10 +27,16 @@ use Illuminate\Support\Facades\Schema;
  */
 class SessionTableCommand extends Command
 {
-    protected $signature = 'flowcatalyst:session-table
+    protected $signature = 'logres:session-table
         {--rollback : Revert sessions.user_id back to Laravel\'s default bigint}';
 
-    protected $description = "Widen sessions.user_id to a string (or --rollback) for the FlowCatalyst guard + database sessions";
+    protected $description = "Widen sessions.user_id to a string (or --rollback) for the Logres guard + database sessions";
+
+    public function __construct()
+    {
+        parent::__construct();
+        $this->setAliases(['flowcatalyst:session-table']);
+    }
 
     public function handle(): int
     {

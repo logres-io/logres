@@ -2,20 +2,20 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Client\Resources;
+namespace Logres\Client\Resources;
 
-use FlowCatalyst\Client\FlowCatalystClient;
-use FlowCatalyst\DTOs\Requests\CreateSubscriptionRequest;
-use FlowCatalyst\DTOs\Requests\SyncSubscriptionEntry;
-use FlowCatalyst\DTOs\Requests\UpdateSubscriptionRequest;
-use FlowCatalyst\DTOs\Responses\SubscriptionList;
-use FlowCatalyst\DTOs\Responses\SyncResult;
-use FlowCatalyst\DTOs\Subscription;
+use Logres\Client\LogresClient;
+use Logres\DTOs\Requests\CreateSubscriptionRequest;
+use Logres\DTOs\Requests\SyncSubscriptionEntry;
+use Logres\DTOs\Requests\UpdateSubscriptionRequest;
+use Logres\DTOs\Responses\SubscriptionList;
+use Logres\DTOs\Responses\SyncResult;
+use Logres\DTOs\Subscription;
 
 class Subscriptions
 {
     public function __construct(
-        private readonly FlowCatalystClient $client
+        private readonly LogresClient $client
     ) {}
 
     /**

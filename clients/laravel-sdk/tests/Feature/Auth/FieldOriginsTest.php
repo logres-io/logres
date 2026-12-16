@@ -2,16 +2,16 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Tests\Feature\Auth;
+namespace Logres\Tests\Feature\Auth;
 
-use FlowCatalyst\Auth\Contracts\FieldClientCheck;
-use FlowCatalyst\Auth\Field\FieldGuard;
-use FlowCatalyst\Auth\Field\FieldOrigins;
-use FlowCatalyst\Auth\Field\FieldPrincipal;
-use FlowCatalyst\Auth\Field\FieldTokenException;
-use FlowCatalyst\Auth\Field\FieldTokenVerifier;
-use FlowCatalyst\FlowCatalystServiceProvider;
-use FlowCatalyst\Tests\Support\FieldMint;
+use Logres\Auth\Contracts\FieldClientCheck;
+use Logres\Auth\Field\FieldGuard;
+use Logres\Auth\Field\FieldOrigins;
+use Logres\Auth\Field\FieldPrincipal;
+use Logres\Auth\Field\FieldTokenException;
+use Logres\Auth\Field\FieldTokenVerifier;
+use Logres\LogresServiceProvider;
+use Logres\Tests\Support\FieldMint;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Orchestra\Testbench\TestCase;
@@ -29,19 +29,19 @@ final class FieldOriginsTest extends TestCase
 
     protected function getPackageProviders($app): array
     {
-        return [FlowCatalystServiceProvider::class];
+        return [LogresServiceProvider::class];
     }
 
     protected function getEnvironmentSetUp($app): void
     {
         $app['config']->set('app.key', 'base64:' . base64_encode(str_repeat('a', 32)));
-        $app['config']->set('flowcatalyst.base_url', FieldMint::ISSUER);
-        $app['config']->set('flowcatalyst.field.app_code', FieldMint::APP_CODE);
+        $app['config']->set('logres.base_url', FieldMint::ISSUER);
+        $app['config']->set('logres.field.app_code', FieldMint::APP_CODE);
     }
 
     protected function defineRoutes($router): void
     {
-        $router->post('/api/orders', fn () => ['worker' => request()->user()?->workerCode])->middleware('fc.field');
+        $router->post('/api/orders', fn () => ['worker' => request()->user()?->workerCode])->middleware('logres.field');
     }
 
     protected function setUp(): void
@@ -54,7 +54,7 @@ final class FieldOriginsTest extends TestCase
     /** @param string|list<string> $config */
     private function origins(string|array $config, bool $allowAll = true): void
     {
-        $this->app['config']->set('flowcatalyst.field.app_base_url', $config);
+        $this->app['config']->set('logres.field.app_base_url', $config);
         // Several origins or a wildcard need a check; an allow-all one keeps these tests on the address.
         if ($allowAll && !FieldOrigins::fromConfig($config)->isFixed()) {
             $this->bindCheck(static fn (): bool => true);
@@ -127,7 +127,7 @@ final class FieldOriginsTest extends TestCase
         return new FieldGuard(
             $this->app->make(FieldTokenVerifier::class),
             static fn () => $request,
-            $this->app['config']['flowcatalyst.field.app_base_url'],
+            $this->app['config']['logres.field.app_base_url'],
             fn () => $this->app->bound(FieldClientCheck::class) ? $this->app->make(FieldClientCheck::class) : null,
         );
     }
@@ -281,7 +281,7 @@ final class FieldOriginsTest extends TestCase
 
     public function test_invalid_configuration_is_a_loud_error_at_the_middleware(): void
     {
-        $this->app['config']->set('flowcatalyst.field.app_base_url', 'https://*.com');
+        $this->app['config']->set('logres.field.app_base_url', 'https://*.com');
         Auth::forgetGuards();
         $this->withoutExceptionHandling();
         $this->expectException(\LogicException::class);
@@ -360,7 +360,7 @@ final class FieldOriginsTest extends TestCase
                 $guard->user();
                 $this->fail('no LogicException');
             } catch (\LogicException $e) {
-                $this->assertStringContainsString('FlowCatalyst\\Auth\\Contracts\\FieldClientCheck', $e->getMessage());
+                $this->assertStringContainsString('Logres\\Auth\\Contracts\\FieldClientCheck', $e->getMessage());
                 $this->assertStringContainsString('returns true', $e->getMessage());
             }
         }
@@ -391,7 +391,7 @@ final class FieldOriginsTest extends TestCase
 
     public function test_a_bad_entry_is_reported_before_the_missing_check(): void
     {
-        $this->app['config']->set('flowcatalyst.field.app_base_url', 'https://acme.example.com, https://*.com');
+        $this->app['config']->set('logres.field.app_base_url', 'https://acme.example.com, https://*.com');
         Auth::forgetGuards();
         $request = Request::create('http://acme.example.com/api/orders', 'POST');
         try {

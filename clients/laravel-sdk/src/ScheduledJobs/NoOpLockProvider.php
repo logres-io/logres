@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\ScheduledJobs;
+namespace Logres\ScheduledJobs;
 
 /**
  * Default lock provider — every acquire succeeds. Use when you only run a

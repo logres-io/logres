@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Tests\Unit\ScheduledJobs;
+namespace Logres\Tests\Unit\ScheduledJobs;
 
-use FlowCatalyst\Client\Resources\ScheduledJobs;
-use FlowCatalyst\ScheduledJobs\LockProvider;
-use FlowCatalyst\ScheduledJobs\ScheduledJobRunner;
+use Logres\Client\Resources\ScheduledJobs;
+use Logres\ScheduledJobs\LockProvider;
+use Logres\ScheduledJobs\ScheduledJobRunner;
 use PHPUnit\Framework\TestCase;
 
 /**

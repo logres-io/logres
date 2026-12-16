@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Tests\Unit\Attributes;
+namespace Logres\Tests\Unit\Attributes;
 
-use FlowCatalyst\Attributes\AsConnection;
+use Logres\Attributes\AsConnection;
 use PHPUnit\Framework\TestCase;
 
 /**

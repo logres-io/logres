@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\ScheduledJobs;
+namespace Logres\ScheduledJobs;
 
-use FlowCatalyst\Client\Resources\ScheduledJobs;
+use Logres\Client\Resources\ScheduledJobs;
 use Throwable;
 
 /**

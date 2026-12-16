@@ -1,10 +1,10 @@
 <?php
 
-namespace FlowCatalyst\Generated\Normalizer;
+namespace Logres\Generated\Normalizer;
 
 use Jane\Component\JsonSchemaRuntime\Reference;
-use FlowCatalyst\Generated\Runtime\Normalizer\CheckArray;
-use FlowCatalyst\Generated\Runtime\Normalizer\ValidatorTrait;
+use Logres\Generated\Runtime\Normalizer\CheckArray;
+use Logres\Generated\Runtime\Normalizer\ValidatorTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareInterface;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
@@ -19,15 +19,15 @@ class ErrorModelNormalizer implements DenormalizerInterface, NormalizerInterface
     use ValidatorTrait;
     public function supportsDenormalization(mixed $data, string $type, ?string $format = null, array $context = []): bool
     {
-        return $type === \FlowCatalyst\Generated\Model\ErrorModel::class;
+        return $type === \Logres\Generated\Model\ErrorModel::class;
     }
     public function supportsNormalization(mixed $data, ?string $format = null, array $context = []): bool
     {
-        return is_object($data) && get_class($data) === \FlowCatalyst\Generated\Model\ErrorModel::class;
+        return is_object($data) && get_class($data) === \Logres\Generated\Model\ErrorModel::class;
     }
     public function denormalize(mixed $data, string $type, ?string $format = null, array $context = []): mixed
     {
-        $object = new \FlowCatalyst\Generated\Model\ErrorModel();
+        $object = new \Logres\Generated\Model\ErrorModel();
         if (null === $data || false === \is_array($data)) {
             return $object;
         }
@@ -44,7 +44,7 @@ class ErrorModelNormalizer implements DenormalizerInterface, NormalizerInterface
             $object->setDollarSchema(null);
         }
         if (\array_key_exists('details', $data) && $data['details'] !== null) {
-            $values = new \FlowCatalyst\Generated\Runtime\JsonObject();
+            $values = new \Logres\Generated\Runtime\JsonObject();
             foreach ($data['details'] as $key => $value) {
                 $values[$key] = $value;
             }
@@ -71,7 +71,7 @@ class ErrorModelNormalizer implements DenormalizerInterface, NormalizerInterface
     {
         $dataArray = [];
         if ($data->isInitialized('details') && null !== $data->getDetails()) {
-            $values = new \FlowCatalyst\Generated\Runtime\JsonObject();
+            $values = new \Logres\Generated\Runtime\JsonObject();
             foreach ($data->getDetails() as $key => $value) {
                 $values[$key] = $value;
             }
@@ -83,6 +83,6 @@ class ErrorModelNormalizer implements DenormalizerInterface, NormalizerInterface
     }
     public function getSupportedTypes(?string $format = null): array
     {
-        return [\FlowCatalyst\Generated\Model\ErrorModel::class => false];
+        return [\Logres\Generated\Model\ErrorModel::class => false];
     }
 }

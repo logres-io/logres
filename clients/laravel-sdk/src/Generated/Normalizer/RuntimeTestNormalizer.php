@@ -1,10 +1,10 @@
 <?php
 
-namespace FlowCatalyst\Generated\Normalizer;
+namespace Logres\Generated\Normalizer;
 
 use Jane\Component\JsonSchemaRuntime\Reference;
-use FlowCatalyst\Generated\Runtime\Normalizer\CheckArray;
-use FlowCatalyst\Generated\Runtime\Normalizer\ValidatorTrait;
+use Logres\Generated\Runtime\Normalizer\CheckArray;
+use Logres\Generated\Runtime\Normalizer\ValidatorTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareInterface;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
@@ -19,15 +19,15 @@ class RuntimeTestNormalizer implements DenormalizerInterface, NormalizerInterfac
     use ValidatorTrait;
     public function supportsDenormalization(mixed $data, string $type, ?string $format = null, array $context = []): bool
     {
-        return $type === \FlowCatalyst\Generated\Model\RuntimeTest::class;
+        return $type === \Logres\Generated\Model\RuntimeTest::class;
     }
     public function supportsNormalization(mixed $data, ?string $format = null, array $context = []): bool
     {
-        return is_object($data) && get_class($data) === \FlowCatalyst\Generated\Model\RuntimeTest::class;
+        return is_object($data) && get_class($data) === \Logres\Generated\Model\RuntimeTest::class;
     }
     public function denormalize(mixed $data, string $type, ?string $format = null, array $context = []): mixed
     {
-        $object = new \FlowCatalyst\Generated\Model\RuntimeTest();
+        $object = new \Logres\Generated\Model\RuntimeTest();
         if (null === $data || false === \is_array($data)) {
             return $object;
         }
@@ -44,10 +44,10 @@ class RuntimeTestNormalizer implements DenormalizerInterface, NormalizerInterfac
                     try {
                         $date = new \DateTime($data['expiresAt']);
                     } catch (\Exception) {
-                        throw new \FlowCatalyst\Generated\Runtime\Normalizer\InvalidDateException($data['expiresAt'], 'Y-m-d\TH:i:sP');
+                        throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['expiresAt'], 'Y-m-d\TH:i:sP');
                     }
                 } else {
-                    throw new \FlowCatalyst\Generated\Runtime\Normalizer\InvalidDateException($data['expiresAt'], 'Y-m-d\TH:i:sP');
+                    throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['expiresAt'], 'Y-m-d\TH:i:sP');
                 }
             }
             $object->setExpiresAt($date);
@@ -62,7 +62,7 @@ class RuntimeTestNormalizer implements DenormalizerInterface, NormalizerInterfac
             $object->setId(null);
         }
         if (\array_key_exists('ingestion', $data) && $data['ingestion'] !== null) {
-            $object->setIngestion($this->denormalizer->denormalize($data['ingestion'], \FlowCatalyst\Generated\Model\RuntimeIngestion::class, 'json', $context));
+            $object->setIngestion($this->denormalizer->denormalize($data['ingestion'], \Logres\Generated\Model\RuntimeIngestion::class, 'json', $context));
         }
         elseif (\array_key_exists('ingestion', $data) && $data['ingestion'] === null) {
             $object->setIngestion(null);
@@ -74,11 +74,11 @@ class RuntimeTestNormalizer implements DenormalizerInterface, NormalizerInterfac
         $dataArray = [];
         $dataArray['expiresAt'] = $data->getExpiresAt()->format('Y-m-d\TH:i:sP');
         $dataArray['id'] = $data->getId();
-        $dataArray['ingestion'] = $data->getIngestion() === null ? null : new \FlowCatalyst\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getIngestion(), 'json', $context));
+        $dataArray['ingestion'] = $data->getIngestion() === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getIngestion(), 'json', $context));
         return $dataArray;
     }
     public function getSupportedTypes(?string $format = null): array
     {
-        return [\FlowCatalyst\Generated\Model\RuntimeTest::class => false];
+        return [\Logres\Generated\Model\RuntimeTest::class => false];
     }
 }

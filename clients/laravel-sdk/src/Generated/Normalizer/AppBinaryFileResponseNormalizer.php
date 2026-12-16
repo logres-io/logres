@@ -1,10 +1,10 @@
 <?php
 
-namespace FlowCatalyst\Generated\Normalizer;
+namespace Logres\Generated\Normalizer;
 
 use Jane\Component\JsonSchemaRuntime\Reference;
-use FlowCatalyst\Generated\Runtime\Normalizer\CheckArray;
-use FlowCatalyst\Generated\Runtime\Normalizer\ValidatorTrait;
+use Logres\Generated\Runtime\Normalizer\CheckArray;
+use Logres\Generated\Runtime\Normalizer\ValidatorTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareInterface;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
@@ -19,15 +19,15 @@ class AppBinaryFileResponseNormalizer implements DenormalizerInterface, Normaliz
     use ValidatorTrait;
     public function supportsDenormalization(mixed $data, string $type, ?string $format = null, array $context = []): bool
     {
-        return $type === \FlowCatalyst\Generated\Model\AppBinaryFileResponse::class;
+        return $type === \Logres\Generated\Model\AppBinaryFileResponse::class;
     }
     public function supportsNormalization(mixed $data, ?string $format = null, array $context = []): bool
     {
-        return is_object($data) && get_class($data) === \FlowCatalyst\Generated\Model\AppBinaryFileResponse::class;
+        return is_object($data) && get_class($data) === \Logres\Generated\Model\AppBinaryFileResponse::class;
     }
     public function denormalize(mixed $data, string $type, ?string $format = null, array $context = []): mixed
     {
-        $object = new \FlowCatalyst\Generated\Model\AppBinaryFileResponse();
+        $object = new \Logres\Generated\Model\AppBinaryFileResponse();
         if (null === $data || false === \is_array($data)) {
             return $object;
         }
@@ -53,7 +53,7 @@ class AppBinaryFileResponseNormalizer implements DenormalizerInterface, Normaliz
             $object->setCreated(null);
         }
         if (\array_key_exists('facts', $data) && $data['facts'] !== null) {
-            $object->setFacts($this->denormalizer->denormalize($data['facts'], \FlowCatalyst\Generated\Model\AppBinaryFactsResponse::class, 'json', $context));
+            $object->setFacts($this->denormalizer->denormalize($data['facts'], \Logres\Generated\Model\AppBinaryFactsResponse::class, 'json', $context));
         }
         elseif (\array_key_exists('facts', $data) && $data['facts'] === null) {
             $object->setFacts(null);
@@ -76,13 +76,13 @@ class AppBinaryFileResponseNormalizer implements DenormalizerInterface, Normaliz
     {
         $dataArray = [];
         $dataArray['created'] = $data->getCreated();
-        $dataArray['facts'] = $data->getFacts() === null ? null : new \FlowCatalyst\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getFacts(), 'json', $context));
+        $dataArray['facts'] = $data->getFacts() === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getFacts(), 'json', $context));
         $dataArray['sha256'] = $data->getSha256();
         $dataArray['sizeBytes'] = $data->getSizeBytes();
         return $dataArray;
     }
     public function getSupportedTypes(?string $format = null): array
     {
-        return [\FlowCatalyst\Generated\Model\AppBinaryFileResponse::class => false];
+        return [\Logres\Generated\Model\AppBinaryFileResponse::class => false];
     }
 }

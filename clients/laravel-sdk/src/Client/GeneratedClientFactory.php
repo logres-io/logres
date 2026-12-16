@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Client;
+namespace Logres\Client;
 
-use FlowCatalyst\Client\Auth\OidcHttpPlugin;
-use FlowCatalyst\Client\Auth\TokenProviderInterface;
-use FlowCatalyst\Generated\Client as GeneratedClient;
+use Logres\Client\Auth\OidcHttpPlugin;
+use Logres\Client\Auth\TokenProviderInterface;
+use Logres\Generated\Client as GeneratedClient;
 use Http\Client\Common\Plugin\AddHostPlugin;
 use Http\Client\Common\PluginClient;
 use Http\Discovery\Psr17FactoryDiscovery;

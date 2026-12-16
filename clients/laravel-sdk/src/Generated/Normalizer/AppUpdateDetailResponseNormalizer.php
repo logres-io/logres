@@ -1,10 +1,10 @@
 <?php
 
-namespace FlowCatalyst\Generated\Normalizer;
+namespace Logres\Generated\Normalizer;
 
 use Jane\Component\JsonSchemaRuntime\Reference;
-use FlowCatalyst\Generated\Runtime\Normalizer\CheckArray;
-use FlowCatalyst\Generated\Runtime\Normalizer\ValidatorTrait;
+use Logres\Generated\Runtime\Normalizer\CheckArray;
+use Logres\Generated\Runtime\Normalizer\ValidatorTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareInterface;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
@@ -19,15 +19,15 @@ class AppUpdateDetailResponseNormalizer implements DenormalizerInterface, Normal
     use ValidatorTrait;
     public function supportsDenormalization(mixed $data, string $type, ?string $format = null, array $context = []): bool
     {
-        return $type === \FlowCatalyst\Generated\Model\AppUpdateDetailResponse::class;
+        return $type === \Logres\Generated\Model\AppUpdateDetailResponse::class;
     }
     public function supportsNormalization(mixed $data, ?string $format = null, array $context = []): bool
     {
-        return is_object($data) && get_class($data) === \FlowCatalyst\Generated\Model\AppUpdateDetailResponse::class;
+        return is_object($data) && get_class($data) === \Logres\Generated\Model\AppUpdateDetailResponse::class;
     }
     public function denormalize(mixed $data, string $type, ?string $format = null, array $context = []): mixed
     {
-        $object = new \FlowCatalyst\Generated\Model\AppUpdateDetailResponse();
+        $object = new \Logres\Generated\Model\AppUpdateDetailResponse();
         if (null === $data || false === \is_array($data)) {
             return $object;
         }
@@ -49,7 +49,7 @@ class AppUpdateDetailResponseNormalizer implements DenormalizerInterface, Normal
         if (\array_key_exists('assets', $data) && $data['assets'] !== null) {
             $values = [];
             foreach ($data['assets'] as $value) {
-                $values[] = $this->denormalizer->denormalize($value, \FlowCatalyst\Generated\Model\AppUpdateAssetResponse::class, 'json', $context);
+                $values[] = $this->denormalizer->denormalize($value, \Logres\Generated\Model\AppUpdateAssetResponse::class, 'json', $context);
             }
             $object->setAssets($values);
         }
@@ -69,7 +69,7 @@ class AppUpdateDetailResponseNormalizer implements DenormalizerInterface, Normal
             $object->setTotalBytes(null);
         }
         if (\array_key_exists('update', $data) && $data['update'] !== null) {
-            $object->setUpdate($this->denormalizer->denormalize($data['update'], \FlowCatalyst\Generated\Model\AppUpdateResponse::class, 'json', $context));
+            $object->setUpdate($this->denormalizer->denormalize($data['update'], \Logres\Generated\Model\AppUpdateResponse::class, 'json', $context));
         }
         elseif (\array_key_exists('update', $data) && $data['update'] === null) {
             $object->setUpdate(null);
@@ -81,16 +81,16 @@ class AppUpdateDetailResponseNormalizer implements DenormalizerInterface, Normal
         $dataArray = [];
         $values = [];
         foreach ($data->getAssets() as $value) {
-            $values[] = $value === null ? null : new \FlowCatalyst\Generated\Runtime\JsonObject($this->normalizer->normalize($value, 'json', $context));
+            $values[] = $value === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($value, 'json', $context));
         }
         $dataArray['assets'] = $values;
         $dataArray['hasExpoClient'] = $data->getHasExpoClient();
         $dataArray['totalBytes'] = $data->getTotalBytes();
-        $dataArray['update'] = $data->getUpdate() === null ? null : new \FlowCatalyst\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getUpdate(), 'json', $context));
+        $dataArray['update'] = $data->getUpdate() === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getUpdate(), 'json', $context));
         return $dataArray;
     }
     public function getSupportedTypes(?string $format = null): array
     {
-        return [\FlowCatalyst\Generated\Model\AppUpdateDetailResponse::class => false];
+        return [\Logres\Generated\Model\AppUpdateDetailResponse::class => false];
     }
 }

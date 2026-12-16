@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Definition;
+namespace Logres\Definition;
 
 use Illuminate\Support\Facades\File;
 

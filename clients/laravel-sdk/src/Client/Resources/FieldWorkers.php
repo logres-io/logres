@@ -2,32 +2,32 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Client\Resources;
+namespace Logres\Client\Resources;
 
-use FlowCatalyst\Client\FlowCatalystClient;
-use FlowCatalyst\Generated\Model\StatusChangeResponse;
-use FlowCatalyst\Generated\Model\BulkIssueFieldBadgesRequest;
-use FlowCatalyst\Generated\Model\BulkIssueFieldBadgesResponse;
-use FlowCatalyst\Generated\Model\CreateFieldSignInCodeRequest;
-use FlowCatalyst\Generated\Model\EnsureFieldWorkerRequest;
-use FlowCatalyst\Generated\Model\FieldBadgeIssuedResponse;
-use FlowCatalyst\Generated\Model\FieldBadgeListResponse;
-use FlowCatalyst\Generated\Model\FieldBadgeResponse;
-use FlowCatalyst\Generated\Model\FieldSignInCodeResponse;
-use FlowCatalyst\Generated\Model\FieldUnlockKeyListResponse;
-use FlowCatalyst\Generated\Model\FieldUnlockKeyResponse;
-use FlowCatalyst\Generated\Model\IssueFieldBadgeRequest;
-use FlowCatalyst\Generated\Model\FieldWorkerListResponse;
-use FlowCatalyst\Generated\Model\FieldWorkerResponse;
-use FlowCatalyst\Generated\Model\FieldWorkerSignInListResponse;
-use FlowCatalyst\Generated\Model\GrantFieldWorkerAppRequest;
-use FlowCatalyst\Generated\Model\LinkFieldWorkerRequest;
-use FlowCatalyst\Generated\Model\ResetFieldWorkerPinResponse;
-use FlowCatalyst\Generated\Model\ResetFieldWorkerPinRequest;
-use FlowCatalyst\DTOs\FieldWorkerPhotoImage;
-use FlowCatalyst\Exceptions\FlowCatalystException;
-use FlowCatalyst\Generated\Client as GeneratedClient;
-use FlowCatalyst\Generated\Model\UpdateFieldWorkerRequest;
+use Logres\Client\LogresClient;
+use Logres\Generated\Model\StatusChangeResponse;
+use Logres\Generated\Model\BulkIssueFieldBadgesRequest;
+use Logres\Generated\Model\BulkIssueFieldBadgesResponse;
+use Logres\Generated\Model\CreateFieldSignInCodeRequest;
+use Logres\Generated\Model\EnsureFieldWorkerRequest;
+use Logres\Generated\Model\FieldBadgeIssuedResponse;
+use Logres\Generated\Model\FieldBadgeListResponse;
+use Logres\Generated\Model\FieldBadgeResponse;
+use Logres\Generated\Model\FieldSignInCodeResponse;
+use Logres\Generated\Model\FieldUnlockKeyListResponse;
+use Logres\Generated\Model\FieldUnlockKeyResponse;
+use Logres\Generated\Model\IssueFieldBadgeRequest;
+use Logres\Generated\Model\FieldWorkerListResponse;
+use Logres\Generated\Model\FieldWorkerResponse;
+use Logres\Generated\Model\FieldWorkerSignInListResponse;
+use Logres\Generated\Model\GrantFieldWorkerAppRequest;
+use Logres\Generated\Model\LinkFieldWorkerRequest;
+use Logres\Generated\Model\ResetFieldWorkerPinResponse;
+use Logres\Generated\Model\ResetFieldWorkerPinRequest;
+use Logres\DTOs\FieldWorkerPhotoImage;
+use Logres\Exceptions\LogresException;
+use Logres\Generated\Client as GeneratedClient;
+use Logres\Generated\Model\UpdateFieldWorkerRequest;
 
 /**
  * Field workers: the admin API (`/api/field-workers`). Thin wrappers over the
@@ -37,7 +37,7 @@ use FlowCatalyst\Generated\Model\UpdateFieldWorkerRequest;
  */
 class FieldWorkers
 {
-    public function __construct(private readonly FlowCatalystClient $client) {}
+    public function __construct(private readonly LogresClient $client) {}
 
     /**
      * Idempotent create-or-get by (clientId, workerCode); appCodes are granted additively. Without a
@@ -201,7 +201,7 @@ class FieldWorkers
      * Read the worker's photo as bytes (`$size` is `thumb`, the default, or `full`). Pass the `etag`
      * of an earlier read as `$ifNoneMatch`: while the photo is unchanged the answer is a
      * {@see FieldWorkerPhotoImage} with `notModified` true and no bytes. A worker with no photo
-     * (or a client with photos off) throws a {@see FlowCatalystException} with code 404 and context
+     * (or a client with photos off) throws a {@see LogresException} with code 404 and context
      * `['code' => 'PHOTO_NOT_FOUND']`. The generated client drops an image body (it declares none), so
      * this reads the response itself.
      */
@@ -220,7 +220,7 @@ class FieldWorkers
         $body = json_decode((string) $response->getBody(), true);
         $code = is_array($body) ? ($body['error'] ?? $body['code'] ?? null) : null;
         $message = is_array($body) && isset($body['message']) ? (string) $body['message'] : 'HTTP ' . $status;
-        throw new FlowCatalystException($message, $status, null, ['code' => $code]);
+        throw new LogresException($message, $status, null, ['code' => $code]);
     }
 
     /** Remove the worker's photo. Not an error when there is none. Returns the refreshed worker. */

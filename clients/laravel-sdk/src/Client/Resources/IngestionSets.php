@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Client\Resources;
+namespace Logres\Client\Resources;
 
-use FlowCatalyst\Client\FlowCatalystClient;
+use Logres\Client\LogresClient;
 
 /**
  * Ingestion sets (`/api/ingestion-sets...`): named sets of definition files.
@@ -20,7 +20,7 @@ use FlowCatalyst\Client\FlowCatalystClient;
 class IngestionSets
 {
     public function __construct(
-        private readonly FlowCatalystClient $client
+        private readonly LogresClient $client
     ) {}
 
     /**

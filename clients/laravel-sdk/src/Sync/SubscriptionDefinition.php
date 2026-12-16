@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Sync;
+namespace Logres\Sync;
 
 /**
  * Represents a subscription definition for syncing to FlowCatalyst.

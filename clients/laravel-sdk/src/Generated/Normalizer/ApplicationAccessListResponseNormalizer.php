@@ -1,10 +1,10 @@
 <?php
 
-namespace FlowCatalyst\Generated\Normalizer;
+namespace Logres\Generated\Normalizer;
 
 use Jane\Component\JsonSchemaRuntime\Reference;
-use FlowCatalyst\Generated\Runtime\Normalizer\CheckArray;
-use FlowCatalyst\Generated\Runtime\Normalizer\ValidatorTrait;
+use Logres\Generated\Runtime\Normalizer\CheckArray;
+use Logres\Generated\Runtime\Normalizer\ValidatorTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareInterface;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
@@ -19,15 +19,15 @@ class ApplicationAccessListResponseNormalizer implements DenormalizerInterface, 
     use ValidatorTrait;
     public function supportsDenormalization(mixed $data, string $type, ?string $format = null, array $context = []): bool
     {
-        return $type === \FlowCatalyst\Generated\Model\ApplicationAccessListResponse::class;
+        return $type === \Logres\Generated\Model\ApplicationAccessListResponse::class;
     }
     public function supportsNormalization(mixed $data, ?string $format = null, array $context = []): bool
     {
-        return is_object($data) && get_class($data) === \FlowCatalyst\Generated\Model\ApplicationAccessListResponse::class;
+        return is_object($data) && get_class($data) === \Logres\Generated\Model\ApplicationAccessListResponse::class;
     }
     public function denormalize(mixed $data, string $type, ?string $format = null, array $context = []): mixed
     {
-        $object = new \FlowCatalyst\Generated\Model\ApplicationAccessListResponse();
+        $object = new \Logres\Generated\Model\ApplicationAccessListResponse();
         if (null === $data || false === \is_array($data)) {
             return $object;
         }
@@ -55,7 +55,7 @@ class ApplicationAccessListResponseNormalizer implements DenormalizerInterface, 
         if (\array_key_exists('applications', $data) && $data['applications'] !== null) {
             $values = [];
             foreach ($data['applications'] as $value) {
-                $values[] = $this->denormalizer->denormalize($value, \FlowCatalyst\Generated\Model\ApplicationAccessResponse::class, 'json', $context);
+                $values[] = $this->denormalizer->denormalize($value, \Logres\Generated\Model\ApplicationAccessResponse::class, 'json', $context);
             }
             $object->setApplications($values);
         }
@@ -76,7 +76,7 @@ class ApplicationAccessListResponseNormalizer implements DenormalizerInterface, 
         $dataArray['allApplications'] = $data->getAllApplications();
         $values = [];
         foreach ($data->getApplications() as $value) {
-            $values[] = $value === null ? null : new \FlowCatalyst\Generated\Runtime\JsonObject($this->normalizer->normalize($value, 'json', $context));
+            $values[] = $value === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($value, 'json', $context));
         }
         $dataArray['applications'] = $values;
         $dataArray['total'] = $data->getTotal();
@@ -84,6 +84,6 @@ class ApplicationAccessListResponseNormalizer implements DenormalizerInterface, 
     }
     public function getSupportedTypes(?string $format = null): array
     {
-        return [\FlowCatalyst\Generated\Model\ApplicationAccessListResponse::class => false];
+        return [\Logres\Generated\Model\ApplicationAccessListResponse::class => false];
     }
 }

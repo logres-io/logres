@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\DTOs\Requests;
+namespace Logres\DTOs\Requests;
 
 /**
  * One entry in the POST /api/applications/{appCode}/processes/sync payload.

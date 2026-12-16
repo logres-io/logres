@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Push;
+namespace Logres\Push;
 
 /**
  * An Ed25519 ticket signing key: a `kid` plus the 32-byte seed. Configure it as

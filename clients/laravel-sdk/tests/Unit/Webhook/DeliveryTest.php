@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Tests\Unit\Webhook;
+namespace Logres\Tests\Unit\Webhook;
 
-use FlowCatalyst\Exceptions\DeliveryParseException;
-use FlowCatalyst\Webhook\Delivery;
+use Logres\Exceptions\DeliveryParseException;
+use Logres\Webhook\Delivery;
 use Illuminate\Http\Request;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;

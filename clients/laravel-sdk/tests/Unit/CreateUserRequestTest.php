@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Tests\Unit;
+namespace Logres\Tests\Unit;
 
-use FlowCatalyst\DTOs\Requests\CreateUserRequest;
+use Logres\DTOs\Requests\CreateUserRequest;
 use PHPUnit\Framework\TestCase;
 
 /**

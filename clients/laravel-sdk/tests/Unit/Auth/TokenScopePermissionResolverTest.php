@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Tests\Unit\Auth;
+namespace Logres\Tests\Unit\Auth;
 
-use FlowCatalyst\Auth\Support\TokenScopePermissionResolver;
+use Logres\Auth\Support\TokenScopePermissionResolver;
 use PHPUnit\Framework\TestCase;
 
 final class TokenScopePermissionResolverTest extends TestCase

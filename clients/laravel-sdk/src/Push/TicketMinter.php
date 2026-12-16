@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Push;
+namespace Logres\Push;
 
 /**
  * Mints push tickets for one application with its current key, and exports the
@@ -16,7 +16,7 @@ namespace FlowCatalyst\Push;
  * `topics`, optional `sub` and `cnf`, `iat`, `exp` (at most 5 minutes after
  * `iat`) and optional `stream-exp`.
  *
- *     $minter = TicketMinter::fromConfig('shop', config('flowcatalyst.push.ticket_key'));
+ *     $minter = TicketMinter::fromConfig('shop', config('logres.push.ticket_key'));
  *     $ticket = $minter->mint(client: 'acme', topics: ['shop:orders:{id}'], sub: 'prn_1');
  */
 final class TicketMinter

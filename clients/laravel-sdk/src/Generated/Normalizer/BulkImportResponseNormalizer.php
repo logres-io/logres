@@ -1,10 +1,10 @@
 <?php
 
-namespace FlowCatalyst\Generated\Normalizer;
+namespace Logres\Generated\Normalizer;
 
 use Jane\Component\JsonSchemaRuntime\Reference;
-use FlowCatalyst\Generated\Runtime\Normalizer\CheckArray;
-use FlowCatalyst\Generated\Runtime\Normalizer\ValidatorTrait;
+use Logres\Generated\Runtime\Normalizer\CheckArray;
+use Logres\Generated\Runtime\Normalizer\ValidatorTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareInterface;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
@@ -19,15 +19,15 @@ class BulkImportResponseNormalizer implements DenormalizerInterface, NormalizerI
     use ValidatorTrait;
     public function supportsDenormalization(mixed $data, string $type, ?string $format = null, array $context = []): bool
     {
-        return $type === \FlowCatalyst\Generated\Model\BulkImportResponse::class;
+        return $type === \Logres\Generated\Model\BulkImportResponse::class;
     }
     public function supportsNormalization(mixed $data, ?string $format = null, array $context = []): bool
     {
-        return is_object($data) && get_class($data) === \FlowCatalyst\Generated\Model\BulkImportResponse::class;
+        return is_object($data) && get_class($data) === \Logres\Generated\Model\BulkImportResponse::class;
     }
     public function denormalize(mixed $data, string $type, ?string $format = null, array $context = []): mixed
     {
-        $object = new \FlowCatalyst\Generated\Model\BulkImportResponse();
+        $object = new \Logres\Generated\Model\BulkImportResponse();
         if (null === $data || false === \is_array($data)) {
             return $object;
         }
@@ -58,7 +58,7 @@ class BulkImportResponseNormalizer implements DenormalizerInterface, NormalizerI
         if (\array_key_exists('results', $data) && $data['results'] !== null) {
             $values = [];
             foreach ($data['results'] as $value) {
-                $values[] = $this->denormalizer->denormalize($value, \FlowCatalyst\Generated\Model\BulkImportResult::class, 'json', $context);
+                $values[] = $this->denormalizer->denormalize($value, \Logres\Generated\Model\BulkImportResult::class, 'json', $context);
             }
             $object->setResults($values);
         }
@@ -80,7 +80,7 @@ class BulkImportResponseNormalizer implements DenormalizerInterface, NormalizerI
         $dataArray['failed'] = $data->getFailed();
         $values = [];
         foreach ($data->getResults() as $value) {
-            $values[] = $value === null ? null : new \FlowCatalyst\Generated\Runtime\JsonObject($this->normalizer->normalize($value, 'json', $context));
+            $values[] = $value === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($value, 'json', $context));
         }
         $dataArray['results'] = $values;
         $dataArray['skipped'] = $data->getSkipped();
@@ -88,6 +88,6 @@ class BulkImportResponseNormalizer implements DenormalizerInterface, NormalizerI
     }
     public function getSupportedTypes(?string $format = null): array
     {
-        return [\FlowCatalyst\Generated\Model\BulkImportResponse::class => false];
+        return [\Logres\Generated\Model\BulkImportResponse::class => false];
     }
 }

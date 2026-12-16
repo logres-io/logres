@@ -2,16 +2,16 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Tests\Unit\Outbox;
+namespace Logres\Tests\Unit\Outbox;
 
-use FlowCatalyst\Outbox\Contracts\OutboxDriver;
-use FlowCatalyst\Outbox\Drivers\DatabaseDriver;
-use FlowCatalyst\Outbox\Drivers\MongoDriver;
-use FlowCatalyst\Outbox\DTOs\CreateAuditLogDto;
-use FlowCatalyst\Outbox\DTOs\CreateDispatchJobDto;
-use FlowCatalyst\Outbox\DTOs\CreateEventDto;
-use FlowCatalyst\Outbox\DTOs\CreatePushDto;
-use FlowCatalyst\Outbox\OutboxManager;
+use Logres\Outbox\Contracts\OutboxDriver;
+use Logres\Outbox\Drivers\DatabaseDriver;
+use Logres\Outbox\Drivers\MongoDriver;
+use Logres\Outbox\DTOs\CreateAuditLogDto;
+use Logres\Outbox\DTOs\CreateDispatchJobDto;
+use Logres\Outbox\DTOs\CreateEventDto;
+use Logres\Outbox\DTOs\CreatePushDto;
+use Logres\Outbox\OutboxManager;
 use Illuminate\Database\Connection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;

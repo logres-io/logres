@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\DTOs\Responses;
+namespace Logres\DTOs\Responses;
 
-use FlowCatalyst\DTOs\Principal;
+use Logres\DTOs\Principal;
 
 /**
  * Paginated list of principals returned by GET /api/principals.

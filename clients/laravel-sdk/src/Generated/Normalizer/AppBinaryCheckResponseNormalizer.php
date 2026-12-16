@@ -1,10 +1,10 @@
 <?php
 
-namespace FlowCatalyst\Generated\Normalizer;
+namespace Logres\Generated\Normalizer;
 
 use Jane\Component\JsonSchemaRuntime\Reference;
-use FlowCatalyst\Generated\Runtime\Normalizer\CheckArray;
-use FlowCatalyst\Generated\Runtime\Normalizer\ValidatorTrait;
+use Logres\Generated\Runtime\Normalizer\CheckArray;
+use Logres\Generated\Runtime\Normalizer\ValidatorTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareInterface;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
@@ -19,15 +19,15 @@ class AppBinaryCheckResponseNormalizer implements DenormalizerInterface, Normali
     use ValidatorTrait;
     public function supportsDenormalization(mixed $data, string $type, ?string $format = null, array $context = []): bool
     {
-        return $type === \FlowCatalyst\Generated\Model\AppBinaryCheckResponse::class;
+        return $type === \Logres\Generated\Model\AppBinaryCheckResponse::class;
     }
     public function supportsNormalization(mixed $data, ?string $format = null, array $context = []): bool
     {
-        return is_object($data) && get_class($data) === \FlowCatalyst\Generated\Model\AppBinaryCheckResponse::class;
+        return is_object($data) && get_class($data) === \Logres\Generated\Model\AppBinaryCheckResponse::class;
     }
     public function denormalize(mixed $data, string $type, ?string $format = null, array $context = []): mixed
     {
-        $object = new \FlowCatalyst\Generated\Model\AppBinaryCheckResponse();
+        $object = new \Logres\Generated\Model\AppBinaryCheckResponse();
         if (null === $data || false === \is_array($data)) {
             return $object;
         }
@@ -53,7 +53,7 @@ class AppBinaryCheckResponseNormalizer implements DenormalizerInterface, Normali
             $object->setCount(null);
         }
         if (\array_key_exists('newest', $data) && $data['newest'] !== null) {
-            $object->setNewest($this->denormalizer->denormalize($data['newest'], \FlowCatalyst\Generated\Model\AppBinaryResponse::class, 'json', $context));
+            $object->setNewest($this->denormalizer->denormalize($data['newest'], \Logres\Generated\Model\AppBinaryResponse::class, 'json', $context));
         }
         elseif (\array_key_exists('newest', $data) && $data['newest'] === null) {
             $object->setNewest(null);
@@ -71,13 +71,13 @@ class AppBinaryCheckResponseNormalizer implements DenormalizerInterface, Normali
         $dataArray = [];
         $dataArray['count'] = $data->getCount();
         if ($data->isInitialized('newest') && null !== $data->getNewest()) {
-            $dataArray['newest'] = $data->getNewest() === null ? null : new \FlowCatalyst\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getNewest(), 'json', $context));
+            $dataArray['newest'] = $data->getNewest() === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getNewest(), 'json', $context));
         }
         $dataArray['published'] = $data->getPublished();
         return $dataArray;
     }
     public function getSupportedTypes(?string $format = null): array
     {
-        return [\FlowCatalyst\Generated\Model\AppBinaryCheckResponse::class => false];
+        return [\Logres\Generated\Model\AppBinaryCheckResponse::class => false];
     }
 }

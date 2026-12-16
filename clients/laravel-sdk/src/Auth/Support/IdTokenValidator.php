@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Auth\Support;
+namespace Logres\Auth\Support;
 
 /**
  * Verifies FlowCatalyst OIDC id_tokens (RS256 or EdDSA) using JWKS — the identity
@@ -16,7 +16,7 @@ namespace FlowCatalyst\Auth\Support;
  *
  * A failed validation is a login failure. Callers MUST NOT fall back to the
  * token's unverified claims — that was the defect this class replaces
- * ({@see \FlowCatalyst\Auth\Http\Controllers\OidcAuthController}'s old
+ * ({@see \Logres\Auth\Http\Controllers\OidcAuthController}'s old
  * `parseIdToken`, which checked only `exp`/`sub`/email-ish claims).
  */
 final class IdTokenValidator

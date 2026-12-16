@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Auth\Support;
+namespace Logres\Auth\Support;
 
-use FlowCatalyst\Exceptions\AuthenticationException;
+use Logres\Exceptions\AuthenticationException;
 
 /**
  * Reads the base OIDC config (base_url/client_id/client_secret/scope) shared
@@ -20,10 +20,10 @@ final class OidcConfig
     public static function resolve(): array
     {
         $config = [
-            'base_url' => config('flowcatalyst.base_url'),
-            'client_id' => config('flowcatalyst.oidc.client_id'),
-            'client_secret' => config('flowcatalyst.oidc.client_secret'),
-            'scope' => config('flowcatalyst.oidc.scope', 'openid profile email'),
+            'base_url' => config('logres.base_url'),
+            'client_id' => config('logres.oidc.client_id'),
+            'client_secret' => config('logres.oidc.client_secret'),
+            'scope' => config('logres.oidc.scope', 'openid profile email'),
         ];
 
         if (empty($config['base_url'])) {

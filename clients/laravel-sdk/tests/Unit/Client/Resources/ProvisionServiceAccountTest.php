@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Tests\Unit\Client\Resources;
+namespace Logres\Tests\Unit\Client\Resources;
 
-use FlowCatalyst\Client\Auth\TokenProviderInterface;
-use FlowCatalyst\Client\FlowCatalystClient;
-use FlowCatalyst\DTOs\ProvisionedServiceAccount;
+use Logres\Client\Auth\TokenProviderInterface;
+use Logres\Client\LogresClient;
+use Logres\DTOs\ProvisionedServiceAccount;
 use GuzzleHttp\Client;
 use GuzzleHttp\Handler\MockHandler;
 use GuzzleHttp\HandlerStack;
@@ -23,17 +23,17 @@ final class ProvisionServiceAccountTest extends TestCase
 {
     private \ArrayObject $history;
 
-    private function client(Response $response): FlowCatalystClient
+    private function client(Response $response): LogresClient
     {
         $this->history = new \ArrayObject();
         $provider = new class implements TokenProviderInterface {
             public function getAccessToken(): string { return 'tok'; }
             public function refreshToken(): string { return 'tok'; }
         };
-        $client = new FlowCatalystClient(tokenProvider: $provider, baseUrl: 'https://fc.test', retryAttempts: 1, retryDelay: 1);
+        $client = new LogresClient(tokenProvider: $provider, baseUrl: 'https://fc.test', retryAttempts: 1, retryDelay: 1);
         $stack = HandlerStack::create(new MockHandler([$response]));
         $stack->push(Middleware::history($this->history));
-        $prop = new \ReflectionProperty(FlowCatalystClient::class, 'httpClient');
+        $prop = new \ReflectionProperty(LogresClient::class, 'httpClient');
         $prop->setAccessible(true);
         $prop->setValue($client, new Client(['handler' => $stack, 'http_errors' => false, 'base_uri' => 'https://fc.test']));
 

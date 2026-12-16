@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Testing;
+namespace Logres\Testing;
 
-use FlowCatalyst\Auth\Contracts\PermissionResolver;
+use Logres\Auth\Contracts\PermissionResolver;
 
 /**
  * A {@see PermissionResolver} for tests. Use it when the app under test has no

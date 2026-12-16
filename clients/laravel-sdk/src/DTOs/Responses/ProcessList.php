@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\DTOs\Responses;
+namespace Logres\DTOs\Responses;
 
-use FlowCatalyst\DTOs\Process;
+use Logres\DTOs\Process;
 
 /**
  * List of processes returned by GET /api/processes.

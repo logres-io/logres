@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Tests\Feature\Sync;
+namespace Logres\Tests\Feature\Sync;
 
-use FlowCatalyst\Client\FlowCatalystClient;
-use FlowCatalyst\Definition\DefinitionRepository;
-use FlowCatalyst\FlowCatalystServiceProvider;
+use Logres\Client\LogresClient;
+use Logres\Definition\DefinitionRepository;
+use Logres\LogresServiceProvider;
 use Illuminate\Support\Facades\Artisan;
 use Orchestra\Testbench\TestCase;
 
@@ -20,34 +20,34 @@ final class PushCommandTest extends TestCase
 
     protected function getPackageProviders($app): array
     {
-        return [FlowCatalystServiceProvider::class];
+        return [LogresServiceProvider::class];
     }
 
     protected function getEnvironmentSetUp($app): void
     {
-        $app['config']->set('flowcatalyst.base_url', 'https://fc.test');
-        $app['config']->set('flowcatalyst.application_code', 'shop');
-        $app['config']->set('flowcatalyst.definitions.seed_spatie', false);
-        $app['config']->set('flowcatalyst.definitions.set_providers', []);
+        $app['config']->set('logres.base_url', 'https://fc.test');
+        $app['config']->set('logres.application_code', 'shop');
+        $app['config']->set('logres.definitions.seed_spatie', false);
+        $app['config']->set('logres.definitions.set_providers', []);
     }
 
     public function test_configured_rules_and_key_are_synced(): void
     {
         $this->app->make(DefinitionRepository::class)->scanAndCache([]);
-        $this->app['config']->set('flowcatalyst.push.rules', [['pattern' => 'shop:board', 'public' => true]]);
-        $this->app['config']->set('flowcatalyst.push.ticket_key', 'k1:' . self::SEED);
-        $this->app['config']->set('flowcatalyst.push.previous_ticket_keys', '');
+        $this->app['config']->set('logres.push.rules', [['pattern' => 'shop:board', 'public' => true]]);
+        $this->app['config']->set('logres.push.ticket_key', 'k1:' . self::SEED);
+        $this->app['config']->set('logres.push.previous_ticket_keys', '');
 
         $calls = [];
-        $client = $this->createMock(FlowCatalystClient::class);
+        $client = $this->createMock(LogresClient::class);
         $client->method('request')->willReturnCallback(function (string $method, string $path, array $options = []) use (&$calls) {
             $calls[] = [$method, $path, $options];
             return ['applicationCode' => 'shop', 'rules' => ['created' => 1, 'updated' => 0, 'deleted' => 0],
                 'keys' => ['created' => 1, 'updated' => 0, 'deleted' => 0], 'syncedPatterns' => ['shop:board'], 'syncedKids' => ['k1']];
         });
-        $this->app->instance(FlowCatalystClient::class, $client);
+        $this->app->instance(LogresClient::class, $client);
 
-        $exit = Artisan::call('flowcatalyst:sync');
+        $exit = Artisan::call('logres:sync');
         $out = Artisan::output();
 
         $this->assertSame(0, $exit, $out);
@@ -61,11 +61,11 @@ final class PushCommandTest extends TestCase
     public function test_nothing_configured_leaves_the_gateway_alone(): void
     {
         $this->app->make(DefinitionRepository::class)->scanAndCache([]);
-        $client = $this->createMock(FlowCatalystClient::class);
+        $client = $this->createMock(LogresClient::class);
         $client->expects($this->never())->method('request');
-        $this->app->instance(FlowCatalystClient::class, $client);
+        $this->app->instance(LogresClient::class, $client);
 
-        $exit = Artisan::call('flowcatalyst:sync');
+        $exit = Artisan::call('logres:sync');
 
         $this->assertSame(0, $exit);
         $this->assertStringContainsString('No definitions to sync', Artisan::output());
@@ -74,12 +74,12 @@ final class PushCommandTest extends TestCase
     public function test_an_unusable_ticket_key_is_reported_and_nothing_is_sent(): void
     {
         $this->app->make(DefinitionRepository::class)->scanAndCache([]);
-        $this->app['config']->set('flowcatalyst.push.ticket_key', 'not-a-key');
-        $client = $this->createMock(FlowCatalystClient::class);
+        $this->app['config']->set('logres.push.ticket_key', 'not-a-key');
+        $client = $this->createMock(LogresClient::class);
         $client->expects($this->never())->method('request');
-        $this->app->instance(FlowCatalystClient::class, $client);
+        $this->app->instance(LogresClient::class, $client);
 
-        $exit = Artisan::call('flowcatalyst:sync');
+        $exit = Artisan::call('logres:sync');
 
         $this->assertSame(1, $exit);
         $this->assertStringContainsString('ticket key', Artisan::output());
@@ -88,13 +88,13 @@ final class PushCommandTest extends TestCase
     public function test_dry_run_lists_the_push_declaration_and_sends_nothing(): void
     {
         $this->app->make(DefinitionRepository::class)->scanAndCache([]);
-        $this->app['config']->set('flowcatalyst.push.rules', [['pattern' => 'shop:orders:{id}', 'requires' => ['shop:orders:order:view']]]);
-        $this->app['config']->set('flowcatalyst.push.ticket_key', 'k1:' . self::SEED);
-        $client = $this->createMock(FlowCatalystClient::class);
+        $this->app['config']->set('logres.push.rules', [['pattern' => 'shop:orders:{id}', 'requires' => ['shop:orders:order:view']]]);
+        $this->app['config']->set('logres.push.ticket_key', 'k1:' . self::SEED);
+        $client = $this->createMock(LogresClient::class);
         $client->expects($this->never())->method('request');
-        $this->app->instance(FlowCatalystClient::class, $client);
+        $this->app->instance(LogresClient::class, $client);
 
-        $exit = Artisan::call('flowcatalyst:sync', ['--dry-run' => true]);
+        $exit = Artisan::call('logres:sync', ['--dry-run' => true]);
 
         $this->assertSame(0, $exit);
         $out = Artisan::output();
@@ -105,11 +105,11 @@ final class PushCommandTest extends TestCase
     public function test_the_only_flags_skip_push(): void
     {
         $this->app->make(DefinitionRepository::class)->scanAndCache([]);
-        $this->app['config']->set('flowcatalyst.push.rules', [['pattern' => 'shop:board', 'public' => true]]);
-        $client = $this->createMock(FlowCatalystClient::class);
+        $this->app['config']->set('logres.push.rules', [['pattern' => 'shop:board', 'public' => true]]);
+        $client = $this->createMock(LogresClient::class);
         $client->expects($this->never())->method('request');
-        $this->app->instance(FlowCatalystClient::class, $client);
+        $this->app->instance(LogresClient::class, $client);
 
-        Artisan::call('flowcatalyst:sync', ['--roles' => true]);
+        Artisan::call('logres:sync', ['--roles' => true]);
     }
 }

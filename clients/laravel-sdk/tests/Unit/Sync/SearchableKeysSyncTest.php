@@ -2,16 +2,16 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Tests\Unit\Sync;
+namespace Logres\Tests\Unit\Sync;
 
-use FlowCatalyst\Client\FlowCatalystClient;
-use FlowCatalyst\Client\Resources\EventTypes;
-use FlowCatalyst\Client\Resources\SearchableKeys;
-use FlowCatalyst\Exceptions\FlowCatalystException;
-use FlowCatalyst\Sync\DefinitionSynchronizer;
-use FlowCatalyst\Sync\EventTypeDefinition;
-use FlowCatalyst\Sync\SyncDefinitionSet;
-use FlowCatalyst\Sync\SyncOptions;
+use Logres\Client\LogresClient;
+use Logres\Client\Resources\EventTypes;
+use Logres\Client\Resources\SearchableKeys;
+use Logres\Exceptions\LogresException;
+use Logres\Sync\DefinitionSynchronizer;
+use Logres\Sync\EventTypeDefinition;
+use Logres\Sync\SyncDefinitionSet;
+use Logres\Sync\SyncOptions;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -45,7 +45,7 @@ final class SearchableKeysSyncTest extends TestCase
      */
     private function synchronizer(array &$calls, array $failures = []): DefinitionSynchronizer
     {
-        $client = $this->createStub(FlowCatalystClient::class);
+        $client = $this->createStub(LogresClient::class);
         $client->method('request')->willReturnCallback(function (string $method, string $path, array $options = []) use (&$calls, $failures) {
             $calls[] = [$method, $path, $options];
             foreach ($failures as $fragment => $failure) {
@@ -145,14 +145,14 @@ final class SearchableKeysSyncTest extends TestCase
     #[DataProvider('failingStatuses')]
     public function test_a_failing_response_lands_in_the_results_error_like_an_event_types_failure(int $status): void
     {
-        $failure = new FlowCatalystException('keys refused', $status);
+        $failure = new LogresException('keys refused', $status);
 
         $calls = [];
         $keysResult = $this->synchronizer($calls, ['/searchable-keys/' => $failure])
             ->sync(SyncDefinitionSet::forApplication('acme')->withSearchableKeys(['order']));
 
         $calls = [];
-        $eventTypesResult = $this->synchronizer($calls, ['/event-types/' => new FlowCatalystException('keys refused', $status)])
+        $eventTypesResult = $this->synchronizer($calls, ['/event-types/' => new LogresException('keys refused', $status)])
             ->sync(SyncDefinitionSet::forApplication('acme')->withEventTypes([$this->eventType()]));
 
         $this->assertTrue($keysResult->hasErrors());
@@ -168,7 +168,7 @@ final class SearchableKeysSyncTest extends TestCase
     {
         $calls = [];
         $set = SyncDefinitionSet::forApplication('acme')->withEventTypes([$this->eventType()])->withSearchableKeys(['order']);
-        $result = $this->synchronizer($calls, ['/event-types/' => new FlowCatalystException('boom', 500)])->sync($set);
+        $result = $this->synchronizer($calls, ['/event-types/' => new LogresException('boom', 500)])->sync($set);
 
         $this->assertCount(2, $calls);
         $this->assertSame(['eventTypes' => 'boom'], $result->getErrors());

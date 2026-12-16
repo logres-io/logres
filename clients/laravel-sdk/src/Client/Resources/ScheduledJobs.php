@@ -2,15 +2,15 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Client\Resources;
+namespace Logres\Client\Resources;
 
-use FlowCatalyst\Client\FlowCatalystClient;
-use FlowCatalyst\DTOs\Requests\CreateScheduledJobRequest;
-use FlowCatalyst\DTOs\Requests\SyncScheduledJobEntry;
-use FlowCatalyst\DTOs\Requests\UpdateScheduledJobRequest;
-use FlowCatalyst\DTOs\ScheduledJob;
-use FlowCatalyst\DTOs\ScheduledJobInstance;
-use FlowCatalyst\DTOs\ScheduledJobInstanceLog;
+use Logres\Client\LogresClient;
+use Logres\DTOs\Requests\CreateScheduledJobRequest;
+use Logres\DTOs\Requests\SyncScheduledJobEntry;
+use Logres\DTOs\Requests\UpdateScheduledJobRequest;
+use Logres\DTOs\ScheduledJob;
+use Logres\DTOs\ScheduledJobInstance;
+use Logres\DTOs\ScheduledJobInstanceLog;
 
 /**
  * Scheduled Jobs resource — CRUD + state transitions + history reads +
@@ -21,7 +21,7 @@ use FlowCatalyst\DTOs\ScheduledJobInstanceLog;
 class ScheduledJobs
 {
     public function __construct(
-        private readonly FlowCatalystClient $client,
+        private readonly LogresClient $client,
     ) {}
 
     // ── CRUD ──────────────────────────────────────────────────────────────

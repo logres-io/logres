@@ -2,15 +2,15 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Exceptions;
+namespace Logres\Exceptions;
 
 /**
- * Thrown by {@see \FlowCatalyst\Webhook\Delivery} when a webhook body is not a
+ * Thrown by {@see \Logres\Webhook\Delivery} when a webhook body is not a
  * valid delivery envelope. The HTTP-style code (400) says the sender's body is
  * at fault; {@see self::reason()} is the machine-readable cause and
  * {@see self::field()} the offending member, when one applies.
  */
-class DeliveryParseException extends FlowCatalystException
+class DeliveryParseException extends LogresException
 {
     public const INVALID_JSON = 'invalid_json';
 

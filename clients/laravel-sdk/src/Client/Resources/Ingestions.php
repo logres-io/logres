@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Client\Resources;
+namespace Logres\Client\Resources;
 
-use FlowCatalyst\Client\FlowCatalystClient;
-use FlowCatalyst\DTOs\Ingestion\Ingestion;
-use FlowCatalyst\DTOs\Ingestion\IngestionDefinition;
-use FlowCatalyst\DTOs\Ingestion\IngestionList;
-use FlowCatalyst\DTOs\Ingestion\IngestionVersion;
+use Logres\Client\LogresClient;
+use Logres\DTOs\Ingestion\Ingestion;
+use Logres\DTOs\Ingestion\IngestionDefinition;
+use Logres\DTOs\Ingestion\IngestionList;
+use Logres\DTOs\Ingestion\IngestionVersion;
 
 /**
  * Ingestions (`/api/ingestions...`), the source-kind catalogue and
@@ -20,13 +20,13 @@ use FlowCatalyst\DTOs\Ingestion\IngestionVersion;
  * platform. Errors surface as the SDK's normal exceptions: 400
  * (`INGESTION_TARGET_INVALID` and other validation) and 409
  * (`INGESTION_CODE_EXISTS`, a stale `expectedVersion`) as
- * FlowCatalystException with the platform's error code in `getContext()['error']`.
+ * LogresException with the platform's error code in `getContext()['error']`.
  * Path segments are URL-encoded here.
  */
 class Ingestions
 {
     public function __construct(
-        private readonly FlowCatalystClient $client
+        private readonly LogresClient $client
     ) {}
 
     /**
@@ -161,7 +161,7 @@ class Ingestions
     {
         $response = $this->client->request('GET', $this->path($id, '/definition'));
 
-        return (string) ($response[FlowCatalystClient::RAW_BODY] ?? '');
+        return (string) ($response[LogresClient::RAW_BODY] ?? '');
     }
 
     /**

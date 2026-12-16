@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Facades;
+namespace Logres\Facades;
 
-use FlowCatalyst\UseCase\Aggregate;
-use FlowCatalyst\UseCase\DomainEvent;
-use FlowCatalyst\UseCase\Result;
-use FlowCatalyst\UseCase\UnitOfWork as UnitOfWorkContract;
+use Logres\UseCase\Aggregate;
+use Logres\UseCase\DomainEvent;
+use Logres\UseCase\Result;
+use Logres\UseCase\UnitOfWork as UnitOfWorkContract;
 use Illuminate\Support\Facades\Facade;
 
 /**
@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\Facade;
  * @method static Result commitDelete(Aggregate $aggregate, DomainEvent $event, mixed $command, ?callable $persist = null)
  * @method static Result emitEvent(DomainEvent $event, mixed $command)
  *
- * @see \FlowCatalyst\UseCase\UnitOfWork
+ * @see \Logres\UseCase\UnitOfWork
  */
 class UnitOfWork extends Facade
 {

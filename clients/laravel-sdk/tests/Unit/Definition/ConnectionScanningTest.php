@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Tests\Unit\Definition;
+namespace Logres\Tests\Unit\Definition;
 
-use FlowCatalyst\Definition\DefinitionScanner;
-use FlowCatalyst\Definition\ScannedDefinitions;
+use Logres\Definition\DefinitionScanner;
+use Logres\Definition\ScannedDefinitions;
 use Illuminate\Config\Repository;
 use Illuminate\Container\Container;
 use Illuminate\Filesystem\Filesystem;
@@ -29,7 +29,7 @@ final class ConnectionScanningTest extends TestCase
         Facade::setFacadeApplication($container);
         $container->instance('files', new Filesystem());
         $container->instance('config', new Repository([
-            'flowcatalyst' => [
+            'logres' => [
                 'client' => 'default-client',
                 'definitions' => ['application_map' => []],
             ],

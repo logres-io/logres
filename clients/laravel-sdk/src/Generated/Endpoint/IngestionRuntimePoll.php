@@ -1,17 +1,17 @@
 <?php
 
-namespace FlowCatalyst\Generated\Endpoint;
+namespace Logres\Generated\Endpoint;
 
-class IngestionRuntimePoll extends \FlowCatalyst\Generated\Runtime\Client\BaseEndpoint implements \FlowCatalyst\Generated\Runtime\Client\Endpoint
+class IngestionRuntimePoll extends \Logres\Generated\Runtime\Client\BaseEndpoint implements \Logres\Generated\Runtime\Client\Endpoint
 {
     /**
-     * @param null|\FlowCatalyst\Generated\Model\PollRequest $requestBody
+     * @param null|\Logres\Generated\Model\PollRequest $requestBody
      */
-    public function __construct(?\FlowCatalyst\Generated\Model\PollRequest $requestBody = null)
+    public function __construct(?\Logres\Generated\Model\PollRequest $requestBody = null)
     {
         $this->body = $requestBody;
     }
-    use \FlowCatalyst\Generated\Runtime\Client\EndpointTrait;
+    use \Logres\Generated\Runtime\Client\EndpointTrait;
     public function getMethod(): string
     {
         return 'POST';
@@ -22,8 +22,8 @@ class IngestionRuntimePoll extends \FlowCatalyst\Generated\Runtime\Client\BaseEn
     }
     public function getBody(\Symfony\Component\Serializer\SerializerInterface $serializer, $streamFactory = null): array
     {
-        if ($this->body instanceof \FlowCatalyst\Generated\Model\PollRequest) {
-            return [['Content-Type' => ['application/json']], \FlowCatalyst\Generated\Runtime\Client\JsonPayload::encode($serializer, $this->body)];
+        if ($this->body instanceof \Logres\Generated\Model\PollRequest) {
+            return [['Content-Type' => ['application/json']], \Logres\Generated\Runtime\Client\JsonPayload::encode($serializer, $this->body)];
         }
         return [[], null];
     }
@@ -34,35 +34,35 @@ class IngestionRuntimePoll extends \FlowCatalyst\Generated\Runtime\Client\BaseEn
     /**
      * {@inheritdoc}
      *
-     * @throws \FlowCatalyst\Generated\Exception\IngestionRuntimePollForbiddenException
-     * @throws \FlowCatalyst\Generated\Exception\IngestionRuntimePollConflictException
-     * @throws \FlowCatalyst\Generated\Exception\IngestionRuntimePollUnprocessableEntityException
-     * @throws \FlowCatalyst\Generated\Exception\IngestionRuntimePollUpgradeRequiredException
-     * @throws \FlowCatalyst\Generated\Exception\IngestionRuntimePollInternalServerErrorException
+     * @throws \Logres\Generated\Exception\IngestionRuntimePollForbiddenException
+     * @throws \Logres\Generated\Exception\IngestionRuntimePollConflictException
+     * @throws \Logres\Generated\Exception\IngestionRuntimePollUnprocessableEntityException
+     * @throws \Logres\Generated\Exception\IngestionRuntimePollUpgradeRequiredException
+     * @throws \Logres\Generated\Exception\IngestionRuntimePollInternalServerErrorException
      *
-     * @return null|\FlowCatalyst\Generated\Model\PollResponse
+     * @return null|\Logres\Generated\Model\PollResponse
      */
     protected function transformResponseBody(\Psr\Http\Message\ResponseInterface $response, \Symfony\Component\Serializer\SerializerInterface $serializer, ?string $contentType = null)
     {
         $status = $response->getStatusCode();
         $body = (string) $response->getBody();
         if (is_null($contentType) === false && (200 === $status && stripos(strtolower($contentType), 'application/json') !== false)) {
-            return $serializer->deserialize($body, 'FlowCatalyst\Generated\Model\PollResponse', 'json');
+            return $serializer->deserialize($body, 'Logres\Generated\Model\PollResponse', 'json');
         }
         if (is_null($contentType) === false && (403 === $status && stripos(strtolower($contentType), 'application/json') !== false)) {
-            throw new \FlowCatalyst\Generated\Exception\IngestionRuntimePollForbiddenException($serializer->deserialize($body, 'FlowCatalyst\Generated\Model\ErrorModel', 'json'), $response);
+            throw new \Logres\Generated\Exception\IngestionRuntimePollForbiddenException($serializer->deserialize($body, 'Logres\Generated\Model\ErrorModel', 'json'), $response);
         }
         if (is_null($contentType) === false && (409 === $status && stripos(strtolower($contentType), 'application/json') !== false)) {
-            throw new \FlowCatalyst\Generated\Exception\IngestionRuntimePollConflictException($serializer->deserialize($body, 'FlowCatalyst\Generated\Model\ErrorModel', 'json'), $response);
+            throw new \Logres\Generated\Exception\IngestionRuntimePollConflictException($serializer->deserialize($body, 'Logres\Generated\Model\ErrorModel', 'json'), $response);
         }
         if (is_null($contentType) === false && (422 === $status && stripos(strtolower($contentType), 'application/json') !== false)) {
-            throw new \FlowCatalyst\Generated\Exception\IngestionRuntimePollUnprocessableEntityException($serializer->deserialize($body, 'FlowCatalyst\Generated\Model\ErrorModel', 'json'), $response);
+            throw new \Logres\Generated\Exception\IngestionRuntimePollUnprocessableEntityException($serializer->deserialize($body, 'Logres\Generated\Model\ErrorModel', 'json'), $response);
         }
         if (is_null($contentType) === false && (426 === $status && stripos(strtolower($contentType), 'application/json') !== false)) {
-            throw new \FlowCatalyst\Generated\Exception\IngestionRuntimePollUpgradeRequiredException($serializer->deserialize($body, 'FlowCatalyst\Generated\Model\ErrorModel', 'json'), $response);
+            throw new \Logres\Generated\Exception\IngestionRuntimePollUpgradeRequiredException($serializer->deserialize($body, 'Logres\Generated\Model\ErrorModel', 'json'), $response);
         }
         if (is_null($contentType) === false && (500 === $status && stripos(strtolower($contentType), 'application/json') !== false)) {
-            throw new \FlowCatalyst\Generated\Exception\IngestionRuntimePollInternalServerErrorException($serializer->deserialize($body, 'FlowCatalyst\Generated\Model\ErrorModel', 'json'), $response);
+            throw new \Logres\Generated\Exception\IngestionRuntimePollInternalServerErrorException($serializer->deserialize($body, 'Logres\Generated\Model\ErrorModel', 'json'), $response);
         }
     }
     public function getAuthenticationScopes(): array

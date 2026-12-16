@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\DTOs\Responses;
+namespace Logres\DTOs\Responses;
 
 /**
  * One item's outcome from `POST /api/dispatch-jobs/batch`, in the order the

@@ -1,20 +1,20 @@
 <?php
 
-namespace FlowCatalyst\Generated\Endpoint;
+namespace Logres\Generated\Endpoint;
 
-class PruneFunctionVersions extends \FlowCatalyst\Generated\Runtime\Client\BaseEndpoint implements \FlowCatalyst\Generated\Runtime\Client\Endpoint
+class PruneFunctionVersions extends \Logres\Generated\Runtime\Client\BaseEndpoint implements \Logres\Generated\Runtime\Client\Endpoint
 {
     protected $id;
     /**
      * @param string $id
-     * @param null|\FlowCatalyst\Generated\Model\PruneVersionsRequest $requestBody
+     * @param null|\Logres\Generated\Model\PruneVersionsRequest $requestBody
      */
-    public function __construct(string $id, ?\FlowCatalyst\Generated\Model\PruneVersionsRequest $requestBody = null)
+    public function __construct(string $id, ?\Logres\Generated\Model\PruneVersionsRequest $requestBody = null)
     {
         $this->id = $id;
         $this->body = $requestBody;
     }
-    use \FlowCatalyst\Generated\Runtime\Client\EndpointTrait;
+    use \Logres\Generated\Runtime\Client\EndpointTrait;
     public function getMethod(): string
     {
         return 'POST';
@@ -25,8 +25,8 @@ class PruneFunctionVersions extends \FlowCatalyst\Generated\Runtime\Client\BaseE
     }
     public function getBody(\Symfony\Component\Serializer\SerializerInterface $serializer, $streamFactory = null): array
     {
-        if ($this->body instanceof \FlowCatalyst\Generated\Model\PruneVersionsRequest) {
-            return [['Content-Type' => ['application/json']], \FlowCatalyst\Generated\Runtime\Client\JsonPayload::encode($serializer, $this->body)];
+        if ($this->body instanceof \Logres\Generated\Model\PruneVersionsRequest) {
+            return [['Content-Type' => ['application/json']], \Logres\Generated\Runtime\Client\JsonPayload::encode($serializer, $this->body)];
         }
         return [[], null];
     }
@@ -38,17 +38,17 @@ class PruneFunctionVersions extends \FlowCatalyst\Generated\Runtime\Client\BaseE
      * {@inheritdoc}
      *
      *
-     * @return null|\FlowCatalyst\Generated\Model\PruneVersionsResponse|\FlowCatalyst\Generated\Model\ErrorModel
+     * @return null|\Logres\Generated\Model\PruneVersionsResponse|\Logres\Generated\Model\ErrorModel
      */
     protected function transformResponseBody(\Psr\Http\Message\ResponseInterface $response, \Symfony\Component\Serializer\SerializerInterface $serializer, ?string $contentType = null)
     {
         $status = $response->getStatusCode();
         $body = (string) $response->getBody();
         if (is_null($contentType) === false && (200 === $status && stripos(strtolower($contentType), 'application/json') !== false)) {
-            return $serializer->deserialize($body, 'FlowCatalyst\Generated\Model\PruneVersionsResponse', 'json');
+            return $serializer->deserialize($body, 'Logres\Generated\Model\PruneVersionsResponse', 'json');
         }
         if (stripos(strtolower($contentType), 'application/json') !== false) {
-            return $serializer->deserialize($body, 'FlowCatalyst\Generated\Model\ErrorModel', 'json');
+            return $serializer->deserialize($body, 'Logres\Generated\Model\ErrorModel', 'json');
         }
     }
     public function getAuthenticationScopes(): array

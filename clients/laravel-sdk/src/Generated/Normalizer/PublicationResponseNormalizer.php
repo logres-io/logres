@@ -1,10 +1,10 @@
 <?php
 
-namespace FlowCatalyst\Generated\Normalizer;
+namespace Logres\Generated\Normalizer;
 
 use Jane\Component\JsonSchemaRuntime\Reference;
-use FlowCatalyst\Generated\Runtime\Normalizer\CheckArray;
-use FlowCatalyst\Generated\Runtime\Normalizer\ValidatorTrait;
+use Logres\Generated\Runtime\Normalizer\CheckArray;
+use Logres\Generated\Runtime\Normalizer\ValidatorTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareInterface;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
@@ -19,15 +19,15 @@ class PublicationResponseNormalizer implements DenormalizerInterface, Normalizer
     use ValidatorTrait;
     public function supportsDenormalization(mixed $data, string $type, ?string $format = null, array $context = []): bool
     {
-        return $type === \FlowCatalyst\Generated\Model\PublicationResponse::class;
+        return $type === \Logres\Generated\Model\PublicationResponse::class;
     }
     public function supportsNormalization(mixed $data, ?string $format = null, array $context = []): bool
     {
-        return is_object($data) && get_class($data) === \FlowCatalyst\Generated\Model\PublicationResponse::class;
+        return is_object($data) && get_class($data) === \Logres\Generated\Model\PublicationResponse::class;
     }
     public function denormalize(mixed $data, string $type, ?string $format = null, array $context = []): mixed
     {
-        $object = new \FlowCatalyst\Generated\Model\PublicationResponse();
+        $object = new \Logres\Generated\Model\PublicationResponse();
         if (null === $data || false === \is_array($data)) {
             return $object;
         }
@@ -74,10 +74,10 @@ class PublicationResponseNormalizer implements DenormalizerInterface, Normalizer
                     try {
                         $date = new \DateTime($data['enabledAt']);
                     } catch (\Exception) {
-                        throw new \FlowCatalyst\Generated\Runtime\Normalizer\InvalidDateException($data['enabledAt'], 'Y-m-d\TH:i:sP');
+                        throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['enabledAt'], 'Y-m-d\TH:i:sP');
                     }
                 } else {
-                    throw new \FlowCatalyst\Generated\Runtime\Normalizer\InvalidDateException($data['enabledAt'], 'Y-m-d\TH:i:sP');
+                    throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['enabledAt'], 'Y-m-d\TH:i:sP');
                 }
             }
             $object->setEnabledAt($date);
@@ -94,7 +94,7 @@ class PublicationResponseNormalizer implements DenormalizerInterface, Normalizer
         if (\array_key_exists('items', $data) && $data['items'] !== null) {
             $values = [];
             foreach ($data['items'] as $value) {
-                $values[] = $this->denormalizer->denormalize($value, \FlowCatalyst\Generated\Model\ItemResponse::class, 'json', $context);
+                $values[] = $this->denormalizer->denormalize($value, \Logres\Generated\Model\ItemResponse::class, 'json', $context);
             }
             $object->setItems($values);
         }
@@ -131,7 +131,7 @@ class PublicationResponseNormalizer implements DenormalizerInterface, Normalizer
         }
         $values = [];
         foreach ($data->getItems() as $value) {
-            $values[] = $value === null ? null : new \FlowCatalyst\Generated\Runtime\JsonObject($this->normalizer->normalize($value, 'json', $context));
+            $values[] = $value === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($value, 'json', $context));
         }
         $dataArray['items'] = $values;
         if ($data->isInitialized('linkedServiceAccountId') && null !== $data->getLinkedServiceAccountId()) {
@@ -144,6 +144,6 @@ class PublicationResponseNormalizer implements DenormalizerInterface, Normalizer
     }
     public function getSupportedTypes(?string $format = null): array
     {
-        return [\FlowCatalyst\Generated\Model\PublicationResponse::class => false];
+        return [\Logres\Generated\Model\PublicationResponse::class => false];
     }
 }

@@ -2,22 +2,22 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Tests\Unit\UseCase;
+namespace Logres\Tests\Unit\UseCase;
 
-use FlowCatalyst\UseCase\Aggregate;
-use FlowCatalyst\UseCase\BaseDomainEvent;
-use FlowCatalyst\UseCase\Command;
-use FlowCatalyst\UseCase\DomainEvent;
-use FlowCatalyst\UseCase\DomainEventHelpers;
-use FlowCatalyst\UseCase\ExecutionContext;
-use FlowCatalyst\UseCase\Operation;
-use FlowCatalyst\UseCase\Plan;
-use FlowCatalyst\UseCase\Repo;
-use FlowCatalyst\UseCase\Result;
-use FlowCatalyst\UseCase\ResultSuccessToken;
-use FlowCatalyst\UseCase\Runner;
-use FlowCatalyst\UseCase\UnitOfWork;
-use FlowCatalyst\UseCase\UseCaseError;
+use Logres\UseCase\Aggregate;
+use Logres\UseCase\BaseDomainEvent;
+use Logres\UseCase\Command;
+use Logres\UseCase\DomainEvent;
+use Logres\UseCase\DomainEventHelpers;
+use Logres\UseCase\ExecutionContext;
+use Logres\UseCase\Operation;
+use Logres\UseCase\Plan;
+use Logres\UseCase\Repo;
+use Logres\UseCase\Result;
+use Logres\UseCase\ResultSuccessToken;
+use Logres\UseCase\Runner;
+use Logres\UseCase\UnitOfWork;
+use Logres\UseCase\UseCaseError;
 use PHPUnit\Framework\TestCase;
 
 /**

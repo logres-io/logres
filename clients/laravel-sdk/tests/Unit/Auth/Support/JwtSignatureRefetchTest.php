@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Tests\Unit\Auth\Support;
+namespace Logres\Tests\Unit\Auth\Support;
 
-use FlowCatalyst\Auth\Support\JwksCache;
-use FlowCatalyst\Auth\Support\JwtSignature;
+use Logres\Auth\Support\JwksCache;
+use Logres\Auth\Support\JwtSignature;
 use GuzzleHttp\Client;
 use GuzzleHttp\Handler\MockHandler;
 use GuzzleHttp\HandlerStack;

@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Tests\Unit\Support;
+namespace Logres\Tests\Unit\Support;
 
-use FlowCatalyst\Auth\Support\RevocationChecker;
+use Logres\Auth\Support\RevocationChecker;
 use GuzzleHttp\Client;
 use GuzzleHttp\Handler\MockHandler;
 use GuzzleHttp\HandlerStack;

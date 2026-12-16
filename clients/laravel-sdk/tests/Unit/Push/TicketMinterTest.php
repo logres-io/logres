@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Tests\Unit\Push;
+namespace Logres\Tests\Unit\Push;
 
-use FlowCatalyst\Push\PushTicketException;
-use FlowCatalyst\Push\TicketKey;
-use FlowCatalyst\Push\TicketMinter;
+use Logres\Push\PushTicketException;
+use Logres\Push\TicketKey;
+use Logres\Push\TicketMinter;
 use PHPUnit\Framework\TestCase;
 
 /**

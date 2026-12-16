@@ -2,18 +2,18 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Outbox;
+namespace Logres\Outbox;
 
-use FlowCatalyst\Enums\MessageType;
-use FlowCatalyst\Exceptions\OutboxException;
-use FlowCatalyst\Exceptions\PushException;
-use FlowCatalyst\Outbox\Contracts\OutboxDriver;
-use FlowCatalyst\Outbox\Drivers\DatabaseDriver;
-use FlowCatalyst\Outbox\DTOs\CreateAuditLogDto;
-use FlowCatalyst\Outbox\DTOs\CreateDispatchJobDto;
-use FlowCatalyst\Outbox\DTOs\CreateEventDto;
-use FlowCatalyst\Outbox\DTOs\CreatePushDto;
-use FlowCatalyst\Support\TsidGenerator;
+use Logres\Enums\MessageType;
+use Logres\Exceptions\OutboxException;
+use Logres\Exceptions\PushException;
+use Logres\Outbox\Contracts\OutboxDriver;
+use Logres\Outbox\Drivers\DatabaseDriver;
+use Logres\Outbox\DTOs\CreateAuditLogDto;
+use Logres\Outbox\DTOs\CreateDispatchJobDto;
+use Logres\Outbox\DTOs\CreateEventDto;
+use Logres\Outbox\DTOs\CreatePushDto;
+use Logres\Support\TsidGenerator;
 
 class OutboxManager
 {
@@ -48,7 +48,7 @@ class OutboxManager
             $connection,
             $table,
             warnOutsideTransaction: $warnOutsideTransaction
-                ?? (bool) config('flowcatalyst.outbox.warn_outside_transaction', true),
+                ?? (bool) config('logres.outbox.warn_outside_transaction', true),
         );
     }
 

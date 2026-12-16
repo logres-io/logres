@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Flags;
+namespace Logres\Flags;
 
 /**
  * Explicit evaluation context for feature flag evaluation (docs/contracts/flags.md §3).

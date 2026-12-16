@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Client\Resources;
+namespace Logres\Client\Resources;
 
-use FlowCatalyst\Client\FlowCatalystClient;
-use FlowCatalyst\DTOs\AuditLog;
-use FlowCatalyst\DTOs\Responses\AuditLogList;
+use Logres\Client\LogresClient;
+use Logres\DTOs\AuditLog;
+use Logres\DTOs\Responses\AuditLogList;
 
 /**
  * Read-only queries against the platform's audit-log table.
@@ -14,7 +14,7 @@ use FlowCatalyst\DTOs\Responses\AuditLogList;
 class AuditLogs
 {
     public function __construct(
-        private readonly FlowCatalystClient $client
+        private readonly LogresClient $client
     ) {}
 
     /**

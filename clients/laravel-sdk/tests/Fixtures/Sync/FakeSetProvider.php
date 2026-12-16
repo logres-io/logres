@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Tests\Fixtures\Sync;
+namespace Logres\Tests\Fixtures\Sync;
 
-use FlowCatalyst\Sync\ConnectionDefinition;
-use FlowCatalyst\Sync\ProvidesSyncDefinitionSets;
-use FlowCatalyst\Sync\SyncDefinitionSet;
+use Logres\Sync\ConnectionDefinition;
+use Logres\Sync\ProvidesSyncDefinitionSets;
+use Logres\Sync\SyncDefinitionSet;
 
 /**
  * Test-only provider for `flowcatalyst.definitions.set_providers` — yields a

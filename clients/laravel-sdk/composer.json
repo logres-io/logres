@@ -2,6 +2,7 @@
 	"name": "logres/laravel-sdk",
 	"description": "Laravel SDK for Logres Platform - Event-driven architecture made simple",
 	"keywords": [
+		"logres",
 		"flowcatalyst",
 		"laravel",
 		"events",
@@ -41,25 +42,31 @@
 		"ext-openssl": "Required for RS256 and ML-DSA-65 file-signing verification (OpenSSL 3.5+ for ML-DSA-65)",
 		"ext-sodium": "Required to mint push tickets and verify EdDSA file signatures (Ed25519); bundled with PHP",
 		"ext-zip": "Required for signed-ZIP bundle verification (FileSignVerifier::verifySignedZip)",
-		"laravel/pennant": "Optional: use FlowCatalystPennantDriver to evaluate FlowCatalyst Feature Flags through Laravel Pennant"
+		"laravel/pennant": "Optional: use LogresPennantDriver to evaluate Logres Feature Flags through Laravel Pennant"
 	},
 	"autoload": {
+		"files": [
+			"src/compat.php"
+		],
 		"psr-4": {
-			"FlowCatalyst\\": "src/"
+			"Logres\\": "src/"
 		}
 	},
 	"autoload-dev": {
 		"psr-4": {
-			"FlowCatalyst\\Tests\\": "tests/"
+			"Logres\\Tests\\": "tests/"
 		}
 	},
 	"extra": {
 		"laravel": {
-			"providers": ["FlowCatalyst\\FlowCatalystServiceProvider"],
+			"providers": ["Logres\\LogresServiceProvider"],
 			"aliases": {
-				"FlowCatalyst": "FlowCatalyst\\Facades\\FlowCatalyst",
-				"Postbox": "FlowCatalyst\\Facades\\Postbox",
-				"UnitOfWork": "FlowCatalyst\\Facades\\UnitOfWork"
+				"Logres": "Logres\\Facades\\Logres",
+				"LogresAuth": "Logres\\Facades\\LogresAuth",
+				"Outbox": "Logres\\Facades\\Outbox",
+				"UnitOfWork": "Logres\\Facades\\UnitOfWork",
+				"FlowCatalyst": "Logres\\Facades\\Logres",
+				"FlowCatalystAuth": "Logres\\Facades\\LogresAuth"
 			}
 		}
 	},

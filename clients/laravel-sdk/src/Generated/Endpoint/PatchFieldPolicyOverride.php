@@ -1,23 +1,23 @@
 <?php
 
-namespace FlowCatalyst\Generated\Endpoint;
+namespace Logres\Generated\Endpoint;
 
-class PatchFieldPolicyOverride extends \FlowCatalyst\Generated\Runtime\Client\BaseEndpoint implements \FlowCatalyst\Generated\Runtime\Client\Endpoint
+class PatchFieldPolicyOverride extends \Logres\Generated\Runtime\Client\BaseEndpoint implements \Logres\Generated\Runtime\Client\Endpoint
 {
     protected $clientId;
     protected $appCode;
     /**
      * @param string $clientId A clt_ id or the client's identifier
      * @param string $appCode The application's code
-     * @param null|\FlowCatalyst\Generated\Model\PatchFieldPolicyOverrideRequest $requestBody
+     * @param null|\Logres\Generated\Model\PatchFieldPolicyOverrideRequest $requestBody
      */
-    public function __construct(string $clientId, string $appCode, ?\FlowCatalyst\Generated\Model\PatchFieldPolicyOverrideRequest $requestBody = null)
+    public function __construct(string $clientId, string $appCode, ?\Logres\Generated\Model\PatchFieldPolicyOverrideRequest $requestBody = null)
     {
         $this->clientId = $clientId;
         $this->appCode = $appCode;
         $this->body = $requestBody;
     }
-    use \FlowCatalyst\Generated\Runtime\Client\EndpointTrait;
+    use \Logres\Generated\Runtime\Client\EndpointTrait;
     public function getMethod(): string
     {
         return 'PATCH';
@@ -28,8 +28,8 @@ class PatchFieldPolicyOverride extends \FlowCatalyst\Generated\Runtime\Client\Ba
     }
     public function getBody(\Symfony\Component\Serializer\SerializerInterface $serializer, $streamFactory = null): array
     {
-        if ($this->body instanceof \FlowCatalyst\Generated\Model\PatchFieldPolicyOverrideRequest) {
-            return [['Content-Type' => ['application/json']], \FlowCatalyst\Generated\Runtime\Client\JsonPayload::encode($serializer, $this->body)];
+        if ($this->body instanceof \Logres\Generated\Model\PatchFieldPolicyOverrideRequest) {
+            return [['Content-Type' => ['application/json']], \Logres\Generated\Runtime\Client\JsonPayload::encode($serializer, $this->body)];
         }
         return [[], null];
     }
@@ -41,17 +41,17 @@ class PatchFieldPolicyOverride extends \FlowCatalyst\Generated\Runtime\Client\Ba
      * {@inheritdoc}
      *
      *
-     * @return null|\FlowCatalyst\Generated\Model\FieldPolicyApplicationResponse|\FlowCatalyst\Generated\Model\ErrorModel
+     * @return null|\Logres\Generated\Model\FieldPolicyApplicationResponse|\Logres\Generated\Model\ErrorModel
      */
     protected function transformResponseBody(\Psr\Http\Message\ResponseInterface $response, \Symfony\Component\Serializer\SerializerInterface $serializer, ?string $contentType = null)
     {
         $status = $response->getStatusCode();
         $body = (string) $response->getBody();
         if (is_null($contentType) === false && (200 === $status && stripos(strtolower($contentType), 'application/json') !== false)) {
-            return $serializer->deserialize($body, 'FlowCatalyst\Generated\Model\FieldPolicyApplicationResponse', 'json');
+            return $serializer->deserialize($body, 'Logres\Generated\Model\FieldPolicyApplicationResponse', 'json');
         }
         if (stripos(strtolower($contentType), 'application/json') !== false) {
-            return $serializer->deserialize($body, 'FlowCatalyst\Generated\Model\ErrorModel', 'json');
+            return $serializer->deserialize($body, 'Logres\Generated\Model\ErrorModel', 'json');
         }
     }
     public function getAuthenticationScopes(): array

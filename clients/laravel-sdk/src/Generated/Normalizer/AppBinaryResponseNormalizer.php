@@ -1,10 +1,10 @@
 <?php
 
-namespace FlowCatalyst\Generated\Normalizer;
+namespace Logres\Generated\Normalizer;
 
 use Jane\Component\JsonSchemaRuntime\Reference;
-use FlowCatalyst\Generated\Runtime\Normalizer\CheckArray;
-use FlowCatalyst\Generated\Runtime\Normalizer\ValidatorTrait;
+use Logres\Generated\Runtime\Normalizer\CheckArray;
+use Logres\Generated\Runtime\Normalizer\ValidatorTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareInterface;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
@@ -19,15 +19,15 @@ class AppBinaryResponseNormalizer implements DenormalizerInterface, NormalizerIn
     use ValidatorTrait;
     public function supportsDenormalization(mixed $data, string $type, ?string $format = null, array $context = []): bool
     {
-        return $type === \FlowCatalyst\Generated\Model\AppBinaryResponse::class;
+        return $type === \Logres\Generated\Model\AppBinaryResponse::class;
     }
     public function supportsNormalization(mixed $data, ?string $format = null, array $context = []): bool
     {
-        return is_object($data) && get_class($data) === \FlowCatalyst\Generated\Model\AppBinaryResponse::class;
+        return is_object($data) && get_class($data) === \Logres\Generated\Model\AppBinaryResponse::class;
     }
     public function denormalize(mixed $data, string $type, ?string $format = null, array $context = []): mixed
     {
-        $object = new \FlowCatalyst\Generated\Model\AppBinaryResponse();
+        $object = new \Logres\Generated\Model\AppBinaryResponse();
         if (null === $data || false === \is_array($data)) {
             return $object;
         }
@@ -77,10 +77,10 @@ class AppBinaryResponseNormalizer implements DenormalizerInterface, NormalizerIn
                     try {
                         $date = new \DateTime($data['createdAt']);
                     } catch (\Exception) {
-                        throw new \FlowCatalyst\Generated\Runtime\Normalizer\InvalidDateException($data['createdAt'], 'Y-m-d\TH:i:sP');
+                        throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['createdAt'], 'Y-m-d\TH:i:sP');
                     }
                 } else {
-                    throw new \FlowCatalyst\Generated\Runtime\Normalizer\InvalidDateException($data['createdAt'], 'Y-m-d\TH:i:sP');
+                    throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['createdAt'], 'Y-m-d\TH:i:sP');
                 }
             }
             $object->setCreatedAt($date);
@@ -89,7 +89,7 @@ class AppBinaryResponseNormalizer implements DenormalizerInterface, NormalizerIn
             $object->setCreatedAt(null);
         }
         if (\array_key_exists('facts', $data) && $data['facts'] !== null) {
-            $object->setFacts($this->denormalizer->denormalize($data['facts'], \FlowCatalyst\Generated\Model\AppBinaryFactsResponse::class, 'json', $context));
+            $object->setFacts($this->denormalizer->denormalize($data['facts'], \Logres\Generated\Model\AppBinaryFactsResponse::class, 'json', $context));
         }
         elseif (\array_key_exists('facts', $data) && $data['facts'] === null) {
             $object->setFacts(null);
@@ -164,7 +164,7 @@ class AppBinaryResponseNormalizer implements DenormalizerInterface, NormalizerIn
         $dataArray['applicationId'] = $data->getApplicationId();
         $dataArray['channel'] = $data->getChannel();
         $dataArray['createdAt'] = $data->getCreatedAt()->format('Y-m-d\TH:i:sP');
-        $dataArray['facts'] = $data->getFacts() === null ? null : new \FlowCatalyst\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getFacts(), 'json', $context));
+        $dataArray['facts'] = $data->getFacts() === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getFacts(), 'json', $context));
         $dataArray['fileName'] = $data->getFileName();
         $dataArray['id'] = $data->getId();
         if ($data->isInitialized('message') && null !== $data->getMessage()) {
@@ -185,6 +185,6 @@ class AppBinaryResponseNormalizer implements DenormalizerInterface, NormalizerIn
     }
     public function getSupportedTypes(?string $format = null): array
     {
-        return [\FlowCatalyst\Generated\Model\AppBinaryResponse::class => false];
+        return [\Logres\Generated\Model\AppBinaryResponse::class => false];
     }
 }

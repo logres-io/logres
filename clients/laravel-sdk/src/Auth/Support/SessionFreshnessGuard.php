@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Auth\Support;
+namespace Logres\Auth\Support;
 
-use FlowCatalyst\Auth\DefaultOidcUserHandler;
-use FlowCatalyst\Auth\DTOs\FlowCatalystUser;
+use Logres\Auth\DefaultOidcUserHandler;
+use Logres\Auth\DTOs\LogresUser;
 use Illuminate\Support\Facades\Log;
 
 /**
@@ -17,8 +17,8 @@ use Illuminate\Support\Facades\Log;
  * (faster than waiting for natural expiry).
  *
  * Shared by every consumer of the session-stored principal —
- * {@see \FlowCatalyst\Auth\Http\Middleware\AuthenticateFc} (the `fc.*`
- * middleware path) AND {@see \FlowCatalyst\Auth\FlowCatalystSessionGuard}
+ * {@see \Logres\Auth\Http\Middleware\AuthenticateLogres} (the `fc.*`
+ * middleware path) AND {@see \Logres\Auth\LogresSessionGuard}
  * (the native `auth` guard path, e.g. `AUTH_GUARD=fc-session`) — so a
  * session's validity is capped identically regardless of which guard an app
  * uses to check it.
@@ -36,9 +36,9 @@ final class SessionFreshnessGuard
      * needed (and could be) refreshed, or null (clearing the session) if
      * neither holds up.
      */
-    public function ensureFresh(FlowCatalystUser $stored): ?FlowCatalystUser
+    public function ensureFresh(LogresUser $stored): ?LogresUser
     {
-        $leeway = (int) config('flowcatalyst.oidc.session_refresh_leeway_seconds', 30);
+        $leeway = (int) config('logres.oidc.session_refresh_leeway_seconds', 30);
         $expiresAt = $stored->getAccessTokenExpiresAt();
         // Unknown expiry (a session predating this SDK version) is treated
         // as expired too, so it self-heals on the very next request instead
@@ -47,7 +47,7 @@ final class SessionFreshnessGuard
 
         $stale = false;
         if (!$expired && $this->revocationChecker !== null
-            && config('flowcatalyst.oidc.check_revocation', false)
+            && config('logres.oidc.check_revocation', false)
             && $stored->accessToken !== null
         ) {
             $issuedAt = $stored->getAccessTokenIssuedAt();

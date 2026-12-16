@@ -1,10 +1,10 @@
 <?php
 
-namespace FlowCatalyst\Generated\Normalizer;
+namespace Logres\Generated\Normalizer;
 
 use Jane\Component\JsonSchemaRuntime\Reference;
-use FlowCatalyst\Generated\Runtime\Normalizer\CheckArray;
-use FlowCatalyst\Generated\Runtime\Normalizer\ValidatorTrait;
+use Logres\Generated\Runtime\Normalizer\CheckArray;
+use Logres\Generated\Runtime\Normalizer\ValidatorTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareInterface;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
@@ -19,15 +19,15 @@ class FieldWorkerResponseNormalizer implements DenormalizerInterface, Normalizer
     use ValidatorTrait;
     public function supportsDenormalization(mixed $data, string $type, ?string $format = null, array $context = []): bool
     {
-        return $type === \FlowCatalyst\Generated\Model\FieldWorkerResponse::class;
+        return $type === \Logres\Generated\Model\FieldWorkerResponse::class;
     }
     public function supportsNormalization(mixed $data, ?string $format = null, array $context = []): bool
     {
-        return is_object($data) && get_class($data) === \FlowCatalyst\Generated\Model\FieldWorkerResponse::class;
+        return is_object($data) && get_class($data) === \Logres\Generated\Model\FieldWorkerResponse::class;
     }
     public function denormalize(mixed $data, string $type, ?string $format = null, array $context = []): mixed
     {
-        $object = new \FlowCatalyst\Generated\Model\FieldWorkerResponse();
+        $object = new \Logres\Generated\Model\FieldWorkerResponse();
         if (null === $data || false === \is_array($data)) {
             return $object;
         }
@@ -70,7 +70,7 @@ class FieldWorkerResponseNormalizer implements DenormalizerInterface, Normalizer
         if (\array_key_exists('apps', $data) && $data['apps'] !== null) {
             $values = [];
             foreach ($data['apps'] as $value) {
-                $values[] = $this->denormalizer->denormalize($value, \FlowCatalyst\Generated\Model\FieldWorkerAppRef::class, 'json', $context);
+                $values[] = $this->denormalizer->denormalize($value, \Logres\Generated\Model\FieldWorkerAppRef::class, 'json', $context);
             }
             $object->setApps($values);
         }
@@ -78,7 +78,7 @@ class FieldWorkerResponseNormalizer implements DenormalizerInterface, Normalizer
             $object->setApps(null);
         }
         if (\array_key_exists('badge', $data) && $data['badge'] !== null) {
-            $object->setBadge($this->denormalizer->denormalize($data['badge'], \FlowCatalyst\Generated\Model\FieldWorkerBadgeRef::class, 'json', $context));
+            $object->setBadge($this->denormalizer->denormalize($data['badge'], \Logres\Generated\Model\FieldWorkerBadgeRef::class, 'json', $context));
         }
         elseif (\array_key_exists('badge', $data) && $data['badge'] === null) {
             $object->setBadge(null);
@@ -108,10 +108,10 @@ class FieldWorkerResponseNormalizer implements DenormalizerInterface, Normalizer
                     try {
                         $date = new \DateTime($data['createdAt']);
                     } catch (\Exception) {
-                        throw new \FlowCatalyst\Generated\Runtime\Normalizer\InvalidDateException($data['createdAt'], 'Y-m-d\TH:i:sP');
+                        throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['createdAt'], 'Y-m-d\TH:i:sP');
                     }
                 } else {
-                    throw new \FlowCatalyst\Generated\Runtime\Normalizer\InvalidDateException($data['createdAt'], 'Y-m-d\TH:i:sP');
+                    throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['createdAt'], 'Y-m-d\TH:i:sP');
                 }
             }
             $object->setCreatedAt($date);
@@ -168,10 +168,10 @@ class FieldWorkerResponseNormalizer implements DenormalizerInterface, Normalizer
                     try {
                         $date_1 = new \DateTime($data['lastLoginAt']);
                     } catch (\Exception) {
-                        throw new \FlowCatalyst\Generated\Runtime\Normalizer\InvalidDateException($data['lastLoginAt'], 'Y-m-d\TH:i:sP');
+                        throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['lastLoginAt'], 'Y-m-d\TH:i:sP');
                     }
                 } else {
-                    throw new \FlowCatalyst\Generated\Runtime\Normalizer\InvalidDateException($data['lastLoginAt'], 'Y-m-d\TH:i:sP');
+                    throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['lastLoginAt'], 'Y-m-d\TH:i:sP');
                 }
             }
             $object->setLastLoginAt($date_1);
@@ -180,7 +180,7 @@ class FieldWorkerResponseNormalizer implements DenormalizerInterface, Normalizer
             $object->setLastLoginAt(null);
         }
         if (\array_key_exists('linkedPrincipal', $data) && $data['linkedPrincipal'] !== null) {
-            $object->setLinkedPrincipal($this->denormalizer->denormalize($data['linkedPrincipal'], \FlowCatalyst\Generated\Model\FieldLinkedPrincipalRef::class, 'json', $context));
+            $object->setLinkedPrincipal($this->denormalizer->denormalize($data['linkedPrincipal'], \Logres\Generated\Model\FieldLinkedPrincipalRef::class, 'json', $context));
         }
         elseif (\array_key_exists('linkedPrincipal', $data) && $data['linkedPrincipal'] === null) {
             $object->setLinkedPrincipal(null);
@@ -198,10 +198,10 @@ class FieldWorkerResponseNormalizer implements DenormalizerInterface, Normalizer
                     try {
                         $date_2 = new \DateTime($data['lockedUntil']);
                     } catch (\Exception) {
-                        throw new \FlowCatalyst\Generated\Runtime\Normalizer\InvalidDateException($data['lockedUntil'], 'Y-m-d\TH:i:sP');
+                        throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['lockedUntil'], 'Y-m-d\TH:i:sP');
                     }
                 } else {
-                    throw new \FlowCatalyst\Generated\Runtime\Normalizer\InvalidDateException($data['lockedUntil'], 'Y-m-d\TH:i:sP');
+                    throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['lockedUntil'], 'Y-m-d\TH:i:sP');
                 }
             }
             $object->setLockedUntil($date_2);
@@ -222,7 +222,7 @@ class FieldWorkerResponseNormalizer implements DenormalizerInterface, Normalizer
             $object->setPhone(null);
         }
         if (\array_key_exists('photo', $data) && $data['photo'] !== null) {
-            $object->setPhoto($this->denormalizer->denormalize($data['photo'], \FlowCatalyst\Generated\Model\FieldWorkerPhoto::class, 'json', $context));
+            $object->setPhoto($this->denormalizer->denormalize($data['photo'], \Logres\Generated\Model\FieldWorkerPhoto::class, 'json', $context));
         }
         elseif (\array_key_exists('photo', $data) && $data['photo'] === null) {
             $object->setPhoto(null);
@@ -246,10 +246,10 @@ class FieldWorkerResponseNormalizer implements DenormalizerInterface, Normalizer
                     try {
                         $date_3 = new \DateTime($data['updatedAt']);
                     } catch (\Exception) {
-                        throw new \FlowCatalyst\Generated\Runtime\Normalizer\InvalidDateException($data['updatedAt'], 'Y-m-d\TH:i:sP');
+                        throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['updatedAt'], 'Y-m-d\TH:i:sP');
                     }
                 } else {
-                    throw new \FlowCatalyst\Generated\Runtime\Normalizer\InvalidDateException($data['updatedAt'], 'Y-m-d\TH:i:sP');
+                    throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['updatedAt'], 'Y-m-d\TH:i:sP');
                 }
             }
             $object->setUpdatedAt($date_3);
@@ -270,10 +270,10 @@ class FieldWorkerResponseNormalizer implements DenormalizerInterface, Normalizer
         $dataArray = [];
         $values = [];
         foreach ($data->getApps() as $value) {
-            $values[] = $value === null ? null : new \FlowCatalyst\Generated\Runtime\JsonObject($this->normalizer->normalize($value, 'json', $context));
+            $values[] = $value === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($value, 'json', $context));
         }
         $dataArray['apps'] = $values;
-        $dataArray['badge'] = $data->getBadge() === null ? null : new \FlowCatalyst\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getBadge(), 'json', $context));
+        $dataArray['badge'] = $data->getBadge() === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getBadge(), 'json', $context));
         $dataArray['canImpersonate'] = $data->getCanImpersonate();
         $dataArray['clientId'] = $data->getClientId();
         if ($data->isInitialized('created') && null !== $data->getCreated()) {
@@ -292,7 +292,7 @@ class FieldWorkerResponseNormalizer implements DenormalizerInterface, Normalizer
         if ($data->isInitialized('lastLoginAt') && null !== $data->getLastLoginAt()) {
             $dataArray['lastLoginAt'] = $data->getLastLoginAt()->format('Y-m-d\TH:i:sP');
         }
-        $dataArray['linkedPrincipal'] = $data->getLinkedPrincipal() === null ? null : new \FlowCatalyst\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getLinkedPrincipal(), 'json', $context));
+        $dataArray['linkedPrincipal'] = $data->getLinkedPrincipal() === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getLinkedPrincipal(), 'json', $context));
         $dataArray['locked'] = $data->getLocked();
         if ($data->isInitialized('lockedUntil') && null !== $data->getLockedUntil()) {
             $dataArray['lockedUntil'] = $data->getLockedUntil()->format('Y-m-d\TH:i:sP');
@@ -301,7 +301,7 @@ class FieldWorkerResponseNormalizer implements DenormalizerInterface, Normalizer
         if ($data->isInitialized('phone') && null !== $data->getPhone()) {
             $dataArray['phone'] = $data->getPhone();
         }
-        $dataArray['photo'] = $data->getPhoto() === null ? null : new \FlowCatalyst\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getPhoto(), 'json', $context));
+        $dataArray['photo'] = $data->getPhoto() === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getPhoto(), 'json', $context));
         $dataArray['pinChangeRequired'] = $data->getPinChangeRequired();
         $dataArray['status'] = $data->getStatus();
         $dataArray['updatedAt'] = $data->getUpdatedAt()->format('Y-m-d\TH:i:sP');
@@ -310,6 +310,6 @@ class FieldWorkerResponseNormalizer implements DenormalizerInterface, Normalizer
     }
     public function getSupportedTypes(?string $format = null): array
     {
-        return [\FlowCatalyst\Generated\Model\FieldWorkerResponse::class => false];
+        return [\Logres\Generated\Model\FieldWorkerResponse::class => false];
     }
 }

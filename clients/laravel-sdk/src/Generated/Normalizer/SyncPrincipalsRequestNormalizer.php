@@ -1,10 +1,10 @@
 <?php
 
-namespace FlowCatalyst\Generated\Normalizer;
+namespace Logres\Generated\Normalizer;
 
 use Jane\Component\JsonSchemaRuntime\Reference;
-use FlowCatalyst\Generated\Runtime\Normalizer\CheckArray;
-use FlowCatalyst\Generated\Runtime\Normalizer\ValidatorTrait;
+use Logres\Generated\Runtime\Normalizer\CheckArray;
+use Logres\Generated\Runtime\Normalizer\ValidatorTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareInterface;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
@@ -19,15 +19,15 @@ class SyncPrincipalsRequestNormalizer implements DenormalizerInterface, Normaliz
     use ValidatorTrait;
     public function supportsDenormalization(mixed $data, string $type, ?string $format = null, array $context = []): bool
     {
-        return $type === \FlowCatalyst\Generated\Model\SyncPrincipalsRequest::class;
+        return $type === \Logres\Generated\Model\SyncPrincipalsRequest::class;
     }
     public function supportsNormalization(mixed $data, ?string $format = null, array $context = []): bool
     {
-        return is_object($data) && get_class($data) === \FlowCatalyst\Generated\Model\SyncPrincipalsRequest::class;
+        return is_object($data) && get_class($data) === \Logres\Generated\Model\SyncPrincipalsRequest::class;
     }
     public function denormalize(mixed $data, string $type, ?string $format = null, array $context = []): mixed
     {
-        $object = new \FlowCatalyst\Generated\Model\SyncPrincipalsRequest();
+        $object = new \Logres\Generated\Model\SyncPrincipalsRequest();
         if (null === $data || false === \is_array($data)) {
             return $object;
         }
@@ -48,7 +48,7 @@ class SyncPrincipalsRequestNormalizer implements DenormalizerInterface, Normaliz
         if (\array_key_exists('principals', $data) && $data['principals'] !== null) {
             $values = [];
             foreach ($data['principals'] as $value) {
-                $values[] = $this->denormalizer->denormalize($value, \FlowCatalyst\Generated\Model\SyncPrincipalInputRequest::class, 'json', $context);
+                $values[] = $this->denormalizer->denormalize($value, \Logres\Generated\Model\SyncPrincipalInputRequest::class, 'json', $context);
             }
             $object->setPrincipals($values);
             unset($data['principals']);
@@ -69,7 +69,7 @@ class SyncPrincipalsRequestNormalizer implements DenormalizerInterface, Normaliz
         $dataArray = [];
         $values = [];
         foreach ($data->getPrincipals() as $value) {
-            $values[] = $value === null ? null : new \FlowCatalyst\Generated\Runtime\JsonObject($this->normalizer->normalize($value, 'json', $context));
+            $values[] = $value === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($value, 'json', $context));
         }
         $dataArray['principals'] = $values;
         foreach ($data->additionalPropertyEntries() as $key => $value_1) {
@@ -81,6 +81,6 @@ class SyncPrincipalsRequestNormalizer implements DenormalizerInterface, Normaliz
     }
     public function getSupportedTypes(?string $format = null): array
     {
-        return [\FlowCatalyst\Generated\Model\SyncPrincipalsRequest::class => false];
+        return [\Logres\Generated\Model\SyncPrincipalsRequest::class => false];
     }
 }

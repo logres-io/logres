@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Tests\Feature\Auth;
+namespace Logres\Tests\Feature\Auth;
 
-use FlowCatalyst\Auth\Field\FieldPrincipal;
-use FlowCatalyst\Auth\Field\FieldTokenVerifier;
-use FlowCatalyst\Auth\Support\JwksCache;
-use FlowCatalyst\FlowCatalystServiceProvider;
+use Logres\Auth\Field\FieldPrincipal;
+use Logres\Auth\Field\FieldTokenVerifier;
+use Logres\Auth\Support\JwksCache;
+use Logres\LogresServiceProvider;
 use GuzzleHttp\Client;
 use GuzzleHttp\Exception\ConnectException;
 use GuzzleHttp\Handler\MockHandler;
@@ -33,15 +33,15 @@ final class FieldGuardTest extends TestCase
 
     protected function getPackageProviders($app): array
     {
-        return [FlowCatalystServiceProvider::class];
+        return [LogresServiceProvider::class];
     }
 
     protected function getEnvironmentSetUp($app): void
     {
         $app['config']->set('app.key', 'base64:' . base64_encode(str_repeat('a', 32)));
-        $app['config']->set('flowcatalyst.base_url', 'https://fc.example.test');
-        $app['config']->set('flowcatalyst.field.app_code', 'fixture-app');
-        $app['config']->set('flowcatalyst.field.app_base_url', 'https://app.example.test');
+        $app['config']->set('logres.base_url', 'https://fc.example.test');
+        $app['config']->set('logres.field.app_code', 'fixture-app');
+        $app['config']->set('logres.field.app_base_url', 'https://app.example.test');
     }
 
     protected function defineRoutes($router): void
@@ -54,7 +54,7 @@ final class FieldGuardTest extends TestCase
                 'viaGuard' => Auth::guard('field')->user()?->getAuthIdentifier(),
                 'viaRequest' => request()->user()?->getAuthIdentifier(),
             ];
-        })->middleware('fc.field');
+        })->middleware('logres.field');
     }
 
     protected function setUp(): void

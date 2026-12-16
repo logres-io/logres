@@ -1,10 +1,10 @@
 <?php
 
-namespace FlowCatalyst\Generated\Normalizer;
+namespace Logres\Generated\Normalizer;
 
 use Jane\Component\JsonSchemaRuntime\Reference;
-use FlowCatalyst\Generated\Runtime\Normalizer\CheckArray;
-use FlowCatalyst\Generated\Runtime\Normalizer\ValidatorTrait;
+use Logres\Generated\Runtime\Normalizer\CheckArray;
+use Logres\Generated\Runtime\Normalizer\ValidatorTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareInterface;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
@@ -19,15 +19,15 @@ class ApplicationProvisionServiceAccountResponseNormalizer implements Denormaliz
     use ValidatorTrait;
     public function supportsDenormalization(mixed $data, string $type, ?string $format = null, array $context = []): bool
     {
-        return $type === \FlowCatalyst\Generated\Model\ApplicationProvisionServiceAccountResponse::class;
+        return $type === \Logres\Generated\Model\ApplicationProvisionServiceAccountResponse::class;
     }
     public function supportsNormalization(mixed $data, ?string $format = null, array $context = []): bool
     {
-        return is_object($data) && get_class($data) === \FlowCatalyst\Generated\Model\ApplicationProvisionServiceAccountResponse::class;
+        return is_object($data) && get_class($data) === \Logres\Generated\Model\ApplicationProvisionServiceAccountResponse::class;
     }
     public function denormalize(mixed $data, string $type, ?string $format = null, array $context = []): mixed
     {
-        $object = new \FlowCatalyst\Generated\Model\ApplicationProvisionServiceAccountResponse();
+        $object = new \Logres\Generated\Model\ApplicationProvisionServiceAccountResponse();
         if (null === $data || false === \is_array($data)) {
             return $object;
         }
@@ -50,7 +50,7 @@ class ApplicationProvisionServiceAccountResponseNormalizer implements Denormaliz
             $object->setMessage(null);
         }
         if (\array_key_exists('serviceAccount', $data) && $data['serviceAccount'] !== null) {
-            $object->setServiceAccount($this->denormalizer->denormalize($data['serviceAccount'], \FlowCatalyst\Generated\Model\ApplicationServiceAccountCredentials::class, 'json', $context));
+            $object->setServiceAccount($this->denormalizer->denormalize($data['serviceAccount'], \Logres\Generated\Model\ApplicationServiceAccountCredentials::class, 'json', $context));
         }
         elseif (\array_key_exists('serviceAccount', $data) && $data['serviceAccount'] === null) {
             $object->setServiceAccount(null);
@@ -61,11 +61,11 @@ class ApplicationProvisionServiceAccountResponseNormalizer implements Denormaliz
     {
         $dataArray = [];
         $dataArray['message'] = $data->getMessage();
-        $dataArray['serviceAccount'] = $data->getServiceAccount() === null ? null : new \FlowCatalyst\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getServiceAccount(), 'json', $context));
+        $dataArray['serviceAccount'] = $data->getServiceAccount() === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getServiceAccount(), 'json', $context));
         return $dataArray;
     }
     public function getSupportedTypes(?string $format = null): array
     {
-        return [\FlowCatalyst\Generated\Model\ApplicationProvisionServiceAccountResponse::class => false];
+        return [\Logres\Generated\Model\ApplicationProvisionServiceAccountResponse::class => false];
     }
 }

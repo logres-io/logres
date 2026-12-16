@@ -1,10 +1,10 @@
 <?php
 
-namespace FlowCatalyst\Generated\Normalizer;
+namespace Logres\Generated\Normalizer;
 
 use Jane\Component\JsonSchemaRuntime\Reference;
-use FlowCatalyst\Generated\Runtime\Normalizer\CheckArray;
-use FlowCatalyst\Generated\Runtime\Normalizer\ValidatorTrait;
+use Logres\Generated\Runtime\Normalizer\CheckArray;
+use Logres\Generated\Runtime\Normalizer\ValidatorTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareInterface;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
@@ -19,15 +19,15 @@ class ServiceAccountRolesAssignedResponseNormalizer implements DenormalizerInter
     use ValidatorTrait;
     public function supportsDenormalization(mixed $data, string $type, ?string $format = null, array $context = []): bool
     {
-        return $type === \FlowCatalyst\Generated\Model\ServiceAccountRolesAssignedResponse::class;
+        return $type === \Logres\Generated\Model\ServiceAccountRolesAssignedResponse::class;
     }
     public function supportsNormalization(mixed $data, ?string $format = null, array $context = []): bool
     {
-        return is_object($data) && get_class($data) === \FlowCatalyst\Generated\Model\ServiceAccountRolesAssignedResponse::class;
+        return is_object($data) && get_class($data) === \Logres\Generated\Model\ServiceAccountRolesAssignedResponse::class;
     }
     public function denormalize(mixed $data, string $type, ?string $format = null, array $context = []): mixed
     {
-        $object = new \FlowCatalyst\Generated\Model\ServiceAccountRolesAssignedResponse();
+        $object = new \Logres\Generated\Model\ServiceAccountRolesAssignedResponse();
         if (null === $data || false === \is_array($data)) {
             return $object;
         }
@@ -66,7 +66,7 @@ class ServiceAccountRolesAssignedResponseNormalizer implements DenormalizerInter
         if (\array_key_exists('roles', $data) && $data['roles'] !== null) {
             $values_2 = [];
             foreach ($data['roles'] as $value_2) {
-                $values_2[] = $this->denormalizer->denormalize($value_2, \FlowCatalyst\Generated\Model\RoleAssignmentDTO::class, 'json', $context);
+                $values_2[] = $this->denormalizer->denormalize($value_2, \Logres\Generated\Model\RoleAssignmentDTO::class, 'json', $context);
             }
             $object->setRoles($values_2);
         }
@@ -90,13 +90,13 @@ class ServiceAccountRolesAssignedResponseNormalizer implements DenormalizerInter
         $dataArray['removedRoles'] = $values_1;
         $values_2 = [];
         foreach ($data->getRoles() as $value_2) {
-            $values_2[] = $value_2 === null ? null : new \FlowCatalyst\Generated\Runtime\JsonObject($this->normalizer->normalize($value_2, 'json', $context));
+            $values_2[] = $value_2 === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($value_2, 'json', $context));
         }
         $dataArray['roles'] = $values_2;
         return $dataArray;
     }
     public function getSupportedTypes(?string $format = null): array
     {
-        return [\FlowCatalyst\Generated\Model\ServiceAccountRolesAssignedResponse::class => false];
+        return [\Logres\Generated\Model\ServiceAccountRolesAssignedResponse::class => false];
     }
 }

@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Outbox\Drivers;
+namespace Logres\Outbox\Drivers;
 
-use FlowCatalyst\Exceptions\OutboxException;
-use FlowCatalyst\Outbox\Contracts\OutboxDriver;
+use Logres\Exceptions\OutboxException;
+use Logres\Outbox\Contracts\OutboxDriver;
 
 /**
  * MongoDB driver for outbox messages.

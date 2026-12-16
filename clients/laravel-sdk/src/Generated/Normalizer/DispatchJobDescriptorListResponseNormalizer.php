@@ -1,10 +1,10 @@
 <?php
 
-namespace FlowCatalyst\Generated\Normalizer;
+namespace Logres\Generated\Normalizer;
 
 use Jane\Component\JsonSchemaRuntime\Reference;
-use FlowCatalyst\Generated\Runtime\Normalizer\CheckArray;
-use FlowCatalyst\Generated\Runtime\Normalizer\ValidatorTrait;
+use Logres\Generated\Runtime\Normalizer\CheckArray;
+use Logres\Generated\Runtime\Normalizer\ValidatorTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareInterface;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
@@ -19,15 +19,15 @@ class DispatchJobDescriptorListResponseNormalizer implements DenormalizerInterfa
     use ValidatorTrait;
     public function supportsDenormalization(mixed $data, string $type, ?string $format = null, array $context = []): bool
     {
-        return $type === \FlowCatalyst\Generated\Model\DispatchJobDescriptorListResponse::class;
+        return $type === \Logres\Generated\Model\DispatchJobDescriptorListResponse::class;
     }
     public function supportsNormalization(mixed $data, ?string $format = null, array $context = []): bool
     {
-        return is_object($data) && get_class($data) === \FlowCatalyst\Generated\Model\DispatchJobDescriptorListResponse::class;
+        return is_object($data) && get_class($data) === \Logres\Generated\Model\DispatchJobDescriptorListResponse::class;
     }
     public function denormalize(mixed $data, string $type, ?string $format = null, array $context = []): mixed
     {
-        $object = new \FlowCatalyst\Generated\Model\DispatchJobDescriptorListResponse();
+        $object = new \Logres\Generated\Model\DispatchJobDescriptorListResponse();
         if (null === $data || false === \is_array($data)) {
             return $object;
         }
@@ -46,7 +46,7 @@ class DispatchJobDescriptorListResponseNormalizer implements DenormalizerInterfa
         if (\array_key_exists('items', $data) && $data['items'] !== null) {
             $values = [];
             foreach ($data['items'] as $value) {
-                $values[] = $this->denormalizer->denormalize($value, \FlowCatalyst\Generated\Model\DispatchJobDescriptorResponse::class, 'json', $context);
+                $values[] = $this->denormalizer->denormalize($value, \Logres\Generated\Model\DispatchJobDescriptorResponse::class, 'json', $context);
             }
             $object->setItems($values);
         }
@@ -66,7 +66,7 @@ class DispatchJobDescriptorListResponseNormalizer implements DenormalizerInterfa
         $dataArray = [];
         $values = [];
         foreach ($data->getItems() as $value) {
-            $values[] = $value === null ? null : new \FlowCatalyst\Generated\Runtime\JsonObject($this->normalizer->normalize($value, 'json', $context));
+            $values[] = $value === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($value, 'json', $context));
         }
         $dataArray['items'] = $values;
         $dataArray['total'] = $data->getTotal();
@@ -74,6 +74,6 @@ class DispatchJobDescriptorListResponseNormalizer implements DenormalizerInterfa
     }
     public function getSupportedTypes(?string $format = null): array
     {
-        return [\FlowCatalyst\Generated\Model\DispatchJobDescriptorListResponse::class => false];
+        return [\Logres\Generated\Model\DispatchJobDescriptorListResponse::class => false];
     }
 }

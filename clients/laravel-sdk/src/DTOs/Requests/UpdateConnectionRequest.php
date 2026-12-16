@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\DTOs\Requests;
+namespace Logres\DTOs\Requests;
 
-use FlowCatalyst\Enums\ConnectionStatus;
+use Logres\Enums\ConnectionStatus;
 
 /**
  * Payload for PUT /api/connections/{id}. Only provided fields are updated.

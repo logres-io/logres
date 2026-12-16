@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Sync;
+namespace Logres\Sync;
 
 /**
  * Represents an event type definition for syncing to FlowCatalyst.

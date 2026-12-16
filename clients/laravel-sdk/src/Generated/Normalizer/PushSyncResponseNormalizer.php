@@ -1,10 +1,10 @@
 <?php
 
-namespace FlowCatalyst\Generated\Normalizer;
+namespace Logres\Generated\Normalizer;
 
 use Jane\Component\JsonSchemaRuntime\Reference;
-use FlowCatalyst\Generated\Runtime\Normalizer\CheckArray;
-use FlowCatalyst\Generated\Runtime\Normalizer\ValidatorTrait;
+use Logres\Generated\Runtime\Normalizer\CheckArray;
+use Logres\Generated\Runtime\Normalizer\ValidatorTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareInterface;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
@@ -19,15 +19,15 @@ class PushSyncResponseNormalizer implements DenormalizerInterface, NormalizerInt
     use ValidatorTrait;
     public function supportsDenormalization(mixed $data, string $type, ?string $format = null, array $context = []): bool
     {
-        return $type === \FlowCatalyst\Generated\Model\PushSyncResponse::class;
+        return $type === \Logres\Generated\Model\PushSyncResponse::class;
     }
     public function supportsNormalization(mixed $data, ?string $format = null, array $context = []): bool
     {
-        return is_object($data) && get_class($data) === \FlowCatalyst\Generated\Model\PushSyncResponse::class;
+        return is_object($data) && get_class($data) === \Logres\Generated\Model\PushSyncResponse::class;
     }
     public function denormalize(mixed $data, string $type, ?string $format = null, array $context = []): mixed
     {
-        $object = new \FlowCatalyst\Generated\Model\PushSyncResponse();
+        $object = new \Logres\Generated\Model\PushSyncResponse();
         if (null === $data || false === \is_array($data)) {
             return $object;
         }
@@ -50,13 +50,13 @@ class PushSyncResponseNormalizer implements DenormalizerInterface, NormalizerInt
             $object->setApplicationCode(null);
         }
         if (\array_key_exists('keys', $data) && $data['keys'] !== null) {
-            $object->setKeys($this->denormalizer->denormalize($data['keys'], \FlowCatalyst\Generated\Model\PushSyncCounts::class, 'json', $context));
+            $object->setKeys($this->denormalizer->denormalize($data['keys'], \Logres\Generated\Model\PushSyncCounts::class, 'json', $context));
         }
         elseif (\array_key_exists('keys', $data) && $data['keys'] === null) {
             $object->setKeys(null);
         }
         if (\array_key_exists('rules', $data) && $data['rules'] !== null) {
-            $object->setRules($this->denormalizer->denormalize($data['rules'], \FlowCatalyst\Generated\Model\PushSyncCounts::class, 'json', $context));
+            $object->setRules($this->denormalizer->denormalize($data['rules'], \Logres\Generated\Model\PushSyncCounts::class, 'json', $context));
         }
         elseif (\array_key_exists('rules', $data) && $data['rules'] === null) {
             $object->setRules(null);
@@ -87,8 +87,8 @@ class PushSyncResponseNormalizer implements DenormalizerInterface, NormalizerInt
     {
         $dataArray = [];
         $dataArray['applicationCode'] = $data->getApplicationCode();
-        $dataArray['keys'] = $data->getKeys() === null ? null : new \FlowCatalyst\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getKeys(), 'json', $context));
-        $dataArray['rules'] = $data->getRules() === null ? null : new \FlowCatalyst\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getRules(), 'json', $context));
+        $dataArray['keys'] = $data->getKeys() === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getKeys(), 'json', $context));
+        $dataArray['rules'] = $data->getRules() === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getRules(), 'json', $context));
         $values = [];
         foreach ($data->getSyncedKids() as $value) {
             $values[] = $value;
@@ -103,6 +103,6 @@ class PushSyncResponseNormalizer implements DenormalizerInterface, NormalizerInt
     }
     public function getSupportedTypes(?string $format = null): array
     {
-        return [\FlowCatalyst\Generated\Model\PushSyncResponse::class => false];
+        return [\Logres\Generated\Model\PushSyncResponse::class => false];
     }
 }

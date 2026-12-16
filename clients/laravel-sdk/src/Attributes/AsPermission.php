@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Attributes;
+namespace Logres\Attributes;
 
 use Attribute;
-use FlowCatalyst\DTOs\PermissionInput;
+use Logres\DTOs\PermissionInput;
 
 /**
  * Marks a class as a standalone permission definition — a small "factory" that

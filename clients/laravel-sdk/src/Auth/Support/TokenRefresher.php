@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Auth\Support;
+namespace Logres\Auth\Support;
 
-use FlowCatalyst\Auth\Contracts\OidcUserHandler;
-use FlowCatalyst\Auth\DTOs\FlowCatalystUser;
-use FlowCatalyst\Auth\Http\Controllers\OidcAuthController;
-use FlowCatalyst\Exceptions\AuthenticationException;
+use Logres\Auth\Contracts\OidcUserHandler;
+use Logres\Auth\DTOs\LogresUser;
+use Logres\Auth\Http\Controllers\OidcAuthController;
+use Logres\Exceptions\AuthenticationException;
 use GuzzleHttp\Client;
 use GuzzleHttp\Exception\GuzzleException;
 
@@ -16,7 +16,7 @@ use GuzzleHttp\Exception\GuzzleException;
  * resulting principal via the bound OidcUserHandler.
  *
  * Shared by the manual "refresh my session" route
- * ({@see OidcAuthController::refresh()}) and {@see \FlowCatalyst\Auth\Http\Middleware\AuthenticateFc}'s
+ * ({@see OidcAuthController::refresh()}) and {@see \Logres\Auth\Http\Middleware\AuthenticateLogres}'s
  * automatic mid-session refresh (when the stored access token has expired,
  * or — opt-in — when the platform reports the principal changed since the
  * token was minted), so the token-exchange logic lives in exactly one place.
@@ -38,7 +38,7 @@ final class TokenRefresher
      *
      * @throws AuthenticationException on a missing refresh_token or a failed exchange.
      */
-    public function refresh(FlowCatalystUser $current): FlowCatalystUser
+    public function refresh(LogresUser $current): LogresUser
     {
         $refreshToken = $current->refreshToken;
         if (empty($refreshToken)) {
@@ -75,7 +75,7 @@ final class TokenRefresher
             $claims = $current->claims;
         }
 
-        $fcUser = FlowCatalystUser::fromClaims(
+        $fcUser = LogresUser::fromClaims(
             claims: $claims,
             accessToken: $tokens['access_token'] ?? null,
             refreshToken: $tokens['refresh_token'] ?? $refreshToken,

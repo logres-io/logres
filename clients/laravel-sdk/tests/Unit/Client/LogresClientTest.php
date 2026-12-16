@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Tests\Unit\Client;
+namespace Logres\Tests\Unit\Client;
 
-use FlowCatalyst\Client\Auth\OidcTokenManager;
-use FlowCatalyst\Client\Auth\TokenProviderInterface;
-use FlowCatalyst\Client\Auth\UserTokenProvider;
-use FlowCatalyst\Client\FlowCatalystClient;
-use FlowCatalyst\Exceptions\AuthenticationException;
-use FlowCatalyst\Exceptions\FlowCatalystException;
+use Logres\Client\Auth\OidcTokenManager;
+use Logres\Client\Auth\TokenProviderInterface;
+use Logres\Client\Auth\UserTokenProvider;
+use Logres\Client\LogresClient;
+use Logres\Exceptions\AuthenticationException;
+use Logres\Exceptions\LogresException;
 use GuzzleHttp\Client;
 use GuzzleHttp\Exception\ConnectException;
 use GuzzleHttp\Handler\MockHandler;
@@ -20,13 +20,13 @@ use GuzzleHttp\Psr7\Response;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Pins the retry/refresh contract in FlowCatalystClient::request():
+ * Pins the retry/refresh contract in LogresClient::request():
  *  - only 401 triggers a one-shot token refresh (client-credentials mode only)
  *  - only 408/429/502/503/504 and network failures are retried with backoff
  *    (for a GET; what a POST may retry is RetryRuleTest's)
  *  - retries never refresh the token; refresh never retries the status set
  */
-final class FlowCatalystClientTest extends TestCase
+final class LogresClientTest extends TestCase
 {
     /**
      * @param array<int, Response|\Throwable> $responses
@@ -36,8 +36,8 @@ final class FlowCatalystClientTest extends TestCase
         TokenProviderInterface $tokenProvider,
         \ArrayObject $history,
         int $retryAttempts = 3
-    ): FlowCatalystClient {
-        $client = new FlowCatalystClient(
+    ): LogresClient {
+        $client = new LogresClient(
             tokenProvider: $tokenProvider,
             baseUrl: 'https://fc.test',
             retryAttempts: $retryAttempts,
@@ -52,7 +52,7 @@ final class FlowCatalystClientTest extends TestCase
             'base_uri' => 'https://fc.test',
         ]);
 
-        $prop = new \ReflectionProperty(FlowCatalystClient::class, 'httpClient');
+        $prop = new \ReflectionProperty(LogresClient::class, 'httpClient');
         $prop->setAccessible(true);
         $prop->setValue($client, $httpClient);
 
@@ -67,7 +67,7 @@ final class FlowCatalystClientTest extends TestCase
 
     /**
      * T1: a 404 costs exactly one HTTP request and zero token refreshes.
-     * Mutant: restore "retry every FlowCatalystException up to retryAttempts"
+     * Mutant: restore "retry every LogresException up to retryAttempts"
      * — then this test fails because the history has 3 requests, not 1.
      */
     public function test_a_404_makes_exactly_one_request_and_never_refreshes(): void
@@ -82,8 +82,8 @@ final class FlowCatalystClientTest extends TestCase
 
         try {
             $client->request('GET', '/api/thing/missing');
-            $this->fail('expected FlowCatalystException');
-        } catch (FlowCatalystException $e) {
+            $this->fail('expected LogresException');
+        } catch (LogresException $e) {
             $this->assertSame(404, $e->getCode());
         }
 
@@ -110,8 +110,8 @@ final class FlowCatalystClientTest extends TestCase
 
             try {
                 $client->request('GET', '/api/thing');
-                $this->fail("expected FlowCatalystException for status {$status}");
-            } catch (FlowCatalystException $e) {
+                $this->fail("expected LogresException for status {$status}");
+            } catch (LogresException $e) {
                 $this->assertSame($status, $e->getCode());
             }
 
@@ -264,7 +264,7 @@ final class FlowCatalystClientTest extends TestCase
 }
 
 /**
- * Simple counting fake — not an OidcTokenManager, so FlowCatalystClient
+ * Simple counting fake — not an OidcTokenManager, so LogresClient
  * never treats it as refreshable (matching a user-token/no-refresh
  * provider's shape without depending on UserTokenProvider's own behaviour).
  */
@@ -292,7 +292,7 @@ final class CountingTokenProvider implements TokenProviderInterface
 
 /**
  * Counting fake that IS an OidcTokenManager (by subclassing), so
- * FlowCatalystClient's `canRefreshToken` gate treats it as refreshable,
+ * LogresClient's `canRefreshToken` gate treats it as refreshable,
  * without making any real HTTP calls to an OAuth token endpoint.
  */
 final class CountingOidcTokenManager extends OidcTokenManager

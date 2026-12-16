@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Client\Resources;
+namespace Logres\Client\Resources;
 
-use FlowCatalyst\Client\FlowCatalystClient;
-use FlowCatalyst\Generated\Model\StatusChangeResponse;
-use FlowCatalyst\Generated\Model\CreateEnrolmentCodeRequest;
-use FlowCatalyst\Generated\Model\FieldDeviceListResponse;
-use FlowCatalyst\Generated\Model\FieldDeviceResponse;
-use FlowCatalyst\Generated\Model\FieldEnrolmentCodeResponse;
+use Logres\Client\LogresClient;
+use Logres\Generated\Model\StatusChangeResponse;
+use Logres\Generated\Model\CreateEnrolmentCodeRequest;
+use Logres\Generated\Model\FieldDeviceListResponse;
+use Logres\Generated\Model\FieldDeviceResponse;
+use Logres\Generated\Model\FieldEnrolmentCodeResponse;
 
 /**
  * Field devices and enrolment codes: the admin API (`/api/field-devices`).
@@ -18,7 +18,7 @@ use FlowCatalyst\Generated\Model\FieldEnrolmentCodeResponse;
  */
 class FieldDevices
 {
-    public function __construct(private readonly FlowCatalystClient $client) {}
+    public function __construct(private readonly LogresClient $client) {}
 
     /** The code is shown once; `qrPayload` is `fcfield:1:<platform base URL>:<code>`. */
     public function createEnrolmentCode(CreateEnrolmentCodeRequest $request): ?FieldEnrolmentCodeResponse

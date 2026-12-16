@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Tests\Unit\ScheduledJobs;
+namespace Logres\Tests\Unit\ScheduledJobs;
 
-use FlowCatalyst\Client\Resources\ScheduledJobs;
-use FlowCatalyst\ScheduledJobs\HandlesScheduledJob;
-use FlowCatalyst\ScheduledJobs\NoOpLockProvider;
-use FlowCatalyst\ScheduledJobs\ScheduledJobRunner;
+use Logres\Client\Resources\ScheduledJobs;
+use Logres\ScheduledJobs\HandlesScheduledJob;
+use Logres\ScheduledJobs\NoOpLockProvider;
+use Logres\ScheduledJobs\ScheduledJobRunner;
 use PHPUnit\Framework\TestCase;
 
 final class AutoWiredJob implements HandlesScheduledJob

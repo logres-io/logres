@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Outbox\DTOs;
+namespace Logres\Outbox\DTOs;
 
 /**
  * DTO for creating an audit log entry in the outbox.

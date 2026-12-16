@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Tests\Feature\Auth;
+namespace Logres\Tests\Feature\Auth;
 
-use FlowCatalyst\Auth\Contracts\OidcUserHandler;
-use FlowCatalyst\Auth\DatabaseOidcUserHandler;
-use FlowCatalyst\Auth\DefaultOidcUserHandler;
-use FlowCatalyst\Auth\DTOs\FlowCatalystUser;
-use FlowCatalyst\FlowCatalystServiceProvider;
+use Logres\Auth\Contracts\OidcUserHandler;
+use Logres\Auth\DatabaseOidcUserHandler;
+use Logres\Auth\DefaultOidcUserHandler;
+use Logres\Auth\DTOs\LogresUser;
+use Logres\LogresServiceProvider;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Support\Facades\Auth;
@@ -24,7 +24,7 @@ final class DatabaseOidcUserHandlerTest extends TestCase
 {
     protected function getPackageProviders($app): array
     {
-        return [FlowCatalystServiceProvider::class];
+        return [LogresServiceProvider::class];
     }
 
     protected function getEnvironmentSetUp($app): void
@@ -37,13 +37,13 @@ final class DatabaseOidcUserHandlerTest extends TestCase
         ]);
         $app['config']->set('session.driver', 'array');
 
-        $app['config']->set('flowcatalyst.base_url', 'https://fc.test');
-        $app['config']->set('flowcatalyst.oidc.enabled', true);
+        $app['config']->set('logres.base_url', 'https://fc.test');
+        $app['config']->set('logres.oidc.enabled', true);
         // Native-login bridge is opt-in; this suite exercises its behaviour
         // (database handler + guest redirect), so turn it on.
-        $app['config']->set('flowcatalyst.oidc.native_login', true);
-        $app['config']->set('flowcatalyst.oidc.handler', 'database');
-        $app['config']->set('flowcatalyst.oidc.user_model', TestUser::class);
+        $app['config']->set('logres.oidc.native_login', true);
+        $app['config']->set('logres.oidc.handler', 'database');
+        $app['config']->set('logres.oidc.user_model', TestUser::class);
 
         // Point the web guard's provider at our throwaway user model.
         $app['config']->set('auth.providers.users.model', TestUser::class);
@@ -134,9 +134,9 @@ final class DatabaseOidcUserHandlerTest extends TestCase
         $this->assertSame(route('flowcatalyst.login'), $callback(request()));
     }
 
-    private function fcUser(string $email, string $name): FlowCatalystUser
+    private function fcUser(string $email, string $name): LogresUser
     {
-        return new FlowCatalystUser(
+        return new LogresUser(
             sub: 'usr_'.substr(md5($email), 0, 8),
             email: $email,
             name: $name,

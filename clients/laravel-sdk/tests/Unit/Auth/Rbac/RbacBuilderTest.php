@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Tests\Unit\Auth\Rbac;
+namespace Logres\Tests\Unit\Auth\Rbac;
 
-use FlowCatalyst\Auth\Rbac\RbacBuilder;
-use FlowCatalyst\Auth\Rbac\RbacCatalogue;
+use Logres\Auth\Rbac\RbacBuilder;
+use Logres\Auth\Rbac\RbacCatalogue;
 use PHPUnit\Framework\TestCase;
 
 final class RbacBuilderTest extends TestCase

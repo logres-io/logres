@@ -1,10 +1,10 @@
 <?php
 
-namespace FlowCatalyst\Generated\Normalizer;
+namespace Logres\Generated\Normalizer;
 
 use Jane\Component\JsonSchemaRuntime\Reference;
-use FlowCatalyst\Generated\Runtime\Normalizer\CheckArray;
-use FlowCatalyst\Generated\Runtime\Normalizer\ValidatorTrait;
+use Logres\Generated\Runtime\Normalizer\CheckArray;
+use Logres\Generated\Runtime\Normalizer\ValidatorTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareInterface;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
@@ -19,15 +19,15 @@ class MailDomainResponseNormalizer implements DenormalizerInterface, NormalizerI
     use ValidatorTrait;
     public function supportsDenormalization(mixed $data, string $type, ?string $format = null, array $context = []): bool
     {
-        return $type === \FlowCatalyst\Generated\Model\MailDomainResponse::class;
+        return $type === \Logres\Generated\Model\MailDomainResponse::class;
     }
     public function supportsNormalization(mixed $data, ?string $format = null, array $context = []): bool
     {
-        return is_object($data) && get_class($data) === \FlowCatalyst\Generated\Model\MailDomainResponse::class;
+        return is_object($data) && get_class($data) === \Logres\Generated\Model\MailDomainResponse::class;
     }
     public function denormalize(mixed $data, string $type, ?string $format = null, array $context = []): mixed
     {
-        $object = new \FlowCatalyst\Generated\Model\MailDomainResponse();
+        $object = new \Logres\Generated\Model\MailDomainResponse();
         if (null === $data || false === \is_array($data)) {
             return $object;
         }
@@ -53,10 +53,10 @@ class MailDomainResponseNormalizer implements DenormalizerInterface, NormalizerI
                     try {
                         $date = new \DateTime($data['checkedAt']);
                     } catch (\Exception) {
-                        throw new \FlowCatalyst\Generated\Runtime\Normalizer\InvalidDateException($data['checkedAt'], 'Y-m-d\TH:i:sP');
+                        throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['checkedAt'], 'Y-m-d\TH:i:sP');
                     }
                 } else {
-                    throw new \FlowCatalyst\Generated\Runtime\Normalizer\InvalidDateException($data['checkedAt'], 'Y-m-d\TH:i:sP');
+                    throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['checkedAt'], 'Y-m-d\TH:i:sP');
                 }
             }
             $object->setCheckedAt($date);
@@ -89,7 +89,7 @@ class MailDomainResponseNormalizer implements DenormalizerInterface, NormalizerI
             $object->setOwnershipFound(null);
         }
         if (\array_key_exists('providers', $data) && $data['providers'] !== null) {
-            $values = new \FlowCatalyst\Generated\Runtime\JsonObject();
+            $values = new \Logres\Generated\Runtime\JsonObject();
             foreach ($data['providers'] as $key => $value) {
                 $values[$key] = $value;
             }
@@ -101,7 +101,7 @@ class MailDomainResponseNormalizer implements DenormalizerInterface, NormalizerI
         if (\array_key_exists('records', $data) && $data['records'] !== null) {
             $values_1 = [];
             foreach ($data['records'] as $value_1) {
-                $values_1[] = $this->denormalizer->denormalize($value_1, \FlowCatalyst\Generated\Model\DNSRecord::class, 'json', $context);
+                $values_1[] = $this->denormalizer->denormalize($value_1, \Logres\Generated\Model\DNSRecord::class, 'json', $context);
             }
             $object->setRecords($values_1);
         }
@@ -121,10 +121,10 @@ class MailDomainResponseNormalizer implements DenormalizerInterface, NormalizerI
                     try {
                         $date_1 = new \DateTime($data['verifiedAt']);
                     } catch (\Exception) {
-                        throw new \FlowCatalyst\Generated\Runtime\Normalizer\InvalidDateException($data['verifiedAt'], 'Y-m-d\TH:i:sP');
+                        throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['verifiedAt'], 'Y-m-d\TH:i:sP');
                     }
                 } else {
-                    throw new \FlowCatalyst\Generated\Runtime\Normalizer\InvalidDateException($data['verifiedAt'], 'Y-m-d\TH:i:sP');
+                    throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['verifiedAt'], 'Y-m-d\TH:i:sP');
                 }
             }
             $object->setVerifiedAt($date_1);
@@ -146,14 +146,14 @@ class MailDomainResponseNormalizer implements DenormalizerInterface, NormalizerI
         $dataArray['domain'] = $data->getDomain();
         $dataArray['id'] = $data->getId();
         $dataArray['ownershipFound'] = $data->getOwnershipFound();
-        $values = new \FlowCatalyst\Generated\Runtime\JsonObject();
+        $values = new \Logres\Generated\Runtime\JsonObject();
         foreach ($data->getProviders() as $key => $value) {
             $values[$key] = $value;
         }
         $dataArray['providers'] = $values;
         $values_1 = [];
         foreach ($data->getRecords() as $value_1) {
-            $values_1[] = $value_1 === null ? null : new \FlowCatalyst\Generated\Runtime\JsonObject($this->normalizer->normalize($value_1, 'json', $context));
+            $values_1[] = $value_1 === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($value_1, 'json', $context));
         }
         $dataArray['records'] = $values_1;
         $dataArray['status'] = $data->getStatus();
@@ -164,6 +164,6 @@ class MailDomainResponseNormalizer implements DenormalizerInterface, NormalizerI
     }
     public function getSupportedTypes(?string $format = null): array
     {
-        return [\FlowCatalyst\Generated\Model\MailDomainResponse::class => false];
+        return [\Logres\Generated\Model\MailDomainResponse::class => false];
     }
 }

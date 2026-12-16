@@ -1,10 +1,10 @@
 <?php
 
-namespace FlowCatalyst\Generated\Normalizer;
+namespace Logres\Generated\Normalizer;
 
 use Jane\Component\JsonSchemaRuntime\Reference;
-use FlowCatalyst\Generated\Runtime\Normalizer\CheckArray;
-use FlowCatalyst\Generated\Runtime\Normalizer\ValidatorTrait;
+use Logres\Generated\Runtime\Normalizer\CheckArray;
+use Logres\Generated\Runtime\Normalizer\ValidatorTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareInterface;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
@@ -19,15 +19,15 @@ class RouterConfigNormalizer implements DenormalizerInterface, NormalizerInterfa
     use ValidatorTrait;
     public function supportsDenormalization(mixed $data, string $type, ?string $format = null, array $context = []): bool
     {
-        return $type === \FlowCatalyst\Generated\Model\RouterConfig::class;
+        return $type === \Logres\Generated\Model\RouterConfig::class;
     }
     public function supportsNormalization(mixed $data, ?string $format = null, array $context = []): bool
     {
-        return is_object($data) && get_class($data) === \FlowCatalyst\Generated\Model\RouterConfig::class;
+        return is_object($data) && get_class($data) === \Logres\Generated\Model\RouterConfig::class;
     }
     public function denormalize(mixed $data, string $type, ?string $format = null, array $context = []): mixed
     {
-        $object = new \FlowCatalyst\Generated\Model\RouterConfig();
+        $object = new \Logres\Generated\Model\RouterConfig();
         if (null === $data || false === \is_array($data)) {
             return $object;
         }
@@ -46,7 +46,7 @@ class RouterConfigNormalizer implements DenormalizerInterface, NormalizerInterfa
         if (\array_key_exists('processingPools', $data) && $data['processingPools'] !== null) {
             $values = [];
             foreach ($data['processingPools'] as $value) {
-                $values[] = $this->denormalizer->denormalize($value, \FlowCatalyst\Generated\Model\PoolConfig::class, 'json', $context);
+                $values[] = $this->denormalizer->denormalize($value, \Logres\Generated\Model\PoolConfig::class, 'json', $context);
             }
             $object->setProcessingPools($values);
         }
@@ -56,7 +56,7 @@ class RouterConfigNormalizer implements DenormalizerInterface, NormalizerInterfa
         if (\array_key_exists('queues', $data) && $data['queues'] !== null) {
             $values_1 = [];
             foreach ($data['queues'] as $value_1) {
-                $values_1[] = $this->denormalizer->denormalize($value_1, \FlowCatalyst\Generated\Model\QueueConfig::class, 'json', $context);
+                $values_1[] = $this->denormalizer->denormalize($value_1, \Logres\Generated\Model\QueueConfig::class, 'json', $context);
             }
             $object->setQueues($values_1);
         }
@@ -70,18 +70,18 @@ class RouterConfigNormalizer implements DenormalizerInterface, NormalizerInterfa
         $dataArray = [];
         $values = [];
         foreach ($data->getProcessingPools() as $value) {
-            $values[] = $value === null ? null : new \FlowCatalyst\Generated\Runtime\JsonObject($this->normalizer->normalize($value, 'json', $context));
+            $values[] = $value === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($value, 'json', $context));
         }
         $dataArray['processingPools'] = $values;
         $values_1 = [];
         foreach ($data->getQueues() as $value_1) {
-            $values_1[] = $value_1 === null ? null : new \FlowCatalyst\Generated\Runtime\JsonObject($this->normalizer->normalize($value_1, 'json', $context));
+            $values_1[] = $value_1 === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($value_1, 'json', $context));
         }
         $dataArray['queues'] = $values_1;
         return $dataArray;
     }
     public function getSupportedTypes(?string $format = null): array
     {
-        return [\FlowCatalyst\Generated\Model\RouterConfig::class => false];
+        return [\Logres\Generated\Model\RouterConfig::class => false];
     }
 }

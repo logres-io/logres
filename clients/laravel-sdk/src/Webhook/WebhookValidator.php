@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Webhook;
+namespace Logres\Webhook;
 
-use FlowCatalyst\Exceptions\WebhookValidationException;
+use Logres\Exceptions\WebhookValidationException;
 use Illuminate\Http\Request;
 
 /**
@@ -132,7 +132,7 @@ class WebhookValidator
      */
     public static function fromConfig(): self
     {
-        $secret = config('flowcatalyst.signing_secret');
+        $secret = config('logres.signing_secret') ?? config('flowcatalyst.signing_secret');
 
         if (empty($secret)) {
             throw WebhookValidationException::missingSigningSecret();

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\FileSign;
+namespace Logres\FileSign;
 
 use Closure;
 use SplFileInfo;

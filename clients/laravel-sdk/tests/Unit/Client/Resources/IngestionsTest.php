@@ -2,16 +2,16 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Tests\Unit\Client\Resources;
+namespace Logres\Tests\Unit\Client\Resources;
 
-use FlowCatalyst\Client\Auth\UserTokenProvider;
-use FlowCatalyst\Client\FlowCatalystClient;
-use FlowCatalyst\DTOs\Ingestion\IngestionDefinition;
-use FlowCatalyst\DTOs\Ingestion\IngestionSource;
-use FlowCatalyst\DTOs\Ingestion\IngestionSplit;
-use FlowCatalyst\DTOs\Ingestion\IngestionTarget;
-use FlowCatalyst\Exceptions\FlowCatalystException;
-use FlowCatalyst\Exceptions\ValidationException;
+use Logres\Client\Auth\UserTokenProvider;
+use Logres\Client\LogresClient;
+use Logres\DTOs\Ingestion\IngestionDefinition;
+use Logres\DTOs\Ingestion\IngestionSource;
+use Logres\DTOs\Ingestion\IngestionSplit;
+use Logres\DTOs\Ingestion\IngestionTarget;
+use Logres\Exceptions\LogresException;
+use Logres\Exceptions\ValidationException;
 use GuzzleHttp\Client;
 use GuzzleHttp\Handler\MockHandler;
 use GuzzleHttp\HandlerStack;
@@ -20,7 +20,7 @@ use GuzzleHttp\Psr7\Response;
 use PHPUnit\Framework\TestCase;
 
 /**
- * The ingestion resources through the real FlowCatalystClient with a mocked
+ * The ingestion resources through the real LogresClient with a mocked
  * HTTP layer: method, path (with encoding), query only when given, bodies,
  * error statuses and cursor handling.
  */
@@ -29,10 +29,10 @@ final class IngestionsTest extends TestCase
     private \ArrayObject $history;
 
     /** @param array<int, Response> $responses */
-    private function client(array $responses): FlowCatalystClient
+    private function client(array $responses): LogresClient
     {
         $this->history = new \ArrayObject();
-        $client = new FlowCatalystClient(
+        $client = new LogresClient(
             tokenProvider: new UserTokenProvider('tok'),
             baseUrl: 'https://fc.test',
             retryAttempts: 1,
@@ -41,7 +41,7 @@ final class IngestionsTest extends TestCase
 
         $stack = HandlerStack::create(new MockHandler($responses));
         $stack->push(Middleware::history($this->history));
-        $prop = new \ReflectionProperty(FlowCatalystClient::class, 'httpClient');
+        $prop = new \ReflectionProperty(LogresClient::class, 'httpClient');
         $prop->setAccessible(true);
         $prop->setValue($client, new Client([
             'handler' => $stack,
@@ -378,8 +378,8 @@ final class IngestionsTest extends TestCase
         foreach ([400, 403, 404, 409] as $status) {
             try {
                 $client->ingestions()->create('edi', 'acme', 'orders', $this->definition());
-                $this->fail('expected FlowCatalystException');
-            } catch (FlowCatalystException $e) {
+                $this->fail('expected LogresException');
+            } catch (LogresException $e) {
                 $codes[$status] = [$e->getCode(), $e->getContext()['error']];
             }
         }
@@ -442,8 +442,8 @@ final class IngestionsTest extends TestCase
 
         try {
             $sets->apply('s1', []);
-            $this->fail('expected FlowCatalystException');
-        } catch (FlowCatalystException $e) {
+            $this->fail('expected LogresException');
+        } catch (LogresException $e) {
             $this->assertSame(409, $e->getCode());
             $this->assertSame('INGESTION_SET_OWNED', $e->getContext()['error']);
         }

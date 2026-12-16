@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Auth\Support;
+namespace Logres\Auth\Support;
 
 use GuzzleHttp\ClientInterface;
 use Illuminate\Contracts\Cache\Repository as Cache;
@@ -11,7 +11,7 @@ use Illuminate\Contracts\Cache\Repository as Cache;
  * Backs the opt-in `oidc.check_revocation` feature: asks
  * GET /api/principals/{id}/version whether the principal (or a role it
  * holds) changed after a given moment — typically the stored access
- * token's `iat` — so {@see \FlowCatalyst\Auth\Http\Middleware\AuthenticateFc}
+ * token's `iat` — so {@see \Logres\Auth\Http\Middleware\AuthenticateLogres}
  * can force a refresh sooner than the token's own natural expiry.
  *
  * Cached per principal (not per token — many tokens share one answer),
@@ -19,7 +19,7 @@ use Illuminate\Contracts\Cache\Repository as Cache;
  *
  * Fails OPEN (returns false — "not stale") on any transport/parse error or
  * non-200. This check is a bonus on top of the ALREADY-valid, unexpired
- * access token AuthenticateFc holds; a transient platform blip must not
+ * access token AuthenticateLogres holds; a transient platform blip must not
  * force every session into a refresh loop. The mandatory exp-based cap
  * (unaffected by this check) is what bounds worst-case staleness.
  */

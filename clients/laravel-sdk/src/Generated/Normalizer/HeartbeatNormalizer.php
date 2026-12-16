@@ -1,10 +1,10 @@
 <?php
 
-namespace FlowCatalyst\Generated\Normalizer;
+namespace Logres\Generated\Normalizer;
 
 use Jane\Component\JsonSchemaRuntime\Reference;
-use FlowCatalyst\Generated\Runtime\Normalizer\CheckArray;
-use FlowCatalyst\Generated\Runtime\Normalizer\ValidatorTrait;
+use Logres\Generated\Runtime\Normalizer\CheckArray;
+use Logres\Generated\Runtime\Normalizer\ValidatorTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareInterface;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
@@ -19,15 +19,15 @@ class HeartbeatNormalizer implements DenormalizerInterface, NormalizerInterface,
     use ValidatorTrait;
     public function supportsDenormalization(mixed $data, string $type, ?string $format = null, array $context = []): bool
     {
-        return $type === \FlowCatalyst\Generated\Model\Heartbeat::class;
+        return $type === \Logres\Generated\Model\Heartbeat::class;
     }
     public function supportsNormalization(mixed $data, ?string $format = null, array $context = []): bool
     {
-        return is_object($data) && get_class($data) === \FlowCatalyst\Generated\Model\Heartbeat::class;
+        return is_object($data) && get_class($data) === \Logres\Generated\Model\Heartbeat::class;
     }
     public function denormalize(mixed $data, string $type, ?string $format = null, array $context = []): mixed
     {
-        $object = new \FlowCatalyst\Generated\Model\Heartbeat();
+        $object = new \Logres\Generated\Model\Heartbeat();
         if (null === $data || false === \is_array($data)) {
             return $object;
         }
@@ -46,7 +46,7 @@ class HeartbeatNormalizer implements DenormalizerInterface, NormalizerInterface,
             unset($data['$schema']);
         }
         if (\array_key_exists('budget', $data) && $data['budget'] !== null) {
-            $object->setBudget($this->denormalizer->denormalize($data['budget'], \FlowCatalyst\Generated\Model\BudgetReport::class, 'json', $context));
+            $object->setBudget($this->denormalizer->denormalize($data['budget'], \Logres\Generated\Model\BudgetReport::class, 'json', $context));
             unset($data['budget']);
         }
         elseif (\array_key_exists('budget', $data) && $data['budget'] === null) {
@@ -54,7 +54,7 @@ class HeartbeatNormalizer implements DenormalizerInterface, NormalizerInterface,
             unset($data['budget']);
         }
         if (\array_key_exists('capabilities', $data) && $data['capabilities'] !== null) {
-            $object->setCapabilities($this->denormalizer->denormalize($data['capabilities'], \FlowCatalyst\Generated\Model\RunnerCapabilities::class, 'json', $context));
+            $object->setCapabilities($this->denormalizer->denormalize($data['capabilities'], \Logres\Generated\Model\RunnerCapabilities::class, 'json', $context));
             unset($data['capabilities']);
         }
         elseif (\array_key_exists('capabilities', $data) && $data['capabilities'] === null) {
@@ -92,10 +92,10 @@ class HeartbeatNormalizer implements DenormalizerInterface, NormalizerInterface,
                     try {
                         $date = new \DateTime($data['startedAt']);
                     } catch (\Exception) {
-                        throw new \FlowCatalyst\Generated\Runtime\Normalizer\InvalidDateException($data['startedAt'], 'Y-m-d\TH:i:sP');
+                        throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['startedAt'], 'Y-m-d\TH:i:sP');
                     }
                 } else {
-                    throw new \FlowCatalyst\Generated\Runtime\Normalizer\InvalidDateException($data['startedAt'], 'Y-m-d\TH:i:sP');
+                    throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['startedAt'], 'Y-m-d\TH:i:sP');
                 }
             }
             $object->setStartedAt($date);
@@ -108,7 +108,7 @@ class HeartbeatNormalizer implements DenormalizerInterface, NormalizerInterface,
         if (\array_key_exists('versions', $data) && $data['versions'] !== null) {
             $values = [];
             foreach ($data['versions'] as $value) {
-                $values[] = $this->denormalizer->denormalize($value, \FlowCatalyst\Generated\Model\VersionReport::class, 'json', $context);
+                $values[] = $this->denormalizer->denormalize($value, \Logres\Generated\Model\VersionReport::class, 'json', $context);
             }
             $object->setVersions($values);
             unset($data['versions']);
@@ -127,9 +127,9 @@ class HeartbeatNormalizer implements DenormalizerInterface, NormalizerInterface,
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        $dataArray['budget'] = $data->getBudget() === null ? null : new \FlowCatalyst\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getBudget(), 'json', $context));
+        $dataArray['budget'] = $data->getBudget() === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getBudget(), 'json', $context));
         if ($data->isInitialized('capabilities') && null !== $data->getCapabilities()) {
-            $dataArray['capabilities'] = $data->getCapabilities() === null ? null : new \FlowCatalyst\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getCapabilities(), 'json', $context));
+            $dataArray['capabilities'] = $data->getCapabilities() === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getCapabilities(), 'json', $context));
         }
         $dataArray['pool'] = $data->getPool();
         $dataArray['revision'] = $data->getRevision();
@@ -137,7 +137,7 @@ class HeartbeatNormalizer implements DenormalizerInterface, NormalizerInterface,
         $dataArray['startedAt'] = $data->getStartedAt()->format('Y-m-d\TH:i:sP');
         $values = [];
         foreach ($data->getVersions() as $value) {
-            $values[] = $value === null ? null : new \FlowCatalyst\Generated\Runtime\JsonObject($this->normalizer->normalize($value, 'json', $context));
+            $values[] = $value === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($value, 'json', $context));
         }
         $dataArray['versions'] = $values;
         foreach ($data->additionalPropertyEntries() as $key => $value_1) {
@@ -149,6 +149,6 @@ class HeartbeatNormalizer implements DenormalizerInterface, NormalizerInterface,
     }
     public function getSupportedTypes(?string $format = null): array
     {
-        return [\FlowCatalyst\Generated\Model\Heartbeat::class => false];
+        return [\Logres\Generated\Model\Heartbeat::class => false];
     }
 }

@@ -2,16 +2,16 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Tests\Unit\Testing;
+namespace Logres\Tests\Unit\Testing;
 
-use FlowCatalyst\Auth\Contracts\PermissionResolver;
-use FlowCatalyst\Auth\FlowCatalystAuthenticatable;
-use FlowCatalyst\Testing\FakePermissionResolver;
-use FlowCatalyst\Testing\FlowCatalystTestPrincipal;
+use Logres\Auth\Contracts\PermissionResolver;
+use Logres\Auth\LogresAuthenticatable;
+use Logres\Testing\FakePermissionResolver;
+use Logres\Testing\LogresTestPrincipal;
 use Illuminate\Container\Container;
 use PHPUnit\Framework\TestCase;
 
-final class FlowCatalystTestPrincipalTest extends TestCase
+final class LogresTestPrincipalTest extends TestCase
 {
     protected function tearDown(): void
     {
@@ -21,12 +21,12 @@ final class FlowCatalystTestPrincipalTest extends TestCase
 
     public function test_make_with_explicit_permissions_needs_no_container(): void
     {
-        $principal = FlowCatalystTestPrincipal::make(
+        $principal = LogresTestPrincipal::make(
             roles: ['hr-manager'],
             permissions: ['hr:grading:record:view'],
         );
 
-        $this->assertInstanceOf(FlowCatalystAuthenticatable::class, $principal);
+        $this->assertInstanceOf(LogresAuthenticatable::class, $principal);
         $this->assertSame(['hr-manager'], $principal->user->getRoles());
         $this->assertTrue($principal->user->hasPermissionTo(['hr:grading:record:view']));
         $this->assertFalse($principal->user->hasPermissionTo(['hr:grading:record:delete']));
@@ -40,14 +40,14 @@ final class FlowCatalystTestPrincipalTest extends TestCase
         ]));
         Container::setInstance($container);
 
-        $principal = FlowCatalystTestPrincipal::make(roles: ['hr-manager']);
+        $principal = LogresTestPrincipal::make(roles: ['hr-manager']);
 
         $this->assertTrue($principal->user->hasPermissionTo(['hr:grading:record:finalise']));
     }
 
     public function test_make_sets_clients_and_applications_claims(): void
     {
-        $principal = FlowCatalystTestPrincipal::make(
+        $principal = LogresTestPrincipal::make(
             roles: ['viewer'],
             permissions: [],
             clients: ['clt_1'],

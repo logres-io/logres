@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Tests\Fixtures\Connections;
+namespace Logres\Tests\Fixtures\Connections;
 
-use FlowCatalyst\Attributes\AsConnection;
+use Logres\Attributes\AsConnection;
 
 #[AsConnection(code: 'orders-webhook', name: 'Orders Webhook')]
 final class GlobalConnectionFixture

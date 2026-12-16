@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Http\Controllers;
+namespace Logres\Http\Controllers;
 
-use FlowCatalyst\ScheduledJobs\ScheduledJobRunner;
+use Logres\ScheduledJobs\ScheduledJobRunner;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 

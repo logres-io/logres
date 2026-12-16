@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Exceptions;
+namespace Logres\Exceptions;
 
 /**
  * A push the writer refuses (docs/push-gateway-spec.md section 6.1). The
@@ -10,7 +10,7 @@ namespace FlowCatalyst\Exceptions;
  * ones the platform's ingest answers with as well; {@see errorCode()} returns
  * one of the CODE_* constants.
  */
-final class PushException extends FlowCatalystException
+final class PushException extends LogresException
 {
     public const CODE_TOPIC_INVALID = 'TOPIC_INVALID';
     public const CODE_TYPE_INVALID = 'TYPE_INVALID';

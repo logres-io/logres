@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\DTOs;
+namespace Logres\DTOs;
 
-use FlowCatalyst\Enums\ScheduledJobStatus;
+use Logres\Enums\ScheduledJobStatus;
 
 /**
  * A ScheduledJob definition. Cron-fired or manually-triggered webhook job.

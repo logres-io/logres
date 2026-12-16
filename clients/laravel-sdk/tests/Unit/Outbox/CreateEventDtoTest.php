@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Tests\Unit\Outbox;
+namespace Logres\Tests\Unit\Outbox;
 
-use FlowCatalyst\Outbox\DTOs\CreateAuditLogDto;
-use FlowCatalyst\Outbox\DTOs\CreateEventDto;
-use FlowCatalyst\Outbox\DTOs\CreatePushDto;
+use Logres\Outbox\DTOs\CreateAuditLogDto;
+use Logres\Outbox\DTOs\CreateEventDto;
+use Logres\Outbox\DTOs\CreatePushDto;
 use PHPUnit\Framework\TestCase;
 
 final class CreateEventDtoTest extends TestCase

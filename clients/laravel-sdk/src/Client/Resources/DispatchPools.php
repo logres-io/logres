@@ -2,19 +2,19 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Client\Resources;
+namespace Logres\Client\Resources;
 
-use FlowCatalyst\Client\FlowCatalystClient;
-use FlowCatalyst\DTOs\DispatchPool;
-use FlowCatalyst\DTOs\Requests\CreateDispatchPoolRequest;
-use FlowCatalyst\DTOs\Requests\SyncDispatchPoolEntry;
-use FlowCatalyst\DTOs\Requests\UpdateDispatchPoolRequest;
-use FlowCatalyst\DTOs\Responses\SyncResult;
+use Logres\Client\LogresClient;
+use Logres\DTOs\DispatchPool;
+use Logres\DTOs\Requests\CreateDispatchPoolRequest;
+use Logres\DTOs\Requests\SyncDispatchPoolEntry;
+use Logres\DTOs\Requests\UpdateDispatchPoolRequest;
+use Logres\DTOs\Responses\SyncResult;
 
 class DispatchPools
 {
     public function __construct(
-        private readonly FlowCatalystClient $client
+        private readonly LogresClient $client
     ) {}
 
     /**

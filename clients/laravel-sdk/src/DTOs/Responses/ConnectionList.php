@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\DTOs\Responses;
+namespace Logres\DTOs\Responses;
 
-use FlowCatalyst\DTOs\Connection;
+use Logres\DTOs\Connection;
 
 /**
  * Paginated list of connections returned by GET /api/connections.

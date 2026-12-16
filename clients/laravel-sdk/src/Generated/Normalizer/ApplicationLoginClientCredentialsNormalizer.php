@@ -1,10 +1,10 @@
 <?php
 
-namespace FlowCatalyst\Generated\Normalizer;
+namespace Logres\Generated\Normalizer;
 
 use Jane\Component\JsonSchemaRuntime\Reference;
-use FlowCatalyst\Generated\Runtime\Normalizer\CheckArray;
-use FlowCatalyst\Generated\Runtime\Normalizer\ValidatorTrait;
+use Logres\Generated\Runtime\Normalizer\CheckArray;
+use Logres\Generated\Runtime\Normalizer\ValidatorTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareInterface;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
@@ -19,15 +19,15 @@ class ApplicationLoginClientCredentialsNormalizer implements DenormalizerInterfa
     use ValidatorTrait;
     public function supportsDenormalization(mixed $data, string $type, ?string $format = null, array $context = []): bool
     {
-        return $type === \FlowCatalyst\Generated\Model\ApplicationLoginClientCredentials::class;
+        return $type === \Logres\Generated\Model\ApplicationLoginClientCredentials::class;
     }
     public function supportsNormalization(mixed $data, ?string $format = null, array $context = []): bool
     {
-        return is_object($data) && get_class($data) === \FlowCatalyst\Generated\Model\ApplicationLoginClientCredentials::class;
+        return is_object($data) && get_class($data) === \Logres\Generated\Model\ApplicationLoginClientCredentials::class;
     }
     public function denormalize(mixed $data, string $type, ?string $format = null, array $context = []): mixed
     {
-        $object = new \FlowCatalyst\Generated\Model\ApplicationLoginClientCredentials();
+        $object = new \Logres\Generated\Model\ApplicationLoginClientCredentials();
         if (null === $data || false === \is_array($data)) {
             return $object;
         }
@@ -44,7 +44,7 @@ class ApplicationLoginClientCredentialsNormalizer implements DenormalizerInterfa
             $object->setClientType(null);
         }
         if (\array_key_exists('oauthClient', $data) && $data['oauthClient'] !== null) {
-            $object->setOauthClient($this->denormalizer->denormalize($data['oauthClient'], \FlowCatalyst\Generated\Model\ApplicationOAuthClientCredentials::class, 'json', $context));
+            $object->setOauthClient($this->denormalizer->denormalize($data['oauthClient'], \Logres\Generated\Model\ApplicationOAuthClientCredentials::class, 'json', $context));
         }
         elseif (\array_key_exists('oauthClient', $data) && $data['oauthClient'] === null) {
             $object->setOauthClient(null);
@@ -65,7 +65,7 @@ class ApplicationLoginClientCredentialsNormalizer implements DenormalizerInterfa
     {
         $dataArray = [];
         $dataArray['clientType'] = $data->getClientType();
-        $dataArray['oauthClient'] = $data->getOauthClient() === null ? null : new \FlowCatalyst\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getOauthClient(), 'json', $context));
+        $dataArray['oauthClient'] = $data->getOauthClient() === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getOauthClient(), 'json', $context));
         $values = [];
         foreach ($data->getRedirectUris() as $value) {
             $values[] = $value;
@@ -75,6 +75,6 @@ class ApplicationLoginClientCredentialsNormalizer implements DenormalizerInterfa
     }
     public function getSupportedTypes(?string $format = null): array
     {
-        return [\FlowCatalyst\Generated\Model\ApplicationLoginClientCredentials::class => false];
+        return [\Logres\Generated\Model\ApplicationLoginClientCredentials::class => false];
     }
 }

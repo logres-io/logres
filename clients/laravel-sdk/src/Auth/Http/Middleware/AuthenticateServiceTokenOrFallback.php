@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Auth\Http\Middleware;
+namespace Logres\Auth\Http\Middleware;
 
 use Closure;
-use FlowCatalyst\Auth\FlowCatalystTokenGuard;
+use Logres\Auth\LogresTokenGuard;
 use Illuminate\Http\Request;
 use Illuminate\Pipeline\Pipeline;
 use Symfony\Component\HttpFoundation\Response;
@@ -19,7 +19,7 @@ use Symfony\Component\HttpFoundation\Response;
  *   Route::post('/api/...', ...)->middleware('fc.or-passport');
  *
  * Behaviour:
- *   - Valid FlowCatalyst token → the resolved {@see \FlowCatalyst\Auth\FlowCatalystAuthenticatable}
+ *   - Valid FlowCatalyst token → the resolved {@see \Logres\Auth\LogresAuthenticatable}
  *     is set on the auth guard (so auth()->user(), $request->user(), policies
  *     and @can all work) and the fallback chain NEVER runs.
  *   - Anything else → the configured fallback chain runs unchanged, exactly as
@@ -33,7 +33,7 @@ use Symfony\Component\HttpFoundation\Response;
  */
 final class AuthenticateServiceTokenOrFallback
 {
-    public function __construct(private readonly FlowCatalystTokenGuard $guard)
+    public function __construct(private readonly LogresTokenGuard $guard)
     {
     }
 
@@ -43,11 +43,12 @@ final class AuthenticateServiceTokenOrFallback
         if ($user !== null) {
             auth()->setUser($user);
             $request->setUserResolver(static fn () => $user);
-            $request->attributes->set('fc.principal', $user->fcUser());
+            $request->attributes->set('logres.principal', $user->logresUser());
+            $request->attributes->set('fc.principal', $user->logresUser());
             return $next($request);
         }
 
-        $fallback = array_values((array) config('flowcatalyst.oidc.token_fallback_middleware', []));
+        $fallback = array_values((array) config('logres.oidc.token_fallback_middleware', []));
         if ($fallback === []) {
             return $next($request);
         }

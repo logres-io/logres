@@ -1,10 +1,10 @@
 <?php
 
-namespace FlowCatalyst\Generated\Normalizer;
+namespace Logres\Generated\Normalizer;
 
 use Jane\Component\JsonSchemaRuntime\Reference;
-use FlowCatalyst\Generated\Runtime\Normalizer\CheckArray;
-use FlowCatalyst\Generated\Runtime\Normalizer\ValidatorTrait;
+use Logres\Generated\Runtime\Normalizer\CheckArray;
+use Logres\Generated\Runtime\Normalizer\ValidatorTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareInterface;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
@@ -19,15 +19,15 @@ class RuntimeIngestionNormalizer implements DenormalizerInterface, NormalizerInt
     use ValidatorTrait;
     public function supportsDenormalization(mixed $data, string $type, ?string $format = null, array $context = []): bool
     {
-        return $type === \FlowCatalyst\Generated\Model\RuntimeIngestion::class;
+        return $type === \Logres\Generated\Model\RuntimeIngestion::class;
     }
     public function supportsNormalization(mixed $data, ?string $format = null, array $context = []): bool
     {
-        return is_object($data) && get_class($data) === \FlowCatalyst\Generated\Model\RuntimeIngestion::class;
+        return is_object($data) && get_class($data) === \Logres\Generated\Model\RuntimeIngestion::class;
     }
     public function denormalize(mixed $data, string $type, ?string $format = null, array $context = []): mixed
     {
-        $object = new \FlowCatalyst\Generated\Model\RuntimeIngestion();
+        $object = new \Logres\Generated\Model\RuntimeIngestion();
         if (null === $data || false === \is_array($data)) {
             return $object;
         }
@@ -83,7 +83,7 @@ class RuntimeIngestionNormalizer implements DenormalizerInterface, NormalizerInt
             $object->setName(null);
         }
         if (\array_key_exists('signatureVerification', $data) && $data['signatureVerification'] !== null) {
-            $object->setSignatureVerification($this->denormalizer->denormalize($data['signatureVerification'], \FlowCatalyst\Generated\Model\SignatureVerification::class, 'json', $context));
+            $object->setSignatureVerification($this->denormalizer->denormalize($data['signatureVerification'], \Logres\Generated\Model\SignatureVerification::class, 'json', $context));
         }
         elseif (\array_key_exists('signatureVerification', $data) && $data['signatureVerification'] === null) {
             $object->setSignatureVerification(null);
@@ -101,7 +101,7 @@ class RuntimeIngestionNormalizer implements DenormalizerInterface, NormalizerInt
             $object->setSplit(null);
         }
         if (\array_key_exists('target', $data) && $data['target'] !== null) {
-            $object->setTarget($this->denormalizer->denormalize($data['target'], \FlowCatalyst\Generated\Model\Target::class, 'json', $context));
+            $object->setTarget($this->denormalizer->denormalize($data['target'], \Logres\Generated\Model\Target::class, 'json', $context));
         }
         elseif (\array_key_exists('target', $data) && $data['target'] === null) {
             $object->setTarget(null);
@@ -125,16 +125,16 @@ class RuntimeIngestionNormalizer implements DenormalizerInterface, NormalizerInt
         $dataArray['keepFailedPayloads'] = $data->getKeepFailedPayloads();
         $dataArray['name'] = $data->getName();
         if ($data->isInitialized('signatureVerification') && null !== $data->getSignatureVerification()) {
-            $dataArray['signatureVerification'] = $data->getSignatureVerification() === null ? null : new \FlowCatalyst\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getSignatureVerification(), 'json', $context));
+            $dataArray['signatureVerification'] = $data->getSignatureVerification() === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getSignatureVerification(), 'json', $context));
         }
         $dataArray['source'] = $data->getSource();
         $dataArray['split'] = $data->getSplit();
-        $dataArray['target'] = $data->getTarget() === null ? null : new \FlowCatalyst\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getTarget(), 'json', $context));
+        $dataArray['target'] = $data->getTarget() === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getTarget(), 'json', $context));
         $dataArray['version'] = $data->getVersion();
         return $dataArray;
     }
     public function getSupportedTypes(?string $format = null): array
     {
-        return [\FlowCatalyst\Generated\Model\RuntimeIngestion::class => false];
+        return [\Logres\Generated\Model\RuntimeIngestion::class => false];
     }
 }

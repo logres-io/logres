@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Auth\Field;
+namespace Logres\Auth\Field;
 
-use FlowCatalyst\Auth\Support\JwksCache;
-use FlowCatalyst\Auth\Support\JwtSignature;
+use Logres\Auth\Support\JwksCache;
+use Logres\Auth\Support\JwtSignature;
 
 /**
  * Verifies field-worker access tokens and their DPoP proofs (RFC 9449 style).

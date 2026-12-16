@@ -1,10 +1,10 @@
 <?php
 
-namespace FlowCatalyst\Generated\Normalizer;
+namespace Logres\Generated\Normalizer;
 
 use Jane\Component\JsonSchemaRuntime\Reference;
-use FlowCatalyst\Generated\Runtime\Normalizer\CheckArray;
-use FlowCatalyst\Generated\Runtime\Normalizer\ValidatorTrait;
+use Logres\Generated\Runtime\Normalizer\CheckArray;
+use Logres\Generated\Runtime\Normalizer\ValidatorTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareInterface;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
@@ -19,15 +19,15 @@ class DispatchRequestNormalizer implements DenormalizerInterface, NormalizerInte
     use ValidatorTrait;
     public function supportsDenormalization(mixed $data, string $type, ?string $format = null, array $context = []): bool
     {
-        return $type === \FlowCatalyst\Generated\Model\DispatchRequest::class;
+        return $type === \Logres\Generated\Model\DispatchRequest::class;
     }
     public function supportsNormalization(mixed $data, ?string $format = null, array $context = []): bool
     {
-        return is_object($data) && get_class($data) === \FlowCatalyst\Generated\Model\DispatchRequest::class;
+        return is_object($data) && get_class($data) === \Logres\Generated\Model\DispatchRequest::class;
     }
     public function denormalize(mixed $data, string $type, ?string $format = null, array $context = []): mixed
     {
-        $object = new \FlowCatalyst\Generated\Model\DispatchRequest();
+        $object = new \Logres\Generated\Model\DispatchRequest();
         if (null === $data || false === \is_array($data)) {
             return $object;
         }
@@ -46,7 +46,7 @@ class DispatchRequestNormalizer implements DenormalizerInterface, NormalizerInte
             unset($data['$schema']);
         }
         if (\array_key_exists('dispatch', $data) && $data['dispatch'] !== null) {
-            $object->setDispatch($this->denormalizer->denormalize($data['dispatch'], \FlowCatalyst\Generated\Model\Dispatch::class, 'json', $context));
+            $object->setDispatch($this->denormalizer->denormalize($data['dispatch'], \Logres\Generated\Model\Dispatch::class, 'json', $context));
             unset($data['dispatch']);
         }
         elseif (\array_key_exists('dispatch', $data) && $data['dispatch'] === null) {
@@ -103,7 +103,7 @@ class DispatchRequestNormalizer implements DenormalizerInterface, NormalizerInte
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        $dataArray['dispatch'] = $data->getDispatch() === null ? null : new \FlowCatalyst\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getDispatch(), 'json', $context));
+        $dataArray['dispatch'] = $data->getDispatch() === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getDispatch(), 'json', $context));
         $dataArray['functionId'] = $data->getFunctionId();
         if ($data->isInitialized('invocationId') && null !== $data->getInvocationId()) {
             $dataArray['invocationId'] = $data->getInvocationId();
@@ -122,6 +122,6 @@ class DispatchRequestNormalizer implements DenormalizerInterface, NormalizerInte
     }
     public function getSupportedTypes(?string $format = null): array
     {
-        return [\FlowCatalyst\Generated\Model\DispatchRequest::class => false];
+        return [\Logres\Generated\Model\DispatchRequest::class => false];
     }
 }

@@ -1,9 +1,9 @@
 <?php
 
-namespace FlowCatalyst\Generated\Normalizer;
+namespace Logres\Generated\Normalizer;
 
-use FlowCatalyst\Generated\Runtime\Normalizer\CheckArray;
-use FlowCatalyst\Generated\Runtime\Normalizer\ValidatorTrait;
+use Logres\Generated\Runtime\Normalizer\CheckArray;
+use Logres\Generated\Runtime\Normalizer\ValidatorTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareInterface;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
@@ -18,1135 +18,1135 @@ class JaneObjectNormalizer implements DenormalizerInterface, NormalizerInterface
     use ValidatorTrait;
     protected $normalizers = [
         
-        \FlowCatalyst\Generated\Model\AccessListResponse::class => \FlowCatalyst\Generated\Normalizer\AccessListResponseNormalizer::class,
+        \Logres\Generated\Model\AccessListResponse::class => \Logres\Generated\Normalizer\AccessListResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\AccessResponse::class => \FlowCatalyst\Generated\Normalizer\AccessResponseNormalizer::class,
+        \Logres\Generated\Model\AccessResponse::class => \Logres\Generated\Normalizer\AccessResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\AddNoteRequest::class => \FlowCatalyst\Generated\Normalizer\AddNoteRequestNormalizer::class,
+        \Logres\Generated\Model\AddNoteRequest::class => \Logres\Generated\Normalizer\AddNoteRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\AddOriginRequest::class => \FlowCatalyst\Generated\Normalizer\AddOriginRequestNormalizer::class,
+        \Logres\Generated\Model\AddOriginRequest::class => \Logres\Generated\Normalizer\AddOriginRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\AddRoleRequest::class => \FlowCatalyst\Generated\Normalizer\AddRoleRequestNormalizer::class,
+        \Logres\Generated\Model\AddRoleRequest::class => \Logres\Generated\Normalizer\AddRoleRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\AddSchemaRequest::class => \FlowCatalyst\Generated\Normalizer\AddSchemaRequestNormalizer::class,
+        \Logres\Generated\Model\AddSchemaRequest::class => \Logres\Generated\Normalizer\AddSchemaRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\AdjustmentRequest::class => \FlowCatalyst\Generated\Normalizer\AdjustmentRequestNormalizer::class,
+        \Logres\Generated\Model\AdjustmentRequest::class => \Logres\Generated\Normalizer\AdjustmentRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\AdjustmentResponse::class => \FlowCatalyst\Generated\Normalizer\AdjustmentResponseNormalizer::class,
+        \Logres\Generated\Model\AdjustmentResponse::class => \Logres\Generated\Normalizer\AdjustmentResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\AdjustmentsResponse::class => \FlowCatalyst\Generated\Normalizer\AdjustmentsResponseNormalizer::class,
+        \Logres\Generated\Model\AdjustmentsResponse::class => \Logres\Generated\Normalizer\AdjustmentsResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\AliasResponse::class => \FlowCatalyst\Generated\Normalizer\AliasResponseNormalizer::class,
+        \Logres\Generated\Model\AliasResponse::class => \Logres\Generated\Normalizer\AliasResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\AllowedOriginResponse::class => \FlowCatalyst\Generated\Normalizer\AllowedOriginResponseNormalizer::class,
+        \Logres\Generated\Model\AllowedOriginResponse::class => \Logres\Generated\Normalizer\AllowedOriginResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\AnchorDomainListResponse::class => \FlowCatalyst\Generated\Normalizer\AnchorDomainListResponseNormalizer::class,
+        \Logres\Generated\Model\AnchorDomainListResponse::class => \Logres\Generated\Normalizer\AnchorDomainListResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\AnchorDomainResponse::class => \FlowCatalyst\Generated\Normalizer\AnchorDomainResponseNormalizer::class,
+        \Logres\Generated\Model\AnchorDomainResponse::class => \Logres\Generated\Normalizer\AnchorDomainResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\AnnounceOffboardingRequest::class => \FlowCatalyst\Generated\Normalizer\AnnounceOffboardingRequestNormalizer::class,
+        \Logres\Generated\Model\AnnounceOffboardingRequest::class => \Logres\Generated\Normalizer\AnnounceOffboardingRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\AppBinaryCheckResponse::class => \FlowCatalyst\Generated\Normalizer\AppBinaryCheckResponseNormalizer::class,
+        \Logres\Generated\Model\AppBinaryCheckResponse::class => \Logres\Generated\Normalizer\AppBinaryCheckResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\AppBinaryFactsResponse::class => \FlowCatalyst\Generated\Normalizer\AppBinaryFactsResponseNormalizer::class,
+        \Logres\Generated\Model\AppBinaryFactsResponse::class => \Logres\Generated\Normalizer\AppBinaryFactsResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\AppBinaryFileResponse::class => \FlowCatalyst\Generated\Normalizer\AppBinaryFileResponseNormalizer::class,
+        \Logres\Generated\Model\AppBinaryFileResponse::class => \Logres\Generated\Normalizer\AppBinaryFileResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\AppBinaryResponse::class => \FlowCatalyst\Generated\Normalizer\AppBinaryResponseNormalizer::class,
+        \Logres\Generated\Model\AppBinaryResponse::class => \Logres\Generated\Normalizer\AppBinaryResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\AppDocsGroup::class => \FlowCatalyst\Generated\Normalizer\AppDocsGroupNormalizer::class,
+        \Logres\Generated\Model\AppDocsGroup::class => \Logres\Generated\Normalizer\AppDocsGroupNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\AppInstallLinkResponse::class => \FlowCatalyst\Generated\Normalizer\AppInstallLinkResponseNormalizer::class,
+        \Logres\Generated\Model\AppInstallLinkResponse::class => \Logres\Generated\Normalizer\AppInstallLinkResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\AppInstallLinksResponse::class => \FlowCatalyst\Generated\Normalizer\AppInstallLinksResponseNormalizer::class,
+        \Logres\Generated\Model\AppInstallLinksResponse::class => \Logres\Generated\Normalizer\AppInstallLinksResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\AppUpdateAssetResponse::class => \FlowCatalyst\Generated\Normalizer\AppUpdateAssetResponseNormalizer::class,
+        \Logres\Generated\Model\AppUpdateAssetResponse::class => \Logres\Generated\Normalizer\AppUpdateAssetResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\AppUpdateBranchResponse::class => \FlowCatalyst\Generated\Normalizer\AppUpdateBranchResponseNormalizer::class,
+        \Logres\Generated\Model\AppUpdateBranchResponse::class => \Logres\Generated\Normalizer\AppUpdateBranchResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\AppUpdateBranchesResponse::class => \FlowCatalyst\Generated\Normalizer\AppUpdateBranchesResponseNormalizer::class,
+        \Logres\Generated\Model\AppUpdateBranchesResponse::class => \Logres\Generated\Normalizer\AppUpdateBranchesResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\AppUpdateDetailResponse::class => \FlowCatalyst\Generated\Normalizer\AppUpdateDetailResponseNormalizer::class,
+        \Logres\Generated\Model\AppUpdateDetailResponse::class => \Logres\Generated\Normalizer\AppUpdateDetailResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\AppUpdateResponse::class => \FlowCatalyst\Generated\Normalizer\AppUpdateResponseNormalizer::class,
+        \Logres\Generated\Model\AppUpdateResponse::class => \Logres\Generated\Normalizer\AppUpdateResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\ApplicationAccessListResponse::class => \FlowCatalyst\Generated\Normalizer\ApplicationAccessListResponseNormalizer::class,
+        \Logres\Generated\Model\ApplicationAccessListResponse::class => \Logres\Generated\Normalizer\ApplicationAccessListResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\ApplicationAccessResponse::class => \FlowCatalyst\Generated\Normalizer\ApplicationAccessResponseNormalizer::class,
+        \Logres\Generated\Model\ApplicationAccessResponse::class => \Logres\Generated\Normalizer\ApplicationAccessResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\ApplicationFilterListResponse::class => \FlowCatalyst\Generated\Normalizer\ApplicationFilterListResponseNormalizer::class,
+        \Logres\Generated\Model\ApplicationFilterListResponse::class => \Logres\Generated\Normalizer\ApplicationFilterListResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\ApplicationFlagListResponse::class => \FlowCatalyst\Generated\Normalizer\ApplicationFlagListResponseNormalizer::class,
+        \Logres\Generated\Model\ApplicationFlagListResponse::class => \Logres\Generated\Normalizer\ApplicationFlagListResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\ApplicationInvitation::class => \FlowCatalyst\Generated\Normalizer\ApplicationInvitationNormalizer::class,
+        \Logres\Generated\Model\ApplicationInvitation::class => \Logres\Generated\Normalizer\ApplicationInvitationNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\ApplicationInvitationList::class => \FlowCatalyst\Generated\Normalizer\ApplicationInvitationListNormalizer::class,
+        \Logres\Generated\Model\ApplicationInvitationList::class => \Logres\Generated\Normalizer\ApplicationInvitationListNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\ApplicationListResponse::class => \FlowCatalyst\Generated\Normalizer\ApplicationListResponseNormalizer::class,
+        \Logres\Generated\Model\ApplicationListResponse::class => \Logres\Generated\Normalizer\ApplicationListResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\ApplicationLoginClientCredentials::class => \FlowCatalyst\Generated\Normalizer\ApplicationLoginClientCredentialsNormalizer::class,
+        \Logres\Generated\Model\ApplicationLoginClientCredentials::class => \Logres\Generated\Normalizer\ApplicationLoginClientCredentialsNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\ApplicationOAuthClientCredentials::class => \FlowCatalyst\Generated\Normalizer\ApplicationOAuthClientCredentialsNormalizer::class,
+        \Logres\Generated\Model\ApplicationOAuthClientCredentials::class => \Logres\Generated\Normalizer\ApplicationOAuthClientCredentialsNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\ApplicationProvisionLoginClientResponse::class => \FlowCatalyst\Generated\Normalizer\ApplicationProvisionLoginClientResponseNormalizer::class,
+        \Logres\Generated\Model\ApplicationProvisionLoginClientResponse::class => \Logres\Generated\Normalizer\ApplicationProvisionLoginClientResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\ApplicationProvisionServiceAccountResponse::class => \FlowCatalyst\Generated\Normalizer\ApplicationProvisionServiceAccountResponseNormalizer::class,
+        \Logres\Generated\Model\ApplicationProvisionServiceAccountResponse::class => \Logres\Generated\Normalizer\ApplicationProvisionServiceAccountResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\ApplicationResponse::class => \FlowCatalyst\Generated\Normalizer\ApplicationResponseNormalizer::class,
+        \Logres\Generated\Model\ApplicationResponse::class => \Logres\Generated\Normalizer\ApplicationResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\ApplicationRolesResponse::class => \FlowCatalyst\Generated\Normalizer\ApplicationRolesResponseNormalizer::class,
+        \Logres\Generated\Model\ApplicationRolesResponse::class => \Logres\Generated\Normalizer\ApplicationRolesResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\ApplicationServiceAccountCredentials::class => \FlowCatalyst\Generated\Normalizer\ApplicationServiceAccountCredentialsNormalizer::class,
+        \Logres\Generated\Model\ApplicationServiceAccountCredentials::class => \Logres\Generated\Normalizer\ApplicationServiceAccountCredentialsNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\ApplicationUser::class => \FlowCatalyst\Generated\Normalizer\ApplicationUserNormalizer::class,
+        \Logres\Generated\Model\ApplicationUser::class => \Logres\Generated\Normalizer\ApplicationUserNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\ApplicationUserList::class => \FlowCatalyst\Generated\Normalizer\ApplicationUserListNormalizer::class,
+        \Logres\Generated\Model\ApplicationUserList::class => \Logres\Generated\Normalizer\ApplicationUserListNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\ApplyIngestionSetRequest::class => \FlowCatalyst\Generated\Normalizer\ApplyIngestionSetRequestNormalizer::class,
+        \Logres\Generated\Model\ApplyIngestionSetRequest::class => \Logres\Generated\Normalizer\ApplyIngestionSetRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\AssignApplicationAccessRequest::class => \FlowCatalyst\Generated\Normalizer\AssignApplicationAccessRequestNormalizer::class,
+        \Logres\Generated\Model\AssignApplicationAccessRequest::class => \Logres\Generated\Normalizer\AssignApplicationAccessRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\AssignPrincipalRolesRequest::class => \FlowCatalyst\Generated\Normalizer\AssignPrincipalRolesRequestNormalizer::class,
+        \Logres\Generated\Model\AssignPrincipalRolesRequest::class => \Logres\Generated\Normalizer\AssignPrincipalRolesRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\AssignRolesRequest::class => \FlowCatalyst\Generated\Normalizer\AssignRolesRequestNormalizer::class,
+        \Logres\Generated\Model\AssignRolesRequest::class => \Logres\Generated\Normalizer\AssignRolesRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\AssignUnassignedBody::class => \FlowCatalyst\Generated\Normalizer\AssignUnassignedBodyNormalizer::class,
+        \Logres\Generated\Model\AssignUnassignedBody::class => \Logres\Generated\Normalizer\AssignUnassignedBodyNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\AssignUnassignedResponse::class => \FlowCatalyst\Generated\Normalizer\AssignUnassignedResponseNormalizer::class,
+        \Logres\Generated\Model\AssignUnassignedResponse::class => \Logres\Generated\Normalizer\AssignUnassignedResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\AttachServiceAccountRequest::class => \FlowCatalyst\Generated\Normalizer\AttachServiceAccountRequestNormalizer::class,
+        \Logres\Generated\Model\AttachServiceAccountRequest::class => \Logres\Generated\Normalizer\AttachServiceAccountRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\AttemptDTO::class => \FlowCatalyst\Generated\Normalizer\AttemptDTONormalizer::class,
+        \Logres\Generated\Model\AttemptDTO::class => \Logres\Generated\Normalizer\AttemptDTONormalizer::class,
         
-        \FlowCatalyst\Generated\Model\AuditLogApplicationIDsResponse::class => \FlowCatalyst\Generated\Normalizer\AuditLogApplicationIDsResponseNormalizer::class,
+        \Logres\Generated\Model\AuditLogApplicationIDsResponse::class => \Logres\Generated\Normalizer\AuditLogApplicationIDsResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\AuditLogClientIDsResponse::class => \FlowCatalyst\Generated\Normalizer\AuditLogClientIDsResponseNormalizer::class,
+        \Logres\Generated\Model\AuditLogClientIDsResponse::class => \Logres\Generated\Normalizer\AuditLogClientIDsResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\AuditLogEntityTypesResponse::class => \FlowCatalyst\Generated\Normalizer\AuditLogEntityTypesResponseNormalizer::class,
+        \Logres\Generated\Model\AuditLogEntityTypesResponse::class => \Logres\Generated\Normalizer\AuditLogEntityTypesResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\AuditLogListResponse::class => \FlowCatalyst\Generated\Normalizer\AuditLogListResponseNormalizer::class,
+        \Logres\Generated\Model\AuditLogListResponse::class => \Logres\Generated\Normalizer\AuditLogListResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\AuditLogOperationsResponse::class => \FlowCatalyst\Generated\Normalizer\AuditLogOperationsResponseNormalizer::class,
+        \Logres\Generated\Model\AuditLogOperationsResponse::class => \Logres\Generated\Normalizer\AuditLogOperationsResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\AuditLogResponse::class => \FlowCatalyst\Generated\Normalizer\AuditLogResponseNormalizer::class,
+        \Logres\Generated\Model\AuditLogResponse::class => \Logres\Generated\Normalizer\AuditLogResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\AuthConfigListResponse::class => \FlowCatalyst\Generated\Normalizer\AuthConfigListResponseNormalizer::class,
+        \Logres\Generated\Model\AuthConfigListResponse::class => \Logres\Generated\Normalizer\AuthConfigListResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\AuthConfigResponse::class => \FlowCatalyst\Generated\Normalizer\AuthConfigResponseNormalizer::class,
+        \Logres\Generated\Model\AuthConfigResponse::class => \Logres\Generated\Normalizer\AuthConfigResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\AuthenticateBeginRequest::class => \FlowCatalyst\Generated\Normalizer\AuthenticateBeginRequestNormalizer::class,
+        \Logres\Generated\Model\AuthenticateBeginRequest::class => \Logres\Generated\Normalizer\AuthenticateBeginRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\AuthenticateBeginResponse::class => \FlowCatalyst\Generated\Normalizer\AuthenticateBeginResponseNormalizer::class,
+        \Logres\Generated\Model\AuthenticateBeginResponse::class => \Logres\Generated\Normalizer\AuthenticateBeginResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\AuthenticateCompleteRequest::class => \FlowCatalyst\Generated\Normalizer\AuthenticateCompleteRequestNormalizer::class,
+        \Logres\Generated\Model\AuthenticateCompleteRequest::class => \Logres\Generated\Normalizer\AuthenticateCompleteRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\BatchEventItem::class => \FlowCatalyst\Generated\Normalizer\BatchEventItemNormalizer::class,
+        \Logres\Generated\Model\BatchEventItem::class => \Logres\Generated\Normalizer\BatchEventItemNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\BatchRequest::class => \FlowCatalyst\Generated\Normalizer\BatchRequestNormalizer::class,
+        \Logres\Generated\Model\BatchRequest::class => \Logres\Generated\Normalizer\BatchRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\BatchResponse::class => \FlowCatalyst\Generated\Normalizer\BatchResponseNormalizer::class,
+        \Logres\Generated\Model\BatchResponse::class => \Logres\Generated\Normalizer\BatchResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\BatchResultItem::class => \FlowCatalyst\Generated\Normalizer\BatchResultItemNormalizer::class,
+        \Logres\Generated\Model\BatchResultItem::class => \Logres\Generated\Normalizer\BatchResultItemNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\BudgetReport::class => \FlowCatalyst\Generated\Normalizer\BudgetReportNormalizer::class,
+        \Logres\Generated\Model\BudgetReport::class => \Logres\Generated\Normalizer\BudgetReportNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\BulkImportRequest::class => \FlowCatalyst\Generated\Normalizer\BulkImportRequestNormalizer::class,
+        \Logres\Generated\Model\BulkImportRequest::class => \Logres\Generated\Normalizer\BulkImportRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\BulkImportResponse::class => \FlowCatalyst\Generated\Normalizer\BulkImportResponseNormalizer::class,
+        \Logres\Generated\Model\BulkImportResponse::class => \Logres\Generated\Normalizer\BulkImportResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\BulkImportResult::class => \FlowCatalyst\Generated\Normalizer\BulkImportResultNormalizer::class,
+        \Logres\Generated\Model\BulkImportResult::class => \Logres\Generated\Normalizer\BulkImportResultNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\BulkImportUser::class => \FlowCatalyst\Generated\Normalizer\BulkImportUserNormalizer::class,
+        \Logres\Generated\Model\BulkImportUser::class => \Logres\Generated\Normalizer\BulkImportUserNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\BulkIssueFieldBadgesRequest::class => \FlowCatalyst\Generated\Normalizer\BulkIssueFieldBadgesRequestNormalizer::class,
+        \Logres\Generated\Model\BulkIssueFieldBadgesRequest::class => \Logres\Generated\Normalizer\BulkIssueFieldBadgesRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\BulkIssueFieldBadgesResponse::class => \FlowCatalyst\Generated\Normalizer\BulkIssueFieldBadgesResponseNormalizer::class,
+        \Logres\Generated\Model\BulkIssueFieldBadgesResponse::class => \Logres\Generated\Normalizer\BulkIssueFieldBadgesResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\BulkIssuedFieldBadge::class => \FlowCatalyst\Generated\Normalizer\BulkIssuedFieldBadgeNormalizer::class,
+        \Logres\Generated\Model\BulkIssuedFieldBadge::class => \Logres\Generated\Normalizer\BulkIssuedFieldBadgeNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\CheckEmailDomainResponse::class => \FlowCatalyst\Generated\Normalizer\CheckEmailDomainResponseNormalizer::class,
+        \Logres\Generated\Model\CheckEmailDomainResponse::class => \Logres\Generated\Normalizer\CheckEmailDomainResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\CheckRequest::class => \FlowCatalyst\Generated\Normalizer\CheckRequestNormalizer::class,
+        \Logres\Generated\Model\CheckRequest::class => \Logres\Generated\Normalizer\CheckRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\CheckResponse::class => \FlowCatalyst\Generated\Normalizer\CheckResponseNormalizer::class,
+        \Logres\Generated\Model\CheckResponse::class => \Logres\Generated\Normalizer\CheckResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\ClaimOffboardingResponse::class => \FlowCatalyst\Generated\Normalizer\ClaimOffboardingResponseNormalizer::class,
+        \Logres\Generated\Model\ClaimOffboardingResponse::class => \Logres\Generated\Normalizer\ClaimOffboardingResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\Clause::class => \FlowCatalyst\Generated\Normalizer\ClauseNormalizer::class,
+        \Logres\Generated\Model\Clause::class => \Logres\Generated\Normalizer\ClauseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\ClauseDTO::class => \FlowCatalyst\Generated\Normalizer\ClauseDTONormalizer::class,
+        \Logres\Generated\Model\ClauseDTO::class => \Logres\Generated\Normalizer\ClauseDTONormalizer::class,
         
-        \FlowCatalyst\Generated\Model\ClientAccessGrantListResponse::class => \FlowCatalyst\Generated\Normalizer\ClientAccessGrantListResponseNormalizer::class,
+        \Logres\Generated\Model\ClientAccessGrantListResponse::class => \Logres\Generated\Normalizer\ClientAccessGrantListResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\ClientAccessGrantResponse::class => \FlowCatalyst\Generated\Normalizer\ClientAccessGrantResponseNormalizer::class,
+        \Logres\Generated\Model\ClientAccessGrantResponse::class => \Logres\Generated\Normalizer\ClientAccessGrantResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\ClientApplicationResponse::class => \FlowCatalyst\Generated\Normalizer\ClientApplicationResponseNormalizer::class,
+        \Logres\Generated\Model\ClientApplicationResponse::class => \Logres\Generated\Normalizer\ClientApplicationResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\ClientApplicationsResponse::class => \FlowCatalyst\Generated\Normalizer\ClientApplicationsResponseNormalizer::class,
+        \Logres\Generated\Model\ClientApplicationsResponse::class => \Logres\Generated\Normalizer\ClientApplicationsResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\ClientAssociationRequest::class => \FlowCatalyst\Generated\Normalizer\ClientAssociationRequestNormalizer::class,
+        \Logres\Generated\Model\ClientAssociationRequest::class => \Logres\Generated\Normalizer\ClientAssociationRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\ClientConfigListResponse::class => \FlowCatalyst\Generated\Normalizer\ClientConfigListResponseNormalizer::class,
+        \Logres\Generated\Model\ClientConfigListResponse::class => \Logres\Generated\Normalizer\ClientConfigListResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\ClientConfigResponse::class => \FlowCatalyst\Generated\Normalizer\ClientConfigResponseNormalizer::class,
+        \Logres\Generated\Model\ClientConfigResponse::class => \Logres\Generated\Normalizer\ClientConfigResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\ClientFlagItemResponse::class => \FlowCatalyst\Generated\Normalizer\ClientFlagItemResponseNormalizer::class,
+        \Logres\Generated\Model\ClientFlagItemResponse::class => \Logres\Generated\Normalizer\ClientFlagItemResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\ClientFlagListResponse::class => \FlowCatalyst\Generated\Normalizer\ClientFlagListResponseNormalizer::class,
+        \Logres\Generated\Model\ClientFlagListResponse::class => \Logres\Generated\Normalizer\ClientFlagListResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\ClientListResponse::class => \FlowCatalyst\Generated\Normalizer\ClientListResponseNormalizer::class,
+        \Logres\Generated\Model\ClientListResponse::class => \Logres\Generated\Normalizer\ClientListResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\ClientOverrideResponse::class => \FlowCatalyst\Generated\Normalizer\ClientOverrideResponseNormalizer::class,
+        \Logres\Generated\Model\ClientOverrideResponse::class => \Logres\Generated\Normalizer\ClientOverrideResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\ClientResponse::class => \FlowCatalyst\Generated\Normalizer\ClientResponseNormalizer::class,
+        \Logres\Generated\Model\ClientResponse::class => \Logres\Generated\Normalizer\ClientResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\ClientStateListResponse::class => \FlowCatalyst\Generated\Normalizer\ClientStateListResponseNormalizer::class,
+        \Logres\Generated\Model\ClientStateListResponse::class => \Logres\Generated\Normalizer\ClientStateListResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\ClientStateOffboarding::class => \FlowCatalyst\Generated\Normalizer\ClientStateOffboardingNormalizer::class,
+        \Logres\Generated\Model\ClientStateOffboarding::class => \Logres\Generated\Normalizer\ClientStateOffboardingNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\ClientStateResponse::class => \FlowCatalyst\Generated\Normalizer\ClientStateResponseNormalizer::class,
+        \Logres\Generated\Model\ClientStateResponse::class => \Logres\Generated\Normalizer\ClientStateResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\CompleteInstanceRequest::class => \FlowCatalyst\Generated\Normalizer\CompleteInstanceRequestNormalizer::class,
+        \Logres\Generated\Model\CompleteInstanceRequest::class => \Logres\Generated\Normalizer\CompleteInstanceRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\ConfigEntryDTO::class => \FlowCatalyst\Generated\Normalizer\ConfigEntryDTONormalizer::class,
+        \Logres\Generated\Model\ConfigEntryDTO::class => \Logres\Generated\Normalizer\ConfigEntryDTONormalizer::class,
         
-        \FlowCatalyst\Generated\Model\ConfigListResponse::class => \FlowCatalyst\Generated\Normalizer\ConfigListResponseNormalizer::class,
+        \Logres\Generated\Model\ConfigListResponse::class => \Logres\Generated\Normalizer\ConfigListResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\ConfigResponse::class => \FlowCatalyst\Generated\Normalizer\ConfigResponseNormalizer::class,
+        \Logres\Generated\Model\ConfigResponse::class => \Logres\Generated\Normalizer\ConfigResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\ConnectionListResponse::class => \FlowCatalyst\Generated\Normalizer\ConnectionListResponseNormalizer::class,
+        \Logres\Generated\Model\ConnectionListResponse::class => \Logres\Generated\Normalizer\ConnectionListResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\ConnectionResponse::class => \FlowCatalyst\Generated\Normalizer\ConnectionResponseNormalizer::class,
+        \Logres\Generated\Model\ConnectionResponse::class => \Logres\Generated\Normalizer\ConnectionResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\ContextEntryDTO::class => \FlowCatalyst\Generated\Normalizer\ContextEntryDTONormalizer::class,
+        \Logres\Generated\Model\ContextEntryDTO::class => \Logres\Generated\Normalizer\ContextEntryDTONormalizer::class,
         
-        \FlowCatalyst\Generated\Model\CorsOriginListResponse::class => \FlowCatalyst\Generated\Normalizer\CorsOriginListResponseNormalizer::class,
+        \Logres\Generated\Model\CorsOriginListResponse::class => \Logres\Generated\Normalizer\CorsOriginListResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\CreateAnchorDomainRequest::class => \FlowCatalyst\Generated\Normalizer\CreateAnchorDomainRequestNormalizer::class,
+        \Logres\Generated\Model\CreateAnchorDomainRequest::class => \Logres\Generated\Normalizer\CreateAnchorDomainRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\CreateApplicationRequest::class => \FlowCatalyst\Generated\Normalizer\CreateApplicationRequestNormalizer::class,
+        \Logres\Generated\Model\CreateApplicationRequest::class => \Logres\Generated\Normalizer\CreateApplicationRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\CreateAuthConfigRequest::class => \FlowCatalyst\Generated\Normalizer\CreateAuthConfigRequestNormalizer::class,
+        \Logres\Generated\Model\CreateAuthConfigRequest::class => \Logres\Generated\Normalizer\CreateAuthConfigRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\CreateClientRequest::class => \FlowCatalyst\Generated\Normalizer\CreateClientRequestNormalizer::class,
+        \Logres\Generated\Model\CreateClientRequest::class => \Logres\Generated\Normalizer\CreateClientRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\CreateConnectionRequest::class => \FlowCatalyst\Generated\Normalizer\CreateConnectionRequestNormalizer::class,
+        \Logres\Generated\Model\CreateConnectionRequest::class => \Logres\Generated\Normalizer\CreateConnectionRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\CreateDispatchJobDescriptorRequest::class => \FlowCatalyst\Generated\Normalizer\CreateDispatchJobDescriptorRequestNormalizer::class,
+        \Logres\Generated\Model\CreateDispatchJobDescriptorRequest::class => \Logres\Generated\Normalizer\CreateDispatchJobDescriptorRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\CreateDispatchPoolRequest::class => \FlowCatalyst\Generated\Normalizer\CreateDispatchPoolRequestNormalizer::class,
+        \Logres\Generated\Model\CreateDispatchPoolRequest::class => \Logres\Generated\Normalizer\CreateDispatchPoolRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\CreateDomainRequest::class => \FlowCatalyst\Generated\Normalizer\CreateDomainRequestNormalizer::class,
+        \Logres\Generated\Model\CreateDomainRequest::class => \Logres\Generated\Normalizer\CreateDomainRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\CreateEnrolmentCodeRequest::class => \FlowCatalyst\Generated\Normalizer\CreateEnrolmentCodeRequestNormalizer::class,
+        \Logres\Generated\Model\CreateEnrolmentCodeRequest::class => \Logres\Generated\Normalizer\CreateEnrolmentCodeRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\CreateEventRequest::class => \FlowCatalyst\Generated\Normalizer\CreateEventRequestNormalizer::class,
+        \Logres\Generated\Model\CreateEventRequest::class => \Logres\Generated\Normalizer\CreateEventRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\CreateEventResponse::class => \FlowCatalyst\Generated\Normalizer\CreateEventResponseNormalizer::class,
+        \Logres\Generated\Model\CreateEventResponse::class => \Logres\Generated\Normalizer\CreateEventResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\CreateEventTypeRequest::class => \FlowCatalyst\Generated\Normalizer\CreateEventTypeRequestNormalizer::class,
+        \Logres\Generated\Model\CreateEventTypeRequest::class => \Logres\Generated\Normalizer\CreateEventTypeRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\CreateFieldSignInCodeRequest::class => \FlowCatalyst\Generated\Normalizer\CreateFieldSignInCodeRequestNormalizer::class,
+        \Logres\Generated\Model\CreateFieldSignInCodeRequest::class => \Logres\Generated\Normalizer\CreateFieldSignInCodeRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\CreateFunctionRequest::class => \FlowCatalyst\Generated\Normalizer\CreateFunctionRequestNormalizer::class,
+        \Logres\Generated\Model\CreateFunctionRequest::class => \Logres\Generated\Normalizer\CreateFunctionRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\CreateIdentityProviderRequest::class => \FlowCatalyst\Generated\Normalizer\CreateIdentityProviderRequestNormalizer::class,
+        \Logres\Generated\Model\CreateIdentityProviderRequest::class => \Logres\Generated\Normalizer\CreateIdentityProviderRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\CreateIdpRoleMappingRequest::class => \FlowCatalyst\Generated\Normalizer\CreateIdpRoleMappingRequestNormalizer::class,
+        \Logres\Generated\Model\CreateIdpRoleMappingRequest::class => \Logres\Generated\Normalizer\CreateIdpRoleMappingRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\CreateIngestionRequest::class => \FlowCatalyst\Generated\Normalizer\CreateIngestionRequestNormalizer::class,
+        \Logres\Generated\Model\CreateIngestionRequest::class => \Logres\Generated\Normalizer\CreateIngestionRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\CreateInstallLinkRequest::class => \FlowCatalyst\Generated\Normalizer\CreateInstallLinkRequestNormalizer::class,
+        \Logres\Generated\Model\CreateInstallLinkRequest::class => \Logres\Generated\Normalizer\CreateInstallLinkRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\CreateJobsRequest::class => \FlowCatalyst\Generated\Normalizer\CreateJobsRequestNormalizer::class,
+        \Logres\Generated\Model\CreateJobsRequest::class => \Logres\Generated\Normalizer\CreateJobsRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\CreateJobsResponse::class => \FlowCatalyst\Generated\Normalizer\CreateJobsResponseNormalizer::class,
+        \Logres\Generated\Model\CreateJobsResponse::class => \Logres\Generated\Normalizer\CreateJobsResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\CreateMailDomainRequest::class => \FlowCatalyst\Generated\Normalizer\CreateMailDomainRequestNormalizer::class,
+        \Logres\Generated\Model\CreateMailDomainRequest::class => \Logres\Generated\Normalizer\CreateMailDomainRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\CreateMappingRequest::class => \FlowCatalyst\Generated\Normalizer\CreateMappingRequestNormalizer::class,
+        \Logres\Generated\Model\CreateMappingRequest::class => \Logres\Generated\Normalizer\CreateMappingRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\CreateOAuthClientRequest::class => \FlowCatalyst\Generated\Normalizer\CreateOAuthClientRequestNormalizer::class,
+        \Logres\Generated\Model\CreateOAuthClientRequest::class => \Logres\Generated\Normalizer\CreateOAuthClientRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\CreateOAuthClientResponse::class => \FlowCatalyst\Generated\Normalizer\CreateOAuthClientResponseNormalizer::class,
+        \Logres\Generated\Model\CreateOAuthClientResponse::class => \Logres\Generated\Normalizer\CreateOAuthClientResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\CreatePortalAppRequest::class => \FlowCatalyst\Generated\Normalizer\CreatePortalAppRequestNormalizer::class,
+        \Logres\Generated\Model\CreatePortalAppRequest::class => \Logres\Generated\Normalizer\CreatePortalAppRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\CreatePortalAppResponse::class => \FlowCatalyst\Generated\Normalizer\CreatePortalAppResponseNormalizer::class,
+        \Logres\Generated\Model\CreatePortalAppResponse::class => \Logres\Generated\Normalizer\CreatePortalAppResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\CreatePrincipalRequest::class => \FlowCatalyst\Generated\Normalizer\CreatePrincipalRequestNormalizer::class,
+        \Logres\Generated\Model\CreatePrincipalRequest::class => \Logres\Generated\Normalizer\CreatePrincipalRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\CreatePrincipalResponse::class => \FlowCatalyst\Generated\Normalizer\CreatePrincipalResponseNormalizer::class,
+        \Logres\Generated\Model\CreatePrincipalResponse::class => \Logres\Generated\Normalizer\CreatePrincipalResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\CreateProcessRequest::class => \FlowCatalyst\Generated\Normalizer\CreateProcessRequestNormalizer::class,
+        \Logres\Generated\Model\CreateProcessRequest::class => \Logres\Generated\Normalizer\CreateProcessRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\CreateRoleRequest::class => \FlowCatalyst\Generated\Normalizer\CreateRoleRequestNormalizer::class,
+        \Logres\Generated\Model\CreateRoleRequest::class => \Logres\Generated\Normalizer\CreateRoleRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\CreateScheduledJobRequest::class => \FlowCatalyst\Generated\Normalizer\CreateScheduledJobRequestNormalizer::class,
+        \Logres\Generated\Model\CreateScheduledJobRequest::class => \Logres\Generated\Normalizer\CreateScheduledJobRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\CreateServiceAccountRequest::class => \FlowCatalyst\Generated\Normalizer\CreateServiceAccountRequestNormalizer::class,
+        \Logres\Generated\Model\CreateServiceAccountRequest::class => \Logres\Generated\Normalizer\CreateServiceAccountRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\CreateServiceAccountResponse::class => \FlowCatalyst\Generated\Normalizer\CreateServiceAccountResponseNormalizer::class,
+        \Logres\Generated\Model\CreateServiceAccountResponse::class => \Logres\Generated\Normalizer\CreateServiceAccountResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\CreateSubscriptionRequest::class => \FlowCatalyst\Generated\Normalizer\CreateSubscriptionRequestNormalizer::class,
+        \Logres\Generated\Model\CreateSubscriptionRequest::class => \Logres\Generated\Normalizer\CreateSubscriptionRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\CreateUserRequest::class => \FlowCatalyst\Generated\Normalizer\CreateUserRequestNormalizer::class,
+        \Logres\Generated\Model\CreateUserRequest::class => \Logres\Generated\Normalizer\CreateUserRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\CreatedEvent::class => \FlowCatalyst\Generated\Normalizer\CreatedEventNormalizer::class,
+        \Logres\Generated\Model\CreatedEvent::class => \Logres\Generated\Normalizer\CreatedEventNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\CreatedResponse::class => \FlowCatalyst\Generated\Normalizer\CreatedResponseNormalizer::class,
+        \Logres\Generated\Model\CreatedResponse::class => \Logres\Generated\Normalizer\CreatedResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\DNSRecord::class => \FlowCatalyst\Generated\Normalizer\DNSRecordNormalizer::class,
+        \Logres\Generated\Model\DNSRecord::class => \Logres\Generated\Normalizer\DNSRecordNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\DeleteClientPhotosResponse::class => \FlowCatalyst\Generated\Normalizer\DeleteClientPhotosResponseNormalizer::class,
+        \Logres\Generated\Model\DeleteClientPhotosResponse::class => \Logres\Generated\Normalizer\DeleteClientPhotosResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\DeliveryPlan::class => \FlowCatalyst\Generated\Normalizer\DeliveryPlanNormalizer::class,
+        \Logres\Generated\Model\DeliveryPlan::class => \Logres\Generated\Normalizer\DeliveryPlanNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\Desired::class => \FlowCatalyst\Generated\Normalizer\DesiredNormalizer::class,
+        \Logres\Generated\Model\Desired::class => \Logres\Generated\Normalizer\DesiredNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\DeveloperUserListResponse::class => \FlowCatalyst\Generated\Normalizer\DeveloperUserListResponseNormalizer::class,
+        \Logres\Generated\Model\DeveloperUserListResponse::class => \Logres\Generated\Normalizer\DeveloperUserListResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\DisableFieldSharedWorkersResponse::class => \FlowCatalyst\Generated\Normalizer\DisableFieldSharedWorkersResponseNormalizer::class,
+        \Logres\Generated\Model\DisableFieldSharedWorkersResponse::class => \Logres\Generated\Normalizer\DisableFieldSharedWorkersResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\Dispatch::class => \FlowCatalyst\Generated\Normalizer\DispatchNormalizer::class,
+        \Logres\Generated\Model\Dispatch::class => \Logres\Generated\Normalizer\DispatchNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\DispatchJobDescriptorListResponse::class => \FlowCatalyst\Generated\Normalizer\DispatchJobDescriptorListResponseNormalizer::class,
+        \Logres\Generated\Model\DispatchJobDescriptorListResponse::class => \Logres\Generated\Normalizer\DispatchJobDescriptorListResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\DispatchJobDescriptorResponse::class => \FlowCatalyst\Generated\Normalizer\DispatchJobDescriptorResponseNormalizer::class,
+        \Logres\Generated\Model\DispatchJobDescriptorResponse::class => \Logres\Generated\Normalizer\DispatchJobDescriptorResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\DispatchJobFilterOptionsResponse::class => \FlowCatalyst\Generated\Normalizer\DispatchJobFilterOptionsResponseNormalizer::class,
+        \Logres\Generated\Model\DispatchJobFilterOptionsResponse::class => \Logres\Generated\Normalizer\DispatchJobFilterOptionsResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\DispatchJobRead::class => \FlowCatalyst\Generated\Normalizer\DispatchJobReadNormalizer::class,
+        \Logres\Generated\Model\DispatchJobRead::class => \Logres\Generated\Normalizer\DispatchJobReadNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\DispatchJobResponse::class => \FlowCatalyst\Generated\Normalizer\DispatchJobResponseNormalizer::class,
+        \Logres\Generated\Model\DispatchJobResponse::class => \Logres\Generated\Normalizer\DispatchJobResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\DispatchPoolListResponse::class => \FlowCatalyst\Generated\Normalizer\DispatchPoolListResponseNormalizer::class,
+        \Logres\Generated\Model\DispatchPoolListResponse::class => \Logres\Generated\Normalizer\DispatchPoolListResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\DispatchPoolResponse::class => \FlowCatalyst\Generated\Normalizer\DispatchPoolResponseNormalizer::class,
+        \Logres\Generated\Model\DispatchPoolResponse::class => \Logres\Generated\Normalizer\DispatchPoolResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\DispatchRequest::class => \FlowCatalyst\Generated\Normalizer\DispatchRequestNormalizer::class,
+        \Logres\Generated\Model\DispatchRequest::class => \Logres\Generated\Normalizer\DispatchRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\DispatchResponse::class => \FlowCatalyst\Generated\Normalizer\DispatchResponseNormalizer::class,
+        \Logres\Generated\Model\DispatchResponse::class => \Logres\Generated\Normalizer\DispatchResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\DocListResponse::class => \FlowCatalyst\Generated\Normalizer\DocListResponseNormalizer::class,
+        \Logres\Generated\Model\DocListResponse::class => \Logres\Generated\Normalizer\DocListResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\DocResponse::class => \FlowCatalyst\Generated\Normalizer\DocResponseNormalizer::class,
+        \Logres\Generated\Model\DocResponse::class => \Logres\Generated\Normalizer\DocResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\DocSummary::class => \FlowCatalyst\Generated\Normalizer\DocSummaryNormalizer::class,
+        \Logres\Generated\Model\DocSummary::class => \Logres\Generated\Normalizer\DocSummaryNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\DomainResponse::class => \FlowCatalyst\Generated\Normalizer\DomainResponseNormalizer::class,
+        \Logres\Generated\Model\DomainResponse::class => \Logres\Generated\Normalizer\DomainResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\EditPayloadRequest::class => \FlowCatalyst\Generated\Normalizer\EditPayloadRequestNormalizer::class,
+        \Logres\Generated\Model\EditPayloadRequest::class => \Logres\Generated\Normalizer\EditPayloadRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\EmitRequest::class => \FlowCatalyst\Generated\Normalizer\EmitRequestNormalizer::class,
+        \Logres\Generated\Model\EmitRequest::class => \Logres\Generated\Normalizer\EmitRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\EmitResponse::class => \FlowCatalyst\Generated\Normalizer\EmitResponseNormalizer::class,
+        \Logres\Generated\Model\EmitResponse::class => \Logres\Generated\Normalizer\EmitResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\EnableFieldSharedWorkersRequest::class => \FlowCatalyst\Generated\Normalizer\EnableFieldSharedWorkersRequestNormalizer::class,
+        \Logres\Generated\Model\EnableFieldSharedWorkersRequest::class => \Logres\Generated\Normalizer\EnableFieldSharedWorkersRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\EnableRequest::class => \FlowCatalyst\Generated\Normalizer\EnableRequestNormalizer::class,
+        \Logres\Generated\Model\EnableRequest::class => \Logres\Generated\Normalizer\EnableRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\EnableTraceRequest::class => \FlowCatalyst\Generated\Normalizer\EnableTraceRequestNormalizer::class,
+        \Logres\Generated\Model\EnableTraceRequest::class => \Logres\Generated\Normalizer\EnableTraceRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\EnsureFieldWorkerRequest::class => \FlowCatalyst\Generated\Normalizer\EnsureFieldWorkerRequestNormalizer::class,
+        \Logres\Generated\Model\EnsureFieldWorkerRequest::class => \Logres\Generated\Normalizer\EnsureFieldWorkerRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\ErrorModel::class => \FlowCatalyst\Generated\Normalizer\ErrorModelNormalizer::class,
+        \Logres\Generated\Model\ErrorModel::class => \Logres\Generated\Normalizer\ErrorModelNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\Event::class => \FlowCatalyst\Generated\Normalizer\EventNormalizer::class,
+        \Logres\Generated\Model\Event::class => \Logres\Generated\Normalizer\EventNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\EventFilterOption::class => \FlowCatalyst\Generated\Normalizer\EventFilterOptionNormalizer::class,
+        \Logres\Generated\Model\EventFilterOption::class => \Logres\Generated\Normalizer\EventFilterOptionNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\EventFilterOptionsResponse::class => \FlowCatalyst\Generated\Normalizer\EventFilterOptionsResponseNormalizer::class,
+        \Logres\Generated\Model\EventFilterOptionsResponse::class => \Logres\Generated\Normalizer\EventFilterOptionsResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\EventRead::class => \FlowCatalyst\Generated\Normalizer\EventReadNormalizer::class,
+        \Logres\Generated\Model\EventRead::class => \Logres\Generated\Normalizer\EventReadNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\EventResponse::class => \FlowCatalyst\Generated\Normalizer\EventResponseNormalizer::class,
+        \Logres\Generated\Model\EventResponse::class => \Logres\Generated\Normalizer\EventResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\EventTypeBindingDTO::class => \FlowCatalyst\Generated\Normalizer\EventTypeBindingDTONormalizer::class,
+        \Logres\Generated\Model\EventTypeBindingDTO::class => \Logres\Generated\Normalizer\EventTypeBindingDTONormalizer::class,
         
-        \FlowCatalyst\Generated\Model\EventTypeListResponse::class => \FlowCatalyst\Generated\Normalizer\EventTypeListResponseNormalizer::class,
+        \Logres\Generated\Model\EventTypeListResponse::class => \Logres\Generated\Normalizer\EventTypeListResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\EventTypeResponse::class => \FlowCatalyst\Generated\Normalizer\EventTypeResponseNormalizer::class,
+        \Logres\Generated\Model\EventTypeResponse::class => \Logres\Generated\Normalizer\EventTypeResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\ExchangeWindow::class => \FlowCatalyst\Generated\Normalizer\ExchangeWindowNormalizer::class,
+        \Logres\Generated\Model\ExchangeWindow::class => \Logres\Generated\Normalizer\ExchangeWindowNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\Failure::class => \FlowCatalyst\Generated\Normalizer\FailureNormalizer::class,
+        \Logres\Generated\Model\Failure::class => \Logres\Generated\Normalizer\FailureNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\FieldAppRef::class => \FlowCatalyst\Generated\Normalizer\FieldAppRefNormalizer::class,
+        \Logres\Generated\Model\FieldAppRef::class => \Logres\Generated\Normalizer\FieldAppRefNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\FieldBadgeIssuedResponse::class => \FlowCatalyst\Generated\Normalizer\FieldBadgeIssuedResponseNormalizer::class,
+        \Logres\Generated\Model\FieldBadgeIssuedResponse::class => \Logres\Generated\Normalizer\FieldBadgeIssuedResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\FieldBadgeListResponse::class => \FlowCatalyst\Generated\Normalizer\FieldBadgeListResponseNormalizer::class,
+        \Logres\Generated\Model\FieldBadgeListResponse::class => \Logres\Generated\Normalizer\FieldBadgeListResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\FieldBadgeResponse::class => \FlowCatalyst\Generated\Normalizer\FieldBadgeResponseNormalizer::class,
+        \Logres\Generated\Model\FieldBadgeResponse::class => \Logres\Generated\Normalizer\FieldBadgeResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\FieldDeviceListResponse::class => \FlowCatalyst\Generated\Normalizer\FieldDeviceListResponseNormalizer::class,
+        \Logres\Generated\Model\FieldDeviceListResponse::class => \Logres\Generated\Normalizer\FieldDeviceListResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\FieldDeviceResponse::class => \FlowCatalyst\Generated\Normalizer\FieldDeviceResponseNormalizer::class,
+        \Logres\Generated\Model\FieldDeviceResponse::class => \Logres\Generated\Normalizer\FieldDeviceResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\FieldEnrolmentCodeResponse::class => \FlowCatalyst\Generated\Normalizer\FieldEnrolmentCodeResponseNormalizer::class,
+        \Logres\Generated\Model\FieldEnrolmentCodeResponse::class => \Logres\Generated\Normalizer\FieldEnrolmentCodeResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\FieldError::class => \FlowCatalyst\Generated\Normalizer\FieldErrorNormalizer::class,
+        \Logres\Generated\Model\FieldError::class => \Logres\Generated\Normalizer\FieldErrorNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\FieldLinkedPrincipalRef::class => \FlowCatalyst\Generated\Normalizer\FieldLinkedPrincipalRefNormalizer::class,
+        \Logres\Generated\Model\FieldLinkedPrincipalRef::class => \Logres\Generated\Normalizer\FieldLinkedPrincipalRefNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\FieldPolicyApplicationResponse::class => \FlowCatalyst\Generated\Normalizer\FieldPolicyApplicationResponseNormalizer::class,
+        \Logres\Generated\Model\FieldPolicyApplicationResponse::class => \Logres\Generated\Normalizer\FieldPolicyApplicationResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\FieldPolicyBoolMember::class => \FlowCatalyst\Generated\Normalizer\FieldPolicyBoolMemberNormalizer::class,
+        \Logres\Generated\Model\FieldPolicyBoolMember::class => \Logres\Generated\Normalizer\FieldPolicyBoolMemberNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\FieldPolicyIntMember::class => \FlowCatalyst\Generated\Normalizer\FieldPolicyIntMemberNormalizer::class,
+        \Logres\Generated\Model\FieldPolicyIntMember::class => \Logres\Generated\Normalizer\FieldPolicyIntMemberNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\FieldPolicyMembers::class => \FlowCatalyst\Generated\Normalizer\FieldPolicyMembersNormalizer::class,
+        \Logres\Generated\Model\FieldPolicyMembers::class => \Logres\Generated\Normalizer\FieldPolicyMembersNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\FieldPolicyOverrideListResponse::class => \FlowCatalyst\Generated\Normalizer\FieldPolicyOverrideListResponseNormalizer::class,
+        \Logres\Generated\Model\FieldPolicyOverrideListResponse::class => \Logres\Generated\Normalizer\FieldPolicyOverrideListResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\FieldPolicyOverrideSummary::class => \FlowCatalyst\Generated\Normalizer\FieldPolicyOverrideSummaryNormalizer::class,
+        \Logres\Generated\Model\FieldPolicyOverrideSummary::class => \Logres\Generated\Normalizer\FieldPolicyOverrideSummaryNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\FieldPolicyOverrideValues::class => \FlowCatalyst\Generated\Normalizer\FieldPolicyOverrideValuesNormalizer::class,
+        \Logres\Generated\Model\FieldPolicyOverrideValues::class => \Logres\Generated\Normalizer\FieldPolicyOverrideValuesNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\FieldPolicyResponse::class => \FlowCatalyst\Generated\Normalizer\FieldPolicyResponseNormalizer::class,
+        \Logres\Generated\Model\FieldPolicyResponse::class => \Logres\Generated\Normalizer\FieldPolicyResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\FieldSharedWorkerAppResponse::class => \FlowCatalyst\Generated\Normalizer\FieldSharedWorkerAppResponseNormalizer::class,
+        \Logres\Generated\Model\FieldSharedWorkerAppResponse::class => \Logres\Generated\Normalizer\FieldSharedWorkerAppResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\FieldSharedWorkerAppsResponse::class => \FlowCatalyst\Generated\Normalizer\FieldSharedWorkerAppsResponseNormalizer::class,
+        \Logres\Generated\Model\FieldSharedWorkerAppsResponse::class => \Logres\Generated\Normalizer\FieldSharedWorkerAppsResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\FieldSignInCodeResponse::class => \FlowCatalyst\Generated\Normalizer\FieldSignInCodeResponseNormalizer::class,
+        \Logres\Generated\Model\FieldSignInCodeResponse::class => \Logres\Generated\Normalizer\FieldSignInCodeResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\FieldTokenActor::class => \FlowCatalyst\Generated\Normalizer\FieldTokenActorNormalizer::class,
+        \Logres\Generated\Model\FieldTokenActor::class => \Logres\Generated\Normalizer\FieldTokenActorNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\FieldTokenIntrospectRequest::class => \FlowCatalyst\Generated\Normalizer\FieldTokenIntrospectRequestNormalizer::class,
+        \Logres\Generated\Model\FieldTokenIntrospectRequest::class => \Logres\Generated\Normalizer\FieldTokenIntrospectRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\FieldTokenIntrospectResponse::class => \FlowCatalyst\Generated\Normalizer\FieldTokenIntrospectResponseNormalizer::class,
+        \Logres\Generated\Model\FieldTokenIntrospectResponse::class => \Logres\Generated\Normalizer\FieldTokenIntrospectResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\FieldUnlockKeyAttestation::class => \FlowCatalyst\Generated\Normalizer\FieldUnlockKeyAttestationNormalizer::class,
+        \Logres\Generated\Model\FieldUnlockKeyAttestation::class => \Logres\Generated\Normalizer\FieldUnlockKeyAttestationNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\FieldUnlockKeyListResponse::class => \FlowCatalyst\Generated\Normalizer\FieldUnlockKeyListResponseNormalizer::class,
+        \Logres\Generated\Model\FieldUnlockKeyListResponse::class => \Logres\Generated\Normalizer\FieldUnlockKeyListResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\FieldUnlockKeyResponse::class => \FlowCatalyst\Generated\Normalizer\FieldUnlockKeyResponseNormalizer::class,
+        \Logres\Generated\Model\FieldUnlockKeyResponse::class => \Logres\Generated\Normalizer\FieldUnlockKeyResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\FieldWorkerAppRef::class => \FlowCatalyst\Generated\Normalizer\FieldWorkerAppRefNormalizer::class,
+        \Logres\Generated\Model\FieldWorkerAppRef::class => \Logres\Generated\Normalizer\FieldWorkerAppRefNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\FieldWorkerBadgeRef::class => \FlowCatalyst\Generated\Normalizer\FieldWorkerBadgeRefNormalizer::class,
+        \Logres\Generated\Model\FieldWorkerBadgeRef::class => \Logres\Generated\Normalizer\FieldWorkerBadgeRefNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\FieldWorkerListResponse::class => \FlowCatalyst\Generated\Normalizer\FieldWorkerListResponseNormalizer::class,
+        \Logres\Generated\Model\FieldWorkerListResponse::class => \Logres\Generated\Normalizer\FieldWorkerListResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\FieldWorkerPhoto::class => \FlowCatalyst\Generated\Normalizer\FieldWorkerPhotoNormalizer::class,
+        \Logres\Generated\Model\FieldWorkerPhoto::class => \Logres\Generated\Normalizer\FieldWorkerPhotoNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\FieldWorkerResponse::class => \FlowCatalyst\Generated\Normalizer\FieldWorkerResponseNormalizer::class,
+        \Logres\Generated\Model\FieldWorkerResponse::class => \Logres\Generated\Normalizer\FieldWorkerResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\FieldWorkerSignInListResponse::class => \FlowCatalyst\Generated\Normalizer\FieldWorkerSignInListResponseNormalizer::class,
+        \Logres\Generated\Model\FieldWorkerSignInListResponse::class => \Logres\Generated\Normalizer\FieldWorkerSignInListResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\FieldWorkerSignInResponse::class => \FlowCatalyst\Generated\Normalizer\FieldWorkerSignInResponseNormalizer::class,
+        \Logres\Generated\Model\FieldWorkerSignInResponse::class => \Logres\Generated\Normalizer\FieldWorkerSignInResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\FileStoredResponse::class => \FlowCatalyst\Generated\Normalizer\FileStoredResponseNormalizer::class,
+        \Logres\Generated\Model\FileStoredResponse::class => \Logres\Generated\Normalizer\FileStoredResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\FireNowRequest::class => \FlowCatalyst\Generated\Normalizer\FireNowRequestNormalizer::class,
+        \Logres\Generated\Model\FireNowRequest::class => \Logres\Generated\Normalizer\FireNowRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\FireNowResponse::class => \FlowCatalyst\Generated\Normalizer\FireNowResponseNormalizer::class,
+        \Logres\Generated\Model\FireNowResponse::class => \Logres\Generated\Normalizer\FireNowResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\FlagDetailResponse::class => \FlowCatalyst\Generated\Normalizer\FlagDetailResponseNormalizer::class,
+        \Logres\Generated\Model\FlagDetailResponse::class => \Logres\Generated\Normalizer\FlagDetailResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\FlagListResponse::class => \FlowCatalyst\Generated\Normalizer\FlagListResponseNormalizer::class,
+        \Logres\Generated\Model\FlagListResponse::class => \Logres\Generated\Normalizer\FlagListResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\FlagSummaryResponse::class => \FlowCatalyst\Generated\Normalizer\FlagSummaryResponseNormalizer::class,
+        \Logres\Generated\Model\FlagSummaryResponse::class => \Logres\Generated\Normalizer\FlagSummaryResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\_Function::class => \FlowCatalyst\Generated\Normalizer\FunctionNormalizer::class,
+        \Logres\Generated\Model\_Function::class => \Logres\Generated\Normalizer\FunctionNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\FunctionResponse::class => \FlowCatalyst\Generated\Normalizer\FunctionResponseNormalizer::class,
+        \Logres\Generated\Model\FunctionResponse::class => \Logres\Generated\Normalizer\FunctionResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\FunctionTokenRequest::class => \FlowCatalyst\Generated\Normalizer\FunctionTokenRequestNormalizer::class,
+        \Logres\Generated\Model\FunctionTokenRequest::class => \Logres\Generated\Normalizer\FunctionTokenRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\FunctionTokenResponse::class => \FlowCatalyst\Generated\Normalizer\FunctionTokenResponseNormalizer::class,
+        \Logres\Generated\Model\FunctionTokenResponse::class => \Logres\Generated\Normalizer\FunctionTokenResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\GrantAccessRequest::class => \FlowCatalyst\Generated\Normalizer\GrantAccessRequestNormalizer::class,
+        \Logres\Generated\Model\GrantAccessRequest::class => \Logres\Generated\Normalizer\GrantAccessRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\GrantClientAccessRequest::class => \FlowCatalyst\Generated\Normalizer\GrantClientAccessRequestNormalizer::class,
+        \Logres\Generated\Model\GrantClientAccessRequest::class => \Logres\Generated\Normalizer\GrantClientAccessRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\GrantFieldWorkerAppRequest::class => \FlowCatalyst\Generated\Normalizer\GrantFieldWorkerAppRequestNormalizer::class,
+        \Logres\Generated\Model\GrantFieldWorkerAppRequest::class => \Logres\Generated\Normalizer\GrantFieldWorkerAppRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\GrantPermissionRequest::class => \FlowCatalyst\Generated\Normalizer\GrantPermissionRequestNormalizer::class,
+        \Logres\Generated\Model\GrantPermissionRequest::class => \Logres\Generated\Normalizer\GrantPermissionRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\Heartbeat::class => \FlowCatalyst\Generated\Normalizer\HeartbeatNormalizer::class,
+        \Logres\Generated\Model\Heartbeat::class => \Logres\Generated\Normalizer\HeartbeatNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\IDResponse::class => \FlowCatalyst\Generated\Normalizer\IDResponseNormalizer::class,
+        \Logres\Generated\Model\IDResponse::class => \Logres\Generated\Normalizer\IDResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\IdentityProviderListResponse::class => \FlowCatalyst\Generated\Normalizer\IdentityProviderListResponseNormalizer::class,
+        \Logres\Generated\Model\IdentityProviderListResponse::class => \Logres\Generated\Normalizer\IdentityProviderListResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\IdentityProviderResponse::class => \FlowCatalyst\Generated\Normalizer\IdentityProviderResponseNormalizer::class,
+        \Logres\Generated\Model\IdentityProviderResponse::class => \Logres\Generated\Normalizer\IdentityProviderResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\IdpRoleMappingListResponse::class => \FlowCatalyst\Generated\Normalizer\IdpRoleMappingListResponseNormalizer::class,
+        \Logres\Generated\Model\IdpRoleMappingListResponse::class => \Logres\Generated\Normalizer\IdpRoleMappingListResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\IdpRoleMappingResponse::class => \FlowCatalyst\Generated\Normalizer\IdpRoleMappingResponseNormalizer::class,
+        \Logres\Generated\Model\IdpRoleMappingResponse::class => \Logres\Generated\Normalizer\IdpRoleMappingResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\IngestionConfigDeletedResponse::class => \FlowCatalyst\Generated\Normalizer\IngestionConfigDeletedResponseNormalizer::class,
+        \Logres\Generated\Model\IngestionConfigDeletedResponse::class => \Logres\Generated\Normalizer\IngestionConfigDeletedResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\IngestionConfigResponse::class => \FlowCatalyst\Generated\Normalizer\IngestionConfigResponseNormalizer::class,
+        \Logres\Generated\Model\IngestionConfigResponse::class => \Logres\Generated\Normalizer\IngestionConfigResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\IngestionConfigSecret::class => \FlowCatalyst\Generated\Normalizer\IngestionConfigSecretNormalizer::class,
+        \Logres\Generated\Model\IngestionConfigSecret::class => \Logres\Generated\Normalizer\IngestionConfigSecretNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\IngestionConfigStatus::class => \FlowCatalyst\Generated\Normalizer\IngestionConfigStatusNormalizer::class,
+        \Logres\Generated\Model\IngestionConfigStatus::class => \Logres\Generated\Normalizer\IngestionConfigStatusNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\IngestionConfigWritten::class => \FlowCatalyst\Generated\Normalizer\IngestionConfigWrittenNormalizer::class,
+        \Logres\Generated\Model\IngestionConfigWritten::class => \Logres\Generated\Normalizer\IngestionConfigWrittenNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\IngestionDefinition::class => \FlowCatalyst\Generated\Normalizer\IngestionDefinitionNormalizer::class,
+        \Logres\Generated\Model\IngestionDefinition::class => \Logres\Generated\Normalizer\IngestionDefinitionNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\IngestionEnableTraceRequest::class => \FlowCatalyst\Generated\Normalizer\IngestionEnableTraceRequestNormalizer::class,
+        \Logres\Generated\Model\IngestionEnableTraceRequest::class => \Logres\Generated\Normalizer\IngestionEnableTraceRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\IngestionFailureListResponse::class => \FlowCatalyst\Generated\Normalizer\IngestionFailureListResponseNormalizer::class,
+        \Logres\Generated\Model\IngestionFailureListResponse::class => \Logres\Generated\Normalizer\IngestionFailureListResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\IngestionFailureResponse::class => \FlowCatalyst\Generated\Normalizer\IngestionFailureResponseNormalizer::class,
+        \Logres\Generated\Model\IngestionFailureResponse::class => \Logres\Generated\Normalizer\IngestionFailureResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\IngestionHistoryEntry::class => \FlowCatalyst\Generated\Normalizer\IngestionHistoryEntryNormalizer::class,
+        \Logres\Generated\Model\IngestionHistoryEntry::class => \Logres\Generated\Normalizer\IngestionHistoryEntryNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\IngestionHistoryResponse::class => \FlowCatalyst\Generated\Normalizer\IngestionHistoryResponseNormalizer::class,
+        \Logres\Generated\Model\IngestionHistoryResponse::class => \Logres\Generated\Normalizer\IngestionHistoryResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\IngestionListResponse::class => \FlowCatalyst\Generated\Normalizer\IngestionListResponseNormalizer::class,
+        \Logres\Generated\Model\IngestionListResponse::class => \Logres\Generated\Normalizer\IngestionListResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\IngestionResponse::class => \FlowCatalyst\Generated\Normalizer\IngestionResponseNormalizer::class,
+        \Logres\Generated\Model\IngestionResponse::class => \Logres\Generated\Normalizer\IngestionResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\IngestionSaveOutcome::class => \FlowCatalyst\Generated\Normalizer\IngestionSaveOutcomeNormalizer::class,
+        \Logres\Generated\Model\IngestionSaveOutcome::class => \Logres\Generated\Normalizer\IngestionSaveOutcomeNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\IngestionSecretFetchResponse::class => \FlowCatalyst\Generated\Normalizer\IngestionSecretFetchResponseNormalizer::class,
+        \Logres\Generated\Model\IngestionSecretFetchResponse::class => \Logres\Generated\Normalizer\IngestionSecretFetchResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\IngestionSecretListResponse::class => \FlowCatalyst\Generated\Normalizer\IngestionSecretListResponseNormalizer::class,
+        \Logres\Generated\Model\IngestionSecretListResponse::class => \Logres\Generated\Normalizer\IngestionSecretListResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\IngestionSecretResponse::class => \FlowCatalyst\Generated\Normalizer\IngestionSecretResponseNormalizer::class,
+        \Logres\Generated\Model\IngestionSecretResponse::class => \Logres\Generated\Normalizer\IngestionSecretResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\IngestionSetApplyListResponse::class => \FlowCatalyst\Generated\Normalizer\IngestionSetApplyListResponseNormalizer::class,
+        \Logres\Generated\Model\IngestionSetApplyListResponse::class => \Logres\Generated\Normalizer\IngestionSetApplyListResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\IngestionSetApplyResponse::class => \FlowCatalyst\Generated\Normalizer\IngestionSetApplyResponseNormalizer::class,
+        \Logres\Generated\Model\IngestionSetApplyResponse::class => \Logres\Generated\Normalizer\IngestionSetApplyResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\IngestionSetArchiveResponse::class => \FlowCatalyst\Generated\Normalizer\IngestionSetArchiveResponseNormalizer::class,
+        \Logres\Generated\Model\IngestionSetArchiveResponse::class => \Logres\Generated\Normalizer\IngestionSetArchiveResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\IngestionSetItem::class => \FlowCatalyst\Generated\Normalizer\IngestionSetItemNormalizer::class,
+        \Logres\Generated\Model\IngestionSetItem::class => \Logres\Generated\Normalizer\IngestionSetItemNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\IngestionSetListResponse::class => \FlowCatalyst\Generated\Normalizer\IngestionSetListResponseNormalizer::class,
+        \Logres\Generated\Model\IngestionSetListResponse::class => \Logres\Generated\Normalizer\IngestionSetListResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\IngestionSetPlanResponse::class => \FlowCatalyst\Generated\Normalizer\IngestionSetPlanResponseNormalizer::class,
+        \Logres\Generated\Model\IngestionSetPlanResponse::class => \Logres\Generated\Normalizer\IngestionSetPlanResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\IngestionSetReleaseResponse::class => \FlowCatalyst\Generated\Normalizer\IngestionSetReleaseResponseNormalizer::class,
+        \Logres\Generated\Model\IngestionSetReleaseResponse::class => \Logres\Generated\Normalizer\IngestionSetReleaseResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\IngestionSetResponse::class => \FlowCatalyst\Generated\Normalizer\IngestionSetResponseNormalizer::class,
+        \Logres\Generated\Model\IngestionSetResponse::class => \Logres\Generated\Normalizer\IngestionSetResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\IngestionSourceKindListResponse::class => \FlowCatalyst\Generated\Normalizer\IngestionSourceKindListResponseNormalizer::class,
+        \Logres\Generated\Model\IngestionSourceKindListResponse::class => \Logres\Generated\Normalizer\IngestionSourceKindListResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\IngestionSourceKindResponse::class => \FlowCatalyst\Generated\Normalizer\IngestionSourceKindResponseNormalizer::class,
+        \Logres\Generated\Model\IngestionSourceKindResponse::class => \Logres\Generated\Normalizer\IngestionSourceKindResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\IngestionTestResponse::class => \FlowCatalyst\Generated\Normalizer\IngestionTestResponseNormalizer::class,
+        \Logres\Generated\Model\IngestionTestResponse::class => \Logres\Generated\Normalizer\IngestionTestResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\IngestionTraceAck::class => \FlowCatalyst\Generated\Normalizer\IngestionTraceAckNormalizer::class,
+        \Logres\Generated\Model\IngestionTraceAck::class => \Logres\Generated\Normalizer\IngestionTraceAckNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\IngestionTraceBatch::class => \FlowCatalyst\Generated\Normalizer\IngestionTraceBatchNormalizer::class,
+        \Logres\Generated\Model\IngestionTraceBatch::class => \Logres\Generated\Normalizer\IngestionTraceBatchNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\IngestionTraceLogResponse::class => \FlowCatalyst\Generated\Normalizer\IngestionTraceLogResponseNormalizer::class,
+        \Logres\Generated\Model\IngestionTraceLogResponse::class => \Logres\Generated\Normalizer\IngestionTraceLogResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\IngestionTraceRecord::class => \FlowCatalyst\Generated\Normalizer\IngestionTraceRecordNormalizer::class,
+        \Logres\Generated\Model\IngestionTraceRecord::class => \Logres\Generated\Normalizer\IngestionTraceRecordNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\IngestionTraceRecordResponse::class => \FlowCatalyst\Generated\Normalizer\IngestionTraceRecordResponseNormalizer::class,
+        \Logres\Generated\Model\IngestionTraceRecordResponse::class => \Logres\Generated\Normalizer\IngestionTraceRecordResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\IngestionTraceStateResponse::class => \FlowCatalyst\Generated\Normalizer\IngestionTraceStateResponseNormalizer::class,
+        \Logres\Generated\Model\IngestionTraceStateResponse::class => \Logres\Generated\Normalizer\IngestionTraceStateResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\IngestionVersionListResponse::class => \FlowCatalyst\Generated\Normalizer\IngestionVersionListResponseNormalizer::class,
+        \Logres\Generated\Model\IngestionVersionListResponse::class => \Logres\Generated\Normalizer\IngestionVersionListResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\IngestionVersionResponse::class => \FlowCatalyst\Generated\Normalizer\IngestionVersionResponseNormalizer::class,
+        \Logres\Generated\Model\IngestionVersionResponse::class => \Logres\Generated\Normalizer\IngestionVersionResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\InstallLinkWithTokenResponse::class => \FlowCatalyst\Generated\Normalizer\InstallLinkWithTokenResponseNormalizer::class,
+        \Logres\Generated\Model\InstallLinkWithTokenResponse::class => \Logres\Generated\Normalizer\InstallLinkWithTokenResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\InviteApplicationUserRequest::class => \FlowCatalyst\Generated\Normalizer\InviteApplicationUserRequestNormalizer::class,
+        \Logres\Generated\Model\InviteApplicationUserRequest::class => \Logres\Generated\Normalizer\InviteApplicationUserRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\InviteApplicationUserResponse::class => \FlowCatalyst\Generated\Normalizer\InviteApplicationUserResponseNormalizer::class,
+        \Logres\Generated\Model\InviteApplicationUserResponse::class => \Logres\Generated\Normalizer\InviteApplicationUserResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\IssueFieldBadgeRequest::class => \FlowCatalyst\Generated\Normalizer\IssueFieldBadgeRequestNormalizer::class,
+        \Logres\Generated\Model\IssueFieldBadgeRequest::class => \Logres\Generated\Normalizer\IssueFieldBadgeRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\ItemResponse::class => \FlowCatalyst\Generated\Normalizer\ItemResponseNormalizer::class,
+        \Logres\Generated\Model\ItemResponse::class => \Logres\Generated\Normalizer\ItemResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\JobRecord::class => \FlowCatalyst\Generated\Normalizer\JobRecordNormalizer::class,
+        \Logres\Generated\Model\JobRecord::class => \Logres\Generated\Normalizer\JobRecordNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\JobResult::class => \FlowCatalyst\Generated\Normalizer\JobResultNormalizer::class,
+        \Logres\Generated\Model\JobResult::class => \Logres\Generated\Normalizer\JobResultNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\KV::class => \FlowCatalyst\Generated\Normalizer\KVNormalizer::class,
+        \Logres\Generated\Model\KV::class => \Logres\Generated\Normalizer\KVNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\Limits::class => \FlowCatalyst\Generated\Normalizer\LimitsNormalizer::class,
+        \Logres\Generated\Model\Limits::class => \Logres\Generated\Normalizer\LimitsNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\LimitsDTO::class => \FlowCatalyst\Generated\Normalizer\LimitsDTONormalizer::class,
+        \Logres\Generated\Model\LimitsDTO::class => \Logres\Generated\Normalizer\LimitsDTONormalizer::class,
         
-        \FlowCatalyst\Generated\Model\LinkFieldWorkerRequest::class => \FlowCatalyst\Generated\Normalizer\LinkFieldWorkerRequestNormalizer::class,
+        \Logres\Generated\Model\LinkFieldWorkerRequest::class => \Logres\Generated\Normalizer\LinkFieldWorkerRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\LinkedOAuthClient::class => \FlowCatalyst\Generated\Normalizer\LinkedOAuthClientNormalizer::class,
+        \Logres\Generated\Model\LinkedOAuthClient::class => \Logres\Generated\Normalizer\LinkedOAuthClientNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\ListOutputBody::class => \FlowCatalyst\Generated\Normalizer\ListOutputBodyNormalizer::class,
+        \Logres\Generated\Model\ListOutputBody::class => \Logres\Generated\Normalizer\ListOutputBodyNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\ListResourcesOutputBody::class => \FlowCatalyst\Generated\Normalizer\ListResourcesOutputBodyNormalizer::class,
+        \Logres\Generated\Model\ListResourcesOutputBody::class => \Logres\Generated\Normalizer\ListResourcesOutputBodyNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\LoginAttemptListResponse::class => \FlowCatalyst\Generated\Normalizer\LoginAttemptListResponseNormalizer::class,
+        \Logres\Generated\Model\LoginAttemptListResponse::class => \Logres\Generated\Normalizer\LoginAttemptListResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\LoginAttemptResponse::class => \FlowCatalyst\Generated\Normalizer\LoginAttemptResponseNormalizer::class,
+        \Logres\Generated\Model\LoginAttemptResponse::class => \Logres\Generated\Normalizer\LoginAttemptResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\MailAddress::class => \FlowCatalyst\Generated\Normalizer\MailAddressNormalizer::class,
+        \Logres\Generated\Model\MailAddress::class => \Logres\Generated\Normalizer\MailAddressNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\MailBatchRequest::class => \FlowCatalyst\Generated\Normalizer\MailBatchRequestNormalizer::class,
+        \Logres\Generated\Model\MailBatchRequest::class => \Logres\Generated\Normalizer\MailBatchRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\MailBatchResponse::class => \FlowCatalyst\Generated\Normalizer\MailBatchResponseNormalizer::class,
+        \Logres\Generated\Model\MailBatchResponse::class => \Logres\Generated\Normalizer\MailBatchResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\MailDeliveriesResponse::class => \FlowCatalyst\Generated\Normalizer\MailDeliveriesResponseNormalizer::class,
+        \Logres\Generated\Model\MailDeliveriesResponse::class => \Logres\Generated\Normalizer\MailDeliveriesResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\MailDeliveryResponse::class => \FlowCatalyst\Generated\Normalizer\MailDeliveryResponseNormalizer::class,
+        \Logres\Generated\Model\MailDeliveryResponse::class => \Logres\Generated\Normalizer\MailDeliveryResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\MailDomainResponse::class => \FlowCatalyst\Generated\Normalizer\MailDomainResponseNormalizer::class,
+        \Logres\Generated\Model\MailDomainResponse::class => \Logres\Generated\Normalizer\MailDomainResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\MailDomainsResponse::class => \FlowCatalyst\Generated\Normalizer\MailDomainsResponseNormalizer::class,
+        \Logres\Generated\Model\MailDomainsResponse::class => \Logres\Generated\Normalizer\MailDomainsResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\MailItem::class => \FlowCatalyst\Generated\Normalizer\MailItemNormalizer::class,
+        \Logres\Generated\Model\MailItem::class => \Logres\Generated\Normalizer\MailItemNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\MailLimitResponse::class => \FlowCatalyst\Generated\Normalizer\MailLimitResponseNormalizer::class,
+        \Logres\Generated\Model\MailLimitResponse::class => \Logres\Generated\Normalizer\MailLimitResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\MailLimitsResponse::class => \FlowCatalyst\Generated\Normalizer\MailLimitsResponseNormalizer::class,
+        \Logres\Generated\Model\MailLimitsResponse::class => \Logres\Generated\Normalizer\MailLimitsResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\MailPauseResponse::class => \FlowCatalyst\Generated\Normalizer\MailPauseResponseNormalizer::class,
+        \Logres\Generated\Model\MailPauseResponse::class => \Logres\Generated\Normalizer\MailPauseResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\MailPausesResponse::class => \FlowCatalyst\Generated\Normalizer\MailPausesResponseNormalizer::class,
+        \Logres\Generated\Model\MailPausesResponse::class => \Logres\Generated\Normalizer\MailPausesResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\MailResult::class => \FlowCatalyst\Generated\Normalizer\MailResultNormalizer::class,
+        \Logres\Generated\Model\MailResult::class => \Logres\Generated\Normalizer\MailResultNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\MailSenderResponse::class => \FlowCatalyst\Generated\Normalizer\MailSenderResponseNormalizer::class,
+        \Logres\Generated\Model\MailSenderResponse::class => \Logres\Generated\Normalizer\MailSenderResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\MailSendersResponse::class => \FlowCatalyst\Generated\Normalizer\MailSendersResponseNormalizer::class,
+        \Logres\Generated\Model\MailSendersResponse::class => \Logres\Generated\Normalizer\MailSendersResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\MailSettings::class => \FlowCatalyst\Generated\Normalizer\MailSettingsNormalizer::class,
+        \Logres\Generated\Model\MailSettings::class => \Logres\Generated\Normalizer\MailSettingsNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\MailSuppressionResponse::class => \FlowCatalyst\Generated\Normalizer\MailSuppressionResponseNormalizer::class,
+        \Logres\Generated\Model\MailSuppressionResponse::class => \Logres\Generated\Normalizer\MailSuppressionResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\MailSuppressionsResponse::class => \FlowCatalyst\Generated\Normalizer\MailSuppressionsResponseNormalizer::class,
+        \Logres\Generated\Model\MailSuppressionsResponse::class => \Logres\Generated\Normalizer\MailSuppressionsResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\MailTypeResponse::class => \FlowCatalyst\Generated\Normalizer\MailTypeResponseNormalizer::class,
+        \Logres\Generated\Model\MailTypeResponse::class => \Logres\Generated\Normalizer\MailTypeResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\MailTypeSettingsRequest::class => \FlowCatalyst\Generated\Normalizer\MailTypeSettingsRequestNormalizer::class,
+        \Logres\Generated\Model\MailTypeSettingsRequest::class => \Logres\Generated\Normalizer\MailTypeSettingsRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\MailTypesResponse::class => \FlowCatalyst\Generated\Normalizer\MailTypesResponseNormalizer::class,
+        \Logres\Generated\Model\MailTypesResponse::class => \Logres\Generated\Normalizer\MailTypesResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\MappingListResponse::class => \FlowCatalyst\Generated\Normalizer\MappingListResponseNormalizer::class,
+        \Logres\Generated\Model\MappingListResponse::class => \Logres\Generated\Normalizer\MappingListResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\MappingResponse::class => \FlowCatalyst\Generated\Normalizer\MappingResponseNormalizer::class,
+        \Logres\Generated\Model\MappingResponse::class => \Logres\Generated\Normalizer\MappingResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\MatchEmailsRequest::class => \FlowCatalyst\Generated\Normalizer\MatchEmailsRequestNormalizer::class,
+        \Logres\Generated\Model\MatchEmailsRequest::class => \Logres\Generated\Normalizer\MatchEmailsRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\MatchEmailsResponse::class => \FlowCatalyst\Generated\Normalizer\MatchEmailsResponseNormalizer::class,
+        \Logres\Generated\Model\MatchEmailsResponse::class => \Logres\Generated\Normalizer\MatchEmailsResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\MetadataDTO::class => \FlowCatalyst\Generated\Normalizer\MetadataDTONormalizer::class,
+        \Logres\Generated\Model\MetadataDTO::class => \Logres\Generated\Normalizer\MetadataDTONormalizer::class,
         
-        \FlowCatalyst\Generated\Model\MeterResponse::class => \FlowCatalyst\Generated\Normalizer\MeterResponseNormalizer::class,
+        \Logres\Generated\Model\MeterResponse::class => \Logres\Generated\Normalizer\MeterResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\MetersResponse::class => \FlowCatalyst\Generated\Normalizer\MetersResponseNormalizer::class,
+        \Logres\Generated\Model\MetersResponse::class => \Logres\Generated\Normalizer\MetersResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\MissingFilesRequest::class => \FlowCatalyst\Generated\Normalizer\MissingFilesRequestNormalizer::class,
+        \Logres\Generated\Model\MissingFilesRequest::class => \Logres\Generated\Normalizer\MissingFilesRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\MissingFilesResponse::class => \FlowCatalyst\Generated\Normalizer\MissingFilesResponseNormalizer::class,
+        \Logres\Generated\Model\MissingFilesResponse::class => \Logres\Generated\Normalizer\MissingFilesResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\MoveProviderRequest::class => \FlowCatalyst\Generated\Normalizer\MoveProviderRequestNormalizer::class,
+        \Logres\Generated\Model\MoveProviderRequest::class => \Logres\Generated\Normalizer\MoveProviderRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\MoveProviderResponse::class => \FlowCatalyst\Generated\Normalizer\MoveProviderResponseNormalizer::class,
+        \Logres\Generated\Model\MoveProviderResponse::class => \Logres\Generated\Normalizer\MoveProviderResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\NoteResponse::class => \FlowCatalyst\Generated\Normalizer\NoteResponseNormalizer::class,
+        \Logres\Generated\Model\NoteResponse::class => \Logres\Generated\Normalizer\NoteResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\OAuthClientApplicationRef::class => \FlowCatalyst\Generated\Normalizer\OAuthClientApplicationRefNormalizer::class,
+        \Logres\Generated\Model\OAuthClientApplicationRef::class => \Logres\Generated\Normalizer\OAuthClientApplicationRefNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\OAuthClientListResponse::class => \FlowCatalyst\Generated\Normalizer\OAuthClientListResponseNormalizer::class,
+        \Logres\Generated\Model\OAuthClientListResponse::class => \Logres\Generated\Normalizer\OAuthClientListResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\OAuthClientResponse::class => \FlowCatalyst\Generated\Normalizer\OAuthClientResponseNormalizer::class,
+        \Logres\Generated\Model\OAuthClientResponse::class => \Logres\Generated\Normalizer\OAuthClientResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\OAuthResourceResponse::class => \FlowCatalyst\Generated\Normalizer\OAuthResourceResponseNormalizer::class,
+        \Logres\Generated\Model\OAuthResourceResponse::class => \Logres\Generated\Normalizer\OAuthResourceResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\OffboardingListResponse::class => \FlowCatalyst\Generated\Normalizer\OffboardingListResponseNormalizer::class,
+        \Logres\Generated\Model\OffboardingListResponse::class => \Logres\Generated\Normalizer\OffboardingListResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\OffboardingResponse::class => \FlowCatalyst\Generated\Normalizer\OffboardingResponseNormalizer::class,
+        \Logres\Generated\Model\OffboardingResponse::class => \Logres\Generated\Normalizer\OffboardingResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\OffsetPageAppBinaryResponse::class => \FlowCatalyst\Generated\Normalizer\OffsetPageAppBinaryResponseNormalizer::class,
+        \Logres\Generated\Model\OffsetPageAppBinaryResponse::class => \Logres\Generated\Normalizer\OffsetPageAppBinaryResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\OffsetPageAppUpdateResponse::class => \FlowCatalyst\Generated\Normalizer\OffsetPageAppUpdateResponseNormalizer::class,
+        \Logres\Generated\Model\OffsetPageAppUpdateResponse::class => \Logres\Generated\Normalizer\OffsetPageAppUpdateResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\OffsetPageFunctionResponse::class => \FlowCatalyst\Generated\Normalizer\OffsetPageFunctionResponseNormalizer::class,
+        \Logres\Generated\Model\OffsetPageFunctionResponse::class => \Logres\Generated\Normalizer\OffsetPageFunctionResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\OffsetPageScheduledJobInstanceResponse::class => \FlowCatalyst\Generated\Normalizer\OffsetPageScheduledJobInstanceResponseNormalizer::class,
+        \Logres\Generated\Model\OffsetPageScheduledJobInstanceResponse::class => \Logres\Generated\Normalizer\OffsetPageScheduledJobInstanceResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\OffsetPageScheduledJobResponse::class => \FlowCatalyst\Generated\Normalizer\OffsetPageScheduledJobResponseNormalizer::class,
+        \Logres\Generated\Model\OffsetPageScheduledJobResponse::class => \Logres\Generated\Normalizer\OffsetPageScheduledJobResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\PatchFieldPolicyOverrideRequest::class => \FlowCatalyst\Generated\Normalizer\PatchFieldPolicyOverrideRequestNormalizer::class,
+        \Logres\Generated\Model\PatchFieldPolicyOverrideRequest::class => \Logres\Generated\Normalizer\PatchFieldPolicyOverrideRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\PauseMailRequest::class => \FlowCatalyst\Generated\Normalizer\PauseMailRequestNormalizer::class,
+        \Logres\Generated\Model\PauseMailRequest::class => \Logres\Generated\Normalizer\PauseMailRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\PermissionListResponse::class => \FlowCatalyst\Generated\Normalizer\PermissionListResponseNormalizer::class,
+        \Logres\Generated\Model\PermissionListResponse::class => \Logres\Generated\Normalizer\PermissionListResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\PermissionResponse::class => \FlowCatalyst\Generated\Normalizer\PermissionResponseNormalizer::class,
+        \Logres\Generated\Model\PermissionResponse::class => \Logres\Generated\Normalizer\PermissionResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\PollRequest::class => \FlowCatalyst\Generated\Normalizer\PollRequestNormalizer::class,
+        \Logres\Generated\Model\PollRequest::class => \Logres\Generated\Normalizer\PollRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\PollResponse::class => \FlowCatalyst\Generated\Normalizer\PollResponseNormalizer::class,
+        \Logres\Generated\Model\PollResponse::class => \Logres\Generated\Normalizer\PollResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\PoolConfig::class => \FlowCatalyst\Generated\Normalizer\PoolConfigNormalizer::class,
+        \Logres\Generated\Model\PoolConfig::class => \Logres\Generated\Normalizer\PoolConfigNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\PortalAppListResponse::class => \FlowCatalyst\Generated\Normalizer\PortalAppListResponseNormalizer::class,
+        \Logres\Generated\Model\PortalAppListResponse::class => \Logres\Generated\Normalizer\PortalAppListResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\PortalAppResponse::class => \FlowCatalyst\Generated\Normalizer\PortalAppResponseNormalizer::class,
+        \Logres\Generated\Model\PortalAppResponse::class => \Logres\Generated\Normalizer\PortalAppResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\PortalUserAppGrantBody::class => \FlowCatalyst\Generated\Normalizer\PortalUserAppGrantBodyNormalizer::class,
+        \Logres\Generated\Model\PortalUserAppGrantBody::class => \Logres\Generated\Normalizer\PortalUserAppGrantBodyNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\PortalUserAppRef::class => \FlowCatalyst\Generated\Normalizer\PortalUserAppRefNormalizer::class,
+        \Logres\Generated\Model\PortalUserAppRef::class => \Logres\Generated\Normalizer\PortalUserAppRefNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\PortalUserClientBody::class => \FlowCatalyst\Generated\Normalizer\PortalUserClientBodyNormalizer::class,
+        \Logres\Generated\Model\PortalUserClientBody::class => \Logres\Generated\Normalizer\PortalUserClientBodyNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\PortalUserListItem::class => \FlowCatalyst\Generated\Normalizer\PortalUserListItemNormalizer::class,
+        \Logres\Generated\Model\PortalUserListItem::class => \Logres\Generated\Normalizer\PortalUserListItemNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\PortalUserListResponse::class => \FlowCatalyst\Generated\Normalizer\PortalUserListResponseNormalizer::class,
+        \Logres\Generated\Model\PortalUserListResponse::class => \Logres\Generated\Normalizer\PortalUserListResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\PortalUserRequest::class => \FlowCatalyst\Generated\Normalizer\PortalUserRequestNormalizer::class,
+        \Logres\Generated\Model\PortalUserRequest::class => \Logres\Generated\Normalizer\PortalUserRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\PortalUserResponse::class => \FlowCatalyst\Generated\Normalizer\PortalUserResponseNormalizer::class,
+        \Logres\Generated\Model\PortalUserResponse::class => \Logres\Generated\Normalizer\PortalUserResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\PrincipalAvailableApplication::class => \FlowCatalyst\Generated\Normalizer\PrincipalAvailableApplicationNormalizer::class,
+        \Logres\Generated\Model\PrincipalAvailableApplication::class => \Logres\Generated\Normalizer\PrincipalAvailableApplicationNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\PrincipalAvailableApplicationsResponse::class => \FlowCatalyst\Generated\Normalizer\PrincipalAvailableApplicationsResponseNormalizer::class,
+        \Logres\Generated\Model\PrincipalAvailableApplicationsResponse::class => \Logres\Generated\Normalizer\PrincipalAvailableApplicationsResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\PrincipalListResponse::class => \FlowCatalyst\Generated\Normalizer\PrincipalListResponseNormalizer::class,
+        \Logres\Generated\Model\PrincipalListResponse::class => \Logres\Generated\Normalizer\PrincipalListResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\PrincipalResponse::class => \FlowCatalyst\Generated\Normalizer\PrincipalResponseNormalizer::class,
+        \Logres\Generated\Model\PrincipalResponse::class => \Logres\Generated\Normalizer\PrincipalResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\PrincipalRoleAssignmentDTO::class => \FlowCatalyst\Generated\Normalizer\PrincipalRoleAssignmentDTONormalizer::class,
+        \Logres\Generated\Model\PrincipalRoleAssignmentDTO::class => \Logres\Generated\Normalizer\PrincipalRoleAssignmentDTONormalizer::class,
         
-        \FlowCatalyst\Generated\Model\PrincipalRoleListResponse::class => \FlowCatalyst\Generated\Normalizer\PrincipalRoleListResponseNormalizer::class,
+        \Logres\Generated\Model\PrincipalRoleListResponse::class => \Logres\Generated\Normalizer\PrincipalRoleListResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\PrincipalVersionResponse::class => \FlowCatalyst\Generated\Normalizer\PrincipalVersionResponseNormalizer::class,
+        \Logres\Generated\Model\PrincipalVersionResponse::class => \Logres\Generated\Normalizer\PrincipalVersionResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\ProcessListResponse::class => \FlowCatalyst\Generated\Normalizer\ProcessListResponseNormalizer::class,
+        \Logres\Generated\Model\ProcessListResponse::class => \Logres\Generated\Normalizer\ProcessListResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\ProcessResponse::class => \FlowCatalyst\Generated\Normalizer\ProcessResponseNormalizer::class,
+        \Logres\Generated\Model\ProcessResponse::class => \Logres\Generated\Normalizer\ProcessResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\ProvisionLoginClientRequest::class => \FlowCatalyst\Generated\Normalizer\ProvisionLoginClientRequestNormalizer::class,
+        \Logres\Generated\Model\ProvisionLoginClientRequest::class => \Logres\Generated\Normalizer\ProvisionLoginClientRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\ProvisionServiceAccountRequest::class => \FlowCatalyst\Generated\Normalizer\ProvisionServiceAccountRequestNormalizer::class,
+        \Logres\Generated\Model\ProvisionServiceAccountRequest::class => \Logres\Generated\Normalizer\ProvisionServiceAccountRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\PruneVersionsRequest::class => \FlowCatalyst\Generated\Normalizer\PruneVersionsRequestNormalizer::class,
+        \Logres\Generated\Model\PruneVersionsRequest::class => \Logres\Generated\Normalizer\PruneVersionsRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\PruneVersionsResponse::class => \FlowCatalyst\Generated\Normalizer\PruneVersionsResponseNormalizer::class,
+        \Logres\Generated\Model\PruneVersionsResponse::class => \Logres\Generated\Normalizer\PruneVersionsResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\PrunedVersionResponse::class => \FlowCatalyst\Generated\Normalizer\PrunedVersionResponseNormalizer::class,
+        \Logres\Generated\Model\PrunedVersionResponse::class => \Logres\Generated\Normalizer\PrunedVersionResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\PublicAllowedResponse::class => \FlowCatalyst\Generated\Normalizer\PublicAllowedResponseNormalizer::class,
+        \Logres\Generated\Model\PublicAllowedResponse::class => \Logres\Generated\Normalizer\PublicAllowedResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\PublicationResponse::class => \FlowCatalyst\Generated\Normalizer\PublicationResponseNormalizer::class,
+        \Logres\Generated\Model\PublicationResponse::class => \Logres\Generated\Normalizer\PublicationResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\PublishAssetRequest::class => \FlowCatalyst\Generated\Normalizer\PublishAssetRequestNormalizer::class,
+        \Logres\Generated\Model\PublishAssetRequest::class => \Logres\Generated\Normalizer\PublishAssetRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\PublishBinaryRequest::class => \FlowCatalyst\Generated\Normalizer\PublishBinaryRequestNormalizer::class,
+        \Logres\Generated\Model\PublishBinaryRequest::class => \Logres\Generated\Normalizer\PublishBinaryRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\PublishBinaryResponse::class => \FlowCatalyst\Generated\Normalizer\PublishBinaryResponseNormalizer::class,
+        \Logres\Generated\Model\PublishBinaryResponse::class => \Logres\Generated\Normalizer\PublishBinaryResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\PublishLaunchAssetRequest::class => \FlowCatalyst\Generated\Normalizer\PublishLaunchAssetRequestNormalizer::class,
+        \Logres\Generated\Model\PublishLaunchAssetRequest::class => \Logres\Generated\Normalizer\PublishLaunchAssetRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\PublishUpdateRequest::class => \FlowCatalyst\Generated\Normalizer\PublishUpdateRequestNormalizer::class,
+        \Logres\Generated\Model\PublishUpdateRequest::class => \Logres\Generated\Normalizer\PublishUpdateRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\PublishVersionRequest::class => \FlowCatalyst\Generated\Normalizer\PublishVersionRequestNormalizer::class,
+        \Logres\Generated\Model\PublishVersionRequest::class => \Logres\Generated\Normalizer\PublishVersionRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\PushSettings::class => \FlowCatalyst\Generated\Normalizer\PushSettingsNormalizer::class,
+        \Logres\Generated\Model\PushSettings::class => \Logres\Generated\Normalizer\PushSettingsNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\PushSettingsResponse::class => \FlowCatalyst\Generated\Normalizer\PushSettingsResponseNormalizer::class,
+        \Logres\Generated\Model\PushSettingsResponse::class => \Logres\Generated\Normalizer\PushSettingsResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\PushSettingsResponseEffectiveStruct::class => \FlowCatalyst\Generated\Normalizer\PushSettingsResponseEffectiveStructNormalizer::class,
+        \Logres\Generated\Model\PushSettingsResponseEffectiveStruct::class => \Logres\Generated\Normalizer\PushSettingsResponseEffectiveStructNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\PushSyncCounts::class => \FlowCatalyst\Generated\Normalizer\PushSyncCountsNormalizer::class,
+        \Logres\Generated\Model\PushSyncCounts::class => \Logres\Generated\Normalizer\PushSyncCountsNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\PushSyncResponse::class => \FlowCatalyst\Generated\Normalizer\PushSyncResponseNormalizer::class,
+        \Logres\Generated\Model\PushSyncResponse::class => \Logres\Generated\Normalizer\PushSyncResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\PutAliasRequest::class => \FlowCatalyst\Generated\Normalizer\PutAliasRequestNormalizer::class,
+        \Logres\Generated\Model\PutAliasRequest::class => \Logres\Generated\Normalizer\PutAliasRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\PutAliasResponse::class => \FlowCatalyst\Generated\Normalizer\PutAliasResponseNormalizer::class,
+        \Logres\Generated\Model\PutAliasResponse::class => \Logres\Generated\Normalizer\PutAliasResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\PutFieldPolicyLocksRequest::class => \FlowCatalyst\Generated\Normalizer\PutFieldPolicyLocksRequestNormalizer::class,
+        \Logres\Generated\Model\PutFieldPolicyLocksRequest::class => \Logres\Generated\Normalizer\PutFieldPolicyLocksRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\PutFieldPolicyRequest::class => \FlowCatalyst\Generated\Normalizer\PutFieldPolicyRequestNormalizer::class,
+        \Logres\Generated\Model\PutFieldPolicyRequest::class => \Logres\Generated\Normalizer\PutFieldPolicyRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\PutRouteRequest::class => \FlowCatalyst\Generated\Normalizer\PutRouteRequestNormalizer::class,
+        \Logres\Generated\Model\PutRouteRequest::class => \Logres\Generated\Normalizer\PutRouteRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\PutSettingRequest::class => \FlowCatalyst\Generated\Normalizer\PutSettingRequestNormalizer::class,
+        \Logres\Generated\Model\PutSettingRequest::class => \Logres\Generated\Normalizer\PutSettingRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\QueueConfig::class => \FlowCatalyst\Generated\Normalizer\QueueConfigNormalizer::class,
+        \Logres\Generated\Model\QueueConfig::class => \Logres\Generated\Normalizer\QueueConfigNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\QuotaResponse::class => \FlowCatalyst\Generated\Normalizer\QuotaResponseNormalizer::class,
+        \Logres\Generated\Model\QuotaResponse::class => \Logres\Generated\Normalizer\QuotaResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\QuotaSetResponse::class => \FlowCatalyst\Generated\Normalizer\QuotaSetResponseNormalizer::class,
+        \Logres\Generated\Model\QuotaSetResponse::class => \Logres\Generated\Normalizer\QuotaSetResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\QuotasResponse::class => \FlowCatalyst\Generated\Normalizer\QuotasResponseNormalizer::class,
+        \Logres\Generated\Model\QuotasResponse::class => \Logres\Generated\Normalizer\QuotasResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\RegenerateAuthTokenResponse::class => \FlowCatalyst\Generated\Normalizer\RegenerateAuthTokenResponseNormalizer::class,
+        \Logres\Generated\Model\RegenerateAuthTokenResponse::class => \Logres\Generated\Normalizer\RegenerateAuthTokenResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\RegenerateSigningSecretResponse::class => \FlowCatalyst\Generated\Normalizer\RegenerateSigningSecretResponseNormalizer::class,
+        \Logres\Generated\Model\RegenerateSigningSecretResponse::class => \Logres\Generated\Normalizer\RegenerateSigningSecretResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\RegisterBeginRequest::class => \FlowCatalyst\Generated\Normalizer\RegisterBeginRequestNormalizer::class,
+        \Logres\Generated\Model\RegisterBeginRequest::class => \Logres\Generated\Normalizer\RegisterBeginRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\RegisterBeginResponse::class => \FlowCatalyst\Generated\Normalizer\RegisterBeginResponseNormalizer::class,
+        \Logres\Generated\Model\RegisterBeginResponse::class => \Logres\Generated\Normalizer\RegisterBeginResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\RegisterCompleteRequest::class => \FlowCatalyst\Generated\Normalizer\RegisterCompleteRequestNormalizer::class,
+        \Logres\Generated\Model\RegisterCompleteRequest::class => \Logres\Generated\Normalizer\RegisterCompleteRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\RegisterCompleteResponse::class => \FlowCatalyst\Generated\Normalizer\RegisterCompleteResponseNormalizer::class,
+        \Logres\Generated\Model\RegisterCompleteResponse::class => \Logres\Generated\Normalizer\RegisterCompleteResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\ReleaseRequest::class => \FlowCatalyst\Generated\Normalizer\ReleaseRequestNormalizer::class,
+        \Logres\Generated\Model\ReleaseRequest::class => \Logres\Generated\Normalizer\ReleaseRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\ReleaseResponse::class => \FlowCatalyst\Generated\Normalizer\ReleaseResponseNormalizer::class,
+        \Logres\Generated\Model\ReleaseResponse::class => \Logres\Generated\Normalizer\ReleaseResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\ReportOffboardingRequest::class => \FlowCatalyst\Generated\Normalizer\ReportOffboardingRequestNormalizer::class,
+        \Logres\Generated\Model\ReportOffboardingRequest::class => \Logres\Generated\Normalizer\ReportOffboardingRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\ReportOffboardingResponse::class => \FlowCatalyst\Generated\Normalizer\ReportOffboardingResponseNormalizer::class,
+        \Logres\Generated\Model\ReportOffboardingResponse::class => \Logres\Generated\Normalizer\ReportOffboardingResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\ReportRequest::class => \FlowCatalyst\Generated\Normalizer\ReportRequestNormalizer::class,
+        \Logres\Generated\Model\ReportRequest::class => \Logres\Generated\Normalizer\ReportRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\RepublishRequest::class => \FlowCatalyst\Generated\Normalizer\RepublishRequestNormalizer::class,
+        \Logres\Generated\Model\RepublishRequest::class => \Logres\Generated\Normalizer\RepublishRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\RequestDTO::class => \FlowCatalyst\Generated\Normalizer\RequestDTONormalizer::class,
+        \Logres\Generated\Model\RequestDTO::class => \Logres\Generated\Normalizer\RequestDTONormalizer::class,
         
-        \FlowCatalyst\Generated\Model\RequestSummary::class => \FlowCatalyst\Generated\Normalizer\RequestSummaryNormalizer::class,
+        \Logres\Generated\Model\RequestSummary::class => \Logres\Generated\Normalizer\RequestSummaryNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\RequeueByFilterPreviewRequest::class => \FlowCatalyst\Generated\Normalizer\RequeueByFilterPreviewRequestNormalizer::class,
+        \Logres\Generated\Model\RequeueByFilterPreviewRequest::class => \Logres\Generated\Normalizer\RequeueByFilterPreviewRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\RequeueByFilterPreviewResponse::class => \FlowCatalyst\Generated\Normalizer\RequeueByFilterPreviewResponseNormalizer::class,
+        \Logres\Generated\Model\RequeueByFilterPreviewResponse::class => \Logres\Generated\Normalizer\RequeueByFilterPreviewResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\RequeueByFilterRequest::class => \FlowCatalyst\Generated\Normalizer\RequeueByFilterRequestNormalizer::class,
+        \Logres\Generated\Model\RequeueByFilterRequest::class => \Logres\Generated\Normalizer\RequeueByFilterRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\RequeueByFilterResponse::class => \FlowCatalyst\Generated\Normalizer\RequeueByFilterResponseNormalizer::class,
+        \Logres\Generated\Model\RequeueByFilterResponse::class => \Logres\Generated\Normalizer\RequeueByFilterResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\RequeueRequest::class => \FlowCatalyst\Generated\Normalizer\RequeueRequestNormalizer::class,
+        \Logres\Generated\Model\RequeueRequest::class => \Logres\Generated\Normalizer\RequeueRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\RequeueResponse::class => \FlowCatalyst\Generated\Normalizer\RequeueResponseNormalizer::class,
+        \Logres\Generated\Model\RequeueResponse::class => \Logres\Generated\Normalizer\RequeueResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\ResendInvitationRequest::class => \FlowCatalyst\Generated\Normalizer\ResendInvitationRequestNormalizer::class,
+        \Logres\Generated\Model\ResendInvitationRequest::class => \Logres\Generated\Normalizer\ResendInvitationRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\ResendInvitationResponse::class => \FlowCatalyst\Generated\Normalizer\ResendInvitationResponseNormalizer::class,
+        \Logres\Generated\Model\ResendInvitationResponse::class => \Logres\Generated\Normalizer\ResendInvitationResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\ResetFieldWorkerPinRequest::class => \FlowCatalyst\Generated\Normalizer\ResetFieldWorkerPinRequestNormalizer::class,
+        \Logres\Generated\Model\ResetFieldWorkerPinRequest::class => \Logres\Generated\Normalizer\ResetFieldWorkerPinRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\ResetFieldWorkerPinResponse::class => \FlowCatalyst\Generated\Normalizer\ResetFieldWorkerPinResponseNormalizer::class,
+        \Logres\Generated\Model\ResetFieldWorkerPinResponse::class => \Logres\Generated\Normalizer\ResetFieldWorkerPinResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\ResetPasswordRequest::class => \FlowCatalyst\Generated\Normalizer\ResetPasswordRequestNormalizer::class,
+        \Logres\Generated\Model\ResetPasswordRequest::class => \Logres\Generated\Normalizer\ResetPasswordRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\ResetPasswordResponse::class => \FlowCatalyst\Generated\Normalizer\ResetPasswordResponseNormalizer::class,
+        \Logres\Generated\Model\ResetPasswordResponse::class => \Logres\Generated\Normalizer\ResetPasswordResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\RoleAssignmentDTO::class => \FlowCatalyst\Generated\Normalizer\RoleAssignmentDTONormalizer::class,
+        \Logres\Generated\Model\RoleAssignmentDTO::class => \Logres\Generated\Normalizer\RoleAssignmentDTONormalizer::class,
         
-        \FlowCatalyst\Generated\Model\RoleListResponse::class => \FlowCatalyst\Generated\Normalizer\RoleListResponseNormalizer::class,
+        \Logres\Generated\Model\RoleListResponse::class => \Logres\Generated\Normalizer\RoleListResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\RolePermissionListResponse::class => \FlowCatalyst\Generated\Normalizer\RolePermissionListResponseNormalizer::class,
+        \Logres\Generated\Model\RolePermissionListResponse::class => \Logres\Generated\Normalizer\RolePermissionListResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\RoleResponse::class => \FlowCatalyst\Generated\Normalizer\RoleResponseNormalizer::class,
+        \Logres\Generated\Model\RoleResponse::class => \Logres\Generated\Normalizer\RoleResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\RolesAssignedResponse::class => \FlowCatalyst\Generated\Normalizer\RolesAssignedResponseNormalizer::class,
+        \Logres\Generated\Model\RolesAssignedResponse::class => \Logres\Generated\Normalizer\RolesAssignedResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\RollbackRequest::class => \FlowCatalyst\Generated\Normalizer\RollbackRequestNormalizer::class,
+        \Logres\Generated\Model\RollbackRequest::class => \Logres\Generated\Normalizer\RollbackRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\RollbackResponse::class => \FlowCatalyst\Generated\Normalizer\RollbackResponseNormalizer::class,
+        \Logres\Generated\Model\RollbackResponse::class => \Logres\Generated\Normalizer\RollbackResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\Rollout::class => \FlowCatalyst\Generated\Normalizer\RolloutNormalizer::class,
+        \Logres\Generated\Model\Rollout::class => \Logres\Generated\Normalizer\RolloutNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\RolloutDTO::class => \FlowCatalyst\Generated\Normalizer\RolloutDTONormalizer::class,
+        \Logres\Generated\Model\RolloutDTO::class => \Logres\Generated\Normalizer\RolloutDTONormalizer::class,
         
-        \FlowCatalyst\Generated\Model\RotateOAuthClientSecretRequest::class => \FlowCatalyst\Generated\Normalizer\RotateOAuthClientSecretRequestNormalizer::class,
+        \Logres\Generated\Model\RotateOAuthClientSecretRequest::class => \Logres\Generated\Normalizer\RotateOAuthClientSecretRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\RotateOAuthClientSecretResponse::class => \FlowCatalyst\Generated\Normalizer\RotateOAuthClientSecretResponseNormalizer::class,
+        \Logres\Generated\Model\RotateOAuthClientSecretResponse::class => \Logres\Generated\Normalizer\RotateOAuthClientSecretResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\Route::class => \FlowCatalyst\Generated\Normalizer\RouteNormalizer::class,
+        \Logres\Generated\Model\Route::class => \Logres\Generated\Normalizer\RouteNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\RouteResponse::class => \FlowCatalyst\Generated\Normalizer\RouteResponseNormalizer::class,
+        \Logres\Generated\Model\RouteResponse::class => \Logres\Generated\Normalizer\RouteResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\RouteState::class => \FlowCatalyst\Generated\Normalizer\RouteStateNormalizer::class,
+        \Logres\Generated\Model\RouteState::class => \Logres\Generated\Normalizer\RouteStateNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\RouterConfig::class => \FlowCatalyst\Generated\Normalizer\RouterConfigNormalizer::class,
+        \Logres\Generated\Model\RouterConfig::class => \Logres\Generated\Normalizer\RouterConfigNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\Rule::class => \FlowCatalyst\Generated\Normalizer\RuleNormalizer::class,
+        \Logres\Generated\Model\Rule::class => \Logres\Generated\Normalizer\RuleNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\RuleDTO::class => \FlowCatalyst\Generated\Normalizer\RuleDTONormalizer::class,
+        \Logres\Generated\Model\RuleDTO::class => \Logres\Generated\Normalizer\RuleDTONormalizer::class,
         
-        \FlowCatalyst\Generated\Model\RunnerCapabilities::class => \FlowCatalyst\Generated\Normalizer\RunnerCapabilitiesNormalizer::class,
+        \Logres\Generated\Model\RunnerCapabilities::class => \Logres\Generated\Normalizer\RunnerCapabilitiesNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\RuntimeIngestion::class => \FlowCatalyst\Generated\Normalizer\RuntimeIngestionNormalizer::class,
+        \Logres\Generated\Model\RuntimeIngestion::class => \Logres\Generated\Normalizer\RuntimeIngestionNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\RuntimeKind::class => \FlowCatalyst\Generated\Normalizer\RuntimeKindNormalizer::class,
+        \Logres\Generated\Model\RuntimeKind::class => \Logres\Generated\Normalizer\RuntimeKindNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\RuntimeTest::class => \FlowCatalyst\Generated\Normalizer\RuntimeTestNormalizer::class,
+        \Logres\Generated\Model\RuntimeTest::class => \Logres\Generated\Normalizer\RuntimeTestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\RuntimeTrace::class => \FlowCatalyst\Generated\Normalizer\RuntimeTraceNormalizer::class,
+        \Logres\Generated\Model\RuntimeTrace::class => \Logres\Generated\Normalizer\RuntimeTraceNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\SaveIngestionVersionRequest::class => \FlowCatalyst\Generated\Normalizer\SaveIngestionVersionRequestNormalizer::class,
+        \Logres\Generated\Model\SaveIngestionVersionRequest::class => \Logres\Generated\Normalizer\SaveIngestionVersionRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\ScheduledJobInstanceLogResponse::class => \FlowCatalyst\Generated\Normalizer\ScheduledJobInstanceLogResponseNormalizer::class,
+        \Logres\Generated\Model\ScheduledJobInstanceLogResponse::class => \Logres\Generated\Normalizer\ScheduledJobInstanceLogResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\ScheduledJobInstanceResponse::class => \FlowCatalyst\Generated\Normalizer\ScheduledJobInstanceResponseNormalizer::class,
+        \Logres\Generated\Model\ScheduledJobInstanceResponse::class => \Logres\Generated\Normalizer\ScheduledJobInstanceResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\ScheduledJobResponse::class => \FlowCatalyst\Generated\Normalizer\ScheduledJobResponseNormalizer::class,
+        \Logres\Generated\Model\ScheduledJobResponse::class => \Logres\Generated\Normalizer\ScheduledJobResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\SearchClientRequest::class => \FlowCatalyst\Generated\Normalizer\SearchClientRequestNormalizer::class,
+        \Logres\Generated\Model\SearchClientRequest::class => \Logres\Generated\Normalizer\SearchClientRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\SecretRef::class => \FlowCatalyst\Generated\Normalizer\SecretRefNormalizer::class,
+        \Logres\Generated\Model\SecretRef::class => \Logres\Generated\Normalizer\SecretRefNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\SecretResponse::class => \FlowCatalyst\Generated\Normalizer\SecretResponseNormalizer::class,
+        \Logres\Generated\Model\SecretResponse::class => \Logres\Generated\Normalizer\SecretResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\SecretValue::class => \FlowCatalyst\Generated\Normalizer\SecretValueNormalizer::class,
+        \Logres\Generated\Model\SecretValue::class => \Logres\Generated\Normalizer\SecretValueNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\SendPasswordResetInputBody::class => \FlowCatalyst\Generated\Normalizer\SendPasswordResetInputBodyNormalizer::class,
+        \Logres\Generated\Model\SendPasswordResetInputBody::class => \Logres\Generated\Normalizer\SendPasswordResetInputBodyNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\ServiceAccountListResponse::class => \FlowCatalyst\Generated\Normalizer\ServiceAccountListResponseNormalizer::class,
+        \Logres\Generated\Model\ServiceAccountListResponse::class => \Logres\Generated\Normalizer\ServiceAccountListResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\ServiceAccountOAuthSecrets::class => \FlowCatalyst\Generated\Normalizer\ServiceAccountOAuthSecretsNormalizer::class,
+        \Logres\Generated\Model\ServiceAccountOAuthSecrets::class => \Logres\Generated\Normalizer\ServiceAccountOAuthSecretsNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\ServiceAccountResponse::class => \FlowCatalyst\Generated\Normalizer\ServiceAccountResponseNormalizer::class,
+        \Logres\Generated\Model\ServiceAccountResponse::class => \Logres\Generated\Normalizer\ServiceAccountResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\ServiceAccountRoleListResponse::class => \FlowCatalyst\Generated\Normalizer\ServiceAccountRoleListResponseNormalizer::class,
+        \Logres\Generated\Model\ServiceAccountRoleListResponse::class => \Logres\Generated\Normalizer\ServiceAccountRoleListResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\ServiceAccountRolesAssignedResponse::class => \FlowCatalyst\Generated\Normalizer\ServiceAccountRolesAssignedResponseNormalizer::class,
+        \Logres\Generated\Model\ServiceAccountRolesAssignedResponse::class => \Logres\Generated\Normalizer\ServiceAccountRolesAssignedResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\ServiceAccountTokenResponse::class => \FlowCatalyst\Generated\Normalizer\ServiceAccountTokenResponseNormalizer::class,
+        \Logres\Generated\Model\ServiceAccountTokenResponse::class => \Logres\Generated\Normalizer\ServiceAccountTokenResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\ServiceAccountWebhookSecrets::class => \FlowCatalyst\Generated\Normalizer\ServiceAccountWebhookSecretsNormalizer::class,
+        \Logres\Generated\Model\ServiceAccountWebhookSecrets::class => \Logres\Generated\Normalizer\ServiceAccountWebhookSecretsNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\SetApplicationAccessResponse::class => \FlowCatalyst\Generated\Normalizer\SetApplicationAccessResponseNormalizer::class,
+        \Logres\Generated\Model\SetApplicationAccessResponse::class => \Logres\Generated\Normalizer\SetApplicationAccessResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\SetChange::class => \FlowCatalyst\Generated\Normalizer\SetChangeNormalizer::class,
+        \Logres\Generated\Model\SetChange::class => \Logres\Generated\Normalizer\SetChangeNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\SetClientOverrideRequest::class => \FlowCatalyst\Generated\Normalizer\SetClientOverrideRequestNormalizer::class,
+        \Logres\Generated\Model\SetClientOverrideRequest::class => \Logres\Generated\Normalizer\SetClientOverrideRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\SetDeveloperCredentialResponse::class => \FlowCatalyst\Generated\Normalizer\SetDeveloperCredentialResponseNormalizer::class,
+        \Logres\Generated\Model\SetDeveloperCredentialResponse::class => \Logres\Generated\Normalizer\SetDeveloperCredentialResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\SetFile::class => \FlowCatalyst\Generated\Normalizer\SetFileNormalizer::class,
+        \Logres\Generated\Model\SetFile::class => \Logres\Generated\Normalizer\SetFileNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\SetIngestionConfigRequest::class => \FlowCatalyst\Generated\Normalizer\SetIngestionConfigRequestNormalizer::class,
+        \Logres\Generated\Model\SetIngestionConfigRequest::class => \Logres\Generated\Normalizer\SetIngestionConfigRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\SetMailLimitRequest::class => \FlowCatalyst\Generated\Normalizer\SetMailLimitRequestNormalizer::class,
+        \Logres\Generated\Model\SetMailLimitRequest::class => \Logres\Generated\Normalizer\SetMailLimitRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\SetMailSenderRequest::class => \FlowCatalyst\Generated\Normalizer\SetMailSenderRequestNormalizer::class,
+        \Logres\Generated\Model\SetMailSenderRequest::class => \Logres\Generated\Normalizer\SetMailSenderRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\SetPropertyRequest::class => \FlowCatalyst\Generated\Normalizer\SetPropertyRequestNormalizer::class,
+        \Logres\Generated\Model\SetPropertyRequest::class => \Logres\Generated\Normalizer\SetPropertyRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\SetQuotaRequest::class => \FlowCatalyst\Generated\Normalizer\SetQuotaRequestNormalizer::class,
+        \Logres\Generated\Model\SetQuotaRequest::class => \Logres\Generated\Normalizer\SetQuotaRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\SetRolloutRequest::class => \FlowCatalyst\Generated\Normalizer\SetRolloutRequestNormalizer::class,
+        \Logres\Generated\Model\SetRolloutRequest::class => \Logres\Generated\Normalizer\SetRolloutRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\SettingResponse::class => \FlowCatalyst\Generated\Normalizer\SettingResponseNormalizer::class,
+        \Logres\Generated\Model\SettingResponse::class => \Logres\Generated\Normalizer\SettingResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\SignatureVerification::class => \FlowCatalyst\Generated\Normalizer\SignatureVerificationNormalizer::class,
+        \Logres\Generated\Model\SignatureVerification::class => \Logres\Generated\Normalizer\SignatureVerificationNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\SkippedJobResponse::class => \FlowCatalyst\Generated\Normalizer\SkippedJobResponseNormalizer::class,
+        \Logres\Generated\Model\SkippedJobResponse::class => \Logres\Generated\Normalizer\SkippedJobResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\Snapshot::class => \FlowCatalyst\Generated\Normalizer\SnapshotNormalizer::class,
+        \Logres\Generated\Model\Snapshot::class => \Logres\Generated\Normalizer\SnapshotNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\SnapshotClientOverride::class => \FlowCatalyst\Generated\Normalizer\SnapshotClientOverrideNormalizer::class,
+        \Logres\Generated\Model\SnapshotClientOverride::class => \Logres\Generated\Normalizer\SnapshotClientOverrideNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\SnapshotFlagState::class => \FlowCatalyst\Generated\Normalizer\SnapshotFlagStateNormalizer::class,
+        \Logres\Generated\Model\SnapshotFlagState::class => \Logres\Generated\Normalizer\SnapshotFlagStateNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\SpecVersionResponse::class => \FlowCatalyst\Generated\Normalizer\SpecVersionResponseNormalizer::class,
+        \Logres\Generated\Model\SpecVersionResponse::class => \Logres\Generated\Normalizer\SpecVersionResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\StateValue::class => \FlowCatalyst\Generated\Normalizer\StateValueNormalizer::class,
+        \Logres\Generated\Model\StateValue::class => \Logres\Generated\Normalizer\StateValueNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\StatementLineResponse::class => \FlowCatalyst\Generated\Normalizer\StatementLineResponseNormalizer::class,
+        \Logres\Generated\Model\StatementLineResponse::class => \Logres\Generated\Normalizer\StatementLineResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\StatementResponse::class => \FlowCatalyst\Generated\Normalizer\StatementResponseNormalizer::class,
+        \Logres\Generated\Model\StatementResponse::class => \Logres\Generated\Normalizer\StatementResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\StatementSummary::class => \FlowCatalyst\Generated\Normalizer\StatementSummaryNormalizer::class,
+        \Logres\Generated\Model\StatementSummary::class => \Logres\Generated\Normalizer\StatementSummaryNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\StatementsResponse::class => \FlowCatalyst\Generated\Normalizer\StatementsResponseNormalizer::class,
+        \Logres\Generated\Model\StatementsResponse::class => \Logres\Generated\Normalizer\StatementsResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\StatusChangeRequest::class => \FlowCatalyst\Generated\Normalizer\StatusChangeRequestNormalizer::class,
+        \Logres\Generated\Model\StatusChangeRequest::class => \Logres\Generated\Normalizer\StatusChangeRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\StatusChangeResponse::class => \FlowCatalyst\Generated\Normalizer\StatusChangeResponseNormalizer::class,
+        \Logres\Generated\Model\StatusChangeResponse::class => \Logres\Generated\Normalizer\StatusChangeResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\SubscriptionListResponse::class => \FlowCatalyst\Generated\Normalizer\SubscriptionListResponseNormalizer::class,
+        \Logres\Generated\Model\SubscriptionListResponse::class => \Logres\Generated\Normalizer\SubscriptionListResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\SubscriptionResponse::class => \FlowCatalyst\Generated\Normalizer\SubscriptionResponseNormalizer::class,
+        \Logres\Generated\Model\SubscriptionResponse::class => \Logres\Generated\Normalizer\SubscriptionResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\SuccessResponse::class => \FlowCatalyst\Generated\Normalizer\SuccessResponseNormalizer::class,
+        \Logres\Generated\Model\SuccessResponse::class => \Logres\Generated\Normalizer\SuccessResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\SuspendClientRequest::class => \FlowCatalyst\Generated\Normalizer\SuspendClientRequestNormalizer::class,
+        \Logres\Generated\Model\SuspendClientRequest::class => \Logres\Generated\Normalizer\SuspendClientRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\SyncConnectionInputRequest::class => \FlowCatalyst\Generated\Normalizer\SyncConnectionInputRequestNormalizer::class,
+        \Logres\Generated\Model\SyncConnectionInputRequest::class => \Logres\Generated\Normalizer\SyncConnectionInputRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\SyncConnectionsRequest::class => \FlowCatalyst\Generated\Normalizer\SyncConnectionsRequestNormalizer::class,
+        \Logres\Generated\Model\SyncConnectionsRequest::class => \Logres\Generated\Normalizer\SyncConnectionsRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\SyncDispatchPoolInputRequest::class => \FlowCatalyst\Generated\Normalizer\SyncDispatchPoolInputRequestNormalizer::class,
+        \Logres\Generated\Model\SyncDispatchPoolInputRequest::class => \Logres\Generated\Normalizer\SyncDispatchPoolInputRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\SyncDispatchPoolsRequest::class => \FlowCatalyst\Generated\Normalizer\SyncDispatchPoolsRequestNormalizer::class,
+        \Logres\Generated\Model\SyncDispatchPoolsRequest::class => \Logres\Generated\Normalizer\SyncDispatchPoolsRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\SyncDocInputRequest::class => \FlowCatalyst\Generated\Normalizer\SyncDocInputRequestNormalizer::class,
+        \Logres\Generated\Model\SyncDocInputRequest::class => \Logres\Generated\Normalizer\SyncDocInputRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\SyncDocsRequest::class => \FlowCatalyst\Generated\Normalizer\SyncDocsRequestNormalizer::class,
+        \Logres\Generated\Model\SyncDocsRequest::class => \Logres\Generated\Normalizer\SyncDocsRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\SyncEventTypeInputRequest::class => \FlowCatalyst\Generated\Normalizer\SyncEventTypeInputRequestNormalizer::class,
+        \Logres\Generated\Model\SyncEventTypeInputRequest::class => \Logres\Generated\Normalizer\SyncEventTypeInputRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\SyncEventTypesRequest::class => \FlowCatalyst\Generated\Normalizer\SyncEventTypesRequestNormalizer::class,
+        \Logres\Generated\Model\SyncEventTypesRequest::class => \Logres\Generated\Normalizer\SyncEventTypesRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\SyncFlagRequestItem::class => \FlowCatalyst\Generated\Normalizer\SyncFlagRequestItemNormalizer::class,
+        \Logres\Generated\Model\SyncFlagRequestItem::class => \Logres\Generated\Normalizer\SyncFlagRequestItemNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\SyncFlagsRequest::class => \FlowCatalyst\Generated\Normalizer\SyncFlagsRequestNormalizer::class,
+        \Logres\Generated\Model\SyncFlagsRequest::class => \Logres\Generated\Normalizer\SyncFlagsRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\SyncFlagsResponse::class => \FlowCatalyst\Generated\Normalizer\SyncFlagsResponseNormalizer::class,
+        \Logres\Generated\Model\SyncFlagsResponse::class => \Logres\Generated\Normalizer\SyncFlagsResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\SyncMailTypeRequest::class => \FlowCatalyst\Generated\Normalizer\SyncMailTypeRequestNormalizer::class,
+        \Logres\Generated\Model\SyncMailTypeRequest::class => \Logres\Generated\Normalizer\SyncMailTypeRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\SyncMailTypesRequest::class => \FlowCatalyst\Generated\Normalizer\SyncMailTypesRequestNormalizer::class,
+        \Logres\Generated\Model\SyncMailTypesRequest::class => \Logres\Generated\Normalizer\SyncMailTypesRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\SyncMeterRequest::class => \FlowCatalyst\Generated\Normalizer\SyncMeterRequestNormalizer::class,
+        \Logres\Generated\Model\SyncMeterRequest::class => \Logres\Generated\Normalizer\SyncMeterRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\SyncMetersRequest::class => \FlowCatalyst\Generated\Normalizer\SyncMetersRequestNormalizer::class,
+        \Logres\Generated\Model\SyncMetersRequest::class => \Logres\Generated\Normalizer\SyncMetersRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\SyncOpenApiSpecResponse::class => \FlowCatalyst\Generated\Normalizer\SyncOpenApiSpecResponseNormalizer::class,
+        \Logres\Generated\Model\SyncOpenApiSpecResponse::class => \Logres\Generated\Normalizer\SyncOpenApiSpecResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\SyncOpenapiRequest::class => \FlowCatalyst\Generated\Normalizer\SyncOpenapiRequestNormalizer::class,
+        \Logres\Generated\Model\SyncOpenapiRequest::class => \Logres\Generated\Normalizer\SyncOpenapiRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\SyncPrincipalInputRequest::class => \FlowCatalyst\Generated\Normalizer\SyncPrincipalInputRequestNormalizer::class,
+        \Logres\Generated\Model\SyncPrincipalInputRequest::class => \Logres\Generated\Normalizer\SyncPrincipalInputRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\SyncPrincipalsRequest::class => \FlowCatalyst\Generated\Normalizer\SyncPrincipalsRequestNormalizer::class,
+        \Logres\Generated\Model\SyncPrincipalsRequest::class => \Logres\Generated\Normalizer\SyncPrincipalsRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\SyncProcessInputRequest::class => \FlowCatalyst\Generated\Normalizer\SyncProcessInputRequestNormalizer::class,
+        \Logres\Generated\Model\SyncProcessInputRequest::class => \Logres\Generated\Normalizer\SyncProcessInputRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\SyncProcessesByBodyRequest::class => \FlowCatalyst\Generated\Normalizer\SyncProcessesByBodyRequestNormalizer::class,
+        \Logres\Generated\Model\SyncProcessesByBodyRequest::class => \Logres\Generated\Normalizer\SyncProcessesByBodyRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\SyncProcessesRequest::class => \FlowCatalyst\Generated\Normalizer\SyncProcessesRequestNormalizer::class,
+        \Logres\Generated\Model\SyncProcessesRequest::class => \Logres\Generated\Normalizer\SyncProcessesRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\SyncPushKeyRequest::class => \FlowCatalyst\Generated\Normalizer\SyncPushKeyRequestNormalizer::class,
+        \Logres\Generated\Model\SyncPushKeyRequest::class => \Logres\Generated\Normalizer\SyncPushKeyRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\SyncPushKeysRequest::class => \FlowCatalyst\Generated\Normalizer\SyncPushKeysRequestNormalizer::class,
+        \Logres\Generated\Model\SyncPushKeysRequest::class => \Logres\Generated\Normalizer\SyncPushKeysRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\SyncPushRequest::class => \FlowCatalyst\Generated\Normalizer\SyncPushRequestNormalizer::class,
+        \Logres\Generated\Model\SyncPushRequest::class => \Logres\Generated\Normalizer\SyncPushRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\SyncPushRuleRequest::class => \FlowCatalyst\Generated\Normalizer\SyncPushRuleRequestNormalizer::class,
+        \Logres\Generated\Model\SyncPushRuleRequest::class => \Logres\Generated\Normalizer\SyncPushRuleRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\SyncResourceRequest::class => \FlowCatalyst\Generated\Normalizer\SyncResourceRequestNormalizer::class,
+        \Logres\Generated\Model\SyncResourceRequest::class => \Logres\Generated\Normalizer\SyncResourceRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\SyncResourcesRequest::class => \FlowCatalyst\Generated\Normalizer\SyncResourcesRequestNormalizer::class,
+        \Logres\Generated\Model\SyncResourcesRequest::class => \Logres\Generated\Normalizer\SyncResourcesRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\SyncResultResponse::class => \FlowCatalyst\Generated\Normalizer\SyncResultResponseNormalizer::class,
+        \Logres\Generated\Model\SyncResultResponse::class => \Logres\Generated\Normalizer\SyncResultResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\SyncRoleInputRequest::class => \FlowCatalyst\Generated\Normalizer\SyncRoleInputRequestNormalizer::class,
+        \Logres\Generated\Model\SyncRoleInputRequest::class => \Logres\Generated\Normalizer\SyncRoleInputRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\SyncRolesRequest::class => \FlowCatalyst\Generated\Normalizer\SyncRolesRequestNormalizer::class,
+        \Logres\Generated\Model\SyncRolesRequest::class => \Logres\Generated\Normalizer\SyncRolesRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\SyncScheduledJobInputRequest::class => \FlowCatalyst\Generated\Normalizer\SyncScheduledJobInputRequestNormalizer::class,
+        \Logres\Generated\Model\SyncScheduledJobInputRequest::class => \Logres\Generated\Normalizer\SyncScheduledJobInputRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\SyncScheduledJobsRequest::class => \FlowCatalyst\Generated\Normalizer\SyncScheduledJobsRequestNormalizer::class,
+        \Logres\Generated\Model\SyncScheduledJobsRequest::class => \Logres\Generated\Normalizer\SyncScheduledJobsRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\SyncScheduledJobsResultResponse::class => \FlowCatalyst\Generated\Normalizer\SyncScheduledJobsResultResponseNormalizer::class,
+        \Logres\Generated\Model\SyncScheduledJobsResultResponse::class => \Logres\Generated\Normalizer\SyncScheduledJobsResultResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\SyncSearchableKeysRequest::class => \FlowCatalyst\Generated\Normalizer\SyncSearchableKeysRequestNormalizer::class,
+        \Logres\Generated\Model\SyncSearchableKeysRequest::class => \Logres\Generated\Normalizer\SyncSearchableKeysRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\SyncSearchableKeysResponse::class => \FlowCatalyst\Generated\Normalizer\SyncSearchableKeysResponseNormalizer::class,
+        \Logres\Generated\Model\SyncSearchableKeysResponse::class => \Logres\Generated\Normalizer\SyncSearchableKeysResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\SyncSubscriptionEventTypeRequest::class => \FlowCatalyst\Generated\Normalizer\SyncSubscriptionEventTypeRequestNormalizer::class,
+        \Logres\Generated\Model\SyncSubscriptionEventTypeRequest::class => \Logres\Generated\Normalizer\SyncSubscriptionEventTypeRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\SyncSubscriptionInputRequest::class => \FlowCatalyst\Generated\Normalizer\SyncSubscriptionInputRequestNormalizer::class,
+        \Logres\Generated\Model\SyncSubscriptionInputRequest::class => \Logres\Generated\Normalizer\SyncSubscriptionInputRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\SyncSubscriptionsRequest::class => \FlowCatalyst\Generated\Normalizer\SyncSubscriptionsRequestNormalizer::class,
+        \Logres\Generated\Model\SyncSubscriptionsRequest::class => \Logres\Generated\Normalizer\SyncSubscriptionsRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\SyncUserInput::class => \FlowCatalyst\Generated\Normalizer\SyncUserInputNormalizer::class,
+        \Logres\Generated\Model\SyncUserInput::class => \Logres\Generated\Normalizer\SyncUserInputNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\SyncUsersRequest::class => \FlowCatalyst\Generated\Normalizer\SyncUsersRequestNormalizer::class,
+        \Logres\Generated\Model\SyncUsersRequest::class => \Logres\Generated\Normalizer\SyncUsersRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\SyncUsersResponse::class => \FlowCatalyst\Generated\Normalizer\SyncUsersResponseNormalizer::class,
+        \Logres\Generated\Model\SyncUsersResponse::class => \Logres\Generated\Normalizer\SyncUsersResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\Target::class => \FlowCatalyst\Generated\Normalizer\TargetNormalizer::class,
+        \Logres\Generated\Model\Target::class => \Logres\Generated\Normalizer\TargetNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\TestAnswer::class => \FlowCatalyst\Generated\Normalizer\TestAnswerNormalizer::class,
+        \Logres\Generated\Model\TestAnswer::class => \Logres\Generated\Normalizer\TestAnswerNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\TestIngestionRequest::class => \FlowCatalyst\Generated\Normalizer\TestIngestionRequestNormalizer::class,
+        \Logres\Generated\Model\TestIngestionRequest::class => \Logres\Generated\Normalizer\TestIngestionRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\TokenAuth::class => \FlowCatalyst\Generated\Normalizer\TokenAuthNormalizer::class,
+        \Logres\Generated\Model\TokenAuth::class => \Logres\Generated\Normalizer\TokenAuthNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\TraceAck::class => \FlowCatalyst\Generated\Normalizer\TraceAckNormalizer::class,
+        \Logres\Generated\Model\TraceAck::class => \Logres\Generated\Normalizer\TraceAckNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\TraceBatch::class => \FlowCatalyst\Generated\Normalizer\TraceBatchNormalizer::class,
+        \Logres\Generated\Model\TraceBatch::class => \Logres\Generated\Normalizer\TraceBatchNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\TraceContextResponse::class => \FlowCatalyst\Generated\Normalizer\TraceContextResponseNormalizer::class,
+        \Logres\Generated\Model\TraceContextResponse::class => \Logres\Generated\Normalizer\TraceContextResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\TraceContextsResponse::class => \FlowCatalyst\Generated\Normalizer\TraceContextsResponseNormalizer::class,
+        \Logres\Generated\Model\TraceContextsResponse::class => \Logres\Generated\Normalizer\TraceContextsResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\TraceLogResponse::class => \FlowCatalyst\Generated\Normalizer\TraceLogResponseNormalizer::class,
+        \Logres\Generated\Model\TraceLogResponse::class => \Logres\Generated\Normalizer\TraceLogResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\TraceRecord::class => \FlowCatalyst\Generated\Normalizer\TraceRecordNormalizer::class,
+        \Logres\Generated\Model\TraceRecord::class => \Logres\Generated\Normalizer\TraceRecordNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\TraceRecordResponse::class => \FlowCatalyst\Generated\Normalizer\TraceRecordResponseNormalizer::class,
+        \Logres\Generated\Model\TraceRecordResponse::class => \Logres\Generated\Normalizer\TraceRecordResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\TraceState::class => \FlowCatalyst\Generated\Normalizer\TraceStateNormalizer::class,
+        \Logres\Generated\Model\TraceState::class => \Logres\Generated\Normalizer\TraceStateNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\UpdateAnchorDomainRequest::class => \FlowCatalyst\Generated\Normalizer\UpdateAnchorDomainRequestNormalizer::class,
+        \Logres\Generated\Model\UpdateAnchorDomainRequest::class => \Logres\Generated\Normalizer\UpdateAnchorDomainRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\UpdateApplicationRequest::class => \FlowCatalyst\Generated\Normalizer\UpdateApplicationRequestNormalizer::class,
+        \Logres\Generated\Model\UpdateApplicationRequest::class => \Logres\Generated\Normalizer\UpdateApplicationRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\UpdateAuthConfigRequest::class => \FlowCatalyst\Generated\Normalizer\UpdateAuthConfigRequestNormalizer::class,
+        \Logres\Generated\Model\UpdateAuthConfigRequest::class => \Logres\Generated\Normalizer\UpdateAuthConfigRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\UpdateClientApplicationsRequest::class => \FlowCatalyst\Generated\Normalizer\UpdateClientApplicationsRequestNormalizer::class,
+        \Logres\Generated\Model\UpdateClientApplicationsRequest::class => \Logres\Generated\Normalizer\UpdateClientApplicationsRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\UpdateClientRequest::class => \FlowCatalyst\Generated\Normalizer\UpdateClientRequestNormalizer::class,
+        \Logres\Generated\Model\UpdateClientRequest::class => \Logres\Generated\Normalizer\UpdateClientRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\UpdateConnectionRequest::class => \FlowCatalyst\Generated\Normalizer\UpdateConnectionRequestNormalizer::class,
+        \Logres\Generated\Model\UpdateConnectionRequest::class => \Logres\Generated\Normalizer\UpdateConnectionRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\UpdateDispatchJobDescriptorRequest::class => \FlowCatalyst\Generated\Normalizer\UpdateDispatchJobDescriptorRequestNormalizer::class,
+        \Logres\Generated\Model\UpdateDispatchJobDescriptorRequest::class => \Logres\Generated\Normalizer\UpdateDispatchJobDescriptorRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\UpdateDispatchPoolRequest::class => \FlowCatalyst\Generated\Normalizer\UpdateDispatchPoolRequestNormalizer::class,
+        \Logres\Generated\Model\UpdateDispatchPoolRequest::class => \Logres\Generated\Normalizer\UpdateDispatchPoolRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\UpdateEventTypeRequest::class => \FlowCatalyst\Generated\Normalizer\UpdateEventTypeRequestNormalizer::class,
+        \Logres\Generated\Model\UpdateEventTypeRequest::class => \Logres\Generated\Normalizer\UpdateEventTypeRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\UpdateFieldWorkerRequest::class => \FlowCatalyst\Generated\Normalizer\UpdateFieldWorkerRequestNormalizer::class,
+        \Logres\Generated\Model\UpdateFieldWorkerRequest::class => \Logres\Generated\Normalizer\UpdateFieldWorkerRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\UpdateFlagRequest::class => \FlowCatalyst\Generated\Normalizer\UpdateFlagRequestNormalizer::class,
+        \Logres\Generated\Model\UpdateFlagRequest::class => \Logres\Generated\Normalizer\UpdateFlagRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\UpdateFunctionRequest::class => \FlowCatalyst\Generated\Normalizer\UpdateFunctionRequestNormalizer::class,
+        \Logres\Generated\Model\UpdateFunctionRequest::class => \Logres\Generated\Normalizer\UpdateFunctionRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\UpdateIdentityProviderRequest::class => \FlowCatalyst\Generated\Normalizer\UpdateIdentityProviderRequestNormalizer::class,
+        \Logres\Generated\Model\UpdateIdentityProviderRequest::class => \Logres\Generated\Normalizer\UpdateIdentityProviderRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\UpdateIngestionRequest::class => \FlowCatalyst\Generated\Normalizer\UpdateIngestionRequestNormalizer::class,
+        \Logres\Generated\Model\UpdateIngestionRequest::class => \Logres\Generated\Normalizer\UpdateIngestionRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\UpdateMappingRequest::class => \FlowCatalyst\Generated\Normalizer\UpdateMappingRequestNormalizer::class,
+        \Logres\Generated\Model\UpdateMappingRequest::class => \Logres\Generated\Normalizer\UpdateMappingRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\UpdateOAuthClientRequest::class => \FlowCatalyst\Generated\Normalizer\UpdateOAuthClientRequestNormalizer::class,
+        \Logres\Generated\Model\UpdateOAuthClientRequest::class => \Logres\Generated\Normalizer\UpdateOAuthClientRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\UpdatePortalAppRequest::class => \FlowCatalyst\Generated\Normalizer\UpdatePortalAppRequestNormalizer::class,
+        \Logres\Generated\Model\UpdatePortalAppRequest::class => \Logres\Generated\Normalizer\UpdatePortalAppRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\UpdatePrincipalRequest::class => \FlowCatalyst\Generated\Normalizer\UpdatePrincipalRequestNormalizer::class,
+        \Logres\Generated\Model\UpdatePrincipalRequest::class => \Logres\Generated\Normalizer\UpdatePrincipalRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\UpdateProcessRequest::class => \FlowCatalyst\Generated\Normalizer\UpdateProcessRequestNormalizer::class,
+        \Logres\Generated\Model\UpdateProcessRequest::class => \Logres\Generated\Normalizer\UpdateProcessRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\UpdateRoleRequest::class => \FlowCatalyst\Generated\Normalizer\UpdateRoleRequestNormalizer::class,
+        \Logres\Generated\Model\UpdateRoleRequest::class => \Logres\Generated\Normalizer\UpdateRoleRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\UpdateScheduledJobRequest::class => \FlowCatalyst\Generated\Normalizer\UpdateScheduledJobRequestNormalizer::class,
+        \Logres\Generated\Model\UpdateScheduledJobRequest::class => \Logres\Generated\Normalizer\UpdateScheduledJobRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\UpdateServiceAccountRequest::class => \FlowCatalyst\Generated\Normalizer\UpdateServiceAccountRequestNormalizer::class,
+        \Logres\Generated\Model\UpdateServiceAccountRequest::class => \Logres\Generated\Normalizer\UpdateServiceAccountRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\UpdateSubscriptionRequest::class => \FlowCatalyst\Generated\Normalizer\UpdateSubscriptionRequestNormalizer::class,
+        \Logres\Generated\Model\UpdateSubscriptionRequest::class => \Logres\Generated\Normalizer\UpdateSubscriptionRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\UsageBatchRequest::class => \FlowCatalyst\Generated\Normalizer\UsageBatchRequestNormalizer::class,
+        \Logres\Generated\Model\UsageBatchRequest::class => \Logres\Generated\Normalizer\UsageBatchRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\UsageBatchResponse::class => \FlowCatalyst\Generated\Normalizer\UsageBatchResponseNormalizer::class,
+        \Logres\Generated\Model\UsageBatchResponse::class => \Logres\Generated\Normalizer\UsageBatchResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\UsageItem::class => \FlowCatalyst\Generated\Normalizer\UsageItemNormalizer::class,
+        \Logres\Generated\Model\UsageItem::class => \Logres\Generated\Normalizer\UsageItemNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\UsageResult::class => \FlowCatalyst\Generated\Normalizer\UsageResultNormalizer::class,
+        \Logres\Generated\Model\UsageResult::class => \Logres\Generated\Normalizer\UsageResultNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\VerifySignatureRequest::class => \FlowCatalyst\Generated\Normalizer\VerifySignatureRequestNormalizer::class,
+        \Logres\Generated\Model\VerifySignatureRequest::class => \Logres\Generated\Normalizer\VerifySignatureRequestNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\VerifySignatureResponse::class => \FlowCatalyst\Generated\Normalizer\VerifySignatureResponseNormalizer::class,
+        \Logres\Generated\Model\VerifySignatureResponse::class => \Logres\Generated\Normalizer\VerifySignatureResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\Version::class => \FlowCatalyst\Generated\Normalizer\VersionNormalizer::class,
+        \Logres\Generated\Model\Version::class => \Logres\Generated\Normalizer\VersionNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\VersionReport::class => \FlowCatalyst\Generated\Normalizer\VersionReportNormalizer::class,
+        \Logres\Generated\Model\VersionReport::class => \Logres\Generated\Normalizer\VersionReportNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\VersionResponse::class => \FlowCatalyst\Generated\Normalizer\VersionResponseNormalizer::class,
+        \Logres\Generated\Model\VersionResponse::class => \Logres\Generated\Normalizer\VersionResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\WebauthnAuthenticateCompleteResponse::class => \FlowCatalyst\Generated\Normalizer\WebauthnAuthenticateCompleteResponseNormalizer::class,
+        \Logres\Generated\Model\WebauthnAuthenticateCompleteResponse::class => \Logres\Generated\Normalizer\WebauthnAuthenticateCompleteResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\WebauthnCredentialSummary::class => \FlowCatalyst\Generated\Normalizer\WebauthnCredentialSummaryNormalizer::class,
+        \Logres\Generated\Model\WebauthnCredentialSummary::class => \Logres\Generated\Normalizer\WebauthnCredentialSummaryNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\WebhookCredentialsDTO::class => \FlowCatalyst\Generated\Normalizer\WebhookCredentialsDTONormalizer::class,
+        \Logres\Generated\Model\WebhookCredentialsDTO::class => \Logres\Generated\Normalizer\WebhookCredentialsDTONormalizer::class,
         
-        \FlowCatalyst\Generated\Model\WindowResponse::class => \FlowCatalyst\Generated\Normalizer\WindowResponseNormalizer::class,
+        \Logres\Generated\Model\WindowResponse::class => \Logres\Generated\Normalizer\WindowResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\WiringResponse::class => \FlowCatalyst\Generated\Normalizer\WiringResponseNormalizer::class,
+        \Logres\Generated\Model\WiringResponse::class => \Logres\Generated\Normalizer\WiringResponseNormalizer::class,
         
-        \FlowCatalyst\Generated\Model\WriteInstanceLogRequest::class => \FlowCatalyst\Generated\Normalizer\WriteInstanceLogRequestNormalizer::class,
+        \Logres\Generated\Model\WriteInstanceLogRequest::class => \Logres\Generated\Normalizer\WriteInstanceLogRequestNormalizer::class,
         
-        \Jane\Component\JsonSchemaRuntime\Reference::class => \FlowCatalyst\Generated\Runtime\Normalizer\ReferenceNormalizer::class,
+        \Jane\Component\JsonSchemaRuntime\Reference::class => \Logres\Generated\Runtime\Normalizer\ReferenceNormalizer::class,
     ], $normalizersCache = [];
     public function supportsDenormalization(mixed $data, string $type, ?string $format = null, array $context = []): bool
     {

@@ -10,7 +10,7 @@ return [
     | FlowCatalyst instance URL.
     |
     */
-    'base_url' => env('FLOWCATALYST_BASE_URL', 'https://api.flowcatalyst.io'),
+    'base_url' => env('LOGRES_BASE_URL', env('FLOWCATALYST_BASE_URL', 'https://api.flowcatalyst.io')),
 
     /*
     |--------------------------------------------------------------------------
@@ -33,8 +33,8 @@ return [
     |   ]);
     |
     */
-    'client_id' => env('FLOWCATALYST_CLIENT_ID'),
-    'client_secret' => env('FLOWCATALYST_CLIENT_SECRET'),
+    'client_id' => env('LOGRES_CLIENT_ID', env('FLOWCATALYST_CLIENT_ID')),
+    'client_secret' => env('LOGRES_CLIENT_SECRET', env('FLOWCATALYST_CLIENT_SECRET')),
 
     /*
     |--------------------------------------------------------------------------
@@ -44,7 +44,7 @@ return [
     | The OAuth2 token endpoint. Defaults to {base_url}/oauth/token if not set.
     |
     */
-    'token_url' => env('FLOWCATALYST_TOKEN_URL'),
+    'token_url' => env('LOGRES_TOKEN_URL', env('FLOWCATALYST_TOKEN_URL')),
 
     /*
     |--------------------------------------------------------------------------
@@ -55,7 +55,7 @@ return [
     | This should match the signing secret from your service account.
     |
     */
-    'signing_secret' => env('FLOWCATALYST_SIGNING_SECRET'),
+    'signing_secret' => env('LOGRES_SIGNING_SECRET', env('FLOWCATALYST_SIGNING_SECRET')),
 
     /*
     |--------------------------------------------------------------------------
@@ -69,7 +69,7 @@ return [
     | unset to validate the signature only.
     |
     */
-    'webhook_auth_token' => env('FLOWCATALYST_WEBHOOK_AUTH_TOKEN'),
+    'webhook_auth_token' => env('LOGRES_WEBHOOK_AUTH_TOKEN', env('FLOWCATALYST_WEBHOOK_AUTH_TOKEN')),
 
     /*
     |--------------------------------------------------------------------------
@@ -81,8 +81,8 @@ return [
     |
     */
     'token_cache' => [
-        'driver' => env('FLOWCATALYST_TOKEN_CACHE_DRIVER', 'file'),
-        'key' => env('FLOWCATALYST_TOKEN_CACHE_KEY', 'flowcatalyst_access_token'),
+        'driver' => env('LOGRES_TOKEN_CACHE_DRIVER', env('FLOWCATALYST_TOKEN_CACHE_DRIVER', 'file')),
+        'key' => env('LOGRES_TOKEN_CACHE_KEY', env('FLOWCATALYST_TOKEN_CACHE_KEY', 'flowcatalyst_access_token')),
     ],
 
     /*
@@ -95,9 +95,9 @@ return [
     |
     */
     'http' => [
-        'timeout' => env('FLOWCATALYST_TIMEOUT', 30),
-        'retry_attempts' => env('FLOWCATALYST_RETRY_ATTEMPTS', 3),
-        'retry_delay' => env('FLOWCATALYST_RETRY_DELAY', 100), // milliseconds
+        'timeout' => env('LOGRES_TIMEOUT', env('FLOWCATALYST_TIMEOUT', 30)),
+        'retry_attempts' => env('LOGRES_RETRY_ATTEMPTS', env('FLOWCATALYST_RETRY_ATTEMPTS', 3)),
+        'retry_delay' => env('LOGRES_RETRY_DELAY', env('FLOWCATALYST_RETRY_DELAY', 100)), // milliseconds
     ],
 
     /*
@@ -142,7 +142,7 @@ return [
     |                 proxy, set Laravel's trusted proxies so the host is the one
     |                 the device called.
     |                 With several entries or a wildcard you MUST bind a
-    |                 FlowCatalyst\Auth\Contracts\FieldClientCheck, or the guard
+    |                 Logres\Auth\Contracts\FieldClientCheck, or the guard
     |                 throws a LogicException on the first field request. Such an
     |                 application almost certainly serves several clients, and the
     |                 SDK checks the token is for this application, not which
@@ -155,10 +155,10 @@ return [
     |
     */
     'field' => [
-        'app_code' => env('FLOWCATALYST_FIELD_APP_CODE'),
-        'app_base_url' => env('FLOWCATALYST_FIELD_APP_BASE_URL', env('APP_URL')),
-        'proof_max_age_seconds' => (int) env('FLOWCATALYST_FIELD_PROOF_MAX_AGE', 300),
-        'clock_skew_seconds' => (int) env('FLOWCATALYST_FIELD_CLOCK_SKEW', 60),
+        'app_code' => env('LOGRES_FIELD_APP_CODE', env('FLOWCATALYST_FIELD_APP_CODE')),
+        'app_base_url' => env('LOGRES_FIELD_APP_BASE_URL', env('FLOWCATALYST_FIELD_APP_BASE_URL', env('APP_URL'))),
+        'proof_max_age_seconds' => (int) env('LOGRES_FIELD_PROOF_MAX_AGE', env('FLOWCATALYST_FIELD_PROOF_MAX_AGE', 300)),
+        'clock_skew_seconds' => (int) env('LOGRES_FIELD_CLOCK_SKEW', env('FLOWCATALYST_FIELD_CLOCK_SKEW', 60)),
     ],
 
     /*
@@ -188,7 +188,7 @@ return [
         | Set to false to disable the OIDC routes entirely.
         |
         */
-        'enabled' => env('FLOWCATALYST_OIDC_ENABLED', false),
+        'enabled' => env('LOGRES_OIDC_ENABLED', env('FLOWCATALYST_OIDC_ENABLED', false)),
 
         /*
         |----------------------------------------------------------------------
@@ -208,7 +208,7 @@ return [
         |     FlowCatalyst login flow.
         |
         */
-        'native_login' => env('FLOWCATALYST_NATIVE_LOGIN', false),
+        'native_login' => env('LOGRES_NATIVE_LOGIN', env('FLOWCATALYST_NATIVE_LOGIN', false)),
 
         /*
         |----------------------------------------------------------------------
@@ -236,7 +236,7 @@ return [
         | - Redirect URI: https://your-app.com/flowcatalyst/callback
         |
         */
-        'client_id' => env('FLOWCATALYST_OIDC_CLIENT_ID'),
+        'client_id' => env('LOGRES_OIDC_CLIENT_ID', env('FLOWCATALYST_OIDC_CLIENT_ID')),
 
         /*
         |----------------------------------------------------------------------
@@ -255,7 +255,7 @@ return [
         | ID-token validation used by the login callback.
         |
         */
-        'accept_id_token_as_bearer' => env('FLOWCATALYST_OIDC_ACCEPT_ID_TOKEN_AS_BEARER', false),
+        'accept_id_token_as_bearer' => env('LOGRES_OIDC_ACCEPT_ID_TOKEN_AS_BEARER', env('FLOWCATALYST_OIDC_ACCEPT_ID_TOKEN_AS_BEARER', false)),
 
         /*
         |----------------------------------------------------------------------
@@ -269,7 +269,7 @@ return [
         | for the standard FlowCatalyst login page.
         |
         */
-        'provider' => env('FLOWCATALYST_OIDC_PROVIDER'),
+        'provider' => env('LOGRES_OIDC_PROVIDER', env('FLOWCATALYST_OIDC_PROVIDER')),
 
         /*
         |----------------------------------------------------------------------
@@ -287,7 +287,7 @@ return [
         | back to the platform-wide theme. Ignored in portal mode.
         |
         */
-        'client' => env('FLOWCATALYST_OIDC_CLIENT'),
+        'client' => env('LOGRES_OIDC_CLIENT', env('FLOWCATALYST_OIDC_CLIENT')),
 
         /*
         |----------------------------------------------------------------------
@@ -302,7 +302,7 @@ return [
         | The callback and token exchange are unchanged.
         |
         */
-        'portal' => env('FLOWCATALYST_OIDC_PORTAL', false),
+        'portal' => env('LOGRES_OIDC_PORTAL', env('FLOWCATALYST_OIDC_PORTAL', false)),
 
         /*
         |----------------------------------------------------------------------
@@ -313,7 +313,7 @@ return [
         | For public clients (SPAs), leave empty and use PKCE only.
         |
         */
-        'client_secret' => env('FLOWCATALYST_OIDC_CLIENT_SECRET'),
+        'client_secret' => env('LOGRES_OIDC_CLIENT_SECRET', env('FLOWCATALYST_OIDC_CLIENT_SECRET')),
 
         /*
         |----------------------------------------------------------------------
@@ -324,7 +324,7 @@ return [
         | Default: openid profile email
         |
         */
-        'scope' => env('FLOWCATALYST_OIDC_SCOPE', 'openid profile email'),
+        'scope' => env('LOGRES_OIDC_SCOPE', env('FLOWCATALYST_OIDC_SCOPE', 'openid profile email')),
 
         /*
         |----------------------------------------------------------------------
@@ -334,10 +334,10 @@ return [
         | Customize the routes used for OIDC authentication.
         |
         */
-        'login_route' => env('FLOWCATALYST_OIDC_LOGIN_ROUTE', '/flowcatalyst/login'),
-        'callback_route' => env('FLOWCATALYST_OIDC_CALLBACK_ROUTE', '/flowcatalyst/callback'),
-        'logout_route' => env('FLOWCATALYST_OIDC_LOGOUT_ROUTE', '/flowcatalyst/logout'),
-        'refresh_route' => env('FLOWCATALYST_OIDC_REFRESH_ROUTE', '/flowcatalyst/refresh'),
+        'login_route' => env('LOGRES_OIDC_LOGIN_ROUTE', env('FLOWCATALYST_OIDC_LOGIN_ROUTE', '/flowcatalyst/login')),
+        'callback_route' => env('LOGRES_OIDC_CALLBACK_ROUTE', env('FLOWCATALYST_OIDC_CALLBACK_ROUTE', '/flowcatalyst/callback')),
+        'logout_route' => env('LOGRES_OIDC_LOGOUT_ROUTE', env('FLOWCATALYST_OIDC_LOGOUT_ROUTE', '/flowcatalyst/logout')),
+        'refresh_route' => env('LOGRES_OIDC_REFRESH_ROUTE', env('FLOWCATALYST_OIDC_REFRESH_ROUTE', '/flowcatalyst/refresh')),
 
         /*
         |----------------------------------------------------------------------
@@ -348,9 +348,9 @@ return [
         | These can be overridden by implementing OidcUserHandler.
         |
         */
-        'redirect_after_login' => env('FLOWCATALYST_REDIRECT_AFTER_LOGIN', '/dashboard'),
-        'redirect_after_logout' => env('FLOWCATALYST_REDIRECT_AFTER_LOGOUT', '/'),
-        'error_redirect' => env('FLOWCATALYST_ERROR_REDIRECT', '/'),
+        'redirect_after_login' => env('LOGRES_REDIRECT_AFTER_LOGIN', env('FLOWCATALYST_REDIRECT_AFTER_LOGIN', '/dashboard')),
+        'redirect_after_logout' => env('LOGRES_REDIRECT_AFTER_LOGOUT', env('FLOWCATALYST_REDIRECT_AFTER_LOGOUT', '/')),
+        'error_redirect' => env('LOGRES_ERROR_REDIRECT', env('FLOWCATALYST_ERROR_REDIRECT', '/')),
 
         /*
         |----------------------------------------------------------------------
@@ -372,18 +372,18 @@ return [
         | their own OidcUserHandler — that binding always wins over this default.
         |
         */
-        'handler' => env('FLOWCATALYST_OIDC_HANDLER'),
+        'handler' => env('LOGRES_OIDC_HANDLER', env('FLOWCATALYST_OIDC_HANDLER')),
 
         /*
         | The Eloquent user model upserted + logged in by the 'database' handler.
         | Matched by email. Defaults to a standard Laravel app's user model.
         */
-        'user_model' => env('FLOWCATALYST_OIDC_USER_MODEL', \App\Models\User::class),
+        'user_model' => env('LOGRES_OIDC_USER_MODEL', env('FLOWCATALYST_OIDC_USER_MODEL', \App\Models\User::class)),
 
         /*
         | Remember the native login (sets the long-lived "remember me" cookie).
         */
-        'remember_login' => env('FLOWCATALYST_OIDC_REMEMBER_LOGIN', false),
+        'remember_login' => env('LOGRES_OIDC_REMEMBER_LOGIN', env('FLOWCATALYST_OIDC_REMEMBER_LOGIN', false)),
 
         /*
         |----------------------------------------------------------------------
@@ -403,10 +403,10 @@ return [
         |   roles_guard         — Spatie guard_name to match/create roles under.
         |
         */
-        'sync_roles' => env('FLOWCATALYST_OIDC_SYNC_ROLES', true),
-        'sync_roles_mode' => env('FLOWCATALYST_OIDC_SYNC_ROLES_MODE', 'additive'),
-        'create_missing_roles' => env('FLOWCATALYST_OIDC_CREATE_MISSING_ROLES', false),
-        'roles_guard' => env('FLOWCATALYST_OIDC_ROLES_GUARD', 'web'),
+        'sync_roles' => env('LOGRES_OIDC_SYNC_ROLES', env('FLOWCATALYST_OIDC_SYNC_ROLES', true)),
+        'sync_roles_mode' => env('LOGRES_OIDC_SYNC_ROLES_MODE', env('FLOWCATALYST_OIDC_SYNC_ROLES_MODE', 'additive')),
+        'create_missing_roles' => env('LOGRES_OIDC_CREATE_MISSING_ROLES', env('FLOWCATALYST_OIDC_CREATE_MISSING_ROLES', false)),
+        'roles_guard' => env('LOGRES_OIDC_ROLES_GUARD', env('FLOWCATALYST_OIDC_ROLES_GUARD', 'web')),
 
         /*
         | On login, also mirror each role's PERMISSIONS from FlowCatalyst into the
@@ -415,8 +415,8 @@ return [
         | and cached per role for `role_permissions_cache_ttl` seconds. Best-effort:
         | skipped silently if no service account is configured / the API is down.
         */
-        'sync_role_permissions' => env('FLOWCATALYST_OIDC_SYNC_ROLE_PERMISSIONS', true),
-        'role_permissions_cache_ttl' => (int) env('FLOWCATALYST_OIDC_ROLE_PERMISSIONS_CACHE_TTL', 300),
+        'sync_role_permissions' => env('LOGRES_OIDC_SYNC_ROLE_PERMISSIONS', env('FLOWCATALYST_OIDC_SYNC_ROLE_PERMISSIONS', true)),
+        'role_permissions_cache_ttl' => (int) env('LOGRES_OIDC_ROLE_PERMISSIONS_CACHE_TTL', env('FLOWCATALYST_OIDC_ROLE_PERMISSIONS_CACHE_TTL', 300)),
 
         /*
         |----------------------------------------------------------------------
@@ -434,7 +434,7 @@ return [
         | A locally-bound RbacCatalogue (offline, from roles) overrides either.
         |
         */
-        'permission_resolver' => env('FLOWCATALYST_OIDC_PERMISSION_RESOLVER', 'token'),
+        'permission_resolver' => env('LOGRES_OIDC_PERMISSION_RESOLVER', env('FLOWCATALYST_OIDC_PERMISSION_RESOLVER', 'token')),
 
         /*
         |----------------------------------------------------------------------
@@ -449,7 +449,7 @@ return [
         | login page). Set to false to opt out entirely.
         |
         */
-        'auto_guest_redirect' => env('FLOWCATALYST_OIDC_AUTO_GUEST_REDIRECT', true),
+        'auto_guest_redirect' => env('LOGRES_OIDC_AUTO_GUEST_REDIRECT', env('FLOWCATALYST_OIDC_AUTO_GUEST_REDIRECT', true)),
 
         /*
         |----------------------------------------------------------------------
@@ -465,7 +465,7 @@ return [
         | logout behaviour.
         |
         */
-        'single_logout' => env('FLOWCATALYST_OIDC_SINGLE_LOGOUT', false),
+        'single_logout' => env('LOGRES_OIDC_SINGLE_LOGOUT', env('FLOWCATALYST_OIDC_SINGLE_LOGOUT', false)),
 
         /*
         |----------------------------------------------------------------------
@@ -494,8 +494,8 @@ return [
         | the guard falls back to a bound RbacCatalogue (if any).
         |
         */
-        'me_cache_ttl_seconds' => (int) env('FLOWCATALYST_OIDC_ME_CACHE_TTL', 60),
-        'me_cache_driver' => env('FLOWCATALYST_OIDC_ME_CACHE_DRIVER'),
+        'me_cache_ttl_seconds' => (int) env('LOGRES_OIDC_ME_CACHE_TTL', env('FLOWCATALYST_OIDC_ME_CACHE_TTL', 60)),
+        'me_cache_driver' => env('LOGRES_OIDC_ME_CACHE_DRIVER', env('FLOWCATALYST_OIDC_ME_CACHE_DRIVER')),
 
         /*
         |----------------------------------------------------------------------
@@ -509,7 +509,7 @@ return [
         | boundary doesn't get caught with an already-expired token.
         |
         */
-        'session_refresh_leeway_seconds' => (int) env('FLOWCATALYST_OIDC_SESSION_REFRESH_LEEWAY', 30),
+        'session_refresh_leeway_seconds' => (int) env('LOGRES_OIDC_SESSION_REFRESH_LEEWAY', env('FLOWCATALYST_OIDC_SESSION_REFRESH_LEEWAY', 30)),
 
         /*
         |----------------------------------------------------------------------
@@ -534,9 +534,9 @@ return [
         | make this opt-in feature pointless.
         |
         */
-        'check_revocation' => env('FLOWCATALYST_OIDC_CHECK_REVOCATION', false),
-        'revocation_cache_ttl_seconds' => (int) env('FLOWCATALYST_OIDC_REVOCATION_CACHE_TTL', 60),
-        'revocation_cache_driver' => env('FLOWCATALYST_OIDC_REVOCATION_CACHE_DRIVER'),
+        'check_revocation' => env('LOGRES_OIDC_CHECK_REVOCATION', env('FLOWCATALYST_OIDC_CHECK_REVOCATION', false)),
+        'revocation_cache_ttl_seconds' => (int) env('LOGRES_OIDC_REVOCATION_CACHE_TTL', env('FLOWCATALYST_OIDC_REVOCATION_CACHE_TTL', 60)),
+        'revocation_cache_driver' => env('LOGRES_OIDC_REVOCATION_CACHE_DRIVER', env('FLOWCATALYST_OIDC_REVOCATION_CACHE_DRIVER')),
 
         /*
         |----------------------------------------------------------------------
@@ -587,7 +587,7 @@ return [
     |   3. this default.
     |
     */
-    'application_code' => env('FLOWCATALYST_APP_CODE'),
+    'application_code' => env('LOGRES_APP_CODE', env('FLOWCATALYST_APP_CODE')),
 
     /*
     |--------------------------------------------------------------------------
@@ -605,7 +605,7 @@ return [
     | `definitions.set_providers` below and docs/syncing-definitions.md.
     |
     */
-    'client' => env('FLOWCATALYST_CLIENT'),
+    'client' => env('LOGRES_CLIENT', env('FLOWCATALYST_CLIENT')),
 
     /*
     |--------------------------------------------------------------------------
@@ -645,7 +645,7 @@ return [
         | Definition Set Providers (Multi-Tenant Deployments)
         |----------------------------------------------------------------------
         |
-        | Class names implementing `FlowCatalyst\Sync\ProvidesSyncDefinitionSets`,
+        | Class names implementing `Logres\Sync\ProvidesSyncDefinitionSets`,
         | resolved through the container. A multi-tenant application's client
         | list is runtime data (a database table, a config file, …) that no
         | attribute could express, so it builds one `SyncDefinitionSet` per
@@ -674,6 +674,7 @@ return [
         |
         */
         'paths' => [
+            app_path('Logres'),
             app_path('FlowCatalyst'),
         ],
 
@@ -702,7 +703,7 @@ return [
         | installed. Pass --no-spatie to skip for a single run.
         |
         */
-        'seed_spatie' => env('FLOWCATALYST_SEED_SPATIE', true),
+        'seed_spatie' => env('LOGRES_SEED_SPATIE', env('FLOWCATALYST_SEED_SPATIE', true)),
     ],
 
     /*
@@ -725,18 +726,18 @@ return [
         // validation FAILS CLOSED when FLOWCATALYST_SIGNING_SECRET is unset.
         // The signature covers the raw request body: keep the route out of
         // body-mutating middleware groups.
-        'register_route' => env('FLOWCATALYST_SCHEDULED_JOBS_ROUTE', true),
+        'register_route' => env('LOGRES_SCHEDULED_JOBS_ROUTE', env('FLOWCATALYST_SCHEDULED_JOBS_ROUTE', true)),
 
         // Full URL the platform POSTs firings to. Overrides the APP_URL-based
         // default — useful when the externally reachable URL differs from
         // APP_URL (tunnels, internal gateways).
-        'process_url' => env('FLOWCATALYST_SCHEDULED_JOBS_PROCESS_URL'),
+        'process_url' => env('LOGRES_SCHEDULED_JOBS_PROCESS_URL', env('FLOWCATALYST_SCHEDULED_JOBS_PROCESS_URL')),
 
         // Auto-wire handlers from scanned #[AsScheduledJob] classes that have
         // a handle(array $envelope, callable $log) method (the
         // HandlesScheduledJob contract) — apps then ship zero HTTP code for
         // scheduled jobs. Manual $runner->handler() registrations always win.
-        'auto_handlers' => env('FLOWCATALYST_SCHEDULED_JOBS_AUTO_HANDLERS', true),
+        'auto_handlers' => env('LOGRES_SCHEDULED_JOBS_AUTO_HANDLERS', env('FLOWCATALYST_SCHEDULED_JOBS_AUTO_HANDLERS', true)),
     ],
 
     /*
@@ -752,7 +753,7 @@ return [
     |
     */
     'subscriptions' => [
-        'target_base_url' => env('FLOWCATALYST_SUBSCRIPTION_TARGET_BASE_URL'),
+        'target_base_url' => env('LOGRES_SUBSCRIPTION_TARGET_BASE_URL', env('FLOWCATALYST_SUBSCRIPTION_TARGET_BASE_URL')),
     ],
 
     /*
@@ -787,8 +788,8 @@ return [
         | `previous_ticket_keys` (comma-separated) until its tickets have expired
         | (at most 5 minutes after you switch).
         */
-        'ticket_key' => env('FLOWCATALYST_PUSH_TICKET_KEY'),
-        'previous_ticket_keys' => env('FLOWCATALYST_PUSH_PREVIOUS_TICKET_KEYS'),
+        'ticket_key' => env('LOGRES_PUSH_TICKET_KEY', env('FLOWCATALYST_PUSH_TICKET_KEY')),
+        'previous_ticket_keys' => env('LOGRES_PUSH_PREVIOUS_TICKET_KEYS', env('FLOWCATALYST_PUSH_PREVIOUS_TICKET_KEYS')),
     ],
 
     /*
@@ -813,7 +814,7 @@ return [
         | files keep loading.
         |
         */
-        'enabled' => env('FLOWCATALYST_OUTBOX_ENABLED', true),
+        'enabled' => env('LOGRES_OUTBOX_ENABLED', env('FLOWCATALYST_OUTBOX_ENABLED', true)),
 
         /*
         |----------------------------------------------------------------------
@@ -825,7 +826,7 @@ return [
         | Any other value silently falls back to "database".
         |
         */
-        'driver' => env('FLOWCATALYST_OUTBOX_DRIVER', 'database'),
+        'driver' => env('LOGRES_OUTBOX_DRIVER', env('FLOWCATALYST_OUTBOX_DRIVER', 'database')),
 
         /*
         |----------------------------------------------------------------------
@@ -836,7 +837,7 @@ return [
         | the default connection.
         |
         */
-        'connection' => env('FLOWCATALYST_OUTBOX_CONNECTION'),
+        'connection' => env('LOGRES_OUTBOX_CONNECTION', env('FLOWCATALYST_OUTBOX_CONNECTION')),
 
         /*
         |----------------------------------------------------------------------
@@ -846,7 +847,7 @@ return [
         | The name of the table (or MongoDB collection) for outbox messages.
         |
         */
-        'table' => env('FLOWCATALYST_OUTBOX_TABLE', 'outbox_messages'),
+        'table' => env('LOGRES_OUTBOX_TABLE', env('FLOWCATALYST_OUTBOX_TABLE', 'outbox_messages')),
 
         /*
         |----------------------------------------------------------------------
@@ -858,7 +859,7 @@ return [
         | existing config files keep loading.
         |
         */
-        'tenant_id' => env('FLOWCATALYST_TENANT_ID'),
+        'tenant_id' => env('LOGRES_TENANT_ID', env('FLOWCATALYST_TENANT_ID')),
 
         /*
         |----------------------------------------------------------------------
@@ -870,7 +871,7 @@ return [
         | commits — forwarded to the platform's audit log.
         |
         */
-        'audit_enabled' => env('FLOWCATALYST_OUTBOX_AUDIT_ENABLED', false),
+        'audit_enabled' => env('LOGRES_OUTBOX_AUDIT_ENABLED', env('FLOWCATALYST_OUTBOX_AUDIT_ENABLED', false)),
 
         /*
         |----------------------------------------------------------------------
@@ -886,7 +887,7 @@ return [
         | the local outbox ROWS, not the business client the data belongs to.
         |
         */
-        'client_code' => env('FLOWCATALYST_CLIENT_CODE'),
+        'client_code' => env('LOGRES_CLIENT_CODE', env('FLOWCATALYST_CLIENT_CODE')),
 
         /*
         |----------------------------------------------------------------------
@@ -898,7 +899,7 @@ return [
         | unset. The legacy `tenant_id` above is not used by the outbox.
         |
         */
-        'client_id' => env('FLOWCATALYST_OUTBOX_CLIENT_ID'),
+        'client_id' => env('LOGRES_OUTBOX_CLIENT_ID', env('FLOWCATALYST_OUTBOX_CLIENT_ID')),
 
         /*
         |----------------------------------------------------------------------
@@ -909,7 +910,7 @@ return [
         | existing config files keep loading.
         |
         */
-        'default_partition' => env('FLOWCATALYST_DEFAULT_PARTITION', 'default'),
+        'default_partition' => env('LOGRES_DEFAULT_PARTITION', env('FLOWCATALYST_DEFAULT_PARTITION', 'default')),
 
         /*
         |----------------------------------------------------------------------
@@ -931,7 +932,7 @@ return [
         | in DB::transaction(...).
         |
         */
-        'strict_transactions' => env('FLOWCATALYST_OUTBOX_STRICT_TRANSACTIONS', false),
+        'strict_transactions' => env('LOGRES_OUTBOX_STRICT_TRANSACTIONS', env('FLOWCATALYST_OUTBOX_STRICT_TRANSACTIONS', false)),
 
         /*
         |----------------------------------------------------------------------
@@ -946,6 +947,6 @@ return [
         | with strict_transactions on, such a write is still an error.
         |
         */
-        'warn_outside_transaction' => env('FLOWCATALYST_OUTBOX_WARN_OUTSIDE_TRANSACTION', true),
+        'warn_outside_transaction' => env('LOGRES_OUTBOX_WARN_OUTSIDE_TRANSACTION', env('FLOWCATALYST_OUTBOX_WARN_OUTSIDE_TRANSACTION', true)),
     ],
 ];

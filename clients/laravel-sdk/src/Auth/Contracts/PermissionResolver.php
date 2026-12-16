@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Auth\Contracts;
+namespace Logres\Auth\Contracts;
 
 /**
  * Resolves a principal's effective permissions from its roles.
@@ -14,9 +14,9 @@ namespace FlowCatalyst\Auth\Contracts;
  * (hasPermissionTo(), can(), policies).
  *
  * The SDK ships two implementations:
- *   - {@see \FlowCatalyst\Auth\Support\ApiMePermissionResolver}  (default) —
+ *   - {@see \Logres\Auth\Support\ApiMePermissionResolver}  (default) —
  *     fetches the server-resolved set from GET /api/me, cached by token.
- *   - {@see \FlowCatalyst\Auth\Rbac\CataloguePermissionResolver} — offline,
+ *   - {@see \Logres\Auth\Rbac\CataloguePermissionResolver} — offline,
  *     maps roles → permissions via a static RbacCatalogue.
  */
 interface PermissionResolver

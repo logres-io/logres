@@ -1,10 +1,10 @@
 <?php
 
-namespace FlowCatalyst\Generated\Normalizer;
+namespace Logres\Generated\Normalizer;
 
 use Jane\Component\JsonSchemaRuntime\Reference;
-use FlowCatalyst\Generated\Runtime\Normalizer\CheckArray;
-use FlowCatalyst\Generated\Runtime\Normalizer\ValidatorTrait;
+use Logres\Generated\Runtime\Normalizer\CheckArray;
+use Logres\Generated\Runtime\Normalizer\ValidatorTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareInterface;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
@@ -19,15 +19,15 @@ class TestIngestionRequestNormalizer implements DenormalizerInterface, Normalize
     use ValidatorTrait;
     public function supportsDenormalization(mixed $data, string $type, ?string $format = null, array $context = []): bool
     {
-        return $type === \FlowCatalyst\Generated\Model\TestIngestionRequest::class;
+        return $type === \Logres\Generated\Model\TestIngestionRequest::class;
     }
     public function supportsNormalization(mixed $data, ?string $format = null, array $context = []): bool
     {
-        return is_object($data) && get_class($data) === \FlowCatalyst\Generated\Model\TestIngestionRequest::class;
+        return is_object($data) && get_class($data) === \Logres\Generated\Model\TestIngestionRequest::class;
     }
     public function denormalize(mixed $data, string $type, ?string $format = null, array $context = []): mixed
     {
-        $object = new \FlowCatalyst\Generated\Model\TestIngestionRequest();
+        $object = new \Logres\Generated\Model\TestIngestionRequest();
         if (null === $data || false === \is_array($data)) {
             return $object;
         }
@@ -70,7 +70,7 @@ class TestIngestionRequestNormalizer implements DenormalizerInterface, Normalize
             unset($data['code']);
         }
         if (\array_key_exists('definition', $data) && $data['definition'] !== null) {
-            $object->setDefinition($this->denormalizer->denormalize($data['definition'], \FlowCatalyst\Generated\Model\IngestionDefinition::class, 'json', $context));
+            $object->setDefinition($this->denormalizer->denormalize($data['definition'], \Logres\Generated\Model\IngestionDefinition::class, 'json', $context));
             unset($data['definition']);
         }
         elseif (\array_key_exists('definition', $data) && $data['definition'] === null) {
@@ -105,7 +105,7 @@ class TestIngestionRequestNormalizer implements DenormalizerInterface, Normalize
             $dataArray['code'] = $data->getCode();
         }
         if ($data->isInitialized('definition') && null !== $data->getDefinition()) {
-            $dataArray['definition'] = $data->getDefinition() === null ? null : new \FlowCatalyst\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getDefinition(), 'json', $context));
+            $dataArray['definition'] = $data->getDefinition() === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getDefinition(), 'json', $context));
         }
         if ($data->isInitialized('ingestionId') && null !== $data->getIngestionId()) {
             $dataArray['ingestionId'] = $data->getIngestionId();
@@ -119,6 +119,6 @@ class TestIngestionRequestNormalizer implements DenormalizerInterface, Normalize
     }
     public function getSupportedTypes(?string $format = null): array
     {
-        return [\FlowCatalyst\Generated\Model\TestIngestionRequest::class => false];
+        return [\Logres\Generated\Model\TestIngestionRequest::class => false];
     }
 }

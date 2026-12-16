@@ -1,10 +1,10 @@
 <?php
 
-namespace FlowCatalyst\Generated\Normalizer;
+namespace Logres\Generated\Normalizer;
 
 use Jane\Component\JsonSchemaRuntime\Reference;
-use FlowCatalyst\Generated\Runtime\Normalizer\CheckArray;
-use FlowCatalyst\Generated\Runtime\Normalizer\ValidatorTrait;
+use Logres\Generated\Runtime\Normalizer\CheckArray;
+use Logres\Generated\Runtime\Normalizer\ValidatorTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareInterface;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
@@ -19,15 +19,15 @@ class RuleDTONormalizer implements DenormalizerInterface, NormalizerInterface, D
     use ValidatorTrait;
     public function supportsDenormalization(mixed $data, string $type, ?string $format = null, array $context = []): bool
     {
-        return $type === \FlowCatalyst\Generated\Model\RuleDTO::class;
+        return $type === \Logres\Generated\Model\RuleDTO::class;
     }
     public function supportsNormalization(mixed $data, ?string $format = null, array $context = []): bool
     {
-        return is_object($data) && get_class($data) === \FlowCatalyst\Generated\Model\RuleDTO::class;
+        return is_object($data) && get_class($data) === \Logres\Generated\Model\RuleDTO::class;
     }
     public function denormalize(mixed $data, string $type, ?string $format = null, array $context = []): mixed
     {
-        $object = new \FlowCatalyst\Generated\Model\RuleDTO();
+        $object = new \Logres\Generated\Model\RuleDTO();
         if (null === $data || false === \is_array($data)) {
             return $object;
         }
@@ -40,7 +40,7 @@ class RuleDTONormalizer implements DenormalizerInterface, NormalizerInterface, D
         if (\array_key_exists('clauses', $data) && $data['clauses'] !== null) {
             $values = [];
             foreach ($data['clauses'] as $value) {
-                $values[] = $this->denormalizer->denormalize($value, \FlowCatalyst\Generated\Model\ClauseDTO::class, 'json', $context);
+                $values[] = $this->denormalizer->denormalize($value, \Logres\Generated\Model\ClauseDTO::class, 'json', $context);
             }
             $object->setClauses($values);
         }
@@ -54,7 +54,7 @@ class RuleDTONormalizer implements DenormalizerInterface, NormalizerInterface, D
             $object->setId(null);
         }
         if (\array_key_exists('rollout', $data) && $data['rollout'] !== null) {
-            $object->setRollout($this->denormalizer->denormalize($data['rollout'], \FlowCatalyst\Generated\Model\RolloutDTO::class, 'json', $context));
+            $object->setRollout($this->denormalizer->denormalize($data['rollout'], \Logres\Generated\Model\RolloutDTO::class, 'json', $context));
         }
         elseif (\array_key_exists('rollout', $data) && $data['rollout'] === null) {
             $object->setRollout(null);
@@ -72,18 +72,18 @@ class RuleDTONormalizer implements DenormalizerInterface, NormalizerInterface, D
         $dataArray = [];
         $values = [];
         foreach ($data->getClauses() as $value) {
-            $values[] = $value === null ? null : new \FlowCatalyst\Generated\Runtime\JsonObject($this->normalizer->normalize($value, 'json', $context));
+            $values[] = $value === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($value, 'json', $context));
         }
         $dataArray['clauses'] = $values;
         $dataArray['id'] = $data->getId();
         if ($data->isInitialized('rollout') && null !== $data->getRollout()) {
-            $dataArray['rollout'] = $data->getRollout() === null ? null : new \FlowCatalyst\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getRollout(), 'json', $context));
+            $dataArray['rollout'] = $data->getRollout() === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getRollout(), 'json', $context));
         }
         $dataArray['value'] = $data->getValue();
         return $dataArray;
     }
     public function getSupportedTypes(?string $format = null): array
     {
-        return [\FlowCatalyst\Generated\Model\RuleDTO::class => false];
+        return [\Logres\Generated\Model\RuleDTO::class => false];
     }
 }

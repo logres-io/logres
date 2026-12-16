@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Http\Middleware;
+namespace Logres\Http\Middleware;
 
 use Closure;
-use FlowCatalyst\Exceptions\WebhookValidationException;
-use FlowCatalyst\Webhook\BearerTokenCheck;
-use FlowCatalyst\Webhook\WebhookValidator;
+use Logres\Exceptions\WebhookValidationException;
+use Logres\Webhook\BearerTokenCheck;
+use Logres\Webhook\WebhookValidator;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -40,7 +40,7 @@ class ValidateWebhookSignature
         // for it): when flowcatalyst.webhook_auth_token is configured, the
         // delivery must also carry the service account's bearer token.
         $bearerError = BearerTokenCheck::check(
-            config('flowcatalyst.webhook_auth_token'),
+            config('logres.webhook_auth_token'),
             $request->header('Authorization'),
         );
         if ($bearerError !== null) {

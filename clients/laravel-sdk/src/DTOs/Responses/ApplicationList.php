@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\DTOs\Responses;
+namespace Logres\DTOs\Responses;
 
-use FlowCatalyst\DTOs\Application;
+use Logres\DTOs\Application;
 
 /**
  * Paginated list of applications returned by GET /api/applications.

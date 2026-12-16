@@ -1,10 +1,10 @@
 <?php
 
-namespace FlowCatalyst\Generated\Normalizer;
+namespace Logres\Generated\Normalizer;
 
 use Jane\Component\JsonSchemaRuntime\Reference;
-use FlowCatalyst\Generated\Runtime\Normalizer\CheckArray;
-use FlowCatalyst\Generated\Runtime\Normalizer\ValidatorTrait;
+use Logres\Generated\Runtime\Normalizer\CheckArray;
+use Logres\Generated\Runtime\Normalizer\ValidatorTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareInterface;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
@@ -19,15 +19,15 @@ class IngestionConfigWrittenNormalizer implements DenormalizerInterface, Normali
     use ValidatorTrait;
     public function supportsDenormalization(mixed $data, string $type, ?string $format = null, array $context = []): bool
     {
-        return $type === \FlowCatalyst\Generated\Model\IngestionConfigWritten::class;
+        return $type === \Logres\Generated\Model\IngestionConfigWritten::class;
     }
     public function supportsNormalization(mixed $data, ?string $format = null, array $context = []): bool
     {
-        return is_object($data) && get_class($data) === \FlowCatalyst\Generated\Model\IngestionConfigWritten::class;
+        return is_object($data) && get_class($data) === \Logres\Generated\Model\IngestionConfigWritten::class;
     }
     public function denormalize(mixed $data, string $type, ?string $format = null, array $context = []): mixed
     {
-        $object = new \FlowCatalyst\Generated\Model\IngestionConfigWritten();
+        $object = new \Logres\Generated\Model\IngestionConfigWritten();
         if (null === $data || false === \is_array($data)) {
             return $object;
         }
@@ -68,7 +68,7 @@ class IngestionConfigWrittenNormalizer implements DenormalizerInterface, Normali
         if (\array_key_exists('problems', $data) && $data['problems'] !== null) {
             $values_1 = [];
             foreach ($data['problems'] as $value_1) {
-                $values_1[] = $this->denormalizer->denormalize($value_1, \FlowCatalyst\Generated\Model\FieldError::class, 'json', $context);
+                $values_1[] = $this->denormalizer->denormalize($value_1, \Logres\Generated\Model\FieldError::class, 'json', $context);
             }
             $object->setProblems($values_1);
         }
@@ -84,7 +84,7 @@ class IngestionConfigWrittenNormalizer implements DenormalizerInterface, Normali
         if (\array_key_exists('secrets', $data) && $data['secrets'] !== null) {
             $values_2 = [];
             foreach ($data['secrets'] as $value_2) {
-                $values_2[] = $this->denormalizer->denormalize($value_2, \FlowCatalyst\Generated\Model\IngestionConfigSecret::class, 'json', $context);
+                $values_2[] = $this->denormalizer->denormalize($value_2, \Logres\Generated\Model\IngestionConfigSecret::class, 'json', $context);
             }
             $object->setSecrets($values_2);
         }
@@ -104,10 +104,10 @@ class IngestionConfigWrittenNormalizer implements DenormalizerInterface, Normali
                     try {
                         $date = new \DateTime($data['updatedAt']);
                     } catch (\Exception) {
-                        throw new \FlowCatalyst\Generated\Runtime\Normalizer\InvalidDateException($data['updatedAt'], 'Y-m-d\TH:i:sP');
+                        throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['updatedAt'], 'Y-m-d\TH:i:sP');
                     }
                 } else {
-                    throw new \FlowCatalyst\Generated\Runtime\Normalizer\InvalidDateException($data['updatedAt'], 'Y-m-d\TH:i:sP');
+                    throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['updatedAt'], 'Y-m-d\TH:i:sP');
                 }
             }
             $object->setUpdatedAt($date);
@@ -116,7 +116,7 @@ class IngestionConfigWrittenNormalizer implements DenormalizerInterface, Normali
             $object->setUpdatedAt(null);
         }
         if (\array_key_exists('value', $data) && $data['value'] !== null) {
-            $values_3 = new \FlowCatalyst\Generated\Runtime\JsonObject();
+            $values_3 = new \Logres\Generated\Runtime\JsonObject();
             foreach ($data['value'] as $key => $value_3) {
                 $values_3[$key] = $value_3;
             }
@@ -157,7 +157,7 @@ class IngestionConfigWrittenNormalizer implements DenormalizerInterface, Normali
         if ($data->isInitialized('problems') && null !== $data->getProblems()) {
             $values_1 = [];
             foreach ($data->getProblems() as $value_1) {
-                $values_1[] = $value_1 === null ? null : new \FlowCatalyst\Generated\Runtime\JsonObject($this->normalizer->normalize($value_1, 'json', $context));
+                $values_1[] = $value_1 === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($value_1, 'json', $context));
             }
             $dataArray['problems'] = $values_1;
         }
@@ -165,7 +165,7 @@ class IngestionConfigWrittenNormalizer implements DenormalizerInterface, Normali
         if ($data->isInitialized('secrets') && null !== $data->getSecrets()) {
             $values_2 = [];
             foreach ($data->getSecrets() as $value_2) {
-                $values_2[] = $value_2 === null ? null : new \FlowCatalyst\Generated\Runtime\JsonObject($this->normalizer->normalize($value_2, 'json', $context));
+                $values_2[] = $value_2 === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($value_2, 'json', $context));
             }
             $dataArray['secrets'] = $values_2;
         }
@@ -174,7 +174,7 @@ class IngestionConfigWrittenNormalizer implements DenormalizerInterface, Normali
             $dataArray['updatedAt'] = $data->getUpdatedAt()->format('Y-m-d\TH:i:sP');
         }
         if ($data->isInitialized('value') && null !== $data->getValue()) {
-            $values_3 = new \FlowCatalyst\Generated\Runtime\JsonObject();
+            $values_3 = new \Logres\Generated\Runtime\JsonObject();
             foreach ($data->getValue() as $key => $value_3) {
                 $values_3[$key] = $value_3;
             }
@@ -194,6 +194,6 @@ class IngestionConfigWrittenNormalizer implements DenormalizerInterface, Normali
     }
     public function getSupportedTypes(?string $format = null): array
     {
-        return [\FlowCatalyst\Generated\Model\IngestionConfigWritten::class => false];
+        return [\Logres\Generated\Model\IngestionConfigWritten::class => false];
     }
 }

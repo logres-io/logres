@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Flags;
+namespace Logres\Flags;
 
-use FlowCatalyst\Client\FlowCatalystClient;
+use Logres\Client\LogresClient;
 use Illuminate\Contracts\Cache\Repository as CacheRepository;
 use Illuminate\Support\Facades\Log;
 use InvalidArgumentException;
@@ -37,13 +37,13 @@ class FeatureFlagsClient
     private readonly string $appCode;
 
     public function __construct(
-        private readonly FlowCatalystClient $client,
+        private readonly LogresClient $client,
         ?string $appCode = null,
         private readonly ?CacheRepository $cache = null,
         private readonly int $ttlSeconds = self::DEFAULT_TTL_SECONDS,
         private readonly string $cachePrefix = 'flowcatalyst:flags:',
     ) {
-        $resolved = $appCode ?? (string) (function_exists('config') ? config('flowcatalyst.application_code', '') : '');
+        $resolved = $appCode ?? (string) (function_exists('config') ? config('logres.application_code', '') : '');
         $this->appCode = $resolved;
     }
 

@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Auth\Field;
+namespace Logres\Auth\Field;
 
-use FlowCatalyst\Auth\Contracts\FieldClientCheck;
+use Logres\Auth\Contracts\FieldClientCheck;
 use Illuminate\Auth\GuardHelpers;
 use Illuminate\Contracts\Auth\Guard;
 use Illuminate\Http\Request;
@@ -65,7 +65,7 @@ final class FieldGuard implements Guard
                     throw new \LogicException(
                         'flowcatalyst.field.app_base_url has several origins or a wildcard, so this application serves '
                         . 'more than one client, and the SDK will not run without a way to tell which client a request '
-                        . 'is for. Bind a FlowCatalyst\\Auth\\Contracts\\FieldClientCheck that returns true only for a worker of '
+                        . 'is for. Bind a Logres\\Auth\\Contracts\\FieldClientCheck that returns true only for a worker of '
                         . 'the client the request is for. An application with one client on several hosts binds one that returns true.'
                     );
                 }

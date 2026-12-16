@@ -2,17 +2,17 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Tests\Unit\Definition;
+namespace Logres\Tests\Unit\Definition;
 
-use FlowCatalyst\Attributes\AsDispatchPool;
-use FlowCatalyst\Attributes\AsEventType;
-use FlowCatalyst\Attributes\AsProcess;
-use FlowCatalyst\Attributes\AsRole;
-use FlowCatalyst\Attributes\AsScheduledJob;
-use FlowCatalyst\Attributes\AsSubscription;
-use FlowCatalyst\Console\Commands\SyncDefinitionsCommand;
-use FlowCatalyst\Definition\DefinitionScanner;
-use FlowCatalyst\Sync\SyncDefinitionSet;
+use Logres\Attributes\AsDispatchPool;
+use Logres\Attributes\AsEventType;
+use Logres\Attributes\AsProcess;
+use Logres\Attributes\AsRole;
+use Logres\Attributes\AsScheduledJob;
+use Logres\Attributes\AsSubscription;
+use Logres\Console\Commands\SyncDefinitionsCommand;
+use Logres\Definition\DefinitionScanner;
+use Logres\Sync\SyncDefinitionSet;
 use Illuminate\Config\Repository;
 use Illuminate\Container\Container;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -32,7 +32,7 @@ final class ApplicationResolutionTest extends TestCase
         $container = new Container();
         Container::setInstance($container);
         $container->instance('config', new Repository([
-            'flowcatalyst' => ['definitions' => ['application_map' => [
+            'logres' => ['definitions' => ['application_map' => [
                 'Acme\\Orders\\' => 'orders',
                 'Acme\\'         => 'acme', // shorter prefix; longest must win
             ]]],

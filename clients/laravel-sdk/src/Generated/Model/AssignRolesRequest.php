@@ -1,9 +1,9 @@
 <?php
 
-namespace FlowCatalyst\Generated\Model;
+namespace Logres\Generated\Model;
 
-use FlowCatalyst\Generated\Runtime\AdditionalAndPatternProperties;
-use FlowCatalyst\Generated\Runtime\AdditionalPropertiesInterface;
+use Logres\Generated\Runtime\AdditionalAndPatternProperties;
+use Logres\Generated\Runtime\AdditionalPropertiesInterface;
 class AssignRolesRequest implements AdditionalPropertiesInterface
 {
     use AdditionalAndPatternProperties;

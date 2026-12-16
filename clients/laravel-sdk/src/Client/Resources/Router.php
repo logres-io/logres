@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Client\Resources;
+namespace Logres\Client\Resources;
 
-use FlowCatalyst\Client\FlowCatalystClient;
-use FlowCatalyst\Client\Resources\Concerns\DeprecatedAdminAccess;
-use FlowCatalyst\Exceptions\FlowCatalystException;
+use Logres\Client\LogresClient;
+use Logres\Client\Resources\Concerns\DeprecatedAdminAccess;
+use Logres\Exceptions\LogresException;
 use GuzzleHttp\Client as HttpClient;
 use GuzzleHttp\Exception\GuzzleException;
 
@@ -14,7 +14,7 @@ use GuzzleHttp\Exception\GuzzleException;
  * Router monitoring resource.
  *
  * Talks to the message router (a separate process from the platform) at
- * the URL configured via `FlowCatalystClient`'s `$routerBaseUrl`.
+ * the URL configured via `LogresClient`'s `$routerBaseUrl`.
  *
  * Designed for an external recovery / replay process that maintains its
  * own list of "messages that look stuck" and wants to confirm whether the
@@ -33,10 +33,10 @@ class Router
     /** Server-side cap on batch size. Mirrored client-side. */
     public const CHECK_BATCH_LIMIT = 5000;
 
-    private readonly FlowCatalystClient $client;
+    private readonly LogresClient $client;
     private ?HttpClient $httpClient = null;
 
-    public function __construct(FlowCatalystClient $client)
+    public function __construct(LogresClient $client)
     {
         $this->client = $client;
     }
@@ -56,7 +56,7 @@ class Router
      *
      * @return array{messageId: string, inPipeline: bool, detail?: array<string, mixed>}
      *
-     * @throws FlowCatalystException
+     * @throws LogresException
      *
      * @deprecated Use `$client->admin()->router()->inPipeline()`; the notice fires once per process.
      */
@@ -69,7 +69,7 @@ class Router
                 'query' => ['messageId' => $messageId],
             ]);
         } catch (GuzzleException $e) {
-            throw new FlowCatalystException(
+            throw new LogresException(
                 'Router check failed: ' . $e->getMessage(),
                 0,
                 $e
@@ -80,7 +80,7 @@ class Router
         $body = (string) $response->getBody();
 
         if ($status < 200 || $status >= 300) {
-            throw new FlowCatalystException(
+            throw new LogresException(
                 "Router check failed (HTTP {$status}): {$body}"
             );
         }
@@ -99,7 +99,7 @@ class Router
      * @param list<string> $messageIds
      * @return array<string, bool>
      *
-     * @throws FlowCatalystException
+     * @throws LogresException
      *
      * @deprecated Use `$client->admin()->router()->inPipelineBatch()`; the notice fires once per process.
      */
@@ -113,7 +113,7 @@ class Router
                 ['json' => ['messageIds' => $messageIds]]
             );
         } catch (GuzzleException $e) {
-            throw new FlowCatalystException(
+            throw new LogresException(
                 'Router batch check failed: ' . $e->getMessage(),
                 0,
                 $e
@@ -124,7 +124,7 @@ class Router
         $body = (string) $response->getBody();
 
         if ($status < 200 || $status >= 300) {
-            throw new FlowCatalystException(
+            throw new LogresException(
                 "Router batch check failed (HTTP {$status}): {$body}"
             );
         }

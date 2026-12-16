@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\DTOs\Requests;
+namespace Logres\DTOs\Requests;
 
-use FlowCatalyst\DTOs\EventTypeBinding;
-use FlowCatalyst\Enums\DispatchMode;
+use Logres\DTOs\EventTypeBinding;
+use Logres\Enums\DispatchMode;
 
 /**
  * One entry in the POST /api/applications/{appCode}/subscriptions/sync

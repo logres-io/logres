@@ -2,7 +2,7 @@
 
 return [
     'openapi-file' => __DIR__ . '/openapi-processed.json',
-    'namespace' => 'FlowCatalyst\\Generated',
+    'namespace' => 'Logres\\Generated',
     'directory' => __DIR__ . '/src/Generated',
     'strict' => false,
     'clean-generated' => true,

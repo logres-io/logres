@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Tests\Unit\Client\Resources;
+namespace Logres\Tests\Unit\Client\Resources;
 
-use FlowCatalyst\Client\Auth\TokenProviderInterface;
-use FlowCatalyst\Client\FlowCatalystClient;
-use FlowCatalyst\Generated\Client as GeneratedClient;
-use FlowCatalyst\Client\Resources\FieldPolicies;
-use FlowCatalyst\Generated\Model\PutFieldPolicyRequest;
+use Logres\Client\Auth\TokenProviderInterface;
+use Logres\Client\LogresClient;
+use Logres\Generated\Client as GeneratedClient;
+use Logres\Client\Resources\FieldPolicies;
+use Logres\Generated\Model\PutFieldPolicyRequest;
 use GuzzleHttp\Client;
 use GuzzleHttp\Handler\MockHandler;
 use GuzzleHttp\HandlerStack;
@@ -25,7 +25,7 @@ final class FieldUnlockKeysTest extends TestCase
     private \ArrayObject $history;
 
     /** @param list<Response> $responses */
-    private function client(array $responses): FlowCatalystClient
+    private function client(array $responses): LogresClient
     {
         $this->history = new \ArrayObject();
         $stack = HandlerStack::create(new MockHandler($responses));
@@ -36,7 +36,7 @@ final class FieldUnlockKeysTest extends TestCase
             public function refreshToken(): string { return 'tok'; }
         };
 
-        return new class($provider, $generated) extends FlowCatalystClient {
+        return new class($provider, $generated) extends LogresClient {
             public function __construct(TokenProviderInterface $p, private readonly GeneratedClient $g)
             {
                 parent::__construct(tokenProvider: $p, baseUrl: 'https://fc.test');

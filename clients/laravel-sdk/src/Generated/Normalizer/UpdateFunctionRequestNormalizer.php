@@ -1,10 +1,10 @@
 <?php
 
-namespace FlowCatalyst\Generated\Normalizer;
+namespace Logres\Generated\Normalizer;
 
 use Jane\Component\JsonSchemaRuntime\Reference;
-use FlowCatalyst\Generated\Runtime\Normalizer\CheckArray;
-use FlowCatalyst\Generated\Runtime\Normalizer\ValidatorTrait;
+use Logres\Generated\Runtime\Normalizer\CheckArray;
+use Logres\Generated\Runtime\Normalizer\ValidatorTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareInterface;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
@@ -19,15 +19,15 @@ class UpdateFunctionRequestNormalizer implements DenormalizerInterface, Normaliz
     use ValidatorTrait;
     public function supportsDenormalization(mixed $data, string $type, ?string $format = null, array $context = []): bool
     {
-        return $type === \FlowCatalyst\Generated\Model\UpdateFunctionRequest::class;
+        return $type === \Logres\Generated\Model\UpdateFunctionRequest::class;
     }
     public function supportsNormalization(mixed $data, ?string $format = null, array $context = []): bool
     {
-        return is_object($data) && get_class($data) === \FlowCatalyst\Generated\Model\UpdateFunctionRequest::class;
+        return is_object($data) && get_class($data) === \Logres\Generated\Model\UpdateFunctionRequest::class;
     }
     public function denormalize(mixed $data, string $type, ?string $format = null, array $context = []): mixed
     {
-        $object = new \FlowCatalyst\Generated\Model\UpdateFunctionRequest();
+        $object = new \Logres\Generated\Model\UpdateFunctionRequest();
         if (null === $data || false === \is_array($data)) {
             return $object;
         }
@@ -79,7 +79,7 @@ class UpdateFunctionRequestNormalizer implements DenormalizerInterface, Normaliz
             unset($data['description']);
         }
         if (\array_key_exists('limits', $data) && $data['limits'] !== null) {
-            $object->setLimits($this->denormalizer->denormalize($data['limits'], \FlowCatalyst\Generated\Model\LimitsDTO::class, 'json', $context));
+            $object->setLimits($this->denormalizer->denormalize($data['limits'], \Logres\Generated\Model\LimitsDTO::class, 'json', $context));
             unset($data['limits']);
         }
         elseif (\array_key_exists('limits', $data) && $data['limits'] === null) {
@@ -130,7 +130,7 @@ class UpdateFunctionRequestNormalizer implements DenormalizerInterface, Normaliz
             $dataArray['description'] = $data->getDescription();
         }
         if ($data->isInitialized('limits') && null !== $data->getLimits()) {
-            $dataArray['limits'] = $data->getLimits() === null ? null : new \FlowCatalyst\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getLimits(), 'json', $context));
+            $dataArray['limits'] = $data->getLimits() === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getLimits(), 'json', $context));
         }
         if ($data->isInitialized('pool') && null !== $data->getPool()) {
             $dataArray['pool'] = $data->getPool();
@@ -150,6 +150,6 @@ class UpdateFunctionRequestNormalizer implements DenormalizerInterface, Normaliz
     }
     public function getSupportedTypes(?string $format = null): array
     {
-        return [\FlowCatalyst\Generated\Model\UpdateFunctionRequest::class => false];
+        return [\Logres\Generated\Model\UpdateFunctionRequest::class => false];
     }
 }

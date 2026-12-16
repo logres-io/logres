@@ -1,10 +1,10 @@
 <?php
 
-namespace FlowCatalyst\Generated\Normalizer;
+namespace Logres\Generated\Normalizer;
 
 use Jane\Component\JsonSchemaRuntime\Reference;
-use FlowCatalyst\Generated\Runtime\Normalizer\CheckArray;
-use FlowCatalyst\Generated\Runtime\Normalizer\ValidatorTrait;
+use Logres\Generated\Runtime\Normalizer\CheckArray;
+use Logres\Generated\Runtime\Normalizer\ValidatorTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareInterface;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
@@ -19,15 +19,15 @@ class FieldBadgeIssuedResponseNormalizer implements DenormalizerInterface, Norma
     use ValidatorTrait;
     public function supportsDenormalization(mixed $data, string $type, ?string $format = null, array $context = []): bool
     {
-        return $type === \FlowCatalyst\Generated\Model\FieldBadgeIssuedResponse::class;
+        return $type === \Logres\Generated\Model\FieldBadgeIssuedResponse::class;
     }
     public function supportsNormalization(mixed $data, ?string $format = null, array $context = []): bool
     {
-        return is_object($data) && get_class($data) === \FlowCatalyst\Generated\Model\FieldBadgeIssuedResponse::class;
+        return is_object($data) && get_class($data) === \Logres\Generated\Model\FieldBadgeIssuedResponse::class;
     }
     public function denormalize(mixed $data, string $type, ?string $format = null, array $context = []): mixed
     {
-        $object = new \FlowCatalyst\Generated\Model\FieldBadgeIssuedResponse();
+        $object = new \Logres\Generated\Model\FieldBadgeIssuedResponse();
         if (null === $data || false === \is_array($data)) {
             return $object;
         }
@@ -44,7 +44,7 @@ class FieldBadgeIssuedResponseNormalizer implements DenormalizerInterface, Norma
             $object->setDollarSchema(null);
         }
         if (\array_key_exists('badge', $data) && $data['badge'] !== null) {
-            $object->setBadge($this->denormalizer->denormalize($data['badge'], \FlowCatalyst\Generated\Model\FieldBadgeResponse::class, 'json', $context));
+            $object->setBadge($this->denormalizer->denormalize($data['badge'], \Logres\Generated\Model\FieldBadgeResponse::class, 'json', $context));
         }
         elseif (\array_key_exists('badge', $data) && $data['badge'] === null) {
             $object->setBadge(null);
@@ -60,12 +60,12 @@ class FieldBadgeIssuedResponseNormalizer implements DenormalizerInterface, Norma
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        $dataArray['badge'] = $data->getBadge() === null ? null : new \FlowCatalyst\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getBadge(), 'json', $context));
+        $dataArray['badge'] = $data->getBadge() === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getBadge(), 'json', $context));
         $dataArray['token'] = $data->getToken();
         return $dataArray;
     }
     public function getSupportedTypes(?string $format = null): array
     {
-        return [\FlowCatalyst\Generated\Model\FieldBadgeIssuedResponse::class => false];
+        return [\Logres\Generated\Model\FieldBadgeIssuedResponse::class => false];
     }
 }

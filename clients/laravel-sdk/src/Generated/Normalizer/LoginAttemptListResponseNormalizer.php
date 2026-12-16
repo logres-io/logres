@@ -1,10 +1,10 @@
 <?php
 
-namespace FlowCatalyst\Generated\Normalizer;
+namespace Logres\Generated\Normalizer;
 
 use Jane\Component\JsonSchemaRuntime\Reference;
-use FlowCatalyst\Generated\Runtime\Normalizer\CheckArray;
-use FlowCatalyst\Generated\Runtime\Normalizer\ValidatorTrait;
+use Logres\Generated\Runtime\Normalizer\CheckArray;
+use Logres\Generated\Runtime\Normalizer\ValidatorTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareInterface;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
@@ -19,15 +19,15 @@ class LoginAttemptListResponseNormalizer implements DenormalizerInterface, Norma
     use ValidatorTrait;
     public function supportsDenormalization(mixed $data, string $type, ?string $format = null, array $context = []): bool
     {
-        return $type === \FlowCatalyst\Generated\Model\LoginAttemptListResponse::class;
+        return $type === \Logres\Generated\Model\LoginAttemptListResponse::class;
     }
     public function supportsNormalization(mixed $data, ?string $format = null, array $context = []): bool
     {
-        return is_object($data) && get_class($data) === \FlowCatalyst\Generated\Model\LoginAttemptListResponse::class;
+        return is_object($data) && get_class($data) === \Logres\Generated\Model\LoginAttemptListResponse::class;
     }
     public function denormalize(mixed $data, string $type, ?string $format = null, array $context = []): mixed
     {
-        $object = new \FlowCatalyst\Generated\Model\LoginAttemptListResponse();
+        $object = new \Logres\Generated\Model\LoginAttemptListResponse();
         if (null === $data || false === \is_array($data)) {
             return $object;
         }
@@ -55,7 +55,7 @@ class LoginAttemptListResponseNormalizer implements DenormalizerInterface, Norma
         if (\array_key_exists('items', $data) && $data['items'] !== null) {
             $values = [];
             foreach ($data['items'] as $value) {
-                $values[] = $this->denormalizer->denormalize($value, \FlowCatalyst\Generated\Model\LoginAttemptResponse::class, 'json', $context);
+                $values[] = $this->denormalizer->denormalize($value, \Logres\Generated\Model\LoginAttemptResponse::class, 'json', $context);
             }
             $object->setItems($values);
         }
@@ -76,7 +76,7 @@ class LoginAttemptListResponseNormalizer implements DenormalizerInterface, Norma
         $dataArray['hasMore'] = $data->getHasMore();
         $values = [];
         foreach ($data->getItems() as $value) {
-            $values[] = $value === null ? null : new \FlowCatalyst\Generated\Runtime\JsonObject($this->normalizer->normalize($value, 'json', $context));
+            $values[] = $value === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($value, 'json', $context));
         }
         $dataArray['items'] = $values;
         if ($data->isInitialized('nextCursor') && null !== $data->getNextCursor()) {
@@ -86,6 +86,6 @@ class LoginAttemptListResponseNormalizer implements DenormalizerInterface, Norma
     }
     public function getSupportedTypes(?string $format = null): array
     {
-        return [\FlowCatalyst\Generated\Model\LoginAttemptListResponse::class => false];
+        return [\Logres\Generated\Model\LoginAttemptListResponse::class => false];
     }
 }

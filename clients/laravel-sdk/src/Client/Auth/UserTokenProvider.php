@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Client\Auth;
+namespace Logres\Client\Auth;
 
 use Closure;
-use FlowCatalyst\Exceptions\AuthenticationException;
+use Logres\Exceptions\AuthenticationException;
 
 /**
  * Token provider for user access tokens.
@@ -16,13 +16,13 @@ use FlowCatalyst\Exceptions\AuthenticationException;
  * @example Static token
  * ```php
  * $provider = new UserTokenProvider('eyJ...');
- * $client = new FlowCatalystClient($provider, 'https://api.example.com');
+ * $client = new LogresClient($provider, 'https://api.example.com');
  * ```
  *
  * @example Dynamic token from session
  * ```php
  * $provider = new UserTokenProvider(fn() => session('access_token'));
- * $client = new FlowCatalystClient($provider, 'https://api.example.com');
+ * $client = new LogresClient($provider, 'https://api.example.com');
  * ```
  */
 class UserTokenProvider implements TokenProviderInterface

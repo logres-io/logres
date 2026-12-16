@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Tests\Feature\Auth;
+namespace Logres\Tests\Feature\Auth;
 
-use FlowCatalyst\Auth\DefaultOidcUserHandler;
-use FlowCatalyst\Auth\Http\Controllers\OidcAuthController;
-use FlowCatalyst\FlowCatalystServiceProvider;
-use FlowCatalyst\Tests\Support\MockIssuer;
+use Logres\Auth\DefaultOidcUserHandler;
+use Logres\Auth\Http\Controllers\OidcAuthController;
+use Logres\LogresServiceProvider;
+use Logres\Tests\Support\MockIssuer;
 use Orchestra\Testbench\TestCase;
 
 /**
@@ -58,16 +58,16 @@ final class OidcCallbackSecurityTest extends TestCase
 
     protected function getPackageProviders($app): array
     {
-        return [FlowCatalystServiceProvider::class];
+        return [LogresServiceProvider::class];
     }
 
     protected function getEnvironmentSetUp($app): void
     {
         $app['config']->set('app.key', 'base64:'.base64_encode(str_repeat('a', 32)));
         $app['config']->set('session.driver', 'array');
-        $app['config']->set('flowcatalyst.base_url', $this->issuer->baseUrl);
-        $app['config']->set('flowcatalyst.oidc.enabled', true);
-        $app['config']->set('flowcatalyst.oidc.client_id', self::CLIENT_ID);
+        $app['config']->set('logres.base_url', $this->issuer->baseUrl);
+        $app['config']->set('logres.oidc.enabled', true);
+        $app['config']->set('logres.oidc.client_id', self::CLIENT_ID);
     }
 
     private function idTokenClaims(array $overrides = []): array

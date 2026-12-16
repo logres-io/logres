@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\DTOs\Responses;
+namespace Logres\DTOs\Responses;
 
-use FlowCatalyst\DTOs\Subscription;
+use Logres\DTOs\Subscription;
 
 /**
  * Paginated list of subscriptions returned by GET /api/subscriptions.

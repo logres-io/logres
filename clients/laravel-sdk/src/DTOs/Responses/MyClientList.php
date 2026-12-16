@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\DTOs\Responses;
+namespace Logres\DTOs\Responses;
 
-use FlowCatalyst\DTOs\MyClient;
+use Logres\DTOs\MyClient;
 
 /**
  * List of clients the authenticated user can access, returned by

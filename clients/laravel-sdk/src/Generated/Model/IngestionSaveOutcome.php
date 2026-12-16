@@ -1,6 +1,6 @@
 <?php
 
-namespace FlowCatalyst\Generated\Model;
+namespace Logres\Generated\Model;
 
 class IngestionSaveOutcome
 {

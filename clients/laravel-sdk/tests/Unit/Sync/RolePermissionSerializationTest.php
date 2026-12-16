@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Tests\Unit\Sync;
+namespace Logres\Tests\Unit\Sync;
 
-use FlowCatalyst\Attributes\AsRole;
-use FlowCatalyst\DTOs\PermissionInput;
-use FlowCatalyst\Sync\RoleDefinition;
+use Logres\Attributes\AsRole;
+use Logres\DTOs\PermissionInput;
+use Logres\Sync\RoleDefinition;
 use PHPUnit\Framework\TestCase;
 
 /**

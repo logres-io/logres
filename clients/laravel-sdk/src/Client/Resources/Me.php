@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Client\Resources;
+namespace Logres\Client\Resources;
 
-use FlowCatalyst\Client\FlowCatalystClient;
-use FlowCatalyst\DTOs\MyClient;
-use FlowCatalyst\DTOs\Responses\MyApplicationList;
-use FlowCatalyst\DTOs\Responses\MyClientList;
+use Logres\Client\LogresClient;
+use Logres\DTOs\MyClient;
+use Logres\DTOs\Responses\MyApplicationList;
+use Logres\DTOs\Responses\MyClientList;
 
 /**
  * Me Resource
@@ -18,7 +18,7 @@ use FlowCatalyst\DTOs\Responses\MyClientList;
 class Me
 {
     public function __construct(
-        private readonly FlowCatalystClient $client
+        private readonly LogresClient $client
     ) {}
 
     /**

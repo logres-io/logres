@@ -1,10 +1,10 @@
 <?php
 
-namespace FlowCatalyst\Generated\Normalizer;
+namespace Logres\Generated\Normalizer;
 
 use Jane\Component\JsonSchemaRuntime\Reference;
-use FlowCatalyst\Generated\Runtime\Normalizer\CheckArray;
-use FlowCatalyst\Generated\Runtime\Normalizer\ValidatorTrait;
+use Logres\Generated\Runtime\Normalizer\CheckArray;
+use Logres\Generated\Runtime\Normalizer\ValidatorTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareInterface;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
@@ -19,15 +19,15 @@ class AppUpdateBranchResponseNormalizer implements DenormalizerInterface, Normal
     use ValidatorTrait;
     public function supportsDenormalization(mixed $data, string $type, ?string $format = null, array $context = []): bool
     {
-        return $type === \FlowCatalyst\Generated\Model\AppUpdateBranchResponse::class;
+        return $type === \Logres\Generated\Model\AppUpdateBranchResponse::class;
     }
     public function supportsNormalization(mixed $data, ?string $format = null, array $context = []): bool
     {
-        return is_object($data) && get_class($data) === \FlowCatalyst\Generated\Model\AppUpdateBranchResponse::class;
+        return is_object($data) && get_class($data) === \Logres\Generated\Model\AppUpdateBranchResponse::class;
     }
     public function denormalize(mixed $data, string $type, ?string $format = null, array $context = []): mixed
     {
-        $object = new \FlowCatalyst\Generated\Model\AppUpdateBranchResponse();
+        $object = new \Logres\Generated\Model\AppUpdateBranchResponse();
         if (null === $data || false === \is_array($data)) {
             return $object;
         }
@@ -50,7 +50,7 @@ class AppUpdateBranchResponseNormalizer implements DenormalizerInterface, Normal
             $object->setChannel(null);
         }
         if (\array_key_exists('current', $data) && $data['current'] !== null) {
-            $object->setCurrent($this->denormalizer->denormalize($data['current'], \FlowCatalyst\Generated\Model\AppUpdateResponse::class, 'json', $context));
+            $object->setCurrent($this->denormalizer->denormalize($data['current'], \Logres\Generated\Model\AppUpdateResponse::class, 'json', $context));
         }
         elseif (\array_key_exists('current', $data) && $data['current'] === null) {
             $object->setCurrent(null);
@@ -62,7 +62,7 @@ class AppUpdateBranchResponseNormalizer implements DenormalizerInterface, Normal
             $object->setPlatform(null);
         }
         if (\array_key_exists('previous', $data) && $data['previous'] !== null) {
-            $object->setPrevious($this->denormalizer->denormalize($data['previous'], \FlowCatalyst\Generated\Model\AppUpdateResponse::class, 'json', $context));
+            $object->setPrevious($this->denormalizer->denormalize($data['previous'], \Logres\Generated\Model\AppUpdateResponse::class, 'json', $context));
         }
         elseif (\array_key_exists('previous', $data) && $data['previous'] === null) {
             $object->setPrevious(null);
@@ -86,10 +86,10 @@ class AppUpdateBranchResponseNormalizer implements DenormalizerInterface, Normal
         $dataArray = [];
         $dataArray['appKey'] = $data->getAppKey();
         $dataArray['channel'] = $data->getChannel();
-        $dataArray['current'] = $data->getCurrent() === null ? null : new \FlowCatalyst\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getCurrent(), 'json', $context));
+        $dataArray['current'] = $data->getCurrent() === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getCurrent(), 'json', $context));
         $dataArray['platform'] = $data->getPlatform();
         if ($data->isInitialized('previous') && null !== $data->getPrevious()) {
-            $dataArray['previous'] = $data->getPrevious() === null ? null : new \FlowCatalyst\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getPrevious(), 'json', $context));
+            $dataArray['previous'] = $data->getPrevious() === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getPrevious(), 'json', $context));
         }
         $dataArray['runtimeVersion'] = $data->getRuntimeVersion();
         $dataArray['updateCount'] = $data->getUpdateCount();
@@ -97,6 +97,6 @@ class AppUpdateBranchResponseNormalizer implements DenormalizerInterface, Normal
     }
     public function getSupportedTypes(?string $format = null): array
     {
-        return [\FlowCatalyst\Generated\Model\AppUpdateBranchResponse::class => false];
+        return [\Logres\Generated\Model\AppUpdateBranchResponse::class => false];
     }
 }

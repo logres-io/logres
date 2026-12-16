@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Tests\Unit\Sync;
+namespace Logres\Tests\Unit\Sync;
 
-use FlowCatalyst\Client\FlowCatalystClient;
-use FlowCatalyst\Push\PushRuleDefinition;
-use FlowCatalyst\Push\TicketMinter;
-use FlowCatalyst\Sync\DefinitionSynchronizer;
-use FlowCatalyst\Sync\SyncDefinitionSet;
-use FlowCatalyst\Sync\SyncOptions;
+use Logres\Client\LogresClient;
+use Logres\Push\PushRuleDefinition;
+use Logres\Push\TicketMinter;
+use Logres\Sync\DefinitionSynchronizer;
+use Logres\Sync\SyncDefinitionSet;
+use Logres\Sync\SyncOptions;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -33,7 +33,7 @@ final class PushSyncTest extends TestCase
      */
     private function synchronizer(array &$calls, array|\Throwable $response = self::RESPONSE): DefinitionSynchronizer
     {
-        $client = $this->createMock(FlowCatalystClient::class);
+        $client = $this->createMock(LogresClient::class);
         $client->method('request')->willReturnCallback(function (string $method, string $path, array $options = []) use (&$calls, $response) {
             $calls[] = [$method, $path, $options];
             if ($response instanceof \Throwable) {

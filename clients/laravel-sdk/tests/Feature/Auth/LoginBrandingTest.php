@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Tests\Feature\Auth;
+namespace Logres\Tests\Feature\Auth;
 
-use FlowCatalyst\FlowCatalystServiceProvider;
+use Logres\LogresServiceProvider;
 use Orchestra\Testbench\TestCase;
 
 /**
@@ -19,16 +19,16 @@ final class LoginBrandingTest extends TestCase
 {
     protected function getPackageProviders($app): array
     {
-        return [FlowCatalystServiceProvider::class];
+        return [LogresServiceProvider::class];
     }
 
     protected function getEnvironmentSetUp($app): void
     {
         $app['config']->set('app.key', 'base64:'.base64_encode(str_repeat('a', 32)));
         $app['config']->set('session.driver', 'array');
-        $app['config']->set('flowcatalyst.base_url', 'https://fc.test');
-        $app['config']->set('flowcatalyst.oidc.enabled', true);
-        $app['config']->set('flowcatalyst.oidc.client_id', 'oac_app');
+        $app['config']->set('logres.base_url', 'https://fc.test');
+        $app['config']->set('logres.oidc.enabled', true);
+        $app['config']->set('logres.oidc.client_id', 'oac_app');
     }
 
     /** Returns the query params of the /oauth/authorize URL the login route redirects to. */
@@ -57,7 +57,7 @@ final class LoginBrandingTest extends TestCase
 
     public function test_configured_client_is_sent(): void
     {
-        config(['flowcatalyst.oidc.client' => 'acme']);
+        config(['logres.oidc.client' => 'acme']);
 
         $params = $this->authorizeParams();
 
@@ -68,7 +68,7 @@ final class LoginBrandingTest extends TestCase
 
     public function test_per_request_client_overrides_the_configured_default(): void
     {
-        config(['flowcatalyst.oidc.client' => 'acme']);
+        config(['logres.oidc.client' => 'acme']);
 
         $params = $this->authorizeParams('/flowcatalyst/login?client=other-co');
 
@@ -78,8 +78,8 @@ final class LoginBrandingTest extends TestCase
     public function test_client_is_omitted_in_portal_mode(): void
     {
         config([
-            'flowcatalyst.oidc.client' => 'acme',
-            'flowcatalyst.oidc.portal' => true,
+            'logres.oidc.client' => 'acme',
+            'logres.oidc.portal' => true,
         ]);
 
         $params = $this->authorizeParams();
@@ -90,7 +90,7 @@ final class LoginBrandingTest extends TestCase
 
     public function test_injected_client_is_ignored_in_portal_mode(): void
     {
-        config(['flowcatalyst.oidc.portal' => true]);
+        config(['logres.oidc.portal' => true]);
 
         $params = $this->authorizeParams('/flowcatalyst/login?client=acme');
 
@@ -99,7 +99,7 @@ final class LoginBrandingTest extends TestCase
 
     public function test_client_is_url_encoded_rather_than_injected_raw(): void
     {
-        config(['flowcatalyst.oidc.client' => 'a&redirect_uri=https://evil.test']);
+        config(['logres.oidc.client' => 'a&redirect_uri=https://evil.test']);
 
         $response = $this->get('/flowcatalyst/login');
         $location = (string) $response->headers->get('Location');

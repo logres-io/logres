@@ -1,8 +1,8 @@
 <?php
 
-namespace FlowCatalyst\Generated\Endpoint;
+namespace Logres\Generated\Endpoint;
 
-class GetIngestionDefinition extends \FlowCatalyst\Generated\Runtime\Client\BaseEndpoint implements \FlowCatalyst\Generated\Runtime\Client\Endpoint
+class GetIngestionDefinition extends \Logres\Generated\Runtime\Client\BaseEndpoint implements \Logres\Generated\Runtime\Client\Endpoint
 {
     protected $id;
     protected $accept;
@@ -15,7 +15,7 @@ class GetIngestionDefinition extends \FlowCatalyst\Generated\Runtime\Client\Base
         $this->id = $id;
         $this->accept = $accept;
     }
-    use \FlowCatalyst\Generated\Runtime\Client\EndpointTrait;
+    use \Logres\Generated\Runtime\Client\EndpointTrait;
     public function getMethod(): string
     {
         return 'GET';
@@ -39,7 +39,7 @@ class GetIngestionDefinition extends \FlowCatalyst\Generated\Runtime\Client\Base
      * {@inheritdoc}
      *
      *
-     * @return null|\FlowCatalyst\Generated\Model\ErrorModel
+     * @return null|\Logres\Generated\Model\ErrorModel
      */
     protected function transformResponseBody(\Psr\Http\Message\ResponseInterface $response, \Symfony\Component\Serializer\SerializerInterface $serializer, ?string $contentType = null)
     {
@@ -48,7 +48,7 @@ class GetIngestionDefinition extends \FlowCatalyst\Generated\Runtime\Client\Base
         if (200 === $status) {
         }
         if (stripos(strtolower($contentType), 'application/json') !== false) {
-            return $serializer->deserialize($body, 'FlowCatalyst\Generated\Model\ErrorModel', 'json');
+            return $serializer->deserialize($body, 'Logres\Generated\Model\ErrorModel', 'json');
         }
     }
     public function getAuthenticationScopes(): array

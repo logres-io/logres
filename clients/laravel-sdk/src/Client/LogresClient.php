@@ -2,42 +2,42 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Client;
+namespace Logres\Client;
 
-use FlowCatalyst\Client\Auth\OidcTokenManager;
-use FlowCatalyst\Client\Auth\TokenProviderInterface;
-use FlowCatalyst\Client\Auth\UserTokenProvider;
-use FlowCatalyst\Client\Resources\Applications;
-use FlowCatalyst\Client\Resources\AuditLogs;
-use FlowCatalyst\Client\Resources\Clients;
-use FlowCatalyst\Client\Resources\DispatchJobs;
-use FlowCatalyst\Client\Resources\DispatchPools;
-use FlowCatalyst\Client\Resources\EmailDomainMappings;
-use FlowCatalyst\Client\Resources\EventTypes;
-use FlowCatalyst\Client\Resources\SearchableKeys;
-use FlowCatalyst\Client\Resources\FieldDevices;
-use FlowCatalyst\Client\Resources\FieldPolicies;
-use FlowCatalyst\Client\Resources\FieldTokens;
-use FlowCatalyst\Client\Resources\FieldWorkers;
-use FlowCatalyst\Client\Resources\IngestionSets;
-use FlowCatalyst\Client\Resources\Ingestions;
-use FlowCatalyst\Client\Resources\Me;
-use FlowCatalyst\Client\Resources\Permissions;
-use FlowCatalyst\Client\Resources\PlatformConfig;
-use FlowCatalyst\Client\Resources\Principals;
-use FlowCatalyst\Client\Resources\Processes;
-use FlowCatalyst\Client\Resources\Roles;
-use FlowCatalyst\Client\Resources\Connections;
-use FlowCatalyst\Client\Resources\Router;
-use FlowCatalyst\Client\Resources\ScheduledJobs;
-use FlowCatalyst\Client\Resources\Subscriptions;
-use FlowCatalyst\Exceptions\AuthenticationException;
-use FlowCatalyst\Exceptions\FlowCatalystException;
-use FlowCatalyst\Exceptions\OutcomeUnknownException;
-use FlowCatalyst\Exceptions\ValidationException;
-use FlowCatalyst\Flags\FeatureFlagsClient;
-use FlowCatalyst\Generated\Client as GeneratedClient;
-use FlowCatalyst\Sync\DefinitionSynchronizer;
+use Logres\Client\Auth\OidcTokenManager;
+use Logres\Client\Auth\TokenProviderInterface;
+use Logres\Client\Auth\UserTokenProvider;
+use Logres\Client\Resources\Applications;
+use Logres\Client\Resources\AuditLogs;
+use Logres\Client\Resources\Clients;
+use Logres\Client\Resources\DispatchJobs;
+use Logres\Client\Resources\DispatchPools;
+use Logres\Client\Resources\EmailDomainMappings;
+use Logres\Client\Resources\EventTypes;
+use Logres\Client\Resources\SearchableKeys;
+use Logres\Client\Resources\FieldDevices;
+use Logres\Client\Resources\FieldPolicies;
+use Logres\Client\Resources\FieldTokens;
+use Logres\Client\Resources\FieldWorkers;
+use Logres\Client\Resources\IngestionSets;
+use Logres\Client\Resources\Ingestions;
+use Logres\Client\Resources\Me;
+use Logres\Client\Resources\Permissions;
+use Logres\Client\Resources\PlatformConfig;
+use Logres\Client\Resources\Principals;
+use Logres\Client\Resources\Processes;
+use Logres\Client\Resources\Roles;
+use Logres\Client\Resources\Connections;
+use Logres\Client\Resources\Router;
+use Logres\Client\Resources\ScheduledJobs;
+use Logres\Client\Resources\Subscriptions;
+use Logres\Exceptions\AuthenticationException;
+use Logres\Exceptions\LogresException;
+use Logres\Exceptions\OutcomeUnknownException;
+use Logres\Exceptions\ValidationException;
+use Logres\Flags\FeatureFlagsClient;
+use Logres\Generated\Client as GeneratedClient;
+use Logres\Sync\DefinitionSynchronizer;
 use GuzzleHttp\Client;
 use GuzzleHttp\Exception\ConnectException;
 use GuzzleHttp\Exception\GuzzleException;
@@ -46,7 +46,7 @@ use GuzzleHttp\Exception\TransferException;
 use Illuminate\Contracts\Cache\Repository as CacheRepository;
 use Psr\Http\Message\ResponseInterface;
 
-class FlowCatalystClient
+class LogresClient
 {
     /** Key under which request() returns a 2xx body that is not JSON. */
     public const RAW_BODY = '_raw';
@@ -93,7 +93,7 @@ class FlowCatalystClient
      * resolution when this client was resolved without an explicit binding.
      *
      * @param TokenProviderInterface|null $tokenProvider Token provider for authentication (defaults to a config-driven OidcTokenManager)
-     * @param string|null $baseUrl Base URL of the FlowCatalyst API (defaults to config('flowcatalyst.base_url'))
+     * @param string|null $baseUrl Base URL of the FlowCatalyst API (defaults to config('logres.base_url'))
      * @param int $timeout Request timeout in seconds
      * @param int $retryAttempts Total attempts for a transient failure (1 turns retries off). What is
      *                            retried follows {@see self::request()}: 408, 429 and a connection never
@@ -111,7 +111,7 @@ class FlowCatalystClient
         private readonly ?string $routerBaseUrl = null
     ) {
         $this->tokenProvider = $tokenProvider ?? new OidcTokenManager();
-        $this->baseUrl = $baseUrl ?? (string) config('flowcatalyst.base_url', '');
+        $this->baseUrl = $baseUrl ?? (string) config('logres.base_url', '');
         $this->httpClient = new Client([
             'base_uri' => rtrim($this->baseUrl, '/'),
             'timeout' => $this->timeout,
@@ -205,7 +205,7 @@ class FlowCatalystClient
      * Online check of a field access token; shortcut for
      * `fieldTokens()->introspect($token)`.
      */
-    public function introspectFieldToken(string $token): ?\FlowCatalyst\Generated\Model\FieldTokenIntrospectResponse
+    public function introspectFieldToken(string $token): ?\Logres\Generated\Model\FieldTokenIntrospectResponse
     {
         return $this->fieldTokens()->introspect($token);
     }
@@ -462,7 +462,7 @@ class FlowCatalystClient
      *                         Only for a POST that is safe to send twice; GET, HEAD,
      *                         OPTIONS, PUT and DELETE are repeatable without it.
      *
-     * @throws FlowCatalystException
+     * @throws LogresException
      * @throws OutcomeUnknownException
      * @throws AuthenticationException
      * @throws ValidationException
@@ -508,7 +508,7 @@ class FlowCatalystClient
                 }
 
                 throw $e->exception;
-            } catch (FlowCatalystException $e) {
+            } catch (LogresException $e) {
                 if ($uncertain && strtoupper($method) === 'DELETE' && $e->getCode() === 404) {
                     return [];
                 }
@@ -560,13 +560,13 @@ class FlowCatalystClient
                 return $this->handleResponse($e->getResponse());
             }
 
-            throw new RetryableFailure(new FlowCatalystException(
+            throw new RetryableFailure(new LogresException(
                 'Request failed: ' . $e->getMessage(),
                 $e->getCode(),
                 $e
             ), self::transportKind($e));
         } catch (GuzzleException $e) {
-            throw new RetryableFailure(new FlowCatalystException(
+            throw new RetryableFailure(new LogresException(
                 'HTTP client error: ' . $e->getMessage(),
                 0,
                 $e
@@ -629,7 +629,7 @@ class FlowCatalystClient
         }
 
         if ($statusCode === 403) {
-            throw new FlowCatalystException(
+            throw new LogresException(
                 $data['message'] ?? $data['error'] ?? 'Access forbidden',
                 403,
                 null,
@@ -638,7 +638,7 @@ class FlowCatalystClient
         }
 
         if ($statusCode === 404) {
-            throw new FlowCatalystException(
+            throw new LogresException(
                 $data['message'] ?? $data['error'] ?? 'Resource not found',
                 404,
                 null,
@@ -651,7 +651,7 @@ class FlowCatalystClient
         }
 
         if ($statusCode >= 400 && $statusCode < 500) {
-            $exception = new FlowCatalystException(
+            $exception = new LogresException(
                 $data['message'] ?? $data['error'] ?? "Client error: {$statusCode}",
                 $statusCode,
                 null,
@@ -664,7 +664,7 @@ class FlowCatalystClient
         }
 
         if ($statusCode >= 500) {
-            $exception = new FlowCatalystException(
+            $exception = new LogresException(
                 $data['message'] ?? $data['error'] ?? "Server error: {$statusCode}",
                 $statusCode,
                 null,
@@ -717,7 +717,7 @@ class FlowCatalystClient
             try {
                 $response = $this->httpClient->request('GET', $endpoint, ['headers' => $headers]);
             } catch (GuzzleException $e) {
-                throw new FlowCatalystException('Request failed: ' . $e->getMessage(), (int) $e->getCode(), $e);
+                throw new LogresException('Request failed: ' . $e->getMessage(), (int) $e->getCode(), $e);
             }
             $status = $response->getStatusCode();
             if ($status === 401 && $canRefreshToken && $attempt === 0) {

@@ -1,10 +1,10 @@
 <?php
 
-namespace FlowCatalyst\Generated\Normalizer;
+namespace Logres\Generated\Normalizer;
 
 use Jane\Component\JsonSchemaRuntime\Reference;
-use FlowCatalyst\Generated\Runtime\Normalizer\CheckArray;
-use FlowCatalyst\Generated\Runtime\Normalizer\ValidatorTrait;
+use Logres\Generated\Runtime\Normalizer\CheckArray;
+use Logres\Generated\Runtime\Normalizer\ValidatorTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareInterface;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
@@ -19,15 +19,15 @@ class PublishUpdateRequestNormalizer implements DenormalizerInterface, Normalize
     use ValidatorTrait;
     public function supportsDenormalization(mixed $data, string $type, ?string $format = null, array $context = []): bool
     {
-        return $type === \FlowCatalyst\Generated\Model\PublishUpdateRequest::class;
+        return $type === \Logres\Generated\Model\PublishUpdateRequest::class;
     }
     public function supportsNormalization(mixed $data, ?string $format = null, array $context = []): bool
     {
-        return is_object($data) && get_class($data) === \FlowCatalyst\Generated\Model\PublishUpdateRequest::class;
+        return is_object($data) && get_class($data) === \Logres\Generated\Model\PublishUpdateRequest::class;
     }
     public function denormalize(mixed $data, string $type, ?string $format = null, array $context = []): mixed
     {
-        $object = new \FlowCatalyst\Generated\Model\PublishUpdateRequest();
+        $object = new \Logres\Generated\Model\PublishUpdateRequest();
         if (null === $data || false === \is_array($data)) {
             return $object;
         }
@@ -67,7 +67,7 @@ class PublishUpdateRequestNormalizer implements DenormalizerInterface, Normalize
         if (\array_key_exists('assets', $data) && $data['assets'] !== null) {
             $values = [];
             foreach ($data['assets'] as $value) {
-                $values[] = $this->denormalizer->denormalize($value, \FlowCatalyst\Generated\Model\PublishAssetRequest::class, 'json', $context);
+                $values[] = $this->denormalizer->denormalize($value, \Logres\Generated\Model\PublishAssetRequest::class, 'json', $context);
             }
             $object->setAssets($values);
             unset($data['assets']);
@@ -93,7 +93,7 @@ class PublishUpdateRequestNormalizer implements DenormalizerInterface, Normalize
             unset($data['expoClient']);
         }
         if (\array_key_exists('launchAsset', $data) && $data['launchAsset'] !== null) {
-            $object->setLaunchAsset($this->denormalizer->denormalize($data['launchAsset'], \FlowCatalyst\Generated\Model\PublishLaunchAssetRequest::class, 'json', $context));
+            $object->setLaunchAsset($this->denormalizer->denormalize($data['launchAsset'], \Logres\Generated\Model\PublishLaunchAssetRequest::class, 'json', $context));
             unset($data['launchAsset']);
         }
         elseif (\array_key_exists('launchAsset', $data) && $data['launchAsset'] === null) {
@@ -162,14 +162,14 @@ class PublishUpdateRequestNormalizer implements DenormalizerInterface, Normalize
         $dataArray['applicationCode'] = $data->getApplicationCode();
         $values = [];
         foreach ($data->getAssets() as $value) {
-            $values[] = $value === null ? null : new \FlowCatalyst\Generated\Runtime\JsonObject($this->normalizer->normalize($value, 'json', $context));
+            $values[] = $value === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($value, 'json', $context));
         }
         $dataArray['assets'] = $values;
         $dataArray['channel'] = $data->getChannel();
         if ($data->isInitialized('expoClient') && null !== $data->getExpoClient()) {
             $dataArray['expoClient'] = $data->getExpoClient();
         }
-        $dataArray['launchAsset'] = $data->getLaunchAsset() === null ? null : new \FlowCatalyst\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getLaunchAsset(), 'json', $context));
+        $dataArray['launchAsset'] = $data->getLaunchAsset() === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getLaunchAsset(), 'json', $context));
         if ($data->isInitialized('message') && null !== $data->getMessage()) {
             $dataArray['message'] = $data->getMessage();
         }
@@ -193,6 +193,6 @@ class PublishUpdateRequestNormalizer implements DenormalizerInterface, Normalize
     }
     public function getSupportedTypes(?string $format = null): array
     {
-        return [\FlowCatalyst\Generated\Model\PublishUpdateRequest::class => false];
+        return [\Logres\Generated\Model\PublishUpdateRequest::class => false];
     }
 }

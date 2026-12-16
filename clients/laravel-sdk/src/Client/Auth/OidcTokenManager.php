@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Client\Auth;
+namespace Logres\Client\Auth;
 
-use FlowCatalyst\Exceptions\AuthenticationException;
+use Logres\Exceptions\AuthenticationException;
 use GuzzleHttp\Client;
 use GuzzleHttp\Exception\GuzzleException;
 use Illuminate\Contracts\Cache\Repository as CacheRepository;
@@ -24,7 +24,7 @@ class OidcTokenManager implements TokenProviderInterface
     private readonly string $cacheKey;
 
     /**
-     * Every argument falls back to config('flowcatalyst.*') when null, so the
+     * Every argument falls back to config('logres.*') when null, so the
      * container can resolve this class by *autowiring* — e.g. when it is bound
      * via `bind(TokenProviderInterface::class, OidcTokenManager::class)` and the
      * cascade to the config-building singleton isn't in effect. Without this,
@@ -42,17 +42,17 @@ class OidcTokenManager implements TokenProviderInterface
         ?CacheRepository $cache = null,
         ?string $cacheKey = null,
     ) {
-        $this->baseUrl = $baseUrl ?? (string) config('flowcatalyst.base_url', '');
-        $this->clientId = $clientId ?? (string) config('flowcatalyst.client_id', '');
-        $this->clientSecret = $clientSecret ?? (string) config('flowcatalyst.client_secret', '');
-        $this->tokenUrl = $tokenUrl ?? config('flowcatalyst.token_url');
+        $this->baseUrl = $baseUrl ?? (string) config('logres.base_url', '');
+        $this->clientId = $clientId ?? (string) config('logres.client_id', '');
+        $this->clientSecret = $clientSecret ?? (string) config('logres.client_secret', '');
+        $this->tokenUrl = $tokenUrl ?? config('logres.token_url');
         // The key is ALWAYS suffixed with a short hash of base URL + client id
         // (also when a key is passed explicitly: a caller-chosen key shared by
         // two managers with different credentials would otherwise collide, and
         // the constructor cannot know that it is not).
-        $baseKey = $cacheKey ?? (string) config('flowcatalyst.token_cache.key', 'flowcatalyst_access_token');
+        $baseKey = $cacheKey ?? (string) config('logres.token_cache.key', 'flowcatalyst_access_token');
         $this->cacheKey = $baseKey . '_' . substr(hash('sha256', $this->baseUrl . "\n" . $this->clientId), 0, 16);
-        $this->cache = $cache ?? Cache::store(config('flowcatalyst.token_cache.driver'));
+        $this->cache = $cache ?? Cache::store(config('logres.token_cache.driver'));
 
         $this->httpClient = new Client([
             'timeout' => 30,

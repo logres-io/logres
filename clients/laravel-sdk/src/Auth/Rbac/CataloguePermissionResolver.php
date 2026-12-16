@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Auth\Rbac;
+namespace Logres\Auth\Rbac;
 
-use FlowCatalyst\Auth\Contracts\PermissionResolver;
+use Logres\Auth\Contracts\PermissionResolver;
 
 /**
  * Offline {@see PermissionResolver}: maps roles → permissions via a static

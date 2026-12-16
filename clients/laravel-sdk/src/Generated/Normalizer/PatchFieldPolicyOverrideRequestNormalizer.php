@@ -1,10 +1,10 @@
 <?php
 
-namespace FlowCatalyst\Generated\Normalizer;
+namespace Logres\Generated\Normalizer;
 
 use Jane\Component\JsonSchemaRuntime\Reference;
-use FlowCatalyst\Generated\Runtime\Normalizer\CheckArray;
-use FlowCatalyst\Generated\Runtime\Normalizer\ValidatorTrait;
+use Logres\Generated\Runtime\Normalizer\CheckArray;
+use Logres\Generated\Runtime\Normalizer\ValidatorTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareInterface;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
@@ -19,15 +19,15 @@ class PatchFieldPolicyOverrideRequestNormalizer implements DenormalizerInterface
     use ValidatorTrait;
     public function supportsDenormalization(mixed $data, string $type, ?string $format = null, array $context = []): bool
     {
-        return $type === \FlowCatalyst\Generated\Model\PatchFieldPolicyOverrideRequest::class;
+        return $type === \Logres\Generated\Model\PatchFieldPolicyOverrideRequest::class;
     }
     public function supportsNormalization(mixed $data, ?string $format = null, array $context = []): bool
     {
-        return is_object($data) && get_class($data) === \FlowCatalyst\Generated\Model\PatchFieldPolicyOverrideRequest::class;
+        return is_object($data) && get_class($data) === \Logres\Generated\Model\PatchFieldPolicyOverrideRequest::class;
     }
     public function denormalize(mixed $data, string $type, ?string $format = null, array $context = []): mixed
     {
-        $object = new \FlowCatalyst\Generated\Model\PatchFieldPolicyOverrideRequest();
+        $object = new \Logres\Generated\Model\PatchFieldPolicyOverrideRequest();
         if (null === $data || false === \is_array($data)) {
             return $object;
         }
@@ -58,7 +58,7 @@ class PatchFieldPolicyOverrideRequestNormalizer implements DenormalizerInterface
             unset($data['clear']);
         }
         if (\array_key_exists('set', $data) && $data['set'] !== null) {
-            $object->setSet($this->denormalizer->denormalize($data['set'], \FlowCatalyst\Generated\Model\FieldPolicyOverrideValues::class, 'json', $context));
+            $object->setSet($this->denormalizer->denormalize($data['set'], \Logres\Generated\Model\FieldPolicyOverrideValues::class, 'json', $context));
             unset($data['set']);
         }
         elseif (\array_key_exists('set', $data) && $data['set'] === null) {
@@ -83,7 +83,7 @@ class PatchFieldPolicyOverrideRequestNormalizer implements DenormalizerInterface
             $dataArray['clear'] = $values;
         }
         if ($data->isInitialized('set') && null !== $data->getSet()) {
-            $dataArray['set'] = $data->getSet() === null ? null : new \FlowCatalyst\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getSet(), 'json', $context));
+            $dataArray['set'] = $data->getSet() === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getSet(), 'json', $context));
         }
         foreach ($data->additionalPropertyEntries() as $key => $value_1) {
             if (preg_match('/.*/', (string) $key)) {
@@ -94,6 +94,6 @@ class PatchFieldPolicyOverrideRequestNormalizer implements DenormalizerInterface
     }
     public function getSupportedTypes(?string $format = null): array
     {
-        return [\FlowCatalyst\Generated\Model\PatchFieldPolicyOverrideRequest::class => false];
+        return [\Logres\Generated\Model\PatchFieldPolicyOverrideRequest::class => false];
     }
 }

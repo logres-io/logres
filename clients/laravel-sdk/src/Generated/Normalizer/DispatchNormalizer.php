@@ -1,10 +1,10 @@
 <?php
 
-namespace FlowCatalyst\Generated\Normalizer;
+namespace Logres\Generated\Normalizer;
 
 use Jane\Component\JsonSchemaRuntime\Reference;
-use FlowCatalyst\Generated\Runtime\Normalizer\CheckArray;
-use FlowCatalyst\Generated\Runtime\Normalizer\ValidatorTrait;
+use Logres\Generated\Runtime\Normalizer\CheckArray;
+use Logres\Generated\Runtime\Normalizer\ValidatorTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareInterface;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
@@ -19,15 +19,15 @@ class DispatchNormalizer implements DenormalizerInterface, NormalizerInterface, 
     use ValidatorTrait;
     public function supportsDenormalization(mixed $data, string $type, ?string $format = null, array $context = []): bool
     {
-        return $type === \FlowCatalyst\Generated\Model\Dispatch::class;
+        return $type === \Logres\Generated\Model\Dispatch::class;
     }
     public function supportsNormalization(mixed $data, ?string $format = null, array $context = []): bool
     {
-        return is_object($data) && get_class($data) === \FlowCatalyst\Generated\Model\Dispatch::class;
+        return is_object($data) && get_class($data) === \Logres\Generated\Model\Dispatch::class;
     }
     public function denormalize(mixed $data, string $type, ?string $format = null, array $context = []): mixed
     {
-        $object = new \FlowCatalyst\Generated\Model\Dispatch();
+        $object = new \Logres\Generated\Model\Dispatch();
         if (null === $data || false === \is_array($data)) {
             return $object;
         }
@@ -91,7 +91,7 @@ class DispatchNormalizer implements DenormalizerInterface, NormalizerInterface, 
         if (\array_key_exists('metadata', $data) && $data['metadata'] !== null) {
             $values = [];
             foreach ($data['metadata'] as $value) {
-                $values[] = $this->denormalizer->denormalize($value, \FlowCatalyst\Generated\Model\KV::class, 'json', $context);
+                $values[] = $this->denormalizer->denormalize($value, \Logres\Generated\Model\KV::class, 'json', $context);
             }
             $object->setMetadata($values);
         }
@@ -160,7 +160,7 @@ class DispatchNormalizer implements DenormalizerInterface, NormalizerInterface, 
         if ($data->isInitialized('metadata') && null !== $data->getMetadata()) {
             $values = [];
             foreach ($data->getMetadata() as $value) {
-                $values[] = $value === null ? null : new \FlowCatalyst\Generated\Runtime\JsonObject($this->normalizer->normalize($value, 'json', $context));
+                $values[] = $value === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($value, 'json', $context));
             }
             $dataArray['metadata'] = $values;
         }
@@ -179,6 +179,6 @@ class DispatchNormalizer implements DenormalizerInterface, NormalizerInterface, 
     }
     public function getSupportedTypes(?string $format = null): array
     {
-        return [\FlowCatalyst\Generated\Model\Dispatch::class => false];
+        return [\Logres\Generated\Model\Dispatch::class => false];
     }
 }

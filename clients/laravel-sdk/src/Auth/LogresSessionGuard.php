@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Auth;
+namespace Logres\Auth;
 
-use FlowCatalyst\Auth\Contracts\PermissionResolver;
-use FlowCatalyst\Auth\Support\SessionFreshnessGuard;
+use Logres\Auth\Contracts\PermissionResolver;
+use Logres\Auth\Support\SessionFreshnessGuard;
 use Illuminate\Http\Request;
 
 /**
- * Resolves a stateless {@see FlowCatalystAuthenticatable} from the OIDC session
+ * Resolves a stateless {@see LogresAuthenticatable} from the OIDC session
  * principal (stored by the OIDC callback). This makes a browser-logged-in user
  * a first-class Laravel auth identity with the full Spatie permission surface
  * (`hasPermissionTo`, `hasRole`, `can`) — with NO local users row and NO Spatie
@@ -20,9 +20,9 @@ use Illuminate\Http\Request;
  * stored access token's `scope` claim, so the whole flow is dependency-free.
  *
  * Powers the `fc-session` request guard (use `auth:fc-session`, or set it as
- * the default guard). The Bearer/API counterpart is {@see FlowCatalystTokenGuard}.
+ * the default guard). The Bearer/API counterpart is {@see LogresTokenGuard}.
  */
-final class FlowCatalystSessionGuard
+final class LogresSessionGuard
 {
     public function __construct(
         private readonly ?PermissionResolver $permissions = null,
@@ -30,7 +30,7 @@ final class FlowCatalystSessionGuard
     ) {
     }
 
-    public function resolve(Request $request): ?FlowCatalystAuthenticatable
+    public function resolve(Request $request): ?LogresAuthenticatable
     {
         if (! $request->hasSession()) {
             return null;
@@ -43,7 +43,7 @@ final class FlowCatalystSessionGuard
 
         // Cap this principal's validity to its OWN access token's real expiry
         // (refreshing via the refresh_token when it lapses) — the SAME check
-        // AuthenticateFc applies, so a session's validity doesn't depend on
+        // AuthenticateLogres applies, so a session's validity doesn't depend on
         // which guard an app happens to check it through. No freshness guard
         // wired (e.g. a unit test) → trust the stored principal as-is.
         $user = $this->freshness === null ? $user : $this->freshness->ensureFresh($user);
@@ -59,6 +59,6 @@ final class FlowCatalystSessionGuard
             );
         }
 
-        return new FlowCatalystAuthenticatable($user->withMechanism('session'));
+        return new LogresAuthenticatable($user->withMechanism('session'));
     }
 }

@@ -1,10 +1,10 @@
 <?php
 
-namespace FlowCatalyst\Generated\Normalizer;
+namespace Logres\Generated\Normalizer;
 
 use Jane\Component\JsonSchemaRuntime\Reference;
-use FlowCatalyst\Generated\Runtime\Normalizer\CheckArray;
-use FlowCatalyst\Generated\Runtime\Normalizer\ValidatorTrait;
+use Logres\Generated\Runtime\Normalizer\CheckArray;
+use Logres\Generated\Runtime\Normalizer\ValidatorTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareInterface;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
@@ -19,15 +19,15 @@ class DispatchJobFilterOptionsResponseNormalizer implements DenormalizerInterfac
     use ValidatorTrait;
     public function supportsDenormalization(mixed $data, string $type, ?string $format = null, array $context = []): bool
     {
-        return $type === \FlowCatalyst\Generated\Model\DispatchJobFilterOptionsResponse::class;
+        return $type === \Logres\Generated\Model\DispatchJobFilterOptionsResponse::class;
     }
     public function supportsNormalization(mixed $data, ?string $format = null, array $context = []): bool
     {
-        return is_object($data) && get_class($data) === \FlowCatalyst\Generated\Model\DispatchJobFilterOptionsResponse::class;
+        return is_object($data) && get_class($data) === \Logres\Generated\Model\DispatchJobFilterOptionsResponse::class;
     }
     public function denormalize(mixed $data, string $type, ?string $format = null, array $context = []): mixed
     {
-        $object = new \FlowCatalyst\Generated\Model\DispatchJobFilterOptionsResponse();
+        $object = new \Logres\Generated\Model\DispatchJobFilterOptionsResponse();
         if (null === $data || false === \is_array($data)) {
             return $object;
         }
@@ -114,7 +114,7 @@ class DispatchJobFilterOptionsResponseNormalizer implements DenormalizerInterfac
             $object->setSubscriptionIds(null);
         }
         if (\array_key_exists('window', $data) && $data['window'] !== null) {
-            $object->setWindow($this->denormalizer->denormalize($data['window'], \FlowCatalyst\Generated\Model\WindowResponse::class, 'json', $context));
+            $object->setWindow($this->denormalizer->denormalize($data['window'], \Logres\Generated\Model\WindowResponse::class, 'json', $context));
         }
         elseif (\array_key_exists('window', $data) && $data['window'] === null) {
             $object->setWindow(null);
@@ -159,11 +159,11 @@ class DispatchJobFilterOptionsResponseNormalizer implements DenormalizerInterfac
             $values_6[] = $value_6;
         }
         $dataArray['subscriptionIds'] = $values_6;
-        $dataArray['window'] = $data->getWindow() === null ? null : new \FlowCatalyst\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getWindow(), 'json', $context));
+        $dataArray['window'] = $data->getWindow() === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getWindow(), 'json', $context));
         return $dataArray;
     }
     public function getSupportedTypes(?string $format = null): array
     {
-        return [\FlowCatalyst\Generated\Model\DispatchJobFilterOptionsResponse::class => false];
+        return [\Logres\Generated\Model\DispatchJobFilterOptionsResponse::class => false];
     }
 }

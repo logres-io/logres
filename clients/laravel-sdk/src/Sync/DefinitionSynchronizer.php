@@ -2,18 +2,18 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Sync;
+namespace Logres\Sync;
 
-use FlowCatalyst\Client\FlowCatalystClient;
-use FlowCatalyst\DTOs\EventTypeBinding;
-use FlowCatalyst\DTOs\Requests\SyncConnectionEntry;
-use FlowCatalyst\DTOs\Requests\SyncDispatchPoolEntry;
-use FlowCatalyst\DTOs\Requests\SyncEventTypeEntry;
-use FlowCatalyst\DTOs\Requests\SyncPrincipalEntry;
-use FlowCatalyst\DTOs\Requests\SyncProcessEntry;
-use FlowCatalyst\DTOs\Requests\SyncRoleEntry;
-use FlowCatalyst\DTOs\Requests\SyncScheduledJobEntry;
-use FlowCatalyst\DTOs\Requests\SyncSubscriptionEntry;
+use Logres\Client\LogresClient;
+use Logres\DTOs\EventTypeBinding;
+use Logres\DTOs\Requests\SyncConnectionEntry;
+use Logres\DTOs\Requests\SyncDispatchPoolEntry;
+use Logres\DTOs\Requests\SyncEventTypeEntry;
+use Logres\DTOs\Requests\SyncPrincipalEntry;
+use Logres\DTOs\Requests\SyncProcessEntry;
+use Logres\DTOs\Requests\SyncRoleEntry;
+use Logres\DTOs\Requests\SyncScheduledJobEntry;
+use Logres\DTOs\Requests\SyncSubscriptionEntry;
 
 /**
  * Service for synchronizing FlowCatalyst definitions to the platform.
@@ -50,7 +50,7 @@ use FlowCatalyst\DTOs\Requests\SyncSubscriptionEntry;
 class DefinitionSynchronizer
 {
     public function __construct(
-        private readonly FlowCatalystClient $client,
+        private readonly LogresClient $client,
         // Fallback callback URL for scheduled jobs whose #[AsScheduledJob]
         // doesn't set targetUrl. The platform stores targetUrl verbatim (no
         // server-side default) and a job without one fails EVERY firing with

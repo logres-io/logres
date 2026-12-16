@@ -1,6 +1,6 @@
 <?php
 
-namespace FlowCatalyst\Generated\Runtime\Normalizer;
+namespace Logres\Generated\Runtime\Normalizer;
 
 trait CheckArray
 {

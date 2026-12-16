@@ -2,15 +2,15 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Tests\Unit;
+namespace Logres\Tests\Unit;
 
-use FlowCatalyst\Client\Auth\TokenProviderInterface;
-use FlowCatalyst\Client\FlowCatalystClient;
-use FlowCatalyst\Flags\EvalContext;
-use FlowCatalyst\Flags\FeatureFlagsClient;
-use FlowCatalyst\Flags\FlagDefinition;
-use FlowCatalyst\Flags\FlagEvaluator;
-use FlowCatalyst\Flags\FlowCatalystPennantDriver;
+use Logres\Client\Auth\TokenProviderInterface;
+use Logres\Client\LogresClient;
+use Logres\Flags\EvalContext;
+use Logres\Flags\FeatureFlagsClient;
+use Logres\Flags\FlagDefinition;
+use Logres\Flags\FlagEvaluator;
+use Logres\Flags\LogresPennantDriver;
 use GuzzleHttp\Client as GuzzleClient;
 use GuzzleHttp\Handler\MockHandler;
 use GuzzleHttp\HandlerStack;
@@ -155,7 +155,7 @@ class FeatureFlagsTest extends TestCase
         $this->assertSame(1, $syncRes['created']);
 
         // 5. Pennant driver evaluates & forwards set(false) with X-On-Behalf-Of
-        $pennant = new FlowCatalystPennantDriver($flags);
+        $pennant = new LogresPennantDriver($flags);
         $this->assertTrue($pennant->get('yard.bay-allocation', 'acme'));
         $this->assertSame(['yard.bay-allocation'], $pennant->defined());
         $pennant->set(
@@ -247,7 +247,7 @@ class FeatureFlagsTest extends TestCase
     /**
      * @param array<int, array<string, mixed>> $history
      */
-    private function makeClient(MockHandler $mock, array &$history): FlowCatalystClient
+    private function makeClient(MockHandler $mock, array &$history): LogresClient
     {
         $stack = HandlerStack::create($mock);
         $stack->push(Middleware::history($history));
@@ -267,8 +267,8 @@ class FeatureFlagsTest extends TestCase
             public function clearToken(): void {}
         };
 
-        $fc = new FlowCatalystClient($tokens, 'https://platform.test');
-        $prop = new ReflectionProperty(FlowCatalystClient::class, 'httpClient');
+        $fc = new LogresClient($tokens, 'https://platform.test');
+        $prop = new ReflectionProperty(LogresClient::class, 'httpClient');
         $prop->setValue($fc, $guzzle);
 
         return $fc;

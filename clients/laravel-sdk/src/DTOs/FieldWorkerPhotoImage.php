@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\DTOs;
+namespace Logres\DTOs;
 
 /**
- * A worker's photo as {@see \FlowCatalyst\Client\Resources\FieldWorkers::getPhoto()} reads it.
+ * A worker's photo as {@see \Logres\Client\Resources\FieldWorkers::getPhoto()} reads it.
  */
 final class FieldWorkerPhotoImage
 {

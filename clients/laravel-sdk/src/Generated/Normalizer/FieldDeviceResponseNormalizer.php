@@ -1,10 +1,10 @@
 <?php
 
-namespace FlowCatalyst\Generated\Normalizer;
+namespace Logres\Generated\Normalizer;
 
 use Jane\Component\JsonSchemaRuntime\Reference;
-use FlowCatalyst\Generated\Runtime\Normalizer\CheckArray;
-use FlowCatalyst\Generated\Runtime\Normalizer\ValidatorTrait;
+use Logres\Generated\Runtime\Normalizer\CheckArray;
+use Logres\Generated\Runtime\Normalizer\ValidatorTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareInterface;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
@@ -19,15 +19,15 @@ class FieldDeviceResponseNormalizer implements DenormalizerInterface, Normalizer
     use ValidatorTrait;
     public function supportsDenormalization(mixed $data, string $type, ?string $format = null, array $context = []): bool
     {
-        return $type === \FlowCatalyst\Generated\Model\FieldDeviceResponse::class;
+        return $type === \Logres\Generated\Model\FieldDeviceResponse::class;
     }
     public function supportsNormalization(mixed $data, ?string $format = null, array $context = []): bool
     {
-        return is_object($data) && get_class($data) === \FlowCatalyst\Generated\Model\FieldDeviceResponse::class;
+        return is_object($data) && get_class($data) === \Logres\Generated\Model\FieldDeviceResponse::class;
     }
     public function denormalize(mixed $data, string $type, ?string $format = null, array $context = []): mixed
     {
-        $object = new \FlowCatalyst\Generated\Model\FieldDeviceResponse();
+        $object = new \Logres\Generated\Model\FieldDeviceResponse();
         if (null === $data || false === \is_array($data)) {
             return $object;
         }
@@ -52,7 +52,7 @@ class FieldDeviceResponseNormalizer implements DenormalizerInterface, Normalizer
         if (\array_key_exists('apps', $data) && $data['apps'] !== null) {
             $values = [];
             foreach ($data['apps'] as $value) {
-                $values[] = $this->denormalizer->denormalize($value, \FlowCatalyst\Generated\Model\FieldAppRef::class, 'json', $context);
+                $values[] = $this->denormalizer->denormalize($value, \Logres\Generated\Model\FieldAppRef::class, 'json', $context);
             }
             $object->setApps($values);
         }
@@ -84,10 +84,10 @@ class FieldDeviceResponseNormalizer implements DenormalizerInterface, Normalizer
                     try {
                         $date = new \DateTime($data['enrolledAt']);
                     } catch (\Exception) {
-                        throw new \FlowCatalyst\Generated\Runtime\Normalizer\InvalidDateException($data['enrolledAt'], 'Y-m-d\TH:i:sP');
+                        throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['enrolledAt'], 'Y-m-d\TH:i:sP');
                     }
                 } else {
-                    throw new \FlowCatalyst\Generated\Runtime\Normalizer\InvalidDateException($data['enrolledAt'], 'Y-m-d\TH:i:sP');
+                    throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['enrolledAt'], 'Y-m-d\TH:i:sP');
                 }
             }
             $object->setEnrolledAt($date);
@@ -120,10 +120,10 @@ class FieldDeviceResponseNormalizer implements DenormalizerInterface, Normalizer
                     try {
                         $date_1 = new \DateTime($data['lastSeenAt']);
                     } catch (\Exception) {
-                        throw new \FlowCatalyst\Generated\Runtime\Normalizer\InvalidDateException($data['lastSeenAt'], 'Y-m-d\TH:i:sP');
+                        throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['lastSeenAt'], 'Y-m-d\TH:i:sP');
                     }
                 } else {
-                    throw new \FlowCatalyst\Generated\Runtime\Normalizer\InvalidDateException($data['lastSeenAt'], 'Y-m-d\TH:i:sP');
+                    throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['lastSeenAt'], 'Y-m-d\TH:i:sP');
                 }
             }
             $object->setLastSeenAt($date_1);
@@ -156,7 +156,7 @@ class FieldDeviceResponseNormalizer implements DenormalizerInterface, Normalizer
             $object->setStatus(null);
         }
         if (\array_key_exists('unlockKey', $data) && $data['unlockKey'] !== null) {
-            $object->setUnlockKey($this->denormalizer->denormalize($data['unlockKey'], \FlowCatalyst\Generated\Model\FieldUnlockKeyResponse::class, 'json', $context));
+            $object->setUnlockKey($this->denormalizer->denormalize($data['unlockKey'], \Logres\Generated\Model\FieldUnlockKeyResponse::class, 'json', $context));
         }
         elseif (\array_key_exists('unlockKey', $data) && $data['unlockKey'] === null) {
             $object->setUnlockKey(null);
@@ -169,7 +169,7 @@ class FieldDeviceResponseNormalizer implements DenormalizerInterface, Normalizer
         $dataArray['activeSessions'] = $data->getActiveSessions();
         $values = [];
         foreach ($data->getApps() as $value) {
-            $values[] = $value === null ? null : new \FlowCatalyst\Generated\Runtime\JsonObject($this->normalizer->normalize($value, 'json', $context));
+            $values[] = $value === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($value, 'json', $context));
         }
         $dataArray['apps'] = $values;
         if ($data->isInitialized('assignedWorkerId') && null !== $data->getAssignedWorkerId()) {
@@ -194,11 +194,11 @@ class FieldDeviceResponseNormalizer implements DenormalizerInterface, Normalizer
             $dataArray['platform'] = $data->getPlatform();
         }
         $dataArray['status'] = $data->getStatus();
-        $dataArray['unlockKey'] = $data->getUnlockKey() === null ? null : new \FlowCatalyst\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getUnlockKey(), 'json', $context));
+        $dataArray['unlockKey'] = $data->getUnlockKey() === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getUnlockKey(), 'json', $context));
         return $dataArray;
     }
     public function getSupportedTypes(?string $format = null): array
     {
-        return [\FlowCatalyst\Generated\Model\FieldDeviceResponse::class => false];
+        return [\Logres\Generated\Model\FieldDeviceResponse::class => false];
     }
 }

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\ScheduledJobs;
+namespace Logres\ScheduledJobs;
 
 use Illuminate\Contracts\Cache\Repository;
 

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Auth\Support;
+namespace Logres\Auth\Support;
 
 /**
  * Shared RS256/EdDSA JWT signature verification against JWKS, used by both

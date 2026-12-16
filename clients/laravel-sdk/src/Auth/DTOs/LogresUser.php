@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Auth\DTOs;
+namespace Logres\Auth\DTOs;
 
-use FlowCatalyst\Auth\Rbac\RbacCatalogue;
+use Logres\Auth\Rbac\RbacCatalogue;
 
 /**
  * Data transfer object representing an authenticated FlowCatalyst user.
@@ -14,7 +14,7 @@ use FlowCatalyst\Auth\Rbac\RbacCatalogue;
  *
  * @example
  * ```php
- * public function handleAuthenticatedUser(FlowCatalystUser $fcUser): mixed
+ * public function handleAuthenticatedUser(LogresUser $fcUser): mixed
  * {
  *     $user = User::updateOrCreate(
  *         ['email' => $fcUser->email],
@@ -30,7 +30,7 @@ use FlowCatalyst\Auth\Rbac\RbacCatalogue;
  * }
  * ```
  */
-final readonly class FlowCatalystUser
+final readonly class LogresUser
 {
     public function __construct(
         /**
@@ -487,7 +487,7 @@ final readonly class FlowCatalystUser
 
     /**
      * Return a copy with the given effective permissions (resolved by a
-     * {@see \FlowCatalyst\Auth\Contracts\PermissionResolver}). Roles/clients/
+     * {@see \Logres\Auth\Contracts\PermissionResolver}). Roles/clients/
      * applications keep their token-derived values. The original is unchanged.
      *
      * @param array<int,string> $permissions

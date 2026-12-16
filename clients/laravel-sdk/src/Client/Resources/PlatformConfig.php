@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Client\Resources;
+namespace Logres\Client\Resources;
 
-use FlowCatalyst\Client\FlowCatalystClient;
-use FlowCatalyst\DTOs\PlatformConfigProperty;
-use FlowCatalyst\DTOs\PlatformConfigSecret;
+use Logres\Client\LogresClient;
+use Logres\DTOs\PlatformConfigProperty;
+use Logres\DTOs\PlatformConfigSecret;
 
 /**
  * Platform configuration properties (`/api/config/...`,
@@ -40,7 +40,7 @@ class PlatformConfig
     public const ERROR_SECRET_VALUE_REQUIRED = 'SECRET_VALUE_REQUIRED';
 
     public function __construct(
-        private readonly FlowCatalystClient $client
+        private readonly LogresClient $client
     ) {}
 
     /**
@@ -75,7 +75,7 @@ class PlatformConfig
     /**
      * Get one property. SECRET properties return the literal `***` as `value`;
      * use {@see revealSecret()} for the plaintext. `$clientId` selects a client-scoped value; omit for
-     * the global value. A missing property is a 404 FlowCatalystException.
+     * the global value. A missing property is a 404 LogresException.
      */
     public function get(
         string $application,

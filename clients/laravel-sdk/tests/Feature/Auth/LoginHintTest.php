@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Tests\Feature\Auth;
+namespace Logres\Tests\Feature\Auth;
 
-use FlowCatalyst\Auth\Http\Middleware\RequireAuth;
-use FlowCatalyst\Auth\Http\Middleware\RequireSession;
-use FlowCatalyst\FlowCatalystServiceProvider;
-use FlowCatalyst\Tests\Support\MockIssuer;
+use Logres\Auth\Http\Middleware\RequireAuth;
+use Logres\Auth\Http\Middleware\RequireSession;
+use Logres\LogresServiceProvider;
+use Logres\Tests\Support\MockIssuer;
 use Illuminate\Support\Facades\Route;
 use Orchestra\Testbench\TestCase;
 
@@ -31,16 +31,16 @@ final class LoginHintTest extends TestCase
 
     protected function getPackageProviders($app): array
     {
-        return [FlowCatalystServiceProvider::class];
+        return [LogresServiceProvider::class];
     }
 
     protected function getEnvironmentSetUp($app): void
     {
         $app['config']->set('app.key', 'base64:' . base64_encode(str_repeat('a', 32)));
         $app['config']->set('session.driver', 'array');
-        $app['config']->set('flowcatalyst.base_url', $this->issuer->baseUrl);
-        $app['config']->set('flowcatalyst.oidc.enabled', true);
-        $app['config']->set('flowcatalyst.oidc.client_id', self::CLIENT_ID);
+        $app['config']->set('logres.base_url', $this->issuer->baseUrl);
+        $app['config']->set('logres.oidc.enabled', true);
+        $app['config']->set('logres.oidc.client_id', self::CLIENT_ID);
     }
 
     private function queueLogin(string $code, string $email = 'Alice@Example.com'): void
@@ -122,7 +122,7 @@ final class LoginHintTest extends TestCase
 
     public function test_portal_mode_omits_login_hint(): void
     {
-        config(['flowcatalyst.oidc.portal' => true]);
+        config(['logres.oidc.portal' => true]);
 
         $response = $this->withCookie('fc_login_hint', 'alice@example.com')
             ->get('/flowcatalyst/login?login_hint=alice@example.com');

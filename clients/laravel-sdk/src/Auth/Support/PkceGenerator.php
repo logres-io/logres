@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Auth\Support;
+namespace Logres\Auth\Support;
 
 /**
  * PKCE (Proof Key for Code Exchange) generator for OAuth 2.0.

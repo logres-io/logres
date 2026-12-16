@@ -1,10 +1,10 @@
 <?php
 
-namespace FlowCatalyst\Generated\Normalizer;
+namespace Logres\Generated\Normalizer;
 
 use Jane\Component\JsonSchemaRuntime\Reference;
-use FlowCatalyst\Generated\Runtime\Normalizer\CheckArray;
-use FlowCatalyst\Generated\Runtime\Normalizer\ValidatorTrait;
+use Logres\Generated\Runtime\Normalizer\CheckArray;
+use Logres\Generated\Runtime\Normalizer\ValidatorTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareInterface;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
@@ -19,15 +19,15 @@ class MatchEmailsResponseNormalizer implements DenormalizerInterface, Normalizer
     use ValidatorTrait;
     public function supportsDenormalization(mixed $data, string $type, ?string $format = null, array $context = []): bool
     {
-        return $type === \FlowCatalyst\Generated\Model\MatchEmailsResponse::class;
+        return $type === \Logres\Generated\Model\MatchEmailsResponse::class;
     }
     public function supportsNormalization(mixed $data, ?string $format = null, array $context = []): bool
     {
-        return is_object($data) && get_class($data) === \FlowCatalyst\Generated\Model\MatchEmailsResponse::class;
+        return is_object($data) && get_class($data) === \Logres\Generated\Model\MatchEmailsResponse::class;
     }
     public function denormalize(mixed $data, string $type, ?string $format = null, array $context = []): mixed
     {
-        $object = new \FlowCatalyst\Generated\Model\MatchEmailsResponse();
+        $object = new \Logres\Generated\Model\MatchEmailsResponse();
         if (null === $data || false === \is_array($data)) {
             return $object;
         }
@@ -56,7 +56,7 @@ class MatchEmailsResponseNormalizer implements DenormalizerInterface, Normalizer
         if (\array_key_exists('matches', $data) && $data['matches'] !== null) {
             $values_1 = [];
             foreach ($data['matches'] as $value_1) {
-                $values_1[] = $this->denormalizer->denormalize($value_1, \FlowCatalyst\Generated\Model\PrincipalResponse::class, 'json', $context);
+                $values_1[] = $this->denormalizer->denormalize($value_1, \Logres\Generated\Model\PrincipalResponse::class, 'json', $context);
             }
             $object->setMatches($values_1);
         }
@@ -85,7 +85,7 @@ class MatchEmailsResponseNormalizer implements DenormalizerInterface, Normalizer
         $dataArray['invalid'] = $values;
         $values_1 = [];
         foreach ($data->getMatches() as $value_1) {
-            $values_1[] = $value_1 === null ? null : new \FlowCatalyst\Generated\Runtime\JsonObject($this->normalizer->normalize($value_1, 'json', $context));
+            $values_1[] = $value_1 === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($value_1, 'json', $context));
         }
         $dataArray['matches'] = $values_1;
         $values_2 = [];
@@ -97,6 +97,6 @@ class MatchEmailsResponseNormalizer implements DenormalizerInterface, Normalizer
     }
     public function getSupportedTypes(?string $format = null): array
     {
-        return [\FlowCatalyst\Generated\Model\MatchEmailsResponse::class => false];
+        return [\Logres\Generated\Model\MatchEmailsResponse::class => false];
     }
 }

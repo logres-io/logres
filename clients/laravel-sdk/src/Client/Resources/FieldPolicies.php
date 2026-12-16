@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Client\Resources;
+namespace Logres\Client\Resources;
 
-use FlowCatalyst\Client\FlowCatalystClient;
-use FlowCatalyst\Generated\Model\DeleteClientPhotosResponse;
-use FlowCatalyst\Generated\Model\FieldPolicyResponse;
-use FlowCatalyst\Exceptions\FlowCatalystException;
-use FlowCatalyst\Generated\Model\PutFieldPolicyRequest;
+use Logres\Client\LogresClient;
+use Logres\Generated\Model\DeleteClientPhotosResponse;
+use Logres\Generated\Model\FieldPolicyResponse;
+use Logres\Exceptions\LogresException;
+use Logres\Generated\Model\PutFieldPolicyRequest;
 
 /**
  * Per-client field-identity policy (PIN rules, lockout, idle and shift
@@ -24,7 +24,7 @@ class FieldPolicies
         'WorkerMaySetOwnPhoto', 'UnlockKeysEnabled', 'UnlockKeyAttestation',
     ];
 
-    public function __construct(private readonly FlowCatalystClient $client) {}
+    public function __construct(private readonly LogresClient $client) {}
 
     public function get(string $clientId): ?FieldPolicyResponse
     {
@@ -75,7 +75,7 @@ class FieldPolicies
     {
         $current = $this->get($clientId);
         if ($current === null) {
-            throw new FlowCatalystException('The field policy of ' . $clientId . ' could not be read.');
+            throw new LogresException('The field policy of ' . $clientId . ' could not be read.');
         }
         $request = self::toRequest($current);
         $change($request);

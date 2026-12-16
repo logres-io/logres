@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Tests\Unit\Auth;
+namespace Logres\Tests\Unit\Auth;
 
-use FlowCatalyst\Auth\Contracts\PermissionResolver;
-use FlowCatalyst\Auth\Rbac\CataloguePermissionResolver;
-use FlowCatalyst\Auth\Rbac\RbacBuilder;
+use Logres\Auth\Contracts\PermissionResolver;
+use Logres\Auth\Rbac\CataloguePermissionResolver;
+use Logres\Auth\Rbac\RbacBuilder;
 use PHPUnit\Framework\TestCase;
 
 final class CataloguePermissionResolverTest extends TestCase

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Enums;
+namespace Logres\Enums;
 
 enum SubscriptionSource: string
 {

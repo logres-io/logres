@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Auth;
+namespace Logres\Auth;
 
-use FlowCatalyst\Auth\DTOs\FlowCatalystUser;
+use Logres\Auth\DTOs\LogresUser;
 use Illuminate\Contracts\Auth\Access\Authorizable as AuthorizableContract;
 use Illuminate\Contracts\Auth\Authenticatable as AuthenticatableContract;
 use Illuminate\Foundation\Auth\Access\Authorizable;
@@ -30,15 +30,20 @@ use Illuminate\Support\Collection;
  * exposed via getApplications()/hasApplicationAccess() and getClients()/
  * hasClientAccess()/hasFullAccess().
  */
-final class FlowCatalystAuthenticatable implements AuthenticatableContract, AuthorizableContract
+final class LogresAuthenticatable implements AuthenticatableContract, AuthorizableContract
 {
     use Authorizable;
 
-    public function __construct(public readonly FlowCatalystUser $user)
+    public function __construct(public readonly LogresUser $user)
     {
     }
 
-    public function fcUser(): FlowCatalystUser
+    public function logresUser(): LogresUser
+    {
+        return $this->user;
+    }
+
+    public function fcUser(): LogresUser
     {
         return $this->user;
     }
@@ -205,7 +210,7 @@ final class FlowCatalystAuthenticatable implements AuthenticatableContract, Auth
      * True when the principal may reach `$applicationCode` — matched against
      * EITHER half of the `applications` claim's `"{id}:{code}"` pairs (the
      * caller may pass an id or a code), or when the principal reaches every
-     * application ({@see \FlowCatalyst\Auth\DTOs\FlowCatalystUser::hasAllApplications()}
+     * application ({@see \Logres\Auth\DTOs\LogresUser::hasAllApplications()}
      * — the `"*"` entry or legacy `all_applications` flag), or when it holds
      * the platform-wide `clients` anchor ({@see hasFullAccess()}).
      */

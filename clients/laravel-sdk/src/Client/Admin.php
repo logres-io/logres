@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Client;
+namespace Logres\Client;
 
-use FlowCatalyst\Client\Resources\Applications;
-use FlowCatalyst\Client\Resources\Clients;
-use FlowCatalyst\Client\Resources\Principals;
-use FlowCatalyst\Client\Resources\Router;
+use Logres\Client\Resources\Applications;
+use Logres\Client\Resources\Clients;
+use Logres\Client\Resources\Principals;
+use Logres\Client\Resources\Router;
 
 /**
  * Administrative surface of the platform API: user, client and application
@@ -27,7 +27,7 @@ class Admin
     private ?Applications $applications = null;
     private ?Router $router = null;
 
-    public function __construct(private readonly FlowCatalystClient $client) {}
+    public function __construct(private readonly LogresClient $client) {}
 
     /**
      * Principals: list, get, findByEmail, createUser, resetPassword, update,

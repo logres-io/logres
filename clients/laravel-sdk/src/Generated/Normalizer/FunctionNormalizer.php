@@ -1,10 +1,10 @@
 <?php
 
-namespace FlowCatalyst\Generated\Normalizer;
+namespace Logres\Generated\Normalizer;
 
 use Jane\Component\JsonSchemaRuntime\Reference;
-use FlowCatalyst\Generated\Runtime\Normalizer\CheckArray;
-use FlowCatalyst\Generated\Runtime\Normalizer\ValidatorTrait;
+use Logres\Generated\Runtime\Normalizer\CheckArray;
+use Logres\Generated\Runtime\Normalizer\ValidatorTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareInterface;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
@@ -19,15 +19,15 @@ class FunctionNormalizer implements DenormalizerInterface, NormalizerInterface, 
     use ValidatorTrait;
     public function supportsDenormalization(mixed $data, string $type, ?string $format = null, array $context = []): bool
     {
-        return $type === \FlowCatalyst\Generated\Model\_Function::class;
+        return $type === \Logres\Generated\Model\_Function::class;
     }
     public function supportsNormalization(mixed $data, ?string $format = null, array $context = []): bool
     {
-        return is_object($data) && get_class($data) === \FlowCatalyst\Generated\Model\_Function::class;
+        return is_object($data) && get_class($data) === \Logres\Generated\Model\_Function::class;
     }
     public function denormalize(mixed $data, string $type, ?string $format = null, array $context = []): mixed
     {
-        $object = new \FlowCatalyst\Generated\Model\_Function();
+        $object = new \Logres\Generated\Model\_Function();
         if (null === $data || false === \is_array($data)) {
             return $object;
         }
@@ -59,7 +59,7 @@ class FunctionNormalizer implements DenormalizerInterface, NormalizerInterface, 
             $object->setClientId(null);
         }
         if (\array_key_exists('config', $data) && $data['config'] !== null) {
-            $values = new \FlowCatalyst\Generated\Runtime\JsonObject();
+            $values = new \Logres\Generated\Runtime\JsonObject();
             foreach ($data['config'] as $key => $value) {
                 $values[$key] = $value;
             }
@@ -69,7 +69,7 @@ class FunctionNormalizer implements DenormalizerInterface, NormalizerInterface, 
             $object->setConfig(null);
         }
         if (\array_key_exists('db', $data) && $data['db'] !== null) {
-            $values_1 = new \FlowCatalyst\Generated\Runtime\JsonObject();
+            $values_1 = new \Logres\Generated\Runtime\JsonObject();
             foreach ($data['db'] as $key_1 => $value_1) {
                 $values_1[$key_1] = $value_1;
             }
@@ -85,13 +85,13 @@ class FunctionNormalizer implements DenormalizerInterface, NormalizerInterface, 
             $object->setId(null);
         }
         if (\array_key_exists('limits', $data) && $data['limits'] !== null) {
-            $object->setLimits($this->denormalizer->denormalize($data['limits'], \FlowCatalyst\Generated\Model\Limits::class, 'json', $context));
+            $object->setLimits($this->denormalizer->denormalize($data['limits'], \Logres\Generated\Model\Limits::class, 'json', $context));
         }
         elseif (\array_key_exists('limits', $data) && $data['limits'] === null) {
             $object->setLimits(null);
         }
         if (\array_key_exists('secrets', $data) && $data['secrets'] !== null) {
-            $values_2 = new \FlowCatalyst\Generated\Runtime\JsonObject();
+            $values_2 = new \Logres\Generated\Runtime\JsonObject();
             foreach ($data['secrets'] as $key_2 => $value_2) {
                 $values_2[$key_2] = $value_2;
             }
@@ -103,7 +103,7 @@ class FunctionNormalizer implements DenormalizerInterface, NormalizerInterface, 
         if (\array_key_exists('trace', $data) && $data['trace'] !== null) {
             $values_3 = [];
             foreach ($data['trace'] as $value_3) {
-                $values_3[] = $this->denormalizer->denormalize($value_3, \FlowCatalyst\Generated\Model\TraceState::class, 'json', $context);
+                $values_3[] = $this->denormalizer->denormalize($value_3, \Logres\Generated\Model\TraceState::class, 'json', $context);
             }
             $object->setTrace($values_3);
         }
@@ -113,7 +113,7 @@ class FunctionNormalizer implements DenormalizerInterface, NormalizerInterface, 
         if (\array_key_exists('versions', $data) && $data['versions'] !== null) {
             $values_4 = [];
             foreach ($data['versions'] as $value_4) {
-                $values_4[] = $this->denormalizer->denormalize($value_4, \FlowCatalyst\Generated\Model\Version::class, 'json', $context);
+                $values_4[] = $this->denormalizer->denormalize($value_4, \Logres\Generated\Model\Version::class, 'json', $context);
             }
             $object->setVersions($values_4);
         }
@@ -143,23 +143,23 @@ class FunctionNormalizer implements DenormalizerInterface, NormalizerInterface, 
             $dataArray['clientId'] = $data->getClientId();
         }
         if ($data->isInitialized('config') && null !== $data->getConfig()) {
-            $values = new \FlowCatalyst\Generated\Runtime\JsonObject();
+            $values = new \Logres\Generated\Runtime\JsonObject();
             foreach ($data->getConfig() as $key => $value) {
                 $values[$key] = $value;
             }
             $dataArray['config'] = $values;
         }
         if ($data->isInitialized('db') && null !== $data->getDb()) {
-            $values_1 = new \FlowCatalyst\Generated\Runtime\JsonObject();
+            $values_1 = new \Logres\Generated\Runtime\JsonObject();
             foreach ($data->getDb() as $key_1 => $value_1) {
                 $values_1[$key_1] = $value_1;
             }
             $dataArray['db'] = $values_1;
         }
         $dataArray['id'] = $data->getId();
-        $dataArray['limits'] = $data->getLimits() === null ? null : new \FlowCatalyst\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getLimits(), 'json', $context));
+        $dataArray['limits'] = $data->getLimits() === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getLimits(), 'json', $context));
         if ($data->isInitialized('secrets') && null !== $data->getSecrets()) {
-            $values_2 = new \FlowCatalyst\Generated\Runtime\JsonObject();
+            $values_2 = new \Logres\Generated\Runtime\JsonObject();
             foreach ($data->getSecrets() as $key_2 => $value_2) {
                 $values_2[$key_2] = $value_2;
             }
@@ -168,13 +168,13 @@ class FunctionNormalizer implements DenormalizerInterface, NormalizerInterface, 
         if ($data->isInitialized('trace') && null !== $data->getTrace()) {
             $values_3 = [];
             foreach ($data->getTrace() as $value_3) {
-                $values_3[] = $value_3 === null ? null : new \FlowCatalyst\Generated\Runtime\JsonObject($this->normalizer->normalize($value_3, 'json', $context));
+                $values_3[] = $value_3 === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($value_3, 'json', $context));
             }
             $dataArray['trace'] = $values_3;
         }
         $values_4 = [];
         foreach ($data->getVersions() as $value_4) {
-            $values_4[] = $value_4 === null ? null : new \FlowCatalyst\Generated\Runtime\JsonObject($this->normalizer->normalize($value_4, 'json', $context));
+            $values_4[] = $value_4 === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($value_4, 'json', $context));
         }
         $dataArray['versions'] = $values_4;
         $dataArray['warm'] = $data->getWarm();
@@ -185,6 +185,6 @@ class FunctionNormalizer implements DenormalizerInterface, NormalizerInterface, 
     }
     public function getSupportedTypes(?string $format = null): array
     {
-        return [\FlowCatalyst\Generated\Model\_Function::class => false];
+        return [\Logres\Generated\Model\_Function::class => false];
     }
 }

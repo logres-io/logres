@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Exceptions;
+namespace Logres\Exceptions;
 
-class ValidationException extends FlowCatalystException
+class ValidationException extends LogresException
 {
     protected array $errors = [];
 

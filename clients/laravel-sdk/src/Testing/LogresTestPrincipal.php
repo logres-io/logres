@@ -2,17 +2,17 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Testing;
+namespace Logres\Testing;
 
-use FlowCatalyst\Auth\Contracts\PermissionResolver;
-use FlowCatalyst\Auth\DTOs\FlowCatalystUser;
-use FlowCatalyst\Auth\FlowCatalystAuthenticatable;
+use Logres\Auth\Contracts\PermissionResolver;
+use Logres\Auth\DTOs\LogresUser;
+use Logres\Auth\LogresAuthenticatable;
 
 /**
  * Factory for a fully-formed FlowCatalyst principal in tests — no real
  * OAuth/OIDC login, no access token, no network.
  *
- * Pair it with {@see InteractsWithFlowCatalyst::actingAsFlowCatalyst()} (or a
+ * Pair it with {@see InteractsWithLogres::actingAsFlowCatalyst()} (or a
  * plain `$this->actingAs($principal, 'fc-session')`), which sets the guard's
  * user directly and so bypasses JWT parsing entirely.
  *
@@ -20,7 +20,7 @@ use FlowCatalyst\Auth\FlowCatalystAuthenticatable;
  * names via the bound {@see PermissionResolver} (your app's RbacCatalogue), so
  * `hasPermissionTo()` / `can()` / policies work with zero network.
  */
-final class FlowCatalystTestPrincipal
+final class LogresTestPrincipal
 {
     /**
      * @param array<int, string>       $roles        Role names EXACTLY as your
@@ -43,7 +43,7 @@ final class FlowCatalystTestPrincipal
         ?string $name = null,
         array $clients = [],
         array $applications = [],
-    ): FlowCatalystAuthenticatable {
+    ): LogresAuthenticatable {
         $perms = $permissions ?? app(PermissionResolver::class)->resolve($roles);
 
         $slug = $roles !== [] ? implode('_', $roles) : 'none';
@@ -56,13 +56,13 @@ final class FlowCatalystTestPrincipal
             $claims['applications'] = array_values($applications);
         }
 
-        $user = (new FlowCatalystUser(
+        $user = (new LogresUser(
             sub: $sub ?? 'prn_test_' . $slug,
             email: $email ?? $slug . '@example.test',
             name: $name ?? 'Test ' . $slug,
             claims: $claims,
         ))->withPermissions(array_values($perms));
 
-        return new FlowCatalystAuthenticatable($user);
+        return new LogresAuthenticatable($user);
     }
 }

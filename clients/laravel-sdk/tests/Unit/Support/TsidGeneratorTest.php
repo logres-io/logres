@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Tests\Unit\Support;
+namespace Logres\Tests\Unit\Support;
 
-use FlowCatalyst\Support\TsidGenerator;
+use Logres\Support\TsidGenerator;
 use InvalidArgumentException;
 use PHPUnit\Framework\TestCase;
 

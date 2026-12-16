@@ -1,10 +1,10 @@
 <?php
 
-namespace FlowCatalyst\Generated\Normalizer;
+namespace Logres\Generated\Normalizer;
 
 use Jane\Component\JsonSchemaRuntime\Reference;
-use FlowCatalyst\Generated\Runtime\Normalizer\CheckArray;
-use FlowCatalyst\Generated\Runtime\Normalizer\ValidatorTrait;
+use Logres\Generated\Runtime\Normalizer\CheckArray;
+use Logres\Generated\Runtime\Normalizer\ValidatorTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareInterface;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
@@ -19,15 +19,15 @@ class FieldUnlockKeyResponseNormalizer implements DenormalizerInterface, Normali
     use ValidatorTrait;
     public function supportsDenormalization(mixed $data, string $type, ?string $format = null, array $context = []): bool
     {
-        return $type === \FlowCatalyst\Generated\Model\FieldUnlockKeyResponse::class;
+        return $type === \Logres\Generated\Model\FieldUnlockKeyResponse::class;
     }
     public function supportsNormalization(mixed $data, ?string $format = null, array $context = []): bool
     {
-        return is_object($data) && get_class($data) === \FlowCatalyst\Generated\Model\FieldUnlockKeyResponse::class;
+        return is_object($data) && get_class($data) === \Logres\Generated\Model\FieldUnlockKeyResponse::class;
     }
     public function denormalize(mixed $data, string $type, ?string $format = null, array $context = []): mixed
     {
-        $object = new \FlowCatalyst\Generated\Model\FieldUnlockKeyResponse();
+        $object = new \Logres\Generated\Model\FieldUnlockKeyResponse();
         if (null === $data || false === \is_array($data)) {
             return $object;
         }
@@ -44,7 +44,7 @@ class FieldUnlockKeyResponseNormalizer implements DenormalizerInterface, Normali
             $object->setDollarSchema(null);
         }
         if (\array_key_exists('attestation', $data) && $data['attestation'] !== null) {
-            $object->setAttestation($this->denormalizer->denormalize($data['attestation'], \FlowCatalyst\Generated\Model\FieldUnlockKeyAttestation::class, 'json', $context));
+            $object->setAttestation($this->denormalizer->denormalize($data['attestation'], \Logres\Generated\Model\FieldUnlockKeyAttestation::class, 'json', $context));
         }
         elseif (\array_key_exists('attestation', $data) && $data['attestation'] === null) {
             $object->setAttestation(null);
@@ -56,10 +56,10 @@ class FieldUnlockKeyResponseNormalizer implements DenormalizerInterface, Normali
                     try {
                         $date = new \DateTime($data['createdAt']);
                     } catch (\Exception) {
-                        throw new \FlowCatalyst\Generated\Runtime\Normalizer\InvalidDateException($data['createdAt'], 'Y-m-d\TH:i:sP');
+                        throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['createdAt'], 'Y-m-d\TH:i:sP');
                     }
                 } else {
-                    throw new \FlowCatalyst\Generated\Runtime\Normalizer\InvalidDateException($data['createdAt'], 'Y-m-d\TH:i:sP');
+                    throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['createdAt'], 'Y-m-d\TH:i:sP');
                 }
             }
             $object->setCreatedAt($date);
@@ -86,10 +86,10 @@ class FieldUnlockKeyResponseNormalizer implements DenormalizerInterface, Normali
                     try {
                         $date_1 = new \DateTime($data['lastUsedAt']);
                     } catch (\Exception) {
-                        throw new \FlowCatalyst\Generated\Runtime\Normalizer\InvalidDateException($data['lastUsedAt'], 'Y-m-d\TH:i:sP');
+                        throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['lastUsedAt'], 'Y-m-d\TH:i:sP');
                     }
                 } else {
-                    throw new \FlowCatalyst\Generated\Runtime\Normalizer\InvalidDateException($data['lastUsedAt'], 'Y-m-d\TH:i:sP');
+                    throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['lastUsedAt'], 'Y-m-d\TH:i:sP');
                 }
             }
             $object->setLastUsedAt($date_1);
@@ -110,10 +110,10 @@ class FieldUnlockKeyResponseNormalizer implements DenormalizerInterface, Normali
                     try {
                         $date_2 = new \DateTime($data['pinRequiredBy']);
                     } catch (\Exception) {
-                        throw new \FlowCatalyst\Generated\Runtime\Normalizer\InvalidDateException($data['pinRequiredBy'], 'Y-m-d\TH:i:sP');
+                        throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['pinRequiredBy'], 'Y-m-d\TH:i:sP');
                     }
                 } else {
-                    throw new \FlowCatalyst\Generated\Runtime\Normalizer\InvalidDateException($data['pinRequiredBy'], 'Y-m-d\TH:i:sP');
+                    throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['pinRequiredBy'], 'Y-m-d\TH:i:sP');
                 }
             }
             $object->setPinRequiredBy($date_2);
@@ -128,10 +128,10 @@ class FieldUnlockKeyResponseNormalizer implements DenormalizerInterface, Normali
                     try {
                         $date_3 = new \DateTime($data['pinVerifiedAt']);
                     } catch (\Exception) {
-                        throw new \FlowCatalyst\Generated\Runtime\Normalizer\InvalidDateException($data['pinVerifiedAt'], 'Y-m-d\TH:i:sP');
+                        throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['pinVerifiedAt'], 'Y-m-d\TH:i:sP');
                     }
                 } else {
-                    throw new \FlowCatalyst\Generated\Runtime\Normalizer\InvalidDateException($data['pinVerifiedAt'], 'Y-m-d\TH:i:sP');
+                    throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['pinVerifiedAt'], 'Y-m-d\TH:i:sP');
                 }
             }
             $object->setPinVerifiedAt($date_3);
@@ -146,10 +146,10 @@ class FieldUnlockKeyResponseNormalizer implements DenormalizerInterface, Normali
                     try {
                         $date_4 = new \DateTime($data['revokedAt']);
                     } catch (\Exception) {
-                        throw new \FlowCatalyst\Generated\Runtime\Normalizer\InvalidDateException($data['revokedAt'], 'Y-m-d\TH:i:sP');
+                        throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['revokedAt'], 'Y-m-d\TH:i:sP');
                     }
                 } else {
-                    throw new \FlowCatalyst\Generated\Runtime\Normalizer\InvalidDateException($data['revokedAt'], 'Y-m-d\TH:i:sP');
+                    throw new \Logres\Generated\Runtime\Normalizer\InvalidDateException($data['revokedAt'], 'Y-m-d\TH:i:sP');
                 }
             }
             $object->setRevokedAt($date_4);
@@ -186,7 +186,7 @@ class FieldUnlockKeyResponseNormalizer implements DenormalizerInterface, Normali
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        $dataArray['attestation'] = $data->getAttestation() === null ? null : new \FlowCatalyst\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getAttestation(), 'json', $context));
+        $dataArray['attestation'] = $data->getAttestation() === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getAttestation(), 'json', $context));
         $dataArray['createdAt'] = $data->getCreatedAt()->format('Y-m-d\TH:i:sP');
         $dataArray['deviceId'] = $data->getDeviceId();
         $dataArray['id'] = $data->getId();
@@ -213,6 +213,6 @@ class FieldUnlockKeyResponseNormalizer implements DenormalizerInterface, Normali
     }
     public function getSupportedTypes(?string $format = null): array
     {
-        return [\FlowCatalyst\Generated\Model\FieldUnlockKeyResponse::class => false];
+        return [\Logres\Generated\Model\FieldUnlockKeyResponse::class => false];
     }
 }

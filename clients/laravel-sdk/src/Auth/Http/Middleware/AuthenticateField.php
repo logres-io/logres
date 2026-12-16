@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Auth\Http\Middleware;
+namespace Logres\Auth\Http\Middleware;
 
 use Closure;
-use FlowCatalyst\Auth\Field\FieldGuard;
-use FlowCatalyst\Auth\Field\FieldTokenException;
+use Logres\Auth\Field\FieldGuard;
+use Logres\Auth\Field\FieldTokenException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Symfony\Component\HttpFoundation\Response;
@@ -14,7 +14,7 @@ use Symfony\Component\HttpFoundation\Response;
 /**
  * `fc.field` — authenticates field-worker requests with the `field` guard.
  *
- * - Verified: the {@see \FlowCatalyst\Auth\Field\FieldPrincipal} is on
+ * - Verified: the {@see \Logres\Auth\Field\FieldPrincipal} is on
  *   `$request->attributes->get('fc.field_principal')` and `$request->user()`.
  * - `pcr` (PIN change required) token: 403 `PIN_CHANGE_REQUIRED`.
  * - The application's `FieldClientCheck` refused the worker: 403 `WRONG_CLIENT`, with no

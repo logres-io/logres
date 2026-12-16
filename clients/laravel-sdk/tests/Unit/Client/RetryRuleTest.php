@@ -2,16 +2,16 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Tests\Unit\Client;
+namespace Logres\Tests\Unit\Client;
 
-use FlowCatalyst\Client\Auth\TokenProviderInterface;
-use FlowCatalyst\Client\FlowCatalystClient;
-use FlowCatalyst\DTOs\Requests\CreateApplicationRequest;
-use FlowCatalyst\DTOs\Requests\UpdateApplicationRequest;
-use FlowCatalyst\DTOs\Requests\SyncRoleEntry;
-use FlowCatalyst\Exceptions\FlowCatalystException;
-use FlowCatalyst\Exceptions\OutcomeUnknownException;
-use FlowCatalyst\Outbox\DTOs\CreateDispatchJobDto;
+use Logres\Client\Auth\TokenProviderInterface;
+use Logres\Client\LogresClient;
+use Logres\DTOs\Requests\CreateApplicationRequest;
+use Logres\DTOs\Requests\UpdateApplicationRequest;
+use Logres\DTOs\Requests\SyncRoleEntry;
+use Logres\Exceptions\LogresException;
+use Logres\Exceptions\OutcomeUnknownException;
+use Logres\Outbox\DTOs\CreateDispatchJobDto;
 use GuzzleHttp\Client;
 use GuzzleHttp\Exception\ConnectException;
 use GuzzleHttp\Exception\RequestException;
@@ -24,7 +24,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
- * The retry rule of FlowCatalystClient::request(): a request is sent again
+ * The retry rule of LogresClient::request(): a request is sent again
  * only when that is safe. GET/HEAD/OPTIONS/PUT/DELETE and the POSTs a resource
  * marks repeatable (the declarative syncs, a dispatch-job batch whose every
  * job has an idempotency key) are retried on 502/503/504 and on a transport
@@ -37,10 +37,10 @@ final class RetryRuleTest extends TestCase
     private \ArrayObject $history;
 
     /** @param list<Response|\Throwable> $responses */
-    private function client(array $responses, int $retryAttempts = 3): FlowCatalystClient
+    private function client(array $responses, int $retryAttempts = 3): LogresClient
     {
         $this->history = new \ArrayObject();
-        $client = new FlowCatalystClient(
+        $client = new LogresClient(
             tokenProvider: new class implements TokenProviderInterface {
                 public function getAccessToken(): string { return 'tok'; }
                 public function refreshToken(): string { return 'tok'; }
@@ -51,7 +51,7 @@ final class RetryRuleTest extends TestCase
         );
         $stack = HandlerStack::create(new MockHandler($responses));
         $stack->push(Middleware::history($this->history));
-        $prop = new \ReflectionProperty(FlowCatalystClient::class, 'httpClient');
+        $prop = new \ReflectionProperty(LogresClient::class, 'httpClient');
         $prop->setValue($client, new Client(['handler' => $stack, 'http_errors' => false, 'base_uri' => 'https://fc.test']));
 
         return $client;
@@ -133,7 +133,7 @@ final class RetryRuleTest extends TestCase
         try {
             $client->request('DELETE', '/api/applications/app_1');
             $this->fail('expected a 404');
-        } catch (FlowCatalystException $e) {
+        } catch (LogresException $e) {
             $this->assertNotInstanceOf(OutcomeUnknownException::class, $e);
             $this->assertSame(404, $e->getCode());
         }
@@ -165,7 +165,7 @@ final class RetryRuleTest extends TestCase
             $client->admin()->applications()->create(new CreateApplicationRequest(code: 'x', name: 'X'));
             $this->fail('expected OutcomeUnknownException');
         } catch (OutcomeUnknownException $e) {
-            $this->assertInstanceOf(FlowCatalystException::class, $e);
+            $this->assertInstanceOf(LogresException::class, $e);
             $this->assertSame($status, $e->status);
             $this->assertSame($status, $e->getCode());
             $this->assertSame('POST', $e->method);
@@ -202,7 +202,7 @@ final class RetryRuleTest extends TestCase
         try {
             $client->request('POST', '/api/applications/app_1/activate');
             $this->fail('expected a 500');
-        } catch (FlowCatalystException $e) {
+        } catch (LogresException $e) {
             $this->assertNotInstanceOf(OutcomeUnknownException::class, $e);
             $this->assertSame(500, $e->getCode());
         }
@@ -267,7 +267,7 @@ final class RetryRuleTest extends TestCase
         try {
             $client->request('POST', '/api/applications');
             $this->fail('expected a transport error');
-        } catch (FlowCatalystException $e) {
+        } catch (LogresException $e) {
             $this->assertNotInstanceOf(OutcomeUnknownException::class, $e);
             $this->assertStringContainsString('Failed to connect', $e->getMessage());
         }
@@ -283,7 +283,7 @@ final class RetryRuleTest extends TestCase
         } catch (OutcomeUnknownException $e) {
             $this->assertNull($e->status);
             $this->assertSame(0, $e->getCode());
-            $this->assertInstanceOf(FlowCatalystException::class, $e->getPrevious());
+            $this->assertInstanceOf(LogresException::class, $e->getPrevious());
             $this->assertStringContainsString('Empty reply', $e->getMessage());
         }
         $this->assertCount(1, $this->history);
@@ -327,7 +327,7 @@ final class RetryRuleTest extends TestCase
         try {
             $client->request('GET', '/api/applications/app_1');
             $this->fail('expected a 502');
-        } catch (FlowCatalystException $e) {
+        } catch (LogresException $e) {
             $this->assertNotInstanceOf(OutcomeUnknownException::class, $e);
             $this->assertSame(502, $e->getCode());
         }

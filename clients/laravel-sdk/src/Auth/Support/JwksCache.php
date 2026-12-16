@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Auth\Support;
+namespace Logres\Auth\Support;
 
 use GuzzleHttp\Client as HttpClient;
 use Illuminate\Contracts\Cache\Repository as Cache;

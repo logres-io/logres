@@ -2,18 +2,18 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Client\Resources;
+namespace Logres\Client\Resources;
 
-use FlowCatalyst\Client\FlowCatalystClient;
-use FlowCatalyst\DTOs\Process;
-use FlowCatalyst\DTOs\Requests\SyncProcessEntry;
-use FlowCatalyst\DTOs\Responses\ProcessList;
-use FlowCatalyst\DTOs\Responses\SyncResult;
+use Logres\Client\LogresClient;
+use Logres\DTOs\Process;
+use Logres\DTOs\Requests\SyncProcessEntry;
+use Logres\DTOs\Responses\ProcessList;
+use Logres\DTOs\Responses\SyncResult;
 
 class Processes
 {
     public function __construct(
-        private readonly FlowCatalystClient $client
+        private readonly LogresClient $client
     ) {}
 
     /**

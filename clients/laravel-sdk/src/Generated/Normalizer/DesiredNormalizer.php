@@ -1,10 +1,10 @@
 <?php
 
-namespace FlowCatalyst\Generated\Normalizer;
+namespace Logres\Generated\Normalizer;
 
 use Jane\Component\JsonSchemaRuntime\Reference;
-use FlowCatalyst\Generated\Runtime\Normalizer\CheckArray;
-use FlowCatalyst\Generated\Runtime\Normalizer\ValidatorTrait;
+use Logres\Generated\Runtime\Normalizer\CheckArray;
+use Logres\Generated\Runtime\Normalizer\ValidatorTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareInterface;
 use Symfony\Component\Serializer\Normalizer\DenormalizerAwareTrait;
 use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
@@ -19,15 +19,15 @@ class DesiredNormalizer implements DenormalizerInterface, NormalizerInterface, D
     use ValidatorTrait;
     public function supportsDenormalization(mixed $data, string $type, ?string $format = null, array $context = []): bool
     {
-        return $type === \FlowCatalyst\Generated\Model\Desired::class;
+        return $type === \Logres\Generated\Model\Desired::class;
     }
     public function supportsNormalization(mixed $data, ?string $format = null, array $context = []): bool
     {
-        return is_object($data) && get_class($data) === \FlowCatalyst\Generated\Model\Desired::class;
+        return is_object($data) && get_class($data) === \Logres\Generated\Model\Desired::class;
     }
     public function denormalize(mixed $data, string $type, ?string $format = null, array $context = []): mixed
     {
-        $object = new \FlowCatalyst\Generated\Model\Desired();
+        $object = new \Logres\Generated\Model\Desired();
         if (null === $data || false === \is_array($data)) {
             return $object;
         }
@@ -44,7 +44,7 @@ class DesiredNormalizer implements DenormalizerInterface, NormalizerInterface, D
             $object->setDollarSchema(null);
         }
         if (\array_key_exists('auth', $data) && $data['auth'] !== null) {
-            $object->setAuth($this->denormalizer->denormalize($data['auth'], \FlowCatalyst\Generated\Model\TokenAuth::class, 'json', $context));
+            $object->setAuth($this->denormalizer->denormalize($data['auth'], \Logres\Generated\Model\TokenAuth::class, 'json', $context));
         }
         elseif (\array_key_exists('auth', $data) && $data['auth'] === null) {
             $object->setAuth(null);
@@ -52,7 +52,7 @@ class DesiredNormalizer implements DenormalizerInterface, NormalizerInterface, D
         if (\array_key_exists('functions', $data) && $data['functions'] !== null) {
             $values = [];
             foreach ($data['functions'] as $value) {
-                $values[] = $this->denormalizer->denormalize($value, \FlowCatalyst\Generated\Model\_Function::class, 'json', $context);
+                $values[] = $this->denormalizer->denormalize($value, \Logres\Generated\Model\_Function::class, 'json', $context);
             }
             $object->setFunctions($values);
         }
@@ -74,7 +74,7 @@ class DesiredNormalizer implements DenormalizerInterface, NormalizerInterface, D
         if (\array_key_exists('routes', $data) && $data['routes'] !== null) {
             $values_1 = [];
             foreach ($data['routes'] as $value_1) {
-                $values_1[] = $this->denormalizer->denormalize($value_1, \FlowCatalyst\Generated\Model\Route::class, 'json', $context);
+                $values_1[] = $this->denormalizer->denormalize($value_1, \Logres\Generated\Model\Route::class, 'json', $context);
             }
             $object->setRoutes($values_1);
         }
@@ -86,10 +86,10 @@ class DesiredNormalizer implements DenormalizerInterface, NormalizerInterface, D
     public function normalize(mixed $data, ?string $format = null, array $context = []): array|string|int|float|bool|\ArrayObject|null
     {
         $dataArray = [];
-        $dataArray['auth'] = $data->getAuth() === null ? null : new \FlowCatalyst\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getAuth(), 'json', $context));
+        $dataArray['auth'] = $data->getAuth() === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($data->getAuth(), 'json', $context));
         $values = [];
         foreach ($data->getFunctions() as $value) {
-            $values[] = $value === null ? null : new \FlowCatalyst\Generated\Runtime\JsonObject($this->normalizer->normalize($value, 'json', $context));
+            $values[] = $value === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($value, 'json', $context));
         }
         $dataArray['functions'] = $values;
         $dataArray['pool'] = $data->getPool();
@@ -97,7 +97,7 @@ class DesiredNormalizer implements DenormalizerInterface, NormalizerInterface, D
         if ($data->isInitialized('routes') && null !== $data->getRoutes()) {
             $values_1 = [];
             foreach ($data->getRoutes() as $value_1) {
-                $values_1[] = $value_1 === null ? null : new \FlowCatalyst\Generated\Runtime\JsonObject($this->normalizer->normalize($value_1, 'json', $context));
+                $values_1[] = $value_1 === null ? null : new \Logres\Generated\Runtime\JsonObject($this->normalizer->normalize($value_1, 'json', $context));
             }
             $dataArray['routes'] = $values_1;
         }
@@ -105,6 +105,6 @@ class DesiredNormalizer implements DenormalizerInterface, NormalizerInterface, D
     }
     public function getSupportedTypes(?string $format = null): array
     {
-        return [\FlowCatalyst\Generated\Model\Desired::class => false];
+        return [\Logres\Generated\Model\Desired::class => false];
     }
 }

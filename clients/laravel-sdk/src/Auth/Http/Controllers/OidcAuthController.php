@@ -2,16 +2,16 @@
 
 declare(strict_types=1);
 
-namespace FlowCatalyst\Auth\Http\Controllers;
+namespace Logres\Auth\Http\Controllers;
 
-use FlowCatalyst\Auth\Contracts\OidcUserHandler;
-use FlowCatalyst\Auth\DTOs\FlowCatalystUser;
-use FlowCatalyst\Auth\Support\IdTokenValidator;
-use FlowCatalyst\Auth\Support\JwtDecoder;
-use FlowCatalyst\Auth\Support\OidcConfig;
-use FlowCatalyst\Auth\Support\PkceGenerator;
-use FlowCatalyst\Auth\Support\TokenRefresher;
-use FlowCatalyst\Exceptions\AuthenticationException;
+use Logres\Auth\Contracts\OidcUserHandler;
+use Logres\Auth\DTOs\LogresUser;
+use Logres\Auth\Support\IdTokenValidator;
+use Logres\Auth\Support\JwtDecoder;
+use Logres\Auth\Support\OidcConfig;
+use Logres\Auth\Support\PkceGenerator;
+use Logres\Auth\Support\TokenRefresher;
+use Logres\Exceptions\AuthenticationException;
 use GuzzleHttp\Client;
 use GuzzleHttp\Exception\GuzzleException;
 use Illuminate\Http\RedirectResponse;
@@ -131,7 +131,7 @@ class OidcAuthController extends Controller
         // when a fresh handshake against the IdP is required. (Ignored in
         // portal mode — the portal plane routes IdPs server-side from the
         // user's email domain.)
-        $provider = $request->input('provider') ?? config('flowcatalyst.oidc.provider');
+        $provider = $request->input('provider') ?? config('logres.oidc.provider');
         $prompt = $request->input('prompt');
 
         // Remember who was logged in before session expiry: carry login_hint
@@ -148,7 +148,7 @@ class OidcAuthController extends Controller
         // to its own theme when this is absent or unrecognised, and it never
         // affects who may sign in or what they may do. Per-request ?client=
         // wins over the configured default, mirroring ?provider=.
-        $client = $request->input('client') ?? config('flowcatalyst.oidc.client');
+        $client = $request->input('client') ?? config('logres.oidc.client');
 
         // Build authorization URL
         $authUrl = $this->buildAuthorizationUrl($config, $state, $nonce, $codeChallenge, $provider, $prompt, $client, $loginHint);
@@ -260,8 +260,8 @@ class OidcAuthController extends Controller
             // from the very first login, not just after the first refresh.
             $accessTokenClaims = JwtDecoder::decodePayload($tokens['access_token'] ?? '') ?? [];
 
-            // Create FlowCatalystUser from claims
-            $fcUser = FlowCatalystUser::fromClaims(
+            // Create LogresUser from claims
+            $fcUser = LogresUser::fromClaims(
                 $claims,
                 $tokens['access_token'] ?? null,
                 $tokens['refresh_token'] ?? null,
@@ -299,7 +299,7 @@ class OidcAuthController extends Controller
                 ?? $this->userHandler->getPostLoginRedirect();
 
             $response = redirect()->to($redirectUrl);
-            $portal = (bool) config('flowcatalyst.oidc.portal', false);
+            $portal = (bool) config('logres.oidc.portal', false);
             $hintEmail = $this->sanitizeLoginHint($fcUser->email);
             if (!$portal && $hintEmail !== null) {
                 $response->withCookie(cookie(
@@ -352,8 +352,8 @@ class OidcAuthController extends Controller
         // end-session endpoint so the user is signed out of FlowCatalyst too —
         // not just locally. The post_logout_redirect_uri MUST be registered in
         // this client's postLogoutRedirectUris whitelist on the platform.
-        if (config('flowcatalyst.oidc.single_logout', false)) {
-            $base = rtrim((string) config('flowcatalyst.base_url'), '/');
+        if (config('logres.oidc.single_logout', false)) {
+            $base = rtrim((string) config('logres.base_url'), '/');
             $absolute = (str_starts_with($postLogout, 'http://') || str_starts_with($postLogout, 'https://'))
                 ? $postLogout
                 : url($postLogout);
@@ -361,7 +361,7 @@ class OidcAuthController extends Controller
             $params = ['post_logout_redirect_uri' => $absolute];
             if (!empty($idToken)) {
                 $params['id_token_hint'] = $idToken;                 // preferred
-            } elseif ($clientId = config('flowcatalyst.oidc.client_id')) {
+            } elseif ($clientId = config('logres.oidc.client_id')) {
                 $params['client_id'] = $clientId;                    // spec-sanctioned fallback
             }
 
@@ -385,7 +385,7 @@ class OidcAuthController extends Controller
      */
     public function refresh(Request $request): RedirectResponse
     {
-        $current = \FlowCatalyst\Auth\DefaultOidcUserHandler::getCurrentUser();
+        $current = \Logres\Auth\DefaultOidcUserHandler::getCurrentUser();
         if ($current === null) {
             return $this->errorRedirect('Your session can\'t be refreshed — please sign in again.', self::ERROR_SESSION_EXPIRED);
         }
@@ -425,7 +425,7 @@ class OidcAuthController extends Controller
         // page routes IdPs from the email domain) and are omitted. So is
         // client: per-client login branding covers the platform sign-in pages
         // only, never the portal identity plane.
-        $portal = (bool) config('flowcatalyst.oidc.portal', false);
+        $portal = (bool) config('logres.oidc.portal', false);
         $authorizeUrl = $baseUrl . ($portal ? '/portal/authorize' : '/oauth/authorize');
         if ($portal) {
             $provider = null;
@@ -591,7 +591,7 @@ class OidcAuthController extends Controller
 
     private function loginCookiePath(): string
     {
-        $path = (string) config('flowcatalyst.oidc.login_route', '/flowcatalyst/login');
+        $path = (string) config('logres.oidc.login_route', '/flowcatalyst/login');
         return str_starts_with($path, '/') ? $path : '/' . $path;
     }
 
@@ -722,7 +722,7 @@ class OidcAuthController extends Controller
 
     private function isSessionAuthenticated(): bool
     {
-        if (\FlowCatalyst\Auth\DefaultOidcUserHandler::getCurrentUser() !== null) {
+        if (\Logres\Auth\DefaultOidcUserHandler::getCurrentUser() !== null) {
             return true;
         }
         try {
@@ -737,7 +737,7 @@ class OidcAuthController extends Controller
      */
     private function getCallbackUrl(): string
     {
-        return url(config('flowcatalyst.oidc.callback_route', '/flowcatalyst/callback'));
+        return url(config('logres.oidc.callback_route', '/flowcatalyst/callback'));
     }
 
     /**
@@ -745,7 +745,7 @@ class OidcAuthController extends Controller
      */
     private function errorRedirect(string $message, string $errorCode = self::ERROR_PROVIDER_ERROR): RedirectResponse
     {
-        $errorRoute = config('flowcatalyst.oidc.error_redirect', '/');
+        $errorRoute = config('logres.oidc.error_redirect', '/');
         return redirect()->to($errorRoute)
             ->with('error', $message)
             ->with(self::ERROR_CODE_SESSION_KEY, $errorCode);
