@@ -17,6 +17,11 @@ sources:
   - "fw:go/fw/tsid.go"
   - "fw:go/database/migrations.go"
   - "fw:rust/crates/fw-core/src/lib.rs"
+  - "fw:ts/packages/core/src/app.ts"
+  - "fw:ts/packages/core/src/health.ts"
+  - "fw:ts/packages/core/src/tsid.ts"
+  - "fw:ts/packages/core/src/ports.ts"
+  - "fw:ts/packages/db/src/migrations.ts"
   - "fw:examples/locks-demo"
   - "fw:go/examples/locks-demo"
 ---
@@ -37,16 +42,16 @@ reported at once, and shutdown runs the start-up order backwards. There is no se
 annotation scanning and no reflection: what a piece of code uses arrives through its constructor or
 its arguments, so you can read the wiring straight down in the source.
 
-All three implementations follow the same specification ([Core contract](/framework/specs/core/)) and
+All implementations follow the same specification ([Core contract](/framework/specs/core/)) and
 the same linear Declare -> Build sequence:
 
-| | Go | Java | Rust |
-|---|---|---|---|
-| Entry point | `fw.New(name, opts...)` -> `app.Launch` / `app.Start` | `App.create(name, options)` -> `app.launch` / `app.start` | `AppBuilder::new(AppName::of(...))` -> `launch(app, args, build)` |
-| Declaring capabilities | `pkg.Declare(app)` or `app.Module(id)` | `Capability.declare(app)` or `app.module(id)` | `app.module(ModuleImpl)` |
-| Building services | One `build(ctx, *fw.Boot) (fw.Serve, error)` function passing explicit dependencies | One `build(Boot) -> Services` function passing explicit dependencies | One `async \|boot: &mut Boot\|` closure passing explicit dependencies |
-| Configuration problems | All reported together | All reported together | All reported together |
-| Replacing a collaborator in tests | Pass it as a parameter to your build function | Pass it as a parameter to your build function (or `AppOptions`) | Pass it as a parameter to your build closure |
+| | Go | Java | TypeScript | Rust |
+|---|---|---|---|---|
+| Entry point | `fw.New(name, opts...)` -> `app.Launch` / `app.Start` | `App.create(name, options)` -> `app.launch` / `app.start` | `App.declare(opts)` -> `launch(app, args, build)` / `app.configure()` | `AppBuilder::new(AppName::of(...))` -> `launch(app, args, build)` |
+| Declaring capabilities | `pkg.Declare(app)` or `app.Module(id)` | `Capability.declare(app)` or `app.module(id)` | `app.module({ id, declare(d) { ... } })` | `app.module(ModuleImpl)` |
+| Building services | One `build(ctx, *fw.Boot) (fw.Serve, error)` function passing explicit dependencies | One `build(Boot) -> Services` function passing explicit dependencies | One `async (boot: Boot) => Promise<Result<Serve, StartupError>>` function passing explicit dependencies | One `async \|boot: &mut Boot\|` closure passing explicit dependencies |
+| Configuration problems | All reported together | All reported together | All reported together | All reported together |
+| Replacing a collaborator in tests | Pass it as a parameter to your build function | Pass it as a parameter to your build function (or `AppOptions`) | Pass it as a parameter to your build function (or `AppDeclareOptions` ports) | Pass it as a parameter to your build closure |
 
 ## Where your code goes in the lifecycle
 
@@ -56,11 +61,11 @@ one of these places:
 
 | You want to | Put it in | Why there |
 |---|---|---|
-| Add a setting, a migration set, a definition or a configuration component of your own | **Declare** (`app.Module(id)` in Go, `app.module(id)` in Java, `Module::declare` in Rust) | Configuration is loaded and checked once, after everything is declared, so every problem is reported together |
-| Construct a service (a repository, a use-case class, a client) | **Build** (`build(ctx, b)` / `build(Boot)`) | Every dependency is an explicit argument, so a missing one is a compile error |
-| Register routes, health checks and [background loops](/framework/core/background-and-metrics/) | **Build** (`b.Health`, `b.Loop`, `boot.health()`, `boot.background()`) | Loops start only after start-up succeeds, and stop first at shutdown |
-| Do something after every service is built | `b.OnStarted` (Go), `boot.onStarted` / `boot.onServe` (Java), `boot.on_started` (Rust) | Runs after the build function finishes, before traffic is served |
-| Release something you started | `b.OnShutdown` (Go), `boot.onShutdown` / `boot.onClose` (Java), `boot.on_shutdown` (Rust) | Runs in reverse registration order, each step bounded by `app.shutdown.drain` |
+| Add a setting, a migration set, a definition or a configuration component of your own | **Declare** (`app.Module(id)` in Go, `app.module(id)` in Java, `app.module(mod)` in TypeScript, `Module::declare` in Rust) | Configuration is loaded and checked once, after everything is declared, so every problem is reported together |
+| Construct a service (a repository, a use-case class, a client) | **Build** (`build(ctx, b)` / `build(Boot)` / `build(boot)`) | Every dependency is an explicit argument, so a missing one is a compile error |
+| Register routes, health checks and [background loops](/framework/core/background-and-metrics/) | **Build** (`b.Health`, `b.Loop`, `boot.health()`, `boot.background()`, `boot.health`, `boot.background`) | Loops start only after start-up succeeds, and stop first at shutdown |
+| Do something after every service is built | `b.OnStarted` (Go), `boot.onStarted` / `boot.onServe` (Java), `boot.onStarted` (TypeScript), `boot.on_started` (Rust) | Runs after the build function finishes, before traffic is served |
+| Release something you started | `b.OnShutdown` (Go), `boot.onShutdown` / `boot.onClose` (Java), `boot.onShutdown` (TypeScript), `boot.on_shutdown` (Rust) | Runs in reverse registration order, each step bounded by `app.shutdown.drain` |
 | Offer a one-off task (`sync`, `migrate`, a data fix) | A [command](#commands) | Runs with configuration and services but no server, then exits with a code |
 
 Some things look as if they belong here and do not:
@@ -306,6 +311,105 @@ static final class Mailer {
 (This only illustrates the `declare` / `build` shape; for real outbound email use `Mails` / `PlatformMail`.)
 
 </TabItem>
+<TabItem label="TypeScript">
+
+### Declare, then build (`@seroni/core`)
+
+`@seroni/core` uses the same two-phase **Declare -> Build** sequence without a DI container.
+`App.declare(opts)` returns a `Declaring` handle; modules register settings and migrations via
+`app.module(...)` and return typed `SettingHandle` objects; `launch(app, args, build)` validates
+configuration once and passes `Boot` to your async `build` function:
+
+```ts
+import { App, Setting, launch, ok, type Boot, type Result, type Serve, type StartupError } from "@seroni/core";
+import { Databases, runMigrations } from "@seroni/db";
+import { createSqlClient } from "@seroni/runtime";
+import { OUTBOX_MIGRATIONS } from "@seroni/usecase";
+import { ORDERS_MIGRATIONS } from "./migrations.ts";
+
+const app = App.declare({ name: "orders-demo" });
+
+const dbCfg = app.module({
+  id: "orders",
+  declare(d) {
+    d.migrations(ORDERS_MIGRATIONS);
+    return {
+      url: d.setting(Setting.string("database.instances.main.url", "PostgreSQL URL").required()),
+    };
+  },
+});
+
+const exitCode = await launch(
+  app,
+  process.argv.slice(2),
+  async (boot: Boot): Promise<Result<Serve, StartupError>> => {
+    const dbsRes = await Databases.connect(
+      [{ name: "main", options: { url: boot.read(dbCfg.url) } }],
+      createSqlClient,
+      { boot },
+    );
+    if (!dbsRes.ok) return dbsRes;
+    const dbs = dbsRes.value;
+
+    if (dbs.shouldMigrateDefault()) {
+      const migRes = await runMigrations(dbs.defaultDb(), [
+        { module: "outbox", migrations: OUTBOX_MIGRATIONS },
+        ...boot.migrationSets,
+      ], boot.crypto);
+      if (!migRes.ok) return migRes;
+    }
+
+    return ok({
+      async start() {
+        return serverAdapter.listen(compiledApp.handler, { host: "0.0.0.0", port: 8080 });
+      },
+    });
+  },
+);
+process.exit(exitCode);
+```
+
+`launch(app, args, build)` returns `Promise<number>` (the exit code) and runs in order:
+
+1. **Configure (`app.configure()`):** loads YAML files and environment variables, validating every
+   declared setting at once. On failure, prints `formatStartupError` to `stderr` and returns `1`.
+2. **Build:** invokes `build(boot)` returning `Promise<Result<Serve, StartupError>>`. On failure,
+   prints the error, runs any shutdown hooks registered so far in reverse order, and returns `1`.
+3. **Command check:** if `args[0]` matches a command registered with `boot.command(cmd)`, runs
+   `cmd.run(args.slice(1))` without started hooks, background loops, or serving, runs shutdown
+   hooks, and returns its exit code.
+4. **Started -> Loops -> Serve:** runs `boot.onStarted(name, fn)` hooks in order, calls
+   `boot.background.startAll()`, then calls `serve.start()`.
+5. **Run & Shutdown:** waits for `SIGTERM` or `SIGINT`, stops background loops, drains the server,
+   and runs `boot.onShutdown` hooks in reverse order.
+
+### `Declarations`, `Boot`, and `AppDeclareOptions`
+
+A `Module<H>` has `{ id: string, declare(d: Declarations): H }`. `Declarations` provides
+`d.moduleId`, `d.setting(spec)`, and `d.migrations(migs)`.
+
+`Boot` provides:
+
+- Core properties: `boot.appName`, `boot.appEnv`, `boot.config`, `boot.health`, `boot.background`,
+  `boot.metrics`, `boot.ids`, `boot.clock`, `boot.crypto`, `boot.fs`, `boot.env`, `boot.logger`,
+  `boot.migrationSets`.
+- Reading settings: `boot.read(handle)` (`T` for `"present"` handles, `T | undefined` for
+  `"optional"` handles).
+- Lifecycle & commands: `boot.onStarted(name, fn)`, `boot.onShutdown(name, fn)`,
+  `boot.command(cmd)`.
+
+`boot.ids` (`Ids`) generates monotonic 13-character Crockford Base32 TSIDs matching the cross-language
+64-bit layout: `boot.ids.generate()` returns a bare TSID and `boot.ids.next("ord")` returns a branded
+`Id<"ord">` (`ord_<13-char-tsid>`).
+
+`AppDeclareOptions` accepts `name` (required) plus optional port overrides for tests: `configDir`,
+`fs` (`FileSystemPort`), `env` (`EnvironmentPort`), `clock` (`Clock`), `crypto` (`CryptoPort`),
+`signals` (`SignalsPort`), and `logger` (`Logger`). Note that `@seroni/core` defaults
+`app.shutdown.drain` to `15s` and `app.health.timeout` to `5s`. `App.override` and declaration-phase
+introspection commands (`list`, `routes`, `config-schema`, `openapi`) are not built yet in
+TypeScript; replace collaborators by passing them into your build function or via `AppDeclareOptions`.
+
+</TabItem>
 <TabItem label="Rust">
 
 ### Declare, then build (`seroni-core`)
@@ -369,6 +473,15 @@ Vert.x HTTP traffic before pools close), then background loops stop, then `boot.
 `boot.onClose` resources run in reverse order on virtual threads.
 
 </TabItem>
+<TabItem label="TypeScript">
+
+`launch` waits for `SIGTERM` or `SIGINT` via `SignalsPort` (`processSignals()` by default). On
+shutdown it stops background loops first (`boot.background.stopAll(drainMs)`), then drains the
+running server (`runningServer.close(drainMs)`), then runs `boot.onShutdown` hooks in reverse
+registration order. A failing shutdown hook is logged via `boot.logger.error` and does not stop the
+remaining hooks. In `@seroni/core`, `app.shutdown.drain` defaults to `15s` (`15_000_000_000n` ns).
+
+</TabItem>
 <TabItem label="Rust">
 
 `ShutdownHandle` triggers graceful shutdown on SIGTERM/SIGINT or programmatic stop. Loops stop, then
@@ -397,7 +510,9 @@ Declaration order is migration order: declare the module whose tables you depend
 `UseCases.declare(app)` / `usecase.Declare(app)` / `fw_usecase::OutboxModule`, for example) before your own domain migrations.
 
 In Go, declaring a migration set does not apply it: the build function calls
-`database.Migrate(ctx, b, dbs)` after `database.Connect`. In Java (`Databases.build(boot)`) and Rust
+`database.Migrate(ctx, b, dbs)` after `database.Connect`. In TypeScript, call
+`runMigrations(dbs.defaultDb(), boot.migrationSets, boot.crypto)` from `@seroni/db` when
+`dbs.shouldMigrateDefault()` is true. In Java (`Databases.build(boot)`) and Rust
 (`Databases::build(boot, db_decl)`), migrations apply automatically on the default instance when
 `migrate: true`.
 
@@ -440,6 +555,24 @@ boot.health().add("flowcatalyst", client::verifyCredentials, Criticality.INFORMA
 `running.health().check()` runs the checks in parallel on virtual threads and returns a `HealthReport`:
 `isUp()` is true when every check is up, `isReady()` when every critical one is, and
 `criticality(name)` says how a check ran.
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts
+boot.health.add("mail", "informational", async (signal) => {
+  const res = await mailer.ping(signal);
+  return res.ok ? { status: "up" } : { status: "down", reason: res.error };
+});
+```
+
+`boot.health.add(name, criticality, check)` takes `"critical" | "informational"` and an async
+`(signal: AbortSignal) => Promise<CheckResult>` returning `{ status: "up" }`,
+`{ status: "down", reason }`, or `{ status: "timed-out" }`. `await boot.health.check()` runs all
+registered checks in parallel, each bounded by `app.health.timeout` (default `5s` in TypeScript;
+`signal` is aborted on timeout), and returns a `HealthReport` with `status` (`"UP" | "DEGRADED" | "DOWN"`),
+`ready` (`boolean`, true when every critical check is up), and sorted `checks`. Uncaught promise
+rejections become `{ status: "DOWN", reason: error.name }`.
 
 </TabItem>
 <TabItem label="Rust">
@@ -535,6 +668,28 @@ Anything thrown out of a command is logged and `launch` returns `Ran(1)` after c
 application so non-daemon threads end and the JVM exits cleanly.
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts
+boot.command({
+  name: "mail-test",
+  description: "Verify outbound mail configuration.",
+  async run(_args) {
+    process.stdout.write(`host ${mailer.host}\n`);
+    return 0;
+  },
+});
+```
+
+When `args[0]` matches a command registered via `boot.command(cmd)`, `launch(app, args, build)` runs
+`cmd.run(args.slice(1))` without started hooks, background loops, or serving, runs registered
+shutdown hooks in reverse order, and returns the command's exit code.
+
+Declaration-phase commands (`list`, `routes`, `config-schema`, `openapi`) and rejecting an unknown
+command name with exit code `2` are not built yet in TypeScript; unrecognized arguments currently
+proceed to start the server.
+
+</TabItem>
 <TabItem label="Rust">
 
 Register boot-phase commands via `boot.command(Command::new("mail-test", ...))`. `launch(app, args, build)`
@@ -593,6 +748,8 @@ build function:
 - **Java:** `app.start(boot -> build(boot))` returns a `Running<Services>` (`AutoCloseable`, use
   try-with-resources). Pass test environment and clock via `AppOptions.builder().environment(...)`
   and `.instantSource(...)`.
+- **TypeScript:** `App.declare({ name, env: memoryEnvironment(...), fs: memoryFileSystem(...), clock: new FakeClock(...) })`
+  with `app.configure()` (or `launch`) and `@seroni/testing`.
 - **Rust:** `AppBuilder::new(...)` with test env/clock + `fw_test::postgres()`.
 
 [Testing](/framework/testing/testing/) has worked examples.
@@ -628,6 +785,16 @@ after declaration and before any database or network connection is opened:
 | Build & Run | `app.start(boot -> ...)`, `app.launch(args, boot -> ...)`, `Running<T>` (`.services()`, `.health()`, `.close()`) | Validate config, construct explicit services on `Boot`, serve, and drain gracefully |
 | Boot hooks | `boot.health()`, `boot.background()`, `boot.onStarted`, `boot.onServe`, `boot.onStopServing`, `boot.onShutdown`, `boot.onClose`, `boot.command` | Register health checks, loops, lifecycle hooks, auto-closed resources, and CLI commands |
 | Introspection | `list`, `routes`, `config-schema`, `openapi` (`AppOptions.builder().output(PrintStream)`) | Declaration-phase CLI commands with no external dependencies |
+
+</TabItem>
+<TabItem label="TypeScript">
+
+| Group | Symbol | Purpose |
+|---|---|---|
+| Declare | `App.declare(opts)`, `app.module({ id, declare(d) })`, `Declarations` (`.setting`, `.migrations`) | Declare settings and migration sets before config loads (`@seroni/core`) |
+| Build & Run | `app.configure()`, `launch(app, args, build)`, `Serve`, `RunningServer` | Validate config, construct explicit services on `Boot`, serve, and drain gracefully |
+| Boot hooks | `boot.health`, `boot.background`, `boot.onStarted`, `boot.onShutdown`, `boot.command`, `boot.read` | Register health checks, loops, lifecycle hooks, CLI commands, and read settings |
+| Core types | `boot.ids` (`Ids`), `boot.clock` (`Clock`), `boot.metrics`, `boot.logger`, `StartupError`, `Result` | Shared TSIDs, injectable clocks/ports, metrics, structured logging, and `Result` errors |
 
 </TabItem>
 <TabItem label="Rust">

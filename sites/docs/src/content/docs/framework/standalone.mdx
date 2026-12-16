@@ -12,6 +12,9 @@ sources:
   - "fw:rust/crates/fw-usecase/src/outbox_worker.rs"
   - "fw:rust/crates/fw-auth/src/jwt.rs"
   - "fw:rust/crates/fw-mail/src/smtp.rs"
+  - "fw:ts/packages/usecase/src/outbox-worker.ts"
+  - "fw:ts/packages/auth/src/jwt.ts"
+  - "fw:ts/packages/runtime/src/isolated-worker.ts"
 ---
 
 import { TabItem } from '@astrojs/starlight/components';
@@ -21,11 +24,11 @@ Many teams want atomic use cases, tenant-scoped `Context`, checked SQL, typed Op
 durable workflows, long-running operations, locks, and transactional mail **without** operating a separate
 control plane on day one. Every core module in the framework has zero compile-time
 or runtime dependency on the Logres platform — the integration module (`go/logres`,
-`seroni-logres`, `seroni-logres` in Rust) is strictly opt-in.
+`seroni-logres`, `@seroni/logres`, `seroni-logres` in Rust) is strictly opt-in.
 
 ```mermaid
 flowchart LR
-  subgraph Standalone["Standalone service (Go / Java 25 / Rust)"]
+  subgraph Standalone["Standalone service (Go / Java 25 / TypeScript / Rust)"]
     UC["Use cases & workflows"] -->|atomic tx| Outbox[("outbox_messages")]
     Worker["Built-in PG OutboxWorker\n(SKIP LOCKED)"] -->|claims due rows| Outbox
     Worker --> LR["Long runs & durable workflows"]
@@ -129,6 +132,44 @@ URI reminderTarget = worker.dispatchTarget("reminders");
 ```
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts
+import { OutboxWorker } from "@seroni/usecase";
+
+const worker = new OutboxWorker(db, {
+  pollIntervalMs: 250,
+  batchSize: 16,
+  concurrency: 8,
+  leaseMs: 300_000,
+  maxRetries: 10,
+  retentionMs: 7 * 24 * 60 * 60 * 1000,
+});
+
+// Register handlers for named dispatch targets, domain events, and audit rows:
+worker
+  .onDispatch("reminders", async (_ctx, delivery) => {
+    // handle delivery.payload
+    return { kind: "ack" };
+  })
+  .onEvent("orders:core:*", async (_ctx, event) => {
+    // handle event.payload
+  })
+  .onAudit(async (_ctx, audit) => {
+    // handle audit.payload
+  });
+
+// Registers "outbox-worker", "outbox-worker-recovery", and "outbox-worker-prune" loops:
+worker.registerLoops(boot.background);
+
+const reminderTarget = worker.dispatchTarget("reminders");
+```
+
+To isolate outbox polling from the HTTP event loop (especially under multi-core `serveCluster`), run the
+worker in a dedicated thread or child process with `IsolatedOutboxRunner` from `@seroni/runtime`.
+Note: durable workflows, long-running operations, and standalone SMTP mail are not built in TypeScript yet.
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust
@@ -204,6 +245,33 @@ Auth auth = Auth.declare(app)
     .requireTokenUse(null) // omit Logres's token_use=api check
     .register();
 ```
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts
+import { JwksCache, JwtVerifier, oidcClaimsMapper } from "@seroni/auth";
+
+// Standard OIDC mapper (works with Auth0, Keycloak, Entra ID, Cognito, Okta):
+const mapper = oidcClaimsMapper({
+  subjectClaim: "sub",
+  clientClaim: "org_id",
+  permissionsClaim: "permissions",
+  rolesClaim: "roles",
+  scopeAsPermissions: true,
+});
+
+const verifier = new JwtVerifier({
+  issuer: "https://idp.example.com",
+  audience: "https://api.myapp.example",
+  jwks: new JwksCache({ client: idpHttpClient, jwksPath: "/.well-known/jwks.json" }),
+  requireTokenUse: "", // omit Logres's token_use=api check
+  claimsMapper: mapper,
+});
+```
+
+`oidcClaimsMapper` also extracts Keycloak's `realm_access.roles` automatically, or you can pass any custom
+`(claims, withScopes) => MappedPrincipal | null` function as `claimsMapper`.
 
 </TabItem>
 <TabItem label="Rust">

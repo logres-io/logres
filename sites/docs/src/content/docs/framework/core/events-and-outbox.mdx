@@ -16,6 +16,12 @@ sources:
   - "fw:rust/examples/orders-demo/src/events.rs"
   - "fw:rust/examples/orders-demo/src/usecases.rs"
   - "fw:ts/packages/runtime/src/isolated-worker.ts"
+  - "fw:ts/packages/usecase/src/types.ts"
+  - "fw:ts/packages/usecase/src/outbox.ts"
+  - "fw:ts/packages/usecase/src/outbox-worker.ts"
+  - "fw:ts/packages/usecase/src/migrations.ts"
+  - "fw:ts/examples/orders-demo/src/domain/orders.ts"
+  - "fw:ts/examples/orders-demo/src/app/usecases.ts"
 ---
 
 import { TabItem } from '@astrojs/starlight/components';
@@ -81,6 +87,31 @@ public record OrderPlaced(EventMetadata metadata, String orderId, String custome
 `framework-data`) fills the metadata. The event's **data payload is the record's own fields** as JSON
 (Jackson 3; records only), excluding `metadata`. Keep event records plain: strings, numbers, nested
 records, and lists.
+
+</TabItem>
+<TabItem label="TypeScript">
+
+Event types are validated branded strings created with `eventTypeCode` from `@seroni/core`, and events
+are constructed with `Events` from `@seroni/usecase` (`ts/examples/orders-demo/src/app/usecases.ts`):
+
+```ts
+import { eventTypeCode } from "@seroni/core";
+import { Events } from "@seroni/usecase";
+
+export const ORDER_PLACED_EVENT = eventTypeCode("orders:sales:order:placed");
+
+const events = new Events(boot.ids, boot.clock);
+const event = events.of(ctx, ORDER_PLACED_EVENT, orderId, {
+  orderId,
+  customer,
+});
+```
+
+`events.of(ctx, type, subjectId, data, opts?)` fills `EventMetadata` (`id`, `source`, `subject`,
+`subjectId`, `time`, `messageGroup`, and optional `entityType`). Pass `{ messageGroup }` in `opts` to
+override the default `domain:aggregate:subjectId` group, or `{ eventId }` when a deterministic id is
+needed. When written to the outbox by `OutboxWriter`, `undefined` and `null` object fields inside
+`event.data` are omitted recursively to match the cross-language JSON wire format.
 
 </TabItem>
 <TabItem label="Rust">
@@ -181,6 +212,32 @@ public record PlaceOrder(String customer) implements AuditData {
   }
 }
 ```
+
+</TabItem>
+<TabItem label="TypeScript">
+
+Add an optional `auditData(cmd)` method to the `UseCase` object returning a `JsonObject | undefined`:
+
+```ts
+export function placeOrderUseCase(deps: OrderUseCaseDeps): UseCase<PlaceOrderCmd, DomainEvent> {
+  return {
+    name: useCaseName("place-order"),
+    authorize: (ctx) => requirePermission(ctx, ORDERS_WRITE),
+    auditData: (cmd) => ({ customer: cmd.customer }),
+    async execute(ctx, authorized) {
+      // ...
+    },
+  };
+}
+```
+
+Run `OUTBOX_MIGRATION_SET` from `@seroni/usecase` (`runMigrations(db, [OUTBOX_MIGRATION_SET, ...])`)
+to create `outbox_messages` (`V0001`), widen `client_id` to `VARCHAR(100)` (`V0002`), and add partial
+indexes for standalone polling (`V0003`). `UseCaseRunner` uses `OutboxWriter` by default and writes
+identical `EVENT`, `DISPATCH_JOB`, and `AUDIT_LOG` payloads. For standalone PostgreSQL deployments
+without the platform outbox processor, `@seroni/usecase` also ships `OutboxWorker` (`onDispatch`,
+`onEvent`, `onAudit`, `registerLoops(boot.background)`). Use `createOutboxHealthCheck(db, opts?)` from
+`@seroni/logres` to register the informational outbox backlog health check.
 
 </TabItem>
 <TabItem label="Rust">
@@ -291,6 +348,39 @@ return Plan.save(order, repo, event).andDispatch(job);
 Use `payload(text, contentType)` or `jsonPayload(value)` (`application/json`); `kind(EVENT)` changes
 the kind; `id(...)` sets the job id. Invalid values throw `IllegalArgumentException` when the job is
 built.
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts
+import { andDispatch, createDispatchJob, internalUseCaseError, save } from "@seroni/usecase";
+import { err, ok } from "@seroni/core";
+
+const jobRes = createDispatchJob({
+  code: "orders:billing:export",
+  targetUrl: exportUrl,
+  jsonPayload: exportPayload,
+  messageGroup: `invoice:${invoiceId}`,
+  mode: "BLOCK_ON_ERROR",
+  maxRetries: 5,
+  metadata: [["invoice", invoiceId]],
+  queue: "HIGH_PRIORITY",
+  idempotencyKey: `export:${invoiceId}`,
+});
+if (!jobRes.ok) {
+  return err(internalUseCaseError("DISPATCH_JOB", jobRes.error));
+}
+
+return ok(andDispatch(save(order, orderRepository, event), jobRes.value));
+```
+
+`createDispatchJob(input)` validates every field up front and returns `Result<DispatchJob, string>`.
+Supported `DispatchJobInput` fields are `id`, `kind` (`"TASK"` | `"EVENT"`), `code`, `source`,
+`subject`, `targetUrl`, `jsonPayload`, `payloadText`, `contentType`, `dataOnly`, `externalId`,
+`eventId`, `platformClientId`, `subscriptionId`, `serviceAccountId`, `dispatchPoolId`, `messageGroup`,
+`mode` (`"IMMEDIATE"` | `"NEXT_ON_ERROR"` | `"BLOCK_ON_ERROR"`), `sequence`, `timeoutSeconds`,
+`maxRetries`, `metadata` (array of `[key, value]` tuples), `queue`, `descriptor`, `connectionId`,
+`idempotencyKey`, `scheduledFor`, and `expiresAt`.
 
 </TabItem>
 <TabItem label="Rust">
@@ -429,6 +519,37 @@ UseCase<Place, ThingEvent> place(InstantSource clock, URI reminders) {
 
 `clock` is the application's `InstantSource` (`app.get(InstantSource.class)`), and `reminders` is
 `receivers.dispatchTarget("reminders")`.
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts
+import { err, instantFromMillis, ok } from "@seroni/core";
+import { andDispatch, createDispatchJob, freshFor, internalUseCaseError, save } from "@seroni/usecase";
+
+const due = instantFromMillis(clock.now() + 72 * 60 * 60 * 1000);
+const expiry = instantFromMillis(due + 24 * 60 * 60 * 1000);
+const reminderRes = createDispatchJob({
+  code: "orders:sales:payment-reminder",
+  targetUrl: reminderUrl,
+  jsonPayload: { orderId: id },
+  scheduledFor: due,
+  expiresAt: expiry,
+  idempotencyKey: `remind:${id}`,
+});
+if (!reminderRes.ok) {
+  return err(internalUseCaseError("DISPATCH_JOB", reminderRes.error));
+}
+
+return ok(andDispatch(save(freshFor(ctx, order), orderRepository, placed), reminderRes.value));
+```
+
+`clock` is the injected `Clock` (`boot.clock`), and `reminderUrl` comes from
+`receivers.dispatchTarget("reminders")` (`@seroni/logres`) or `OutboxWorker.dispatchTarget("reminders")`
+(`@seroni/usecase` in standalone mode). `scheduledFor` and `expiresAt` accept an `Instant`,
+`PreciseInstant`, or RFC 3339 string; `createDispatchJob` rejects `expiresAt <= scheduledFor` with
+`err("expiresAt must be after scheduledFor")`, and `OutboxWriter` serializes both as UTC RFC 3339
+timestamps via `formatRfc3339`.
 
 </TabItem>
 <TabItem label="Rust">

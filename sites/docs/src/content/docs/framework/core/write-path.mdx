@@ -15,6 +15,14 @@ sources:
   - "fw:go/event"
   - "fw:examples/orders-demo"
   - "fw:go/examples/orders-demo"
+  - "fw:ts/packages/usecase/src/types.ts"
+  - "fw:ts/packages/usecase/src/runner.ts"
+  - "fw:ts/packages/usecase/src/outbox.ts"
+  - "fw:ts/packages/usecase/src/migrations.ts"
+  - "fw:ts/examples/orders-demo/src/domain/orders.ts"
+  - "fw:ts/examples/orders-demo/src/app/repository.ts"
+  - "fw:ts/examples/orders-demo/src/app/usecases.ts"
+  - "fw:ts/examples/orders-demo/src/server.ts"
 ---
 
 import { TabItem } from '@astrojs/starlight/components';
@@ -156,6 +164,36 @@ the `outbox_messages` migration; `UseCases.build(boot, db)` builds the transacti
 default database instance.
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts
+import { runMigrations } from "@seroni/db";
+import { Events, OUTBOX_MIGRATION_SET, UseCaseRunner } from "@seroni/usecase";
+
+// migrations:
+await runMigrations(db, [OUTBOX_MIGRATION_SET, ORDERS_MIGRATION_SET]);
+
+// build:
+const events = new Events(boot.ids, boot.clock);
+const runner = new UseCaseRunner({
+  db,
+  clock: boot.clock,
+  ids: boot.ids,
+  metrics: boot.metrics,
+  logger: boot.logger,
+});
+const placeOrder = placeOrderUseCase({ ids: boot.ids, events });
+const addLine = addLineUseCase({ ids: boot.ids, events });
+const cancelOrder = cancelOrderUseCase({ ids: boot.ids, events });
+```
+
+`OUTBOX_MIGRATION_SET`, `UseCaseRunner`, `OutboxWriter`, and `Events` live in `@seroni/usecase`.
+`OUTBOX_MIGRATION_SET` contributes the `outbox` migration set (`V0001` creating `outbox_messages`,
+`V0002` widening `client_id` to `VARCHAR(100)`, and `V0003` adding partial indexes for `OutboxWorker`).
+`UseCaseRunner` creates `OutboxWriter` by default and registers `fw_usecase_runs_total` and
+`fw_usecase_duration_seconds` on the injected `Metrics` instance.
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust
@@ -245,6 +283,47 @@ public record Order(
 
 Ids are typed records, usually a prefix and a TSID: `new OrderId(ids.generate("ord"))` gives `ord_`
 plus 13 time-ordered characters, monotonic within the application.
+
+</TabItem>
+<TabItem label="TypeScript">
+
+An aggregate is a plain immutable TypeScript value (often a discriminated union of states such as
+`OpenOrder | CancelledOrder`) with pure transition functions. Storage metadata stays outside the domain
+type in two sealed wrappers from `@seroni/usecase`:
+
+- `freshFor(ctx, aggregate)` returns `Fresh<A>` bound to `ctx.client`, inserted at version `1`.
+- `loaded(client, version, aggregate)` returns `Loaded<A>`, which `Repository.find` returns; transform
+  it with `mapLoaded(found, (order) => next)` while preserving its client and version.
+
+Because `save` accepts `Fresh<A> | Loaded<A>` and branches on the sealed wrapper's `kind`, inserts and
+updates are distinguished by type rather than a `version === 0` convention. Branded ids use `Id<K>` and
+`idParser` from `@seroni/core`:
+
+```ts
+import { idParser, type Id } from "@seroni/core";
+
+export type OrderId = Id<"ord">;
+export const OrderId = { parse: idParser("ord") } as const;
+
+export interface OpenOrder {
+  readonly status: "open";
+  readonly id: OrderId;
+  readonly customer: CustomerName;
+  readonly lines: readonly OrderLine[];
+}
+
+export interface CancelledOrder {
+  readonly status: "cancelled";
+  readonly id: OrderId;
+  readonly customer: CustomerName;
+  readonly lines: readonly OrderLine[];
+}
+
+export type Order = OpenOrder | CancelledOrder;
+```
+
+Generate a new id with `const id = ids.next("ord")` (`ord_` plus 13 time-ordered Crockford Base32 TSID
+characters).
 
 </TabItem>
 <TabItem label="Rust">
@@ -345,6 +424,52 @@ public int update(Tx tx, Order order) throws SQLException {
     writeLines(c, order);
   }
   return rows;
+}
+```
+
+</TabItem>
+<TabItem label="TypeScript">
+
+Implement `Repository<A, I>` from `@seroni/usecase` (with optional `entityType` naming the aggregate
+for the audit row):
+
+| Method | Runs in | Contract |
+|---|---|---|
+| `find?(db: Db \| Tx, client: ClientId, id: I): Promise<Result<Loaded<A> \| undefined, DbError>>` | no transaction (or caller's `Tx` in `runJoined`) | filters by `client_id`; returns `ok(loaded(client, version, aggregate))` or `ok(undefined)` |
+| `insert(tx: Tx, client: ClientId, aggregate: A): Promise<Result<void, DbError>>` | the attempt's transaction | inserts with version `1` |
+| `update(tx: Tx, client: ClientId, aggregate: A, check: VersionCheck): Promise<Result<number, DbError>>` | the attempt's transaction | sets `version = check.next` where `id`, `client_id`, and `version = check.expected` match, then writes children; **returns the root row count** |
+| `delete(tx: Tx, client: ClientId, aggregate: A, check: VersionCheck): Promise<Result<number, DbError>>` | the attempt's transaction | deletes where `id`, `client_id`, and `version = check.expected` match; returns the row count |
+
+`orders-demo` (`ts/examples/orders-demo/src/app/repository.ts`) builds typed queries over `tx` with
+`createKysely` and `execKysely` from `@seroni/db`:
+
+```ts
+async update(
+  tx: Tx,
+  client: ClientId,
+  order: Order,
+  check: VersionCheck,
+): Promise<Result<number, DbError>> {
+  const kdb = createKysely<OrdersDatabase>(tx);
+  const updRes = await execKysely(() =>
+    kdb
+      .updateTable("orders")
+      .set({ version: check.next, customer: order.customer, status: order.status })
+      .where("id", "=", order.id)
+      .where("client_id", "=", client)
+      .where("version", "=", check.expected)
+      .executeTakeFirst(),
+  );
+  if (!updRes.ok) return updRes;
+  const count = Number(updRes.value.numUpdatedRows);
+  if (count !== 1) return ok(count);
+
+  const delLines = await execKysely(() =>
+    kdb.deleteFrom("order_lines").where("order_id", "=", order.id).execute(),
+  );
+  if (!delLines.ok) return delLines;
+  // ... insert updated order_lines rows
+  return ok(1);
 }
 ```
 
@@ -525,6 +650,60 @@ private static final Check<Object> PRINCIPAL_REQUIRED =
 ```
 
 </TabItem>
+<TabItem label="TypeScript">
+
+A use case is an object implementing `UseCase<C, E, L>` from `@seroni/usecase`. `authorize` is a
+required property on the interface, so a use case without an authorization check fails type-checking.
+`execute` receives a sealed `Authorized<C>` that only `UseCaseRunner` can construct; unwrap it with
+`command(authorized)` (and `validCommand(valid)` inside `authorize`):
+
+```ts
+import { err, ok, useCaseName } from "@seroni/core";
+import {
+  command,
+  mapLoaded,
+  notFoundError,
+  requirePermission,
+  retryOnConflict,
+  save,
+  type DomainEvent,
+  type UseCase,
+} from "@seroni/usecase";
+
+export function addLineUseCase(deps: OrderUseCaseDeps): UseCase<AddLineCmd, DomainEvent> {
+  return {
+    name: useCaseName("add-line"),
+    conflict: retryOnConflict(3, 25),
+    authorize: (ctx) => requirePermission(ctx, ORDERS_WRITE),
+    async execute(ctx, authorized, db) {
+      const cmd = command(authorized);
+      const found = await orderRepository.find!(db, ctx.client, cmd.order);
+      if (!found.ok) return found;
+      if (found.value === undefined) {
+        return err(notFoundError("ORDER_NOT_FOUND", "No such order."));
+      }
+      const decided = addOrderLine(found.value.value, cmd, deps.ids.next("lin"));
+      if (!decided.ok) return err(fromRejection(decided.error));
+      const d = decided.value.data;
+      const event = deps.events.of(ctx, ORDER_LINE_ADDED_EVENT, cmd.order, {
+        orderId: d.orderId,
+        lineId: d.lineId,
+        sku: d.sku,
+        quantity: d.quantity,
+        unitPriceCents: d.unitPriceCents,
+        lineCount: d.lineCount,
+      });
+      return ok(save(mapLoaded(found.value, () => decided.value.next), orderRepository, event));
+    },
+  };
+}
+```
+
+`validate`, `conflict` (defaults to `failOnConflict()`), `load`, `whenMissing`, `authorizeLoaded`, and
+`auditData` are optional properties on `UseCase`. `validate` is often omitted when commands are already
+parsed into branded domain types at the HTTP boundary.
+
+</TabItem>
 <TabItem label="Rust">
 
 A use case implements `seroni_usecase::UseCase`. `authorize` has no default implementation, so a use case
@@ -625,6 +804,34 @@ useCases.run(recordDelivery, ctx, command);
 ```
 
 </TabItem>
+<TabItem label="TypeScript">
+
+`@seroni/usecase` provides `Grant.public()`, `Grant.service()`, `Grant.custom()`, and
+`requirePermission(ctx, permission, code?)`. TypeScript does not yet ship a standalone
+`requireService(ctx)` helper; check `ctx.principal?.kind === "service"` in `authorize` and return
+`ok(Grant.service())` or `err(authorizationError("SERVICE_REQUIRED", ...))`:
+
+```ts
+import { ClientId, CorrelationId, PrincipalId, createContext, err, ok } from "@seroni/core";
+import { Grant, authorizationError } from "@seroni/usecase";
+
+authorize(ctx) {
+  if (ctx.principal?.kind !== "service") {
+    return err(authorizationError("SERVICE_REQUIRED", "A service principal is required."));
+  }
+  return ok(Grant.service());
+}
+
+// in the webhook handler, after verifying the provider's signature:
+const ctx = createContext({
+  client: ClientId.of("acme"),
+  correlation: CorrelationId.of(ids.generate()),
+  principal: { id: PrincipalId.of("svc:courier-webhook"), kind: "service", permissions: [] },
+});
+const res = await runner.run(recordDelivery, ctx, cmd);
+```
+
+</TabItem>
 <TabItem label="Rust">
 
 `Grant::public()`, `Grant::allowed()`, `Grant::require(ctx, &permission)`, and
@@ -695,6 +902,50 @@ UseCase.named("add-comment", AddComment.class, TicketCommented.class)
 
 `authorizeLoaded` is optional (a load with no record-level rule is fine); `authorize` is still
 required.
+
+</TabItem>
+<TabItem label="TypeScript">
+
+`UseCase<C, E, L>` supports optional `load`, `whenMissing`, and `authorizeLoaded` hooks directly on the
+use case definition:
+
+```ts
+import { err, hasPermission, ok, useCaseName } from "@seroni/core";
+import {
+  Grant,
+  authorizationError,
+  command,
+  notFoundError,
+  requirePermission,
+  type DomainEvent,
+  type Loaded,
+  type UseCase,
+} from "@seroni/usecase";
+
+const addComment: UseCase<AddCommentCmd, DomainEvent, Loaded<Ticket>> = {
+  name: useCaseName("add-comment"),
+  authorize: (ctx) => requirePermission(ctx, COMMENT_PERM),
+  load: (ctx, authorized, db) => ticketRepository.find!(db, ctx.client, command(authorized).ticketId),
+  whenMissing: () => notFoundError("TICKET_NOT_FOUND", "There is no such ticket."),
+  authorizeLoaded(ctx, _authorized, loadedTicket) {
+    if (
+      hasPermission(ctx, WORK_PERM) ||
+      ctx.principal?.id === loadedTicket.value.requesterId
+    ) {
+      return ok(Grant.custom());
+    }
+    return err(
+      authorizationError("NOT_YOUR_TICKET", "You may comment only on tickets you opened."),
+    );
+  },
+  async execute(ctx, authorized, _db, loadedTicket) {
+    // ...
+  },
+};
+```
+
+If `whenMissing` is omitted and `load` returns `ok(undefined)`, `UseCaseRunner` returns a default
+`NOT_FOUND` / `NOT_FOUND` error. `authorizeLoaded` is optional; `authorize` is always required.
 
 </TabItem>
 <TabItem label="Rust">
@@ -808,6 +1059,25 @@ or polluting `business_rule` failure metrics. Otherwise return a `Plan`:
 `Plan.save` is generic in the aggregate type, so the repository must match it.
 
 </TabItem>
+<TabItem label="TypeScript">
+
+`execute` returns `Promise<Result<ExecutionDecision<E>, UseCaseError | DbError>>`, where
+`ExecutionDecision<E>` is `Plan<E> | NoChange`. Return `err(useCaseError)` for a rejection, or
+`ok(noChange())` / `ok(noChange(reason))` for an idempotent no-op (no write transaction is opened and
+metrics record `outcome="no_change"`). Otherwise build a `Plan<E>` with the functional helpers from
+`@seroni/usecase`:
+
+- `save(wrapper, repo, event)`: insert (`Fresh<A>`) or update (`Loaded<A>`).
+- `remove(loaded, repo, event)`: delete a `Loaded<A>`.
+- `emit(event)`: an event with no aggregate write.
+- `andSave(plan, wrapper, repo, event?)`, `andRemove(plan, loaded, repo, event?)`, `andEmit(plan, event)`:
+  append further writes and events to a plan.
+- `andDispatch(plan, job)`: attach a validated [dispatch job](/framework/core/events-and-outbox/#dispatch-jobs).
+
+Dedicated append-only (`andAppend`) and browser push (`andPush`) plan steps are not built yet in
+TypeScript `@seroni/usecase`.
+
+</TabItem>
 <TabItem label="Rust">
 
 `execute` returns `Result<Plan<'a, Self::Event>, UseCaseError>`: `Err(UseCaseError)` is a rejection;
@@ -917,6 +1187,14 @@ offered on a plan that already has a step). A throwing appender fails the attemp
 `UNIQUE_VIOLATION` for a unique constraint, otherwise `INTERNAL` / `PERSIST`.
 
 </TabItem>
+<TabItem label="TypeScript">
+
+A dedicated `Appender` / `andAppend` step is not built yet in TypeScript `@seroni/usecase`. Until it is
+added, either insert tightly coupled child or history rows inside the aggregate repository's `insert` /
+`update` method (within the same `Tx`), or model a separate entity with its own `Repository` and add it
+to the plan with `andSave`.
+
+</TabItem>
 <TabItem label="Rust">
 
 Implement `seroni_usecase::Appender<R>` and attach rows with `Plan::and_append`:
@@ -1009,6 +1287,37 @@ return switch (result) {
   case UseCaseResult.Failed<?> failed -> failed.error().kind() + " " + failed.error().code();
 };
 ```
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts
+import { committed } from "@seroni/usecase";
+
+// When the use case always returns a Plan:
+const res = await runner.run(placeOrder, ctx, cmd);
+if (res.ok) {
+  const event = committed(res.value);
+  console.log("committed", event.type);
+} else {
+  // res.error: UseCaseError (kind, httpStatus, code, message, details)
+  console.log(res.error.kind, res.error.code);
+}
+
+// When the use case may return noChange(...):
+const decision = await runner.runDecision(cancelOrder, ctx, cancelCmd);
+if (decision.ok) {
+  if (decision.value.kind === "committed") {
+    const event = committed(decision.value.committed);
+  } else {
+    // decision.value.kind === "no-change", optional decision.value.reason
+  }
+}
+```
+
+`runner.run` returns `Promise<Result<Committed<E>, UseCaseError>>` (unwrap the event with
+`committed(res.value)`). Use `runner.runDecision` for use cases that may return `noChange(...)`; calling
+`runner.run` on a use case that returns `noChange()` produces an `INTERNAL` / `NO_CHANGE` error.
 
 </TabItem>
 <TabItem label="Rust">
@@ -1110,6 +1419,24 @@ UseCase.named("add-line", AddLine.class, OrderLineAdded.class)
 ```
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts
+import { failOnConflict, retryOnConflict, type UseCase } from "@seroni/usecase";
+
+const addLine: UseCase<AddLineCmd, DomainEvent> = {
+  name: useCaseName("add-line"),
+  // Default when omitted is failOnConflict().
+  // retryOnConflict validates maxAttempts in 2..10 and non-negative backoffMs (default 25ms).
+  conflict: retryOnConflict(3, 25),
+  authorize: (ctx) => requirePermission(ctx, ORDERS_WRITE),
+  async execute(ctx, authorized, db) {
+    // ...
+  },
+};
+```
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust
@@ -1165,6 +1492,26 @@ In Go, `fwvet`'s `versioncheck` analyzer also checks at lint time that `Reposito
 Optional<UseCaseError> stale = order.requireVersion(cmd.expectedVersion());
 if (stale.isPresent()) {
     return Decision.rejected(stale.get());
+}
+```
+
+</TabItem>
+<TabItem label="TypeScript">
+
+TypeScript `@seroni/usecase` does not yet ship a `requireVersion` helper on `Loaded<A>`. Compare
+`found.value.version` against the command's expected version in `execute` and return a `conflictError`:
+
+```ts
+import { err } from "@seroni/core";
+import { conflictError } from "@seroni/usecase";
+
+if (cmd.expectedVersion !== undefined && found.value.version !== cmd.expectedVersion) {
+  return err(
+    conflictError("STALE_AGGREGATE", "The record has changed since it was loaded.", {
+      expected: String(cmd.expectedVersion),
+      current: String(found.value.version),
+    }),
+  );
 }
 ```
 
@@ -1304,6 +1651,31 @@ refused error_type=java.net.ConnectException`). An application can describe its 
 way with core's `ErrorLog.add(LOG.atError(), failure).log(...)`.
 
 </TabItem>
+<TabItem label="TypeScript">
+
+Build `UseCaseError` values (extending `@seroni/core`'s `ServiceError`) with `validationUseCaseError`,
+`authorizationError`, `notFoundError`, `conflictError`, `businessRuleError`, and `internalUseCaseError`
+(or `useCaseError(kind, code, message, details?)`).
+
+When a phase throws or returns an unexpected `DbError`, `UseCaseRunner` logs one `ERROR` line
+(`"use case internal failure"` with `{ usecase, step, error }` and `ctx`) on its injected `Logger`, and
+returns `internalUseCaseError(step, ...)` with a generic caller-facing message (keeping the underlying
+error text out of the response):
+
+```ts
+import { err } from "@seroni/core";
+import { internalUseCaseError } from "@seroni/usecase";
+
+// Runner maps thrown errors or unexpected DbErrors to INTERNAL/<STEP> automatically.
+// For an explicit internal error returned from execute:
+return err(internalUseCaseError("RATES_UNAVAILABLE", "The operation could not be completed (RATES_UNAVAILABLE)."));
+```
+
+Structured cause chaining (`withCause`), automatic call-site `ErrorOrigin`, and `reported`
+deduplication helpers are not built yet on `UseCaseError` in TypeScript (`ServiceError` exposes
+optional `logged` and `origin` fields, while `UseCaseRunner` logs unexpected step failures directly).
+
+</TabItem>
 <TabItem label="Rust">
 
 Inside a phase, return `UseCaseError::failure(cause)` (or use `?` directly on a `sqlx::Error`, which
@@ -1353,6 +1725,22 @@ under a savepoint and never commits. A failed or conflicting attempt rolls back 
 so the caller's earlier work survives; the conflict policy retries on the same transaction (assuming
 READ COMMITTED, which `once` uses). The connection must be in a transaction (auto-commit off), else
 `IllegalArgumentException`. A failure releasing the savepoint is `INTERNAL` / `SAVEPOINT`.
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts
+// Inside a @seroni/logres dispatch receiver owning the `once` transaction:
+const onceRes = await delivery.once(db, "send-invoice", async (tx) =>
+  runner.runJoined(sendInvoice, ctx, cmd, tx),
+);
+```
+
+`runner.runJoined(uc, ctx, cmd, tx, runOpts?)` returns `Promise<Result<RunOutcome<E>, UseCaseError>>`.
+It executes each attempt under a PostgreSQL `SAVEPOINT` inside `tx` and never commits or rolls back the
+caller's transaction. A failed or conflicting attempt rolls back to and releases the savepoint so the
+caller's earlier writes survive and conflict retries proceed on the same `tx`. A failure creating or
+releasing the savepoint returns `INTERNAL` / `BEGIN` or `INTERNAL` / `COMMIT`.
 
 </TabItem>
 <TabItem label="Rust">
@@ -1480,6 +1868,18 @@ version guard or a missing `retry` opt-in.
 | Plan & Outcome | `Plan.save(...)`, `Plan.emit(ev).andInsert(...)`, `.andUpdate(...)`, `.andDelete(...)`, `.andPush(...)`, `.andDispatch(...)` | Build the atomic write plan |
 | Plan & Outcome | `Decision.of(plan)`, `Decision.noChange()`, `Decision.noChange(reason)`, `Decision.fail(err)` | Return a plan, no-op, or business-rule refusal from `execute` |
 | Testing | `OutboxTesting.assertEmitted`, `eventsOf`, `assertNoneEmitted`, `auditLogs` | Typed assertions over committed `outbox_messages` rows |
+
+</TabItem>
+<TabItem label="TypeScript">
+
+| Group | Symbol | Purpose |
+|---|---|---|
+| Setup & Outbox | `OUTBOX_MIGRATION_SET`, `UseCaseRunner`, `OutboxWriter`, `Events` (`@seroni/usecase`) | Outbox migrations, event factory, and transactional runner |
+| Define & Auth | `UseCase<C, E, L>`, `useCaseName`, `Grant.{public,service,custom}()`, `requirePermission`, `validCommand`, `command` | Type-checked validate -> authorize -> `[load -> authorizeLoaded]` -> execute contract |
+| Wrappers & Repo | `freshFor`, `loaded`, `mapLoaded`, `Repository<A, I>`, `VersionCheck` | Separate insert vs. update wrappers and optimistic-locking repository contract |
+| Execute | `runner.run`, `runner.runDecision`, `runner.runJoined`, `committed` | Run in a new `READ COMMITTED` transaction or under a `SAVEPOINT` |
+| Plan & Policy | `save`, `remove`, `emit`, `andSave`, `andRemove`, `andEmit`, `andDispatch`, `noChange`, `failOnConflict`, `retryOnConflict` | Build atomic write plans, no-op decisions, and conflict retry policies |
+| Errors & Jobs | `validationUseCaseError`, `authorizationError`, `notFoundError`, `conflictError`, `businessRuleError`, `internalUseCaseError`, `createDispatchJob` | Typed `UseCaseError` constructors and validated dispatch jobs |
 
 </TabItem>
 <TabItem label="Rust">

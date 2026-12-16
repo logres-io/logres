@@ -569,11 +569,13 @@ h1#_top {
 }
 :root[data-lang='Go']:has(.sl-markdown-content .fc-langtabs[data-langs~='Go']) .fc-showing > [data-has-lang='Go'],
 :root[data-lang='Java']:has(.sl-markdown-content .fc-langtabs[data-langs~='Java']) .fc-showing > [data-has-lang='Java'],
+:root[data-lang='TypeScript']:has(.sl-markdown-content .fc-langtabs[data-langs~='TypeScript']) .fc-showing > [data-has-lang='TypeScript'],
 :root[data-lang='Rust']:has(.sl-markdown-content .fc-langtabs[data-langs~='Rust']) .fc-showing > [data-has-lang='Rust'] {
 	display: flex;
 }
 :root[data-lang='Go']:not(:has(.sl-markdown-content .fc-langtabs[data-langs~='Go'])) .fc-showing > [data-missing-lang='Go'],
 :root[data-lang='Java']:not(:has(.sl-markdown-content .fc-langtabs[data-langs~='Java'])) .fc-showing > [data-missing-lang='Java'],
+:root[data-lang='TypeScript']:not(:has(.sl-markdown-content .fc-langtabs[data-langs~='TypeScript'])) .fc-showing > [data-missing-lang='TypeScript'],
 :root[data-lang='Rust']:not(:has(.sl-markdown-content .fc-langtabs[data-langs~='Rust'])) .fc-showing > [data-missing-lang='Rust'] {
 	display: flex;
 }
@@ -679,15 +681,17 @@ h1#_top {
 	background: var(--fc-tint);
 }
 
-/* ---- Go/Java/Rust tabs on a framework page: the language is chosen in the header ----------- */
+/* ---- Go/Java/TypeScript/Rust tabs on a framework page: the language is chosen in the header */
 
 :root[data-product='frameworks'][data-lang='Go'] .fc-langtabs[data-langs~='Go'] .tablist-wrapper,
 :root[data-product='frameworks'][data-lang='Java'] .fc-langtabs[data-langs~='Java'] .tablist-wrapper,
+:root[data-product='frameworks'][data-lang='TypeScript'] .fc-langtabs[data-langs~='TypeScript'] .tablist-wrapper,
 :root[data-product='frameworks'][data-lang='Rust'] .fc-langtabs[data-langs~='Rust'] .tablist-wrapper {
 	display: none;
 }
 :root[data-product='frameworks'][data-lang='Go'] .fc-langtabs[data-langs~='Go'] [role='tabpanel'],
 :root[data-product='frameworks'][data-lang='Java'] .fc-langtabs[data-langs~='Java'] [role='tabpanel'],
+:root[data-product='frameworks'][data-lang='TypeScript'] .fc-langtabs[data-langs~='TypeScript'] [role='tabpanel'],
 :root[data-product='frameworks'][data-lang='Rust'] .fc-langtabs[data-langs~='Rust'] [role='tabpanel'] {
 	margin-top: 0;
 }

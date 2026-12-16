@@ -1,6 +1,6 @@
 ---
 title: "What the framework is"
-description: "Build multi-tenant Go, Java, and Rust services that share one clean structure, one set of contracts, and one UI kit."
+description: "Build multi-tenant Go, Java, TypeScript, and Rust services that share one clean structure, one set of contracts, and one UI kit."
 sources:
   - "fw:CLAUDE.md"
   - "fw:docs/framework-plumbing.md"
@@ -26,8 +26,8 @@ and more, often built by different teams. The Logres platform gives them shared 
 permissions, event routing, and operations. The **application framework** is the matching half
 inside each service: atomic use cases with transactional outbox and audit trails, tenant-scoped
 `Context`, compile-time checked SQL, typed OpenAPI and MCP endpoints, signed webhook receivers,
-distributed locks, background jobs, and a shared UI kit — implemented identically in **Go, Java 25,
-and Rust**.
+distributed locks, background jobs, and a shared UI kit — implemented across **Go, Java 25,
+TypeScript (Bun & Node), and Rust**.
 
 Instead of spending weeks rebuilding plumbing (and chasing subtle drift between services), every
 new service starts with security, multi-tenancy, durability, and observability already wired —
@@ -47,7 +47,7 @@ The framework shines when you are building:
 
 Because the framework is purpose-built for multi-tenant business services on PostgreSQL, every request
 carries a customer context, every change goes through a use case, and configuration loads once at
-startup. Platform integration (`go/flowcatalyst`, `framework-flowcatalyst`, `fw-flowcatalyst`) is
+startup. Platform integration (`go/logres`, `seroni-logres`, `@seroni/logres`, `seroni-logres` in Rust) is
 strictly optional.
 
 ### Designed for clarity — for humans and coding agents alike
@@ -58,15 +58,15 @@ A clean, predictable structure lets both engineers and coding agents move fast w
   build-time [checked SQL](/framework/core/checked-sql/) `.sql` files. No ORM magic and no second
   way to save a record means one clear pattern to learn and review.
 - **Explicit wiring.** Services declare their capabilities and wire dependencies linearly in plain
-  code (`Declare -> Build` in Go, Java, and Rust). No reflection, no classpath scanning, and no
+  code (`Declare -> Build` across Go, Java, TypeScript, and Rust). No reflection, no classpath scanning, and no
   hidden DI container.
-- **Expected outcomes are values.** Use cases return sealed results (`Committed` or `Failed`), and
+- **Expected outcomes are values.** Use cases return sealed results (`Committed` or `Failed` / `Result<T, E>`), and
   locks return `Completed`, `NotAcquired`, or `Lost` — exhaustively checked at compile time.
 - **Fast, clear startup checks.** Every configuration or wiring problem is reported together at
   startup, naming the module, key, and fix before the service accepts traffic.
 - **Spec-first and conformance-tested.** Shared language-neutral
   [specifications](/framework/specs/core/) and [conformance tests](/framework/conformance/) keep
-  Go, Java, and Rust behaving identically, with an injected clock for repeatable tests.
+  Go, Java, TypeScript, and Rust behaving identically, with an injected clock for repeatable tests.
 
 Run [`seroni new`](/framework/new-service/) to scaffold a new Go, Java, or Rust service complete with
 `AGENTS.md`, `CLAUDE.md`, and the framework's [coding-agent skills](/framework/coding-agents/).
@@ -121,44 +121,48 @@ These follow from the rules above, and you will meet them on every page:
   `seroni-app-parent`), Go with `seronivet` and NilAway, and Rust through `Option<T>` and the compiler.
   See [Getting started](/framework/getting-started/#compile-time-nullness-and-guardrails-in-java).
 
-## Three peer implementations of one set of contracts
+## Four peer implementations of one set of contracts
 
 No language is "the reference framework". **The written [specifications](/framework/specs/core/) and
-the shared [conformance vectors](/framework/conformance/) are the authority**, and Go, Java and Rust
-are equal, interchangeable peer implementations held to them.
+the shared [conformance vectors](/framework/conformance/) are the authority**, and Go, Java, TypeScript and Rust
+are peer implementations held to them.
 
 | Implementation | Status & notes | Language and build |
 |---|---|---|
-| **Go** | Full implementation of the framework contracts; currently has the most internal use. Standard library first, linear Declare -> Build wiring, `seronivet` guardrails. | Go 1.27, modules under `seroni.logres.io/go` (`go/v0.14.0`) |
-| **Java** | Full peer implementation of the same contracts. Linear `App.create` -> `Boot` wiring, Vert.x 5 on virtual threads, `seroni-errorprone` guardrails, zero-Docker embedded PG 18. | Java 25, 12 consolidated Maven modules + `seroni-bom` / `seroni-app-parent` (`v0.14.0`) |
-| **Rust** | Full peer implementation of the same contracts across 32 workspace crates (foundation, data, HTTP/OpenAPI, auth & field workers, platform integration, partitioned push, server-rendered UI & themes, tracing, data protection, MCP, long-running operations, client lifecycle). | Rust 1.98 (edition 2024), workspace crates `rust/crates/seroni-*` (not yet published to crates.io) |
-| **TypeScript** | 17 `@seroni/*` workspace packages in `ts/` supporting Bun (`Bun.serve` + `Bun.SQL`) and Node (`uWebSockets.js` + `postgres.js`), Kysely typed SQL, ML-DSA-65/OIDC, and `SKIP LOCKED` outbox. | TypeScript 5.8+, Bun / Node 24 (`ts/packages/*`) |
+| **Go** | Full implementation of the framework contracts; currently has the most internal use. Standard library first, linear Declare -> Build wiring, `seronivet` guardrails. | Go 1.27, modules under `seroni.logres.io/go` (`go/v0.15.0`) |
+| **Java** | Full peer implementation of the same contracts. Linear `App.create` -> `Boot` wiring, Vert.x 5 on virtual threads, `seroni-errorprone` guardrails, zero-Docker embedded PG 18. | Java 25, 12 consolidated Maven modules + `seroni-bom` / `seroni-app-parent` (`v0.15.1`) |
+| **TypeScript** | 16 `@seroni/*` workspace packages in `ts/packages/*` (plus `examples/orders-demo`) supporting Bun (`Bun.serve` + `Bun.SQL`) and Node 24 (`uWebSockets.js` + `postgres.js`), Kysely typed SQL, ML-DSA-65/OIDC, `SKIP LOCKED` outbox, multi-core clustering, and isolated background workers. | TypeScript 5.8+, strict erasable ESM, Bun / Node 24 (`ts/packages/*`) |
+| **Rust** | Full peer implementation of the same contracts across 32 workspace crates (foundation, data, HTTP/OpenAPI, auth & field workers, platform integration, partitioned push, server-rendered UI & themes, tracing, data protection, MCP, long-running operations, client lifecycle). | Rust 1.98 (edition 2024), workspace crates `rust/crates/seroni-*` (`rust-v0.7.0`, not on crates.io) |
 
-All three implementations are kept honest by the [conformance vectors](/framework/conformance/):
-shared files of inputs and expected outputs that Go, Java and Rust test suites compare against. A
+All four implementations are kept honest by the [conformance vectors](/framework/conformance/):
+shared files of inputs and expected outputs that Go, Java, TypeScript and Rust test suites compare against. A
 mismatch between any implementation and the committed vector fails CI until the implementation or the
 contract is resolved.
 
-Capability pages use synced **Go**, **Java**, and (for built Rust crates) **Rust** tabs. The choice
+Capability pages use synced **Go**, **Java**, **TypeScript** (where built), and **Rust** tabs. The choice
 carries over between pages, and between this section and the platform SDK pages.
 
-## Choosing Go, Java or Rust
+## Choosing a language
 
-All three languages are first-class peers governed by the same contracts. Choose the language that
-best fits your team and service:
+Choose the language that best fits your team and service:
 
 - **Go** currently has the most use internally, matches the language of `logres-server` and `logres`, and
   has the smallest dependency graph (`net/http`, `log/slog`, `encoding/json/v2`).
 - **Java** is a full peer when your team and tooling are on the JVM, offering Java 25 virtual threads
   on Vert.x 5, `seroni-app-parent` with Error Prone / NullAway / `seroni-errorprone`, and
   zero-Docker embedded PostgreSQL 18 for tests and checked SQL.
+- **TypeScript** targets teams running on Bun or Node 24 who want strict erasable ESM, Kysely typed SQL,
+  discriminated `Result<T, E>` outcomes, `SO_REUSEPORT` multi-core clustering, and conformance-tested
+  interoperability with Go, Java, and Rust services. Core, data, write path, HTTP/SPA, HTTP client,
+  rate limiting, locks, secrets, auth, and Logres receivers are built; advanced modules (workflows,
+  process managers, long-running ops, flags, MCP, push, server-rendered UI) are not built yet.
 - **Rust** is a full peer for teams building on Tokio, Axum, and `sqlx`, with compile-time typestate
   guardrails (`Valid`, `Authorized`, `Committed`), `#![deny(unsafe_code)]`, strict Clippy lints, and
   all 32 workspace crates passing the shared conformance vectors.
 
 See [Framework status](/framework/status/) for the capability-by-capability matrix.
 
-The choice is not permanent. Because Go, Java and Rust write the same rows, ids and framework tables,
+The choice is not permanent. Because Go, Java, TypeScript and Rust write the same rows, ids and framework tables,
 a service in one language can take over another's database without a data migration, and replicas in
 different languages share locks safely while you move.
 

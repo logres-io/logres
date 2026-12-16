@@ -17,6 +17,11 @@ sources:
   - "fw:rust/crates/fw-ratelimit/src/keys.rs"
   - "fw:rust/crates/fw-http/src/concurrency.rs"
   - "fw:rust/conformance/tests/ratelimit.rs"
+  - "fw:ts/packages/ratelimit/src/gcra.ts"
+  - "fw:ts/packages/ratelimit/src/stores.ts"
+  - "fw:ts/packages/ratelimit/src/middleware.ts"
+  - "fw:ts/packages/ratelimit/src/ip.ts"
+  - "fw:ts/packages/ratelimit/test/ratelimit.test.ts"
 ---
 
 import { TabItem } from '@astrojs/starlight/components';
@@ -118,6 +123,24 @@ RateLimiter login = RedisRateLimiter.create("login", app.get(RedisConnections.cl
   `redis.instances`). Building it loads the script, so build it inside `build(Boot)` once Redis is connected.
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts
+import { MemoryRateLimiter, RedisRateLimiter, policyFromMs } from "@seroni/ratelimit";
+
+const api = MemoryRateLimiter.create("api", policyFromMs(100, 60_000, 20));
+
+const loginRes = await RedisRateLimiter.create("login", redis, policyFromMs(5, 60_000));
+if (!loginRes.ok) throw new Error(loginRes.error.message);
+const login = loginRes.value;
+```
+
+- `policyFromMs(limit, periodMs, burst = limit)` (or `createRateLimitPolicy(limit, periodNanos, burst = limit)` with `bigint` nanoseconds) validates contract bounds and throws `RangeError` if out of range.
+- `MemoryRateLimiter.create(name, policy, opts?)` accepts `{ maxKeys?: number, clock?: Clock }` (default `maxKeys = 100_000`, valid `1..10_000_000`). `acquireSync(key, cost?, policy?)` is also available for synchronous deterministic tests.
+- `RedisRateLimiter.create(name, redis, policy, prefix = "fw:rl:")` takes a `RedisClient` from `@seroni/redis`, pre-loads `LUA_GCRA_SCRIPT` via `redis.scriptLoad(...)`, and returns `Promise<Result<RedisRateLimiter, RateLimitStoreError>>`.
+- `RateLimiter.acquire(key, cost = 1, policy?)` returns `Promise<Result<RateLimitDecision, RateLimitStoreError>>`, where `RateLimitDecision` is `{ allowed: true, remaining, resetAfterNanos }` or `{ allowed: false, retryAfterNanos, resetAfterNanos }`. Both drivers set `supportsPerRequestPolicy = true`.
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust
@@ -209,6 +232,19 @@ RateLimiter api = MemoryRateLimiter.create(
 `ingest.rate-limit: 20` in `application.yaml` (or `INGEST_RATE_LIMIT=20`) then gives 20 per minute.
 
 </TabItem>
+<TabItem label="TypeScript">
+
+Read your own environment or configuration values (see [config](/framework/core/config/)) and pass them to `policyFromMs` or `createRateLimitPolicy`:
+
+```ts
+import { MemoryRateLimiter, policyFromMs } from "@seroni/ratelimit";
+
+const limit = Number(process.env.INGEST_RATE_LIMIT ?? 100);
+const periodMs = Number(process.env.INGEST_RATE_PERIOD_MS ?? 60_000);
+const api = MemoryRateLimiter.create("api", policyFromMs(limit, periodMs));
+```
+
+</TabItem>
 <TabItem label="Rust">
 
 Read your declared settings from `Boot::config()` (see [config](/framework/core/config/)) and pass them to `RateLimitPolicy::of` or `RateLimitPolicy::new`:
@@ -252,6 +288,31 @@ routes.get("/x", handler, RouteOptions.none().with(RateLimit.by(l, KeyResolvers.
 In an application the limiter is the one you built and the metrics come from `app.get(Metrics.class)`. Options:
 `.headers(false)`, `.cost(n)`, `.onStoreFailure(OnStoreFailure.DENY)`, `.metrics(...)`, `.policy(...)`. Without
 `.metrics(...)` the counters go to a registry that records nothing.
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts
+import { route } from "@seroni/http";
+import { KeyResolvers, rateLimitMiddleware } from "@seroni/ratelimit";
+
+const limitMw = rateLimitMiddleware({
+  limiter: login,
+  keyResolver: KeyResolvers.clientAddress(),
+  onStoreFailure: "DENY",
+  metrics,
+  logger,
+});
+
+const loginRoute = route({
+  method: "POST",
+  path: "/login",
+  middleware: [limitMw],
+  handler: loginHandler,
+});
+```
+
+`rateLimitMiddleware(opts)` returns an `HttpMiddleware` (`@seroni/http`). Options: `cost` (default `1`, must be `1..limiter.policy.burst`), `headers` (default `true`), `onStoreFailure` (`"ALLOW"` by default, or `"DENY"`), `policyResolver`, `metrics`, `logger`, and `crypto`. Without `metrics`, counters go to `NoopMetrics`; without `logger`, warnings go to `noopLogger()`.
 
 </TabItem>
 <TabItem label="Rust">
@@ -358,6 +419,36 @@ RateLimit.by(limiter(1, Duration.ofMinutes(1), 1), KeyResolvers.header("X-Ingest
 limiter that does not override it is refused when the middleware is built.
 
 </TabItem>
+<TabItem label="TypeScript">
+
+Pass a `policyResolver` (`(state: HttpRequestState) => RateLimitPolicy | null | undefined`) in `rateLimitMiddleware`:
+
+```ts
+import {
+  KeyResolvers,
+  UNLIMITED_POLICY,
+  rateLimitMiddleware,
+  type PolicyResolver,
+} from "@seroni/ratelimit";
+
+const fromPlane: PolicyResolver = (state) => {
+  const ingestion = state.request.headers.get("X-Ingestion");
+  if (!ingestion) return null; // null/undefined uses the limiter's default policy
+  return plane.get(ingestion); // return UNLIMITED_POLICY to bypass limiting
+};
+
+const mw = rateLimitMiddleware({
+  limiter: api,
+  keyResolver: KeyResolvers.header("X-Ingestion"),
+  policyResolver: fromPlane,
+  metrics,
+  logger,
+});
+```
+
+`policyResolver` requires `limiter.supportsPerRequestPolicy === true` (both `MemoryRateLimiter` and `RedisRateLimiter` set it to `true`). `UNLIMITED_POLICY` is checked by symbol identity via `isUnlimitedPolicy(policy)`.
+
+</TabItem>
 <TabItem label="Rust">
 
 Provide a `PolicyFn` (`Arc<dyn Fn(&Request) -> Result<Option<RateLimitPolicy>, String> + Send + Sync>`) in `RateLimitOptions::policy_fn`:
@@ -424,12 +515,12 @@ limit:
 - A caller with an API key you issued, before any context is resolved: the header that carries the key.
 - A signed-in client or user: the client or the principal from the route's context.
 
-| Resolver (Go / Java / Rust) | Key |
+| Resolver (Go / Java & TypeScript / Rust) | Key |
 |---|---|
 | `ClientAddress()` / `KeyResolvers.clientAddress()` / `client_address()` | The connection's peer address, **never** a header. IPv6 addresses are grouped by /64 |
 | `ForwardedFor(n)` / `KeyResolvers.forwardedFor(n)` / `forwarded_for(n)?` | Behind `n` proxies that each append to `X-Forwarded-For`: the entry `n` from the right, the address your outermost proxy saw. Entries further left are written by the caller and ignored. With fewer entries, or an entry that is not an IP literal, the peer address |
 | `Header(name)` / `KeyResolvers.header(name)` / `header(name)` | The header's value, hashed (SHA-256), so an API key is never stored, logged or used as a label |
-| `Client()`, `Principal()` / `KeyResolvers.client()`, `principal()` / `client()`, `principal()` | From the route's context |
+| `Client()`, `Principal()` / `KeyResolvers.client()`, `KeyResolvers.principal()` / `client()`, `principal()` | From the route's context |
 
 A request for which the resolver has no key (a missing header, no context) uses **one shared bucket**, never no
 limit, so a caller cannot escape the limit by leaving the key out. Keys longer than 200 characters are hashed.
@@ -479,6 +570,11 @@ r.use(ConcurrencyLimit.by(limiter).build());
 `ConcurrencyPolicy(maxConcurrent, maxQueued, maxWait)`; `ConcurrencyPolicy.of(n)` queues `n` for up to 1 s, and
 `withoutQueue(n)` queues none. `.perKey(KeyResolvers.client(), max)` caps what one key holds. Pass
 `.metrics(metrics)` to record the metrics below.
+
+</TabItem>
+<TabItem label="TypeScript">
+
+A framework HTTP concurrency-limiter middleware (`ConcurrencyLimiter` / `PerKeyConcurrencyLimiter`) is **not built yet** in TypeScript (`@seroni/http` / `@seroni/ratelimit`). When running multi-core workers via `serveCluster` (`@seroni/runtime`), bound database pool concurrency per worker with `ctx.splitPoolSize(totalPoolMax)` (see [HTTP](/framework/web/http/#typescript-multi-core-http-workers)).
 
 </TabItem>
 <TabItem label="Rust">
@@ -545,14 +641,11 @@ let _client_permit = per_client.acquire(client_key).await?; // 429 CONCURRENCY_L
   smaller policy shrinks the shared usage. Build two limiters with different names.
 - **A rate limit as overload protection.** It does not cap work in progress; use a concurrency limit for that.
 
-## Differences across Go, Java and Rust
+## Implementation differences
 
-- Go and Rust return errors where Java throws (`Middleware` / `rate_limit_middleware` returns an error for a cost above the burst, and Go also checks that the limiter supports per-request policies).
-- Go (`net/netip`) and Rust (`std::net::IpAddr`) parse the peer address with any port stripped and refuse leading zeros (`010.001.001.001`), short forms (`1.2.3`) and a bare integer (`2130706433`), which
-  Java's `InetAddress.ofLiteral` reads, answering the shared bucket for them: the stricter result. Any IPv6 zone
-  is dropped in Go, whereas Java and Rust reject named zones such as `%eth0`. An IPv4-mapped IPv6 address is normalised to its IPv4 key in all three.
-  `ForwardedFor` / `forwarded_for` splits each header line the same way across all three, dropping trailing empty entries. The shared test file
-  `conformance/ratelimit/http.json` checks Go, Java and Rust (`rust/conformance/tests/ratelimit.rs`).
+- Go and Rust return errors where Java and TypeScript throw (`Middleware` / `rate_limit_middleware` returns an error for a cost above the burst; Java throws `IllegalArgumentException` and TypeScript throws `RangeError` / `Error`).
+- Go (`net/netip`), Rust (`std::net::IpAddr`), and TypeScript (`normalizeIpLiteral` in `@seroni/ratelimit`) parse IP literals strictly and refuse leading zeros (`010.001.001.001`), short forms (`1.2.3`), and bare integers (`2130706433`), which Java's `InetAddress.ofLiteral` accepts. Any IPv6 zone is dropped in Go, whereas Java, TypeScript, and Rust reject named zones such as `%eth0`. An IPv4-mapped IPv6 address is normalised to its IPv4 key across all implementations.
+  `ForwardedFor` / `forwardedFor` / `forwarded_for` splits `X-Forwarded-For` consistently across all implementations. The shared conformance files `conformance/ratelimit/gcra.json` and `conformance/ratelimit/http.json` verify Go, Java, TypeScript (`ts/packages/ratelimit/test/ratelimit.test.ts`), and Rust (`rust/conformance/tests/ratelimit.rs`).
 
 ## Testing
 
@@ -560,7 +653,7 @@ In Java, `TestClient` calls come from `127.0.0.1` (`.remoteAddress("10.0.0.2")` 
 `MemoryRateLimiter.create(name, policy, maxKeys, clock)` takes a monotonic clock, so a test can move time instead of
 sleeping, including across a policy change (`RateLimitTest`). The Redis limiter is tested against a real Redis
 (`RedisRateLimiterTest`). In Go, `MemoryClock` does the same for the memory limiter, and `concurrency.WithClock` sets the clock a
-concurrency limiter's wait timer and once-a-minute warning read. In Rust, `MemoryRateLimiter::with_clock(name, policy, max_keys, clock)` takes a `NanoClock` for deterministic tests, and `rust/conformance/tests/ratelimit.rs` runs the shared conformance suite.
+concurrency limiter's wait timer and once-a-minute warning read. In TypeScript, `MemoryRateLimiter.create(name, policy, { maxKeys, clock })` accepts `FakeClock` from `@seroni/testing` (alongside `TestClient.send({ path, remoteAddress })` in `@seroni/http`), and `ts/packages/ratelimit/test/ratelimit.test.ts` runs both conformance suites plus a live Redis `EVALSHA` / `NOSCRIPT` reload integration test. In Rust, `MemoryRateLimiter::with_clock(name, policy, max_keys, clock)` takes a `NanoClock` for deterministic tests, and `rust/conformance/tests/ratelimit.rs` runs the shared conformance suite.
 
 ## API at a glance
 
@@ -581,6 +674,15 @@ concurrency limiter's wait timer and once-a-minute warning read. In Rust, `Memor
 | Policy & Limiters | `RateLimitPolicy.of(limit, period)`, `MemoryRateLimiter.create(...)` (`framework-http`), `RedisRateLimiter.create(...)` (`framework-data`) | Define limits over memory or Redis (`RateLimiter.acquire` is `@CheckReturnValue`) |
 | HTTP Middleware | `RateLimit.by(limiter, KeyResolvers.principal() \| client() \| ip()).build()` | Attach per-route rate limiting via `RouteOptions.none().with(...)` |
 | Concurrency | `ConcurrencyLimiter.create(name, ConcurrencyPolicy.of(max))` (`framework-http`) | Bound concurrent work with wait timer and metrics |
+
+</TabItem>
+<TabItem label="TypeScript">
+
+| Group | Symbol | Purpose |
+|---|---|---|
+| Policy & Limiters | `policyFromMs`, `createRateLimitPolicy`, `UNLIMITED_POLICY`, `MemoryRateLimiter.create`, `RedisRateLimiter.create` (`@seroni/ratelimit`) | Define GCRA limits over bounded memory or Redis (`LUA_GCRA_SCRIPT`) |
+| HTTP Middleware | `rateLimitMiddleware(opts)` with `KeyResolvers.clientAddress()`, `forwardedFor(n)`, `header(name)`, `client()`, `principal()` | Attach route or global rate-limiting middleware on `@seroni/http` routes |
+| Concurrency | — | Not built yet in TypeScript |
 
 </TabItem>
 <TabItem label="Rust">

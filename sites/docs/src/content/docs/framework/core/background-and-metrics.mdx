@@ -20,8 +20,14 @@ sources:
   - "fw:rust/crates/fw-locks/src/gate.rs"
   - "fw:rust/crates/fw-http/src/router.rs"
   - "fw:ts/packages/runtime/src/topology.ts"
+  - "fw:ts/packages/runtime/src/cluster.ts"
   - "fw:ts/packages/runtime/src/isolated-worker.ts"
   - "fw:ts/packages/runtime/src/cpu-pool.ts"
+  - "fw:ts/packages/core/src/background.ts"
+  - "fw:ts/packages/core/src/metrics.ts"
+  - "fw:ts/packages/core/src/health.ts"
+  - "fw:ts/packages/locks/src/lock-store.ts"
+  - "fw:ts/packages/http/src/endpoints.ts"
 ---
 
 import { TabItem } from '@astrojs/starlight/components';
@@ -116,6 +122,42 @@ and return.
 `.initialDelay(d)`, `.jitter(d)`, `.gatedBy(gate)`, `.downAfterFailures(n)`, `.stuckAfter(d)` and
 `.critical()`. `jitter` is a record component after `initialDelay`; the constructor without it still
 exists and means no jitter.
+
+</TabItem>
+<TabItem label="TypeScript">
+
+Register a loop during build (or later) on `boot.background.loop(name, opts, task)` (from `@seroni/core`).
+An invalid or duplicate name, `intervalMs` outside `10` ms to `24h`, invalid `jitterMs`,
+`downAfterFailures` outside `1` to `1000`, or registering during shutdown throws an `Error`:
+
+```ts
+boot.background.loop(
+  "stale-cleanup",
+  {
+    intervalMs: 5 * 60 * 1000,
+    gate,
+    downAfterFailures: 3,
+  },
+  async (tick) => {
+    await cleaner.sweepExpired(tick.fencingToken, tick.signal);
+  },
+);
+```
+
+The task (`LoopTask`) receives a `LoopTick`: `loop`, `run` (counting from `1`), `fencingToken`
+(`bigint | undefined`, present when a lock gate admitted the run), `signal` (an `AbortSignal` aborted
+on shutdown or lock loss), and `stopping()` (returns `true` once `signal` aborts). Returning a failed
+`Result` (`{ ok: false, error }`) or throwing counts as a failed run.
+
+| Option (`LoopOptions`) | Meaning |
+|---|---|
+| `intervalMs` | wait after a run ends before the next starts: `10` ms to `24h` |
+| `initialDelayMs` | wait before the first run (default `0`, not jittered) |
+| `jitterMs` | random spread `± jitterMs` on waits between runs (default `0`; must be `>= 0` and `< intervalMs`) |
+| `gate` | optional `LoopGate` deciding before each run whether it may run |
+| `critical` | makes the `background:<name>` health check `"critical"` instead of `"informational"` |
+| `downAfterFailures` | consecutive failed runs before health reports `DOWN`: `1` to `1000` (default `3`) |
+| `stuckAfterMs` | marks the health check `DOWN` while a single run lasts longer than this |
 
 </TabItem>
 <TabItem label="Rust">
@@ -225,6 +267,25 @@ app.get(Background.class)
 ```
 
 </TabItem>
+<TabItem label="TypeScript">
+
+Set `jitterMs` (`>= 0` and `< intervalMs`) and optional `initialDelayMs` on `LoopOptions`. Each wait
+between runs is `intervalMs` lengthened or shortened by a random amount up to `jitterMs`; `initialDelayMs`
+is never jittered:
+
+```ts
+boot.background.loop(
+  "spread",
+  {
+    intervalMs: 60_000,
+    jitterMs: 20_000,
+    initialDelayMs: 1_000,
+  },
+  task,
+);
+```
+
+</TabItem>
 <TabItem label="Rust">
 
 `LoopOptions` in Rust does not yet have a jitter option; loops currently run on a fixed delay
@@ -283,6 +344,15 @@ prints it):
 
 and a turn of `PerClient.each` that throws the same logs `work for client <client> failed` with the
 same two fields.
+
+</TabItem>
+<TabItem label="TypeScript">
+
+When a task throws, `Background` logs an `ERROR` entry `"background loop run threw"` with fields
+`{ loop, run, error }` where `error` is the error's class name (`thrown instanceof Error ? thrown.name : "Error"`).
+When a task returns a failed `Result` (`!res.ok`), it logs `"background loop run returned error"` with
+`{ loop, run }`. The `background:<name>` health check reports only the consecutive failure count and
+the error class name (or `"loop run exceeded stuck threshold"`), never the error message.
 
 </TabItem>
 <TabItem label="Rust">
@@ -360,6 +430,33 @@ bg.loop(
 returns `Ran`, `Skipped(reason)` or `Lost`.
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts
+import { LockKey } from "@seroni/core";
+import { lockGate } from "@seroni/locks";
+
+const gate = lockGate(locks.defaultStore(), LockKey.service("sweeper"), 5_000);
+
+boot.background.loop(
+  "sweeper",
+  {
+    intervalMs: 30_000,
+    gate,
+  },
+  async (tick) => {
+    const token = tick.fencingToken; // bigint | undefined
+    // ... the work, checking tick.signal / tick.stopping()
+  },
+);
+```
+
+`lockGate(store, key, leaseMs)` (from `@seroni/locks`) returns a `LoopGate` implementing
+`run(signal, fn)` -> `{ kind: "ran", fencingToken? } | { kind: "skipped", reason } | { kind: "lost" }`.
+Inside a gated tick, `tick.signal` combines shutdown and lock-loss cancellation via `AbortSignal.any`, so
+a lost lease aborts `tick.signal` and flips `tick.stopping()` to `true`.
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust
@@ -412,7 +509,40 @@ A loop that works per client does the fan-out inside its tick: see [Context](/fr
 
 ## TypeScript isolated background workers and CPU offload pool
 
-Because each TypeScript HTTP worker runs on a single JavaScript event loop, bursty outbox polling or synchronous CPU-heavy work (PDF/CSV generation, compression, crypto, large JSON transforms) on the HTTP thread can spike request tail latency. `@seroni/runtime` provides two isolation primitives to keep HTTP event loops responsive.
+Because each TypeScript HTTP worker runs on a single JavaScript event loop, scaling across CPU cores and isolating bursty outbox polling or synchronous CPU-heavy work (PDF/CSV generation, compression, crypto, large JSON transforms) requires dedicated worker primitives. `@seroni/runtime` provides three production primitives for TypeScript deployments.
+
+### Multi-core HTTP clustering and pool sizing (`serveCluster` / `runCluster`)
+
+- **`serveCluster(options)`** and **`runCluster(options)`** run your application either inline on a single process (zero overhead when `workers <= 1`) or as a primary supervisor spawning `N` HTTP worker processes (using `Bun.spawn` on Bun and `node:cluster` on Node, with `SO_REUSEPORT` enabled automatically when `workerCount > 1`).
+- **Container-aware worker counts (`HTTP_WORKERS=auto`).** Resolve `HTTP_WORKERS` with `parseWorkerSpec(process.env["HTTP_WORKERS"], 1)` or `resolveWorkerCountFromEnv()`. Passing `workers: "auto"` calls `detectAvailableCores()`, which inspects `os.availableParallelism()` and Linux cgroup v2 (`/sys/fs/cgroup/cpu.max`) / cgroup v1 CPU quotas so a container never oversubscribes cores.
+- **Database pool budgeting (`splitPoolSize`).** Every HTTP worker receives a `ClusterWorkerContext` with `ctx.splitPoolSize(totalPoolMax)` (also exported standalone as `splitPoolSize(totalPoolMax, workers)`), returning `totalPoolMax` when `workers <= 1` and `Math.max(2, Math.floor(totalPoolMax / workers))` otherwise, keeping total connections across `N` workers within the database pool budget.
+- **Single-instance background isolation.** Pass a `background(ctx)` callback to `serveCluster` / `runCluster`: in multi-worker mode it runs **once** in a dedicated `SERONI_WORKER_ROLE=background` child process (`backgroundIsolation: "process"`, default) or in the primary supervisor (`backgroundIsolation: "primary"`), never duplicated across HTTP workers.
+
+```ts
+import { createSqlClient, parseWorkerSpec, serveCluster } from "@seroni/runtime";
+
+const handleRes = await serveCluster({
+  workers: parseWorkerSpec(process.env["HTTP_WORKERS"], "auto"),
+  listen: { host: "0.0.0.0", port: 8080 },
+  createHandler: async (ctx) => {
+    const sql = await createSqlClient({
+      url: process.env["DATABASE_URL"]!,
+      maxConnections: ctx.splitPoolSize(20),
+    });
+    const app = buildApp(sql);
+    return {
+      handler: app.handler,
+      beginDrain: () => app.beginDrain(),
+      close: () => sql.close(),
+    };
+  },
+  background: async (bgCtx) => {
+    // Runs once in an isolated background process when workers > 1
+    const runner = startBackgroundLoops(bgCtx.signal);
+    return { close: (drainMs) => runner.stop(drainMs) };
+  },
+});
+```
 
 ### Isolated background and outbox workers
 
@@ -544,6 +674,33 @@ A label value that will never be recorded again (a closed client, a finished ten
 `counter.removeSeries("label", "value")` (also on `Timer`), which returns how many series it removed
 and frees their share of `app.metrics.max-series`. A series handle kept from before is detached: ask
 `labels(...)` again to start a new series.
+
+</TabItem>
+<TabItem label="TypeScript">
+
+`boot.metrics` is the application's `Metrics` instance (`MemoryMetrics` or `NoopMetrics` from
+`@seroni/core`, never global):
+
+```ts
+const orders = boot.metrics.counter("app_orders_total", "Orders placed.", "kind");
+orders.labels("web").inc();
+
+const jobs = boot.metrics.timer("app_job_seconds", "Job time.", ["job"], [0.1, 1.0]);
+jobs.labels("export").recordMs(50);
+
+boot.metrics.callbackGauge("app_pool_size", "Pool size.", () => depth); // read at snapshot time
+```
+
+The instruments are:
+
+- `counter(name, help, ...labelNames)`: `.labels(...vals).inc(amount?)` (or `.inc(amount?)` directly on a label-less counter).
+- `gauge(name, help, ...labelNames)`: `.labels(...vals).set(v)` / `.inc(d?)` / `.dec(d?)` (or directly when label-less).
+- `callbackGauge(name, help, fn)`: evaluated on `snapshot()` (throwing callbacks are omitted from the snapshot).
+- `timer(name, help, labelNames?, buckets?)`: defaults to `DEFAULT_TIMER_BUCKETS`; record via `.labels(...vals).recordMs(ms)`, `.recordSeconds(s)`, or `.recordNanos(ns)`.
+
+Render Prometheus text exposition format 0.0.4 with `PrometheusText.write(metrics.snapshot())`
+(`@seroni/core`), or mount the HTTP endpoint with `metricsRoutes({ metrics, path?, bearerToken? })` from
+`@seroni/http`. Removing individual series (`removeSeries`) is not built yet in TypeScript `Metrics`.
 
 </TabItem>
 <TabItem label="Rust">
@@ -698,6 +855,17 @@ real application and wait for a condition.
 application test, read `running.services()` or register metrics directly from `boot.metrics()` (see
 [Testing](/framework/testing/testing/)). For loops, start a real `Running` application and wait for a
 condition (the loop runs on real time).
+
+</TabItem>
+<TabItem label="TypeScript">
+
+`new MemoryMetrics({ maxSeries })` (or `new NoopMetrics()`) from `@seroni/core` creates a standalone
+registry for unit tests; inspect it with `metrics.snapshot()` or `PrometheusText.write(metrics.snapshot())`.
+To test HTTP metrics without binding a socket, wire `metricsRoutes({ metrics })` into
+`compileApp({ routes, metrics, ... })` (`@seroni/http`) and invoke `compiledApp.handler(request)`. For
+loops, construct `new Background({ health: new HealthRegistry(), metrics, logger, clock })` (optionally
+with `FakeClock` from `@seroni/testing`), call `background.startAll()`, wait for your condition, and
+tear down with `await background.stopAll(drainMs)`.
 
 </TabItem>
 <TabItem label="Rust">

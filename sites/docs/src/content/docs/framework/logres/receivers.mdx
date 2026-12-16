@@ -30,6 +30,11 @@ sources:
   - "fw:rust/crates/fw-flowcatalyst/src/once.rs"
   - "fw:rust/crates/fw-flowcatalyst/src/definitions.rs"
   - "fw:rust/crates/fw-usecase/src/dispatch.rs"
+  - "fw:ts/packages/logres/src/receivers.ts"
+  - "fw:ts/packages/logres/src/signature.ts"
+  - "fw:ts/packages/logres/src/migrations.ts"
+  - "fw:ts/packages/logres/src/json-strict.ts"
+  - "fw:ts/packages/logres/test/logres.test.ts"
   - "fw:examples/tickets-trial"
   - "fw:go/flowcatalyst/examples/tickets-trial"
 ---
@@ -197,6 +202,48 @@ receivers.onScheduledJob("nightly-export", (ctx, firing) -> JobResult.success())
 `send(tx, ...)` is your own method taking the open `java.sql.Connection`. Registration closes when `Logres`'s `started` hook runs. Pass your `Routes` to `FlowCatalyst.builder(boot).routes(routes)` so the receiver routes are mounted on the Vert.x HTTP server (`Http.serve(boot, routes)`).
 
 </TabItem>
+<TabItem label="TypeScript">
+
+Construct `Receivers` from `@seroni/logres`, register handlers with `onDispatch` / `onScheduledJob`, and
+spread `receivers.routes()` into `@seroni/http`'s `compileApp`:
+
+```ts
+import { compileApp } from "@seroni/http";
+import { DispatchResults, JobResults, Receivers } from "@seroni/logres";
+
+const receivers = new Receivers({
+  application: "orders",
+  prefix: "/fc",
+  subscriptionTargetBaseUrl: "https://orders.example.com",
+  gate: { signingSecret, requireSignature: true },
+  tokenProvider: getServiceToken,
+  lockStore,
+  completionReporter: platform,
+});
+
+receivers
+  .onDispatch("billing:invoices:invoice:paid", async (_ctx, delivery, _signal) => {
+    const res = await delivery.once(db, "mark-paid", async (tx) => {
+      await markPaid(tx, delivery.data);
+    });
+    if (!res.ok) throw new Error(res.error.message);
+    return DispatchResults.ack();
+  })
+  .onScheduledJob("nightly-export", async (_ctx, _firing, _signal) => {
+    return JobResults.success();
+  });
+
+const app = compileApp({ routes: [...receivers.routes()] });
+```
+
+`onDispatch`, `onDispatchNamed`, and `onScheduledJob` validate patterns, endpoint names, and job codes
+immediately and throw `Error` on malformed or duplicate registrations. `receivers.routes()` returns the
+three `auth: "public"` `POST` routes (`{prefix}/dispatch`, `{prefix}/dispatch/:endpoint`,
+`{prefix}/scheduled-jobs`). Call `receivers.setReady(false)` during shutdown and `await receivers.drainBackground()`
+to wait for in-flight asynchronous scheduled-job tasks to settle. Note that `dispatchTimeoutMs` defaults to
+`30_000` (30 s) in `Receivers` unless set explicitly.
+
+</TabItem>
 <TabItem label="Rust">
 
 Construct `Arc<Receivers>` from `ReceiverConfig`, register handlers before calling `receivers.mount(&mut router)`, and pass the router to `fw-http`:
@@ -314,6 +361,22 @@ Each named endpoint mounts its own `POST /fc/dispatch/{endpoint}` route (unregis
 answer `404` before signature verification). Endpoint names match `[a-z0-9][a-z0-9._-]{0,63}`.
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts
+receivers.onDispatchNamed("billing", "orders:sales:order:placed", async (_ctx, _d) => {
+  return DispatchResults.ack();
+});
+receivers.onDispatchNamed("audit-notice", "orders:sales:order:placed", async (_ctx, _d) => {
+  return DispatchResults.ack();
+});
+```
+
+`receivers.routes()` mounts `POST {prefix}/dispatch/:endpoint` and answers `404 NOT_FOUND` before
+signature verification for any unregistered endpoint name. Endpoint names match `[a-z0-9][a-z0-9_-]{0,63}`;
+invalid or duplicate registrations throw `Error`.
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust
@@ -361,6 +424,25 @@ Definitions.in(app.module("billing"))
         Definition.Subscription.of(
                 "billing-on-placed", "Bill placed orders", "/fc/dispatch/billing", "orders:sales:order:placed")
             .inPool("billing"));
+```
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts
+const catalog: DefinitionsCatalog = {
+  application: "orders",
+  dispatchPools: [{ code: "billing", name: "Billing", concurrency: 5 }],
+  subscriptions: [
+    {
+      code: "billing-on-placed",
+      name: "Bill placed orders",
+      eventTypes: ["orders:sales:order:placed"],
+      target: "https://orders.example.com/fc/dispatch/billing",
+      dispatchPool: "billing",
+    },
+  ],
+};
 ```
 
 </TabItem>
@@ -435,6 +517,23 @@ URI target = receivers.dispatchTarget("reminders");
 `https://orders.example.com/fc/dispatch/reminders`.) The use case passes it to
 `DispatchJob.builder("orders:reminders:send", target)`. Durable timers are not built in Java yet, so
 there the address is for a dispatch job that is delivered at once.
+
+</TabItem>
+<TabItem label="TypeScript">
+
+`receivers.dispatchTarget(endpoint?)` returns the target URL as a `string` (or throws `Error` if
+`subscriptionTargetBaseUrl` was not set or `endpoint` is malformed). Call it once while wiring the
+application beside the handler registration:
+
+```ts
+receivers.onDispatchNamed("reminders", "orders:reminders:*", handler);
+const target = receivers.dispatchTarget("reminders");
+// target === "https://orders.example.com/fc/dispatch/reminders"
+```
+
+Pass `target` to `createDispatchJob({ code: "orders:reminders:send", targetUrl: target, ... })` (with
+optional `scheduledFor` and `expiresAt` for a durable timer) and attach it to a plan with
+`andDispatch(plan, job)` from `@seroni/usecase`. Passing no argument or `""` returns `{base}{prefix}/dispatch`.
 
 </TabItem>
 <TabItem label="Rust">
@@ -577,6 +676,24 @@ UseCase.named("send-invoice", SendInvoice.class, InvoiceSent.class)
 ```
 
 </TabItem>
+<TabItem label="TypeScript">
+
+In a `@seroni/usecase` use case's `authorize` method, check `ctx.principal?.kind === "service"` and return
+`ok(Grant.service())`:
+
+```ts
+import { err, ok } from "@seroni/core";
+import { Grant, authorizationError } from "@seroni/usecase";
+
+authorize(ctx) {
+  if (ctx.principal?.kind !== "service") {
+    return err(authorizationError("NOT_A_SERVICE", "only the service sends invoices"));
+  }
+  return ok(Grant.service());
+}
+```
+
+</TabItem>
 <TabItem label="Rust">
 
 In a use case's `authorize` method, `fw_usecase::Grant::require_service(ctx)` admits only a
@@ -658,11 +775,11 @@ A handler receives the request context and a delivery with: the job id, event ty
 [context data](#context-data), whether the body is data-only, the parsed data and the raw body that was
 verified. It returns one of three results:
 
-| Result | Go | Java | Rust | Response | Meaning to the platform |
-|---|---|---|---|---|---|
-| Acknowledge | `Ack{}` | `DispatchResult.ack()` | `DispatchResult::Ack` | `200 {"ack":true}` | Done. |
-| Defer | `Defer{Delay}` | `defer()` or `defer(Duration)` | `DispatchResult::Defer(duration)` | `200 {"ack":false,"delaySeconds":n}` | Not now; reschedule without spending retry budget. Default delay 30 s (Go: `DefaultDefer`); rounded up to whole seconds, 0 to 2^32-1. |
-| Reject | `Reject{Reason}` | `reject(reason)` | `DispatchResult::Reject(reason)` | `422` with `FlowCatalyst-Outcome: reject` | Terminal; never retried. The reason is returned after cleaning (non-blank, cut to 500 characters in Go and Rust), so never put internals in it. |
+| Result | Go | Java | TypeScript | Rust | Response | Meaning to the platform |
+|---|---|---|---|---|---|---|
+| Acknowledge | `Ack{}` | `DispatchResult.ack()` | `DispatchResults.ack()` | `DispatchResult::Ack` | `200 {"ack":true}` | Done. |
+| Defer | `Defer{Delay}` | `defer()` or `defer(Duration)` | `DispatchResults.defer(delayMs?)` | `DispatchResult::Defer(duration)` | `200 {"ack":false,"delaySeconds":n}` | Not now; reschedule without spending retry budget. Default delay 30 s (Go: `DefaultDefer`); rounded up to whole seconds, 0 to 2^32-1. |
+| Reject | `Reject{Reason}` | `reject(reason)` | `DispatchResults.reject(reason)` | `DispatchResult::Reject(reason)` | `422` with `FlowCatalyst-Outcome: reject` | Terminal; never retried. The reason is returned after cleaning (non-blank, cut to 500 characters in Go, TypeScript and Rust), so never put internals in it. |
 
 ### Context data
 
@@ -674,10 +791,10 @@ envelope's `contextData` member, in order. The receiver hands it to the handler,
 a value the publisher put there without asking for it in the payload. Released in Go
 (`go/flowcatalyst/v0.8.0`+), Java (`v0.10.1`+) and Rust (`rust-v0.3.0`+).
 
-| | Go | Java | Rust |
-|---|---|---|---|
-| Every entry, in order | `d.Meta.ContextData` (`[]ContextEntry`) | `d.contextData()` (`List<ContextEntry>`) | `d.meta.context_data` (`Vec<ContextEntry>`) |
-| The first value of a key | `d.Meta.ContextValue(key)` (`string, bool`) | `d.contextValue(key)` (`Optional<String>`) | `d.meta.context_value(key)` (`Option<&str>`) |
+| | Go | Java | TypeScript | Rust |
+|---|---|---|---|---|
+| Every entry, in order | `d.Meta.ContextData` (`[]ContextEntry`) | `d.contextData()` (`List<ContextEntry>`) | `d.contextData` (`readonly ContextDataEntry[]`) | `d.meta.context_data` (`Vec<ContextEntry>`) |
+| The first value of a key | `d.Meta.ContextValue(key)` (`string, bool`) | `d.contextValue(key)` (`Optional<String>`) | `d.contextValue(key)` (`string \| undefined`) | `d.meta.context_value(key)` (`Option<&str>`) |
 
 From the framework's tests (`flowcatalyst/deliver_test.go`; Java `ReceiverTestingTest`; Rust
 `fw-flowcatalyst` `receivers.rs`), where a job carries `sourceEventId` twice and `channel` once:
@@ -697,6 +814,15 @@ if v, ok := all[0].ContextValue("sourceEventId"); !ok || v != "01JEVT" {
 ```java
 assertThat(got.contextValue("sourceEventId")).contains("01JEVT");
 assertThat(got.contextValue("missing")).isEmpty();
+```
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts
+assert.equal(delivery.contextValue("sourceEventId"), "01JEVT");
+assert.equal(delivery.contextValue("missing"), undefined);
+// Full ordered list: delivery.contextData (readonly ContextDataEntry[])
 ```
 
 </TabItem>
@@ -806,6 +932,37 @@ OnceResult<Integer> second = d.once(db, "send-invoice", tx -> send(tx, "dj_1"));
 The handler name is `[A-Za-z0-9._:-]{1,200}`.
 
 </TabItem>
+<TabItem label="TypeScript">
+
+Run `LOGRES_MIGRATION_SET` with `runMigrations` to create `fw_dispatch_once`, then call
+`delivery.once(db, handlerName, work)` (or `runDispatchOnce(db, handlerName, jobId, work)` directly):
+
+```ts
+import { runMigrations } from "@seroni/db";
+import { LOGRES_MIGRATION_SET, purgeDispatchOnce } from "@seroni/logres";
+
+await runMigrations(db, [LOGRES_MIGRATION_SET]);
+
+// Inside a dispatch handler:
+const res = await delivery.once(db, "send-invoice", async (tx) => {
+  const ran = await useCaseRunner.runJoined(sendInvoice, ctx, cmd, tx);
+  if (!ran.ok) throw new Error(ran.error.message);
+  return ran.value;
+});
+if (!res.ok) throw new Error(res.error.message);
+// res.value is { kind: "ran", value } on the first delivery or { kind: "already-done" } on repeats
+
+// Periodic cleanup of old records:
+const purged = await purgeDispatchOnce(db, cutoffIso);
+```
+
+`runDispatchOnce` inserts `(handler, job_id)` first with `ON CONFLICT DO NOTHING` inside a `READ COMMITTED`
+transaction (`@seroni/db` `withTransaction`), so concurrent repeats block until the first transaction
+commits or rolls back. If `work` throws, the transaction rolls back and the error rethrows so the receiver
+returns `503`. Handler names match `[A-Za-z0-9._:-]{1,200}`. `purgeDispatchOnce(db, olderThanIso)` deletes
+rows with `processed_at < olderThanIso::timestamptz` and returns `Result<number, DbError>`.
+
+</TabItem>
 <TabItem label="Rust">
 
 Enable the `postgres` feature on `seroni-logres`, include `seroni_logres::migration_set()` in your
@@ -839,6 +996,7 @@ steps in one handler that share a name share one record, so the second is skippe
 
 **With a use case.** The work can run a use case in the same transaction (Go:
 `Defined.RunJoined(ctx, cx, cmd, tx)`; Java: `useCases.run(useCase, context, command, Tx.of(connection))`;
+TypeScript: `runner.runJoined(uc, ctx, cmd, tx)`;
 Rust: `runner.run_joined(&uc, &ctx, cmd, &mut tx)` or `run_loaded_joined`),
 so the record, the use case's writes and its outbox rows commit or roll back together. What does not
 compose: an HTTP call, an email or a message send inside the work is in no transaction (a rollback does
@@ -899,6 +1057,17 @@ err := fc.Receivers().OnScheduledJob(code, flowcatalyst.JobOptions{AlwaysConcurr
 
 ```java
 receivers.onScheduledJob(CODE, (ctx, firing) -> JobResult.success(), JobOptions.alwaysConcurrent());
+```
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts
+receivers.onScheduledJob(
+  code,
+  async (_ctx, _firing, _signal) => JobResults.success(),
+  { alwaysConcurrent: true },
+);
 ```
 
 </TabItem>
@@ -969,8 +1138,11 @@ so every method is `404`.
 ## Security properties of the signature check
 
 The check is the platform's webhook signature: hex HMAC-SHA256 over `timestamp + rawBody` with the
-secret, in the headers `X-FlowCatalyst-Signature` and `X-FlowCatalyst-Timestamp`. It runs before any
-handler, and before the body is read into one.
+secret, in the headers `X-Logres-Signature` and `X-Logres-Timestamp` (or legacy `X-FlowCatalyst-Signature`
+and `X-FlowCatalyst-Timestamp`). When both primary `X-Logres-*` and legacy `X-FlowCatalyst-*` headers are
+present (including `X-Logres-Client` / `X-FlowCatalyst-Client`), `X-Logres-*` takes explicit precedence;
+sending the same header name twice is refused with `DUPLICATE_HEADER`. It runs before any handler, and
+before the body is read into one.
 
 - It fails closed: no secret configured means refusal (with `require-signature` true).
 - The timestamp (ISO or Unix seconds, compared in whole seconds) must be within 300 s in the past or 60 s
@@ -1136,6 +1308,82 @@ to its own path.
 request some other way, such as a real socket. The framework's own `DispatchReceiverTest`,
 `ScheduledJobReceiverTest`, `ReceiverSecretsTest`, `DispatchOnceTest` and `OncePurgeTest` are worked examples
 (the last two run against embedded PostgreSQL 18 via `PostgresFixture`, with no Docker required).
+
+</TabItem>
+<TabItem label="TypeScript">
+
+`@seroni/logres` exports `computeSignatureHex(secret, timestamp, body)` and
+`verifyReceiverGate(config, headers, body)` alongside `Receivers`, so tests can verify signatures directly
+or send signed requests through `@seroni/http`'s `TestClient` (or directly to `receivers.handleDispatch`
+and `receivers.handleScheduledJob`):
+
+```ts
+import { PrincipalId, ok } from "@seroni/core";
+import { TestClient, compileApp } from "@seroni/http";
+import { memoryLockStore } from "@seroni/locks";
+import {
+  DispatchResults,
+  JobResults,
+  Receivers,
+  computeSignatureHex,
+  verifyReceiverGate,
+} from "@seroni/logres";
+import { FakeClock } from "@seroni/testing";
+
+const clock = FakeClock.atIso("2026-10-09T12:00:00Z");
+const secret = "whsec-test-only";
+const servicePrincipal = {
+  id: PrincipalId.of("prn_0FAKEAPPSVC01"),
+  kind: "service" as const,
+  permissions: [],
+};
+
+const receivers = new Receivers({
+  application: "orders",
+  subscriptionTargetBaseUrl: "https://orders.example.test",
+  gate: { signingSecret: secret, requireSignature: true, clock },
+  servicePrincipal,
+  lockStore: memoryLockStore(clock).store,
+  completionReporter: {
+    async complete(_instanceId, _payload) {
+      return ok(undefined);
+    },
+  },
+  clock,
+});
+
+receivers.onDispatchNamed("workflows", "orders:wf:*", (_ctx, _d) => DispatchResults.ack());
+receivers.onScheduledJob("nightly-export", () => JobResults.success());
+
+const compiled = compileApp({ routes: receivers.routes(), clock });
+if (!compiled.ok) throw new Error(compiled.error.message);
+const client = new TestClient(compiled.value.handler);
+
+const body = '{"step":1}';
+const ts = "2026-10-09T12:00:00.000Z";
+const sig = computeSignatureHex(secret, ts, body);
+
+const res = await client.send({
+  method: "POST",
+  path: "/fc/dispatch/workflows",
+  headers: {
+    "Content-Type": "application/json",
+    "X-Dispatch-Job-Id": "dj_wf_1",
+    "X-Event-Type": "orders:wf:step-done",
+    "X-Logres-Signature": sig,
+    "X-Logres-Timestamp": ts,
+  },
+  body,
+});
+```
+
+- `verifyReceiverGate({ signingSecret, bearerToken?, requireSignature?, clock? }, headers, body)` accepts
+  either a WHATWG `Headers` object or an ordered `readonly HeaderEntry[]` tuple array, enforcing
+  `X-Logres-*` precedence over legacy `X-FlowCatalyst-*` headers and returning `Result<void, ReceiverGateFailure>`.
+- After calling `receivers.handleScheduledJob(...)` or posting to `/fc/scheduled-jobs`, call
+  `await receivers.drainBackground()` before asserting on recorded completion callbacks.
+- To test `delivery.once(...)` and `purgeDispatchOnce(...)` against real PostgreSQL, acquire a database with
+  `acquireTestPostgres()` and `createIsolatedDatabase(...)` from `@seroni/testing` and run `LOGRES_MIGRATION_SET`.
 
 </TabItem>
 <TabItem label="Rust">

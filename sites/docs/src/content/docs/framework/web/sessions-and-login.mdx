@@ -25,6 +25,13 @@ sources:
   - "fw:rust/crates/fw-auth/src/failure.rs"
   - "fw:rust/crates/fw-auth/src/principal.rs"
   - "fw:rust/conformance/tests/auth.rs"
+  - "fw:ts/packages/auth/src/base64url.ts"
+  - "fw:ts/packages/auth/src/cookie-keys.ts"
+  - "fw:ts/packages/auth/src/jwt.ts"
+  - "fw:ts/packages/auth/src/oidc.ts"
+  - "fw:ts/packages/auth/src/sessions.ts"
+  - "fw:ts/packages/auth/src/resolvers.ts"
+  - "fw:ts/packages/auth/test/auth.test.ts"
   - "fw:docs/contracts/http.md (section 13.4, CORS)"
 ---
 
@@ -111,6 +118,19 @@ Package `auth` holds the module, relying party, token verifier and session store
 platform (discovery, keys, the token endpoint) use the JDK's HTTP client.
 
 </TabItem>
+<TabItem label="TypeScript">
+
+| Piece | Package |
+|---|---|
+| `CookieKeys`, `FieldNonces`, `encodeBase64Url`, `decodeBase64UrlCanonical` | `@seroni/auth` |
+| `JwtVerifier` (`RS256`, `ML-DSA-65`, `ES256`, `EdDSA`), `JwksCache`, `defaultLogresClaimsMapper`, `oidcClaimsMapper`, `resolveClientForPrincipal` | `@seroni/auth` |
+| `OidcClient` (PKCE `S256`, discovery, code exchange, refresh, logout URL), `generatePkce`, `sanitizeReturnTo` | `@seroni/auth` |
+| `cookieSessionStore`, `databaseSessionStore` (`fw_session`, `AUTH_MIGRATION_SET`), `redisSessionStore` | `@seroni/auth` |
+| `BearerContextResolver`, `SessionContextResolver`, `CombinedContextResolver`, `authRoutes`, `isBrowserNavigation` | `@seroni/auth` |
+
+`authRoutes(...)` mounts `/auth/login`, `/auth/callback`, `/auth/logout`, and `/api/me` (configurable via `prefix` and `mePath`). Outbound calls to the identity provider (discovery, JWKS, and token exchange) run over `@seroni/httpclient`'s `ServiceClient`.
+
+</TabItem>
 <TabItem label="Rust">
 
 | Piece | Crate / feature |
@@ -179,6 +199,77 @@ Auth.Service auth = Auth.builder(boot)
 `auth.mount(http)` mounts the `/auth/*` routes and installs `auth.contextResolver()` on the HTTP
 server, so every route declared with `RouteOptions.requiresContext()` is now authenticated; see
 [Your own resolver](#your-own-resolver).
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts
+import {
+  AUTH_MIGRATION_SET,
+  BearerContextResolver,
+  CombinedContextResolver,
+  CookieKeys,
+  JwksCache,
+  JwtVerifier,
+  OidcClient,
+  SessionContextResolver,
+  authRoutes,
+  databaseSessionStore,
+} from "@seroni/auth";
+import { runMigrations } from "@seroni/db";
+import { compileApp } from "@seroni/http";
+import { DEFAULT_CIRCUIT_BREAKER_POLICY, ServiceClient } from "@seroni/httpclient";
+
+await runMigrations(db, [AUTH_MIGRATION_SET]);
+
+const idpClient = new ServiceClient({
+  name: "idp",
+  baseUrl: process.env.AUTH_ISSUER!,
+  circuitBreaker: DEFAULT_CIRCUIT_BREAKER_POLICY,
+});
+
+const jwks = new JwksCache({
+  client: idpClient,
+  jwksPath: "/.well-known/jwks.json",
+});
+
+const oidc = new OidcClient({
+  issuer: process.env.AUTH_ISSUER!,
+  clientId: process.env.AUTH_CLIENT_ID!,
+  redirectUri: `${process.env.AUTH_PUBLIC_BASE_URL}/auth/callback`,
+  httpClient: idpClient,
+});
+
+const cookieKeys = CookieKeys.parse(process.env.AUTH_COOKIE_KEYS!);
+const sessions = databaseSessionStore(db); // or redisSessionStore(redis) or cookieSessionStore(cookieKeys)
+
+const verifier = new JwtVerifier({
+  issuer: process.env.AUTH_ISSUER!,
+  jwks,
+});
+
+const resolver = new CombinedContextResolver(
+  new BearerContextResolver({ verifier }),
+  new SessionContextResolver({ sessions }),
+);
+
+const appRes = compileApp({
+  routes: [
+    ...authRoutes({
+      oidc,
+      cookieKeys,
+      sessions,
+      jwks,
+      failurePage: "/signed-out",
+      rateLimiter: loginLimiter,
+    }),
+    ...appRoutes,
+  ],
+  resolver,
+});
+```
+
+`CombinedContextResolver` checks `Authorization` first (via `BearerContextResolver`) and falls back to `SessionContextResolver` only when no `Authorization` header was sent. `authRoutes(...)` uses `cookieKeys` to AES-256-GCM seal the `__Host-fw_login` PKCE binding cookie (10-minute lifetime) and rotates any existing session on `/auth/callback`.
 
 </TabItem>
 <TabItem label="Rust">
@@ -330,6 +421,24 @@ Also: `.defaultLanding("/home")`, a `ReturnToPolicy` of your own, and `.loginThe
 the authorize URL so the platform shows that client's login branding.
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts
+const routes = authRoutes({
+  oidc,
+  cookieKeys,
+  sessions,
+  jwks,
+  failurePage: "/signed-out", // 302 /signed-out?error=CODE for browser navigations
+  rateLimiter: loginLimiter,  // optional @seroni/ratelimit RateLimiter
+  sessionTtlSec: 8 * 3600,    // default 8h
+  secureCookies: true,        // default true; set false only for local http://localhost
+});
+```
+
+When `failurePage` is set and `isBrowserNavigation(req)` is true, `RATE_LIMITED`, `PLATFORM_UNAVAILABLE`, and `LOGIN_FAILED` redirect `302` to `<failurePage>?error=<CODE>` with `Cache-Control: no-store`; API and `fetch` callers receive the JSON error envelope. `authRoutes` also accepts `prefix` (default `"/auth"`), `mePath` (default `"/api/me"`), `sessionCookieName` (default `"__Host-fw_session"`), `loginCookieName` (default `"__Host-fw_login"`), `allowedAlgs`, and `claimsMapper`. `OidcClient` also supports `scopes` (default `["openid", "profile", "email"]`), `discoveryTtlMs` (default 15 minutes), `createAuthorizationRequest(returnTo, { loginHint, prompt })`, `refreshTokens(refreshToken)`, and `buildLogoutUrl({ idTokenHint, postLogoutRedirectUri })`.
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust
@@ -420,6 +529,35 @@ routes.post("/api/things", handler,
 `Auth.current(request)` returns the `Authenticated` (principal, roles, client, permissions, the source: session,
 bearer token or field worker's token, and the expiries). `Auth.requireSource(Authenticated.Source.FIELD)` (or
 `SESSION`, `BEARER`) answers `403 FORBIDDEN` unless the request was authenticated that way.
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts
+import { permission } from "@seroni/core";
+import { json, route } from "@seroni/http";
+
+const routes = [
+  route({
+    method: "GET",
+    path: "/api/profile",
+    auth: { context: true },
+    handler: (_req, c) => json(200, { actor: c.ctx.principal?.id, client: c.ctx.client }),
+  }),
+  route({
+    method: "POST",
+    path: "/api/things",
+    auth: { context: true, permission: permission("orders:thing:create") },
+    handler: (_req, c) => createThing(c),
+  }),
+];
+```
+
+`compileApp` runs the configured `ContextResolver` (`BearerContextResolver`, `SessionContextResolver`, or `CombinedContextResolver`) before checking `auth.permission` (`403 FORBIDDEN` when missing) and running route middleware.
+
+- `BearerContextResolver` verifies `Authorization: Bearer <token>` and resolves the target client via `resolveClientForPrincipal` (reading `clientHeader`, default `"X-Client-Id"`).
+- `SessionContextResolver` reads the session cookie (`cookieName`, default `"__Host-fw_session"`) and, when `enforceCsrf` is true (default), verifies the per-session CSRF token in `csrfHeader` (default `"X-CSRF-Token"`, returned by `GET /api/me`) on unsafe methods (`POST`, `PUT`, `PATCH`, `DELETE`), returning `403 CSRF_INVALID` on mismatch.
+- `CombinedContextResolver` delegates to `BearerContextResolver` whenever an `Authorization` header is present (never falling back to a cookie), and to `SessionContextResolver` otherwise.
 
 </TabItem>
 <TabItem label="Rust">
@@ -539,6 +677,39 @@ switch (tokens.verify(bearer)) {
 `create` refuses an `http://` issuer (`IllegalArgumentException`). In a local or test environment use
 `PlatformTokens.createAllowingPlainHttp(issuer, timeout, clock)`; the call site is the opt-in. With
 `Auth.Service` built, take the verifier with `auth.platformTokens()` instead of building another.
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts
+import { err, serviceError } from "@seroni/core";
+import { JwksCache, JwtVerifier, resolveClientForPrincipal } from "@seroni/auth";
+import { ServiceClient } from "@seroni/httpclient";
+
+const jwks = new JwksCache({
+  client: new ServiceClient({ name: "idp", baseUrl: "https://platform.example.com" }),
+  jwksPath: "/.well-known/jwks.json",
+  minRefreshIntervalMs: 30_000, // default 30s floor between unknown-kid refreshes
+  ttlMs: 15 * 60_000,           // default 15m cache TTL
+});
+
+const verifier = new JwtVerifier({
+  issuer: "https://platform.example.com",
+  jwks,
+  // defaults: audience = issuer, allowedAlgs = ["RS256", "ML-DSA-65"],
+  // clockSkewSec = 60, requireTokenUse = "api", claimsMapper = defaultLogresClaimsMapper
+});
+
+const verified = await verifier.verifyAccessToken(bearer);
+if (!verified.ok) {
+  // verified.error.reason: "malformed" | "alg" | "kid" | "signature" | "expired" |
+  //                        "not_yet_valid" | "issuer" | "audience" | "token_use" | "claims"
+  return err(serviceError(401, "INVALID_TOKEN", "bearer token is invalid", { reason: verified.error.reason }));
+}
+const clientRes = resolveClientForPrincipal(verified.value.mapped, requestedClientHeader);
+```
+
+`JwtVerifier` pins `allowedAlgs` to `["RS256", "ML-DSA-65"]` by default (never accepting `none` or `HS*`, and also supporting `"ES256"` and `"EdDSA"` when explicitly listed for standard OIDC providers). `ML-DSA-65` `AKP` JWKs and 3309-byte pure FIPS 204 signatures are verified natively via `node:crypto`. Every JWS segment is decoded with `decodeBase64UrlCanonical` to enforce canonical unpadded base64url spelling.
 
 </TabItem>
 <TabItem label="Rust">
@@ -684,10 +855,10 @@ only a random handle (or, with the cookie store, the sealed record itself).
 
 | Store | How | Revocable on logout |
 |---|---|---|
-| `database` | Java: `DatabaseSessionStore.declare(app)` + `DatabaseSessionStore.build(boot, db)` (`framework-data`). Go: `authdb.Factory(dbs)`. Rust: `PostgresSessionStore::new(db, clock)` with `fw_auth::migration_set()` (`postgres` feature) and `purge_expired()`. Table `fw_session`; the loop `auth-session-purge` deletes expired rows every 10 minutes, 1000 at a time | yes |
-| `redis` | Java: `.sessions(RedisSessionStore.create(redis.defaultInstance(), boot.clock()))` (`framework-data`). Go: `authredis.Factory(clients)`. Rust: `RedisSessionStore::new(conn, clock)` (`redis` feature). Go and Rust need Redis 6.2 or later (`GETDEL`) | yes |
-| `cookie` | Java: `.cookieSessions()`. Go: `auth.CookieSessions()`. Rust: `CookieSessionStore::new(CookieKeys::parse(...)?, clock)`. Needs `auth.cookie-keys` | **no**: a copy of the cookie taken before logout works until it expires |
-| `memory` | Java: `.sessions(MemorySessionStore.create(boot.clock()))`. Go: `auth.MemoryStoreFactory()`. Rust: `MemorySessionStore::new(clock)`. One process only | yes |
+| `database` | Java: `DatabaseSessionStore.declare(app)` + `DatabaseSessionStore.build(boot, db)` (`framework-data`). Go: `authdb.Factory(dbs)`. TypeScript: `databaseSessionStore(db, opts?)` with `AUTH_MIGRATION_SET` and `purgeExpired()` (`@seroni/auth`). Rust: `PostgresSessionStore::new(db, clock)` with `fw_auth::migration_set()` (`postgres` feature) and `purge_expired()`. Table `fw_session`; the loop `auth-session-purge` deletes expired rows every 10 minutes, 1000 at a time | yes |
+| `redis` | Java: `.sessions(RedisSessionStore.create(redis.defaultInstance(), boot.clock()))` (`framework-data`). Go: `authredis.Factory(clients)`. TypeScript: `redisSessionStore(redis, opts?)` (`@seroni/auth`, default key prefix `"fw:session:"`). Rust: `RedisSessionStore::new(conn, clock)` (`redis` feature). Go and Rust need Redis 6.2 or later (`GETDEL`) | yes |
+| `cookie` | Java: `.cookieSessions()`. Go: `auth.CookieSessions()`. TypeScript: `cookieSessionStore(cookieKeys, opts?)` (`@seroni/auth`). Rust: `CookieSessionStore::new(CookieKeys::parse(...)?, clock)`. Needs `auth.cookie-keys` | **no**: a copy of the cookie taken before logout works until it expires |
+| `memory` | Java: `.sessions(MemorySessionStore.create(boot.clock()))`. Go: `auth.MemoryStoreFactory()`. Rust: `MemorySessionStore::new(clock)`. One process only (in TypeScript, use `cookieSessionStore(CookieKeys.generate("k1"))` for zero-dependency in-process tests) | yes |
 
 The server stores keep only a SHA-256 of the cookie value (base64url), so a leaked table holds no usable cookie. A
 store that cannot answer fails the request with `500`, never "no session". The database table and the JSON records
@@ -708,14 +879,14 @@ is unknown on the other.
 The **cookie store** seals the record with AES-256-GCM, binding the record kind in as additional data (so a login
 record cannot be replayed as a session), with the expiry inside the plaintext. Cookie keys are
 `<kid>:<base64url of 32 bytes>`, comma-separated; the first seals, all open. Generate one with `CookieKeys.generate("k1")`
-(Go: `auth.GenerateCookieKey("k1")`; Rust: `fw_auth::CookieKeys::generate("k1")?`). **Rotate** routinely (for example quarterly, and at once if a key may have
+(Go: `auth.GenerateCookieKey("k1")`; TypeScript: `CookieKeys.generate("k1")`; Rust: `fw_auth::CookieKeys::generate("k1")?`). **Rotate** routinely (for example quarterly, and at once if a key may have
 leaked): put a new key first, keep the old one for the absolute timeout, then remove it. A sealed value over 3 800
 characters is an error.
 
-| Timeout | Default | Builder (Go / Java / Rust) |
+| Timeout | Default | Builder (Go / Java / TypeScript / Rust) |
 |---|---|---|
-| idle | 30 minutes (1 hour in Rust `AuthConfig::new`) | `auth.IdleTimeout` / `.idleTimeout(Duration)` / `cfg.idle_lifetime` |
-| absolute | 8 hours | `auth.AbsoluteTimeout` / `.absoluteTimeout(Duration)` / `cfg.absolute_lifetime` |
+| idle | 30 minutes (1 hour in Rust `AuthConfig::new`) | `auth.IdleTimeout` / `.idleTimeout(Duration)` / `idleTtlMs` / `cfg.idle_lifetime` |
+| absolute | 8 hours | `auth.AbsoluteTimeout` / `.absoluteTimeout(Duration)` / `absoluteTtlMs` / `cfg.absolute_lifetime` |
 
 The **idle timeout** ends a session nobody has used for that long; the **absolute timeout** ends every
 session that long after sign-in, however busy. The absolute timeout is never extended. The default of 8 hours
@@ -853,6 +1024,50 @@ String acmeCookie = auth.cookie(AuthTesting.clientUser("prn_C", "clt_1", "acme")
 ```
 
 </TabItem>
+<TabItem label="TypeScript">
+
+Seed a `SessionData` directly in `cookieSessionStore(CookieKeys.generate("k1"), { clock })` (or `databaseSessionStore` / `redisSessionStore`) and drive routes in-process with `TestClient` from `@seroni/http`:
+
+```ts
+import {
+  CookieKeys,
+  SessionContextResolver,
+  cookieSessionStore,
+  generateCsrfToken,
+  generateSessionId,
+} from "@seroni/auth";
+import { ClientId, PrincipalId, permission } from "@seroni/core";
+import { TestClient, compileApp } from "@seroni/http";
+import { FakeClock } from "@seroni/testing";
+
+const clock = new FakeClock(1_760_000_000_000);
+const sessions = cookieSessionStore(CookieKeys.generate("k1"), { clock });
+const nowSec = Math.floor(clock.now() / 1000);
+const csrfToken = generateCsrfToken();
+
+const saved = await sessions.put({
+  sessionId: generateSessionId(),
+  principal: { id: PrincipalId.of("prn_T"), kind: "user", permissions: [permission("orders:thing:create")] },
+  clientId: ClientId.of("acme"),
+  clients: ["acme"],
+  createdAtSec: nowSec,
+  lastActivitySec: nowSec,
+  expiresAtSec: nowSec + 3600,
+  csrfToken,
+});
+if (!saved.ok) throw new Error(saved.error);
+
+const compiled = compileApp({ routes, resolver: new SessionContextResolver({ sessions, clock }), clock });
+if (!compiled.ok) throw compiled.error;
+const client = new TestClient(compiled.value);
+
+const res = await client.post("/api/things", {}, {
+  Cookie: `__Host-fw_session=${saved.value}`,
+  "X-CSRF-Token": csrfToken,
+});
+```
+
+</TabItem>
 <TabItem label="Rust">
 
 Use `MemorySessionStore::new(clock)` (or `CookieSessionStore`) with `AuthService`, or attach a test `ContextResolver` on `Router` when testing handlers directly with `fw_http::TestClient`:
@@ -901,6 +1116,25 @@ provider.down(true);
 `TestOidcProvider` is in `framework-testing` (plain JAR, `<scope>test</scope>`).
 
 </TabItem>
+<TabItem label="TypeScript">
+
+Use `JwksCache.fromStatic([pubJwk])` and `FakeClock` (`@seroni/testing`) for deterministic JWT verification tests, and inject a stub `HttpTransport` into `ServiceClient` (`@seroni/httpclient`) when constructing `OidcClient` to exercise `/auth/login`, `/auth/callback`, PKCE `S256`, ID-token nonce checks, session rotation, and `/auth/logout` in-process via `TestClient`:
+
+```ts
+import { JwksCache, JwtVerifier } from "@seroni/auth";
+import { FakeClock } from "@seroni/testing";
+
+const verifier = new JwtVerifier({
+  issuer: "https://idp.example.test",
+  audience: "https://idp.example.test",
+  jwks: JwksCache.fromStatic([pubJwk]),
+  clock: FakeClock.atIso("2026-10-13T08:00:00Z"),
+});
+```
+
+`ts/packages/auth/test/auth.test.ts` runs all shared conformance suites against `@seroni/auth`: `conformance/auth/spelling.json`, `conformance/auth/issued-before.json`, `conformance/auth/mldsa-token.json`, and `conformance/auth/login-failure.json`, plus PostgreSQL (`fw_session`) and Redis session store integration tests.
+
+</TabItem>
 <TabItem label="Rust">
 
 `rust/conformance/tests/auth.rs` runs an in-process HTTP mock OIDC provider (serving discovery, JWKS, `/oauth/authorize`, `/oauth/token`, and `/auth/oidc/session/end`) against `AuthService` and `PlatformJwks::new(..., allow_plain_http = true)` using `fw_http::TestClient`.
@@ -925,10 +1159,9 @@ kit](/framework/testing/e2e-kit/).
 By default, the auth module parses Logres's claim layout (`clients`, `roles`, `tier`,
 `token_use=api`, `aud == issuer`). When running in [standalone mode](/framework/standalone/) against
 Auth0, Keycloak, Entra ID, Cognito, Okta, or any other standard OIDC provider, configure a custom
-`ClaimsMapper` along with `accessTokenAudience` and optional `requireTokenUse` (`""` in Go, `null` in
+`ClaimsMapper` (in TypeScript, `oidcClaimsMapper({ subjectClaim, clientClaim, defaultClient, permissionsClaim, rolesClaim, scopeAsPermissions, defaultKind })` on `JwtVerifier` / `authRoutes`) along with `accessTokenAudience` (`audience` in TypeScript) and optional `requireTokenUse` (`""` in Go and TypeScript, `null` in
 Java, `None` in Rust) to map that provider's JWT claims into a framework `Principal`. See
-[Standard OIDC providers](/framework/standalone/#standard-oidc-providers-claimsmapper) for complete Go,
-Java, and Rust examples.
+[Standard OIDC providers](/framework/standalone/#standard-oidc-providers-claimsmapper) for complete examples.
 
 ## Limits
 

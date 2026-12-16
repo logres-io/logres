@@ -13,6 +13,11 @@ sources:
   - "fw:go/locks"
   - "fw:conformance/sql/locks"
   - "fw:conformance/lua/locks"
+  - "fw:ts/packages/locks/src/lock-store.ts"
+  - "fw:ts/packages/locks/src/drivers.ts"
+  - "fw:ts/packages/locks/src/shared.ts"
+  - "fw:ts/packages/locks/src/contract-suite.ts"
+  - "fw:ts/packages/core/src/brand.ts"
 ---
 
 import { TabItem } from '@astrojs/starlight/components';
@@ -168,6 +173,42 @@ Locks locks = Locks.builder()
 `@CheckReturnValue`.
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts
+import { runMigrations } from "@seroni/db";
+import {
+  LOCKS_MIGRATION_SET,
+  Locks,
+  databaseLockStore,
+  memoryLockStore,
+  redisLockStore,
+} from "@seroni/locks";
+
+// migrations (creates fw_lock and fw_lock_fence):
+await runMigrations(db, [LOCKS_MIGRATION_SET]);
+
+// build stores and group them in Locks:
+const locks = new Locks(
+  [
+    { name: "main", store: databaseLockStore(db, boot.clock) },
+    { name: "shared", store: redisLockStore(redis, { prefix: "fw:lock:", clock: boot.clock }) },
+    { name: "local", store: memoryLockStore(boot.clock).store },
+  ],
+  "main",
+);
+```
+
+| Factory (`@seroni/locks`) | Driver | Notes |
+|---|---|---|
+| `memoryLockStore(clock?)` | `memory`: single process | returns `{ store, expireNow(storedKey) }` |
+| `databaseLockStore(db, clock?)` | `database`: PostgreSQL `fw_lock` | run `LOCKS_MIGRATION_SET` with `runMigrations` |
+| `redisLockStore(redis, { prefix?, clock? })` | `redis`: Redis / Valkey | default prefix `"fw:lock:"`, uses shared Lua scripts |
+
+Look up stores with `locks.defaultStore()` or `locks.get(name)` (with a single entry, that entry is
+the default automatically).
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust
@@ -266,6 +307,44 @@ types: handle them with an exhaustive `switch`. An exception from the action is 
 is released: unchecked ones unchanged, checked ones wrapped in `LockedActionException`.
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts
+import { LockKey } from "@seroni/core";
+
+const store = locks.defaultStore();
+const res = await store.withLock(
+  LockKey.service("nightly-export"),
+  30_000, // lease length (ms)
+  0,      // max wait (ms)
+  async (lease, lost) => {
+    if (lost.aborted) return "aborted";
+    return `fence ${lease.fencingToken}`;
+  },
+);
+
+if (!res.ok) {
+  // res.error: { kind: "unavailable", message }
+  throw new Error(res.error.message);
+}
+switch (res.value.kind) {
+  case "completed":
+    return res.value.value;
+  case "not-acquired":
+    return "someone else has it";
+  case "lost":
+    return "lost the lock";
+}
+```
+
+`store.withLock(key, leaseMs, maxWaitMs, action, signal?)` returns `Promise<Result<WithLock<T>, LockStoreError>>`.
+It refreshes the lease every `Math.max(20, Math.floor(leaseMs / 3))` ms while the action runs and
+releases the lock in `finally`. If a refresh detects loss (or fails past the local deadline), `lost`
+(`AbortSignal`) is aborted and the result is `{ kind: "lost", value? }`. `lease.fencingToken` is a
+`bigint`. If the action throws while the lease is still held, the lock is released and the error is
+rethrown.
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust
@@ -334,6 +413,22 @@ holder (no wait), with the fencing token in its tick.
 `fencingToken()`, `remaining()` and `expiredLocally()`; its local deadline is computed from the holder's
 monotonic clock reading taken before the request, so it is never later than the store's own expiry.
 `LockGate.of` and `LockGate.service` gate a background loop on a lock.
+
+</TabItem>
+<TabItem label="TypeScript">
+
+`LockStore` exposes `tryAcquire(key, leaseMs)` and `acquire(key, leaseMs, maxWaitMs, signal?)`
+returning `Promise<Result<Acquire, LockStoreError>>` (`{ kind: "acquired", lease }` or `{ kind: "busy" }`;
+`acquire` retries with 10 ms doubling to 250 ms jittered backoff), `refresh(lease, newLeaseMs)`
+(`{ kind: "refreshed", lease }` or `{ kind: "lost" }`), and `release(lease)` (`{ kind: "released" }`
+or `{ kind: "not-held" }`). `Lease` exposes `key`, `owner`, `fencingToken` (`bigint`),
+`localDeadlineMs`, `remainingMs(clock?)`, and `expiredLocally(clock?)`.
+
+Build keys with `LockKey.service(name)` (`svc:<name>`) or `LockKey.client(clientId, name)`
+(`client:<clientId>:<name>`) from `@seroni/core`. Gate a background loop with
+`lockGate(store, key, leaseMs)` from `@seroni/locks`. Out-of-range durations (`MIN_LEASE_MS = 100` to
+`MAX_LEASE_MS = 86_400_000`, `maxWaitMs` `0` to `MAX_WAIT_MS`) or leases from another `LockStore` throw
+an `Error`; store outages return `err({ kind: "unavailable", message })`.
 
 </TabItem>
 <TabItem label="Rust">
@@ -433,6 +528,15 @@ WithLockResult<String> r =
 The lower-level calls are `tryAcquireFunnel(key, slots, lease)` and
 `acquireFunnel(key, slots, lease, maxWait)`, returning `Acquired(Lease)` or `Busy`. `key.funnelSlot(n)`
 gives the key of slot `n`. The limits are `LockStore.MIN_FUNNEL_SLOTS` and `LockStore.MAX_FUNNEL_SLOTS`.
+
+</TabItem>
+<TabItem label="TypeScript">
+
+Lock funnels (`withFunnel`, `tryAcquireFunnel`, `acquireFunnel`) are not built yet in TypeScript
+`@seroni/locks`. If you need bounded concurrency across replicas today, try `N` numbered keys
+(`LockKey.service(\`export:slot:${i}\`)` or `LockKey.client(clientId, \`export:slot:${i}\`)`) with
+`store.tryAcquire` / `store.withLock` using a shared slot-count constant, or use a single `LockStore`
+key when strict one-at-a-time exclusion is required.
 
 </TabItem>
 <TabItem label="Rust">
@@ -535,6 +639,35 @@ lockstest.Run(t, lockstest.Harness{New: func(t *testing.T) lockstest.Env {
 code can configure `Locks.memory(boot)` and use `AppOptions.builder().monotonicClock(...)`.
 
 </TabItem>
+<TabItem label="TypeScript">
+
+For unit tests, construct `memoryLockStore(clock)` (optionally with `FakeClock` from `@seroni/testing`);
+the returned handle exposes `store` and `expireNow(key.stored)` to expire a lease immediately without
+sleeping. To verify any driver against the full contract suite, call `buildLockContractCases(harness)`
+from `@seroni/locks` (from `ts/packages/locks/test/locks.test.ts`):
+
+```ts
+import { buildLockContractCases, memoryLockStore } from "@seroni/locks";
+
+const cases = buildLockContractCases({
+  name: "memory",
+  async createStore() {
+    const mem = memoryLockStore();
+    return {
+      store: mem.store,
+      async expireLease(key) {
+        mem.expireNow(key.stored);
+      },
+      async advancePastLease(ms) {
+        await new Promise((r) => setTimeout(r, ms + 20));
+      },
+      async cleanup() {},
+    };
+  },
+});
+```
+
+</TabItem>
 <TabItem label="Rust">
 
 For tests of your own code, construct an in-memory registry with
@@ -607,6 +740,15 @@ the driver factory receives the instances already built so that they can be.
 | Declare & Build | `Locks.declare(app)`, `DatabaseLockStores.declare(app)`, `Locks.builder().store(...).build()` (`framework-core` / `framework-data`) | Declare migrations and build database/Redis/memory lock stores |
 | Acquire & Use | `store.tryAcquire(key, ttl)`, `store.acquire(key, ttl, wait)`, `store.withLock(key, ttl, wait, fn)` (`@CheckReturnValue`) | Acquire a lease (`Lease.fencingToken()`) or run inside an auto-refreshed lock |
 | Scoped keys | `LockKey.service(name)`, `LockKey.forClient(cx, name)` | Construct validated service or client-scoped lock keys |
+
+</TabItem>
+<TabItem label="TypeScript">
+
+| Group | Symbol | Purpose |
+|---|---|---|
+| Setup & Drivers | `LOCKS_MIGRATION_SET`, `Locks`, `LockStore`, `databaseLockStore`, `redisLockStore`, `memoryLockStore` (`@seroni/locks`) | PostgreSQL (`fw_lock`), Redis (Lua), and in-memory lock stores sharing the cross-language SQL/Lua vectors |
+| Acquire & Use | `store.tryAcquire`, `store.acquire`, `store.refresh`, `store.release`, `store.withLock`, `lockGate` | Fencing-token leases (`bigint`), auto-refreshed `withLock` with `AbortSignal`, and background loop lock gate |
+| Scoped keys & Testing | `LockKey.service(name)`, `LockKey.client(clientId, name)` (`@seroni/core`), `buildLockContractCases` (`@seroni/locks`) | Validated service/client lock keys and reusable lock contract test suite |
 
 </TabItem>
 <TabItem label="Rust">

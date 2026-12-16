@@ -42,7 +42,7 @@ import LangTabs from '../../../components/LangTabs.astro';
 
 The calls above are illustrative, not the real API.
 
-The framework pages use the same `lang` key (Go, Java, Rust), so the choice carries over between SDK pages and framework pages.
+The framework pages use the same `lang` key (Go, Java, TypeScript, Rust), so the choice carries over between SDK pages and framework pages.
 
 On a framework page the reader chooses the language once, in the header, and the tab strip of every language block is hidden: the page reads as one language. So do not write "select the Java tab" on a framework page, and keep prose outside the tabs true for all supported languages. Do not list supported languages (e.g. "in Go and Java" or "in Go, Java and Rust") in shared prose or intros; the reader has already selected a language in the header.
 

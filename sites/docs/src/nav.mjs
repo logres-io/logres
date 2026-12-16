@@ -163,6 +163,7 @@ export const products = [
 		languages: [
 			{ label: 'Go', blurb: 'The standard library is most of the framework' },
 			{ label: 'Java', blurb: 'Java 25, linear Declare -> Build, no reflection' },
+			{ label: 'TypeScript', blurb: 'Strict erasable ESM for Bun and Node (uWebSockets.js + Kysely)' },
 			{ label: 'Rust', blurb: 'Peer implementation of the same contracts (core, data, locks, object stores, write path)' },
 		],
 		tabs: [

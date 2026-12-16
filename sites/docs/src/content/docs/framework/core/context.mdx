@@ -12,6 +12,11 @@ sources:
   - "fw:go/fw/perclient.go"
   - "fw:go/fw/logging.go"
   - "fw:go/fw/concurrent_example_test.go"
+  - "fw:ts/packages/core/src/context.ts"
+  - "fw:ts/packages/core/src/brand.ts"
+  - "fw:ts/packages/core/src/logger.ts"
+  - "fw:ts/packages/http/src/types.ts"
+  - "fw:ts/examples/orders-demo/src/server.ts"
   - "fw:docs/framework-plumbing.md"
 ---
 
@@ -95,6 +100,38 @@ constructors directly. The platform tier constants are `Context.TIER_ANCHOR`, `C
 and `Context.TIER_CLIENT`; `isPlatformOperator()` is true when the tier is `Context.TIER_ANCHOR`.
 
 </TabItem>
+<TabItem label="TypeScript">
+
+`Context` (`@seroni/core`) is a frozen plain object passed explicitly as a parameter:
+
+```ts
+export type PrincipalKind = "user" | "service";
+
+export type Principal = {
+  readonly id: PrincipalId;
+  readonly kind: PrincipalKind;
+  readonly permissions: readonly Permission[];
+};
+
+export type Context = {
+  readonly client: ClientId;
+  readonly principal?: Principal;
+  readonly application?: ApplicationCode;
+  readonly correlation: CorrelationId;
+  readonly causation?: CausationId;
+  readonly execution?: ExecutionId;
+};
+```
+
+All identifiers (`ClientId`, `PrincipalId`, `ApplicationCode`, `CorrelationId`, `CausationId`,
+`ExecutionId`, `Permission`) are phantom-branded strings (`Brand<string, ...>`) constructed through
+validated parsers (`parse(...)` returning `Result<T, FieldError>`, or `.of(...)` / `permission(...)`
+for literals).
+
+**Not built yet in TypeScript:** `actor`, `subjectName`, `tier` (and `isPlatformOperator()`), and the
+`"field_worker"` principal kind are not yet present on `Context` in `@seroni/core`.
+
+</TabItem>
 <TabItem label="Rust">
 
 `fw_core::Context` is an immutable, `#[non_exhaustive]` struct passed explicitly as `&Context`. Its
@@ -138,9 +175,11 @@ In Go they are `fw.ClientID`, `fw.PrincipalID`, `fw.ApplicationCode`, `fw.Correl
 an error) or `Must...` for literals (the `fwvet` analyser checks the literal at lint time). All seven
 implement `encoding.TextMarshaler`, `encoding.TextUnmarshaler`, `driver.Valuer` and `sql.Scanner`
 (refusing zero values). In Java they are the records `ClientId`, `PrincipalId`, `ApplicationCode` and
-`CorrelationId` (literals checked by `framework-errorprone`'s `ConstantIdentifier`). In Rust
-(`fw-core`) they are `ClientId`, `PrincipalId`, `ApplicationCode`, `CorrelationId`, `CausationId` and
-`ExecutionId`.
+`CorrelationId` (literals checked by `framework-errorprone`'s `ConstantIdentifier`). In TypeScript
+(`@seroni/core`) they are the branded types `ClientId`, `PrincipalId`, `ApplicationCode`,
+`CorrelationId`, `CausationId`, `ExecutionId` and `Permission` (with `.parse(raw)` returning
+`Result<T, FieldError>` and `.of(raw)` / `permission(raw)` for literals). In Rust (`fw-core`) they
+are `ClientId`, `PrincipalId`, `ApplicationCode`, `CorrelationId`, `CausationId` and `ExecutionId`.
 
 ## What goes in a client id
 
@@ -215,6 +254,28 @@ subject name and the tier, which described the previous principal. A kind, subje
 without a principal is refused with `IllegalArgumentException`.
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts
+import { ClientId, CorrelationId, PrincipalId, createContext } from "@seroni/core";
+
+const ctx = createContext({
+  client: ClientId.of("acme"),
+  correlation: CorrelationId.of(crypto.randomUUID()),
+  principal: {
+    id: PrincipalId.of("usr_1"),
+    kind: "user",
+    permissions: [],
+  },
+});
+```
+
+`createContext(opts)` returns a frozen `Context`. Both `client` and `correlation` are required
+(generate a correlation id with `crypto.randomUUID()` or `boot.ids.generate()`), and `principal`,
+`application`, `causation`, and `execution` are optional. `withCorrelation(ctx, correlation)` returns
+a new frozen copy with an updated correlation id.
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust
@@ -262,6 +323,28 @@ c.principalKind(); // SERVICE
 A use case that only a service may run says so with `Authorize.SERVICE`.
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts
+import { ClientId, CorrelationId, PrincipalId, createContext } from "@seroni/core";
+
+const ctx = createContext({
+  client: ClientId.of("acme"),
+  correlation: CorrelationId.of(crypto.randomUUID()),
+  principal: {
+    id: PrincipalId.of("svc:courier-webhook"),
+    kind: "service",
+    permissions: [],
+  },
+});
+```
+
+There is no separate `ofService` shorthand yet in `@seroni/core`: pass `kind: "service"` with
+`permissions: []` to `createContext(...)`. In `@seroni/usecase`, check
+`ctx.principal?.kind === "service"` in `authorize` and return `ok(Grant.service())` (or
+`err(authorizationError(...))`).
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust
@@ -288,7 +371,8 @@ It is also the client of a receiver run whose delivery named no client and of ev
 firing. No real client code contains `_`. A dispatch job planned in this context names no client. In
 Java the constant is `ClientId.PLATFORM` (also `Receivers.PLATFORM_CLIENT` and
 `ClientSelector.PLATFORM`, the same value); in Go `fw.PlatformClient` (also `auth.PlatformClient` and
-`flowcatalyst.PlatformClientID`, the same value).
+`flowcatalyst.PlatformClientID`, the same value); in TypeScript `ClientId.PLATFORM` (also exported as
+`PLATFORM_CLIENT_ID`, tested with `ClientId.isPlatform(id)`).
 
 ### The principal kind
 
@@ -325,6 +409,37 @@ c.hasPermission("billing:invoice:view");      // true
 c.hasPermission("billing:invoice:edit");      // false
 c.hasPermission("billing:invoice:line:view"); // false: a wildcard is one segment, never more
 ```
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts
+import {
+  ClientId,
+  CorrelationId,
+  PrincipalId,
+  createContext,
+  hasPermission,
+  permission,
+} from "@seroni/core";
+
+const ctx = createContext({
+  client: ClientId.of("acme"),
+  correlation: CorrelationId.of("corr-1"),
+  principal: {
+    id: PrincipalId.of("usr_1"),
+    kind: "user",
+    permissions: [permission("billing:*:view")],
+  },
+});
+
+hasPermission(ctx, permission("billing:invoice:view"));      // true
+hasPermission(ctx, permission("billing:invoice:edit"));      // false
+hasPermission(ctx, permission("billing:invoice:line:view")); // false
+```
+
+`hasPermission(ctx, required)` (backed by `permissionMatches(granted, required)`) returns `false`
+when `ctx.principal` is absent.
 
 </TabItem>
 <TabItem label="Rust">
@@ -371,6 +486,37 @@ app.provide(
     ContextResolver.class,
     lookup -> request -> Context.of(new ClientId("demo")).withPrincipal(new PrincipalId("usr_demo")));
 ```
+
+</TabItem>
+<TabItem label="TypeScript">
+
+`compileApp({ routes, resolver, ... })` in `@seroni/http` accepts a `ContextResolver`. A placeholder
+for tests that resolves every request to one fixed user:
+
+```ts
+import { ClientId, PrincipalId, createContext, ok } from "@seroni/core";
+import type { ContextResolver } from "@seroni/http";
+
+const resolver: ContextResolver = {
+  async resolve(_request, correlationId) {
+    return ok(
+      createContext({
+        client: ClientId.of("demo"),
+        correlation: correlationId,
+        principal: {
+          id: PrincipalId.of("usr_demo"),
+          kind: "user",
+          permissions: [],
+        },
+      }),
+    );
+  },
+};
+```
+
+Routes that require a resolved context set `auth: { context: true }` (or
+`auth: { context: true, permission: permission("...") }`), which types `c.ctx` as `Context` in the
+route handler. See [HTTP](/framework/web/http/) and `ts/examples/orders-demo/src/server.ts`.
 
 </TabItem>
 <TabItem label="Rust">
@@ -434,6 +580,31 @@ Map<ClientId, PerClient.Outcome<int[]>> outcomes = PerClient.each(ctx, clients, 
 
 `context.forClient(clientId)` is the copy; `PerClient.each(base, clients, task)` returns an ordered map
 of outcomes, each `PerClient.Outcome.Done(value)` or `Failed(cause)`. A client listed twice runs once.
+
+</TabItem>
+<TabItem label="TypeScript">
+
+`forClient` and a `PerClient.each` / `eachClient` fan-out helper are **not built yet** in
+`@seroni/core`. Until they are, re-scope a context by passing the copied fields to `createContext`
+and iterate over the deduplicated clients sequentially, checking an `AbortSignal` before each client
+and recording errors per client so one failure does not stop the rest:
+
+```ts
+import { createContext, type ClientId, type Context } from "@seroni/core";
+
+const seen = new Set<ClientId>();
+for (const client of clients) {
+  if (signal.aborted) break;
+  if (seen.has(client)) continue;
+  seen.add(client);
+
+  const clientCtx: Context = createContext({ ...base, client });
+  const outcome = await runner.run(sweepUseCase, clientCtx, cmd);
+  if (!outcome.ok) {
+    logger.error("client sweep failed", { error: outcome.error.code }, clientCtx);
+  }
+}
+```
 
 </TabItem>
 <TabItem label="Rust">
@@ -534,6 +705,11 @@ client is decided from it, and the `Context` itself stays an explicit argument.
 
 The subject name and the tier are never added to log attributes; the subject name is a person's name.
 
+In TypeScript, every `Logger` method (`debug`, `info`, `warn`, `error`) takes `ctx?: Context` as its
+optional third argument (`boot.logger.info("order placed", { orderId }, ctx)`) and automatically
+attaches `client_id`, `correlation_id`, and present `principal_id`, `application`, `causation_id`,
+and `execution_id` fields without storing the context in ambient state.
+
 ## What uses it
 
 - **Use cases** take a `Context` on every run (`useCases.run(useCase, context, command)` in Java). The client scopes every read and write; the principal
@@ -592,6 +768,16 @@ fixed context ([In an HTTP request](#in-an-http-request)) stands in for the auth
 | Construct | `Context.of(clientId)`, `Context.platform()`, `new ClientId(s)` (`framework-core`) | Create a client-scoped or platform context |
 | Principal & Auth | `.withPrincipal(id)`, `.requirePrincipal()`, `.withPrincipalKind(kind)`, `.withPermissions(set)`, `.hasPermission(p)`, `.isPlatformOperator()` | Set/require identity and check wildcard permissions |
 | Re-scope & Fan-out | `cx.forClient(clientId)`, `PerClient.each(base, clients, task)` | Re-scope context for another client or iterate per client |
+
+</TabItem>
+<TabItem label="TypeScript">
+
+| Group | Symbol | Purpose |
+|---|---|---|
+| Construct | `createContext(opts)`, `withCorrelation(ctx, id)` (`@seroni/core`) | Create a frozen client-scoped `Context` or replace its correlation id |
+| Identifiers | `ClientId` (`.parse`, `.of`, `.PLATFORM`, `.isPlatform`), `PrincipalId`, `ApplicationCode`, `CorrelationId`, `CausationId`, `ExecutionId` | Validated phantom-branded string types |
+| Principal & Auth | `Principal` (`kind: "user" \| "service"`), `permission(raw)`, `hasPermission(ctx, req)`, `permissionMatches(g, r)` | Represent identity and match wildcard permissions |
+| HTTP & Logging | `ContextResolver` (`@seroni/http`), `logger.info(msg, fields, ctx)` (`@seroni/core`) | Resolve request context and attach context fields to structured logs |
 
 </TabItem>
 <TabItem label="Rust">

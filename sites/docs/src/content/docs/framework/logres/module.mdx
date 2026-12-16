@@ -22,6 +22,10 @@ sources:
   - "fw:rust/crates/fw-flowcatalyst/src/once.rs"
   - "fw:rust/crates/fw-flowcatalyst/src/sync.rs"
   - "fw:rust/crates/fw-usecase/src/dispatch.rs"
+  - "fw:ts/packages/logres/src/platform.ts"
+  - "fw:ts/packages/logres/src/receivers.ts"
+  - "fw:ts/packages/logres/src/migrations.ts"
+  - "fw:ts/packages/logres/test/logres.test.ts"
   - "go:cmd/logres/outbox.go"
 ---
 
@@ -120,6 +124,7 @@ of the load balancer ([health and readiness](#health-and-readiness)).
 | Wrappers for most platform APIs (events, dispatch jobs, users) | The client wraps what the framework's own admin pages read. For everything else use the SDK client or `exchange` helper it exposes ([below](#calling-a-platform-api-yourself)). |
 | Docs sync in Java | `Definitions.docs(...)` is accepted and skipped with a warning, because the Java SDK cannot sync documentation pages yet. Go sends them. |
 | Automatic `flowcatalyst`/`outbox` health check wiring in Rust | `fw-flowcatalyst` provides `Definitions`, `Catalog`, `sync`, `SyncCommand`, and `register_sync_on_boot` across all 13 categories, plus `PlatformClient::exchange`; automatic `flowcatalyst`/`outbox` health-check registration is not built in Rust yet. |
+| Extended sync categories and admin read wrappers in TypeScript | `@seroni/logres` syncs `roles`, `eventTypes`, `dispatchPools`, `subscriptions`, and `scheduledJobs` via `PlatformClient.sync` and provides `createOutboxHealthCheck`; `connections`, `processes`, `docs`, `mailTypes`, `push`, `flags`, `meters`, and `resources` sync categories, CLI `sync` command wiring, and platform admin read wrappers are not yet in `@seroni/logres`. |
 
 ## Setting it up
 
@@ -186,6 +191,73 @@ switch (app.launch(
 ```
 
 `app.launch(args, build)` (rather than `app.start(build)`) is what lets `FlowCatalyst.builder(boot)...build()` claim the `sync` command ([below](#syncing)). `FlowCatalyst.declare(app)` declares all `flowcatalyst.*` settings, contributes the `fw_dispatch_once` migration set, and claims the `flowcatalyst` component. `FlowCatalyst.builder(boot)` takes optional `.database(db)`, `.routes(routes)`, `.locks(locks)`, and `.permissionMapping(mapper)`.
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts
+import { HealthRegistry } from "@seroni/core";
+import { runMigrations } from "@seroni/db";
+import { compileApp } from "@seroni/http";
+import { ServiceClient } from "@seroni/httpclient";
+import {
+  LOGRES_MIGRATION_SET,
+  PlatformClient,
+  Receivers,
+  createOutboxHealthCheck,
+} from "@seroni/logres";
+
+await runMigrations(db, [LOGRES_MIGRATION_SET]);
+
+const platformHttp = new ServiceClient({
+  name: "platform",
+  baseUrl: "https://platform.example.com",
+  requestTimeoutMs: 30_000,
+  auth: {
+    kind: "client-credentials",
+    options: {
+      tokenUrl: "https://platform.example.com/oauth/token",
+      clientId: "orders-service",
+      clientSecret: () => process.env["FLOWCATALYST_CLIENT_SECRET"] ?? "",
+    },
+  },
+});
+
+const platform = new PlatformClient({
+  application: "orders",
+  httpClient: platformHttp,
+  subscriptionTargetBaseUrl: "https://orders.example.com",
+  receiversPath: "/fc",
+  receiversEnabled: true,
+});
+
+const health = new HealthRegistry();
+health.add(
+  "outbox",
+  "informational",
+  createOutboxHealthCheck(db, { staleAfterMs: 5 * 60_000 }),
+);
+
+const receivers = new Receivers({
+  application: "orders",
+  prefix: "/fc",
+  subscriptionTargetBaseUrl: "https://orders.example.com",
+  gate: {
+    signingSecret: process.env["FLOWCATALYST_RECEIVERS_SIGNING_SECRET"] ?? "",
+    requireSignature: true,
+  },
+  tokenProvider: getServiceToken,
+  lockStore,
+  completionReporter: platform,
+});
+// register handlers on receivers, then mount receivers.routes() in compileApp({ routes: [...] })
+const app = compileApp({ routes: [...receivers.routes()] });
+```
+
+Workspace package: `@seroni/logres`. Include `LOGRES_MIGRATION_SET` in `runMigrations` to create
+`fw_dispatch_once` under module `"flowcatalyst"`. Register `createOutboxHealthCheck(db, opts)` on your
+`HealthRegistry` as `"informational"` (default `staleAfterMs` is `300_000`, i.e., 5 minutes; passing a
+non-positive or non-finite value throws `RangeError`).
 
 </TabItem>
 <TabItem label="Rust">
@@ -316,6 +388,25 @@ invitations, events, dispatch jobs, platform config). A failed call is a `Platfo
 `kind()` says whether the platform refused it (`FORBIDDEN`) or did not know the record (`NOT_FOUND`).
 
 </TabItem>
+<TabItem label="TypeScript">
+
+`PlatformClient` wraps a `@seroni/httpclient` `ServiceClient` (configured with `client-credentials` or
+`bearer` auth) and implements `ScheduledJobCompletionReporter`. Construct it with `PlatformClientOptions`
+(`application`, `httpClient`, and optional `subscriptionTargetBaseUrl`, `receiversPath` defaulting to
+`"/fc"`, and `receiversEnabled` defaulting to `true`). It exposes:
+
+- `application`: the configured application code;
+- `sync(catalog, opts?)`: validates scheduled-job targets and pushes the `DefinitionsCatalog` to the
+  platform (`Promise<Result<SyncReport, readonly string[]>>`);
+- `complete(instanceId, payload)`: posts `{ status: "SUCCESS" | "FAILURE", result? }` to
+  `/api/scheduled-jobs/instances/{id}/complete` (`Promise<Result<void, string>>`).
+
+`createOutboxHealthCheck(db, { staleAfterMs?, clock? })` returns a `HealthCheckFn` that checks the oldest
+undelivered row (`status = 0` or `status = 9`) in `outbox_messages` and reports `"down"` strictly when its
+age exceeds `staleAfterMs` (default 5 minutes). Platform admin read wrappers and `logJobInstance` are not
+wrapped on `PlatformClient` yet; call those routes through your `ServiceClient`.
+
+</TabItem>
 <TabItem label="Rust">
 
 `PlatformClient` is a self-contained `reqwest` (rustls-tls) client that exchanges `client_credentials`
@@ -387,6 +478,25 @@ After a `401` the client calls `clearToken()` and sends the request once more wi
 Timeouts and retries are the HTTP client's; `flowcatalyst.timeout` covers only the module's own calls.
 
 </TabItem>
+<TabItem label="TypeScript">
+
+Reuse the `@seroni/httpclient` `ServiceClient` that backs `PlatformClient` for any platform endpoint not
+wrapped by `PlatformClient`:
+
+```ts
+const res = await platformHttp.get("/api/clients/by-identifier/{identifier}", {
+  pathParams: { identifier: "acme" },
+});
+if (res.ok && res.value.isSuccess) {
+  const body = res.value.json();
+}
+```
+
+With `auth: { kind: "client-credentials", options: ... }` (or `{ kind: "bearer", token, onUnauthorized }`),
+a `401` clears the cached token and retries once outside the retry budget; transport retries default to 3
+attempts on `429`, `502`, `503`, and `504` (`DEFAULT_RETRY_POLICY`).
+
+</TabItem>
 <TabItem label="Rust">
 
 `PlatformClient::exchange` sends any authenticated JSON request against the platform using the
@@ -418,7 +528,7 @@ A dispatch job is the platform's unit of delivery ([Dispatch jobs](/concepts/dis
 made by the platform from an event and a subscription. Create one yourself when your application wants
 work done later, with the platform's retries, pacing and ordering: a call to another system that may
 fail, a follow-up step, a deadline. To create one from your application, add it to a
-use case's plan (Go: `plan.AndDispatch(...)`; Java: `plan.andDispatch(DispatchJob)`; Rust: `plan.and_dispatch(DispatchJob)`): it is written to the outbox in the same
+use case's plan (Go: `plan.AndDispatch(...)`; Java: `plan.andDispatch(DispatchJob)`; TypeScript: `andDispatch(plan, job)`; Rust: `plan.and_dispatch(DispatchJob)`): it is written to the outbox in the same
 transaction and the platform's outbox relay delivers it to `POST /api/dispatch-jobs/batch`. See the
 [write path](/framework/core/write-path/).
 
@@ -510,6 +620,66 @@ flag at the next sync:
         .withClientManaged()
         .withDescription("Runs the day's orders."))
 ```
+
+</TabItem>
+<TabItem label="TypeScript">
+
+Declare the catalog as a `DefinitionsCatalog` object passed to `PlatformClient.sync`:
+
+```ts
+import type { DefinitionsCatalog } from "@seroni/logres";
+
+const catalog: DefinitionsCatalog = {
+  application: "orders",
+  roles: [
+    {
+      name: "order-clerk",
+      displayName: "Order Clerk",
+      permissions: ["orders:sales:order:read"],
+    },
+  ],
+  eventTypes: [
+    {
+      code: "orders:sales:order:placed",
+      name: "Order placed",
+      description: "A customer placed an order.",
+    },
+  ],
+  dispatchPools: [
+    {
+      code: "orders-default",
+      name: "Orders Default",
+      concurrency: 4,
+    },
+  ],
+  subscriptions: [
+    {
+      code: "billing-on-placed",
+      name: "Bill placed orders",
+      eventTypes: ["orders:sales:order:placed"],
+      target: "https://orders.example.com/fc/dispatch/billing",
+      dispatchPool: "orders-default",
+    },
+  ],
+  scheduledJobs: [
+    {
+      code: "nightly-export",
+      name: "Nightly export",
+      cron: "0 0 2 * * *",
+    },
+  ],
+};
+```
+
+`DefinitionsCatalog` currently supports five categories: `roles` (`RoleDef`), `eventTypes`
+(`EventTypeDef`), `dispatchPools` (`DispatchPoolDef`), `subscriptions` (`SubscriptionDef`), and
+`scheduledJobs` (`ScheduledJobDef`). Scheduled-job `targetUrl` values (omitted, path starting with `/`,
+or absolute `http(s)` URL) are resolved with `resolveScheduledJobTarget(declaredTargetUrl, opts)` under the
+same rules as the shared `conformance/flowcatalyst/job-targets.json` suite.
+
+Sync categories not yet in `@seroni/logres` include `connections`, `processes`, `docs`, `mailTypes`,
+`push`, `flags`, `meters`, and `resources`; automatic admin-definition registration is also not yet
+implemented.
 
 </TabItem>
 <TabItem label="Rust">
@@ -638,6 +808,14 @@ false, and `fc.sync().run(...)` makes it again before it sends anything (an `Ill
 are not sent").
 
 </TabItem>
+<TabItem label="TypeScript">
+
+`@seroni/logres`'s `RoleDef` currently holds `name`, `displayName`, and `permissions` without a
+`clientManaged` flag or built-in admin-section conflict check. Keep operators-only permissions out of
+client-managed roles in application code until client-managed role declarations and admin-definition checks
+are added to `@seroni/logres`.
+
+</TabItem>
 <TabItem label="Rust">
 
 `Definitions::catalog` makes the refusal: a `client_managed` role that grants an operators-only
@@ -706,6 +884,40 @@ remove-unlisted flag (nor sends an explicit `removeUnlisted=false`). Because the
 Programmatically: `fc.sync().run(DefinitionSync.Mode.APPLY)` (or `DRY_RUN`) returns a
 `SyncReport` of `CategoryResult`s and throws `SyncException` (carrying the report) if any category
 failed, after attempting all of them.
+
+</TabItem>
+<TabItem label="TypeScript">
+
+Programmatically: call `platform.sync(catalog, opts)` with `mode: "APPLY"` (default) or `mode: "DRY_RUN"`,
+passing `hasAnyScheduledJobHandler: receivers.hasScheduledJobHandlers()` so scheduled jobs without an
+explicit `targetUrl` resolve to `{base}{receiversPath}/scheduled-jobs`:
+
+```ts
+const dry = await platform.sync(catalog, {
+  mode: "DRY_RUN",
+  hasAnyScheduledJobHandler: receivers.hasScheduledJobHandlers(),
+});
+
+const applied = await platform.sync(catalog, {
+  mode: "APPLY",
+  hasAnyScheduledJobHandler: receivers.hasScheduledJobHandlers(),
+});
+if (!applied.ok) {
+  // validation problems (e.g. unresolvable scheduled-job targetUrl); nothing was sent
+  console.error(applied.error);
+} else if (!applied.value.ok) {
+  // one or more categories returned status: "FAILED"
+  console.error(applied.value.categories);
+}
+```
+
+`sync` sends the five categories currently in `@seroni/logres` in order — `roles`, `eventTypes`,
+`dispatchPools`, `subscriptions`, `scheduledJobs` — and returns `Result<SyncReport, readonly string[]>`.
+Each `SyncCategoryOutcome` carries `category`, `status` (`"SYNCED" | "WOULD_SYNC" | "FAILED" | "SKIPPED"`),
+`codes`, and optional `error`. `DRY_RUN` makes zero HTTP calls; in `APPLY` mode a failed category sets
+`report.ok = false` without skipping subsequent categories. Categories such as `connections`, `processes`,
+`docs`, `flags`, `meters`, `push`, `mailTypes`, and `resources`, as well as a built-in CLI `sync` command
+wrapper and `on-boot` hook, are not yet in `@seroni/logres`.
 
 </TabItem>
 <TabItem label="Rust">
@@ -869,6 +1081,8 @@ endpoints and records scheduled-job completion and log calls: package `fakeplatf
 `FakePlatform` in `framework-testing` (Java, a plain test-scoped JAR — no `test-jar` classifier).
 In Rust, tests configure `PlatformConfig::static_token` and `static_service_principal` (or pass a
 stub `ServicePrincipalProvider` and `CompletionReporter` to `ReceiverConfig`) and build signed
-deliveries with `TestDelivery` and `deliver` / `deliver_to`. See
+deliveries with `TestDelivery` and `deliver` / `deliver_to`. In TypeScript, tests pass an in-memory
+`HttpTransport` into `ServiceClient` for `PlatformClient` sync/completion tests, pass `FakeClock` and a
+test `servicePrincipal` into `Receivers`, and sign deliveries with `computeSignatureHex`. See
 [Testing](/framework/testing/testing/) and, for building signed deliveries,
 [Receivers](/framework/logres/receivers/#testing-receivers).

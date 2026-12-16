@@ -15,6 +15,9 @@ sources:
   - "fw:rust/crates/fw-httpclient/src/auth.rs"
   - "fw:rust/crates/fw-httpclient/src/error.rs"
   - "fw:rust/conformance/tests/circuit_breaker.rs"
+  - "fw:ts/packages/httpclient/src/client.ts"
+  - "fw:ts/packages/httpclient/src/circuit-breaker.ts"
+  - "fw:ts/packages/httpclient/test/httpclient.test.ts"
 ---
 
 import { TabItem } from '@astrojs/starlight/components';
@@ -32,7 +35,9 @@ differently.
 The framework's HTTP client puts all of that into one **service client** per service you call. In Java it
 is a blocking client built for virtual threads on Vert.x 5 inside `framework-http` (`HttpClients` and
 `ServiceClients`). In Go it is package `httpclient` on `net/http`,
-with `httpclient/module` as the adapter. In Rust it is crate `fw-httpclient` on `reqwest` with `rustls` TLS
+with `httpclient/module` as the adapter. In TypeScript it is `@seroni/httpclient` on WHATWG `fetch()`
+(`fetchTransport()`, `ServiceClient`, `ServiceClients`, and `CircuitBreaker`), working identically on Bun
+and Node.js. In Rust it is crate `fw-httpclient` on `reqwest` with `rustls` TLS
 (`HttpClient`, `HttpClientConfig`, and the `HttpClients` registry behind the `module` feature). The normative text is the [HTTP client specification](/framework/specs/http-client/).
 
 One **service client** exists per service you call, each with its base URL, timeouts, retry policy and
@@ -182,6 +187,61 @@ The strategies are `ClientAuth.none()`, `bearer()`, `basic()`, `header(name)` an
 engine defaults with no pre-named client.
 
 </TabItem>
+<TabItem label="TypeScript">
+
+Register named clients in a `ServiceClients` registry from `@seroni/httpclient`:
+
+```ts
+import {
+  DEFAULT_CIRCUIT_BREAKER_POLICY,
+  DEFAULT_RETRY_POLICY,
+  ServiceClients,
+} from "@seroni/httpclient";
+
+const clients = new ServiceClients();
+
+const billing = clients.register({
+  name: "billing",
+  baseUrl: process.env.BILLING_BASE_URL!,
+  requestTimeoutMs: 10_000,
+  retry: { ...DEFAULT_RETRY_POLICY, maxAttempts: 5 },
+  circuitBreaker: DEFAULT_CIRCUIT_BREAKER_POLICY,
+  auth: {
+    kind: "client-credentials",
+    options: {
+      tokenUrl: process.env.BILLING_TOKEN_URL!,
+      clientId: process.env.BILLING_CLIENT_ID!,
+      clientSecret: () => process.env.BILLING_CLIENT_SECRET!,
+      scope: "billing",
+    },
+  },
+  metrics,
+  logger,
+  health,
+});
+
+// Look up later and forward X-Correlation-Id via `context`:
+const client = clients.get("billing")!;
+const res = await client.get("/invoices/{id}", {
+  pathParams: { id: "i1" },
+  context: ctx,
+});
+```
+
+`ServiceClientOptions` defaults:
+
+| Option | Default | Meaning |
+|---|---|---|
+| `requestTimeoutMs` | `30_000` (30 s) | Per attempt, enforced via `AbortController` |
+| `maxResponseBytes` | `10 * 1024 * 1024` (10 MiB) | Larger answers fail with `kind: "response_too_large"` |
+| `retry` | `DEFAULT_RETRY_POLICY` (`maxAttempts: 3`, `initialBackoffMs: 200`, `maxBackoffMs: 5_000`, `maxRetryAfterMs: 30_000`, `retryOnStatuses: [429, 502, 503, 504]`) | `maxAttempts` must be `1..10`; pass `noRetry()` for `maxAttempts: 1` |
+| `circuitBreaker` | `noCircuitBreaker()` (disabled) | Pass `DEFAULT_CIRCUIT_BREAKER_POLICY` or `createCircuitBreakerPolicy(...)` to enable |
+| `auth` | `{ kind: "none" }` | `"none"`, `"bearer"`, `"basic"`, `"header"`, or `"client-credentials"` |
+| `transport` | `fetchTransport()` | Standard WHATWG `fetch()` with `redirect: "manual"` |
+
+`ServiceClients` also provides `names()` and `closeAll()`. Passing `metrics` and `health` registers the Prometheus series and the informational `http-client:<name>` health check when the circuit breaker is enabled.
+
+</TabItem>
 <TabItem label="Rust">
 
 Enable the `module` feature on `fw-httpclient` to use `HttpClients`, which connects named clients to `Boot`'s metrics, informational health checks (`http-client:<name>`), and `Boot::unavailability()` detector:
@@ -282,6 +342,26 @@ ServiceClient api =
 ```
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts
+import { DEFAULT_CIRCUIT_BREAKER_POLICY } from "@seroni/httpclient";
+
+const api = clients.register({
+  name: "platform",
+  baseUrl: platformBaseUrl,
+  circuitBreaker: DEFAULT_CIRCUIT_BREAKER_POLICY,
+  auth: {
+    kind: "bearer",
+    token: () => platformClient.accessToken(),
+    onUnauthorized: () => platformClient.clearToken(),
+  },
+  metrics,
+  health,
+});
+```
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust
@@ -366,6 +446,31 @@ Order order =
 - `getJson(path, type, pathParams...)` and `postJson(path, body, type)` are shorthands.
 - JSON is the framework's Jackson 3, **tolerant of unknown properties** when reading, because other services add
   fields.
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts
+import { ServiceClient } from "@seroni/httpclient";
+
+const orders = new ServiceClient({ name: "orders", baseUrl: "https://orders.example.com" });
+const res = await orders.get("/orders/{id}", {
+  pathParams: { id: "a/b c?#" },
+  query: { q: "x&y=z" },
+  context: ctx,
+});
+if (!res.ok) return err(serviceError(502, "UPSTREAM_FAILED", res.error.message));
+if (!res.value.isSuccess) {
+  // Handle non-2xx explicitly (e.g. 404 or 409)
+}
+const decoded = res.value.json<Order>();
+```
+
+`get`, `post`, `put`, `patch`, `delete`, `head`, and `request(method, pathTemplate, opts?)` take `RequestOptions` (`pathParams`, `query`, `headers`, `json`, `body` + `contentType`, `form`, `idempotencyKey`, `retryable`, `timeoutMs`, `signal`, `context`, `traceparent`).
+
+- Every call returns `Promise<Result<ClientResponse, HttpClientError>>` — any HTTP status (`2xx`, `4xx`, `5xx`) is an `ok(ClientResponse)` with `status`, `isSuccess`, `header(name)`, `headers`, `bodyBytes`, `bodyText()`, and `json<T>()` (returning `Result<T, HttpClientError>` with `kind: "decode"` on invalid JSON).
+- Passing `context` forwards `X-Correlation-Id`; passing `traceparent` forwards W3C `traceparent`.
+- Invalid paths (missing leading `/`, `//`, `?`, `#`, `\`, `.` or `..` segments, missing/unused `pathParams`) and forbidden or CR/LF/NUL headers throw `RangeError` synchronously before any request is sent.
 
 </TabItem>
 <TabItem label="Rust">
@@ -503,6 +608,46 @@ its open period over. `httpclient.WithCircuitObserver` gives the breaker's event
 Tune it with `CircuitBreakerPolicy.builder()`. `ServiceClient.circuit()` gives `state()` and `reset()`.
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts
+import {
+  DEFAULT_CIRCUIT_BREAKER_POLICY,
+  circuitOpenToServiceError,
+  createCircuitBreakerPolicy,
+  noCircuitBreaker,
+  noRetry,
+} from "@seroni/httpclient";
+
+const billing = clients.register({
+  name: "billing",
+  baseUrl: billingUrl,
+  retry: noRetry(),
+  circuitBreaker: createCircuitBreakerPolicy({ minimumAttempts: 2, windowSize: 2 }),
+  metrics,
+  health,
+});
+
+const legacy = clients.register({
+  name: "legacy",
+  baseUrl: legacyUrl,
+  circuitBreaker: noCircuitBreaker(),
+});
+
+// Inspect or reset the breaker:
+billing.circuit.state(); // "CLOSED" | "OPEN" | "HALF_OPEN"
+billing.circuit.reset();
+
+// Convert a circuit_open failure into a 503 UNAVAILABLE ServiceError for an HTTP handler:
+const res = await billing.get("/invoices");
+if (!res.ok && res.error.kind === "circuit_open") {
+  return err(circuitOpenToServiceError(res.error));
+}
+```
+
+`createCircuitBreakerPolicy(overrides)` validates all bounds (throwing `RangeError` if out of range) against `DEFAULT_CIRCUIT_BREAKER_POLICY`. A refusal returns `err({ kind: "circuit_open", service, method, pathTemplate, message, retryAfterMs })`.
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust
@@ -557,14 +702,14 @@ the outage.
 These are the library's strategies, for a client you build yourself; a client named in code picks its strategy
 with `ClientAuth` and reads the credentials from configuration ([above](#clients-named-in-code)).
 
-| Strategy (Go / Java / Rust) | Sends |
+| Strategy (Go / Java / TypeScript / Rust) | Sends |
 |---|---|
-| `NoAuth` / `Auth.none()` / `AuthStrategy::None` | nothing |
-| `Bearer(credential)` / `Auth.bearer(supplier)` / `AuthStrategy::bearer(token)` | `Authorization: Bearer ...` |
-| `BearerRefreshing(credential, onUnauthorized)` / `Auth.bearer(supplier, onUnauthorized)` | as above; after a `401` the callback runs and the request is sent once more |
-| `Basic(user, credential)` / `Auth.basic(user, passwordSupplier)` / `AuthStrategy::basic(user, password)` | `Authorization: Basic ...` |
-| `APIKey(name, credential)` / `Auth.header(name, valueSupplier)` / `AuthStrategy::header(name, value)` | a header of your choosing |
-| `OAuthClientCredentials(cc)` / `Auth.clientCredentials(...)` / `AuthStrategy::client_credentials(...)` | OAuth 2 client credentials |
+| `NoAuth` / `Auth.none()` / `{ kind: "none" }` / `AuthStrategy::None` | nothing |
+| `Bearer(credential)` / `Auth.bearer(supplier)` / `{ kind: "bearer", token }` / `AuthStrategy::bearer(token)` | `Authorization: Bearer ...` |
+| `BearerRefreshing(credential, onUnauthorized)` / `Auth.bearer(supplier, onUnauthorized)` / `{ kind: "bearer", token, onUnauthorized }` | as above; after a `401` the callback runs and the request is sent once more |
+| `Basic(user, credential)` / `Auth.basic(user, passwordSupplier)` / `{ kind: "basic", username, password }` / `AuthStrategy::basic(user, password)` | `Authorization: Basic ...` |
+| `APIKey(name, credential)` / `Auth.header(name, valueSupplier)` / `{ kind: "header", name, value }` / `AuthStrategy::header(name, value)` | a header of your choosing |
+| `OAuthClientCredentials(cc)` / `Auth.clientCredentials(...)` / `{ kind: "client-credentials", options }` / `AuthStrategy::client_credentials(...)` | OAuth 2 client credentials |
 
 In Go a `Credential` is a function asked on every attempt. In Rust secret values inside `AuthStrategy` and `ClientCredentialsManager` are wrapped in `zeroize::Zeroizing<String>`.
 
@@ -635,6 +780,27 @@ try (HttpClients clients = HttpClients.create()) {
 
 `HttpClients` owns the engine (Vert.x and its connection pools). Create one and close it at the end; using a
 client after that is `IllegalStateException`.
+
+</TabItem>
+<TabItem label="TypeScript">
+
+Instantiate `ServiceClient` directly without `ServiceClients`, metrics, or health registries:
+
+```ts
+import { ServiceClient } from "@seroni/httpclient";
+
+const orders = new ServiceClient({
+  name: "orders",
+  baseUrl: "https://orders.example.com",
+});
+try {
+  const res = await orders.get("/health");
+} finally {
+  orders.close();
+}
+```
+
+Calling a request method after `close()` throws an `Error`.
 
 </TabItem>
 <TabItem label="Rust">
@@ -708,6 +874,47 @@ HttpClients engine = fake.engine();
 // ... wire engine into your client ...
 fake.assertSentCount(3);
 ```
+
+</TabItem>
+<TabItem label="TypeScript">
+
+`@seroni/httpclient` accepts an injected `HttpTransport` (alongside `FakeClock` from `@seroni/testing` and a no-op `sleep`) so retries, circuit breakers, auth refresh, and error kinds run deterministically in-memory without binding sockets (there is no separate `FakeHttpClients` DSL helper yet):
+
+```ts
+import { err, ok } from "@seroni/core";
+import { ServiceClient, type HttpTransport, type TransportResponse } from "@seroni/httpclient";
+import { FakeClock } from "@seroni/testing";
+
+let attempts = 0;
+const transport: HttpTransport = {
+  async send(req, meta) {
+    attempts++;
+    if (attempts === 1) {
+      return err({ kind: "connect", service: meta.service, method: req.method, pathTemplate: meta.pathTemplate, message: "connection refused" });
+    }
+    if (attempts === 2) {
+      return ok<TransportResponse>({ status: 503, headers: new Map(), body: new Uint8Array() });
+    }
+    return ok<TransportResponse>({
+      status: 200,
+      headers: new Map([["content-type", ["application/json"]]]),
+      body: new TextEncoder().encode(JSON.stringify({ rate: "18.50" })),
+    });
+  },
+};
+
+const client = new ServiceClient({
+  name: "rates",
+  baseUrl: "https://api.example.test/v1",
+  transport,
+  clock: new FakeClock(),
+  sleep: async () => true,
+});
+const res = await client.get("/rates/{pair}", { pathParams: { pair: "USD-EUR" } });
+// attempts === 3, res.ok && res.value.status === 200
+```
+
+`ts/packages/httpclient/test/httpclient.test.ts` runs all shared `conformance/httpclient/circuit-breaker.json` vectors against `CircuitBreaker` as well as real-socket integration tests.
 
 </TabItem>
 <TabItem label="Rust">

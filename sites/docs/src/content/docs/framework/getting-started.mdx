@@ -1,6 +1,6 @@
 ---
 title: "Getting started"
-description: "Add the Logres framework in Go, Java, or Rust and boot your first PostgreSQL-backed service in minutes."
+description: "Add the Logres framework in Go, Java, TypeScript, or Rust and boot your first PostgreSQL-backed service in minutes."
 sources:
   - "fw:docs/contracts/build.md"
   - "fw:docs/contracts/go-build.md"
@@ -36,9 +36,9 @@ and boot the smallest application. Each step shows what success looks like, and 
 explains the clear startup diagnostics you get whenever a setting is missing.
 
 If you have not read [What the framework is](/framework/) yet, start there for the big picture (or
-[Principles and design patterns](/framework/principles/) for the code architecture). Go, Java and
-Rust are equal peer implementations governed by the same contracts (Go currently has the most
-internal use); see [Choosing Go, Java or Rust](/framework/#choosing-go-java-or-rust).
+[Principles and design patterns](/framework/principles/) for the code architecture). Go, Java,
+TypeScript and Rust are peer implementations governed by the same contracts; see
+[Choosing a language](/framework/#choosing-a-language).
 
 ## Prerequisites
 
@@ -53,13 +53,15 @@ all.
 |---|---|---|
 | JDK 25 and Maven 3.9 (Java) | building a Java service | the build sets `maven.compiler.release` to 25 |
 | Go 1.27 (Go) | building a Go service | every framework `go.mod` says `go 1.27` |
+| Bun 1.3+ or Node 24+ and TypeScript 5.8+ (TypeScript) | building a TypeScript service | strict erasable ESM; Bun uses `Bun.serve` + `Bun.SQL`, Node uses `uWebSockets.js` + `postgres.js` |
 | Rust 1.98 / edition 2024 (Rust) | building a Rust service | pinned by `rust/rust-toolchain.toml` |
 | PostgreSQL | running a service | the only supported database system. Several named instances may be configured; use cases and migrations run on the default one |
 | Embedded PostgreSQL 18 (automatic) | tests in Go and Java, and Java [checked SQL](/framework/core/checked-sql/) | Go (`fwtest`) and Java (`PostgresFixture` and `seroni-sql-maven-plugin`, via Zonky embedded PostgreSQL 18) unpack PostgreSQL 18 automatically with zero Docker required; point at an existing server with `FW_TEST_DATABASE_URL` or `FW_SQL_DATABASE_URL` if preferred |
 | Redis or Valkey | only the Redis lock, push and rate-limit drivers | optional. Standalone only: no Cluster or Sentinel. Tests use `FW_TEST_REDIS_URL`, then a local `redis-server` or `valkey-server` on `PATH` (Java falls back to Testcontainers if neither is installed; Go fails rather than skipping) |
 | A Logres platform | only the [Logres module](/framework/logres/module/) | optional: the module can be left out |
 
-**You are ready when** `java -version` reports 25 (Java), `go version` reports 1.27 (Go), or
+**You are ready when** `java -version` reports 25 (Java), `go version` reports 1.27 (Go),
+`bun --version` reports 1.3+ or `node -v` reports 24+ (TypeScript), or
 `rustc --version` reports 1.98 (Rust), and you can connect to a PostgreSQL database you are allowed
 to create tables in.
 
@@ -278,6 +280,68 @@ an authentication error. If it cannot, the token or the `github` server entry is
 [When something goes wrong](#when-something-goes-wrong).
 
 </TabItem>
+<TabItem label="TypeScript">
+
+The TypeScript framework lives in `ts/packages/` of the framework repository (TypeScript 5.8+, strict
+erasable ESM) and is not yet published to npm. Consume the packages directly from a workspace checkout of
+`https://github.com/logres-io/seroni`:
+
+| Package | What it provides | Page |
+|---|---|---|
+| `@seroni/core` | `App.declare`, `launch`, `Setting`, `loadConfig`, `Context`, `Ids` (TSID), `Result`, `ServiceError`, `Secret`, `HealthRegistry`, `MemoryMetrics`/`PrometheusText`, `Background`, `Logger`, ports | [Modules and lifecycle](/framework/core/modules-and-lifecycle/) |
+| `@seroni/schema` | Closed JSON schema builders (`Obj`, `Str`, `Int`, `Num`, `Bool`, `Lit`, `Opt`, `Arr`, `Union`), `parseWithSchema`, `toStandardSchema` | [HTTP](/framework/web/http/) |
+| `@seroni/db` | `Databases`, `Db`/`Tx`, `withTransaction`, `runMigrations` (`fw_schema_history`), Kysely adapter (`createKysely`, `execKysely`) | [Database and Redis](/framework/core/database-and-redis/), [Checked SQL](/framework/core/checked-sql/) |
+| `@seroni/redis` | Pure-TS RESP2 `RespRedisClient`, `createRedisClient`, `RedisConnections` | [Database and Redis](/framework/core/database-and-redis/) |
+| `@seroni/runtime` | Runtime entry point with `"bun"` / `"node"` conditional exports (`createServerAdapter`, `createSqlClient`, `serveCluster`, `runCluster`, `IsolatedOutboxRunner`, `runIsolatedWorker`, `CpuWorkerPool`) | [Background and metrics](/framework/core/background-and-metrics/) |
+| `@seroni/runtime-bun` | `bunServer` (`Bun.serve`) and `bunSqlClient` (`Bun.SQL`) | [HTTP](/framework/web/http/) |
+| `@seroni/runtime-node` | `uwsServer` (`uWebSockets.js`), `nodeServer` (`node:http`), and `postgresSqlClient` (`postgres.js`) | [HTTP](/framework/web/http/) |
+| `@seroni/locks` | `Locks`, `LockStore`, `memoryLockStore`, `databaseLockStore` (`fw_lock`), `redisLockStore`, `lockGate` | [Locks](/framework/core/locks/) |
+| `@seroni/secrets` | `SecretResolver`, `envSecretStore`, `fileSecretStore`, `memorySecretStore`, `cachedSecretStore` | [Secrets](/framework/core/secrets/) |
+| `@seroni/usecase` | `UseCaseRunner`, `Events`, `OutboxWriter`, `OUTBOX_MIGRATION_SET`, `createDispatchJob`, standalone `SKIP LOCKED` `OutboxWorker` | [Write path](/framework/core/write-path/), [Standalone mode](/framework/standalone/) |
+| `@seroni/http` | `SegmentTrieRouter`, `route`/`scope`, `compileApp`, `healthRoutes`, `metricsRoutes`, `cors`, `csrf`, `securityHeaders`, `createSpaFromMemory`/`createSpaFromDirectory`/`SpaHandler`, `TestClient` | [HTTP](/framework/web/http/), [Static assets and the SPA](/framework/web/static-assets-and-spa/) |
+| `@seroni/httpclient` | `ServiceClient`, `ServiceClients`, `CircuitBreaker`, retries, client-credentials / bearer / basic / header auth | [HTTP client](/framework/web/http-client/) |
+| `@seroni/ratelimit` | GCRA `MemoryRateLimiter`, `RedisRateLimiter`, `rateLimitMiddleware`, `KeyResolvers` | [Rate limiting](/framework/web/rate-limiting/) |
+| `@seroni/auth` | `CookieKeys`, `FieldNonces`, `JwtVerifier` (RS256/ES256/EdDSA/ML-DSA-65), `JwksCache`, `oidcClaimsMapper`, `OidcClient` (PKCE S256), cookie/DB/Redis session stores, `authRoutes` | [Sessions and login](/framework/web/sessions-and-login/) |
+| `@seroni/logres` | `Receivers` (dispatch, named dispatch, scheduled jobs), `verifyReceiverGate`, `runDispatchOnce`, `PlatformClient.sync`, `createOutboxHealthCheck` | [Logres module](/framework/logres/module/), [Receivers](/framework/logres/receivers/) |
+| `@seroni/testing` | `FakeClock`, `deterministicIds`, `acquireTestPostgres`, `createIsolatedDatabase`, `acquireTestRedis`, conformance helpers | [Testing](/framework/testing/testing/) |
+
+Clone the repository and build the workspace:
+
+```sh
+git clone https://github.com/logres-io/seroni.git
+cd seroni/ts
+bun install --frozen-lockfile
+bun run build
+```
+
+Then depend on the workspace packages you need in your service's `package.json`:
+
+```json
+{
+  "type": "module",
+  "dependencies": {
+    "@seroni/core": "workspace:*",
+    "@seroni/schema": "workspace:*",
+    "@seroni/db": "workspace:*",
+    "@seroni/usecase": "workspace:*",
+    "@seroni/http": "workspace:*",
+    "@seroni/runtime": "workspace:*"
+  },
+  "devDependencies": {
+    "@seroni/testing": "workspace:*"
+  }
+}
+```
+
+`@seroni/runtime` selects `@seroni/runtime-bun` under Bun and `@seroni/runtime-node` under Node 24 via
+`package.json` conditional exports (`"bun"` and `"node"`), so application code imports from `@seroni/runtime`
+without runtime branches.
+
+**It worked when** `bun run build` (`tsc -b`) succeeds and `bun run test:bun` (or `bun run test:node`) runs the
+workspace tests against PostgreSQL 18 and Redis (set `FW_TEST_DATABASE_URL` and `FW_TEST_REDIS_URL`, or let
+`@seroni/testing` launch ephemeral Docker containers).
+
+</TabItem>
 <TabItem label="Rust">
 
 The Rust framework lives in `rust/crates/` of the framework repository (edition 2024, Rust 1.98,
@@ -462,6 +526,83 @@ When start-up fails, `start(...)` throws a `StartupException` whose message list
 found, not only the first.
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts
+import { App, LockKey, launch, ok, Setting } from "@seroni/core";
+import { Databases, runMigrations } from "@seroni/db";
+import {
+  databaseLockStore,
+  LOCKS_MIGRATION_SET,
+  Locks,
+  memoryLockStore,
+  redisLockStore,
+} from "@seroni/locks";
+import { RedisConnections } from "@seroni/redis";
+import { createSqlClient } from "@seroni/runtime";
+
+const app = App.declare({ name: "locks-demo" });
+const dbMod = app.module({
+  id: "database",
+  declare(d) {
+    d.migrations(LOCKS_MIGRATION_SET);
+    return {
+      url: d.setting(Setting.string("database.instances.main.url").required()),
+      redisUrl: d.setting(Setting.string("redis.instances.default.url").required()),
+    };
+  },
+});
+
+const exitCode = await launch(app, process.argv.slice(2), async (boot) => {
+  const dbsRes = await Databases.connect(
+    [{ name: "main", options: { url: boot.read(dbMod.url) }, migrate: true }],
+    createSqlClient,
+    { boot },
+  );
+  if (!dbsRes.ok) return dbsRes;
+
+  const migRes = await runMigrations(dbsRes.value.defaultDb(), [LOCKS_MIGRATION_SET]);
+  if (!migRes.ok) return migRes;
+
+  const redisRes = await RedisConnections.connect(
+    [{ name: "default", options: { url: boot.read(dbMod.redisUrl) } }],
+    { boot },
+  );
+  if (!redisRes.ok) return redisRes;
+
+  const locks = new Locks(
+    [
+      { name: "main", store: databaseLockStore(dbsRes.value.defaultDb()) },
+      { name: "shared", store: redisLockStore(redisRes.value.defaultInstance()) },
+      { name: "local", store: memoryLockStore().store },
+    ],
+    "main",
+  );
+
+  return ok({
+    async run() {
+      const res = await locks.defaultStore().withLock(
+        LockKey.service("locks-demo"),
+        10_000,
+        5_000,
+        async (lease) => lease.fencingToken,
+      );
+      if (res.ok && res.value.kind === "completed") {
+        console.log(`main: completed with token ${res.value.value}`);
+      }
+      return ok(undefined);
+    },
+  });
+});
+process.exit(exitCode);
+```
+
+Like Go, Java, and Rust, TypeScript splits start-up into `App.declare(...)` (registering settings and
+migrations) and a `launch` build callback that receives `Boot` and returns `Result<Serve, StartupError>`.
+All start-up problems are collected into a single `StartupError` and formatted to standard error before
+returning exit code `1`.
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust
@@ -623,7 +764,7 @@ Prone entirely — an application is not required to run it. (In Go, `seronivet`
 - The framework's examples are complete services to read: `examples/locks-demo` (database, Redis and
   memory lock stores and a `config/application.yaml`) and `examples/orders-demo` (an aggregate with
   lines, three use cases, optimistic locking, checked SQL, and a test that exercises all of it against
-  PostgreSQL), each with Go counterparts under `go/examples/` or `go/flowcatalyst/examples/` and Rust
-  counterparts under `rust/examples/`.
+  PostgreSQL), each with Go counterparts under `go/examples/` or `go/flowcatalyst/examples/`, a
+  TypeScript counterpart at `ts/examples/orders-demo`, and Rust counterparts under `rust/examples/`.
 - [Your first service on the framework](/start/first-service/) adds a use case, a typed operation
   and a receiver; the [orders tutorial](/framework/tutorials/orders/) goes all the way.

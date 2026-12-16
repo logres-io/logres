@@ -14,6 +14,13 @@ sources:
   - "fw:go/redisfw"
   - "fw:rust/crates/fw-db/src/lib.rs"
   - "fw:rust/crates/fw-redis/src/lib.rs"
+  - "fw:ts/packages/db/src/databases.ts"
+  - "fw:ts/packages/db/src/migrations.ts"
+  - "fw:ts/packages/db/src/sql-client.ts"
+  - "fw:ts/packages/redis/src/index.ts"
+  - "fw:ts/packages/runtime/src/bun.ts"
+  - "fw:ts/packages/runtime/src/node.ts"
+  - "fw:ts/examples/orders-demo/src/migrations.ts"
   - "fw:conformance/migrations/"
 ---
 
@@ -174,6 +181,58 @@ A start-up that fails on a timeout names both limits: `cannot connect to databas
 ... (limits: pool.connect-timeout ..., pool.login-timeout ...; the database is not answering, ...)`.
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts
+import { Databases, runMigrations, type DatabaseInstanceConfig } from "@seroni/db";
+import { createSqlClient } from "@seroni/runtime";
+
+// in build(boot: Boot):
+const configs: readonly DatabaseInstanceConfig[] = [
+  {
+    name: "main",
+    options: {
+      url: boot.read(dbCfg.url),
+      maxConnections: 10,
+      connectTimeoutMs: 5000,
+    },
+    migrate: true,
+  },
+];
+
+const dbsRes = await Databases.connect(configs, createSqlClient, { boot });
+if (!dbsRes.ok) return dbsRes;
+const dbs = dbsRes.value;
+
+if (dbs.shouldMigrateDefault()) {
+  const migRes = await runMigrations(dbs.defaultDb(), boot.migrationSets, boot.crypto);
+  if (!migRes.ok) return migRes;
+}
+
+const db = dbs.defaultDb(); // or dbs.get("reporting")
+```
+
+`Databases.connect(configs, factory, opts?)` opens each configured pool via `createSqlClient` from
+`@seroni/runtime` (`bunSqlClient` / `Bun.SQL` on Bun, `postgresSqlClient` / `postgres.js` on
+Node.js), pings every instance, and when `boot` is passed registers the critical `database:<name>`
+health check and closes all pools on `boot.onShutdown("databases", ...)`. Pass `opts.tracer`
+(`StatementTracer`) to observe every statement's operation name, duration, and error kind.
+
+- `Db` exposes `name`, `query(sql, params?)`, `execute(sql, params?)`, and `stats()` (`PoolStats`).
+  It intentionally does **not** expose `begin()` — transactions are owned by `UseCaseRunner` or
+  `withTransaction(db, fn, mapErr)` (`READ COMMITTED`), which hands your callback a `Tx`.
+- `normalizePostgresUrl` strips a leading `jdbc:` prefix (so `jdbc:postgresql://`, `postgres://`,
+  and `postgresql://` all work) and applies explicit `username` / `password` overrides. Both `$1`
+  and `?` placeholders are supported, and PostgreSQL SQLSTATE codes (`23505`, `40001`, `40P01`,
+  connection errors) map to the discriminated `DbError` union.
+- **Not built yet in TypeScript:** automatic YAML `database.instances.*` wiring (`DatabaseModule`),
+  Java-only pool keys (`pool.login-timeout`, `pool.idle-timeout`, `pool.max-lifetime`,
+  `pool.keepalive`, `pool.leak-detection`), and `tableExists` / `requireTable` helpers. Build
+  `DatabaseInstanceConfig[]` from your declared settings (or `boot.config.instanceSections`), and
+  use `SqlClientOptions` (`url`, `username`, `password`, `maxConnections` defaulting to `16`,
+  `minIdle`, `connectTimeoutMs` defaulting to `5000`).
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust
@@ -260,6 +319,45 @@ MigrationSet.contribute(app.module("orders"), OrdersDemo.class, "db/migration/or
 
 Call it during declaration. The class is used only for its class loader, so pass any class from the
 jar that holds the SQL directory.
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts
+import type { Module } from "@seroni/core";
+import { runMigrations, type Migration, type MigrationSet } from "@seroni/db";
+import { OUTBOX_MIGRATION_SET } from "@seroni/usecase";
+
+export const ORDERS_MIGRATIONS: readonly Migration[] = [
+  { version: 1, description: "create orders", sql: ORDERS_V0001_SQL },
+];
+
+export const ordersModule: Module<void> = {
+  id: "orders",
+  declare(d) {
+    d.migrations(ORDERS_MIGRATIONS);
+  },
+};
+
+// in build(boot: Boot), or standalone in tests/tools:
+const migRes = await runMigrations(
+  dbs.defaultDb(),
+  [OUTBOX_MIGRATION_SET, ...boot.migrationSets],
+  boot.crypto,
+);
+```
+
+Each `Migration` holds `{ version, description, sql }` (use `parseMigrationFilename("V0001__create_orders.sql")`
+to parse version and description from SQL filenames), and a `MigrationSet` is
+`{ module, migrations }`. Declaring `d.migrations(...)` appends a `MigrationSetRef` to
+`boot.migrationSets` in module declaration order.
+
+`runMigrations(db, sets, cryptoPort?)` acquires a PostgreSQL transaction advisory lock on a
+dedicated connection, validates every set against `fw_schema_history` (refusing duplicate modules or
+versions, checksum mismatches, missing applied files, and unapplied versions below the highest
+applied version), and applies each pending migration in its own transaction with the exact same
+`fw_schema_history` rows and SHA-256 checksums as Go, Java, and Rust. Use `readSchemaHistory(db, module?)`
+to inspect applied rows.
 
 </TabItem>
 <TabItem label="Rust">
@@ -371,6 +469,39 @@ RedisClient client = redis.defaultInstance().client();
 threads) and `ping()`.
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts
+import { RedisConnections, type RedisInstanceConfig } from "@seroni/redis";
+
+// in build(boot: Boot):
+const configs: readonly RedisInstanceConfig[] = [
+  {
+    name: "default",
+    options: { url: "redis://localhost:6379/0", timeoutMs: 2000 },
+  },
+];
+
+const redisRes = await RedisConnections.connect(configs, { boot });
+if (!redisRes.ok) return redisRes;
+const client = redisRes.value.defaultInstance(); // or redisRes.value.get("default")
+```
+
+`RedisConnections.connect(configs, opts?)` creates a pure TypeScript RESP2 client (`RespRedisClient`
+via `createRedisClient`) over `node:net` / `node:tls` (`redis://` and `rediss://`, identical on Bun
+and Node.js), pings every instance, and when `boot` is passed registers the critical `redis:<name>`
+health check and closes all connections on `boot.onShutdown("redis", ...)`.
+
+`RedisClient` returns `Result<..., RedisError>` (`"connection" | "timeout" | "command"`) for
+`ping()`, `get(key)`, `set(key, value, { pxMs?, nx? })`, `del(...keys)`, `scriptLoad(script)`,
+`evalSha(script, keys, args)` (auto-loading on `NOSCRIPT`), `command(...args)`, and `close()`.
+`timeoutMs` defaults to `2000`.
+
+**Not built yet in TypeScript:** automatic YAML `redis.instances.*` wiring (`RedisModule`),
+connection pooling (`pool.max` — each `RespRedisClient` uses a single pipelined TCP/TLS socket), and
+automatic Redis command tracing/metrics hooks.
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust
@@ -427,8 +558,9 @@ the rules on this page are the behaviour.
 ## Testing
 
 Test against a real PostgreSQL and a real Redis: Go's `fwtest.NewDatabase(t)` and `fwtest.NewRedis(t)`,
-Java's `PostgresFixture` and `RedisFixture` (`framework-testing`), and Rust's `fw_test::postgres()`
-and `fw_test::redis()`. See
+Java's `PostgresFixture` and `RedisFixture` (`framework-testing`), TypeScript's `acquireTestPostgres()`,
+`createIsolatedDatabase(...)`, and `acquireTestRedis()` (`@seroni/testing`), and Rust's
+`fw_test::postgres()` and `fw_test::redis()`. See
 [Testing with a real application](/framework/testing/testing/#testing-with-a-real-application).
 
 Both Go (`redisfw`, `database`) and Java (`RedisConnections` via `TracingCommandExecutor`, `Databases`
@@ -454,6 +586,15 @@ metrics automatically.
 | Database | `Databases.declare(app)`, `Databases.build(boot)`, `dbs.defaultInstance()`, `dbs.get(name)`, `db.dataSource()`, `db.poolStats()` (`framework-data`) | Open virtual-thread connection pools (`VirtualConnectionPool`) with O(1) stats, automatic JDBC tracing + `SqlScrubber`, and migrations |
 | Migrations | `MigrationSet.contribute(app.module(id), Owner.class, location)` (`framework-data`) | Contribute SQL migration sets applied in declaration order |
 | Redis | `RedisConnections.declare(app)`, `RedisConnections.build(boot)`, `reds.defaultInstance()`, `reds.get(name)`, `conn.client()` (`framework-data`) | Open Jedis clients with automatic `TracingCommandExecutor` spans and `fw_redis_command_*` metrics |
+
+</TabItem>
+<TabItem label="TypeScript">
+
+| Group | Symbol | Purpose |
+|---|---|---|
+| Database | `Databases.connect(configs, createSqlClient, opts?)`, `dbs.defaultDb()`, `dbs.get(name)`, `withTransaction`, `Db`, `Tx` (`@seroni/db`, `@seroni/runtime`) | Open `Bun.SQL` (Bun) or `postgres.js` (Node) pools with health checks, statement tracing, and `Result`-typed errors |
+| Migrations | `d.migrations(migs)`, `runMigrations(db, sets, crypto?)`, `parseMigrationFilename`, `readSchemaHistory` (`@seroni/core`, `@seroni/db`) | Declare and apply `fw_schema_history` migrations in declaration order |
+| Redis | `RedisConnections.connect(configs, opts?)`, `createRedisClient`, `reds.defaultInstance()`, `reds.get(name)`, `RedisClient` (`@seroni/redis`) | Pure TypeScript RESP2 TCP/TLS Redis clients with health checks and `Result`-typed commands |
 
 </TabItem>
 <TabItem label="Rust">

@@ -37,7 +37,7 @@ flowchart TB
   end
   subgraph appside["Inside your applications"]
     sdks["Platform SDKs<br/>Go, Java, TypeScript, PHP, Rust, Python"]
-    fw["Application frameworks<br/>Go, Java, Rust"]
+    fw["Application frameworks<br/>Go, Java, TypeScript, Rust"]
     fnsdk["Function SDKs<br/>Go, Rust, TypeScript, Java"]
     field["Field libraries<br/>web, React Native, Android, iOS"]
     ui["UI packages"]
@@ -116,12 +116,12 @@ vectors** check that implementations agree byte for byte.
 |---|---|
 | **Go** | Full implementation of the framework contracts; currently has the most internal use. Go 1.27, standard library first, explicit Declare -> Build wiring. |
 | **Java** | Full peer implementation of the same contracts. Java 25, Vert.x 5 on virtual threads, linear Declare -> Build, no reflection or classpath scanning. |
-| **Rust** | Full peer implementation of the same contracts across all 30 workspace crates (`rust/crates/fw-*`, Rust 1.98 / edition 2024): foundation, PostgreSQL & migrations, Redis, locks, object stores, write path, HTTP/OpenAPI, auth & field workers, Logres integration, partitioned push, server-rendered UI & themes, tracing, data protection, MCP, long-running operations, client lifecycle, metering, mail, doclinks, and test kit (not yet published to crates.io). |
-| **TypeScript** | Parked at the design stage; nothing was built. |
+| **Rust** | Full peer implementation of the same contracts across all 32 workspace crates (`rust/crates/seroni-*`, Rust 1.98 / edition 2024): foundation, PostgreSQL & migrations, Redis, locks, object stores, write path, HTTP/OpenAPI, auth & field workers, Logres integration, partitioned push, server-rendered UI & themes, tracing, data protection, MCP, long-running operations, client lifecycle, metering, mail, doclinks, and test kit (released by git tag `rust-vX.Y.Z`, not crates.io). |
+| **TypeScript** | 16 `@seroni/*` workspace packages in `ts/packages/*` (plus `examples/orders-demo`, TypeScript 5.8+ strict erasable ESM) targeting both Bun (`Bun.serve` + `Bun.SQL`) and Node 24 (`uWebSockets.js` + `postgres.js`): foundation, schema, PostgreSQL & Kysely typed SQL, Redis, locks, rate limiting, use cases & standalone `SKIP LOCKED` `OutboxWorker`, HTTP & SPA serving, HTTP client with circuit breakers, secrets, OIDC/JWT/ML-DSA-65 auth, Logres receivers & sync, multi-core clustering, isolated background workers, and CPU worker pool (workspace-only, not yet published to npm). |
 
 No language is "the reference framework": the written contracts and shared conformance vectors are the
-authority, and Go, Java and Rust are equal peer implementations held to them. Services written in any
-of the three share the same tables, outbox rows and ids.
+authority, and Go, Java, TypeScript and Rust are peer implementations held to them. Services written in any
+of them share the same tables, outbox rows and ids.
 
 ## UI packages
 
@@ -138,7 +138,7 @@ of the three share the same tables, outbox rows and ids.
 | An existing Laravel application should publish events and sign users in through Logres | The **Laravel SDK** |
 | An existing Node or TypeScript back end | The **TypeScript SDK** |
 | An existing Go or Java service that needs events, sync and webhooks, with no change of structure | The **Go** or **Java SDK** |
-| A new business service you will build and run for years | The **application framework** in Java or Go. It gives you the write path, sign-in, receivers and admin pages that you would otherwise assemble from the SDK |
+| A new business service you will build and run for years | The **application framework** (Go, Java, TypeScript, or Rust). It gives you the write path, sign-in, receivers, and operational plumbing that you would otherwise assemble from an SDK |
 | Small glue logic that should run without a server of your own: a mapping, an enrichment, a webhook adapter | A **function**, written with a function SDK (TypeScript, Go or Rust; Java when you need a JVM library) |
 | Data that arrives as files, queue messages, polled tables or partner HTTP pushes | An **ingestion**, run by the ingestor runtime. Write an ingestor extension only for a source kind that is not built in |
 | A phone or shared-device app for frontline staff | A **field library**, with the framework's field-worker support or the SDK's token verification in your back end |

@@ -16,6 +16,11 @@ sources:
   - "fw:go/auth/authtest"
   - "fw:go/locks/lockstest"
   - "fw:rust/crates/fw-test/src/lib.rs"
+  - "fw:ts/packages/testing/src/index.ts"
+  - "fw:ts/packages/http/src/app-handler.ts"
+  - "fw:ts/packages/locks/src/contract-suite.ts"
+  - "fw:ts/examples/orders-demo/test/orders-demo.test.ts"
+  - "fw:ts/package.json"
   - "fw:examples/orders-demo"
   - "fw:go/examples/orders-demo"
 ---
@@ -134,6 +139,32 @@ version; see [Getting started](/framework/getting-started/)):
   <scope>test</scope>
 </dependency>
 ```
+
+</TabItem>
+<TabItem label="TypeScript">
+
+Workspace package `@seroni/testing` provides PostgreSQL 18, Redis, deterministic time/ID, and conformance
+helpers for tests written with `node:test` and `node:assert/strict`. Suites run identically under Bun and
+Node 24:
+
+```bash
+FW_TEST_DATABASE_URL="postgresql://..." FW_TEST_REDIS_URL="redis://..." bun run test:bun
+FW_TEST_DATABASE_URL="postgresql://..." FW_TEST_REDIS_URL="redis://..." bun run test:node
+```
+
+- **PostgreSQL:** `acquireTestPostgres()` uses `FW_TEST_DATABASE_URL` when set (refusing forbidden ports
+  `15432` and `8080`) or starts a throwaway `postgres:18-alpine` container via Docker on `127.0.0.1:0`
+  (`startEphemeralPostgres()`). Call `createIsolatedDatabase(pg.baseUrl)` for a fresh `seroni_t_<hex>`
+  database (`{ dbName, url, client, db, drop() }`) per test.
+- **Redis:** `acquireTestRedis()` uses `FW_TEST_REDIS_URL` when set (refusing ports `15432` and `8080`) or
+  starts a throwaway `redis:7-alpine` container (`startEphemeralRedis()`), returning
+  `{ url, owned, connect(), release() }`.
+- **Clock & IDs:** `FakeClock` (`new FakeClock(...)`, `FakeClock.atIso(iso)`, `setWallMs`, `setWallIso`,
+  `setMonotonicNanos`, `advanceMs`, `advanceNanos`) controls both wall and monotonic time;
+  `deterministicIds(clock, seed?)` returns an `Ids` generator with deterministic random bits.
+- **Conformance vectors:** `conformancePath(relPath)`, `readConformanceText(relPath)`, and
+  `readConformanceJson<T>(relPath)` load shared files from `conformance/`.
+- **In-process HTTP:** `TestClient` (in `@seroni/http`) invokes `compileApp(...)` directly with no socket.
 
 </TabItem>
 <TabItem label="Rust">
@@ -266,6 +297,71 @@ void stop() {
   `LocksDemoTest` does.
 
 </TabItem>
+<TabItem label="TypeScript">
+
+From `ts/examples/orders-demo/test/orders-demo.test.ts`:
+
+```ts
+import assert from "node:assert/strict";
+import { after, before, describe, it } from "node:test";
+import { createSqlClient } from "@seroni/runtime";
+import {
+  FakeClock,
+  acquireTestPostgres,
+  createIsolatedDatabase,
+  deterministicIds,
+} from "@seroni/testing";
+import { buildOrdersApp, migrateOrdersDemo } from "../src/index.ts";
+
+let pgHandle: Awaited<ReturnType<typeof acquireTestPostgres>>;
+
+before(async () => {
+  pgHandle = await acquireTestPostgres();
+});
+
+after(() => {
+  pgHandle?.release();
+});
+
+describe("orders-demo integration", () => {
+  it("runs against an isolated PostgreSQL 18 database", async () => {
+    const iso = await createIsolatedDatabase(pgHandle.baseUrl, createSqlClient);
+    try {
+      const mig = await migrateOrdersDemo(iso.db);
+      assert.equal(mig.ok, true);
+
+      const clock = FakeClock.atIso("2026-01-01T00:00:00Z");
+      const ids = deterministicIds(clock);
+      const appRes = buildOrdersApp({ db: iso.db, clock, ids });
+      assert.equal(appRes.ok, true);
+      if (!appRes.ok) return;
+
+      const srvRes = await appRes.value.listen(0, "127.0.0.1");
+      assert.equal(srvRes.ok, true);
+      if (!srvRes.ok) return;
+      try {
+        const res = await fetch(`${srvRes.value.url}/health/ready`);
+        assert.equal(res.status, 200);
+      } finally {
+        await srvRes.value.close(1000);
+      }
+    } finally {
+      await iso.drop();
+    }
+  });
+});
+```
+
+- `acquireTestPostgres()` is called once in `before()` and released in `after()`; it reuses
+  `FW_TEST_DATABASE_URL` when set or starts a throwaway `postgres:18-alpine` container otherwise.
+- `createIsolatedDatabase(pgHandle.baseUrl)` creates a unique database for each test and `iso.drop()`
+  terminates connections and drops it in `finally`.
+- Pass `FakeClock` and `deterministicIds(clock)` into your app builder to make timestamps, IDs, and
+  monotonic timers deterministic.
+- For Redis, call `acquireTestRedis()` in `before()`, `redisHandle.connect()` inside a test, and
+  `redisHandle.release()` in `after()`.
+
+</TabItem>
 <TabItem label="Rust">
 
 From `rust/examples/orders-demo/tests/orders.rs`:
@@ -345,6 +441,34 @@ assertThat(count("SELECT count(*) FROM outbox_messages WHERE type = 'EVENT'")).i
 ```
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts
+import assert from "node:assert/strict";
+import { Events, UseCaseRunner, committed } from "@seroni/usecase";
+import { FakeClock, deterministicIds } from "@seroni/testing";
+
+const clock = FakeClock.atIso("2026-01-01T00:00:00Z");
+const ids = deterministicIds(clock);
+const events = new Events(ids, clock);
+const runner = new UseCaseRunner({ db: iso.db, clock, ids });
+
+const res = await runner.run(placeOrderUseCase({ ids, events }), ctx, { customer: "Ada" });
+assert.equal(res.ok, true);
+if (res.ok) {
+  const placed = committed(res.value);
+  assert.equal(placed.data["customer"], "Ada");
+}
+
+const outbox = await iso.db.query("SELECT type, client_id FROM outbox_messages WHERE type = 'EVENT'");
+assert.equal(outbox.ok && outbox.value.rows.length, 1);
+```
+
+Run `UseCaseRunner` against an isolated database from `createIsolatedDatabase(...)` with
+`OUTBOX_MIGRATION_SET` and your domain migrations applied, then assert on both the returned
+`Result<Committed<E>, UseCaseError>` (or `runDecision` / `runJoined`) and the rows in `outbox_messages`.
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust
@@ -419,6 +543,46 @@ session cookie in the configured store (requires `APP_ENV=test`), and `TestOidcP
 For a real socket on a free port (virtual-thread behaviour, body limits, health endpoints, graceful
 shutdown) start the app with `Http.serve(boot, routes)` and `HTTP_PORT=0`, and read the port from
 the returned `HttpServer.port()`; `framework-http`'s own tests show the pattern.
+
+</TabItem>
+<TabItem label="TypeScript">
+
+Without a socket, wrap the `CompiledHttpApp` (or its `handler`) from `compileApp` in `TestClient` from
+`@seroni/http`:
+
+```ts
+import assert from "node:assert/strict";
+import { ClientId, createContext, ok } from "@seroni/core";
+import { TestClient, compileApp, route, text } from "@seroni/http";
+
+const compiled = compileApp({
+  routes: [
+    route({
+      method: "GET",
+      path: "/ping",
+      auth: { context: true },
+      handler: () => text(200, "pong"),
+    }),
+  ],
+  resolver: {
+    async resolve(_req, correlation) {
+      return ok(createContext({ client: ClientId.of("acme"), correlation }));
+    },
+  },
+});
+if (!compiled.ok) throw new Error(compiled.error.message);
+
+const client = new TestClient(compiled.value);
+const resp = await client.get("/ping", { "X-Correlation-Id": "t-1" });
+assert.equal(resp.status, 200);
+assert.equal(await resp.text(), "pong");
+```
+
+`TestClient` provides `get(path, headers?)`, `post(path, body?, headers?)` (JSON-encoding `body`), and
+`send({ method?, path, headers?, body?, json?, remoteAddress? })`, returning a standard WHATWG `Response`.
+`compileApp` runs the same route-trie and `ContextResolver` startup checks as production. For tests that
+need a real TCP socket on a free port, bind `createServerAdapter().listen(compiled.value.handler, { host: "127.0.0.1", port: 0 })`
+and close the returned server with `await server.close(1000)` (as `orders-demo.test.ts` does).
 
 </TabItem>
 <TabItem label="Rust">
@@ -508,6 +672,44 @@ fail.
 (`Delivery.ofJob`, `Delivery.ofEvent`, `deliver`, `fire`); see [Receivers](/framework/logres/receivers/).
 
 </TabItem>
+<TabItem label="TypeScript">
+
+For **`PlatformClient` sync and completion tests**, inject an in-memory `HttpTransport` into
+`@seroni/httpclient`'s `ServiceClient` (recording requests and returning scripted `TransportResponse`
+objects) and pass it to `PlatformClient`:
+
+```ts
+import { ok } from "@seroni/core";
+import { ServiceClient, noCircuitBreaker, type HttpTransport } from "@seroni/httpclient";
+import { PlatformClient } from "@seroni/logres";
+
+const calledPaths: string[] = [];
+const transport: HttpTransport = {
+  async send(req) {
+    calledPaths.push(new URL(req.url).pathname);
+    return ok({ status: 200, headers: new Map(), body: new Uint8Array() });
+  },
+};
+
+const platform = new PlatformClient({
+  application: "orders",
+  httpClient: new ServiceClient({
+    name: "platform",
+    baseUrl: "https://platform.example.test",
+    transport,
+    circuitBreaker: noCircuitBreaker(),
+  }),
+  subscriptionTargetBaseUrl: "https://orders.example.test",
+});
+```
+
+For **signed receiver deliveries**, configure `Receivers` with `FakeClock.atIso(...)`, a test
+`servicePrincipal`, `memoryLockStore(clock).store`, and a stub `ScheduledJobCompletionReporter`; sign
+bodies with `computeSignatureHex(secret, timestamp, body)` and dispatch via `TestClient` or
+`receivers.handleDispatch(...)` / `receivers.handleScheduledJob(...)` followed by
+`await receivers.drainBackground()`. See [Receivers](/framework/logres/receivers/#testing-receivers).
+
+</TabItem>
 <TabItem label="Rust">
 
 For **signed receiver deliveries**, `fw_flowcatalyst` ships `TestDelivery` and delivery helpers that send
@@ -547,6 +749,38 @@ releases and over expiry) and one-of-many acquisition. `lockstest.OffsetClock` i
 Extend `LockStoreContract` (supply `newStore()`, `letTimePass(Duration)` and `expireNow(LockKey)`); the
 framework's three lock drivers are tested this way.
 `AdjustableClock` is a `MonotonicClock` that follows real time and can be advanced at once.
+
+</TabItem>
+<TabItem label="TypeScript">
+
+For application tests, use `memoryLockStore(clock)` from `@seroni/locks` (returning `{ store, expireNow }`,
+controllable with `FakeClock`). To test a lock driver, pass a `LockSuiteHarness` (`{ name, createStore }`)
+to `buildLockContractCases(harness)` and register each returned `LockContractCase` with `it(c.name, () => c.run())`:
+
+```ts
+import { it } from "node:test";
+import { buildLockContractCases, memoryLockStore } from "@seroni/locks";
+
+const cases = buildLockContractCases({
+  name: "memory",
+  async createStore() {
+    const mem = memoryLockStore();
+    return {
+      store: mem.store,
+      async expireLease(key) {
+        mem.expireNow(key.stored);
+      },
+      async advancePastLease(ms) {
+        await new Promise((r) => setTimeout(r, ms + 20));
+      },
+      async cleanup() {},
+    };
+  },
+});
+for (const c of cases) {
+  it(c.name, () => c.run());
+}
+```
 
 </TabItem>
 <TabItem label="Rust">
@@ -594,6 +828,16 @@ different repository and conflict policy, taking `db()`, `events()` and `ids()` 
 `running.services()`). Set the clock with `AppOptions.builder().instantSource(...)` /
 `monotonicClock(...)`, the environment with `environment(...)`, and configure test instances (such as a
 memory lock store) rather than mocking databases or registries.
+
+</TabItem>
+<TabItem label="TypeScript">
+
+TypeScript services wire dependencies through plain constructor and options objects with no DI container,
+so replacing a collaborator is direct argument injection. Pass `FakeClock`, `deterministicIds(clock)`, a
+custom `ContextResolver`, or a recording `OutboxSink` into `buildOrdersApp({ db, resolver, clock, ids, metrics, logger })`
+or `new UseCaseRunner({ db, sink, clock, ids, sleep })`, pass a fake `HttpTransport` into `ServiceClient`,
+and use `memoryLockStore(clock).store` for locks — while keeping a real `createIsolatedDatabase(...)`
+PostgreSQL 18 database instead of mocking repositories.
 
 </TabItem>
 <TabItem label="Rust">
@@ -650,6 +894,18 @@ mocking repositories.
 | Use cases & Outbox | `OutboxTesting.assertEmitted`, `eventsOf`, `assertNoneEmitted`, `auditLogs` (`framework-data`) | Typed assertions over committed `outbox_messages` rows |
 | Auth & Platform | `AuthTesting.of(auth).cookie(...)`, `TestOidcProvider`, `FakePlatform`, `ReceiverTesting.deliver` | Session cookies, OIDC provider, and signed dispatch/event deliveries |
 | Options & Clocks | `AppOptions.builder().environment(...)`, `instantSource(...)`, `monotonicClock(...)` (`framework-core`) | Isolated test environments and controllable clocks for linear `App.create` builds |
+
+</TabItem>
+<TabItem label="TypeScript">
+
+| Group | Symbol | Purpose |
+|---|---|---|
+| Databases & Redis | `acquireTestPostgres()`, `createIsolatedDatabase(adminUrl)`, `acquireTestRedis()`, `startEphemeralPostgres()`, `startEphemeralRedis()` (`@seroni/testing`) | Real PostgreSQL 18 (isolated DB per test) and Redis via `FW_TEST_DATABASE_URL` / `FW_TEST_REDIS_URL` or throwaway Docker containers |
+| Clock & IDs | `FakeClock` (`atIso`, `setWallMs`, `setWallIso`, `advanceMs`, `advanceNanos`), `deterministicIds(clock, seed?)` (`@seroni/testing`) | Controllable wall/monotonic clock and deterministic ID generation |
+| Conformance | `conformancePath(relPath)`, `readConformanceText(relPath)`, `readConformanceJson<T>(relPath)` (`@seroni/testing`) | Read shared cross-language conformance vectors from `conformance/` |
+| HTTP | `TestClient` (`get`, `post`, `send`), `compileApp(...)` (`@seroni/http`) | Full HTTP pipeline in-process (no socket) returning WHATWG `Response` |
+| Locks & Receivers | `memoryLockStore(clock)`, `buildLockContractCases(harness)` (`@seroni/locks`); `computeSignatureHex`, `verifyReceiverGate`, `Receivers.drainBackground()` (`@seroni/logres`) | In-memory lock store, driver contract suite, and signed receiver delivery testing |
+| Runners | `bun run test:bun`, `bun run test:node` | Run `node:test` suites under Bun or Node 24 with `FW_TEST_DATABASE_URL` and `FW_TEST_REDIS_URL` |
 
 </TabItem>
 <TabItem label="Rust">

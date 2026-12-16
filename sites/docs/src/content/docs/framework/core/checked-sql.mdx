@@ -1,6 +1,6 @@
 ---
 title: "Checked SQL"
-description: "Queries written as SQL and checked against the real migrated schema at build time: sqlc and go-jet for Go, the Maven plugin for Java, sqlx offline macros and cargo seroni sql for Rust, typed parameters and results, nullability, and dynamic queries."
+description: "Typed SQL queries checked at build time: sqlc and go-jet for Go, the Maven plugin for Java, Kysely typed SQL for TypeScript, sqlx offline macros and cargo seroni sql for Rust, typed parameters and results, nullability, and dynamic queries."
 sources:
   - "fw:docs/contracts/checked-sql.md"
   - "fw:framework-sql"
@@ -16,6 +16,11 @@ sources:
   - "fw:rust/crates/fw-core/src/ids.rs"
   - "fw:rust/examples/orders-demo/src/repository.rs"
   - "fw:rust/examples/orders-demo/src/domain.rs"
+  - "fw:ts/packages/db/src/kysely.ts"
+  - "fw:ts/packages/db/src/databases.ts"
+  - "fw:ts/packages/db/src/sql-client.ts"
+  - "fw:ts/examples/orders-demo/src/app/repository.ts"
+  - "fw:ts/examples/orders-demo/src/migrations.ts"
 ---
 
 import { TabItem } from '@astrojs/starlight/components';
@@ -35,11 +40,12 @@ is stale.
 You get: a misspelled column or a wrong type is a build error, parameters and results are typed, and
 the SQL you read is the SQL that runs.
 
-The Go, Java, and Rust toolchains differ (sqlc and go-jet, driven by a small framework tool, for Go; a
-Maven plugin and its own generator for Java; `sqlx` compile-time macros and `cargo seroni sql` for Rust)
-but keep the same promise. The normative rules are in the [checked SQL
+The toolchains differ by language (sqlc and go-jet, driven by a small framework tool, for Go; a
+Maven plugin and its own generator for Java; Kysely typed SQL over `@seroni/db` for TypeScript;
+`sqlx` compile-time macros and `cargo seroni sql` for Rust) but share the goal of compile-time
+checked queries without an ORM. The normative rules are in the [checked SQL
 specification](/framework/specs/checked-sql/). Queries that cannot be static (optional filters, variable
-`IN` lists) are written by hand, see [Dynamic queries](#dynamic-queries).
+`IN` lists) are handled as [Dynamic queries](#dynamic-queries).
 
 ## When to use checked SQL, and when not
 
@@ -51,7 +57,7 @@ checked SQL.
 
 | You want to | Use instead | Why |
 |---|---|---|
-| Filter a list by whichever of several optional fields the user filled in | [Dynamic queries](#dynamic-queries): go-jet or `database.Filter` in Go, the `Jdbc` helper in Java, `sqlx::QueryBuilder` / `sqlx::query` in Rust | The text of the query changes with the input, so there is no single statement to check |
+| Filter a list by whichever of several optional fields the user filled in | [Dynamic queries](#dynamic-queries): go-jet or `database.Filter` in Go, the `Jdbc` helper in Java, conditional Kysely `.where(...)` in TypeScript, `sqlx::QueryBuilder` / `sqlx::query` in Rust | The text of the query changes with the input, so there is no single statement to check |
 | Create or change tables | A [migration](/framework/core/database-and-redis/#migrations) | Migrations are plain SQL files the framework applies at start-up; checked SQL reads the schema they produce |
 | Decide whether a change is allowed and save it | The [write path](/framework/core/write-path/) | A use case loads, decides and saves inside a transaction the framework owns. Its repository may use checked SQL for the statements |
 | Run several statements in one call, or `COPY` | Hand-written code on the connection | Out of scope: a query is exactly one statement |
@@ -102,6 +108,26 @@ needs a database.
 2. Run the generator (uses Zonky embedded PostgreSQL 18 automatically — no Docker required — or an empty database given by `FW_SQL_DATABASE_URL`).
 3. Commit `src/main/java-generated/`.
 4. `./mvnw verify` runs `check` and fails, naming the files, if the committed code is stale.
+
+</TabItem>
+<TabItem label="TypeScript">
+
+TypeScript does **not** use an external `.sql` code generator or offline query cache. Instead,
+`@seroni/db` integrates **Kysely** typed SQL (`createKysely<DB>(dbOrTx)` and `execKysely(...)`)
+directly over Seroni's `Db` and `Tx` handles, with zero codegen on both `Bun.SQL` (Bun) and
+`postgres.js` (Node.js):
+
+1. Define a TypeScript schema interface for your migrated tables (such as `OrdersDatabase` in
+   `ts/examples/orders-demo/src/app/repository.ts`).
+2. Write repository and read-model queries with `createKysely<OrdersDatabase>(dbOrTx)` and wrap
+   execution in `execKysely(...)` so database errors return as `Result<T, DbError>`.
+3. Run TypeScript typechecking (`tsc`) to verify table names, column names, parameter types, and
+   selected row shapes at compile time, and run repository integration tests against a migrated
+   PostgreSQL database (`createIsolatedDatabase` + `runMigrations`) to verify the interface matches
+   the real schema.
+
+An external build-time `.sql` schema verifier or generator is not built in TypeScript; keeping the
+`DB` schema interface in sync with your SQL migrations is covered by your migrated-database tests.
 
 </TabItem>
 <TabItem label="Rust">
@@ -290,6 +316,46 @@ or bind `generate` in a profile, as the example does:
 Commit the result.
 
 </TabItem>
+<TabItem label="TypeScript">
+
+`@seroni/db` includes Kysely (`kysely`) and exports `createKysely`, `execKysely`,
+`SeroniKyselyDialect`, and `SeroniKyselyDbError`. There is no separate build plugin, codegen step,
+or `.sqlx/` cache to configure.
+
+Define a TypeScript database schema interface matching your migrated tables (from
+`ts/examples/orders-demo/src/app/repository.ts`):
+
+```ts
+export interface OrdersDatabase {
+  orders: {
+    id: string;
+    client_id: string;
+    version: string | number;
+    customer: string;
+    status: string;
+  };
+  order_lines: {
+    order_id: string;
+    position: number;
+    line_id: string;
+    sku: string;
+    quantity: number;
+    unit_price_cents: string | number;
+  };
+}
+```
+
+Pass a Seroni `Db` (for reads) or `Tx` (for writes) to `createKysely<OrdersDatabase>(dbOrTx)`:
+
+- Every compiled statement runs through `db.query(...)` or `tx.query(...)`, so it automatically goes
+  through Seroni's `SqlClient` port (`Bun.SQL` on Bun, `postgres.js` on Node.js), any configured
+  `StatementTracer`, and PostgreSQL SQLSTATE error mapping (`DbError`).
+- **`Kysely.transaction()` is intentionally blocked.** `SeroniKyselyDriver` throws on
+  `beginTransaction`, `commitTransaction`, and `rollbackTransaction`. Transactions must always be
+  managed by `UseCaseRunner` or `withTransaction(db, fn, mapErr)` from `@seroni/db`, passing the
+  resulting `Tx` into `createKysely<DB>(tx)`.
+
+</TabItem>
 <TabItem label="Rust">
 
 Create `fw-sql.toml` at your workspace root listing every migration set in the order the application
@@ -390,6 +456,66 @@ UPDATE orders
   second statement; one trailing `;` is dropped.
 - Comment lines between the `-- name:` line and the SQL are the generated method's Javadoc, except
   `-- param:` and `-- column:` lines, which are declarations.
+
+</TabItem>
+<TabItem label="TypeScript">
+
+Instead of separate `.sql` files, TypeScript queries live directly in repository and read-model
+modules using `createKysely<DB>(dbOrTx)` and `execKysely(...)` from `@seroni/db` (from
+`ts/examples/orders-demo/src/app/repository.ts`):
+
+```ts
+import { ok, type ClientId, type Result } from "@seroni/core";
+import { createKysely, execKysely, type Db, type DbError, type Tx } from "@seroni/db";
+
+const kdb = createKysely<OrdersDatabase>(db);
+const headRes = await execKysely(() =>
+  kdb
+    .selectFrom("orders")
+    .select(["id", "client_id", "version", "customer", "status"])
+    .where("id", "=", id)
+    .where("client_id", "=", client)
+    .executeTakeFirst(),
+);
+if (!headRes.ok) return headRes;
+if (!headRes.value) return ok(undefined);
+
+const linesRes = await execKysely(() =>
+  kdb
+    .selectFrom("order_lines")
+    .select(["order_id", "position", "line_id", "sku", "quantity", "unit_price_cents"])
+    .where("order_id", "=", id)
+    .orderBy("position", "asc")
+    .execute(),
+);
+```
+
+And an optimistic-locking update inside a `Tx` owned by `UseCaseRunner` or `withTransaction`:
+
+```ts
+const ktx = createKysely<OrdersDatabase>(tx);
+const updRes = await execKysely(() =>
+  ktx
+    .updateTable("orders")
+    .set({
+      version: check.next,
+      customer: order.customer,
+      status: order.status,
+    })
+    .where("id", "=", order.id)
+    .where("client_id", "=", client)
+    .where("version", "=", check.expected)
+    .executeTakeFirst(),
+);
+if (!updRes.ok) return updRes;
+const updatedRows = Number(updRes.value.numUpdatedRows);
+```
+
+- Use `.executeTakeFirst()` (`Row | undefined`), `.executeTakeFirstOrThrow()`, or `.execute()`
+  (`Row[]`).
+- Always wrap Kysely execution in `execKysely(...)`, which catches `SeroniKyselyDbError` (thrown by
+  `SeroniKyselyConnection` when the underlying `Db`/`Tx` returns an `err(dbError)`) and converts it
+  cleanly back into `Result<T, DbError>` (including `kind: "unique-violation"` on SQLSTATE `23505`).
 
 </TabItem>
 <TabItem label="Rust">
@@ -517,6 +643,29 @@ place only. The generator refuses an alias of 63 bytes or more that contains a `
 calls when the project compiles.
 
 </TabItem>
+<TabItem label="TypeScript">
+
+Types and nullability come from your Kysely `DB` schema interface and Kysely's TypeScript type
+inference:
+
+- **PostgreSQL `BIGINT` (`int8`):** Both runtime SQL adapters (`Bun.SQL` and `postgres.js`)
+  normalize `bigint` result values to strings so 64-bit integers never silently lose precision in
+  JavaScript `number`. Type `BIGINT` columns as `string | number` in the `DB` interface (as
+  `OrdersDatabase` does for `version` and `unit_price_cents`) and convert with `Number(...)` or
+  `BigInt(...)` when parsing rows.
+- **Branded IDs and domain types:** Branded string types (`OrderId`, `ClientId`, `CustomerName`,
+  `Sku`) are assignable to `string` columns in `.where(...)`, `.values(...)`, and `.set(...)`
+  without unwrapping. When reading rows back, parse raw columns into validated domain types in the
+  repository (`OrderId.parse(head.id)`, `ClientId.parse(head.client_id)`, `CustomerName.parse(...)`)
+  and return `err({ kind: "other", message: ... })` if stored data is corrupt.
+- **Nullability and outer joins:** Declare nullable columns as `T | null` in your `DB` interface.
+  Kysely automatically widens columns selected from `leftJoin`, `rightJoin`, and `fullJoin` tables
+  to `T | null`.
+- **Timestamps:** The `postgres.js` adapter returns `timestamptz`, `timestamp`, and `date` as text
+  strings to preserve PostgreSQL microsecond precision instead of truncating through `Date`; parse
+  them with `parseRfc3339` or `parseRfc3339Precise` from `@seroni/core`.
+
+</TabItem>
 <TabItem label="Rust">
 
 Types come from `sqlx` (`String`, `i16`, `i32`, `i64`, `bool`, `f32`, `f64`, `Vec<u8>`,
@@ -615,6 +764,20 @@ Output is deterministic: same input, same bytes. Do not edit it; it carries a
 `// Generated from <file>. Do not edit.` header.
 
 </TabItem>
+<TabItem label="TypeScript">
+
+TypeScript has **no generated source tree** and no offline `.sqlx/` cache to commit.
+`createKysely<DB>(dbOrTx)` compiles queries to parameterized PostgreSQL SQL (`$1, $2, ...`) at
+runtime via Kysely's `PostgresQueryCompiler` (`SeroniKyselyDialect`), while TypeScript checks table
+names, column names, parameter types, and selected result shapes at compile time against your `DB`
+interface.
+
+Because the `DB` interface is hand-authored rather than generated from a scratch PostgreSQL
+database, pair it with repository integration tests against an isolated migrated database
+(`acquireTestPostgres`, `createIsolatedDatabase`, and `runMigrations`) so any drift between your
+migrations and your `DB` interface is caught in CI.
+
+</TabItem>
 <TabItem label="Rust">
 
 Rust has no generated source tree to commit. Instead, `cargo seroni sql prepare` writes one JSON metadata
@@ -705,6 +868,47 @@ position and class):
 or pass `LocalDate.toString()` to `?::date`.
 
 </TabItem>
+<TabItem label="TypeScript">
+
+Because Kysely is a typed query builder, optional filters and variable `IN` lists use the same
+`createKysely<DB>(db)` + `execKysely(...)` API with conditional `.where(...)` chaining. Table and
+column names stay compile-time checked against `DB`, and every filter value is bound as a positional
+parameter:
+
+```ts
+import { createKysely, execKysely, type Db, type DbError } from "@seroni/db";
+import type { ClientId, Result } from "@seroni/core";
+
+export async function filterOrders(
+  db: Db,
+  client: ClientId,
+  filter: { readonly status?: string; readonly statuses?: readonly string[]; readonly limit: number },
+): Promise<Result<readonly { id: string; customer: string; status: string }[], DbError>> {
+  const kdb = createKysely<OrdersDatabase>(db);
+  let query = kdb
+    .selectFrom("orders")
+    .select(["id", "customer", "status"])
+    .where("client_id", "=", client);
+
+  if (filter.status !== undefined) {
+    query = query.where("status", "=", filter.status);
+  }
+  if (filter.statuses !== undefined && filter.statuses.length > 0) {
+    query = query.where("status", "in", filter.statuses);
+  }
+
+  return execKysely(() =>
+    query.orderBy("id", "desc").limit(filter.limit).execute(),
+  );
+}
+```
+
+When a query needs raw SQL outside Kysely, `db.query(sql, params)` and `tx.query(sql, params)` also
+execute parameterized SQL (`$1, $2, ...` or `?` placeholders) and return `Result<SqlRows, DbError>`.
+Keep column names and SQL fragments as constants in source code, and test every filter combination
+against a migrated test database.
+
+</TabItem>
 <TabItem label="Rust">
 
 For queries with optional filters or variable `IN` lists, use `sqlx::QueryBuilder<sqlx::Postgres>` (or
@@ -732,14 +936,17 @@ test that exercises every filter combination against a migrated test database.
 </TabItem>
 </LangTabs>
 
-Multi-statement queries, `COPY` and non-PostgreSQL databases are out of scope in all three languages.
+Multi-statement queries, `COPY` and non-PostgreSQL databases are out of scope in all languages.
 
 ## Errors
 
 In Java, errors name the file and the line of the query's `-- name:` header (SQL syntax, unknown
 column, unsupported type, parameter used with two types, or wrong override); all queries are
 described first and every failure is reported together. In Go, `go run ./tools/fwsql check` reports
-stale schema/generated files and every `sqlc vet` failure. In Rust, `sqlx::query!` / `sqlx::query_as!`
+stale schema/generated files and every `sqlc vet` failure. In TypeScript, unknown table or column
+names and mismatched value types are TypeScript compiler errors on the Kysely query, while runtime
+PostgreSQL failures (such as `23505` unique violations, `40001` serialization failures, or `40P01`
+deadlocks) return as `Result<T, DbError>` through `execKysely(...)`. In Rust, `sqlx::query!` / `sqlx::query_as!`
 report column, type, and nullability mismatches as compiler errors pointing at the macro call, and
 `cargo seroni sql check` fails when `.sqlx/` is stale or a query does not prepare against the migrated
 schema.

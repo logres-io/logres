@@ -19,6 +19,11 @@ sources:
   - "fw:rust/crates/fw-core/src/config/instances.rs"
   - "fw:rust/crates/fw-core/src/secret.rs"
   - "fw:rust/crates/fw-core/src/app.rs"
+  - "fw:ts/packages/core/src/config.ts"
+  - "fw:ts/packages/core/src/secret.ts"
+  - "fw:ts/packages/core/src/yaml.ts"
+  - "fw:ts/packages/core/src/app.ts"
+  - "fw:ts/packages/core/src/ports.ts"
 ---
 
 import { TabItem } from '@astrojs/starlight/components';
@@ -36,7 +41,7 @@ from files and the environment; there is no object binding and no reflection. At
 declared setting is read and checked, and every problem is reported at once, before anything connects.
 Values then stay fixed while the application runs.
 
-Go, Java and Rust implement the same rules. All three pass a shared set of test cases
+All implementations follow the same rules and pass a shared set of test cases
 (`conformance/config/config.json`), so the same files and environment give the same values, the same
 errors and the same error texts in each language, and you can move a service from one language to
 another without changing its configuration.
@@ -136,6 +141,56 @@ Settings are values, not annotations: `Setting.string`, `integer`, `longValue`, 
 - The framework's own settings are declared the same way and many are public constants you can read
   too, for example `HttpSettings.PORT`. `setting.envName()` returns the environment variable that
   overrides a setting.
+
+</TabItem>
+<TabItem label="TypeScript">
+
+Declare settings with `Setting` from `@seroni/core` inside a `Module`'s `declare(d)` function
+(returning typed `SettingHandle<T, P>` handles), and read them during `build(boot)` via `boot.read(handle)`
+or `boot.config.get(handle)`:
+
+```ts
+import { App, Secret, Setting, type Boot, type Module, type SettingHandle } from "@seroni/core";
+
+interface ExportHandles {
+  readonly host: SettingHandle<string, "present">;
+  readonly timeout: SettingHandle<bigint, "present">;
+  readonly apiKey: SettingHandle<Secret, "optional">;
+}
+
+const exportModule: Module<ExportHandles> = {
+  id: "export",
+  declare(d) {
+    return {
+      host: d.setting(Setting.string("export.host", "Export host.").required()),
+      timeout: d.setting(Setting.duration("export.timeout", "Export timeout.").default(10_000_000_000n)),
+      apiKey: d.setting(Setting.secret("export.api-key", "Export API key.").optional()),
+    };
+  },
+};
+
+const app = App.declare({ name: "export-svc" });
+const cfg = app.module(exportModule);
+
+// inside build(boot: Boot):
+const host: string = boot.read(cfg.host);              // "present": always defined
+const timeoutNs: bigint = boot.read(cfg.timeout);      // "present": nanoseconds as bigint
+const apiKey: Secret | undefined = boot.read(cfg.apiKey); // "optional": T | undefined
+```
+
+- Constructors on `Setting`: `string`, `integer` (32-bit `number`), `long` (64-bit `number`),
+  `boolean`, `duration` (`bigint` nanoseconds via `parseDurationNanos`), `stringList` (`readonly string[]`),
+  `secret` (`Secret`), and `enum(key, values, description?)`.
+- Presence modifiers on `SettingBuilder<T>`: `.required()` and `.default(value)` produce
+  `SettingSpec<T, "present">` (so `boot.read(handle)` returns `T`); `.optional()` produces
+  `SettingSpec<T, "optional">` (so `boot.read(handle)` returns `T | undefined`).
+- `keyToEnvName(key)` returns the overriding environment variable name; `isValidConfigKey(key)`
+  validates the key grammar.
+- **Not built yet in TypeScript:** `Setting.url` / `Setting.uri` (declare `Setting.string(...)` and
+  validate with `new URL(...)` in `build`), built-in range checks on `SettingBuilder` (check ranges
+  in `build` and return `err(startupError(...))`), claimed components (`claimComponent`), and
+  framework removed-key rules (`frameworkRemovedKeys`). Note also that `@seroni/core` defaults
+  `app.shutdown.drain` to `15s` and `app.health.timeout` to `5s`.
 
 </TabItem>
 <TabItem label="Rust">
@@ -249,7 +304,7 @@ The diagram reads left to right: each source overrides the ones before it, key b
 
 `env` is the environment variable `APP_ENV`, default `local`. The config directory is `config/` under
 the working directory unless you change it (`fw.WithConfigDir(dir)` in Go, `builder.configDirectory(path)`
-in Java, `app.config_dir(dir)` in Rust). A later source wins over an earlier one, key by key. There are no
+in Java, `App.declare({ name, configDir })` in TypeScript, `app.config_dir(dir)` in Rust). A later source wins over an earlier one, key by key. There are no
 external stores yet.
 
 ### Environment variable names
@@ -257,7 +312,7 @@ external stores yet.
 The key uppercased, with `.` and `-` replaced by `_`: `mail.host` is `MAIL_HOST`, `http.port` is
 `HTTP_PORT`, `flowcatalyst.client-secret` is `FLOWCATALYST_CLIENT_SECRET`. The environment is **never scanned**: only names derived from declared keys and instance
 sections are looked up. Tests pass their own map (`fw.WithEnvironment` in Go, `builder.environment(Map)`
-in Java, `app.environment(Environment::from_pairs([...]))` in Rust) so they never touch the real one.
+in Java, `App.declare({ name, env: memoryEnvironment(...) })` in TypeScript, `app.environment(Environment::from_pairs([...]))` in Rust) so they never touch the real one.
 
 **Two keys, one variable.** A key may contain `_`, and both `.` and `-` become `_`, so `a.b-c`,
 `a.b_c` and `a.b.c` all read `A_B_C`, so setting that variable would configure all of them. Start-up
@@ -349,9 +404,10 @@ ServiceClients clients = ServiceClients.builder(boot)
     .build();
 ```
 
-In Go and Rust the build function reads the handle (`handle.Get(b)` in Go, `boot.config().get(handle)`
-in Rust) and passes the value in. A value out of range, or a setting nobody declared, fails start-up as
-a problem of the module that resolved it.
+In Go, TypeScript, and Rust the build function reads the handle (`handle.Get(b)` in Go,
+`boot.read(handle)` in TypeScript, `boot.config().get(handle)` in Rust) and passes the value in. A
+value out of range, or a setting nobody declared, fails start-up as a problem of the module that
+resolved it.
 
 ## Removed keys and claimed components
 
@@ -471,13 +527,14 @@ Passwords, tokens and keys are settings like any other, with one difference: the
 end up in a log line, an error message, a JSON response or a committed file. The framework makes that
 the default rather than something each call site has to remember.
 
-`Secret` is its own type. It prints `Secret[****]` through every formatting path (in Rust, `Debug`
+`Secret` is its own type. It prints `Secret[****]` (or `[REDACTED]` in TypeScript's `toString()` /
+`toJSON()`, `Secret([REDACTED])` in Node inspect) through every formatting path (in Rust, `Debug`
 prints `Secret[****]`, there is no `Display` or `Serialize`, and the backing string is zeroized on
-drop), cannot be serialised, and gives its value only through `Reveal` (Go) or `reveal()` (Java and
-Rust). `matches(candidate)` compares a presented value in constant time (over SHA-256 digests in Rust).
-A secret declaration never has a default: in Go it is reported as a start-up problem, in Java declaring
-one throws `IllegalArgumentException`, and in Rust `Secret`'s default type is the uninhabited `NoDefault`
-so a default does not compile.
+drop), cannot be serialised with its raw value, and gives its value only through `Reveal` (Go) or
+`reveal()` (Java, TypeScript, and Rust). `matches(candidate)` compares a presented value in constant
+time (over SHA-256 digests in TypeScript and Rust). A secret declaration never has a default: in Go
+it is reported as a start-up problem, in Java declaring one throws `IllegalArgumentException`, and in
+Rust `Secret`'s default type is the uninhabited `NoDefault` so a default does not compile.
 
 - **Local and tests:** put it in `config/secrets.local.yaml` (add the file to your `.gitignore`) or set
   the environment variable.
@@ -491,15 +548,17 @@ to a client rather than the application are [per-client secrets](/framework/core
 ## Errors
 
 Configuration problems are collected and reported together from start-up (`*fw.StartupError` in Go,
-`StartupException` in Java, `fw_core::StartupError` in Rust): an unparseable value, a missing required
-setting, an unknown key in an instance section, a duplicate declaration, two keys reading one environment
-variable, an invalid YAML file, a removed key, an unknown key under a claimed component. Each names the
-key and the source, for example the file or `environment variable MAIL_HOST`.
+`StartupException` in Java, `StartupError` via `Result` in TypeScript, `fw_core::StartupError` in
+Rust): an unparseable value, a missing required setting, an unknown key in an instance section, a
+duplicate declaration, two keys reading one environment variable, an invalid YAML file, a removed
+key, an unknown key under a claimed component. Each names the key and the source, for example the
+file or `environment variable MAIL_HOST`.
 
 **One known difference between the languages.** A YAML file with a duplicate key is refused by Go
-(`invalid YAML: ... mapping key "k" already defined`), where the Java reader keeps the last value. The
-shared test cases contain no duplicate key, so this is a recorded, accepted difference rather than a
-bug. Keep each key once per file so every language behaves the same.
+(`invalid YAML: ... mapping key "k" already defined`), TypeScript (`parseYaml` rejects duplicate
+keys in the same mapping), and Rust, where the Java reader keeps the last value. The shared test
+cases contain no duplicate key, so this is a recorded, accepted difference rather than a bug. Keep
+each key once per file so every language behaves the same.
 
 ## Common mistakes
 
@@ -532,10 +591,11 @@ bug. Keep each key once per file so every language behaves the same.
 
 Give the application its own environment map so a test never reads, or depends on, the real
 environment: `fw.WithEnvironment` in Go, `builder.environment(Map)` in Java,
+`App.declare({ name, env: memoryEnvironment(...) })` in TypeScript,
 `app.environment(Environment::from_pairs([...]))` in Rust. Put `APP_ENV` in that map
 (`test` also lets `config/secrets.local.yaml` be read), and point the configuration directory at test
-files with `fw.WithConfigDir(dir)` (Go), `builder.configDirectory(path)` (Java), or `app.config_dir(dir)`
-(Rust) when a test needs its own YAML.
+files with `fw.WithConfigDir(dir)` (Go), `builder.configDirectory(path)` (Java), `configDir` /
+`memoryFileSystem(...)` (TypeScript), or `app.config_dir(dir)` (Rust) when a test needs its own YAML.
 
 The specifications are [Core](/framework/specs/core/), [Config and code](/framework/specs/config-and-code/)
 and [Database and Redis](/framework/specs/database-and-redis/).

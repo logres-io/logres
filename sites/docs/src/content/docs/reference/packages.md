@@ -80,7 +80,7 @@ The Seroni framework lives in `logres-io/seroni` and has one release line per la
 | Go platform integration `seroni.logres.io/go/logres` | Tag `go/logres/vX.Y.Z`, released on its own | `go get seroni.logres.io/go/logres@v0.12.0` | 0.12.0 |
 | Go UI wiring `seroni.logres.io/go/ui/fwui` | Tag `go/ui/fwui/vX.Y.Z`, released on its own | `go get seroni.logres.io/go/ui/fwui@v0.7.0` | 0.7.0 |
 | `seroni` CLI `seroni.logres.io/go/fwcli` | Tag `go/fwcli/vX.Y.Z`, released on its own (scaffolds Go, Java and Rust services via `seroni new`) | `go run seroni.logres.io/go/fwcli/cmd/seroni@v0.11.0 new ...` | 0.11.0 |
-| `@seroni/*` (TypeScript framework, 17 workspace packages in `ts/`) and `@seroni/ui`, `@seroni/api-runtime`, `@seroni/push` | Workspace packages of the framework (not yet published to npm) | Link from a Seroni checkout | unreleased |
+| `@seroni/*` (TypeScript framework, 16 workspace packages in `ts/packages/` plus `examples/orders-demo`) and `@seroni/ui`, `@seroni/api-runtime`, `@seroni/push` | Workspace packages of the framework (not yet published to npm) | Link from a Seroni checkout | unreleased |
 | Rust crates (`rust/crates/seroni-*`, 32 workspace crates, plus `cargo-seroni`) | Git tag `rust-vX.Y.Z` on `logres-io/seroni` (`scripts/release-rust.sh`; not on crates.io). Contract: [the Rust build](/framework/specs/rust-build/) | `seroni-core = { git = "https://github.com/logres-io/seroni", tag = "rust-v0.7.0" }` (same tag on every `seroni-*` line); `cargo install --locked --git https://github.com/logres-io/seroni --tag rust-v0.7.0 cargo-seroni` | rust-v0.7.0 |
 
 The Go platform integration module (`seroni.logres.io/go/logres`) depends on the released Go SDK, not on the platform.

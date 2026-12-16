@@ -23,8 +23,18 @@ sources:
   - "fw:rust/crates/fw-http/src/cors.rs"
   - "fw:rust/crates/fw-http/src/sse.rs"
   - "fw:rust/crates/fw-http/src/idempotency.rs"
+  - "fw:ts/packages/http/src/types.ts"
+  - "fw:ts/packages/http/src/router.ts"
+  - "fw:ts/packages/http/src/middleware.ts"
+  - "fw:ts/packages/http/src/endpoints.ts"
+  - "fw:ts/packages/http/src/app-handler.ts"
+  - "fw:ts/packages/schema/src/index.ts"
+  - "fw:ts/packages/runtime/src/bun.ts"
+  - "fw:ts/packages/runtime/src/node.ts"
   - "fw:ts/packages/runtime/src/topology.ts"
   - "fw:ts/packages/runtime/src/cluster.ts"
+  - "fw:ts/examples/orders-demo/src/server.ts"
+  - "fw:ts/examples/orders-demo/src/api/routes.ts"
 ---
 
 import { TabItem } from '@astrojs/starlight/components';
@@ -39,9 +49,9 @@ error envelope for every failure, strict JSON decoding and validation, body limi
 access logs and metrics, CORS, `Idempotency-Key`, server-sent events, health endpoints and a graceful
 shutdown.
 
-The HTTP layer is the same contract across three implementations: Go (package `httpfw` on
+The HTTP layer follows the same contract across its implementations: Go (package `httpfw` on
 `net/http` and `encoding/json/v2`), Java (`framework-http`, running **Vert.x 5**
-on Netty event loops with virtual threads), and Rust (crate `fw-http` on `hyper`, `axum::body::Body`, and `tokio`). The behaviour a client sees is identical. The normative text is the [HTTP
+on Netty event loops with virtual threads), TypeScript (`@seroni/http` with `@seroni/runtime` running on `Bun.serve` or Node.js `uWebSockets.js` / `node:http`), and Rust (crate `fw-http` on `hyper`, `axum::body::Body`, and `tokio`). The behaviour a client sees is identical. The normative text is the [HTTP
 specification](/framework/specs/http/); typed operations and the OpenAPI document are on [their own
 page](/framework/web/typed-operations-and-openapi/).
 
@@ -68,7 +78,7 @@ what the endpoint is for:
 | The browser application itself | The [SPA fallback](/framework/web/static-assets-and-spa/) | It serves the built files with the right caching and security headers, and never answers an API path with HTML |
 | Receiving the platform's events and dispatch jobs | [Receivers](/framework/logres/receivers/) | The framework mounts the dispatch endpoints and checks the platform's signature for you |
 | Live updates to browsers or devices | [Push](/framework/web/push/), or a framework [event stream](#server-sent-events) from your own log | Push publishes in the same transaction as the change and handles fan-out across replicas |
-| A file download, a feed, or anything that is not JSON | A plain route answering `Response.bytes`, `text` or a stream (Java), writing to `http.ResponseWriter` (Go), or returning `bytes_response` / `Response<Body>` (Rust) | The document describes JSON operations only |
+| A file download, a feed, or anything that is not JSON | A plain route answering `Response.bytes`, `text` or a stream (Java), writing to `http.ResponseWriter` (Go), returning `text` / a Web `Response` (TypeScript), or returning `bytes_response` / `Response<Body>` (Rust) | The document describes JSON operations only |
 
 Write a plain route for anything else that is not a JSON API: a webhook from a third party that sends
 another format, a redirect, a small internal endpoint. Everything on this page (the error envelope, the
@@ -187,6 +197,57 @@ public void boot(App app) {
 started listening throws `IllegalStateException`.
 
 </TabItem>
+<TabItem label="TypeScript">
+
+Compose route arrays with `route(...)`, `scope(...)`, `healthRoutes(...)`, and `metricsRoutes(...)` from `@seroni/http`, compile them into an immutable `CompiledHttpApp` with `compileApp(...)`, and bind a port through `@seroni/runtime`'s dual-runtime `createServerAdapter()` (or `serveCluster(...)` for multi-core workers):
+
+```ts
+import { HealthRegistry, MemoryMetrics } from "@seroni/core";
+import {
+  compileApp,
+  createSpaFromDirectory,
+  healthRoutes,
+  metricsRoutes,
+  scope,
+  type CompiledHttpApp,
+} from "@seroni/http";
+import { createServerAdapter } from "@seroni/runtime";
+
+const health = new HealthRegistry();
+const metrics = new MemoryMetrics();
+const spa = await createSpaFromDirectory("web/dist");
+
+let compiledApp: CompiledHttpApp | undefined;
+const routes = [
+  ...healthRoutes({
+    health,
+    isDraining: () => compiledApp?.isDraining() ?? false,
+  }),
+  ...metricsRoutes({ metrics }),
+  ...scope({ prefix: "/api", auth: { context: true } }, orderRoutes(deps)),
+];
+
+const appRes = compileApp({
+  routes,
+  resolver: authResolver,
+  spa,
+  metrics,
+  logger,
+});
+if (!appRes.ok) throw appRes.error;
+compiledApp = appRes.value;
+
+// Conditional package exports select the native adapter automatically:
+// - Bun: `Bun.serve` (`bunServer`)
+// - Node.js: `uWebSockets.js` (`uwsServer`) with automatic fallback to `node:http` (`nodeServer`)
+const adapter = createServerAdapter();
+const serverRes = await adapter.listen(compiledApp.handler, { host: "0.0.0.0", port: 8080 });
+if (!serverRes.ok) throw serverRes.error;
+```
+
+`compileApp(...)` returns `Result<CompiledHttpApp, StartupError>` and reports every start-up problem together (invalid patterns, duplicate route shapes naming both modules, and any route with `auth: { context: true }` when no `resolver` was supplied). Because `SegmentTrieRouter` is compiled upfront into `CompiledHttpApp`, routes cannot be mutated after serving starts. On Node.js, `createServerAdapter({ preferNodeHttp: true })` selects `node:http` directly instead of `uWebSockets.js`.
+
+</TabItem>
 <TabItem label="Rust">
 
 Build routes, middleware, OpenAPI operations, and an optional SPA on `fw_http::Router`, compile it into an immutable `Dispatcher` with `router.build(config)`, and serve it over a `tokio::net::TcpListener`:
@@ -248,6 +309,36 @@ routes.add(Method.PUT, "/orders/{id}", handler, RouteOptions.requiresContext());
 
 `get`, `post`, `put`, `patch`, `delete` and `add(Method, ...)`, each with and without `RouteOptions`. A
 `Handler` is `Response handle(Request request) throws Exception`.
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts
+import { permission } from "@seroni/core";
+import { json, route, scope } from "@seroni/http";
+import { Obj, Str } from "@seroni/schema";
+
+const orderRoutes = scope(
+  { prefix: "/api", module: "orders" },
+  [
+    route({
+      method: "GET",
+      path: "/orders/:id", // `:id` and `{id}` parameter syntax are both accepted
+      params: Obj({ id: Str() }),
+      handler: (_req, c) => json(200, { id: c.params.id }),
+    }),
+    route({
+      method: "POST",
+      path: "/orders",
+      auth: { context: true, permission: permission("orders:orders:write") },
+      middleware: [rateLimit],
+      handler: (_req, c) => createOrder(c),
+    }),
+  ],
+);
+```
+
+`route(spec)` declares a route value (`method`, `path`, optional `module`, `params`, `query`, `body`, `response`, `auth`, `middleware`, `maxBodyBytes`, `handler`). `scope(opts, routes)` returns a new route array with `prefix` prepended, `middleware` wrapped outside each route's own middleware, and `auth` applied to routes left `"public"`. Global middleware is passed to `compileApp({ globalMiddleware: [accessAudit], ... })`. Both `:name` and `{name}` path parameters (and a trailing `*` wildcard) are supported by `SegmentTrieRouter`.
 
 </TabItem>
 <TabItem label="Rust">
@@ -360,6 +451,34 @@ JSON is Jackson 3 and strict. Header names and values containing CR or LF fail w
 `IllegalArgumentException`.
 
 </TabItem>
+<TabItem label="TypeScript">
+
+Handlers receive the Web standard `Request` and a typed `HandlerContext`:
+
+```ts
+import { json, noContent, problem, redirect, text } from "@seroni/http";
+
+// (req: Request, c: HandlerContext<P, Q, B, A>) => Response | Result<Response, ServiceError> (sync or async)
+json(201, { orderId: id });
+text(200, "pong");
+noContent();
+redirect("/orders", 303);
+problem(err); // writes {"error": ..., "message": ..., "details"?: ...} with application/json
+```
+
+`HandlerContext` exposes:
+
+- `c.params` — decoded path parameters (validated when `params` schema is declared)
+- `c.query` — query parameters (validated when `query` schema is declared)
+- `c.body` — decoded and validated JSON body when `body` schema is declared (requires `Content-Type: application/json`, else `415`, and enforces the route or app body limit with `413` and `Connection: close`)
+- `c.correlation` — validated or generated `CorrelationId`
+- `c.traceParent` — parsed W3C `traceparent`, when valid
+- `c.remote` — peer address from the server adapter
+- `c.ctx` — resolved `Context` (typed as `Context` on routes with `auth: { context: true }`, or `Context | undefined` on `"public"` routes)
+
+`redirect` throws if `location` contains CR or LF. Handlers may return either a `Response` or a `Result<Response, ServiceError>`.
+
+</TabItem>
 <TabItem label="Rust">
 
 `fw_http::Request` carries `method`, `raw_path`, `query`, `headers: HeaderMap`, `body: Bytes`, `remote_addr`, `correlation_id`, `accept_forms`, and `open_to_held_clients`, with helpers:
@@ -426,6 +545,40 @@ routes.post("/orders", request -> {
 - `Rules`: `notNull`, `notBlank`, `minLength`, `maxLength`, `pattern`, `range`, `size`, `oneOf`, `each(rule)`
   (path `tags[2]`), `valid(validator)` and `custom(code, message, predicate)`. A rule other than
   `notNull`/`notBlank` passes on a null value; absence is `notNull`'s job.
+
+</TabItem>
+<TabItem label="TypeScript">
+
+Declare wire DTO schemas with `@seroni/schema` and attach them to `route({ params, query, body, ... })`. `Obj(...)` is closed by default (`additionalProperties: false`), so unknown properties are refused as `UNKNOWN_PROPERTY`, and all field issues are collected before calling the handler:
+
+```ts
+import { all, err, ok } from "@seroni/core";
+import { json, route, validationError } from "@seroni/http";
+import { Arr, Int, Obj, Opt, Str, type Static } from "@seroni/schema";
+
+const PlaceOrderBody = Obj({
+  customer: Str({ minLength: 1, maxLength: 100 }),
+  notes: Opt(Str({ maxLength: 500 })),
+  tags: Opt(Arr(Str(), { maxItems: 10 })),
+});
+type PlaceOrderBody = Static<typeof PlaceOrderBody>;
+
+const placeOrderRoute = route({
+  method: "POST",
+  path: "/orders",
+  body: PlaceOrderBody,
+  auth: { context: true },
+  async handler(_req, c) {
+    // c.body is already parsed and typed as PlaceOrderBody;
+    // parse into domain value objects with `all(...)` when needed:
+    const cmd = all({ customer: CustomerName.parse(c.body.customer) });
+    if (!cmd.ok) return err(validationError(cmd.error));
+    return ok(json(201, { customer: cmd.value.customer }));
+  },
+});
+```
+
+Available `@seroni/schema` builders: `Str({ minLength, maxLength, pattern })`, `Int({ minimum, maximum })`, `Num({ minimum, maximum })`, `Bool()`, `Lit(value)`, `Opt(inner)`, `Arr(item, { minItems, maxItems })`, `Union([...])`, and `Obj(properties, { additionalProperties })`. `parseWithSchema(schema, input)` validates manually and returns `Result<Static<S>, Violations>`; `toStandardSchema(schema)` adapts any schema to Standard Schema v1 for browser forms.
 
 </TabItem>
 <TabItem label="Rust">
@@ -529,6 +682,30 @@ A failure that some module recognises as "a service this request needs is unavai
 UNAVAILABLE` with `Retry-After` (whole seconds, at least 1) instead of `500`, its cause logged at `WARN`. Modules
 register a detector with `Unavailability` (in `framework-core`); the HTTP client module registers one for the
 circuit breaker's `CIRCUIT_OPEN` (see [the HTTP client](/framework/web/http-client/#circuit-breaker)).
+
+</TabItem>
+<TabItem label="TypeScript">
+
+Handlers return `err(serviceError)` (including `UseCaseRunner` failures directly), return `problem(error)` explicitly, or throw a `ServiceError`:
+
+```ts
+import { err, serviceError } from "@seroni/core";
+import { problem, validationError } from "@seroni/http";
+import { circuitOpenToServiceError } from "@seroni/httpclient";
+import { notFoundError } from "@seroni/usecase";
+
+return err(serviceError(409, "TAKEN", "That name is taken."));
+return err(notFoundError("NO_SUCH_ORDER", "There is no such order."));
+return err(validationError({ customer: "REQUIRED: is required" }));
+return problem(serviceError(404, "NOT_FOUND", "no route for this path"));
+
+// Mapping an open outbound circuit breaker to 503 UNAVAILABLE:
+if (!upstream.ok && upstream.error.kind === "circuit_open") {
+  return err(circuitOpenToServiceError(upstream.error));
+}
+```
+
+Any other thrown error is caught by `compileApp`'s error-mapping middleware and answered `500 INTERNAL` with message `"internal error"`, logging the error text with the correlation id without leaking it to the caller.
 
 </TabItem>
 <TabItem label="Rust">
@@ -636,6 +813,23 @@ routes.get(
 
 An error type of your own that logs itself can say so by overriding `ServiceError.reported()`, and the error mapping
 then does not log it again.
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts
+import { err, serviceError } from "@seroni/core";
+import { route } from "@seroni/http";
+
+route({
+  method: "POST",
+  path: "/orders/:id/cancel",
+  handler: () =>
+    err(serviceError(409, "ORDER_NOT_OPEN", "The order is cancelled and cannot change.")),
+});
+```
+
+When a handler returns `err(serviceError)` or throws a `ServiceError`, `compileApp`'s pipeline records `error_code` (and `error_origin` if present on the `ServiceError`) on the `http request` INFO access log line alongside `method`, `route` (the matched pattern), `status`, `duration_ms`, and `correlation_id`. A thrown `5xx` `ServiceError` whose `logged` flag is not already set logs one `ERROR` `request failed` line; any non-`ServiceError` throw logs one `ERROR` `unhandled error` line and answers `500 INTERNAL` with `"internal error"`.
 
 </TabItem>
 <TabItem label="Rust">
@@ -757,6 +951,35 @@ routes.use(
 ones. A middleware may short-circuit by returning without calling `next`.
 
 </TabItem>
+<TabItem label="TypeScript">
+
+`HttpMiddleware` is `Middleware<HttpRequestState, Response>` (`(state, next) => Promise<Response>`). Attach global middleware via `compileApp({ globalMiddleware, corsMiddleware })` and per-route middleware via `route({ middleware: [...] })` or `scope({ middleware: [...] }, routes)`:
+
+```ts
+import { compileApp, cors, route, securityHeaders, type HttpMiddleware } from "@seroni/http";
+
+const audit: HttpMiddleware = async (state, next) => {
+  const res = await next(state);
+  return res;
+};
+
+const appRes = compileApp({
+  corsMiddleware: cors({ allowedOrigins: ["https://partner.example.com"] }),
+  globalMiddleware: [securityHeaders(), audit],
+  routes: [
+    route({
+      method: "GET",
+      path: "/export",
+      middleware: [rateLimit],
+      handler: exportHandler,
+    }),
+  ],
+});
+```
+
+`securityHeaders(opts?)` sets `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: same-origin`, `Cross-Origin-Opener-Policy: same-origin`, `Permissions-Policy: camera=(), microphone=(), geolocation=()`, `Content-Security-Policy` (`DEFAULT_SPA_CSP` by default), and optional `Strict-Transport-Security` when `hstsMaxAgeSeconds > 0`. `X-Content-Type-Options: nosniff` is already added to every response by `compileApp`'s outer correlation middleware.
+
+</TabItem>
 <TabItem label="Rust">
 
 `fw_http::Middleware` is `Arc<dyn Fn(Request, Next) -> BoxFuture<'static, HandlerResult> + Send + Sync>`:
@@ -819,6 +1042,27 @@ rt.Bind(httpfw.Handle(uploadOp, upload, httpfw.MaxBody(20)))
 routes.post("/photo", length, RouteOptions.none().maxBodyBytes(100));
 routes.bind(NOTE, r -> Outcome.ok(new Echo(r.body().text().length())), RouteOptions.none().maxBodyBytes(200));
 ```
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts
+import { compileApp, json, route } from "@seroni/http";
+
+const appRes = compileApp({
+  maxBodyBytes: 5 * 1024 * 1024, // default: 5 MiB
+  routes: [
+    route({
+      method: "POST",
+      path: "/photo",
+      maxBodyBytes: 200,
+      handler: async (req) => json(200, { length: (await req.text()).length }),
+    }),
+  ],
+});
+```
+
+`compileApp({ maxBodyBytes })` defaults to `5 * 1024 * 1024` (5 MiB) and can be overridden per route via `route({ maxBodyBytes })`. The server adapters (`bunServer`, `uwsServer`, `nodeServer`) also enforce `ListenOptions.maxBodyBytes` (default 5 MiB) at the transport layer.
 
 </TabItem>
 <TabItem label="Rust">
@@ -903,6 +1147,30 @@ rt.Handle("POST /signup", signup, httpfw.With(httpfw.PublicFormGuard(base).Middl
 `RouteOptions` into one. `Request.acceptsForms()` tells whether the matched route was declared so.
 
 </TabItem>
+<TabItem label="TypeScript">
+
+`@seroni/http` provides `csrf(opts)` middleware for unsafe methods (`POST`, `PUT`, `PATCH`, `DELETE`):
+
+```ts
+import { csrf, route, scope } from "@seroni/http";
+
+const routes = scope(
+  {
+    prefix: "/api",
+    middleware: [
+      csrf({
+        allowedOrigins: ["https://app.example.com"],
+        requiredHeader: "X-Requested-With", // default
+      }),
+    ],
+  },
+  [route({ method: "POST", path: "/orders", handler: createOrder })],
+);
+```
+
+`csrf` verifies `Origin` (falling back to the origin of `Referer`) against `allowedOrigins` and requires `requiredHeader` (default `"X-Requested-With"`), returning `403 CSRF_FAILED` otherwise. For cookie sessions in `@seroni/auth`, `SessionContextResolver` also validates the per-session `X-CSRF-Token` header on unsafe methods (`403 CSRF_INVALID`). Native form-route declarations (`acceptForms`) and `Sec-Fetch-Site` sessions/public-form guards are not built yet in `@seroni/http`.
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust
@@ -977,6 +1245,11 @@ The replay is asked for pages with `Replay.after(lastId, 1000)`; `serve(request,
 live. A stream ends when the client goes, when it falls more than 256 events behind (`EventStreams.BUFFER`; it is
 sent what it held and reconnects with its last id), when the replay throws (logged at WARN), and when `closeAll()`
 runs, which the HTTP module registers with `HttpServer.beforeDrain`. A stream opened after `closeAll` ends at once.
+
+</TabItem>
+<TabItem label="TypeScript">
+
+A framework SSE helper (`EventStreams` / `serve_sse` with `Last-Event-ID` replay, heartbeats, and drain integration) is **not built yet** in `@seroni/http`. A route handler can return a Web `Response` backed by a `ReadableStream` with `Content-Type: text/event-stream`, `Cache-Control: no-cache`, and `X-Accel-Buffering: no`, but replay, heartbeats, and shutdown draining must currently be managed by the handler itself.
 
 </TabItem>
 <TabItem label="Rust">
@@ -1074,6 +1347,11 @@ Middleware<Request, Response> once =
 ```
 
 </TabItem>
+<TabItem label="TypeScript">
+
+Inbound `Idempotency-Key` middleware and stores (`fw_idempotency_keys`) are **not built yet** in `@seroni/http`. Outbound `idempotencyKey` headers are supported on `@seroni/httpclient` (`RequestOptions.idempotencyKey`) when calling services that honour the header.
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust
@@ -1142,7 +1420,7 @@ do **not** need it for the SPA the application serves itself, which is on the sa
 only for a browser application hosted on another origin that calls your API with a bearer token.
 
 Off by default. Setting `http.cors.allowed-origins` turns it on for every response. In Java,
-`Routes.cors(CorsPolicy)` installs a policy in code instead; in Rust, construct `fw_http::Cors::new(origins, methods, headers, exposed, max_age)?` and pass it on `DispatcherConfig::cors`. There is one per application.
+`Routes.cors(CorsPolicy)` installs a policy in code instead; in TypeScript, pass `cors({ allowedOrigins, allowedMethods?, allowedHeaders?, exposedHeaders?, maxAgeSeconds?, allowCredentials? })` as `corsMiddleware` to `compileApp(...)`; in Rust, construct `fw_http::Cors::new(origins, methods, headers, exposed, max_age)?` and pass it on `DispatcherConfig::cors`. There is one per application.
 
 | Setting | Default |
 |---|---|
@@ -1340,6 +1618,24 @@ server.beforeDrain(
 ```
 
 </TabItem>
+<TabItem label="TypeScript">
+
+Call `compiledApp.beginDrain()` followed by `await server.close(drainMs)` (default `10_000` ms):
+
+```ts
+const shutdown = async () => {
+  compiledApp.beginDrain();      // new requests get 503 UNAVAILABLE + Connection: close; /health/ready returns 503
+  await server.close(10_000);    // stop accepting and wait for in-flight requests up to 10s
+  await sql.close();
+};
+
+process.on("SIGTERM", shutdown);
+process.on("SIGINT", shutdown);
+```
+
+When using `serveCluster(...)` from `@seroni/runtime`, return `{ handler, beginDrain, close }` from `createHandler` and `serveCluster` coordinates `SIGINT`/`SIGTERM` forwarding, draining, and cleanup across all workers (see [TypeScript multi-core HTTP workers](#typescript-multi-core-http-workers) below).
+
+</TabItem>
 <TabItem label="Rust">
 
 Pass a shared `fw_core::DrainSignal` into `DispatcherConfig::drain`, `Dispatcher::serve(listener, drain)`, and any long-lived `SseOptions::drain`:
@@ -1431,6 +1727,26 @@ TestResponse response = TestClient.of(routes).get("/ping").header("X-Correlation
 `body()`, `json(Class)` and `tree()`.
 
 </TabItem>
+<TabItem label="TypeScript">
+
+`TestClient` from `@seroni/http` runs the full `compileApp(...)` pipeline in-process with no socket (defaulting `remoteAddress` to `"127.0.0.1"`):
+
+```ts
+import { TestClient, compileApp, route, text } from "@seroni/http";
+
+const compiled = compileApp({
+  routes: [route({ method: "GET", path: "/ping", handler: () => text(200, "pong") })],
+});
+if (!compiled.ok) throw compiled.error;
+
+const client = new TestClient(compiled.value);
+const res = await client.get("/ping", { "X-Correlation-Id": "t-1" });
+// res.status === 200, await res.text() === "pong"
+```
+
+`TestClient` provides `.get(path, headers?)`, `.post(path, body?, headers?)`, and `.send({ method, path, headers, body, json, remoteAddress })`, returning a standard Web `Response`.
+
+</TabItem>
 <TabItem label="Rust">
 
 `fw_http::TestClient` runs the compiled `Dispatcher` in-process without opening a socket:
@@ -1510,6 +1826,18 @@ See [testing](/framework/testing/testing/).
 | Errors | `HttpErrors.of(serviceError)`, `HttpException`, `ValidationException` | Return or throw structured error envelopes |
 | Middleware & Limits | `RouteOptions.none().with(mw)`, `.maxBodyBytes(n)`, `.acceptForms()`, `http.beforeDrain(fn)` | Route middleware, body limits, form routes, and graceful drain hooks |
 | Testing | `http.testClient()` / `TestClient.of(routes[, resolver])` / `TestResponse` | Drive routes in-process without binding a socket |
+
+</TabItem>
+<TabItem label="TypeScript">
+
+| Group | Symbol | Purpose |
+|---|---|---|
+| Compile & Serve | `compileApp(opts)` (`@seroni/http`), `createServerAdapter()`, `serveCluster(opts)` (`@seroni/runtime`) | Compile routes, middleware, and SPA; serve via `Bun.serve`, `uWebSockets.js`, or `node:http` |
+| Routes & Endpoints | `route(spec)`, `scope(opts, routes)`, `healthRoutes(opts)`, `metricsRoutes(opts)` | Define typed routes, compose prefixes/auth/middleware, and mount probes & Prometheus `/metrics` |
+| Request & Response | `json`, `text`, `noContent`, `redirect`, `problem`, `validationError` (`@seroni/http`) | Construct Web `Response` values and standard JSON error envelopes |
+| Validation | `Obj`, `Str`, `Int`, `Num`, `Bool`, `Lit`, `Opt`, `Arr`, `Union`, `parseWithSchema` (`@seroni/schema`) | Closed-by-default wire DTO schemas and Standard Schema v1 (`toStandardSchema`) |
+| Middleware | `cors(opts)`, `csrf(opts)`, `securityHeaders(opts)`, `applySecurityHeaders`, `parseTraceParent` | Opt-in CORS, Origin/header CSRF guard, security headers, and W3C `traceparent` parsing |
+| Testing | `TestClient` (`@seroni/http`) | Drive the compiled HTTP pipeline in-process without binding a socket |
 
 </TabItem>
 <TabItem label="Rust">
