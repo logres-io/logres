@@ -6,6 +6,7 @@ sources:
   - "fw:seroni-sql"
   - "fw:seroni-sql-maven-plugin"
   - "fw:seroni-data/src/main/java/io/logres/seroni/database/sql"
+  - "fw:seroni-data/src/main/java/io/logres/seroni/usecase/jdbc"
   - "fw:examples/orders-demo/pom.xml"
   - "fw:examples/orders-demo/src/main/java/io/logres/seroni/examples/ordersdemo/OrderSql.java"
   - "fw:examples/orders-demo/src/main/java/io/logres/seroni/examples/ordersdemo/OrderRepository.java"
@@ -58,7 +59,8 @@ every statement against an embedded PostgreSQL 18 via `sqlc vet` (`sqlc/db-prepa
 In Java, `@SqlQueries` interfaces carry pure SQL in `@Sql` or `@SqlFile` annotations with real Java
 domain types; the `seroni-sql` annotation processor generates a zero-reflection implementation
 during `javac` compilation, and `SqlSchemaCheck.verify` prepares and describes every query against
-a migrated embedded PostgreSQL 18 in tests.
+a migrated embedded PostgreSQL 18 in tests, while `SqlFilter` and `SqlBuilder` handle dynamic
+queries.
 
 </LangOnly>
 
@@ -969,8 +971,58 @@ one that covers every filter.
 <TabItem label="Java">
 
 Simple `IN (:ids)` lists on a fixed query are already supported by `@SqlQueries` via `Collection<?>`
-parameters. For truly dynamic shapes (optional filter clauses, dynamic sort columns), use the
-`Jdbc` helper in `io.logres.seroni.usecase.jdbc`: `Jdbc.query(dataSource, sql, mapper, params...)`,
+parameters. For truly dynamic shapes (optional filter clauses, allowlisted dynamic `ORDER BY`,
+or variable-length multi-row `INSERT ... VALUES` batches), use `SqlFilter` and `SqlBuilder` in
+`io.logres.seroni.usecase.jdbc` (zero-dependency counterparts to Go's `database.Filter` and Rust's
+`sqlx::QueryBuilder`, executing through `Jdbc` and `Row`):
+
+```java
+import io.logres.seroni.usecase.jdbc.SqlBuilder;
+import io.logres.seroni.usecase.jdbc.SqlFilter;
+import java.util.List;
+import java.util.Map;
+
+private static final Map<String, String> ALLOWED_SORTS = Map.of(
+    "customer", "o.customer ASC, o.id ASC",
+    "newest", "o.id DESC");
+
+SqlFilter filter = SqlFilter.create()
+    .eq("o.client_id", client)
+    .optionalEq("o.status", status)
+    .optionalIn("o.status", statuses)
+    .optionalIlike("o.customer", search == null ? null : "%" + SqlFilter.escapeLike(search) + "%");
+
+List<OrderRow> rows =
+    SqlBuilder.named("listOrders", "SELECT o.id, o.customer, o.status FROM orders o")
+        .where(filter)
+        .orderBy(sort, ALLOWED_SORTS, "o.id DESC")
+        .limit(size)
+        .offset(offset)
+        .query(db.dataSource(), ORDER_ROW_MAPPER);
+```
+
+And for a variable-length multi-row insert inside a `Tx`:
+
+```java
+SqlBuilder.named(
+        "insertOrderLines",
+        "INSERT INTO order_lines (order_id, position, sku, quantity) VALUES ")
+    .appendTuples(lines, line -> List.of(orderId, line.position(), line.sku(), line.quantity()))
+    .update(tx);
+```
+
+Key guardrails built into `SqlFilter` and `SqlBuilder`:
+
+- `SqlBuilder.named(queryName, sql)` validates `queryName` (`[A-Za-z0-9_]{1,100}`) and prepends
+  `-- name: <queryName>\n` so `StatementTracer` labels every span `db <queryName>` and every
+  database metric `query=<queryName>`.
+- `filter.in(col, values)` is **fail-closed** (`FALSE` when empty, so an empty allowlist never
+  matches every row); use `filter.optionalIn(col, values)` for optional UI multi-select filters.
+- `orderBy(sortKey, allowedOrderBys, defaultOrderBy)` validates `sortKey` against an explicit
+  allowlist and rejects unknown keys with `IllegalArgumentException`.
+- `SqlFilter.escapeLike(literal)` escapes `\`, `%`, and `_` before wrapping in wildcards.
+
+For one-off raw statements, `Jdbc` exposes `Jdbc.query(dataSource, sql, mapper, params...)`,
 `Jdbc.queryOne(...)`, `Jdbc.update(...)`, a `Row` with typed column getters (`string`, `integer`,
 `longValue`, `instant`, `optionalString`, `optionalInstant`, `uuid`, `bytes`, `decimal`, ...) and
 `Jdbc.nullOf(sqlType)` for a typed SQL `NULL`.
