@@ -11,6 +11,12 @@ Read `CONVENTIONS.md` first — it is the binding contract for aggregates, `usec
 
 ## Key Architectural Rules
 
+- **Use cases, commands & transactions (`internal/platform/*/operations/`, `pkg/fcsdk/usecaseop`):**
+  - Keep transactions **out of reusable use cases**. Author reusable business operations as `usecaseop.Operation[C, E]` returning a `usecaseop.Plan[E]` (never opening or committing a transaction).
+  - When **modifying existing platform use cases or adding new ones**, follow the composable-plan pattern:
+    - Single-operation commands run directly via `usecaseop.Run(ctx, uow, op, cmd, ec)`.
+    - Composite commands that do mapping/enrichment and invoke multiple use cases in one atomic transaction plan each sub-operation via `usecaseop.PlanOf(ctx, subOp, subCmd, ec)` (outer command owns coarse `Authorize`; use `usecaseop.PlanAuthorizedOf` if sub-authorization must also run), inspect intermediate results via `plan.Event()`, combine plans with `plan1.Merge(plan2, ...)`, and let `usecaseop.Run` commit everything in one transaction.
+    - Reserve `usecaseop.TxOperation` / `usecaseop.RunTx` for commands that genuinely require mid-transaction SQL reads of uncommitted writes or custom non-event return structs; even inside a `TxOperation`, reuse standard `Operation`s via `usecaseop.PlanOf` + `usecaseop.ApplyScoped` rather than duplicating persistence logic.
 - **Feature flags (`internal/platform/featureflag/`, `pkg/fcsdk/flags`, `clients/*/flags`):**
   - Value types are **strictly `BOOL` and closed `ENUM` ONLY** (never free-form string/int flags — prevent configuration creep).
   - Never overwrite runtime state (`killed`, `default_override`, `rules`, `ffg_client_overrides`) on code sync (`POST /api/applications/{appCode}/flags/sync`); omitted keys are marked `in_code = FALSE` ("Orphaned").

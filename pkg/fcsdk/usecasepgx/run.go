@@ -2,6 +2,7 @@ package usecasepgx
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/logres-io/go-sdk/internal/sealed"
@@ -158,6 +159,82 @@ func CommitDeleteScoped[A usecase.HasID, E usecase.DomainEvent, C any](
 		return usecase.Failure[E](ue)
 	}
 	return usecase.Success[E](sealed.New(), event)
+}
+
+// CommitAllScoped is the CommitAll equivalent for a TxScopedUnitOfWork.
+func CommitAllScoped[A usecase.HasID, E usecase.DomainEvent, C any](
+	ctx context.Context,
+	scoped *TxScopedUnitOfWork,
+	aggregates []A,
+	repo Persist[A],
+	event E,
+	command C,
+	opts ...CommitOption,
+) usecase.Result[E] {
+	jobs, jerr := prepareJobs(scoped.sink, event, opts)
+	if jerr != nil {
+		return usecase.Failure[E](jerr)
+	}
+	dbTx := newDbTx(scoped.tx)
+	for i := range aggregates {
+		if err := repo.Persist(ctx, &aggregates[i], dbTx); err != nil {
+			return usecase.Failure[E](storeFailure("PERSIST_BATCH", fmt.Sprintf("persist failed at index %d", i), err))
+		}
+	}
+	if ue := writeOutbox(ctx, scoped.sink, dbTx, event, jobs, command); ue != nil {
+		return usecase.Failure[E](ue)
+	}
+	return usecase.Success[E](sealed.New(), event)
+}
+
+// CommitSyncScoped is the CommitSync equivalent for a TxScopedUnitOfWork.
+func CommitSyncScoped[A usecase.HasID, RE usecase.DomainEvent, C any](
+	ctx context.Context,
+	scoped *TxScopedUnitOfWork,
+	repo Persist[A],
+	saves []SyncSaveItem[A],
+	deletes []SyncDeleteItem[A],
+	rollup RE,
+	command C,
+	opts ...CommitOption,
+) usecase.Result[RE] {
+	jobs, jerr := prepareJobs(scoped.sink, rollup, opts)
+	if jerr != nil {
+		return usecase.Failure[RE](jerr)
+	}
+	dbTx := newDbTx(scoped.tx)
+	for i := range saves {
+		if err := repo.Persist(ctx, saves[i].Aggregate, dbTx); err != nil {
+			return usecase.Failure[RE](storeFailure("PERSIST_BATCH", fmt.Sprintf("sync save failed at index %d", i), err))
+		}
+		if err := scoped.sink.WriteEvent(ctx, dbTx, saves[i].Event); err != nil {
+			return usecase.Failure[RE](usecase.Internal("EVENT_WRITE", fmt.Sprintf("per-row save event write failed at index %d", i), err))
+		}
+		if err := scoped.sink.WriteAudit(ctx, dbTx, saves[i].Event, command); err != nil {
+			return usecase.Failure[RE](usecase.Internal("AUDIT_WRITE", fmt.Sprintf("per-row save audit write failed at index %d", i), err))
+		}
+	}
+	for i := range deletes {
+		if err := repo.Delete(ctx, deletes[i].Aggregate, dbTx); err != nil {
+			return usecase.Failure[RE](storeFailure("DELETE_BATCH", fmt.Sprintf("sync delete failed at index %d", i), err))
+		}
+		if err := scoped.sink.WriteEvent(ctx, dbTx, deletes[i].Event); err != nil {
+			return usecase.Failure[RE](usecase.Internal("EVENT_WRITE", fmt.Sprintf("per-row delete event write failed at index %d", i), err))
+		}
+		if err := scoped.sink.WriteAudit(ctx, dbTx, deletes[i].Event, command); err != nil {
+			return usecase.Failure[RE](usecase.Internal("AUDIT_WRITE", fmt.Sprintf("per-row delete audit write failed at index %d", i), err))
+		}
+	}
+	if err := scoped.sink.WriteEvent(ctx, dbTx, rollup); err != nil {
+		return usecase.Failure[RE](usecase.Internal("EVENT_WRITE", "rollup event write failed", err))
+	}
+	if ue := jobs.write(ctx, dbTx); ue != nil {
+		return usecase.Failure[RE](ue)
+	}
+	if err := scoped.sink.WriteAudit(ctx, dbTx, rollup, command); err != nil {
+		return usecase.Failure[RE](usecase.Internal("AUDIT_WRITE", "rollup audit write failed", err))
+	}
+	return usecase.Success[RE](sealed.New(), rollup)
 }
 
 // EmitEventScoped is the EmitEvent equivalent for a TxScopedUnitOfWork.

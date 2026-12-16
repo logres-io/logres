@@ -9,19 +9,39 @@ import (
 	"github.com/logres-io/go-sdk/usecasepgx"
 )
 
-// Plan describes a pending change and the domain event it produces, built
-// during an operation's Execute phase but NOT yet committed. [Run] is the
-// only thing that applies a Plan, and it does so inside one transaction —
-// writing the aggregate change, the domain event, the plan's dispatch jobs
-// and the audit log atomically.
+// AnyPlan is any [Plan] regardless of its result event type, so [Plan.Merge] can combine plans
+// from multiple operations into one atomic transaction. Only this package implements it.
+type AnyPlan interface {
+	planParts() planParts
+}
+
+type scopedStep func(ctx context.Context, s *usecasepgx.TxScopedUnitOfWork, command any, opts ...usecasepgx.CommitOption) error
+
+type planParts struct {
+	steps []scopedStep
+	jobs  []outbox.DispatchJob
+}
+
+// Plan describes pending changes and the domain events they produce, built
+// during an operation's Execute phase but NOT yet committed. [Run] (or
+// [ApplyScoped] inside a [TxOperation]) is the only thing that applies a Plan,
+// and it does so inside one transaction — writing all aggregate changes, domain
+// events, dispatch jobs and audit logs atomically.
 //
-// Plan is a sealed interface: its apply method is unexported, so only this
+// Plan is a sealed interface: its apply methods are unexported, so only this
 // package can implement it. The only constructors are [Save], [Delete],
-// [Emit], [SaveAll], and [Sync]. An operation therefore cannot reach the
-// database except by returning a Plan and letting Run apply it after Validate
-// and Authorize have run — which is what makes "aggregate written ⇒ event +
-// audit written, atomically" hold by construction.
+// [Emit], [SaveAll], and [Sync], and plans combine via [Plan.Merge]. An
+// operation therefore cannot reach the database except by returning a Plan and
+// letting Run apply it after Validate and Authorize have run — which is what
+// makes "aggregate written ⇒ event + audit written, atomically" hold by
+// construction.
 type Plan[E usecase.DomainEvent] interface {
+	AnyPlan
+
+	// Event returns the plan's primary result event, so a composite command
+	// can inspect one operation's planned event before planning the next.
+	Event() E
+
 	// Dispatch returns a copy of the plan that also writes these dispatch
 	// jobs (framework write-path contract 7a): DISPATCH_JOB outbox rows in
 	// the same transaction, after the plan's events and before its audit
@@ -43,20 +63,33 @@ type Plan[E usecase.DomainEvent] interface {
 	// with INTERNAL DISPATCH_JOB_UNSUPPORTED, again before any write.
 	Dispatch(jobs ...outbox.DispatchJob) Plan[E]
 
-	// apply performs the planned change in the unit of work's transaction and
-	// returns the committed event. command is the audit subject (the original
-	// command), threaded in by Run. Unexported: this is the seal.
+	// Merge returns a copy of the plan with all steps and dispatch jobs from
+	// others appended in order, so all commit atomically in one transaction
+	// returning this plan's primary event. Neither this plan nor any other
+	// plan is mutated. Nil entries in others are ignored.
+	Merge(others ...AnyPlan) Plan[E]
+
+	// apply performs the planned changes in a single transaction owned by uow
+	// and returns the primary committed event. Unexported: this is the seal.
 	apply(ctx context.Context, uow *usecasepgx.UnitOfWork, command any) (E, error)
+
+	// applyScoped performs the planned changes on an already-open transaction
+	// owned by the caller (e.g. inside a TxOperation). Unexported: this is the seal.
+	applyScoped(ctx context.Context, s *usecasepgx.TxScopedUnitOfWork, command any) (E, error)
 }
 
-// commitFunc is one constructor's commit, with the plan's commit options.
-type commitFunc[E usecase.DomainEvent] func(ctx context.Context, uow *usecasepgx.UnitOfWork, command any, opts ...usecasepgx.CommitOption) (E, error)
-
-// plan is the only Plan implementation: what to commit, and the dispatch jobs
-// to write with it.
+// plan is the only Plan implementation: primary event, ordered scoped steps,
+// and dispatch jobs to write in the same transaction.
 type plan[E usecase.DomainEvent] struct {
-	commit commitFunc[E]
-	jobs   []outbox.DispatchJob
+	event E
+	steps []scopedStep
+	jobs  []outbox.DispatchJob
+}
+
+func (p plan[E]) Event() E { return p.event }
+
+func (p plan[E]) planParts() planParts {
+	return planParts{steps: p.steps, jobs: p.jobs}
 }
 
 func (p plan[E]) Dispatch(jobs ...outbox.DispatchJob) Plan[E] {
@@ -65,11 +98,48 @@ func (p plan[E]) Dispatch(jobs ...outbox.DispatchJob) Plan[E] {
 	return p
 }
 
-func (p plan[E]) apply(ctx context.Context, uow *usecasepgx.UnitOfWork, command any) (E, error) {
-	if len(p.jobs) == 0 {
-		return p.commit(ctx, uow, command)
+func (p plan[E]) Merge(others ...AnyPlan) Plan[E] {
+	steps := slices.Clip(p.steps)
+	jobs := slices.Clip(p.jobs)
+	for _, o := range others {
+		if o == nil {
+			continue
+		}
+		parts := o.planParts()
+		steps = append(steps, parts.steps...)
+		jobs = append(jobs, parts.jobs...)
 	}
-	return p.commit(ctx, uow, command, usecasepgx.WithDispatchJobs(p.jobs...))
+	return plan[E]{event: p.event, steps: steps, jobs: jobs}
+}
+
+func (p plan[E]) apply(ctx context.Context, uow *usecasepgx.UnitOfWork, command any) (E, error) {
+	var zero E
+	err := usecasepgx.RunErr(ctx, uow, func(s *usecasepgx.TxScopedUnitOfWork) error {
+		_, err := p.applyScoped(ctx, s, command)
+		return err
+	})
+	if err != nil {
+		return zero, err
+	}
+	return p.event, nil
+}
+
+func (p plan[E]) applyScoped(ctx context.Context, s *usecasepgx.TxScopedUnitOfWork, command any) (E, error) {
+	var zero E
+	var opts []usecasepgx.CommitOption
+	if len(p.jobs) > 0 {
+		opts = []usecasepgx.CommitOption{usecasepgx.WithDispatchJobs(p.jobs...)}
+	}
+	for i, step := range p.steps {
+		var stepOpts []usecasepgx.CommitOption
+		if i == 0 {
+			stepOpts = opts
+		}
+		if err := step(ctx, s, command, stepOpts...); err != nil {
+			return zero, err
+		}
+	}
+	return p.event, nil
 }
 
 // Save plans an aggregate upsert with its domain event. Use for create and
@@ -79,9 +149,13 @@ func Save[A usecase.HasID, E usecase.DomainEvent](
 	repo usecasepgx.Persist[A],
 	event E,
 ) Plan[E] {
-	return plan[E]{commit: func(ctx context.Context, uow *usecasepgx.UnitOfWork, command any, opts ...usecasepgx.CommitOption) (E, error) {
-		return usecase.Into(usecasepgx.Commit(ctx, uow, agg, repo, event, command, opts...))
-	}}
+	return plan[E]{
+		event: event,
+		steps: []scopedStep{func(ctx context.Context, s *usecasepgx.TxScopedUnitOfWork, command any, opts ...usecasepgx.CommitOption) error {
+			_, err := usecase.Into(usecasepgx.CommitScoped(ctx, s, agg, repo, event, command, opts...))
+			return err
+		}},
+	}
 }
 
 // Delete plans an aggregate deletion with its domain event.
@@ -90,16 +164,24 @@ func Delete[A usecase.HasID, E usecase.DomainEvent](
 	repo usecasepgx.Persist[A],
 	event E,
 ) Plan[E] {
-	return plan[E]{commit: func(ctx context.Context, uow *usecasepgx.UnitOfWork, command any, opts ...usecasepgx.CommitOption) (E, error) {
-		return usecase.Into(usecasepgx.CommitDelete(ctx, uow, agg, repo, event, command, opts...))
-	}}
+	return plan[E]{
+		event: event,
+		steps: []scopedStep{func(ctx context.Context, s *usecasepgx.TxScopedUnitOfWork, command any, opts ...usecasepgx.CommitOption) error {
+			_, err := usecase.Into(usecasepgx.CommitDeleteScoped(ctx, s, agg, repo, event, command, opts...))
+			return err
+		}},
+	}
 }
 
 // Emit plans a domain event with no aggregate change (e.g. UserLoggedIn).
 func Emit[E usecase.DomainEvent](event E) Plan[E] {
-	return plan[E]{commit: func(ctx context.Context, uow *usecasepgx.UnitOfWork, command any, opts ...usecasepgx.CommitOption) (E, error) {
-		return usecase.Into(usecasepgx.EmitEvent(ctx, uow, event, command, opts...))
-	}}
+	return plan[E]{
+		event: event,
+		steps: []scopedStep{func(ctx context.Context, s *usecasepgx.TxScopedUnitOfWork, command any, opts ...usecasepgx.CommitOption) error {
+			_, err := usecase.Into(usecasepgx.EmitEventScoped(ctx, s, event, command, opts...))
+			return err
+		}},
+	}
 }
 
 // SaveAll plans an upsert of many aggregates of one type with a single
@@ -109,9 +191,13 @@ func SaveAll[A usecase.HasID, E usecase.DomainEvent](
 	repo usecasepgx.Persist[A],
 	event E,
 ) Plan[E] {
-	return plan[E]{commit: func(ctx context.Context, uow *usecasepgx.UnitOfWork, command any, opts ...usecasepgx.CommitOption) (E, error) {
-		return usecase.Into(usecasepgx.CommitAll(ctx, uow, aggs, repo, event, command, opts...))
-	}}
+	return plan[E]{
+		event: event,
+		steps: []scopedStep{func(ctx context.Context, s *usecasepgx.TxScopedUnitOfWork, command any, opts ...usecasepgx.CommitOption) error {
+			_, err := usecase.Into(usecasepgx.CommitAllScoped(ctx, s, aggs, repo, event, command, opts...))
+			return err
+		}},
+	}
 }
 
 // Sync plans a batch of per-row saves and deletes plus a rollup event, all
@@ -124,7 +210,11 @@ func Sync[A usecase.HasID, RE usecase.DomainEvent](
 	deletes []usecasepgx.SyncDeleteItem[A],
 	rollup RE,
 ) Plan[RE] {
-	return plan[RE]{commit: func(ctx context.Context, uow *usecasepgx.UnitOfWork, command any, opts ...usecasepgx.CommitOption) (RE, error) {
-		return usecase.Into(usecasepgx.CommitSync(ctx, uow, repo, saves, deletes, rollup, command, opts...))
-	}}
+	return plan[RE]{
+		event: rollup,
+		steps: []scopedStep{func(ctx context.Context, s *usecasepgx.TxScopedUnitOfWork, command any, opts ...usecasepgx.CommitOption) error {
+			_, err := usecase.Into(usecasepgx.CommitSyncScoped(ctx, s, repo, saves, deletes, rollup, command, opts...))
+			return err
+		}},
+	}
 }

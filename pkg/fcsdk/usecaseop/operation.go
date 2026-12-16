@@ -92,3 +92,69 @@ func Run[C any, E usecase.DomainEvent](
 	}
 	return plan.apply(ctx, uow, cmd)
 }
+
+// PlanOf runs op's Validate and Execute phases without opening or committing a
+// transaction, returning the sealed [Plan] so an authorized composite command
+// can inspect it ([Plan.Event]), merge it with other plans ([Plan.Merge]), and
+// commit everything atomically in one transaction. The outer command owns
+// coarse authorization; use [PlanAuthorizedOf] to also run op's Authorize phase.
+func PlanOf[C any, E usecase.DomainEvent](
+	ctx context.Context,
+	op Operation[C, E],
+	cmd C,
+	ec usecase.ExecutionContext,
+) (Plan[E], error) {
+	if op.Execute == nil {
+		return nil, usecase.Internal("USECASE_MISCONFIGURED",
+			"operation "+op.Name+" has no Execute phase", nil)
+	}
+	if op.Validate != nil {
+		if err := op.Validate(ctx, cmd); err != nil {
+			return nil, err
+		}
+	}
+	plan, err := op.Execute(ctx, cmd, ec)
+	if err != nil {
+		return nil, err
+	}
+	if plan == nil {
+		return nil, usecase.Internal("USECASE_NIL_PLAN",
+			"operation "+op.Name+" Execute returned a nil Plan without an error", nil)
+	}
+	return plan, nil
+}
+
+// PlanAuthorizedOf runs op's Validate, Authorize, and Execute phases without
+// opening or committing a transaction, returning the sealed [Plan].
+func PlanAuthorizedOf[C any, E usecase.DomainEvent](
+	ctx context.Context,
+	op Operation[C, E],
+	cmd C,
+	ec usecase.ExecutionContext,
+) (Plan[E], error) {
+	if op.Authorize == nil {
+		return nil, usecase.Internal("USECASE_MISCONFIGURED",
+			"operation "+op.Name+" has no Authorize phase (set it, or use usecaseop.Public)", nil)
+	}
+	if op.Execute == nil {
+		return nil, usecase.Internal("USECASE_MISCONFIGURED",
+			"operation "+op.Name+" has no Execute phase", nil)
+	}
+	if op.Validate != nil {
+		if err := op.Validate(ctx, cmd); err != nil {
+			return nil, err
+		}
+	}
+	if err := op.Authorize(ctx, cmd); err != nil {
+		return nil, err
+	}
+	plan, err := op.Execute(ctx, cmd, ec)
+	if err != nil {
+		return nil, err
+	}
+	if plan == nil {
+		return nil, usecase.Internal("USECASE_NIL_PLAN",
+			"operation "+op.Name+" Execute returned a nil Plan without an error", nil)
+	}
+	return plan, nil
+}

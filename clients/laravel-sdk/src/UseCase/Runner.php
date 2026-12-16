@@ -77,4 +77,83 @@ final class Runner
             ));
         }
     }
+
+    /**
+     * Plan an operation without opening or committing a transaction: runs
+     * `validate → execute`, returning the sealed {@link Plan} or a
+     * {@link UseCaseError}. Use inside an authorized composite command to
+     * combine multiple operations via {@link Plan::merge()} so {@link run()}
+     * commits everything atomically in one transaction.
+     *
+     * The outer command owns coarse authorization; use {@link planAuthorized()}
+     * to also run `$operation->authorize(...)`.
+     *
+     * @template TCommand of Command
+     * @template TEvent of DomainEvent
+     * @param Operation<TCommand, TEvent> $operation
+     * @param TCommand $command
+     * @return Plan<TEvent>|UseCaseError
+     */
+    public static function plan(
+        Operation $operation,
+        Command $command,
+        ExecutionContext $context,
+    ): Plan|UseCaseError {
+        return self::planPhases($operation, $command, $context, false);
+    }
+
+    /**
+     * Plan an operation without opening or committing a transaction, running
+     * `validate → authorize → execute` and returning the sealed {@link Plan} or
+     * a {@link UseCaseError}.
+     *
+     * @template TCommand of Command
+     * @template TEvent of DomainEvent
+     * @param Operation<TCommand, TEvent> $operation
+     * @param TCommand $command
+     * @return Plan<TEvent>|UseCaseError
+     */
+    public static function planAuthorized(
+        Operation $operation,
+        Command $command,
+        ExecutionContext $context,
+    ): Plan|UseCaseError {
+        return self::planPhases($operation, $command, $context, true);
+    }
+
+    /**
+     * @template TCommand of Command
+     * @template TEvent of DomainEvent
+     * @param Operation<TCommand, TEvent> $operation
+     * @param TCommand $command
+     * @return Plan<TEvent>|UseCaseError
+     */
+    private static function planPhases(
+        Operation $operation,
+        Command $command,
+        ExecutionContext $context,
+        bool $runAuthorize,
+    ): Plan|UseCaseError {
+        $validationError = $operation->validate($command);
+        if ($validationError !== null) {
+            return $validationError;
+        }
+
+        if ($runAuthorize) {
+            $authorizationError = $operation->authorize($command, $context);
+            if ($authorizationError !== null) {
+                return $authorizationError;
+            }
+        }
+
+        try {
+            return $operation->execute($command, $context);
+        } catch (\Throwable $err) {
+            return UseCaseError::infrastructure(
+                'EXECUTE_FAILED',
+                $err->getMessage(),
+                ['cause' => $err::class],
+            );
+        }
+    }
 }

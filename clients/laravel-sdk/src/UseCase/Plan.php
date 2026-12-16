@@ -30,11 +30,9 @@ final class Plan
     private const KIND_EMIT = 'emit';
 
     private function __construct(
-        private readonly string $kind,
-        private readonly DomainEvent $event,
-        private readonly ?Aggregate $aggregate = null,
-        private readonly ?Repo $repo = null,
-        /** @var list<CreatePushDto|callable(DomainEvent):CreatePushDto> */
+        /** @var non-empty-list<array{kind: string, event: DomainEvent, aggregate: ?Aggregate, repo: ?Repo}> */
+        private readonly array $steps,
+        /** @var list<array{event: DomainEvent, push: CreatePushDto|callable(DomainEvent):CreatePushDto}> */
         private readonly array $pushes = [],
     ) {}
 
@@ -47,7 +45,9 @@ final class Plan
      */
     public static function save(Aggregate $aggregate, Repo $repo, DomainEvent $event): self
     {
-        return new self(self::KIND_SAVE, $event, $aggregate, $repo);
+        return new self([
+            ['kind' => self::KIND_SAVE, 'event' => $event, 'aggregate' => $aggregate, 'repo' => $repo],
+        ]);
     }
 
     /**
@@ -59,7 +59,9 @@ final class Plan
      */
     public static function delete(Aggregate $aggregate, Repo $repo, DomainEvent $event): self
     {
-        return new self(self::KIND_DELETE, $event, $aggregate, $repo);
+        return new self([
+            ['kind' => self::KIND_DELETE, 'event' => $event, 'aggregate' => $aggregate, 'repo' => $repo],
+        ]);
     }
 
     /**
@@ -71,7 +73,83 @@ final class Plan
      */
     public static function emit(DomainEvent $event): self
     {
-        return new self(self::KIND_EMIT, $event);
+        return new self([
+            ['kind' => self::KIND_EMIT, 'event' => $event, 'aggregate' => null, 'repo' => null],
+        ]);
+    }
+
+    /**
+     * Return the primary result event of this plan (before commit).
+     *
+     * @return TEvent
+     */
+    public function event(): DomainEvent
+    {
+        /** @var TEvent $event */
+        $event = $this->steps[0]['event'];
+        return $event;
+    }
+
+    /**
+     * Append another aggregate save + domain event to this plan (immutable).
+     *
+     * @return self<TEvent>
+     */
+    public function andSave(Aggregate $aggregate, Repo $repo, DomainEvent $event): self
+    {
+        return new self(
+            [...$this->steps, ['kind' => self::KIND_SAVE, 'event' => $event, 'aggregate' => $aggregate, 'repo' => $repo]],
+            $this->pushes,
+        );
+    }
+
+    /**
+     * Append another aggregate delete + domain event to this plan (immutable).
+     *
+     * @return self<TEvent>
+     */
+    public function andDelete(Aggregate $aggregate, Repo $repo, DomainEvent $event): self
+    {
+        return new self(
+            [...$this->steps, ['kind' => self::KIND_DELETE, 'event' => $event, 'aggregate' => $aggregate, 'repo' => $repo]],
+            $this->pushes,
+        );
+    }
+
+    /**
+     * Append another domain event to this plan (immutable).
+     *
+     * @return self<TEvent>
+     */
+    public function andEmit(DomainEvent $event): self
+    {
+        return new self(
+            [...$this->steps, ['kind' => self::KIND_EMIT, 'event' => $event, 'aggregate' => null, 'repo' => null]],
+            $this->pushes,
+        );
+    }
+
+    /**
+     * Merge one or more other plans into this plan in order, so all aggregate
+     * writes, domain events, and pushes commit atomically in one transaction
+     * returning this plan's primary event. Neither this plan nor any other plan
+     * is mutated.
+     *
+     * @param Plan<DomainEvent>|null ...$others
+     * @return self<TEvent>
+     */
+    public function merge(?self ...$others): self
+    {
+        $steps = $this->steps;
+        $pushes = $this->pushes;
+        foreach ($others as $other) {
+            if ($other === null) {
+                continue;
+            }
+            $steps = [...$steps, ...$other->steps];
+            $pushes = [...$pushes, ...$other->pushes];
+        }
+        return new self($steps, $pushes);
     }
 
     /**
@@ -94,19 +172,18 @@ final class Plan
      */
     public function andPush(CreatePushDto|callable ...$pushes): self
     {
-        return new self(
-            $this->kind,
-            $this->event,
-            $this->aggregate,
-            $this->repo,
-            [...$this->pushes, ...array_values($pushes)],
+        $primaryEvent = $this->steps[0]['event'];
+        $bound = array_map(
+            static fn (CreatePushDto|callable $p): array => ['event' => $primaryEvent, 'push' => $p],
+            array_values($pushes),
         );
+        return new self($this->steps, [...$this->pushes, ...$bound]);
     }
 
     /**
      * Apply the plan against the unit of work. Only {@link Runner} calls this,
-     * inside the transaction it owns — the aggregate write (via the Repo) runs
-     * before the event commit so both land in the same transaction.
+     * inside the transaction it owns — all steps run in order so every
+     * aggregate write, event, audit row, and push lands in the same transaction.
      *
      * @return Result<TEvent>
      *
@@ -114,12 +191,27 @@ final class Plan
      */
     public function apply(UnitOfWork $uow, mixed $command): Result
     {
-        $committed = $this->commitPlan($uow, $command);
-        if ($this->pushes === [] || $committed->isFailure()) {
-            return $committed;
+        /** @var Result<TEvent>|null $primary */
+        $primary = null;
+        foreach ($this->steps as $i => $step) {
+            $committed = $this->commitStep($uow, $step, $command);
+            if ($committed->isFailure()) {
+                /** @var Result<TEvent> $committed */
+                return $committed;
+            }
+            if ($i === 0) {
+                /** @var Result<TEvent> $committed */
+                $primary = $committed;
+            }
+        }
+        if ($primary === null) {
+            return Result::failure(UseCaseError::infrastructure('EMPTY_PLAN', 'plan has no steps'));
+        }
+        if ($this->pushes === []) {
+            return $primary;
         }
 
-        // The push rows join the transaction the event was written in. A failure
+        // The push rows join the transaction the events were written in. A failure
         // here fails the plan; the Runner then rolls the whole transaction back.
         if (!$uow instanceof PushesUnitOfWork) {
             return Result::failure(UseCaseError::infrastructure(
@@ -128,8 +220,9 @@ final class Plan
             ));
         }
         try {
-            foreach ($this->pushes as $push) {
-                $uow->emitPush($push instanceof CreatePushDto ? $push : $push($this->event));
+            foreach ($this->pushes as $entry) {
+                $push = $entry['push'];
+                $uow->emitPush($push instanceof CreatePushDto ? $push : $push($entry['event']));
             }
         } catch (PushException $e) {
             return Result::failure(UseCaseError::validation($e->errorCode(), $e->getMessage()));
@@ -137,28 +230,32 @@ final class Plan
             return Result::failure(UseCaseError::infrastructure('PUSH_FAILED', $e->getMessage(), ['cause' => $e::class]));
         }
 
-        return $committed;
+        return $primary;
     }
 
-    private function commitPlan(UnitOfWork $uow, mixed $command): Result
+    /**
+     * @param array{kind: string, event: DomainEvent, aggregate: ?Aggregate, repo: ?Repo} $step
+     * @return Result<DomainEvent>
+     */
+    private function commitStep(UnitOfWork $uow, array $step, mixed $command): Result
     {
-        switch ($this->kind) {
+        switch ($step['kind']) {
             case self::KIND_SAVE:
                 /** @var Aggregate $agg */
-                $agg = $this->aggregate;
+                $agg = $step['aggregate'];
                 /** @var Repo $repo */
-                $repo = $this->repo;
+                $repo = $step['repo'];
                 $repo->persist($agg);
-                return $uow->commit($this->event, $command);
+                return $uow->commit($step['event'], $command);
             case self::KIND_DELETE:
                 /** @var Aggregate $agg */
-                $agg = $this->aggregate;
+                $agg = $step['aggregate'];
                 /** @var Repo $repo */
-                $repo = $this->repo;
+                $repo = $step['repo'];
                 $repo->delete($agg);
-                return $uow->commit($this->event, $command);
+                return $uow->commit($step['event'], $command);
             default: // KIND_EMIT
-                return $uow->emitEvent($this->event, $command);
+                return $uow->emitEvent($step['event'], $command);
         }
     }
 }

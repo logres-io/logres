@@ -88,3 +88,20 @@ func RunTx[C any, R any](
 	}
 	return out, nil
 }
+
+// ApplyScoped applies a sealed [Plan] inside an already-open
+// [usecasepgx.TxScopedUnitOfWork] (such as inside a [TxOperation]'s Execute
+// phase) without opening or committing a nested transaction. This lets a
+// TxOperation reuse standard Plan-returning [Operation]s built via [PlanOf].
+func ApplyScoped[E usecase.DomainEvent](
+	ctx context.Context,
+	s *usecasepgx.TxScopedUnitOfWork,
+	p Plan[E],
+	cmd any,
+) (E, error) {
+	var zero E
+	if p == nil {
+		return zero, usecase.Internal("USECASE_NIL_PLAN", "ApplyScoped called with a nil Plan", nil)
+	}
+	return p.applyScoped(ctx, s, cmd)
+}

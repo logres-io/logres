@@ -127,6 +127,107 @@ final class EnvelopeTest extends TestCase
         self::assertCount(0, $repo->saved, 'the aggregate persist must roll back with the event');
     }
 
+    public function test_plan_and_merge_composes_multiple_operations_in_one_transaction(): void
+    {
+        $uow = new FakeUnitOfWork();
+        $repo = new FakeRepo($uow);
+
+        $firstOp = new class ($repo) implements Operation {
+            public function __construct(private readonly FakeRepo $repo) {}
+            public function validate(Command $command): ?UseCaseError { return null; }
+            public function authorize(Command $command, ExecutionContext $context): ?UseCaseError { return null; }
+            public function execute(Command $command, ExecutionContext $context): Plan|UseCaseError
+            {
+                /** @var PlaceOrderCommand $command */
+                $order = new Order('ord_1', $command->totalCents);
+                return Plan::save($order, $this->repo, new OrderPlaced($context, 'ord_1', $command->totalCents));
+            }
+        };
+
+        // Standalone authorize denies; outer command authorizes when using Runner::plan()
+        $secondOp = new class ($repo) implements Operation {
+            public function __construct(private readonly FakeRepo $repo) {}
+            public function validate(Command $command): ?UseCaseError
+            {
+                /** @var PlaceOrderCommand $command */
+                return $command->totalCents > 0 ? null : UseCaseError::validation('TOTAL_INVALID', 'positive');
+            }
+            public function authorize(Command $command, ExecutionContext $context): ?UseCaseError
+            {
+                return UseCaseError::authorization('ADMIN_ONLY', 'admin required');
+            }
+            public function execute(Command $command, ExecutionContext $context): Plan|UseCaseError
+            {
+                /** @var PlaceOrderCommand $command */
+                $order = new Order('ord_2', $command->totalCents);
+                return Plan::save($order, $this->repo, new OrderPlaced($context, 'ord_2', $command->totalCents));
+            }
+        };
+
+        $composite = new class ($firstOp, $secondOp) implements Operation {
+            public function __construct(
+                private readonly Operation $first,
+                private readonly Operation $second,
+            ) {}
+            public function validate(Command $command): ?UseCaseError { return null; }
+            public function authorize(Command $command, ExecutionContext $context): ?UseCaseError { return null; }
+            public function execute(Command $command, ExecutionContext $context): Plan|UseCaseError
+            {
+                $p1 = Runner::plan($this->first, $command, $context);
+                if ($p1 instanceof UseCaseError) {
+                    return $p1;
+                }
+                /** @var OrderPlaced $ev1 */
+                $ev1 = $p1->event();
+                /** @var array{orderId: string, totalCents: int} $data */
+                $data = $ev1->data();
+                $p2 = Runner::plan($this->second, new PlaceOrderCommand($data['totalCents'] * 2), $context);
+                if ($p2 instanceof UseCaseError) {
+                    return $p2;
+                }
+                return $p1->merge($p2);
+            }
+        };
+
+        $result = Runner::run($uow, $composite, new PlaceOrderCommand(500), self::ctx());
+
+        self::assertTrue($result->isSuccess());
+        self::assertCount(2, $repo->saved);
+        self::assertSame('ord_1', $repo->saved[0]->id());
+        self::assertSame('ord_2', $repo->saved[1]->id());
+        self::assertSame(1000, $repo->saved[1]->totalCents);
+        self::assertCount(2, $uow->committedEvents);
+
+        // Runner::planAuthorized enforces the sub-operation's own authorize
+        $denied = Runner::planAuthorized($secondOp, new PlaceOrderCommand(100), self::ctx());
+        self::assertInstanceOf(UseCaseError::class, $denied);
+        self::assertSame('ADMIN_ONLY', $denied->code);
+    }
+
+    public function test_merged_plan_rolls_back_all_steps_when_a_later_step_fails(): void
+    {
+        $uow = new FakeUnitOfWork();
+        $uow->failOnCommitNumber = 2;
+        $repo = new FakeRepo($uow);
+
+        $op = new class ($repo) implements Operation {
+            public function __construct(private readonly FakeRepo $repo) {}
+            public function validate(Command $command): ?UseCaseError { return null; }
+            public function authorize(Command $command, ExecutionContext $context): ?UseCaseError { return null; }
+            public function execute(Command $command, ExecutionContext $context): Plan|UseCaseError
+            {
+                return Plan::save(new Order('ord_a', 100), $this->repo, new OrderPlaced($context, 'ord_a', 100))
+                    ->andSave(new Order('ord_b', 200), $this->repo, new OrderPlaced($context, 'ord_b', 200));
+            }
+        };
+
+        $result = Runner::run($uow, $op, new PlaceOrderCommand(100), self::ctx());
+
+        self::assertTrue($result->isFailure());
+        self::assertCount(0, $repo->saved, 'both aggregate writes rolled back');
+        self::assertCount(0, $uow->committedEvents, 'both events rolled back');
+    }
+
     private static function ctx(): ExecutionContext
     {
         return ExecutionContext::create('prn_test');
@@ -249,6 +350,8 @@ final class FakeUnitOfWork implements UnitOfWork
     /** @var list<DomainEvent> */
     public array $committedEvents = [];
     public bool $failCommit = false;
+    public int $failOnCommitNumber = 0;
+    private int $commitCalls = 0;
 
     /** @var list<callable():void> */
     private array $ops = [];
@@ -278,7 +381,8 @@ final class FakeUnitOfWork implements UnitOfWork
             if ($persist !== null) {
                 $persist();
             }
-            if ($this->failCommit) {
+            $this->commitCalls++;
+            if ($this->failCommit || ($this->failOnCommitNumber > 0 && $this->commitCalls === $this->failOnCommitNumber)) {
                 throw new \RuntimeException('simulated outbox write failure');
             }
             $this->queue(function () use ($event): void {
