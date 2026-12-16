@@ -1,10 +1,11 @@
 ---
 title: "Durable workflows"
-description: "Explicit finite-state-machine durable workflows on PostgreSQL and Logres dispatch jobs — safe across deploys and inspectable as live Mermaid diagrams."
+description: "Explicit finite-state-machine durable workflows on PostgreSQL and Logres dispatch jobs: safe across deploys and inspectable as live Mermaid diagrams."
 sources:
   - "fw:docs/contracts/workflows.md"
   - "fw:conformance/workflows/mermaid.json"
   - "fw:go/workflow"
+  - "fw:go/workflow/workflow_test.go"
   - "fw:go/workflow/workflowadmin"
   - "fw:go/workflow/workflowtest"
   - "fw:go/logres/workflows.go"
@@ -12,481 +13,313 @@ sources:
   - "fw:go/ui/fwui/adminui/workflows.go"
   - "fw:go/cmd/seronivet/workflowdet"
   - "fw:seroni-data/src/main/java/io/logres/seroni/workflow"
+  - "fw:seroni-data/src/test/java/io/logres/seroni/workflow/WorkflowTest.java"
   - "fw:seroni-logres/src/main/java/io/logres/seroni/flowcatalyst/WorkflowReceiver.java"
   - "fw:rust/crates/seroni-workflow"
+  - "fw:rust/crates/seroni-workflow/tests/workflows.rs"
+  - "fw:rust/crates/seroni-logres/src/workflow.rs"
 ---
 
 import { Image } from 'astro:assets';
 import { TabItem } from '@astrojs/starlight/components';
 import LangTabs from '../../../../components/LangTabs.astro';
+import LangOnly from '../../../../components/LangOnly.astro';
+import Why from '../../../../components/Why.astro';
 import workflowsUiImg from '../../../../assets/workflows-ui.png';
 
-Many business processes do not finish inside a single request or even a single hour. An expense claim waits up to 48 hours for a manager's decision, escalates to a director if nobody responds, loops back to waiting, and then calls a payment gateway that may rate-limit with HTTP `429` before settling. Without a durable workflow engine, each service invents its own status columns, ad-hoc cron sweepers, fragile webhook handlers, and one-off admin retry scripts — and operators have no clear view of where a stuck run is or how it got there.
+A **durable workflow** runs a business process that outlives one request: it waits days for an approval, escalates, loops, and calls a payment gateway that may answer `429`. You declare the states and the edges between them, and the framework stores the run in PostgreSQL and wakes it with Logres dispatch jobs. There is no separate orchestration cluster, and no status columns or cron sweepers of your own.
 
-**Durable workflows** provide one standard, explicit state-machine runtime (for both services and standalone JVM functions), built directly on PostgreSQL and Logres dispatch jobs with no separate orchestration cluster to operate.
+## An expense approval, top to bottom
 
-<figure>
-  <Image
-    src={workflowsUiImg}
-    alt="Logres Admin Workflows Inspector showing a live-highlighted Mermaid stateDiagram-v2 graph, run summary with active manager wait, transition history waterfall, audited operator controls, and the companion kit.WorkflowProgress live SSE milestone stepper."
-  />
-  <figcaption>
-    Top: the operator Workflows Inspector (<code>adminui.Workflows</code>) with a live-highlighted Mermaid state machine, active wait metadata, partitioned transition waterfall, and audited action controls. Bottom: the end-user milestone stepper (<code>kit.WorkflowProgress</code>) streaming live updates over Datastar SSE.
-  </figcaption>
-</figure>
-
-## Features and capabilities at a glance
-
-- **Explicit finite state machines (`TxState`, `ExternalState`, `WaitState`):** Transactional states commit your domain writes and events atomically with the transition; external states run strictly outside any DB transaction with retries, `RetryAfter` (`429`/`503`), deterministic idempotency keys, and `OnPermanentFailure` compensation edges; wait states park at zero compute for typed signals, human approvals, or timeouts.
-- **Deterministic Mermaid diagrams synced from code:** Registration validates reachability, declared edges, stage keys, and bounds, then generates a deterministic `stateDiagram-v2` graph synced automatically to Logres as a `Process` definition and highlighted live per run in the operator console.
-- **First-class loops, escalations, and durable sleeps:** Cyclic transitions (`await-manager` → `escalate` → `await-manager`) stay O(1) in active state with an append-only weekly partitioned transition ledger and multi-week sleep hopping without ever blocking dispatch message groups.
-- **Built-in business inbox & live progress UI:** Index active waits by role or principal (`PendingWaits`), map internal states onto coarse customer-facing `Stages`, stream live updates with `kit.WorkflowProgress`, and inspect runs with granular RBAC (`view`, `inspect-payload` with `Cache-Control: no-store`, `retry`, `cancel`, `signal`).
-- **One schema across Go, Java 25 (services and JVM Functions), and Rust:** Every language shares the same weekly TSID-partitioned PostgreSQL tables (`fw_workflow_*`), JSON wire shapes, hourly self-healing repair loop, signed `POST` webhooks, client lifecycle export/purge hooks, and deterministic `WorkflowTestPlatform` testing.
-
-Here is the state machine for the Expense Approval example below — generated directly from the workflow definition:
-
-```mermaid
-stateDiagram-v2
-    direction LR
-    [*] --> validate
-    validate: Validate expense
-    await_manager: Await manager
-    escalate: Escalate to director
-    disburse: Disburse payout
-    validate --> await_manager
-    await_manager --> disburse
-    await_manager --> escalate : 48h timeout
-    escalate --> await_manager
-    disburse --> [*]
-```
-
-:::note[Released across Go, Java 25, and Rust]
-Durable workflows are built in Go (`go/workflow`, `go/workflow/workflowadmin`, `go/logres`, `go/ui/fwui`, `go/ui/fwui/adminui`, and the `workflowdet` analyzer in `seronivet`), Java 25 (`io.logres.seroni.workflow` in `seroni-data` — supporting both services and JVM functions — plus `WorkflowReceiver` in `seroni-logres` and `Kit.workflowProgress` in `seroni-ui`), and Rust (`seroni-workflow`). All three implementations share the same `V0001__create_workflows.sql` schema, JSON wire shapes, and deterministic Mermaid diagram output.
-:::
-
-## When to use a workflow, and when not to
-
-Use a durable workflow when a multi-step business process spans minutes, days, or weeks, branches on outcomes, pauses for human approvals or external webhooks, sleeps across timers, or retries external calls with explicit compensation on permanent failure.
-
-A workflow is heavier than single-step background work. Choose the simplest primitive that fits:
-
-| You want to | Use instead | Why |
-|---|---|---|
-| Do one thing later (send a reminder in an hour, expire a quote tomorrow) | A [durable timer](/framework/core/events-and-outbox/#durable-timers) (`ScheduledFor` / `ExpiresAt`) | One scheduled job is simpler when there is no multi-step state graph or signal waiting. |
-| Stream a single multi-minute batch (an export, file import, or bulk update) | [Long-running operations](/framework/core/long-running-operations/) | A long run repeats one checkpointed step function with progress counts and signed result files; it does not wait for external signals or branch across states. |
-| Run periodic housekeeping (a nightly sweep or digest) | A [scheduled job](/framework/logres/receivers/) | No individual caller or business record owns the run. A scheduled job can start workflows when it finds work. |
-| React to one event and update a projection or call one webhook | A plain dispatch receiver or subscription | Single-hop delivery with platform retries needs no workflow tables. |
-| Coordinate several steps with waits, timers, escalations, retries, and compensation | **Durable workflows** | Gives atomic starts, multi-event waits, business inbox queries, audited operator actions, and live Mermaid diagrams out of the box. |
-
-## Why explicit state machines instead of step-replay
-
-Most durable execution frameworks (such as Temporal, Restate, DBOS, or Laravel Workflows) use a **step-replay** model: you write a single linear function and the runtime re-executes it from the top on every wake-up, serving cached return values from a history log for completed steps.
-
-Logres deliberately chooses **explicit finite state machines** instead. In business services — especially ones maintained by teams and coding agents over many years — explicit state machines eliminate an entire class of production failures:
-
-1. **No replay determinism traps or history corruption.** In step-replay systems, reordering two `if` branches, inserting a logging or feature-flag check, or refactoring helper functions can change the sequence of recorded steps and fail every in-flight run with a non-determinism error. In an explicit state machine, each state is a small, self-contained handler that reads the persisted typed data struct and returns the next transition. Editing the body of a state cannot corrupt runs parked in another state.
-2. **Safe for AI-assisted authoring and code review.** Coding agents and human reviewers can inspect the declared states, edges, retry counts, and timeout targets directly in one declaration. Registration-time graph validation rejects unreachable states, undeclared transition targets, missing stage keys, and out-of-bounds timeouts before the service even accepts traffic.
-3. **Loops and escalations are first-class.** Real business workflows loop: an approval times out after 48 hours, escalates to a director, and returns to `await-manager`. Step-replay engines force synthetic per-iteration step keys (`await-manager-1`, `await-manager-2`) and accumulate unbounded replay histories. An explicit state machine simply transitions `await-manager -> escalate -> await-manager`, keeping the persisted run state O(1) while recording every hop in a partitioned transition ledger.
-4. **Deterministic diagrams from code, never out of date.** Because the graph is declared up front, the framework generates a deterministic Mermaid `stateDiagram-v2` directly from the workflow definition and automatically syncs it to Logres as a `Process` definition. Both the platform catalog and the operator admin UI show the exact live state machine — something imperative step-replay code cannot extract statically.
-5. **Transactional vs. external boundaries are enforced by type.** Every state is declared as one of three explicit kinds:
-   - **Transactional (`TxState`)** runs *inside* the engine's PostgreSQL transaction so your domain writes, emitted domain events, search attributes, and the workflow transition commit or roll back atomically.
-   - **External (`ExternalState`)** runs *outside* any database transaction so slow HTTP calls never hold PostgreSQL connections or locks, with bounded retries, `RetryAfter` support (for HTTP `429` / `503`), deterministic idempotency keys, and `OnPermanentFailure` compensation edges.
-   - **Wait (`WaitState`)** parks the run with zero compute until one of its named typed signals arrives (or an optional timeout fires), indexing active waits by role or assignee for business inbox queries.
-6. **Three clean naming layers protect in-flight runs.**
-   - **`StateName`** (for example `await-manager`) is the immutable, kebab-case durable identifier stored in PostgreSQL. Never rename it while runs are in flight without bumping the workflow version.
-   - **`Label`** (for example `"Await manager"`) is the human-readable text rendered in Mermaid diagrams and the operator UI. You can reword it freely without touching stored rows.
-   - **`Stages`** (for example `review` → `"Manager review"`, `payout` → `"Payout"`, `done` → `"Completed"`) map many internal states onto a small, stable list of business milestones shown to end users — so internal retries, escalations, or refactors never leak noise into customer-facing progress bars.
-
-| Concern | Step-replay engines | Logres explicit state machine |
-|---|---|---|
-| Refactoring code with in-flight runs | Fragile; replay divergence breaks running instances unless patched with version guards | Safe; each state executes independently from persisted JSONB data |
-| Loops & escalations | Requires synthetic step names and replays growing history on every wake-up | Native cyclic transitions with O(1) active state and partitioned audit ledger |
-| Static graph validation | Impossible until runtime execution hits a branch | Validated at registration before the service opens its HTTP port |
-| Architecture & live run diagrams | Not statically extractable | Deterministic Mermaid `stateDiagram-v2` auto-synced to the platform |
-| DB transaction discipline | Easy to hold a transaction across an HTTP call accidentally | Enforced by `TxState` (in-tx) vs. `ExternalState` (outside-tx) |
-| External infrastructure | Often requires a dedicated cluster and history store | Runs on your existing PostgreSQL and Logres dispatch jobs |
-
-## How a workflow executes
-
-```mermaid
-sequenceDiagram
-  participant C as Caller / Use Case
-  participant S as Service or JVM Function
-  participant D as PostgreSQL
-  participant P as Logres Platform
-  C->>S: Submit expense
-  S->>D: 1 tx: domain write + fw_workflow_runs (QUEUED) + wake job
-  D-->>P: outbox dispatch jobs (no messageGroup)
-  P->>S: POST /fc/dispatch/workflows (wake, seq=1)
-  S->>D: Advisory lock, TxState(validate), then WaitState(await-manager)
-  S-->>P: ack (run parked WAITING, 48h timeout scheduled)
-  Note over S,D: 48h elapses or manager approves via Resume(token)
-  P->>S: POST /fc/dispatch/workflows (wake, seq=3)
-  S->>S: ExternalState(disburse) outside DB transaction
-  S->>D: commit COMPLETED + workflow run ended event
-  S-->>P: ack
-```
-
-- **Atomic start:** Starting a workflow is a step inside a normal use case (`Start`). Your domain change, the `QUEUED` run record, optional uniqueness reservation, initial wake job, and optional deadline timer commit in one transaction.
-- **No duplicate or concurrent execution:** Every delivery acquires a transaction-scoped PostgreSQL advisory lock (`pg_try_advisory_xact_lock`) and validates a monotonic `dispatch_seq`. Stale duplicates acknowledge cleanly; concurrent deliveries defer briefly so two workers never advance the same run at once.
-- **No `messageGroup` on workflow jobs:** Workflow dispatch jobs intentionally omit `messageGroup`. Logres's router holds a message group behind any future-scheduled job, so omitting `messageGroup` guarantees that a sleeping or waiting workflow never stalls other jobs.
-- **Bounded delivery budget & sleep hopping:** A single delivery chains fast consecutive `TxState` transitions until `workflow.delivery-budget` (default `10s`) is spent, then hands off to a follow-up wake job. Long sleeps and timeouts beyond `workflow.max-sleep-hop` (default `7d`) hop cleanly in 7-day intervals until `wake_at` is reached.
-- **Buffered signals:** If a webhook or approval calls `Resume` slightly before the run enters its `WaitState` (or if a token was pre-claimed at `Start`), the signal is stored in `fw_workflow_resumes` and consumed immediately when the `WaitState` is entered.
-
-## Writing a workflow
-
-The example below implements an **Expense Approval** workflow. It validates an expense in a transaction, parks for a finance manager's decision with a 48-hour SLA that escalates and loops back, and disburses the payout via an external gateway that honours `RetryAfter` on HTTP `429`.
-
-### 1. Define the workflow, states, and stages
+For example, an expense that waits up to 48 hours for a manager, escalates to a director on timeout, then pays out through a gateway:
 
 <LangTabs>
-  <TabItem label="Go">
-    ```go
-    package expenses
+<TabItem label="Go">
 
-    import (
-    	"context"
-    	"fmt"
-    	"time"
+```go title="expenses/workflow.go" {35-38,49-51,56-58} collapse={3-8}
+package expenses
 
-    	"github.com/logres-io/seroni/go/workflow"
-    )
+import (
+	"context"
+	"time"
 
-    type ExpenseInput struct {
-    	ExpenseID   string `json:"expenseId"`
-    	AmountCents int64  `json:"amountCents"`
+	"seroni.logres.io/go/workflow"
+)
+
+type PayoutGateway interface {
+	// Disburse returns a retry delay when the gateway answers 429.
+	Disburse(
+		ctx context.Context, key string, cents int64,
+	) (string, time.Duration, error)
+}
+
+type Input struct {
+	ExpenseID   string `json:"expenseId"`
+	AmountCents int64  `json:"amountCents"`
+}
+
+type Data struct {
+	Input
+	Escalated  bool   `json:"escalated,omitzero"`
+	ApprovedBy string `json:"approvedBy,omitzero"`
+}
+
+type Decision struct{ Approved bool }
+
+type Next = workflow.Transition[Data]
+
+var Kind = workflow.NewKind[Input, Data, string](
+	"expense-approval",
+	workflow.InitialState("validate"),
+	workflow.Stages(
+		workflow.NewStage("review", "Manager review"),
+		workflow.NewStage("payout", "Payout"),
+	),
+)
+
+var ManagerDecision = workflow.NewToken[Decision]("manager-decision")
+
+func Register(wf *workflow.Workflows, gw PayoutGateway) error {
+	spec := workflow.Define(Kind, func(in Input) Data { return Data{Input: in} }).
+		TxState("validate", func(s *workflow.TxContext[Data]) (Next, error) {
+			return workflow.Goto("await-manager", s.Data), nil
+		}, workflow.Label("Validate expense"), workflow.StageOf("review"),
+			workflow.TransitionsTo("await-manager")).
+		WaitState("await-manager", awaitManager,
+			workflow.Label("Await manager"), workflow.StageOf("review"),
+			workflow.TransitionsTo("disburse"), workflow.TimeoutTo("escalate")).
+		TxState("escalate", func(s *workflow.TxContext[Data]) (Next, error) {
+			return workflow.Goto("await-manager", s.Data), nil
+		}, workflow.Label("Escalate to director"), workflow.StageOf("review"),
+			workflow.TransitionsTo("await-manager")).
+		ExternalState("disburse", disburse(gw),
+			workflow.Label("Disburse payout"), workflow.StageOf("payout"),
+			workflow.Retries(3), workflow.Terminal())
+	return workflow.Register(wf, spec)
+}
+
+func awaitManager(meta workflow.RunMeta, d Data) workflow.WaitSpec[Data] {
+	w := workflow.OnSignal(workflow.NewWait[Data](), ManagerDecision.For(meta.ID()),
+		func(s *workflow.SignalContext[Data], dec Decision) (Next, error) {
+			s.Data.ApprovedBy = s.ResumedBy()
+			return workflow.Goto("disburse", s.Data), nil
+		}, workflow.WaitMeta{AssigneeRole: "finance-manager", Label: "Approve"})
+	return w.WithTimeout(48*time.Hour, "escalate", func(d Data) Data {
+		d.Escalated = true
+		return d
+	})
+}
+
+type external = *workflow.ExternalContext[Data]
+
+func disburse(gw PayoutGateway) func(external) (Next, error) {
+	return func(s external) (Next, error) {
+		key, cents := s.IdempotencyKey(), s.Data.AmountCents
+		ref, retry, err := gw.Disburse(s.Ctx(), key, cents)
+		if retry > 0 {
+			return Next{}, workflow.RetryAfter(retry, err)
+		}
+		if err != nil {
+			return Next{}, err
+		}
+		return workflow.Complete("PAID:"+ref, s.Data), nil
+	}
+}
+```
+
+The state data `Data` is what is stored between turns. Each state is a small function, so editing one cannot corrupt a run parked in another. <Why title="Why explicit states, not step replay">A replay engine re-runs one linear function from the top on every wake-up, so reordering two `if`s or adding a flag check can fail every in-flight run. Here each state reads the stored data and returns the next transition, so a change to one state never touches runs parked in another. Loops such as await, escalate, await stay constant size.</Why>
+
+</TabItem>
+<TabItem label="Java">
+
+```java title="ExpenseApprovalWorkflow.java" {18-26,64-73} collapse={3-4}
+package com.example.expenses;
+
+import io.logres.seroni.workflow.*;
+import java.time.Duration;
+
+public final class ExpenseApprovalWorkflow {
+
+    public interface PayoutGateway {
+        String disburse(String key, long cents);
     }
 
-    type ExpenseData struct {
-    	ExpenseID   string `json:"expenseId"`
-    	AmountCents int64  `json:"amountCents"`
-    	Escalated   bool   `json:"escalated"`
-    	ApprovedBy  string `json:"approvedBy"`
-    	PayoutRef   string `json:"payoutRef"`
-    }
+    public record Input(String expenseId, long amountCents) {}
 
-    type DecisionPayload struct {
-    	Decision string `json:"decision"`
-    	Approver string `json:"approver"`
-    }
+    public record Data(Input input, boolean escalated, String approvedBy) {}
 
-    var ExpenseApproval = workflow.NewKind[ExpenseInput, ExpenseData, string](
-    	"expense-approval",
-    	"validate",
-    	workflow.Stages(
-    		workflow.Stage{Key: "review", Label: "Manager review"},
-    		workflow.Stage{Key: "payout", Label: "Payout"},
-    		workflow.Stage{Key: "done", Label: "Completed"},
-    	),
-    	workflow.TimeLimit(30*24*time.Hour),
-    )
+    public record Decision(String approver) {}
 
-    var ManagerDecision = workflow.NewToken[DecisionPayload]("manager-decision")
+    public static final WorkflowKind<Input, Data, String> KIND =
+            WorkflowKind.builder(
+                            "expense-approval",
+                            Input.class, Data.class, String.class)
+                    .initialState("validate")
+                    .stages(
+                            new Stage("review", "Manager review"),
+                            new Stage("payout", "Payout"))
+                    .build();
 
-    func RegisterExpenseApproval(wf *workflow.Workflows, gateway PayoutGateway) error {
-    	spec := workflow.Define(ExpenseApproval, func(in ExpenseInput) ExpenseData {
-    		return ExpenseData{ExpenseID: in.ExpenseID, AmountCents: in.AmountCents}
-    	})
+    public static final Token<Decision> MANAGER_DECISION =
+            Token.of("manager-decision", Decision.class);
 
-    	spec.TxState("validate",
-    		workflow.StateOptions{
-    			Label:         "Validate expense",
-    			Stage:         "review",
-    			TransitionsTo: []workflow.StateName{"await-manager"},
-    		},
-    		func(ctx context.Context, tc *workflow.TxContext[ExpenseData]) (workflow.Transition[ExpenseData], error) {
-    			return workflow.Goto("await-manager", tc.Data).
-    				WithAttr("expense_id", tc.Data.ExpenseID), nil
-    		},
-    	)
-
-    	spec.WaitState("await-manager",
-    		workflow.StateOptions{
-    			Label:         "Await manager",
-    			Stage:         "review",
-    			TransitionsTo: []workflow.StateName{"disburse"},
-    			TimeoutTarget: "escalate",
-    		},
-    		func(meta workflow.RunMeta, d ExpenseData) workflow.WaitSpec[ExpenseData] {
-    			return workflow.Wait[ExpenseData]().
-    				OnSignal(
-    					ManagerDecision.For(meta.ID),
-    					workflow.WaitMeta{AssigneeRole: "finance-manager", Label: "Approve expense"},
-    					func(ctx context.Context, sc *workflow.SignalContext[ExpenseData], p DecisionPayload) (workflow.Transition[ExpenseData], error) {
-    						sc.Data.ApprovedBy = p.Approver
-    						return workflow.Goto("disburse", sc.Data), nil
-    					},
-    				).
-    				WithTimeout(48*time.Hour, "escalate", func(d ExpenseData) ExpenseData {
-    					d.Escalated = true
-    					return d
-    				})
-    		},
-    	)
-
-    	spec.TxState("escalate",
-    		workflow.StateOptions{
-    			Label:         "Escalate to director",
-    			Stage:         "review",
-    			TransitionsTo: []workflow.StateName{"await-manager"},
-    		},
-    		func(ctx context.Context, tc *workflow.TxContext[ExpenseData]) (workflow.Transition[ExpenseData], error) {
-    			return workflow.Goto("await-manager", tc.Data), nil
-    		},
-    	)
-
-    	spec.ExternalState("disburse",
-    		workflow.StateOptions{
-    			Label:    "Disburse payout",
-    			Stage:    "payout",
-    			Retries:  3,
-    			Terminal: true,
-    		},
-    		func(ctx context.Context, ec *workflow.ExternalContext[ExpenseData]) (workflow.Transition[ExpenseData], error) {
-    			ref, retryAfter, err := gateway.Disburse(ctx, ec.IdempotencyKey(), ec.Data.AmountCents)
-    			if retryAfter > 0 {
-    				return workflow.Transition[ExpenseData]{}, workflow.RetryAfter(retryAfter, err)
-    			}
-    			if err != nil {
-    				return workflow.Transition[ExpenseData]{}, err
-    			}
-    			ec.Data.PayoutRef = ref
-    			return workflow.Complete(fmt.Sprintf("PAID:%s", ref), ec.Data), nil
-    		},
-    	)
-
-    	return workflow.Register(wf, spec)
-    }
-    ```
-  </TabItem>
-  <TabItem label="Java">
-    ```java
-    package com.example.expenses;
-
-    import io.logres.seroni.workflow.*;
-    import java.time.Duration;
-    import java.util.List;
-
-    public final class ExpenseApprovalWorkflow {
-
-        public record ExpenseInput(String expenseId, long amountCents) {}
-
-        public record ExpenseData(
-                String expenseId, long amountCents, boolean escalated,
-                String approvedBy, String payoutRef) {}
-
-        public record DecisionPayload(String decision, String approver) {}
-
-        public static final WorkflowKind<ExpenseInput, ExpenseData, String> KIND =
-                WorkflowKind.of(
-                                "expense-approval",
-                                "validate",
-                                ExpenseInput.class,
-                                ExpenseData.class,
-                                String.class)
-                        .stages(List.of(
-                                new Stage("review", "Manager review"),
-                                new Stage("payout", "Payout"),
-                                new Stage("done", "Completed")))
-                        .timeLimit(Duration.ofDays(30));
-
-        public static final Token<DecisionPayload> MANAGER_DECISION =
-                Token.of("manager-decision", DecisionPayload.class);
-
-        public static void register(Workflows workflows, PayoutGateway gateway) {
-            var spec = WorkflowSpec.define(
-                            KIND,
-                            in -> new ExpenseData(in.expenseId(), in.amountCents(), false, "", ""))
-                    .txState(
-                            "validate",
-                            StateOptions.of()
-                                    .label("Validate expense")
-                                    .stage("review")
-                                    .transitionsTo("await-manager"),
-                            ctx -> Transition.goTo("await-manager", ctx.data())
-                                    .withAttr("expense_id", ctx.data().expenseId()))
-                    .waitState(
-                            "await-manager",
-                            StateOptions.of()
-                                    .label("Await manager")
-                                    .stage("review")
-                                    .transitionsTo("disburse")
-                                    .timeoutTarget("escalate"),
-                            (meta, data) -> WaitSpec.<ExpenseData>of()
-                                    .onSignal(
-                                            MANAGER_DECISION.forKey(meta.id()),
-                                            WaitMeta.forRole("finance-manager", "Approve expense"),
-                                            (sc, payload) -> {
-                                                var next = new ExpenseData(
-                                                        sc.data().expenseId(),
-                                                        sc.data().amountCents(),
+    public static WorkflowSpec<Input, Data, String> spec(PayoutGateway gw) {
+        return WorkflowSpec.define(KIND, in -> new Data(in, false, ""))
+                .txState(
+                        "validate",
+                        ctx -> Transition.goTo("await-manager", ctx.data()),
+                        StateOptions.builder()
+                                .label("Validate expense").stage("review")
+                                .transitionsTo("await-manager").build())
+                .waitState(
+                        "await-manager",
+                        (meta, data) -> WaitSpec.<Data>create()
+                                .onSignal(
+                                        MANAGER_DECISION.forKey(meta.id()),
+                                        (sc, dec) -> Transition.goTo(
+                                                "disburse",
+                                                new Data(sc.data().input(),
                                                         sc.data().escalated(),
-                                                        payload != null ? payload.approver() : "",
-                                                        sc.data().payoutRef());
-                                                return Transition.goTo("disburse", next);
-                                            })
-                                    .withTimeout(
-                                            Duration.ofHours(48),
-                                            "escalate",
-                                            d -> new ExpenseData(
-                                                    d.expenseId(), d.amountCents(), true,
-                                                    d.approvedBy(), d.payoutRef())))
-                    .txState(
-                            "escalate",
-                            StateOptions.of()
-                                    .label("Escalate to director")
-                                    .stage("review")
-                                    .transitionsTo("await-manager"),
-                            ctx -> Transition.goTo("await-manager", ctx.data()))
-                    .externalState(
-                            "disburse",
-                            StateOptions.of()
-                                    .label("Disburse payout")
-                                    .stage("payout")
-                                    .retries(3)
-                                    .terminal(),
-                            ctx -> {
-                                var ref = gateway.disburse(
-                                        ctx.idempotencyKey(), ctx.data().amountCents());
-                                var next = new ExpenseData(
-                                        ctx.data().expenseId(), ctx.data().amountCents(),
-                                        ctx.data().escalated(), ctx.data().approvedBy(), ref);
-                                return Transition.complete("PAID:" + ref, next);
-                            });
-
-            workflows.register(spec);
-        }
-    }
-    ```
-  </TabItem>
-  <TabItem label="Rust">
-    ```rust
-    use std::sync::Arc;
-    use seroni_workflow::{
-        Stage, StateError, StateOptions, Token, Transition, WaitMeta, WaitSpec,
-        WorkflowKind, WorkflowSpec, Workflows,
-    };
-    use jiff::SignedDuration;
-    use serde::{Deserialize, Serialize};
-
-    #[derive(Debug, Clone, Serialize, Deserialize)]
-    pub struct ExpenseInput {
-        pub expense_id: String,
-        pub amount_cents: i64,
-    }
-
-    #[derive(Debug, Clone, Serialize, Deserialize)]
-    pub struct ExpenseData {
-        pub expense_id: String,
-        pub amount_cents: i64,
-        pub escalated: bool,
-        pub approved_by: String,
-        pub payout_ref: String,
-    }
-
-    #[derive(Debug, Clone, Serialize, Deserialize)]
-    pub struct DecisionPayload {
-        pub decision: String,
-        pub approver: String,
-    }
-
-    pub fn expense_kind() -> WorkflowKind<ExpenseInput, ExpenseData, String> {
-        WorkflowKind::new("expense-approval", "validate")
-            .stages(vec![
-                Stage::new("review", "Manager review"),
-                Stage::new("payout", "Payout"),
-                Stage::new("done", "Completed"),
-            ])
-            .time_limit(SignedDuration::from_hours(30 * 24))
-    }
-
-    pub fn register_expense_approval(
-        wf: &Workflows,
-        gateway: Arc<dyn PayoutGateway>,
-    ) -> Result<(), seroni_workflow::WorkflowError> {
-        let manager_tok: Token<DecisionPayload> = Token::new("manager-decision");
-        let spec = WorkflowSpec::define(expense_kind(), |inp| ExpenseData {
-            expense_id: inp.expense_id,
-            amount_cents: inp.amount_cents,
-            escalated: false,
-            approved_by: String::new(),
-            payout_ref: String::new(),
-        })
-        .tx_state(
-            "validate",
-            StateOptions::new()
-                .label("Validate expense")
-                .stage("review")
-                .transitions_to(["await-manager"]),
-            |ctx| {
-                Box::pin(async move {
-                    let id = ctx.data.expense_id.clone();
-                    Ok(Transition::go_to("await-manager", ctx.data).with_attr("expense_id", id))
-                })
-            },
-        )
-        .wait_state(
-            "await-manager",
-            StateOptions::new()
-                .label("Await manager")
-                .stage("review")
-                .transitions_to(["disburse"])
-                .timeout_target("escalate"),
-            move |meta, _data| {
-                WaitSpec::<ExpenseData>::new()
-                    .on_signal(
-                        manager_tok.for_key(&meta.id),
-                        WaitMeta::for_role("finance-manager", "Approve expense"),
-                        |mut sc, payload| {
-                            Box::pin(async move {
-                                if let Some(p) = payload {
-                                    sc.data.approved_by = p.approver;
-                                }
-                                Ok(Transition::go_to("disburse", sc.data))
-                            })
+                                                        dec.approver())),
+                                        WaitMeta.forRole(
+                                                "finance-manager", "Approve"))
+                                .withTimeout(Duration.ofHours(48), "escalate",
+                                        d -> new Data(
+                                                d.input(), true, d.approvedBy())),
+                        StateOptions.builder()
+                                .label("Await manager").stage("review")
+                                .transitionsTo("disburse")
+                                .timeoutTarget("escalate").build())
+                .txState(
+                        "escalate",
+                        ctx -> Transition.goTo("await-manager", ctx.data()),
+                        StateOptions.builder()
+                                .label("Escalate to director").stage("review")
+                                .transitionsTo("await-manager").build())
+                .externalState(
+                        "disburse",
+                        ctx -> {
+                            long cents = ctx.data().input().amountCents();
+                            String ref = gw.disburse(ctx.idempotencyKey(), cents);
+                            return Transition.complete("PAID:" + ref, ctx.data());
                         },
-                    )
-                    .with_timeout(SignedDuration::from_hours(48), "escalate", |mut d| {
-                        d.escalated = true;
-                        d
-                    })
-            },
-        )
-        .tx_state(
-            "escalate",
-            StateOptions::new()
-                .label("Escalate to director")
-                .stage("review")
-                .transitions_to(["await-manager"]),
-            |ctx| Box::pin(async move { Ok(Transition::go_to("await-manager", ctx.data)) }),
-        )
-        .external_state(
-            "disburse",
-            StateOptions::new()
-                .label("Disburse payout")
-                .stage("payout")
-                .retries(3)
-                .terminal(),
-            move |mut ctx| {
-                let gw = Arc::clone(&gateway);
-                Box::pin(async move {
-                    let ref_id = gw
-                        .disburse(&ctx.idempotency_key(), ctx.data.amount_cents)
-                        .await
-                        .map_err(|e| StateError::retry_after(e.retry_after, e.message))?;
-                    ctx.data.payout_ref = ref_id.clone();
-                    Transition::complete(&format!("PAID:{ref_id}"), Some(ctx.data))
-                })
-            },
-        );
-
-        wf.register(spec)
+                        StateOptions.builder()
+                                .label("Disburse payout").stage("payout")
+                                .retries(3).terminal().build());
     }
-    ```
-  </TabItem>
+}
+```
+
+In Java the handler comes before the `StateOptions`. To ask for a retry delay, throw `WorkflowExceptions.retryAfter(delay, cause)` from the external state.
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust title="expenses/workflow.rs" {24-29,49-71,81-95} collapse={1-8}
+use std::sync::Arc;
+
+use jiff::SignedDuration;
+use seroni_workflow::{
+    Stage, StateError, StateOptions, Token, Transition, WaitMeta, WaitSpec,
+    WorkflowKind, WorkflowSpec,
+};
+use serde::{Deserialize, Serialize};
+
+#[derive(Clone, Serialize, Deserialize)]
+pub struct ExpenseInput { pub expense_id: String, pub amount_cents: i64 }
+
+#[derive(Clone, Serialize, Deserialize)]
+pub struct ExpenseData {
+    pub expense_id: String,
+    pub amount_cents: i64,
+    pub escalated: bool,
+    pub approved_by: String,
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+pub struct Decision { pub approver: String }
+
+pub fn expense_kind() -> WorkflowKind<ExpenseInput, ExpenseData, String> {
+    WorkflowKind::new("expense-approval", "validate").stages(vec![
+        Stage::new("review", "Manager review"),
+        Stage::new("payout", "Payout"),
+    ])
+}
+
+pub fn spec(manager_tok: Token<Decision>, gw: Arc<dyn PayoutGateway>)
+    -> WorkflowSpec<ExpenseInput, ExpenseData, String>
+{
+    WorkflowSpec::define(expense_kind(), |i| ExpenseData {
+        expense_id: i.expense_id,
+        amount_cents: i.amount_cents,
+        escalated: false,
+        approved_by: String::new(),
+    })
+    .tx_state(
+        "validate",
+        StateOptions::new()
+            .label("Validate expense").stage("review")
+            .transitions_to(["await-manager"]),
+        |ctx| Box::pin(async move {
+            Ok(Transition::go_to("await-manager", ctx.data))
+        }),
+    )
+    .wait_state(
+        "await-manager",
+        StateOptions::new()
+            .label("Await manager").stage("review")
+            .transitions_to(["disburse"]).timeout_target("escalate"),
+        move |meta, _data| {
+            WaitSpec::<ExpenseData>::new()
+                .on_signal(
+                    manager_tok.for_key(&meta.id),
+                    WaitMeta::for_role("finance-manager", "Approve"),
+                    |mut sc, payload| Box::pin(async move {
+                        if let Some(p) = payload {
+                            sc.data.approved_by = p.approver;
+                        }
+                        Ok(Transition::go_to("disburse", sc.data))
+                    }),
+                )
+                .with_timeout(SignedDuration::from_hours(48), "escalate", |mut d| {
+                    d.escalated = true;
+                    d
+                })
+        },
+    )
+    .tx_state(
+        "escalate",
+        StateOptions::new()
+            .label("Escalate to director").stage("review")
+            .transitions_to(["await-manager"]),
+        |ctx| Box::pin(async move {
+            Ok(Transition::go_to("await-manager", ctx.data))
+        }),
+    )
+    .external_state(
+        "disburse",
+        StateOptions::new()
+            .label("Disburse payout").stage("payout").retries(3).terminal(),
+        move |ctx| {
+            let gw = Arc::clone(&gw);
+            Box::pin(async move {
+                let (key, cents) = (ctx.idempotency_key(), ctx.data.amount_cents);
+                let r = gw.disburse(&key, cents).await.map_err(|e| {
+                    StateError::retry_after(e.retry_after, e.message)
+                })?;
+                Transition::complete(&format!("PAID:{r}"), Some(ctx.data))
+            })
+        },
+    )
+}
+```
+
+Return `StateError::retry_after(delay, message)` from an external state to honour a gateway's `429`.
+
+</TabItem>
 </LangTabs>
 
-Registering this definition validates the state graph immediately and generates the exact deterministic Mermaid diagram below — which `ServeWorkflows` / `WorkflowReceiver` / `serve_workflows` syncs to Logres as process `{application}:workflow:expense-approval`:
+Registering the spec validates the graph and generates this diagram, which Logres shows as the process `{application}:workflow:expense-approval`:
 
 ```mermaid
 stateDiagram-v2
@@ -502,159 +335,369 @@ stateDiagram-v2
     disburse --> [*]
 ```
 
-### 2. Start atomically inside a use case, and resume on a signal
+## The three kinds of state
 
-Starting or resuming a workflow returns a standard plan step that executes inside your use case's transaction alongside your domain writes and events.
+Every state has one kind, and the kind decides what it may touch.
+
+| Kind | Runs | Use it for | Leaves by |
+|---|---|---|---|
+| Transactional (`TxState`) | Inside the engine's PostgreSQL transaction | Your domain writes and events, committed with the transition | `Goto`, `Sleep`, `Complete`, `Fail` |
+| External (`ExternalState`) | Outside any transaction, so a slow call holds no connection | HTTP calls, with bounded retries, a deterministic idempotency key, and `RetryAfter` for `429` / `503` | A transition, or `OnPermanentFailure` after the last retry |
+| Wait (`WaitState`) | Parked at zero compute | Typed signals, approvals, or a timeout; active waits are indexed by role or assignee | The branch whose signal arrives first, or `TimeoutTo` |
+
+Three names keep in-flight runs safe:
+
+| Name | Example | Rule |
+|---|---|---|
+| `StateName` | `await-manager` | The durable kebab-case id in PostgreSQL. Never rename it while runs are in flight without bumping the workflow version. |
+| `Label` | `"Await manager"` | Shown in the diagram and operator UI. Reword it freely. |
+| Stage | `review` → "Manager review" | A coarse milestone for end users, so retries and escalations never reach a progress bar. |
+
+## Start and resume inside a use case
+
+`Start` and `Resume` return a plan step, so the run and your domain change commit in one transaction. For example, submitting and approving an expense:
 
 <LangTabs>
-  <TabItem label="Go">
-    ```go
-    // Inside SubmitExpenseUseCase.Execute:
-    started, err := workflow.Start(wf, cx, ExpenseApproval,
-    	ExpenseInput{ExpenseID: cmd.ExpenseID, AmountCents: cmd.AmountCents},
-    	workflow.Unique(cmd.ExpenseID),
-    	workflow.PinBoolFlag("fast-track", flags.Bool(cx, FastTrackFlag)),
-    )
-    if err != nil {
-    	return usecase.Plan{}, err
-    }
-    return usecase.Emit(ExpenseSubmitted{RunID: started.ID}).AndStep(started.Step), nil
+<TabItem label="Go">
 
-    // Inside ApproveExpenseUseCase.Execute:
-    resumed, err := workflow.Resume(wf, cx, ManagerDecision.For(cmd.RunID),
-    	DecisionPayload{Decision: "APPROVE", Approver: string(cx.Principal())},
-    	workflow.RequireActive(),
-    )
-    if err != nil {
-    	return usecase.Plan{}, err
-    }
-    return usecase.Emit(ExpenseApproved{RunID: cmd.RunID}).AndStep(resumed.Step), nil
-    ```
-  </TabItem>
-  <TabItem label="Java">
-    ```java
-    // Inside SubmitExpenseUseCase.execute:
-    var started = workflows.start(
-            cx,
-            ExpenseApprovalWorkflow.KIND,
-            new ExpenseInput(cmd.expenseId(), cmd.amountCents()),
-            WorkflowOptions.StartOptions.of()
-                    .unique(cmd.expenseId())
-                    .pinBoolFlag("fast-track", fastTrack));
-    return Plan.emit(new ExpenseSubmitted(started.id())).andStep(started.step());
+```go {4-7,16-18}
+func (u Submit) Execute(
+	_ context.Context, cx fw.Context, a usecase.Authorized[Cmd], _ *database.DB,
+) (*usecase.Plan[Submitted], error) {
+	started, err := workflow.Start(u.WF, cx, Kind,
+		Input{ExpenseID: a.Command().ExpenseID, AmountCents: a.Command().Cents},
+		workflow.Unique(a.Command().ExpenseID),
+		workflow.PinBoolFlag(u.Flags, cx, FastTrack))
+	if err != nil {
+		return nil, err
+	}
+	meta := u.Events.Metadata(cx, SubmittedType, started.ID())
+	return usecase.NewPlan(Submitted{Meta: meta}, started.Step()), nil
+}
 
-    // Inside ApproveExpenseUseCase.execute:
-    var resumed = workflows.resume(
-            cx,
-            ExpenseApprovalWorkflow.MANAGER_DECISION.forKey(cmd.runId()),
-            new DecisionPayload("APPROVE", cx.principal().value()),
-            WorkflowOptions.ResumeOptions.of().requireActive());
-    return Plan.emit(new ExpenseApproved(cmd.runId())).andStep(resumed.step());
-    ```
-  </TabItem>
-  <TabItem label="Rust">
-    ```rust
-    // Inside SubmitExpenseUseCase::execute:
-    let started = wf.start(
-        ctx,
-        &expense_kind(),
-        &ExpenseInput {
-            expense_id: cmd.expense_id.clone(),
-            amount_cents: cmd.amount_cents,
-        },
-        StartOptions::new()
-            .unique(cmd.expense_id.clone())
-            .pin_bool_flag("fast-track", fast_track),
-    )?;
-    Ok(Plan::emit(ExpenseSubmitted { run_id: started.id().to_owned(), meta })
-        .and_step(started.into_step()))
-
-    // Inside ApproveExpenseUseCase::execute:
-    let resumed = wf.resume(
-        ctx,
-        &manager_tok.for_key(&cmd.run_id),
-        Some(&DecisionPayload {
-            decision: "APPROVE".to_owned(),
-            approver: approver.clone(),
-        }),
-        ResumeOptions::new().require_active(),
-    )?;
-    Ok(Plan::emit(ExpenseApproved { run_id: cmd.run_id.clone(), meta })
-        .and_step(resumed.into_step()))
-    ```
-  </TabItem>
-</LangTabs>
-
-## Running workflows inside a JVM Function
-
-In Java 25, durable workflows are packaged directly in `seroni-data` with a pluggable `WorkflowSink` SPI (`WorkflowSink.outbox(...)` for standard services and `WorkflowSink.direct(...)` for standalone functions). That means you can run the exact same state-machine workflows inside the Logres **JVM Function Runner** — with zero HTTP server, zero background threads, and zero extra dependencies — bridging `FunctionContext`'s `dataSource`, `clock`, `dispatcher`, and `events` straight into `Workflows.forFunction(...)`:
-
-```java
-// Inside a Logres JVM Function (Java 25, hosted by the ingestor runtime):
-var workflows = Workflows.forFunction(
-        "expenses",
-        functionTargetUrl,
-        ctx.dataSource("main"),
-        ctx.clock(),
-        WorkflowSink.direct(
-                (cx, job) -> ctx.dispatcher().enqueue(job),
-                (cx, eventType, subject, data) -> ctx.events().emit(eventType, subject, data)));
-
-ExpenseApprovalWorkflow.register(workflows, payoutGateway);
-
-// 1. Triggered by an intake event -> start a durable workflow run:
-String runId = workflows.startDirect(
-        requestCx,
-        ExpenseApprovalWorkflow.KIND,
-        new ExpenseInput(payload.expenseId(), payload.amountCents()),
-        WorkflowOptions.StartOptions.of().unique(payload.expenseId()));
-
-// 2. Triggered by a manager decision -> resume the waiting run:
-workflows.resumeDirect(
-        requestCx,
-        ExpenseApprovalWorkflow.MANAGER_DECISION.forKey(runId),
-        new DecisionPayload("APPROVE", approverId),
-        WorkflowOptions.ResumeOptions.of().requireActive());
-
-// 3. Triggered by a workflow wake/deadline dispatch job -> advance the state machine:
-WorkflowDisposition disposition = workflows.deliver(requestCx, delivery);
+// In the approve use case:
+resumed, err := workflow.Resume(u.WF, cx,
+	ManagerDecision.For(cmd.RunID), Decision{Approved: true},
+	workflow.RequireActive())
+if err != nil {
+	return nil, err
+}
+return usecase.NewPlan(Approved{Meta: meta}, resumed.Step()), nil
 ```
 
-Because both full services and JVM functions write to the exact same `fw_workflow_*` tables and generate the same Mermaid diagrams, a workflow started by a JVM function is immediately visible in the platform catalog and inspectable by operators.
+</TabItem>
+<TabItem label="Java">
 
-## User interface and observability
+```java {3-5,14}
+var started = workflows.start(
+        c, ExpenseApprovalWorkflow.KIND, cmd,
+        WorkflowOptions.StartOptions.create()
+                .unique(cmd.expenseId())
+                .pinBoolFlag("fast-track", false));
+var meta = events.metadata(c, SUBMITTED, started::id);
+return Plan.emit(new Submitted(meta, started.id()))
+        .andStep(started.step());
 
-As shown at the top of this page, durable workflows ship with two distinct UI surfaces — one for **operators** debugging production runs and one for **business users** following progress on a record — plus built-in telemetry and static checks.
+// In the approve use case:
+var resumed = workflows.resume(
+        c, ExpenseApprovalWorkflow.MANAGER_DECISION.forKey(cmd.runId()),
+        new Decision("usr_dir"),
+        WorkflowOptions.ResumeOptions.create().requireActive());
+```
 
-### Operator admin console (`workflows` admin section)
+`UseCase.named(...).execute((c, cmd) -> ...)` wraps this body; `resumed.step()` goes into the plan like `started.step()`.
 
-Mounting the workflows admin section registers `/api/admin/workflows` with granular RBAC permissions:
+</TabItem>
+<TabItem label="Rust">
+
+```rust {7-9,20}
+let started = self
+    .wf
+    .start(
+        ctx,
+        &self.kind,
+        input,
+        StartOptions::new()
+            .unique(input.expense_id.clone())
+            .pin_bool_flag("fast-track", false),
+    )?;
+Ok(Plan::emit(StartEvent { meta, run_id: started.id().to_owned() })
+    .and_step(started.into_step()))
+
+// In the approve use case:
+let resumed = wf.resume(
+    ctx,
+    &manager_tok.for_key(&cmd.run_id),
+    Some(&Decision { approver }),
+    ResumeOptions::new().require_active(),
+)?;
+```
+
+`resumed.into_step()` goes into the plan like `started.into_step()`.
+
+</TabItem>
+</LangTabs>
+
+`Unique` allows one active run per client and key, so a double click cannot start two. `PinBoolFlag` freezes the flag's value on the run, so a toggle mid-flight changes nothing. `RequireActive` refuses the use case when no run owns the token; without it a missed resume is a silent no-op. In Go, `workflow.Cancel(wf, cx, runID, reason)` returns a step the same way.
+
+If a webhook may call `Resume` before the run reaches its wait, pre-claim the token. For example, in Go:
+
+```go
+workflow.Start(wf, cx, Kind, in, workflow.Claim(ManagerDecision.For(id).Raw()))
+```
+
+The early signal is stored in `fw_workflow_resumes` and consumed when the wait is entered.
+
+## Wire the module into a service
+
+Declare the module before start, then build, register and serve in your build function. <Why title="Why ServeWorkflows is a separate call">Workflow wake-ups arrive as Logres dispatch jobs. Serving them mounts the receiver and syncs the diagrams, so a service that only reads runs can build the module without it.</Why> The platform delivers wake jobs to your service's own receiver, so the receiver must be on and have a base URL.
+
+<LangTabs>
+<TabItem label="Go">
+
+```go
+wfd := workflow.Declare(app) // before app.Start; settings live under workflow.*
+
+// In the build function:
+wf, err := wfd.Build(ctx, b, db, parts)
+err = workflow.Register(wf, spec)
+err = logres.ServeWorkflows(platform, wf) // after Register, before Routes
+```
+
+</TabItem>
+<TabItem label="Java">
+
+```java
+Workflows.Declared wfDecl = Workflows.declare(app);
+WorkflowReceiver.declare(app);
+
+// In the build function:
+Workflows wf = Workflows.builder(boot, wfDecl, db, parts).outbox(outbox).build();
+wf.register(spec);
+WorkflowReceiver.mount(boot, client, receivers, wf);
+```
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust
+let wf = Workflows::new(db.clone(), clock.clone(), WorkflowConfig::default());
+wf.register(spec)?;
+let definitions = serve_workflows(&receivers, "orders", &wf)?;
+```
+
+</TabItem>
+</LangTabs>
+
+`ServeWorkflows` fails start-up, naming the key, when the platform's target base URL or receivers setting is missing. <LangOnly lang="Go">In Go, `workflow.WithLocalDelivery()` delivers jobs in the same process for local development; it cannot be combined with an enabled platform module.</LangOnly>
+
+## How a delivery runs
+
+```mermaid
+sequenceDiagram
+  participant C as Use case
+  participant S as Service
+  participant D as PostgreSQL
+  participant P as Logres
+  C->>S: Submit expense
+  S->>D: one tx: domain write + run QUEUED + wake job
+  D-->>P: dispatch job (no messageGroup)
+  P->>S: POST /fc/dispatch/workflows (wake)
+  S->>D: advisory lock, validate, park at await-manager
+  Note over S,D: 48h elapse, or Resume(token)
+  P->>S: POST /fc/dispatch/workflows (wake)
+  S->>S: disburse, outside any transaction
+  S->>D: commit COMPLETED
+```
+
+| Guarantee | How |
+|---|---|
+| Atomic start | The domain change, the `QUEUED` run, the uniqueness reservation, the first wake job and any deadline commit in one transaction. |
+| No duplicate or concurrent turn | Each delivery takes `pg_try_advisory_xact_lock` and checks a monotonic `dispatch_seq`. A stale duplicate acknowledges; a concurrent one defers briefly. |
+| A sleeping run never blocks others | Workflow jobs carry no `messageGroup`, because the router holds a group behind any future-scheduled job. |
+| Bounded delivery | One delivery chains `Goto` transitions until `workflow.delivery-budget` is spent, then hands off to a follow-up job. |
+| Long sleeps | A sleep or timeout past `workflow.max-sleep-hop` hops in steps of that size until `wake_at`. |
+| Early signals | A `Resume` that arrives before the wait (or a token claimed at `Start`) is buffered and consumed on entering the wait. |
+
+## Settings
+
+Set these under `workflow.*` in configuration. The defaults differ by language.
+
+| Key | Go default | Java default | What it does |
+|---|---|---|---|
+| `workflow.delivery-budget` | `10s` (0 to 10m) | `15s` | Time one delivery spends advancing states |
+| `workflow.max-sleep-hop` | `7d` (1h to 30d) | `7d` | Longest single wake-up job horizon |
+| `workflow.max-payload-bytes` | `65536` | `65536` | Size cap for input, data, output and signal JSON |
+| `workflow.repair-interval` | `5m` (0s disables) | `1h` | How often the repair loop checks for lost wake jobs |
+| `workflow.repair-grace` | `2m` | `10m` | How far past `wake_at` a run must be before repair acts |
+| `workflow.dispatch-pool-id`, `workflow.dispatch-pool-code` | unset | unset | Optional dispatch pool for workflow jobs; set at most one |
+| `workflow.progress-interval` | `1s` | not declared | Shortest gap between progress pushes for one run |
+| `workflow.webhook-public-base-url`, `workflow.webhook-signing-key` | unset | not declared | Signed webhook callback URLs (Go) |
+
+In Rust the same values are fields of `WorkflowConfig` (`delivery_budget` `15s`, `max_sleep_hop` `7d`, `max_payload_bytes`, `dispatch_pool_id`, `dispatch_pool_code`, `repair_grace` `10m`).
+
+## When to use a workflow, and when not to
+
+Use a workflow when a process spans minutes to weeks, branches on outcomes, waits for people or webhooks, or compensates for failed external calls. Otherwise pick the simpler tool:
+
+| You want to | Use instead | Why |
+|---|---|---|
+| Do one thing later (a reminder in an hour) | A [durable timer](/framework/core/events-and-outbox/#durable-timers) | One scheduled job is simpler with no state graph or signals. |
+| Run one multi-minute batch (an export or import) | [Long-running operations](/framework/core/long-running-operations/) | It repeats one checkpointed step with progress counts; it does not wait for signals or branch. |
+| Run periodic housekeeping | A [scheduled job](/framework/logres/receivers/) | No single record owns the run. It can start workflows when it finds work. |
+| React to one event with one webhook or projection | A dispatch receiver or subscription | Single-hop delivery with platform retries needs no workflow tables. |
+| Coordinate steps across several events from many systems | A [Process Manager](/framework/core/process-managers/) | It starts from events, correlates them by key, and lets customers pick a flow. |
+| Coordinate steps with waits, escalations, retries and compensation | **A durable workflow** | Atomic starts, a business inbox, audited operator actions and live diagrams. |
+
+## Why states instead of step replay
+
+Temporal, Restate, DBOS and Laravel Workflows replay a linear function from a history log. Logres declares the graph instead.
+
+| Concern | Step-replay engines | Explicit state machine |
+|---|---|---|
+| Refactoring with runs in flight | Replay can diverge unless patched with version guards | Each state runs from stored data, so editing one is safe |
+| Loops and escalations | Synthetic step keys and a growing history | Native cycles, constant size, every hop in a partitioned ledger |
+| Graph validation | At runtime, when a branch is hit | At registration, before the service opens its port |
+| Diagram of a live run | Not extractable statically | Deterministic `stateDiagram-v2`, synced to Logres |
+| Database discipline | Easy to hold a transaction across an HTTP call | `TxState` is in a transaction, `ExternalState` never is |
+| Infrastructure | Often a dedicated cluster and history store | Your PostgreSQL and Logres dispatch jobs |
+
+Registration rejects unreachable states, undeclared targets, missing stage keys and out-of-range timeouts, so a reviewer or coding agent reads the whole machine in one declaration.
+
+## Run workflows inside a JVM Function
+
+In Java the module also runs without an `App`, a server or background threads, so a Logres JVM Function can host it. `WorkflowSink.direct` bridges your function's dispatcher and event emitter. For example:
+
+```java
+var workflows = Workflows.forFunction(
+        "billing",
+        URI.create("https://functions.internal/billing.dunning/workflows"),
+        dataSource,
+        clock,
+        WorkflowSink.direct(
+                (cx, job) -> dispatcher.enqueue(job),
+                (cx, event) -> events.emit(event)));
+workflows.register(spec);
+
+String runId = workflows.startDirect(cx, KIND, input, StartOptions.create());
+workflows.resumeDirect(cx, TOKEN.forKey(runId), payload, ResumeOptions.create());
+WorkflowDisposition done = workflows.deliver(cx, delivery); // from a wake job
+```
+
+Functions and full services write the same `fw_workflow_*` tables, so a run started by a function shows up in the catalog and the operator console. Use `WorkflowSink.outbox(...)` in a service.
+
+## Operator console and progress UI
+
+<figure>
+  <Image
+    src={workflowsUiImg}
+    alt="Operator Workflows Inspector with a live-highlighted Mermaid graph, run summary, transition history and audited action controls, above the end-user milestone stepper."
+  />
+  <figcaption>Operator inspector (top) and end-user milestone stepper (bottom).</figcaption>
+</figure>
+
+The admin section serves `/api/admin/workflows`. Each action has its own permission; the Go helpers `workflowadmin.View(app)`, `InspectPayload`, `Retry`, `Cancel` and `Signal` return the strings.
 
 | Permission | What it allows |
 |---|---|
-| `{app}:admin:workflows:view` | List runs (filter by workflow, state, search attribute `key=value`, or overdue), inspect metadata, live-highlighted Mermaid graph, active waits, and transition history. Never returns raw payloads. |
-| `{app}:admin:workflows:inspect-payload` | Explicit `POST` reveal of `input`, `data`, `pinnedFlags`, and `output`, served with `Cache-Control: no-store` and logged as an audited access event. |
-| `{app}:admin:workflows:retry` | Retry a `FAILED` run (recording a mandatory operator reason) or wake a sleeping/stuck run immediately. |
-| `{app}:admin:workflows:cancel` | Request cancellation of an active run with an audited reason. |
-| `{app}:admin:workflows:signal` | Manually deliver a signal to a waiting run (only for workflow kinds that opt in via `AllowOperatorSignal`). |
+| `{app}:admin:workflows:view` | List runs (filter by workflow, state, attribute `key=value`, or overdue), see the diagram, waits and history. Never returns raw payloads. |
+| `{app}:admin:workflows:inspect-payload` | A `POST` that reveals `input`, `data`, `pinnedFlags` and `output`, with `Cache-Control: no-store` and an audit entry. |
+| `{app}:admin:workflows:retry` | Retry a `FAILED` run, or wake a stuck one, with a mandatory reason. |
+| `{app}:admin:workflows:cancel` | Cancel an active run with an audited reason. |
+| `{app}:admin:workflows:signal` | Deliver a signal by hand, only for kinds declared with `AllowOperatorSignal`. |
 
-### Business milestone progress (`kit.WorkflowProgress`)
+For end users, declare `Stages` and render `kit.WorkflowProgress` (built with `fwui.NewWorkflows`). It follows the run over Datastar SSE and answers `204 No Content` once the run ends.
 
-Business screens should never expose internal retry loops or technical state names. Declare coarse `Stages` on your `WorkflowKind` and render the live progress component (`fwui.NewWorkflows` + `kit.WorkflowProgress` in Go): it subscribes to the run's push topic over Datastar SSE, updates automatically as stages advance, and responds `204 No Content` once the run reaches a terminal state.
+### Metrics and static checks
 
-### Telemetry and static determinism checks
+| Signal | Name |
+|---|---|
+| Counter | `fw_workflow_started_total` (`workflow`) |
+| Counter | `fw_workflow_finished_total` (`workflow`, `state`) |
+| Counter | `fw_workflow_transitions_total` (`workflow`, `state`, `outcome`) |
+| Counter | `fw_workflow_repaired_total` (`workflow`) |
+| Timer | `fw_workflow_state_duration_seconds`, `fw_workflow_wait_duration_seconds` |
+| Static check | Go `seronivet` `workflowdet` flags `time.Now` and global `math/rand` in handlers; read `s.Now()` instead |
 
-- **OpenTelemetry spans & Prometheus metrics:** Every state turn records spans and metrics (`fw_workflow_runs_started_total`, `fw_workflow_runs_ended_total`, `fw_workflow_transitions_total`, `fw_workflow_state_duration_seconds`, `fw_workflow_retries_total`, `fw_workflow_repaired_total`).
-- **Static analysis (`seronivet` `workflowdet`):** In Go, `seronivet` flags calls to `time.Now` and `math/rand` inside workflow state handlers so handlers consistently read the deterministic `meta.Now` clock.
+## Storage, retention and recovery
 
-## Operational guarantees and testing
+| Topic | Behaviour |
+|---|---|
+| Partitions | `fw_workflow_runs`, `_transitions`, `_resumes` and `_attributes` are range-partitioned weekly on the run id `wfr_<TSID>`, managed by the [partition manager](/framework/core/partitions/). |
+| Bounded tables | `fw_workflow_unique_keys` and `fw_workflow_waits` delete rows on the terminal transition, so they track only active runs. |
+| Repair | The `workflows-repair` loop, lock-gated, redelivers active runs whose wake or deadline job was lost. |
+| Purge when finished | `PurgeWhenFinished` clears `input`, `data` and `output` on completion and keeps the audit metadata. |
+| Offboarding | Go and Java register export (NDJSON) and purge hooks with [client lifecycle](/framework/core/client-lifecycle/): `RegisterClientLifecycle` in Go, `registerClientLifecycle` in Java. |
 
-- **Partitioned storage & bounded active tables:** `fw_workflow_runs`, `fw_workflow_transitions`, `fw_workflow_resumes`, and `fw_workflow_attributes` are range-partitioned weekly on the time-ordered `wfr_<TSID>` run ID and managed by the [partition manager](/framework/core/partitions/). The two active-only lookup tables (`fw_workflow_unique_keys` and `fw_workflow_waits`) delete their rows atomically on terminal transition so their size stays bounded by active runs.
-- **Signed webhooks:** External systems (such as payment providers or e-signature callbacks) can resume waiting runs via `POST`-only HMAC-SHA256 signed webhook routes behind mandatory rate limiting.
-- **Self-healing repair loop:** An hourly lock-gated repair pass (`workflows-repair`) detects active runs whose wake or deadline job was lost and redelivers them safely through the normal `deliver` path.
-- **Client offboarding & data retention:** `RegisterClientLifecycle` hooks into [client lifecycle](/framework/core/client-lifecycle/) to export a client's workflow history as NDJSON and purge all six tables cleanly. Setting `PurgeWhenFinished` clears sensitive `input`, `data`, and `output` JSONB columns immediately upon completion while keeping the audit metadata intact.
-- **Fast, deterministic tests:** Use `workflowtest` (Go) or `WorkflowTestPlatform` (Java and Rust) with a manual clock to drive dispatch jobs, advance 48-hour timeouts, simulate `429 RetryAfter` responses, and assert terminal states against real PostgreSQL in milliseconds without starting a platform process.
+<LangOnly lang="Go">
 
-## Specification
+External systems resume waiting runs through signed `POST` webhook routes, behind a mandatory rate limiter. For example, hand a payment provider a callback URL:
 
-For the complete normative contract — database DDL, error codes, Mermaid generation rules, dispatch job serialization (`dispatchPoolCode` and `connectionCode`), RBAC rules, and conformance vectors — see the [Durable workflows specification](/framework/specs/workflows/).
+```go
+// Enable with workflow.WithWebhooks(limit) when you Build the module.
+u, err := wf.WebhookURL(cx, ManagerDecision.For(id).Raw(), 24*time.Hour)
+callback := u.URL() // HMAC-SHA256 signed, valid for 24 hours
+```
+
+</LangOnly>
+
+## Test with a manual clock
+
+The test platform delivers dispatch jobs in process against a real PostgreSQL, so you can step through a 48-hour timeout in milliseconds. For example:
+
+<LangTabs>
+<TabItem label="Go">
+
+```go
+plat := workflowtest.New(wf, db, clock) // clock is an *fwtest.Clock
+_, err := plat.Run(ctx)                 // run advances to await-manager
+
+clock.Advance(49 * time.Hour)           // the 48h timeout fires
+_, err = plat.Run(ctx)                  // escalate, then back to await-manager
+
+v, ok, err := wf.View(ctx, cx, runID)   // v.CurrentState == "await-manager"
+```
+
+</TabItem>
+<TabItem label="Java">
+
+```java
+var plat = WorkflowTestPlatform.of(wf, clock); // clock is a mutable InstantSource
+plat.run();                                    // advances to await-manager
+
+clock.advance(Duration.ofHours(49));           // the 48h timeout fires
+plat.run();                                    // escalate, then await-manager
+
+var view = wf.view(cx, runId).orElseThrow();   // RunState.WAITING
+```
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust
+let mut plat = WorkflowTestPlatform::new(wf.clone(), clock_dyn.clone());
+plat.run().await?;                        // advances to await-manager
+
+clock.advance(SignedDuration::from_hours(49)); // the 48h timeout fires
+plat.run().await?;                        // escalate, then await-manager
+
+let view = wf.view(&cx, &run_id).await?.unwrap(); // RunState::Waiting
+```
+
+</TabItem>
+</LangTabs>
+
+The test platform also lets you simulate a `429`: return `RetryAfter` once, advance the clock past the delay, and run again.
+
+## Common mistakes
+
+| Mistake | What goes wrong | Instead |
+|---|---|---|
+| Renaming a `StateName` with runs in flight | Stored runs point at a state that no longer exists | Reword the `Label`, or bump the workflow version |
+| Calling an API from a `TxState` | A slow call holds a database connection and lock | Make it an `ExternalState` |
+| Calling `time.Now()` in a handler | A retry or repair sees a different clock | Read the run's clock (`s.Now()` in Go) |
+| Setting a `messageGroup` on workflow jobs | A sleeping run stalls every job in the group | Leave it unset; the framework does |
+| Skipping the idempotency key on an external call | A retry pays twice | Pass `IdempotencyKey()` to the gateway |
+| Forgetting `RequireActive` on a resume | A signal for a finished run vanishes silently | Add `RequireActive()` / `requireActive()` |
+
+For the full contract (DDL, error codes, Mermaid generation rules, dispatch job serialization, RBAC and conformance vectors) see the [Durable workflows specification](/framework/specs/workflows/).

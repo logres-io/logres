@@ -15,6 +15,10 @@ sources:
   - "fw:rust/crates/seroni-logres/src/client.rs"
   - "fw:rust/crates/seroni-secrets/src/cache.rs"
   - "fw:rust/crates/seroni-secrets/src/resolver.rs"
+  - "fw:go/logres/platformsecretswrite.go"
+  - "fw:go/secrets/resolver.go"
+  - "fw:rust/crates/seroni-secrets/src/ref_name.rs"
+  - "fw:seroni-core/src/main/java/io/logres/seroni/secrets/SecretResolver.java"
   - "fw:docs/contracts/secrets.md"
   - "fw:docs/contracts/flags.md"
   - "fw:docs/contracts/client-settings.md"
@@ -23,104 +27,185 @@ sources:
 import { TabItem } from '@astrojs/starlight/components';
 import LangTabs from '../../../../components/LangTabs.astro';
 import LangOnly from '../../../../components/LangOnly.astro';
+import Why from '../../../../components/Why.astro';
 
-Some credentials belong to a **client**, not to the application: the password of a client's SFTP server,
-the API key for a client's own ERP. An application that serves fifty clients has fifty of them, they
-change whenever a client rotates one, and the people who manage them are not the people who deploy the
-application. Environment variables need a redeploy for every change, and a table in the application's
-database means building encryption, access control and an audit trail yourself.
+A client's SFTP password or ERP key belongs to the **client**, not to the application. The **`platform`
+secrets driver** of the [Logres module](/framework/logres/module/) resolves it from the platform's
+configuration, so an administrator rotates it without a deploy and the platform records every reveal.
 
-The platform already keeps configuration for each application: named values addressed by **section** and
-**property**, global or per client, each **plain** or **secret**. A secret is encrypted at rest and shown
-as `***` by every ordinary read; the one way to read it is the **reveal** call, which the platform
-records ([Platform configuration and secrets](/concepts/configuration-and-secrets/) describes the model).
+## A client's secret, resolved
 
-The [Logres module](/framework/logres/module/) gives an application two things on top of it,
-both acting as the application's own service account and both confined to its own platform application
-code:
+For example, register the driver as the default store, then ask for one client's secret:
 
-1. the **`platform` secrets driver**, so the secret resolver can resolve a per-client secret from the
-   platform ([Secrets](/framework/core/secrets/));
-2. an **admin section** to list, add, change, delete and reveal that configuration.
+<LangTabs>
+<TabItem label="Go">
 
-| | Go | Java | Rust |
-|---|---|---|---|
-| `platform` secrets driver | built | built | built |
-| Admin section `platform-config` and its page | **not built**: driver and reveal call only | built | **not built**: driver and reveal call only |
+```go title="orders/secrets.go" {3-4,7}
+fc, err := logres.Build(ctx, b, fcd)
+resolver, err := secrets.Build(ctx, b, sd,
+	secrets.WithStore("platform", logres.PlatformSecrets(fc.Client())),
+	secrets.DefaultStore("platform"))
 
-The design and the wire are in the [specification](/framework/specs/platform-config/). Everything below
-about the admin section is therefore Java-only; the driver sections apply to Go, Java, and Rust.
+ref := secrets.MustParseRef("sftp-password")
+password, err := resolver.Require(ctx, fw.MustClientID("acme"), ref)
+```
+
+</TabItem>
+<TabItem label="Java">
+
+```java title="OrderSecrets.java" {3-5,9}
+SecretResolver secrets =
+    SecretResolver.builder(boot)
+        .storeFactory(
+            "platform", PlatformSecrets.store().withClient(fc.client()))
+        .defaultStore("platform")
+        .build();
+
+Secret password =
+    secrets.require(new ClientId("acme"), SecretRef.of("sftp-password"));
+```
+
+Build `FlowCatalyst.Service fc` first; start-up fails if `flowcatalyst.enabled` is false.
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust title="orders/secrets.rs" {6-10,13-16,19}
+use seroni_logres::{DEFAULT_SECRETS_SECTION, PlatformSecretStore};
+use seroni_secrets::{
+    CachePolicy, CachedSecretStore, SecretRef, SecretsResolver,
+};
+
+let raw = Arc::new(PlatformSecretStore::new(
+    "platform",
+    Arc::clone(&client),
+    DEFAULT_SECRETS_SECTION,
+)?);
+let cached =
+    CachedSecretStore::wrap(raw, CachePolicy::default_policy(), boot.clock())?;
+let resolver = SecretsResolver::builder()
+    .instance("platform", cached)
+    .default_store("platform")
+    .build(&boot)?;
+
+let acme = ClientId::new("acme")?;
+let found = resolver.resolve(&acme, &SecretRef::parse("sftp-password")?).await?;
+```
+
+`PlatformSecretStore` has no cache of its own: wrap it, as above.
+
+</TabItem>
+</LangTabs>
+
+| Fact | Detail |
+|---|---|
+| Where a secret lives | The platform property `(application, section, name)` at the client's scope. The application is the one the module is configured for (Java: `flowcatalyst.application`), so a reference cannot name another; the default section is `secrets`. |
+| `platform` secrets driver | Go, Java and Rust: built |
+| Write through the resolver (`Put`) | Go and Java: built; Rust: read only |
+| Admin section `platform-config` and its page | Java: built; Go and Rust: not built |
+
+The wire is in the [specification](/framework/specs/platform-config/).
 
 ## Where a value belongs
 
-The framework has several places for a value, and each is right for one kind. Choosing the wrong one is
-the most common way to end up with a credential in a feature flag or a client's SLA in a deployment
-file. Ask what the value varies by and who changes it:
+Ask what the value varies by and who changes it:
 
 | The value is | Example | Put it in | Why |
 |---|---|---|---|
 | A deployment setting of the service | A URL, a pool size, a timeout | [Configuration](/framework/core/config/) | It varies per deployment and is fixed while the process runs. |
 | A credential of the application itself | The database password, the platform client secret | A configuration setting of type secret, from the environment ([Configuration](/framework/core/config/#secrets)) | One value per deployment; never in the repository. |
-| A credential that belongs to one client | A client's SFTP password or API key | A [per-client secret](/framework/core/secrets/), with this page's `platform` driver or the `file` or `env` driver | The client comes from the caller, so one client's reference can never reach another's secret. |
+| A credential that belongs to one client | A client's SFTP password or API key | A [per-client secret](/framework/core/secrets/), with the `platform` driver or the `file` or `env` driver | The client comes from the caller, so one client's reference can never reach another's secret. |
 | A business parameter that differs per client | SLA minutes, a timezone, a retention period, a mapping | [Per-client settings](/framework/core/client-settings/) | Defined in code with a default and a rule, stored per client, written by a use case. |
-| A switch for a capability at run time | A kill switch, a gradual rollout, a pilot for some clients, a small algorithm choice | [Feature flags](/framework/core/feature-flags/), on or off or one of a closed list | Evaluated in memory from the request context, changed at run time by operators (and, for a client-managed flag, by a client's administrators) without a deploy. |
+| A switch for a capability at run time | A kill switch, a gradual rollout, a pilot for some clients | [Feature flags](/framework/core/feature-flags/), on or off or one of a closed list | Evaluated in memory from the request context, changed at run time without a deploy. |
 
-Feature flags are deliberately only booleans and closed lists, so that they cannot become a place for
-free-form configuration; a URL, a number or a credential is never a flag. And none of these is a
-permission: a flag or a setting never lets someone do what their roles do not allow. The model on the
-platform side is in [Platform configuration and secrets](/concepts/configuration-and-secrets/) and
-[Feature flags](/concepts/feature-flags/).
+A URL, a number or a credential is never a flag, and none of these is a permission. The platform side
+is in [Platform configuration and secrets](/concepts/configuration-and-secrets/).
 
 ## Choosing a secrets driver
 
-Per-client secrets can come from three drivers ([Per-client secrets](/framework/core/secrets/)), and an
-application can name several stores:
+An application can name several stores ([Per-client secrets](/framework/core/secrets/)):
 
-- Use **`platform`** when clients' credentials are managed by people while the application runs: an
-  administrator sets or rotates one on the admin page (or the platform's console), the change is
-  audited, and the application sees it when its cache entry expires, with no deploy. It needs the
-  Logres module, and the platform must be reachable whenever a value is not in the cache.
-- Use **`file`** when your deployment already mounts secrets as files, for example a Kubernetes secret
-  volume per client.
-- Use **`env`** for a handful of clients in a simple deployment, or in tests.
-
-The `platform` driver keeps no copy of a secret outside its in-memory cache, so a reference stored with a
-client's settings is all the application holds.
+| Driver | Pick it when | Needs |
+|---|---|---|
+| `platform` | People manage clients' credentials while the application runs: set or rotated on the admin page or the platform console, audited, seen when the cache entry expires. It keeps no copy outside its in-memory cache. | The Logres module; the platform reachable whenever a value is not cached |
+| `file` | The deployment already mounts secrets as files, for example a Kubernetes secret volume per client | A mounted directory |
+| `env` | A handful of clients in a simple deployment, or tests | Environment variables |
 
 ## How a lookup behaves
 
-When code asks the resolver for a client's secret, the cache answers if it has a fresh value. On a miss
-the driver makes one reveal call to the platform for that client and name (concurrent misses for the same
-key share it), caches a value it finds, and returns the result. A secret that does not exist is an
-answer, not an error: it is returned as not found and never cached, so a secret set a moment later is
-seen at the next lookup.
+A missing secret is an answer, not an error, so match on all three outcomes:
 
-If the platform is down, the lookup does not fail at once: a value found earlier is served for the
-stale-on-error window past its expiry (5 minutes by default), with a warning. After that, or for a secret
-never looked up before, the lookup fails with a store error, and the code that needed it should treat it
-like any other unavailable dependency (in a receiver, throw so the platform retries the job).
+<LangTabs>
+<TabItem label="Go">
+
+```go {5-7}
+res, err := resolver.Resolve(ctx, clientID, ref)
+if err != nil {
+	return err // a store failure: the platform is down or refused
+}
+switch r := res.(type) {
+case secrets.Found:
+	use(r.Secret)
+case secrets.NotFound, secrets.Refused:
+	// no such secret, or the platform says the property is not a secret
+}
+```
+
+</TabItem>
+<TabItem label="Java">
+
+```java {1-2}
+switch (secrets.resolve(clientId, ref)) {
+  case SecretResult.Found found -> use(found.secret());
+  case SecretResult.NotFound n -> { /* no such secret */ }
+  case SecretResult.Refused r -> { /* r.reason(): not a secret */ }
+}
+// resolve throws SecretStoreException when the store fails
+```
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust {1-2}
+match resolver.resolve(&client, &reference).await? {
+    SecretResult::Found(value) => use_secret(value.expose()),
+    SecretResult::NotFound => { /* no such secret */ }
+    SecretResult::Refused { reason } => { /* not a secret */ }
+}
+// the `?` carries SecretStoreError::Store when the platform fails
+```
+
+</TabItem>
+</LangTabs>
+
+| Situation | What the lookup does |
+|---|---|
+| Fresh value in the cache | Answers from the cache |
+| A miss | One reveal call for that client and name; concurrent misses share it |
+| Not found | Never cached, so a secret set a moment later is seen at the next lookup |
+| Platform down, value found earlier | Serves it for the stale-on-error window ([Caching](#caching)) |
+| Platform down, nothing cached | A store error: treat it like any unavailable dependency (in a receiver, throw so the platform retries the job) |
 
 ## The `platform` secrets driver
 
-Register the driver as a store of the secret resolver; with one store it is the default. A per-client
-secret `n` for client `c` is the platform property `(application, section, n)` at client
-scope `c`. The application is the configured `flowcatalyst.application`; a reference cannot name another
-one. The default section is `secrets`.
+To read another section, or cache differently, name a second store:
 
 <LangTabs>
 <TabItem label="Go">
 
 ```go
-fc, err := flowcatalyst.Build(ctx, b, fcd)
 resolver, err := secrets.Build(ctx, b, sd,
-	secrets.WithStore("platform", flowcatalyst.PlatformSecrets(fc.Client())),
-	secrets.WithStore("ftp", flowcatalyst.PlatformSecrets(fc.Client()).Section("ftp")),
+	secrets.WithStore("platform", logres.PlatformSecrets(fc.Client())),
+	secrets.WithStore("ftp", logres.PlatformSecrets(fc.Client()).
+		Section("ftp").
+		WithCache(secrets.CachePolicy{
+			TTL: time.Minute, MaxEntries: 1000,
+		})),
 	secrets.DefaultStore("platform"))
 ```
 
-`PlatformSecrets(client)` reads section `secrets` with `secrets.DefaultCache()`; `.Section(name)` and
-`.WithCache(policy)` return modified copies. Building the store fails when the section is not
-`[a-z][a-z0-9-]{0,63}`, the cache policy is out of range or the module is disabled (`ErrDisabled`).
+Building fails when the section is not `[a-z][a-z0-9-]{0,63}`, the cache policy is out of range or the
+module is disabled (`ErrDisabled`).
 
 </TabItem>
 <TabItem label="Java">
@@ -128,7 +213,8 @@ resolver, err := secrets.Build(ctx, b, sd,
 ```java
 SecretResolver secrets =
     SecretResolver.builder(boot)
-        .storeFactory("platform", PlatformSecrets.store().withClient(fc.client())) // section "secrets", cache 5 min
+        .storeFactory(
+            "platform", PlatformSecrets.store().withClient(fc.client()))
         .storeFactory(
             "platform-ftp",
             PlatformSecrets.store()
@@ -139,64 +225,46 @@ SecretResolver secrets =
         .build();
 ```
 
-Build `FlowCatalyst.Service fc` first and pass `fc.client()` explicitly; start-up fails if
-`flowcatalyst.enabled` is false.
+The section name is checked when the store is built.
 
 </TabItem>
 <TabItem label="Rust">
 
 ```rust
-use std::sync::Arc;
-use std::time::Duration;
-use seroni_logres::{DEFAULT_SECRETS_SECTION, PlatformSecretStore};
-use seroni_secrets::{CachePolicy, CachedSecretStore, SecretsResolver};
-
-let platform_raw = Arc::new(PlatformSecretStore::new(
-    "platform",
-    Arc::clone(&client),
-    DEFAULT_SECRETS_SECTION, // "secrets"
-)?);
-let platform_cached = CachedSecretStore::wrap(platform_raw, CachePolicy::default_policy(), clock.clone())?;
-
-let ftp_raw = Arc::new(PlatformSecretStore::new("ftp", Arc::clone(&client), "ftp")?);
+let ftp_raw =
+    Arc::new(PlatformSecretStore::new("ftp", Arc::clone(&client), "ftp")?);
 let ftp_policy = CachePolicy {
     ttl: Duration::from_secs(60),
     max_entries: 1_000,
     stale_if_error: CachePolicy::default_policy().stale_if_error,
 };
-let ftp_cached = CachedSecretStore::wrap(ftp_raw, ftp_policy, clock)?;
-
-let resolver = SecretsResolver::builder()
-    .instance("platform", platform_cached)
-    .instance("ftp", ftp_cached)
-    .default_store("platform")
-    .build(&boot)?;
+let ftp_cached = CachedSecretStore::wrap(ftp_raw, ftp_policy, boot.clock())?;
+// then: SecretsResolver::builder().instance("ftp", ftp_cached)
 ```
 
-`PlatformSecretStore::new(instance, platform, section)` validates `section` against
-`[a-z][a-z0-9-]{0,63}` and fails with `SecretStoreError::Store` when `!platform.enabled()`. Wrap it
-with `CachedSecretStore::wrap` to enable bounded LRU caching (default 5 minutes, 10 000 entries),
-single-flight coalescing, canonical client aliasing, and `stale_if_error` (default 5 minutes).
+`PlatformSecretStore::new(instance, platform, section)` checks `section` against
+`[a-z][a-z0-9-]{0,63}` and fails with `SecretStoreError::Store` when `!platform.enabled()`.
 
 </TabItem>
 </LangTabs>
 
 ### What the service account needs
 
-Every platform-config call is a permission on the platform: `platform:application-service:config:view`
-(list), `:update` (set, delete) and `:reveal` (read a secret). All three are carried by the platform's
-`platform:application-service` role, which an application's provisioned service account holds. It reaches
-only the application(s) the account is bound to and, for an account below anchor tier, only the values of
-clients it may act for. After upgrading a platform that predates the permission, make sure the platform's
-roles are synced.
+The platform's `platform:application-service` role carries all three:
+
+| Permission | Allows |
+|---|---|
+| `platform:application-service:config:view` | List properties |
+| `platform:application-service:config:update` | Set and delete |
+| `platform:application-service:config:reveal` | Read a secret |
+
+The account reaches only its own application(s) and, below anchor tier, only the clients it may act
+for. After a platform upgrade, sync the roles, or every lookup is a store failure.
 
 ### Lookups and results
 
-- The client in a lookup is the platform's client id (`clt_...`) **or the client's identifier** (`acme`),
-  so an application that names clients by code needs no translation; the platform resolves both to the
-  same scope. A name that is neither shape is `Refused` without a call, and a client the platform does not
-  know is `NotFound`.
-- There is **no fall-back** to the global value: a missing per-client value is `NotFound`.
+A client is named by its platform id (`clt_...`) or its identifier (`acme`); neither shape is `Refused`
+without a call. There is **no fall-back** to the global value.
 
 | Platform answer | Result |
 |---|---|
@@ -204,60 +272,98 @@ roles are synced.
 | `404` with code `Config_NOT_FOUND` or `Client_NOT_FOUND` | `NotFound` (never cached) |
 | any other `404` (no code, another code, a proxy's page) | a store failure, not a missing secret |
 | `400 NOT_A_SECRET` | `Refused` |
-| `403`, a server error, a network error or an undecodable answer | a store failure (Java: `SecretStoreException`; Rust: `SecretStoreError::Store`) that names the store, client and secret, and never a value or a response body |
+| `403`, a server error, a network error or an undecodable answer | a store failure (Go: `*secrets.StoreError`; Java: `SecretStoreException`; Rust: `SecretStoreError::Store`) that names the store, client and secret, and never a value or a response body |
 
 ### Caching
 
-Found values are cached by the secrets cache policy (default 5 minutes, bounded, least recently used;
-not-found is never cached).
-
-- Rotation is seen when the entry expires, after an explicit evict (Java: `SecretResolver.evict`; Rust:
-  `SecretsResolver::evict` / `evict_all`), or (Java) when the admin page writes or deletes that secret.
-  The platform's `updatedAt` is not used.
-- The identifier and the stored id of a client share one cache entry once the driver has seen the
-  platform answer for it (up to 10 000 pairs are remembered); concurrent misses make one platform call.
-- **Stale on error:** if the platform fails, the last value is served for `staleIfError` (default 5
-  minutes, 0 to 24 hours, 0 turns it off) past its expiry, with a WARN naming store, client and secret.
-  It never applies to not-found or refused answers.
-
-See [Secrets](/framework/core/secrets/) for the resolver and the cache API. In Java the cache is
-`SecretStores.cached` and in Rust `CachedSecretStore::wrap`, public so that a driver outside the core
-module, like this one, uses the same cache.
-
-### Calling the config API directly
-
-You rarely need this: the driver resolves secrets and the admin section manages them. The calls are
-there for an application that builds its own tooling around the same configuration.
+Found values are cached by the cache policy. For example, drop one value, or all of them:
 
 <LangTabs>
 <TabItem label="Go">
 
-`PlatformClient.RevealConfigSecret(ctx, section, property, clientID)` calls
-`GET /api/config/{application}/{section}/{property}/secret` and returns a `RevealedSecret` whose `Value`
-is a `config.Secret`. Failures are a `*PlatformError` of kind not-found, rejected or forbidden.
-`CanonicalClient(client)` returns the stored client id the platform answered for an identifier earlier.
-There are no Go wrappers for list, set or delete; use the SDK client
-([module page](/framework/logres/module/#calling-a-platform-api-yourself)).
+```go
+err := resolver.Evict(clientID, ref)
+resolver.EvictAll()
+```
 
 </TabItem>
 <TabItem label="Java">
 
-`PlatformClient` has the calls behind the driver: `configProperties()`,
-`setConfigProperty(section, property, clientId, request)`, `deleteConfigProperty(...)` and
-`revealConfigSecret(...)`. Each of the last three also takes an `onBehalfOf` text, sent as
-`X-On-Behalf-Of` so the platform's audit row names the person as well as the service account. The small
-records are in `PlatformConfigData`; a secret's plaintext is in `Revealed` and `SetRequest` only, and both
-print as `value=withheld`.
+```java
+secrets.evict(clientId, ref);
+secrets.evictAll();
+```
 
 </TabItem>
 <TabItem label="Rust">
 
-`PlatformClient::reveal_config_secret(section, property, client)` calls
-`GET /api/config/{application}/{section}/{property}/secret` and returns a `seroni_core::Secret`. Failures
-return `PlatformError` classified as `PlatformErrorKind::NotFound`, `Rejected`, `Forbidden`, or `Other`.
-`PlatformClient::canonical_client(client)` returns the stored client id observed in an earlier reveal
-response (or `client` unchanged). There are no Rust wrappers for list, set, or delete; call those
-endpoints with `PlatformClient::exchange` ([module page](/framework/logres/module/#calling-a-platform-api-yourself)).
+```rust
+resolver.evict(&client, &reference);
+resolver.evict_all();
+```
+
+</TabItem>
+</LangTabs>
+
+| Setting | Default | Meaning |
+|---|---|---|
+| TTL | 5 minutes | How long a found value is fresh; `0` turns the cache off |
+| Entries | 10 000, least recently used | Bounded; not-found is never cached |
+| Stale on error | 5 minutes (0 to 24 hours, 0 turns it off) | If the platform fails, the last value is served this long past its expiry, with a `WARN` naming store, client and secret; never for not-found or refused |
+| Client aliases | up to 10 000 pairs | An identifier and its stored id share one cache entry once the driver has seen the platform's answer |
+
+Rotation is seen at expiry, after an evict, or (Java) when the admin page changes that secret. See
+[Secrets](/framework/core/secrets/) for the cache API.
+
+### Calling the config API directly
+
+You rarely need this. For example, reveal and set one value yourself:
+
+<LangTabs>
+<TabItem label="Go">
+
+```go
+revealed, err := fc.Client().RevealConfigSecret(
+	ctx, "secrets", "sftp-password", "acme")
+// revealed.Value is a config.Secret; revealed.ClientID the stored id
+
+err = fc.Client().SetConfigSecret(
+	ctx, "secrets", "sftp-password", "acme", config.NewSecret(newValue))
+```
+
+Failures are a `*PlatformError` (not-found, rejected or forbidden). `CanonicalClient(client)` returns the
+stored id seen earlier. No list or delete wrapper: see the
+[module page](/framework/logres/module/#calling-a-platform-api-yourself).
+
+</TabItem>
+<TabItem label="Java">
+
+```java
+PlatformConfigData.Revealed revealed =
+    client.revealConfigSecret("secrets", "sftp-password", "acme", personId);
+
+client.setConfigProperty(
+    "secrets", "sftp-password", "acme",
+    new PlatformConfigData.SetRequest(
+        newValue, PlatformConfigData.SECRET, null),
+    personId);
+```
+
+`configProperties()` and `deleteConfigProperty(...)` also exist. `onBehalfOf` is sent as `X-On-Behalf-Of`,
+so the audit row names the person too. `Revealed` and `SetRequest` print as `value=withheld`.
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust
+let secret = client
+    .reveal_config_secret("secrets", "sftp-password", "acme")
+    .await?;
+```
+
+Returns a `seroni_core::Secret`; failures are a `PlatformError` (`NotFound`, `Rejected`, `Forbidden`,
+`Other`). For list, set or delete use `PlatformClient::exchange`
+([module page](/framework/logres/module/#calling-a-platform-api-yourself)).
 
 </TabItem>
 </LangTabs>
@@ -266,23 +372,24 @@ endpoints with `PlatformClient::exchange` ([module page](/framework/logres/modul
 
 ## The admin section (Java)
 
-The admin section gives the people who run the application a page to manage its platform configuration,
-including clients' secrets, without access to the platform's console. Declare and mount it through `PlatformAdmin`:
+A page for the people who run the application to manage its platform configuration, clients' secrets
+included, without the platform's console. For example, declare and mount it:
 
 ```java
 // Declare
 Admin.declare(app, APP);
 FlowCatalyst.declare(app);
-PlatformAdmin.ConfigSection platformConfig = PlatformAdmin.declareConfig(app, APP);
+PlatformAdmin.ConfigSection platformConfig =
+    PlatformAdmin.declareConfig(app, APP);
 
 // Build
-FlowCatalyst.Service fc = FlowCatalyst.builder(boot).routes(routes).build();
+FlowCatalyst.Service fc =
+    FlowCatalyst.builder(boot).routes(routes).build();
 platformConfig.mount(routes, fc.client(), secrets);
 ```
 
-`flowcatalyst.application` must equal the code you
-pass. The section id is `platform-config`, the path `/admin/platform-config`. For the admin area itself
-see [Admin](/framework/web/admin/).
+`flowcatalyst.application` must equal `APP`; passing `secrets` lets a set or delete evict the cached
+value. The section id is `platform-config` ([Admin](/framework/web/admin/)).
 
 | Operation id | Method and path | Permission |
 |---|---|---|
@@ -291,102 +398,83 @@ see [Admin](/framework/web/admin/).
 | `deleteAdminPlatformConfig` | `DELETE /api/admin/platform-config/{section}/{property}` (`clientId?`) | `{app}:admin:platform-config:manage` |
 | `revealAdminPlatformConfig` | `POST /api/admin/platform-config/{section}/{property}/reveal` (`clientId?`) | `{app}:admin:platform-config:reveal` |
 
-- A section name matches `[a-z][a-z0-9-]{0,63}`. A property name is exactly a secret name
-  (`[a-z0-9]+(-[a-z0-9]+)*`, at most 100 characters, `SecretRef.isValidName`), so what the driver can read
-  is what the page can manage. Anything else is `400 INVALID_NAME` and no platform call. A value is required, not blank, at
-  most 65 536 characters.
-- A secret's `value` is `***` in every answer except the reveal, whatever the platform sent. The reveal
-  answer carries `Cache-Control: no-store`; it is a `POST` so it is never prefetched or cached.
-- Deleting a property that is not there is `204`. Revealing one that is not there is
-  `404 CONFIG_NOT_FOUND`; revealing a plain one is `400 NOT_A_SECRET`.
-- The framework writes an INFO log line for every write, delete and reveal naming the signed-in principal,
-  section, property and client, never a value.
-- Set, delete and reveal send the signed-in principal's id as `X-On-Behalf-Of`, so the platform's audit row
-  names the person. A set or delete also drops the cached secret of that client and name from the
-  application's secret resolver, when there is one.
-- Platform failures are reported as the other platform-backed admin sections report them:
-  `502 PLATFORM_ERROR`, and `503 PLATFORM_NOT_CONFIGURED` when the platform is disabled.
+| Rule | Behaviour |
+|---|---|
+| Names | A section matches `[a-z][a-z0-9-]{0,63}`. A property is exactly a secret name (`[a-z0-9]+(-[a-z0-9]+)*`, at most 100 characters, `SecretRef.isValidName`), so what the driver reads is what the page manages. Anything else is `400 INVALID_NAME` with no platform call. |
+| Value | Required, not blank, at most 65 536 characters. A secret's `value` is `***` in every answer except the reveal, whatever the platform sent. |
+| Reveal | A `POST`, so never prefetched or cached; the answer carries `Cache-Control: no-store`. |
+| Missing | Deleting a property that is not there is `204`. Revealing one that is not there is `404 CONFIG_NOT_FOUND`; revealing a plain one is `400 NOT_A_SECRET`. |
+| Audit | Set, delete and reveal send the signed-in principal's id as `X-On-Behalf-Of`, so the platform's audit row names the person. The framework also logs an INFO line for each, naming principal, section, property and client, never a value. |
+| Cache | A set or delete drops that client's cached secret from the application's resolver, when there is one. |
+| Platform failure | `502 PLATFORM_ERROR`; `503 PLATFORM_NOT_CONFIGURED` when the platform is disabled. |
+
+Per-client secrets appear under the driver's section (`secrets` by default), scoped to a client.
 
 ### Which clients a user may name
 
-`clientId` must be a client the signed-in user may act for, else `403 CLIENT_FORBIDDEN` and no platform
-call. A request context holds one client (the user's own), so the rule is: a user holding
-`{app}:admin:platform-config:all-clients` may name any client, anyone else only their own (by identifier,
-or by stored id: the platform's list names each client row's identifier beside its stored id, so the pair
-is known from the first listing). The list shows global rows and, without `all-clients`, only the user's own
-client's rows. The platform checks again and its reason reaches the person.
+`clientId` must be one the user may act for, else `403 CLIENT_FORBIDDEN` and no platform call:
+
+| The user holds | May name | The list shows |
+|---|---|---|
+| `{app}:admin:platform-config:all-clients` | Any client | Everything |
+| Anything else | Their own client, by identifier or stored id | Global rows and their own client's rows |
+
+The platform checks again and its reason reaches the person.
 
 ### Permissions and roles
 
 | Permission | Grants |
 |---|---|
-| `{app}:admin:platform-config:view` | the section and its list |
-| `{app}:admin:platform-config:manage` | add, change, delete |
-| `{app}:admin:platform-config:reveal` | read a secret's plaintext |
-| `{app}:admin:platform-config:all-clients` | name any client; without it a user acts for the global values and their own client only |
+| `{app}:admin:platform-config:view` | The section and its list |
+| `{app}:admin:platform-config:manage` | Add, change, delete |
+| `{app}:admin:platform-config:reveal` | Read a secret's plaintext |
+| `{app}:admin:platform-config:all-clients` | Name any client; without it a user acts for the global values and their own client only |
 
-`reveal` is separate from `manage` on purpose: writing a secret does not let the caller read it back. The
-suggested `{app}:admin` role (`{app}:admin:*:*`) holds all four. To keep plaintext away from
-administrators in general, grant `view` and `manage` explicitly in that role instead of the wildcard and
-give `reveal` to a narrower role. A role for a client's own administrators should list `view` and `manage`
-(and `reveal` if wanted) without `all-clients`, so they manage their client's values and the global ones
-only. The platform records each reveal against the service account, so the application's own log line is
-the record of who asked.
+`reveal` is separate from `manage`, so writing a secret does not let the caller read it back. For
+example, a role without plaintext access lists permissions instead of the wildcard:
 
-Per-client secrets appear in this section under the secrets driver's section (`secrets` unless you chose
-another), scoped to a client: that is where they are managed.
+```java
+// not "{app}:admin:*:*", which holds all four
+definitions.role(
+    Definition.Role.of(
+        "orders:admin",
+        PlatformAdmin.ConfigSection.view(APP),
+        PlatformAdmin.ConfigSection.manage(APP)));
+```
+
+The suggested `{app}:admin` role (`{app}:admin:*:*`) holds all four. A client's own administrators get
+`view` and `manage` without `all-clients`. The platform records each reveal against the service
+account, so the application's log line is the record of who asked.
 
 ### The page
 
-`standardAdminPages(application)` in `@seroni/ui` mounts the section's page at
-`/admin/platform-config` (the seventh standard page; pass the four `*AdminPlatformConfig` operations in
-`admin.api`). It reads the session (`GET /auth/session`: its `permissions` and its `client`) to decide what
-to show; the server checks every call again.
+`standardAdminPages(application)` in `@seroni/ui` mounts it at `/admin/platform-config` (the seventh
+standard page; pass the four `*AdminPlatformConfig` operations in `admin.api`). It shows what
+`GET /auth/session` (`permissions`, `client`) allows; the server checks every call again.
 
-- **Controls follow the permissions.** Add, edit and delete appear only with `manage`. Reveal appears only
-  with `reveal`, on a secret, after a confirmation that says the reveal is recorded. The revealed value is
-  dropped when its dialog closes.
-- **Clients follow `all-clients`.** With it, the add form has a free client field (an id `clt_...` or an
-  identifier such as `acme`, empty for the global value), and rows show the stored id. Without it, the page
-  says so in a note naming the permission, the form offers only *Global* or *Your client, acme* (the
-  session's client), every call for a client row sends that identifier (which the module accepts before it
-  has learned the stored id), and rows of the user's client show `acme (clt_...)`. The list shows those rows
-  from the first load. A `403 CLIENT_FORBIDDEN` that still arrives is shown with the same explanation. A
-  session for no particular client (`_platform`) gets global values only and no client choice.
-- **Secrets are write-only.** The value of a secret is a password field that is never pre-filled; changing
-  a secret needs a new value, and `***` (the platform's mask) is refused as one in the form. The
-  platform's own refusals, `400 SECRET_VALUE_MASKED` and `400 SECRET_VALUE_REQUIRED`, are shown on the
-  value field.
-- **Names** are checked as the module checks them: a section `[a-z][a-z0-9-]{0,63}`, a property a secret
-  name.
+| Area | Behaviour |
+|---|---|
+| Controls | Add, edit and delete appear only with `manage`. Reveal appears only with `reveal`, on a secret, after a confirmation that says the reveal is recorded; the value is dropped when its dialog closes. |
+| Clients with `all-clients` | The add form has a free client field (`clt_...` or an identifier such as `acme`, empty for global); rows show the stored id. |
+| Clients without it | A note names the permission. The form offers *Global* or *Your client, acme*; every call for a client row sends that identifier; rows of the user's client show `acme (clt_...)`. A `403 CLIENT_FORBIDDEN` that still arrives is shown with the same explanation. A session for no client (`_platform`) gets global values only. |
+| Secrets | Write-only: a password field, never pre-filled. Changing one needs a new value; `***` is refused in the form, and the platform's `400 SECRET_VALUE_MASKED` and `400 SECRET_VALUE_REQUIRED` show on the value field. |
+| Names | Checked as the module checks them. |
 
 </LangOnly>
 
 ## Common mistakes
 
-- **Expecting the global value as a fall-back.** The driver reads only the client's own value; a client
-  without one is `NotFound`, even when a global value of that name exists.
-- **Expecting a rotation to apply at once.** A changed secret is seen when the cache entry expires (5
-  minutes by default), after an evict, or (Java) at once when it was changed on the admin page of the
-  same application. Lower the store's cache time if that is too long.
-- **Naming properties the driver cannot read.** A property is resolvable only when its name is a secret
-  name (`[a-z0-9]+(-[a-z0-9]+)*`, at most 100 characters). The admin page refuses other names with
-  `INVALID_NAME`; a value set some other way under another name is never found.
-- **Storing a secret as a plain value.** The driver asks for the secret with the reveal call, and the
-  platform answers `400 NOT_A_SECRET` for a plain property, which the driver returns as `Refused`.
-- **Giving `reveal` to every administrator through the wildcard.** The suggested `{app}:admin` role holds
-  all four permissions. To keep plaintext away from most administrators, grant `view` and `manage`
-  explicitly and put `reveal` in a narrower role.
-- **Putting a per-client business parameter here.** An SLA, a timezone or a mapping is a
-  [per-client setting](/framework/core/client-settings/): it has a type, a default and a rule, and it is
-  written through a use case.
-- **Forgetting the platform permissions after a platform upgrade.** The reveal call needs
-  `platform:application-service:config:reveal`; make sure the platform's roles are synced, or every
-  lookup is a store failure.
+| Mistake | What goes wrong | Instead |
+|---|---|---|
+| Expecting the global value as a fall-back | The driver reads only the client's own value; a client without one is `NotFound`, even when a global value of that name exists | Set the value per client |
+| Expecting a rotation to apply at once | A changed secret is seen when the cache entry expires (5 minutes by default), after an evict, or (Java) at once on the same application's admin page | Lower the store's cache time, or evict |
+| Naming properties the driver cannot read | A property is resolvable only when its name is a secret name (`[a-z0-9]+(-[a-z0-9]+)*`, at most 100 characters); a value set another way under another name is never found | Use a valid name; the admin page refuses others with `INVALID_NAME` |
+| Storing a secret as a plain value | The driver reveals with the secret call, so the platform answers `400 NOT_A_SECRET` and the driver returns `Refused` | Set it with type secret |
+| Giving `reveal` to every administrator through the wildcard | The suggested `{app}:admin` role holds all four permissions | Grant `view` and `manage` explicitly; put `reveal` in a narrower role |
+| Putting a per-client business parameter here | An SLA, a timezone or a mapping has no type, default or rule here | Use a [per-client setting](/framework/core/client-settings/), written through a use case |
+| Forgetting the platform permissions after a platform upgrade | The reveal call needs `platform:application-service:config:reveal`; without it every lookup is a store failure | Sync the platform's roles |
 
 ## Status
 
-The Java side is built and tested against the framework's platform stand-in. A run against a real
-platform (set a per-client secret in the page, resolve it, rotate it, evict, resolve again) has not been
-recorded in the contract. The Go and Rust `platform` secrets drivers are built; the `platform-config`
-admin section and page are not built in Go or Rust.
+Java is built and tested against the framework's platform stand-in; no run against a real platform
+(set in the page, resolve, rotate, evict, resolve) is recorded in the contract.

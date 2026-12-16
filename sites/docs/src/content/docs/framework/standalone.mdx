@@ -104,9 +104,12 @@ if err := worker.ServeMail(mails); err != nil {
 }
 
 // Optional in-process listeners for domain events and named timers:
-if err := worker.OnEvent("orders:core:*", func(ctx context.Context, cx fw.Context, ev outbox.EventDelivery) error {
+err = worker.OnEvent("orders:core:*", func(
+	ctx context.Context, cx fw.Context, ev outbox.EventDelivery,
+) error {
 	return nil
-}); err != nil {
+})
+if err != nil {
 	return err
 }
 reminderTarget := worker.DispatchTarget("reminders")
@@ -159,7 +162,8 @@ worker
     // handle audit.payload
   });
 
-// Registers "outbox-worker", "outbox-worker-recovery", and "outbox-worker-prune" loops:
+// Registers the "outbox-worker", "outbox-worker-recovery" and
+// "outbox-worker-prune" loops:
 worker.registerLoops(boot.background);
 
 const reminderTarget = worker.dispatchTarget("reminders");
@@ -207,8 +211,11 @@ or any standard OIDC provider, supply a `ClaimsMapper` and optionally override t
 <TabItem label="Go">
 
 ```go
-authMod := auth.Declare(app,
-	auth.WithClaimsMapper(func(raw map[string]any, isAccessToken bool) (auth.Principal, bool) {
+// at build time; auth.Declare(app, web) stays as it is
+authMod, err := authDecl.Build(ctx, b,
+	auth.WithClaimsMapper(func(
+		raw map[string]any, withScopes bool,
+	) (auth.Principal, bool) {
 		sub, _ := raw["sub"].(string)
 		org, _ := raw["org_id"].(string)
 		if sub == "" || org == "" {
@@ -221,8 +228,8 @@ authMod := auth.Declare(app,
 			Scopes:  []string{"orders:read"},
 		}, true
 	}),
-	auth.WithAccessTokenAudience("https://api.myapp.example"),
-	auth.WithRequireTokenUse(""), // omit Logres's token_use=api check
+	auth.AccessTokenAudience("https://api.myapp.example"),
+	auth.RequireTokenUse(""), // omit Logres's token_use=api check
 )
 ```
 
@@ -264,7 +271,10 @@ const mapper = oidcClaimsMapper({
 const verifier = new JwtVerifier({
   issuer: "https://idp.example.com",
   audience: "https://api.myapp.example",
-  jwks: new JwksCache({ client: idpHttpClient, jwksPath: "/.well-known/jwks.json" }),
+  jwks: new JwksCache({
+    client: idpHttpClient,
+    jwksPath: "/.well-known/jwks.json",
+  }),
   requireTokenUse: "", // omit Logres's token_use=api check
   claimsMapper: mapper,
 });
@@ -329,12 +339,54 @@ Enforced safety rules:
 
 ## Moving to the Logres platform later
 
-Because use cases, `outbox_messages`, `longrun`, `workflow`, `mail`, and `auth` share the exact same
-contracts in standalone and platform modes, adopting the Logres platform later requires **zero
-changes to domain code**:
+Domain code does not change, because use cases, `outbox_messages`, `longrun`, `workflow`, `mail` and `auth` share the same contracts in both modes. Swap the delivery wiring for the platform's receivers.
 
-1. Add the platform module (`go/logres` in Go, `seroni-logres` in Java or Rust).
-2. Replace `OutboxWorker` wiring (`ServeLongRuns`, `ServeWorkflows`, `ServeMail`) with the platform
-   receiver equivalents (`flowcatalyst.ServeLongRuns`, `fc.serveWorkflows`, `mail.driver=platform`) and
-   point the platform outbox processor at your database.
-3. Point `auth.issuer` at the platform and remove any custom `ClaimsMapper` if using Logres identity.
+<LangTabs>
+<TabItem label="Go">
+
+```go
+// Replaces worker.ServeLongRuns / ServeWorkflows (and ServeMail).
+if err := logres.ServeLongRuns(platform, runs); err != nil {
+	return err
+}
+if err := logres.ServeWorkflows(platform, wf); err != nil {
+	return err
+}
+```
+
+</TabItem>
+<TabItem label="Java">
+
+```java
+// Replaces worker.serveLongRuns(runs, "orders").
+fc.serveLongRuns(runs);
+```
+
+The Java platform module has no `serveWorkflows` receiver yet.
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts
+// Durable workflows, long runs and SMTP mail are not built in TypeScript,
+// so there is no outbox wiring to swap. Drop the custom claimsMapper
+// and point the verifier's `issuer` at the platform.
+```
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust
+// Replaces runs.serve_with_outbox / workflows.serve_with_outbox.
+serve_long_runs(&receivers, "orders", &runs)?;
+serve_workflows(&receivers, "orders", &workflows)?;
+```
+
+</TabItem>
+</LangTabs>
+
+| Step | What to do |
+|---|---|
+| Add the module | `go/logres` (Go), `seroni-logres` (Java, Rust). |
+| Swap the wiring | Replace the `OutboxWorker` calls as above, set `mail.driver=platform`, and point the platform outbox processor at your database. |
+| Switch identity | Point `auth.issuer` at the platform and drop your custom `ClaimsMapper`. |

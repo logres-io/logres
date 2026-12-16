@@ -19,6 +19,10 @@ sources:
   - "fw:conformance/config/config.json"
 ---
 
+import { TabItem } from '@astrojs/starlight/components';
+import LangTabs from '../../../components/LangTabs.astro';
+import Why from '../../../components/Why.astro';
+
 ## Build services that feel like one system from day one
 
 A growing business rarely runs one app — it runs orders, warehousing, invoicing, field operations,
@@ -32,6 +36,128 @@ TypeScript (Bun & Node), and Rust**.
 Instead of spending weeks rebuilding plumbing (and chasing subtle drift between services), every
 new service starts with security, multi-tenancy, durability, and observability already wired —
 freeing your team to focus on your domain.
+
+### What the code looks like
+
+This is an endpoint of the `orders-demo` example. The operation declares the route, the permission
+and every error a caller can get, and it is also the endpoint's OpenAPI entry. The handler parses the
+request and runs the [`cancel-order` use case](/framework/core/write-path/#a-use-case-top-to-bottom),
+which commits the order, its event and its audit row in one transaction. Nothing else runs. <Why />
+
+<LangTabs>
+<TabItem label="Go">
+
+```go title="orders/api.go"
+// CancelOrderOp is POST /api/orders/{orderId}/cancel.
+CancelOrderOp = httpfw.Post[CancelOrderBody, OrderView](
+	"/api/orders/{orderId}/cancel", cancelOrderRules).
+	ID("cancelOrder").Summary("Cancel an open order").Tag("orders").
+	Path(orderID).Permission(Manage).
+	Error(404, "ORDER_NOT_FOUND", "there is no such order").
+	Error(409, "ORDER_NOT_OPEN", "the order is already cancelled").
+	Error(409, "STALE_AGGREGATE",
+		"the order was changed by someone else; reload it and try again").
+	Build()
+
+func (a *API) cancel(
+	ctx context.Context, cx fw.Context, in httpfw.In[CancelOrderBody],
+) (OrderView, error) {
+	raw := orderID.Value(in.Params)
+	oid, err := id.Parse[domain.OrderKind](raw)
+	if err != nil {
+		return OrderView{}, orderNotFound()
+	}
+	reason, err := domain.ParseCancelReason(in.Body.Reason)
+	if err != nil {
+		return OrderView{}, err
+	}
+	cmd := CancelOrder{Order: oid, Reason: reason}
+	if _, err := a.Service.CancelOrder.Run(ctx, cx, cmd); err != nil {
+		return OrderView{}, err
+	}
+	return a.view(ctx, cx, raw)
+}
+```
+
+</TabItem>
+<TabItem label="Java">
+
+```java title="OrdersApi.java, OrdersWeb.java"
+public static final Operation<CancelOrderBody, OrderView> CANCEL =
+    Operation.post(
+            "/api/orders/{orderId}/cancel", CancelOrderBody.V, OrderView.class)
+        .id("cancelOrder")
+        .summary("Cancel an open order")
+        .tag("orders")
+        .path(ORDER_ID)
+        .permission(MANAGE)
+        .error(404, "ORDER_NOT_FOUND", "there is no such order")
+        .error(409, "ORDER_NOT_OPEN", "the order is already cancelled")
+        .error(
+            409,
+            "STALE_AGGREGATE",
+            "the order was changed by someone else; reload it and try again")
+        .build();
+
+routes.bind(OrdersApi.CANCEL, r -> {
+  String id = r.path(OrdersApi.ORDER_ID);
+  return useCases
+      .run(orders.cancelOrder(), r.context(),
+          new CancelOrder(id, r.body().reason()))
+      .fold(cancelled -> view(repository, db, r.context(), id), Outcome::failed);
+});
+```
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts title="src/api/routes.ts"
+route({
+  method: "POST",
+  path: "/orders/:id/cancel",
+  module: "orders",
+  params: Obj({ id: Str() }),
+  body: CancelOrderBody,
+  auth: { context: true },
+  async handler(_req, c) {
+    const cmd = toCancelOrder(c.body, c.params.id);
+    if (!cmd.ok) return err(validationError(cmd.error));
+    const res = await deps.runner.run(deps.cancelOrder, c.ctx, cmd.value);
+    if (!res.ok) return res;
+    const ev = committed(res.value);
+    return ok(
+      json(200, {
+        orderId: ev.data["orderId"],
+        reason: ev.data["reason"],
+        status: "cancelled",
+      }),
+    );
+  },
+}),
+```
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust title="src/api.rs"
+OperationBuilder::new("POST", "/api/orders/{orderId}/cancel", "cancelOrder")
+    .summary("Cancel an open order")
+    .tag("orders")
+    .path_param::<String>("orderId")
+    .body::<CancelOrderBody>(Some(cancel_validator.describe()))
+    .require_permission(MANAGE_PERMISSION)
+    .response::<OrderView>(200)
+    .error(404, "ORDER_NOT_FOUND", "there is no such order")
+    .error(409, "ORDER_NOT_OPEN", "the order is already cancelled")
+    .error(
+        409,
+        "STALE_AGGREGATE",
+        "the order was changed by someone else; reload it and try again",
+    )
+```
+
+</TabItem>
+</LangTabs>
 
 ### Best fit
 
@@ -52,7 +178,9 @@ strictly optional.
 
 ### Designed for clarity — for humans and coding agents alike
 
-A clean, predictable structure lets both engineers and coding agents move fast with confidence:
+A clean, predictable structure lets both engineers and coding agents move fast with confidence. The
+reasoning behind all of it is one argument, [code that reads top to
+bottom](/framework/principles/#code-that-reads-top-to-bottom):
 
 - **One way to do each thing.** Every data change is a **use case**, and static queries live in
   build-time [checked SQL](/framework/core/checked-sql/) `.sql` files. No ORM magic and no second

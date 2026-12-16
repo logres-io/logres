@@ -4,6 +4,7 @@ import starlight from '@astrojs/starlight';
 import starlightLinksValidator from 'starlight-links-validator';
 import mermaid from 'astro-mermaid';
 import vue from '@astrojs/vue';
+import { pluginCollapsibleSections } from '@expressive-code/plugin-collapsible-sections';
 import { buildSidebar, unplaced } from './src/nav.mjs';
 
 const lost = unplaced();
@@ -66,6 +67,9 @@ export default defineConfig({
 			},
 			// Code blocks are navy in both themes, with one highlighting theme.
 			expressiveCode: {
+				// `collapse={1-6}` on a fence folds those lines (imports, boilerplate) behind a
+				// "n collapsed lines" bar, so a complete example still reads as its key lines.
+				plugins: [pluginCollapsibleSections()],
 				themes: ['night-owl'],
 				useStarlightUiThemeColors: false,
 				styleOverrides: {
@@ -77,6 +81,12 @@ export default defineConfig({
 					codeLineHeight: '1.9',
 					codePaddingBlock: '0',
 					codePaddingInline: '1.25rem',
+					collapsibleSections: {
+						closedBackgroundColor: 'rgb(255 255 255 / 0.04)',
+						closedBorderColor: 'var(--fc-code-line)',
+						closedTextColor: 'var(--fc-code-muted)',
+						closedFontSize: '0.75rem',
+					},
 					uiFontFamily: 'var(--sl-font-mono)',
 					frames: {
 						frameBoxShadowCssValue: 'none',

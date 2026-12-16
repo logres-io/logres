@@ -10,33 +10,72 @@ sources:
   - "fw:seroni-data/src/test/java/io/logres/seroni/settings/ClientSettingsTest.java"
   - "fw:go/clientsettings/clientsettings_test.go"
   - "fw:rust/crates/seroni-client-settings/src/lib.rs"
+  - "fw:go/logres/examples/tickets-trial/tickets/settings.go"
+  - "fw:go/logres/examples/tickets-trial/tickets/usecases.go"
+  - "fw:examples/tickets-trial/src/main/java/io/logres/seroni/examples/ticketstrial/TicketUseCases.java"
 ---
 
 import { TabItem } from '@astrojs/starlight/components';
 import LangTabs from '../../../../components/LangTabs.astro';
+import Why from '../../../../components/Why.astro';
 
-Most services serve many clients, and clients want things done their way: a ticket service's SLA
-minutes, an invoice number prefix, a retention period. These values differ per client, someone with
-the right permission changes them while the application runs, and the application reads them when it
-works for that client. Without help, every application builds the same machinery for them: a table, a
-repository, SQL, an aggregate, a use case, an event, an endpoint and a page, all for a handful of
-numbers.
+A **per-client setting** is a value each client of your service may set its own way: SLA minutes, an
+invoice prefix, a retention period. You define it in code with a type, a default and a rule; the
+framework stores it as one row per client.
 
-The framework supplies the part that is the same everywhere. It keeps the values in one table,
-`fw_client_settings`, and lets you **define each setting in code**, with its type, its default and a
-rule for what is acceptable. Reading is one call; writing is an ordinary use case on the [write
-path](/framework/core/write-path/) you already use, so a change is validated, authorised, versioned,
-audited and announced as an event like any other.
+For example, define the SLA setting once, and read it for the client you are working for:
 
-This is not configuration. Configuration holds the settings of a service or a connection and varies per
-deployment ([Configuration](/framework/core/config/)); a per-client setting varies per client within
-one deployment and lives in the database. The normative rules are in the [client settings
-specification](/framework/specs/client-settings/).
+<LangTabs>
+<TabItem label="Go">
+
+```go title="tickets/settings.go"
+var SLA = clientsettings.MustSetting("tickets.sla", DefaultSLA)
+
+// Where you work for a client:
+store := clientsettings.NewStore(db)
+sla, err := clientsettings.Read(ctx, store, cx.Client(), SLA)
+```
+
+`Read` gives the default when the client has no value.
+
+</TabItem>
+<TabItem label="Java">
+
+```java title="TicketSettings.java"
+public static final ClientSetting<SlaMinutes> SLA =
+    ClientSetting.of("tickets.sla", SlaMinutes.class, DEFAULT_SLA);
+
+// Where you work for a client:
+SlaMinutes sla = store.get(context.client(), TicketSettings.SLA);
+```
+
+`store.get` gives the default when the client has no value.
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust title="tickets/settings.rs"
+let sla_setting = ClientSetting::new(
+    "tickets.sla",
+    SlaMinutes { low: 2880, normal: 1440, high: 480, urgent: 60 },
+)?;
+
+// Where you work for a client:
+let sla = store.get(ctx.client(), &sla_setting).await?;
+```
+
+`store.get` gives the default when the client has no value.
+
+</TabItem>
+</LangTabs>
+
+A write is an ordinary use case on the [write path](/framework/core/write-path/), so a change is
+audited and announced as an event. <Why title="Why a use case, not a settings API">Who may change which setting, what event it raises and what the form looks like differ in every application. The framework supplies the aggregate and the repository, and you write the rest.</Why> The rules are in the [specification](/framework/specs/client-settings/).
 
 ## When to use a per-client setting, and when not
 
-Use one for a small business value that a client (or an operator on its behalf) may change, that has a
-sensible default for clients who never set it, and that your code reads when it works for that client.
+Use one for a small business value that a client (or an operator for it) may change, with a sensible
+default, read when your code works for that client.
 
 | You want to | Use instead | Why |
 |---|---|---|
@@ -49,15 +88,8 @@ sensible default for clients who never set it, and that your code reads when it 
 
 ## How it works
 
-All of a client's settings are **one row** in `fw_client_settings`, holding a JSON object from setting
-key to value, and that row is **one aggregate** with one version. A client with no row, or with no
-value for a key, gets the setting's default. Definitions live in code; only values live in the
-database, so adding a setting needs no migration.
-
-Reading goes straight to the database every time and returns the client's value or the default. A
-write is a use case of yours: it loads the row (or an empty one at version 0 for a client that never
-set anything), changes one or more values, which runs each setting's rule, and saves the row in the
-same transaction as the event and the audit row.
+All of a client's settings are **one row** and one aggregate with one version. Definitions live in
+code and only values in the database, so adding a setting needs no migration. For example, one write:
 
 ```mermaid
 sequenceDiagram
@@ -73,63 +105,55 @@ sequenceDiagram
   DB-->>U: committed, or STALE_AGGREGATE if someone saved first
 ```
 
-The diagram shows one write: the row is read with its version, the change is checked by the setting's
-rule, and the save only succeeds if nobody else saved the row in between. If someone did, the use case
-fails with `STALE_AGGREGATE` and nothing is written.
+The save only succeeds if nobody saved the row since you read it.
 
-What can go wrong, and what happens:
+| What goes wrong | What happens |
+|---|---|
+| A value breaks the setting's rule | `with` refuses it. Check first in the use case's validate step, so the caller gets a `VALIDATION` error with the rule's message |
+| Two writes for one client at once | The second gets `STALE_AGGREGATE`, or `UNIQUE_VIOLATION` if both were the client's first write. See [One row per client](#one-row-per-client) |
+| A stored value no longer fits the type | Reading is an error naming the key and the client, never the default: <Why title="Why not the default">A silent default would hide a defect and could quietly change how that client is served.</Why> |
 
-- **A value breaks the setting's rule.** `with` refuses it. Check it first in the use case's validate
-  step so the caller gets a `VALIDATION` error with the rule's message.
-- **Two writes for one client at once.** The second gets `STALE_AGGREGATE`, or `UNIQUE_VIOLATION` if
-  both were the client's first write. See [One row per client](#one-row-per-client).
-- **A stored value no longer fits the type** (after an incompatible change to the type). Reading it is
-  an error naming the key and the client. It is never replaced by the default silently, because a
-  silent default would hide a defect and could quietly change how that client is served.
-
-The table, the migration and the JSON are shared by Go, Java and Rust: module id `client-settings`, table
-`fw_client_settings` (`client_id`, `version`, `settings` JSONB), one row per client. The stored JSON is
-an object from key to value, `{"tickets.sla": {...}}`. The migration file is one shared file, checked
-byte for byte across all three languages, and the history rows match, so a service in any of the three
-languages can take over another's database.
+| Shared by all three languages | |
+|---|---|
+| Module id | `client-settings` |
+| Table | `fw_client_settings` (`client_id`, `version`, `settings` JSONB), stored as `{"tickets.sla": {...}}` |
+| Migration | One shared file, checked byte for byte, so a service in any language can take over another's database |
 
 ## Define a setting
 
-You define each setting once, as a constant next to the code that uses it. A setting is a constant: a
-key, the type of its value (anything the language's JSON library reads and writes), the default a client gets until it sets one, and an optional rule. The key matches
-`[a-z][a-z0-9._-]{0,99}` and is yours to namespace (`tickets.sla`). The rule returns a message that is
-safe to show a person, or nothing when the value is fine; the default must satisfy it. Two definitions
-with the same key would share a value, so keep each key in one place.
+A setting is a constant, kept in one place because two definitions with one key share a value.
+
+| Part | Rule |
+|---|---|
+| Key | `[a-z][a-z0-9._-]{0,99}`, namespaced by you (`tickets.sla`) |
+| Type | Any type the language's JSON library reads and writes |
+| Default | What a client gets until it sets one; it must satisfy the rule |
+| Rule (optional) | Returns a message safe to show a person, or nothing when the value is fine |
+
+For example, the SLA with a rule that refuses unordered or out-of-range minutes:
 
 <LangTabs>
 <TabItem label="Go">
 
-```go
-var SLA = clientsettings.MustSetting("tickets.sla", Sla{2880, 1440, 480, 60}).MustWithRule(func(m Sla) string {
-	if p, bad := m.Check(); bad {
-		return p.Message
-	}
-	return ""
-})
+```go title="tickets/settings.go" {1-6}
+var SLA = clientsettings.MustSetting("tickets.sla", DefaultSLA).
+	MustWithRule(func(m SlaMinutes) string {
+		if p, bad := m.Check(); bad {
+			return p.Message
+		}
+		return ""
+	})
 ```
 
-`NewSetting(key, default)` (or `MustSetting` for a package-level value) takes the key and a default;
-the type is anything `encoding/json/v2` reads and writes (a struct, an enum type with its own
-`UnmarshalJSON`, a string, a number, a slice). `WithRule(func(T) string)` (or `MustWithRule` when
-chaining on a package-level `MustSetting`) adds a rule: `""` is acceptable, anything else is a
-message. It runs on every `With`, can be called alone (`Setting.Check`, in a use case's `Validate`),
-and a default that breaks its own rule is refused.
+A rule returns `""` to accept. `NewSetting` and `WithRule` return errors instead of panicking.
 
 </TabItem>
 <TabItem label="Java">
 
-From the tickets example (`TicketSettings`); the value is any type Jackson reads and writes:
-
-```java
-public record SlaMinutes(int low, int normal, int high, int urgent) { ... }
-
+```java title="TicketSettings.java" {3-4}
 public static final ClientSetting<SlaMinutes> SLA =
-    ClientSetting.of("tickets.sla", SlaMinutes.class, DEFAULT_SLA).rule(m -> problem(m).map(Problem::message));
+    ClientSetting.of("tickets.sla", SlaMinutes.class, DEFAULT_SLA)
+        .rule(m -> problem(m).map(Problem::message));
 ```
 
 The rule returns `Optional<String>`.
@@ -137,12 +161,7 @@ The rule returns `Optional<String>`.
 </TabItem>
 <TabItem label="Rust">
 
-Define a `ClientSetting<T>` (`seroni-client-settings`) for any `T` implementing `Clone + Serialize + DeserializeOwned`:
-
-```rust
-use seroni_client_settings::ClientSetting;
-use serde::{Deserialize, Serialize};
-
+```rust title="tickets/settings.rs" {10-16}
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SlaMinutes {
     pub low: i32,
@@ -158,41 +177,34 @@ pub fn sla_setting() -> ClientSetting<SlaMinutes> {
     )
     .expect("valid setting key")
     .with_rule(|m| {
-        if m.urgent <= 0 {
-            Some("urgent SLA must be positive".to_owned())
-        } else {
-            None
-        }
+        (m.urgent <= 0).then(|| "urgent SLA must be positive".to_owned())
     })
 }
 ```
 
-`ClientSetting::new(key, default)` validates the key (`[a-z][a-z0-9._-]{0,99}`) and returns
-`Result<ClientSetting<T>, ClientSettingsError>`. `.with_rule(|v| Option<String>)` attaches a rule
-(`None` accepts, `Some(message)` refuses), which `.check(&value)` and `ClientSettings::with` both run.
+`T` is `Clone + Serialize + DeserializeOwned`. `new` returns `Result<_, ClientSettingsError>`; a rule
+returns `None` to accept. `.check(&value)` and `ClientSettings::with` both run it.
 
 </TabItem>
 </LangTabs>
 
 ## Wire it
 
-The module creates the table through a migration, so it must be wired before the first read. List the
-module after the database module. It adds the migration and provides the repository and store.
+The module creates its table by migration, so wire it after the database module. For example:
 
 <LangTabs>
 <TabItem label="Go">
 
 ```go
 clientsettings.Declare(app) // after the database module, before Start
+
+store := clientsettings.NewStore(db)
 ```
 
-`Declare` adds the migration set (module id `client-settings`) to the default database instance. Make
-the store with `clientsettings.NewStore(db)`.
+`Declare` adds the migration set (module id `client-settings`) to the default database instance.
 
 </TabItem>
 <TabItem label="Java">
-
-`ClientSettingsStore` lives in `seroni-data`:
 
 ```java
 // declare:
@@ -207,11 +219,10 @@ ClientSettingsStore store = ClientSettingsStore.create(db);
 ClientSettingsRepository repo = new ClientSettingsRepository();
 ```
 
+`ClientSettingsStore` lives in `seroni-data`.
+
 </TabItem>
 <TabItem label="Rust">
-
-Contribute `seroni_client_settings::migration_set()` (module id `client-settings`) from a module's
-`declare`, then construct `ClientSettingsStore::new(db)` and `ClientSettingsRepository`:
 
 ```rust
 // inside your module's Module::declare:
@@ -222,116 +233,151 @@ let store = ClientSettingsStore::new(db.clone());
 let repo = ClientSettingsRepository;
 ```
 
+The migration set has module id `client-settings`.
+
 </TabItem>
 </LangTabs>
 
 ## Read
 
-Read a setting where you need its value, for the client you are working for. You get the client's own
-value or the default; you never need to check which.
+Read a setting where you need it, for the client you work for. For example, while opening a ticket:
 
 <LangTabs>
 <TabItem label="Go">
 
-```go
-store := clientsettings.NewStore(db)
-sla, err := clientsettings.Read(ctx, store, client, SLA)    // the default when there is no row or no value
+```go title="tickets/usecases.go"
+current, err := u.Settings.ForClient(ctx, db, cx.Client())
+if err != nil {
+	return nil, err
+}
+sla, err := clientsettings.Get(current.Settings(), SLA)
+minutes := sla.MinutesFor(c.Priority)
 ```
 
-A stored value that does not decode as the type is an error wrapping `clientsettings.ErrDecode` that
-names the key and the client. A stored JSON `null` reads as the default.
+A value that does not decode is an error wrapping `clientsettings.ErrDecode`, naming the key and
+client. A stored JSON `null` reads as the default.
 
 </TabItem>
 <TabItem label="Java">
 
-```java
-SlaMinutes sla = store.get(context.client(), TicketSettings.SLA);        // the client's, or the default
-int minutes = settings.forClient(database, client).get(TicketSettings.SLA).minutesFor(priority);
+```java title="TicketUseCases.java"
+int minutes = settings.forClient(database, context.client())
+    .get(TicketSettings.SLA)
+    .minutesFor(command.priority());
 ```
 
-A stored value that no longer decodes as the setting's type is an `IllegalStateException` naming the
-key and the client.
+A value that no longer decodes is an `IllegalStateException` naming the key and client.
 
 </TabItem>
 <TabItem label="Rust">
 
 ```rust
-let sla = store.get(ctx.client(), &sla_setting).await?; // the client's value, or the default
+let all = store.load(ctx.client()).await?;   // empty when no row exists
+let sla = all.get(&sla_setting)?;
+let explicit = all.is_set(&sla_setting);
 ```
 
-`store.load(client).await?` loads the full `ClientSettings` aggregate (empty when no row exists), and
-`all.get(&setting)?` reads one setting from it. A stored value that cannot decode as `T` returns
-`ClientSettingsError::Decode { key, client, reason }`. A stored JSON `null` reads as the default.
+A value that cannot decode returns `ClientSettingsError::Decode { key, client, reason }`. A stored
+JSON `null` reads as the default.
 
 </TabItem>
 </LangTabs>
 
-A read goes to the database on every call: there is **no cache**, so cache a hot read yourself. A
-client with no row, or no value for the key, gets the default. A decoding failure is never replaced by
-the default silently. A value type can change shape without breaking reads: extra fields in a stored
-JSON object are ignored, so it can lose fields, and a field the stored JSON does not have reads as zero
-(or null), so it can gain them. That zero is **not** the default's value for that field, so a value
-type that gains a field needs a plan for the clients that already have a stored value.
+There is **no cache**: every read is a query.
+
+| Stored value | You read |
+|---|---|
+| None for the key | The default |
+| Unknown extra members | Ignored, so a type can lose fields |
+| A field the JSON lacks | Zero or null, not the default's value: plan for clients that already have a value |
+| Does not decode | An error, never the default |
 
 ### Reading once, or every time
 
-Decide when a value should be read. Reading it at the moment of use means a change applies
-immediately, to work already in progress as well. If that is wrong for your domain, read it once and
-record the result on your own record. The tickets example does this: it reads the client's SLA when a
-ticket is opened and fixes the ticket's deadline then, so a later change to the SLA applies to tickets
-opened afterwards and never moves the deadline of an open one.
-
-## Write: an ordinary use case
-
-The framework supplies the aggregate and its repository, not a use case or an endpoint: who may change
-which setting, what event it raises and what the form looks like are yours. The repository returns the
-client's row, or an empty aggregate at version 0 that the plan inserts.
-
-The steps are always the same: load the client's settings, derive the changed settings with `with` or
-`without`, and return a plan that saves them together with your event.
+Reading at the moment of use applies a change immediately, to work in progress too. If that is wrong,
+read once and record the result. The tickets example fixes a ticket's deadline when it is opened:
 
 <LangTabs>
 <TabItem label="Go">
 
-```go
-cur, err := repo.ForClient(ctx, db, cx.Client())                    // the stored row, or an empty version-0 aggregate
-changed, err := clientsettings.With(cur.Settings(), SLA, newSLA)    // runs the rule; or clientsettings.Without(...)
-plan := usecase.NewPlan(event, repo.Step(cx, cur, changed))         // insert at version 1, else version-checked update
+```go title="tickets/usecases.go"
+due := now.Add(time.Duration(sla.MinutesFor(c.Priority)) * time.Minute)
+t := domain.NewTicket(id, subject, description, c.Priority, requester, now, due)
+// A later SLA change never moves t.DueAt.
 ```
-
-`With` returns an error `client setting <key>: <message>` when the rule refuses. `Without` removes the
-client's value. The functions are generic (`Read`, `Get`, `With`, `Without`, `IsSet`) because Go
-methods cannot have type parameters; `Current` carries the version that Java keeps on the aggregate.
-`Repository` is a `usecase.Repository[Settings, string]` (id = the client's code; a find of another
-client's id is a miss). A `Settings` of another client than the Context's is refused by the runner as
-`CROSS_CLIENT_WRITE`.
 
 </TabItem>
 <TabItem label="Java">
 
-From `TicketUseCases`:
-
-```java
-.validate((context, c) -> TicketSettings.problem(minutes(c)).map(p -> UseCaseError.validation(p.code(), p.message())))
-.authorize(requires(Permissions.SLA_MANAGE))
-.execute((context, c) -> {
-  ClientSettings saved = settings.forClient(database, context.client()).with(TicketSettings.SLA, minutes(c));
-  return Plan.save(saved, settings, new SlaPolicyChanged(events.metadata(context, TicketEvents.POLICY_CHANGED, saved.id()), ...));
-})
+```java title="TicketUseCases.java"
+Ticket ticket = Ticket.open(
+    new TicketId(ids.generate("tkt")), context.client(), subject, description,
+    command.priority(), requester, now, now.plus(Duration.ofMinutes(minutes)));
 ```
-
-`with(setting, value)` runs the rule and throws `IllegalArgumentException` if it fails; check first
-(`setting.check(value)`, or your own `validate`) so that a person gets a `VALIDATION` error.
-`without(setting)` removes the client's value and the default applies again.
 
 </TabItem>
 <TabItem label="Rust">
 
-Inside a use case, load the client's row via `ClientSettingsRepository`, derive the updated aggregate
-with `.with(&setting, &value)` (or `.without(&setting)`), and return `Plan::save`:
-
 ```rust
-use seroni_client_settings::{ClientSettings, ClientSettingsRepository};
+let sla = store.get(ctx.client(), &sla_setting).await?;
+// Keep the value on your own record; a later SLA change never moves it.
+ticket.sla_minutes = sla.normal;
+```
+
+</TabItem>
+</LangTabs>
+
+A later change applies to tickets opened afterwards.
+
+## Write: an ordinary use case
+
+The framework supplies the aggregate and repository, not a use case or an endpoint. The steps are
+always the same: load the client's settings (an empty version-0 aggregate if none), derive the change
+with `with` or `without`, and return a plan that saves it with your event.
+
+For example, the tickets example's `set-sla-policy`:
+
+<LangTabs>
+<TabItem label="Go">
+
+```go title="tickets/usecases.go" {3-4,9}
+func (u setSLAPolicy) Execute(ctx context.Context, cx fw.Context,
+	a usecase.Authorized[SetSLAPolicyCmd], db *database.DB) (...) {
+	cur, err := u.Settings.ForClient(ctx, db, cx.Client())
+	saved, err := clientsettings.With(cur.Settings(), SLA, a.Command().Minutes)
+	if err != nil {
+		return nil, err
+	}
+	ev := SLAPolicyChanged{ /* ... */ }
+	return usecase.NewPlan(ev, u.Settings.Step(cx, cur, saved)), nil
+}
+```
+
+`With` returns `client setting <key>: <message>` when the rule refuses; `Without` removes the value.
+The functions are generic because Go methods cannot have type parameters.
+
+</TabItem>
+<TabItem label="Java">
+
+```java title="TicketUseCases.java" {2,6-7}
+UseCase.named("set-sla-policy", SetSlaPolicy.class, SlaPolicyChanged.class)
+    .validate((context, c) ->
+        TicketSettings.problem(minutes(c))
+            .map(p -> UseCaseError.validation(p.code(), p.message())))
+    .authorize(requires(Permissions.SLA_MANAGE))
+    .execute((context, c) -> {
+      ClientSettings saved = settings.forClient(database, context.client())
+          .with(TicketSettings.SLA, minutes(c));
+      return Plan.save(saved, settings, new SlaPolicyChanged(/* ... */));
+    });
+```
+
+`with` throws `IllegalArgumentException` if the rule fails, so check first in `validate`.
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust {3-10}
 use seroni_usecase::{Fresh, Plan, Repository, Write};
 
 let id = ctx.client().as_str().to_owned();
@@ -341,122 +387,169 @@ let write = match self.repo.find(&self.db, ctx.client(), &id).await? {
         Write::Update(loaded.map(|_| updated))
     }
     None => {
-        let created = ClientSettings::empty(ctx.client().clone()).with(&self.sla, &new_sla)?;
+        let created = ClientSettings::empty(ctx.client().clone())
+            .with(&self.sla, &new_sla)?;
         Write::Insert(Fresh::new(ctx, created))
     }
 };
 Ok(Plan::save(write, &self.repo, event))
 ```
 
-`with(&setting, &value)` runs the rule and returns `ClientSettingsError::RuleRefused { key, message }`
-when refused; call `setting.check(&value)` in your use case's `validate` step to turn a refusal into a
-`VALIDATION` error. `without(&setting)` removes the client's value so the default applies again, and
-`is_set(&setting)` reports whether an explicit value is stored. `ClientSettingsRepository` implements
-`seroni_usecase::Repository<ClientSettings>` (scoped to `ctx.client()`; a find of another client's id
-returns `Ok(None)`).
+`with` returns `ClientSettingsError::RuleRefused { key, message }` when refused; call
+`setting.check(&value)` in `validate` instead.
 
 </TabItem>
 </LangTabs>
 
-The settings, the event and the audit row commit in one transaction; a failed run writes nothing.
+The settings, event and audit row commit in one transaction; a failed run writes nothing.
 
-### One row per client
-
-All of a client's settings are one aggregate with one version. Two people changing two settings of
-the same client at the same moment conflict and the loser gets `STALE_AGGREGATE` (give the use case a
-retry policy if that matters); in exchange a use case can change several settings atomically, and a
-client's settings never end up half changed. Two first writes for a client at once: the second is
-`UNIQUE_VIOLATION`, which the conflict policy does not retry, and the caller tries again.
-
-The alternative, a row per client and key, would avoid that conflict but lose the atomic change of
-several settings and cost a read per key.
-
-## Language differences
-
-Go, Java and Rust read and write the same rows, so a service in any of the three languages can take
-over another's database. The differences are at the edges, in how unusual stored JSON is read:
-
-- Integers: Go and Rust both normalize a JSON number with a zero fraction (`12.0`) to an integer, as
-  Jackson does; a real fraction is an error (Jackson truncates it) and a JSON string `"12"` for a
-  number is an error (Jackson coerces it). Unknown members of a stored record are ignored; in Rust,
-  mark fields added later with `#[serde(default)]` if existing stored rows omit them.
-- A stored JSON `null` returns the default in Go (`Read` and `Get`) and Rust (`ClientSettingsStore::get`
-  and `ClientSettings::get`); Java's `ClientSettings.get` on a loaded aggregate returns `null`.
-- Go and Rust serialize stored maps with sorted keys (`BTreeMap` in Rust), while Java's key order is
-  unspecified. This makes no difference to what is stored: the column is `jsonb`, which keeps neither
-  key order nor number spelling, and the shared test cases compare the stored `jsonb`.
-
-## Common mistakes
-
-- **Calling `with` without validating first.** `with` refuses when the rule fails (`IllegalArgumentException`
-  in Java, an error in Go, `ClientSettingsError::RuleRefused` in Rust). In Java the runner turns an
-  exception from `execute` into an `INTERNAL` error whose message is not the rule's, so the person sees
-  a failure, not the reason. Run `setting.check(value)` (Go `Setting.Check`, Rust `setting.check(&value)`)
-  in the use case's validate step, so a person gets a `VALIDATION` error with the rule's message.
-- **Defining one key in two places.** Both definitions read and write the same stored value. If their
-  types differ, one of them fails to decode it. Keep each key in one place.
-- **Changing a setting's type incompatibly.** Every client with a stored value then fails to read it,
-  with an error rather than the default. Keep the JSON shape compatible, or move the stored values
-  forward yourself before the new code reads them.
-- **Adding a field and expecting the default to fill it.** Existing stored values read the new field
-  as zero or null (in Rust, decoding fails unless the field has `#[serde(default)]`). Treat zero as
-  "not set" in the type, or update the stored values.
-- **Reading on a hot path.** There is no cache, so every read is a query. Read once per unit of work
-  (a request, a job) or cache it yourself.
-- **Relying on a stored JSON `null` (Java).** `ClientSettingsStore.get` gives the default for it, but
-  `ClientSettings.get` on a loaded aggregate returns `null`. Go and Rust return the default in both.
-- **Putting a secret in a setting.** Settings are stored as plain JSON. Store a secret's reference
-  instead ([Per-client secrets](/framework/core/secrets/)).
-- **Expecting the framework to provide the endpoint or page.** It provides the aggregate, the
-  repository and the store; who may change a setting, the event and the form are yours.
-
-## Testing
-
-Test your settings and the use case that writes them against a real PostgreSQL, through the use case
-runner, as for any aggregate ([Testing](/framework/testing/testing/)). The framework's own tests show
-what is worth covering: Java's `ClientSettingsTest` (14 tests on PostgreSQL) checks defaults, typed
-read-back, client isolation, the rule, `without`, an undecodable value, a value type that changes shape,
-the key rules, the version check, two first writes, the refusal of another client's settings, one
-transaction and rollback, and that a find is scoped to the client. Removing the `client_id` filter or
-the version check makes tests fail. Go's `clientsettings_test.go` and the Rust `seroni-client-settings`
-tests cover the same ground and verify stored rows against the shared test cases. The tickets example's
-use-case, API and browser tests exercise the same through its SLA page.
-
-## What it does not do
-
-No cache, no framework endpoint, admin page or per-setting permission (the application writes those),
-no change history beyond the audit rows of your use cases, no list of every setting (declare the list
-where a page needs one), no encrypted values (use [per-client secrets](/framework/core/secrets/)), and
-not the platform's per-client configuration (see [Platform
-config](/framework/logres/platform-config/)). One row per client, no cache, and an undecodable
-value being an error are deliberate choices recorded in the specification, not gaps waiting to be
-filled.
-
-## API at a glance
+Check the rule in `Validate` first, so the person gets a `VALIDATION` error with the rule's message:
 
 <LangTabs>
 <TabItem label="Go">
 
-| Group | Symbol | Purpose |
-|---|---|---|
-| Declare & Build | `clientsettings.Declare(app)`, `clientsettings.MustSetting(key, defaultVal)`, `clientsettings.NewStore(db)` | Declare migrations, define typed setting keys, and build the store |
-| Read & Write | `store.Get(ctx, cx, setting)`, `repo.Find(...)` / `settings.With(setting, val)` inside a use case | Read effective setting (falling back to default) or mutate inside a use case |
+```go title="tickets/usecases.go"
+if p, bad := c.Minutes.Check(); bad {
+	code, err := usecase.ParseErrorCode(p.Code)
+	if err != nil {
+		return err
+	}
+	return usecase.Validation(code, p.Message)
+}
+```
 
 </TabItem>
 <TabItem label="Java">
 
-| Group | Symbol | Purpose |
-|---|---|---|
-| Declare & Build | `ClientSettingsStore.declare(app)`, `ClientSettingsStore.create(db)`, `ClientSetting.of(key, Type.class, defaultVal)` (`seroni-data`) | Declare migrations, build the store, and define typed per-client setting keys |
-| Read & Write | `store.get(cx, setting)`, `ClientSettingsRepository` / `settings.with(setting, value)` inside a use case | Read effective setting or mutate transactionally inside a use case |
+```java title="TicketUseCases.java"
+.validate((context, c) -> TicketSettings.problem(minutes(c))
+    .map(p -> UseCaseError.validation(p.code(), p.message())))
+```
 
 </TabItem>
 <TabItem label="Rust">
 
-| Group | Symbol | Purpose |
-|---|---|---|
-| Declare & Build | `seroni_client_settings::migration_set()`, `ClientSetting::new(key, default).with_rule(...)`, `ClientSettingsStore::new(db)` | Contribute migrations, define typed setting keys, and build the store |
-| Read & Write | `store.get(client, &setting)`, `ClientSettingsRepository` / `settings.with(&setting, &value)` / `settings.without(&setting)` inside a use case | Read effective setting (falling back to default) or mutate transactionally inside a use case |
+```rust
+if let Some(message) = sla_setting().check(&new_sla) {
+    // refuse with a VALIDATION error carrying `message`
+}
+```
 
 </TabItem>
 </LangTabs>
+
+| Detail | Go | Java | Rust |
+|---|---|---|---|
+| Remove a value | `Without(s, SLA)` | `without(SLA)` | `without(&setting)` |
+| Is a value stored | `IsSet(s, SLA)` | `isSet(SLA)` | `is_set(&setting)` |
+| Repository type | `usecase.Repository[Settings, string]` (id = client code) | `ClientSettingsRepository` | `Repository<ClientSettings>`, scoped to `ctx.client()` |
+| Another client's id | A miss | A miss | `Ok(None)` |
+| Another client's settings written | `CROSS_CLIENT_WRITE` from the runner | Same | Same |
+
+### One row per client
+
+Two people changing two settings of one client at once conflict: the loser gets `STALE_AGGREGATE`.
+In exchange one use case can change several settings atomically. <Why title="Why not a row per key">A row per client and key would avoid the conflict, but it loses the atomic change of several settings and costs a read per key.</Why> Two first writes at once give `UNIQUE_VIOLATION`, which no policy retries. For example, a retry
+policy for `STALE_AGGREGATE`:
+
+<LangTabs>
+<TabItem label="Go">
+
+```go
+retry, err := usecase.Retry(3, 25*time.Millisecond)
+```
+
+</TabItem>
+<TabItem label="Java">
+
+```java
+ConflictPolicy retry = ConflictPolicy.retry(3, Duration.ofMillis(25));
+```
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust
+let retry = ConflictPolicy::retry(3, Duration::from_millis(25));
+```
+
+</TabItem>
+</LangTabs>
+
+The tickets example keeps `Fail` for the SLA policy: the person editing should see what changed.
+
+## Language differences
+
+The three languages read and write the same rows; they differ at the edges:
+
+| Case | Go | Java | Rust |
+|---|---|---|---|
+| Integer with a zero fraction (`12.0`) | Read as `12` | Read as `12` | Read as `12` |
+| Real fraction, or a string `"12"` for a number | Error | Truncated, or coerced | Error |
+| Unknown members of a stored record | Ignored | Ignored | Ignored; mark later fields `#[serde(default)]` if old rows omit them |
+| Stored JSON `null` | Default (`Read`, `Get`) | `ClientSettingsStore.get`: default; `ClientSettings.get` on a loaded aggregate: `null` | Default (`ClientSettingsStore::get`, `ClientSettings::get`) |
+| Key order of stored maps | Sorted | Unspecified | Sorted (`BTreeMap`) |
+
+Key order never changes what is stored: `jsonb` keeps neither key order nor number spelling.
+
+## Common mistakes
+
+| Mistake | What goes wrong | Instead |
+|---|---|---|
+| Calling `with` without validating first | `with` refuses (`IllegalArgumentException` in Java, an error in Go, `RuleRefused` in Rust). In Java the runner turns an exception from `execute` into `INTERNAL`, so the person sees a failure, not the reason | Run `setting.check(value)` (Go `Setting.Check`) in the validate step: a `VALIDATION` error with the rule's message |
+| Defining one key in two places | Both read and write the same stored value; if the types differ, one fails to decode it | Keep each key in one place |
+| Changing a setting's type incompatibly | Every client with a stored value fails to read it, with an error, not the default | Keep the JSON shape compatible, or move the stored values forward first |
+| Adding a field and expecting the default to fill it | Stored values read it as zero or null (Rust: decoding fails without `#[serde(default)]`) | Treat zero as "not set" in the type, or update the stored values |
+| Reading on a hot path | There is no cache, so every read is a query | Read once per unit of work, or cache it yourself |
+| Relying on a stored JSON `null` (Java) | `ClientSettings.get` on a loaded aggregate returns `null` | Go through `ClientSettingsStore.get`, or handle `null` |
+| Putting a secret in a setting | Settings are plain JSON | Store a secret's reference: [per-client secrets](/framework/core/secrets/) |
+| Expecting an endpoint or page | The framework gives the aggregate, repository and store only | Write who may change it, the event and the form yourself |
+
+## Testing
+
+Test against a real PostgreSQL, through the use case runner ([Testing](/framework/testing/testing/)).
+For example, the default and a read-back:
+
+```go title="clientsettings_test.go"
+got, err := clientsettings.Read(ctx, store, acme, SLA)
+// got == DefaultSLA until acme writes its own value
+```
+
+The framework's own tests show what is worth covering:
+
+| Cover | Why |
+|---|---|
+| Defaults and typed read-back | A client with no value gets the default |
+| Client isolation, and a find scoped to the client | One client never sees another's value |
+| The rule, `without`, the key rules | A refused value is not stored |
+| An undecodable value, a value type that changes shape | Reading errors rather than defaults |
+| The version check, two first writes | `STALE_AGGREGATE` and `UNIQUE_VIOLATION` |
+| Another client's settings, one transaction and rollback | `CROSS_CLIENT_WRITE`; nothing half written |
+
+Java's `ClientSettingsTest` has 14 tests on PostgreSQL, and Go and Rust cover the same ground against
+the shared test cases. Removing the `client_id` filter or the version check makes tests fail.
+
+## What it does not do
+
+| Not provided | Instead |
+|---|---|
+| A cache | Cache a hot read yourself |
+| An endpoint, admin page or per-setting permission | Write them in your application |
+| Change history beyond the audit rows of your use cases | Your use case's events |
+| A list of every setting | Declare the list where a page needs one |
+| Encrypted values | [Per-client secrets](/framework/core/secrets/) |
+| The platform's per-client configuration | [Platform config](/framework/logres/platform-config/) |
+
+One row per client, no cache and an undecodable value being an error are deliberate, recorded in
+the specification.
+
+## API at a glance
+
+| Group | Go | Java | Rust |
+|---|---|---|---|
+| Declare | `clientsettings.Declare(app)` | `ClientSettingsStore.declare(app)` | `seroni_client_settings::migration_set()` |
+| Define | `MustSetting(key, default)` | `ClientSetting.of(key, Type.class, default)` | `ClientSetting::new(key, default)` |
+| Rule | `MustWithRule(fn)` | `.rule(fn)` | `.with_rule(fn)` |
+| Store | `NewStore(db)` | `ClientSettingsStore.create(db)` | `ClientSettingsStore::new(db)` |
+| Read | `Read(ctx, store, client, setting)` | `store.get(client, setting)` | `store.get(client, &setting)` |
+| Change | `With` / `Without` | `with` / `without` | `with` / `without` |

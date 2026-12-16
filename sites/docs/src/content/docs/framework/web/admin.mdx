@@ -7,7 +7,13 @@ sources:
   - "fw:go/logres/platformadmin"
   - "fw:go/logres/admindefs.go"
   - "fw:go/logres/platform.go"
+  - "fw:go/examples/orders-demo/orders/admin.go"
+  - "fw:go/examples/orders-demo/ordersweb/app.go"
+  - "fw:go/logres/examples/orders-demo/extension.go"
+  - "fw:go/logres/fakeplatform/fakeplatform.go"
   - "fw:seroni-http/src/main/java/io/logres/seroni/admin"
+  - "fw:examples/orders-demo/src/main/java/io/logres/seroni/examples/ordersdemo/OrdersWeb.java"
+  - "fw:examples/orders-demo/src/test/java/io/logres/seroni/examples/ordersdemo/OrdersAdminTest.java"
   - "fw:rust/crates/seroni-admin/src/lib.rs"
   - "fw:rust/crates/seroni-admin/src/registry.rs"
   - "fw:rust/crates/seroni-admin/src/section.rs"
@@ -18,34 +24,112 @@ sources:
   - "fw:rust/conformance/tests/admin.rs"
   - "fw:ui/packages/ui/src/admin/standard-pages.ts"
   - "fw:ui/packages/ui/src/index.ts"
+  - "fw:ui/apps/orders/src/admin/pages.ts"
 ---
 
 import { TabItem } from '@astrojs/starlight/components';
 import LangTabs from '../../../../components/LangTabs.astro';
+import Why from '../../../../components/Why.astro';
 
-Sooner or later every application needs a place where its administrators can answer ordinary questions:
-who has access, which roles exist, which event types the application publishes, whether a delivery to a
-subscriber failed, whether the configuration is what they expect. The platform console has the answers, but
-it is for platform operators and shows every application. Building the pages yourself in each application
-means writing the same permission checks, the same paging over platform calls and the same care with secrets
-and invitation links, every time.
+Administrators need a place to answer ordinary questions: who has access, which roles exist, which event types the application publishes, whether a delivery failed. The platform console shows every application and is for platform operators. Every application gets the same small administration area instead, inside its own SPA and behind its own sign-in. The normative text is the [admin specification](/framework/specs/admin/).
 
-Every application gets the same small administration area, inside its own SPA and behind its own sign-in. It has a
-registry of **sections**, a permission gate in front of every operation, two operations that need no platform data
-(the navigation and the about page), and a shared shell in `@seroni/ui` that builds its menu from what the
-server says and what the session may open. The standard data sections plug in the same way: **event types**,
-**roles**, **configuration**, **users and invitations** and **activity** (the application's events and dispatch
-jobs). The normative text is the [admin specification](/framework/specs/admin/).
+## Wiring it
+
+You declare the skeleton first, then the standard sections you want, then your own. The order you register them in is the order of the navigation. For example, the orders demo with the platform sections:
+
+<LangTabs>
+<TabItem label="Go">
+
+```go title="app.go" {3,5-7,10,14}
+// Declaring, before anything is built (no database needed):
+web := httpfw.Declare(app)
+adm := admin.Declare(web, fw.MustApplicationCode("orders-demo"))
+fcd := logres.Declare(app)
+catalog := platformadmin.DeclareCatalog(adm)
+users := platformadmin.DeclareUsers(adm)
+activity := platformadmin.DeclareActivity(adm)
+adm.Config()
+adm.Section(orders.AdminSection(web))
+fcd.AdminDefinitions(adm)
+
+// Building, once:
+fc, err := logres.Build(ctx, b, fcd, logres.WithDatabases(dbs))
+skeleton, err := adm.Build(b)
+platform, err := platformadmin.Build(
+	b, fc.Client(), catalog, users, activity)
+tables := []*httpfw.Routes{skeleton, platform}
+```
+
+`admin.Declare` registers `about` first. `AdminDefinitions` comes after every section, so the definition sync sees every permission. `adm.Build` checks the whole registry and fails start-up naming every problem.
+
+</TabItem>
+<TabItem label="Java">
+
+```java title="OrdersWeb.java" {2,3,10,12}
+// declare:
+Admin.Declared admin = Admin.declare(app, APPLICATION);
+FlowCatalyst.declare(app);
+PlatformAdmin.EventTypesAndRoles eventTypesAndRoles =
+    PlatformAdmin.declareEventTypesAndRoles(app, APPLICATION);
+PlatformAdmin.Users users = PlatformAdmin.declareUsers(app, APPLICATION);
+PlatformAdmin.Activity activity =
+    PlatformAdmin.declareActivity(app, APPLICATION);
+admin.config();
+admin.section(ORDERS_ADMIN_SECTION);
+
+// build(Boot boot):
+admin.mount(boot, routes);
+FlowCatalyst.Service fc = FlowCatalyst.builder(boot)
+    .database(db).routes(routes).permissionMapping(permissions).build();
+eventTypesAndRoles.mount(routes, fc.client());
+users.mount(routes, fc.client());
+activity.mount(routes, fc.client());
+```
+
+`PlatformAdmin` sections need `FlowCatalyst` enabled (they answer `503 PLATFORM_NOT_CONFIGURED` when it is not), and its `flowcatalyst.application` must equal the code you pass. `Admin` lives in `seroni-http`, which has no database and no write path.
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust title="main.rs" {10-16}
+use std::sync::Arc;
+use seroni_admin::{AdminRegistry, AdminRuntime, register_config_section};
+use seroni_logres::{
+    register_activity_section, register_catalog_sections,
+    register_users_section,
+};
+
+let runtime = AdminRuntime {
+    application: app_code.clone(),
+    framework: Some(env!("CARGO_PKG_VERSION").to_owned()),
+    environment: environment.clone(),
+    started_at,
+    health: Arc::clone(&health),
+};
+// registers `about` first; false = not an operators-only area
+let registry = AdminRegistry::new(runtime, false);
+
+let client = Arc::clone(&platform_client);
+register_catalog_sections(&registry, Arc::clone(&client));
+register_users_section(&registry, Arc::clone(&client));
+register_activity_section(&registry, client);
+register_config_section(&registry, Arc::new(setting_statuses), true);
+registry.section(orders_admin_section);
+
+// validates every rule, registers routes and OpenAPI specs
+registry.mount(&mut router)?;
+```
+
+When `PlatformClient::enabled()` is `false`, the platform-backed operations answer `503 PLATFORM_NOT_CONFIGURED`. Like Go, Rust has no platform-config admin section yet; Java does.
+
+</TabItem>
+</LangTabs>
+
+The platform-backed sections need the Logres module, because they call the platform with its credentials. Go has no platform-config admin section yet; Java has one. The shared UI pages call any of the three servers unchanged, because the wire is the specification's.
 
 ## What it is, and what it is not
 
-The **platform console** administers the platform: every client, application, role and subscription. The
-**application admin** administers one application's own slice, from inside that application, with the
-application's own words and permissions.
-
-Use the admin area for pages your application's administrators and support staff need: the standard
-sections, and sections of your own such as an overview of the application's records. Some needs belong
-elsewhere:
+The **platform console** administers the platform: every client, application, role and subscription. The **application admin** administers one application's own slice, from inside that application, in its own words and permissions.
 
 | You want to | Use instead | Why |
 |---|---|---|
@@ -72,129 +156,57 @@ flowchart LR
   S --> C[Answer confined to the application's own records]
 ```
 
-The diagram shows the order: authentication, the operation's permission, the operator check for an
-operators-only operation, and only then the handler. A platform-backed section calls the platform as the
-application's own **service account** (the application's platform credential, not the signed-in person's),
-so a person who is refused never causes a platform call, and the framework then drops anything in the
-answer that is not the application's own.
+A platform-backed section calls the platform as the application's own **service account** (its platform credential, not the signed-in person's), so a person who is refused never causes a platform call. Two consequences to know before you grant access:
 
-Two consequences are worth knowing before you grant access:
+| Consequence | What it means |
+|---|---|
+| The pages are application-wide | They are not narrowed to the signed-in person's client: the service account reaches every client the application is enabled for, and the permission is the gate. Someone with `{app}:admin:users:view` sees the users of every client |
+| Platform records name the service account | An invitation sent from the admin area is recorded against the application's service account, not the person who clicked, and the framework does not audit admin writes itself |
 
-- **The pages are application-wide.** They are not narrowed to the signed-in person's client: the service
-  account reaches every client the application is enabled for, and the permission is the gate. Someone with
-  `{app}:admin:users:view` sees the users of every client.
-- **Platform records name the service account.** An invitation sent from the admin area is recorded by the
-  platform against the application's service account, not against the person who clicked, and the framework
-  does not audit admin writes itself.
+## Where the pieces live
+
+| Piece | Go | Java | Rust |
+|---|---|---|---|
+| Registry, gate, navigation, about, config | package `admin` | `Admin`, `AdminSection`, `AdminRegistry` in `seroni-http` | `AdminRegistry`, `AdminRuntime`, `AdminSection`, `AdminOperation` and `register_config_section` in `seroni-admin` |
+| Event types and roles, users and invitations, events and dispatch jobs | `platformadmin`: `Catalog`, `Users`, `Activity` | `PlatformAdmin` in `seroni-logres`: `declareEventTypesAndRoles`, `declareUsers`, `declareActivity` | `register_catalog_sections`, `register_users_section`, `register_activity_section` in `seroni-logres` |
+| Platform config section | not yet | `declareConfig` (`PlatformAdmin`) | not yet |
+| The platform calls behind the sections | `logres.PlatformClient` | `PlatformHttp` (interim) in `seroni-logres` | `PlatformClient`, `PlatformError` in `seroni-logres` |
+| Platform stand-in for tests | `logres/fakeplatform` | `FakePlatform` in `seroni-testing` | an in-process HTTP server (see [Testing](#testing)) |
+
+The UI side is in `@seroni/ui`: `FwAdminShell`, `FwAdminAbout`, `adminRoutes`, `adminNavigation`, `useAdminNavigation`, `AdminPage` and the data pages (`standardAdminPages`, `replaceAdminPage`, `AdminDataApi`, `adminPermissions`). See [The UI](#the-ui).
+
+## Permissions
+
+Each section has its own permissions, so you can give an auditor read access to activity without letting them invite users. Names are `{application}:admin:{section}:{action}`: four segments, which is what the platform's definition sync accepts. The platform's wildcard rule applies, so `orders-demo:admin:*:*` is the administrator. You map a platform role to them in the auth module's permission mapping. For example:
 
 <LangTabs>
 <TabItem label="Go">
 
-| Piece | Where |
-|---|---|
-| The registry, the gate, navigation, about and config sections | package `admin` |
-| Event types and roles (`Catalog`), users and invitations (`Users`), events and dispatch jobs (`Activity`) | package `platformadmin` in the `flowcatalyst` module |
-| `PlatformClient`: the methods behind the platform sections | package `flowcatalyst` |
-| `fakeplatform`: an in-process stand-in for the platform, for tests and browser launchers | `flowcatalyst/fakeplatform` |
+```go title="ordersweb/app.go"
+var roles = map[string][]string{
+	"orders-demo:admin": {"orders-demo:admin:*:*"},
+	"orders-demo:auditor": {
+		"orders-demo:admin:console:view",
+		"orders-demo:admin:users:view",
+		"orders-demo:admin:activity:view",
+	},
+}
 
-The Go framework has no platform-config admin section yet; the Java one does.
+auth.Permissions(auth.ScopesMapper().And(auth.ByRole(roles)))
+```
+
+`admin.ConsoleView(app)` is the permission that opens the area at all.
 
 </TabItem>
 <TabItem label="Java">
 
-| Piece | Artifact |
-|---|---|
-| `Admin` (`Admin.declare`, `admin.config()`, `admin.section(...)`, `admin.mount(...)`), `AdminSection`, `AdminRegistry` | `seroni-http` |
-| `PlatformAdmin` (`declareEventTypesAndRoles`, `declareUsers`, `declareConfig`, `declareActivity`) | `seroni-logres` |
-
-`Admin` lives in `seroni-http` (which depends on `seroni-core` only: no database, no write path).
-`PlatformAdmin` in `seroni-logres` provides the sections that read the platform.
-
-</TabItem>
-<TabItem label="Rust">
-
-| Piece | Crate |
-|---|---|
-| `AdminRegistry`, `AdminRuntime`, `AdminSection`, `AdminOperation`, navigation, about, config (`register_config_section`), partitions and flags sections | `seroni-admin` |
-| Event types and roles (`register_catalog_sections`), users and invitations (`register_users_section`), events and dispatch jobs (`register_activity_section`) | `seroni-logres` |
-| `PlatformClient` and `PlatformError`: the platform HTTP methods behind those sections | `seroni-logres` |
-
-Like Go, Rust has no platform-config admin section yet; Java does.
-
-</TabItem>
-</LangTabs>
-
-The shared UI pages call any of the servers unchanged, because the wire is the specification's. The UI side is in `@seroni/ui`:
-`FwAdminShell`, `FwAdminAbout`, `adminRoutes`, `adminNavigation`, `useAdminNavigation`, `AdminPage`, and the data pages
-(`standardAdminPages`, `replaceAdminPage`, `AdminDataApi`, `adminPermissions`).
-
-## Wiring it
-
-You list the skeleton first, then the standard sections you want and your own. The order you register
-them in is the order of the navigation. The platform-backed sections need the Logres module, because
-they call the platform with its credentials.
-
-<LangTabs>
-<TabItem label="Go">
-
-At declaration time, next to the other operations, so the `openapi` command needs no database and no configuration:
-
-```go
-web := httpfw.Declare(app)
-adm := admin.Declare(web, fw.MustApplicationCode("orders-demo")) // registers the `about` section first
-adm.Config()                                                     // the config section (optional)
-adm.Section(ordersAdminSection)                                  // the application's own section
-```
-
-The platform-backed sections are declared with the same registry:
-
-```go
-fcd := flowcatalyst.Declare(app)
-catalog := platformadmin.DeclareCatalog(adm)    // sections event-types and roles
-users := platformadmin.DeclareUsers(adm)        // section users
-activity := platformadmin.DeclareActivity(adm)  // section activity
-adm.Config()
-fcd.AdminDefinitions(adm)                       // after every section: the permissions and the admin role for the sync
-```
-
-In the build function, once, after every package declared its sections:
-
-```go
-fc, err := flowcatalyst.Build(ctx, b, fcd)
-skeleton, err := adm.Build(b)                    // checks the whole registry, binds navigation, about and config
-platform, err := platformadmin.Build(b, fc.Client(), catalog, users, activity)
-srv, err := httpfw.NewServer(b, web, []*httpfw.Routes{mod.Routes(), skeleton, ...}, httpfw.WithResolver(mod.Resolver()))
-```
-
-Navigation order is registration order, with `about` first.
-
-</TabItem>
-<TabItem label="Java">
-
-```java
-// declare:
-Admin.Declared admin = Admin.declare(app, APPLICATION);
-FlowCatalyst.declare(app);
-PlatformAdmin.EventTypesAndRoles eventTypesAndRoles =
-    PlatformAdmin.declareEventTypesAndRoles(app, APPLICATION);
-PlatformAdmin.Users users = PlatformAdmin.declareUsers(app, APPLICATION);
-PlatformAdmin.Activity activity = PlatformAdmin.declareActivity(app, APPLICATION);
-admin.config();                       // configuration and secret status
-admin.section(ORDERS_ADMIN_SECTION);  // your own section(s)
-
-// build(Boot boot):
-admin.mount(boot, routes);
-eventTypesAndRoles.mount(routes, fc.client());
-users.mount(routes, fc.client());
-activity.mount(routes, fc.client());
-```
-
-Declaration order is navigation order, with `about` first. `PlatformAdmin` sections need `FlowCatalyst`
-enabled (they answer `503 PLATFORM_NOT_CONFIGURED` when it is not) and its `flowcatalyst.application`
-must equal the code you pass. Map a platform role to the admin permissions in `Auth`'s permission mapping:
-
-```java
-"orders-demo:admin", Set.of("orders-demo:admin:*:*")
+```java title="OrdersWeb.java"
+PermissionMapper.scopes().and(PermissionMapper.byRole(Map.of(
+    "orders-demo:admin", Set.of("orders-demo:admin:*:*"),
+    "orders-demo:auditor", Set.of(
+        "orders-demo:admin:console:view",
+        "orders-demo:admin:users:view",
+        "orders-demo:admin:activity:view"))));
 ```
 
 `Admin.consoleView(application)` is the permission that opens the area at all: `orders-demo:admin:console:view`.
@@ -202,124 +214,94 @@ must equal the code you pass. Map a platform role to the admin permissions in `A
 </TabItem>
 <TabItem label="Rust">
 
-Create an `AdminRegistry` with the application's runtime metadata (which registers the `about` section first), register the sections in navigation order, and mount them onto `seroni_http::Router`:
-
 ```rust
-use std::sync::Arc;
-use seroni_admin::{AdminRegistry, AdminRuntime, register_config_section};
-use seroni_logres::{
-    PlatformClient, register_activity_section, register_catalog_sections, register_users_section,
-};
+use seroni_admin::{console_view_permission, visible_to};
 
-let runtime = AdminRuntime {
-    application: app_code.clone(),
-    framework: Some(env!("CARGO_PKG_VERSION").to_owned()),
-    environment: environment.clone(),
-    started_at,
-    health: Arc::clone(&health),
-};
-let registry = AdminRegistry::new(runtime, false); // registers `about` first
-
-register_catalog_sections(&registry, Arc::clone(&platform_client)); // event-types, roles
-register_users_section(&registry, Arc::clone(&platform_client));    // users & invitations
-register_activity_section(&registry, Arc::clone(&platform_client)); // events & dispatch jobs
-register_config_section(&registry, Arc::new(setting_statuses), true);
-registry.section(orders_admin_section);
-
-registry.mount(&mut router)?; // validates all rules, registers routes and OpenAPI specs
+// "orders-demo:admin:console:view"
+let console = console_view_permission(&app_code);
+let menu = visible_to(&registry.sections(), &ctx);
 ```
 
-Registration order is navigation order, with `about` first. `seroni_admin::console_view_permission(&app_code)` returns `"{app}:admin:console:view"`. When `PlatformClient::enabled()` is `false`, the platform-backed operations answer `503 PLATFORM_NOT_CONFIGURED`.
+`visible_to` keeps a section when the request's `Context` holds its permission, and drops an operators-only section for anyone but a platform operator.
 
 </TabItem>
 </LangTabs>
 
-## Permissions
-
-Each section has its own permissions, so you can give an auditor read access to activity without letting
-them invite users. Names are `{application}:admin:{section}:{action}`: four segments, which is what the platform's definition sync
-accepts. The platform's wildcard rule applies (same number of segments, `*` in a held segment matches), so
-`orders-demo:admin:*:*` is the administrator. The orders demo also has an auditor role, `orders-demo:auditor`, that
-holds only the console, users and activity view permissions.
-
 The server decides in three layers:
 
-1. **The operation.** Every operation checks its permission before it parses anything. A caller without it gets `403`
-   and the standard error envelope with code `FORBIDDEN` (the message says `this needs the permission {permission}`); an
-   unauthenticated one gets `401` first.
-2. **The navigation.** `GET /api/admin/navigation` lists only the sections the caller may use (Go computes them with
-   `admin.VisibleTo(sections, cx)` and Rust with `seroni_admin::visible_to(&sections, ctx)`, using the platform's wildcard rule), and needs
-   `{app}:admin:console:view` itself. A caller without it gets `403`, not an empty list, so the shell can
-   tell "not an administrator" from "an administrator with nothing to see yet".
-3. **The UI.** The shell hides what the session cannot open and the router refuses the route. This is courtesy;
-   layers 1 and 2 decide.
+| Layer | What it does |
+|---|---|
+| The operation | Checks its permission before it parses anything. A caller without it gets `403` with the standard error envelope, code `FORBIDDEN` (`this needs the permission {permission}`); an unauthenticated caller gets `401` first |
+| The navigation | `GET /api/admin/navigation` lists only the sections the caller may use (Go `admin.VisibleTo(sections, cx)`, Java `Admin.visibleTo`, Rust `seroni_admin::visible_to`) and needs `{app}:admin:console:view` itself. A caller without it gets `403`, not an empty list, so the shell can tell "not an administrator" from "an administrator with nothing to see yet" |
+| The UI | The shell hides what the session cannot open and the router refuses the route. This is courtesy; the two layers above decide |
 
 ## Adding a section
 
-Add a section for anything your administrators need that the standard sections do not show, such as counts
-of the application's own records. A section is a value. Its operations are ordinary [typed operations](/framework/web/typed-operations-and-openapi/)
-that must carry a permission and live under `/api/admin/`.
+Add a section for anything your administrators need that the standard sections do not show, such as counts of the application's own records. A section is a value. Its operations are ordinary [typed operations](/framework/web/typed-operations-and-openapi/) that must carry a permission and live under `/api/admin/`. For example, the orders overview:
 
 <LangTabs>
 <TabItem label="Go">
 
-A section is `admin.NewSection(id, title, path, permission)`, then `WithIcon`, `WithDescription` and
-`Serving(operations...)`.
+```go title="orders/admin.go" {6-8}
+var OverviewOp = httpfw.Get[Overview]("/api/admin/orders/overview").
+	ID("getAdminOrdersOverview").
+	Summary("Count the client's orders by status").
+	Tag("admin").Permission(AdminView).Build()
 
-```go
-var overviewOp = httpfw.Get[OrdersOverview]("/api/admin/orders/overview").
-	ID("getAdminOrdersOverview").Summary("Count the client's orders by status").Tag("admin").
-	Permission(fw.MustPermission("orders-demo:admin:orders:view")).Build()
+func AdminSection(web *httpfw.Declared) admin.Section {
+	return admin.NewSection("orders", "Orders overview",
+		"/admin/orders", AdminView.String()).
+		WithIcon("i-lucide-chart-no-axes-column").
+		Serving(OverviewOp)
+}
 
-var ordersSection = admin.NewSection("orders", "Orders overview", "/admin/orders", "orders-demo:admin:orders:view").
-	WithIcon("i-lucide-chart-no-axes-column").Serving(overviewOp)
+rt.Bind(httpfw.Handle(OverviewOp, handleOverview))
 ```
 
-`Declared.Section` also declares the section's operations in the OpenAPI document; the handler is bound as for any
-operation. A section that breaks a rule does not panic while package variables initialise: `Section.Problems` lists
-it, and `Declared.Build` (a `*fw.StartupError` naming every problem) and the `openapi` command report it.
-`admin.Permissions(sections)` lists every permission the registry needs.
+`NewSection(id, title, path, permission)` also takes `WithDescription`. A broken rule does not panic: `Section.Problems` lists it, and `Declared.Build` (a `*fw.StartupError`) and the `openapi` command report it. `admin.Permissions(sections)` lists every permission the registry needs.
 
 </TabItem>
 <TabItem label="Java">
 
-Declare on `Admin.Declared`, bind the handler in `build(Boot)`:
-
-```java
-public static final Operation<NoBody, OrdersOverview> OVERVIEW =
+```java title="OrdersWeb.java" {8-10}
+public static final Operation<NoBody, OrdersOverview> ADMIN_OVERVIEW =
     Operation.get("/api/admin/orders/overview", OrdersOverview.class)
-        .id("getAdminOrdersOverview").tag("admin").permission(VIEW).build();
+        .id("getAdminOrdersOverview").tag("admin")
+        .permission(ADMIN_VIEW).build();
 
-static final AdminSection SECTION =
-    AdminSection.of("orders", "Orders overview", "/admin/orders", VIEW)
-        .icon("i-lucide-chart-no-axes-column").serving(OVERVIEW);
+static final AdminSection ORDERS_ADMIN_SECTION =
+    AdminSection.of("orders", "Orders overview",
+            "/admin/orders", ADMIN_VIEW)
+        .icon("i-lucide-chart-no-axes-column")
+        .serving(ADMIN_OVERVIEW);
 
-// declare: admin.section(SECTION);   // also declares OVERVIEW in the OpenAPI document
-// build:   routes.forModule("orders-admin").bind(OVERVIEW, r -> Outcome.ok(...));
+// build: routes.forModule("orders-admin").bind(ADMIN_OVERVIEW, handler);
 ```
 
-`Admin.permissions(..)` lists every permission the registry needs, for `Definitions.permission` and a role that grants
-them.
+`admin.section(...)` also declares the operation in the OpenAPI document. `AdminSection.description(...)` sets the description. `Admin.permissions(sections)` lists every permission the registry needs, for `Definitions.permission` and a role that grants them.
 
 </TabItem>
 <TabItem label="Rust">
 
-Build an `OperationSpec` with `seroni_http::ops::OperationBuilder`, pair it with a handler in `AdminOperation::new`, and attach it to an `AdminSection`:
-
-```rust
+```rust {12-19}
 use std::sync::Arc;
 use seroni_admin::{AdminOperation, AdminSection};
 use seroni_http::ops::OperationBuilder;
 
-let overview_spec = OperationBuilder::new("GET", "/api/admin/orders/overview", "getAdminOrdersOverview")
-    .summary("Count the client's orders by status")
-    .tag("admin")
-    .require_permission("orders-demo:admin:orders:view")
-    .response::<OrdersOverview>(200)
-    .build();
+let overview_spec = OperationBuilder::new(
+    "GET",
+    "/api/admin/orders/overview",
+    "getAdminOrdersOverview",
+)
+.tag("admin")
+.require_permission("orders-demo:admin:orders:view")
+.response::<OrdersOverview>(200)
+.build();
 
-let overview_op = AdminOperation::new(overview_spec, Arc::new(|req| Box::pin(handle_overview(req))));
-
+let overview_op = AdminOperation::new(
+    overview_spec,
+    Arc::new(|req| Box::pin(handle_overview(req))),
+);
 let orders_section = AdminSection::new(
     "orders",
     "Orders overview",
@@ -328,93 +310,125 @@ let orders_section = AdminSection::new(
 )
 .with_icon("i-lucide-chart-no-axes-column")
 .serving(vec![overview_op]);
-
 registry.section(orders_section);
 ```
 
-`registry.mount(&mut router)` checks `section.problems()` and `registry.problems()` before mounting, returning `Err(Vec<String>)` listing every violation, and registers both the HTTP routes (with `RouteOptions` carrying `require_context`, `permission`, and `operators_only`) and the OpenAPI specs. `seroni_admin::all_permissions(&registry.sections())` lists every distinct permission required across the registry.
+`registry.mount(&mut router)` checks `section.problems()` and `registry.problems()` first and returns `Err(Vec<String>)` listing every violation. `seroni_admin::all_permissions(&registry.sections())` lists every permission the registry needs.
 
 </TabItem>
 </LangTabs>
 
-Start-up fails, and so does the `openapi` command, when an operation of a section has no permission or sits outside
-`/api/admin/`, a permission does not have four segments or does not start with the application code, a section's path
-is not `/admin` or under it, or two sections share an id or a path.
+Start-up fails, and so does the `openapi` command, when any of these rules is broken:
+
+| Rule | Broken by |
+|---|---|
+| Every operation has a permission | An operation with none |
+| Operations live under `/api/admin/` | An operation outside it |
+| A permission has four segments and starts with the application code | Three segments, or another application's permission |
+| A section's path is `/admin` or under it | Any other path |
+| Ids and paths are unique | Two sections sharing an id or a path |
 
 ## Operators-only sections
 
-Some data is not one client's: a database partition holds every client's rows. A section can be marked **operators
-only**. Besides its permission, every operation of it requires the principal's tier to be exactly `ANCHOR` (Go
-`fw.Context.IsPlatformOperator()`, Java `Context.isPlatformOperator()`, Rust `Context::is_platform_operator()`; the auth module sets the tier from the token's
-`tier` claim, for a session and for a bearer token alike). A `PARTNER`, a `CLIENT`, a principal with no tier and any other
-spelling (`anchor`) get `403 FORBIDDEN` with the message "this is for platform operators only", and `GET
-/api/admin/navigation` does not list the section for them, whatever permissions they hold, a wildcard included. The order
-is 401, the permission (403), the operator check (403), then the request is read.
-
-The gate is the builder's `OperatorsOnly()` (Java `operatorsOnly()`, Rust `operators_only()`) on each operation, and the OpenAPI document carries
-`x-fw-operators-only: true` on it. A section marked operators-only that serves an operation without it is a start-up
-problem, so none can be forgotten:
+Some data is not one client's: a database partition holds every client's rows. A section marked **operators only** needs more than its permission: the principal's tier must be exactly `ANCHOR`. For example, a vault section:
 
 <LangTabs>
 <TabItem label="Go">
 
-```go
-var vaultOp = httpfw.Get[Vault]("/api/admin/vault").ID("getAdminVault").Tag("admin").
-	Permission(fw.MustPermission("orders:admin:vault:view")).OperatorsOnly().Build()
+```go {3,6}
+var vaultOp = httpfw.Get[Vault]("/api/admin/vault").
+	ID("getAdminVault").Tag("admin").
+	Permission(fw.MustPermission("orders:admin:vault:view")).
+	OperatorsOnly().Build()
 
-var vaultSection = admin.NewSection("vault", "Vault", "/admin/vault", "orders:admin:vault:view").
+var vaultSection = admin.NewSection("vault", "Vault",
+	"/admin/vault", "orders:admin:vault:view").
 	OperatorsOnly().Serving(vaultOp)
 ```
 
-`httpfw.Handle` checks the operator after the permission.
+The check is `fw.Context.IsPlatformOperator()`; `httpfw.Handle` runs it after the permission.
 
 </TabItem>
 <TabItem label="Java">
 
-```java
+```java {4,8}
 static final Operation<NoBody, Vault> VAULT =
-    Operation.get("/api/admin/vault", Vault.class).id("getAdminVault").tag("admin")
+    Operation.get("/api/admin/vault", Vault.class)
+        .id("getAdminVault").tag("admin")
         .permission("orders:admin:vault:view").operatorsOnly().build();
 
 static final AdminSection VAULT_SECTION =
-    AdminSection.of("vault", "Vault", "/admin/vault", "orders:admin:vault:view")
+    AdminSection.of("vault", "Vault", "/admin/vault",
+            "orders:admin:vault:view")
         .operatorsOnly().serving(VAULT);
 ```
 
-A section that serves an operation without `operatorsOnly()` fails with an `IllegalArgumentException` from the section,
-so it fails in `register` and in the `openapi` command.
+The check is `Context.isPlatformOperator()`. A section that serves an operation without `operatorsOnly()` fails with an `IllegalArgumentException` from the section, so it fails at declaration and in the `openapi` command.
 
 </TabItem>
 <TabItem label="Rust">
 
-```rust
-let vault_spec = OperationBuilder::new("GET", "/api/admin/vault", "getAdminVault")
+```rust {4,8}
+let vault_spec = OperationBuilder::new(
+    "GET", "/api/admin/vault", "getAdminVault")
     .tag("admin")
     .require_permission("orders:admin:vault:view")
     .operators_only()
     .response::<Vault>(200)
     .build();
 
-let vault_section = AdminSection::new("vault", "Vault", "/admin/vault", "orders:admin:vault:view")
+let vault_section = AdminSection::new(
+    "vault", "Vault", "/admin/vault", "orders:admin:vault:view")
     .operators_only()
     .serving(vec![AdminOperation::new(vault_spec, handler)]);
 ```
 
-`AdminSection::problems()` rejects any operation in an operators-only section whose `OperationSpec` does not set `operators_only()`, so `registry.mount(&mut router)` fails before serving.
+The check is `Context::is_platform_operator()`. `AdminSection::problems()` rejects an operation of an operators-only section whose spec does not set `operators_only()`, so `registry.mount(&mut router)` fails before serving.
 
 </TabItem>
 </LangTabs>
 
-The framework's own operators-only section is the [partitions section](/framework/core/partitions/#the-admin-section-operators-only).
+The auth module sets the tier from the token's `tier` claim, for a session and a bearer token alike. What the gate does:
 
-Never give such a section's permissions to a **client-managed** role (one a client's own administrators may assign).
-With the Logres module and the permission mapping (Go `WithPermissionMapping`, Java `withPermissionMapping`, Rust `seroni_logres::check_client_managed_role_conflicts`),
-start-up refuses it, naming the role and the permission, and the definition sync refuses it too; see
-[the Logres module](/framework/logres/module/).
+| Case | Result |
+|---|---|
+| Order of checks | 401, the permission (403), the operator check (403), then the request is read |
+| Tier `PARTNER`, `CLIENT`, none, or another spelling such as `anchor` | `403 FORBIDDEN`, "this is for platform operators only", whatever permissions the caller holds, a wildcard included |
+| `GET /api/admin/navigation` | Does not list the section for them |
+| The OpenAPI document | Carries `x-fw-operators-only: true` on each such operation |
+| A section marked operators-only serving an operation without the builder's `OperatorsOnly()` | A start-up problem, so none can be forgotten |
+
+The framework's own operators-only section is the [partitions section](/framework/core/partitions/#the-admin-section-operators-only). Never give such a section's permissions to a **client-managed** role (one a client's own administrators may assign). Give the Logres module your permission mapping and start-up refuses it, naming the role and the permission; the definition sync refuses it too (see [the Logres module](/framework/logres/module/)).
+
+<LangTabs>
+<TabItem label="Go">
+
+```go
+fc, err := logres.Build(ctx, b, fcd,
+	logres.WithPermissionMapping(mapping))
+```
+
+</TabItem>
+<TabItem label="Java">
+
+```java
+FlowCatalyst.builder(boot).permissionMapping(mapping).build();
+```
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust
+let conflicts =
+    check_client_managed_role_conflicts(&roles, &registry.sections());
+```
+
+</TabItem>
+</LangTabs>
 
 ### An operators-only admin area
 
-An application whose whole admin area is for platform operators declares it so:
+An application whose whole admin area is for platform operators declares it so. For example:
 
 <LangTabs>
 <TabItem label="Go">
@@ -423,12 +437,17 @@ An application whose whole admin area is for platform operators declares it so:
 adm := admin.Declare(web, app, admin.OperatorsOnly())
 ```
 
+A section package can ask `adm.OperatorsOnly()`; a section is marked with `Section.OperatorsOnly()`.
+
 </TabItem>
 <TabItem label="Java">
 
 ```java
-Admin.Declared admin = Admin.declareOperatorsOnly(app, APPLICATION);
+Admin.Declared admin =
+    Admin.declare(app, APPLICATION, Admin.Option.OPERATORS_ONLY);
 ```
+
+A section is marked with `AdminSection.operatorsOnly()`.
 
 </TabItem>
 <TabItem label="Rust">
@@ -437,38 +456,34 @@ Admin.Declared admin = Admin.declareOperatorsOnly(app, APPLICATION);
 let registry = AdminRegistry::new(runtime, true);
 ```
 
+A section is marked with `AdminSection::operators_only()`; `registry.is_operators_only()` reads the flag.
+
 </TabItem>
 </LangTabs>
 
-With the option the navigation operation and the about operation need a platform operator (tier `ANCHOR`) as well as
-`{app}:admin:console:view`: any other caller gets `403`. Every section you register must be operators-only too (Go
-`Section.OperatorsOnly()`, and a section package can ask `adm.OperatorsOnly()`; Java `AdminSection.operatorsOnly()`; Rust `AdminSection::operators_only()`, and `registry.is_operators_only()`), or start-up fails naming the section. The configuration section
-(Go `config`, Java `admin.config()`, Rust `register_config_section`) and the platform sections (`platformadmin`, Java `PlatformAdmin`, Rust `seroni_logres::register_*_section`)
-are not operators-only, so they cannot be part of such an area. The partitions section is operators-only and works in
-such an area. `console:view` is then an operators-only permission, so a client-managed role that holds it fails
-start-up. Without the option nothing changes.
+With the option, these rules apply:
+
+| Rule | Detail |
+|---|---|
+| Navigation and about | Need a platform operator (tier `ANCHOR`) as well as `{app}:admin:console:view`; any other caller gets `403` |
+| Every section you register | Must be operators-only too, or start-up fails naming the section |
+| Config and platform sections | The configuration section and the platform sections (`platformadmin`, `PlatformAdmin`, `register_*_section`) are not operators-only, so they cannot be part of such an area |
+| Partitions section | Is operators-only and works in such an area |
+| `console:view` | Becomes an operators-only permission, so a client-managed role that holds it fails start-up |
+| Without the option | Nothing changes |
 
 ## Permissions and roles on the platform
 
-Each section has its own view permission: `{app}:admin:event-types:view`, `{app}:admin:roles:view`,
-`{app}:admin:config:view`, and so on, besides `{app}:admin:console:view`. You do not declare them. When the
-Logres module is enabled and admin sections are registered, the definition sync (the application's `sync`
-command, or `--dry-run`) sends every admin permission and **one role, `admin`** (on the platform
-`orders-demo:admin`), that grants them one by one, because the sync accepts no wildcard inside a role even though your
-permission mapping may use one. Role and permission names follow the platform's rules (letters, digits and `_.-` in
-each colon-separated segment, no whitespace). Declare your own role named `admin` and nothing is added: it is yours.
-
-The suggested role can be named or declined, for example for an operators-only area:
+Each section has its own view permission: `{app}:admin:event-types:view`, `{app}:admin:roles:view`, `{app}:admin:config:view`, and so on, besides `{app}:admin:console:view`. You do not declare them. When the Logres module is enabled and sections are registered, the definition sync (the application's `sync` command, or `--dry-run`) sends every admin permission and **one role, `admin`** (on the platform `orders-demo:admin`) that grants them one by one. You can name the role or decline it, for example for an operators-only area:
 
 <LangTabs>
 <TabItem label="Go">
 
 ```go
-fc.AdminDefinitions(adm, flowcatalyst.AdminRoleName("platform-operator"))
+fcd.AdminDefinitions(adm, logres.AdminRoleName("platform-operator"))
 ```
 
-`flowcatalyst.AdminRoleDisplayName("...")` sets the display name, `flowcatalyst.WithoutAdminRole()` adds the permissions
-and no role (give them to a role of your own; with a name option it is a start-up problem).
+`logres.AdminRoleDisplayName("...")` sets the display name. `logres.WithoutAdminRole()` adds the permissions and no role (give them to a role of your own; with a name option it is a start-up problem).
 
 </TabItem>
 <TabItem label="Java">
@@ -477,17 +492,14 @@ and no role (give them to a role of your own; with a name option it is a start-u
 FlowCatalyst.builder(boot).adminRoleName("platform-operator").build();
 ```
 
-`adminRoleDisplayName("...")` sets the display name, `withoutAdminRole()` adds the permissions and no role (give them to a
-role of your own; with a name it is a start-up problem).
+`adminRoleDisplayName("...")` sets the display name. `withoutAdminRole()` adds the permissions and no role (give them to a role of your own; with a name it is a start-up problem).
 
 </TabItem>
 <TabItem label="Rust">
 
-Collect every permission the registered sections need with `seroni_admin::all_permissions(&registry.sections())` and declare a `seroni_logres::RoleDef` with `client_managed: false`, then validate your declared roles against operators-only conflicts:
-
 ```rust
 use seroni_admin::all_permissions;
-use seroni_logres::{RoleDef, check_client_managed_role_conflicts};
+use seroni_logres::RoleDef;
 
 let admin_role = RoleDef {
     name: format!("{}:platform-operator", app_code.as_str()),
@@ -499,273 +511,385 @@ let admin_role = RoleDef {
         .map(|p| p.as_str().to_owned())
         .collect(),
 };
-
-let conflicts = check_client_managed_role_conflicts(&roles, &registry.sections());
 ```
+
+Rust has no suggested role: collect the permissions with `all_permissions` and declare the role yourself.
 
 </TabItem>
 </LangTabs>
 
-When no declared role grants `{app}:admin:console:view`, build logs a warning. The name goes through the ordinary role-name check, so an empty or
-malformed name is a start-up problem and never falls back to `admin`. A role of the chosen name that the application
-declares itself is kept and nothing is added. The suggested role is never client-managed. Renaming the suggested role
-creates a new role on the platform: people who held the old one must be given the new one.
+| Rule | Detail |
+|---|---|
+| No wildcard inside the role | The sync accepts none, even though your permission mapping may use one |
+| Names | Letters, digits and `_.-` in each colon-separated segment, no whitespace; an empty or malformed name is a start-up problem and never falls back to `admin` |
+| Your own role named `admin` | Is kept, and nothing is added |
+| The suggested role | Is never client-managed |
+| No declared role grants `{app}:admin:console:view` | Build logs a warning |
+| Renaming the suggested role | Creates a new role on the platform: people who held the old one must be given the new one |
 
 ## The sections that read the platform
 
-The platform-backed sections call the platform **as the application's own service account**, after the operation gate has
-checked the signed-in user's admin permission, so a refused user never reaches the platform. What the service account
-is allowed to read decides what the pages can show.
+The platform-backed sections call the platform **as the application's own service account**, after the operation gate has checked the signed-in user's admin permission. What the service account may read decides what the pages show.
 
 | Section | Platform read | The framework adds |
 |---|---|---|
 | Event types | `GET /api/event-types` (`event-type:view`), `GET /api/event-types/{id}` | Own application only. Filters `status`, `subdomain`, `aggregate`, `q`. Sorted by code. Cursor paging |
 | Roles | `GET /api/roles` (`role:view`), `GET /api/roles/{name}` | Own application only (the platform answers with every role). Filter `source`, `q`. Sorted by name. Cursor paging |
 
-Operations: `GET /api/admin/event-types[/{id}]` and `GET /api/admin/roles[/{name}]`. Both are read-only.
+Operations: `GET /api/admin/event-types[/{id}]` and `GET /api/admin/roles[/{name}]`, both read-only. **The framework confines every answer to the application's own records**, whatever the platform sends; another application's record is `404`.
 
-Paging is by keyset cursor: `nextCursor` is the key of the last item; pass it as `after`; `limit` is 1 to 200 (default
-50). In Go, `admin.PageOf(sorted, key, after, hasAfter, limit)` (and in Rust, `seroni_admin::page_of(sorted, key, after, limit)`) cuts one such page out of a list sorted by a unique key,
-for sections of your own too. A platform refusal, outage or error is `502 PLATFORM_ERROR` with a message that names no host and no token (the
-cause is logged). A 403 from the platform tells the admin the service account lacks the platform's view permission, so
-the page shows a missing grant instead of an empty list. A platform that explains a refusal (`EMAIL_EXISTS`,
-`ROLE_APP_FORBIDDEN`, ...) is passed on in its own words. A disabled Logres module answers `503
-PLATFORM_NOT_CONFIGURED`. **The framework confines every answer to the application's own records**, whatever the
-platform sends; another application's record is `404`.
+| Behaviour | Detail |
+|---|---|
+| Paging | Keyset cursor: `nextCursor` is the key of the last item; pass it as `after`; `limit` is 1 to 200 (default 50). Go `admin.PageOf(sorted, key, after, hasAfter, limit)` and Rust `seroni_admin::page_of(sorted, key, after, limit)` cut a page from a list sorted by a unique key, for sections of your own too |
+| Platform refusal, outage or error | `502 PLATFORM_ERROR`, with a message that names no host and no token (the cause is logged) |
+| A 403 from the platform | The service account lacks the platform's view permission; the page shows a missing grant instead of an empty list |
+| A platform reason (`EMAIL_EXISTS`, `ROLE_APP_FORBIDDEN`, ...) | Passed on in its own words |
+| Module disabled | `503 PLATFORM_NOT_CONFIGURED` |
+| Transport | Plain HTTP with the service account's token and one retry after a `401` with a fresh token, because the platform SDK has no methods for the application-user and scoped-read routes yet. It logs nothing, because an answer can carry an invitation link |
 
-The calls behind these sections go over plain HTTP with the service account's token, with one retry after a `401`
-with a fresh token, because the platform SDK the module uses has no methods for the application-user and scoped-read
-routes yet. That HTTP layer logs nothing, because an answer can carry an invitation link.
+For a section of your own, cut a page from a sorted list:
+
+```go
+page := admin.PageOf(sorted, keyOf, after, hasAfter, limit)
+```
+
+If your own section answers differently by cause, read the failure's kind:
 
 <LangTabs>
 <TabItem label="Go">
 
-`flowcatalyst.PlatformClient` has the methods behind the sections: `EventTypes`, `EventType`, `Roles`, `Role`,
-`Users`, `User`, `Invite`, `Invitations`, `ResendInvitation`, `RevokeInvitation`, `Events`, `Event`, `DispatchJobs`,
-`DispatchJob`, `DispatchJobAttempts` and `DispatchJobsOfEvent`. A failure is a `*flowcatalyst.PlatformError` with
-`Kind()` (`KindForbidden` for a 403 refusing the service account, `KindNotFound`, `KindRejected` for a refusal with a
-code meant for the person, such as `ROLE_APP_FORBIDDEN`, or `KindOther` for anything else), `Status()`, `Code()` and
-`ServerMessage()` (cleaned, at most 300 characters). Use `Kind()` when your own section answers differently by cause.
+```go
+var pe *logres.PlatformError
+if errors.As(err, &pe) {
+	switch pe.Kind() {
+	case logres.KindForbidden: // the service account lacks a grant
+	case logres.KindNotFound:
+	case logres.KindRejected: // pe.Code(), pe.ServerMessage()
+	default: // logres.KindOther
+	}
+}
+```
+
+`logres.PlatformClient` has `EventTypes`, `EventType`, `Roles`, `Role`, `Users`, `User`, `Invite`, `Invitations`, `ResendInvitation`, `RevokeInvitation`, `Events`, `Event`, `DispatchJobs`, `DispatchJob`, `DispatchJobAttempts` and `DispatchJobsOfEvent`. `Kind()` is `KindRejected` for a refusal with a code meant for the person, such as `ROLE_APP_FORBIDDEN`. `Status()` is the HTTP status and `ServerMessage()` is cleaned, at most 300 characters.
 
 </TabItem>
 <TabItem label="Java">
 
-The interim HTTP layer is `PlatformHttp` in `seroni-logres`.
+```java
+try {
+  // a platform call
+} catch (PlatformException e) {
+  switch (e.kind()) {
+    case FORBIDDEN -> { /* the service account lacks a grant */ }
+    case NOT_FOUND -> { }
+    case REJECTED -> { /* e.code(), e.serverMessage() */ }
+    case OTHER -> { }
+  }
+}
+```
+
+The interim HTTP layer is `PlatformHttp` in `seroni-logres`. `PlatformException` also has `status()`.
 
 </TabItem>
 <TabItem label="Rust">
 
-`seroni_logres::PlatformClient` provides the async methods behind the sections: `event_types`, `event_type`, `roles`,
-`role`, `users`, `user`, `invite_user`, `invitations`, `resend_invitation`, `revoke_invitation`, `events`, `event`,
-`dispatch_jobs`, `dispatch_job`, `dispatch_job_attempts`, and `dispatch_jobs_for_event`. Failures return
-`PlatformError` with `kind: PlatformErrorKind` (`Forbidden`, `NotFound`, `Rejected`, or `Other`), `status`, `code`, and
-`server_message`.
+```rust
+match client.roles().await {
+    Err(e) => match e.kind {
+        PlatformErrorKind::Forbidden => { /* missing grant */ }
+        PlatformErrorKind::NotFound => {}
+        PlatformErrorKind::Rejected => { /* e.code, e.server_message */ }
+        PlatformErrorKind::Other => {}
+    },
+    Ok(roles) => { /* ... */ }
+}
+```
+
+`PlatformClient` has async methods `event_types`, `event_type`, `roles`, `role`, `users`, `user`, `invite_user`, `invitations`, `resend_invitation`, `revoke_invitation`, `events`, `event`, `dispatch_jobs`, `dispatch_job`, `dispatch_job_attempts` and `dispatch_jobs_for_event`. `PlatformError` also has `status`.
 
 </TabItem>
 </LangTabs>
 
 ### Users and invitations
 
-Section `users` (`/admin/users`): `GET /api/admin/users[/{id}]`, `GET /api/admin/invitations`, `POST
-/api/admin/users` (invite), `POST /api/admin/invitations/{id}/resend`, `DELETE /api/admin/invitations/{id}`.
-Permissions: `{app}:admin:users:view` (lists and reads), `:invite`, `:resend`, `:revoke`. Give an auditor only `view` and
-the pages offer nothing to change.
+Section `users` (`/admin/users`). The application calls the platform's application-user routes as its own service account. For example, an invitation that returns the link:
 
-The application calls the platform's application-user routes as its own service account. The platform's
-`application-service` role needs the user and invitation permissions, and **every application service account must
-mint a new token** to carry them after they are granted.
+```http
+POST /api/admin/users
+Content-Type: application/json
 
-- The application code in every platform path is the configured one; an id that is not `[A-Za-z0-9_-]{1,64}` is a
-  `404` without a call. Only the application's roles are shown, used as a filter, or accepted on an invitation
-  (another application's role is `403 ROLE_APP_FORBIDDEN`).
-- **The invite link is a credential.** Ask for it with `returnInviteLink: true` on the invitation (or the resend). It is
-  then in that one answer (`Cache-Control: no-store`) and nowhere else: not in lists, errors or logs. The page keeps it
-  in one dialog ("Invitation link", shown once) and drops it when the dialog closes. Never log an invite result or a
-  platform response in code you add around these operations.
-- The platform's reasons reach the admin with its status and code: `EMAIL_EXISTS`, `ROLE_APP_FORBIDDEN`,
-  `UNKNOWN_ROLE`, `ROLES_REQUIRED`, `INVITATION_DELIVERY_REQUIRED`, `CLIENT_NOT_AVAILABLE`, `INVITE_DELIVERY_FAILED`.
-  Anything else is `502 PLATFORM_ERROR` with no platform text.
-- Revoking an invitation deactivates the user on the platform; a console action reactivates.
+{
+  "email": "ada@example.com",
+  "name": "Ada",
+  "clientId": "acme",
+  "roles": ["orders-demo:clerk"],
+  "returnInviteLink": true
+}
+```
 
-The standard pages for this section are `AdminUsersPage` (search, and a "Show" filter: everyone, invitation pending,
-invitation expired, inactive; the Invite user form in `FwFormDialog`, with `FwPickList` for the roles and a switch
-for "show me the link", showing the platform's reasons in its error region), `AdminUserDrawer` (fields, roles, the
-invitation's state, and Resend by email, Get a new link and Revoke, each asking first with `useConfirm`) and
-`InviteLinkDialog`.
+The answer carries `inviteLink` once, with `Cache-Control: no-store`.
+
+| Operation | Permission |
+|---|---|
+| `GET /api/admin/users[/{id}]`, `GET /api/admin/invitations` | `{app}:admin:users:view` (give an auditor only this and the pages offer nothing to change) |
+| `POST /api/admin/users` (invite) | `{app}:admin:users:invite` |
+| `POST /api/admin/invitations/{id}/resend` | `{app}:admin:users:resend` |
+| `DELETE /api/admin/invitations/{id}` | `{app}:admin:users:revoke` |
+
+| Behaviour | Detail |
+|---|---|
+| Service account token | The platform's `application-service` role needs the user and invitation permissions, and **every application service account must mint a new token** to carry them after they are granted |
+| Application scope | The application code in every platform path is the configured one; an id that is not `[A-Za-z0-9_-]{1,64}` is a `404` without a call. Only the application's roles are shown, used as a filter, or accepted on an invitation (another application's role is `403 ROLE_APP_FORBIDDEN`) |
+| **The invite link is a credential** | Ask for it with `returnInviteLink: true` on the invitation or the resend. It is in that one answer and nowhere else: not in lists, errors or logs. The page keeps it in one dialog ("Invitation link", shown once) and drops it when the dialog closes. Never log an invite result or a platform response in code you add around these operations |
+| The platform's reasons | Reach the admin with status and code: `EMAIL_EXISTS`, `ROLE_APP_FORBIDDEN`, `UNKNOWN_ROLE`, `ROLES_REQUIRED`, `INVITATION_DELIVERY_REQUIRED`, `CLIENT_NOT_AVAILABLE`, `INVITE_DELIVERY_FAILED`. Anything else is `502 PLATFORM_ERROR` with no platform text |
+| Revoking | Deactivates the user on the platform; a console action reactivates |
+
+The standard pages are `AdminUsersPage` (search, and a "Show" filter: everyone, invitation pending, invitation expired, inactive; the Invite user form in `FwFormDialog`, with `FwPickList` for the roles and a switch for "show me the link", showing the platform's reasons in its error region), `AdminUserDrawer` (fields, roles, the invitation's state, and Resend by email, Get a new link and Revoke, each asking first with `useConfirm`) and `InviteLinkDialog`.
 
 ### Activity: events and dispatch jobs
 
-Section `activity` (`/admin/activity`), one permission `{app}:admin:activity:view`: `GET /api/admin/events[/{id}]` and
-`GET /api/admin/dispatch-jobs[/{id}]`. Read-only, newest first, paged by an offset cursor. The platform is asked for
-this application's records, and the framework drops anything else again (an event type must start with `{app}:`, a job
-code's first segment must be the application). A job's attempts are asked for only after its code was checked.
+Section `activity` (`/admin/activity`), one permission `{app}:admin:activity:view`. For example, the two reads:
 
-The event drawer lists the event's payload (cut at 20 000 characters) and its jobs. The job drawer lists the attempts with
-the subscriber's answer (cut at 4 000 characters). **A job belongs to the application because its code is the
-application's event type; its target may be another application's subscriber**, so the drawer shows the target under
-"Delivery target" and says so. The target URL is shown without user info and query. Payloads and answers are visible to holders of
-`activity:view`.
+```http
+GET /api/admin/events
+GET /api/admin/dispatch-jobs/{id}
+```
+
+Both read-only, newest first, paged by an offset cursor. The list operations are `GET /api/admin/events[/{id}]` and `GET /api/admin/dispatch-jobs[/{id}]`.
+
+| Behaviour | Detail |
+|---|---|
+| Scope | The platform is asked for this application's records and the framework drops anything else again: an event type must start with `{app}:`, a job code's first segment must be the application. A job's attempts are asked for only after its code was checked |
+| Event drawer | Lists the event's payload (cut at 20 000 characters) and its jobs |
+| Job drawer | Lists the attempts with the subscriber's answer (cut at 4 000 characters) |
+| Delivery target | **A job belongs to the application because its code is the application's event type; its target may be another application's subscriber**, so the drawer shows the target under "Delivery target" and says so. The URL is shown without user info and query |
+| Visibility | Payloads and answers are visible to holders of `activity:view` |
 
 ### Configuration and secret status
 
-`GET /api/admin/config` (`listAdminConfig`) and `GET /api/admin/config/{key}` (`getAdminConfigSetting`), behind
-`{app}:admin:config:view`, list the settings your modules declare, in declaration order: the module, the type in words, whether
-it is a secret or required, whether it is set, defaulted or unset (`SET`, `DEFAULT` or `UNSET`), and where each value came from (`environment
-variable NAME`, a file, `default` or `not set`), plus the application's health.
+`GET /api/admin/config` (`listAdminConfig`) and `GET /api/admin/config/{key}` (`getAdminConfigSetting`), behind `{app}:admin:config:view`, list the settings your modules declare, in declaration order. For example, one entry of the answer (a secret):
 
-**A secret is shown as set or not set, never its value**: it has no `value`, and `withheld` is true when it is set. The same holds for a setting whose key names a credential
-(`secret`, `password`, `token`, `api-key`, ...) even if declared as plain text, and URLs lose their user info, query and
-fragment. Durations are ISO-8601 (`PT30S`). Withhold every value with `admin.configWithoutValues()` (Java),
-`admin.WithoutValues()` (Go), or `show_values = false` in `seroni_admin::register_config_section(&registry, statuses, false)` (Rust). Not shown: the database and Redis instance sections (they carry passwords and are not
-declared settings), per-client secrets, and range-check results (a value out of range fails start-up, so everything
-shown has passed). Go reads the statuses from `fw.Boot.SettingStatuses()`; Rust passes `Arc<Vec<SettingStatus>>` from configuration loading.
+```json
+{
+  "key": "flowcatalyst.client-secret",
+  "module": "flowcatalyst",
+  "type": "text",
+  "secret": true,
+  "required": true,
+  "state": "SET",
+  "source": "environment variable FLOWCATALYST_CLIENT_SECRET",
+  "withheld": true
+}
+```
+
+A secret has no `value`, and `withheld` is true when it is set. `state` is `SET`, `DEFAULT` or `UNSET`, and `source` is the environment variable, a file, `default` or `not set`. The answer also carries the application's health.
+
+| Rule | Detail |
+|---|---|
+| Secrets | **Shown as set or not set, never their value**. The same holds for a setting whose key names a credential (`secret`, `password`, `token`, `api-key`, ...) even if declared as plain text |
+| URLs | Lose their user info, query and fragment |
+| Durations | ISO-8601 (`PT30S`) |
+| Where statuses come from | Go reads them from `fw.Boot.SettingStatuses()`; Rust passes `Arc<Vec<SettingStatus>>` from configuration loading |
+| Not shown | The database and Redis instance sections (they carry passwords and are not declared settings), per-client secrets, and range-check results (a value out of range fails start-up, so everything shown has passed) |
+
+To withhold every value:
+
+<LangTabs>
+<TabItem label="Go">
+
+```go
+adm.Config(admin.WithoutValues())
+```
+
+</TabItem>
+<TabItem label="Java">
+
+```java
+admin.configWithoutValues();
+```
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust
+register_config_section(&registry, statuses, false);
+```
+
+</TabItem>
+</LangTabs>
 
 ## The two skeleton operations
+
+For example, the about answer:
+
+```json
+{
+  "application": "orders-demo",
+  "environment": "prod",
+  "startedAt": "2026-12-16T08:00:00.000Z",
+  "ready": true,
+  "checks": [{ "name": "database", "status": "UP", "critical": true }]
+}
+```
 
 | Operation | Id | Answers |
 |---|---|---|
 | `GET /api/admin/navigation` | `getAdminNavigation` | `{sections: [{id, title, path, permission, icon?, description?}]}`, only those the caller may use |
 | `GET /api/admin/about` | `getAdminAbout` | `{application, framework?, environment, startedAt, ready, checks: [{name, status, critical}]}` |
 
-`environment` is `APP_ENV`, and `ready` is readiness. The about answer leaves failure messages out on purpose,
-because they can carry connection strings. `status` is `UP`,
-`DOWN` or `TIMED_OUT`. The framework version is omitted in Go (the field is optional). Both operations are in the
-committed OpenAPI document, so the SPA's client has them.
+`environment` is `APP_ENV`, and `ready` is readiness. `status` is `UP`, `DOWN` or `TIMED_OUT`. The about answer leaves failure messages out on purpose, because they can carry connection strings. The framework version is omitted in Go (the field is optional). Both operations are in the committed OpenAPI document, so the SPA's client has them.
 
 ## The UI
 
-The package holds no generated client; the application passes its own. The skeleton pieces are `AdminPage`,
-`adminRoutes`, `adminNavigation` and `FwAdminShell`.
+The package holds no generated client; the application passes its own. For example, the orders application's pages and wiring:
 
-```ts
-// admin/pages.ts
+```ts title="admin/pages.ts" {5}
+import { standardAdminPages, type AdminPage } from "@seroni/ui";
+
 export const adminPages: readonly AdminPage[] = [
-  ...standardAdminPages("orders-demo"),          // about, event types, roles, users, activity, config
-  { id: "orders", title: "Orders overview", icon: "...", permission: ADMIN_ORDERS_VIEW, path: "/admin/orders", component: ... },
+  // about, event types, roles, users, activity, config
+  ...standardAdminPages("orders-demo"),
+  {
+    id: "orders",
+    title: "Orders overview",
+    icon: ICON_ORDERS,
+    permission: ADMIN_ORDERS_VIEW,
+    path: "/admin/orders",
+    component: () => import("./AdminOrdersPage.vue").then((m) => m.default),
+  },
 ];
-// main.ts:     app.use(flowcatalystUi, { api, admin: { application: "orders-demo", api: sdk, pageSize: 8 } })
-//              with  import * as sdk from "./api/orders/sdk.gen.ts"   (the generated client's operations)
-// router.ts:   ...adminRoutes(adminPages)         every route carries meta.permission; the session guard enforces it
-// App.vue:     <FwAdminShell app-name="Orders admin" :pages="adminPages" :load="loadAdminNavigation" back-to="/orders">
 ```
 
-- `adminRoutes(pages)` refuses a page without a four-segment permission, a bad id, a path outside `/admin` and
-  duplicates, and redirects `/admin` to the `about` page.
-- `adminNavigation(pages, sections, can)` shows a page only when the server listed its section and the session holds
-  the permission. A listed section without a page is not shown (a development warning names it). A failed or missing
-  navigation shows nothing.
-- `FwAdminShell` is `FwAppShell` with that navigation, a Back link, breadcrumbs (Admin, section, record; the current
-  page is text with `aria-current`) and an inline "could not be loaded" error with Try again. The standalone pages
-  (signed out, sign-in failed, unavailable) stay outside any shell.
-- `FwAdminAbout` is the presentational about page; the standard `about` page loads `getAdminAbout` and passes the
-  answer in.
+```ts title="main.ts, router.ts, App.vue"
+import * as sdk from "./api/orders/sdk.gen.ts";
+
+app.use(flowcatalystUi, {
+  api,
+  admin: { application: "orders-demo", api: sdk, pageSize: 8 },
+});
+// router.ts: every route carries meta.permission; the session guard enforces it
+const routes = [...adminRoutes(adminPages)];
+// App.vue:
+// <FwAdminShell app-name="Orders admin" :pages="adminPages"
+//   :load="loadAdminNavigation" back-to="/orders">
+```
+
+| Piece | What it does |
+|---|---|
+| `adminRoutes(pages)` | Refuses a page without a four-segment permission, a bad id, a path outside `/admin` and duplicates; redirects `/admin` to the `about` page |
+| `adminNavigation(pages, sections, can)` | Shows a page only when the server listed its section and the session holds the permission. A listed section without a page is not shown (a development warning names it). A failed or missing navigation shows nothing |
+| `FwAdminShell` | `FwAppShell` with that navigation, a Back link, breadcrumbs (Admin, section, record; the current page is text with `aria-current`) and an inline "could not be loaded" error with Try again. The standalone pages (signed out, sign-in failed, unavailable) stay outside any shell |
+| `FwAdminAbout` | The presentational about page; the standard `about` page loads `getAdminAbout` and passes the answer in |
 
 ### The standard data pages
 
-`standardAdminPages(application, ids?)` returns the pages of the sections the framework defines, in navigation order:
-**about**, **event-types**, **roles**, **users**, **activity**, **config**, and **platform-config** (the `platform-config`
-page needs the four platform-config admin operations in the application's API and the view, manage, reveal and
-all-clients permissions; see [platform config](/framework/logres/platform-config/)). Pass `ids` for a subset when
-your server mounts only some sections (for example `["about", "config"]`).
-
-They are `FwListPage` with `FwRecordDrawer` as child routes over the application's generated operations:
-`AdminEventTypesPage` and its drawer (fields, and the specification versions with the schema in `FwCodeBlock`),
-`AdminRolesPage` and its drawer (the permissions), `AdminConfigPage` (summary, health, filters), the users pages above,
-and `AdminActivityPage` with `AdminEventDrawer` and `AdminJobDrawer` (an Events / Dispatch jobs switch and two drawer
-routes). The plugin
-option `admin` carries the application code and the generated client's operations, checked by TypeScript where you pass
-them: each generated function must take and answer what the page expects, so a server change that breaks a page fails
-your `typecheck`. Every call is optional (`AdminDataApi`); a page whose operation you did not pass shows an alert
-naming it. Permissions are derived from the application code (`adminPermissions("orders-demo")`). A platform failure is
-a persistent alert on the page in the server's words.
-
-**Replacing a page.** Build your own page and give it the standard page's id; `replaceAdminPage(pages, own)` puts it in
-place, and the navigation, routes and breadcrumbs follow:
+`standardAdminPages(application, ids?)` returns the pages of the sections the framework defines, in navigation order: **about**, **event-types**, **roles**, **users**, **activity**, **config** and **platform-config**. Pass `ids` for a subset when your server mounts only some sections:
 
 ```ts
-export const adminPages = replaceAdminPage(standardAdminPages("orders-demo"), myUsersPage); // id: "users"
+standardAdminPages("orders-demo", ["about", "config"]);
 ```
 
-Icons the pages use are in the package's own list, so an application lists only the icons of its own sections (the package's list is `fcIcons`). Generate
-the client from the committed OpenAPI document; see [the UI package](/framework/ui/ui-package/).
+| Page | Built from |
+|---|---|
+| `AdminEventTypesPage` | `FwListPage` with `FwRecordDrawer`: fields, and the specification versions with the schema in `FwCodeBlock` |
+| `AdminRolesPage` | The drawer shows the permissions |
+| `AdminConfigPage` | Summary, health, filters |
+| Users pages | See [Users and invitations](#users-and-invitations) |
+| `AdminActivityPage` | `AdminEventDrawer` and `AdminJobDrawer` (an Events / Dispatch jobs switch and two drawer routes) |
+| `platform-config` | Needs the four platform-config admin operations in the application's API and the view, manage, reveal and all-clients permissions; see [platform config](/framework/logres/platform-config/) |
+
+The plugin option `admin` carries the application code and the generated client's operations, checked by TypeScript where you pass them: each generated function must take and answer what the page expects, so a server change that breaks a page fails your `typecheck`. Every call is optional (`AdminDataApi`); a page whose operation you did not pass shows an alert naming it. Permissions are derived from the application code (`adminPermissions("orders-demo")`). A platform failure is a persistent alert on the page in the server's words.
+
+**Replacing a page.** Build your own page and give it the standard page's id; the navigation, routes and breadcrumbs follow:
+
+```ts
+export const adminPages = replaceAdminPage(
+  standardAdminPages("orders-demo"),
+  myUsersPage, // id: "users"
+);
+```
+
+The icons the pages use are in the package's own list (`fcIcons`), so an application lists only the icons of its own sections. Generate the client from the committed OpenAPI document; see [the UI package](/framework/ui/ui-package/).
 
 ## Common mistakes
 
-- **Not mapping a role to the admin permissions.** The platform's role names mean nothing to the framework
-  until the auth module's permission mapping turns them into permissions. Without it, the navigation is `403`
-  for everyone. Map your admin role to `{app}:admin:*:*` (or to narrower permissions).
-- **Forgetting the service account's new token.** After the platform grants the `application-service` role
-  the user and invitation permissions, the users section keeps failing until every application service
-  account mints a new token. The page then shows a missing grant (`502 PLATFORM_ERROR`), not an error in your
-  code.
-- **Giving an operators-only permission to a client-managed role**, directly or through a wildcard such as
-  `{app}:admin:*:*`. Start-up and the definition sync refuse it, naming the role and the permission. Keep
-  operators-only permissions on roles that only platform operators hold.
-- **Relying on the UI to hide a section.** The shell hides what the session cannot open, but that is a
-  courtesy. Every operation of your own section must carry its permission (start-up fails otherwise), and the
-  server is the only authority.
-- **Putting an admin operation outside `/api/admin/`**, or giving it a three-segment permission or another
-  application's permission. Start-up and the `openapi` command fail, naming the problem.
-- **Declaring sections before `Admin.declare(app, application)` (Java).** Navigation order is declaration order,
-  so `about` is first only when the skeleton is declared first.
-- **Logging what the users section returns.** An invitation link is a credential; code you add around these
-  operations must never log an invite result or a platform response.
-- **Renaming the suggested role on a live system.** The platform gets a new role; everyone who held the old one
-  must be given the new one.
-- **Adding the config or platform sections to an operators-only area.** They are not operators-only, so
-  start-up fails naming the section. An application that wants them cannot declare its whole area
-  operators-only.
+| Mistake | What goes wrong | Instead |
+|---|---|---|
+| Not mapping a role to the admin permissions | The platform's role names mean nothing to the framework until the permission mapping turns them into permissions; the navigation is `403` for everyone | Map your admin role to `{app}:admin:*:*` or narrower permissions |
+| Forgetting the service account's new token | After the platform grants `application-service` the user and invitation permissions, the users section keeps failing (`502 PLATFORM_ERROR`, a missing grant) | Mint a new token for every application service account |
+| An operators-only permission on a client-managed role, directly or through `{app}:admin:*:*` | Start-up and the definition sync refuse it, naming the role and the permission | Keep operators-only permissions on roles only platform operators hold |
+| Relying on the UI to hide a section | The shell hides what the session cannot open, but that is courtesy | Give every operation of your own section its permission (start-up fails otherwise); the server is the only authority |
+| An admin operation outside `/api/admin/`, or with a three-segment or another application's permission | Start-up and the `openapi` command fail, naming the problem | Follow the [rules above](#adding-a-section) |
+| Declaring sections before `Admin.declare(app, application)` (Java) | Navigation order is declaration order, so `about` is not first | Declare the skeleton first |
+| Logging what the users section returns | An invitation link is a credential | Never log an invite result or a platform response |
+| Renaming the suggested role on a live system | The platform gets a new role; holders of the old one lose access | Give everyone who held the old role the new one |
+| Adding the config or platform sections to an operators-only area | They are not operators-only, so start-up fails naming the section | Keep the area for client use, or leave those sections out |
 
 ## Testing
+
+Every language runs the same shared test cases, which give requests and the answers they must get: `conformance/admin/navigation.json`, `config.json` (including that no secret text appears in an answer), `platform-reads.json`, `users.json`, `activity.json` and `operators-only-area.json`. For example, with a stand-in for the platform:
 
 <LangTabs>
 <TabItem label="Go">
 
-`flowcatalyst/fakeplatform` is the in-process stand-in for the platform (token endpoint, canned and routed answers, every
-request recorded). All three implementations run the same shared test cases, which give requests and the answers they must
-get: `conformance/admin/navigation.json`, `config.json` (including that no secret text appears in an answer),
-`platform-reads.json`, `users.json`, `activity.json` and `operators-only-area.json`.
+```go
+platform := fakeplatform.Start()
+defer platform.Close()
+platform.RespondGet("/api/roles", 200, `{"roles":[]}`)
 
-The Go orders demo shows the three shapes of the area: `ordersweb.Declare(app, ext)` with a nil extension has no admin
-area, with `ordersweb.NoPlatform` it has `about`, `config` and the demo's own `orders` section, and with the
-`flowcatalyst` module's extension the whole area (about, event types, roles, users, activity, config, orders, in that
-order). Its `openapi` output equals `conformance/openapi/orders-demo-admin.json`, and its end-to-end launcher starts a
-stateful fake platform (users and invitations that change as the pages act, and another application's records that
-must never show) with the controls `platform-reads` and `reset`; `make -C go e2e-orders` runs the shared browser suite
-against it.
+env := map[string]string{
+	"FLOWCATALYST_BASE_URL":      platform.BaseURL(),
+	"FLOWCATALYST_APPLICATION":   "orders",
+	"FLOWCATALYST_CLIENT_ID":     fakeplatform.ClientID,
+	"FLOWCATALYST_CLIENT_SECRET": fakeplatform.ClientSecret,
+}
+app := fw.New("orders-admin-test", fw.WithEnvironment(env))
+```
+
+`logres/fakeplatform` has a token endpoint, canned and routed answers (`RespondGet`, `RespondTo`, `RouteMatching`), and records every request (`Requests`). `ordersweb.Declare(app, ext)` shows three shapes: a nil `ext` has no admin area, `ordersweb.NoPlatform` has `about`, `config` and `orders`, and the Logres extension has the whole area. The orders demo's `openapi` output equals `conformance/openapi/orders-demo-admin.json`, and `make -C go e2e-orders` runs the shared browser suite against a stateful fake platform with the controls `platform-reads` and `reset`.
 
 </TabItem>
 <TabItem label="Java">
 
-`seroni-http`'s admin tests start an application with `Admin` and a test resolver (`AdminFixture`). An application can
-use the real sessions, roles and mapping with two principals (`AuthTesting.user("prn_admin", "orders-demo:admin")` and a
-clerk) and a fake platform built on `FakePlatform` from `seroni-testing`; the orders demo's
-`OrdersAdminTest` does, and its `DemoDirectory` is a stateful fake of the user and invitation routes, events and jobs
-(`/control/reset` puts it back; `/control/platform-reads?value=403` makes every read refuse). The dry run of the
-definition sync is shown by `OrdersAdminTest.theAdminRoleAndItsPermissionsAreInTheDefinitionSync`.
-`PlatformAdminTest`, `PlatformUsersAdminTest`, `PlatformActivityAdminTest` and `AdminDefinitionsTest` cover the
-platform sections and the sync; `AdminOperatorsOnlyTest` and `AdminOperatorsOnlyAreaConformanceTest` the operators-only
-rules. The shared test cases are the same files as in Go.
+```java
+String admin() {
+  return cookie(AuthTesting.user("prn_admin", "orders-demo:admin"));
+}
+
+TestResponse nav = get("/api/admin/navigation", admin());
+assertThat(nav.status()).isEqualTo(200);
+assertThat(ids(nav)).containsExactly(
+    "about", "event-types", "roles", "users", "activity", "config", "orders");
+```
+
+`seroni-http`'s admin tests start an application with `Admin` and a test resolver (`AdminFixture`). The orders demo's `OrdersAdminTest` uses the real sessions, roles and mapping with two principals (an administrator and a clerk) and a fake platform built on `FakePlatform` from `seroni-testing`. Its `DemoDirectory` is a stateful fake of the user and invitation routes, events and jobs (`/control/reset` puts it back; `/control/platform-reads?value=403` makes every read refuse). `PlatformAdminTest`, `PlatformUsersAdminTest`, `PlatformActivityAdminTest` and `AdminDefinitionsTest` cover the platform sections and the sync (the dry run is `OrdersAdminTest.theAdminRoleAndItsPermissionsAreInTheDefinitionSync`); `AdminOperatorsOnlyTest` and `AdminOperatorsOnlyAreaConformanceTest` cover the operators-only rules.
 
 </TabItem>
 <TabItem label="Rust">
 
-`rust/conformance/tests/admin.rs` runs the same shared conformance vectors (`conformance/admin/navigation.json`,
-`config.json`, `platform-reads.json`, `users.json`, `activity.json`, and `operators-only-area.json`) against
-`seroni-admin` and `seroni-logres` using an in-process fake platform HTTP server and `seroni_http::TestClient`.
+```rust
+let mut router = Router::new();
+attach_header_auth(&mut router); // your test context resolver
+registry.mount(&mut router).unwrap();
+let client = TestClient::new(
+    router.build(DispatcherConfig::default()).unwrap(),
+);
+```
+
+`rust/conformance/tests/admin.rs` runs the shared cases against `seroni-admin` and `seroni-logres` with an in-process fake platform HTTP server and `seroni_http::TestClient`.
 
 </TabItem>
 </LangTabs>
 
-The SPA side has unit tests for the pure functions and the pages (`ui/packages/ui/test/admin-pages.test.ts`: the list,
-permissions, replacement, the missing-call error, one page on a fake client), a gallery page for the admin shell under
-the strict policy and axe, and browser tests against the real demo servers (`ui/apps/orders/e2e/admin*.spec.ts` for
-all the pages, `ui/apps/tickets/e2e/admin.spec.ts` for about and config).
+The SPA side has unit tests (`ui/packages/ui/test/admin-pages.test.ts`), a gallery page for the shell under the strict policy and axe, and browser tests against the demo servers (`ui/apps/orders/e2e/admin*.spec.ts`, `ui/apps/tickets/e2e/admin.spec.ts`).
 
 ## Not built yet
 
-Writes from the event types, roles and config pages (read-only by design), `inviteRedirectUri` on an invitation, a
-way to hide event payloads, and the database and Redis instance settings on the config page. The platform's
-application-user and scoped-read routes are called over plain HTTP until the platform SDKs expose them. Not verified
-against a real platform (the routes were taken from the platform's source and its wire contract, not called), Firefox
-or WebKit.
+| Not built | Detail |
+|---|---|
+| Writes from the event types, roles and config pages | Read-only by design |
+| `inviteRedirectUri` on an invitation | Not supported |
+| Hiding event payloads | No way yet |
+| Database and Redis instance settings on the config page | Not shown |
+| Platform SDK methods for application-user and scoped-read routes | Called over plain HTTP until the platform SDKs expose them |
+| Verification | Not verified against a real platform (the routes were taken from the platform's source and its wire contract, not called), Firefox or WebKit |

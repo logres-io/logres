@@ -14,6 +14,13 @@ sources:
   - "fw:docs/contracts/resilience.md"
   - "fw:go/httpfw/errors.go"
   - "fw:go/httpfw/dispatcher.go"
+  - "fw:go/httpfw/validate"
+  - "fw:go/httpfw/cors.go"
+  - "fw:go/httpfw/serve.go"
+  - "fw:go/fwtest/client.go"
+  - "fw:go/ui/fwui/examples/orders-demo-templ/main.go"
+  - "fw:seroni-http/src/main/java/io/logres/seroni/http/CorsPolicy.java"
+  - "fw:seroni-http/src/main/java/io/logres/seroni/http/RouteOptions.java"
   - "fw:rust/crates/seroni-http/src/lib.rs"
   - "fw:rust/crates/seroni-http/src/router.rs"
   - "fw:rust/crates/seroni-http/src/error.rs"
@@ -28,6 +35,7 @@ sources:
   - "fw:ts/packages/http/src/middleware.ts"
   - "fw:ts/packages/http/src/endpoints.ts"
   - "fw:ts/packages/http/src/app-handler.ts"
+  - "fw:ts/packages/httpclient/src/client.ts"
   - "fw:ts/packages/schema/src/index.ts"
   - "fw:ts/packages/runtime/src/bun.ts"
   - "fw:ts/packages/runtime/src/node.ts"
@@ -40,105 +48,24 @@ sources:
 import { TabItem } from '@astrojs/starlight/components';
 import LangTabs from '../../../../components/LangTabs.astro';
 import LangOnly from '../../../../components/LangOnly.astro';
+import Why from '../../../../components/Why.astro';
 
-Every service on the framework answers HTTP: its JSON API, its pages, the platform's deliveries, its
-health probes. Each of those needs the same plumbing, and when every team writes its own, the details
-drift. One service echoes a stack trace in a `500`, another forgets the correlation id on its `404`s, a
-third accepts a 2 GB body because nobody set a limit, and a fourth drops requests in flight on every
-deploy. The framework's HTTP layer does this plumbing once: a router with predictable matching rules, one
-error envelope for every failure, strict JSON decoding and validation, body limits, correlation ids,
-access logs and metrics, CORS, `Idempotency-Key`, server-sent events, health endpoints and a graceful
-shutdown.
-
-The HTTP layer follows the same contract across its implementations: Go (package `httpfw` on
-`net/http` and `encoding/json/v2`), Java (`seroni-http`, running **Vert.x 5**
-on Netty event loops with virtual threads), TypeScript (`@seroni/http` with `@seroni/runtime` running on `Bun.serve` or Node.js `uWebSockets.js` / `node:http`), and Rust (crate `seroni-http` on `hyper`, `axum::body::Body`, and `tokio`). The behaviour a client sees is identical. The normative text is the [HTTP
-specification](/framework/specs/http/); typed operations and the OpenAPI document are on [their own
-page](/framework/web/typed-operations-and-openapi/).
-
-Application code depends on the HTTP types only (`Routes`, `Request`, `Response`, validation, errors). There
-is no Servlet API, no TLS (terminate in front), no HTTP/2 and no response compression in the server itself.
-Sessions, the SPA and OpenAPI are their own pages.
-
-In Java, `seroni-http` pulls in `seroni-core`, Vert.x 5 and Jackson and nothing else, so an application that only
-wants HTTP (an ingestor with no database) does not get the write path, `seroni-data`, HikariCP or the
-PostgreSQL driver. The build enforces it: `seroni-http` runs a Maven Enforcer
-banned-dependencies rule (`http-only-classpath`, in the parent POM) that fails if any of those appears in any
-scope, directly or through another dependency. An application that uses the write path therefore declares
-`seroni-data` (or `seroni-logres`, which brings it) itself.
-
-## Which kind of endpoint to write
-
-Most of what a service exposes over HTTP has a better-suited tool than a hand-written route. Start from
-what the endpoint is for:
-
-| You are building | Use | Why |
-|---|---|---|
-| A JSON endpoint that your SPA or another service calls | A [typed operation](/framework/web/typed-operations-and-openapi/) | One declaration gives the route, the validation, the permission check and the OpenAPI document the TypeScript client is generated from |
-| Pages rendered on the server, and the forms they post | A plain route, declared as a [form route](#csrf-and-form-routes) when it takes a native form post; see [server-rendered UI](/framework/ui/server-rendered/) | Typed operations are JSON only and cannot be form routes |
-| The browser application itself | The [SPA fallback](/framework/web/static-assets-and-spa/) | It serves the built files with the right caching and security headers, and never answers an API path with HTML |
-| Receiving the platform's events and dispatch jobs | [Receivers](/framework/logres/receivers/) | The framework mounts the dispatch endpoints and checks the platform's signature for you |
-| Live updates to browsers or devices | [Push](/framework/web/push/), or a framework [event stream](#server-sent-events) from your own log | Push publishes in the same transaction as the change and handles fan-out across replicas |
-| A file download, a feed, or anything that is not JSON | A plain route answering `Response.bytes`, `text` or a stream (Java), writing to `http.ResponseWriter` (Go), returning `text` / a Web `Response` (TypeScript), or returning `bytes_response` / `Response<Body>` (Rust) | The document describes JSON operations only |
-
-Write a plain route for anything else that is not a JSON API: a webhook from a third party that sends
-another format, a redirect, a small internal endpoint. Everything on this page (the error envelope, the
-limits, the middleware, the correlation id) applies to plain routes and typed operations alike.
-
-## How a request travels through the server
-
-Every request, whatever kind of endpoint answers it, passes through the same fixed steps.
-
-```mermaid
-flowchart TD
-  R[request] --> C[correlation id]
-  C --> E[error mapping]
-  E --> L[access log]
-  L --> G[your global middleware]
-  G --> M{route for this path and method?}
-  M -- no route --> S[SPA fallback, or 404]
-  M -- other method --> N[405 with Allow]
-  M -- yes --> X[context resolution, on routes that require it]
-  X --> RM[route middleware]
-  RM --> H[handler]
-```
-
-The diagram shows the order. The correlation id, the error mapping and the access log wrap everything, so
-every answer, a `404` or a crash included, carries the correlation id, has the standard error envelope and
-is logged once. Your global middleware runs before routing, so it sees no route and no context. Context
-resolution (authentication) runs only on routes that require a context, before their route middleware.
-(CORS, when it is on, is answered just inside the correlation id in Java and inside the access log in Go;
-see [CORS](#cors).)
-
-What happens when something goes wrong:
-
-- **A handler returns or throws an expected error** (a validation failure, a use case's refusal): the error
-  mapping turns it into the envelope with its status and code.
-- **A handler fails unexpectedly** (an exception, a Go error that is not a service error, a panic): the
-  caller gets `500 INTERNAL` with the message `internal error`, and the cause is logged with the correlation
-  id. Nothing about the cause reaches the caller.
-- **A service the handler needs is unavailable** (the HTTP client's circuit breaker refused): `503
-  UNAVAILABLE` with `Retry-After`, not `500`.
-- **The server is shutting down:** new requests get `503 UNAVAILABLE` and in-flight requests are given time to
-  finish (see [Graceful shutdown](#graceful-shutdown)).
+Every service answers HTTP: its JSON API, its pages, the platform's deliveries and its health probes. The
+framework's HTTP layer does that plumbing once, so the details cannot drift between services: one router, one
+error envelope, strict decoding, body limits, correlation ids, CORS, `Idempotency-Key`, server-sent events,
+health endpoints and a graceful shutdown. The normative text is the [HTTP specification](/framework/specs/http/).
 
 ## Wiring it up
 
-An application declares the HTTP module, gives it the route tables of its modules, and lets it open the
-port once everything else has started. The order matters in one place: the port must open last, so no
-request arrives before the application is ready for it.
+An application declares the HTTP module, binds the route tables of its modules, and opens the port last, so no
+request arrives before the application is ready <Why title="Why the port opens last">The server starts listening only after the build function and every start hook have finished.</Why>.
+
+For example, an orders service with an API, a single-page app and a token resolver:
 
 <LangTabs>
 <TabItem label="Go">
 
-`httpfw.Declare` declares the module: the `http.*` settings (including opt-in `http.max-connections`, default `0`
-meaning unlimited; start-up refuses `0 < http.max-connections < push.max-streams`), a claim on the `http`
-component (a misspelt key under it fails start-up listing the real ones), and the `openapi` and `routes`
-declaration-phase commands. Modules can register their route tables with `web.AddRoutes(rt)`, and
-`httpfw.NewServer`, in the build function, merges them with any extra tables, adds the health endpoints,
-registers the start action that binds the address, and returns the application's `fw.Serve`.
-
-```go
+```go title="main.go" {9-10}
 rt := httpfw.NewRoutes("orders-api")
 (&orders.API{Service: svc, DB: db, Store: orders.Repository{}}).Bind(rt)
 sessionapi.Unavailable(rt)
@@ -147,27 +74,14 @@ if err != nil {
 	return nil, err
 }
 rt.SPA(site)
-return httpfw.NewServer(b, d.web, []*httpfw.Routes{rt}, httpfw.WithResolver(tokenResolver{token: token, client: client}))
+return httpfw.NewServer(b, d.web, []*httpfw.Routes{rt},
+	httpfw.WithResolver(tokenResolver{token: token, client: client}))
 ```
-
-Every problem found while compiling the tables is reported at once as a `*fw.StartupError`: a malformed or
-duplicate route (the message names both modules), a route that requires a context when no resolver was given,
-an operation bound twice, undeclared or declared but not bound, a `MaxBody` below 1, and the SPA's own checks.
-`NewServer` also builds the OpenAPI document and fails with every problem it finds. Registering after the
-server was built panics.
 
 </TabItem>
 <TabItem label="Java">
 
-Declare HTTP with `Http.declare(app)` and build the server with `Http.build(boot)` (both in
-`seroni-http`, backed by Vert.x 5 on virtual threads). Bind your routes on `http.routes()` inside
-your build function; `Http.build(boot)` registers `onServe` to compile the route table and open the
-listening port only after the entire build function and all `onStarted` hooks have finished, and
-registers `onStopServing` to drain HTTP traffic first before pools close. Registering routes after
-serving starts throws `IllegalStateException`. If the port cannot be bound, start-up fails with a
-`StartupException`.
-
-```java
+```java {10-11}
 App app = App.create("orders", AppOptions.builder().shutdownHook(true).build());
 Databases.declare(app);
 UseCases.declare(app);
@@ -183,8 +97,7 @@ app.start(boot -> {
 });
 ```
 
-The module provides `Routes` and `HttpServer` (`port()` returns the bound port, which matters when
-`http.port` is `0`). Register routes in **`boot`**, never `register`:
+A module registers its own routes in `boot`, never `register`:
 
 ```java
 @Override
@@ -194,15 +107,10 @@ public void boot(App app) {
 }
 ```
 
-`forModule(id)` attributes registrations to your module in start-up errors. Registering after the server has
-started listening throws `IllegalStateException`.
-
 </TabItem>
 <TabItem label="TypeScript">
 
-Compose route arrays with `route(...)`, `scope(...)`, `healthRoutes(...)`, and `metricsRoutes(...)` from `@seroni/http`, compile them into an immutable `CompiledHttpApp` with `compileApp(...)`, and bind a port through `@seroni/runtime`'s dual-runtime `createServerAdapter()` (or `serveCluster(...)` for multi-core workers):
-
-```ts
+```ts {26,31-35}
 import { HealthRegistry, MemoryMetrics } from "@seroni/core";
 import {
   compileApp,
@@ -228,32 +136,23 @@ const routes = [
   ...scope({ prefix: "/api", auth: { context: true } }, orderRoutes(deps)),
 ];
 
-const appRes = compileApp({
-  routes,
-  resolver: authResolver,
-  spa,
-  metrics,
-  logger,
-});
+const appRes = compileApp({ routes, resolver: authResolver, spa, metrics, logger });
 if (!appRes.ok) throw appRes.error;
 compiledApp = appRes.value;
 
-// Conditional package exports select the native adapter automatically:
-// - Bun: `Bun.serve` (`bunServer`)
-// - Node.js: `uWebSockets.js` (`uwsServer`) with automatic fallback to `node:http` (`nodeServer`)
+// Bun uses Bun.serve; Node.js uses uWebSockets.js, falling back to node:http.
 const adapter = createServerAdapter();
-const serverRes = await adapter.listen(compiledApp.handler, { host: "0.0.0.0", port: 8080 });
+const serverRes = await adapter.listen(compiledApp.handler, {
+  host: "0.0.0.0",
+  port: 8080,
+});
 if (!serverRes.ok) throw serverRes.error;
 ```
-
-`compileApp(...)` returns `Result<CompiledHttpApp, StartupError>` and reports every start-up problem together (invalid patterns, duplicate route shapes naming both modules, and any route with `auth: { context: true }` when no `resolver` was supplied). Because `SegmentTrieRouter` is compiled upfront into `CompiledHttpApp`, routes cannot be mutated after serving starts. On Node.js, `createServerAdapter({ preferNodeHttp: true })` selects `node:http` directly instead of `uWebSockets.js`.
 
 </TabItem>
 <TabItem label="Rust">
 
-Build routes, middleware, OpenAPI operations, and an optional SPA on `seroni_http::Router`, compile it into an immutable `Dispatcher` with `router.build(config)`, and serve it over a `tokio::net::TcpListener`:
-
-```rust
+```rust {9-16,18-19}
 use seroni_http::{DispatcherConfig, Router, Spa, SpaOptions};
 use tokio::net::TcpListener;
 
@@ -275,29 +174,91 @@ let listener = TcpListener::bind("0.0.0.0:8080").await?;
 dispatcher.serve(listener, drain).await?;
 ```
 
-`router.build(config)` reports all start-up problems together as `Err(Vec<String>)` (invalid patterns, duplicate route shapes, missing `ResourceResolver` for `for_resource`, OpenAPI schema/operation problems, and SPA mount errors). Because `build` consumes `Router`, routes cannot be mutated after serving starts.
-
 </TabItem>
 </LangTabs>
 
+Routes cannot change once serving starts, and every start-up problem is reported together.
+
+| Language | Declare | Build and serve | Problems arrive as |
+|---|---|---|---|
+| Go | `httpfw.Declare` claims the `http` component (a misspelt key under it fails start-up listing the real ones), adds the `http.*` settings and the `openapi` and `routes` commands | `httpfw.NewServer` merges the tables (`web.AddRoutes(rt)` adds a module's), adds the health endpoints, registers the start action that binds the address and returns `fw.Serve` | A `*fw.StartupError`. Registering after the server was built panics |
+| Java | `Http.declare(app)`; `OpenApi.declare` for typed operations | `Http.build(boot)` registers `onServe` to compile the table and open the port after every `onStarted` hook, and `onStopServing` to drain first. `HttpServer.port()` is the bound port (matters when `http.port` is `0`) | `StartupException` (port cannot be bound); `IllegalStateException` for a late registration |
+| TypeScript | Compose `route`, `scope`, `healthRoutes`, `metricsRoutes` | `compileApp(...)` returns an immutable `CompiledHttpApp`; `createServerAdapter()` or `serveCluster(...)` binds the port. `createServerAdapter({ preferNodeHttp: true })` selects `node:http` on Node.js | `Result<CompiledHttpApp, StartupError>` |
+| Rust | `Router::new()` | `router.build(config)` consumes the router and returns the `Dispatcher` to `serve` | `Err(Vec<String>)` |
+
+| Start-up problem | Reported as |
+|---|---|
+| Malformed or duplicate route (same method and shape) | names both modules |
+| A route that requires a context and no resolver | names the route |
+| Typed operation bound twice, undeclared, or declared and not bound | yes (Go, Java) |
+| A route `MaxBody` below 1 | Go start-up problem (Java throws `IllegalArgumentException` on a negative limit) |
+| Rust: `for_resource` without a `ResourceResolver`; OpenAPI and SPA mount errors | in the `Err(Vec<String>)` |
+
+| Language | Runs on |
+|---|---|
+| Go | `httpfw` on `net/http` and `encoding/json/v2` |
+| Java | `seroni-http` on Vert.x 5 (Netty event loops, virtual threads). It pulls in only `seroni-core`, Vert.x and Jackson; a Maven Enforcer rule (`http-only-classpath`) fails the build if the write path, `seroni-data`, HikariCP or the PostgreSQL driver appears in any scope, so an application that uses the write path declares `seroni-data` itself |
+| TypeScript | `@seroni/http` with `@seroni/runtime` on `Bun.serve`, `uWebSockets.js` or `node:http` |
+| Rust | `seroni-http` on `hyper`, `axum::body::Body` and `tokio` |
+
+The server has no Servlet API, no TLS (terminate in front), no HTTP/2 and no response compression. Sessions,
+the SPA and OpenAPI are [their own pages](/framework/web/sessions-and-login/).
+
+## Which kind of endpoint to write
+
+Most of what a service exposes has a better tool than a hand-written route. Start from what the endpoint is for:
+
+| You are building | Use | Why |
+|---|---|---|
+| A JSON endpoint that your SPA or another service calls | A [typed operation](/framework/web/typed-operations-and-openapi/) | One declaration gives the route, the validation, the permission check and the OpenAPI document the TypeScript client is generated from |
+| Pages rendered on the server, and the forms they post | A plain route, declared as a [form route](#csrf-and-form-routes) when it takes a native form post; see [server-rendered UI](/framework/ui/server-rendered/) | Typed operations are JSON only and cannot be form routes |
+| The browser application itself | The [SPA fallback](/framework/web/static-assets-and-spa/) | It serves the built files with the right caching and security headers, and never answers an API path with HTML |
+| Receiving the platform's events and dispatch jobs | [Receivers](/framework/logres/receivers/) | The framework mounts the dispatch endpoints and checks the platform's signature for you |
+| Live updates to browsers or devices | [Push](/framework/web/push/), or a framework [event stream](#server-sent-events) from your own log | Push publishes in the same transaction as the change and handles fan-out across replicas |
+| A file download, a feed, or anything that is not JSON | A plain route answering `Response.bytes`, `text` or a stream (Java), writing to `http.ResponseWriter` (Go), returning `text` / a Web `Response` (TypeScript), or returning `bytes_response` / `Response<Body>` (Rust) | The document describes JSON operations only |
+| A third-party webhook in another format, a redirect, a small internal endpoint | A plain route | Everything on this page applies to plain routes and typed operations alike |
+
+## How a request travels through the server
+
+Every request, whatever kind of endpoint answers it, passes through the same fixed steps.
+
+```mermaid
+flowchart TD
+  R[request] --> C[correlation id]
+  C --> E[error mapping]
+  E --> L[access log]
+  L --> G[your global middleware]
+  G --> M{route for this path and method?}
+  M -- no route --> S[SPA fallback, or 404]
+  M -- other method --> N[405 with Allow]
+  M -- yes --> X[context resolution, on routes that require it]
+  X --> RM[route middleware]
+  RM --> H[handler]
+```
+
+The correlation id, the error mapping and the access log wrap everything, so every answer, a `404` or a crash
+included, carries the correlation id, has the standard error envelope and is logged once. Your global
+middleware runs before routing, so it sees no route and no context. Context resolution runs only on routes that
+require a context, before their route middleware. CORS, when it is on, is answered just inside the correlation
+id in Java and inside the access log in Go (see [CORS](#cors)).
+
 ## Routes
 
-A route ties a method and a path pattern to a handler. Register plain routes for endpoints that are not
-typed operations (see [Which kind of endpoint to write](#which-kind-of-endpoint-to-write)).
+A route ties a method and a path pattern to a handler. Register plain routes for endpoints that are not typed
+operations.
+
+For example, three routes with different options:
 
 <LangTabs>
 <TabItem label="Go">
 
 ```go
 rt := httpfw.NewRoutes("orders")
-rt.Handle("GET /orders/{id}", show)                   // func(w, r) error
-rt.HandleContext("POST /orders", create)              // func(w, r, cx fw.Context) error
+rt.Handle("GET /orders/{id}", show)           // func(w, r) error
+rt.HandleContext("POST /orders", create)      // func(w, r, cx fw.Context) error
 rt.Handle("GET /export", export, httpfw.With(rateLimit))
-rt.Use(accessAudit)                                   // global middleware
+rt.Use(accessAudit)                           // global middleware
 ```
-
-A handler writes its response and returns `nil`, or returns an error. Read path parameters with
-`r.PathValue(name)`.
 
 </TabItem>
 <TabItem label="Java">
@@ -307,9 +268,6 @@ routes.get("/orders/{id}", orders::show);
 routes.post("/orders", orders::create);
 routes.add(Method.PUT, "/orders/{id}", handler, RouteOptions.requiresContext());
 ```
-
-`get`, `post`, `put`, `patch`, `delete` and `add(Method, ...)`, each with and without `RouteOptions`. A
-`Handler` is `Response handle(Request request) throws Exception`.
 
 </TabItem>
 <TabItem label="TypeScript">
@@ -339,8 +297,6 @@ const orderRoutes = scope(
 );
 ```
 
-`route(spec)` declares a route value (`method`, `path`, optional `module`, `params`, `query`, `body`, `response`, `auth`, `middleware`, `maxBodyBytes`, `handler`). `scope(opts, routes)` returns a new route array with `prefix` prepended, `middleware` wrapped outside each route's own middleware, and `auth` applied to routes left `"public"`. Global middleware is passed to `compileApp({ globalMiddleware: [accessAudit], ... })`. Both `:name` and `{name}` path parameters (and a trailing `*` wildcard) are supported by `SegmentTrieRouter`.
-
 </TabItem>
 <TabItem label="Rust">
 
@@ -361,30 +317,29 @@ router.route(
 router.use_middleware(access_audit); // global middleware
 ```
 
-`get`, `post`, `put`, `patch`, and `delete` register public routes; `route(method, pattern, handler, options)` registers with `RouteOptions` (`require_context()`, `require_permission(perm)`, `operators_only()`, `for_resource(uri)`, `open_to_held_clients()`, `with_middleware(mw)`, `max_body_bytes`, `accept_forms`). A `HandlerFn` is `Arc<dyn Fn(Request) -> BoxFuture<'static, HandlerResult> + Send + Sync>`. Read path parameters with `req.path_param("id")`.
-
 </TabItem>
 </LangTabs>
 
-The matching rules are deliberately simple, so you can tell from the patterns alone which route answers a
-path:
+| Language | Registering and options |
+|---|---|
+| Go | A handler writes its response and returns `nil`, or returns an error. Read path parameters with `r.PathValue(name)` |
+| Java | `get`, `post`, `put`, `patch`, `delete` and `add(Method, ...)`, each with and without `RouteOptions`. A `Handler` is `Response handle(Request request) throws Exception` |
+| TypeScript | `route(spec)` takes `method`, `path`, `module`, `params`, `query`, `body`, `response`, `auth`, `middleware`, `maxBodyBytes` and `handler`. `scope(opts, routes)` prepends `prefix`, wraps `middleware` outside each route's own and applies `auth` to routes left `"public"`. Global middleware is `compileApp({ globalMiddleware })`. A trailing `*` wildcard is supported by `SegmentTrieRouter` |
+| Rust | `get`, `post`, `put`, `patch`, `delete` register public routes; `route(method, pattern, handler, options)` takes `RouteOptions`: `require_context()`, `require_permission(perm)`, `operators_only()`, `for_resource(uri)`, `open_to_held_clients()`, `with_middleware(mw)`, `max_body_bytes`, `accept_forms`. A `HandlerFn` is `Arc<dyn Fn(Request) -> BoxFuture<'static, HandlerResult> + Send + Sync>`. Read path parameters with `req.path_param("id")` |
 
-- Methods: `GET HEAD POST PUT PATCH DELETE OPTIONS`. `HEAD` is answered from `GET`, with the body dropped
-  (Go sends the length the body would have had), unless a `HEAD` route exists.
-- A pattern is segments separated by `/`. A segment is a literal or `{name}` (name is `[a-z][A-Za-z0-9]*`),
-  matching one non-empty segment. No wildcards, regular expressions or optional segments.
-- A trailing slash is a different path. Nothing redirects or cleans a path.
-- **Literals beat parameters** at the same position, so `/orders/new` wins over `/orders/{id}`.
-- The path is split first and each segment is percent-decoded after, so `%2F` stays inside its segment. A
-  malformed escape is `400 VALIDATION`.
-- **Duplicate routes fail start-up** (same method and shape, parameter names ignored), naming both
-  registrants.
-- No route is `404 NOT_FOUND`. A path matched with another method is `405 METHOD_NOT_ALLOWED` with a sorted
-  `Allow`. `OPTIONS` on a known path without an `OPTIONS` route is `204` with `Allow`.
-- Route patterns are logged at INFO at start-up, one line each.
-- Two patterns that overlap with neither more specific (`/a/{x}/c` and `/a/b/{y}`) are both accepted; the literal
-  at the first difference decides. Go uses the framework's own segment trie rather than `ServeMux` to keep this
-  rule the same as Java's.
+The matching rules are simple, so you can tell from the patterns alone which route answers a path:
+
+| Rule | Behaviour |
+|---|---|
+| Methods | `GET HEAD POST PUT PATCH DELETE OPTIONS`. `HEAD` is answered from `GET` with the body dropped (Go sends the length the body would have had), unless a `HEAD` route exists |
+| Pattern | Segments separated by `/`; a segment is a literal or `{name}` (`[a-z][A-Za-z0-9]*`) matching one non-empty segment. No regular expressions or optional segments |
+| Trailing slash | A different path. Nothing redirects or cleans a path <Why title="Why nothing redirects">Two spellings of a path would be two routes with two sets of metrics and permissions. A client links to the exact pattern.</Why> |
+| Literals beat parameters | `/orders/new` wins over `/orders/{id}` |
+| Percent-decoding | The path is split first, each segment decoded after, so `%2F` stays inside its segment. A malformed escape is `400 VALIDATION` |
+| Duplicates | Same method and shape (parameter names ignored) fail start-up, naming both registrants |
+| No route | `404 NOT_FOUND`. Another method on the path: `405 METHOD_NOT_ALLOWED` with a sorted `Allow`. `OPTIONS` on a known path without an `OPTIONS` route: `204` with `Allow` |
+| Overlap | `/a/{x}/c` and `/a/b/{y}` are both accepted; the literal at the first difference decides. Go uses the framework's own segment trie, not `ServeMux`, to keep this rule the same as Java's |
+| Logging | Route patterns are logged at INFO at start-up, one line each |
 
 Every request is counted in `fw_http_server_requests_total` and timed in
 `fw_http_server_request_duration_seconds`, labelled by the route pattern (`(spa)` or `<unmatched>` where there
@@ -392,49 +347,33 @@ is none), never the path. See [background work and metrics](/framework/core/back
 
 ## Request and response
 
-A handler reads what it needs from the request and returns (Java, Rust) or writes (Go) a response. Reading a body
-is always bounded by the body limit, and JSON is decoded strictly.
+A handler reads what it needs from the request and answers with a response. Reading a body is always bounded by
+the body limit, and JSON is decoded strictly.
+
+For example, reading a JSON body and answering:
 
 <LangTabs>
 <TabItem label="Go">
 
-A handler uses the standard `*http.Request` and `http.ResponseWriter`. Write responses with
-`httpfw.JSON(w, status, value)`, `httpfw.Text`, `httpfw.HTML`, `httpfw.Bytes`, `httpfw.NoContent`,
-or `httpfw.Redirect`. Read JSON bodies with `httpfw.DecodeJSON[T](r)`, which is strict:
-
-- `415` unless the content type is `application/json`;
-- `413` over the body limit, by `Content-Length` or while reading, with `Connection: close`;
-- unknown members, duplicate names and wrong-case names are refused;
-- a decode failure is one `INVALID_JSON` detail at the member's path (`lines[1].sku`), and the message never
-  echoes the value.
-
-Most handlers are [typed operations](/framework/web/typed-operations-and-openapi/), which decode and validate
-for you.
+```go {2}
+func place(w http.ResponseWriter, r *http.Request) error {
+	body, err := httpfw.DecodeJSON[PlaceOrderBody](r)
+	if err != nil {
+		return err
+	}
+	return httpfw.JSON(w, http.StatusCreated,
+		map[string]string{"customer": body.Customer})
+}
+```
 
 </TabItem>
 <TabItem label="Java">
 
-`Request` is an immutable view.
-
-| Method | Returns |
-|---|---|
-| `method()`, `path()`, `rawQuery()`, `contentLength()` | request line parts; `-1` when no length is declared |
-| `pathParam(name)`, `pathInt(name)`, `pathLong(name)` | a path parameter. An undeclared name is `IllegalArgumentException`, a bad number a `ValidationException` |
-| `query(name)`, `queries(name)` | the first value or `null`; all values |
-| `queryRequired`, `queryInt(name, default)`, `queryLong`, `queryBool`, `queryEnum(name, Class, default)` | typed query parameters. A bad value is a `ValidationException` naming the parameter |
-| `header(name)`, `headers(name)` | case-insensitive |
-| `headers()` | every header by lower-case name (unmodifiable), for code that passes headers on |
-| `remoteAddress()` | the connection's peer address, never a header (the [rate limiter](/framework/web/rate-limiting/#choosing-the-key) keys by it) |
-| `acceptsForms()` | whether the matched route was declared a [form route](#csrf-and-form-routes) |
-| `body()`, `bodyBytes()`, `bodyText()` | the raw body (a stream read once, or the bytes cached), limited by `http.max-body-bytes` or the route's own limit |
-| `json(Validator<T>)` | decode and validate a JSON body |
-| `context()` | the resolved `Context`. `IllegalStateException` on a route without `requiresContext` |
-| `correlationId()` | the request's correlation id |
-| `attribute(Key)`, `attribute(Key, value)` | typed values for middleware to pass on. Make keys with `Request.Key.of("user", String.class)` |
-
-`Response` is a value built with static factories and fluent headers:
-
 ```java
+String id = request.pathParam("id");
+int page = request.queryInt("page", 1);
+PlaceOrderBody body = request.json(PlaceOrderBody.V);
+
 Response.ok(Map.of("a", 1));            // 200 JSON
 Response.json(201, Map.of("orderId", id));
 Response.text(200, "pong");
@@ -442,60 +381,34 @@ Response.html(200, "<p>hi</p>");
 Response.noContent();
 Response.bytes(200, "application/pdf", bytes);
 Response.redirect(location);            // 302, no body
-Response.seeOther(location);            // 303, no body: where a browser goes after a form post
+Response.seeOther(location);            // 303: where a browser goes after a post
 Response.stream(200, "text/event-stream", out -> { ... });
 response.header("X-Frame-Options", "DENY");   // replaces; addHeader appends
 ```
 
-`Response.json` and `ok` take records, maps, collections or a `JsonNode`, not a bare `String` (use `text`).
-JSON is Jackson 3 and strict. Header names and values containing CR or LF fail with
-`IllegalArgumentException`.
-
 </TabItem>
 <TabItem label="TypeScript">
-
-Handlers receive the Web standard `Request` and a typed `HandlerContext`:
 
 ```ts
 import { json, noContent, problem, redirect, text } from "@seroni/http";
 
-// (req: Request, c: HandlerContext<P, Q, B, A>) => Response | Result<Response, ServiceError> (sync or async)
+// handler: (req: Request, c: HandlerContext<P, Q, B, A>) =>
+//   Response | Result<Response, ServiceError>   (sync or async)
 json(201, { orderId: id });
 text(200, "pong");
 noContent();
 redirect("/orders", 303);
-problem(err); // writes {"error": ..., "message": ..., "details"?: ...} with application/json
+problem(err); // {"error": ..., "message": ..., "details"?: ...}
 ```
-
-`HandlerContext` exposes:
-
-- `c.params` — decoded path parameters (validated when `params` schema is declared)
-- `c.query` — query parameters (validated when `query` schema is declared)
-- `c.body` — decoded and validated JSON body when `body` schema is declared (requires `Content-Type: application/json`, else `415`, and enforces the route or app body limit with `413` and `Connection: close`)
-- `c.correlation` — validated or generated `CorrelationId`
-- `c.traceParent` — parsed W3C `traceparent`, when valid
-- `c.remote` — peer address from the server adapter
-- `c.ctx` — resolved `Context` (typed as `Context` on routes with `auth: { context: true }`, or `Context | undefined` on `"public"` routes)
-
-`redirect` throws if `location` contains CR or LF. Handlers may return either a `Response` or a `Result<Response, ServiceError>`.
 
 </TabItem>
 <TabItem label="Rust">
-
-`seroni_http::Request` carries `method`, `raw_path`, `query`, `headers: HeaderMap`, `body: Bytes`, `remote_addr`, `correlation_id`, `accept_forms`, and `open_to_held_clients`, with helpers:
-
-- `req.path_param(name)` — extracted path parameter
-- `req.query_param(name)`, `req.query_param_all(name)`, `req.query_pairs()` — percent-decoded query parameters
-- `req.context()` — `Option<&Context>` populated by the resolver on routes requiring context
-- `req.insert_ext(val)` / `req.ext::<T>()` — typed per-request extensions for middleware
-- `req.json::<T>()` — strict JSON decoding via `seroni_http::decode_json` (`415` unless `application/json` or `application/*+json`, `400` on empty/malformed/mismatched body without echoing values)
-
-Build responses with `seroni_http::{json_response, bytes_response, no_content_response}` (or `http::Response<axum::body::Body>`):
 
 ```rust
 use seroni_http::{bytes_response, json_response, no_content_response};
 use http::StatusCode;
 
+let order: PlaceOrderBody = req.json()?;
 json_response(StatusCode::CREATED, &created_order)?;
 bytes_response(StatusCode::OK, "text/plain; charset=utf-8", b"pong".to_vec())?;
 Ok(no_content_response())
@@ -504,30 +417,82 @@ Ok(no_content_response())
 </TabItem>
 </LangTabs>
 
+A JSON body is refused, in every language, like this:
+
+| Case | Answer |
+|---|---|
+| Content type is not `application/json` (Rust also accepts `application/*+json`) | `415` |
+| Body over the limit, by `Content-Length` or while reading | `413` with `Connection: close` |
+| Unknown member, duplicate name, wrong-case name (Go); unknown property, `null` for a primitive, trailing tokens (Java) | refused |
+| Decode failure | one `INVALID_JSON` detail at the member's path (`lines[1].sku`); the message never echoes the value |
+
+| Language | What a handler reads and builds |
+|---|---|
+| Go | The standard `*http.Request` and `http.ResponseWriter`; other writers are `httpfw.Text`, `HTML`, `Bytes`, `NoContent` and `Redirect`. Most handlers are [typed operations](/framework/web/typed-operations-and-openapi/), which decode and validate for you |
+| Java | `Response.json` and `ok` take records, maps, collections or a `JsonNode`, not a bare `String` (use `text`). JSON is Jackson 3. Header names and values with CR or LF fail with `IllegalArgumentException` |
+| TypeScript | `redirect` throws if `location` contains CR or LF. A handler returns a `Response` or a `Result<Response, ServiceError>` |
+| Rust | `req.json::<T>()` is strict via `seroni_http::decode_json`; empty, malformed or mismatched bodies are `400` without echoing values |
+
+| TypeScript `HandlerContext` | Holds |
+|---|---|
+| `c.params`, `c.query` | decoded and validated when the route declares `params` / `query` |
+| `c.body` | the decoded, validated JSON body when `body` is declared (`415` without `Content-Type: application/json`, `413` over the route or app limit) |
+| `c.correlation`, `c.traceParent` | the `CorrelationId` (validated or generated) and the parsed W3C `traceparent`, when valid |
+| `c.remote` | the peer address from the server adapter |
+| `c.ctx` | the resolved `Context`: typed on `auth: { context: true }` routes, `Context \| undefined` on `"public"` ones |
+
+| Java `Request` | Returns |
+|---|---|
+| `method()`, `path()`, `rawQuery()`, `contentLength()` | request line parts; `-1` when no length is declared |
+| `pathParam(name)`, `pathInt(name)`, `pathLong(name)` | a path parameter. An undeclared name is `IllegalArgumentException`, a bad number a `ValidationException` |
+| `query(name)`, `queries(name)` | the first value or `null`; all values |
+| `queryRequired`, `queryInt(name, default)`, `queryLong`, `queryBool`, `queryEnum(name, Class, default)` | typed query parameters. A bad value is a `ValidationException` naming the parameter |
+| `header(name)`, `headers(name)`, `headers()` | case-insensitive; every header by lower-case name (unmodifiable) |
+| `remoteAddress()` | the connection's peer address, never a header (the [rate limiter](/framework/web/rate-limiting/#choosing-the-key) keys by it) |
+| `acceptsForms()` | whether the matched route was declared a [form route](#csrf-and-form-routes) |
+| `body()`, `bodyBytes()`, `bodyText()` | the raw body (a stream read once, or the bytes cached), limited by `http.max-body-bytes` or the route's own limit |
+| `json(Validator<T>)` | decode and validate a JSON body |
+| `context()`, `correlationId()` | the resolved `Context` (`IllegalStateException` on a route without `requiresContext`); the correlation id |
+| `attribute(Key)`, `attribute(Key, value)` | typed values for middleware to pass on. Make keys with `Request.Key.of("user", String.class)` |
+
+| Rust `Request` | Holds |
+|---|---|
+| fields | `method`, `raw_path`, `query`, `headers: HeaderMap`, `body: Bytes`, `remote_addr`, `correlation_id`, `accept_forms`, `open_to_held_clients` |
+| `path_param(name)` | an extracted path parameter |
+| `query_param(name)`, `query_param_all(name)`, `query_pairs()` | percent-decoded query parameters |
+| `context()` | `Option<&Context>`, populated on routes requiring context |
+| `insert_ext(val)`, `ext::<T>()` | typed per-request extensions for middleware |
+
 ## Validation
 
-Validation turns a malformed or out-of-range request into one `400` that names every problem, before your code
-acts on it. Write the rules next to the body type, so they are in one place and the OpenAPI document can
-describe them.
+Validation turns a malformed request into one `400` that names every problem, before your code acts on it. Write
+the rules next to the body type, so the OpenAPI document can describe them.
+
+For example, a customer name that must be present and short:
 
 <LangTabs>
 <TabItem label="Go">
 
-Validation is declared on the operation's input type and runs before the handler; see [typed operations and
-OpenAPI](/framework/web/typed-operations-and-openapi/). A failure is the same `400 VALIDATION` envelope as in
-Java, with the same codes.
+```go
+var placeOrderRules = validate.For(func(b *PlaceOrderBody) []validate.FieldRule {
+	return []validate.FieldRule{
+		validate.Bind(&b.Customer, validate.NotBlank(), validate.MaxLength(100)),
+	}
+})
+```
+
+The rules run before the handler of a typed operation: see [validation as
+data](/framework/web/typed-operations-and-openapi/#validation-as-data).
 
 </TabItem>
 <TabItem label="Java">
-
-There are no annotations and no reflection over fields. A body is a record, and its validator is an explicit
-function you write next to it.
 
 ```java
 record PlaceOrderBody(String customer) {
   static final Validator<PlaceOrderBody> V =
       Validator.of(PlaceOrderBody.class)
-          .field("customer", PlaceOrderBody::customer, Rules.notBlank(), Rules.maxLength(100));
+          .field("customer", PlaceOrderBody::customer,
+              Rules.notBlank(), Rules.maxLength(100));
 }
 
 routes.post("/orders", request -> {
@@ -536,21 +501,8 @@ routes.post("/orders", request -> {
 });
 ```
 
-- `request.json(validator)` requires `Content-Type: application/json` (else 415), decodes, validates, and
-  returns the record or throws `ValidationException`.
-- The decoder is strict: unknown properties are an error, `null` for a primitive is an error, trailing tokens
-  and duplicate keys are errors, dates are ISO. A decode failure is one `INVALID_JSON` error whose message never
-  echoes the offending value.
-- `Validator` collects **all** field errors. Nested records: `.nested("address", Order::address, Address.V)`
-  gives paths like `address.street`.
-- `Rules`: `notNull`, `notBlank`, `minLength`, `maxLength`, `pattern`, `range`, `size`, `oneOf`, `each(rule)`
-  (path `tags[2]`), `valid(validator)` and `custom(code, message, predicate)`. A rule other than
-  `notNull`/`notBlank` passes on a null value; absence is `notNull`'s job.
-
 </TabItem>
 <TabItem label="TypeScript">
-
-Declare wire DTO schemas with `@seroni/schema` and attach them to `route({ params, query, body, ... })`. `Obj(...)` is closed by default (`additionalProperties: false`), so unknown properties are refused as `UNKNOWN_PROPERTY`, and all field issues are collected before calling the handler:
 
 ```ts
 import { all, err, ok } from "@seroni/core";
@@ -579,12 +531,8 @@ const placeOrderRoute = route({
 });
 ```
 
-Available `@seroni/schema` builders: `Str({ minLength, maxLength, pattern })`, `Int({ minimum, maximum })`, `Num({ minimum, maximum })`, `Bool()`, `Lit(value)`, `Opt(inner)`, `Arr(item, { minItems, maxItems })`, `Union([...])`, and `Obj(properties, { additionalProperties })`. `parseWithSchema(schema, input)` validates manually and returns `Result<Static<S>, Violations>`; `toStandardSchema(schema)` adapts any schema to Standard Schema v1 for browser forms.
-
 </TabItem>
 <TabItem label="Rust">
-
-`seroni_http::validate::Validator<T>` defines rules as data next to the request struct, collecting all violations at runtime and describing the same constraints for OpenAPI 3.1 emission:
 
 ```rust
 use seroni_http::validate::{Validator, max_length, not_blank};
@@ -595,41 +543,44 @@ struct PlaceOrderBody {
 }
 
 let validator = Validator::<PlaceOrderBody>::builder()
-    .string_field("customer", |b| b.customer.as_str(), vec![not_blank(), max_length(100)])
+    .string_field("customer", |b| b.customer.as_str(),
+        vec![not_blank(), max_length(100)])
     .build();
 
 let body: PlaceOrderBody = req.json()?;
-validator.check(&body)?; // returns Err(HttpError::validation(...)) with field details
+validator.check(&body)?; // Err(HttpError::validation(...)) with field details
 ```
-
-`ValidatorBuilder<T>` provides `string_field`, `opt_string_field`, `field`, and `opt_field` (optional fields run rules only when `Some`). Built-in rules in `seroni_http::validate`: `not_null`, `not_blank`, `min_length`, `max_length` (UTF-16 code units, matching Java/JSON Schema), `pattern`, `range_i32`, `range_i64`, `range_f64`, `size`, `one_of_str`, `each_str`, `nested`, `each_valid`, and `custom`.
 
 </TabItem>
 </LangTabs>
 
-Validation codes: `NOT_NULL`, `NOT_BLANK`, `TOO_SHORT`, `TOO_LONG`, `PATTERN`, `OUT_OF_RANGE`, `SIZE`,
-`NOT_ONE_OF`, `INVALID_JSON`, and your own. A failed validation responds `400`:
+A failed validation answers `400`; `details` holds the first error per field path, as `"<CODE>: <message>"`:
 
 ```json
 {"error": "VALIDATION", "message": "request is invalid",
  "details": {"customer": "NOT_BLANK: must not be blank"}}
 ```
 
-`details` holds the first error per field path, as `"<CODE>: <message>"`. The error codes also have
-translations; see [languages](/framework/ui/i18n/).
+| Language | Rules, and how they behave |
+|---|---|
+| Go | `validate.For` with `Bind`, `NotBlank`, `MaxLength`, `Pattern`, `Range`; the same `400 VALIDATION` envelope and codes as Java |
+| Java | No annotations and no reflection: a record plus an explicit `Validator`. `request.json(validator)` requires `application/json` (else `415`), decodes, validates and returns the record or throws `ValidationException`. It collects all field errors; `.nested("address", Order::address, Address.V)` gives paths like `address.street`. `Rules`: `notNull`, `notBlank`, `minLength`, `maxLength`, `pattern`, `range`, `size`, `oneOf`, `each(rule)` (path `tags[2]`), `valid(validator)`, `custom(code, message, predicate)`. A rule other than `notNull` / `notBlank` passes on a null value |
+| TypeScript | `Obj(...)` is closed (`additionalProperties: false`), so unknown properties are `UNKNOWN_PROPERTY`; all issues are collected before the handler. Builders: `Str`, `Int`, `Num`, `Bool`, `Lit`, `Opt`, `Arr`, `Union`, `Obj(properties, { additionalProperties })`. `parseWithSchema(schema, input)` returns `Result<Static<S>, Violations>`; `toStandardSchema(schema)` adapts to Standard Schema v1 for browser forms |
+| Rust | `Validator<T>` collects all violations and describes the same constraints for OpenAPI 3.1. `ValidatorBuilder<T>`: `string_field`, `opt_string_field`, `field`, `opt_field` (optional fields run rules only when `Some`). Rules: `not_null`, `not_blank`, `min_length`, `max_length` (UTF-16 code units, as Java and JSON Schema), `pattern`, `range_i32`, `range_i64`, `range_f64`, `size`, `one_of_str`, `each_str`, `nested`, `each_valid`, `custom` |
+
+Validation codes: `NOT_NULL`, `NOT_BLANK`, `TOO_SHORT`, `TOO_LONG`, `PATTERN`, `OUT_OF_RANGE`, `SIZE`,
+`NOT_ONE_OF`, `INVALID_JSON`, and your own. The codes also have translations; see
+[languages](/framework/ui/i18n/).
 
 ## Errors
 
-Callers, the generated TypeScript client and the platform all read errors the same way, so every failure
-has the same shape whether it came from the router, a validator, a use case or a crash.
-
-Every non-2xx response the framework produces has one envelope, content type `application/json`:
+Callers, the generated TypeScript client and the platform read errors one way, so every failure has the same
+shape whether it came from the router, a validator, a use case or a crash. Every non-2xx response the framework
+produces is this envelope (`application/json`; `details` is omitted when empty, its values are strings):
 
 ```json
 {"error": "<CODE>", "message": "...", "details": {"k": "v"}}
 ```
-
-`details` is omitted when empty; its values are strings.
 
 | Situation | Status | `error` |
 |---|---|---|
@@ -642,52 +593,33 @@ Every non-2xx response the framework produces has one envelope, content type `ap
 | unsupported content type | 415 | `UNSUPPORTED_MEDIA_TYPE` |
 | server draining on shutdown | 503 | `UNAVAILABLE` |
 | a service the request needs is unavailable (an open circuit breaker) | 503 | `UNAVAILABLE`, with `Retry-After` |
-| uncaught exception | 500 | `INTERNAL` (message `internal error`; the cause is logged with the correlation id, never returned) |
+| uncaught exception, Go error that is not a service error, panic | 500 | `INTERNAL` (message `internal error`; the cause is logged with the correlation id, never returned) |
 
-Return an expected outcome (not found, a conflict, a refused rule) as an error with its own status and code,
-so the caller can act on it. Let only the truly unexpected become `500 INTERNAL`: its message tells the caller
+Return an expected outcome (not found, a conflict, a refused rule) as an error with its own status and code, so
+the caller can act on it. Let only the truly unexpected become `500 INTERNAL`: its message tells the caller
 nothing, by design, and the log line with the correlation id is where you find the cause.
+
+For example, refusing with a `409`:
 
 <LangTabs>
 <TabItem label="Go">
 
-A handler returns an `*httpfw.Error` (`NewError`, `Validation`, `Unauthenticated`, `Forbidden`, `NotFound`) or
-any `ServiceError`. A `*usecase.Error` is one, so a use case failure passes straight through with its status,
-code, message and details. Any other error is `500 INTERNAL` with the message `internal error`; the cause and
-any panic are logged with the correlation id and never returned. A request the client abandoned is logged at
-debug and recorded as 499.
-
-An error that implements `httpfw.UnavailableError` (`Unavailable() (retryAfter time.Duration, ok bool)`) with `ok`
-true is answered `503 UNAVAILABLE` ("a service this request needs is unavailable") with `Retry-After` in whole
-seconds (at least 1), and its cause is logged at `WARN`. The HTTP client's circuit-breaker refusal is one (see
-[the HTTP client](/framework/web/http-client/#circuit-breaker)). A `ServiceError` is checked first.
+```go
+return httpfw.NewError(http.StatusConflict, "TAKEN", "That name is taken.")
+```
 
 </TabItem>
 <TabItem label="Java">
 
-In a handler you return an error `Response` or throw:
-
 ```java
-return HttpErrors.of(failed.error());                      // any ServiceError, e.g. a UseCaseError: status by ErrorKind
+// any ServiceError, e.g. a UseCaseError: the status follows its ErrorKind
+return HttpErrors.of(failed.error());
 return HttpErrors.error(409, "TAKEN", "That name is taken.");
 throw new HttpException(404, "NO_SUCH_ORDER", "There is no such order.");
 ```
 
-`HttpErrors.of(...)` takes a `ServiceError`, a small interface in `seroni-core` (`httpStatus()`, `code()`,
-`message()`, `details()`). The write path's `UseCaseError` implements it, and any other module's error value
-can. `HttpErrors` also has `validation`, `unauthenticated`, `forbidden` and `notFound`. `ValidationException`
-is an `HttpException` with status 400; the error-mapping middleware turns a thrown `HttpException` into the
-envelope.
-
-A failure that some module recognises as "a service this request needs is unavailable" is answered `503
-UNAVAILABLE` with `Retry-After` (whole seconds, at least 1) instead of `500`, its cause logged at `WARN`. Modules
-register a detector with `Unavailability` (in `seroni-core`); the HTTP client module registers one for the
-circuit breaker's `CIRCUIT_OPEN` (see [the HTTP client](/framework/web/http-client/#circuit-breaker)).
-
 </TabItem>
 <TabItem label="TypeScript">
-
-Handlers return `err(serviceError)` (including `UseCaseRunner` failures directly), return `problem(error)` explicitly, or throw a `ServiceError`:
 
 ```ts
 import { err, serviceError } from "@seroni/core";
@@ -700,101 +632,84 @@ return err(notFoundError("NO_SUCH_ORDER", "There is no such order."));
 return err(validationError({ customer: "REQUIRED: is required" }));
 return problem(serviceError(404, "NOT_FOUND", "no route for this path"));
 
-// Mapping an open outbound circuit breaker to 503 UNAVAILABLE:
+// Map an open outbound circuit breaker to 503 UNAVAILABLE:
 if (!upstream.ok && upstream.error.kind === "circuit_open") {
   return err(circuitOpenToServiceError(upstream.error));
 }
 ```
 
-Any other thrown error is caught by `compileApp`'s error-mapping middleware and answered `500 INTERNAL` with message `"internal error"`, logging the error text with the correlation id without leaking it to the caller.
-
 </TabItem>
 <TabItem label="Rust">
-
-Handlers return `HandlerResult` (`Result<Response<Body>, HttpError>`). Construct expected errors with `HttpError` constructors or convert any `seroni_core::ServiceError` (including `seroni_usecase` errors):
 
 ```rust
 use seroni_http::{HttpError, map_service_error};
 
 Err(HttpError::conflict("TAKEN", "That name is taken."))
 Err(HttpError::not_found("There is no such order."))
-Err(map_service_error(use_case_err)) // or HttpError::from_service_error(&err)
+// or HttpError::from_service_error(&err)
+Err(map_service_error(use_case_err))
 ```
-
-`HttpError` constructors: `new(status, code, message)`, `validation`, `unauthenticated`, `forbidden`, `not_found`, `method_not_allowed`, `conflict`, `payload_too_large`, `unsupported_media_type`, `rate_limited`, `unavailable`, and `internal`, with `.with_details(...)` and `.with_header(name, value)`. `seroni_http::error_to_response(err, unavailability)` maps `HttpError`, `ServiceError`, and any error matched by `seroni_core::Unavailability` (for example `seroni_httpclient::ClientError` when a circuit is open) to `503 UNAVAILABLE` with `Retry-After`, and falls back to `500 INTERNAL` without leaking cause text.
 
 </TabItem>
 </LangTabs>
 
+| Language | Raising errors, and the unavailable case |
+|---|---|
+| Go | Return an `*httpfw.Error` (`NewError`, `Validation`, `Unauthenticated`, `Forbidden`, `NotFound`) or any `ServiceError`; a `*usecase.Error` is one, so a use case failure passes through with its status, code, message and details. Any other error is `500 INTERNAL`. An abandoned request is logged at debug and recorded as `499`. An error implementing `httpfw.UnavailableError` (`Unavailable() (retryAfter time.Duration, ok bool)`) with `ok` true is `503 UNAVAILABLE` with `Retry-After` in whole seconds (at least 1), its cause logged at `WARN`; the HTTP client's [circuit-breaker refusal](/framework/web/http-client/#circuit-breaker) is one. A `ServiceError` is checked first |
+| Java | `HttpErrors.of(...)` takes a `ServiceError` (`httpStatus()`, `code()`, `message()`, `details()`, in `seroni-core`); `UseCaseError` implements it. `HttpErrors` also has `validation`, `unauthenticated`, `forbidden`, `notFound`. `ValidationException` is an `HttpException` with status 400. Modules register an `Unavailability` detector (the HTTP client registers `CIRCUIT_OPEN`); a match is `503 UNAVAILABLE` with `Retry-After`, logged at `WARN` |
+| TypeScript | Return `err(serviceError)` (a `UseCaseRunner` failure too), return `problem(error)`, or throw a `ServiceError`. Any other throw is caught by `compileApp`'s error mapping and answered `500 INTERNAL` with `"internal error"`, the text logged with the correlation id |
+| Rust | Handlers return `HandlerResult` (`Result<Response<Body>, HttpError>`). `HttpError` has `new(status, code, message)`, `validation`, `unauthenticated`, `forbidden`, `not_found`, `method_not_allowed`, `conflict`, `payload_too_large`, `unsupported_media_type`, `rate_limited`, `unavailable`, `internal`, plus `.with_details(...)` and `.with_header(name, value)`. `error_to_response(err, unavailability)` also maps a `seroni_core::Unavailability` match (a `seroni_httpclient::ClientError` with an open circuit) to `503` with `Retry-After`, and falls back to `500 INTERNAL` without cause text |
+
 ### What is logged for a failed request
 
-When a caller reports "I got a `409` I did not expect", you need to find the one line that says which rule refused
-and where in the code. When a `500` happens, you need its cause, logged once, not three times by three layers. The
-error mapping and the access log are written so that both are true.
-
-A line about a failed request names the request by its correlation id, method and matched route pattern (never the
-path, the query or a body), and names the error with the standard error fields (`error`, `error_type`,
-`error_code`, `error_origin` and the others, described [below](#describing-an-error-on-a-log-line)). Which line is
-written depends on how the request ended:
+A failed request leaves one line that names it by correlation id, method and matched route pattern (never the
+path, the query or a body) and carries the standard error fields
+([below](#describing-an-error-on-a-log-line)).
 
 | The request ended with | Line |
 |---|---|
 | an expected outcome (a status below 500) | none of its own; the access line gains `error_code` and `error_origin` |
 | a `5xx` its maker already logged (a use case's `INTERNAL`) | none of its own; the access line gains `error_code`, and `error_origin` when the error has one |
-| a `5xx` service error nobody logged (in Java also a thrown `HttpException` with a status of 500 or more, or one answered with `HttpErrors.of` or `Outcome.failed`) | `ERROR` `request failed` |
+| a `5xx` service error nobody logged (Java: also a thrown `HttpException` of 500 or more, or one answered with `HttpErrors.of` or `Outcome.failed`) | `ERROR` `request failed` |
 | any other error or exception, answered `500 INTERNAL` | `ERROR` `unhandled error` (Go) or `unhandled exception` (Java) |
 | a service the request needs is unavailable | `WARN` `service unavailable` |
 | (Java) an envelope the handler built itself with `HttpErrors.error`, `notFound` and the other helpers | none, whatever the status: the handler answered, and logs what it wants; the access line gains `error_code` and `error_origin` |
 
-In Java each message also ends with `(correlation id ...)`. A client that went away before the answer is logged at
-`DEBUG` and recorded as `499` (Go), and its line names no error.
+**One failure is one `ERROR` line**: the use-case runner marks the `INTERNAL` it logs as reported (see [the
+write path](/framework/core/write-path/)), and the error mapping checks that mark. An expected outcome (a `4xx`)
+is never an `ERROR` line. A client that went away is logged at `DEBUG` and recorded as `499` (Go). In Java each
+message ends with `(correlation id ...)`.
 
-**One failure is one `ERROR` line.** The use-case runner logs every `INTERNAL` it returns and marks it reported (see
-[the write path](/framework/core/write-path/)); the error mapping checks that mark before it logs a `5xx`, so the
-runner's error is answered without a second line. An expected outcome (a `4xx`, a refused business rule, a
-not-found) is never an `ERROR` line.
-
-So a `409` that surprises you is found from its one access line: `error_code` says which rule refused, and
-`error_origin` the function and line that refused. An error the framework makes records where it was made: an
-`*httpfw.Error` has `Origin()`, a Java `HttpException` has `origin()` (an `ErrorOrigin`: the method that called its
-constructor or a subclass's). A Java `HttpException` has no stack trace, so this is what says where it came from;
-`HttpErrors.error` and its helpers and `Outcome.failed(status, code, message)` record their caller the same way, and
-`HttpErrors.of(error)` takes the origin the error carries. None of this is sent to the caller.
+For example, a handler that refuses, and the line it leaves:
 
 <LangTabs>
 <TabItem label="Go">
 
-A handler that refuses (from `go/httpfw/errlog_test.go`):
-
-```go
-rt.Handle("POST /orders/{id}/cancel", func(http.ResponseWriter, *http.Request) error {
-	return httpfw.NewError(http.StatusConflict, "ORDER_NOT_OPEN", "The order is cancelled and cannot change.")
-})
+```go title="go/httpfw/errlog_test.go"
+rt.Handle("POST /orders/{id}/cancel",
+	func(http.ResponseWriter, *http.Request) error {
+		return httpfw.NewError(http.StatusConflict, "ORDER_NOT_OPEN",
+			"The order is cancelled and cannot change.")
+	})
 ```
-
-Its access line holds `error_code=ORDER_NOT_OPEN` and an `error_origin` that names `errlog_test.go` and the line.
-A plain error returned with context (`loading the rates: dial tcp 10.0.0.7:443: connection refused`) is logged once,
-at `ERROR`, with `correlation_id`, `method=GET`, `route=/rates`, the `error` text and
-`error_type=*errors.errorString`.
 
 </TabItem>
 <TabItem label="Java">
 
-A handler that refuses (from `FailedRequestLogTest`):
-
-```java
+```java title="FailedRequestLogTest"
 routes.post(
     "/orders/{id}/cancel",
     r -> {
-      throw new HttpException(409, "ORDER_NOT_OPEN", "The order is cancelled and cannot change.");
+      throw new HttpException(409, "ORDER_NOT_OPEN", "The order cannot change.");
     });
 ```
 
-Called with `POST /orders/ord_1/cancel?token=secret`, its access line, as slf4j-simple prints it in the test run
-(key-value pairs first, then the message), holds the route pattern and not the path or the query:
+Called with `POST /orders/ord_1/cancel?token=secret`, the access line holds the route pattern, not the path or
+the query (slf4j-simple prints key-value pairs first; cut here for width):
 
 ```text
-[main] INFO io.logres.seroni.http.access - error_code=ORDER_NOT_OPEN error_origin=http.FailedRequestLogTest.lambda$sendEveryKindOfRequestOnce$1 (FailedRequestLogTest.java:51) POST /orders/{id}/cancel 409 0ms cid=a5454b96-7648-4378-9b8a-2b7931789312
+INFO io.logres.seroni.http.access - error_code=ORDER_NOT_OPEN error_origin=...
+  POST /orders/{id}/cancel 409 0ms cid=a5454b96-7648-4378-9b8a-2b7931789312
 ```
 
 An exception nobody handled is logged once, at `ERROR`, with its stack trace after the line:
@@ -804,16 +719,15 @@ routes.get(
     "/rates",
     r -> {
       throw new IllegalStateException(
-          "loading the rates", new ConnectException("dial 10.0.0.7:443: connection refused"));
+          "loading the rates", new ConnectException("dial 10.0.0.7:443: refused"));
     });
 ```
 
 ```text
-[main] ERROR io.logres.seroni.http.FrameworkMiddleware - correlation_id=3cb94bc4-cf89-46da-a95e-d588b6f3189f method=GET route=/rates error=loading the rates: dial 10.0.0.7:443: connection refused error_type=java.lang.IllegalStateException unhandled exception (correlation id 3cb94bc4-cf89-46da-a95e-d588b6f3189f)
+ERROR io.logres.seroni.http.FrameworkMiddleware - correlation_id=3cb94bc4-...
+  method=GET route=/rates error=loading the rates: dial 10.0.0.7:443: refused
+  error_type=java.lang.IllegalStateException unhandled exception
 ```
-
-An error type of your own that logs itself can say so by overriding `ServiceError.reported()`, and the error mapping
-then does not log it again.
 
 </TabItem>
 <TabItem label="TypeScript">
@@ -826,11 +740,9 @@ route({
   method: "POST",
   path: "/orders/:id/cancel",
   handler: () =>
-    err(serviceError(409, "ORDER_NOT_OPEN", "The order is cancelled and cannot change.")),
+    err(serviceError(409, "ORDER_NOT_OPEN", "The order cannot change.")),
 });
 ```
-
-When a handler returns `err(serviceError)` or throws a `ServiceError`, `compileApp`'s pipeline records `error_code` (and `error_origin` if present on the `ServiceError`) on the `http request` INFO access log line alongside `method`, `route` (the matched pattern), `status`, `duration_ms`, and `correlation_id`. A thrown `5xx` `ServiceError` whose `logged` flag is not already set logs one `ERROR` `request failed` line; any non-`ServiceError` throw logs one `ERROR` `unhandled error` line and answers `500 INTERNAL` with `"internal error"`.
 
 </TabItem>
 <TabItem label="Rust">
@@ -849,46 +761,64 @@ router.post(
 );
 ```
 
-Expected `HttpError` outcomes return the JSON error envelope directly while `Dispatcher` records structured `tracing` fields (`correlation_id`, `method`, route pattern, status); internal causes are never echoed in `500 INTERNAL` responses.
-
 </TabItem>
 </LangTabs>
 
+An error the framework makes records where it was made, so a surprising `409` says which rule refused. None of
+this reaches the caller:
+
+| Language | What the line holds |
+|---|---|
+| Go | The access line holds `error_code=ORDER_NOT_OPEN` and an `error_origin` naming `errlog_test.go` and the line. A plain error returned with context (`loading the rates: dial tcp 10.0.0.7:443: connection refused`) is logged once, at `ERROR`, with `correlation_id`, `method=GET`, `route=/rates`, the `error` text and `error_type=*errors.errorString` |
+| TypeScript | The `http request` INFO line gains `error_code` (and `error_origin` when the `ServiceError` has one) beside `method`, `route`, `status`, `duration_ms` and `correlation_id`. A thrown `5xx` `ServiceError` whose `logged` flag is not set logs one `ERROR` `request failed`; any other throw logs one `ERROR` `unhandled error` |
+| Rust | `Dispatcher` records `tracing` fields (`correlation_id`, `method`, route pattern, status); internal causes are never echoed in `500 INTERNAL` |
+
+| Where | Origin |
+|---|---|
+| Go `*httpfw.Error` | `Origin()` |
+| Java `HttpException` | `origin()` (an `ErrorOrigin`: the method that called its constructor or a subclass's). It has no stack trace, so this says where it came from |
+| Java `HttpErrors.error` and helpers, `Outcome.failed(status, code, message)` | record their caller the same way |
+| Java `HttpErrors.of(error)` | takes the origin the error carries |
+
 ### Describing an error on a log line
 
-The framework describes every failure it logs the same way (the use-case runner, the HTTP error mapping, a dispatch
-or scheduled-job handler, a loop run, a turn over every client), and an application uses the same call for its own
-lines, so every failure in the logs reads alike. In Go that is package `errlog`; its fields and options are on
-[tracing and logging](/framework/core/tracing-and-logging/). In Java it is `ErrorLog` in `seroni-core`:
+The framework describes every failure it logs the same way, and your own lines can use the same call: package
+`errlog` in Go ([tracing and logging](/framework/core/tracing-and-logging/)), `ErrorLog` in `seroni-core` in
+Java.
+
+For example, a failed import:
 
 ```java
-ErrorLog.add(LOG.atError(), new RuntimeException("nightly import", ImportException.of("rates.csv")))
+ErrorLog.add(
+        LOG.atError(),
+        new RuntimeException("nightly import", ImportException.of("rates.csv")))
     .log("import of {} failed", "rates.csv");
 ```
 
 ```text
-[main] ERROR io.logres.seroni.core.ErrorLogTest - error=nightly import: import of rates.csv failed error_type=io.logres.seroni.core.ErrorLogTest$ImportException error_code=IMPORT_FAILED error_origin=core.ErrorLogTest.aLineCarriesTheFieldsAndTheThrowable (ErrorLogTest.java:176) import of rates.csv failed
+ERROR ...ErrorLogTest - error=nightly import: import of rates.csv failed
+  error_type=...ErrorLogTest$ImportException error_code=IMPORT_FAILED
+  error_origin=core.ErrorLogTest.aLineCarries... (ErrorLogTest.java:176)
 ```
 
-`ErrorLog.add` puts the fields on the line as SLF4J key-value pairs and still gives the exception to the logger, so
-the stack trace is printed. How the pairs are written is the logging backend's business: a JSON encoder writes them
-as fields, Logback's pattern layout needs `%kvp`, and slf4j-simple writes `key=value` in front of the message, as
-above. `ErrorLog.fields(failure)` returns the same fields as a map.
+| Detail | Behaviour |
+|---|---|
+| `ErrorLog.add` | Puts the fields on the line as SLF4J key-value pairs and still gives the exception to the logger, so the stack trace is printed. A JSON encoder writes the pairs as fields, Logback's pattern layout needs `%kvp`, slf4j-simple writes `key=value` before the message |
+| `ErrorLog.fields(failure)` | The same fields as a map |
+| Your own exception type | Implement `ErrorFields` and give only what is safe to log, such as codes and ids, never a value a caller sent |
+| `ErrorOrigin.outside(Type.class)` | Records the first method on the stack outside the type and its subtypes, reading a few frames with `StackWalker` and building no stack trace |
+| `ServiceError.reported()` | An error type that logs itself overrides it, and the error mapping then does not log it again |
 
 | Field | What it holds |
 |---|---|
-| `error` | the whole text: the exception's message and the messages of its causes, outermost first, joined with `": "`. For a `ServiceError` value, its message |
-| `error_type` | the class that failed: the first in the cause chain that is not only context around another exception, so the database's exception under `new RuntimeException("loading order 7", e)`. Context is an exception that has a cause and whose class is exactly `RuntimeException`, `Exception`, `ExecutionException`, `CompletionException` or `UncheckedIOException` |
+| `error` | the whole text: the exception's message and its causes' messages, outermost first, joined with `": "`. For a `ServiceError` value, its message |
+| `error_type` | the class that failed: the first in the cause chain that is not only context around another exception. Context is an exception with a cause whose class is exactly `RuntimeException`, `Exception`, `ExecutionException`, `CompletionException` or `UncheckedIOException` |
 | `error_kind` | a `UseCaseError`'s kind (`INTERNAL`) |
 | `error_code` | the code of a `UseCaseError`, an `HttpException` or any `ServiceError` |
-| `error_origin` | where the error was made, as `ErrorOrigin` prints it: `orders.CancelOrder.execute (CancelOrder.java:41)`, the last element of the package, the class, the method, the file and the line |
+| `error_origin` | where the error was made, as `ErrorOrigin` prints it: `orders.CancelOrder.execute (CancelOrder.java:41)` |
 | `error_cause`, `error_cause_type` | the cause an error value carries outside its own message (see the [write path](/framework/core/write-path/)) |
 
-An exception type of your own adds its fields by implementing `ErrorFields`. Give only what is safe to log, such as
-codes and ids, never a value a caller sent. `ErrorOrigin.outside(Type.class)` in its constructor records where it
-was made: the first method on the stack that does not belong to the given type or a subtype, so a subclass's
-constructor and a static factory on the type are skipped. It reads a few frames with `StackWalker` and builds no
-stack trace.
+For example, an exception type that adds its own fields:
 
 ```java
 ImportException(String message, @Nullable Throwable cause) {
@@ -908,39 +838,26 @@ public Map<String, String> errorFields() {
 
 ## Middleware
 
-Middleware is code that runs around a handler: it can look at the request, short-circuit with its own answer,
-or change the response. Use it for something that applies to many routes (a security header, an audit line, a
-rate limit); put logic that belongs to one endpoint in its handler.
+Middleware runs around a handler: it can look at the request, short-circuit with its own answer, or change the
+response. Use it for something that applies to many routes (a security header, an audit line, a rate limit);
+keep logic that belongs to one endpoint in its handler.
 
-The fixed middleware cannot be removed. Outermost first: **correlation id**, **error mapping**, **access log**
-(method, route pattern, status, duration, correlation id, and for a request that ended with an error `error_code`
-and `error_origin`; never a query string or a body). Yours runs inside those. On a route that requires a context,
-application middleware runs after context resolution.
-
-The server's own health, metrics and (Go) profiling endpoints are not wrapped by the application's global
-middleware, so a global rate or concurrency limit, or an authentication check, never stops a probe or a scrape.
+For example, a global audit hook and a per-route rate limit:
 
 <LangTabs>
 <TabItem label="Go">
 
 ```go
-rt.Use(accessAudit)                                   // global
+rt.Use(accessAudit)                                      // global
 rt.Handle("GET /export", export, httpfw.With(rateLimit)) // per route
 ```
-
-`httpfw.SecurityHeaders()` is middleware that adds `Referrer-Policy: same-origin`, `X-Frame-Options: DENY`
-and the baseline `Content-Security-Policy` to responses that lack them (pass an `spa.CSP` to use another policy).
-`X-Content-Type-Options: nosniff` is already on every response, and the SPA's own answers carry these headers. HSTS
-is the TLS terminator's job.
 
 </TabItem>
 <TabItem label="Java">
 
-One abstraction, `Middleware<I, O>` in `io.logres.seroni.pipeline`:
-
 ```java
-interface Middleware<I, O> { O handle(I input, Next<I, O> next) throws Exception; }
-
+// Middleware<I, O> (io.logres.seroni.pipeline):
+//   O handle(I input, Next<I, O> next) throws Exception
 routes.use(
     (request, next) -> {
       Response response = next.handle(request);
@@ -948,16 +865,17 @@ routes.use(
     });
 ```
 
-`Routes.use` is global, in registration order. `RouteOptions.with(middleware)` is per route, inside the global
-ones. A middleware may short-circuit by returning without calling `next`.
-
 </TabItem>
 <TabItem label="TypeScript">
 
-`HttpMiddleware` is `Middleware<HttpRequestState, Response>` (`(state, next) => Promise<Response>`). Attach global middleware via `compileApp({ globalMiddleware, corsMiddleware })` and per-route middleware via `route({ middleware: [...] })` or `scope({ middleware: [...] }, routes)`:
-
 ```ts
-import { compileApp, cors, route, securityHeaders, type HttpMiddleware } from "@seroni/http";
+import {
+  compileApp,
+  cors,
+  route,
+  securityHeaders,
+  type HttpMiddleware,
+} from "@seroni/http";
 
 const audit: HttpMiddleware = async (state, next) => {
   const res = await next(state);
@@ -978,12 +896,8 @@ const appRes = compileApp({
 });
 ```
 
-`securityHeaders(opts?)` sets `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: same-origin`, `Cross-Origin-Opener-Policy: same-origin`, `Permissions-Policy: camera=(), microphone=(), geolocation=()`, `Content-Security-Policy` (`DEFAULT_SPA_CSP` by default), and optional `Strict-Transport-Security` when `hstsMaxAgeSeconds > 0`. `X-Content-Type-Options: nosniff` is already added to every response by `compileApp`'s outer correlation middleware.
-
 </TabItem>
 <TabItem label="Rust">
-
-`seroni_http::Middleware` is `Arc<dyn Fn(Request, Next) -> BoxFuture<'static, HandlerResult> + Send + Sync>`:
 
 ```rust
 use std::sync::Arc;
@@ -992,7 +906,7 @@ use seroni_http::{Middleware, RouteOptions, apply_security_headers};
 let security: Middleware = Arc::new(|req, next| {
     Box::pin(async move {
         let mut resp = next(req).await?;
-        apply_security_headers(resp.headers_mut(), None); // baseline CSP + security headers
+        apply_security_headers(resp.headers_mut(), None);
         Ok(resp)
     })
 });
@@ -1009,30 +923,38 @@ router.route(
 </TabItem>
 </LangTabs>
 
-Choose between global and route middleware by what the middleware needs. Global middleware runs before routing,
-so it sees every request, those with no route included, but has no route and no resolved context. Route
-middleware runs only for its route, after the context is resolved, so it can use the caller's client and
-principal. A rate limit keyed by the client therefore belongs on the route (see [rate
-limiting](/framework/web/rate-limiting/#using-the-middleware)).
+| Layer | What it does |
+|---|---|
+| Correlation id (outermost, fixed) | Uses `X-Correlation-Id` when it matches `[A-Za-z0-9._-]{1,100}`, else generates one (an invalid value is replaced, not rejected). Echoed on every response, 404s and errors included, and available to handlers and the resolved `Context` |
+| Error mapping (fixed) | Turns any failure into the envelope |
+| Access log (fixed) | method, route pattern, status, duration, correlation id and, for an error, `error_code` and `error_origin`; never a query string or a body |
+| Global middleware | Runs before routing: sees every request, those with no route included, but no route and no resolved context |
+| Context resolution | Only on routes that require a context |
+| Route middleware | Only for its route, after context resolution, so it can use the caller's client and principal. A rate limit keyed by the client belongs here (see [rate limiting](/framework/web/rate-limiting/#using-the-middleware)) |
 
-**Correlation id.** The `X-Correlation-Id` request header is used when it matches `[A-Za-z0-9._-]{1,100}`;
-otherwise one is generated (an invalid supplied value is replaced, not rejected). It is echoed on every
-response, including errors and 404s, and is available to handlers and in the resolved `Context`.
+| Language | Types, order and security headers |
+|---|---|
+| Go | `httpfw.SecurityHeaders()` adds `Referrer-Policy: same-origin`, `X-Frame-Options: DENY` and the baseline `Content-Security-Policy` to responses that lack them (pass an `spa.CSP` for another policy). `X-Content-Type-Options: nosniff` is on every response; the SPA's own answers carry the `SecurityHeaders` set. HSTS is the TLS terminator's job |
+| Java | `Routes.use` is global, in registration order. `RouteOptions.with(middleware)` is per route, inside the global ones. A middleware may short-circuit by returning without calling `next` |
+| TypeScript | `HttpMiddleware` is `Middleware<HttpRequestState, Response>` (`(state, next) => Promise<Response>`); per-route middleware goes in `route({ middleware })` or `scope({ middleware }, routes)`. `securityHeaders(opts?)` sets `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: same-origin`, `Cross-Origin-Opener-Policy: same-origin`, `Permissions-Policy: camera=(), microphone=(), geolocation=()`, `Content-Security-Policy` (`DEFAULT_SPA_CSP`) and, when `hstsMaxAgeSeconds > 0`, `Strict-Transport-Security`. `compileApp`'s outer correlation middleware already adds `nosniff` |
+| Rust | `Middleware` is `Arc<dyn Fn(Request, Next) -> BoxFuture<'static, HandlerResult> + Send + Sync>`. `apply_security_headers(headers, None)` adds the baseline CSP and security headers |
+
+The server's own health, metrics and (Go) profiling endpoints are not wrapped by global middleware, so a global
+rate or concurrency limit, or an authentication check, never stops a probe or a scrape.
 
 ## A route's own body limit
 
 A body limit stops a caller from making the server read, and hold, an arbitrarily large body. Keep the global
-limit small and raise it only on the routes that need it.
+limit small and raise it only on the routes that need it, such as an upload route that accepts photos.
 
-`http.max-body-bytes` (5 MiB) applies to every route unless the route sets its own, larger or smaller. This is
-how an upload route accepts photos while the rest of the API stays small.
+For example, a route with a limit of its own:
 
 <LangTabs>
 <TabItem label="Go">
 
 ```go
 rt.Handle("POST /small", echo, httpfw.MaxBody(20))
-rt.Handle("POST /large", echo, httpfw.MaxBody(100)) // above the global limit: photos
+rt.Handle("POST /large", echo, httpfw.MaxBody(100)) // above the global limit
 rt.Bind(httpfw.Handle(uploadOp, upload, httpfw.MaxBody(20)))
 ```
 
@@ -1041,7 +963,10 @@ rt.Bind(httpfw.Handle(uploadOp, upload, httpfw.MaxBody(20)))
 
 ```java
 routes.post("/photo", length, RouteOptions.none().maxBodyBytes(100));
-routes.bind(NOTE, r -> Outcome.ok(new Echo(r.body().text().length())), RouteOptions.none().maxBodyBytes(200));
+routes.bind(
+    NOTE,
+    r -> Outcome.ok(new Echo(r.body().text().length())),
+    RouteOptions.none().maxBodyBytes(200));
 ```
 
 </TabItem>
@@ -1063,8 +988,6 @@ const appRes = compileApp({
 });
 ```
 
-`compileApp({ maxBodyBytes })` defaults to `5 * 1024 * 1024` (5 MiB) and can be overridden per route via `route({ maxBodyBytes })`. The server adapters (`bunServer`, `uwsServer`, `nodeServer`) also enforce `ListenOptions.maxBodyBytes` (default 5 MiB) at the transport layer.
-
 </TabItem>
 <TabItem label="Rust">
 
@@ -1076,81 +999,108 @@ let opts = RouteOptions {
 router.route(http::Method::POST, "/photo", handler, opts);
 ```
 
-In `seroni-http`, `DispatcherConfig::default()` sets `max_body_bytes` to `DEFAULT_MAX_BODY_BYTES` (`1 MiB`), which you can adjust globally on `DispatcherConfig` or per route via `RouteOptions::max_body_bytes`.
+</TabItem>
+</LangTabs>
+
+`http.max-body-bytes` (5 MiB) applies to every route that sets no limit of its own.
+
+| Detail | Behaviour |
+|---|---|
+| When it applies | Once the route is matched. A declared `Content-Length` over it is `413 PAYLOAD_TOO_LARGE` before the handler runs; reading past it is `413` too, and the connection closes after the `413` |
+| Still the global limit | Paths with no route, `405` answers, `OPTIONS`, and global middleware (which runs before routing) |
+| TypeScript | The server adapters (`bunServer`, `uwsServer`, `nodeServer`) also enforce `ListenOptions.maxBodyBytes` (default 5 MiB) at the transport layer |
+| Rust | `DispatcherConfig::default()` sets `max_body_bytes` to `DEFAULT_MAX_BODY_BYTES` (1 MiB) |
+| Invalid limit | Go: a `MaxBody` below 1 is a start-up problem. Java: a negative limit is `IllegalArgumentException`; `with(...)`, `acceptingForms()` and `Routes.bind` keep a route's limit |
+
+## Context and authentication
+
+A route declared as requiring a context gets its `Context` from a **context resolver**, which throws `401
+UNAUTHENTICATED` when it cannot resolve. Start-up fails, naming the route, if a route requires a context and no
+resolver was provided.
+
+For example, opting a route in:
+
+<LangTabs>
+<TabItem label="Go">
+
+```go
+rt.HandleContext("POST /orders", create)  // gets a context
+rt.Handle("GET /me", me, httpfw.RequiresContext())
+// resolver: httpfw.NewServer(b, web, tables, httpfw.WithResolver(resolver))
+```
+
+</TabItem>
+<TabItem label="Java">
+
+```java
+// the resolver is a service you provide:
+//   Context resolve(Request request) throws Exception
+routes.post("/orders", this::create, RouteOptions.requiresContext());
+```
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts
+const routes = scope(
+  { prefix: "/api", auth: { context: true } },
+  orderRoutes(deps),
+);
+compileApp({ routes, resolver: authResolver });
+```
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust
+router.context_resolver(auth_resolver);
+router.route(
+    http::Method::POST,
+    "/orders",
+    create,
+    RouteOptions::new().require_context(),
+);
+```
 
 </TabItem>
 </LangTabs>
 
-The limit applies once the route is matched: a declared `Content-Length` over it is `413 PAYLOAD_TOO_LARGE`
-before the handler runs, and reading past it is `413` too. Paths with no route, `405` answers and `OPTIONS`
-keep the global limit, and global middleware (which runs before routing) reads under the global limit. A body
-over the limit closes the connection after the `413`. In Go, a `MaxBody` below 1 is a start-up problem; in Java a
-negative limit is `IllegalArgumentException`, and `with(...)`, `acceptingForms()` and `Routes.bind` keep a route's
-limit.
-
-## Context and authentication
-
-A route declared as requiring a context gets its `Context` from a **context resolver**, which throws a `401
-UNAUTHENTICATED` error when it cannot resolve. Start-up fails, naming the route, if any route requires a
-context and no resolver was provided. In Java the resolver is a service you provide, `Context resolve(Request
-request) throws Exception`; in Go it is the `ContextResolver` given to `NewServer` (`httpfw.WithResolver`), and a
-route gets a context when it is registered with `HandleContext` or `RequiresContext()`; in Rust it is the
-`ContextResolver` set on `router.context_resolver(resolver)` (plus `router.resource_resolver(...)` for RFC 8707
-`RouteOptions::for_resource` routes and `router.client_gate(...)` for held-client gating), and routes opt in with
-`RouteOptions::new().require_context()`, `.require_permission(perm)`, or `.operators_only()`. In Go the framework then
-replaces the context's correlation id with the request's.
-
-The framework's resolver is the auth capability (`Auth` in Java, package `auth` in Go, crate `seroni-auth` in Rust): every context route
-is authenticated by the session cookie or a platform bearer token, with CSRF rules for cookie requests and a
-`302` to `/auth/login` for HTML navigations. See [sessions and login](/framework/web/sessions-and-login/). A
-placeholder resolver of your own is fine in tests; see [context](/framework/core/context/).
+| Detail | Behaviour |
+|---|---|
+| The framework's resolver | The auth capability (`Auth` in Java, package `auth` in Go, crate `seroni-auth` in Rust): the session cookie or a platform bearer token, CSRF rules for cookie requests, a `302` to `/auth/login` for HTML navigations. See [sessions and login](/framework/web/sessions-and-login/) |
+| In tests | A placeholder resolver is fine; see [context](/framework/core/context/) |
+| Go | The framework replaces the context's correlation id with the request's |
+| Rust | `router.resource_resolver(...)` serves RFC 8707 `for_resource` routes; `router.client_gate(...)` is held-client gating; `.require_permission(perm)` and `.operators_only()` are further route options |
 
 ## CSRF and form routes
 
 For a request authenticated by a session cookie, an unsafe method (anything but `GET`, `HEAD`, `OPTIONS`) is
-checked by the **sessions guard**: `Sec-Fetch-Site` must be `same-origin` or `none`; without it `Origin` must
-equal the public base URL's origin; with neither header the request is refused with `403 CROSS_ORIGIN_REQUEST`.
-Then any body (a length above zero, or a `Transfer-Encoding`) must be `application/json` or
-`application/*+json` (`415 UNSUPPORTED_MEDIA_TYPE` otherwise). There is no synchroniser token. Bearer requests are
-not checked. A refusal is logged at INFO with the method, the path and the two header values (cut to 100
-characters, control characters replaced). The full rules are in [sessions and
-login](/framework/web/sessions-and-login/); the session module applies the guard itself.
+checked by the **sessions guard**. A route that [server-rendered pages](/framework/ui/server-rendered/) post
+native forms to is declared a **form route**, so the guard also accepts form content types on it.
 
-A route that [server-rendered pages](/framework/ui/server-rendered/) post native forms to is declared as a
-**form route**: `RouteOptions.acceptForms()` in Java, `httpfw.AcceptForms()` in Go, or `RouteOptions { accept_forms: true, ..RouteOptions::default() }` in Rust. The guard then also accepts
-`application/x-www-form-urlencoded` and `multipart/form-data` on it, after the same provenance checks, which
-still run first: a form post without `Sec-Fetch-Site: same-origin` or `none`, or a matching `Origin`, is `403`.
-Every other route keeps the JSON-only rule, `text/plain` or a missing content type is still `415` on a form route,
-and bearer requests are unaffected. A typed operation cannot be a form route (`Routes.bind` throws
-`IllegalArgumentException` in Java). In Go the router records the flag on the matched route before the context
-resolver and the middleware run, and the guard reads it from the request.
+For example, declaring a form route:
 
 <LangTabs>
 <TabItem label="Go">
 
 ```go
 rt.HandleContext("POST /orders", createOrder, httpfw.AcceptForms())
-```
 
-The guard is `httpfw.SessionsGuard(publicBaseURL)` (`Origin` is compared with the public base URL's scheme, host and
-port, default ports dropped). `httpfw.PublicFormGuard(base)` is the variant for an application's own public `POST`
-routes (a sign-up form): a request with neither header passes, and the body must still be JSON, for every caller and
-on every route. Both are a `*CSRFGuard`; call `Check(r)` in a handler or put `Middleware()` on a route:
-
-```go
-rt.Handle("POST /signup", signup, httpfw.With(httpfw.PublicFormGuard(base).Middleware()))
+// a public sign-up form: a request with neither header passes
+rt.Handle("POST /signup", signup,
+	httpfw.With(httpfw.PublicFormGuard(base).Middleware()))
 ```
 
 </TabItem>
 <TabItem label="Java">
 
-`RouteOptions.acceptForms()` starts a form route's options, and `.acceptingForms()` turns an existing
-`RouteOptions` into one. `Request.acceptsForms()` tells whether the matched route was declared so.
+```java
+routes.post("/orders", this::create, RouteOptions.acceptForms());
+routes.post("/claims", handler, RouteOptions.requiresContext().acceptingForms());
+```
 
 </TabItem>
 <TabItem label="TypeScript">
-
-`@seroni/http` provides `csrf(opts)` middleware for unsafe methods (`POST`, `PUT`, `PATCH`, `DELETE`):
 
 ```ts
 import { csrf, route, scope } from "@seroni/http";
@@ -1168,8 +1118,6 @@ const routes = scope(
   [route({ method: "POST", path: "/orders", handler: createOrder })],
 );
 ```
-
-`csrf` verifies `Origin` (falling back to the origin of `Referer`) against `allowedOrigins` and requires `requiredHeader` (default `"X-Requested-With"`), returning `403 CSRF_FAILED` otherwise. For cookie sessions in `@seroni/auth`, `SessionContextResolver` also validates the per-session `X-CSRF-Token` header on unsafe methods (`403 CSRF_INVALID`). Native form-route declarations (`acceptForms`) and `Sec-Fetch-Site` sessions/public-form guards are not built yet in `@seroni/http`.
 
 </TabItem>
 <TabItem label="Rust">
@@ -1189,73 +1137,95 @@ router.route(http::Method::POST, "/orders", create_order, form_opts);
 let base = Url::parse("https://app.example.com")?;
 let sessions_guard = CsrfGuard::sessions_guard(&base);
 let public_guard = CsrfGuard::public_form_guard(&base);
-sessions_guard.check(&req.method, &req.raw_path, &req.headers, req.body.len(), req.accept_forms)?;
+sessions_guard.check(
+    &req.method, &req.raw_path, &req.headers, req.body.len(), req.accept_forms,
+)?;
 ```
 
 </TabItem>
 </LangTabs>
 
+| Rule | Behaviour |
+|---|---|
+| Provenance | `Sec-Fetch-Site` must be `same-origin` or `none`; without it `Origin` must equal the public base URL's origin; with neither header: `403 CROSS_ORIGIN_REQUEST` |
+| Body type | Any body (length above zero, or a `Transfer-Encoding`) must be `application/json` or `application/*+json`, else `415 UNSUPPORTED_MEDIA_TYPE` |
+| Not checked | Bearer requests. There is no synchroniser token |
+| Logging | A refusal is logged at INFO with the method, the path and the two header values (cut to 100 characters, control characters replaced) |
+| Form route | Also accepts `application/x-www-form-urlencoded` and `multipart/form-data`, after the same provenance checks, which still run first. `text/plain` or no content type is still `415`; other routes keep the JSON-only rule |
+| Typed operations | Cannot be form routes (`Routes.bind` throws `IllegalArgumentException` in Java) |
+| `PublicFormGuard` | The body must still be JSON, for every caller and on every route |
+| Go | `httpfw.SessionsGuard(publicBaseURL)` compares `Origin` with the public base URL's scheme, host and port (default ports dropped). `PublicFormGuard(base)` is for an application's own public `POST` routes. Both are a `*CSRFGuard`: call `Check(r)` in a handler or put `Middleware()` on a route. The router records the form flag on the matched route before the resolver and middleware run |
+| Java | `Request.acceptsForms()` tells whether the matched route was declared so |
+| TypeScript | `csrf` checks `Origin` (falling back to the origin of `Referer`) and `requiredHeader`, else `403 CSRF_FAILED`. For cookie sessions, `SessionContextResolver` in `@seroni/auth` also validates the per-session `X-CSRF-Token` header (`403 CSRF_INVALID`). Native form routes (`acceptForms`) and the `Sec-Fetch-Site` guards are not built yet in `@seroni/http` |
+
+The full rules are in [sessions and login](/framework/web/sessions-and-login/); the session module applies the
+guard itself.
+
 ## Server-sent events
 
-A server-sent event stream keeps one response open and writes events to it as they happen, so a page can show
-changes without polling. The framework's streams handle the parts that are easy to get wrong: a client that
-reconnects gets what it missed (from your own log, by event id), an idle stream sends a heartbeat comment, and
-streams end cleanly at shutdown.
+A server-sent event stream keeps one response open and writes events as they happen, so a page can show changes
+without polling. The framework's streams add what is easy to get wrong: a reconnecting client gets what it
+missed (from your own log, by event id), an idle stream sends a heartbeat, and streams end cleanly at shutdown.
 
-Use a framework stream when the events already live in a table of your own with an increasing id, and you want
-to serve them directly. For updates that follow changes to your data, across replicas, with tickets and rules
-for who may listen, use [push](/framework/web/push/) instead; for server-rendered pages, see the [Datastar
-helpers](#datastar).
+Use one when the events already live in a table of your own with an increasing id. For updates that follow
+changes to your data across replicas, with tickets and rules for who may listen, use [push](/framework/web/push/);
+for server-rendered pages see the [Datastar helpers](#datastar).
 
-All three languages serve `text/event-stream` routes with heartbeats, `Last-Event-ID` replay from the application's
-own log, and an end on shutdown before the drain.
+For example, serving a store's event stream:
 
 <LangTabs>
 <TabItem label="Go">
 
-Package `httpfw/sse`. The handler subscribes to its own live source first, then calls `sse.Serve`:
-
-```go
-return sse.Serve(w, r, live, sse.Options{Replay: replayFrom(history, &calls), ReplayLimit: 2})
+```go title="httpfw/sse"
+// subscribe to your own live source first, then:
+return sse.Serve(w, r, live, sse.Options{
+	Replay:      replayFrom(history, &calls),
+	ReplayLimit: 2,
+})
 ```
-
-`ReplayLimit` (the page size of the replay) defaults to 1000 and `Heartbeat` to 25 s. `Serve` returns when the
-client goes, when the live channel is closed (the client reconnects with its last id) or when shutdown begins
-(`httpfw.Draining`), so an open stream never holds the drain. `http.request-timeout` does not cut a stream. An
-`sse.Event` is an `ID` (0 sends no `id:` line), a `Type` (a line break in it is an error) and `Data`. The event
-log, its fan-out to the instances and its retention are the application's.
 
 </TabItem>
 <TabItem label="Java">
-
-`EventStreams` (package `io.logres.seroni.http.sse`; the HTTP module provides one):
 
 ```java
 EventStreams streams = app.get(EventStreams.class);
 routes.get(
     "/api/stores/{store}/events",
-    r -> streams.serve(r, e -> e.type().startsWith("pick-"), (after, limit) -> log.after(r.pathParam("store"), after, limit)),
+    r -> streams.serve(
+        r,
+        e -> e.type().startsWith("pick-"),
+        (after, limit) -> log.after(r.pathParam("store"), after, limit)),
     RouteOptions.requiresContext());
-// where the application learns of a committed change, for example its tail of the log table:
+// where the application learns of a committed change, e.g. its log table tail:
 streams.publish(new SseEvent(row.id(), row.type(), row.payloadJson()));
 ```
-
-`publish` is in-process and never blocks. Each instance publishes what its own tail of the shared log reads, so
-any instance serves any stream (an instance can wake its tail with PostgreSQL `NOTIFY` and poll as a safety net).
-The replay is asked for pages with `Replay.after(lastId, 1000)`; `serve(request, filter)` without a replay starts
-live. A stream ends when the client goes, when it falls more than 256 events behind (`EventStreams.BUFFER`; it is
-sent what it held and reconnects with its last id), when the replay throws (logged at WARN), and when `closeAll()`
-runs, which the HTTP module registers with `HttpServer.beforeDrain`. A stream opened after `closeAll` ends at once.
 
 </TabItem>
 <TabItem label="TypeScript">
 
-A framework SSE helper (`EventStreams` / `serve_sse` with `Last-Event-ID` replay, heartbeats, and drain integration) is **not built yet** in `@seroni/http`. A route handler can return a Web `Response` backed by a `ReadableStream` with `Content-Type: text/event-stream`, `Cache-Control: no-cache`, and `X-Accel-Buffering: no`, but replay, heartbeats, and shutdown draining must currently be managed by the handler itself.
+```ts
+const body = new ReadableStream<Uint8Array>({
+  start(controller) {
+    controller.enqueue(new TextEncoder().encode("retry: 3000\n\n"));
+    // write `id:`, `event:` and `data:` lines as events arrive
+  },
+});
+route({
+  method: "GET",
+  path: "/events",
+  handler: () =>
+    new Response(body, {
+      headers: {
+        "Content-Type": "text/event-stream",
+        "Cache-Control": "no-cache",
+        "X-Accel-Buffering": "no",
+      },
+    }),
+});
+```
 
 </TabItem>
 <TabItem label="Rust">
-
-In `seroni-http`, parse `Last-Event-ID` (or `?lastEventId=`) with `parse_last_event_id` and return `serve_sse`:
 
 ```rust
 use seroni_http::{SseEvent, SseOptions, parse_last_event_id, serve_sse};
@@ -1271,70 +1241,45 @@ let resp = serve_sse(last_id, rx, SseOptions {
 });
 ```
 
-Defaults: `DEFAULT_REPLAY_LIMIT` (`1000`), `DEFAULT_HEARTBEAT` (`25s`), `DEFAULT_RETRY` (`3s`). `SseEvent::new(event_type, data)` omits `id:`; `SseEvent::with_id(id, event_type, data)` sets it and deduplicates against replayed events. The stream ends cleanly when `live` closes, the client disconnects, or `opts.drain` fires.
-
 </TabItem>
 </LangTabs>
 
-An event has an `id` (at least 1, increasing in publish order, usually a log table's sequence), a one-line
-`type` and text `data`. On the wire: `id:`, `event:`, and one `data:` line per line of data. A stream sends
-`retry: 3000` first. When the client sends `Last-Event-ID` (or the `lastEventId` query parameter, for clients that
-cannot set the header; anything that is not a number of 0 or more counts as none), the replay is sent first, then
-live events, each once and in id order: the stream subscribes before it replays and skips any id already sent.
-Idle for `http.sse.heartbeat` (25 s) it sends a `: ping` comment. Headers: `Cache-Control: no-cache` and
-`X-Accel-Buffering: no`.
-
-For pushing events to browsers and apps through a managed service rather than serving your own stream, see
-[push](/framework/web/push/).
+| Detail | Behaviour |
+|---|---|
+| An event | An `id` (at least 1, increasing in publish order, usually a log table's sequence), a one-line `type` and text `data`. On the wire: `id:`, `event:` and one `data:` line per line of data |
+| Start | `retry: 3000` first |
+| Reconnect | `Last-Event-ID` (or the `lastEventId` query parameter for clients that cannot set the header; anything that is not a number of 0 or more counts as none): the replay is sent first, then live events, each once and in id order, because the stream subscribes before it replays and skips any id already sent |
+| Heartbeat | A `: ping` comment when idle for `http.sse.heartbeat` (25 s) |
+| Headers | `Cache-Control: no-cache`, `X-Accel-Buffering: no` |
+| A stream ends when | The client goes; the live channel closes (Go; the client reconnects with its last id); shutdown begins (Go `httpfw.Draining`, Java `closeAll()` via `HttpServer.beforeDrain`, Rust `opts.drain`); in Java, the client falls more than 256 events behind (`EventStreams.BUFFER`; it is sent what it held) or the replay throws (WARN) |
+| Timeout | `http.request-timeout` does not cut a stream |
+| Go | `ReplayLimit` (the replay's page size) defaults to 1000 and `Heartbeat` to 25 s. An `sse.Event` is an `ID` (0 sends no `id:` line), a `Type` (a line break in it is an error) and `Data`. The event log, its fan-out to the instances and its retention are the application's |
+| Java | `EventStreams` is in `io.logres.seroni.http.sse`; the HTTP module provides one. `publish` is in-process and never blocks. Each instance publishes what its own tail of the shared log reads, so any instance serves any stream (wake the tail with PostgreSQL `NOTIFY`, and poll as a safety net). Ask for replay pages with `Replay.after(lastId, 1000)`; `serve(request, filter)` without a replay starts live |
+| TypeScript | A framework helper (`Last-Event-ID` replay, heartbeats, drain integration) is not built yet in `@seroni/http`, so replay, heartbeats and shutdown draining are yours |
+| Rust | Defaults `DEFAULT_REPLAY_LIMIT` (1000), `DEFAULT_HEARTBEAT` (25s), `DEFAULT_RETRY` (3s). `SseEvent::new(event_type, data)` omits `id:`; `SseEvent::with_id(id, event_type, data)` sets it and deduplicates against replayed events |
 
 ## Idempotency-Key
 
-A phone sends `POST /claims`, the connection drops, and the answer never arrives. Did the claim get created? The
-phone cannot know, so it has two bad choices: send it again and risk a duplicate, or give up and risk losing it.
-An **idempotency key** removes the dilemma. The client puts a unique key of its own in the `Idempotency-Key`
-header, and sends the same key with every retry of the same request. The server runs the first one and answers
-every repeat with the stored answer, so the client can retry as often as it needs to.
+A client whose `POST /claims` lost its answer can neither resend (a duplicate) nor give up (a loss). With an
+**idempotency key** it sends the same `Idempotency-Key` with every retry; the server runs the first and answers
+every repeat with the stored answer. The framework's [HTTP client](/framework/web/http-client/#retries) retries a
+`POST` only when it carries one. The middleware goes on a route that requires a context, because a key is
+scoped to the caller. It does not replace the aggregate's version check or a receiver's `once` step.
 
-A write sent twice runs once. This is for clients with offline queues that replay what they could not confirm
-(a phone app, a handheld), and for any caller that retries a `POST`. The
-framework's own [HTTP client](/framework/web/http-client/#retries) retries a `POST` only when it carries an
-idempotency key. It is route middleware on a route that requires a context, because a key is scoped to the
-caller: two users can use the same key without colliding.
-
-It does not replace the write path's own protections: the aggregate's version check still stops two different
-requests from overwriting each other, and a receiver's `once` step still guards platform deliveries. Use the key
-for client retries of the same request.
+For example, a claims route that runs once per key:
 
 <LangTabs>
 <TabItem label="Go">
 
-Package `httpfw/idempotency`. The keys are kept in the application's database, table `fw_idempotency_keys`
-(migration set of module `http-idempotency`, applied to the default database), and an hourly loop deletes the
-expired ones.
-
-```go
+```go title="httpfw/idempotency"
 declared := idempotency.Declare(app)
 // in the build function:
 keys := idempotency.New(b, declared, db, opts...)
 rt.Handle("POST /orders", handler, keys.Option())
 ```
 
-`keys.Option()` combines `httpfw.RequiresContext()` and `httpfw.With(keys.Middleware)` via
-`httpfw.Options(...)` so missing context resolution is enforced at route registration instead of
-failing with HTTP 500 at request time.
-
 </TabItem>
 <TabItem label="Java">
-
-```java
-RouteOptions once = RouteOptions.requiresContext().with(Idempotency.middleware(store, clock));
-routes.post("/claims", handler, once);
-```
-
-Stores: `MemoryIdempotencyStore` (one process; tests, in `seroni-http`) and
-`DatabaseIdempotencyStore` (in `seroni-data`, module id `http-idempotency`, table
-`fw_idempotency_keys`), which migrates the default database, builds `IdempotencyStore` and
-`Idempotency.Options`, and registers an hourly prune loop.
 
 ```java
 // declare:
@@ -1345,12 +1290,17 @@ DatabaseIdempotencyStore.declare(app);
 DatabaseIdempotencyStore.Built idem = DatabaseIdempotencyStore.build(boot, db);
 Middleware<Request, Response> once =
     Idempotency.middleware(idem.store(), boot.clock(), idem.options());
+routes.post(
+    "/claims", handler, RouteOptions.requiresContext().with(once));
 ```
 
 </TabItem>
 <TabItem label="TypeScript">
 
-Inbound `Idempotency-Key` middleware and stores (`fw_idempotency_keys`) are **not built yet** in `@seroni/http`. Outbound `idempotencyKey` headers are supported on `@seroni/httpclient` (`RequestOptions.idempotencyKey`) when calling services that honour the header.
+```ts
+// Outbound only: send a key when calling a service that honours the header.
+const res = await client.post("/claims", { json: claim, idempotencyKey: key });
+```
 
 </TabItem>
 <TabItem label="Rust">
@@ -1363,7 +1313,8 @@ use seroni_http::{
 #[cfg(feature = "postgres")]
 use seroni_http::PostgresIdempotencyStore;
 
-let store = Arc::new(PostgresIdempotencyStore::new(db.clone())); // or MemoryIdempotencyStore::new()
+// or MemoryIdempotencyStore::new()
+let store = Arc::new(PostgresIdempotencyStore::new(db.clone()));
 let once = idempotency_middleware(store, IdempotencyConfig::default(), None);
 
 router.route(
@@ -1373,8 +1324,6 @@ router.route(
     RouteOptions::new().require_context().with_middleware(once),
 );
 ```
-
-`PostgresIdempotencyStore` is enabled by the `postgres` feature on `seroni-http` and uses the `fw_idempotency_keys` table (`seroni_http::idempotency::MIGRATION_V0001`). `IdempotencyConfig::default()` uses `DEFAULT_RETENTION` (24 h), `DEFAULT_WAIT` (10 s), and `DEFAULT_IN_FLIGHT_TIMEOUT` (5 m).
 
 </TabItem>
 </LangTabs>
@@ -1392,11 +1341,11 @@ router.route(
 | the key is older than the retention | taken over: the request runs again |
 | the first never finished and took the key over 5 minutes ago | taken over; the stuck one can no longer complete or free the key |
 
-A request is identified by the SHA-256 of `METHOD SP path "?" query LF body`, with the path and query as sent.
-The body is read within the route's limit and cached, so the handler reads the same bytes. Spaces around the key
-are not part of it. Each request that tries to take a key makes a random token, and only the request holding the
-key's token can complete or free it. In Go, the middleware on a route that resolves no context fails with `500`:
-put it only on routes that require a context.
+| Detail | Behaviour |
+|---|---|
+| Request identity | The SHA-256 of `METHOD SP path "?" query LF body`, path and query as sent. The body is read within the route's limit and cached, so the handler reads the same bytes. Spaces around the key are not part of it |
+| Ownership | Each request that tries to take a key makes a random token; only its holder can complete or free the key |
+| Go | The middleware on a route that resolves no context fails with `500` |
 
 | Setting | Default | Meaning |
 |---|---|---|
@@ -1404,24 +1353,69 @@ put it only on routes that require a context.
 | `idempotency.wait` | `10s` | how long a repeat waits for the first request's answer |
 | `idempotency.in-flight-timeout` | `5m` | how long an unfinished reservation holds its key |
 
-In Go these are the options `Retention`, `Wait` and `InFlightTimeout` of `idempotency.New`; in Java they are
-the settings above, read by `DatabaseIdempotencyStore.build`, or `Idempotency.Options(retention, maxWait,
-inFlightTimeout)` in code (`Idempotency.Options.defaults()` is 24 h, 10 s, 5 min), passed as
-`Idempotency.middleware(store, clock, options)`. `DatabaseIdempotencyStore.build` registers the loop
-`http-idempotency-prune` every hour, deleting expired keys 1000 at a
-time. Both Java stores pass the shared `IdempotencyStoreContract` tests, and the table is the one the Go package
-uses. In Java, use the
-database store in any deployed service: the memory store keeps keys in one process, so a retry that reaches
-another replica, or arrives after a restart, runs again.
+| Language | Stores and where the settings live |
+|---|---|
+| Go | Keys live in the default database, table `fw_idempotency_keys` (migration set of module `http-idempotency`). `keys.Option()` combines `httpfw.RequiresContext()` and `httpfw.With(keys.Middleware)`, so a missing context is caught at registration, not as `500` at request time. Options `Retention`, `Wait` and `InFlightTimeout` of `idempotency.New`. An hourly loop deletes the expired keys |
+| Java | `MemoryIdempotencyStore` (in `seroni-http`) keeps keys in one process: tests only, because a retry that reaches another replica, or arrives after a restart, runs again. `DatabaseIdempotencyStore` (in `seroni-data`, module id `http-idempotency`) uses the same table as Go and registers the loop `http-idempotency-prune`; both pass the shared `IdempotencyStoreContract` tests. Settings: the ones above, read by `DatabaseIdempotencyStore.build`; or `Idempotency.Options(retention, maxWait, inFlightTimeout)` in code (`Idempotency.Options.defaults()` is 24 h, 10 s, 5 min), passed as `Idempotency.middleware(store, clock, options)`. The hourly loop deletes expired keys 1000 at a time |
+| TypeScript | Inbound `Idempotency-Key` middleware and stores (`fw_idempotency_keys`) are not built yet in `@seroni/http`. `idempotencyKey` is a `RequestOptions` field of `@seroni/httpclient` |
+| Rust | `PostgresIdempotencyStore` needs the `postgres` feature and uses `fw_idempotency_keys` (`seroni_http::idempotency::MIGRATION_V0001`). `IdempotencyConfig::default()` uses `DEFAULT_RETENTION` (24 h), `DEFAULT_WAIT` (10 s) and `DEFAULT_IN_FLIGHT_TIMEOUT` (5 m) |
 
 ## CORS
 
-Browsers refuse to let a page on one origin read answers from another unless the server says it may (CORS). You
-do **not** need it for the SPA the application serves itself, which is on the same origin as the API. Turn it on
-only for a browser application hosted on another origin that calls your API with a bearer token.
+Browsers refuse to let a page on one origin read answers from another unless the server says it may. You do
+**not** need CORS for the SPA the application serves itself, which shares the API's origin. Turn it on only for a
+browser application on another origin that calls your API with a bearer token. It is off by default, and there
+is one policy per application.
 
-Off by default. Setting `http.cors.allowed-origins` turns it on for every response. In Java,
-`Routes.cors(CorsPolicy)` installs a policy in code instead; in TypeScript, pass `cors({ allowedOrigins, allowedMethods?, allowedHeaders?, exposedHeaders?, maxAgeSeconds?, allowCredentials? })` as `corsMiddleware` to `compileApp(...)`; in Rust, construct `seroni_http::Cors::new(origins, methods, headers, exposed, max_age)?` and pass it on `DispatcherConfig::cors`. There is one per application.
+For example, allowing one partner origin:
+
+<LangTabs>
+<TabItem label="Go">
+
+```sh
+# any http.cors.* key turns CORS on once allowed-origins is set
+HTTP_CORS_ALLOWED_ORIGINS=https://app.acme.example
+```
+
+</TabItem>
+<TabItem label="Java">
+
+```java
+routes.cors(CorsPolicy.allowing("https://app.acme.example"));
+```
+
+`http.cors.allowed-origins` turns it on from configuration instead.
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts
+compileApp({
+  corsMiddleware: cors({ allowedOrigins: ["https://app.acme.example"] }),
+  routes,
+});
+```
+
+`cors({ allowedOrigins, allowedMethods?, allowedHeaders?, exposedHeaders?, maxAgeSeconds?, allowCredentials? })`.
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust
+let cors = Cors::new(
+    vec!["https://app.acme.example".to_owned()],
+    vec![], // methods: the defaults
+    vec![], // headers: the defaults
+    vec![], // exposed headers: the defaults
+    Duration::from_secs(600),
+)?;
+let config = DispatcherConfig { cors, ..DispatcherConfig::default() };
+```
+
+`Cors::new` returns `Ok(None)` when `origins` is empty (CORS off).
+
+</TabItem>
+</LangTabs>
 
 | Setting | Default |
 |---|---|
@@ -1431,30 +1425,22 @@ Off by default. Setting `http.cors.allowed-origins` turns it on for every respon
 | `http.cors.exposed-headers` | `X-Correlation-Id, Idempotency-Replayed, traceparent` |
 | `http.cors.max-age` | `10m` (at most 24h in Go) |
 
-- The middleware runs just inside the correlation id, outside the error mapping, so error answers, `404`s and
-  refusals carry the headers too.
-- A request with an allowed `Origin` gets `Access-Control-Allow-Origin` (the origin, or `*` for the wildcard),
-  `Access-Control-Expose-Headers` and `Vary: Origin`. In Java another origin gets only `Vary: Origin` and a request
-  without `Origin` is untouched; in Go every response carries `Vary: Origin` while CORS is on. Either way the
-  browser withholds the answer from a page on another origin.
-- A preflight (`OPTIONS` with `Access-Control-Request-Method`) from an allowed origin asking for an allowed
-  method and headers is `204` with `Access-Control-Allow-Methods`, `Access-Control-Allow-Headers` and
-  `Access-Control-Max-Age`. In Java any other preflight is `403 CORS_REFUSED`. A plain `OPTIONS` keeps the router's
-  `204` with `Allow`. In Go the preflight is answered before the application's middleware and the context resolver
-  run, so it is never authenticated (a browser sends no credentials with one).
-- **Credentials are never allowed.** `Access-Control-Allow-Credentials` is never sent and there is no setting
-  for it, so the session cookie is never usable across origins. CORS is for callers that hold a bearer token
-  (`Authorization` is an allowed header); the sessions CSRF guard still refuses a cookie-authenticated unsafe
-  request from another origin.
-- A malformed origin, method or header name fails start-up naming the setting.
+| Rule | Behaviour |
+|---|---|
+| Where it runs | Just inside the correlation id, outside the error mapping, so error answers, `404`s and refusals carry the headers too |
+| Allowed `Origin` | Gets `Access-Control-Allow-Origin` (the origin, or `*` for the wildcard), `Access-Control-Expose-Headers` and `Vary: Origin`. In Java another origin gets only `Vary: Origin` and a request without `Origin` is untouched; in Go every response carries `Vary: Origin` while CORS is on. Either way the browser withholds the answer |
+| Preflight | `OPTIONS` with `Access-Control-Request-Method` from an allowed origin, for an allowed method and headers: `204` with `Access-Control-Allow-Methods`, `-Headers` and `-Max-Age`. Java: any other preflight is `403 CORS_REFUSED`. A plain `OPTIONS` keeps the router's `204` with `Allow`. Go answers it before the application's middleware and resolver, so it is never authenticated (a browser sends no credentials with one) |
+| Credentials | **Never allowed.** `Access-Control-Allow-Credentials` is never sent and has no setting, so the session cookie is never usable across origins. CORS is for bearer-token callers (`Authorization` is an allowed header); the sessions CSRF guard still refuses a cookie-authenticated unsafe request from another origin |
+| Bad values | A malformed origin, method or header name fails start-up naming the setting |
 
 ## Datastar
 
-Datastar is the browser library the [server-rendered UI](/framework/ui/server-rendered/) uses: the page sends its
-state (signals) to the server, and the server answers with a stream of HTML patches and signal updates. For
-server-driven pages, the framework follows the Datastar 1.0 SDK wire format (HTTP specification section 10).
-In Java it is `io.logres.seroni.http.datastar`; in Go it is package `ds` in the [`go/ui`
-module](/framework/ui/server-rendered/#datastar-helpers); in Rust `seroni-http` provides `datastar_patch_elements(selector, DatastarPatchMode, html)` and `datastar_patch_signals(signals_json, only_if_missing)` returning `SseEvent` values for `serve_sse`.
+Datastar is the browser library the [server-rendered UI](/framework/ui/server-rendered/) uses: the page sends
+its state (signals) and the server answers with a stream of HTML patches and signal updates, in the Datastar 1.0
+SDK wire format (HTTP specification section 10). Java has it in `io.logres.seroni.http.datastar`; Go in package
+`ds` of the [`go/ui` module](/framework/ui/server-rendered/#datastar-helpers).
+
+For example, a feed that patches an element, a list item and the signals:
 
 ```java
 routes.get(
@@ -1464,26 +1450,21 @@ routes.get(
             request,
             sse -> {
               sse.patchElements("<div id=\"feed\">hello</div>");
-              sse.patchElements("<li>one</li>", PatchElementsOptions.defaults().selector("#list"));
+              sse.patchElements(
+                  "<li>one</li>",
+                  PatchElementsOptions.defaults().selector("#list"));
               sse.patchSignals("{\"count\":1}");
             }));
 ```
 
-- `Datastar.signals(request)` returns the client's signals as a `JsonNode`: the JSON in the `datastar` query
-  parameter for `GET`, `HEAD` and `DELETE` (where Datastar 1.0.5 sends no body), otherwise the JSON
-  body. A body above 1 MiB (`Datastar.MAX_SIGNAL_BYTES`) is `413 PAYLOAD_TOO_LARGE`.
-  `Datastar.signals(request, SomeRecord.class)` decodes them to a record. Absent or invalid signals are a
-  `ValidationException`.
-- `Datastar.stream(request, events)` runs your `Datastar.Events` callback with a `ServerSentEventGenerator` and
-  streams `text/event-stream`. It is a callback because the body is written after the handler returns. The stream
-  ends when the callback returns.
-- Generator methods: `patchElements(html[, options])` (`selector`, `mode`, `useViewTransition`, `namespace`,
-  `eventId`, `retry`), `patchSignals(json[, options])` (`onlyIfMissing`, `eventId`, `retry`), `remove(selector)`
-  and `close()`. There is no `executeScript`; patch a `<script>` element instead.
-- Writes are flushed per event. A client disconnect surfaces as the unchecked `ClientDisconnectedException` from
-  the next write; let it propagate (it is logged at DEBUG).
-
-Datastar streams are not [event streams](#server-sent-events) and are not ended before the drain.
+| Item | Behaviour |
+|---|---|
+| `Datastar.signals(request)` | The client's signals as a `JsonNode`: the JSON in the `datastar` query parameter for `GET`, `HEAD` and `DELETE` (Datastar 1.0.5 sends no body there), otherwise the body. A body above 1 MiB (`Datastar.MAX_SIGNAL_BYTES`) is `413 PAYLOAD_TOO_LARGE`. `signals(request, SomeRecord.class)` decodes to a record. Absent or invalid signals are a `ValidationException` |
+| `Datastar.stream(request, events)` | Runs your `Datastar.Events` callback with a `ServerSentEventGenerator` and streams `text/event-stream`. It is a callback because the body is written after the handler returns; the stream ends when it returns |
+| Generator methods | `patchElements(html[, options])` (`selector`, `mode`, `useViewTransition`, `namespace`, `eventId`, `retry`), `patchSignals(json[, options])` (`onlyIfMissing`, `eventId`, `retry`), `remove(selector)`, `close()`. No `executeScript`: patch a `<script>` element instead |
+| Writes | Flushed per event. A client disconnect surfaces as the unchecked `ClientDisconnectedException` from the next write; let it propagate (logged at DEBUG) |
+| Rust | `datastar_patch_elements(selector, DatastarPatchMode, html)` and `datastar_patch_signals(signals_json, only_if_missing)` return `SseEvent` values for `serve_sse` |
+| Draining | Datastar streams are not [event streams](#server-sent-events) and are not ended before the drain |
 
 ## Settings
 
@@ -1491,11 +1472,19 @@ The server's settings are configuration, because they are service settings (see 
 code](/framework/core/config/)). The module claims the `http` component, so any other key under `http` (a typo
 such as `http.prot`) fails start-up as unknown, listing the keys below.
 
+For example, as environment variables:
+
+```sh
+HTTP_PORT=0
+HTTP_MAX_BODY_BYTES=1048576
+HTTP_SHUTDOWN_GRACE=20s
+```
+
 | Key | Type | Default |
 |---|---|---|
 | `http.host` | string | `0.0.0.0` |
 | `http.port` | integer | `8080` (`0` = any free port) |
-| `http.max-body-bytes` | long | `5242880` (5 MiB) |
+| `http.max-body-bytes` | long | `5242880` (5 MiB); may not be negative |
 | `http.request-timeout` | duration | `30s` (idle timeout of reads and writes) |
 | `http.shutdown-grace` | duration | falls back to `app.shutdown.drain` |
 | `http.metrics.enabled` | boolean | `false`. When true, mounts the Prometheus endpoint |
@@ -1507,112 +1496,111 @@ such as `http.prot`) fails start-up as unknown, listing the keys below.
 | `http.profiling.enabled` | boolean | `false` (Go). When true, serves the runtime's profiles; see [Profiling](#profiling-go) |
 | `http.profiling.bearer-token` | secret | none (Go). Required when profiling is enabled |
 
-In Java `Http` (`seroni-http`, module id `http`) runs Vert.x 5 on Netty event loops with virtual
-threads for request execution and declares these keys on `HttpSettings`. `http.max-body-bytes` may
-not be negative.
-
 ## Request header size
 
 :::note[Not released yet]
 This section is on the development line of the framework and is not in a released version yet (checked 2026-12-03).
 :::
 
-The Java server accepts a request whose request line and headers together are up to 32 KiB (`HttpServer.MAX_REQUEST_HEADER_BYTES`; it is not a setting). Vert.x's own default is 8 KiB. A larger request is refused with `431` by the server itself, before routing, and the connection is closed. The Go server keeps the `net/http` default of 1 MiB (`http.DefaultMaxHeaderBytes`). An application behind either must not count on more than 32 KiB.
+| Token | A handful of roles | Forty roles |
+|---|---|---|
+| ML-DSA-65 access token | about 5.5 KiB | 8 KiB |
+| RS256 | 1.4 KiB | 4 KiB |
 
-The reason is the size of a platform access token signed with ML-DSA-65: about 5.5 KiB for a caller with a handful of roles and 8 KiB with forty, where the same RS256 token is 1.4 KiB and 4 KiB. In front of the application, an AWS Application Load Balancer allows 16 KiB for one header and 64 KiB for all of them, so 32 KiB does not make the application the tighter limit for a single bearer token.
+The servers therefore accept these header sizes:
+
+| Server | Request line and headers together | Over the limit |
+|---|---|---|
+| Java | 32 KiB (`HttpServer.MAX_REQUEST_HEADER_BYTES`; not a setting). Vert.x's own default is 8 KiB | `431` from the server itself, before routing; the connection closes |
+| Go | 1 MiB (`http.DefaultMaxHeaderBytes`, the `net/http` default) | `net/http`'s own answer |
+
+Do not count on more than 32 KiB. An AWS Application Load Balancer in front allows 16 KiB for one header and 64
+KiB for all of them, so 32 KiB is not the tighter limit for a single bearer token.
 
 ## Health endpoints
 
-Your orchestrator or load balancer uses two questions: is the process alive (restart it if not), and is it ready
-for traffic (send it requests only if so). Point the liveness probe at `/health/live` and the readiness probe at
-`/health/ready`.
+Point the liveness probe (restart if not) at `/health/live` and the readiness probe (send traffic only if so) at
+`/health/ready`. The module registers both, with no authentication and no context.
 
-Registered by the module, with no authentication and no context.
-
-- `GET /health/live` always answers `200 {"status":"UP"}`.
-- `GET /health/ready` runs the health checks and answers `200` with `{"status":"UP","checks":{...}}`, or `503`
-  with `DOWN` or `TIMED_OUT` and the reason. It answers `503` from the moment shutdown begins.
-- Only **critical** checks decide the status code. When only informational checks are not up, the answer is `200`
-  with top-level `"status":"DEGRADED"`, and each informational check's entry carries `"informational": true`.
+For example, a readiness answer with one informational check down:
 
 ```json
-{"status":"DEGRADED","checks":{"platform":{"status":"DOWN","reason":"IllegalStateException: platform unreachable","informational":true},"good":{"status":"UP"}}}
+{"status": "DEGRADED",
+ "checks": {
+   "platform": {"status": "DOWN", "reason": "platform unreachable",
+                "informational": true},
+   "good": {"status": "UP"}}}
 ```
 
-Add your own checks with the application's health registry (`app.health().add(name, check)` in Java, `boot.health().add(name, criticality, check)` in Rust); see
-[modules and lifecycle](/framework/core/modules-and-lifecycle/). Make a check critical only when the replica really cannot
-serve without the thing it checks. A dependency that other replicas share (another service, the platform) is
-better informational: if it is down for one replica it is down for all, and taking them all out of the load
-balancer turns a partial outage into a complete one.
+| Endpoint | Answers |
+|---|---|
+| `GET /health/live` | always `200 {"status":"UP"}` |
+| `GET /health/ready` | runs the checks: `200` with `{"status":"UP","checks":{...}}`, or `503` with `DOWN` or `TIMED_OUT` and the reason. `503` from the moment shutdown begins |
+| Only **critical** checks decide the code | When only informational checks are not up, the answer is `200` with `"status":"DEGRADED"`, and each informational entry carries `"informational": true` |
+
+Add your own checks as in [modules and lifecycle](/framework/core/modules-and-lifecycle/#health-checks). Make
+one critical only when the replica cannot serve without it. A dependency the replicas share (another service,
+the platform) is better informational: down for one is down for all, and pulling them all from the load balancer
+turns a partial outage into a complete one.
 
 <LangOnly lang="Go">
 
 ## Profiling (Go)
 
 When a Go service uses too much memory or CPU in production, a runtime profile shows where. With
-`http.profiling.enabled` (default `false`) the server serves the Go runtime's profiles under `/debug/pprof`:
-`heap`, `allocs`, `goroutine`, `block`, `mutex` and `threadcreate` as they stand, `profile` (a CPU profile over
-`?seconds=`, 1 to 60, default 30) and `trace` (an execution trace over `?seconds=`, 1 to 30, default 1).
+`http.profiling.enabled` (default `false`) the server serves the runtime's profiles under `/debug/pprof`, behind
+`http.profiling.bearer-token`: enabling profiling without that secret fails start-up, because a profile shows
+memory contents and goroutines.
 
-Every profile needs `Authorization: Bearer` with `http.profiling.bearer-token`, and enabling profiling without that
-secret fails start-up, because a profile shows memory contents and goroutines. Enabling it logs a warning. Fetch one
-with `curl -H 'Authorization: Bearer ...' -o heap.pb.gz` and open it with `go tool pprof`. The framework does not
-import `net/http/pprof`, so nothing is registered on `http.DefaultServeMux`. There is no Java counterpart; use the
-JVM's own tools there.
+For example, fetching a heap profile and opening it:
+
+```sh
+HTTP_PROFILING_ENABLED=true
+HTTP_PROFILING_BEARER_TOKEN=...
+
+curl -H 'Authorization: Bearer ...' -o heap.pb.gz \
+  https://orders.acme.example/debug/pprof/heap
+go tool pprof heap.pb.gz
+```
+
+| Path under `/debug/pprof` | Serves |
+|---|---|
+| `heap`, `allocs`, `goroutine`, `block`, `mutex`, `threadcreate` | the profile as it stands |
+| `profile` | a CPU profile over `?seconds=` (1 to 60, default 30) |
+| `trace` | an execution trace over `?seconds=` (1 to 30, default 1) |
+
+Enabling it logs a warning. The framework does not import `net/http/pprof`, so nothing is registered on
+`http.DefaultServeMux`. There is no Java counterpart; use the JVM's own tools there.
 
 </LangOnly>
 
 ## Graceful shutdown
 
-A deploy replaces replicas one by one. Without a drain, every request a replica is working on when it stops is
-cut off. With it, the replica stops taking new work, tells the load balancer it is not ready, and finishes what
-it has.
+A deploy replaces replicas one by one. A drain stops new work, marks the replica not ready and finishes what it
+has, so no request is cut off. Order: new requests get `503 UNAVAILABLE` with `Connection: close` and
+`/health/ready` goes down; the **before-drain hooks** run; the server stops accepting; in-flight requests get up
+to `http.shutdown-grace`; the rest are closed. A long-lived response (a stream) would hold the drain until the
+grace ran out, so end it in a before-drain hook.
 
-On shutdown the server first marks itself draining: new requests get `503 UNAVAILABLE` with `Connection:
-close`, and `/health/ready` is down. It then runs the **before-drain hooks**, stops accepting, lets in-flight
-requests finish for up to `http.shutdown-grace`, and closes the rest. The server never sends a `Server` header
-or a stack trace.
-
-A long-lived response (a stream) would hold the drain until the grace ran out, so end such responses in a
-before-drain hook.
+For example, ending a long-lived response:
 
 <LangTabs>
 <TabItem label="Go">
 
-`NewServer` returns a `*httpfw.Server`; `Port()` is valid once the application has started. On shutdown the
-application waits for the server for `http.shutdown-grace` (`ShutdownGrace()`) rather than `app.shutdown.drain`, and
-closes what is still running after it.
-
-`net/http` does not cancel a request's context on drain. Two things end a long-lived response, after the server has
-started refusing new requests and before it waits for the ones in flight: the channel `httpfw.Draining(r)`, closed
-for every request when shutdown begins (a dispatcher that no `Server` runs, as in a test, never closes it), and the
-hooks registered with `Server.BeforeDrain(func(ctx))`, which run in registration order with a context that ends with
-the grace.
-
-```go
+```go {1-2,7}
 select {
 case <-httpfw.Draining(r):
 	_, _ = io.WriteString(w, "draining\n")
 case <-r.Context().Done():
 }
-```
 
-```go
 srv.BeforeDrain(func(context.Context) {
 	close(stop)
 })
 ```
 
-`http.request-timeout` is the read-header, read and idle timeout. A request line `net/http` cannot parse is
-answered with `net/http`'s own plain-text `400`, not the envelope.
-
 </TabItem>
 <TabItem label="Java">
-
-In-flight requests still running after `http.shutdown-grace` are interrupted.
-`HttpServer.beforeDrain(Runnable)` adds an action that runs when shutdown begins. A module's own `shutdown`
-hook is too late, because the HTTP module is listed last and so its `shutdown` (the drain) runs first. Actions
-run once, in the order added, on the stopping thread; one that throws is logged at WARN and the rest still run.
 
 ```java
 server.beforeDrain(
@@ -1625,12 +1613,12 @@ server.beforeDrain(
 </TabItem>
 <TabItem label="TypeScript">
 
-Call `compiledApp.beginDrain()` followed by `await server.close(drainMs)` (default `10_000` ms):
-
 ```ts
 const shutdown = async () => {
-  compiledApp.beginDrain();      // new requests get 503 UNAVAILABLE + Connection: close; /health/ready returns 503
-  await server.close(10_000);    // stop accepting and wait for in-flight requests up to 10s
+  // new requests get 503 UNAVAILABLE + Connection: close; /health/ready is 503
+  compiledApp.beginDrain();
+  // stop accepting and wait for in-flight requests, up to 10s (the default)
+  await server.close(10_000);
   await sql.close();
 };
 
@@ -1638,12 +1626,8 @@ process.on("SIGTERM", shutdown);
 process.on("SIGINT", shutdown);
 ```
 
-When using `serveCluster(...)` from `@seroni/runtime`, return `{ handler, beginDrain, close }` from `createHandler` and `serveCluster` coordinates `SIGINT`/`SIGTERM` forwarding, draining, and cleanup across all workers (see [TypeScript multi-core HTTP workers](#typescript-multi-core-http-workers) below).
-
 </TabItem>
 <TabItem label="Rust">
-
-Pass a shared `seroni_core::DrainSignal` into `DispatcherConfig::drain`, `Dispatcher::serve(listener, drain)`, and any long-lived `SseOptions::drain`:
 
 ```rust
 let drain = DrainSignal::new();
@@ -1651,19 +1635,32 @@ let disp = router.build(DispatcherConfig {
     drain: Some(drain.clone()),
     ..DispatcherConfig::default()
 })?;
-// On shutdown signal: drain.trigger();
-// Dispatcher stops accepting new connections and rejects new non-health requests with 503 UNAVAILABLE.
+// On a shutdown signal: drain.trigger();
+// The dispatcher stops accepting and answers new non-health requests 503.
 disp.serve(listener, drain).await?;
 ```
 
 </TabItem>
 </LangTabs>
 
+| Language | Draining |
+|---|---|
+| Go | `NewServer` returns a `*httpfw.Server`; `Port()` is valid once the application has started. The application waits for `http.shutdown-grace` (`ShutdownGrace()`), not `app.shutdown.drain`. `net/http` does not cancel a request's context on drain, so `httpfw.Draining(r)` is closed for every request when shutdown begins (a dispatcher no `Server` runs, as in a test, never closes it), and `Server.BeforeDrain` hooks run in registration order with a context that ends with the grace. `http.request-timeout` is the read-header, read and idle timeout; a request line `net/http` cannot parse gets its own plain-text `400`, not the envelope |
+| Java | In-flight requests still running after `http.shutdown-grace` are interrupted. A module's own `shutdown` hook is too late, because the HTTP module is listed last, so its `shutdown` (the drain) runs first: use `HttpServer.beforeDrain(Runnable)`. Actions run once, in order, on the stopping thread; one that throws is logged at WARN and the rest still run |
+| TypeScript | With `serveCluster(...)`, return `{ handler, beginDrain, close }` from `createHandler` and it coordinates signals, draining and cleanup across workers ([multi-core workers](#typescript-multi-core-http-workers)) |
+| Rust | Pass the same `seroni_core::DrainSignal` to `DispatcherConfig::drain`, `Dispatcher::serve` and any long-lived `SseOptions::drain` |
+
+The server never sends a `Server` header or a stack trace.
+
 <LangOnly lang="TypeScript">
 
 ## TypeScript multi-core HTTP workers
 
-In the TypeScript implementation (`@seroni/runtime`), a single JavaScript event loop uses one CPU core. To scale across multiple cores inside a container or VM without an external process manager, use `serveCluster` (high-level HTTP server wiring) or `runCluster` (generic cluster supervisor).
+A single JavaScript event loop uses one CPU core. To use several inside a container or VM without an external
+process manager, use `serveCluster` (HTTP server wiring) or `runCluster` (a generic supervisor) from
+`@seroni/runtime`.
+
+For example, a clustered server with a background job that runs once:
 
 ```ts
 import {
@@ -1679,7 +1676,7 @@ const res = await serveCluster({
   drainTimeoutMs: 10_000,
   listen: { host: "0.0.0.0", port: 8080 },
   createHandler: async (ctx) => {
-    // Divide the total PostgreSQL pool budget across workers (min 2 per worker when clustered).
+    // Divide the PostgreSQL pool budget across workers (min 2 each when clustered).
     const sql = await createSqlClient({
       url: process.env.DATABASE_URL!,
       maxConnections: ctx.splitPoolSize(20),
@@ -1691,7 +1688,7 @@ const res = await serveCluster({
       close: () => sql.close(),
     };
   },
-  // Optional: runs ONCE in an isolated background process (or inline when workers === 1).
+  // Optional: runs ONCE, in an isolated background process (inline for 1 worker).
   background: async (bgCtx) => {
     const outbox = startOutboxPoller(bgCtx.signal);
     return { close: () => outbox.stop() };
@@ -1699,52 +1696,63 @@ const res = await serveCluster({
 });
 ```
 
-- **Zero-overhead 1-CPU inline mode.** When the resolved worker count is `1` (the default when `HTTP_WORKERS` is unset), `serveCluster` and `runCluster` run `worker` (and `background`, if provided) directly on the current thread with no child-process spawning or IPC overhead.
-- **Container-aware core detection (`HTTP_WORKERS=auto|N`).** `resolveWorkerCountFromEnv()` / `parseWorkerSpec()` parses `HTTP_WORKERS` as `"auto"` or a positive integer. `"auto"` calls `detectAvailableCores()`, which reads `os.availableParallelism()` and on Linux caps it with the container's cgroup CPU quota — checking cgroup v2 (`/sys/fs/cgroup/cpu.max`, via `parseCgroupCpuMax`) with fallback to cgroup v1 (`cpu.cfs_quota_us` / `cpu.cfs_period_us`), returning `Math.max(1, Math.min(parallelism, Math.ceil(quota / period)))`.
-- **Runtime-native socket sharing.**
-  - **Bun:** spawns `N` child processes with `Bun.spawn` and passes `reusePort: true` (`SO_REUSEPORT`) to `Bun.serve`. `buildBunSpawnCommand()` and `isBunStandaloneBinary()` automatically handle both `bun run` and AOT-compiled `bun build --compile --bytecode` standalone executables.
-  - **Node.js:** forks `N` workers with `node:cluster`, supporting both `uWebSockets.js` (`SO_REUSEPORT` via `LIBUS_LISTEN_DEFAULT`) and the `node:http` fallback (shared cluster listening socket over IPC).
-- **Database pool budgeting (`splitPoolSize`).** Calling `splitPoolSize(totalPoolMax, workers)` (or `ctx.splitPoolSize(totalPoolMax)` inside `createHandler` / `worker`) returns `totalPoolMax` when `workers <= 1`, and `Math.max(2, Math.floor(totalPoolMax / workers))` when clustered, preventing `N` workers from multiplying total PostgreSQL connections by `N`.
-- **Worker metadata & lifecycle.** Each spawned HTTP worker receives `SERONI_WORKER_ROLE=http`, `SERONI_HTTP_WORKER_ID=1..N`, and `SERONI_HTTP_WORKER_COUNT=N` (readable via `getClusterWorkerInfo()`). If a `background` entrypoint is given in multi-worker mode, it runs **once** — either in a dedicated child process (`backgroundIsolation: "process"`, default, with `SERONI_WORKER_ROLE=background`) or in the primary supervisor (`backgroundIsolation: "primary"`). The primary forwards `SIGINT`/`SIGTERM` to every child, waits up to `drainTimeoutMs` (default `10_000` ms) before sending `SIGKILL`, and exits non-zero if all HTTP workers crash.
-- **Memory and in-memory state trade-offs.** Each HTTP worker is a separate OS process with its own JS heap (plan roughly `N×` base RSS and bound `maxWorkers` to fit container memory). In-memory stores (in-process rate limiters, `MemoryIdempotencyStore`, local caches, or single-process SSE fan-out) are **not shared** between workers — use PostgreSQL- or Redis-backed stores whenever `HTTP_WORKERS > 1`.
+| Topic | Behaviour |
+|---|---|
+| One worker (the default when `HTTP_WORKERS` is unset) | `serveCluster` and `runCluster` run `worker` (and `background`) on the current thread, with no child processes or IPC |
+| `HTTP_WORKERS=auto\|N` | `resolveWorkerCountFromEnv()` / `parseWorkerSpec()` read `"auto"` or a positive integer. `"auto"` calls `detectAvailableCores()`: `os.availableParallelism()`, capped on Linux by the container's cgroup CPU quota (v2 `/sys/fs/cgroup/cpu.max` via `parseCgroupCpuMax`, then v1 `cpu.cfs_quota_us` / `cpu.cfs_period_us`), as `Math.max(1, Math.min(parallelism, Math.ceil(quota / period)))` |
+| Bun sockets | `N` child processes through `Bun.spawn`, `reusePort: true` (`SO_REUSEPORT`) on `Bun.serve`. `buildBunSpawnCommand()` and `isBunStandaloneBinary()` handle `bun run` and compiled `bun build --compile --bytecode` executables |
+| Node.js sockets | `N` workers through `node:cluster`: `uWebSockets.js` (`SO_REUSEPORT` via `LIBUS_LISTEN_DEFAULT`) or the `node:http` fallback (a shared listening socket over IPC) |
+| `splitPoolSize(totalPoolMax, workers)` (or `ctx.splitPoolSize(totalPoolMax)`) | `totalPoolMax` when `workers <= 1`, else `Math.max(2, Math.floor(totalPoolMax / workers))`, so `N` workers do not multiply PostgreSQL connections by `N` |
+| Worker metadata | Each HTTP worker gets `SERONI_WORKER_ROLE=http`, `SERONI_HTTP_WORKER_ID=1..N` and `SERONI_HTTP_WORKER_COUNT=N` (read with `getClusterWorkerInfo()`) |
+| `background` in multi-worker mode | Runs once: in a dedicated child process (`backgroundIsolation: "process"`, the default, with `SERONI_WORKER_ROLE=background`) or in the primary (`"primary"`) |
+| Signals | The primary forwards `SIGINT` / `SIGTERM` to every child, waits up to `drainTimeoutMs` (default `10_000`) before `SIGKILL`, and exits non-zero if all HTTP workers crash |
+| Memory | Each worker is a separate OS process with its own heap: plan roughly `N` times the base RSS and bound `maxWorkers` to the container |
+| In-memory state | In-process rate limiters, `MemoryIdempotencyStore`, local caches and single-process SSE fan-out are not shared between workers: use PostgreSQL- or Redis-backed stores when `HTTP_WORKERS > 1` |
 
 </LangOnly>
 
 ## Testing
 
+`TestClient` runs the full pipeline in-process, with no socket. See [testing](/framework/testing/testing/).
+
+For example, a `/ping` route driven with a correlation id:
+
 <LangTabs>
 <TabItem label="Go">
 
-`fwtest.NewClient(handler)` drives a compiled handler or `srv.Handler()` in-process over
-`httptest.ResponseRecorder` with a cookie jar, `As(cx)` / `WithBearer` / `SameOrigin`, and fluent assertions
-(`AssertOK`, `AssertError`, `AssertValidationError`, `DecodeJSON[T]`). `httpfw.Compile` builds a handler
-without binding a port. A shared test file of 86 requests checks that the Go SPA support answers exactly as
-the Java one does (status, headers and body).
+```go
+rt := httpfw.NewRoutes("ping")
+rt.Handle("GET /ping", func(w http.ResponseWriter, r *http.Request) error {
+	httpfw.Text(w, http.StatusOK, "pong")
+	return nil
+})
+d, err := httpfw.Compile([]*httpfw.Routes{rt})
+if err != nil {
+	t.Fatal(err)
+}
+fwtest.NewClient(t, d).Get("/ping").AssertOK()
+```
 
 </TabItem>
 <TabItem label="Java">
 
-`TestClient` runs the full pipeline in-process with no socket:
-
 ```java
 Routes routes = new Routes();
 routes.get("/ping", r -> Response.text(200, "pong"));
-TestResponse response = TestClient.of(routes).get("/ping").header("X-Correlation-Id", "t-1").send();
+TestResponse response =
+    TestClient.of(routes).get("/ping").header("X-Correlation-Id", "t-1").send();
 ```
-
-`TestClient.of(routes, resolver)` supplies a context resolver. `TestResponse` has `status()`, `header(name)`,
-`body()`, `json(Class)` and `tree()`.
 
 </TabItem>
 <TabItem label="TypeScript">
-
-`TestClient` from `@seroni/http` runs the full `compileApp(...)` pipeline in-process with no socket (defaulting `remoteAddress` to `"127.0.0.1"`):
 
 ```ts
 import { TestClient, compileApp, route, text } from "@seroni/http";
 
 const compiled = compileApp({
-  routes: [route({ method: "GET", path: "/ping", handler: () => text(200, "pong") })],
+  routes: [
+    route({ method: "GET", path: "/ping", handler: () => text(200, "pong") }),
+  ],
 });
 if (!compiled.ok) throw compiled.error;
 
@@ -1753,12 +1761,8 @@ const res = await client.get("/ping", { "X-Correlation-Id": "t-1" });
 // res.status === 200, await res.text() === "pong"
 ```
 
-`TestClient` provides `.get(path, headers?)`, `.post(path, body?, headers?)`, and `.send({ method, path, headers, body, json, remoteAddress })`, returning a standard Web `Response`.
-
 </TabItem>
 <TabItem label="Rust">
-
-`seroni_http::TestClient` runs the compiled `Dispatcher` in-process without opening a socket:
 
 ```rust
 use std::sync::Arc;
@@ -1778,87 +1782,26 @@ assert_eq!(resp.status, 200);
 assert_eq!(resp.text(), "pong");
 ```
 
-`TestClient` also offers `.get(uri)` and `.post_json(uri, &body)`; `TestResponse` exposes `status`, `headers`, `body`, `.header(name)`, `.text()`, and `.json::<T>()`.
-
 </TabItem>
 </LangTabs>
 
-See [testing](/framework/testing/testing/).
+| Language | Test client |
+|---|---|
+| Go | `fwtest.NewClient(t, handler)` drives a compiled handler or `srv.Handler()` over `httptest.ResponseRecorder` with a cookie jar, `As(cx)`, `WithBearer`, `SameOrigin`, and assertions (`AssertOK`, `AssertError`, `AssertValidationError`, `DecodeJSON[T]`). A shared test file of 86 requests checks that the Go SPA support answers exactly as the Java one does |
+| Java | `TestClient.of(routes, resolver)` supplies a context resolver. `TestResponse` has `status()`, `header(name)`, `body()`, `json(Class)` and `tree()` |
+| TypeScript | `.get(path, headers?)`, `.post(path, body?, headers?)` and `.send({ method, path, headers, body, json, remoteAddress })` return a Web `Response`; `remoteAddress` defaults to `"127.0.0.1"` |
+| Rust | `TestClient` also has `.get(uri)` and `.post_json(uri, &body)`; `TestResponse` exposes `status`, `headers`, `body`, `.header(name)`, `.text()` and `.json::<T>()` |
 
 ## Common mistakes
 
-- **Registering routes too late.** Register inside your build function before serving begins
-  (Java `Http.build(boot)` / Go `httpfw.NewServer`). Registering after the server has started
-  listening throws `IllegalStateException` in Java and panics in Go.
-- **Expecting `/orders/` to reach `/orders`.** A trailing slash is a different path and nothing redirects. Link to
-  the exact pattern.
-- **Returning a plain error for an expected outcome.** In Go, an error that is not an `*httpfw.Error`, a
-  `ServiceError` or an `UnavailableError` becomes `500 INTERNAL` with the message `internal error`; in Java, so
-  does any exception that is not an `HttpException` or recognised as unavailable. Return the error with its status and code (`httpfw.NewError`, `HttpErrors.error`, a use
-  case's error) so the caller can act on it.
-- **Raising `http.max-body-bytes` for one upload route.** Every route then accepts large bodies. Give the upload
-  route its own limit with `MaxBody` / `maxBodyBytes`.
-- **A client or principal key in global middleware.** Global middleware runs before context resolution and sees no
-  context. Put such middleware on the route.
-- **Keeping a stream open with no before-drain action.** The drain then waits for the whole shutdown grace. End
-  long-lived responses when `Draining(r)` closes (Go) or in a `beforeDrain` action (Java); the framework's event
-  streams already do, Datastar streams do not.
-- **Turning on CORS for the application's own SPA.** It is on the same origin and needs none. CORS never allows
-  credentials, so it cannot be used to share the session cookie with another origin either.
-- **An `Idempotency-Key` route without a principal.** The key is scoped to the caller, so a request with a key on a
-  context with no principal is refused with `400 IDEMPOTENCY_KEY_UNSUPPORTED` rather than run unprotected.
-- **Treating `DEGRADED` as down.** `/health/ready` answers `200` with `"status":"DEGRADED"` when only informational
-  checks fail. A probe that compares the body's status with `UP` would take a working replica out.
-
-## API at a glance
-
-<LangTabs>
-<TabItem label="Go">
-
-| Group | Symbol | Purpose |
+| Mistake | What goes wrong | Instead |
 |---|---|---|
-| Declare & Build | `httpfw.Declare(app)` / `httpfw.NewServer(b, web, tables, opts...)` | Declare `http.*` settings, `openapi`/`routes` commands, and build the HTTP server |
-| Route tables | `httpfw.NewRoutes(module)` / `web.AddRoutes(rt)` / `rt.Bind(httpfw.Handle(op, fn))` | Register plain routes (`Get`, `Post`, `Put`, `Patch`, `Delete`) and typed operations |
-| Request & Response | `httpfw.ReadJSON[T](r, v)`, `httpfw.WriteJSON(w, status, v)`, `httpfw.ContextFrom(r)` | Decode/validate JSON bodies, write JSON responses, read resolved `fw.Context` |
-| Errors | `httpfw.NewError(status, code, msg)` / `httpfw.ErrorSpec` | Return structured error envelopes (`4xx`/`5xx`) |
-| Middleware & Limits | `httpfw.With(mw...)`, `httpfw.MaxBody(n)`, `httpfw.FormRoute()`, `httpfw.Draining(r)` | Attach route middleware, per-route body limit, CSRF form guard, drain signal |
-| Testing | `fwtest.NewClient(handler)` / `httpfw.Compile(tables, opts...)` | Drive routes in-process without binding a socket |
-
-</TabItem>
-<TabItem label="Java">
-
-| Group | Symbol | Purpose |
-|---|---|---|
-| Declare & Build | `Http.declare(app)`, `Http.build(boot)`, `HttpSettings` (`seroni-http`) | Vert.x 5 + virtual threads HTTP server providing `Routes`, `EventStreams`, `openapi`, and `routes` |
-| Route tables | `http.routes().forModule(id)` / `.get(...)`, `.post(...)`, `.bind(op, handler)` | Register plain routes and typed operations during build |
-| Request & Response | `r.json(validator)`, `r.bodyBytes()`, `r.context()`, `Response.json(status, body)`, `Response.text(...)` | Read requests and construct immutable responses |
-| Errors | `HttpErrors.of(serviceError)`, `HttpException`, `ValidationException` | Return or throw structured error envelopes |
-| Middleware & Limits | `RouteOptions.none().with(mw)`, `.maxBodyBytes(n)`, `.acceptForms()`, `http.beforeDrain(fn)` | Route middleware, body limits, form routes, and graceful drain hooks |
-| Testing | `http.testClient()` / `TestClient.of(routes[, resolver])` / `TestResponse` | Drive routes in-process without binding a socket |
-
-</TabItem>
-<TabItem label="TypeScript">
-
-| Group | Symbol | Purpose |
-|---|---|---|
-| Compile & Serve | `compileApp(opts)` (`@seroni/http`), `createServerAdapter()`, `serveCluster(opts)` (`@seroni/runtime`) | Compile routes, middleware, and SPA; serve via `Bun.serve`, `uWebSockets.js`, or `node:http` |
-| Routes & Endpoints | `route(spec)`, `scope(opts, routes)`, `healthRoutes(opts)`, `metricsRoutes(opts)` | Define typed routes, compose prefixes/auth/middleware, and mount probes & Prometheus `/metrics` |
-| Request & Response | `json`, `text`, `noContent`, `redirect`, `problem`, `validationError` (`@seroni/http`) | Construct Web `Response` values and standard JSON error envelopes |
-| Validation | `Obj`, `Str`, `Int`, `Num`, `Bool`, `Lit`, `Opt`, `Arr`, `Union`, `parseWithSchema` (`@seroni/schema`) | Closed-by-default wire DTO schemas and Standard Schema v1 (`toStandardSchema`) |
-| Middleware | `cors(opts)`, `csrf(opts)`, `securityHeaders(opts)`, `applySecurityHeaders`, `parseTraceParent` | Opt-in CORS, Origin/header CSRF guard, security headers, and W3C `traceparent` parsing |
-| Testing | `TestClient` (`@seroni/http`) | Drive the compiled HTTP pipeline in-process without binding a socket |
-
-</TabItem>
-<TabItem label="Rust">
-
-| Group | Symbol | Purpose |
-|---|---|---|
-| Build & Serve | `Router::new()`, `router.build(DispatcherConfig)`, `Dispatcher::serve(listener, drain)` (`seroni-http`) | Compile routes, OpenAPI specs, SPA, and middleware into a hyper/tokio server |
-| Routes & Ops | `router.get/post/put/patch/delete`, `router.route(...)`, `router.operation(spec, handler, opts)` | Register plain routes and typed operations with `RouteOptions` |
-| Request & Response | `req.json::<T>()`, `req.path_param`, `req.context()`, `json_response`, `bytes_response`, `no_content_response` | Strictly decode JSON bodies, inspect context, and construct responses |
-| Validation & Errors | `validate::Validator<T>`, `HttpError`, `map_service_error`, `error_to_response` | Declarative field validation and structured JSON error envelopes |
-| Guards & Streaming | `CsrfGuard`, `Cors`, `serve_sse`, `idempotency_middleware`, `ConcurrencyLimiter` | CSRF provenance, CORS, SSE/Datastar streams, `Idempotency-Key`, concurrency |
-| Testing | `TestClient::new(dispatcher)` / `TestResponse` | Drive the full HTTP pipeline in-process without binding a socket |
-
-</TabItem>
-</LangTabs>
+| Registering routes too late | Java throws `IllegalStateException`, Go panics | Register inside your build function before serving begins (`Http.build(boot)`, `httpfw.NewServer`) |
+| Expecting `/orders/` to reach `/orders` | A trailing slash is a different path and nothing redirects | Link to the exact pattern |
+| Returning a plain error for an expected outcome | In Go an error that is not an `*httpfw.Error`, `ServiceError` or `UnavailableError`, and in Java any exception that is not an `HttpException` or recognised as unavailable, becomes `500 INTERNAL` with `internal error` | Return the error with its status and code (`httpfw.NewError`, `HttpErrors.error`, a use case's error) |
+| Raising `http.max-body-bytes` for one upload route | Every route then accepts large bodies | Give the upload route its own limit with `MaxBody` / `maxBodyBytes` |
+| A client or principal key in global middleware | Global middleware runs before context resolution and sees no context | Put it on the route |
+| Keeping a stream open with no before-drain action | The drain waits for the whole shutdown grace | End long-lived responses when `Draining(r)` closes (Go) or in a `beforeDrain` action (Java); the framework's event streams already do, Datastar streams do not |
+| Turning on CORS for the application's own SPA | It shares the origin and needs none; CORS never allows credentials, so it cannot share the session cookie either | Leave CORS off |
+| An `Idempotency-Key` route without a principal | The key is scoped to the caller, so a request with a key on a context with no principal is refused with `400 IDEMPOTENCY_KEY_UNSUPPORTED` rather than run unprotected | Put the middleware on a route that requires a context |
+| Treating `DEGRADED` as down | `/health/ready` answers `200` with `"status":"DEGRADED"` when only informational checks fail; a probe comparing the body's status with `UP` takes a working replica out | Probe the status code |

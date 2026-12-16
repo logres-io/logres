@@ -8,210 +8,354 @@ sources:
   - "fw:seroni-core/src/main/java/io/logres/seroni/filesign/"
   - "fw:seroni-filesign-pgp/"
   - "go:pkg/fcsdk/filesign/"
+  - "fw:go/filesign/http.go"
+  - "fw:go/filesign/cms/cms.go"
+  - "fw:go/filesign/pgp/pgp.go"
+  - "fw:seroni-core/src/main/java/io/logres/seroni/filesign/FileSigner.java"
+  - "fw:seroni-filesign-pgp/src/main/java/io/logres/seroni/filesign/pgp/PgpVerifier.java"
   - "go:cmd/logres/filesign.go"
   - "go:internal/platform/filesign/"
+  - "go:internal/platform/audit/api/export.go"
 ---
 
 import { TabItem } from '@astrojs/starlight/components';
 import LangTabs from '../../../../components/LangTabs.astro';
 import LangOnly from '../../../../components/LangOnly.astro';
+import Why from '../../../../components/Why.astro';
 
-When your service exports invoices, audit archives, or batch CSVs for a downstream system — or ingests
-files pushed from SAP S/4HANA, SAP BTP Integration Suite, banks, or trading partners — TLS only protects
-the bytes while in flight. Once a file lands in S3, on an SFTP dropbox, or in a user's Downloads folder,
-transport security is gone.
-
-Logres provides a single, language-neutral **file signing and verification** capability across the
-application framework (Go and Java), all five SDKs (Go, Java, TypeScript, PHP/Laravel, Rust), the
-`logres filesign` CLI, and the platform itself:
-
-- **Outbound (`fc-file-sig/v1`)**: Sign one or many files in a single pass, carrying the signature as a
-  self-contained **signed ZIP bundle** (`META-INF/signature.fcsig.json`), a **detached sidecar**
-  (`.fcsig.json`), or **HTTP download headers** (`Content-Digest` RFC 9530 + `X-FC-Signature-Manifest`).
-  Publish verification keys via standard JWKS at `/.well-known/file-signing-keys.json`.
-- **Opt-in post-quantum hybrid**: Classical signing (`EdDSA` / `RS256`) is the default. Add a FIPS 204
-  `ML-DSA-65` key to co-sign manifests (`EdDSA` + `ML-DSA-65` or `RS256` + `ML-DSA-65`) without breaking
-  classical-only verifiers, while letting hybrid-ready receivers enforce `PolicyHybrid`.
-- **Inbound external schemes**: Verify **SAP SSF / STRUST CMS/PKCS#7** (RFC 5652 detached `.p7s` and
-  attached `.p7m` in DER, PEM, bare Base64 ABAP, and streamed BER — zero external dependencies in Go and
-  Java) and **OpenPGP** (RFC 4880 / 9580 detached `.asc`/`.sig` and clearsigned/binary inline).
-
-The normative wire format and refusal reasons are specified in
-[File signing specification](/framework/specs/file-signing/).
+TLS protects a file only while it travels. Once an export lands in S3, on an SFTP dropbox or in a
+Downloads folder, nothing proves who produced it or that it is unchanged. File signing (`fc-file-sig/v1`)
+attaches a signed manifest of every file's SHA-256 and SHA-512 digest and size, and verifies the
+same from SAP SSF/STRUST (CMS/PKCS#7) and OpenPGP partners.
 
 <LangOnly lang="Rust">
 
 :::note[Rust]
-File signing is built in the Go and Java application frameworks; the Rust framework workspace does not
-yet include a `filesign` crate. Rust services can sign and verify `fc-file-sig/v1` payloads via the
-[Rust SDK](/sdks/rust/) or the `logres filesign` CLI.
+The Rust framework workspace has no `filesign` crate yet. Rust services sign and verify
+`fc-file-sig/v1` through the [Rust SDK](/sdks/rust/) or the `logres filesign` CLI.
 :::
 
 </LangOnly>
 
-## Why XMLDSig is intentionally omitted
+## Sign a ZIP bundle and verify it
 
-XMLDSig requires XML canonicalisation (`C14N`) and DTD/XPath machinery that has a long history of XML
-Signature Wrapping (XSW) and XXE vulnerabilities. If a partner exchanges XML documents (such as SAP IDocs
-or UBL invoices), sign the raw UTF-8 XML bytes as an opaque payload using CMS/PKCS#7 (`.p7s`/`.p7m`),
-OpenPGP (`.asc`/`.sig`), or `fc-file-sig/v1` rather than enveloping XMLDSig.
+For example, sign two files into one ZIP, publish the public keys, and verify the result as a receiver:
+
+<LangTabs>
+<TabItem label="Go">
+
+```go title="exports/sign.go" {19-21,36-37,41} collapse={1-10}
+package exports
+
+import (
+	"bytes"
+	"context"
+	"io"
+	"net/http"
+
+	"seroni.logres.io/go/filesign"
+)
+
+func signAndVerify(
+	ctx context.Context, mux *http.ServeMux, invoices, summary io.Reader,
+) error {
+	edKey, _ := filesign.GenerateEd25519Key("exports-ed-2026")
+	pqKey, _ := filesign.GenerateMLDSA65Key("exports-pq-2026")
+
+	var zipBuf bytes.Buffer
+	_, _, err := filesign.WriteSignedZip(&zipBuf,
+		[]*filesign.SigningKey{edKey, pqKey},
+		[]filesign.FileInput{
+			{Path: "invoices.csv", ContentType: "text/csv",
+				Reader: invoices},
+			{Path: "summary.json", ContentType: "application/json",
+				Reader: summary},
+		},
+		filesign.SignOptions{
+			Issuer:   "https://billing.acme.example",
+			ClientID: "clt_acme",
+			Purpose:  "monthly-export",
+		})
+	if err != nil {
+		return err
+	}
+
+	ks, _ := filesign.NewKeySet(edKey.Public(), pqKey.Public())
+	mux.Handle(filesign.WellKnownKeysPath, filesign.ServeKeysHandler(ks))
+
+	_, err = filesign.VerifySignedZipBytes(ctx, zipBuf.Bytes(), ks,
+		filesign.VerifyOptions{
+			Policy:           filesign.PolicyHybrid,
+			ExpectedIssuer:   "https://billing.acme.example",
+			ExpectedClientID: "clt_acme",
+			ExpectedPurpose:  "monthly-export",
+		})
+	return err
+}
+```
+
+`filesign.VerifySignedZip` takes an `io.ReaderAt` and a size for large archives. Generating keys here
+is for the example: load production keys with `filesign.ParsePrivateKeyPEM`.
+
+</TabItem>
+<TabItem label="Java">
+
+```java title="ExportSigner.java" {14-15,29-30,33} collapse={1-8}
+import io.logres.seroni.filesign.FileSignKeys;
+import io.logres.seroni.filesign.FileSigner;
+import java.io.ByteArrayInputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+
+void signAndVerify(Path zip, byte[] invoices, byte[] summary) throws Exception {
+  var edKey = FileSignKeys.generateEd25519("exports-ed-2026");
+  var pqKey = FileSignKeys.generateMlDsa65("exports-pq-2026");
+
+  try (var out = Files.newOutputStream(zip)) {
+    FileSigner.writeSignedZip(
+        out,
+        List.of(edKey, pqKey),
+        List.of(
+            new FileSigner.FileInput(
+                "invoices.csv", "text/csv", new ByteArrayInputStream(invoices)),
+            new FileSigner.FileInput(
+                "summary.json", "application/json",
+                new ByteArrayInputStream(summary))),
+        new FileSigner.SignOptions(
+            "https://billing.acme.example", Instant.now(),
+            "clt_acme", "monthly-export", Map.of()));
+  }
+
+  var keys = FileSignKeys.KeySet.fromSigners(edKey, pqKey);
+  byte[] jwks = keys.toJwksJson(); // serve at /.well-known/file-signing-keys.json
+
+  FileSigner.verifySignedZip(keys, zip,
+      new FileSigner.VerifyOptions(FileSigner.Policy.HYBRID,
+          "https://billing.acme.example", "clt_acme", "monthly-export", false));
+}
+```
+
+Java has no key-set HTTP handler: serve the JWKS bytes from your own route.
+
+</TabItem>
+</LangTabs>
+
+The verifier refuses a bundle with zip-slip paths, duplicate entries, missing listed files or extra
+unsigned entries. The verifier's policy decides which signatures must hold: see [Choosing a policy](#choosing-a-policy).
+Every manifest is domain-separated with `fc-file-sig/v1\x00`, <Why title="Why a domain prefix">A file signature can never be replayed as a JWT or a webhook signature.</Why> and the wire format is in the [specification](/framework/specs/file-signing/).
 
 ## Packaging formats
 
+Pick the carrier by where the file goes next:
+
 | Mode | Wire carrier | Best for |
 |---|---|---|
-| **Signed ZIP bundle** | Single `.zip` with payload entries + `META-INF/signature.fcsig.json` | User downloads, multi-file exports (e.g. `invoices.csv` + `summary.json`), archiving — nothing can get separated in transit |
-| **Detached sidecar** | `<file>` + `<file>.fcsig.json` | S3 / SFTP drops where a downstream consumer reads the raw CSV/JSON untouched and verifies out-of-band |
-| **HTTP headers** | Raw response body + `Content-Digest` (RFC 9530) + `X-FC-Signature-Manifest` | Direct API downloads such as `GET /api/audit-logs/export` or `GET /api/usage/statements/{clientId}/{period}/csv` |
+| Signed ZIP bundle | One `.zip`: payload entries plus `META-INF/signature.fcsig.json` | User downloads, multi-file exports, archives: nothing separates in transit |
+| Detached sidecar | `<file>` plus `<file>.fcsig.json` | S3 or SFTP drops where a consumer reads the raw file and verifies out of band |
+| HTTP headers | Raw body plus `Content-Digest` (RFC 9530) and `X-FC-Signature-Manifest` | Direct API downloads, e.g. `GET /api/audit-logs/export` |
 
-Every `fc-file-sig/v1` manifest carries **both SHA-256 and SHA-512** digests and exact byte sizes for
-every file, domain-separated with `fc-file-sig/v1\x00` so file signatures can never be confused with
-JWTs or webhook signatures.
+### Detached sidecar and HTTP headers
 
-## Signing and verifying `fc-file-sig/v1`
+For example, hash a file once, sign the digest, then write a sidecar and set the download headers:
 
 <LangTabs>
-  <TabItem label="Go">
-    ```go
-    // Generate or load keys (classical Ed25519 default + optional ML-DSA-65 for hybrid)
-    edKey, _ := filesign.GenerateEd25519Key("exports-ed-2026")
-    pqKey, _ := filesign.GenerateMLDSA65Key("exports-pq-2026")
+<TabItem label="Go">
 
-    // Sign a multi-file ZIP bundle (single streaming pass per file)
-    var zipBuf bytes.Buffer
-    _, _, err := filesign.WriteSignedZip(&zipBuf, []*filesign.SigningKey{edKey, pqKey}, []filesign.FileInput{
-        {Path: "invoices.csv", ContentType: "text/csv", Reader: invoicesReader},
-        {Path: "summary.json", ContentType: "application/json", Reader: summaryReader},
-    }, filesign.SignOptions{
-        Issuer:   "https://billing.acme.example",
-        ClientID: "clt_acme",
-        Purpose:  "monthly-export",
-    })
+```go {1-4,8}
+fd, err := filesign.DigestReader("invoices.csv", "text/csv", f)
+_, envBytes, err := filesign.SignDigests(
+	[]*filesign.SigningKey{edKey}, []filesign.FileDigest{fd},
+	filesign.SignOptions{Issuer: "https://billing.acme.example"})
 
-    // Serve public keys at /.well-known/file-signing-keys.json
-    ks, _ := filesign.NewKeySet(edKey.Public(), pqKey.Public())
-    mux.Handle(filesign.WellKnownKeysPath, filesign.ServeKeysHandler(ks))
+// Sidecar: write envBytes next to the file as invoices.csv.fcsig.json.
+// Header mode: sets Content-Digest and X-FC-Signature-Manifest.
+err = filesign.SetDownloadHeaders(w.Header(), fd, envBytes)
 
-    // Verify on the receiving end (use PolicyClassical by default, or PolicyHybrid when requiring PQ)
-    verified, err := filesign.VerifySignedZip(ctx, bytes.NewReader(zipBuf.Bytes()), int64(zipBuf.Len()), ks, filesign.VerifyOptions{
-        Policy:           filesign.PolicyHybrid,
-        ExpectedIssuer:   "https://billing.acme.example",
-        ExpectedClientID: "clt_acme",
-        ExpectedPurpose:  "monthly-export",
-    })
-    ```
-  </TabItem>
-  <TabItem label="Java">
-    ```java
-    // Generate or load keys on JDK 25 (zero external dependencies)
-    var edKey = FileSignKeys.generateEd25519("exports-ed-2026");
-    var pqKey = FileSignKeys.generateMlDsa65("exports-pq-2026");
+// Receiver of a sidecar: path "" works when the manifest lists one file.
+_, err = filesign.VerifyFile(ctx, ks, envBytes, "", f, filesign.VerifyOptions{})
+```
 
-    // Sign a multi-file ZIP bundle
-    var zipBytes = FileSigner.writeSignedZip(
-        List.of(edKey, pqKey),
-        List.of(
-            new FileSigner.FileEntry("invoices.csv", "text/csv", invoicesBytes),
-            new FileSigner.FileEntry("summary.json", "application/json", summaryBytes)
-        ),
-        new FileSigner.SignOptions("https://billing.acme.example", "clt_acme", "monthly-export", Map.of(), Instant.now())
-    );
+`filesign.SignFile` does the hash and the signing in one call when you do not need the digest. The
+header manifest is limited to `MaxHeaderManifestBytes`; larger manifests use a sidecar or a ZIP.
 
-    // Publish JWKS JSON at /.well-known/file-signing-keys.json
-    var keySet = FileSignKeys.keySetOf(edKey.toPublicKey(), pqKey.toPublicKey());
-    String jwksJson = keySet.toJwksJson();
+</TabItem>
+<TabItem label="Java">
 
-    // Verify on the receiving end
-    var verified = FileSigner.verifySignedZip(
-        zipBytes,
-        keySet,
-        new FileSigner.VerifyOptions(FileSigner.Policy.HYBRID, "https://billing.acme.example", "clt_acme", "monthly-export")
-    );
-    ```
-  </TabItem>
+```java {1-4,7-8}
+var fd = FileSigner.digestStream("invoices.csv", "text/csv", in);
+byte[] env = FileSigner.signDigests(List.of(edKey), List.of(fd),
+    new FileSigner.SignOptions("https://billing.acme.example", Instant.now(),
+        null, null, Map.of()));
+
+// Sidecar: write env next to the file as invoices.csv.fcsig.json.
+response.setHeader(FileSigner.HEADER_SIGNATURE_MANIFEST,
+    FileSigner.manifestHeader(env));
+
+// Receiver of a sidecar:
+FileSigner.verifyFiles(keys, env, path -> openFile(path),
+    FileSigner.VerifyOptions.classical());
+```
+
+`FileSigner.contentDigestHeader(sha256, sha512)` builds the `Content-Digest` value from the raw digest
+bytes. The manifest header is limited to `MAX_HEADER_MANIFEST_BYTES` (12 KiB).
+
+</TabItem>
 </LangTabs>
 
-Verification refuses any ZIP bundle with zip-slip paths, duplicate entries, missing listed files, or
-extra unsigned entries smuggled into the archive.
+## Choosing a policy
+
+Classical signing (`EdDSA` or `RS256`) is the default. Add an `ML-DSA-65` (FIPS 204) key to co-sign the
+manifest without breaking classical-only verifiers; a receiver that requires both sets the hybrid policy.
+
+| Policy | Accepts a manifest when | Use it when |
+|---|---|---|
+| `PolicyClassical` / `CLASSICAL` (default) | At least one valid `EdDSA` or `RS256` signature | Everyone verifies with classical keys |
+| `PolicyHybrid` / `HYBRID` | A valid classical signature and a valid `ML-DSA-65` signature | You require post-quantum protection and your signers sign with both |
+| `PolicyPQ` / `PQ` | At least one valid `ML-DSA-65` signature | Post-quantum only |
+
+Every manifest carries SHA-256 and SHA-512 digests and exact byte sizes. The Go `VerifyOptions` also has
+`StrictAllSignatures`, `MaxAge` and `Now`. A failure is a `VerificationError`: read the reason with
+`filesign.ReasonOf(err)` in Go or `FileSignException.reason()` in Java (`policy_not_met`,
+`digest_mismatch`, `unknown_key`, `manifest_expired`, and so on).
 
 ## Verifying inbound SAP SSF / STRUST (CMS/PKCS#7)
 
-SAP S/4HANA and ECC sign exported files via `SSF_KRN_SIGN` / `SSF_KRN_SIGN_BY_AS` using certificates
-managed in `STRUST` (often self-signed PSE certificates). Trust is always **explicit** — OS system root
-certificates are never consulted.
+SAP S/4HANA and ECC sign exports with `SSF_KRN_SIGN` using certificates from `STRUST`, often
+self-signed. Trust is always explicit: OS root certificates are never consulted. For example, pin the
+exported STRUST certificate and verify a detached `.p7s` and an attached `.p7m`:
 
 <LangTabs>
-  <TabItem label="Go">
-    ```go
-    import "github.com/logres-io/logres-framework/go/filesign/cms"
+<TabItem label="Go">
 
-    // Pin the SAP STRUST certificate exported from transaction STRUST
-    sapCerts, err := cms.ParseCertificatesPEM(sapStrustCertPEM)
+```go {3,6-9,13-16}
+import "seroni.logres.io/go/filesign/cms"
 
-    // Detached .p7s / .sig (DER, PEM, or bare Base64 from SAP ABAP)
-    verified, err := cms.VerifyDetached(p7sBytes, payloadReader, cms.VerifyOptions{
-        PinnedCerts:       sapCerts,
-        AllowedCertSHA256: []string{"0607c1d8..."}, // optional extra fingerprint pin
-    })
+sapCerts, err := cms.ParseCertificatesPEM(sapStrustCertPEM)
 
-    // Or attached .p7m (supports indefinite-length BER streams)
-    verified, content, err := cms.VerifyAttached(p7mBytes, cms.VerifyOptions{
-        PinnedCerts: sapCerts,
-    })
-    ```
-  </TabItem>
-  <TabItem label="Java">
-    ```java
-    import io.logres.seroni.filesign.CmsVerifier;
+// Detached .p7s / .sig: DER, PEM or bare Base64 from ABAP.
+verified, err := cms.VerifyDetached(p7sBytes, payloadReader, cms.VerifyOptions{
+	PinnedCerts:       sapCerts,
+	AllowedCertSHA256: []string{"0607c1d8..."}, // optional fingerprint pin
+})
 
-    var sapCerts = CmsVerifier.parseCertificatesPem(sapStrustCertPem);
-    var opts = new CmsVerifier.VerifyOptions(
-        sapCerts,
-        List.of(),          // optional explicit partner CA roots
-        Set.of("0607c1d8..."), // optional SHA-256 cert pin
-        Instant.now(),
-        false,              // useSigningTime
-        false               // allowLegacySha1 (off by default)
-    );
+// Attached .p7m, including indefinite-length BER streams.
+verified, content, err := cms.VerifyAttached(p7mBytes, cms.VerifyOptions{
+	PinnedCerts:     sapCerts,
+	AllowLegacySHA1: false, // SHA-1 only for a partner that cannot send SHA-256
+})
+```
 
-    // Detached .p7s / .sig
-    var verified = CmsVerifier.verifyDetached(p7sBytes, payloadBytes, opts);
+</TabItem>
+<TabItem label="Java">
 
-    // Or attached .p7m (extracts verified payload bytes)
-    var attached = CmsVerifier.verifyAttached(p7mBytes, opts);
-    byte[] payload = attached.content();
-    ```
-  </TabItem>
+```java {2-9,13}
+var sapCerts = CmsVerifier.parseCertificatesPem(sapStrustCertPem);
+var opts = new CmsVerifier.VerifyOptions(
+    sapCerts,
+    List.of(),               // pinned CA roots, if the partner has them
+    List.of("0607c1d8..."),  // optional SHA-256 certificate pin
+    null,                    // verify time: now
+    false,                   // useSigningTime
+    false,                   // allowLegacySha1
+    0);                      // maxAttachedBytes: 0 is the default (64 MiB)
+
+var verified = CmsVerifier.verifyDetached(p7sBytes, payloadStream, opts);
+
+var attached = CmsVerifier.verifyAttached(p7mBytes, opts);
+byte[] payload = attached.payload();
+```
+
+</TabItem>
 </LangTabs>
 
-Legacy SAP ECC systems that still emit SHA-1 digests are refused by default (`unsupported_alg`); enable
-`AllowLegacySHA1` / `allowLegacySha1 = true` per partner only where required.
+Legacy SAP ECC systems that still emit SHA-1 are refused with `unsupported_alg`. Enable `AllowLegacySHA1`
+(`allowLegacySha1`) per partner, only where you must. `UseSigningTime` is self-asserted by the signer:
+use it only for trusted historical archives.
 
 ## Verifying inbound OpenPGP
 
-OpenPGP support lives in an optional sub-module so services that do not need OpenPGP take zero
-third-party crypto dependencies:
+OpenPGP is an optional module, so services that do not need it take no third-party crypto dependency:
+`seroni.logres.io/go/filesign/pgp` in Go, `io.logres:seroni-filesign-pgp` in Java. For example, verify a
+detached `.asc` against a pinned key:
 
-- **Go**: `github.com/logres-io/logres-framework/go/filesign/pgp`
-- **Java**: `io.logres:seroni-filesign-pgp`
+<LangTabs>
+<TabItem label="Go">
 
-Both verify detached ASCII-armored (`.asc`) and binary (`.sig`) signatures as well as inline
-clearsigned/binary messages against explicit pinned public keys (and optional 40-char hex fingerprint
-pins), refusing MD5, SHA-1 (unless opted in), and unsigned trailing text after clearsigned blocks.
+```go {5-8}
+import "seroni.logres.io/go/filesign/pgp"
+
+ring, err := pgp.ParseKeyRing(partnerPublicKey)
+
+verified, err := pgp.VerifyDetached(sigBytes, payloadReader, pgp.VerifyOptions{
+	KeyRing:             ring,
+	AllowedFingerprints: []string{"0123456789ABCDEF0123456789ABCDEF01234567"},
+})
+// Clearsigned or binary inline: pgp.VerifyInline(signedBytes, opts)
+```
+
+</TabItem>
+<TabItem label="Java">
+
+```java {4-5}
+var ring = PgpVerifier.parseKeyRing(partnerPublicKey);
+
+var opts = new PgpVerifier.VerifyOptions(
+    ring, List.of("0123456789ABCDEF0123456789ABCDEF01234567"),
+    false, 0); // allowLegacySha1, maxInlineBytes (0 is the default)
+
+var verified = PgpVerifier.verifyDetached(sigBytes, payloadStream, opts);
+// Clearsigned or binary inline: PgpVerifier.verifyInline(signedBytes, opts)
+```
+
+</TabItem>
+</LangTabs>
+
+Detached ASCII-armoured (`.asc`) and binary (`.sig`) signatures, and inline clearsigned or binary
+messages, verify against explicit pinned keys only. The verifier refuses MD5, SHA-1 (unless you opt in)
+and unsigned trailing text after a clearsigned block.
+
+## Why XMLDSig is omitted
+
+XMLDSig needs XML canonicalisation (`C14N`) and DTD/XPath machinery with a long history of signature
+wrapping (XSW) and XXE attacks. To exchange XML such as SAP IDocs or UBL invoices, sign the raw UTF-8
+bytes as an opaque payload with CMS (`.p7s`/`.p7m`), OpenPGP (`.asc`/`.sig`) or `fc-file-sig/v1`.
 
 ## Platform integration and CLI
 
-- **Platform signed exports**: Set `FC_EXPORT_SIGNING_KEY_PATH` (Ed25519 or RSA PKCS#8 PEM) — and
-  optionally `FC_EXPORT_SIGNING_MLDSA_KEY_PATH` for hybrid signatures — to publish
-  `GET /.well-known/file-signing-keys.json` and sign exports from `GET /api/audit-logs/export`
-  (`format=zip` or `format=json`, with client-scope enforcement and `hasMore` / `truncated` metadata)
-  and `GET /api/usage/statements/{clientId}/{period}/csv`.
-- **Ingestion verification**: Add an optional `signatureVerification` block (`format`: `fcsig-v1`, `cms`,
-  or `pgp`) to an ingestion definition, binding partner certificates/keyrings via `trustSecret` or an
-  `https://` `jwksUrl` (enforced against SSRF). The ingestor runtime (`ingestor v0.4.0+`) enforces
-  `signatureVerification` fail-closed before splitting payloads via
-  `POST /api/ingestion-runtime/v1/ingestions/{id}/verify-signature` across HTTP headers
-  (`X-FC-Signature-Manifest` / `X-FC-Signature`) and file/SFTP/S3 attached bundles or detached sidecars.
-- **CLI (`logres filesign`)**: Generate keys (`keygen`, guarding existing files unless `--force` is
-  passed), sign files or multi-file ZIP bundles (`sign`), and verify `fc-file-sig/v1` (`verify`),
-  SAP CMS/PKCS#7 (`verify-cms`), and OpenPGP (`verify-pgp`, with optional `--allow-legacy-sha1`).
+On Logres, signing is configuration and the CLI covers the rest. For example, generate a hybrid key pair
+and sign and verify files from the command line:
+
+```bash
+logres filesign keygen --alg ed25519 --kid export-ed-2026 --out ./keys
+logres filesign keygen --alg ml-dsa-65 --kid export-pq-2026 --out ./keys
+
+logres filesign sign --issuer https://billing.acme.example --zip out.zip \
+  --key ./keys/export-ed-2026.key.pem --key ./keys/export-pq-2026.key.pem \
+  invoices.csv summary.json
+
+logres filesign verify --zip out.zip --policy hybrid \
+  --jwks https://billing.acme.example/.well-known/file-signing-keys.json
+```
+
+| Feature | How |
+|---|---|
+| Signed platform exports | Set `FC_EXPORT_SIGNING_KEY_PATH` (Ed25519 or RSA PKCS#8 PEM) to publish `GET /.well-known/file-signing-keys.json` and sign `GET /api/audit-logs/export` and `GET /api/usage/statements/{clientId}/{period}/csv` |
+| Hybrid platform exports | Also set `FC_EXPORT_SIGNING_MLDSA_KEY_PATH`; it requires the classical key |
+| Audit export formats | `format=zip` or `format=json`, with client-scope enforcement and `hasMore` / `truncated` metadata |
+| Ingestion verification | Add a `signatureVerification` block (`format`: `fcsig-v1`, `cms` or `pgp`) to an ingestion definition, with partner certificates or keyrings from `trustSecret` or an `https://` `jwksUrl` (checked against SSRF) |
+| Ingestor enforcement | The ingestor (`v0.4.0+`) enforces it fail-closed before splitting payloads, through `POST /api/ingestion-runtime/v1/ingestions/{id}/verify-signature`, for HTTP headers (`X-FC-Signature-Manifest` / `X-FC-Signature`) and file, SFTP or S3 bundles and sidecars |
+| CLI commands | `keygen` (refuses to overwrite a key unless `--force`), `sign`, `verify`, `verify-cms`, `verify-pgp`; the last two take `--allow-legacy-sha1` |
+
+## Common mistakes
+
+| Mistake | What goes wrong | Instead |
+|---|---|---|
+| Trusting OS roots or any embedded certificate | Anyone with a valid certificate passes as the partner | Pin the exact partner certificate or fingerprint |
+| Verifying with `PolicyClassical` when you sign hybrid | The post-quantum signature is never checked | Set `PolicyHybrid` on the receiver |
+| Skipping `ExpectedIssuer`, client or purpose | A valid file for another client or purpose is accepted | Set all three expected fields |
+| Enabling SHA-1 globally | Weak digests accepted from every signer | Enable `AllowLegacySHA1` per partner only |
+| Serving ZIP entries without verifying | Extra or swapped entries slip through | Verify the whole bundle before reading entries |
+| Signing XML with XMLDSig | Wrapping and XXE attacks | Sign the raw bytes with CMS, OpenPGP or `fc-file-sig/v1` |

@@ -26,53 +26,85 @@ sources:
   - "fw:rust/crates/seroni-push/migrations/V0002__partition_push_log.sql"
   - "fw:rust/crates/seroni-usecase/src/push.rs"
   - "fw:rust/conformance/tests/push.rs"
+  - "fw:go/push/log.go"
+  - "fw:seroni-data/src/main/java/io/logres/seroni/push/Log.java"
+  - "fw:rust/crates/seroni-push/src/log.rs"
+  - "fw:go/examples/push-demo/loadtest.sh"
 ---
 
 import { TabItem } from '@astrojs/starlight/components';
 import LangTabs from '../../../../components/LangTabs.astro';
 import LangOnly from '../../../../components/LangOnly.astro';
+import Why from '../../../../components/Why.astro';
 
-A dispatcher has the order board open. A driver's device marks an order delivered. Without push, the board
-shows the old state until the dispatcher reloads, or the page polls every few seconds, which costs a request
-per screen per interval and still lags. A home-made notifier has its own traps: with three replicas, the
-replica that made the change is not the one holding the dispatcher's connection; a message sent before the
-transaction commits can announce a change that is then rolled back; and a browser that loses its connection
-for a minute silently misses what happened meanwhile.
 
-The push module sends small messages to browsers, apps and field devices listening over server-sent events. The
-normative text is the [push specification](/framework/specs/push/); for the idea see [push](/concepts/push/), and for the
-client side see the [push guides](/guides/push/publish-and-subscribe/).
+The push module sends small messages to browsers, apps and field devices over server-sent events. A push is written in the same transaction as the change, so it goes out only if the change commits. See the [specification](/framework/specs/push/), the [concept](/concepts/push/) and the [client guides](/guides/push/publish-and-subscribe/).
+
+For example, here is a use case that announces an order change. The push is part of the plan:
+
+<LangTabs>
+<TabItem label="Go">
+
+```go {2-4}
+return usecase.NewPlan(e.created(cx, t1),
+	usecase.Push("test:thing:thg_push", "thing.creating",
+		map[string]any{"z": 1, "a": "x"}),
+	usecase.Insert(usecase.NewFresh(cx, t1), thingRepo{}),
+	usecase.Push("test:thing:thg_push", "thing.created",
+		map[string]any{"id": t1.id})), nil
+```
+
+Pass `pushes.RunnerOption()` to `usecase.NewRunner` so the runner refuses data over `push.max-data-bytes`.
+
+</TabItem>
+<TabItem label="Java">
+
+```java {3-9}
+Plan<Tick> plan =
+    Plan.emit(new Tick(events.metadata(c, TICKED, new TickId(cmd.id()))));
+return plan.andPush(
+    Push.of(
+        "test:order:" + cmd.id(),
+        "order.updated",
+        Map.of("orderId", cmd.id(), "version", cmd.version())));
+```
+
+The module gives the runner the `push.max-data-bytes` limit itself (`UseCases.pushMaxDataBytes`).
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust {2-7}
+let plan = Plan::emit(event)
+    .and_push(Push::new(
+        format!("test:order:{order_id}"),
+        "order.updated",
+        &json!({ "orderId": order_id, "version": version }),
+    ));
+```
+
+Configure the runner with `runner.with_push_max_data_bytes(max_bytes)`.
+
+</TabItem>
+</LangTabs>
+
+The push says *what changed*, and the client reads the state through your API. <Why title="Why a signal, not the state">Everyone granted the topic receives the push data, and a read through your API applies the normal access checks.</Why>
 
 ## When to push, and when not to
 
-Push when a screen or a device should change soon after the data behind it changes:
-
-- a list or a detail page that other people or processes change (an order board, a ticket queue);
-- a field device that should hear about work assigned to its worker;
-- a [server-rendered page](/framework/ui/server-rendered/#live-updates-from-push) kept live by
-  patching fragments when a push arrives.
-
-Polling is simpler when the data changes rarely and nobody minds a delay of the polling interval, because it
-needs no stream, no secrets and no module. Push pays off when changes are frequent, when many people watch
-the same data, or when the delay matters: it costs one long-lived stream per listening page instead of one
-request per page per interval.
-
-Some needs look similar but have a different answer:
+Push when a screen or a device should change soon after the data behind it does: an order board, a ticket queue, work assigned to a field worker, or a [server-rendered page](/framework/ui/server-rendered/#live-updates-from-push) that patches fragments. Polling is simpler when changes are rare and a delay is fine. Some needs look similar but have a different answer:
 
 | You want to | Use instead | Why |
 |---|---|---|
-| Tell another service or system that something happened | An event, written by the [write path](/framework/core/write-path/) and delivered by the platform | A push is not an event: it is not audited, has no subscribers outside listening clients, and is kept for at most 24 hours |
+| Tell another service that something happened | An event, written by the [write path](/framework/core/write-path/) | A push is not audited, has no subscribers outside listening clients, and is kept for at most 24 hours |
 | Run work in the background when something changes | A dispatch job and a [receiver](/framework/logres/receivers/) | A push only reaches clients that are listening |
-| Reach a phone that is not running the app, or a person by email | Not provided by this module | Mobile push notifications are out of scope; streams reach only connected clients |
-| Send data the client must trust as the current state | A signal in the push, and a read through your API | The read applies the normal access checks and never shows a stale copy |
-| Let the client send messages to the server over the same connection | Ordinary HTTP requests | The stream is one-way server-sent events; there are no WebSockets |
+| Reach a phone that is not running the app, or a person by email | Not provided by this module | Mobile push notifications are out of scope |
+| Send data the client must trust as the current state | A signal in the push, and a read through your API | The read applies the normal access checks |
+| Let the client send messages over the same connection | Ordinary HTTP requests | The stream is one-way; there are no WebSockets |
 
 ## How a push travels
 
-A push is written **in the same transaction as the change it announces**, so it is sent only if that transaction
-commits. One relay at a time moves committed pushes, in order, into a log that every instance follows. Each instance's
-hub fans them out to its streams, replays what a reconnecting client missed, and sends a `reset` to one that was away
-too long. Say what changed, not the state: the client reads the state through the API, with its normal access checks.
+One relay at a time moves committed pushes, in order, into a log that every instance's hub follows and fans out to its streams.
 
 ```mermaid
 flowchart LR
@@ -85,52 +117,39 @@ flowchart LR
   H2 --> S2[streams]
 ```
 
-The diagram follows one push: the use case's transaction writes the change and a row in the push outbox
-together; the relay, running on one instance at a time, moves committed rows into the log; every instance's
-hub reads the log and sends each push to the streams it holds.
+A push sent after the commit can be lost; one sent before it can announce a rollback. <Why title="Why a relay">Clients resume by id, so ids must follow commit order, and ids taken at insert do not. The relay numbers only committed rows, one writer at a time. The cost is a short delay after the commit.</Why>
 
-**Why in the same transaction.** If a push were sent after the commit, a crash between the two would lose it,
-and the screen would never hear of the change. If it were sent before the commit, a client could read the
-data before the change is visible, or hear of a change that is then rolled back. Writing the push as a row in
-the same transaction makes it exist exactly when the change does.
+| The guarantee | Detail |
+|---|---|
+| Sent only if the transaction commits | The push is a row in the use case's transaction |
+| Delivered to every stream on its topic | In log order, once, while the stream stays open or resumes within the retention window |
+| A resume from an older id repeats pushes | The client should ignore ids it has already applied |
 
-**Why a relay.** Clients resume by id ("send me everything after 41"), so log ids must follow commit order:
-a client that has seen 41 must never later be owed a 40. Ids taken when rows are inserted do not give that,
-because two transactions can commit in the other order. The relay gives ids only to rows that are already
-committed, one writer at a time, so the log has no gaps and never reorders. The cost is a short delay: a push
-reaches a stream about one relay run plus one hub wake-up after its commit.
+| | Go | Java | Rust |
+|---|---|---|---|
+| Where it lives | package `push` | `Pushes`, `RedisPushLogs` in `seroni-data` | crate `seroni-push` |
+| Log drivers | `PostgresLog`, Redis, platform | `PostgresLog`, `RedisPushLog` | `MemoryPushLog`, `PostgresPushLog` (feature `postgres`), `RedisPushLog` (feature `redis`) |
 
-**The guarantee.** A push is sent only if its transaction commits, and every committed push is delivered to
-every stream subscribed to its topic, in log order, once, as long as the stream stays open or resumes within
-the retention window. A client that resumes from an older id than it needs gets those pushes again, so it
-should ignore ids it has already applied.
-
-In Go the package is `push`; in Java `Pushes` (and `RedisPushLogs`) live in `seroni-data`; in Rust the crate is
-`seroni-push` (`PushHub`, `Granter`, `TicketKeys`, `MemoryPushLog`, `PostgresPushLog` behind feature `postgres`, and
-`RedisPushLog` behind feature `redis`). Hosts in Go, Java and Rust on one database share the tables (`V0001` and
-`V0002__partition_push_log.sql`), the notification channels and the relay lock, so a service can move from one language
-to another one instance at a time. All three pass the same shared test cases (`conformance/push/`: topics, tickets, the
-bytes on the wire and replays; run in Rust by `rust/conformance/tests/push.rs`).
+Hosts in all three languages on one database share the tables, the notification channels and the relay lock, and pass the same test cases (`conformance/push/`).
 
 ## What a client sees when it missed something
 
-A client keeps the id of the last push it received. What happens when it was away depends on how long:
+The client keeps the id of the last push it received. A resume sends it as `Last-Event-ID`. When it was away too long, the host answers with a `reset`:
 
-- **A short drop** (a network blip, a deploy, its stream ended for being slow): it reconnects with
-  `Last-Event-ID`, and the host replays every push after that id on its topics, then continues live. Nothing
-  is lost. The replay comes from the instance's memory when it can (the last `push.recent` pushes), from the
-  log otherwise.
-- **Away longer than the log keeps pushes** (`push.retention`, 24 hours by default): the host sends a `reset`
-  event with the reason `retention` instead. The client must reload its state from your API.
-- **An id the host does not know** (higher than its newest, for example after the log was rebuilt, or not a
-  number): a `reset` with the reason `unknown-id`. The host never starts such a stream live without saying so.
-- **Its stream token expired**: an `auth-expired` event ends the stream. The client subscribes again and
-  resumes from its last id, so nothing is lost.
-- **The instance is shutting down**: the stream ends at once; the client reconnects to another instance
-  after the `retry` (3 seconds), with jitter, and resumes.
+```http
+id: 1042
+event: reset
+data: {"reason":"retention","latest":1042}
+```
 
-A client that opens its first stream without `Last-Event-ID` gets nothing from the past, only live pushes. To
-close the gap between loading a page and listening, use the [snapshot with a cursor](#snapshot-with-a-cursor).
+| What happened | What the host does | What the client does |
+|---|---|---|
+| A short drop (blip, deploy, ended for being slow) | Replays every push after the id on its topics, then goes live. From memory when it can (the last `push.recent`), from the log otherwise | Nothing; nothing is lost |
+| Away longer than `push.retention` (24 hours by default) | `reset` with the reason `retention` | Reloads its state from your API |
+| An id the host does not know (above its newest, or not a number) | `reset` with the reason `unknown-id`; never a silent live start | Reloads its state |
+| Its stream token expired | `auth-expired` event, then ends the stream | Subscribes again and resumes from its last id |
+| The instance is shutting down | Ends the stream at once | Reconnects after the `retry` (3 seconds), with jitter |
+| First stream, no `Last-Event-ID` | Live pushes only, nothing from the past | Takes a [snapshot with a cursor](#snapshot-with-a-cursor) to close the gap |
 
 ## Log drivers
 
@@ -138,24 +157,13 @@ close the gap between loading a page and listening, use the [snapshot with a cur
 |---|---|---|
 | `postgres` (default) | Tables `fw_push_outbox` and `fw_push_log` in the default database; `fw_push_log` is partitioned by day and [registered with the partition manager](#the-logs-table-and-the-partition-manager); ids from the counter row `fw_push_log_head`, `pg_notify('fw_push_log')` | Go, Java and Rust |
 | `redis` | A Redis stream `<prefix>fw:push` and channel `<prefix>fw:push:end`; the database still holds the outbox and the relay lock | Go, Java and Rust. Redis 6.2 or Valkey, one standalone server |
-| `platform` | The platform's push gateway holds the log and serves the routes | Go (with Rust `seroni-usecase` able to emit platform `PUSH` outbox rows). See [the platform gateway driver](#the-platform-gateway-driver-go) |
+| `platform` | The platform's push gateway holds the log and serves the routes | Go (Rust `seroni-usecase` can emit platform `PUSH` outbox rows). See [the platform gateway driver](#the-platform-gateway-driver-go) |
 
-Start with `postgres`: it needs nothing beyond the database the service already has. Move the log to `redis`
-when push traffic is high enough that you want it off the database; the outbox stays in the database either
-way, because it must be written in the use case's transaction. Use `platform` when the application should not
-hold streams itself, or when devices listen to several applications on one stream; the concept page compares
-[app-hosted push and the platform gateway](/concepts/push/#who-hosts-the-streams-the-application-or-the-platform).
-Clients see no difference between `postgres` and `redis` except the shape of the ids.
+Start with `postgres`. Move the log to `redis` to take push traffic off the database; the outbox stays in the database either way, so it is written in the use case's transaction. Use `platform` when the application should not hold streams ([who hosts the streams](/concepts/push/#who-hosts-the-streams-the-application-or-the-platform)).
 
 ## Setting up
 
-You declare the module and its **topics** (the names clients subscribe to, always starting with your
-application's code) with the rules for who may subscribe, then build it with the database, the locks and,
-usually, the auth module so that subscribers are authenticated the way the rest of your API is.
-
-List the module after the database, locks, use case, HTTP and (for the auth authenticator) auth modules. It declares
-the settings `push.*` (listed below), a claim on the `push` component, and the migration set `push`
-(applied to the default database instance). The relay needs a lock instance for `svc:push-relay`.
+Declare the **topics** (starting with your application's code) and who may subscribe, then build the module with the database, locks and usually auth.
 
 <LangTabs>
 <TabItem label="Go">
@@ -171,14 +179,10 @@ p, err := pd.Build(ctx, b, db, lk, push.Authenticate(push.AuthModule(am)))
 if err != nil {
 	return nil, err
 }
-srv, err := httpfw.NewServer(b, web, []*httpfw.Routes{am.Routes(), p.Routes()}, httpfw.WithResolver(am.Resolver()))
+srv, err := httpfw.NewServer(b, web,
+	[]*httpfw.Routes{am.Routes(), p.Routes()},
+	httpfw.WithResolver(am.Resolver()))
 ```
-
-Options: `push.Authenticate` (without it every subscribe needs tickets), `push.Application(code)`
-(default: the application's name; the first segment of every topic and the issuer of its tickets),
-`push.BasePath("/api")`, and, for the Redis driver, `push.RedisClients(clients, prefix)` or
-`push.RedisLog(...)` for a custom driver. `push.Declare` also accepts `push.ExternalMigrations()`
-and `push.OptionalTicketKey()` directly.
 
 </TabItem>
 <TabItem label="Java">
@@ -198,19 +202,10 @@ Pushes.Builder builder =
         .publicTopic("orders:public");
 ```
 
-For field-worker topics:
-
-```java
-builder.topic("orders:field-worker:{principal}:jobs");
-```
-
-`basePath("/api")` serves `/api/push/subscriptions`.
+For field-worker topics: `builder.topic("orders:field-worker:{principal}:jobs");`
 
 </TabItem>
 <TabItem label="Rust">
-
-Declare your `TopicRule`s, parse `TicketKeys`, create a `Granter` and a `PushLog` (`PostgresPushLog` with feature
-`postgres`, `RedisPushLog` with feature `redis`, or `MemoryPushLog`), and mount `PushHub` on `seroni_http::Router`:
 
 ```rust
 use std::sync::Arc;
@@ -223,52 +218,68 @@ let rules = vec![
     TopicRule::public("orders:public")?,
 ];
 let keys = TicketKeys::parse(&ticket_key_config)?;
-let granter = Arc::new(Granter::new("orders", rules, Some(keys), Duration::from_secs(3600)));
+let granter = Arc::new(Granter::new(
+    "orders", rules, Some(keys), Duration::from_secs(3600),
+));
 
-let log = Arc::new(PostgresPushLog::with_partitions(db.clone(), Some(&partitions))?);
+let log = Arc::new(PostgresPushLog::with_partitions(
+    db.clone(), Some(&partitions),
+)?);
 let hub = Arc::new(PushHub::new(granter, log, Arc::clone(&clock)));
-hub.mount(&mut router); // mounts GET /push/keys, POST /push/subscriptions, GET /push/stream
+// mounts GET /push/keys, POST /push/subscriptions, GET /push/stream
+hub.mount(&mut router);
 ```
 
-Apply `seroni_push::migration_set()` (module `PUSH_MODULE_ID`, embedding `V0001__create_push_tables.sql` and
-`V0002__partition_push_log.sql`, byte-identical to Go and Java) to your default database.
+Apply `seroni_push::migration_set()` (module `PUSH_MODULE_ID`, embedding `V0001__create_push_tables.sql` and `V0002__partition_push_log.sql`, byte-identical to Go and Java) to your default database.
 
 </TabItem>
 </LangTabs>
 
+List the module after the database, locks, use case, HTTP and auth modules. The relay needs a lock instance for `svc:push-relay`.
+
+| Declares | What |
+|---|---|
+| Settings | `push.*`, listed below |
+| Claim | the `push` component |
+| Migration set | `push`, applied to the default database instance |
+| Loops | `push-relay` (gated); `push-retention`, every minute: with `postgres` it moves the retention edge past rows older than `push.retention` and deletes nothing, with `redis` it deletes the entries |
+| Health check | `push:log`, informational (Java also `background:push-relay`) |
+| Hub | starts with the application once it follows the log; stops at shutdown |
+| Routes | the three routes under [Subscribing and listening](#subscribing-and-listening) |
+
+| Go option | What it does |
+|---|---|
+| `push.Authenticate(a)` | Authenticates subscribers; without it every subscribe needs tickets |
+| `push.Application(code)` | The first segment of every topic and the issuer of its tickets (default: the application's name) |
+| `push.BasePath("/api")` | Serves the routes under that path (Java: `basePath`) |
+| `push.RedisClients(clients, prefix)` / `push.RedisLog(...)` | The Redis driver, or a custom one |
+| `push.ExternalMigrations()`, `push.OptionalTicketKey()` | Accepted by `push.Declare` directly |
+
 ### The log's table and the partition manager
 
-With the `postgres` driver every push is a row of `fw_push_log`, so the table only grows. It is
-[partitioned](/framework/core/partitions/) by day, and the partition manager creates the days ahead and
-drops a day 24 hours after it ended. Nothing deletes rows one by one. The application has to tell the
-partition manager about the table, and the push module refuses to start with the `postgres` driver when it
-has not: a forgotten registration is then a start-up problem (module `push`, key `fw_push_log`), not a failed
-insert at the first push after midnight. The `redis` and `platform` drivers need none of this.
+With the `postgres` driver `fw_push_log` only grows, so it is [partitioned](/framework/core/partitions/) by day and old days are dropped, never deleted row by row. Register the table with the partition manager. <Why title="Why it refuses to start">A forgotten registration becomes a start-up problem, not a failed insert at the first push after midnight.</Why> The `redis` and `platform` drivers need none of this.
 
 <LangTabs>
 <TabItem label="Go">
 
-Give `push.LogTable()` to `partitions.Build`, and the built partitions to the push module's `Build` with
-`push.LogPartitions`. Build the partitions first:
-
 ```go
-parts, err := partitions.Build(ctx, b, partsDecl, dbs, partitions.WithTable(push.LogTable()), partitions.WithLocks(lk))
+parts, err := partitions.Build(ctx, b, partsDecl, dbs,
+	partitions.WithTable(push.LogTable()),
+	partitions.WithLocks(lk))
 if err != nil {
 	return nil, err
 }
-pushes, err := pd.Build(ctx, b, db, lk, push.BasePath("/api"), push.LogPartitions(parts))
+pushes, err := pd.Build(ctx, b, db, lk,
+	push.BasePath("/api"), push.LogPartitions(parts))
 if err != nil {
 	return nil, err
 }
 ```
 
-(from `examples/push-demo/main.go`; `partsDecl` is what `partitions.Declare(app)` returned and `dbs` what
-`database.Connect` returned.)
+From `examples/push-demo/main.go`; `partsDecl` is what `partitions.Declare(app)` returned and `dbs` what `database.Connect` returned. Build the partitions first.
 
 </TabItem>
 <TabItem label="Java">
-
-Add `Pushes.logTable()` to `Partitions.builder(boot, databases)`:
 
 ```java
 Partitions partitions = Partitions.builder(boot, databases)
@@ -277,64 +288,46 @@ Partitions partitions = Partitions.builder(boot, databases)
     .build();
 ```
 
-Build `Partitions` before `Pushes` so the partition manager has already ensured the log partitions before the relay starts.
-runs. The refusal is reported when the push module boots, so it appears once the problems in the settings
-are fixed, not in the same list.
+Build `Partitions` before `Pushes`, so the partitions exist before the relay starts.
 
 </TabItem>
 <TabItem label="Rust">
-
-Register `seroni_push::log_table()` with `seroni_partitions::PartitionManager`, then build `PostgresPushLog::with_partitions`
-so start-up verifies registration (failing with a `StartupError` keyed `module = "push", key = "fw_push_log"` if
-omitted):
 
 ```rust
 use seroni_partitions::PartitionManager;
 use seroni_push::PostgresPushLog;
 
-let partitions = PartitionManager::new(db.clone(), vec![seroni_push::log_table()], clock.clone());
+let partitions = PartitionManager::new(
+    db.clone(), vec![seroni_push::log_table()], clock.clone(),
+);
 partitions.ensure_all().await?;
 
-let log = PostgresPushLog::with_partitions(db.clone(), Some(&partitions))?;
+let log = PostgresPushLog::with_partitions(
+    db.clone(), Some(&partitions),
+)?;
 ```
 
-`seroni_push::log_table()` declares `fw_push_log` partitioned by UTC day on `logged_at`, three days lookahead, and 24-hour
-retention. You can also call `seroni_push::log_partitions(Some(&partitions))` directly.
+`seroni_push::log_table()` declares `fw_push_log` partitioned by UTC day on `logged_at`, three days lookahead, 24-hour retention. `with_partitions` fails with a `StartupError` keyed `module = "push", key = "fw_push_log"` if the table is not registered.
 
 </TabItem>
 </LangTabs>
 
-What follows from this:
+| What follows | Detail |
+|---|---|
+| Retention has two steps | Every minute `push-retention` moves an edge, and no read returns a row at or below it; the row leaves when its day's partition is dropped, so it exists for 24 to 48 hours. A resume from further back than `push.retention` gets a `reset` |
+| The ids come from a counter | `fw_push_log_head` holds the highest id ever logged. The relay takes ids from it inside its transaction, so they are unique, gapless and in commit order, and do not restart after every partition is dropped. Never write to that row or to `fw_push_log` from application code |
+| The clock matters in tests | A push goes to the partition of the day it is logged in, by the application's clock. A test that builds the module and the partition manager with different clocks finds no partition for its row |
+| Upgrading | The second migration replaces the table and does not copy rows. Ids carry on, and a client resuming from an older id gets one `reset`. Instances of the previous version cannot log pushes after it ran (the pushes wait in the outbox), so finish the rollout promptly; Go, Java and Rust hosts on one database must all be on the new version |
+| A host that applies the push migrations itself | `push.ExternalMigrations()` copies the second migration file too, and registers the table the same way |
 
-- **Retention has two steps.** A push stops being readable once it is older than `push.retention`: every
-  minute the loop `push-retention` moves an edge, and no read returns a row at or below it. The row itself
-  leaves when its day's partition is dropped, so it exists for between 24 and 48 hours. A client sees the
-  first step only, and it is what it was: a resume from further back than `push.retention` gets a `reset`.
-- **The ids come from a counter.** `fw_push_log_head` holds one row with the highest id ever logged. The
-  relay takes its ids from it inside its transaction, so they stay unique, without gaps and in commit order,
-  and they do not start again when every partition has been dropped. Do not write to that row or to
-  `fw_push_log` from application code.
-- **The clock matters in tests.** A push is written to the partition of the day it is logged in, by the
-  application's clock, and the partition manager creates partitions around that same clock. A test that
-  builds the two with different clocks finds no partition for its row.
-- **Upgrading.** The module's second migration replaces the table and does not copy its rows. Ids carry on
-  from where they were, and a client that resumes afterwards from an older id gets one `reset` and reloads.
-  Instances of the previous version cannot log pushes after the migration ran (their insert is refused and
-  the pushes wait in the outbox), so finish the rollout promptly. Go, Java and Rust hosts on one database must
-  all be of the new version.
-- **A host that applies the push migrations itself** (`push.ExternalMigrations()`) copies the second
-  migration file as well and registers the table the same way.
+### Required secrets and settings
 
-`push.stream.secret` (at least 32 characters, the same on every instance) and `push.ticket.key` are **required
-secrets**. `push.ticket.key` is `<kid>:<base64url of a 32-byte Ed25519 seed>`, comma separated, with the signing key
-first and the previous key second during a rotation. Every range of the specification is checked when the module is
-built and reported together as a start-up failure, as is a rule with neither `{principal}` nor a required permission,
-a topic outside the application's code, and a bad base path.
+| Secret | Format |
+|---|---|
+| `push.stream.secret` | At least 32 characters, the same on every instance, so a stream token issued by one instance is accepted by another when the client reconnects there |
+| `push.ticket.key` | `<kid>:<base64url of a 32-byte Ed25519 seed>`, comma separated; the signing key first and the previous key second during a rotation |
 
-`push.stream.secret` signs the stream tokens, so every instance must have the same value: a stream token
-issued by one instance is then accepted by another when the client reconnects there.
-
-The other settings have defaults that suit most applications:
+Bad ranges, an open rule, a topic outside the application's code and a bad base path are reported together as one start-up failure.
 
 | Setting | Default | Range | What it decides |
 |---|---|---|---|
@@ -352,72 +345,37 @@ The other settings have defaults that suit most applications:
 | `push.max-streams` | 50000 | at least 1 | The most streams open on one instance |
 | `push.max-streams-per-principal` | 20 | at least 1 | The most streams of one principal on one instance |
 
-The module registers:
-
-- the loops `push-relay` (gated) and `push-retention` (every minute: with the `postgres` driver it moves the
-  retention edge past the rows older than `push.retention`, never the newest, and deletes nothing; with `redis`
-  it deletes the entries);
-- the informational health check `push:log` (Java also `background:push-relay`);
-- the hub, which starts with the application once it follows the log and stops at shutdown;
-- the three routes (below).
-
-The hub holds one pooled connection for as long as it runs (it listens for new log rows) and the relay one more while it
-holds the lock: keep `pool.max` of the default database comfortably above that.
-
-The relay's lock has the lease `push.relay.lease` (default 5 s, 1 s to 60 s), refreshed every third of it. A relay that
-stops cleanly releases the lock, so another instance takes over at once (a rolling deploy). After a crash, the pushes
-committed meanwhile wait for the lease, then arrive. A database that stalls for longer than the lease makes the relay
-lose the lock and take it again; set the lease higher where that happens. A relay run, or a log read by the hub, that is
-under way when the application stops is let finish (bounded by 10 s), not interrupted: in Go, a query cancelled half-way
-makes pgx abandon its connection, and closing the pool then waits for PostgreSQL to acknowledge the cancel. Before the
-server starts, the hub reads the newest `push.recent` pushes of the log into memory in one read (`Log.newest` /
-`Log.Newest`), so the clients of a just-restarted instance resume from memory like those of one that stayed up.
-
-The heartbeat of an idle stream is the HTTP module's `http.sse.heartbeat`. The server's drain ends every stream at once
-(Go: `httpfw.Draining`; Java: `HttpServer.beforeDrain`).
+| Operations | Detail |
+|---|---|
+| Connections | The hub holds one pooled connection for as long as it runs, and the relay one more while it holds the lock. Keep `pool.max` of the default database comfortably above that |
+| Relay lease | `push.relay.lease`, refreshed every third of it. A relay that stops cleanly releases the lock, so another instance takes over at once. After a crash, pushes committed meanwhile wait for the lease. A database stall longer than the lease makes the relay lose the lock and take it again; set the lease higher where that happens |
+| Shutdown | A relay run or hub log read under way is let finish (bounded by 10 s), not interrupted. In Go, a query cancelled half-way makes pgx abandon its connection, and closing the pool then waits for PostgreSQL to acknowledge the cancel |
+| Start-up | Before the server starts, the hub reads the newest `push.recent` pushes into memory in one read (`Log.newest` / `Log.Newest`), so a just-restarted instance resumes clients from memory |
+| Heartbeat and drain | An idle stream's heartbeat is the HTTP module's `http.sse.heartbeat`. The server's drain ends every stream at once (Go `httpfw.Draining`; Java `HttpServer.beforeDrain`) |
 
 ## Publishing
 
-Publish from the use case that makes the change whenever you can: the push is then part of the same plan and
-the same transaction, with no extra code for failure. Use the lower-level calls only for changes made outside
-a use case.
-
-A push should say **what changed, not the new state**: `{"orderId": "...", "version": 7}`, not the whole order.
-The client then reads the state through your API, which applies the normal access checks. A push may carry
-state when the data is fine for everyone allowed on the topic and fits the size limit; that is your call, per
-topic.
-
-In a use case, adding a push to the plan writes it in the attempt's transaction right after the steps added so far, for
-the context's client (the platform client's push is stored with a null client and goes to every stream on the topic).
-A push is **not an event**: it is not audited and is never the result.
+Publish from the use case, as at the top: the push is written in the attempt's transaction, for the context's client. A push is **not an event**: it is not audited and is never the result. Outside a use case, write in a transaction you own, or in one of its own:
 
 <LangTabs>
 <TabItem label="Go">
 
 ```go
-return usecase.NewPlan(e.created(cx, t1),
-	usecase.Push("test:thing:thg_push", "thing.creating", map[string]any{"z": 1, "a": "x"}),
-	usecase.Insert(usecase.NewFresh(cx, t1), thingRepo{}),
-	usecase.Push("test:thing:thg_push", "thing.created", map[string]any{"id": t1.id})), nil
+p, _ := New("test:order:1", "order.updated",
+	map[string]any{"v": "rolled back"})
+err := pgx.BeginTxFunc(ctx, n.db.Pool(), pgx.TxOptions{},
+	func(tx pgx.Tx) error {
+		err := n.p.Publish(ctx, tx, fw.ContextFor(acme), p)
+		if err != nil {
+			return err
+		}
+		return errors.New("roll back")
+	})
 ```
 
-Pass `pushes.RunnerOption()` to `usecase.NewRunner` so the runner refuses data over `push.max-data-bytes`.
+`push.New` checks a push (`*InvalidPushError` with a reason code). `Publish` writes in a `pgx.Tx` you own; `PublishAlone` in its own. Data is a JSON object (map, struct, `jsontext.Value` or `[]byte`), stored compact.
 
-Outside a use case, `push.New(topic, type, data)` checks a push (the error is an `*InvalidPushError` with a reason code),
-`Publish` writes it in a transaction the caller owns (a `pgx.Tx`), and `PublishAlone` in one of its own:
-
-```go
-p, _ := New("test:order:1", "order.updated", map[string]any{"v": "rolled back"})
-err := pgx.BeginTxFunc(ctx, n.db.Pool(), pgx.TxOptions{}, func(tx pgx.Tx) error {
-	if err := n.p.Publish(ctx, tx, fw.ContextFor(acme), p); err != nil {
-		return err
-	}
-	return errors.New("roll back")
-})
-```
-
-`PublishBatch(ctx, tx, items...)` and `PublishBatchAlone(ctx, items...)` write pushes, each with its own client, in one
-statement: all or none, every item checked first. Each item is a `Publication{Context, Push}`:
+`PublishBatch(ctx, tx, items...)` and `PublishBatchAlone(ctx, items...)` write pushes, each with its own client, in one statement: all or none, every item checked first. Each item is a `Publication{Context, Push}`:
 
 ```go
 err := n.p.PublishBatchAlone(ctx,
@@ -428,167 +386,163 @@ err := n.p.PublishBatchAlone(ctx,
 )
 ```
 
-(`item` is a test helper that builds `Publication{Context: fw.ContextFor(client), Push: p}`.)
-
-Data is a JSON object: a map or struct (marshalled, map keys sorted) or JSON text as `jsontext.Value` or `[]byte`; it is
-stored compact.
+`item` is a test helper that builds `Publication{Context: fw.ContextFor(client), Push: p}`.
 
 </TabItem>
 <TabItem label="Java">
 
 ```java
-Plan<Tick> plan = Plan.emit(new Tick(events.metadata(c, TICKED, new TickId(cmd.id()))));
-return plan.andPush(Push.of("test:order:" + cmd.id(), "order.updated", Map.of("orderId", cmd.id(), "version", cmd.version())));
-```
-
-`Push.of` takes a map (keys sorted), a record or a Jackson tree and stores compact JSON. `Push.ofJson` takes JSON text,
-kept as written apart from whitespace outside strings. An invalid topic, type or data throws `InvalidPushException`
-(an `IllegalArgumentException`; `reason()` is one of the codes of `conformance/push/topics.json`). The module gives the
-runner the `push.max-data-bytes` limit itself (`UseCases.pushMaxDataBytes`), so there is no option to pass.
-
-Outside a use case, write in a transaction you own, or in one of its own:
-
-```java
 try (Connection tx = n.dataSource.getConnection()) {
   tx.setAutoCommit(false);
-  n.pushes.publish(Tx.of(tx), Context.of(ACME), Push.of("test:order:1", "order.updated", Map.of("v", "rolled back")));
+  n.pushes.publish(
+      Tx.of(tx),
+      Context.of(ACME),
+      Push.of("test:order:1", "order.updated", Map.of("v", "rolled back")));
   tx.rollback();
 }
 // Pushes.publishAlone(context, push) uses a transaction of its own
 ```
 
+`Push.of` takes a map, a record or a Jackson tree; `Push.ofJson` takes JSON text. Invalid input throws `InvalidPushException` (`reason()` is a code of `conformance/push/topics.json`).
+
 </TabItem>
 <TabItem label="Rust">
 
-Inside a use case, attach `seroni_usecase::Push::new(topic, event_type, &data)` to your `Plan` with `.and_push(...)`:
-
 ```rust
-use seroni_usecase::{Plan, Push};
-use serde_json::json;
+// in a database transaction
+seroni_usecase::push::insert_hosted_push(
+    &mut tx, topic, event_type, client, data_json, now,
+).await?;
 
-let plan = Plan::emit(event)
-    .and_push(Push::new(
-        format!("test:order:{order_id}"),
-        "order.updated",
-        &json!({ "orderId": order_id, "version": version }),
-    ));
+// or straight to the hub's log, broadcast locally
+hub.publish(topic, event_type, client, raw_json).await?;
 ```
 
-Configure the runner with `runner.with_push_max_data_bytes(max_bytes)` (and `runner.with_platform_pushes(true)` when
-writing `PUSH` rows to `outbox_messages` instead of `fw_push_outbox`). Outside a use case, call
-`seroni_usecase::push::insert_hosted_push(&mut tx, topic, event_type, client, data_json, now).await` inside a database
-transaction, or `hub.publish(topic, event_type, client, raw_json).await` to append directly to the hub's log and
-broadcast locally.
+`runner.with_platform_pushes(true)` writes `PUSH` rows to `outbox_messages` instead.
 
 </TabItem>
 </LangTabs>
 
-An invalid push thrown while a use case is decided, or data over `push.max-data-bytes`, fails the run as `INTERNAL` /
-`INVALID_PUSH` (logged as a bug) before anything is written. A failure writing the row is `INTERNAL` / `PUSH`.
+| Failure | Result |
+|---|---|
+| An invalid push while a use case is decided, or data over `push.max-data-bytes` | The run fails as `INTERNAL` / `INVALID_PUSH` (logged as a bug) before anything is written |
+| Writing the row fails | `INTERNAL` / `PUSH` |
 
 ## Subscribing and listening
 
-A client opens a stream in two steps. It first **subscribes**: an authenticated `POST` that names the topics it
-wants and answers which were granted, with a **stream token** (a signed, short-lived permission to listen to
-exactly those topics). It then **listens** with that token. The split lets a browser's `EventSource`, which
-cannot send headers, open the stream, and keeps the access decision in one place.
+A client **subscribes** with an authenticated `POST` and gets a **stream token**, then **listens** with it. <Why title="Why two steps">A browser's `EventSource` cannot send headers, so the token carries the permission.</Why>
 
-Three routes, under the base path:
-
-| Route | What |
+| Route (under the base path) | What |
 |---|---|
-| `POST {base}/push/subscriptions` | Takes `{"topics": [...], "tickets": [...]}` and answers the stream token, its expiry and the granted and denied topics. A topic is granted by a rule for the request's context or by a ticket |
-| `GET {base}/push/stream?st=<token>` | The stream: the `retry` field, a `subscribed` event, then the pushes missed since `Last-Event-ID` (the header or `lastEventId`) or a `reset`, then live pushes |
+| `POST {base}/push/subscriptions` | Takes `{"topics": [...], "tickets": [...]}`; answers the stream token, its expiry and the granted and denied topics. A topic is granted by a rule for the request's context or by a ticket |
+| `GET {base}/push/stream?st=<token>` | The `retry` field, a `subscribed` event, then the pushes missed since `Last-Event-ID` (the header or `lastEventId`) or a `reset`, then live pushes |
 | `GET {base}/push/keys` | The ticket keys' JWKS |
 
-A `Last-Event-ID` that is present but not a non-negative integer gets a `reset` with the reason `unknown-id`, never a
-silent live start; an empty one is no cursor. The access log never records the query string, so the stream token is not
-logged.
+```http
+POST /api/push/subscriptions
+{"topics": ["orders:order:ord_1"], "tickets": []}
+```
 
-The auth authenticator (`PushAuth.authModule()` / `AuthModule(m)`) authenticates a subscribe with the auth module: a
-bearer token, a field token with its DPoP proof, or the session cookie with its CSRF rule. A request with none of them is
-not refused; it needs a valid ticket, which then names the stream's client. Bad credentials are `401` even with good
-tickets. Any other scheme implements the authenticator interface (a `Credentials` value: the context, the credential's
-expiry, and for a field worker the DPoP key thumbprint, device and login family). See [sessions and
-login](/framework/web/sessions-and-login/) and [field workers](/framework/web/field-workers/).
+A `Last-Event-ID` that is not a non-negative integer gets a `reset` (`unknown-id`); an empty one is no cursor. The access log never records the query string. The auth authenticator (`PushAuth.authModule()` / `AuthModule(m)`) accepts:
+
+| Credential | Notes |
+|---|---|
+| A bearer token | |
+| A field token | With its DPoP proof |
+| The session cookie | With its CSRF rule |
+| None of them | Not refused; it needs a valid ticket, which names the stream's client |
+| Bad credentials | `401`, even with good tickets |
+
+See [sessions and login](/framework/web/sessions-and-login/) and [field workers](/framework/web/field-workers/).
 
 ### Snapshot with a cursor
 
-A client that loads its state from a read endpoint and then listens can miss a change committed between the two. Return
-the push **cursor** with the state, and have the client open its first listen with it as `Last-Event-ID` (the field
-client libraries' `lastEventId` option of `PushStream`). **Take the cursor before reading the state.** Every push at or
-below it was logged before, so its change is in a read that starts after; any change the read lacks has a push above the
-cursor. The cursor is the hub's in-memory last id as a decimal string (`"0"` for an empty log) and costs no I/O. One that
-lags the log only replays more pushes. After a `reset`, the client reloads its state and takes a new cursor.
+A client that loads state and then listens can miss a change in between. Return the push **cursor** with the state:
 
 <LangTabs>
 <TabItem label="Go">
 
-```go
+```go {2}
 func (a *API) getOrder(ctx context.Context, id string) (OrderView, error) {
 	cursor := a.pushes.Cursor() // before the state
 	order, err := a.orders.Find(ctx, id)
 	if err != nil {
 		return OrderView{}, err
 	}
-	return OrderView{Order: order, PushCursor: cursor}, nil // PushCursor `json:"pushCursor"`
+	// PushCursor is `json:"pushCursor"`
+	return OrderView{Order: order, PushCursor: cursor}, nil
 }
 ```
 
 </TabItem>
 <TabItem label="Java">
 
-```java
+```java {1}
 String cursor = n.pushes.cursor(); // before the state read
 ```
 
 </TabItem>
 <TabItem label="Rust">
 
-```rust
-let cursor = log.latest().await?.to_string(); // before the state read (or log.bounds().await?.1)
+```rust {1}
+// before the state read (or log.bounds().await?.1)
+let cursor = log.latest().await?.to_string();
 let order = repo.find(&ctx, &id).await?;
 ```
 
 </TabItem>
 </LangTabs>
 
+The client opens its first listen with the cursor as `Last-Event-ID` (the `lastEventId` option of `PushStream`). **Take the cursor before reading the state.** <Why title="Why the cursor goes first">Every push at or below it was logged before, so its change is in a read that starts after; any change the read lacks has a push above it.</Why> The cursor is the hub's in-memory last id as a decimal string (`"0"` for an empty log), at no I/O. After a `reset`, reload and take a new cursor.
+
 ## Rules and tickets
 
-A **rule** lets a context subscribe without a ticket. `{principal}` must be the context's principal, `{client}` its
-client, any other `{name}` matches one segment, and every required permission must be held. A rule with neither
-`{principal}` nor a permission is refused at start-up (Go: `ErrOpenRule`); a deliberately open one is declared with
-`PublicTopic` (Go), `publicTopic` (Java), or `TopicRule::public` (Rust). Rules are declared on the builder (`Declared.Topic` with `Requires(...)`, or `NewRule`, in
-Go; `Pushes.Builder.topic` or `Rule.of` in Java; `TopicRule::new(pattern, &requires)` passed to `Granter::new` in Rust) and are data (`Pushes.Rules` / `Pushes.rules()`), so a gateway can
-apply them.
+A **rule** lets a context subscribe without a ticket. What a rule cannot express is a **ticket**, minted by your own endpoint after its own access check: use one when access depends on the data ("order 7 but not order 8").
 
-Anything a rule cannot express is a **ticket**, minted by the application's own endpoint after its own access check.
+| In a rule | Matches |
+|---|---|
+| `{principal}` | The context's principal |
+| `{client}` | The context's client |
+| Any other `{name}` | One segment |
+| A required permission | Every one must be held |
+| Neither `{principal}` nor a permission | Refused at start-up (Go `ErrOpenRule`); declare a deliberately open topic with `PublicTopic` (Go), `publicTopic` (Java) or `TopicRule::public` (Rust) |
 
-Choosing between them: prefer a rule when the decision depends only on who is asking (their principal, their
-client, a permission). Use a ticket when it depends on the data, such as "this user may see order 7 but not
-order 8": the endpoint that loads order 7 checks access and returns a ticket for its topic with the order.
+Rules are data (`Pushes.Rules` / `Pushes.rules()`), so a gateway can apply them; Go also has `NewRule`, Java `Rule.of`.
 
 <LangTabs>
 <TabItem label="Go">
 
 ```go
-ticket, err := n.p.Ticket(fw.ContextFor(acme).WithPrincipal(fw.MustPrincipalID("prn_9")), "test:order:{id}", "test:public")
-bound, _ := n.p.TicketWith(fw.ContextFor(acme), TicketOptions{ProofKey: "jkt-1"}, "test:order:{id}")
+principal := fw.MustPrincipalID("prn_9")
+ticket, err := n.p.Ticket(
+	fw.ContextFor(acme).WithPrincipal(principal),
+	"test:order:{id}", "test:public")
+bound, _ := n.p.TicketWith(fw.ContextFor(acme),
+	TicketOptions{ProofKey: "jkt-1"}, "test:order:{id}")
 ```
 
 </TabItem>
 <TabItem label="Java">
 
 ```java
-String ticket = n.pushes.ticket(Context.of(ACME).withPrincipal(new PrincipalId("prn_9")), "test:order:{id}", "test:public");
-String bound = n.pushes.ticketWith(Context.of(ACME), new Pushes.TicketOptions("jkt-1", null), "test:order:{id}");
+String ticket =
+    n.pushes.ticket(
+        Context.of(ACME).withPrincipal(new PrincipalId("prn_9")),
+        "test:order:{id}", "test:public");
+String bound =
+    n.pushes.ticketWith(
+        Context.of(ACME),
+        new Pushes.TicketOptions("jkt-1", null),
+        "test:order:{id}");
 ```
 
 </TabItem>
 <TabItem label="Rust">
 
 ```rust
-use seroni_push::{TICKET_AUDIENCE, TICKET_TTL, TicketClaims, TicketCnf, TicketKeys};
+use seroni_push::{
+    TICKET_AUDIENCE, TICKET_TTL, TicketClaims, TicketCnf, TicketKeys,
+};
 
 let now = clock.now().as_second();
 let ticket = ticket_keys.sign(&TicketClaims {
@@ -597,65 +551,63 @@ let ticket = ticket_keys.sign(&TicketClaims {
     client: "acme".to_owned(),
     topics: vec!["test:order:{id}".to_owned(), "test:public".to_owned()],
     sub: Some("prn_9".to_owned()),
-    cnf: Some(TicketCnf { jkt: "jkt-1".to_owned() }), // optional DPoP key binding
+    // optional DPoP key binding
+    cnf: Some(TicketCnf { jkt: "jkt-1".to_owned() }),
     iat: now,
     exp: now + TICKET_TTL.as_secs() as i64,
     stream_exp: None,
 })?;
 ```
 
-Generate a new `<kid>:<base64url(32-byte seed)>` key with `TicketKeys::generate("k1")?`. `TicketKeys::check(raw, &TicketCheck { ... })` verifies compact EdDSA JWS tickets and `TicketKeys::jwks_value()` renders the public JWKS served by `GET /push/keys`.
+Generate a key with `TicketKeys::generate("k1")?`. `TicketKeys::check(raw, &TicketCheck { ... })` verifies compact EdDSA JWS tickets, and `TicketKeys::jwks_value()` renders the JWKS served by `GET /push/keys`.
 
 </TabItem>
 </LangTabs>
 
-A ticket is an EdDSA JWS, valid for two minutes, for the context's client. The proof-key option (`TicketOptions.ProofKey`
-/ the first field of `Pushes.TicketOptions`) binds it to a device key: the subscribe must then be authenticated with a
-field token bound to that key (the token's `cnf.jkt`, `FieldPrincipal.KeyThumbprint` / `keyThumbprint()`). The
-stream-expiry option (`StreamExpiry` / the second field) caps the stream's life.
+| Ticket option | Effect |
+|---|---|
+| (default) | An EdDSA JWS, valid for two minutes, for the context's client |
+| Proof key (`TicketOptions.ProofKey`, first field of `Pushes.TicketOptions`) | Binds it to a device key: the subscribe must be authenticated with a field token bound to that key (`cnf.jkt`; `FieldPrincipal.KeyThumbprint` / `keyThumbprint()`) |
+| Stream expiry (`StreamExpiry`, second field) | Caps the stream's life |
 
-Tickets and stream tokens are verified only in the spelling they were issued in: every part must be canonical
-base64url (no `=` padding, no `+` or `/`, no whitespace, no spare bits set). A ticket that is not is malformed
-(`400 VALIDATION`), and a stream token that is not is `401 STREAM_TOKEN_INVALID`. Tickets from the framework's own
-minters, and stream tokens it issued, are unaffected; a ticket minter written by hand, for an SDK of your own, must use a
-standard unpadded base64url encoder. See the [token spelling contract](/framework/specs/token-spelling/).
+Tickets and stream tokens are verified only in the spelling they were issued in: every part must be canonical base64url (no `=` padding, no `+` or `/`, no whitespace, no spare bits set).
+
+| Not canonical | Answer |
+|---|---|
+| A ticket | `400 VALIDATION` |
+| A stream token | `401 STREAM_TOKEN_INVALID` |
+
+The framework's own minters are unaffected. A ticket minter written by hand for an SDK of your own must use a standard unpadded base64url encoder. See the [token spelling contract](/framework/specs/token-spelling/).
 
 ## Streams, backpressure and ends
 
-- Each stream has a queue of `push.stream.buffer` pushes. A stream that falls further behind is ended without an event
-  and resumes from its `Last-Event-ID`. A push is encoded once as its SSE event and the same bytes go to every stream; a
-  queue exists only while its stream is behind.
-- Each instance keeps `push.recent` pushes in memory and replays from there when it holds everything after the client's
-  id, from the log otherwise, one page of 1000 entries at a time. Streams resuming from the same id share each page read.
-- Over `push.max-streams` or `push.max-streams-per-principal`, a subscribe, or a stream opened with a token, is `429
-  PUSH_LIMIT`.
-- At the token's expiry the stream sends `auth-expired` and ends.
-- When the server's drain begins, the hub ends every open stream at once (reason `drain`), opens no more (`503`) and
-  stops reading the log. Clients reconnect to another instance after the `retry`, with jitter.
-- A client that goes away is noticed at once in Go and at the next write (at the latest at the heartbeat, `http.sse.heartbeat`)
-  in Java, and only then does its slot under the limits come free. In Go a stream is served by two goroutines, the
-  handler's and net/http's background read of the connection, which is what notices the closed client; in Java a
-  stream is one virtual thread parked on its queue.
+| Situation | What happens |
+|---|---|
+| A stream falls behind | Each stream has a queue of `push.stream.buffer` pushes. Past it, the stream is ended without an event and resumes from its `Last-Event-ID`. A push is encoded once as its SSE event and the same bytes go to every stream; a queue exists only while its stream is behind |
+| A replay | Each instance keeps `push.recent` pushes in memory and replays from there when it holds everything after the client's id, from the log otherwise, one page of 1000 entries at a time. Streams resuming from the same id share each page read |
+| Over `push.max-streams` or `push.max-streams-per-principal` | A subscribe, or a stream opened with a token, is `429 PUSH_LIMIT` |
+| The token expires | The stream sends `auth-expired` and ends |
+| The server's drain begins | The hub ends every open stream at once (reason `drain`), opens no more (`503`) and stops reading the log. Clients reconnect to another instance after the `retry`, with jitter |
+| A client goes away | Noticed at once in Go (two goroutines per stream: the handler's and net/http's background read) and at the next write, at the latest the heartbeat, in Java (one virtual thread parked on its queue). Only then does its slot under the limits come free |
 
-`endStreams(holder)` (Go `EndStreams(ctx, Holder{...})`; `EndPrincipal` / `endPrincipal` for one principal; Rust `PostgresPushLog::end_streams(&StreamHolder { principal, device, session })`) ends the
-matching streams on every instance with `auth-expired`. With the Postgres driver it is a `pg_notify('fw_push_end', ...)`
-whose payload is the same across Go, Java and Rust. For field revocations, the
-Logres module maps each event to a holder, so a revoked worker's streams end from the same handler:
+`endStreams(holder)` ends the matching streams on every instance with `auth-expired` (Go `EndStreams`; `EndPrincipal` / `endPrincipal` for one principal; Rust `end_streams`), over `pg_notify('fw_push_end', ...)` with the Postgres driver. For field revocations the Logres module maps each event to a holder:
 
 <LangTabs>
 <TabItem label="Go">
 
 ```go
-flowcatalyst.OnFieldRevocation(receivers, func(ctx context.Context, cx fw.Context, ev flowcatalyst.FieldRevocation) error {
-	return pushes.EndStreams(ctx, flowcatalyst.PushHolder(ev))
-})
+logres.OnFieldRevocation(receivers,
+	func(ctx context.Context, cx fw.Context, ev logres.FieldRevocation) error {
+		return pushes.EndStreams(ctx, logres.PushHolder(ev))
+	})
 ```
 
 </TabItem>
 <TabItem label="Java">
 
 ```java
-receivers.onFieldRevocation((ctx, event) -> pushes.endStreams(PushHolders.of(event)));
+receivers.onFieldRevocation(
+    (ctx, event) -> pushes.endStreams(PushHolders.of(event)));
 ```
 
 </TabItem>
@@ -679,26 +631,12 @@ Ending streams when a session signs out is not built yet.
 
 ## Watching topics on the server
 
-Sometimes the listener is your own server code, not a browser: a server-rendered page that patches its fragments when
-a push arrives is the usual case. Opening an HTTP stream to your own instance would be wasteful, so the module lets a
-handler watch topics in-process. This is what the UI module's live updates (`fwui.Live` in Go, `PushLive.stream` in
-Java, `seroni-ui` `PushLive` in Rust) are built on; prefer those for a page, see [live updates from push](/framework/ui/server-rendered/#live-updates-from-push).
-
-A watch is a stream like any other on the hub: it receives the context's client's pushes (and the platform client's)
-on the named topics, in delivery order, counts against `push.max-streams-per-principal` and `push.max-streams`, is
-ended by `endStreams` for its principal, and ends when the hub drains at shutdown. It takes concrete topic names
-(1 to `push.max-topics`, duplicates dropped, each checked). It does **not** apply the topic rules or tickets: the
-handler that calls it has already authorized the request, so check access before you watch.
+When the listener is your own server code, a handler can watch topics in-process instead of opening an HTTP stream to itself. The UI module's live updates (`fwui.Live`, `PushLive`) are built on this; for a page prefer [live updates from push](/framework/ui/server-rendered/#live-updates-from-push).
 
 <LangTabs>
 <TabItem label="Go">
 
-`Pushes.Watch(ctx, cx, topics, onEntry func(push.Entry) error, opts ...push.WatchOption) error` blocks until `ctx` is
-cancelled, the stream is ended or drained (both return `nil`), or `onEntry` returns an error (returned). Over a limit
-it returns the error the hub gives. With `push.driver=platform` it returns `ErrPlatformDriver`, because the hub is the
-gateway's. `push.OnOpen(fn)` is called once the watch is open. `fwui.Live` uses it like this:
-
-```go
+```go {2,9}
 opened := make(chan struct{})
 go func() {
 	err := pushes.Watch(watchCtx, cx, topics, func(push.Entry) error {
@@ -712,30 +650,21 @@ go func() {
 }()
 ```
 
+`Pushes.Watch(ctx, cx, topics, onEntry func(push.Entry) error, opts ...push.WatchOption) error` blocks until `ctx` is cancelled, the stream is ended or drained (both return `nil`), or `onEntry` returns an error (returned). With `push.driver=platform` it returns `ErrPlatformDriver`, because the hub is the gateway's. `fwui.Live` uses it like this.
+
 </TabItem>
 <TabItem label="Java">
 
-`Pushes.watch(context, topics, onEntry)` blocks the calling thread until it is interrupted, the stream is ended or
-drained, or `onEntry` throws (the exception propagates). A watch opened while the hub drains returns at once; over a
-limit it throws `IllegalStateException`. Bad topics throw `IllegalArgumentException`.
-
-The overload `Pushes.watch(context, topics, onEntry, onOpen)` runs the `Runnable` once the watch is open.
-`PushLive` counts a latch down with it (and again when the watch ends, so a watch that cannot open does not hold the
-first render):
-
-```java
+```java {1}
 pushes.watch(context, topics, entry -> dirty.offer(true), opened::countDown);
 ```
+
+`Pushes.watch(context, topics, onEntry)` blocks until the thread is interrupted, the stream is ended or drained, or `onEntry` throws. Over a limit it throws `IllegalStateException`; bad topics, `IllegalArgumentException`. The overload with `onOpen` (a `Runnable`) is what `PushLive` uses.
 
 </TabItem>
 <TabItem label="Rust">
 
-`PushHub::watch(cancel, &cx, &topics, opts, on_entry)` subscribes in-process for `cx.client()` and invokes `on_entry`
-in delivery order until `cancel` is cancelled, `hub.drain()` fires, or `on_entry` returns `Err`. Pass
-`seroni_push::on_open(cb)` (or `WatchOptions::new().on_open(cb)`) to be notified as soon as the subscription is registered
-in the hub, before the first entry is delivered:
-
-```rust
+```rust {7,14}
 use tokio::sync::oneshot;
 use tokio_util::sync::CancellationToken;
 
@@ -759,36 +688,103 @@ tokio::spawn({
         .await
     }
 });
-let _ = opened_rx.await; // safe to read initial state now
+// safe to read initial state now
+let _ = opened_rx.await;
 ```
+
+`PushHub::watch(cancel, &cx, &topics, opts, on_entry)` subscribes in-process for `cx.client()` and calls `on_entry` in delivery order until `cancel` fires, `hub.drain()` fires, or `on_entry` returns `Err`. `WatchOptions::new().on_open(cb)` is the long form of `seroni_push::on_open(cb)`.
 
 </TabItem>
 </LangTabs>
 
-**Knowing when the watch is open.** A watch has no `Last-Event-ID`: it starts at the hub's position when it opens, so
-a caller that reads the state and then keeps it current must read only after that, or a change made between its read
-and the opening is not seen until the next push. The open signal is that point. It is called once, on the watching
-goroutine or thread, as soon as the stream is in the hub and before the first entry; every push the watch may receive
-whose transaction commits after it is delivered. That holds on every driver, because the hub hands pushes to streams,
-not the driver. It is not called when the watch cannot open (bad topics, a limit, the drain, `ErrPlatformDriver`). The
-UI bridges wait for it before their first render, for at most two seconds; wait for it the same way rather than with a
-sleep, and keep what runs in it short, since the watch delivers nothing until it returns.
+A watch is a stream like any other on the hub:
+
+| A watch | Detail |
+|---|---|
+| Receives | The context's client's pushes (and the platform client's) on the named topics, in delivery order |
+| Counts against | `push.max-streams-per-principal` and `push.max-streams` |
+| Ends | By `endStreams` for its principal, and when the hub drains |
+| Topics | Concrete names (1 to `push.max-topics`, duplicates dropped, each checked) |
+| Access | It does **not** apply the topic rules or tickets: the handler has already authorized the request, so check access before you watch |
+
+**Read the state only after the watch is open.** A watch has no `Last-Event-ID`: it starts at the hub's position when it opens. <Why title="What the open signal guarantees">It is called once, before the first entry; every push committed after it is delivered, on every driver.</Why> It is not called when the watch cannot open. Wait for it, not a sleep (the UI bridges wait at most two seconds), and keep what runs in it short.
 
 ## The log driver interface
 
-The relay, the hub and the HTTP layer use one interface, so another driver plugs in without them changing: `append`,
-`readAfter`, `newest` (the hub's memory at start), `latest`, `trimmed` (the highest id deleted: a `Last-Event-ID` below
-it gets a `reset`), `prune`, `follow` (wake-ups and the ends of streams), `end` and `ping`. A driver outside the database
-appends at once and keeps each entry's outbox id (`Entry.OutboxID` / `outboxId`), and the hub drops an outbox id it has
-already seen. The Postgres driver (`PostgresLog`) appends in the relay's transaction, takes its ids from the counter row `fw_push_log_head` and
-notifies `pg_notify('fw_push_log', <id>)`. In Java a driver failure is a `LogException`. Java's builder takes
-`redis(provider)` (used only when `push.driver` is `redis`, ignored when it is `postgres`, as in Go) or `log(provider)`
-(a driver of your own, used whatever `push.driver` says); Go's takes `RedisClients` or `RedisLog`.
+One interface lets another driver plug in without changing the relay, the hub or the HTTP layer. Go and Java have nine methods:
+
+<LangTabs>
+<TabItem label="Go">
+
+```go
+type Log interface {
+	Append(ctx context.Context, tx pgx.Tx, rows []OutboxRow, at time.Time) error
+	ReadAfter(ctx context.Context, after int64, limit int) ([]Entry, error)
+	Newest(ctx context.Context, limit int) ([]Entry, error)
+	Latest(ctx context.Context) (int64, error)
+	Trimmed(ctx context.Context) (int64, error)
+	Prune(ctx context.Context, before time.Time) (int64, error)
+	Follow(ctx context.Context, f Follower) error
+	End(ctx context.Context, h Holder) error
+	Ping(ctx context.Context) error
+}
+```
+
+The Postgres driver is `PostgresLog`. Go's builder takes `RedisClients` or `RedisLog`.
+
+</TabItem>
+<TabItem label="Java">
+
+```java
+void append(Connection tx, List<OutboxRow> rows, Instant at);
+List<Entry> readAfter(long after, int limit);
+List<Entry> newest(int limit);
+long latest();
+long trimmed();
+long prune(Instant before);
+void follow(Follower follower, BooleanSupplier stopping);
+void end(Holder holder);
+void ping();
+```
+
+A failure is a `LogException`. `redis(provider)` applies only when `push.driver` is `redis`; `log(provider)` is a driver of your own, used whatever `push.driver` says.
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust
+pub trait PushLog: Send + Sync {
+    fn append<'a>(&'a self, topic: String, event_type: String,
+        client: Option<String>, compact_data: String, now: Timestamp)
+        -> BoxFuture<'a, Result<PushEntry, PushLogError>>;
+    fn bounds<'a>(&'a self)
+        -> BoxFuture<'a, Result<(u64, u64), PushLogError>>;
+    fn read_after<'a>(&'a self, after_id: u64, topics: &'a [String],
+        client: &'a str)
+        -> BoxFuture<'a, Result<Vec<PushEntry>, PushLogError>>;
+    fn trim_before<'a>(&'a self, cutoff: Timestamp)
+        -> BoxFuture<'a, Result<u64, PushLogError>>;
+}
+```
+
+The Rust trait is smaller: it has no `follow`, `end` or `ping`. Stream ends are `PostgresPushLog::end_streams`.
+
+</TabItem>
+</LangTabs>
+
+| Method | What it does |
+|---|---|
+| `append` | Logs the relay's batch in outbox-id order, with ids above every earlier one. A driver outside the database appends at once and keeps each entry's outbox id (`Entry.OutboxID` / `outboxId`), and the hub drops an outbox id it has already seen |
+| `readAfter`, `newest` | Entries after an id; the newest entries (the hub's memory at start) |
+| `latest`, `trimmed` | The highest id logged; the highest id deleted (a `Last-Event-ID` below it gets a `reset`) |
+| `prune` | Removes entries older than the retention edge, always keeping the newest |
+| `follow`, `end`, `ping` | Wake-ups and stream ends across instances; the health check |
+
+The Postgres driver appends in the relay's transaction, takes ids from the counter row `fw_push_log_head` and notifies `pg_notify('fw_push_log', <id>)`.
 
 ### The Redis driver
 
-Set `push.driver=redis` and give the builder the Redis instances; `push.redis-instance` names one (the default instance
-otherwise). The database still holds the outbox and the relay still takes its lock there; only the log moves.
+Set `push.driver=redis`; `push.redis-instance` names the instance (the default otherwise). Only the log moves.
 
 <LangTabs>
 <TabItem label="Go">
@@ -806,178 +802,134 @@ opts = append(opts, RedisClients(clients, c.backend.redis.Prefix))
 </TabItem>
 <TabItem label="Java">
 
-Declare `RedisConnections.declare(app)` and pass `RedisPushLogs.create(redis, boot)` (both in
-`seroni-data`) when building `Pushes` (the connection is configuration). From the tests, the
-configuration, the environment and the builder call of a node:
-
 ```java
+// configuration
 return "redis:\n  instances:\n    default: { url: \"" + redis.url() + "\" }\n";
+// environment
 return Map.of("PUSH_DRIVER", "redis");
+// builder
 builder.redis(RedisPushLogs.redis(prefix));
 ```
 
-`RedisPushLogs.redis()` has no prefix (production). `new RedisPushLog(client, prefix)` builds the driver on a Jedis
-`RedisClient` of your own.
+Declare `RedisConnections.declare(app)` and pass `RedisPushLogs.create(redis, boot)` when building `Pushes`. `RedisPushLogs.redis()` has no prefix.
 
 </TabItem>
 <TabItem label="Rust">
-
-Enable the `redis` feature on `seroni-push` and construct `RedisPushLog::new(redis_conn, prefix)` over a
-`seroni_redis::RedisConnection`:
 
 ```rust
 use std::sync::Arc;
 use seroni_push::{PushHub, RedisPushLog};
 
-let log = Arc::new(RedisPushLog::new(redis_conn, "")); // empty prefix in production
+// empty prefix in production
+let log = Arc::new(RedisPushLog::new(redis_conn, ""));
 let hub = Arc::new(PushHub::new(granter, log, clock));
 ```
+
+Enable the `redis` feature on `seroni-push`; `redis_conn` is a `seroni_redis::RedisConnection`.
 
 </TabItem>
 </LangTabs>
 
-The prefix is empty in production; it goes before both keys, so tests give each test its own.
-
-- **Keys.** The stream `<prefix>fw:push` (one entry per push with the fields `topic`, `type`, `client`, `data`,
-  `outbox`, `logged_at` in that order; `logged_at` is microseconds since the epoch) and the pub/sub channel
-  `<prefix>fw:push:end`, whose message is the holder's JSON. The Go, Java and Rust drivers write the same layout key for key
-  and field for field, so one stream can be shared. Redis 6.2 or Valkey is needed (exclusive range ids), on one standalone server.
-- **Ids.** The entry id `ms-seq` is sent as `ms * 2^20 + seq`, so ids increase but are not contiguous and are far above
-  the 1, 2, 3 of the Postgres driver. A sequence of 2^20 or more is an error, not a wrong id. Clients treat ids as opaque.
-- **Append** is one `MULTI`/`EXEC` of `XADD` in the relay's order, before the relay deletes the outbox rows. A crash
-  between the two adds the rows again; the hub drops an outbox id it has seen, live and in a replay (a replay remembers
-  the last 10,000 outbox ids).
-- **Follow** blocks in `XREAD BLOCK` (one second at a time, so a stopped follower returns within about a second) and
-  subscribes to the end channel; it calls `grown` once when it starts and after every wake-up. `end` is a `PUBLISH` that
-  every instance receives, this one included. When the connection fails, `follow` returns the error (a `LogException`
-  in Java); the hub calls it again after a pause (one second, doubling to thirty) and polls every `push.relay.interval`
-  meanwhile, so the application stays ready (`push:log` is informational) and pushes are late by at most the interval.
-  An end published while the subscription is down is lost, as with `LISTEN`/`NOTIFY`. The follower holds two pooled
-  connections (the subscription and the read): keep the Redis instance's `pool.max` above that.
-- **Retention.** `prune` deletes (`XDEL`, in batches of 1000) the entries whose id is below the Redis server's millisecond
-  at the retention edge, never the newest. It does not use `XTRIM`, because only `XDEL` moves `max-deleted-entry-id`, which
-  is what `trimmed` reports (0 when nothing was deleted). An edge at or before the epoch deletes nothing. The ids are the
-  server's clock, so keep it within seconds of the application's.
-- **Latest** is the stream's `last-generated-id`, which stays right when the stream is empty or trimmed.
-- **Tests.** The Java delivery, hardening, cursor, wire and replay tests in `seroni-data` run
-  against both the PostgreSQL and Redis log backends; Go's package tests run against both drivers
-  the same way.
+| Topic | Detail |
+|---|---|
+| Keys | The stream `<prefix>fw:push` (one entry per push, fields `topic`, `type`, `client`, `data`, `outbox`, `logged_at` in that order; `logged_at` in microseconds since the epoch) and the pub/sub channel `<prefix>fw:push:end`, whose message is the holder's JSON. Go, Java and Rust write the same layout, so one stream can be shared. Redis 6.2 or Valkey (exclusive range ids), one standalone server |
+| Ids | The entry id `ms-seq` is sent as `ms * 2^20 + seq`: increasing, not contiguous, far above 1, 2, 3. A sequence of 2^20 or more is an error, not a wrong id. Clients treat ids as opaque |
+| Append | One `MULTI`/`EXEC` of `XADD` in the relay's order, before the relay deletes the outbox rows. A crash between the two adds the rows again; the hub drops an outbox id it has seen, live and in a replay (a replay remembers the last 10,000 outbox ids) |
+| Follow | Blocks in `XREAD BLOCK` (one second at a time) and subscribes to the end channel; calls `grown` once at start and after every wake-up. `end` is a `PUBLISH` every instance receives, this one included |
+| Connection failure | `follow` returns the error (a `LogException` in Java); the hub calls it again after a pause (one second, doubling to thirty) and polls every `push.relay.interval` meanwhile, so the application stays ready (`push:log` is informational) and pushes are late by at most the interval. An end published while the subscription is down is lost, as with `LISTEN`/`NOTIFY`. The follower holds two pooled connections (subscription and read): keep the Redis instance's `pool.max` above that |
+| Retention | `prune` deletes (`XDEL`, batches of 1000) entries whose id is below the Redis server's millisecond at the retention edge, never the newest. It avoids `XTRIM` because only `XDEL` moves `max-deleted-entry-id`, which is what `trimmed` reports (0 when nothing was deleted). An edge at or before the epoch deletes nothing. Ids are the server's clock: keep it within seconds of the application's |
+| Latest | The stream's `last-generated-id`, right even when the stream is empty or trimmed |
+| Tests | The Java delivery, hardening, cursor, wire and replay tests in `seroni-data` run against both the PostgreSQL and Redis backends; so do Go's package tests |
 
 <LangOnly lang="Go">
 
 ## The platform gateway driver (Go)
 
-With `push.driver=platform`, the application does not host push: its pushes go to the **platform's push gateway**, which
-holds the log and serves the routes. The gateway is a separate, opt-in platform service (`FC_PUSH_ENABLED`). Nothing
-changes in the code that publishes (`usecase.Push`, `Publish`, `PublishAlone`, `PublishBatch`); `RunnerOption()` tells
-the runner. The module then keeps no log, hub, relay or retention loop, serves no routes (`Routes()` is empty and
-`Handler()` answers `404`), needs no `push.stream.secret` (it is ignored if set), and requires `push.ticket.key`: tickets
-are minted here with `Ticket` and `TicketWith` as before, and the gateway verifies them.
-
-A push becomes a `PUSH` row of the application's `outbox_messages` (`conformance/outbox/outbox-push.json`), written in
-the use case's transaction (or the `tx` given to `Publish`) together with a `pg_notify('fc_outbox_push')`, so the
-platform's outbox processor delivers it as soon as the transaction commits. The message group is the topic by default,
-so the pushes of one topic reach the gateway in order. `usecase.Push` takes the options `PushUngrouped()`,
-`PushMessageGroup(g)`, `PushID(id)` and `PushClientCode(code)`; the last two exist only in this row and fail the run as
-`INVALID_PUSH` with a driver that hosts the log. The Logres module sends the gateway the topic rules and the
-public ticket keys as the category `PUSH` of `sync` (and of the sync on boot):
+With `push.driver=platform`, pushes go to the platform's push gateway (opt-in, `FC_PUSH_ENABLED`), which holds the log and serves the routes. Publishing code does not change. The Logres module syncs the topic rules and public ticket keys to it as the category `PUSH`:
 
 ```go
 p, err := pd.Build(ctx, b, db, lk)
-fc, err := flowcatalyst.Build(ctx, b, fcd, flowcatalyst.WithPushes(p))
+fc, err := logres.Build(ctx, b, fcd, logres.WithPushes(p))
 ```
 
-**No cursor.** The gateway owns the log, so `Cursor()` returns `""` and `HasCursor()` is false. A snapshot endpoint has
-nothing to hand the client; the client's first listen is live, and it reads its state once more when the stream reports
-`subscribed` to close the gap. `EndStreams` and `EndPrincipal` return `ErrPlatformDriver`: the gateway ends the streams of
-a platform sign-out and of a revoked field login. The Java framework does not have this driver yet; in Rust,
-`seroni-usecase` supports `with_platform_pushes(true)` to emit platform `PUSH` outbox rows, while hosted streams use
-`PostgresPushLog` or `RedisPushLog`.
+| In this mode | Detail |
+|---|---|
+| The module keeps | No log, hub, relay or retention loop; serves no routes (`Routes()` is empty, `Handler()` answers `404`) |
+| Secrets | No `push.stream.secret` (ignored if set); `push.ticket.key` is required: tickets are minted here with `Ticket` and `TicketWith`, and the gateway verifies them |
+| The push row | A `PUSH` row of the application's `outbox_messages` (`conformance/outbox/outbox-push.json`), written in the use case's transaction (or the `tx` given to `Publish`) with a `pg_notify('fc_outbox_push')`, so the platform's outbox processor delivers it at commit |
+| Ordering | The message group is the topic by default, so the pushes of one topic reach the gateway in order |
+| `usecase.Push` options | `PushUngrouped()`, `PushMessageGroup(g)`, `PushID(id)`, `PushClientCode(code)`; the last two exist only in this row and fail the run as `INVALID_PUSH` with a driver that hosts the log |
+| No cursor | `Cursor()` returns `""` and `HasCursor()` is false. The client's first listen is live; it reads its state once more when the stream reports `subscribed` |
+| Ending streams | `EndStreams` and `EndPrincipal` return `ErrPlatformDriver`: the gateway ends the streams of a platform sign-out and of a revoked field login |
+| Other languages | Java does not have this driver yet. In Rust, `seroni-usecase` supports `with_platform_pushes(true)` to emit platform `PUSH` outbox rows, while hosted streams use `PostgresPushLog` or `RedisPushLog` |
 
 ## Multi-application hosts (Go)
 
-A host that serves the topics of many applications, such as the platform's push gateway, builds the module with
-`MultiApplication`. The rules, the ticket keys and the limits of each application come from providers that the host may
-change while it runs; the module reads them for every subscribe, listen and publish and keeps nothing. From the
-package tests:
+A host serving the topics of many applications, such as the gateway, builds the module with `MultiApplication`. Providers give each application's rules, ticket keys and limits; they are called on every request, so keep them quick. From the package tests:
 
 ```go
 func (w *world) multi(extra ...Option) nodeConfig {
 	return nodeConfig{
 		declare:     func(*Declared) {},
 		declareOpts: []DeclareOption{OptionalTicketKey()},
-		opts:        append([]Option{MultiApplication(w, w, AppLimitsFrom(w))}, extra...),
+		opts: append(
+			[]Option{MultiApplication(w, w, AppLimitsFrom(w))},
+			extra...),
 	}
 }
 ```
 
-`w` here is a `RuleProvider` (`Rules(application) []Rule`), a `TicketKeyResolver` (`PublicKey(issuer, kid)
-(ed25519.PublicKey, bool)`) and an `AppLimitProvider` (`AppLimits(application) AppLimits`); each has a `...Func` adapter.
-The providers are called on every request, so they must be quick.
+`w` here is a `RuleProvider` (`Rules(application) []Rule`), a `TicketKeyResolver` (`PublicKey(issuer, kid) (ed25519.PublicKey, bool)`) and an `AppLimitProvider` (`AppLimits(application) AppLimits`); each has a `...Func` adapter.
 
-- **Rules.** A topic is granted only by the rules of its own application (its first segment). An application the provider
-  knows nothing of has its topics denied (`TOPIC_FORBIDDEN`), never an error for the whole subscribe. Rules declared on
-  `Declared` are a start-up problem in this mode: the providers are the only source.
-- **Tickets.** A ticket is checked with the key the resolver gives for its `iss` and `kid`, and may grant topics of its
-  issuer's application only. Tickets of several issuers compose in one subscribe; a ticket for another client than the
-  stream's grants nothing (`TICKET_INVALID`). `Declare(app, OptionalTicketKey())` makes `push.ticket.key` optional
-  for a host that mints nothing; `Ticket` then fails and `GET /push/keys` lists no key.
-- **Limits.** Per application: `AppLimits{MaxStreams, MaxDataBytes}`; a field of zero or less takes the default, which
-  is `DefaultAppMaxStreams` (20,000) streams and `push.max-data-bytes`, changed with the `DefaultAppLimits(...)` option.
-  `MaxDataBytes` replaces `push.max-data-bytes` for the application's pushes. A stream counts against every application
-  of its granted topics. Over the limit a subscribe or listen is `429 PUSH_LIMIT` with
-  `"details":{"scope":"application","application":"beta"}`; the host-wide limits keep their body. Publish rate and
-  pausing are the gateway's, at its ingest.
-- **The client member.** A subscribe body may name the client it wants (`"client": "globex"`). A host whose credentials can
-  act for several clients gives `Authenticate` an authenticator that also implements `ClientAuthenticator`; the module
-  passes it the client named (`""` when none). For any authenticator the module then requires a named client to equal
-  the context's client (`403 CLIENT_FORBIDDEN`); with `AuthModule` and no `client`, nothing changes.
+| Topic | Detail |
+|---|---|
+| Rules | A topic is granted only by the rules of its own application (its first segment). An application the provider does not know has its topics denied (`TOPIC_FORBIDDEN`), not an error for the whole subscribe. Rules declared on `Declared` are a start-up problem in this mode |
+| Tickets | Checked with the key the resolver gives for the ticket's `iss` and `kid`; may grant topics of its issuer's application only. Tickets of several issuers compose in one subscribe; a ticket for another client than the stream's grants nothing (`TICKET_INVALID`). `Declare(app, OptionalTicketKey())` makes `push.ticket.key` optional for a host that mints nothing; `Ticket` then fails and `GET /push/keys` lists no key |
+| Limits | `AppLimits{MaxStreams, MaxDataBytes}` per application; zero or less takes the default: `DefaultAppMaxStreams` (20,000) and `push.max-data-bytes`, changed with `DefaultAppLimits(...)`. `MaxDataBytes` replaces `push.max-data-bytes` for that application's pushes. A stream counts against every application of its granted topics. Over the limit a subscribe or listen is `429 PUSH_LIMIT` with `"details":{"scope":"application","application":"beta"}`; the host-wide limits keep their body. Publish rate and pausing are the gateway's, at its ingest |
+| The client member | A subscribe body may name the client it wants (`"client": "globex"`). A host whose credentials can act for several clients gives `Authenticate` an authenticator that also implements `ClientAuthenticator`; it receives the client named (`""` when none). The module then requires a named client to equal the context's client (`403 CLIENT_FORBIDDEN`); with `AuthModule` and no `client`, nothing changes |
+| Without the framework HTTP server | `Pushes.Handler()` serves the three routes under the base path as an `http.Handler`, with the error envelope, the body limit and an access log that never records the query. Mount it without stripping the prefix, and call `Pushes.Drain()` at shutdown (the hub ends every stream and a subscribe or listen is `503`; the module also drains when the application shuts down). `httpfw.WithDrain` is the matching option for any dispatcher |
+| A host that owns the tables | `Declare(app, ExternalMigrations())`, and create them exactly as `go/push/migrations/V0001__create_push_tables.sql` does |
+
+An authenticator for several clients, from the tests. It reads the clients from a header for illustration; a real one reads them from the verified credential:
 
 ```go
-var multiClientAuth = ClientAuthenticatorFunc(func(r *http.Request, client string) (Credentials, bool, error) {
-	list := strings.Split(r.Header.Get("X-Clients"), ",")
-	if r.Header.Get("X-Clients") == "" {
-		return Credentials{}, false, nil
-	}
-	switch {
-	case client == "" && len(list) != 1:
-		return Credentials{}, true, httpfw.Validation("the credential has several clients; name one in client")
-	case client == "":
-		client = list[0]
-	case !slices.Contains(list, client):
-		return Credentials{}, true, httpfw.Forbidden("CLIENT_FORBIDDEN", "the credential cannot use that client")
-	}
-	cx := fw.ContextFor(fw.MustClientID(client)).WithPrincipal(fw.MustPrincipalID("prn_1")).WithPermissions(fw.MustPermission("test:order:view"))
-	return Credentials{Context: cx}, true, nil
-})
+var multiClientAuth = ClientAuthenticatorFunc(
+	func(r *http.Request, client string) (Credentials, bool, error) {
+		list := strings.Split(r.Header.Get("X-Clients"), ",")
+		if r.Header.Get("X-Clients") == "" {
+			return Credentials{}, false, nil
+		}
+		switch {
+		case client == "" && len(list) != 1:
+			return Credentials{}, true, httpfw.Validation(
+				"the credential has several clients; name one in client")
+		case client == "":
+			client = list[0]
+		case !slices.Contains(list, client):
+			return Credentials{}, true, httpfw.Forbidden(
+				"CLIENT_FORBIDDEN", "the credential cannot use that client")
+		}
+		cx := fw.ContextFor(fw.MustClientID(client)).
+			WithPrincipal(fw.MustPrincipalID("prn_1")).
+			WithPermissions(fw.MustPermission("test:order:view"))
+		return Credentials{Context: cx}, true, nil
+	})
 ```
-
-(This authenticator, from the tests, reads the clients from a header for illustration; a real one reads them from the
-verified credential.)
-
-- **Without the framework HTTP server.** `Pushes.Handler()` serves the three routes under the base path as an
-  `http.Handler`, with the error envelope, the body limit and an access log that never records the query. Mount it in
-  the host's own router without stripping the prefix, and call `Pushes.Drain()` when the host shuts down: the hub ends
-  every stream at once and a subscribe or listen is `503` (the module also drains when the application shuts down).
-  `httpfw.WithDrain` is the matching option for any dispatcher. A host that owns the tables declares the module with
-  `Declare(app, ExternalMigrations())` and creates them exactly as `go/push/migrations/V0001__create_push_tables.sql`
-  does.
 
 </LangOnly>
 
 ## Reading pushes in a Vue app
 
-The shared UI has a reader for a Vue application, in two parts. **`@seroni/push`** (`ui/packages/push`) is the
-reader itself: `PushCore` follows the contract's sections on subscribing and listening (subscribe, listen with `fetch`
-or `EventSource`, keep the last id, reconnect with jitter, subscribe again on `auth-expired`, report `reset`, `denied`
-and errors) and has no DOM; `PushStream` is its `EventTarget` face. Its `src/core.ts` is the one source of the core:
-the platform's field-js and field-react-native carry synced copies. **`@seroni/ui/push`** (also exported from
-`@seroni/ui`, and importing no Nuxt UI) adds the Vue layer: one stream per page, and two composables. Like the
-other UI packages, both are linked by path, not installed from a registry (see
-[the UI package](/framework/ui/ui-package/)). The reader passes the shared push test cases; verifying tickets is the
-server's half.
+The shared UI has a Vue reader in two parts: **`@seroni/push`** (`ui/packages/push`; `PushCore` has no DOM, `PushStream` is its `EventTarget` face, and `src/core.ts` is the one source, synced into field-js and field-react-native) and **`@seroni/ui/push`** (the Vue layer, importing no Nuxt UI). Both are linked by path ([the UI package](/framework/ui/ui-package/)).
 
-**One stream per page.** The application provides a hub once, and components declare topics:
+| `PushCore` does | |
+|---|---|
+| Subscribe, then listen | With `fetch` or `EventSource` |
+| Keep the last id | And reconnect with jitter |
+| Subscribe again | On `auth-expired` |
+| Report | `reset`, `denied` and errors |
+
+**One stream per page.** Provide a hub once; components declare topics:
 
 ```ts
 // app setup
@@ -986,146 +938,130 @@ providePushHub({ baseUrl: "/api", getTickets });
 usePushTopics(() => ["orders:order:" + props.orderId]);
 ```
 
-`providePushHub(options)` creates one stream (`createPushHub` is the same without `provide`, for tests). The subscribe
-goes through the application's own HTTP: by default `fetch` with `credentials: "same-origin"`, so the session cookie
-goes with it and no CSRF header is needed; pass `fetch` for anything else. The stream request uses `streamFetch`
-(default `globalThis.fetch`), because the stream token is the capability. `usePushTopics` holds its topics from mount to
-unmount (a ref or getter is watched). Topics are reference-counted: two components asking for the same topic make one
-entry, which goes when the last drops. Changes in one tick are batched into one subscription change; the core keeps its
-last id, and the host replays every push after it on the new topic set, so nothing is lost. The stream starts with the
-first topic and stops with the last. More than 100 topics are not truncated: the hub keeps the previous subscription and
-reports a `PUSH_LIMIT` error in `hub.error`, and the server's own limit (20 streams per principal) is reported the same
-way. The hub also exposes `state`, `lastPushAt`, `denied` (the topics the server refused), `on(pattern, fn)` and
-`onReset(fn)`.
+| Behaviour | Detail |
+|---|---|
+| `providePushHub(options)` | Creates one stream (`createPushHub` is the same without `provide`, for tests) |
+| The subscribe | Goes through the application's own HTTP: by default `fetch` with `credentials: "same-origin"`, so the session cookie goes with it and no CSRF header is needed; pass `fetch` for anything else |
+| The stream request | Uses `streamFetch` (default `globalThis.fetch`), because the stream token is the capability |
+| `usePushTopics` | Holds its topics from mount to unmount (a ref or getter is watched) |
+| Reference counting | Two components asking for the same topic make one entry, which goes when the last drops |
+| Batching | Changes in one tick make one subscription change; the core keeps its last id and the host replays every push after it on the new topic set, so nothing is lost |
+| Start and stop | The stream starts with the first topic and stops with the last |
+| More than 100 topics | Not truncated: the hub keeps the previous subscription and reports `PUSH_LIMIT` in `hub.error`. The server's limit of 20 streams per principal is reported the same way |
+| The hub exposes | `state`, `lastPushAt`, `denied` (topics the server refused), `on(pattern, fn)` and `onReset(fn)` |
 
 **A list that stays current: `useLiveList`.**
 
 ```ts
 const { rows, status, lastAppliedAt, apply, reload } = useLiveList({
   topics: ["orders:order:board"],
-  load: async (signal) => { /* GET the rows and the push cursor */ return { rows, pushCursor }; },
+  load: async (signal) => {
+    /* GET the rows and the push cursor */
+    return { rows, pushCursor };
+  },
   id: (row) => row.id,
   version: (row) => row.version,
   toChange: rowChange,
 });
 ```
 
-`toChange(push)` returns `{ kind: "put", row }`, `{ kind: "remove", id, version }` or null; `rowChange` handles pushes of
-type `row.upserted` (`{id, version, row}`) and `row.removed` (`{id, version}`). `rows` is a read-only array in load order,
-with rows first seen by a push appended. `status` is `loading`, `live`, `reconnecting` or `stopped`; `lastAppliedAt` is
-when the list was last made current (a load finished, or a push or `apply` changed it).
+`toChange(push)` returns `{ kind: "put", row }`, `{ kind: "remove", id, version }` or null; `rowChange` handles `row.upserted` and `row.removed`. `rows` is in load order, new rows appended.
 
-- **The version rule.** A push replaces the held row only when its version is higher; a repeat changes nothing; an
-  unknown id is added. Versions are numbers or strings, compared numerically when both parse as numbers (integers
-  exactly, however large), otherwise as strings. A removal drops the row and remembers the id with its version, so a
-  later put that is not newer is ignored; a removal older than the held row is ignored. `apply(change)` follows the same
-  rule, so a screen can apply the answer to its own command at once and an older push still on the stream cannot bring
-  the row back. The removed-id memory holds at most 10,000 ids (`REMOVED_MEMORY_LIMIT`), the oldest dropped first; a
-  `reset` or a change of topics clears it, because the snapshot is then authoritative.
-- **No gap between the snapshot and the stream.** If the hub is not streaming, the list loads first and the stream opens
-  with the load's `pushCursor` as `Last-Event-ID`, so the endpoint must read the cursor before its rows. If the hub is
-  already streaming, the list adds its topics first, waits until the stream confirms them (at most 10 seconds, then it
-  loads anyway), then loads, and applies the pushes that arrived meanwhile by the version rule. Two lists that start in
-  the same tick open one stream from the lower cursor. A load without a `pushCursor` cannot be followed gap-free.
-- **`reset`** loads again from scratch, as does `reload()`. A failed load keeps the rows and sets `error`.
+| `status` | Meaning |
+|---|---|
+| `loading` | The first load is running |
+| `live` | Loaded and streaming |
+| `reconnecting` | The stream dropped and is coming back |
+| `stopped` | Not streaming |
 
-**A record: `useLiveRecord`.** For a detail page, it takes `topics`, `load(signal)`, `version(record)` and `signal(push)`,
-which returns the version a push signals or null when the push is not about the record. The record is read again when a
-signal's version is higher than the held one (at most one read in flight and one queued for a burst), and again on
-`reset`. It returns `{ record, status, lastAppliedAt, error, reload }`. Its load returns no cursor, so the stream is
-opened and confirmed first.
+| Rule | Detail |
+|---|---|
+| The version rule | A push replaces the held row only when its version is higher; a repeat changes nothing; an unknown id is added. Versions are numbers or strings, compared numerically when both parse as numbers (integers exactly, however large), otherwise as strings |
+| Removals | A removal drops the row and remembers the id with its version, so a later put that is not newer is ignored; a removal older than the held row is ignored. The memory holds at most 10,000 ids (`REMOVED_MEMORY_LIMIT`), the oldest dropped first; a `reset` or a change of topics clears it, because the snapshot is then authoritative |
+| `apply(change)` | Follows the same rule, so a screen can apply the answer to its own command at once and an older push still on the stream cannot bring the row back |
+| No gap, hub not streaming | The list loads first and the stream opens with the load's `pushCursor` as `Last-Event-ID`, so the endpoint must read the cursor before its rows |
+| No gap, hub streaming | The list adds its topics, waits until the stream confirms them (at most 10 seconds, then it loads anyway), loads, and applies the pushes that arrived meanwhile by the version rule |
+| Two lists in the same tick | Open one stream from the lower cursor |
+| A load without a `pushCursor` | Cannot be followed gap-free |
+| `reset`, `reload()` | Load again from scratch. A failed load keeps the rows and sets `error` |
 
-The Vue layer's tests use a fake streaming `fetch`. The sample `ui/samples/push-live-list` keeps a list current against
-the Go example server `go/examples/push-demo`.
+**A record: `useLiveRecord`.** For a detail page:
+
+```ts
+const { record, status, lastAppliedAt, error, reload } = useLiveRecord({
+  topics: ["orders:order:" + id],
+  load: (signal) => fetchOrder(id, signal),
+  version: (order) => order.version,
+  signal: (push) =>
+    push.topic === "orders:order:" + id
+      ? (push.data as { version: number }).version
+      : null,
+});
+```
+
+`signal(push)` returns the version a push signals, or null. The record is read again when that is higher than the held one (one read in flight, one queued), and on `reset`. Its load returns no cursor, so the stream opens first.
+
+The sample `ui/samples/push-live-list` runs against `go/examples/push-demo`.
 
 ## Common mistakes
 
-- **Publishing after the use case instead of in it.** A `PublishAlone` after the change committed is a second
-  transaction: if it fails, the change happened and nobody hears of it. Add the push to the plan.
-- **Taking the push cursor after reading the state.** A change committed between the two is then neither in
-  the snapshot nor replayed. Take the cursor first.
-- **Publishing from the platform client's context by accident.** A push written in the platform client's
-  context (`_platform`) goes to every stream on the topic, whatever the stream's client. Work done for one
-  client, such as a job that loops over clients, should publish in that client's context
-  ([work for one client after another](/framework/core/context/#work-for-one-client-after-another)).
-- **Putting data in a push that not every subscriber may see.** Everyone granted the topic gets the data. Send
-  a signal and let the client read through your API.
-- **A different `push.stream.secret` on each instance.** A client that reconnects to another instance is
-  refused `401 STREAM_TOKEN_INVALID`. Use one value everywhere.
-- **Opening a stream per tab or per component.** Each stream counts toward `push.max-streams-per-principal`
-  (20 per instance by default); over it, a subscribe is `429 PUSH_LIMIT`. In a Vue app, use one hub per page
-  ([below](#reading-pushes-in-a-vue-app)).
-- **Treating ids as a count.** Ids increase, but with the Redis driver they are not contiguous and are far
-  above 1, 2, 3. Compare them; do not do arithmetic on them.
-- **Expecting sign-out to end a stream.** It does not yet: an open stream keeps listening until its stream
-  token expires (at most `push.stream.max-lifetime`, 1 hour by default). For field revocations, end the
-  streams from the revocation handler with `endStreams` ([Streams, backpressure and ends](#streams-backpressure-and-ends)).
-- **A pool too small for the hub.** The hub holds one database connection for as long as it runs, and the relay
-  another while it holds the lock (with the Redis driver, the follower also holds two Redis connections).
-  Keep `pool.max` comfortably above that.
+| Mistake | What goes wrong | Instead |
+|---|---|---|
+| Publishing after the use case instead of in it | A `PublishAlone` after the commit is a second transaction: if it fails, the change happened and nobody hears of it | Add the push to the plan |
+| Taking the push cursor after reading the state | A change committed between the two is neither in the snapshot nor replayed | Take the cursor first |
+| Publishing from the platform client's context by accident | A push in the `_platform` context goes to every stream on the topic, whatever the stream's client | Publish in the client's own context ([work for one client after another](/framework/core/context/#work-for-one-client-after-another)) |
+| Putting data in a push that not every subscriber may see | Everyone granted the topic gets the data | Send a signal; let the client read through your API |
+| A different `push.stream.secret` on each instance | A client that reconnects to another instance gets `401 STREAM_TOKEN_INVALID` | Use one value everywhere |
+| Opening a stream per tab or component | Each counts toward `push.max-streams-per-principal` (20 per instance); over it, a subscribe is `429 PUSH_LIMIT` | In a Vue app, one hub per page ([above](#reading-pushes-in-a-vue-app)) |
+| Treating ids as a count | With the Redis driver ids are not contiguous and far above 1, 2, 3 | Compare them; no arithmetic |
+| Expecting sign-out to end a stream | It does not yet: the stream listens until its token expires (at most `push.stream.max-lifetime`, 1 hour by default) | For field revocations, end streams from the revocation handler with `endStreams` ([Streams, backpressure and ends](#streams-backpressure-and-ends)) |
+| A pool too small for the hub | The hub holds one database connection and the relay another while it holds the lock (the Redis follower holds two Redis connections) | Keep `pool.max` comfortably above that |
 
 ## Metrics
 
-`fw_push_published_total`, `fw_push_relay_lag_seconds` (a timer), `fw_push_log_id`, `fw_push_streams_open`,
-`fw_push_delivered_total`, `fw_push_streams_ended_total{reason}` (`client`, `slow`, `expired`, `revoked`, `drain`),
-`fw_push_resets_total{reason}` and `fw_push_replay_source_total{source}` (`memory`, `log`). See [background work and
-metrics](/framework/core/background-and-metrics/).
+| Metric | Meaning |
+|---|---|
+| `fw_push_published_total` | Pushes published |
+| `fw_push_relay_lag_seconds` | A timer: the relay's lag |
+| `fw_push_log_id` | The newest log id |
+| `fw_push_streams_open` | Streams open |
+| `fw_push_delivered_total` | Pushes delivered |
+| `fw_push_streams_ended_total{reason}` | `client`, `slow`, `expired`, `revoked`, `drain` |
+| `fw_push_resets_total{reason}` | Resets sent, by reason |
+| `fw_push_replay_source_total{source}` | `memory`, `log` |
+
+See [background work and metrics](/framework/core/background-and-metrics/).
 
 <LangOnly lang="Go">
 
 ## Load test (Go)
 
-`go/examples/push-demo` is a small server with the push module (a public topic `pushdemo:t:{id}`, a ticket endpoint, a
-publish endpoint, several listening ports, `/debug/stats` and pprof) and a load generator, `loadgen`, with idle,
-fan-out, broadcast and restart modes, a delay histogram, a loss check and `Last-Event-ID` resumes; `loadtest.sh`
-starts and stops the processes. The first local run found about 68 KiB per stream, a 15-second relay-lock delay after
-a `kill -9`, resumes after a restart served from the log, and a slow shutdown. After the fixes the same tests measured
-about 42 KiB per stream, pushes back about 5 seconds after a `kill -9`, resumes served from memory, and the framework's
-part of a 50,000-stream shutdown under a second. The method, the commands and the numbers are in the framework
-repository's `docs/push-load-test-results.md`.
+`go/examples/push-demo` is a small server with the push module (a public topic `pushdemo:t:{id}`, a ticket endpoint, a publish endpoint, several listening ports, `/debug/stats` and pprof) and a load generator, `loadgen`, with idle, fan-out, broadcast and restart modes. `loadtest.sh` starts and stops the processes:
+
+```sh
+loadtest.sh build
+loadtest.sh start
+"$PUSHLOAD_DIR/bin/loadgen" -mode fanout -streams 1000 -duration 60s
+loadtest.sh stop
+```
+
+| Measure | First local run | After the fixes |
+|---|---|---|
+| Memory per stream | about 68 KiB | about 42 KiB |
+| Relay-lock delay after `kill -9` | 15 seconds | about 5 seconds |
+| Resumes after a restart | served from the log | served from memory |
+| Shutdown of 50,000 streams (the framework's part) | slow | under a second |
+
+`loadgen` also reports a delay histogram, a loss check and `Last-Event-ID` resumes. The method, the commands and the numbers are in the framework repository's `docs/push-load-test-results.md`.
 
 </LangOnly>
 
 ## What is not built
 
-A reader for client platforms other than the browser, the field libraries and the shared Vue UI, a sign-out hook that ends a user's streams, and the full load test of the
-specification (100 000 idle streams, fan-out, a broadcast to 50 000 streams and a restart storm) on the target environment. A local Go run exists; Java has not been measured the same way.
-
-The Vue reader shares one hub per page, not across tabs: a user with many tabs open uses one stream per tab, which counts
-toward the 20 streams per principal. `useLiveList` keeps no state across a page reload and has no offline queue.
-
-## API at a glance
-
-<LangTabs>
-<TabItem label="Go">
-
-| Group | Symbol | Purpose |
-|---|---|---|
-| Declare & Build | `push.Declare(app)` / `push.Build(ctx, b, d, db, opts...)` | Declare `push.*` config (checked against `http.max-connections`), start hub/relay |
-| Publish | `usecase.Push(topic, typ, data)` (in plan), `pushes.Publish(ctx, tx, cx, p)`, `PublishAlone`, `PublishBatch` | Publish transactionally inside a use case or explicit transaction |
-| Cursor & Routes | `pushes.Cursor()`, `pushes.Routes()`, `pushes.Watch(ctx, cx, topics, fn)`, `pushes.EndStreams(principal)` | Snapshot cursor, SSE subscribe/stream/keys routes, in-process watcher, revocation |
-| Access & Tickets | `push.Allow(pattern, rule)`, `push.AuthModule(m)`, `pushes.IssueTicket(...)` | Topic authorization rules and signed stream tickets |
-
-</TabItem>
-<TabItem label="Java">
-
-| Group | Symbol | Purpose |
-|---|---|---|
-| Declare & Build | `Pushes.declare(app)`, `Pushes.builder(boot, db, lock)...build()`, `RedisPushLogs.create(redis, boot)` (`seroni-data`) | Build push hub/relay and mount SSE routes on `Http.Server` |
-| Publish | `plan.andPush(Push.of(topic, type, data))`, `pushes.publish(tx, cx, push)`, `pushes.publishAlone(cx, push)` | Publish transactionally inside a use case or explicit transaction |
-| Cursor & Streams | `pushes.cursor()`, `pushes.watch(cx, topics, listener)`, `pushes.endStreams(principal)` | Snapshot cursor, in-process watcher (used by `PushLive`), and stream revocation |
-| Access & Tickets | `Rule.of(...)`, `pushes.issueTicket(...)` | Topic authorization rules and signed stream tickets |
-
-</TabItem>
-<TabItem label="Rust">
-
-| Group | Symbol | Purpose |
-|---|---|---|
-| Log & Partitions | `seroni_push::log_table()`, `seroni_push::log_partitions`, `PostgresPushLog::with_partitions`, `RedisPushLog::new`, `MemoryPushLog`, `seroni_push::migration_set()` (`V0001` & `V0002`) | Partitioned PostgreSQL log, Redis Streams log, and migrations |
-| Hub & Routes | `PushHub::new(granter, log, clock)`, `hub.mount(&mut router)`, `hub.drain()` | Mount `/push/keys`, `/push/subscriptions`, `/push/stream` and manage live SSE fan-out |
-| Publish | `plan.and_push(seroni_usecase::Push::new(...))`, `hub.publish(...)`, `PostgresPushLog::relay_batch` | Transactional push publishing inside use cases or direct log append |
-| Watch & Revoke | `hub.watch(cancel, &cx, &topics, seroni_push::on_open(...), fn)`, `PostgresPushLog::end_streams(&StreamHolder)` | In-process topic watcher with `on_open` signal and cross-instance stream revocation |
-| Rules & Tickets | `TopicRule::new` / `public`, `Granter::new`, `TicketKeys::parse` / `generate` / `sign` / `check` | Declarative topic authorization and Ed25519 JWS push tickets |
-
-</TabItem>
-</LangTabs>
+| Not built | Detail |
+|---|---|
+| Other client platforms | A reader for platforms other than the browser, the field libraries and the shared Vue UI |
+| Sign-out hook | One that ends a user's streams |
+| The full load test | The specification's (100 000 idle streams, fan-out, a broadcast to 50 000 streams, a restart storm) on the target environment. A local Go run exists; Java has not been measured the same way |
+| Sharing a hub across tabs | The Vue reader shares one hub per page, so many tabs use one stream each, counting toward the 20 streams per principal |
+| Offline state | `useLiveList` keeps no state across a page reload and has no offline queue |

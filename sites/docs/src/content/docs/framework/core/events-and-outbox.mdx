@@ -22,80 +22,65 @@ sources:
   - "fw:ts/packages/usecase/src/migrations.ts"
   - "fw:ts/examples/orders-demo/src/domain/orders.ts"
   - "fw:ts/examples/orders-demo/src/app/usecases.ts"
+  - "fw:go/examples/orders-demo/orders/events.go"
+  - "fw:go/examples/orders-demo/orders/commands.go"
+  - "fw:examples/orders-demo/src/main/java/io/logres/seroni/examples/ordersdemo/OrderEvents.java"
+  - "fw:rust/examples/orders-demo/src/lib.rs"
 ---
 
 import { TabItem } from '@astrojs/starlight/components';
 import LangTabs from '../../../../components/LangTabs.astro';
 import LangOnly from '../../../../components/LangOnly.astro';
+import Why from '../../../../components/Why.astro';
 
-When a use case commits a change, other services often need to react to it: billing wants to know an
-order was placed, a webhook needs to go out to a partner, or a reminder must fire three days later.
-Writing to your database and publishing to the platform in two separate steps fails whenever the
-process crashes between them.
-
-The framework solves this with the **transactional outbox**: the [write path](/framework/core/write-path/)
-runner writes your domain events, any dispatch jobs, any durable timers, and an audit row into an
-`outbox_messages` table in the **same PostgreSQL transaction** as your aggregate change. Either all
-of it commits or none of it does. The platform's outbox processor reads committed rows and delivers
-them afterwards.
+Other services react to what a use case commits: billing, a partner webhook, a reminder in three
+days. The runner writes your events, dispatch jobs, timers and an
+audit row to `outbox_messages` in the **same PostgreSQL transaction** as the aggregate change; the
+platform's processor delivers them afterwards. <Why title="Why an outbox">Saving, then publishing, are two writes and the process can crash between them. One transaction commits all of it or none.</Why>
 
 ## Domain events
 
-A domain event carries **metadata** (id, type, source, subject, time, correlation, principal) and
-its own **data fields**. The type has four lowercase segments, `application:domain:aggregate:action`,
-each matching `[a-z][a-z0-9-]*`.
+An event is **metadata** plus its own data fields. The type is four lowercase segments,
+`application:domain:aggregate:action`, each matching `[a-z][a-z0-9-]*`.
+
+For example, here is `orders:sales:order:placed` from `orders-demo`:
 
 <LangTabs>
 <TabItem label="Go">
 
-An event is a struct with JSON-tagged data fields and its `event.Metadata` tagged `json:"-"` (the
-framework refuses to marshal `Metadata`, so a missing tag fails immediately):
-
-```go
+```go {1,5-6,9}
 var Placed = event.MustType("orders:sales:order:placed")
 
-// OrderLineAdded is the result of add-line.
-type OrderLineAdded struct {
-	Meta           event.Metadata `json:"-"`
-	OrderID        domain.OrderID `json:"orderId"`
-	LineID         domain.LineID  `json:"lineId"`
-	SKU            string         `json:"sku"`
-	Quantity       int32          `json:"quantity"`
-	UnitPriceCents int64          `json:"unitPriceCents"`
-	LineCount      int            `json:"lineCount"`
+// Payloads are marshalled with encoding/json/v2.
+type OrderPlaced struct {
+	Meta     event.Metadata `json:"-"`
+	OrderID  domain.OrderID `json:"orderId"`
+	Customer string         `json:"customer"`
 }
 
-func (e OrderLineAdded) Metadata() event.Metadata { return e.Meta }
+func (e OrderPlaced) Metadata() event.Metadata { return e.Meta }
 ```
 
-`event.Factory.Metadata(cx, type, subjectID)` fills the metadata. Payloads are serialised with
-`encoding/json/v2` to match Java's wire format (`Instant` timestamps, float formatting, string
-escaping). Use pointers with `omitzero` for optional fields; a nil slice serialises as `[]`.
+Tag `Meta` `json:"-"`; a missing tag fails at once. Use pointers with `omitzero` for optional
+fields; a nil slice is `[]`.
 
 </TabItem>
 <TabItem label="Java">
 
-A domain event is a record implementing `DomainEvent`, with `EventMetadata metadata()` first:
-
-```java
-public static final EventType PLACED = new EventType("orders", "sales", "order", "placed");
+```java title="OrderEvents.java" {1-2,4-5}
+public static final EventType PLACED =
+    new EventType("orders", "sales", "order", "placed");
 
 public record OrderPlaced(EventMetadata metadata, String orderId, String customer)
     implements DomainEvent {}
 ```
 
-`events.metadata(context, OrderEvents.PLACED, order.id())` (from `Events.create(boot)` in
-`seroni-data`) fills the metadata. The event's **data payload is the record's own fields** as JSON
-(Jackson 3; records only), excluding `metadata`. Keep event records plain: strings, numbers, nested
-records, and lists.
+The payload is the record's own fields as JSON (Jackson 3; records only), without `metadata`.
 
 </TabItem>
 <TabItem label="TypeScript">
 
-Event types are validated branded strings created with `eventTypeCode` from `@seroni/core`, and events
-are constructed with `Events` from `@seroni/usecase` (`ts/examples/orders-demo/src/app/usecases.ts`):
-
-```ts
+```ts title="src/app/usecases.ts" {1-2,4,6-9}
 import { eventTypeCode } from "@seroni/core";
 import { Events } from "@seroni/usecase";
 
@@ -108,20 +93,15 @@ const event = events.of(ctx, ORDER_PLACED_EVENT, orderId, {
 });
 ```
 
-`events.of(ctx, type, subjectId, data, opts?)` fills `EventMetadata` (`id`, `source`, `subject`,
-`subjectId`, `time`, `messageGroup`, and optional `entityType`). Pass `{ messageGroup }` in `opts` to
-override the default `domain:aggregate:subjectId` group, or `{ eventId }` when a deterministic id is
-needed. When written to the outbox by `OutboxWriter`, `undefined` and `null` object fields inside
-`event.data` are omitted recursively to match the cross-language JSON wire format.
+`events.of(ctx, type, subjectId, data, opts?)` fills `id`, `source`, `subject`, `subjectId`, `time`,
+`messageGroup` and an optional `entityType`. Pass `{ messageGroup }` to change the group, or
+`{ eventId }` for a deterministic id. The outbox writer drops `undefined` and `null` fields from
+`data`, recursively, to match the wire format.
 
 </TabItem>
 <TabItem label="Rust">
 
-A domain event is a `serde::Serialize` struct implementing `seroni_usecase::DomainEvent`, with
-`#[serde(skip)]` on its `EventMetadata` field and a `const TYPE: EventType` checked at compile time
-(from `rust/examples/orders-demo/src/events.rs`):
-
-```rust
+```rust title="src/events.rs" {1-2,6,10-12}
 use seroni_usecase::{DomainEvent, EventMetadata, EventType};
 use serde::Serialize;
 
@@ -142,56 +122,90 @@ impl DomainEvent for OrderPlaced {
 }
 ```
 
-`Events::new(boot.clock(), boot.ids().clone())` builds the factory; call
-`events.metadata::<OrderPlaced>(ctx, id.as_str())` to fill `EventMetadata` (use
-`.with_message_group(group)` to override the default message group). When written to the outbox,
-null object fields are stripped recursively to match the JSON wire format across languages.
+`TYPE` is checked at compile time. Build the factory with
+`Events::new(boot.clock(), boot.ids().clone())`; `.with_message_group(group)` overrides the group.
+Null object fields are stripped when the row is written.
 
 </TabItem>
 </LangTabs>
 
-The factory fills in:
-
-| Field | Value |
-|---|---|
-| event id | a TSID |
-| spec version | `1.0` |
-| type | `orders:sales:order:placed` (`application:domain:aggregate:action`) |
-| source | `orders:sales` |
-| subject | `sales.order.<id>` (`domain.aggregate.id`) |
-| time | from the injected clock |
-| correlation id, principal id | from the `Context` |
-| causation id, execution id | from the `Context` when present |
-| message group | `sales:order:<id>` (`domain:aggregate:id`), keeping one aggregate's events in order (`withMessageGroup` / `with_message_group` changes it) |
-
-The event type must also exist on the platform for it to be delivered. Declare it in code and push
-it with [definition sync](/framework/logres/module/).
-
-## The transactional outbox
-
-The runner writes outbox rows into `outbox_messages` in the exact format the Logres SDKs and
-platform outbox processor expect (see [The transactional outbox](/concepts/outbox/)):
-
-- **Event rows** (`type = EVENT`): carry the event's message group, `CreateEventDto` JSON, status
-  `0`, `deduplicationId` = the event id, and `clientCode` = the `Context`'s `ClientId` (which must
-  be the platform's **client code** such as `acme`, not `clt_...`; see [Context](/framework/core/context/)).
-  In `_platform` context, `clientCode` is omitted from the JSON payload while `client_id` holds
-  `_platform`. Principal and execution id travel in `contextData`.
-- **Audit rows** (`type = AUDIT_LOG`): carry `CreateAuditLogDto` JSON with the entity type and id
-  from the plan's first aggregate (or the event subject), `operation` = the use case name,
-  principal, time, correlation id, and client.
-- **Opt-in command audit data:** A command's fields are recorded in the audit row **only** if the
-  command opts in. Never include secrets in audit data.
-- **Impersonation / operator attribution:** When the `Context` has an operator acting for a worker,
-  `operatorId` and `operatorType` are recorded in both the event's `contextData` and the audit row's
-  `operationData`.
+A factory fills the metadata; the use case returns the event in its plan:
 
 <LangTabs>
 <TabItem label="Go">
 
-Implement `usecase.AuditData`, returning ordered fields with `usecase.Field(...)`, and tag any omitted field with `` `audit:"omit"` `` (or embed `usecase.NoAuditData` to record no `operationData`):
+```go title="orders/usecases.go" {2-3,6}
+order := domain.PlaceOrder(id.New[domain.OrderKind](u.Ids), cmd.Customer)
+ev := OrderPlaced{
+	Meta:    u.Events.Metadata(cx, Placed, order.ID().String()),
+	OrderID: order.ID(), Customer: order.Customer().String(),
+}
+return usecase.NewPlan(ev, usecase.Insert(fresh, u.Orders)), nil
+```
 
-```go
+</TabItem>
+<TabItem label="Java">
+
+```java {2-4}
+// events comes from Events.create(boot)
+var meta = events.metadata(context, OrderEvents.PLACED, order.id());
+var placed = new OrderPlaced(meta, order.id().value(), order.customer());
+return Plan.save(order, repository, placed);
+```
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts {1}
+const event = events.of(ctx, ORDER_PLACED_EVENT, orderId, { orderId, customer });
+return ok(save(freshFor(ctx, order), orderRepository, event));
+```
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust {1}
+let meta = self.events.metadata::<OrderPlaced>(ctx, id.as_str());
+Ok(Plan::save(order, &self.repo, OrderPlaced { meta, order_id, customer }))
+```
+
+</TabItem>
+</LangTabs>
+
+The factory sets:
+
+| Field | Value |
+|---|---|
+| event id, spec version | a TSID, `1.0` |
+| source, subject | `orders:sales`, `sales.order.<id>` |
+| time | from the injected clock |
+| correlation, principal, causation, execution ids | from the `Context` (the last two when present) |
+| message group | `sales:order:<id>`, keeping one aggregate's events in order |
+
+Push types with [definition sync](/framework/logres/module/).
+
+## The transactional outbox
+
+The runner writes the rows the platform's processor expects (see [The transactional outbox](/concepts/outbox/)):
+
+| Row | Carries |
+|---|---|
+| `EVENT` | Message group, `CreateEventDto` JSON, status `0`, `deduplicationId` = event id, `clientCode`; principal and execution id in `contextData`. |
+| `AUDIT_LOG` | `CreateAuditLogDto` JSON: entity type and id (first aggregate, else event subject), `operation` = use case name, principal, time, correlation id, client. |
+| `DISPATCH_JOB` | See [Dispatch jobs](#dispatch-jobs). |
+
+`clientCode` is the `Context`'s `ClientId`: the platform's client code such as `acme`, not `clt_...`
+([Context](/framework/core/context/)). In `_platform` it is omitted and `client_id` holds
+`_platform`. An operator acting for a worker adds `operatorId` and `operatorType` to `contextData` and
+`operationData`.
+
+Command fields reach the audit row **only** if the command opts in; never include secrets. For
+example, `add-line` records the order, SKU and quantity, not the price:
+
+<LangTabs>
+<TabItem label="Go">
+
+```go title="orders/commands.go" {5,8-14}
 type AddLine struct {
 	Order     domain.OrderID
 	SKU       domain.SKU
@@ -208,14 +222,13 @@ func (c AddLine) AuditData() []usecase.AuditField {
 }
 ```
 
-`seronivet`'s `auditdata` analyzer checks every use-case command struct: each field on an `AuditData` command must be referenced in `AuditData()` or tagged `` `audit:"omit"` ``, sensitive fields (`config.Secret`, `protect.Value`, `doclinks.Link`) must always carry `` `audit:"omit"` `` and never be referenced in `AuditData()`, and commands without `AuditData()` must embed `usecase.NoAuditData`.
+Embed `usecase.NoAuditData` to record none. `seronivet`'s `auditdata` analyzer wants each field in
+`AuditData()` or tagged omit, and `config.Secret`, `protect.Value`, `doclinks.Link` always omitted.
 
 </TabItem>
 <TabItem label="Java">
 
-Implement `AuditData` and annotate omitted record components/fields with `@AuditOmit` (or implement `NoAuditData` to record no `operationData`):
-
-```java
+```java {2,4-7}
 public record AddLine(
     String orderId, String sku, int quantity, @AuditOmit long unitPriceCents)
     implements AuditData {
@@ -226,72 +239,78 @@ public record AddLine(
 }
 ```
 
-`seroni-errorprone`'s `AuditDataCheck` enforces at compile time that every field on an `AuditData` command is either referenced in `auditData()` or annotated `@AuditOmit`, that sensitive fields (`Secret`, `ProtectedValue`, `DocumentLink`) always carry `@AuditOmit` and never appear in `auditData()`, and that every `UseCase` / `LoadedUseCase` command implements `AuditData` or `NoAuditData`.
+Implement `NoAuditData` to record none. `AuditDataCheck` (`seroni-errorprone`) fails the build for a
+field in neither place, an unomitted `Secret`, `ProtectedValue` or `DocumentLink`, or a command
+with neither interface.
 
 </TabItem>
 <TabItem label="TypeScript">
 
-Every `UseCase<C, E>` requires a sealed `auditData` specification built with `auditCommand<C>(policy)` or `auditNone()`. `auditCommand` forces every field on `C` (required and optional) to be explicitly classified as `"include"`, `"omit"`, or a formatter `(value) => JsonValue | undefined` — adding a new field to `C` fails compilation until classified, and `Secret` fields can only be `"omit"`:
-
-```ts
+```ts {2-3,8}
 import { auditCommand, auditNone } from "@seroni/usecase";
 
-export function placeOrderUseCase(deps: OrderUseCaseDeps): UseCase<PlaceOrderCmd, DomainEvent> {
+export function placeOrderUseCase(
+  deps: OrderUseCaseDeps,
+): UseCase<PlaceOrderCmd, DomainEvent> {
   return {
     name: useCaseName("place-order"),
-    authorize: (ctx) => requirePermission(ctx, ORDERS_WRITE),
     auditData: auditCommand<PlaceOrderCmd>({ customer: "include" }),
-    async execute(ctx, authorized) {
-      // ...
-    },
+    // ...
+    // No command field belongs in operationData: auditData: auditNone()
   };
 }
-
-// Explicit opt-out when no command fields belong in operationData:
-// auditData: auditNone()
 ```
 
-Run `OUTBOX_MIGRATION_SET` from `@seroni/usecase` (`runMigrations(db, [OUTBOX_MIGRATION_SET, ...])`)
-to create `outbox_messages` (`V0001`), widen `client_id` to `VARCHAR(100)` (`V0002`), and add partial
-indexes for standalone polling (`V0003`). `UseCaseRunner` uses `OutboxWriter` by default and writes
-identical `EVENT`, `DISPATCH_JOB`, and `AUDIT_LOG` payloads. For standalone PostgreSQL deployments
-without the platform outbox processor, `@seroni/usecase` also ships `OutboxWorker` (`onDispatch`,
-`onEvent`, `onAudit`, `registerLoops(boot.background)`). Use `createOutboxHealthCheck(db, opts?)` from
-`@seroni/logres` to register the informational outbox backlog health check.
+Every `UseCase<C, E>` needs `auditData`. `auditCommand<C>(policy)` makes you classify every field of
+`C` as `"include"`, `"omit"` or a formatter `(value) => JsonValue | undefined`, so a new field fails
+to compile until classified. A `Secret` field can only be `"omit"`.
+
+```ts
+import { OUTBOX_MIGRATION_SET } from "@seroni/usecase";
+
+// V0001 creates outbox_messages, V0002 widens client_id to VARCHAR(100),
+// V0003 adds the partial indexes for standalone polling.
+await runMigrations(db, [OUTBOX_MIGRATION_SET /* , ... */]);
+```
+
+`UseCaseRunner` uses `OutboxWriter` by default. Without the platform's processor, `OutboxWorker`
+(`onDispatch`, `onEvent`, `onAudit`, `registerLoops(boot.background)`) polls the table, and
+`createOutboxHealthCheck(db, opts?)` from `@seroni/logres` adds the backlog health check.
 
 </TabItem>
 <TabItem label="Rust">
 
-Override `UseCase::audit_data` and return `Some(AuditData::new().with(...))`:
-
-```rust
+```rust {1-3}
 fn audit_data(&self, cmd: &PlaceOrder) -> Option<AuditData> {
     Some(AuditData::new().with("customer", cmd.customer.as_str()))
 }
 ```
 
-Register `seroni_usecase::OutboxModule` on `AppBuilder` (`app.module(OutboxModule)`) to contribute the
-`outbox` migration set (`V0001` creating `outbox_messages` and `V0002` widening `client_id`).
-Framework modules that participate in a use case's transaction add their own outbox rows, SQL
-statements, or after-commit callbacks to a `Plan` via `Plan::and_step(ModuleStep)`.
+```rust
+// V0001 creates outbox_messages, V0002 widens client_id
+app.module(OutboxModule);
+
+// Modules that join a use case's transaction (outbox rows, SQL, after-commit
+// callbacks) attach to a plan with Plan::and_step(ModuleStep).
+```
+
+Override `UseCase::audit_data`; the default records none.
 
 </TabItem>
 </LangTabs>
 
-:::caution[The framework writes the outbox; it does not deliver it]
-Delivery is handled by the platform's outbox processor pointed at your database. Without a platform,
-rows accumulate until the `outbox` health check reports down. See
-[The Logres module](/framework/logres/module/).
-:::
+If you already manage the SDK's `outbox_messages` migration, do not also register the framework's
+(base migration plus one widening `client_id`).
 
-An application that already manages the SDK's `outbox_messages` migration itself must not also
-register the framework's outbox migration. The framework ships the SDK's base migration plus a
-second migration widening `client_id` to `VARCHAR(100)`.
+:::caution[The framework writes the outbox; it does not deliver it]
+Delivery is the platform's processor ([The Logres module](/framework/logres/module/)). Without one,
+rows pile up until the `outbox` health check reports down.
+:::
 
 <LangOnly lang="TypeScript">
 
-:::tip[TypeScript: keep outbox polling off HTTP event loops]
-When running an in-app TypeScript outbox poller alongside an HTTP server, isolate it with `IsolatedOutboxRunner` from `@seroni/runtime` so polling spikes never stall HTTP event loops and multi-worker HTTP clusters run only one poller (`clusterPolicy: "single"`):
+For example, to keep an in-app poller off the HTTP event loop, with one poller per cluster
+([modes](/framework/core/background-and-metrics/#typescript-isolated-background-workers-and-cpu-offload-pool)):
 
 ```ts
 import { IsolatedOutboxRunner } from "@seroni/runtime";
@@ -305,33 +324,20 @@ const outbox = new IsolatedOutboxRunner({
 await outbox.start();
 ```
 
-See [TypeScript isolated background workers and CPU offload pool](/framework/core/background-and-metrics/#typescript-isolated-background-workers-and-cpu-offload-pool) for thread/process modes and lifecycle details.
-:::
-
 </LangOnly>
 
 ## Dispatch jobs
 
-A plan can include **dispatch jobs**: work the platform delivers to an HTTP URL (your own service or
-an external webhook). Each becomes a `DISPATCH_JOB` row written in the same transaction after the
-events, and the platform's outbox processor sends it to `/api/dispatch-jobs/batch`. See
-[Dispatch jobs](/concepts/dispatch-jobs/).
+A plan can carry **dispatch jobs**: work the platform delivers to an HTTP URL (see
+[Dispatch jobs](/concepts/dispatch-jobs/)), as `DISPATCH_JOB` rows after the events. Delivery is
+at-least-once, so your [receiver](/framework/logres/receivers/) must be idempotent.
 
-Use a dispatch job whenever a committed change must trigger work outside the transaction: calling a
-partner's API, exporting an invoice, advancing a [process manager](/framework/principles/#coordinating-across-services-the-process-manager-pattern),
-or scheduling work for later (a [durable timer](#durable-timers)). The platform handles retries,
-backoff, message-group ordering, and pausing. The target [receiver](/framework/logres/receivers/)
-must be idempotent because delivery is at-least-once.
-
-Give each independent consumer its own **named dispatch endpoint**
-(`POST {prefix}/dispatch/{endpoint}`) with its own subscription and dispatch pool rather than
-chaining unrelated work inside one handler, so one failing consumer backs off without stalling
-others ([Independent subscribers on named endpoints](/framework/logres/receivers/#independent-subscribers-on-named-endpoints)).
+For example, an invoice export to a partner, added to the plan that saves the order:
 
 <LangTabs>
 <TabItem label="Go">
 
-```go
+```go {1-6,11}
 job, err := usecase.NewDispatchJob(
 	"orders:billing:export",
 	exportURL,
@@ -343,19 +349,17 @@ if err != nil {
 	return nil, err
 }
 plan := usecase.NewPlan(ev, steps...).Dispatch(job)
-```
 
-`NewDispatchJob(code, targetURL, options...)` validates every field up front and returns an error on
-invalid values. Options include `JobID`, `KindOf`, `TextPayload(text, contentType)`,
-`JSONPayload(v)`, `DataOnly`, `MessageGroup`, `Mode`, `Sequence`, `TimeoutSeconds`, `MaxRetries`,
-`Metadata(key, value)`, `Queue`, `ExternalID`, `EventID`, `SubscriptionID`, `ServiceAccountID`,
-`DispatchPoolID`, `PlatformClientID`, `IdempotencyKey`, `ConnectionID`, plus timer options
-`ScheduledFor` and `ExpiresAt`.
+// More options: TextPayload(text, contentType), DataOnly, Mode, Sequence,
+// TimeoutSeconds, MaxRetries, Metadata(key, value), Queue, JobID, KindOf,
+// ExternalID, EventID, SubscriptionID, ServiceAccountID, DispatchPoolID,
+// PlatformClientID, ConnectionID.
+```
 
 </TabItem>
 <TabItem label="Java">
 
-```java
+```java {1-9,11}
 DispatchJob job =
     DispatchJob.builder("orders:billing:export", exportUrl)
         .payload("<invoice id=\"inv_1\"/>", "application/xml")
@@ -367,17 +371,17 @@ DispatchJob job =
         .build();
 
 return Plan.save(order, repo, event).andDispatch(job);
-```
 
-Use `payload(text, contentType)` or `jsonPayload(value)` (`application/json`); `kind(EVENT)` changes
-the kind; `id(...)` sets the job id. Invalid values throw `IllegalArgumentException` when the job is
-built.
+// Also: jsonPayload(value), kind(EVENT), id(...). build() throws
+// IllegalArgumentException on invalid values.
+```
 
 </TabItem>
 <TabItem label="TypeScript">
 
-```ts
-import { andDispatch, createDispatchJob, internalUseCaseError, save } from "@seroni/usecase";
+```ts collapse={1-2} {3-12,16}
+import { andDispatch, createDispatchJob, internalUseCaseError, save }
+  from "@seroni/usecase";
 import { err, ok } from "@seroni/core";
 
 const jobRes = createDispatchJob({
@@ -396,20 +400,20 @@ if (!jobRes.ok) {
 }
 
 return ok(andDispatch(save(order, orderRepository, event), jobRes.value));
+
+// More DispatchJobInput fields: id, kind ("TASK" | "EVENT"), source, subject,
+// payloadText, contentType, dataOnly, externalId, eventId, platformClientId,
+// subscriptionId, serviceAccountId, dispatchPoolId, sequence, timeoutSeconds,
+// descriptor, connectionId.
+// mode is "IMMEDIATE" | "NEXT_ON_ERROR" | "BLOCK_ON_ERROR".
 ```
 
-`createDispatchJob(input)` validates every field up front and returns `Result<DispatchJob, string>`.
-Supported `DispatchJobInput` fields are `id`, `kind` (`"TASK"` | `"EVENT"`), `code`, `source`,
-`subject`, `targetUrl`, `jsonPayload`, `payloadText`, `contentType`, `dataOnly`, `externalId`,
-`eventId`, `platformClientId`, `subscriptionId`, `serviceAccountId`, `dispatchPoolId`, `messageGroup`,
-`mode` (`"IMMEDIATE"` | `"NEXT_ON_ERROR"` | `"BLOCK_ON_ERROR"`), `sequence`, `timeoutSeconds`,
-`maxRetries`, `metadata` (array of `[key, value]` tuples), `queue`, `descriptor`, `connectionId`,
-`idempotencyKey`, `scheduledFor`, and `expiresAt`.
+`createDispatchJob(input)` returns `Result<DispatchJob, string>`.
 
 </TabItem>
 <TabItem label="Rust">
 
-```rust
+```rust {3-9,11}
 use seroni_usecase::{DispatchJob, DispatchMode, DispatchQueue, Plan};
 
 let job = DispatchJob::builder("orders:billing:export", &export_url)
@@ -423,88 +427,92 @@ let job = DispatchJob::builder("orders:billing:export", &export_url)
     .build()?;
 
 Ok(Plan::save(order, &self.repo, event).and_dispatch(job))
+
+// More methods: .id, .kind (DispatchKind::Event / Task), .source, .subject,
+// .payload(text, content_type), .data_only(bool), .external_id, .event_id,
+// .platform_client_id, .subscription_id, .service_account_id,
+// .dispatch_pool_id, .sequence, .timeout_seconds, .descriptor, .connection_id
 ```
 
-`DispatchJob::builder(code, target_url)` returns a `DispatchJobBuilder`; `.build()` validates every
-field up front and returns `Result<DispatchJob, DispatchJobError>`. Methods include `.id`, `.kind`
-(`DispatchKind::Event` / `DispatchKind::Task`), `.source`, `.subject`, `.payload(text, content_type)`,
-`.json_payload(&value)`, `.data_only(bool)`, `.external_id`, `.event_id`, `.platform_client_id`,
-`.subscription_id`, `.service_account_id`, `.dispatch_pool_id`, `.message_group`, `.mode`,
-`.sequence`, `.timeout_seconds`, `.max_retries`, `.metadata(k, v)`, `.queue`, `.descriptor`,
-`.connection_id`, `.idempotency_key`, `.scheduled_for(ts)`, and `.expires_at(ts)`.
 
 </TabItem>
 </LangTabs>
 
+Give each independent consumer its own
+[named dispatch endpoint](/framework/logres/receivers/#independent-subscribers-on-named-endpoints)
+(`POST {prefix}/dispatch/{endpoint}`), so one failing consumer cannot stall the others. Jobs also
+drive a [process manager](/framework/principles/#coordinating-across-services-the-process-manager-pattern).
+
 ### Rules and defaults
 
-- **`code` and `targetUrl`:** `code` starts with `{application}:...` (must match an application the
-  service account owns); `targetUrl` must be an absolute `http(s)` URL.
-- **Defaults:** empty payload becomes `{}`; `dataOnly(true)` delivers without the platform envelope;
-  kind defaults to `TASK`; source = `code`'s application segment; correlation id = the `Context`'s.
-  Mode, sequence, timeout, and retries default to the platform's values (`NEXT_ON_ERROR`, `99`,
-  `30s`, `3`); when set explicitly they must be at least `1`.
-- **Job id:** at most 17 characters (generated if omitted). Because it travels in the payload, a
-  receiver's `once` step deduplicates redeliveries cleanly.
-- **Idempotency key:** `idempotencyKey(key)` (non-blank, max 100 bytes) deduplicates job creation on
-  the platform for 7 days per `(application, client)`. It is explicit only — `externalId` never acts
-  as an idempotency key.
-- **Signing account precedence:** If `connectionId(id)` is set, the connection can pause delivery and
-  its service account signs deliveries (unless a subscription specifies its own account). Without a
-  connection or subscription, the platform signs with the **oldest active service account of the
-  application named by `code`'s first segment**.
+| Field | Rule or default |
+|---|---|
+| `code`, target URL | `code` starts with `{application}:` (one the service account owns); the URL is absolute `http(s)`. |
+| payload | Empty becomes `{}`; data-only skips the platform envelope. |
+| kind, source, correlation id | `TASK`; `code`'s application segment; the `Context`'s. |
+| `clientCode` | The `Context`'s; none for `_platform` or with `platformClientId`. |
+| mode, sequence, timeout, retries | `NEXT_ON_ERROR`, `99`, `30s`, `3`; set explicitly, at least `1`. |
+| job id | At most 17 characters, generated if omitted; a receiver's `once` step dedupes on it. |
+| idempotency key | Non-blank, at most 100 bytes; dedupes creation for 7 days per `(application, client)`. `externalId` never acts as one. |
+| connection | Can pause delivery; its service account signs (unless a subscription names one). Without either, the **oldest active service account of the application in `code`'s first segment** signs. |
 
 :::caution[Whole-batch rejection on unknown client or invalid connection]
-Every dispatch job carries the `Context`'s client as `clientCode` (except `_platform` or when
-`platformClientId` overrides it). If the platform does not recognise that client code, if the
-service account lacks access (`400 CLIENT_NOT_FOUND` / `403`), or if `connectionId` does not exist
-or belongs to another client/application, the platform **refuses the entire outbox batch** and rows
-stay undelivered until fixed.
+An unknown client, a service account without access (`400 CLIENT_NOT_FOUND` / `403`), or a bad
+`connectionId` makes the platform **refuse the whole outbox batch**; rows wait until fixed.
 :::
 
 ## Durable timers
 
-Business flows often need to act *later*: remind a customer if an invoice is still unpaid in three
-days, release a reservation if unconfirmed after an hour, or escalate an unassigned ticket at its
-SLA deadline. In-process timers (`time.AfterFunc`, sleeping goroutines) are lost on restarts and run
-once per replica; polling a due-date table adds constant load and requires locking.
+Flows often act *later*: remind a customer in three days. A **durable timer** is a dispatch job the platform holds until it is due. <Why title="Why not an in-process timer">`time.AfterFunc` is lost on restart and fires once per replica. A timer written in the transaction exists if and only if the change committed.</Why>
 
-A **durable timer** is a dispatch job the platform holds until it is due:
-
-- `usecase.ScheduledFor(t)` (Go), `scheduledFor(instant)` (Java), or `.scheduled_for(timestamp)`
-  (Rust) on the `DispatchJob` builder holds the job until `t`.
-- `usecase.ExpiresAt(t)` (Go), `expiresAt(instant)` (Java), or `.expires_at(timestamp)` (Rust)
-  expires the job if it has not been delivered by `t` (status `EXPIRED`).
-
-Because the timer is written in the same transaction as the aggregate change, it exists if and only
-if the change committed, and it survives restarts because the platform holds it.
-
-```mermaid
-sequenceDiagram
-  participant U as Place-order use case
-  participant DB as Your database
-  participant P as Platform
-  participant H as Your receiver
-  U->>DB: commit: order, event, job due in 3 days
-  P->>DB: outbox processor reads the job
-  Note over P: holds the job until it is due
-  P->>H: deliver the job (at least once)
-  H->>DB: run a use case: load the order, decide
-  H-->>P: Ack (also when nothing is left to do)
-```
-
-In the diagram, the timer commits alongside the order; when it becomes due, your receiver runs a use
-case that inspects current state and decides whether to act or return no-change.
-
-Use the framework's injected clock (never `time.Now()`, `Instant.now()`, or `Timestamp::now()`), so
-tests can control time. The target is your own named dispatch endpoint: ask for its address once where
-the application is wired (`Platform.DispatchTarget(endpoint)` in Go, `Receivers.dispatchTarget(endpoint)`
-in Java, `receivers.dispatch_target(endpoint)` in Rust) and give the use case the value.
+First ask for the target of your own named dispatch endpoint, once, where the application is
+wired, and give the use case the value:
 
 <LangTabs>
 <TabItem label="Go">
 
 ```go
+reminderURL, err := platform.DispatchTarget("reminders")
+if err != nil {
+	return err
+}
+```
+
+</TabItem>
+<TabItem label="Java">
+
+```java
+URI reminders = app.get(Receivers.class).dispatchTarget("reminders");
+```
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts
+const reminderUrl = receivers.dispatchTarget("reminders");
+```
+
+`receivers` is from `@seroni/logres`; in standalone mode use `OutboxWorker.dispatchTarget`.
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust
+let reminder_url = receivers.dispatch_target("reminders")?;
+```
+
+</TabItem>
+</LangTabs>
+
+It errors without `flowcatalyst.subscription-target-base-url`. For example, a reminder after 72 hours:
+
+<LangTabs>
+<TabItem label="Go">
+
+```go {4,6-7}
+// Instants are written in UTC, as Java's Instant.toString() does. A zero time,
+// or ExpiresAt not after ScheduledFor, makes NewDispatchJob return an error.
+// A past ScheduledFor is delivered at once: the builder has no clock.
 due := u.Clock.Now().Add(72 * time.Hour)
 job, err := usecase.NewDispatchJob("orders:sales:payment-reminder", reminderURL,
 	usecase.ScheduledFor(due),
@@ -519,13 +527,14 @@ return usecase.NewPlan(placed, usecase.Insert(fresh, u.Orders)).Dispatch(job), n
 </TabItem>
 <TabItem label="Java">
 
-```java
+```java {6-7,12-13}
 UseCase<Place, ThingEvent> place(InstantSource clock, URI reminders) {
   return UseCase.named("place-thing", Place.class, ThingEvent.class)
       .authorize(Authorize.PUBLIC)
       .execute(
           (c, cmd) -> {
-            Thing t = Thing.create(new ThingId(cmd.id()), c.client(), "bolt", "B-1");
+            ThingId id = new ThingId(cmd.id());
+            Thing t = Thing.create(id, c.client(), "bolt", "B-1");
             Instant due = clock.instant().plus(Duration.ofHours(72));
             DispatchJob reminder =
                 DispatchJob.builder("orders:sales:payment-reminder", reminders)
@@ -534,22 +543,23 @@ UseCase<Place, ThingEvent> place(InstantSource clock, URI reminders) {
                     .expiresAt(due.plus(Duration.ofHours(24)))
                     .idempotencyKey("remind:" + cmd.id())
                     .build();
-            ThingEvent placed =
-                new ThingEvent(events.metadata(c, CREATED, t.id()), cmd.id(), t.name(), t.code());
+            EventMetadata meta = events.metadata(c, CREATED, t.id());
+            ThingEvent placed = new ThingEvent(meta, cmd.id(), t.name(), t.code());
             return Plan.save(t, repo, placed).andDispatch(reminder);
           });
 }
 ```
 
-`clock` is the application's `InstantSource` (`app.get(InstantSource.class)`), and `reminders` is
-`receivers.dispatchTarget("reminders")`.
+`clock` is `app.get(InstantSource.class)`. `build()` throws for a null instant or `expiresAt` not after `scheduledFor`.
 
 </TabItem>
 <TabItem label="TypeScript">
 
-```ts
+```ts collapse={1-5} {7-8,13-14}
 import { err, instantFromMillis, ok } from "@seroni/core";
-import { andDispatch, createDispatchJob, freshFor, internalUseCaseError, save } from "@seroni/usecase";
+import {
+  andDispatch, createDispatchJob, freshFor, internalUseCaseError, save,
+} from "@seroni/usecase";
 
 const due = instantFromMillis(clock.now() + 72 * 60 * 60 * 1000);
 const expiry = instantFromMillis(due + 24 * 60 * 60 * 1000);
@@ -565,26 +575,26 @@ if (!reminderRes.ok) {
   return err(internalUseCaseError("DISPATCH_JOB", reminderRes.error));
 }
 
-return ok(andDispatch(save(freshFor(ctx, order), orderRepository, placed), reminderRes.value));
+const saved = save(freshFor(ctx, order), orderRepository, placed);
+return ok(andDispatch(saved, reminderRes.value));
 ```
 
-`clock` is the injected `Clock` (`boot.clock`), and `reminderUrl` comes from
-`receivers.dispatchTarget("reminders")` (`@seroni/logres`) or `OutboxWorker.dispatchTarget("reminders")`
-(`@seroni/usecase` in standalone mode). `scheduledFor` and `expiresAt` accept an `Instant`,
-`PreciseInstant`, or RFC 3339 string; `createDispatchJob` rejects `expiresAt <= scheduledFor` with
-`err("expiresAt must be after scheduledFor")`, and `OutboxWriter` serializes both as UTC RFC 3339
-timestamps via `formatRfc3339`.
+`clock` is `boot.clock`. `scheduledFor` and `expiresAt` accept an `Instant`, `PreciseInstant` or
+RFC 3339 string; `expiresAt <= scheduledFor` gives `err("expiresAt must be after scheduledFor")`.
 
 </TabItem>
 <TabItem label="Rust">
 
-```rust
+```rust {4-5,10-14}
 use seroni_usecase::{DispatchJob, Plan};
 use jiff::SignedDuration;
 
 let due = self.clock.now() + SignedDuration::from_hours(72);
 let expiry = due + SignedDuration::from_hours(24);
-let reminder = DispatchJob::builder("orders:sales:payment-reminder", &self.reminder_url)
+let reminder = DispatchJob::builder(
+        "orders:sales:payment-reminder",
+        &self.reminder_url,
+    )
     .json_payload(&serde_json::json!({ "orderId": id.as_str() }))
     .scheduled_for(due)
     .expires_at(expiry)
@@ -595,33 +605,68 @@ let reminder = DispatchJob::builder("orders:sales:payment-reminder", &self.remin
 Ok(Plan::save(order, &self.repo, placed).and_dispatch(reminder))
 ```
 
-`self.clock` is the injected `Arc<dyn seroni_core::Clock>` (`boot.clock()`), and `self.reminder_url` is
-`receivers.dispatch_target("reminders")?`.
+`self.clock` is `boot.clock()`. `build()` errs when `expires_at` is not after `scheduled_for`.
 
 </TabItem>
 </LangTabs>
 
-Rules:
-- In Go, neither `ScheduledFor` nor `ExpiresAt` may be the zero time (`NewDispatchJob` rejects
-  violations up front). In Java, `scheduledFor(null)` and `expiresAt(null)` throw
-  `IllegalArgumentException` at once. In all three languages, `expiresAt` must be strictly after
-  `scheduledFor` when both are set (`build()` returns `Err(DispatchJobError)` in Rust or throws
-  `IllegalArgumentException` in Java).
-- The instants are written in UTC, as Java's `Instant.toString()` writes them (`seroni_core::instant_text`
-  in Rust), after the idempotency key in the platform's batch item. Go, Java and Rust write the same
-  bytes.
-- `ScheduledFor` in the past is deliverable immediately. The builder has no clock, so it never
-  compares an instant with now.
-- Use `ExpiresAt` whenever a late delivery is worse than none (for example, a meeting reminder after
-  the meeting started).
+`ScheduledFor` holds the job; `ExpiresAt` expires it (status `EXPIRED`) when a late delivery is worse
+than none. Use the injected clock, never `time.Now()`, `Instant.now()` or `Timestamp::now()`.
+
+```mermaid
+sequenceDiagram
+  participant U as Place-order use case
+  participant DB as Your database
+  participant P as Platform
+  participant H as Your receiver
+  U->>DB: commit: order, event, job due in 3 days
+  P->>DB: outbox processor reads the job
+  Note over P: holds the job until it is due
+  P->>H: deliver the job (at least once)
+  H->>DB: run a use case: load the order, decide
+  H-->>P: Ack (also when nothing is left to do)
+```
+
+When it falls due, the receiver's use case checks current state, and returns no change if the
+deadline no longer applies:
+
+<LangTabs>
+<TabItem label="Go">
+
+```go
+// the order was paid since the timer was set
+return usecase.NoChangeBecause[OrderPlaced]("already paid"), nil
+```
+
+</TabItem>
+<TabItem label="Java">
+
+```java
+return Decision.noChange("already paid");
+```
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts
+return ok(noChange("already paid"));
+```
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust
+Ok(Plan::no_change_because("already paid"))
+```
+
+</TabItem>
+</LangTabs>
 
 :::caution[A durable timer cannot be cancelled]
-The platform has no cancel API for a scheduled dispatch job. If the invoice is paid before the
-reminder is due, the timer still fires. Your receiver must load the current aggregate and return
-[no change](/framework/core/write-path/#plans-and-no-change-outcomes) + `Ack` when the deadline no
-longer applies. Always set an idempotency key (`IdempotencyKey` in Go, `idempotencyKey` in Java,
-`idempotency_key` in Rust, such as `"remind:" + orderID`) so conflict retries create one timer, not
-two.
+There is no cancel API: if the invoice is paid first, the timer still fires. The receiver must
+load the aggregate and return
+[no change](/framework/core/write-path/#plans-and-no-change-outcomes) plus `Ack` when the deadline no
+longer applies. Set an idempotency key (`"remind:" + orderID`) so conflict retries create one timer.
 :::
 
 Specification: [Write path](/framework/specs/write-path/).

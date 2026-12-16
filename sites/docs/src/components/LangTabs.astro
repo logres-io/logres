@@ -2,16 +2,28 @@
 // Site-wide synced language tabs. Children must be <TabItem label="..."> with labels from
 // Go, Java, TypeScript, PHP, Rust, Python (scripts/check-content.mjs enforces this).
 //
-// The wrapper names the languages inside (`data-langs`). On a framework page the reader chooses
-// the language once, in the header, and the stylesheet hides the tab strip of every group that
-// has that language: see `.fc-langtabs` in src/styles/redesign.css.
+// The wrapper names the languages inside (`data-langs`).
+//
+// Two looks, chosen from the content:
+//
+// - **Code tabs** (`fc-codetabs`): every tab starts with a code block. The tab strip becomes the
+//   top of the code frame (Go | Java | TypeScript | Rust), and a click on a tab changes the
+//   language on every page, as the header's switch does. Anything after the code in a tab (a
+//   sentence, a <Deep>) follows below the frame. This is the look to write for.
+// - **Prose tabs**: a tab opens with text. On a framework page the reader chooses the language in
+//   the header and the stylesheet hides the tab strip, so the section reads as one language: see
+//   `.fc-langtabs` in src/styles/redesign.css.
 import { Tabs } from '@astrojs/starlight/components';
 
 const html = await Astro.slots.render('default');
 const known = ['Go', 'Java', 'TypeScript', 'PHP', 'Rust', 'Python'];
 const langs = [...html.matchAll(/<starlight-tab-item[^>]*\sdata-label="([^"]+)"/g)].map((m) => m[1]).filter((l) => known.includes(l));
+
+// What each tab starts with: the text right after its opening tag.
+const starts = [...html.matchAll(/<starlight-tab-item[^>]*>\s*/g)].map((m) => html.slice(m.index + m[0].length, m.index + m[0].length + 40));
+const codeFirst = starts.length > 0 && starts.every((s) => s.startsWith('<div class="expressive-code"'));
 ---
 
-<div class="fc-langtabs" data-langs={[...new Set(langs)].join(' ')}>
+<div class:list={['fc-langtabs', { 'fc-codetabs': codeFirst }]} data-langs={[...new Set(langs)].join(' ')}>
 	<Tabs syncKey="lang"><Fragment set:html={html} /></Tabs>
 </div>

@@ -12,7 +12,7 @@
     "generate": "node scripts/generate.mjs",
     "generate:check": "node scripts/generate.mjs --check",
     "scaffold": "node scripts/scaffold-stubs.mjs",
-    "check:content": "node scripts/check-names.mjs && node scripts/check-tabs.mjs && node scripts/check-frontmatter.mjs",
+    "check:content": "node scripts/check-names.mjs && node scripts/check-tabs.mjs && node scripts/check-frontmatter.mjs && node scripts/check-shape.mjs",
     "check:sources": "node scripts/check-sources.mjs",
     "check:web-links": "node scripts/check-web-links.mjs",
     "check": "pnpm check:content && pnpm build"
@@ -20,6 +20,7 @@
   "dependencies": {
     "@astrojs/starlight": "^0.42.10",
     "@astrojs/vue": "^7.1.2",
+    "@expressive-code/plugin-collapsible-sections": "0.44.3",
     "@fontsource-variable/hanken-grotesk": "^5.3.0",
     "@fontsource-variable/jetbrains-mono": "^5.3.0",
     "@fontsource-variable/space-grotesk": "^5.3.0",

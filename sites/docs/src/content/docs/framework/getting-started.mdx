@@ -10,14 +10,27 @@ sources:
   - "fw:scripts/release-rust.sh"
   - "fw:seroni-bom/pom.xml"
   - "fw:seroni-app-parent/pom.xml"
+  - "fw:seroni-logres/pom.xml"
+  - "fw:seroni-errorprone/src/main/java/io/logres/seroni/errorprone"
   - "fw:pom.xml (compiler setup)"
   - "fw:.mvn/jvm.config"
   - "fw:examples/locks-demo"
   - "fw:go/examples/locks-demo"
+  - "fw:go/fwtest/doc.go"
+  - "fw:go/fwcli/fw.go"
+  - "fw:go/go.mod"
+  - "fw:go/logres/go.mod"
   - "fw:rust/Cargo.toml"
   - "fw:rust/rust-toolchain.toml"
   - "fw:rust/examples/locks-demo"
-  - "fw:go/go.mod (direct requirements at go/v0.10.3)"
+  - "fw:rust/crates/seroni-locks/src/locks.rs"
+  - "fw:ts/package.json"
+  - "fw:ts/packages/core/src/app.ts"
+  - "fw:ts/packages/core/src/config.ts"
+  - "fw:ts/packages/db/src/databases.ts"
+  - "fw:ts/packages/locks/src/drivers.ts"
+  - "fw:ts/packages/locks/src/lock-store.ts"
+  - "fw:ts/packages/redis/src/index.ts"
   - "fw:go/fw/launch.go, app.go"
   - "fw:go/config/load.go, sections.go"
   - "fw:go/database/database.go, migrations.go"
@@ -29,83 +42,125 @@ sources:
 import { TabItem } from '@astrojs/starlight/components';
 import LangTabs from '../../../components/LangTabs.astro';
 import LangOnly from '../../../components/LangOnly.astro';
+import Why from '../../../components/Why.astro';
 
-Go from an empty directory to a running, production-shaped service in minutes — connected to
-PostgreSQL, running migrations automatically, checking its configuration on startup, and ready to
-serve requests. There are just three steps: check your prerequisites, add the framework dependency,
-and boot the smallest application. Each step shows what success looks like, and the final section
-explains the clear startup diagnostics you get whenever a setting is missing.
+This page takes you from an empty directory to a service that connects to PostgreSQL, runs its
+migrations and checks its own configuration on start-up. You check your tools, add the dependency,
+run the smallest application, and read what the start-up diagnostics tell you. Each step ends with
+what to look for.
 
-If you have not read [What the framework is](/framework/) yet, start there for the big picture (or
-[Principles and design patterns](/framework/principles/) for the code architecture). Go, Java,
-TypeScript and Rust are peer implementations governed by the same contracts; see
+For the big picture, read [What the framework is](/framework/) first, or
+[Principles and design patterns](/framework/principles/). Pick a language in
 [Choosing a language](/framework/#choosing-a-language).
 
 ## Prerequisites
 
-Only two things are always needed: the language toolchain, and a PostgreSQL to run the service
-against, because every framework service keeps its data, its migrations and its outbox there. Neither
-Go nor Java requires Docker for tests or checked SQL: both start an embedded PostgreSQL 18
-automatically. Redis is needed only for the Redis drivers, and a Logres platform only when the
-application talks to one. You can build and test a whole service with no platform and no Docker at
-all.
-
-| Need | For | Notes |
-|---|---|---|
-| JDK 25 and Maven 3.9 (Java) | building a Java service | the build sets `maven.compiler.release` to 25 |
-| Go 1.27 (Go) | building a Go service | every framework `go.mod` says `go 1.27` |
-| Bun 1.3+ or Node 24+ and TypeScript 5.8+ (TypeScript) | building a TypeScript service | strict erasable ESM; Bun uses `Bun.serve` + `Bun.SQL`, Node uses `uWebSockets.js` + `postgres.js` |
-| Rust 1.98 / edition 2024 (Rust) | building a Rust service | pinned by `rust/rust-toolchain.toml` |
-| PostgreSQL | running a service | the only supported database system. Several named instances may be configured; use cases and migrations run on the default one |
-| Embedded PostgreSQL 18 (automatic) | tests in Go and Java, and Java [checked SQL](/framework/core/checked-sql/) | Go (`fwtest`) and Java (`PostgresFixture` and `seroni-sql-maven-plugin`, via Zonky embedded PostgreSQL 18) unpack PostgreSQL 18 automatically with zero Docker required; point at an existing server with `FW_TEST_DATABASE_URL` or `FW_SQL_DATABASE_URL` if preferred |
-| Redis or Valkey | only the Redis lock, push and rate-limit drivers | optional. Standalone only: no Cluster or Sentinel. Tests use `FW_TEST_REDIS_URL`, then a local `redis-server` or `valkey-server` on `PATH` (Java falls back to Testcontainers if neither is installed; Go fails rather than skipping) |
-| A Logres platform | only the [Logres module](/framework/logres/module/) | optional: the module can be left out |
-
-**You are ready when** `java -version` reports 25 (Java), `go version` reports 1.27 (Go),
-`bun --version` reports 1.3+ or `node -v` reports 24+ (TypeScript), or
-`rustc --version` reports 1.98 (Rust), and you can connect to a PostgreSQL database you are allowed
-to create tables in.
-
-## Depend on the framework
-
-The framework is not on Maven Central or crates.io and has no installer: Go fetches it as ordinary
-Go modules, Java reads it from the framework's GitHub Packages registry, and Rust depends on git
-tags (`rust-v0.6.1`) of the framework repository. This step makes the build resolve it.
+You need your language's toolchain and a PostgreSQL you may create tables in, because every service
+keeps its data, migrations and outbox there. For example, check the toolchain:
 
 <LangTabs>
 <TabItem label="Go">
 
-The Go framework is a set of Go modules in the `go/` directory of the framework repository, so
-versions are tags with the directory as prefix, resolved by the Go module proxy:
+```sh
+go version     # go1.27 or later
+```
+
+</TabItem>
+<TabItem label="Java">
+
+```sh
+java -version  # 25
+mvn -version   # Maven 3.9 or later
+```
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```sh
+bun --version  # 1.3 or later ...
+node -v        # ... or v24 or later (with TypeScript 5.8 or later)
+```
+
+</TabItem>
+<TabItem label="Rust">
+
+```sh
+rustc --version  # 1.98 (rust/rust-toolchain.toml pins 1.98.1, edition 2024)
+```
+
+</TabItem>
+</LangTabs>
+
+If you have no PostgreSQL or Redis, throwaway containers do (this is Docker, not the framework).
+The user and database `app` match the configuration you write below:
+
+```sh
+docker run -d -p 5432:5432 -e POSTGRES_USER=app -e POSTGRES_DB=app \
+  -e POSTGRES_HOST_AUTH_METHOD=trust postgres:18
+docker run -d -p 6379:6379 redis
+```
+
+You need nothing else for tests: Go and Java start an embedded PostgreSQL 18 themselves. This table
+says what else you may meet.
+
+| Need | For | Notes |
+|---|---|---|
+| PostgreSQL | running a service | The only supported database system. Several named instances may be configured; use cases and migrations run on the default one |
+| Embedded PostgreSQL 18 (automatic) | tests in Go and Java, and Java [checked SQL](/framework/core/checked-sql/) | Go (`fwtest`) and Java (`PostgresFixture`, `seroni-sql-maven-plugin`, via Zonky) unpack it with no Docker. Point at your own server with `FW_TEST_DATABASE_URL` (tests) or `FW_SQL_DATABASE_URL` (Java checked SQL) |
+| Redis or Valkey | only the Redis lock, push and rate-limit drivers | Standalone only: no Cluster or Sentinel. Tests use `FW_TEST_REDIS_URL`, then a `redis-server` or `valkey-server` on `PATH` (Java falls back to Testcontainers; Go fails rather than skipping) |
+| A Logres platform | only the [Logres module](/framework/logres/module/) | Optional: the module can be left out |
+| JDK 25 and Maven 3.9 | Java | The build sets `maven.compiler.release` to 25 |
+| Go 1.27 | Go | Every framework `go.mod` says `go 1.27` |
+| Bun 1.3+ or Node 24+, TypeScript 5.8+ | TypeScript | Strict erasable ESM. Bun uses `Bun.serve` and `Bun.SQL`; Node uses `uWebSockets.js` and `postgres.js` |
+| Rust 1.98, edition 2024 | Rust | Pinned by `rust/rust-toolchain.toml` |
+
+**You are ready when** the version prints as shown and you can connect to your PostgreSQL.
+
+## Depend on the framework
+
+The framework is not on Maven Central or crates.io and has no installer. Go fetches it as modules,
+Java reads it from GitHub Packages, TypeScript uses a workspace checkout, and Rust depends on git
+tags. For example, make your build resolve it:
+
+<LangTabs>
+<TabItem label="Go">
+
+```sh
+go get seroni.logres.io/go@v0.16.0
+```
+
+The Go framework is five modules under `go/` of the framework repository. A version is a tag with
+the directory as prefix, resolved by the Go module proxy:
 
 | Module | Tag | Released | What it is |
 |---|---|---|---|
-| `seroni.logres.io/go` | `go/vX.Y.Z` | **v0.14.0** | the core: `fw`, `config`, `database`, `usecase`, `httpfw`, `locks`, `push`, `auth`, `admin`, `flags`, `protect`, `longrun`, `mcp`, and the rest |
-| `seroni.logres.io/go/ui` | `go/ui/vX.Y.Z` | **v0.12.0** | the optional server-rendered UI (templ, Datastar, design tokens & themes, i18n) |
-| `seroni.logres.io/go/logres` | `go/logres/vX.Y.Z` | **v0.11.0** | the platform integration (client, definition sync, receivers). It is the only module that imports the platform SDK (`github.com/logres-io/go-sdk`) |
-| `seroni.logres.io/go/ui/fwui` | `go/ui/fwui/vX.Y.Z` | **v0.6.0** | wiring between `go/ui`, `httpfw`, `push`, and `longrun` (live views, admin pages, long-run progress) |
-| `seroni.logres.io/go/fwcli` | `go/fwcli/vX.Y.Z` | **v0.10.0** | `seroni`, the service scaffolding and skills CLI (`seroni new`, `seroni skills update`) |
+| `seroni.logres.io/go` | `go/vX.Y.Z` | **v0.16.0** | The core: `fw`, `config`, `database`, `usecase`, `httpfw`, `locks`, `push`, `auth`, `admin`, `flags`, `protect`, `longrun`, `mcp`, and the rest |
+| `seroni.logres.io/go/ui` | `go/ui/vX.Y.Z` | **v0.13.1** | The optional server-rendered UI (templ, Datastar, design tokens and themes, i18n) |
+| `seroni.logres.io/go/logres` | `go/logres/vX.Y.Z` | **v0.13.0** | The platform integration (client, definition sync, receivers). The only module that imports the platform SDK (`github.com/flowcatalyst/go-sdk`) |
+| `seroni.logres.io/go/ui/fwui` | `go/ui/fwui/vX.Y.Z` | **v0.8.0** | Wiring between `go/ui`, `httpfw`, `push` and `longrun` (live views, admin pages, long-run progress) |
+| `seroni.logres.io/go/fwcli` | `go/fwcli/vX.Y.Z` | **v0.12.0** | `seroni`, the scaffolding and skills CLI (`seroni new`, `seroni skills update`) |
 
-```sh
-go get seroni.logres.io/go@v0.14.0
+There is no BOM, build tag or feature flag: a driver is a package (`locks/redislock`) compiled only
+when you import it. The core module requires directly:
+
+| Requirement | For |
+|---|---|
+| pgx v5, go-redis v9 | PostgreSQL and Redis |
+| a YAML library (`go.yaml.in/yaml/v3`), `golang.org/x/sync` | configuration, concurrency helpers |
+| AWS SDK v2 (S3) | the S3 object store |
+| go-jet | optional dynamic list queries (static [checked SQL](/framework/core/checked-sql/) uses `sqlc`) |
+| ProtonMail go-crypto | OpenPGP [file signing](/framework/core/file-signing/) |
+| embedded-postgres, `lib/pq`, `golang.org/x/tools` | test and build tooling |
+
+See [In Go, the standard library is most of the framework](/framework/#in-go-the-standard-library-is-most-of-the-framework).
+The platform integration is `go get seroni.logres.io/go/logres@v0.13.0`
+([Framework status](/framework/status/)). For tests, one line starts an embedded PostgreSQL 18 per
+test binary, and `fwtest.NewDatabase(t)` clones a database per test
+([Testing](/framework/testing/testing/)):
+
+```go title="main_test.go"
+func TestMain(m *testing.M) { fwtest.Main(m) }
 ```
-
-There is no BOM, build tag or feature flag. A driver is a package (for example `locks/redislock`,
-`locks/dblock`) that is compiled only when you import it; the module graph may list a dependency
-a binary never builds. Beyond the standard library, the core module's direct requirements at
-`go/v0.14.0` are pgx v5, go-redis v9, a YAML library, the AWS SDK (for the S3 object store) and go-jet
-(for optional dynamic list queries; static checked SQL uses `sqlc`), plus test and build tooling (an
-embedded PostgreSQL, `lib/pq` and `golang.org/x/tools`). See [In Go, the standard library is most of
-the framework](/framework/#in-go-the-standard-library-is-most-of-the-framework).
-
-**Using the platform integration in Go.** `go/logres` is released with its own tags
-(`go/logres/vX.Y.Z`) and requires the core module by version, so a Go service outside the repository can
-`go get seroni.logres.io/go/logres@v0.11.0`. See [Framework status](/framework/status/).
-
-Go tests need no Docker. In a test package, `fwtest.Main(m, ...)` in `TestMain` starts one embedded
-PostgreSQL 18 per test binary; `fwtest.NewDatabase(t)` returns a database cloned from a template
-and dropped when the test ends. `FW_TEST_DATABASE_URL` points the tests at an existing server
-instead (a role that may `CREATE DATABASE`). The PostgreSQL binaries are unpacked once per machine, not on every start. See [Testing](/framework/testing/testing/).
 
 **It worked when** `go get` finishes and `go build ./...` compiles a file that imports
 `seroni.logres.io/go/fw`.
@@ -113,15 +168,7 @@ instead (a role that may `CREATE DATABASE`). The PostgreSQL binaries are unpacke
 </TabItem>
 <TabItem label="Java">
 
-The Java framework is published to **GitHub Packages** (`https://maven.pkg.github.com/logres-io/seroni`)
-by the `publish` workflow whenever a tag `v<major>.<minor>.<patch>` is pushed. The tag sets the
-version of every module, `seroni-bom`, and `seroni-app-parent`. The latest release is **0.14.0**.
-Use 0.1.1 or later (`v0.1.0` is an incomplete upload and must not be used).
-
-GitHub Packages asks for a token with `read:packages` for Maven reads, even for a public package.
-Add a `github` server to `~/.m2/settings.xml` (never to the project):
-
-```xml
+```xml title="~/.m2/settings.xml"
 <settings>
   <servers>
     <server>
@@ -133,9 +180,13 @@ Add a `github` server to `~/.m2/settings.xml` (never to the project):
 </settings>
 ```
 
-and the repository to your `pom.xml`, for dependencies and for the checked-SQL plugin:
+The framework is published to **GitHub Packages** (`https://maven.pkg.github.com/logres-io/seroni`)
+whenever a tag `v<major>.<minor>.<patch>` is pushed; the tag sets the version of every module. The
+latest tag is **0.16.0**. GitHub Packages wants a token with `read:packages` even for a public
+package, so keep it in `~/.m2/settings.xml`, never in the project. Then add the repository to your
+`pom.xml`, for dependencies and for the checked-SQL plugin:
 
-```xml
+```xml title="pom.xml"
 <repositories>
   <repository>
     <id>github</id>
@@ -150,37 +201,33 @@ and the repository to your `pom.xml`, for dependencies and for the checked-SQL p
 </pluginRepositories>
 ```
 
-In GitHub Actions, `actions/setup-java` writes that server entry for you (`server-id: github`,
-`server-username: GITHUB_ACTOR`, `server-password: GITHUB_TOKEN`); the job also needs
-`permissions: packages: read` and access to the package.
+In GitHub Actions, `actions/setup-java` writes the server entry (`server-id: github`,
+`server-username: GITHUB_ACTOR`, `server-password: GITHUB_TOKEN`), and the job needs
+`permissions: packages: read`.
 
-### Recommended: inherit `seroni-app-parent`
+The easiest setup inherits `seroni-app-parent` (what `seroni new --lang java` generates). It
+configures Java 25, imports `seroni-bom`, enables Error Prone, NullAway and the six
+`seroni-errorprone` guardrails, and manages Surefire and `seroni-sql-maven-plugin`:
 
-The easiest setup inherits `seroni-app-parent` (this is what `seroni new --lang java` generates). It
-configures Java 25, imports `seroni-bom:0.14.0`, enables Error Prone + NullAway + the five
-`seroni-errorprone` compile-time guardrails, and manages Surefire and
-`seroni-sql-maven-plugin` so you list only the framework modules you need:
-
-```xml
+```xml title="pom.xml"
 <parent>
   <groupId>io.logres</groupId>
   <artifactId>seroni-app-parent</artifactId>
-  <version>0.14.0</version>
+  <version>0.16.0</version>
   <relativePath/>
 </parent>
 
 <dependencies>
   <dependency>
     <groupId>io.logres</groupId>
-    <artifactId>seroni-logres</artifactId> <!-- brings seroni-data, seroni-http, seroni-core -->
+    <artifactId>seroni-logres</artifactId> <!-- brings data, http, core -->
   </dependency>
-  <!-- An application chooses its logging backend; the framework brings none. -->
+  <!-- You choose the logging backend; the framework brings none. -->
   <dependency>
     <groupId>org.slf4j</groupId>
     <artifactId>slf4j-simple</artifactId>
     <scope>runtime</scope>
   </dependency>
-  <!-- Plain test JAR (no <type>test-jar</type>): embedded PG 18, RedisFixture, FakePlatform, TestOidcProvider. -->
   <dependency>
     <groupId>io.logres</groupId>
     <artifactId>seroni-testing</artifactId>
@@ -189,19 +236,17 @@ configures Java 25, imports `seroni-bom:0.14.0`, enables Error Prone + NullAway 
 </dependencies>
 ```
 
-When using `seroni-app-parent`, include `.mvn/jvm.config` (shown in
-[Compile-time nullness and guardrails in Java](#compile-time-nullness-and-guardrails-in-java) below)
-so Error Prone has the JDK 25 `--add-exports` flags.
+Keep [`.mvn/jvm.config`](#compile-time-nullness-and-guardrails-in-java) at your project root so Error
+Prone has its JDK 25 flags. `seroni-testing` is a plain test JAR (no `<type>test-jar</type>`) with
+the embedded PostgreSQL 18, `RedisFixture`, `FakePlatform` and `TestOidcProvider`.
 
-### Alternative: import `seroni-bom` without a parent
+If your organisation has its own parent POM, import `seroni-bom` instead. It manages every framework
+module and the libraries they use (Jackson 3, Vert.x 5, HikariCP, the PostgreSQL driver, JUnit 6,
+Zonky):
 
-If your organisation uses its own Maven parent POM, import `seroni-bom` instead. It manages the
-version of every framework module and of the libraries they are built and tested with (Jackson 3,
-Vert.x 5, HikariCP, the PostgreSQL driver, JUnit 6, Zonky embedded PostgreSQL 18):
-
-```xml
+```xml title="pom.xml"
 <properties>
-  <seroni.version>0.14.0</seroni.version>
+  <seroni.version>0.16.0</seroni.version>
   <maven.compiler.release>25</maven.compiler.release>
   <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 </properties>
@@ -219,105 +264,79 @@ Vert.x 5, HikariCP, the PostgreSQL driver, JUnit 6, Zonky embedded PostgreSQL 18
 </dependencyManagement>
 ```
 
-Then list the modules you use without versions (for example `seroni-data`, `seroni-http`,
-`seroni-logres`, `seroni-testing` in `scope=test`), plus `maven-compiler-plugin` `3.16.0`
-and `maven-surefire-plugin` `3.6.1`. Because a BOM cannot manage plugin versions, pass
-`<version>${seroni.version}</version>` to `seroni-sql-maven-plugin` when using checked SQL.
-
-**The platform SDK dependency.** `seroni-logres` depends on the Logres Java SDK
-(`io.logres:logres-sdk`, version `logres-sdk.version` in the BOM). The SDK is not on Maven Central, and the framework does not publish it. From 0.0.30 it is published to
-the platform repository's GitHub Packages Maven registry
-(`https://maven.pkg.github.com/logres-io/logres`; a token with `read:packages`): add that
-repository before resolving `seroni-logres`. An earlier version, or your own build, comes from
-the tag in the platform repository (`java-sdk/v<version>`, directory `clients/java-sdk`) with
-`mvn install -DskipTests`. The version must match the BOM's; the framework does not care where the
-artifact comes from. Modules that do not use the platform (`seroni-core`, `seroni-http`,
-`seroni-data`, ...) do not need it.
-
-### Consolidated Java modules
-
-From `v0.4.0`, the Java framework ships as 12 consolidated Maven artifacts plus `seroni-testing`:
+List the modules you use without versions, plus `maven-compiler-plugin` `3.16.0` and
+`maven-surefire-plugin` `3.6.1`. A BOM cannot manage plugin versions, so give
+`seroni-sql-maven-plugin` `<version>${seroni.version}</version>`. The modules:
 
 | Artifact | What it provides | Page |
 |---|---|---|
 | `seroni-bom` | Bill of materials managing every framework artifact and library version | — |
-| `seroni-app-parent` | Optional parent POM configuring Java 25, BOM, Error Prone + NullAway + `seroni-errorprone`, Surefire, and `seroni-sql-maven-plugin` | — |
-| `seroni-core` | `App`, `AppOptions`, `Declarer`, `Boot`, `Running<T>`, `Config`, `Context`, `SecretResolver`, `Locks`, `ObjectStores`, `Flags`, `Protector`, `Health`, `Metrics`, `Tracer`, `Background`, `Measure` (money & units), `Validator`, `I18n` | [Modules and lifecycle](/framework/core/modules-and-lifecycle/) |
-| `seroni-http` | Vert.x 5 + virtual threads HTTP server (`Http`, `Routes`, `Operation`, `OpenApi`, `OpenApiTesting`, `TestClient`), `Auth`, `AuthTesting`, `Admin`, `FlagsAdmin`, `Mcp`, `McpTesting`, `ServiceClients`, `ObjectRoutes`, `RateLimit`, `Spa` (depends on `seroni-core` only; no JDBC or Redis on the classpath) | [HTTP](/framework/web/http/) |
-| `seroni-data` | `Databases`, `RedisConnections`, `MigrationSet`, `UseCases`, `OutboxWriter`, `DatabaseSessionStore`, `RedisSessionStore`, `DatabaseIdempotencyStore`, `DatabaseLockStores`, `RedisLockStores`, `DatabaseFlagStores`, `RedisFlagStores`, `ClientSettingsStore`, `Partitions`, `PartitionsAdmin`, `Pushes`, `RedisPushLogs`, `LongRuns`, `Meters`, `Mails`, `DocumentLinks`, `ClientLifecycle`, `RedisRateLimiter` | [Database and Redis](/framework/core/database-and-redis/), [Write path](/framework/core/write-path/) |
+| `seroni-app-parent` | Optional parent POM: Java 25, BOM, Error Prone, NullAway, `seroni-errorprone`, Surefire, `seroni-sql-maven-plugin` | — |
+| `seroni-core` | `App`, `AppOptions`, `Declarer`, `Boot`, `Running<T>`, `Config`, `Context`, `SecretResolver`, `Locks`, `ObjectStores`, `Flags`, `Protector`, `Health`, `Metrics`, `Tracer`, `Background`, `Measure` (money and units), `Validator`, `I18n` | [Modules and lifecycle](/framework/core/modules-and-lifecycle/) |
+| `seroni-http` | Vert.x 5 on virtual threads (`Http`, `Routes`, `Operation`, `OpenApi`, `OpenApiTesting`, `TestClient`), `Auth`, `AuthTesting`, `Admin`, `FlagsAdmin`, `Mcp`, `McpTesting`, `ServiceClients`, `ObjectRoutes`, `RateLimit`, `Spa`. Depends on `seroni-core` only: no JDBC or Redis | [HTTP](/framework/web/http/) |
+| `seroni-data` | `Databases`, `RedisConnections`, `MigrationSet`, `UseCases`, `OutboxWriter`, the database and Redis session, idempotency, lock and flag stores, `ClientSettingsStore`, `Partitions`, `PartitionsAdmin`, `Pushes`, `RedisPushLogs`, `LongRuns`, `Meters`, `Mails`, `DocumentLinks`, `ClientLifecycle`, `RedisRateLimiter` | [Database and Redis](/framework/core/database-and-redis/), [Write path](/framework/core/write-path/) |
 | `seroni-logres` | `FlowCatalyst`, `Definitions`, `PlatformAdmin`, `PlatformFlags`, `PlatformSecrets`, `PlatformMetering`, `PlatformMail`, `PlatformResources`, `MailOutcomes`, `LongRunReceiver`, `ClientLifecycleReceiver`, `Receivers` | [Logres module](/framework/logres/module/) |
-| `seroni-ui` | JTE + Datastar server-rendered UI: `UiAssets`, `Views`, `Kit`, `Props`, `Markup`, `AdminPages`, `LongRunViews`, `PushLive`, `Messages` | [UI overview](/framework/ui/overview/) |
-| `seroni-objectstore-s3` | `S3ObjectStores` (AWS SDK v2 S3 driver) | [Object stores](/framework/core/object-stores/) |
-| `seroni-testing` | Plain test JAR (`<scope>test</scope>`, no `<type>test-jar</type>`): `PostgresFixture` (Zonky embedded PostgreSQL 18), `RedisFixture` (local `redis-server`/`valkey-server` with Testcontainers fallback), `FakePlatform`, `TestOidcProvider`, `E2eLauncher` | [Testing](/framework/testing/testing/) |
-| `seroni-sql`, `seroni-sql-maven-plugin` | Checked SQL generator and Maven plugin using Zonky embedded PostgreSQL 18 (zero Docker required) | [Checked SQL](/framework/core/checked-sql/) |
-| `seroni-errorprone` | Six compile-time Error Prone guardrails (`ValidatorFieldName`, `NoSink`, `WriteBoundary`, `OperationParamDeclared`, `ConstantIdentifier`, `AuditDataCheck`) | [Tracing and logging](/framework/core/tracing-and-logging/) |
-| `seroni-logging-logback` | Optional `SpanLogEventAppender` attaching safe SLF4J `WARN`/`ERROR` log events to active spans | [Tracing and logging](/framework/core/tracing-and-logging/) |
+| `seroni-ui` | JTE and Datastar server-rendered UI: `UiAssets`, `Views`, `Kit`, `Props`, `Markup`, `AdminPages`, `LongRunViews`, `PushLive`, `Messages` | [UI overview](/framework/ui/overview/) |
+| `seroni-objectstore-s3` | `S3ObjectStores` (AWS SDK v2) | [Object stores](/framework/core/object-stores/) |
+| `seroni-filesign-pgp` | Optional OpenPGP detached and inline signature verifier | [File signing](/framework/core/file-signing/) |
+| `seroni-testing` | `PostgresFixture` (embedded PostgreSQL 18), `RedisFixture` (local server, Testcontainers fallback), `FakePlatform`, `TestOidcProvider`, `E2eLauncher` | [Testing](/framework/testing/testing/) |
+| `seroni-sql`, `seroni-sql-maven-plugin` | Checked SQL generator and Maven plugin, on embedded PostgreSQL 18 | [Checked SQL](/framework/core/checked-sql/) |
+| `seroni-errorprone` | Six compile-time Error Prone guardrails | [Tracing and logging](/framework/core/tracing-and-logging/) |
+| `seroni-logging-logback` | Optional `SpanLogEventAppender`: safe SLF4J `WARN` and `ERROR` events on the active span | [Tracing and logging](/framework/core/tracing-and-logging/) |
 
-**Building the framework yourself.** Instead of the registry, you can install the framework into your
-local Maven repository from a clone. Both tests and checked SQL use embedded PostgreSQL 18, so no
-Docker is needed (leave Redis tests out or run a local `redis-server`):
+`seroni-logres` depends on the platform's Java SDK, `io.flowcatalyst:flowcatalyst-sdk` (the BOM's
+`flowcatalyst-sdk.version`, 0.5.0). The framework does not publish it, and `seroni-core`,
+`seroni-http` and `seroni-data` do not need it, so leave `seroni-logres` out until you use the
+platform.
+
+To build the framework yourself instead of using the registry, install it from a clone (no Docker;
+leave Redis tests out or run a `redis-server`):
 
 ```sh
 git clone https://github.com/logres-io/seroni.git
 cd seroni
-./mvnw install                      # or ./mvnw install -DskipTests
+./mvnw install -DskipTests
 ```
 
-The poms carry `0.1.0-SNAPSHOT` on every commit **and at every release tag**: the publish workflow sets the
-release version only while it runs. So `./mvnw install` at the `v0.14.0` tag installs `0.1.0-SNAPSHOT`.
-To install a release under its own version, set `seroni.version` in `seroni-app-parent` and run
-`versions:set` as the workflow does:
+Every commit and every release tag carries `0.1.0-SNAPSHOT` in its poms: the publish workflow sets
+the release version only while it runs. So the install above gives `0.1.0-SNAPSHOT`. To install a
+release under its own version, do what the workflow does:
 
 ```sh
-git checkout v0.14.0
-./mvnw -B org.codehaus.mojo:versions-maven-plugin:2.19.1:set-property -f seroni-app-parent/pom.xml -Dproperty=seroni.version -DnewVersion=0.14.0 -DgenerateBackupPoms=false
-./mvnw -B org.codehaus.mojo:versions-maven-plugin:2.19.1:set -DnewVersion=0.14.0 -DprocessAllModules=true -DgenerateBackupPoms=false
+git checkout v0.16.0
+V=org.codehaus.mojo:versions-maven-plugin:2.19.1
+./mvnw -B $V:set-property -f seroni-app-parent/pom.xml \
+  -Dproperty=seroni.version -DnewVersion=0.16.0 -DgenerateBackupPoms=false
+./mvnw -B $V:set -DnewVersion=0.16.0 -DprocessAllModules=true \
+  -DgenerateBackupPoms=false
 ./mvnw install -DskipTests
 git checkout -- .          # put the poms back
 ```
 
-**It worked when** `./mvnw -q compile` (or `mvn -q compile`) resolves every framework artifact without
-an authentication error. If it cannot, the token or the `github` server entry is the usual cause; see
+| Version | What to know |
+|---|---|
+| `0.1.0` | Incomplete upload. Do not use it; use `0.1.1` or later |
+| `0.10.0` | Tagged but never published (a publish-time test race). Use `0.10.1` or later |
+
+**It worked when** `./mvnw -q compile` resolves every framework artifact without an authentication
+error. If it cannot, the token or the `github` server entry is the usual cause; see
 [When something goes wrong](#when-something-goes-wrong).
 
 </TabItem>
 <TabItem label="TypeScript">
 
-The TypeScript framework lives in `ts/packages/` of the framework repository (TypeScript 5.8+, strict
-erasable ESM) and is not yet published to npm. Consume the packages directly from a workspace checkout of
-`https://github.com/logres-io/seroni`:
-
-| Package | What it provides | Page |
-|---|---|---|
-| `@seroni/core` | `App.declare`, `launch`, `Setting`, `loadConfig`, `Context`, `Ids` (TSID), `Result`, `ServiceError`, `Secret`, `HealthRegistry`, `MemoryMetrics`/`PrometheusText`, `Background`, `Logger`, ports | [Modules and lifecycle](/framework/core/modules-and-lifecycle/) |
-| `@seroni/schema` | Closed JSON schema builders (`Obj`, `Str`, `Int`, `Num`, `Bool`, `Lit`, `Opt`, `Arr`, `Union`), `parseWithSchema`, `toStandardSchema` | [HTTP](/framework/web/http/) |
-| `@seroni/db` | `Databases`, `Db`/`Tx`, `withTransaction`, `runMigrations` (`fw_schema_history`), Kysely adapter (`createKysely`, `execKysely`) | [Database and Redis](/framework/core/database-and-redis/), [Checked SQL](/framework/core/checked-sql/) |
-| `@seroni/redis` | Pure-TS RESP2 `RespRedisClient`, `createRedisClient`, `RedisConnections` | [Database and Redis](/framework/core/database-and-redis/) |
-| `@seroni/runtime` | Runtime entry point with `"bun"` / `"node"` conditional exports (`createServerAdapter`, `createSqlClient`, `serveCluster`, `runCluster`, `IsolatedOutboxRunner`, `runIsolatedWorker`, `CpuWorkerPool`) | [Background and metrics](/framework/core/background-and-metrics/) |
-| `@seroni/runtime-bun` | `bunServer` (`Bun.serve`) and `bunSqlClient` (`Bun.SQL`) | [HTTP](/framework/web/http/) |
-| `@seroni/runtime-node` | `uwsServer` (`uWebSockets.js`), `nodeServer` (`node:http`), and `postgresSqlClient` (`postgres.js`) | [HTTP](/framework/web/http/) |
-| `@seroni/locks` | `Locks`, `LockStore`, `memoryLockStore`, `databaseLockStore` (`fw_lock`), `redisLockStore`, `lockGate` | [Locks](/framework/core/locks/) |
-| `@seroni/secrets` | `SecretResolver`, `envSecretStore`, `fileSecretStore`, `memorySecretStore`, `cachedSecretStore` | [Secrets](/framework/core/secrets/) |
-| `@seroni/usecase` | `UseCaseRunner`, `Events`, `OutboxWriter`, `OUTBOX_MIGRATION_SET`, `createDispatchJob`, standalone `SKIP LOCKED` `OutboxWorker` | [Write path](/framework/core/write-path/), [Standalone mode](/framework/standalone/) |
-| `@seroni/http` | `SegmentTrieRouter`, `route`/`scope`, `compileApp`, `healthRoutes`, `metricsRoutes`, `cors`, `csrf`, `securityHeaders`, `createSpaFromMemory`/`createSpaFromDirectory`/`SpaHandler`, `TestClient` | [HTTP](/framework/web/http/), [Static assets and the SPA](/framework/web/static-assets-and-spa/) |
-| `@seroni/httpclient` | `ServiceClient`, `ServiceClients`, `CircuitBreaker`, retries, client-credentials / bearer / basic / header auth | [HTTP client](/framework/web/http-client/) |
-| `@seroni/ratelimit` | GCRA `MemoryRateLimiter`, `RedisRateLimiter`, `rateLimitMiddleware`, `KeyResolvers` | [Rate limiting](/framework/web/rate-limiting/) |
-| `@seroni/auth` | `CookieKeys`, `FieldNonces`, `JwtVerifier` (RS256/ES256/EdDSA/ML-DSA-65), `JwksCache`, `oidcClaimsMapper`, `OidcClient` (PKCE S256), cookie/DB/Redis session stores, `authRoutes` | [Sessions and login](/framework/web/sessions-and-login/) |
-| `@seroni/logres` | `Receivers` (dispatch, named dispatch, scheduled jobs), `verifyReceiverGate`, `runDispatchOnce`, `PlatformClient.sync`, `createOutboxHealthCheck` | [Logres module](/framework/logres/module/), [Receivers](/framework/logres/receivers/) |
-| `@seroni/testing` | `FakeClock`, `deterministicIds`, `acquireTestPostgres`, `createIsolatedDatabase`, `acquireTestRedis`, conformance helpers | [Testing](/framework/testing/testing/) |
-
-Clone the repository and build the workspace:
-
 ```sh
 git clone https://github.com/logres-io/seroni.git
 cd seroni/ts
 bun install --frozen-lockfile
-bun run build
+bun run build          # tsc -b
 ```
 
-Then depend on the workspace packages you need in your service's `package.json`:
+The TypeScript framework lives in `ts/packages/` and is not published to npm (`ts/package.json` is
+`private`). Consume the packages from a workspace checkout, as above. Then depend on the ones you
+need in your service's `package.json`:
 
-```json
+```json title="package.json"
 {
   "type": "module",
   "dependencies": {
@@ -334,157 +353,210 @@ Then depend on the workspace packages you need in your service's `package.json`:
 }
 ```
 
-`@seroni/runtime` selects `@seroni/runtime-bun` under Bun and `@seroni/runtime-node` under Node 24 via
-`package.json` conditional exports (`"bun"` and `"node"`), so application code imports from `@seroni/runtime`
-without runtime branches.
+`@seroni/runtime` picks `@seroni/runtime-bun` under Bun and `@seroni/runtime-node` under Node 24
+through `package.json` conditional exports (`"bun"`, `"node"`), so your code imports from
+`@seroni/runtime` with no runtime branches. The packages:
 
-**It worked when** `bun run build` (`tsc -b`) succeeds and `bun run test:bun` (or `bun run test:node`) runs the
-workspace tests against PostgreSQL 18 and Redis (set `FW_TEST_DATABASE_URL` and `FW_TEST_REDIS_URL`, or let
-`@seroni/testing` launch ephemeral Docker containers).
+| Package | What it provides | Page |
+|---|---|---|
+| `@seroni/core` | `App.declare`, `launch`, `Setting`, `loadConfig`, `Context`, `Ids` (TSID), `Result`, `ServiceError`, `Secret`, `HealthRegistry`, `MemoryMetrics`/`PrometheusText`, `Background`, `Logger`, ports | [Modules and lifecycle](/framework/core/modules-and-lifecycle/) |
+| `@seroni/schema` | Closed JSON schema builders (`Obj`, `Str`, `Int`, `Num`, `Bool`, `Lit`, `Opt`, `Arr`, `Union`), `parseWithSchema`, `toStandardSchema` | [HTTP](/framework/web/http/) |
+| `@seroni/db` | `Databases`, `Db`/`Tx`, `withTransaction`, `runMigrations` (`fw_schema_history`), Kysely adapter (`createKysely`, `execKysely`) | [Database and Redis](/framework/core/database-and-redis/), [Checked SQL](/framework/core/checked-sql/) |
+| `@seroni/redis` | Pure-TS RESP2 `RespRedisClient`, `createRedisClient`, `RedisConnections` | [Database and Redis](/framework/core/database-and-redis/) |
+| `@seroni/runtime` | Entry point with `"bun"` and `"node"` exports (`createServerAdapter`, `createSqlClient`, `serveCluster`, `runCluster`, `IsolatedOutboxRunner`, `runIsolatedWorker`, `CpuWorkerPool`) | [Background and metrics](/framework/core/background-and-metrics/) |
+| `@seroni/runtime-bun` | `bunServer` (`Bun.serve`) and `bunSqlClient` (`Bun.SQL`) | [HTTP](/framework/web/http/) |
+| `@seroni/runtime-node` | `uwsServer` (`uWebSockets.js`), `nodeServer` (`node:http`), `postgresSqlClient` (`postgres.js`) | [HTTP](/framework/web/http/) |
+| `@seroni/locks` | `Locks`, `LockStore`, `memoryLockStore`, `databaseLockStore` (`fw_lock`), `redisLockStore`, `lockGate` | [Locks](/framework/core/locks/) |
+| `@seroni/secrets` | `SecretResolver`, `envSecretStore`, `fileSecretStore`, `memorySecretStore`, `cachedSecretStore` | [Secrets](/framework/core/secrets/) |
+| `@seroni/usecase` | `UseCaseRunner`, `Events`, `OutboxWriter`, `OUTBOX_MIGRATION_SET`, `createDispatchJob`, standalone `SKIP LOCKED` `OutboxWorker` | [Write path](/framework/core/write-path/), [Standalone mode](/framework/standalone/) |
+| `@seroni/http` | `SegmentTrieRouter`, `route`/`scope`, `compileApp`, `healthRoutes`, `metricsRoutes`, `cors`, `csrf`, `securityHeaders`, `createSpaFromMemory`/`createSpaFromDirectory`/`SpaHandler`, `TestClient` | [HTTP](/framework/web/http/), [Static assets and the SPA](/framework/web/static-assets-and-spa/) |
+| `@seroni/httpclient` | `ServiceClient`, `ServiceClients`, `CircuitBreaker`, retries, client-credentials, bearer, basic and header auth | [HTTP client](/framework/web/http-client/) |
+| `@seroni/ratelimit` | GCRA `MemoryRateLimiter`, `RedisRateLimiter`, `rateLimitMiddleware`, `KeyResolvers` | [Rate limiting](/framework/web/rate-limiting/) |
+| `@seroni/auth` | `CookieKeys`, `FieldNonces`, `JwtVerifier` (RS256, ES256, EdDSA, ML-DSA-65), `JwksCache`, `oidcClaimsMapper`, `OidcClient` (PKCE S256), cookie, database and Redis session stores, `authRoutes` | [Sessions and login](/framework/web/sessions-and-login/) |
+| `@seroni/logres` | `Receivers` (dispatch, named dispatch, scheduled jobs), `verifyReceiverGate`, `runDispatchOnce`, `PlatformClient.sync`, `createOutboxHealthCheck` | [Logres module](/framework/logres/module/), [Receivers](/framework/logres/receivers/) |
+| `@seroni/testing` | `FakeClock`, `deterministicIds`, `acquireTestPostgres`, `createIsolatedDatabase`, `acquireTestRedis`, conformance helpers | [Testing](/framework/testing/testing/) |
+
+**It worked when** `bun run build` succeeds and `bun run test:bun` (or `bun run test:node`) runs
+the workspace tests against PostgreSQL 18 and Redis. Set `FW_TEST_DATABASE_URL` and
+`FW_TEST_REDIS_URL`, or let `@seroni/testing` start ephemeral Docker containers.
 
 </TabItem>
 <TabItem label="Rust">
 
-The Rust framework lives in `rust/crates/` of the framework repository (edition 2024, Rust 1.98,
-pinned by `rust/rust-toolchain.toml`) and is released by git tag (**`rust-v0.6.1`**) rather than
-crates.io (`publish = false` stays on every crate by design; see
-[the Rust build contract](/framework/specs/rust-build/)). It ships as 32 workspace crates covering
-the full framework surface — depend on the crates you need via git tag, pinning every `seroni-*` line to
-the same tag:
+```toml title="Cargo.toml"
+[dependencies]
+seroni-core = { git = "https://github.com/logres-io/seroni", tag = "rust-v0.8.0" }
+seroni-db = { git = "https://github.com/logres-io/seroni", tag = "rust-v0.8.0" }
+seroni-redis = { git = "https://github.com/logres-io/seroni", tag = "rust-v0.8.0" }
+# the same line for each crate you use: seroni-usecase, seroni-http, ...
+
+[dependencies.seroni-locks]
+git = "https://github.com/logres-io/seroni"
+tag = "rust-v0.8.0"
+features = ["postgres", "redis"]
+
+[dev-dependencies]
+seroni-test = { git = "https://github.com/logres-io/seroni", tag = "rust-v0.8.0" }
+```
+
+The Rust framework lives in `rust/crates/` (edition 2024, Rust 1.98, pinned by
+`rust/rust-toolchain.toml`) and is released by git tag (**`rust-v0.8.0`**), not crates.io: every
+crate keeps `publish = false` by design ([the Rust build contract](/framework/specs/rust-build/)).
+Pin every `seroni-*` line to the same tag. To develop against a local checkout, add an uncommitted
+`[patch."https://github.com/logres-io/seroni"]` table mapping each crate to its path. Install the
+checked-SQL helper from the same tag:
+
+```sh
+cargo install --locked --git https://github.com/logres-io/seroni \
+  --tag rust-v0.8.0 cargo-seroni
+```
+
+It ships as 32 workspace crates:
 
 | Crate | What it provides | Page |
 |---|---|---|
 | `seroni-core` | `AppBuilder`, `AppName`, `Boot`, `Running`, `launch`, `Module`, `Declarations`, `MigrationSet`, `Context`, `Ids`, `Clock` (`jiff::Timestamp`), `Secret`, `Health`, `Background`, `Metrics`, `ServiceError` | [Modules and lifecycle](/framework/core/modules-and-lifecycle/) |
-| `seroni-db` | `DatabaseModule`, `Databases`, `Db`, `Tx`, `migrations` (`sqlx` PostgreSQL pools, `fw_schema_history`, `PgTimestamptz`/`PgTimestamp`/`PgDate`) | [Database and Redis](/framework/core/database-and-redis/) |
+| `seroni-db` | `DatabaseModule`, `Databases`, `Db`, `Tx`, `migrations` (`sqlx` pools, `fw_schema_history`, `PgTimestamptz`/`PgTimestamp`/`PgDate`) | [Database and Redis](/framework/core/database-and-redis/) |
 | `seroni-redis` | `RedisModule`, `RedisConnections`, `RedisConnection` (multiplexed `ConnectionManager`) | [Database and Redis](/framework/core/database-and-redis/) |
-| `seroni-locks` | `LocksModule`, `Locks`, `LockStore`, `MemoryLockStore`, `postgres` (`fw_lock`), `redis_store`, `LockGate`, `WithLock` | [Locks](/framework/core/locks/) |
+| `seroni-locks` | `LocksModule`, `Locks`, `LockStores`, `LockGate`, `WithLock`, and the `postgres` (`fw_lock`) and `redis` drivers behind features | [Locks](/framework/core/locks/) |
 | `seroni-objectstore` | `ObjectStores`, `ObjectStore`, `MemoryStore`, `FolderStore`, `S3Store`, signed URLs, streaming, listing, multipart uploads, `routes` | [Object stores](/framework/core/object-stores/) |
 | `seroni-usecase` | `OutboxModule`, `UseCases`, `UseCase`, `Plan`, `Fresh`, `Loaded`, `Valid`, `Authorized`, `Committed`, `Repository`, `OutboxWriter`, `DispatchJob` (with durable timers), `ModuleStep` | [Write path](/framework/core/write-path/) |
 | `seroni-measure` | Arbitrary-precision `Decimal`, ISO 4217 `Currency`, `Money`, `ExchangeRate`, `Unit`/`UnitRegistry`, `Quantity`, `Packaging`, `UnitPrice`, `ChargeableWeight` | [Money and units](/framework/core/money-and-units/) |
-| `seroni-openapi-derive` | `#[derive(ApiSchema)]` proc-macro for OpenAPI 3.1 schema generation | [Typed operations and OpenAPI](/framework/web/typed-operations-and-openapi/) |
-| `seroni-http` | Axum HTTP server, `Router`, `OperationSpec`, OpenAPI 3.1 emitter, strict JSON, validation, error envelope, CSRF, CORS, SSE, idempotency, concurrency limits, SPA fallback, strict CSP | [HTTP](/framework/web/http/) |
-| `seroni-ratelimit` | GCRA rate limiting with bounded in-memory and Redis drivers, key resolvers, HTTP middleware | [Rate limiting](/framework/web/rate-limiting/) |
-| `seroni-httpclient` | Outbound HTTP client with circuit breaker, retries, OAuth2 client-credentials auth, streaming size limits | [HTTP client](/framework/web/http-client/) |
-| `seroni-secrets` | `SecretsResolver`, `MemorySecretStore`, `env`/`file` stores, LRU + single-flight + stale-if-error cache, `put` | [Secrets](/framework/core/secrets/) |
-| `seroni-client-settings` | Typed per-client settings stored as JSONB in `fw_client_settings` with optimistic locking | [Per-client settings](/framework/core/client-settings/) |
-| `seroni-flags` | `BOOL` and closed `ENUM` feature flags with deterministic targeting on memory, PostgreSQL, and Redis stores | [Feature flags](/framework/core/feature-flags/) |
-| `seroni-partitions` | `ManagedTable`, `PartitionManager` (day/week/month/year range partitions by TSID, `timestamptz`, or `date`), advisory locks, retention | [Partitioned tables](/framework/core/partitions/) |
-| `seroni-auth` | OIDC relying party, AES-256-GCM cookies, memory/cookie/Postgres/Redis session stores, RS256 JWKS, RFC 9449 DPoP ES256 field workers, `AuthService::gate_clients` | [Sessions and login](/framework/web/sessions-and-login/) |
-| `seroni-admin` | Admin shell skeleton, navigation, about, config inspection, operators-only partitions and flags sections | [Admin](/framework/web/admin/) |
-| `seroni-logres` | `PlatformClient`, definition sync, signed webhook receivers (`Receivers`, `on_dispatch_named`, `deliver_to`, once-delivery), platform secrets, platform admin sections | [Logres module](/framework/logres/module/) |
-| `seroni-push` | Real-time SSE `PushHub` (`watch` with `on_open`), Ed25519 tickets/JWKS, topic rules, partitioned `PostgresPushLog`, Redis push log | [Push](/framework/web/push/) |
-| `seroni-i18n` | Flat JSON catalogs, layered BCP-47 lookup, CLDR plurals (`en`/`af`/`zu`), `Accept-Language` resolution | [Languages (i18n)](/framework/ui/i18n/) |
-| `seroni-ui` | Server-rendered HTML UI kit (all 100 components / 382 fixtures), Datastar 1.0 SSE adapter, `theme` (164 design tokens & `/fw-ui/client/theme.css`), GFM Markdown + sanitizer, CSP, flash cookies, embedded assets, `PushLive` bridge | [UI overview](/framework/ui/overview/) |
+| `seroni-openapi-derive` | `#[derive(ApiSchema)]` for OpenAPI 3.1 schemas | [Typed operations and OpenAPI](/framework/web/typed-operations-and-openapi/) |
+| `seroni-http` | Axum server, `Router`, `OperationSpec`, OpenAPI 3.1 emitter, strict JSON, validation, error envelope, CSRF, CORS, SSE, idempotency, concurrency limits, SPA fallback, strict CSP | [HTTP](/framework/web/http/) |
+| `seroni-ratelimit` | GCRA rate limiting, in-memory and Redis, key resolvers, HTTP middleware | [Rate limiting](/framework/web/rate-limiting/) |
+| `seroni-httpclient` | Outbound client with circuit breaker, retries, OAuth2 client credentials, streaming size limits | [HTTP client](/framework/web/http-client/) |
+| `seroni-secrets` | `SecretsResolver`, `MemorySecretStore`, `env` and `file` stores, LRU, single-flight and stale-if-error cache, `put` | [Secrets](/framework/core/secrets/) |
+| `seroni-client-settings` | Typed per-client settings as JSONB in `fw_client_settings`, optimistic locking | [Per-client settings](/framework/core/client-settings/) |
+| `seroni-flags` | `BOOL` and closed `ENUM` flags with deterministic targeting on memory, PostgreSQL and Redis stores | [Feature flags](/framework/core/feature-flags/) |
+| `seroni-partitions` | `ManagedTable`, `PartitionManager` (day, week, month, year range partitions by TSID, `timestamptz` or `date`), advisory locks, retention | [Partitioned tables](/framework/core/partitions/) |
+| `seroni-auth` | OIDC relying party, AES-256-GCM cookies, memory, cookie, PostgreSQL and Redis session stores, RS256 JWKS, RFC 9449 DPoP ES256 field workers, `AuthService::gate_clients` | [Sessions and login](/framework/web/sessions-and-login/) |
+| `seroni-admin` | Admin shell, navigation, about, config inspection, operators-only partitions and flags sections | [Admin](/framework/web/admin/) |
+| `seroni-logres` | `PlatformClient`, definition sync, signed webhook receivers (`Receivers`, `on_dispatch_named`, `deliver_to`, once-delivery), platform secrets and admin sections | [Logres module](/framework/logres/module/) |
+| `seroni-push` | SSE `PushHub` (`watch` with `on_open`), Ed25519 tickets and JWKS, topic rules, partitioned `PostgresPushLog`, Redis push log | [Push](/framework/web/push/) |
+| `seroni-i18n` | Flat JSON catalogs, layered BCP-47 lookup, CLDR plurals (`en`, `af`, `zu`), `Accept-Language` | [Languages (i18n)](/framework/ui/i18n/) |
+| `seroni-ui` | Server-rendered UI kit (100 components, 382 fixtures), Datastar 1.0 SSE adapter, `theme` (164 design tokens, `/fw-ui/client/theme.css`), GFM Markdown and sanitizer, CSP, flash cookies, embedded assets, `PushLive` | [UI overview](/framework/ui/overview/) |
 | `seroni-trace` | W3C Trace Context (`parse_traceparent`), task-local spans (`start`/`traced`), `TracingModule`, `OtlpHttpExporter`, `sql_span_name`, `log_fields`, `TRACING_CAPTURE_KEY` | [Tracing and logging](/framework/core/tracing-and-logging/) |
 | `seroni-protect` | Per-client field-level encryption (`ProtectedField`, `ProtectedValue`, `Protector`), HKDF blind indexes, key rotation, cryptographic erasure | [Data protection](/framework/core/data-protection/) |
 | `seroni-mcp` | MCP JSON-RPC 2.0 server over typed operations (`McpTool::for_operation`, `McpServer`, RFC 8707 resource indicators) | [MCP tools](/framework/web/mcp-tools/) |
-| `seroni-longrun` | Partitioned durable multi-step long-running operations (`Kind`, `LongRuns::start`, `StepContext`/`StepOutcome`, `serve_long_runs`, `LongRunTestPlatform`) | [Long-running operations](/framework/core/long-running-operations/) |
-| `seroni-workflow` | Explicit durable workflow state machines (`TxState`, `ExternalState`, `WaitState`), typed signals, timeouts & loops | [Durable workflows](/framework/core/workflows/) |
-| `seroni-process` | Event-driven process managers with multi-key correlation, join barriers, and Scenarios | [Process managers](/framework/core/process-managers/) |
-| `seroni-client-lifecycle` | Client onboarding, suspension, export, and offboarding (`ClientRegistry`, `ClientGate`, hooks, `Kept`, `serve_client_lifecycle`, `ClientLifecycleTestPlatform`) | [Client lifecycle](/framework/core/client-lifecycle/) |
+| `seroni-longrun` | Partitioned durable multi-step operations (`Kind`, `LongRuns::start`, `StepContext`/`StepOutcome`, `serve_long_runs`, `LongRunTestPlatform`) | [Long-running operations](/framework/core/long-running-operations/) |
+| `seroni-workflow` | Durable workflow state machines (`TxState`, `ExternalState`, `WaitState`), typed signals, timeouts, loops | [Durable workflows](/framework/core/workflows/) |
+| `seroni-process` | Event-driven process managers with multi-key correlation, join barriers, Scenarios | [Process managers](/framework/core/process-managers/) |
+| `seroni-client-lifecycle` | Client onboarding, suspension, export, offboarding (`ClientRegistry`, `ClientGate`, hooks, `Kept`, `serve_client_lifecycle`, `ClientLifecycleTestPlatform`) | [Client lifecycle](/framework/core/client-lifecycle/) |
 | `seroni-mail` | Platform-mediated outbound transactional mail (pending platform release) | — |
-| `seroni-doclinks` | Partitioned short-lived bearer document download links over object stores (pending platform release) | — |
+| `seroni-doclinks` | Partitioned short-lived document download links over object stores (pending platform release) | — |
 | `seroni-metering` | Per-client usage metering and advisory quota checks (pending platform release) | — |
-| `seroni-test` | `postgres()`, `redis()`, `PgServer::fresh_database()`, `TestDatabase` (via `FW_TEST_DATABASE_URL` / `FW_TEST_REDIS_URL` or Testcontainers) | [Testing](/framework/testing/testing/) |
+| `seroni-test` | `postgres()`, `redis()`, `PgServer::fresh_database()`, `TestDatabase` (`FW_TEST_DATABASE_URL`, `FW_TEST_REDIS_URL` or Testcontainers) | [Testing](/framework/testing/testing/) |
 
-```toml
-[dependencies]
-seroni-core = { git = "https://github.com/logres-io/seroni", tag = "rust-v0.6.1", features = ["sqlx"] }
-seroni-db = { git = "https://github.com/logres-io/seroni", tag = "rust-v0.6.1" }
-seroni-locks = { git = "https://github.com/logres-io/seroni", tag = "rust-v0.6.1", features = ["postgres", "redis"] }
-seroni-redis = { git = "https://github.com/logres-io/seroni", tag = "rust-v0.6.1" }
-seroni-usecase = { git = "https://github.com/logres-io/seroni", tag = "rust-v0.6.1" }
-seroni-http = { git = "https://github.com/logres-io/seroni", tag = "rust-v0.6.1" }
-seroni-logres = { git = "https://github.com/logres-io/seroni", tag = "rust-v0.6.1", features = ["postgres"] }
+| The workspace enforces | Where |
+|---|---|
+| `#![deny(unsafe_code)]` | every crate |
+| Clippy: `unwrap_used`, `expect_used`, `panic`, `await_holding_lock`, `wildcard_enum_match_arm` | workspace lints |
+| Checked SQL with `sqlx::query!` and `query_as!` against a committed `.sqlx/` cache | `SQLX_OFFLINE = "true"` in `.cargo/config.toml`; `cargo seroni sql prepare\|check` reads `fw-sql.toml` |
 
-[dev-dependencies]
-seroni-test = { git = "https://github.com/logres-io/seroni", tag = "rust-v0.6.1" }
-```
-
-To develop against a local checkout of the framework, add an uncommitted
-`[patch."https://github.com/logres-io/seroni"]` table mapping each crate to its path under
-`rust/crates/`. Install the `cargo-seroni` checked-SQL helper from the same tag:
-
-```sh
-cargo install --locked --git https://github.com/logres-io/seroni --tag rust-v0.6.1 cargo-seroni
-```
-
-The workspace enforces `#![deny(unsafe_code)]`, strict Clippy lints (`unwrap_used`, `expect_used`,
-`panic`, `await_holding_lock`, `wildcard_enum_match_arm`), and checked SQL via `sqlx::query!` /
-`sqlx::query_as!` macros against a committed `.sqlx/` offline cache (`.cargo/config.toml` sets
-`SQLX_OFFLINE = "true"`, and `fw-sql.toml` configures `cargo seroni sql prepare|check`). See
-[Framework status](/framework/status/).
-
-**It worked when** `cargo check` compiles a binary importing `seroni_core`.
+See [Framework status](/framework/status/). **It worked when** `cargo check` compiles a binary that
+imports `seroni_core`.
 
 </TabItem>
 </LangTabs>
 
 ## The smallest application
 
-An application declares what it uses and then starts. Go, Java and Rust all follow the same linear
-**Declare -> Build** shape: declare each capability on the `App`, then construct your services in one
-build function that receives a `Boot`. Nothing is found by scanning and there is no DI container: if a
-capability is not declared and built here, the application does not have it.
+An application declares what it uses, then starts. Declare each capability on the app, then build
+your services in one function that receives a `Boot`. Nothing is found by scanning and there is no
+container: a capability that is not declared and built here is not in the application. <Why />
 
-The example is the framework's own `locks-demo`. It is small but touches the parts every service has:
-it connects to PostgreSQL, runs a migration (the `fw_lock` table), builds a capability from code (one
-lock store per driver: database, Redis and memory), takes a lock on each, and shuts down. It runs once
-and exits; it does not open an HTTP port.
+For example, the framework's own `locks-demo` connects to PostgreSQL, runs a migration (the
+`fw_lock` table), builds one lock store per driver (database, Redis, memory) and takes a lock on
+each.
 
 <LangTabs>
 <TabItem label="Go">
 
-```go
-app := fw.New("locks-demo")
+```go title="main.go" collapse={3-15}
+package main
 
-dbDecl := database.Declare(app)
-redisDecl := redisfw.Declare(app)
-locksDecl := locks.Declare(app)
-dblock.Declare(app) // the fw_lock migration
+import (
+	"context"
+	"fmt"
+	"os"
+	"time"
 
-build := func(ctx context.Context, b *fw.Boot) (fw.Serve, error) {
-	dbs, err := database.Connect(ctx, b, dbDecl)
-	if err != nil {
-		return nil, err
+	"seroni.logres.io/go/database"
+	"seroni.logres.io/go/fw"
+	"seroni.logres.io/go/locks"
+	"seroni.logres.io/go/locks/dblock"
+	"seroni.logres.io/go/locks/redislock"
+	"seroni.logres.io/go/redisfw"
+)
+
+func main() {
+	app := fw.New("locks-demo")
+
+	dbDecl := database.Declare(app)
+	redisDecl := redisfw.Declare(app)
+	locksDecl := locks.Declare(app)
+	dblock.Declare(app) // the fw_lock migration
+
+	build := func(ctx context.Context, b *fw.Boot) (fw.Serve, error) {
+		dbs, err := database.Connect(ctx, b, dbDecl)
+		if err != nil {
+			return nil, err
+		}
+		if err := database.Migrate(ctx, b, dbs); err != nil {
+			return nil, err
+		}
+		clients, err := redisfw.Connect(ctx, b, redisDecl)
+		if err != nil {
+			return nil, err
+		}
+		all, err := locks.Build(ctx, b, locksDecl,
+			locks.WithStore("main", dblock.Store(dbs)),
+			locks.WithStore("shared", redislock.Store(clients,
+				redislock.Connection("default"), redislock.Prefix("fw:lock:"))),
+			locks.WithStore("local", locks.Memory()),
+			locks.DefaultStore("main"))
+		if err != nil {
+			return nil, err
+		}
+		return fw.ServeFunc(func(ctx context.Context) error {
+			lock, err := all.Get("main")
+			if err != nil {
+				return err
+			}
+			res, err := locks.With(ctx, lock, locks.MustServiceKey("locks-demo"),
+				10*time.Second, 5*time.Second,
+				func(_ context.Context, l locks.Lease) (string, error) {
+					return fmt.Sprintf("token %d", l.Fence()), nil
+				})
+			if err == nil && res.Outcome == locks.Completed {
+				fmt.Println("main: completed with", res.Value)
+			}
+			return err
+		}), nil
 	}
-	if err := database.Migrate(ctx, b, dbs); err != nil {
-		return nil, err
-	}
-	clients, err := redisfw.Connect(ctx, b, redisDecl)
-	if err != nil {
-		return nil, err
-	}
-	all, err := locks.Build(ctx, b, locksDecl,
-		locks.WithStore("main", dblock.Store(dbs)),
-		locks.WithStore("shared", redislock.Store(clients, redislock.Connection("default"), redislock.Prefix("fw:lock:"))),
-		locks.WithStore("local", locks.Memory()),
-		locks.DefaultStore("main"))
-	if err != nil {
-		return nil, err
-	}
-	return fw.ServeFunc(func(ctx context.Context) error {
-		// use all.Get("main") ...
-		return nil
-	}), nil
+
+	os.Exit(app.Launch(context.Background(), os.Args[1:], build))
 }
-
-os.Exit(app.Launch(context.Background(), os.Args[1:], build))
 ```
 
-Go splits start-up into two phases. In the **declare** phase each capability package's `Declare`
-registers its settings, migrations and commands on the `App`; declaring after `Launch` began
-panics. In the **build** phase your function constructs the services in order from the `Boot`. The
-`Serve` it returns is what runs until shutdown. `app.Start(ctx, build)` starts without blocking and
-returns a `*fw.Running` for tests.
+Start-up has two phases. In **declare**, each capability's `Declare` registers its settings,
+migrations and commands on the `App`; declaring after `Launch` began panics. In **build**, your
+function constructs the services in order, and the `Serve` it returns runs until shutdown.
+`app.Launch` returns the exit code, `0` after a clean shutdown and `1` when start-up failed (the
+problems go to standard error first), so `main` passes it to `os.Exit`. In a test, start without
+blocking instead:
 
-`app.Launch` returns the process exit code: `0` after a clean shutdown, `1` when start-up failed (the
-problems are printed to standard error first). That is why `main` passes it straight to `os.Exit`.
+```go
+r, err := app.Start(ctx, build) // r is a *fw.Running
+<-r.Done()                      // this demo serves once and returns
+err = r.Shutdown()
+```
 
 </TabItem>
 <TabItem label="Java">
 
-```java
+```java title="LocksDemo.java" {2-5,13-17}
 App app = App.create("locks-demo", AppOptions.builder().shutdownHook(true).build());
 Databases.declare(app);
 RedisConnections.declare(app);
@@ -498,38 +570,37 @@ try (Running<Locks> running =
           RedisConnections redis = RedisConnections.build(b);
           return Locks.builder()
               .store("main", DatabaseLockStores.store(dbs.defaultInstance(), b))
-              .store("shared", RedisLockStores.store(redis.get("default"), "fw:lock:", b))
+              .store("shared",
+                  RedisLockStores.store(redis.get("default"), "fw:lock:", b))
               .store("local", Locks.memory(b))
               .defaultStore("main")
               .build();
         })) {
-  Locks locks = running.services();
-  WithLockResult<String> result = locks.get("main").withLock(
-      LockKey.service("locks-demo"), Duration.ofSeconds(10), Duration.ofSeconds(5),
+  WithLockResult<String> result = running.services().get("main").withLock(
+      LockKey.service("locks-demo"),
+      Duration.ofSeconds(10),
+      Duration.ofSeconds(5),
       lease -> "token " + lease.fencingToken());
+  System.out.println("main: " + result);
 }
 ```
 
-For a `main` method that serves HTTP or runs CLI commands (`openapi`, `list`, `routes`,
-`config-schema`, `sync`), use `app.launch(args, boot -> ...)`:
+The highlighted lines are the declare calls and the three stores, built in code. `Running<T>` is `AutoCloseable`, and `AppOptions.builder().shutdownHook(true)` also closes it from a
+JVM shutdown hook. When start-up fails, `start(...)` throws a `StartupException` whose message lists
+every problem, not only the first. For a `main` that serves HTTP or runs CLI commands (`openapi`,
+`list`, `routes`, `config-schema`, `sync`), use `app.launch(args, boot -> ...)`:
 
 ```java
 switch (app.launch(args, boot -> build(boot))) {
   case App.LaunchResult.Ran<?> ran -> System.exit(ran.exitCode());
-  case App.LaunchResult.Started<?> started -> {}   // running; server threads keep the JVM alive
+  case App.LaunchResult.Started<?> started -> {}   // running; threads keep the JVM
 }
 ```
-
-`Running<T>` is `AutoCloseable`, and `AppOptions.builder().shutdownHook(true)` also closes it from a
-JVM shutdown hook.
-
-When start-up fails, `start(...)` throws a `StartupException` whose message lists every problem it
-found, not only the first.
 
 </TabItem>
 <TabItem label="TypeScript">
 
-```ts
+```ts title="src/main.ts" collapse={1-11}
 import { App, LockKey, launch, ok, Setting } from "@seroni/core";
 import { Databases, runMigrations } from "@seroni/db";
 import {
@@ -543,12 +614,11 @@ import { RedisConnections } from "@seroni/redis";
 import { createSqlClient } from "@seroni/runtime";
 
 const app = App.declare({ name: "locks-demo" });
-const dbMod = app.module({
+const mod = app.module({
   id: "database",
   declare(d) {
-    d.migrations(LOCKS_MIGRATION_SET);
     return {
-      url: d.setting(Setting.string("database.instances.main.url").required()),
+      dbUrl: d.setting(Setting.string("database.instances.main.url").required()),
       redisUrl: d.setting(Setting.string("redis.instances.default.url").required()),
     };
   },
@@ -556,24 +626,25 @@ const dbMod = app.module({
 
 const exitCode = await launch(app, process.argv.slice(2), async (boot) => {
   const dbsRes = await Databases.connect(
-    [{ name: "main", options: { url: boot.read(dbMod.url) }, migrate: true }],
+    [{ name: "main", options: { url: boot.read(mod.dbUrl) }, migrate: true }],
     createSqlClient,
     { boot },
   );
   if (!dbsRes.ok) return dbsRes;
+  const db = dbsRes.value.defaultDb();
 
-  const migRes = await runMigrations(dbsRes.value.defaultDb(), [LOCKS_MIGRATION_SET]);
+  const migRes = await runMigrations(db, [LOCKS_MIGRATION_SET]);
   if (!migRes.ok) return migRes;
 
   const redisRes = await RedisConnections.connect(
-    [{ name: "default", options: { url: boot.read(dbMod.redisUrl) } }],
+    [{ name: "default", options: { url: boot.read(mod.redisUrl) } }],
     { boot },
   );
   if (!redisRes.ok) return redisRes;
 
   const locks = new Locks(
     [
-      { name: "main", store: databaseLockStore(dbsRes.value.defaultDb()) },
+      { name: "main", store: databaseLockStore(db) },
       { name: "shared", store: redisLockStore(redisRes.value.defaultInstance()) },
       { name: "local", store: memoryLockStore().store },
     ],
@@ -581,7 +652,7 @@ const exitCode = await launch(app, process.argv.slice(2), async (boot) => {
   );
 
   return ok({
-    async run() {
+    async start() {
       const res = await locks.defaultStore().withLock(
         LockKey.service("locks-demo"),
         10_000,
@@ -591,79 +662,100 @@ const exitCode = await launch(app, process.argv.slice(2), async (boot) => {
       if (res.ok && res.value.kind === "completed") {
         console.log(`main: completed with token ${res.value.value}`);
       }
-      return ok(undefined);
+      return ok({ close: async () => {} });
     },
   });
 });
 process.exit(exitCode);
 ```
 
-Like Go, Java, and Rust, TypeScript splits start-up into `App.declare(...)` (registering settings and
-migrations) and a `launch` build callback that receives `Boot` and returns `Result<Serve, StartupError>`.
-All start-up problems are collected into a single `StartupError` and formatted to standard error before
-returning exit code `1`.
+TypeScript splits start-up the same way: `App.declare(...)` registers settings, and the `launch`
+callback receives `Boot` and returns `Result<Serve, StartupError>`. All start-up problems are
+collected into one `StartupError`, printed to standard error, with exit code `1`. After `start()`
+returns, `launch` waits for SIGINT or SIGTERM, so stop this demo with Ctrl-C.
 
 </TabItem>
 <TabItem label="Rust">
 
-```rust
-use std::process::ExitCode;
-use std::sync::Arc;
+```rust title="src/main.rs" collapse={1-9}
 use std::time::Duration;
+
 use seroni_core::{AppBuilder, AppName, Boot, StartupError, launch};
 use seroni_db::{DatabaseModule, Databases};
-use seroni_locks::{LeaseLength, LockKey, LockName, Locks, LocksModule, MaxWait, MemoryLockStore, WithLock};
+use seroni_locks::{
+    LeaseLength, LockKey, LockName, LockStores, Locks, LocksModule, MaxWait,
+    WithLock,
+};
+use seroni_redis::{RedisConnections, RedisModule};
 
 #[tokio::main]
-async fn main() -> ExitCode {
+async fn main() -> std::process::ExitCode {
     let mut app = AppBuilder::new(AppName::of("locks-demo"));
-    let db_decl = app.module(DatabaseModule);
-    let _locks_decl = app.module(LocksModule);
+    let db = app.module(DatabaseModule);
+    let redis = app.module(RedisModule);
+    let _locks = app.module(LocksModule);
 
-    launch(app, std::env::args(), async move |boot: &mut Boot| -> Result<(), StartupError> {
-        let dbs = Databases::build(boot, db_decl).await?;
-        let locks = Locks::single("local", Arc::new(MemoryLockStore::new()));
-        let lock = locks.default_lock().expect("default lock");
-        let name = LockName::of("locks-demo");
-        let lease = LeaseLength::new(Duration::from_secs(10)).expect("lease");
-        match lock.with_lock(&LockKey::service(&name), lease, MaxWait::ZERO, async |l| l.fencing_token()).await {
-            Ok(WithLock::Completed(token)) => println!("completed with token {token}"),
-            Ok(WithLock::NotAcquired) => println!("not acquired"),
-            Ok(WithLock::Lost(_)) => println!("lost while running"),
-            Err(err) => eprintln!("lock error: {err}"),
+    launch(app, std::env::args(), async |boot: &mut Boot| {
+        let dbs = Databases::connect(boot, &db).await?;
+        dbs.migrate(boot).await?;
+        let redis = RedisConnections::connect(boot, &redis).await?;
+        let locks = Locks::builder()
+            .store("main", LockStores::database())
+            .store(
+                "shared",
+                LockStores::redis_with(Some("default".to_owned()), "fw:lock:"),
+            )
+            .store("local", LockStores::memory())
+            .default_store("main")
+            .databases(&dbs)
+            .redis(&redis)
+            .build()
+            .await?;
+
+        let key = LockKey::service(&LockName::of("locks-demo"));
+        let bad = |e: String| StartupError::of(Some("locks-demo"), None, e);
+        let lease = LeaseLength::new(Duration::from_secs(10))
+            .map_err(|e| bad(e.to_string()))?;
+        let wait = MaxWait::new(Duration::from_secs(5))
+            .map_err(|e| bad(e.to_string()))?;
+        for name in locks.names() {
+            let Some(lock) = locks.get(name) else { continue };
+            let out = match lock
+                .with_lock(&key, lease, wait, async |l| l.fencing_token())
+                .await
+            {
+                Ok(WithLock::Completed(t)) => format!("completed with {t}"),
+                Ok(WithLock::NotAcquired) => "not acquired".to_owned(),
+                Ok(WithLock::Lost(_)) => "lost while running".to_owned(),
+                Err(e) => format!("failed: {e}"),
+            };
+            println!("{name}: {out}");
         }
-        let _ = dbs;
         Ok(())
     })
     .await
 }
 ```
 
-Like Go and Java, Rust declares modules on `AppBuilder` first, then validates configuration and
-constructs services inside the `launch` async closure taking `&mut Boot`.
+Rust declares modules on `AppBuilder`, then validates configuration and builds services inside the
+`launch` closure that takes `&mut Boot`. The framework's own `rust/examples/locks-demo` also gates
+a heartbeat loop on a lock and runs until SIGTERM or SIGINT.
 
 </TabItem>
 </LangTabs>
 
 **It worked when** the demo prints one line per lock store, such as `main: completed with token 1`
-(the token number varies), and the Java demo also prints a `health: up [...]` line with the names of
-its health checks. `not acquired` means another process held the same lock for the whole wait.
-
-The demo needs Redis as well as PostgreSQL, because one of its stores is a Redis store. A service
-without Redis leaves out `redisfw.Declare` / `redisfw.Connect` (Go) or `RedisConnections.declare` /
-`RedisConnections.build` (Java), the Redis store, and the `redis` section of the configuration below.
+(the number varies). `not acquired` means another process held the same lock for the whole wait. The
+demo needs Redis as well as PostgreSQL, because one store is a Redis store. A service without Redis
+leaves out the Redis declare and connect calls, the Redis store, and the `redis` section below.
 
 ### The configuration it reads
 
-All three read `config/application.yaml` (changed with `fw.WithConfigDir` in Go,
-`AppOptions.builder().configDirectory(...)` in Java, or `AppBuilder::config_dir(...)` in Rust). The file holds the values that are the same in
-every environment; each deployment overrides what differs through the environment, so the same build
-runs everywhere. Every value can be overridden by the environment variable named after its path, for
-example `DATABASE_INSTANCES_MAIN_URL`. Keep the password out of the file: use
-`DATABASE_INSTANCES_MAIN_PASSWORD` or an uncommitted `config/secrets.local.yaml` (read only when
-`APP_ENV` is `local` or `test`). The minimum for a development database is:
+Go, Java and Rust read `config/application.yaml` from the working directory; TypeScript reads the
+same file and keys. For example, the minimum for a development database, plus the Redis the demo
+needs:
 
-```yaml
+```yaml title="config/application.yaml"
 database:
   default: main
   instances:
@@ -672,73 +764,137 @@ database:
       username: app
       pool: { max: 10, min-idle: 1, connect-timeout: 5s }
       migrate: true
+
+redis:
+  default: default
+  instances:
+    default: { url: "redis://localhost:6379/0", timeout: 2s }
 ```
 
-The same JDBC-style URL is used by all three languages. `migrate: true` runs the application's migrations
-on this instance at start-up. The locks demo also configures a Redis instance
-(`redis.instances.default.url`, overridden by `REDIS_INSTANCES_DEFAULT_URL`). Configuration sources,
-their order and the full rules are on [Configuration](/framework/core/config/).
+All languages use the same JDBC-style URL. `migrate: true` runs your migrations on that instance at
+start-up. The file holds what is the same in every environment, and each deployment overrides the
+rest, so one build runs everywhere:
+
+| Source | Use it for |
+|---|---|
+| `config/application.yaml` | Values that are the same in every environment. Change the directory with `fw.WithConfigDir` (Go), `AppOptions.builder().configDirectory(...)` (Java), `AppBuilder::config_dir(...)` (Rust) or `configDir` in `App.declare` (TypeScript) |
+| Environment variable named after the path | Per-deployment values, such as `DATABASE_INSTANCES_MAIN_URL` or `REDIS_INSTANCES_DEFAULT_URL` |
+| `DATABASE_INSTANCES_MAIN_PASSWORD` | The password, kept out of the file |
+| `config/secrets.local.yaml` (uncommitted) | The same password, read only when `APP_ENV` is `local` or `test` |
+
+For example, point a deployment at its own database without touching the file:
+
+```sh
+export DATABASE_INSTANCES_MAIN_URL=jdbc:postgresql://db.internal:5432/app
+export DATABASE_INSTANCES_MAIN_PASSWORD='...'
+```
+
+The full rules and order are on [Configuration](/framework/core/config/).
+
+## Run it
+
+Start your PostgreSQL and Redis, put the configuration above in `config/application.yaml`, and
+start the application from the directory that holds `config/`. For example, to run the framework's
+own demo from a sibling checkout:
+
+<LangTabs>
+<TabItem label="Go">
+
+```sh
+git clone https://github.com/logres-io/seroni.git ../seroni
+cd ../seroni/go/examples/locks-demo
+go run .
+```
+
+</TabItem>
+<TabItem label="Java">
+
+```sh
+git clone https://github.com/logres-io/seroni.git ../seroni
+cd ../seroni
+./mvnw -q -pl examples/locks-demo -am install -DskipTests
+cd examples/locks-demo
+../../mvnw -q exec:java \
+  -Dexec.mainClass=io.logres.seroni.examples.locksdemo.LocksDemo
+```
+
+The Java demo also prints a `health: up [...]` line with the names of its health checks.
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```sh
+# from your package, next to config/
+bun src/main.ts
+```
+
+The framework has no TypeScript `locks-demo`; run the file you wrote above.
+
+</TabItem>
+<TabItem label="Rust">
+
+```sh
+git clone https://github.com/logres-io/seroni.git ../seroni
+cd ../seroni/rust/examples/locks-demo
+cargo run
+```
+
+</TabItem>
+</LangTabs>
+
+To start a real service instead, one command scaffolds it in Go, Java or Rust
+([Start a service with seroni new](/framework/new-service/)). For example:
+
+```sh
+go run seroni.logres.io/go/fwcli/cmd/seroni@latest new ~/src/work-orders \
+  --module example.com/work-orders --app work-orders --title "Work orders" \
+  --aggregate work-order --plural work-orders
+```
 
 ## When something goes wrong
 
-The framework checks configuration and wiring before it does any work, and it reports **every** problem
-it found in one message, not only the first. A configuration failure looks like this in all three
-languages (the format is shared and tested in all three):
+The framework checks configuration and wiring before it does any work, and it reports **every**
+problem in one message. A configuration failure looks like this in every language (the format is
+shared and tested in all of them):
 
-```
+```text
 Application failed to start: 1 problem
-  - module 'fc': key 'flowcatalyst.client-secret': missing required setting; set it in config/application.yaml, config/secrets.local.yaml (local and test only) or as environment variable FLOWCATALYST_CLIENT_SECRET
+  - module 'fc': key 'flowcatalyst.client-secret': missing required setting;
+    set it in config/application.yaml, config/secrets.local.yaml (local and
+    test only) or as environment variable FLOWCATALYST_CLIENT_SECRET
 ```
 
-Each line names the module that declared the setting, the key, and, when it has one, the source the
-value came from (a file or an environment variable). Fix every line, then start again. The ones you
-are most likely to meet first:
+The last line is one line in the real output, wrapped here. Each line names the module that declared the setting, the key and, when it has one, the source the
+value came from. Fix every line, then start again. The ones you will meet first:
 
 | You see | What it means | What to do |
 |---|---|---|
 | `missing required setting; set it in ... or as environment variable ...` | A setting with no default has no value | Set it in the file, or as the environment variable the message names. Secrets belong in the environment or `config/secrets.local.yaml` |
-| `unknown key in section '...'` or `unknown key for ... instance '...'` | A key under a section the framework owns is misspelt or does not exist | Correct the spelling; the framework does not ignore unknown keys, so a typo cannot silently leave a default in place |
+| `unknown key in section '...'` or `unknown key for ... instance '...'` | A key under a section the framework owns is misspelt or does not exist | Correct the spelling; unknown keys are never ignored, so a typo cannot silently leave a default in place |
 | `missing; several instances are configured (...) so one must be named as the default` | Several database or Redis instances, and no `default:` | Add `default: <name>` to the section |
 | `names instance '...', which is not configured` | `default:` names an instance that is not under `instances` | Correct the name |
 | `moved to code: ...` | A key that used to be configuration, such as a leftover `locks` section, is now built in code | Remove the key and write what the message names in code (see [Configuration](/framework/core/config/)) |
-| `cannot connect to database instance 'main': ...` | The database is not reachable with the configured URL, user and password | Check `DATABASE_INSTANCES_MAIN_URL` and the password, and that PostgreSQL is running. In Java, a timeout adds the `pool.connect-timeout` and `pool.login-timeout` it waited for |
-| `changed after it was applied (...); applied migrations must never be edited, add a new version` | A migration file was edited after it ran on this database | Put the file back as it was and add the change as a new migration with a higher version |
+| `cannot connect to database instance 'main': ...` | The database is not reachable with the configured URL, user and password | Check `DATABASE_INSTANCES_MAIN_URL`, the password, and that PostgreSQL is running. In Java, a timeout adds the `pool.connect-timeout` and `pool.login-timeout` it waited for |
+| `changed after it was applied (...); applied migrations must never be edited, add a new version` | A migration file was edited after it ran on this database | Put the file back and add the change as a new migration with a higher version |
 | `called after start/launch began` (`IllegalStateException` in Java, panic in Go) | A `declare` call ran inside the build function | Move every `declare` call before `app.start` or `app.launch` |
 
 Problems outside start-up:
 
-- **Maven cannot download `io.logres:seroni-*` artifacts.** GitHub Packages needs a token with
-  `read:packages` even for a public package, in a `github` server entry in `~/.m2/settings.xml`, and
-  the repository in the `pom.xml`. Do not use `v0.1.0`.
-- **Maven cannot resolve `io.logres:logres-sdk`.** `seroni-logres` needs the
-  platform's Java SDK from the platform repository's registry (see above). Leave
-  `seroni-logres` out until you need the platform.
-- **Go Redis tests fail instead of skipping.** That is deliberate: install `redis-server` or
-  `valkey-server`, or set `FW_TEST_REDIS_URL`.
+| Problem | Cause | Instead |
+|---|---|---|
+| Maven cannot download `io.logres:seroni-*` | GitHub Packages needs a `read:packages` token, even for a public package | A `github` server entry in `~/.m2/settings.xml`, the repository in `pom.xml`, and not `0.1.0` |
+| Maven cannot resolve `io.flowcatalyst:flowcatalyst-sdk` | `seroni-logres` needs the platform's Java SDK, which the framework does not publish | Leave `seroni-logres` out until you need the platform |
+| Go Redis tests fail instead of skipping | Deliberate: a Redis test never skips | Install `redis-server` or `valkey-server`, or set `FW_TEST_REDIS_URL` |
 
 <LangOnly lang="Java">
 
 ## Compile-time nullness and guardrails in Java
 
-The framework's own build runs Error Prone with NullAway as an error, and every framework package is
-annotated `@NullMarked` (JSpecify), which says that nothing in it is null unless marked `@Nullable`.
-In addition, `seroni-errorprone` ships six framework-specific compile-time checkers (mirroring
-Go's `seronivet`), and result-producing APIs (`UseCases.run`, `LockStore.*`, `Protector.open`,
-`SecretResolver.resolve`, `RateLimiter.acquire`) carry `@CheckReturnValue`:
+The framework's build runs Error Prone with NullAway as an error, and every framework package is
+`@NullMarked` (JSpecify): nothing in it is null unless marked `@Nullable`. For example, with
+`seroni-app-parent`, keep this `.mvn/jvm.config` at your project root so Error Prone runs on JDK 25:
 
-- `ValidatorFieldName`: verifies that the field-name string literal in `Validator.field`/`nested` matches the method reference's getter name.
-- `NoSink`: prevents revealed secrets (`Secret.reveal()`), opened PII (`ProtectedValue.reveal()`), and signed URLs (`DocumentLink.url()`) from reaching logs, spans, `ErrorLog`, stdout/stderr, or exception messages.
-- `WriteBoundary`: forbids direct JDBC write statements inside HTTP route handlers and inside `UseCase.execute` / `LoadedUseCase.load`.
-- `OperationParamDeclared`: inside `routes.bind(OP, ...)`, verifies every `r.path(PARAM)` and `r.query(PARAM)` parameter is declared on `OP`.
-- `ConstantIdentifier`: validates compile-time string literals passed to `ApplicationCode`, `Setting.*`, and `App.create` / `App.module`.
-- `AuditDataCheck`: requires every concrete `UseCase`/`LoadedUseCase` command to implement `AuditData` (with every field referenced in `auditData()` or annotated `@AuditOmit`, and `Secret`/`ProtectedValue`/`DocumentLink` fields always omitted) or `NoAuditData`.
-
-**With `seroni-app-parent`**, Error Prone, NullAway (with `AnnotatedPackages=${project.groupId}`),
-and all five `seroni-errorprone` checkers are configured for you. Just put `@NullMarked` in each
-package's `package-info.java` and keep `.mvn/jvm.config` at your project root so Error Prone can run
-on JDK 25:
-
-```
+```text title=".mvn/jvm.config"
 --add-exports=jdk.compiler/com.sun.tools.javac.api=ALL-UNNAMED
 --add-exports=jdk.compiler/com.sun.tools.javac.file=ALL-UNNAMED
 --add-exports=jdk.compiler/com.sun.tools.javac.main=ALL-UNNAMED
@@ -753,24 +909,40 @@ on JDK 25:
 --add-opens=jdk.compiler/com.sun.tools.javac.comp=ALL-UNNAMED
 ```
 
-If you import `seroni-bom` directly without `seroni-app-parent`, you can copy the
-`maven-compiler-plugin` configuration (including `error_prone_core`, `nullaway`, and
-`io.logres:seroni-errorprone`) from `seroni-app-parent/pom.xml`, or omit Error
-Prone entirely — an application is not required to run it. (In Go, `seronivet` and `nilaway` are wired in
-`make check` by `seroni new`.)
+The parent also configures NullAway (`AnnotatedPackages=${project.groupId}`) and all six
+`seroni-errorprone` checkers. You add `@NullMarked` to each package's `package-info.java`:
+
+```java title="package-info.java"
+@NullMarked
+package com.example.orders;
+
+import org.jspecify.annotations.NullMarked;
+```
+
+Result-producing APIs (`UseCases.run`, `LockStore.*`, `Protector.open`, `SecretResolver.resolve`,
+`RateLimiter.acquire`) carry `@CheckReturnValue`. The six checkers, which mirror Go's `seronivet`:
+
+| Checker | What it stops |
+|---|---|
+| `ValidatorFieldName` | A field-name literal in `Validator.field`/`nested` that differs from the method reference's getter name |
+| `NoSink` | Revealed secrets (`Secret.reveal()`), opened PII (`ProtectedValue.reveal()`) and signed URLs (`DocumentLink.url()`) reaching logs, spans, `ErrorLog`, stdout, stderr or exception messages |
+| `WriteBoundary` | Direct JDBC write statements inside HTTP route handlers and inside `UseCase.execute` / `LoadedUseCase.load` |
+| `OperationParamDeclared` | In `routes.bind(OP, ...)`, an `r.path(PARAM)` or `r.query(PARAM)` that `OP` does not declare |
+| `ConstantIdentifier` | Invalid compile-time string literals passed to `ApplicationCode`, `Setting.*`, `App.create` and `App.module` |
+| `AuditDataCheck` | A concrete `UseCase`/`LoadedUseCase` command that implements neither `AuditData` (every field used in `auditData()` or marked `@AuditOmit`; `Secret`, `ProtectedValue` and `DocumentLink` fields always omitted) nor `NoAuditData` |
+
+If you import `seroni-bom` without `seroni-app-parent`, copy the `maven-compiler-plugin`
+configuration (`error_prone_core`, `nullaway`, `io.logres:seroni-errorprone`) from
+`seroni-app-parent/pom.xml`, or leave Error Prone out: an application is not required to run it.
+Go's `seronivet` and `nilaway` are wired into `make check` by `seroni new`.
 
 </LangOnly>
 
 ## Next
 
-- To start a real service in Go, Java or Rust, [`seroni new`](/framework/new-service/) writes one with an
-  aggregate, an API, the platform, tests, CI and the agent skills, ready to run.
-- [Modules and lifecycle](/framework/core/modules-and-lifecycle/) and
-  [Configuration](/framework/core/config/) explain what you just wrote.
-- The framework's examples are complete services to read: `examples/locks-demo` (database, Redis and
-  memory lock stores and a `config/application.yaml`) and `examples/orders-demo` (an aggregate with
-  lines, three use cases, optimistic locking, checked SQL, and a test that exercises all of it against
-  PostgreSQL), each with Go counterparts under `go/examples/` or `go/logres/examples/`, a
-  TypeScript counterpart at `ts/examples/orders-demo`, and Rust counterparts under `rust/examples/`.
-- [Your first service on the framework](/start/first-service/) adds a use case, a typed operation
-  and a receiver; the [orders tutorial](/framework/tutorials/orders/) goes all the way.
+| Next | What it gives you |
+|---|---|
+| [`seroni new`](/framework/new-service/) | A service in Go, Java or Rust with an aggregate, an API, the platform, tests, CI and the agent skills, ready to run |
+| [Modules and lifecycle](/framework/core/modules-and-lifecycle/), [Configuration](/framework/core/config/) | What you just wrote, explained |
+| `examples/locks-demo` and `examples/orders-demo` | Complete services to read: `locks-demo` has the three lock stores and a `config/application.yaml`; `orders-demo` has an aggregate with lines, three use cases, optimistic locking, checked SQL and a test against PostgreSQL. Go counterparts are under `go/examples/` or `go/logres/examples/`, TypeScript at `ts/examples/orders-demo`, Rust under `rust/examples/` |
+| [Your first service on the framework](/start/first-service/), [orders tutorial](/framework/tutorials/orders/) | A use case, a typed operation and a receiver, then the whole path |

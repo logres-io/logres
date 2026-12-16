@@ -1,0 +1,409 @@
+---
+title: "Start a service with seroni new"
+description: "Scaffold a production-ready Go, Java, or Rust service in seconds with use cases, checked SQL, OpenAPI, tests, CI, and coding-agent skills."
+sources:
+  - "fw:docs/contracts/application-template.md"
+  - "fw:go/fwcli"
+  - "fw:go/fwcli/_template/go-service"
+  - "fw:go/fwcli/_template/java-service"
+  - "fw:go/fwcli/_template/rust-service"
+  - "fw:skills/flowcatalyst-application-layout/SKILL.md"
+  - "fw:go/fwcli/fw.go"
+  - "fw:go/fwcli/skills.go"
+  - "fw:go/fwcli/_template/go-service/go.mod.tmpl"
+  - "fw:go/fwcli/_template/go-service/Makefile"
+  - "fw:go/fwcli/_template/java-service/pom.xml"
+  - "fw:go/fwcli/_template/java-service/Makefile"
+  - "fw:go/fwcli/_template/rust-service/Cargo.toml.tmpl"
+  - "fw:go/fwcli/_template/rust-service/Makefile"
+  - "fw:go/fwcli/_template/rust-service/README.md"
+---
+
+import { TabItem } from '@astrojs/starlight/components';
+import LangTabs from '../../../components/LangTabs.astro';
+import Why from '../../../components/Why.astro';
+
+`seroni new` scaffolds a ready-to-run service in seconds, with one aggregate wired end to end.
+It builds, passes its tests and runs at once, and from then on the code is yours. Pass
+`--standalone` to run without the Logres platform (see [standalone mode](/framework/standalone/)).
+
+## Writing a service
+
+`seroni` is the module `seroni.logres.io/go/fwcli`, released with tags `go/fwcli/vX.Y.Z`. Run the
+latest release with `go run`; nothing needs installing. For example, scaffold `work-orders`:
+
+<LangTabs>
+<TabItem label="Go">
+
+```sh
+go run seroni.logres.io/go/fwcli/cmd/seroni@latest new ~/src/work-orders \
+  --module example.com/acme/work-orders --app work-orders \
+  --title "Work Orders" --aggregate work-order --plural work-orders
+```
+
+</TabItem>
+<TabItem label="Java">
+
+```sh
+go run seroni.logres.io/go/fwcli/cmd/seroni@latest new ~/src/work-orders \
+  --lang java --group com.acme.workorders --app work-orders \
+  --title "Work Orders" --aggregate work-order --plural work-orders
+```
+
+</TabItem>
+<TabItem label="Rust">
+
+```sh
+go run seroni.logres.io/go/fwcli/cmd/seroni@latest new ~/src/work-orders \
+  --lang rust --app work-orders \
+  --title "Work Orders" --aggregate work-order --plural work-orders
+```
+
+</TabItem>
+</LangTabs>
+
+The directory comes first, then the flags. `seroni new` writes only into a new or empty
+directory, needs no network and runs no `git` command. The next steps it prints still say `fw` and
+`fcdev`; read them as `seroni` and `logres`.
+
+| Flag | Meaning |
+|---|---|
+| `--lang` | `go` (default), `java` or `rust` |
+| `--module` | The Go module path, required for Go. Its first element is a domain |
+| `--group` | The Maven `groupId` and Java package prefix. Optional; defaults to `com.example.<app>` |
+| `--app` | The application code on the platform (`[a-z][a-z0-9-]*`); for Rust, the Cargo package |
+| `--title` | The name people read |
+| `--aggregate`, `--plural` | The aggregate in kebab case. The plural is asked, never guessed |
+| `--subdomain` | The event types' second segment. Defaults to the plural |
+| `--port` | The local HTTP port. Defaults to **8092**; 8080 and 15432 are refused because `logres` uses them |
+| `--standalone` | Configure the service to run without the platform |
+
+To see the framework versions the templates require, or to scaffold for standalone mode:
+
+```sh
+go run seroni.logres.io/go/fwcli/cmd/seroni@latest version
+go run seroni.logres.io/go/fwcli/cmd/seroni@latest new ~/src/work-orders \
+  --standalone --module example.com/acme/work-orders --app work-orders \
+  --title "Work Orders" --aggregate work-order --plural work-orders
+```
+
+## What you get
+
+Every template wires one aggregate with use cases, checked SQL, typed HTTP operations, a committed
+`web/openapi.json`, an admin overview, roles, `sync`, PostgreSQL 18 tests, `AGENTS.md`,
+`CLAUDE.md` and all 18 framework skills. For example, the pins in the generated build file:
+
+<LangTabs>
+<TabItem label="Go">
+
+```go title="go.mod"
+require (
+	seroni.logres.io/go v0.16.0
+	seroni.logres.io/go/logres v0.13.0
+	seroni.logres.io/go/ui v0.13.1
+	seroni.logres.io/go/ui/fwui v0.8.0
+)
+```
+
+`main.go` is the whole entry point, and the `go.sum` is the one the framework tested:
+
+```go title="main.go" {3-4}
+a := app.NewApp()
+os.Exit(a.Launch(
+	context.Background(), args, app.Build(app.Declare(a), app.Deps{})))
+```
+
+| Use case | Does |
+|---|---|
+| **Open** | Opens an item and starts a 7-day durable timer |
+| **Close** | Closes it; closing twice is an idempotent no-change |
+| **Flag** | Runs from the timer's receiver |
+
+| Path | Holds |
+|---|---|
+| `main.go` | The commands: `serve`, `sync`, `openapi`, `list`, `routes`, `config-schema` |
+| `app/` | Declaration, the one build function, roles, tests through HTTP and deliveries |
+| `<aggregate>/` | Record, events, commands, use cases, repository, receiver, API, pages, admin |
+| `sql/`, `internal/dbq/`, `.fw/schema/` | Checked queries and their generated code (`sqlc`) |
+| `config/` | Settings; `secrets.local.example.yaml` lists the secret keys |
+| `web/openapi.json` | The API document, compared in a test |
+
+Also: `templ` + Datastar pages, `i18n/en.json`, embedded-PG tests, a GitHub Actions workflow and
+`seronivet` + NilAway lint.
+
+</TabItem>
+<TabItem label="Java">
+
+```xml title="pom.xml"
+<parent>
+  <groupId>io.logres</groupId>
+  <artifactId>seroni-app-parent</artifactId>
+  <version>0.16.0</version>
+</parent>
+```
+
+A Java 25 Maven service (`./mvnw`) with **Open** and **Close** use cases, optimistic locking and
+outbox events. The parent wires `seroni-bom`, Error Prone, NullAway, `seroni-errorprone`, Surefire
+and `seroni-sql-maven-plugin`.
+
+| Path | Holds |
+|---|---|
+| `pom.xml` | Inherits `seroni-app-parent`; depends on `seroni-logres` and `seroni-testing` |
+| `.mvn/jvm.config` | JDK 25 flags for Error Prone and NullAway |
+| `src/main/java/` | `Application.java`, aggregate, events, repository, use cases, typed API |
+| `src/main/sql/` | Checked SQL, generated into `src/main/java-generated/` |
+| `src/main/resources/db/migration/` | Flyway-style SQL migrations |
+| `src/test/java/` | `ApplicationTest.java` against embedded PostgreSQL 18 |
+| `config/` | `application.yaml`, `application-local.yaml`, `secrets.local.example.yaml` |
+| `web/openapi.json` | The OpenAPI document, checked by `OpenApiTesting.assertCommitted` |
+
+`Application.java` reads top to bottom, and declares everything before anything starts:
+
+```java title="src/main/java/com/example/samplegroup/Application.java"
+App app = App.create("sample-app", options);
+Databases.declare(app);
+UseCases.declare(app);
+Http.Declared http = Http.declare(app);
+Auth.declare(app);
+Admin.Declared admin = Admin.declare(app, APPLICATION);
+FlowCatalyst.declare(app);
+```
+
+`FlowCatalyst` is the platform integration; the class keeps its old name. Tests use
+`seroni-testing`: `PostgresFixture`, `TestClient`, `AuthTesting`, `OutboxTesting`.
+
+</TabItem>
+<TabItem label="Rust">
+
+```toml title="Cargo.toml"
+seroni-core = { git = "https://github.com/logres-io/seroni",
+  tag = "rust-v0.8.0", features = ["sqlx"] }
+```
+
+A Rust 1.98 (edition 2024) Tokio, Axum and `sqlx` service with **Open** and **Close** use cases.
+The entry point is a linear `launch`; every `seroni-*` crate names the same git tag, not crates.io:
+
+```rust title="src/main.rs"
+let (app, declared) = new_app();
+launch(app, args, async |boot: &mut Boot| {
+    let _services = build(boot, &declared).await?;
+    Ok(())
+})
+.await
+```
+
+Builds read the committed `.sqlx/` cache, so they need no database:
+
+```toml title=".cargo/config.toml"
+[env]
+SQLX_OFFLINE = "true"
+```
+
+Use cases use typestate (`Valid`/`Authorized`, `Fresh`/`Loaded`), optimistic locking and outbox
+events.
+
+| Path | Holds |
+|---|---|
+| `Cargo.toml` | Pins every `seroni-*` crate to git tag `rust-v0.8.0` |
+| `.cargo/config.toml` | Sets `SQLX_OFFLINE`: ordinary builds need no database |
+| `fw-sql.toml` | The migration sets `cargo fw sql prepare` and `check` apply |
+| `.sqlx/` | The committed offline cache for `sqlx::query!` and `query_as!` |
+| `rust-toolchain.toml` | Pins Rust 1.98.1 with `clippy` and `rustfmt` |
+| `src/` | `main.rs`, `lib.rs`, aggregate, events, repository, use cases, typed API |
+| `migrations/` | Embedded SQL migrations (`V0001__...`) |
+| `tests/` | Integration tests on `seroni-test` against PostgreSQL 18 |
+| `web/openapi.json` | The OpenAPI document, checked by a drift test |
+
+Lints are strict: `deny(unsafe_code)` and Clippy's `unwrap_used`, `expect_used`, `panic` and
+`await_holding_lock`. `seroni new` recomputes every `.sqlx/query-<sha256>.json` name.
+
+</TabItem>
+</LangTabs>
+
+## Running it locally
+
+Run these steps in the new directory, in order.
+
+### 1. Commit and check
+
+For example, make the first commit and run what CI runs:
+
+<LangTabs>
+<TabItem label="Go">
+
+```sh
+git init && git add . && git commit -m "seroni new"
+make check
+```
+
+It needs `sqlc` 1.31.1 on `PATH`, but no Docker and no platform.
+
+| `make check` runs | |
+|---|---|
+| Format and lint | gofumpt, golangci-lint with the framework's profile |
+| Vet | `go vet` with `seronivet`'s analyzers, and NilAway |
+| Tests and SQL | `go test -race`, the checked SQL, templ's output |
+| Rules | `CLAUDE.md` is a byte-identical copy of `AGENTS.md` |
+
+</TabItem>
+<TabItem label="Java">
+
+```sh
+git init && git add . && git commit -m "seroni new"
+./mvnw verify
+```
+
+It needs no Docker and no platform, but `~/.m2/settings.xml` must hold a `github` server token
+with `read:packages`.
+
+| `./mvnw verify` runs | |
+|---|---|
+| Compile | JDK 25 with Error Prone, NullAway and `seroni-errorprone` |
+| Tests | Integration tests on embedded PostgreSQL 18, and the OpenAPI drift check |
+| SQL | The checked-SQL verification |
+
+</TabItem>
+<TabItem label="Rust">
+
+```sh
+git init && git add . && git commit -m "seroni new"
+make check
+```
+
+Tests use `FW_TEST_DATABASE_URL` or Testcontainers PostgreSQL 18; builds read `.sqlx/` offline.
+
+| `make check` runs | |
+|---|---|
+| Format | `cargo fmt --check` |
+| Lint | `cargo clippy --all-targets -- -D warnings` |
+| Tests | `cargo test`, including the OpenAPI drift check |
+| Rules | The `CLAUDE.md` check |
+
+</TabItem>
+</LangTabs>
+
+A failure here is usually a tool you lack, not a bug in the template.
+
+### 2. Start a local platform and register the service
+
+```sh
+logres start
+logres init --framework --code work-orders --name "Work Orders" \
+  --app-url http://localhost:8092
+```
+
+`logres init --framework` does the platform side of a local run, for any language:
+
+| It creates | Where |
+|---|---|
+| The application, its service account and a public login client | the platform, with callback `http://localhost:8092/auth/callback` |
+| A database of the application's own | `logres`'s PostgreSQL (pass `--no-app-db` to use your own) |
+| Every value the service needs | the git-ignored `config/secrets.local.yaml` |
+
+It needs a `logres` newer than 0.37.0.
+
+### 3. Run it and sync
+
+<LangTabs>
+<TabItem label="Go">
+
+```sh
+make run
+go run . sync
+```
+
+</TabItem>
+<TabItem label="Java">
+
+```sh
+make run
+make sync
+```
+
+</TabItem>
+<TabItem label="Rust">
+
+```sh
+make run
+cargo run -- sync
+```
+
+After you change a migration or a `sqlx::query!` query, regenerate `.sqlx/`; CI runs the check.
+Both need `sqlx-cli` 0.8.6 and `cargo-seroni`:
+
+```sh
+cargo install --locked --git https://github.com/logres-io/seroni \
+  --tag rust-v0.8.0 cargo-seroni
+make sql-prepare
+make sql-check
+```
+
+</TabItem>
+</LangTabs>
+
+`config/application-local.yaml` switches the platform on for `make run`. `sync` sends the event
+types and roles, so run it once the platform is up; then give yourself a role on the console.
+
+## On a platform environment
+
+`seroni new` registers nothing. Before the first deploy an operator creates the application, its
+service account and its login client, and the deployment sets their values as environment
+variables, such as:
+
+```sh
+FLOWCATALYST_ENABLED=true
+FLOWCATALYST_BASE_URL=https://platform.example.com
+# This service's address as the platform sees it
+FLOWCATALYST_SUBSCRIPTION_TARGET_BASE_URL=https://work-orders.example.com
+```
+
+Every deploy runs `<app> sync`. The full list and the setting each value fills are in
+[what the platform needs before the first sync](/framework/logres/module/#what-the-platform-needs-before-the-first-sync).
+
+## Keeping the skills current
+
+The skills in `.agents/skills/` and `.claude/skills/` describe the framework version in `go.mod`,
+`pom.xml` or `Cargo.toml`. After moving to a new version, run the matching release of `seroni`:
+
+```sh
+go run seroni.logres.io/go/fwcli/cmd/seroni@latest skills update
+```
+
+| It | Detail |
+|---|---|
+| Replaces | every `flowcatalyst-*` folder |
+| Removes | the ones that version no longer has |
+| Leaves alone | your own skills |
+| Refuses | when `go.mod` requires another `seroni.logres.io/go` version, so a skill never names an API you lack; run the `@<version>` it names |
+
+`skills install` does the same for a repository with no framework skills yet.
+
+## When to use it
+
+Use it to start a new service. A second aggregate is then a copy of a pattern you can see working.
+
+| You want to | Use instead | Why |
+|---|---|---|
+| Add an aggregate to a service you already have | the skill `flowcatalyst-application-layout`, or write it by hand | `seroni` writes a new service only; it never changes an existing one |
+| Upgrade a generated service to a new framework version | an ordinary dependency update, then `seroni skills update` | generated code belongs to the application; there is no upgrade command |
+| Start with flags, live pages, long runs, object stores or MCP tools | `seroni new`, then the capability's skill | the template has none of them, so every service starts small and adds what it needs |
+| Register the application on the platform | an operator, or `logres init --framework` locally | `seroni` calls no platform API |
+
+## Common mistakes
+
+| Mistake | What goes wrong | Instead |
+|---|---|---|
+| Editing a `flowcatalyst-*` skill | The next `skills update` overwrites it | Put your rules in "This application's rules" in `AGENTS.md` and copy it to `CLAUDE.md`, which CI compares; or use a skill with another prefix |
+| Editing generated files: `*_templ.go`, `internal/dbq/`, `.fw/schema/` (Go), `src/main/java-generated/` (Java), `.sqlx/` (Rust), `web/openapi.json` | CI fails when they are stale | Regenerate with `make generate`, `make openapi` or `make sql-prepare` |
+| Port 8091 | `logres`'s ingestor listens on 8091 by default, which is why `seroni new` defaults to 8092 | If you pass `--port 8091`, start `logres` with `--ingestor-port` |
+| An old `logres` | `logres init --framework` is newer than 0.37.0 | Upgrade `logres` |
+
+## Not built
+
+| Not built | Note |
+|---|---|
+| The phone app type (`--phone-app`) | the flag is refused |
+| A browser test in the generated service | |
+| A server-rendered sign-out helper | the Go template posts to `/auth/logout` from a form |
+
+The specification is the [application template contract](https://github.com/logres-io/seroni/blob/main/docs/contracts/application-template.md).

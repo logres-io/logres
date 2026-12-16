@@ -47,49 +47,127 @@ sources:
 import { TabItem } from '@astrojs/starlight/components';
 import LangTabs from '../../../../components/LangTabs.astro';
 import LangOnly from '../../../../components/LangOnly.astro';
+import Why from '../../../../components/Why.astro';
 
-A customer says that placing an order took nine seconds and then failed. The request went through a
-route, a use case, a handful of database statements and a call to a pricing service, and the event it
-published was delivered to a warehouse service that also failed. The service runs as three replicas,
-so the log lines of that one request are interleaved with thousands of others, and nothing in them
-says which statement was slow or which of the two failures came first. The correlation id joins the
-lines of one business conversation, but it does not say where the time went.
+**Tracing** follows one request, delivery or run through every service it touches. Each one gets a
+**trace id**, and each timed step inside it is a **span** with a parent. **Logging** is the other
+half: a log line written with the request's context carries the trace id and the client, so you can
+go from a slow span to its log lines and back. The rules are in the [tracing
+specification](/framework/specs/tracing/).
 
-**Tracing** answers that. Every request, delivery and background run gets a **trace id** (a random id
-for one technical execution), and each piece of work inside it is a **span**: a named, timed step with
-a parent, such as "the use case", "this statement" or "that outgoing call". Shown as a timeline, the
-spans of one trace say what happened, in what order and how long each part took. **Logging** is the
-other half: every log line written with the request's context carries the trace id and the client, so
-you can go from a slow span to its log lines and back.
+## A span and a log line, top to bottom
 
-The rules are in the [tracing specification](/framework/specs/tracing/).
+For example, price an order in its own span, and log with the request's context:
+
+<LangTabs>
+<TabItem label="Go">
+
+```go title="orders/pricing.go" {2-3,8,10}
+func priceOrder(ctx context.Context, log *slog.Logger, channel string) error {
+	ctx, span := trace.Start(ctx, "price order",
+		trace.String("orders.channel", channel))
+	defer span.End()
+
+	log.InfoContext(ctx, "pricing order")
+	if err := quote(ctx); err != nil {
+		span.Fail(err)
+		return err
+	}
+	return nil
+}
+```
+
+`trace.Start` makes the span beneath the active one, and the `ctx` it returns carries it. Pass that
+`ctx` on, so a call made with it appears beneath your span.
+
+</TabItem>
+<TabItem label="Java">
+
+```java title="OrderPricing.java" {2-4,8}
+BigDecimal priceOrder(String channel) {
+  return Trace.call(
+      "price order",
+      span -> {
+        span.set(Attr.string("orders.channel", channel));
+        LOG.info("pricing order");
+        try {
+          return quote();
+        } catch (RuntimeException e) {
+          span.fail(e);
+          throw e;
+        }
+      });
+}
+```
+
+`Trace.call` makes the span, binds it for the body and ends it. The trace id reaches the log line
+through SLF4J's `MDC`.
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust title="orders/pricing.rs" {1-5,8}
+let total = traced_with(
+    "price order",
+    SpanKind::Internal,
+    [attr_str("orders.channel", channel)],
+    |span| async move {
+        match compute_price().await {
+            Ok(amount) => Ok(amount),
+            Err(err) => {
+                span.fail_with_type("pricing failed", "PricingError");
+                Err(err)
+            }
+        }
+    },
+)
+.await?;
+```
+
+`traced_with` ends the span when the future returns. Log through the application's `tracing`
+subscriber, with the fields from `log_fields`.
+
+</TabItem>
+</LangTabs>
+
+The line the Go call writes, with the fields no call site added:
+
+```json
+{
+  "level": "INFO",
+  "msg": "pricing order",
+  "module": "orders",
+  "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736",
+  "span_id": "00f067aa0ba902b7",
+  "client": "acme",
+  "correlation_id": "01JF8M2Q0Z3X9T6W4R1K5V7B8C"
+}
+```
 
 :::note[Go, Java, and Rust]
-Tracing is built in Go, Java, and Rust (`seroni-trace`). The sections below walk through the shared model
-using Go examples, followed by [Tracing in Java](#tracing-in-java) and [Tracing in Rust](#tracing-in-rust).
-All three implement the same W3C `traceparent`/`tracestate` wire format, keep rules, `tracing.*` settings,
-and OTLP/HTTP JSON exporter.
+All three implement the same W3C `traceparent` / `tracestate` wire format, keep rules, `tracing.*`
+settings and OTLP/HTTP JSON exporter. The sections use Go; see [Tracing in Java](#tracing-in-java)
+and [Tracing in Rust](#tracing-in-rust) for the differences.
 :::
 
 ## When to use it, and when not to
 
-Most of tracing needs nothing from you. With no settings at all, the framework makes trace ids, passes
-them on through HTTP and the outbox, writes them on every response and puts them on every log line
-written with the request's context. What you decide is:
+With no settings at all, the framework makes trace ids, passes them on through HTTP and the outbox,
+writes them on every response and puts them on every log line written with the request's context.
+You decide three things:
 
-- **Where kept spans go** (`tracing.exporter`): nowhere (the default), to an OpenTelemetry collector
-  or trace store, or to the log while developing.
-- **Whether to add spans of your own**, for a step inside your code that takes noticeable time and is
-  not already one of the framework's spans: a calculation over many lines, parsing an uploaded file, a
-  loop over items, a call into a library the framework does not trace (Redis, an object store).
-- **Whether to log with the context**, which you should always do (`log.InfoContext(ctx, ...)`).
+| Decision | Default | When to change it |
+|---|---|---|
+| Where kept spans go (`tracing.exporter`) | `none` | To an OpenTelemetry collector or trace store, or to the log while developing |
+| Spans of your own | none | A step that takes noticeable time and is not already a framework span: a calculation over many lines, parsing an upload, a loop over items, a call into a library the framework does not trace |
+| Logging with the context | always | Never turn it off: `log.InfoContext(ctx, ...)` |
 
 Some needs look like tracing but have a better tool:
 
 | You want to | Use instead | Why |
 |---|---|---|
 | Count or time something across all requests, and alert on it | A [metric](/framework/core/background-and-metrics/) | Only a share of successful traces is kept; metrics cover every request |
-| Find everything that happened in one business conversation, across services and days | The correlation id ([Context](/framework/core/context/)) | A trace is one technical execution; a conversation can span many, and the platform does not pass the trace on yet |
+| Find everything in one business conversation, across services and days | The correlation id ([Context](/framework/core/context/)) | A trace is one technical execution; a conversation can span many, and the platform does not pass the trace on yet |
 | Record who changed what, for an auditor | The audit rows of the [write path](/framework/core/write-path/) | Traces are sampled and expire; audit rows are written in the same transaction as the change |
 | Send business data to the next service with the request | The `Context` and the event payload | The framework does not carry `baggage`; a span is not a data channel |
 | See every trace of one customer while investigating | The `tracing-capture` flag (below) | It is the operator's switch, already declared; do not build another |
@@ -100,35 +178,30 @@ Some needs look like tracing but have a better tool:
 ### Traces, spans and what is kept
 
 The application has one **tracer** (`b.Tracer()`, never a global). A request, a delivery, a
-scheduled-job firing or a loop run starts a **root** span; everything the process does for it is a
-span beneath that root, and the spans one process makes for one root are called a **local part**. The
-active span travels in the Go `context.Context`, so any code given that `ctx` adds its spans to the
-right place.
+scheduled-job firing or a loop run starts a **root** span, and the spans one process makes for one
+root are a **local part**. The active span travels in the `context.Context`.
 
-With `tracing.exporter: none`, the default, nothing is recorded: ids are still made, passed on and
-logged. With an exporter, every local part is **recorded** in memory while it runs, and when its root
-ends the framework decides whether to **keep** it (send it to the exporter) or drop it. A part is kept
-when any of these holds:
+With `tracing.exporter: none`, nothing is recorded: ids are still made, passed on and logged. With an
+exporter, each local part is recorded in memory, and when its root ends the framework **keeps** it
+(sends it to the exporter) or drops it. A part is kept when any of these holds:
 
-1. **It failed:** any span in it is an error.
-2. **It was slow:** the root lasted at least `tracing.slow-threshold` (default `2s`). A server-sent
-   event stream and a profiling request are long by design and are exempt.
-3. **It is in the share:** its trace id falls inside `tracing.sample-ratio` (default `0.1`). The
-   decision is a function of the trace id alone, so every service with the same ratio keeps the same
-   traces, and a kept successful trace is whole.
-4. **An operator is looking:** the `tracing-capture` flag is on for the part's client.
-5. **The caller asked and may:** the request carried `X-Trace-Keep: 1` and its caller holds
-   `{application}:admin:tracing:capture`. Without the permission the header is ignored.
-6. **A verified caller kept it:** the incoming `traceparent` says `sampled` and the caller is one the
-   application verified (a delivery whose signature passed or that presented the receivers' bearer
-   token, or a request with a platform service token). From anyone else the flag is ignored, so an
-   outside caller cannot turn recording on for its own requests.
+| # | Rule | Kept when |
+|---|---|---|
+| 1 | Failed | any span in it is an error |
+| 2 | Slow | the root lasted at least `tracing.slow-threshold` (default `2s`); an event stream and a profiling request are exempt |
+| 3 | In the share | its trace id falls inside `tracing.sample-ratio` (default `0.1`); the decision depends on the trace id alone, so every service with the same ratio keeps the same traces |
+| 4 | An operator is looking | the `tracing-capture` flag is on for the part's client |
+| 5 | The caller asked and may | the request carried `X-Trace-Keep: 1` and its caller holds `{application}:admin:tracing:capture`; without the permission the header is ignored |
+| 6 | A verified caller kept it | the incoming `traceparent` says `sampled` and the caller is verified (a delivery whose signature passed or that presented the receivers' bearer token, or a request with a platform service token); from anyone else the flag is ignored |
 
-Rules 3 to 6 are known while the part runs, so such a part tells the services after it (its outgoing
-calls and outbox rows say `sampled`), and they keep theirs too. Rules 1 and 2 are known only at the
-end: the part that failed is kept, but a part of the same trace that already ended well in another
-service is kept only if it was in the share. A deployment that wants every failed trace whole sets the
-ratio to `1` and thins in its collector.
+Rules 3 to 6 are known while the part runs, so the services after it keep theirs too. Rules 1 and 2
+are known only at the end: the part that failed is kept, but a part of the same trace that already
+ended well elsewhere is kept only if it was in the share. To keep every failed trace whole, set the
+ratio to `1` and thin in your collector:
+
+```sh
+TRACING_SAMPLE_RATIO=1
+```
 
 ```mermaid
 flowchart LR
@@ -141,51 +214,46 @@ flowchart LR
   Platform -->|today: new trace| Recv["dispatch order:placed<br/>in the receiving service"]
 ```
 
-The diagram shows one request: the request span continues the caller's `traceparent`; the use case,
-its statements and its outgoing calls are spans beneath it; the outbox row the use case writes carries
-the trace context in its `headers` column. The platform does not pass that context on yet, so the
-receiving service starts a new trace, and the two halves are joined by the correlation id.
-
 ### When things go wrong
 
 Tracing never fails or slows a request:
 
-- `trace.Start` on a context without a trace returns a span that does nothing. It never fails and never
-  panics, so library code may call it unconditionally.
-- An invalid incoming `traceparent` (wrong shape, upper-case hex, an all-zero id) is treated as absent:
-  the request starts a new trace and is not refused. More than one `traceparent` is invalid.
-- Kept spans wait in a bounded queue (`tracing.queue-size`, default 2048). **A full queue drops spans**
-  and counts them; ending a span never blocks.
-- Spans are sent in batches of at most 512 every 5 seconds. A failed export is tried twice more and then
-  the batch is dropped and counted. After three failed exports in a row the informational health check
-  `tracing` is down; readiness is not affected.
-- At shutdown, what is left in the queue is sent as the last shutdown action, after the server stopped
-  taking requests.
-- A span still open when its parent ends is ended with it, and a WARN line names it once per span name.
-- A local part holds at most `tracing.max-spans` spans (default 512); later ones are dropped, counted,
-  and the root gets `fw.trace.truncated`. A span holds at most 32 attributes and 32 events; an
-  attribute value is cut to 200 characters (`db.query.text` to 4000).
-- A run that has not ended after `tracing.max-part-age` (default `10m`, a long scheduled job) is
-  decided on what it holds then, and its later spans in groups as they end.
+| Situation | What happens |
+|---|---|
+| `trace.Start` on a context without a trace | Returns a span that does nothing; never fails or panics, so library code may call it unconditionally |
+| An invalid incoming `traceparent` (wrong shape, upper-case hex, an all-zero id, or more than one) | Treated as absent: a new trace starts and the request is not refused |
+| The queue is full (`tracing.queue-size`, default 2048) | Spans are dropped and counted; ending a span never blocks |
+| An export fails | Batches are at most 512 spans every 5 seconds; a failed export is tried twice more, then the batch is dropped and counted. After three failures in a row the informational health check `tracing` is down; readiness is not affected |
+| Shutdown | What is left in the queue is sent as the last shutdown action, after the server stopped taking requests |
+| A span is still open when its parent ends | It is ended with the parent, and a WARN line names it once per span name |
+| A part holds more than `tracing.max-spans` spans (default 512) | Later ones are dropped and counted, and the root gets `fw.trace.truncated`. A span holds at most 32 attributes and 32 events; a value is cut to 200 characters (`db.query.text` to 4000) |
+| A run outlives `tracing.max-part-age` (default `10m`) | It is decided on what it holds then, and its later spans in groups as they end |
 
 ### Across the outbox and the platform
 
 Every outbox row a use case writes inside a trace (an event, a dispatch job, a push, an audit row)
-carries the trace context of the span that wrote it in the row's `headers` column, as
-`{"traceparent": "...", "tracestate": "..."}` with the instant it was written. It is **never** in the
-payload: the payload is sent to the platform as it is, and the platform's batch refuses an item with a
-key it does not know. A row written outside a trace leaves the column `NULL`.
+carries the trace context of the span that wrote it in the row's `headers` column, with the instant
+it was written. For example:
+
+```json title="the headers column of an outbox row"
+{
+  "traceparent": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01",
+  "tracestate": "fw=t1765800000"
+}
+```
+
+It is **never** in the payload, because the platform's batch refuses an item with a key it does not
+know. A row written outside a trace leaves the column `NULL`.
 
 **The platform does not read that column yet**, so today a delivery starts a new trace and the two
-halves are joined by the correlation id. When the platform carries it, a delivery will continue the
-producer's trace, and one that arrives more than an hour after its row was written (a timer, a long
-retry) starts a new trace that links back to the producer, so a trace does not stay open for days. The
-late-delivery rule is already applied where a request is read.
+halves are joined by the correlation id. When it does, a delivery will continue the producer's trace;
+one that arrives more than an hour after its row was written (a timer, a long retry) starts a new
+trace that links back, so a trace does not stay open for days. A request is read that way already.
 
 ## What the framework traces for you
 
-The framework makes these spans itself. You do not switch them on one by one, you cannot rename them,
-and you should not add a second span around one of them.
+The framework makes these spans itself: you cannot switch them on one by one or rename them, and you
+should not wrap one in a second span.
 
 | Span | Name | Made by |
 |---|---|---|
@@ -201,32 +269,45 @@ and you should not add a second span around one of them.
 | A client's turn | `client turn` | `fw.EachClient` / `PerClient.each`, one per client, with `fw.client` |
 | A lock wait | `lock service`, `lock client` | `locks`, only when an acquire had to wait, with the key's name |
 
-Push publishing and template rendering are not spans.
+Push publishing and template rendering are not spans. Where the framework makes a `Context` for a
+piece of work (a route, a receiver, a turn of `EachClient`), it also puts `fw.client`,
+`fw.correlation_id`, `fw.principal` and `fw.application` on the span.
 
-**A span is an error only for something unexpected:** a `5xx` or a panic on a request; a transport
-failure, time-out or `5xx` on an outgoing call; a use case that failed with an internal error; a
-statement that failed for a reason other than a retried conflict, a constraint or a cancelled caller;
-a Redis failure other than a cache miss (`redis.Nil`) or cancellation; an object-store failure other
-than invalid arguments, unsupported capabilities, missing uploads or cancellation; a dispatch handler,
-job or loop run that returned an error. A `4xx`, a validation failure, a business rule, `NotFound`,
-`NoChange` and a nack are outcomes, recorded as attributes, and are not errors.
+### What is an error
 
-**The message of a framework span is fixed text** (`answered 503`, `the run failed`), never the error's
-own text, because that text can repeat a bound value or an address. On custom spans, `span.Fail(err)`
-automatically scrubs known data-leaking error types (`*json.SyntaxError`, `*json.UnmarshalTypeError`,
-`*url.Error`, `*net.DNSError`, `*net.OpError`, `*os.PathError`, `*os.LinkError` and `*pgconn.PgError`)
-to short safe descriptions. The error's type is on the span as `error.type`, and the log line of the
-failure, which carries the same trace id, has the full text.
+A span is an error only for something unexpected:
 
-Where the framework makes a `Context` for a piece of work (a route's context resolution, a receiver, a
-turn of `EachClient`), it also puts the client, the correlation id, the principal's id and the
-application on the span, as `fw.client`, `fw.correlation_id`, `fw.principal` and `fw.application`.
+| Is an error | Is an outcome (an attribute, not an error) |
+|---|---|
+| A `5xx` or a panic on a request | A `4xx`, a validation failure, a business rule |
+| A transport failure, time-out or `5xx` on an outgoing call | `NotFound`, `NoChange`, a nack |
+| A use case that failed with an internal error | A statement that failed for a retried conflict, a constraint or a cancelled caller |
+| A Redis failure other than `redis.Nil` or cancellation | A cache miss (`redis.Nil`) |
+| An object-store failure other than invalid arguments, unsupported capabilities, missing uploads or cancellation | Invalid arguments, unsupported capabilities, missing uploads, cancellation |
+| A dispatch handler, job or loop run that returned an error | A cancelled caller |
+
+The message of a framework span is fixed text (`answered 503`, `the run failed`), never the error's
+own text, because that text can repeat a bound value or an address. The error's type is on the span
+as `error.type`, and the log line of the failure, which carries the same trace id, has the full text.
 
 ## Setting it up
 
-Tracing is part of the core: there is no module to add. The settings live under `tracing`, which the
-core claims, and come from configuration files and the environment like any other
-([Configuration](/framework/core/config/)).
+Tracing is part of the core: there is no module to add. The settings live under `tracing` and come
+from configuration files and the environment ([Configuration](/framework/core/config/)). For
+example, send spans to a collector, keeping one trace in five:
+
+```yaml title="config/application.yaml"
+tracing:
+  exporter: otlp
+  otlp:
+    endpoint: http://collector.acme.example:4318
+  sample-ratio: 0.2
+  slow-threshold: 1s
+```
+
+```sh title="Environment, which wins over the file"
+TRACING_OTLP_HEADERS="X-Collector-Key=k1"   # a secret: never in a committed file
+```
 
 | Setting | Default | Meaning |
 |---|---|---|
@@ -242,7 +323,7 @@ core claims, and come from configuration files and the environment like any othe
 
 The `otlp` exporter is the framework's own (OTLP over HTTP with JSON, on the standard library). It
 sends `service.name` (the application's name), `deployment.environment.name` (`APP_ENV`) and
-`service.instance.id`, and `service.version` when the application names one in code:
+`service.instance.id`, and `service.version` when the application names one:
 
 ```go
 app := fw.New("orders", fw.WithVersion(version))
@@ -250,49 +331,45 @@ app := fw.New("orders", fw.WithVersion(version))
 
 To send spans somewhere the framework's exporter does not reach, implement `trace.Exporter`
 (`Export(ctx, spans) error` and `Shutdown(ctx) error`) and pass it with `fw.WithTraceExporter(e)`. It
-replaces the setting, and the queue, retries and metrics above still apply.
+replaces the setting; the queue, retries and metrics still apply.
 
 ### Choosing the exporter and the share
 
-- **In a deployment**, use `otlp` and point `tracing.otlp.endpoint` at anything that accepts OTLP over
-  HTTP: an OpenTelemetry Collector, Jaeger, Grafana Tempo or a hosted backend. Keep the default share
-  (`0.1`) unless the volume is small; failures and slow work are kept whatever the share is.
-- **On a developer's machine**, `log` is the quickest way to see spans: each kept span is one DEBUG line
-  (set `app.log.level: debug` to see them). For a timeline, run a local Jaeger, which is one container:
+| Where | Use | Notes |
+|---|---|---|
+| A deployment | `otlp` | Point `tracing.otlp.endpoint` at anything that accepts OTLP over HTTP: an OpenTelemetry Collector, Jaeger, Grafana Tempo or a hosted backend. Keep the default share (`0.1`) unless the volume is small; failures and slow work are kept whatever the share is |
+| A developer's machine | `log` | Each kept span is one DEBUG line (set `app.log.level: debug`). For a timeline, run a local Jaeger (below) |
+| Nobody will read traces | `none` | The ids are still on every response, outbox row and log line, so a later investigation can still join log lines by trace id |
 
-  ```sh
-  docker run -p 4318:4318 -p 16686:16686 jaegertracing/jaeger
-  ```
+For a timeline, run a local Jaeger, which is one container (the exporter was checked against Jaeger
+2.1.0):
 
-  and start the service with `TRACING_EXPORTER=otlp` and `TRACING_OTLP_ENDPOINT=http://127.0.0.1:4318`.
-  Its pages are on port 16686. The exporter was checked against Jaeger 2.1.0.
-- **Leave it at `none`** where nobody will read traces: the ids are still on every response, outbox row
-  and log line, so a later investigation can still join log lines by trace id.
+```sh
+docker run -p 4318:4318 -p 16686:16686 jaegertracing/jaeger
+TRACING_EXPORTER=otlp TRACING_OTLP_ENDPOINT=http://127.0.0.1:4318
+```
 
-Lower `tracing.slow-threshold` for a service whose requests are normally fast, so that a slow one
-stands out; raise it for one that does long work by design. Turn `tracing.database` off only if
-statement spans crowd out the rest of a trace (a use case that runs hundreds of statements); the
-statement metrics stay.
+Its pages are on port 16686. Lower `tracing.slow-threshold` for a service whose requests are normally
+fast, so a slow one stands out; raise it for one that does long work by design. Turn
+`tracing.database` off only if statement spans crowd out the rest of a trace (a use case that runs
+hundreds of statements); the statement metrics stay.
 
 ## Logging with the context
 
-The application's logger writes one line per record to standard error. `b.Logger(module)` returns it
-with `module` on every line. Two settings apply to it:
+`b.Logger(module)` returns the application's logger, which writes one line per record to standard
+error with `module` on every line.
 
 | Setting | Default | Values |
 |---|---|---|
 | `app.log.level` | `info` | `debug`, `info`, `warn`, `error`; read at start-up |
 | `app.log.format` | `json` | `json`, or `text` for a terminal. `text` is a start-up problem unless `APP_ENV` is `local` or `test` |
 
-A logger given in code (`fw.WithLogger`) is used as it is: the two settings do not apply to it, but its
-lines still gain the fields below.
-
-**A line logged with the request's context carries the request's fields without the call site adding
-them**: `trace_id` and `span_id` of the active span, and the fields of the `Context` (`client`,
-`correlation_id`, and the principal, application, causation and execution ids when present). The
-framework places the `Context`'s fields on the context wherever it makes a `Context`: a route, a
-receiver, each turn of `EachClient`. In your own code, `fw.WithLogContext(ctx, cx)` does the same. From
-`go/fw/tracing_test.go`:
+A logger given with `fw.WithLogger` is used as it is: the settings do not apply, but its lines still
+gain the fields below. **A line logged with the request's context carries the active span's
+`trace_id` and `span_id` and the `Context`'s fields** (`client`, `correlation_id`, and the principal,
+application, causation and execution ids when present), without the call site adding them. The
+framework places them wherever it makes a `Context`; in your own code, `fw.WithLogContext(ctx, cx)`
+does. From `go/fw/tracing_test.go`:
 
 ```go
 cx := fw.ContextFor(fw.MustClientID("acme"))
@@ -303,64 +380,55 @@ log := b.Logger("orders")
 log.InfoContext(ctx, "with the context")
 ```
 
-That line holds `trace_id`, `span_id`, `client`, `correlation_id` and `module`. A line logged without
-the context (`log.Info`) gains none of them, and a line that also passes `cx.LogAttrs()`, or a logger
-derived with them (`log.With(...)`), does not repeat a field. This is the only thing the framework
-reads from a `context.Context` value besides the active span: the `Context` itself stays an explicit
-argument, and no rule, permission or client is ever decided from `ctx`. See [The Context in log
-lines](/framework/core/context/#the-context-in-log-lines).
+A logger built outside the application (a test's, a library's) gains the same fields when wrapped:
 
-A logger built outside the application (a test's, a library's) gains the same fields when wrapped with
-`fw.ContextFields(l)`. When a `WARN` or `ERROR` line is written with a context that carries an active
-span, the handler also attaches a safe `log` event to that span containing only `log.severity`,
-`log.message`, and safe `errlog` metadata (`error_code`, `error_type`, `error_kind`, `error_origin`) —
-never arbitrary log attributes or raw error text.
+```go
+log := fw.ContextFields(slog.Default())
+```
 
-**The static checks (`seronivet` in Go, `seroni-errorprone` in Java).**
-`seroni.logres.io/go/cmd/seronivet` runs six analyzers through `go vet`:
+| Detail | Behaviour |
+|---|---|
+| Fields on that line | `trace_id`, `span_id`, `client`, `correlation_id` and `module` |
+| `log.Info` without the context | Gains none of them |
+| `cx.LogAttrs()` passed as well | A field is not repeated |
+| What the framework reads from a `context.Context` value | Only these fields and the active span: no rule, permission or client is ever decided from `ctx` ([The Context in log lines](/framework/core/context/#the-context-in-log-lines)) |
+| A `WARN` or `ERROR` line with an active span | The handler attaches a safe `log` event to the span: `log.severity`, `log.message` and the `errlog` metadata (`error_code`, `error_type`, `error_kind`, `error_origin`), never other attributes or raw error text |
 
-- `logctx`: reports a `slog` `Debug`, `Info`, `Warn` or `Error` call inside a function that has a
-  `context.Context` or `*http.Request` parameter (suggesting `...Context(ctx, ...)` or
-  `...Context(r.Context(), ...)`). Test files and closures without their own context are exempt.
-- `mustliteral`: checks that framework `Must...` constructors (`fw.MustClientID`,
-  `secrets.MustParseRef`, `money.MustParse`, `units.MustParseQuantity`, etc.) receive valid compile-time
-  string literals.
-- `nosink`: reports passing revealed secrets (`config.Secret.Reveal()`), protected PII
-  (`protect.Value.Reveal()`), or signed URLs (`objectstore.SignedURL.URL`) into `slog`, `fmt.Errorf` /
-  print calls, `errors.New`, `trace`, or framework error constructors.
-- `writeboundary`: reports direct PostgreSQL write or transaction calls (`Exec`, `Begin`, `BeginTx`,
-  `CopyFrom`, `SendBatch`) inside HTTP handlers, `usecase.Load`, or `usecase.Execute`.
-- `opparams`: reports `param.Value(in.Params)` calls inside handlers bound with `httpfw.Handle` when
-  the bound `Operation` did not declare that parameter via `.Path(...)` or `.Query(...)`.
-- `gorecover`: reports application goroutines (`go ...` and `errgroup.Group.Go`) that do not defer
-  `recover()`.
+### The static checks
 
-In Java, `seroni-errorprone` (enabled automatically by `seroni-app-parent`) enforces five
-matching compile-time checks (`ValidatorFieldName`, `NoSink`, `WriteBoundary`,
-`OperationParamDeclared`, `ConstantIdentifier`) plus `@CheckReturnValue` on result-producing APIs.
-
-Run `seronivet` in CI or locally with:
+`seronivet` (Go) and `seroni-errorprone` (Java) catch the mistakes below at build time. Run
+`seronivet` in CI or locally:
 
 ```sh
-go build -o bin/seronivet ./cmd/seronivet && go vet -vettool=$(pwd)/bin/seronivet ./...
+go build -o bin/seronivet ./cmd/seronivet
+go vet -vettool=$(pwd)/bin/seronivet ./...
 ```
+
+| Analyzer (Go) | Reports |
+|---|---|
+| `logctx` | a `slog` `Debug`, `Info`, `Warn` or `Error` call inside a function that has a `context.Context` or `*http.Request` parameter (suggesting `...Context(ctx, ...)`); test files and closures without their own context are exempt |
+| `mustliteral` | a framework `Must...` constructor (`fw.MustClientID`, `secrets.MustParseRef`, `money.MustParse`, `units.MustParseQuantity`) given anything but a valid compile-time string literal |
+| `nosink` | a revealed secret (`config.Secret.Reveal()`), protected PII (`protect.Value.Reveal()`) or signed URL (`objectstore.SignedURL.URL`) passed into `slog`, `fmt.Errorf` / print calls, `errors.New`, `trace` or framework error constructors |
+| `writeboundary` | a direct PostgreSQL write or transaction call (`Exec`, `Begin`, `BeginTx`, `CopyFrom`, `SendBatch`) inside an HTTP handler, `usecase.Load` or `usecase.Execute` |
+| `opparams` | `param.Value(in.Params)` inside a handler bound with `httpfw.Handle` when the bound `Operation` did not declare that parameter via `.Path(...)` or `.Query(...)` |
+| `gorecover` | an application goroutine (`go ...`, `errgroup.Group.Go`) that does not defer `recover()` |
+
+In Java, `seroni-errorprone` (enabled by `seroni-app-parent`) enforces five matching compile-time
+checks (`ValidatorFieldName`, `NoSink`, `WriteBoundary`, `OperationParamDeclared`,
+`ConstantIdentifier`) plus `@CheckReturnValue` on result-producing APIs.
 
 ## An error on a log line
 
 Wherever the framework logs a failure (the use-case runner, the HTTP error mapping, a dispatch or
-scheduled-job handler, a loop run, a turn of `EachClient`) the line carries the same fields, so every
-failure reads the same and can be grouped by cause. Package `errlog` writes them, and your own lines
-should use it too. From `go/errlog/example_test.go` (`Args` is `Attrs` for the methods that take
-`...any`):
+scheduled-job handler, a loop run, a turn of `EachClient`) the line carries the same fields, so
+failures can be grouped by cause. Package `errlog` writes them; use it for your own lines too. From
+`go/errlog/example_test.go` (`Args` is `Attrs` for the methods that take `...any`):
 
 ```go
 err := fmt.Errorf("reading rates.csv: %w", errors.New("unexpected end of file"))
 
 log.LogAttrs(ctx, slog.LevelError, "import failed", errlog.Attrs(err)...)
 log.ErrorContext(ctx, "import failed", errlog.Args(err)...)
-// Output:
-// level=ERROR msg="import failed" error="reading rates.csv: unexpected end of file" error_type=*errors.errorString
-// level=ERROR msg="import failed" error="reading rates.csv: unexpected end of file" error_type=*errors.errorString
 ```
 
 | Field | What it holds |
@@ -369,10 +437,9 @@ log.ErrorContext(ctx, "import failed", errlog.Args(err)...)
 | `error_type` | the Go type that failed: the first error in the chain that is not such context, so `*pgconn.PgError` under "loading order 7" |
 | `error_kind`, `error_code` | from a use-case error (`INTERNAL`, `RATES_UNAVAILABLE`); `error_code` also from an HTTP error |
 | `error_origin` | where the error was made: the function, file and line that called `usecase.NotFound`, `httpfw.NewError` and the rest |
-| `error_cause`, `error_cause_type` | a cause the error carries outside its own text ([`WithCause`](/framework/core/write-path/#what-an-error-carries-for-the-log)) |
+| `error_cause`, `error_cause_type` | a cause the error carries outside its own text ([`WithCause`](/framework/core/write-path-reference/#what-an-error-carries-for-the-log)) |
 
-From `go/usecase/errlog_test.go`, the fields of an `INTERNAL` with a cause, wrapped with context on its
-way up:
+From `go/usecase/errlog_test.go`, the fields of an `INTERNAL` with a cause, wrapped on its way up:
 
 ```go
 got := logFields(fmt.Errorf("pricing the line: %w", internal))
@@ -387,84 +454,108 @@ for k, want := range map[string]string{
 } {
 ```
 
-An error type of your own adds fields by implementing `errlog.Fielder` (`LogFields() []slog.Attr`).
-Give only what is safe to log, such as codes and ids, never a value a caller sent. `errlog.Here(1)` in
-its constructor records the `Origin`.
+An error type of your own adds fields by implementing `errlog.Fielder`, and calls `errlog.Here(1)` in
+its constructor to record the `Origin`. Give only what is safe to log, such as codes and ids, never a
+value a caller sent:
 
-**One failure is one `ERROR` line.** A failure is logged where the framework first catches it, and the
-error then says so (`errlog.Reported(err)`): the runner logs every `INTERNAL` it returns, and the HTTP
-layer logs a `5xx` only when nobody did. An expected outcome (a `4xx`, a business rule, `NotFound`) is
-never an `ERROR` line; it is on the request's access line, which also carries `trace_id`, `error_code`
-and `error_origin`. So do not log an error again before returning it: return it, and let the framework
-write the one line.
+```go
+func (e *RatesError) LogFields() []slog.Attr {
+	return []slog.Attr{slog.String("rates_table", e.Table)}
+}
+```
 
-Java writes the same fields with `ErrorLog.add(LOG.atError(), failure)` in `seroni-core`, as SLF4J
-key-value pairs; see [what a failed run logs](/framework/core/background-and-metrics/#what-a-failed-run-logs)
-for both languages' output.
+| One failure is one `ERROR` line | |
+|---|---|
+| Where | Where the framework first catches it; the error then says so (`errlog.Reported(err)`). The runner logs every `INTERNAL` it returns; the HTTP layer logs a `5xx` only when nobody did |
+| Expected outcomes | A `4xx`, a business rule or `NotFound` is never an `ERROR` line; it is on the request's access line (with `trace_id`, `error_code`, `error_origin`) |
+| Your code | Do not log an error again before returning it |
+| Java | `ErrorLog.add(LOG.atError(), failure)` in `seroni-core` writes the same fields as SLF4J key-value pairs; see [what a failed run logs](/framework/core/background-and-metrics/#what-a-failed-run-logs) |
 
 ## A span of your own
 
-Add a span for a step that takes noticeable time and is not one of the framework's spans. Start it from
-the `ctx` you were given, end it with `defer`, and mark it failed when the step fails. From the tracing
-specification:
+Add a span for a step that takes noticeable time and is not one of the framework's spans. Start it
+from the `ctx` you were given, end it with `defer`, and mark it failed when the step fails. From the
+tracing specification:
 
 ```go
-ctx, span := trace.Start(ctx, "price order", trace.String("orders.channel", channel))
+ctx, span := trace.Start(ctx, "price order",
+	trace.String("orders.channel", channel))
 defer span.End()
 // ...
 span.Fail(err) // status ERROR, the error's message cut to 200 characters
 ```
 
-`trace.Start` makes an `INTERNAL` span beneath the active span. The span also has `SetAttr` (replaces a
-key already set), `Event(name, attrs...)` for something that happened at an instant (a retry, a cache
-miss), and `FailWith(message, err)` to mark it an error with a message you choose instead of the error's
-text. Attribute helpers are `trace.String`, `trace.Int`, `trace.Bool` and `trace.Float`; name your own
-attributes with your service's prefix (`orders.channel`), not `fw.`.
+`trace.Start` makes an `INTERNAL` span beneath the active span. Name your own attributes with your
+service's prefix (`orders.channel`), not `fw.`. The rest of the span's surface:
 
-Things to keep in mind:
+| Call | What it does |
+|---|---|
+| `span.SetAttr(attrs...)` | Sets attributes; replaces a key already set |
+| `span.Event(name, attrs...)` | Records something that happened at an instant (a retry, a cache miss) |
+| `span.Fail(err)` | Marks it an error, with the error's message |
+| `span.FailWith(message, err)` | Marks it an error with a message you choose instead of the error's text |
+| `trace.String`, `trace.Int`, `trace.Bool`, `trace.Float` | Attribute helpers |
+| `trace.StartKind(ctx, kind, name, attrs...)` | The same as `Start` for a span of another kind |
 
-- **Pass the `ctx` on.** The new `ctx` returned by `trace.Start` carries the span; calls made with it
-  (a use case, a statement, an outgoing call) appear beneath it. A call made with a fresh
-  `context.Background()` falls out of the trace, and so does a goroutine started with one.
-- **`span.Fail(err)` records the error's text.** Unlike the framework's spans, yours carry the message
-  as it is, so keep customer data out of your error text, or use `FailWith` with a fixed message.
-- **Only the unexpected is a failure.** Record an expected outcome (the customer has no credit) as an
-  attribute, not with `Fail`, or every such request is kept as a failed trace.
+Three things to keep in mind:
+
+| Rule | Why |
+|---|---|
+| Pass the `ctx` on | The `ctx` from `trace.Start` carries the span; a call made with a fresh `context.Background()`, or a goroutine started with one, falls out of the trace |
+| `span.Fail(err)` records the error's text | Unlike the framework's spans, yours carry the message as it is, so keep customer data out of it, or use `FailWith` with a fixed message. Known data-leaking types (`*json.SyntaxError`, `*json.UnmarshalTypeError`, `*url.Error`, `*net.DNSError`, `*net.OpError`, `*os.PathError`, `*os.LinkError`, `*pgconn.PgError`) are scrubbed to short safe descriptions |
+| Only the unexpected is a failure | Record an expected outcome (the customer has no credit) as an attribute; `Fail` keeps every such request as a failed trace |
 
 ## Keeping every trace of one client
 
 When an operator investigates one customer's problem, the share is not enough. The feature flag
 **`tracing-capture`** keeps every trace of the clients it is on for. The flags module declares it
-itself (`flags.TracingCapture`; `flags.Declare` adds it, and `flags.Build` hands it to the tracer), so
-an application with the [feature flags module](/framework/core/feature-flags/) has it with no code. It
-is off by default and for operators only; an application must not declare the key itself (start-up
-fails) or build another switch for the same thing.
+itself, so an application with the [feature flags module](/framework/core/feature-flags/) has it with
+no code:
 
-The flag has no expiry. Two gauges say what it is on for: `fw_tracing_capture_clients` (clients with an
-override that is on) and `fw_tracing_capture_all` (1 when it is on for every client). Alert on either
-staying above zero, and switch it off when the investigation is over. Without the flags module there is
-no such switch.
+```go
+// declared and handed to the tracer by the flags module; do not declare it
+flags.TracingCapture // key "tracing-capture", a BOOL, off, operators only
+```
 
-For a single request, a caller that holds `{application}:admin:tracing:capture` can send
-`X-Trace-Keep: 1` instead.
+| What | Detail |
+|---|---|
+| Who may change it | Operators only; an application must not declare the key itself (start-up fails) or build another switch for the same thing |
+| Expiry | None. Two gauges say what it is on for: `fw_tracing_capture_clients` (clients with an override that is on) and `fw_tracing_capture_all` (1 when it is on for every client). Alert on either staying above zero |
+| Without the flags module | There is no such switch |
+| One request only | A caller that holds `{application}:admin:tracing:capture` sends `X-Trace-Keep: 1` |
 
 ## Profiling a running service
 
 A trace times the steps of one request. To see where the whole process spends CPU or memory, the HTTP
-server can serve Go's runtime profiles:
+server can serve Go's runtime profiles. For example:
+
+```yaml title="config/application.yaml"
+http:
+  profiling:
+    enabled: true
+    # bearer-token is a secret: HTTP_PROFILING_BEARER_TOKEN in the environment
+```
+
+```sh
+curl -H "Authorization: Bearer $PROFILING_TOKEN" \
+  "http://localhost:8080/debug/pprof/profile?seconds=10" -o cpu.pprof
+go tool pprof cpu.pprof
+```
 
 | Setting | Default | Meaning |
 |---|---|---|
 | `http.profiling.enabled` | `false` | serve the profiles under `/debug/pprof/` |
 | `http.profiling.bearer-token` | none | a secret, required when enabled (a start-up problem otherwise); every profile request must send `Authorization: Bearer <token>`, and gets `401` without it |
 
-Served: `heap`, `allocs`, `goroutine`, `block`, `mutex` and `threadcreate` as they stand, `profile` (a
-CPU profile over `?seconds=`, 1 to 60, default 30) and `trace` (an execution trace over `?seconds=`, 1
-to 30, default 1). There is no index page, `cmdline` or `symbol`. Read a profile with `go tool pprof`.
+| Served | Detail |
+|---|---|
+| `heap`, `allocs`, `goroutine`, `block`, `mutex`, `threadcreate` | As they stand |
+| `profile` | A CPU profile over `?seconds=`, 1 to 60, default 30 |
+| `trace` | An execution trace over `?seconds=`, 1 to 30, default 1 |
+| Not served | An index page, `cmdline`, `symbol` |
 
-Never import `net/http/pprof` in an application: importing it registers its handlers on Go's default
-mux, where they would be served without the token. The framework reads the profiles from
-`runtime/pprof` directly for that reason.
+Never import `net/http/pprof` in an application: it registers its handlers on Go's default mux,
+where they would be served without the token. The framework reads `runtime/pprof` directly.
 
 ## Metrics
 
@@ -487,18 +578,18 @@ The tracing metrics exist only when an exporter is configured. A rising `dropped
 
 ## Tracing in Java
 
-Java has the same model: the same `tracing.*` settings with the same defaults and bounds, the same
-keep rules, the same OTLP exporter, the same span names and attributes, and the trace context in the
-outbox row's `headers` column. The package is `io.logres.seroni.trace` in `seroni-core`.
+Java has the same model, in `io.logres.seroni.trace` in `seroni-core`. The `otlp` exporter sends the
+application's name as `service.name`, so name it when you create the app (an `otlp` exporter without
+a name is a start-up problem):
 
-**The application's name.** The `otlp` exporter sends the application's name as `service.name`, so a
-Java application names itself when it is created: `App.create("orders", options)`, and optionally
-`AppOptions.builder().version(..)`. The `otlp` exporter without a name is a start-up problem. An exporter of your own is
-`AppOptions.builder().traceExporter(exporter)`.
+```java
+AppOptions options = AppOptions.builder().traceExporter(exporter).build();
+App app = App.create("orders", options);
+```
 
-**A span of your own** is one call that makes the span, makes it the active span for the body, and
-ends it when the body returns or throws. Outside a trace it runs the body with a span that does
-nothing, and it never fails for a reason of its own, so library code may call it unconditionally:
+A span of your own is one call that makes the span, binds it for the body and ends it. Outside a
+trace the body runs with a span that does nothing, so library code may call it unconditionally. From
+`TraceTest.java`:
 
 ```java
 String out =
@@ -512,49 +603,33 @@ String out =
 ```
 
 `Trace.run(name, span -> { ... })` is the same for a body that returns nothing. An exception the body
-throws is not recorded, because it may be an expected outcome; call `span.fail(e)` for something
-unexpected.
-
-**The active span travels in a `ScopedValue`**, never in a thread-local, and `Context` stays an
-explicit value with no trace field. The framework binds the span around a request, a use case, a
-dispatch handler, a scheduled job, a loop run and each turn of `PerClient.each`. A thread you start
-does not inherit it: bind it there, or the work is outside the trace.
+throws is not recorded (it may be an expected outcome); call `span.fail(e)` for something unexpected.
+The active span travels in a `ScopedValue`, so a thread you start does not inherit it: bind it there.
 
 ```java
 Span span = Trace.current();
 executor.submit(() -> span.run(() -> export(batch)));
 ```
 
-**Log fields** reach a line through SLF4J's `MDC`: `trace_id`, `span_id` and the `Context`'s fields
-(`client`, `correlation_id`, and the principal and application when present) are set while the span
-is bound and put back afterwards. No call site adds them. Whether a line shows them is your logging
-backend's layout. The `MDC` is decoration only: never read a client or a principal back from it.
+To reach the driver or the pool, unwrap; do not cast. What you run on an unwrapped object is not
+traced, and neither is a data source you build yourself:
 
-**Capturing one client** is the same flag, `Flags.TRACING_CAPTURE`, declared by `Flags.declare(app)`. Do not
-declare the key yourself; start-up refuses it.
-
-**Database statements** are traced where the framework hands out its data source.
-`Database.dataSource()` returns the pool behind a wrapper, and the connections and statements it
-gives are wrappers too: plain classes that pass every JDBC call on to the pool's own object. So every
-statement run through it is a span and is timed, whoever runs it: the use-case runner, the outbox, a
-repository, generated checked-SQL code, or your own JDBC. The span carries the text you gave to
-`prepareStatement` or `execute`, with its `?` placeholders, and never a value you bound. A batch is
-one span for each `executeBatch`, with `db.operation.batch.size`. `commit`, `rollback` and savepoints
-appear as `db COMMIT`, `db ROLLBACK`, `db SAVEPOINT` and `db RELEASE`. To reach the driver or the
-pool, unwrap; do not cast: `connection.unwrap(PGConnection.class)`,
-`dataSource.unwrap(VirtualConnectionPool.class)`. What you run on an unwrapped object is not traced, and
-neither is a data source you build yourself.
+```java
+PGConnection pg = connection.unwrap(PGConnection.class);
+```
 
 What differs from Go:
 
 | | Java |
 |---|---|
-| Database statements | Traced by wrappers around the JDBC `DataSource`, `Connection` and statements; a `ResultSet` is not wrapped, so the span ends when the execution returns |
-| Statement names | A query generated from checked SQL is named by its name, as in Go: the generated text starts with `-- name: findHeader :one`. Inline SQL literals in `db.query.text` are scrubbed to `?` by `SqlScrubber` (matching Go's `scrubSQL`) |
-| Safe errors & span log events | `Span.fail(Throwable)` scrubs SQL, Jackson, URI/URL, DNS/socket, and filesystem messages while keeping `error.type`. `ErrorLog.add(...)` attaches safe `"log"` span events; optional `seroni-logging-logback` (`SpanLogEventAppender`) also attaches plain SLF4J `WARN`/`ERROR` log events |
+| Log fields | `trace_id`, `span_id` and the `Context`'s fields (`client`, `correlation_id`, and the principal and application when present) reach a line through SLF4J's `MDC` while the span is bound. No call site adds them; whether a line shows them is your backend's layout. Never read a client or a principal back from the `MDC` |
+| Capturing one client | The same flag, `Flags.TRACING_CAPTURE`, declared by `Flags.declare(app)`. Do not declare the key yourself; start-up refuses it |
+| Database statements | Traced by wrappers around the JDBC `DataSource`, `Connection` and statements, so every statement through `Database.dataSource()` is a span and is timed: the use-case runner, the outbox, a repository, generated checked-SQL code, or your own JDBC. The span carries the text with its `?` placeholders, never a bound value. A `ResultSet` is not wrapped, so the span ends when the execution returns |
+| Statement names | A generated checked-SQL query is named by its name, as in Go: the text starts with `-- name: findHeader :one`. Inline SQL literals in `db.query.text` are scrubbed to `?` by `SqlScrubber` |
+| Transactions and batches | `commit`, `rollback` and savepoints appear as `db COMMIT`, `db ROLLBACK`, `db SAVEPOINT` and `db RELEASE`; there is no `db BEGIN` (the driver sends it with the first statement). A batch is one span per `executeBatch`, with `db.operation.batch.size`. A statement cancelled with `Statement.cancel()` is an outcome; a server time-out is an error |
+| Safe errors & span log events | `Span.fail(Throwable)` scrubs SQL, Jackson, URI/URL, DNS/socket and filesystem messages while keeping `error.type`. `ErrorLog.add(...)` attaches safe `"log"` span events; optional `seroni-logging-logback` (`SpanLogEventAppender`) also attaches plain SLF4J `WARN`/`ERROR` log events |
 | Bypass routes, retries, Redis & object store | Bypass routes (`/health/live`, `/health/ready`, `/metrics`) skip root spans; retried `ServiceClients` attempts set `http.request.resend_count`; `RedisConnections` (`TracingCommandExecutor`) and `ObjectStores` (`TracedObjectStore`) emit client spans and `fw_redis_command_*` / `fw_objectstore_operation_*` metrics |
 | OTLP endpoint fallback | Both Go and Java fall back to `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` then `OTEL_EXPORTER_OTLP_ENDPOINT` when `tracing.otlp.endpoint` is unset |
-| Transactions and batches | No `db BEGIN` (the driver sends it with the first statement). A batch is one span with `db.operation.batch.size`. A statement you cancelled with `Statement.cancel()` is an outcome; a server time-out is an error |
 | Outgoing HTTP calls | Traced for clients built through `ServiceClients` |
 | Push messages | Carry no trace context |
 | A streamed response | Its span ends when the body has been written; `text/event-stream` is exempt from the slow rule |
@@ -567,13 +642,8 @@ What differs from Go:
 
 ## Tracing in Rust
 
-The `seroni-trace` crate implements the same model: W3C `traceparent`/`tracestate` parsing and injection,
-local-part buffering with all six keep rules, bounded `ExportQueue` batching, `OtlpHttpExporter`
-(OTLP/HTTP JSON), `LogExporter` (`local`/`test` only), `tracing-capture` flag integration, SQL
-statement naming, and structured log correlation.
-
-**Declaring and building.** Register `TracingModule` on `AppBuilder` (which claims `"tracing"` and
-declares the `tracing.*` settings) and call `build_tracing`:
+The `seroni-trace` crate implements the same model. Register `TracingModule` on `AppBuilder` (it
+claims `"tracing"` and declares the `tracing.*` settings) and call `build_tracing`:
 
 ```rust
 use seroni_trace::{BuildOptions, TracingModule, build_tracing};
@@ -594,99 +664,68 @@ let tracing = build_tracing(
 let tracer = tracing.tracer();
 ```
 
-`build_tracing` registers `fw_tracing_spans_total`, `fw_tracing_parts_total`,
-`fw_tracing_export_duration_seconds`, the informational `tracing` health check (down after
-`FAILING_AFTER` = 3 consecutive failed export batches), and the `on_started`/`on_shutdown` queue hooks.
-Pass a custom `Arc<dyn SpanExporter>` in `BuildOptions.exporter` (for example `MemoryExporter::new()`
-in tests) to replace the configured exporter.
-
-**Spans and task-local propagation.** The active span travels in a `tokio::task_local!` (`scope`,
-`current`, `current_span`), never in a global tracer. Start a root span with `tracer.in_root` /
-`tracer.in_root_with` (using `RootOptions::from_incoming` to continue an incoming `parse_traceparent` /
-`extract_headers` context or link late deliveries older than `LATE_AFTER` = 1 hour), and create child
-spans with `traced`, `traced_with`, `start`, or the RAII `start_guarded`:
+`build_tracing` registers the three `fw_tracing_*` metrics, the informational `tracing` health check
+(down after `FAILING_AFTER` = 3 failed export batches) and the queue hooks; a custom `Arc<dyn
+SpanExporter>` in `BuildOptions.exporter` replaces the configured exporter. A task spawned with
+`tokio::spawn` does not inherit the active span: capture it and wrap the child future with `scope`:
 
 ```rust
-use seroni_trace::{SpanKind, attr_str, traced_with};
-
-let total = traced_with(
-    "price order",
-    SpanKind::Internal,
-    [attr_str("orders.channel", channel)],
-    |span| async move {
-        match compute_price().await {
-            Ok(amount) => Ok(amount),
-            Err(err) => {
-                span.fail_with_type("pricing failed", "PricingError");
-                Err(err)
-            }
-        }
-    },
-)
-.await?;
+let parent = seroni_trace::current_span();
+tokio::spawn(async move {
+    match parent {
+        Some(p) => seroni_trace::scope(p, export(batch)).await,
+        None => export(batch).await,
+    }
+});
 ```
 
-Attribute helpers are `attr_str`, `attr_i64`, `attr_f64`, and `attr_bool`; record instant events with
-`span.add_event(name, attrs)`. A task spawned with `tokio::spawn` does not inherit `ACTIVE_SPAN`
-automatically — capture `let parent = seroni_trace::current_span();` before spawning and wrap the child
-future with `seroni_trace::scope(parent, fut)` when present.
+| Need | Call |
+|---|---|
+| A root span | `tracer.in_root` / `in_root_with`; `RootOptions::from_incoming` continues an incoming context from `parse_traceparent` / `extract_headers`, or links a late delivery older than `LATE_AFTER` = 1 hour |
+| Child spans | `traced`, `traced_with`, `start`, or the RAII `start_guarded`; record with `span.add_event(name, attrs)` |
+| Attribute helpers | `attr_str`, `attr_i64`, `attr_f64`, `attr_bool` |
+| SQL span names | `sql_span_name(sql)` and `sql_query_name(sql)` return `db <name>` for a checked-SQL header (`-- name: GetOrder :one`), else `db <FIRST_KEYWORD>` (`db OTHER` otherwise) |
+| Log fields | `log_fields(Some(&cx))` returns a `BTreeMap<&'static str, String>` with `trace_id`, `span_id`, `client`, `subject`, `correlation_id` (plus `principal_kind`, `application`, `causation_id`, `execution_id` when present), never secrets or `subject_name` |
+| Outbox headers | `outbox_headers(&sc)` builds the JSONB `headers` object (`traceparent`, `tracestate` with the write time) |
+| Per-client capture | `seroni_flags::tracing_capture()` (key `seroni_flags::TRACING_CAPTURE_KEY`, `"tracing-capture"`). Passing `flags` in `BuildOptions` (or `tracer.attach_flags(flags, Some(boot.metrics()))`) wires `tracer.apply_context(&span, &cx)` and registers the capture gauges (`register_capture_gauges`) |
+| The keep header | `apply_trace_keep(&span, &headers, &cx, Some("orders"))` checks `X-Trace-Keep: 1` against `capture_permission("orders")` |
 
-**SQL span naming, log correlation, and per-client capture.**
+In tests, use `seroni_trace::MemoryExporter` (aliased `Recorder`), via `BuildOptions.exporter` or
+directly. `rust/conformance/tests/trace.rs` verifies the shared W3C, keep-rule, SQL-naming and OTLP
+rules.
 
-- `sql_span_name(sql)` and `sql_query_name(sql)` return `db <name>` for checked-SQL headers
-  (`-- name: GetOrder :one`) or `db <FIRST_KEYWORD>` (`db OTHER` otherwise), matching Go and Java.
-- `log_fields(Some(&cx))` returns a `BTreeMap<&'static str, String>` carrying `trace_id`, `span_id`,
-  `client`, `subject`, `correlation_id` (plus `principal_kind`, `application`, `causation_id`, and
-  `execution_id` when present), never secrets or `subject_name`.
-- `outbox_headers(&sc)` builds the JSONB `headers` object (`traceparent` and `tracestate` with the
-  write timestamp) written alongside outbox rows.
-- Per-client capture uses `seroni_flags::tracing_capture()` (key `seroni_flags::TRACING_CAPTURE_KEY`,
-  `"tracing-capture"`). Passing `flags` in `BuildOptions` (or calling `tracer.attach_flags(flags, Some(boot.metrics()))`)
-  wires `tracer.apply_context(&span, &cx)` and registers `fw_tracing_capture_clients` and
-  `fw_tracing_capture_all` (`register_capture_gauges`). `apply_trace_keep(&span, &headers, &cx, Some("orders"))`
-  applies the `X-Trace-Keep: 1` header check for `capture_permission("orders")`.
-
-**Testing.** Use `seroni_trace::MemoryExporter` (aliased as `Recorder`) either via `BuildOptions.exporter`
-or directly via `TracerOptions::new(clock).with_sink(recorder.sink())` for synchronous unit tests
-(`recorder.spans()`, `recorder.find("price order")`). `rust/conformance/tests/trace.rs` verifies the
-shared W3C parsing, keep-rule, SQL naming, and OTLP encoding rules.
+```rust
+let recorder = Recorder::new();
+let tracer_options = TracerOptions::new(clock).with_sink(recorder.sink());
+// ... run the code under test, then:
+let span = recorder.find("price order");
+```
 
 What differs from Go and Java:
 
 | | Rust |
 |---|---|
 | Active span propagation | Tokio task-local (`seroni_trace::scope`, `current`, `current_span`); `tokio::spawn` requires re-binding `current_span()` |
-| Logging & profiling | Uses the application's `tracing` subscriber; no `app.log.level`/`app.log.format` settings and no `/debug/pprof/` endpoints |
-| Automatic client spans | `seroni-longrun` and `seroni-client-lifecycle` emit spans and outbox trace headers; other database/Redis/object-store calls are instrumented explicitly with `traced` / `start_guarded` and `sql_span_name` |
+| Logging & profiling | Uses the application's `tracing` subscriber; no `app.log.level` / `app.log.format` settings and no `/debug/pprof/` endpoints |
+| Automatic client spans | `seroni-longrun` and `seroni-client-lifecycle` emit spans and outbox trace headers; other database, Redis and object-store calls are instrumented explicitly with `traced` / `start_guarded` and `sql_span_name` |
 
 </LangOnly>
 
 ## Common mistakes
 
-- **Logging without the context.** `log.Info("placed order")` inside a handler has no trace id and no
-  client, so it cannot be found from the trace. Use `log.InfoContext(ctx, ...)`; the analyzer reports it.
-- **Starting work with a fresh context.** A goroutine or call given `context.Background()` instead of
-  the request's `ctx` falls out of the trace, and its log lines lose their fields.
-- **Putting sensitive data on a span.** Never put on a span a value bound to a query, a request or
-  response body, a query string, a credential, an e-mail address or a `Secret`. Traces leave the service
-  and are kept by another system. The principal's id is fine; a person's name is not.
-- **Customer data in error text passed to `span.Fail`.** Your own span records the error's message as
-  it is. Use `FailWith` with a fixed message when the text can hold a value someone sent.
-- **Marking an expected outcome as a failure.** A rejected order is an outcome. `Fail` on it keeps
-  every such trace and makes real failures hard to find.
-- **Wrapping a framework span in your own.** A span named "save order" around a use case run adds a
-  level and nothing else; the use case, its statements and its calls are already spans.
-- **Adding another tracing library or a global tracer.** The framework's exporter speaks OTLP; to send
-  spans elsewhere, pass a `trace.Exporter` with `fw.WithTraceExporter`.
-- **Putting the trace context in an event payload.** It travels in the outbox row's `headers` column.
-  The platform refuses a batch item with a key it does not know, which would refuse the whole batch.
-- **Expecting a delivery to continue the producer's trace.** It does not until the platform passes the
-  context through; join the two by the correlation id.
-- **Replacing the CORS header lists without the trace headers.** The defaults of
-  `http.cors.allowed-headers` name `traceparent` and `tracestate`, and `http.cors.exposed-headers`
-  names `traceparent`, so a browser front end may send its own trace context and read the response's.
-  A list you set yourself replaces the default: keep those names in it.
-- **Leaving `tracing-capture` on.** It has no expiry; alert on the capture gauges.
+| Mistake | What goes wrong | Instead |
+|---|---|---|
+| Logging without the context: `log.Info("placed order")` in a handler | The line has no trace id and no client, so it cannot be found from the trace | `log.InfoContext(ctx, ...)`; the `logctx` analyzer reports it |
+| Starting work with a fresh context | A goroutine or call given `context.Background()` falls out of the trace, and its log lines lose their fields | Pass the request's `ctx` |
+| Putting sensitive data on a span (a bound value, a body, a query string, a credential, an e-mail address, a `Secret`) | Traces leave the service and are kept by another system | Put the principal's id, never a person's name |
+| Customer data in error text passed to `span.Fail` | Your own span records the message as it is | `FailWith` with a fixed message |
+| Marking an expected outcome as a failure | A rejected order kept as a failed trace makes real failures hard to find | Record it as an attribute |
+| Wrapping a framework span in your own | A span "save order" around a use case run adds a level and nothing else | Use the framework's spans: the use case, its statements and its calls |
+| Adding another tracing library or a global tracer | A second pipeline nobody configured | Pass a `trace.Exporter` with `fw.WithTraceExporter` |
+| Putting the trace context in an event payload | The platform refuses a batch item with an unknown key, which refuses the whole batch | It travels in the outbox row's `headers` column |
+| Expecting a delivery to continue the producer's trace | It does not until the platform passes the context through | Join the two by the correlation id |
+| Replacing the CORS header lists without the trace headers | A browser front end cannot send its own trace context or read the response's | The defaults of `http.cors.allowed-headers` name `traceparent` and `tracestate`, and `http.cors.exposed-headers` names `traceparent`; a list you set replaces the default, so keep those names |
+| Leaving `tracing-capture` on | It has no expiry and keeps every trace | Alert on the capture gauges |
 
 ## Testing
 
@@ -713,55 +752,70 @@ func (f *fakeExporter) Export(_ context.Context, spans []trace.SpanData) error {
 and an application started with it, as `go/database/tracer_test.go` does:
 
 ```go
-app := fw.New("db-demo", fw.WithEnvironment(env), fw.WithConfigDir(configDir(t)), fw.WithOutput(&bytes.Buffer{}, &bytes.Buffer{}),
+app := fw.New("db-demo",
+	fw.WithEnvironment(env),
+	fw.WithConfigDir(configDir(t)),
+	fw.WithOutput(&bytes.Buffer{}, &bytes.Buffer{}),
 	fw.WithTraceExporter(sink))
 ```
 
-To check log fields, give the application a buffer for standard error (`fw.WithOutput(stdout, stderr)`)
-and look for `trace_id` and `client` on the line. `b.CaptureWhen(func(cx fw.Context) bool {...})` sets
-the capture switch directly in a test that has no flags module.
-
-See [Testing](/framework/testing/testing/).
+To check log fields, give the application a buffer for standard error (`fw.WithOutput(stdout,
+stderr)`) and look for `trace_id` and `client` on the line. `b.CaptureWhen(func(cx fw.Context) bool
+{...})` sets the capture switch directly in a test that has no flags module. See
+[Testing](/framework/testing/testing/).
 
 ## Not built
 
-- **In Java and Rust:** trace context on a push, the `app.log.level`/`app.log.format` settings, and the `/debug/pprof/` profiling endpoints.
-- **The platform's pass-through.** The platform does not read the outbox rows' `headers` column or send
-  `traceparent` on deliveries, so a delivery starts a new trace. The platform makes no spans of its own.
-- Spans for push publishing and template rendering; a log level changed at run time or per module; keep
-  rules per route, use case or client; logs or metrics through OpenTelemetry; `baggage`.
+| Not built | Detail |
+|---|---|
+| In Java and Rust | Trace context on a push, the `app.log.level` / `app.log.format` settings, and the `/debug/pprof/` profiling endpoints |
+| The platform's pass-through | The platform does not read the outbox rows' `headers` column or send `traceparent` on deliveries, so a delivery starts a new trace. The platform makes no spans of its own |
+| Spans | Push publishing and template rendering |
+| Settings and rules | A log level changed at run time or per module; keep rules per route, use case or client |
+| Signals | Logs or metrics through OpenTelemetry; `baggage` |
 
 ## API at a glance
 
 <LangTabs>
 <TabItem label="Go">
 
-| Group | Symbol | Purpose |
-|---|---|---|
-| Start spans | `trace.Start(ctx, name, opts...)` (`trace.WithKind`, `trace.WithAttrs`) | Start a child span from the active request/delivery context |
-| Record | `span.Attr(...)`, `span.Event(name, attrs...)`, `span.Fail(err)`, `span.FailWith(msg, err)`, `span.End()` | Attach attributes, events, and scrubbed errors; always `defer span.End()` |
-| Logging | `b.Logger(module)`, `log.InfoContext(ctx, ...)`, `errlog.Args(err)...` | Context-aware structured logs with automatic `trace_id`, `span_id`, `client`, and span log events on `WARN`/`ERROR` |
-| Capture & Export | `fw.WithTraceExporter(exp)`, `b.CaptureWhen(fn)`, `tracing.exporter` (`none`/`otlp`/`log`) | Configure OTLP/log export, `OTEL_EXPORTER_OTLP_*` fallback, and per-client capture |
+```go
+ctx, span := trace.Start(ctx, "name", trace.String("k", "v"))
+defer span.End()
+span.SetAttr(trace.Int("n", 3))
+span.Event("retry")
+span.Fail(err)               // or span.FailWith("fixed text", err)
+log.InfoContext(ctx, "msg")  // trace_id, span_id, client added
+fw.WithTraceExporter(exp)    // option; b.CaptureWhen(fn) in tests
+```
 
 </TabItem>
 <TabItem label="Java">
 
-| Group | Symbol | Purpose |
-|---|---|---|
-| Start spans | `Trace.span(name)` / `Trace.start(name, kind)` (`Span.call(...)` / `Span.run(...)`) | Start a `ScopedValue`-bound child span without threading a context object |
-| Record | `span.attr(...)`, `span.event(name, attrs...)`, `span.fail(throwable)`, `span.end()` | Attach attributes, events, and scrubbed errors |
-| Logging | `ErrorLog.add(logger.atError(), err)` / `SpanLogEventAppender` (`seroni-logging-logback`) | Emit safe `error_code`/`error_type`/`error_origin` fields and attach safe `"log"` span events |
-| Capture & Export | `AppOptions.builder().traceExporter(exp)`, `Flags.TRACING_CAPTURE`, `TracingSettings.*` | Configure OTLP/log export, `OTEL_EXPORTER_OTLP_*` fallback, and per-client capture |
+```java
+Trace.call("name", span -> {
+  span.set(Attr.string("k", "v"));
+  span.event("retry");
+  span.fail(e);                 // or span.failWith("fixed text", e)
+  return value;
+});
+ErrorLog.add(LOG.atError(), failure).log("msg");
+AppOptions.builder().traceExporter(exp); // Flags.TRACING_CAPTURE
+```
 
 </TabItem>
 <TabItem label="Rust">
 
-| Group | Symbol | Purpose |
-|---|---|---|
-| Module & Export | `seroni_trace::{TracingModule, build_tracing, BuildOptions, TracingRuntime, OtlpHttpExporter, OtlpOptions, LogExporter, MemoryExporter, ExportQueue}` | Declare `tracing.*` settings, wire OTLP/log/memory exporters, health check, metrics, and shutdown flush |
-| Start & Scope | `tracer.in_root` / `in_root_with`, `seroni_trace::{start, start_guarded, traced, traced_with, scope, current, current_span}` | Start root and child spans with Tokio task-local propagation and RAII `SpanGuard` |
-| Record & Wire | `span.{set_attr, add_event, fail, fail_with_type, end}`, `attr_str`/`attr_i64`/`attr_f64`/`attr_bool`, `parse_traceparent`, `extract_headers`, `inject_http_headers`, `outbox_headers` | Record attributes/events/errors and propagate W3C Trace Context over HTTP and the outbox |
-| SQL, Logs & Capture | `seroni_trace::{sql_span_name, sql_query_name, log_fields, apply_trace_keep, capture_permission, register_capture_gauges}`, `seroni_flags::{TRACING_CAPTURE_KEY, tracing_capture}` | Low-cardinality SQL span names, safe structured log correlation fields, and per-client capture via `tracing-capture` |
+```rust
+traced_with("name", SpanKind::Internal, [attr_str("k", "v")], |span| {
+    async move {
+        span.add_event("retry", []);
+        span.fail_with_type("fixed text", "ErrType");
+    }
+})
+.await;
+// Module: TracingModule, build_tracing, BuildOptions { exporter, flags, .. }
+```
 
 </TabItem>
 </LangTabs>

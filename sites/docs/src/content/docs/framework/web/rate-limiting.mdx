@@ -6,7 +6,10 @@ sources:
   - "fw:docs/contracts/resilience.md"
   - "fw:go/ratelimit"
   - "fw:go/ratelimit/redisrl"
+  - "fw:go/ratelimit/limiter_test.go"
   - "fw:go/concurrency"
+  - "fw:go/logres/examples/tickets-trial/tickets/api.go"
+  - "fw:examples/tickets-trial/src/main/java/io/logres/seroni/examples/ticketstrial/TicketsWeb.java"
   - "fw:seroni-http/src/main/java/io/logres/seroni/http/ratelimit"
   - "fw:seroni-http/src/main/java/io/logres/seroni/http/concurrency"
   - "fw:seroni-data/src/main/java/io/logres/seroni/http/ratelimit/redis"
@@ -26,35 +29,104 @@ sources:
 
 import { TabItem } from '@astrojs/starlight/components';
 import LangTabs from '../../../../components/LangTabs.astro';
+import Why from '../../../../components/Why.astro';
 
-Any endpoint that the outside world can reach will sooner or later be called far more often than it
-should be. Someone tries thousands of passwords against `/login`. A customer's integration has a bug and
-calls the same endpoint in a tight loop. One busy caller sends so many requests that every other caller
-waits. A rate limit gives each caller a **budget** (so many requests per period, with a little room for
-bursts) and answers `429 Too Many Requests` once the budget is spent, before the request reaches your
-handler.
+A rate limit gives each caller a **budget**: so many requests per period, with a little room for
+bursts. Once the budget is spent, the middleware answers `429 Too Many Requests` with `Retry-After`
+before the request reaches your handler. Limiters are built in code and passed to the middleware <Why title="Why no configuration section">A limiter is something an application can have many of, so it is code with its numbers as arguments, not a setting.</Why>.
 
-In the framework, rate limiting is a middleware that answers `429 Too Many Requests` with `Retry-After`
-when a caller goes over its budget. Limiters are built in code and passed to the middleware: there is no
-configuration section, no registry and no module for rate limits (in Go, a leftover `rate-limits`
-section in a configuration file fails start-up and names where the limits moved). There are two limiters, one per process
-(memory) and one shared by every replica (Redis). A limiter has a default policy, and the middleware can
-decide each request with a policy of its own, for limits that differ per caller and change while the
-application runs. The normative text, with its abuse cases, is the [rate-limiting
+## A limited route
+
+For example, limit how often one person may comment on a ticket:
+
+<LangTabs>
+<TabItem label="Go">
+
+```go title="tickets/api.go" {2,6}
+func (a *API) Bind(rt *httpfw.Routes) error {
+	limiter, err := ratelimit.NewMemory("ticket-comments", a.CommentLimit)
+	if err != nil {
+		return err
+	}
+	perPerson, err := ratelimit.Middleware(limiter, ratelimit.Principal())
+	if err != nil {
+		return err
+	}
+	rt.Bind(httpfw.Handle(CommentOp, a.comment, httpfw.With(perPerson)))
+	return nil
+}
+```
+
+</TabItem>
+<TabItem label="Java">
+
+```java title="TicketsWeb.java" {2-3,7}
+RateLimitPolicy commentLimit =
+    new RateLimitPolicy(30, Duration.ofMinutes(1), 10);
+
+routes.bind(
+    TicketsApi.COMMENT,
+    handler,
+    RouteOptions.none()
+        .with(RateLimit.by(
+            MemoryRateLimiter.create("ticket-comments", commentLimit),
+            KeyResolvers.principal()).build()));
+```
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts {3-6}
+import { route } from "@seroni/http";
+import { KeyResolvers, MemoryRateLimiter, policyFromMs,
+  rateLimitMiddleware } from "@seroni/ratelimit";
+
+const api = MemoryRateLimiter.create("api", policyFromMs(30, 60_000, 10));
+const limit = rateLimitMiddleware({
+  limiter: api,
+  keyResolver: KeyResolvers.clientAddress(),
+});
+
+route({ method: "POST", path: "/login", middleware: [limit], handler });
+```
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust {5-9}
+let api = MemoryRateLimiter::new(
+    "api",
+    RateLimitPolicy::new(30, Duration::from_secs(60), 10)?,
+    DEFAULT_MAX_KEYS,
+)?;
+let mw = rate_limit_middleware(
+    Arc::new(api),
+    client_address(),
+    RateLimitOptions::default(),
+)?;
+
+router.route(
+    http::Method::POST,
+    "/login",
+    handler,
+    RouteOptions::default().with_middleware(mw),
+);
+```
+
+</TabItem>
+</LangTabs>
+
+The policy says how much, the key says whose budget (here the signed-in person), and the middleware
+guards the route. The rest of this page covers each part. The normative text is the [rate-limiting
 specification](/framework/specs/rate-limiting/).
 
 ## When to use a rate limit, and when not to
 
-Use a rate limit when the question is "how often may this caller do this?":
-
-- Slowing down guessing on sign-in, password reset or any endpoint that checks a secret. The auth module
-  already limits its own sign-in endpoints; see [sessions and login](/framework/web/sessions-and-login/#rate-limits).
-- Keeping one client or one API key from using more than its share of an endpoint.
-- Protecting an expensive endpoint (an export, a search) from being called in a loop.
-- Enforcing a per-caller limit that an operator sets and changes at run time (see [A policy per
-  request](#a-policy-per-request)).
-
-It is not the right tool for these:
+Use one to slow down guessing on sign-in or any endpoint that checks a secret, to keep one client from
+using more than its share, to protect an expensive endpoint (an export, a search) from a loop, or to
+enforce a per-caller limit an operator changes at run time ([A policy per request](#a-policy-per-request)).
+The auth module already limits its own sign-in endpoints; see [sessions and
+login](/framework/web/sessions-and-login/#rate-limits). It is not the right tool for these:
 
 | You want to | Use instead | Why |
 |---|---|---|
@@ -66,95 +138,160 @@ It is not the right tool for these:
 
 ## How the limit is decided
 
-The algorithm is **GCRA** (the generic cell rate algorithm). It behaves like a token bucket: the bucket
-holds up to `burst` tokens, refills at `limit / period`, and each request takes one token (or `cost`
-tokens). An empty bucket means `429`.
+The algorithm is **GCRA** (the generic cell rate algorithm), a token bucket: it holds up to `burst`
+tokens, refills at `limit / period`, and each request takes one token (or `cost` tokens). An empty
+bucket means `429`.
 
-For example, a policy of 100 requests per minute with a burst of 20 refills one token every 600 ms
-(`period / limit`). A caller who has been quiet can send 20 requests at once; after that, one request
-every 600 ms is allowed, and a request that comes sooner is told in `Retry-After` how long to wait.
-
-GCRA was chosen because it stores **one number per caller**: the time at which the caller's bucket would
-be full again (the "theoretical arrival time"). There are no counters per time window and nothing to
-reset at the end of a period. One number is cheap to keep in memory, a single Redis command can read and
-update it atomically, and a Redis key can simply expire when the bucket is full again, so idle callers
-cost nothing.
-
-The algorithm, numbers, headers and Redis keys and script are identical across Go, Java and Rust, so replicas
-in different languages sharing one Redis server share one budget. You can move a service from one language to
-another one replica at a time without callers getting a second budget. (Conformance tests verify the shared
-Lua script and HTTP behaviour across all three implementations.)
-
-## Building limiters
-
-A limiter is a value your code builds and holds, with a name, a default policy and a store. Build it once,
-at start-up, and pass it to the middleware of each route it guards.
+For example, 10 requests per 10 seconds with a burst of 3 refills one token a second. Three requests
+pass at once, the fourth is told to retry in one second:
 
 <LangTabs>
 <TabItem label="Go">
 
-```go
-api, err := ratelimit.NewMemory("api", ratelimit.MustPolicy(100, time.Minute, 20))
-login, err := redisrl.FromClient(ctx, "login", redis, ratelimit.MustPolicy(5, time.Minute, 5))
-```
+```go title="ratelimit/limiter_test.go" {2-4,10}
+clock := fwtest.NewClock(epoch)
+l, err := ratelimit.NewMemory("api",
+	ratelimit.MustPolicy(10, 10*time.Second, 3),
+	ratelimit.MemoryClock(clock))
 
-- `NewMemory` takes options `MaxKeys` (default 100 000, 1 to 10 000 000), `MemoryClock` (for tests) and
-  `MemoryLogger` (for the overflow warning). When it is full it purges keys whose bucket is full again at most
-  once a second.
-- `redisrl.New` and `redisrl.FromClient` load the Lua script, so the server must be reachable (otherwise an error
-  wrapping `ratelimit.ErrStore`). Build the limiter in the build function after the Redis connections.
-  `redisrl.Prefix` changes the key prefix (default `fw:rl:`).
-- `Limiter.Acquire(ctx, key, cost)` returns an `Allowed` (remaining, time to full) or `Limited` (retry after, time
-  to full). A store that cannot answer is an error wrapping `ErrStore`. `PolicyLimiter.AcquireWith(ctx, key,
-  cost, policy)` decides under another policy against the same stored state; both limiters implement it.
+// Three requests in a row:
+// Allowed{Remaining: 2, ResetAfter: 1s}
+// Allowed{Remaining: 1, ResetAfter: 2s}
+// Allowed{Remaining: 0, ResetAfter: 3s}
+// then Limited{RetryAfter: 1s, ResetAfter: 3s}
+```
 
 </TabItem>
 <TabItem label="Java">
 
 ```java
-RateLimiter api = MemoryRateLimiter.create("api", new RateLimitPolicy(100, Duration.ofMinutes(1), 20));
-RateLimiter login = RedisRateLimiter.create("login", app.get(RedisConnections.class).defaultInstance(), RateLimitPolicy.of(5, Duration.ofMinutes(1)));
+// 10 requests per 10 seconds, burst 3: one token refills each second.
+RateLimitPolicy policy =
+    new RateLimitPolicy(10, Duration.ofSeconds(10), 3);
 ```
-
-- `MemoryRateLimiter.create(name, policy)`, or `create(name, policy, maxKeys)` (default 100 000), or with a clock
-  for tests.
-- `RedisRateLimiter.create(name, connection, policy)`, or with a key prefix as a fourth argument (default
-  `fw:rl:`), in `seroni-data`. The connection comes from `RedisConnections` (configured under
-  `redis.instances`). Building it loads the script, so build it inside `build(Boot)` once Redis is connected.
 
 </TabItem>
 <TabItem label="TypeScript">
 
 ```ts
-import { MemoryRateLimiter, RedisRateLimiter, policyFromMs } from "@seroni/ratelimit";
-
-const api = MemoryRateLimiter.create("api", policyFromMs(100, 60_000, 20));
-
-const loginRes = await RedisRateLimiter.create("login", redis, policyFromMs(5, 60_000));
-if (!loginRes.ok) throw new Error(loginRes.error.message);
-const login = loginRes.value;
+// 10 requests per 10 seconds, burst 3: one token refills each second.
+const policy = policyFromMs(10, 10_000, 3);
 ```
-
-- `policyFromMs(limit, periodMs, burst = limit)` (or `createRateLimitPolicy(limit, periodNanos, burst = limit)` with `bigint` nanoseconds) validates contract bounds and throws `RangeError` if out of range.
-- `MemoryRateLimiter.create(name, policy, opts?)` accepts `{ maxKeys?: number, clock?: Clock }` (default `maxKeys = 100_000`, valid `1..10_000_000`). `acquireSync(key, cost?, policy?)` is also available for synchronous deterministic tests.
-- `RedisRateLimiter.create(name, redis, policy, prefix = "fw:rl:")` takes a `RedisClient` from `@seroni/redis`, pre-loads `LUA_GCRA_SCRIPT` via `redis.scriptLoad(...)`, and returns `Promise<Result<RedisRateLimiter, RateLimitStoreError>>`.
-- `RateLimiter.acquire(key, cost = 1, policy?)` returns `Promise<Result<RateLimitDecision, RateLimitStoreError>>`, where `RateLimitDecision` is `{ allowed: true, remaining, resetAfterNanos }` or `{ allowed: false, retryAfterNanos, resetAfterNanos }`. Both drivers set `supportsPerRequestPolicy = true`.
 
 </TabItem>
 <TabItem label="Rust">
 
 ```rust
-use std::time::Duration;
-use seroni_ratelimit::{DEFAULT_MAX_KEYS, MemoryRateLimiter, RateLimitPolicy};
-#[cfg(feature = "redis")]
-use seroni_ratelimit::RedisRateLimiter;
+// 10 requests per 10 seconds, burst 3: one token refills each second.
+let policy = RateLimitPolicy::new(10, Duration::from_secs(10), 3)?;
+```
 
+</TabItem>
+</LangTabs>
+
+GCRA stores **one number per caller**: when the caller's bucket would be full again. <Why title="Why GCRA">There are no counters per window and nothing to reset. One number is cheap in memory, one Redis command can update it atomically, and a Redis key can expire once the bucket is full, so idle callers cost nothing.</Why> The algorithm, numbers, headers and Redis keys and script are identical across languages, so a
+Java replica and a Go replica sharing one Redis share one budget.
+
+## Building limiters
+
+A limiter is a value your code builds and holds, with a name, a default policy and a store. Build it
+once at start-up and pass it to the middleware of each route it guards. For example, one limiter per
+process and one shared by every replica:
+
+<LangTabs>
+<TabItem label="Go">
+
+```go
+api, err := ratelimit.NewMemory("api",
+	ratelimit.MustPolicy(100, time.Minute, 20))
+login, err := redisrl.FromClient(ctx, "login", redis,
+	ratelimit.MustPolicy(5, time.Minute, 5))
+```
+
+`redisrl.New` and `redisrl.FromClient` load the Lua script, so Redis must be reachable (otherwise an
+error wrapping `ratelimit.ErrStore`); build them after the Redis connections.
+
+```go
+m, err := ratelimit.NewMemory("api", policy,
+	ratelimit.MaxKeys(50_000), // default 100 000; 1 to 10 000 000
+	ratelimit.MemoryClock(clock), ratelimit.MemoryLogger(log))
+r, err := redisrl.FromClient(ctx, "login", redis, policy,
+	redisrl.Prefix("fw:rl:")) // the default prefix
+
+d, err := m.Acquire(ctx, "caller-1", 1) // key, cost
+switch d := d.(type) {
+case ratelimit.Allowed: // d.Remaining, d.ResetAfter
+case ratelimit.Limited: // d.RetryAfter, d.ResetAfter
+}
+// m.AcquireWith(ctx, key, cost, other) uses another policy, same state.
+```
+
+</TabItem>
+<TabItem label="Java">
+
+```java
+RateLimiter api = MemoryRateLimiter.create(
+    "api", new RateLimitPolicy(100, Duration.ofMinutes(1), 20));
+RateLimiter login = RedisRateLimiter.create(
+    "login",
+    app.get(RedisConnections.class).defaultInstance(),
+    RateLimitPolicy.of(5, Duration.ofMinutes(1)));
+```
+
+`RedisRateLimiter` lives in `seroni-data` and loads its script when built, so build it inside
+`build(Boot)` once Redis is connected.
+
+```java
+// maxKeys bounds the memory limiter (default 100_000); a clock is for tests.
+MemoryRateLimiter.create("api", policy, 100_000);
+
+// A key prefix as the fourth argument (default "fw:rl:").
+RedisRateLimiter.create("login", connection, policy, "fw:rl:");
+```
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts
+import {
+  MemoryRateLimiter, RedisRateLimiter, policyFromMs,
+} from "@seroni/ratelimit";
+
+const api = MemoryRateLimiter.create("api", policyFromMs(100, 60_000, 20));
+
+const loginRes = await RedisRateLimiter.create(
+  "login", redis, policyFromMs(5, 60_000));
+if (!loginRes.ok) throw new Error(loginRes.error.message);
+const login = loginRes.value;
+```
+
+`policyFromMs(limit, periodMs, burst = limit)` throws `RangeError` out of range. `RedisRateLimiter.create`
+takes a `RedisClient` from `@seroni/redis` and returns a `Result`.
+
+```ts
+const memory = MemoryRateLimiter.create("api", policy, {
+  maxKeys: 100_000, // default; valid 1..10_000_000
+  clock, // for tests
+});
+const shared = await RedisRateLimiter.create(
+  "login", redis, policy, "fw:rl:");
+
+const d = await api.acquire("caller-1", 1); // key, cost = 1, policy?
+// { allowed: true, remaining, resetAfterNanos }
+// or { allowed: false, retryAfterNanos, resetAfterNanos }
+```
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust
 let api = MemoryRateLimiter::new(
     "api",
     RateLimitPolicy::new(100, Duration::from_secs(60), 20)?,
     DEFAULT_MAX_KEYS,
 )?;
 
+// feature "redis" on seroni-ratelimit
 let login = RedisRateLimiter::new(
     "login",
     RateLimitPolicy::of(5, Duration::from_secs(60))?,
@@ -163,60 +300,66 @@ let login = RedisRateLimiter::new(
 )?;
 ```
 
-- `MemoryRateLimiter::new(name, policy, max_keys)` bounds tracked keys (default `DEFAULT_MAX_KEYS = 100_000`, valid `1..=10_000_000`); `MemoryRateLimiter::with_clock(name, policy, max_keys, clock)` accepts a `NanoClock` for deterministic tests.
-- `RedisRateLimiter::new(name, policy, redis, prefix)` lives behind the `redis` feature on `seroni-ratelimit` and takes a `seroni_redis::RedisConnection` and an optional prefix (default `"fw:rl"`).
-- `RateLimiter::acquire(key, cost)` and `acquire_with(key, cost, policy)` return `Result<Decision, RateLimitError>`, where `Decision` is `Allowed { remaining, reset_after }` or `Limited { retry_after, reset_after }`. Both drivers implement `RateLimiter`.
+`DEFAULT_MAX_KEYS` is 100 000 (valid `1..=10_000_000`). `RateLimiter::acquire(key, cost)` and
+`acquire_with(key, cost, policy)` return `Decision::Allowed { remaining, reset_after }` or
+`Decision::Limited { retry_after, reset_after }`.
 
 </TabItem>
 </LangTabs>
 
-- **The policy**: `limit` requests per `period`, with up to `burst` at once. The shorthand `of(limit, period)` sets
-  the burst to the limit. Ranges: `limit` and `burst` 1 to 1 000 000; `period` 1 ms to 1 day; `period / limit` at
-  least 1 µs; `burst * period / limit` at most about 73 years. Out of range is `IllegalArgumentException` in Java,
-  an error wrapping `ratelimit.ErrInvalidPolicy` in Go (`MustPolicy` is for literals), and `RateLimitError::InvalidArgument` in Rust. The zero policy is
-  invalid and refused everywhere.
-- **The name** (`[a-z][a-z0-9_-]*`, at most 63 characters) labels the metrics and, for Redis, namespaces the keys.
-  Give each limiter its own, and use the same name and prefix in every replica.
-- **The memory limiter** counts per process: with three replicas a caller gets three budgets. It is bounded. When
-  `maxKeys` callers are tracked, those whose bucket is full again are dropped, and if it is still full, new
-  callers share one overflow bucket (a warning says so). A flood of distinct keys can neither use up memory nor
-  reset other callers' limits.
-- **The Redis limiter** keeps one budget for all replicas, decides atomically in a Lua script on the Redis
-  server's clock, and lets idle keys expire by themselves.
+| Part | Rule |
+|---|---|
+| Policy | `limit` requests per `period`, up to `burst` at once. `of(limit, period)` sets burst to the limit |
+| Ranges | `limit` and `burst` 1 to 1 000 000; `period` 1 ms to 1 day; `period / limit` at least 1 µs; `burst * period / limit` at most about 73 years. The zero policy is refused |
+| Out of range | `IllegalArgumentException` (Java), an error wrapping `ratelimit.ErrInvalidPolicy` (Go; `MustPolicy` is for literals), `RangeError` (TypeScript), `RateLimitError::InvalidArgument` (Rust) |
+| Name | `[a-z][a-z0-9_-]*`, at most 63 characters. Labels the metrics and namespaces Redis keys; give each limiter its own, and use the same name and prefix in every replica |
+| Memory limiter | Counts per process, bounded: at `maxKeys` it drops callers whose bucket is full again, then shares one overflow bucket (with a warning), so a flood of keys cannot use up memory or reset others |
+| Redis limiter | One budget for all replicas, decided atomically in a Lua script on the Redis server's clock; idle keys expire by themselves |
 
 ### Choosing memory or Redis
 
 Pick by how exact the limit has to be.
 
-The **memory** limiter needs nothing and adds no network call, but each replica keeps its own count. A
-limit of 5 a minute on a service with three replicas really lets a caller make up to 15, depending on how
-the load balancer spreads the requests. That is fine for a service that runs as one process, for tests,
-and for rough protection where "about this many" is good enough (keeping a looping integration from
-flooding an export, for example).
-
-The **Redis** limiter keeps one budget for the whole service, so the number you write is the number a
-caller gets. Use it where the exact number matters: sign-in, password reset, anything that guards a secret,
-and per-customer limits you have promised. It costs one Redis round trip per request on a limited route, Redis must be
-reachable when the limiter is built, and a Redis outage needs a decision (next section). The keys live on
-the Redis server's clock, so the replicas' clocks are never compared. If the Redis server loses its data
-(a restart without persistence), the affected buckets simply start full again.
+| | Memory | Redis |
+|---|---|---|
+| Budget | Per process: 5 a minute on three replicas lets a caller make up to 15 | One for the service: the number you write is the number a caller gets |
+| Cost | No network call | One Redis round trip per request on a limited route |
+| Use it for | One process, tests, rough protection ("about this many") | Sign-in, password reset, anything that guards a secret, per-customer limits you have promised |
+| If the store fails | Nothing to lose | Needs a decision ([below](#what-happens-when-redis-is-down)); lost data means buckets start full again |
 
 ### Numbers from your own settings
 
-To tune numbers per environment, declare your own settings and pass the values in.
+To tune numbers per environment, declare your own settings and pass the values in:
 
 <LangTabs>
 <TabItem label="Go">
 
-Read your own settings in the build function (see [config](/framework/core/config/)) and pass the values to
-`ratelimit.PolicyOf` or `ratelimit.NewPolicy`.
+```go
+limitSetting := config.Int("ingest.rate-limit", "Requests per period").
+	WithDefault(100)
+periodSetting := config.Duration("ingest.rate-period", "Period").
+	WithDefault(time.Minute)
+
+// declare:
+m := app.Module("ingest")
+limit := config.Declare(m, limitSetting)
+period := config.Declare(m, periodSetting)
+
+// build (b is the *fw.Boot):
+policy, err := ratelimit.PolicyOf(limit.Get(b), period.Get(b))
+```
+
+See [config](/framework/core/config/).
 
 </TabItem>
 <TabItem label="Java">
 
 ```java
-static final Setting<Integer> LIMIT = Setting.integer("ingest.rate-limit").withDefault(100);
-static final Setting<Duration> PERIOD = Setting.duration("ingest.rate-period").withDefault(Duration.ofMinutes(1));
+static final Setting<Integer> LIMIT =
+    Setting.integer("ingest.rate-limit").withDefault(100);
+static final Setting<Duration> PERIOD =
+    Setting.duration("ingest.rate-period")
+        .withDefault(Duration.ofMinutes(1));
 
 // declare:
 Declarer ingest = app.module("ingest");
@@ -234,68 +377,64 @@ RateLimiter api = MemoryRateLimiter.create(
 </TabItem>
 <TabItem label="TypeScript">
 
-Read your own environment or configuration values (see [config](/framework/core/config/)) and pass them to `policyFromMs` or `createRateLimitPolicy`:
-
 ```ts
-import { MemoryRateLimiter, policyFromMs } from "@seroni/ratelimit";
-
 const limit = Number(process.env.INGEST_RATE_LIMIT ?? 100);
 const periodMs = Number(process.env.INGEST_RATE_PERIOD_MS ?? 60_000);
 const api = MemoryRateLimiter.create("api", policyFromMs(limit, periodMs));
 ```
 
+See [config](/framework/core/config/).
+
 </TabItem>
 <TabItem label="Rust">
 
-Read your declared settings from `Boot::config()` (see [config](/framework/core/config/)) and pass them to `RateLimitPolicy::of` or `RateLimitPolicy::new`:
-
 ```rust
+// limit and period come from Boot::config()
 let policy = RateLimitPolicy::of(limit, period)?;
 let api = MemoryRateLimiter::new("api", policy, DEFAULT_MAX_KEYS)?;
 ```
+
+See [config](/framework/core/config/).
 
 </TabItem>
 </LangTabs>
 
 ## Using the middleware
 
-The middleware puts a limiter in front of a route. It takes the limiter and a **key resolver**, the
-function that says whose budget a request uses (see [Choosing the key](#choosing-the-key)). Pass the
-metrics registry and, in Go, a logger, or limited requests and store failures are not recorded.
+The middleware puts a limiter in front of a route. It takes the limiter and a **key resolver** that
+says whose budget a request uses ([Choosing the key](#choosing-the-key)). For example, with metrics
+and a logger, so limited requests and store failures are recorded:
 
 <LangTabs>
 <TabItem label="Go">
 
-```go
+```go {1-3}
 limit, err := ratelimit.Middleware(api, ratelimit.ClientAddress(),
-	ratelimit.WithMetrics(b.Metrics()), ratelimit.WithLogger(b.Logger("api")))
+	ratelimit.WithMetrics(b.Metrics()),
+	ratelimit.WithLogger(b.Logger("api")))
 routes.Handle("POST /login", handler, httpfw.With(limit))
 ```
 
-`Middleware` returns an `httpfw.Middleware`. Options: `WithHeaders(false)`, `WithCost(n)` (1 to the burst),
-`WithOnStoreFailure(ratelimit.Deny)`, `WithMetrics`, `WithLogger`, `WithPolicy`. Without `WithMetrics` nothing is
-recorded, and without `WithLogger` the failure warnings are discarded.
+`Middleware` returns an `httpfw.Middleware`. Without `WithMetrics` nothing is recorded, and without
+`WithLogger` the failure warnings are discarded.
 
 </TabItem>
 <TabItem label="Java">
 
-```java
-MemoryRateLimiter l = limiter(10, Duration.ofSeconds(10), 2);
-Routes routes = new Routes();
-routes.get("/x", handler, RouteOptions.none().with(RateLimit.by(l, KeyResolvers.clientAddress()).metrics(metrics).build()));
+```java {3-4}
+routes.get("/x", handler,
+    RouteOptions.none().with(
+        RateLimit.by(l, KeyResolvers.clientAddress())
+            .metrics(metrics).build()));
 ```
 
-In an application the limiter is the one you built and the metrics come from `app.get(Metrics.class)`. Options:
-`.headers(false)`, `.cost(n)`, `.onStoreFailure(OnStoreFailure.DENY)`, `.metrics(...)`, `.policy(...)`. Without
-`.metrics(...)` the counters go to a registry that records nothing.
+In an application the limiter is the one you built and the metrics come from `app.get(Metrics.class)`.
+Without `.metrics(...)` the counters go to a registry that records nothing.
 
 </TabItem>
 <TabItem label="TypeScript">
 
-```ts
-import { route } from "@seroni/http";
-import { KeyResolvers, rateLimitMiddleware } from "@seroni/ratelimit";
-
+```ts {5-6}
 const limitMw = rateLimitMiddleware({
   limiter: login,
   keyResolver: KeyResolvers.clientAddress(),
@@ -312,18 +451,13 @@ const loginRoute = route({
 });
 ```
 
-`rateLimitMiddleware(opts)` returns an `HttpMiddleware` (`@seroni/http`). Options: `cost` (default `1`, must be `1..limiter.policy.burst`), `headers` (default `true`), `onStoreFailure` (`"ALLOW"` by default, or `"DENY"`), `policyResolver`, `metrics`, `logger`, and `crypto`. Without `metrics`, counters go to `NoopMetrics`; without `logger`, warnings go to `noopLogger()`.
+`rateLimitMiddleware(opts)` returns an `HttpMiddleware` (`@seroni/http`). Without `metrics`, counters go
+to `NoopMetrics`; without `logger`, warnings go to `noopLogger()`.
 
 </TabItem>
 <TabItem label="Rust">
 
-```rust
-use std::sync::Arc;
-use seroni_http::RouteOptions;
-use seroni_ratelimit::{
-    OnStoreFailure, RateLimitOptions, client_address, rate_limit_middleware,
-};
-
+```rust {5-6}
 let mw = rate_limit_middleware(
     Arc::new(api),
     client_address(),
@@ -333,75 +467,124 @@ let mw = rate_limit_middleware(
         ..RateLimitOptions::default()
     },
 )?;
-
-router.route(
-    http::Method::POST,
-    "/login",
-    handler,
-    RouteOptions::default().with_middleware(mw),
-);
 ```
 
-`RateLimitOptions` fields: `cost` (default `1`), `headers` (default `true`), `on_store_failure` (`OnStoreFailure::Allow` by default, or `OnStoreFailure::Deny`), `policy_fn`, and `metrics`. Without `metrics: Some(...)`, counters are not recorded.
+Without `metrics: Some(...)`, counters are not recorded.
 
 </TabItem>
 </LangTabs>
 
-- **Over the limit:** `429` with `{"error":"RATE_LIMITED","message":"too many requests"}` and `Retry-After` in whole
-  seconds, rounded up (at least 1). The handler is not called.
-- **Headers** on every answer, allowed or limited (turn off with the headers option): `RateLimit-Limit` (the burst
-  of the policy the request was decided with), `RateLimit-Remaining`, and `RateLimit-Reset` (seconds until the
-  bucket is full). These are the names of the IETF draft, so well-behaved clients can slow down before they are
-  refused.
-- **Cost.** One request can count as `n`, at most the default policy's burst. Use it when one route does the work
-  of several (a bulk endpoint) and should spend more of the same budget.
-- **When the store fails** (Redis down): by default the request goes through (`ALLOW`), logged and counted in
-  `fw_http_rate_limit_store_failures_total`. `DENY` answers `503` instead; use it for login and password reset.
-  Logging happens at most once a minute.
-- **Metrics:** `fw_http_rate_limited_total{limiter}`, `fw_http_rate_limit_store_failures_total{limiter}` and, with a
-  policy function, `fw_http_rate_limit_policy_failures_total{limiter}`.
+| Option | Default | Effect |
+|---|---|---|
+| Cost: `WithCost(n)`, `.cost(n)`, `cost`, `cost` | 1 | One request counts as `n`, at most the default policy's burst. For a bulk endpoint that does the work of several |
+| Headers: `WithHeaders(false)`, `.headers(false)`, `headers`, `headers` | on | Turns the `RateLimit-*` headers off |
+| Store failure: `WithOnStoreFailure(ratelimit.Deny)`, `.onStoreFailure(OnStoreFailure.DENY)`, `onStoreFailure: "DENY"`, `OnStoreFailure::Deny` | `ALLOW` | What a failed store does ([below](#what-happens-when-redis-is-down)) |
+| Policy: `WithPolicy`, `.policy`, `policyResolver`, `policy_fn` | the limiter's | A policy per request ([below](#a-policy-per-request)) |
+| Metrics and logger: `WithMetrics`, `WithLogger`, `.metrics`, `metrics`, `logger` | none | Without them a store failure is invisible |
 
-**Where to put it.** As route middleware it runs after the context is resolved, so the client and principal keys
-work. As global middleware it runs before routing and context resolution, so only address and header keys make
-sense there. See [HTTP](/framework/web/http/#middleware). For a typed operation, add it with the operation's route
-options; see [typed operations](/framework/web/typed-operations-and-openapi/).
+What the caller sees:
+
+| Case | Answer |
+|---|---|
+| Over the limit | `429` with `{"error":"RATE_LIMITED","message":"too many requests"}` and `Retry-After` in whole seconds, rounded up (at least 1). The handler is not called |
+| Every answer, allowed or limited | `RateLimit-Limit` (the burst of the policy used), `RateLimit-Remaining`, `RateLimit-Reset` (seconds until the bucket is full): the IETF draft names, so clients can slow down before they are refused |
+| Metrics | `fw_http_rate_limited_total{limiter}`, `fw_http_rate_limit_store_failures_total{limiter}` and, with a policy function, `fw_http_rate_limit_policy_failures_total{limiter}` |
+
+**Where to put it.** As route middleware it runs after the context is resolved, so the client and
+principal keys work. As global middleware it runs before routing and context resolution, so only
+address and header keys make sense. See [HTTP](/framework/web/http/#middleware). For a typed operation,
+add it with the operation's route options; see [typed operations](/framework/web/typed-operations-and-openapi/).
 
 ### What happens when Redis is down
 
-A Redis limiter can fail in two places, and they behave differently:
-
-- **At start-up.** In Go and Java, building the limiter loads its script into Redis: if Redis cannot be reached, building fails
-  (Go: an error wrapping `ratelimit.ErrStore` from the build function; Java: a `RateLimitStoreException` from
-  `boot` or the provider), and the application does not start. In Rust, `RedisRateLimiter::new` constructs the script handle locally and loads/invokes it via `redis::Script::invoke_async` on acquisition, returning `RateLimitError::Store` when Redis cannot answer (connection reachability is checked when building `seroni-redis`).
-- **While running.** If a decision cannot be made because Redis does not answer, the middleware follows its
-  store-failure setting. The default, `ALLOW`, **fails open**: the request goes to the handler unlimited, the
-  failure is counted in `fw_http_rate_limit_store_failures_total{limiter}`, and a warning is logged at most once a
-  minute per limiter. `DENY` **fails closed**: the request is answered `503 UNAVAILABLE` ("rate limiting is
-  unavailable") and the handler is not called.
-
-`ALLOW` is the default because a rate limit is usually protection, not a business rule: a Redis outage should not
-become an outage of every route that has a limiter. For a limiter whose whole purpose is security (sign-in,
-password reset, a one-time code), an unlimited window during an outage is exactly what an attacker wants, so set
-`DENY` there and accept that those routes are unavailable while Redis is. Either way, alert on the store-failure
-counter; it is the only sign that limits are not being applied.
-
-The memory limiter has no store to lose, so this section does not apply to it.
-
-## A policy per request
-
-When the limit depends on the caller and changes at run time (each ingestion has its own limit, set in a control
-plane), give the middleware a policy resolver.
+At start-up, in Go and Java, building a Redis limiter loads its script, so an unreachable Redis fails
+the build and the application does not start. While running, the middleware follows its store-failure
+setting. For example, a sign-in route that fails closed:
 
 <LangTabs>
 <TabItem label="Go">
 
-`WithPolicy(func(r) (Policy, ok, error))` decides each request with a policy of its own. `ok=false` means the
-limiter's default policy. Returning `ratelimit.Unlimited` means no limit (below).
+```go {2}
+limit, err := ratelimit.Middleware(login, ratelimit.ClientAddress(),
+	ratelimit.WithOnStoreFailure(ratelimit.Deny))
+```
+
+Start-up fails with an error wrapping `ratelimit.ErrStore` from the build function.
 
 </TabItem>
 <TabItem label="Java">
 
-```java
+```java {2}
+RateLimit.by(login, KeyResolvers.clientAddress())
+    .onStoreFailure(OnStoreFailure.DENY)
+    .build();
+```
+
+Start-up fails with a `RateLimitStoreException` from `boot` or the provider.
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts {3}
+const mw = rateLimitMiddleware({
+  limiter: login,
+  keyResolver: KeyResolvers.clientAddress(),
+  onStoreFailure: "DENY",
+});
+```
+
+`RedisRateLimiter.create` returns an error `Result` when Redis cannot be reached.
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust {3}
+RateLimitOptions {
+    on_store_failure: OnStoreFailure::Deny,
+    ..RateLimitOptions::default()
+}
+```
+
+`RedisRateLimiter::new` builds the script handle locally and loads it on acquisition, returning
+`RateLimitError::Store` when Redis cannot answer. Connection reachability is checked when building `seroni-redis`.
+
+</TabItem>
+</LangTabs>
+
+| Setting | While Redis fails | Use it for |
+|---|---|---|
+| `ALLOW` (default) | **Fails open**: the request goes to the handler unlimited, is counted in `fw_http_rate_limit_store_failures_total{limiter}`, and logs a warning at most once a minute per limiter | Protection that is not a business rule: a Redis outage should not become an outage of every limited route |
+| `DENY` | **Fails closed**: `503 UNAVAILABLE` ("rate limiting is unavailable"); the handler is not called | Sign-in, password reset, a one-time code: an unlimited window is what an attacker wants |
+
+Alert on the store-failure counter either way; it is the only sign that limits are not being applied.
+The memory limiter has no store to lose.
+
+## A policy per request
+
+When the limit depends on the caller and changes at run time (each ingestion has its own limit, set in
+a control plane), give the middleware a policy resolver. For example, look the policy up by the
+`X-Ingestion` header:
+
+<LangTabs>
+<TabItem label="Go">
+
+```go {1-4,8}
+fromPlane := func(r *http.Request) (ratelimit.Policy, bool, error) {
+	p, ok := plane.Lookup(r.Header.Get("X-Ingestion"))
+	return p, ok, nil // ok=false: the limiter's default policy
+}
+
+limit, err := ratelimit.Middleware(api,
+	ratelimit.Header("X-Ingestion"),
+	ratelimit.WithPolicy(fromPlane))
+```
+
+`plane` is your own in-memory lookup. Return `ratelimit.Unlimited` for no limit.
+
+</TabItem>
+<TabItem label="Java">
+
+```java {1-6}
 PolicyResolver fromPlane() {
   return r -> {
     String ingestion = r.header("X-Ingestion");
@@ -409,32 +592,24 @@ PolicyResolver fromPlane() {
   };
 }
 
-RateLimit.by(limiter(1, Duration.ofMinutes(1), 1), KeyResolvers.header("X-Ingestion"))
+RateLimit.by(limiter(1, Duration.ofMinutes(1), 1),
+        KeyResolvers.header("X-Ingestion"))
     .policy(fromPlane())
     .metrics(metrics)
     .build();
 ```
 
-`.policy(...)` needs a limiter whose `supportsPerRequestPolicy()` is true (both shipped ones are). A hand-written
-limiter that does not override it is refused when the middleware is built.
+`.policy(...)` needs a limiter whose `supportsPerRequestPolicy()` is true (both shipped ones are). A
+hand-written limiter that does not override it is refused when the middleware is built.
 
 </TabItem>
 <TabItem label="TypeScript">
 
-Pass a `policyResolver` (`(state: HttpRequestState) => RateLimitPolicy | null | undefined`) in `rateLimitMiddleware`:
-
-```ts
-import {
-  KeyResolvers,
-  UNLIMITED_POLICY,
-  rateLimitMiddleware,
-  type PolicyResolver,
-} from "@seroni/ratelimit";
-
+```ts {1-5}
 const fromPlane: PolicyResolver = (state) => {
   const ingestion = state.request.headers.get("X-Ingestion");
-  if (!ingestion) return null; // null/undefined uses the limiter's default policy
-  return plane.get(ingestion); // return UNLIMITED_POLICY to bypass limiting
+  if (!ingestion) return null; // null: the limiter's default policy
+  return plane.get(ingestion); // UNLIMITED_POLICY bypasses limiting
 };
 
 const mw = rateLimitMiddleware({
@@ -446,22 +621,20 @@ const mw = rateLimitMiddleware({
 });
 ```
 
-`policyResolver` requires `limiter.supportsPerRequestPolicy === true` (both `MemoryRateLimiter` and `RedisRateLimiter` set it to `true`). `UNLIMITED_POLICY` is checked by symbol identity via `isUnlimitedPolicy(policy)`.
+`policyResolver` requires `limiter.supportsPerRequestPolicy === true` (both drivers set it).
+`isUnlimitedPolicy(policy)` checks by symbol identity.
 
 </TabItem>
 <TabItem label="Rust">
 
-Provide a `PolicyFn` (`Arc<dyn Fn(&Request) -> Result<Option<RateLimitPolicy>, String> + Send + Sync>`) in `RateLimitOptions::policy_fn`:
-
-```rust
-use std::sync::Arc;
-use seroni_ratelimit::{PolicyFn, RateLimitOptions, RateLimitPolicy, header, rate_limit_middleware};
-
+```rust {1-6}
 let policy_fn: PolicyFn = Arc::new(move |req| {
-    let Some(ingestion) = req.headers.get("x-ingestion").and_then(|v| v.to_str().ok()) else {
-        return Ok(None); // use the limiter's default policy
+    let Some(ingestion) =
+        req.headers.get("x-ingestion").and_then(|v| v.to_str().ok())
+    else {
+        return Ok(None); // the limiter's default policy
     };
-    Ok(plane.lookup(ingestion)) // Some(RateLimitPolicy::UNLIMITED) bypasses limiting
+    Ok(plane.lookup(ingestion)) // Some(UNLIMITED) bypasses limiting
 });
 
 let mw = rate_limit_middleware(
@@ -475,223 +648,260 @@ let mw = rate_limit_middleware(
 )?;
 ```
 
+`PolicyFn` is `Arc<dyn Fn(&Request) -> Result<Option<RateLimitPolicy>, String> + Send + Sync>`.
+
 </TabItem>
 </LangTabs>
 
-- **A change applies from the key's next request.** The limiter stores one time per key, not the policy, so there is
-  nothing to migrate or reset on either driver. Usage carries over in proportion to time.
-- **A lowered policy never makes a caller wait out the old one.** If the caller's usage is beyond what the new
-  policy's bucket can hold, it counts as an empty bucket, and the next request is allowed after one interval
-  (`period / limit`) of the new policy.
-- **Null (`None`) means the default policy.** It is never "no limit".
-- **No limit is said out loud.** Return `RateLimitPolicy.UNLIMITED` (Java), `ratelimit.Unlimited` (Go), or
-  `RateLimitPolicy::UNLIMITED` (Rust) for a
-  caller that has none. The request goes straight to the handler. The bucket is not read or written (so a later real
-  policy for that key starts full) and the answer carries no `RateLimit-*` headers. Only that constant counts: a
-  policy with the same numbers is an ordinary policy, and a resolver that throws is still a policy failure. In Java
-  `isUnlimited()` is an identity check, and `acquire` called directly on a limiter does not know the constant: only
-  the middleware treats it as no limit.
-- **A resolver that fails** (throws, returns the zero policy, or returns a burst below the cost) is a policy
-  failure. It is counted in `fw_http_rate_limit_policy_failures_total{limiter}`, logged at `WARN` at most once a
-  minute, then
-  handled like a store failure: with `ALLOW` the request is decided with the limiter's default policy, so it is still
-  limited; with `DENY` it gets `503`. Choose the default policy with that in mind: it is the limit while your lookup
-  fails.
-- **Keep it cheap.** The resolver runs on every request. Read from memory (a map a background loop refreshes, or a
-  cache), and never call the control plane per request. The middleware does not cache what it returns.
-- **Never take the limit from the caller.** A policy read from a header or the body lets the caller choose its own
-  limit. Look it up by something the caller cannot forge, or by the key.
-- **One key, one policy.** Requests with the same key share one bucket whatever policy each brings, and a request
-  with a smaller policy shrinks the shared usage to fit it. If two routes need different limits for the same caller,
-  give them separate limiters.
+| Rule | What it means |
+|---|---|
+| A change applies from the key's next request | The limiter stores one time per key, not the policy, so there is nothing to migrate or reset on either driver. Usage carries over in proportion to time |
+| A lowered policy never makes a caller wait out the old one | Usage beyond what the new bucket can hold counts as an empty bucket; the next request is allowed after one interval (`period / limit`) of the new policy |
+| Null (`None`, `ok=false`) means the default policy | It is never "no limit" |
+| No limit is said out loud | `RateLimitPolicy.UNLIMITED` (Java), `ratelimit.Unlimited` (Go), `UNLIMITED_POLICY` (TypeScript), `RateLimitPolicy::UNLIMITED` (Rust). The request goes straight to the handler, the bucket is not read or written (a later real policy starts full), and the answer has no `RateLimit-*` headers. Only that constant counts: a policy with the same numbers is ordinary, and `acquire` called directly does not know the constant |
+| A resolver that fails (throws, returns the zero policy, or a burst below the cost) | A policy failure: counted in `fw_http_rate_limit_policy_failures_total{limiter}`, logged at `WARN` at most once a minute, then handled like a store failure: `ALLOW` decides with the default policy (still limited), `DENY` gives `503`. Choose the default with that in mind |
+| Keep it cheap | The resolver runs on every request and its result is not cached. Read from memory (a map a background loop refreshes); never call the control plane per request |
+| Never take the limit from the caller | A policy read from a header or body lets the caller choose its own limit. Look it up by something it cannot forge, or by the key |
+| One key, one policy | Requests with the same key share one bucket whatever policy each brings, and a smaller policy shrinks the shared usage. If two routes need different limits for one caller, give them separate limiters |
 
 ## Choosing the key
 
-The key decides **whose** budget a request spends. Too coarse, and innocent callers share a bucket with an abusive
-one; too fine, or forgeable, and an abusive caller gets a fresh bucket whenever it likes. Ask who you are trying to
-limit:
-
-- An anonymous caller (sign-in, a public form): the client address, or the forwarded address behind a proxy.
-- A caller with an API key you issued, before any context is resolved: the header that carries the key.
-- A signed-in client or user: the client or the principal from the route's context.
-
-| Resolver (Go / Java & TypeScript / Rust) | Key |
-|---|---|
-| `ClientAddress()` / `KeyResolvers.clientAddress()` / `client_address()` | The connection's peer address, **never** a header. IPv6 addresses are grouped by /64 |
-| `ForwardedFor(n)` / `KeyResolvers.forwardedFor(n)` / `forwarded_for(n)?` | Behind `n` proxies that each append to `X-Forwarded-For`: the entry `n` from the right, the address your outermost proxy saw. Entries further left are written by the caller and ignored. With fewer entries, or an entry that is not an IP literal, the peer address |
-| `Header(name)` / `KeyResolvers.header(name)` / `header(name)` | The header's value, hashed (SHA-256), so an API key is never stored, logged or used as a label |
-| `Client()`, `Principal()` / `KeyResolvers.client()`, `KeyResolvers.principal()` / `client()`, `principal()` | From the route's context |
-
-A request for which the resolver has no key (a missing header, no context) uses **one shared bucket**, never no
-limit, so a caller cannot escape the limit by leaving the key out. Keys longer than 200 characters are hashed.
-
-Use `forwardedFor(n)` only when you know `n`: trusting one proxy too many lets a caller choose its own key. Behind no
-proxy, use the client address.
-
-IPv6 addresses are grouped by their /64 prefix because one host commonly holds a whole /64; keying by the full
-address would let a caller rotate through addresses and get a new bucket each time.
-
-## Concurrency limits
-
-A rate limit counts requests over time. It does not stop the service from being overwhelmed by requests that
-are all within their budgets but arrive together, or that each take a long time: they can still use up every
-thread and every database connection. A **concurrency limit** caps how many requests run at once. Requests over
-the cap wait in a short first-in, first-out queue, and those that find the queue full, or wait too long, are
-refused at once with `503 OVERLOADED` and `Retry-After: 1`, so the service answers the requests it has room for
-instead of slowing down for everyone. The rules are in the framework repository's resilience contract
-(`docs/contracts/resilience.md`, section 2), which is not published on this site yet.
-
-A concurrency limiter is built in code, like a rate limiter, and one limiter may guard many routes.
+The key decides **whose** budget a request spends. Too coarse, and innocent callers share a bucket with
+an abusive one; too fine, or forgeable, and an abusive caller gets a fresh bucket whenever it likes.
+For example, each caller kind has a resolver:
 
 <LangTabs>
 <TabItem label="Go">
 
-Package `concurrency`:
-
 ```go
-limiter, err := concurrency.New("api", concurrency.Policy{MaxConcurrent: 1, MaxQueued: concurrency.NoQueue})
-limit, err := concurrency.Middleware(limiter)
-rt.Use(limit)
-```
+anonymous := ratelimit.ClientAddress()
+apiKey := ratelimit.Header("X-Api-Key")
+signedIn := ratelimit.Principal()
 
-`Policy` has `MaxConcurrent` (1 to 100 000, required), `MaxQueued` (`0` means the default, `MaxConcurrent`;
-`concurrency.NoQueue` for no queue; up to 100 000) and `MaxWait` (`0` means 1 s; 1 ms to 60 s).
-`concurrency.PerKey(keyFunc, max)` caps what one key holds, using this page's key functions
-(`ratelimit.Client()`, `Principal()`, `ClientAddress()`). Options `WithMetrics`, `WithLogger`, `WithClock`.
+// Behind two proxies; it returns an error for n outside 1 to 10.
+behindProxies, err := ratelimit.ForwardedFor(2)
+```
 
 </TabItem>
 <TabItem label="Java">
 
 ```java
-ConcurrencyLimiter limiter = ConcurrencyLimiter.create("api", new ConcurrencyPolicy(1, 2, Duration.ofSeconds(30)));
-r.use(ConcurrencyLimit.by(limiter).build());
-```
+KeyResolver anonymous = KeyResolvers.clientAddress();
+KeyResolver apiKey = KeyResolvers.header("X-Api-Key");
+KeyResolver signedIn = KeyResolvers.principal();
 
-`ConcurrencyPolicy(maxConcurrent, maxQueued, maxWait)`; `ConcurrencyPolicy.of(n)` queues `n` for up to 1 s, and
-`withoutQueue(n)` queues none. `.perKey(KeyResolvers.client(), max)` caps what one key holds. Pass
-`.metrics(metrics)` to record the metrics below.
+// Behind two proxies.
+KeyResolver behindProxies = KeyResolvers.forwardedFor(2);
+```
 
 </TabItem>
 <TabItem label="TypeScript">
 
-A framework HTTP concurrency-limiter middleware (`ConcurrencyLimiter` / `PerKeyConcurrencyLimiter`) is **not built yet** in TypeScript (`@seroni/http` / `@seroni/ratelimit`). When running multi-core workers via `serveCluster` (`@seroni/runtime`), bound database pool concurrency per worker with `ctx.splitPoolSize(totalPoolMax)` (see [HTTP](/framework/web/http/#typescript-multi-core-http-workers)).
+```ts
+const anonymous = KeyResolvers.clientAddress();
+const apiKey = KeyResolvers.header("X-Api-Key");
+const signedIn = KeyResolvers.principal();
+
+// Behind two proxies.
+const behindProxies = KeyResolvers.forwardedFor(2);
+```
 
 </TabItem>
 <TabItem label="Rust">
 
-In `seroni-http`:
-
 ```rust
-use std::time::Duration;
-use seroni_http::{ConcurrencyLimiter, ConcurrencyPolicy, PerKeyConcurrencyLimiter};
+let anonymous = client_address();
+let api_key = header("X-Api-Key");
+let signed_in = principal();
 
-let policy = ConcurrencyPolicy::new(10)?
-    .with_queue(20, Duration::from_secs(1))
-    .with_retry_after(1);
-
-let global = ConcurrencyLimiter::new("api", policy.clone(), Some(boot.metrics()));
-let _permit = global.acquire(false).await?; // 503 OVERLOADED when saturated; releases on drop
-
-let per_client = PerKeyConcurrencyLimiter::new("api-client", policy, Some(boot.metrics()));
-let _client_permit = per_client.acquire(client_key).await?; // 429 CONCURRENCY_LIMITED when saturated
+// Behind two proxies.
+let behind_proxies = forwarded_for(2)?;
 ```
-
-`ConcurrencyPolicy::new(max_in_flight)` rejects immediately when full; `.with_queue(max_queue, max_wait)` enables bounded queueing. `ConcurrencyPermit` releases its slot and decrements `fw_http_concurrency_in_flight` automatically on drop.
 
 </TabItem>
 </LangTabs>
 
-- **Per key.** With a per-key cap, one key may hold at most `max` permits, running and queued together. Over it,
-  the request is answered `429 CONCURRENCY_LIMITED` with `Retry-After: 1`, so one client cannot take every slot.
-  The key functions are the rate limiter's, with the same shared bucket for a request without a key and the same
-  hashing of long keys. As for rate limiting, the client and principal keys need route middleware.
-- **Releasing.** The permit is released however the handler ends, a panic or exception included. When the drain
-  starts at shutdown, queued requests get the drain's `503 UNAVAILABLE`. In Go, a queued request whose caller
-  leaves gets no answer and is counted with the reason `canceled`.
-- **What is never limited.** The server's health and metrics endpoints are never limited, even by a global
-  concurrency limiter, so a busy service still answers its probes: the application's global middleware does not
-  wrap them at all, so the same is true of a global rate limiter.
-- **Sizing.** Size the maximum near the database pool's maximum (`pool.max`): requests beyond it would only wait
-  for a connection anyway.
-- **Streams.** A server-sent event stream holds its permit for the whole stream. Give such routes their own
-  limiter, or none.
-- **Metrics:** `fw_http_concurrency_in_flight{limiter}`, `fw_http_concurrency_queued{limiter}`,
-  `fw_http_concurrency_rejected_total{limiter, reason}` (in Go the reasons are `queue_full`, `wait_timeout`,
-  `per_key` and `canceled`) and `fw_http_concurrency_wait_seconds{limiter}`, and a `WARN` when the limiter starts
-  refusing, then at most once a minute.
+| Resolver (Go / Java & TypeScript / Rust) | Key |
+|---|---|
+| `ClientAddress()` / `KeyResolvers.clientAddress()` / `client_address()` | The connection's peer address, **never** a header. IPv6 addresses are grouped by /64, because one host commonly holds a whole /64 and keying by the full address would let a caller rotate through addresses |
+| `ForwardedFor(n)` / `KeyResolvers.forwardedFor(n)` / `forwarded_for(n)?` | Behind `n` proxies that each append to `X-Forwarded-For`: the entry `n` from the right, the address your outermost proxy saw. Entries further left are written by the caller and ignored. With fewer entries, or an entry that is not an IP literal, the peer address |
+| `Header(name)` / `KeyResolvers.header(name)` / `header(name)` | The header's value, hashed (SHA-256), so an API key is never stored, logged or used as a label |
+| `Client()`, `Principal()` / `KeyResolvers.client()`, `KeyResolvers.principal()` / `client()`, `principal()` | From the route's context |
 
-## Common mistakes
+A request for which the resolver has no key (a missing header, no context) uses **one shared bucket**,
+never no limit, so a caller cannot escape by leaving the key out. Keys longer than 200 characters are
+hashed. Use `forwardedFor(n)` only when you know `n`: one proxy too many lets a caller choose its own
+key. Behind no proxy, use the client address.
 
-- **Using `clientAddress()` behind a load balancer or proxy.** The peer address is then the proxy's, so every user
-  shares one bucket and one noisy user locks out everyone. Use `forwardedFor(n)` with the exact number of proxies
-  you run. The auth module logs a warning the first time its default limiter sees `X-Forwarded-For` for this reason.
-- **Trusting `X-Forwarded-For` blindly.** Setting `n` higher than the number of proxies you actually run lets a
-  caller write the entry you read, and so choose its own key.
-- **A client or principal key on global middleware.** Global middleware runs before the context is resolved, so the
-  resolver finds no context and every request lands in the one shared bucket. Put such limits on the route.
-- **A memory limiter for a security limit on a scaled service.** Each replica has its own budget, so the real limit
-  is the number times the replica count. Use the Redis limiter for sign-in and password reset.
-- **Leaving `ALLOW` on a security limiter.** During a Redis outage the route is unlimited. Set `DENY` where an
-  unlimited window is worse than an unavailable route.
-- **Forgetting the metrics (and, in Go, the logger).** Without them a store failure is invisible: requests pass
-  unlimited and nothing records it.
-- **Reading the limit from the request.** A policy resolver that takes the numbers from a header or the body lets
-  every caller set its own limit.
-- **One limiter for two routes that need different limits for the same caller.** They share one bucket, and the
-  smaller policy shrinks the shared usage. Build two limiters with different names.
-- **A rate limit as overload protection.** It does not cap work in progress; use a concurrency limit for that.
+## Concurrency limits
 
-## Implementation differences
-
-- Go and Rust return errors where Java and TypeScript throw (`Middleware` / `rate_limit_middleware` returns an error for a cost above the burst; Java throws `IllegalArgumentException` and TypeScript throws `RangeError` / `Error`).
-- Go (`net/netip`), Rust (`std::net::IpAddr`), and TypeScript (`normalizeIpLiteral` in `@seroni/ratelimit`) parse IP literals strictly and refuse leading zeros (`010.001.001.001`), short forms (`1.2.3`), and bare integers (`2130706433`), which Java's `InetAddress.ofLiteral` accepts. Any IPv6 zone is dropped in Go, whereas Java, TypeScript, and Rust reject named zones such as `%eth0`. An IPv4-mapped IPv6 address is normalised to its IPv4 key across all implementations.
-  `ForwardedFor` / `forwardedFor` / `forwarded_for` splits `X-Forwarded-For` consistently across all implementations. The shared conformance files `conformance/ratelimit/gcra.json` and `conformance/ratelimit/http.json` verify Go, Java, TypeScript (`ts/packages/ratelimit/test/ratelimit.test.ts`), and Rust (`rust/conformance/tests/ratelimit.rs`).
-
-## Testing
-
-In Java, `TestClient` calls come from `127.0.0.1` (`.remoteAddress("10.0.0.2")` sets another).
-`MemoryRateLimiter.create(name, policy, maxKeys, clock)` takes a monotonic clock, so a test can move time instead of
-sleeping, including across a policy change (`RateLimitTest`). The Redis limiter is tested against a real Redis
-(`RedisRateLimiterTest`). In Go, `MemoryClock` does the same for the memory limiter, and `concurrency.WithClock` sets the clock a
-concurrency limiter's wait timer and once-a-minute warning read. In TypeScript, `MemoryRateLimiter.create(name, policy, { maxKeys, clock })` accepts `FakeClock` from `@seroni/testing` (alongside `TestClient.send({ path, remoteAddress })` in `@seroni/http`), and `ts/packages/ratelimit/test/ratelimit.test.ts` runs both conformance suites plus a live Redis `EVALSHA` / `NOSCRIPT` reload integration test. In Rust, `MemoryRateLimiter::with_clock(name, policy, max_keys, clock)` takes a `NanoClock` for deterministic tests, and `rust/conformance/tests/ratelimit.rs` runs the shared conformance suite.
-
-## API at a glance
+A rate limit counts requests over time. A **concurrency limit** caps how many requests run at once, so
+requests that are within their budgets but arrive together, or each take long, cannot use up every
+thread and database connection. Requests over the cap wait in a short first-in, first-out queue; those
+that find it full, or wait too long, get `503 OVERLOADED` with `Retry-After: 1`. The rules are in the
+framework repository's resilience contract (`docs/contracts/resilience.md`, section 2), which is not
+published on this site yet. A limiter is built in code, and one limiter may guard many routes. For example:
 
 <LangTabs>
 <TabItem label="Go">
 
-| Group | Symbol | Purpose |
-|---|---|---|
-| Policy & Limiters | `ratelimit.NewPolicy` / `MustPolicy`, `ratelimit.NewMemory`, `ratelimit.NewRedis` | Define fixed/sliding window limits over memory or Redis |
-| HTTP Middleware | `ratelimit.Middleware(limiter, keyFn, opts...)` with `Principal()`, `Client()`, `IP()` | Attach per-route rate limiting (always route-level when keying by client/principal) |
-| Concurrency | `concurrency.NewLimiter(limit, opts...)`, `lim.Acquire(ctx)` | Bound concurrent work with wait timer and metrics |
+```go {2}
+limiter, err := concurrency.New("api", concurrency.Policy{
+	MaxConcurrent: 10,
+	MaxQueued:     concurrency.NoQueue,
+})
+limit, err := concurrency.Middleware(limiter)
+rt.Use(limit)
+```
+
+`MaxConcurrent` is 1 to 100 000 (required). `MaxQueued`: `0` means the default (`MaxConcurrent`),
+`concurrency.NoQueue` means no queue, up to 100 000. `MaxWait`: `0` means 1 s; 1 ms to 60 s.
+`concurrency.PerKey(keyFunc, max)` caps what one key holds, using the rate limiter's key functions.
+Other options: `WithMetrics`, `WithLogger`, `WithClock`.
 
 </TabItem>
 <TabItem label="Java">
 
-| Group | Symbol | Purpose |
-|---|---|---|
-| Policy & Limiters | `RateLimitPolicy.of(limit, period)`, `MemoryRateLimiter.create(...)` (`seroni-http`), `RedisRateLimiter.create(...)` (`seroni-data`) | Define limits over memory or Redis (`RateLimiter.acquire` is `@CheckReturnValue`) |
-| HTTP Middleware | `RateLimit.by(limiter, KeyResolvers.principal() \| client() \| ip()).build()` | Attach per-route rate limiting via `RouteOptions.none().with(...)` |
-| Concurrency | `ConcurrencyLimiter.create(name, ConcurrencyPolicy.of(max))` (`seroni-http`) | Bound concurrent work with wait timer and metrics |
+```java
+ConcurrencyLimiter limiter = ConcurrencyLimiter.create(
+    "api", new ConcurrencyPolicy(1, 2, Duration.ofSeconds(30)));
+r.use(ConcurrencyLimit.by(limiter).build());
+```
+
+```java
+ConcurrencyPolicy.of(10);          // queues 10 for up to 1 s
+ConcurrencyPolicy.withoutQueue(10); // queues none
+
+ConcurrencyLimit.by(limiter)
+    .perKey(KeyResolvers.client(), 5) // what one key may hold
+    .metrics(metrics)                  // records the metrics below
+    .build();
+```
 
 </TabItem>
 <TabItem label="TypeScript">
 
-| Group | Symbol | Purpose |
-|---|---|---|
-| Policy & Limiters | `policyFromMs`, `createRateLimitPolicy`, `UNLIMITED_POLICY`, `MemoryRateLimiter.create`, `RedisRateLimiter.create` (`@seroni/ratelimit`) | Define GCRA limits over bounded memory or Redis (`LUA_GCRA_SCRIPT`) |
-| HTTP Middleware | `rateLimitMiddleware(opts)` with `KeyResolvers.clientAddress()`, `forwardedFor(n)`, `header(name)`, `client()`, `principal()` | Attach route or global rate-limiting middleware on `@seroni/http` routes |
-| Concurrency | — | Not built yet in TypeScript |
+```ts
+// Not built yet: bound the database pool per worker instead.
+ctx.splitPoolSize(totalPoolMax);
+```
+
+A framework HTTP concurrency-limiter middleware (`ConcurrencyLimiter` / `PerKeyConcurrencyLimiter`) is
+**not built yet** in TypeScript. With multi-core workers via `serveCluster` (`@seroni/runtime`), use
+`ctx.splitPoolSize` (see [HTTP](/framework/web/http/#typescript-multi-core-http-workers)).
 
 </TabItem>
 <TabItem label="Rust">
 
-| Group | Symbol | Purpose |
+```rust
+let policy = ConcurrencyPolicy::new(10)?
+    .with_queue(20, Duration::from_secs(1))
+    .with_retry_after(1);
+
+let global =
+    ConcurrencyLimiter::new("api", policy.clone(), Some(boot.metrics()));
+// 503 OVERLOADED when saturated; releases on drop
+let _permit = global.acquire(false).await?;
+
+let per_client =
+    PerKeyConcurrencyLimiter::new("api-client", policy, Some(boot.metrics()));
+// 429 CONCURRENCY_LIMITED when saturated
+let _client_permit = per_client.acquire(client_key).await?;
+```
+
+`ConcurrencyPolicy::new(max_in_flight)` rejects immediately when full; `.with_queue(max_queue,
+max_wait)` enables bounded queueing. `ConcurrencyPermit` releases its slot automatically on drop. Import
+`ConcurrencyLimiter`, `ConcurrencyPolicy` and `PerKeyConcurrencyLimiter` from `seroni_http`.
+
+</TabItem>
+</LangTabs>
+
+| Topic | Behaviour |
+|---|---|
+| Per key | One key may hold at most `max` permits, running and queued together. Over it: `429 CONCURRENCY_LIMITED` with `Retry-After: 1`. Same shared bucket for a request without a key, same hashing of long keys, and client and principal keys need route middleware |
+| Releasing | The permit is released however the handler ends, a panic or exception included. When the drain starts at shutdown, queued requests get `503 UNAVAILABLE`. In Go, a queued request whose caller leaves gets no answer and is counted as `canceled` |
+| Never limited | The server's health and metrics endpoints, even by a global concurrency limiter. Global middleware does not wrap them, so the same holds for a global rate limiter |
+| Sizing | Near the database pool's maximum (`pool.max`): requests beyond it would only wait for a connection |
+| Streams | A server-sent event stream holds its permit for the whole stream. Give such routes their own limiter, or none |
+| Metrics | `fw_http_concurrency_in_flight{limiter}`, `fw_http_concurrency_queued{limiter}`, `fw_http_concurrency_rejected_total{limiter, reason}` (Go reasons: `queue_full`, `wait_timeout`, `per_key`, `canceled`), `fw_http_concurrency_wait_seconds{limiter}`, and a `WARN` when the limiter starts refusing, then at most once a minute |
+
+## Common mistakes
+
+| Mistake | What goes wrong | Instead |
 |---|---|---|
-| Policy & Limiters | `RateLimitPolicy::new` / `of`, `MemoryRateLimiter::new`, `RedisRateLimiter::new` (`seroni-ratelimit`, `redis` feature) | Define GCRA limits over bounded memory or Redis |
-| HTTP Middleware | `rate_limit_middleware(limiter, keys, opts)` with `client_address()`, `forwarded_for(n)`, `header(name)`, `client()`, `principal()` | Attach route or global rate-limiting middleware with `RateLimitOptions` |
-| Concurrency | `ConcurrencyPolicy::new`, `ConcurrencyLimiter::new`, `PerKeyConcurrencyLimiter::new` (`seroni-http`) | Bound global or per-key in-flight requests with RAII `ConcurrencyPermit` |
+| `clientAddress()` behind a load balancer or proxy | The peer address is the proxy's, so every user shares one bucket and one noisy user locks out everyone. The auth module logs a warning the first time its default limiter sees `X-Forwarded-For` | `forwardedFor(n)` with the exact number of proxies you run |
+| Trusting `X-Forwarded-For` blindly | An `n` higher than your proxies lets a caller write the entry you read, and so choose its own key | Set `n` to the proxies you run |
+| A client or principal key on global middleware | Global middleware runs before the context is resolved, so every request lands in the one shared bucket | Put such limits on the route |
+| A memory limiter for a security limit on a scaled service | Each replica has its own budget, so the real limit is the number times the replica count | The Redis limiter for sign-in and password reset |
+| `ALLOW` on a security limiter | During a Redis outage the route is unlimited | `DENY` where an unlimited window is worse than an unavailable route |
+| No metrics (and, in Go, no logger) | A store failure is invisible: requests pass unlimited and nothing records it | Pass the metrics registry and the logger |
+| Reading the limit from the request | Every caller sets its own limit | Look it up by the key or something unforgeable |
+| One limiter for two routes needing different limits for the same caller | They share one bucket, and the smaller policy shrinks the shared usage | Two limiters with different names |
+| A rate limit as overload protection | It does not cap work in progress | A [concurrency limit](#concurrency-limits) |
+
+## Implementation differences
+
+| Topic | Difference |
+|---|---|
+| Errors | Go and Rust return errors where Java and TypeScript throw. `Middleware` / `rate_limit_middleware` returns an error for a cost above the burst; Java throws `IllegalArgumentException`, TypeScript `RangeError` / `Error` |
+| IP literals | Go (`net/netip`), Rust (`std::net::IpAddr`) and TypeScript (`normalizeIpLiteral`) parse strictly and refuse leading zeros (`010.001.001.001`), short forms (`1.2.3`) and bare integers (`2130706433`), which Java's `InetAddress.ofLiteral` accepts |
+| IPv6 zones | Go drops a zone; Java, TypeScript and Rust reject named zones such as `%eth0`. An IPv4-mapped IPv6 address becomes its IPv4 key everywhere |
+| `X-Forwarded-For` | `ForwardedFor` / `forwardedFor` / `forwarded_for` split it the same way in every language |
+| Conformance | `conformance/ratelimit/gcra.json` and `http.json` are run by Go, Java, TypeScript (`ts/packages/ratelimit/test/ratelimit.test.ts`, plus a live Redis `EVALSHA` / `NOSCRIPT` reload test) and Rust (`rust/conformance/tests/ratelimit.rs`) |
+
+## Testing
+
+Move time instead of sleeping. For example, a test that spends a burst and gets limited:
+
+<LangTabs>
+<TabItem label="Go">
+
+```go {1,6}
+clock := fwtest.NewClock(epoch)
+l, _ := ratelimit.NewMemory("api",
+	ratelimit.MustPolicy(10, 10*time.Second, 3),
+	ratelimit.MemoryClock(clock))
+// ... three allowed, then Limited ...
+clock.Advance(time.Second) // one token is back
+```
+
+`concurrency.WithClock` sets the clock a concurrency limiter's wait timer and once-a-minute warning read.
+
+</TabItem>
+<TabItem label="Java">
+
+```java
+MemoryRateLimiter l = MemoryRateLimiter.create(
+    "api", policy, maxKeys, clock); // a monotonic clock you move
+```
+
+`TestClient` calls come from `127.0.0.1`; `.remoteAddress("10.0.0.2")` sets another. `RateLimitTest`
+moves time across a policy change. The Redis limiter is tested against a real Redis
+(`RedisRateLimiterTest`).
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts
+const api = MemoryRateLimiter.create("api", policy, {
+  maxKeys: 1000,
+  clock: fakeClock, // FakeClock from @seroni/testing
+});
+```
+
+`TestClient.send({ path, remoteAddress })` in `@seroni/http` sets the caller's address. `acquireSync(key,
+cost?, policy?)` gives deterministic synchronous tests.
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust
+let api = MemoryRateLimiter::with_clock(
+    "api", policy, DEFAULT_MAX_KEYS, clock, // a NanoClock
+)?;
+```
+
+`rust/conformance/tests/ratelimit.rs` runs the shared conformance suite.
 
 </TabItem>
 </LangTabs>

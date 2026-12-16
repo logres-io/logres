@@ -15,11 +15,78 @@ sources:
   - "fw:CLAUDE.md"
 ---
 
-Every business service ends up needing the same core screens: filterable tables, validated forms,
-record drawers, confirmation dialogs, and live-updating status panels. Rather than having every team
-reinvent escaping, accessibility, translations, field-error patching, and live updates, the
-framework ships two clean, cohesive UI paths backed by one shared set of component specifications —
-so every application looks, feels, and behaves consistently out of the box.
+import { TabItem } from '@astrojs/starlight/components';
+import LangTabs from '../../../../components/LangTabs.astro';
+
+Every business service needs the same screens: filterable tables, validated forms, record drawers,
+confirmation dialogs and live status panels. The framework ships two UI routes backed by one set of
+component specifications, so every application looks and behaves the same. Server-rendered pages are the
+default; the Nuxt UI package is the second option.
+
+## A live board, server-rendered
+
+For example, a board of open orders that re-renders itself whenever the orders change. `loadBoard`,
+`BoardFragment` and `Pages.board` are the application's own code:
+
+<LangTabs>
+<TabItem label="Go">
+
+```go
+// GET /ui/orders/live
+func (h *Handler) LiveBoard(w http.ResponseWriter, r *http.Request) error {
+	cx := httpfw.ContextOf(r)
+	return fwui.Live(w, r, h.ui.Views(), h.pushes, cx,
+		[]string{"orders:board"},
+		func(ctx context.Context, p *views.Patches) error {
+			board, err := h.loadBoard(ctx, cx.Client())
+			if err != nil {
+				return err
+			}
+			return p.Outer(BoardFragment(board))
+		})
+}
+```
+
+</TabItem>
+<TabItem label="Java">
+
+```java
+// GET /ui/orders/live
+routes.get("/ui/orders/live", request ->
+    PushLive.stream(
+        request,
+        views,
+        pushes,
+        request.context(),
+        List.of("orders:board"),
+        patches -> patches.outer(
+            Pages.board(loadBoard(request.context().client())))));
+```
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust
+// GET /ui/orders/live (needs the `push` Cargo feature)
+let resp = live_stream(
+    Some(Arc::clone(&push_hub)),
+    cx.clone(),
+    vec!["orders:board".to_owned()],
+    LiveOptions::default(),
+    move |patches| {
+        patches.outer(&render_board(&load_board(&cx)))?;
+        Ok(())
+    },
+);
+```
+
+</TabItem>
+</LangTabs>
+
+The topic list is the only coupling: the code that changes an order publishes a push on `orders:board`,
+and only pages watching it re-render. The page opens the stream with a Datastar `@get` to that route
+(`<div id="board-live" data-init="@get('/ui/orders/live')"></div>`). Details are in
+[live updates from push](/framework/ui/server-rendered/#live-updates-from-push).
 
 Want to see the components in action first? Open the live
 [component gallery](/ui-kit-gallery/index.html) (light and dark mode, interactive dialogs, drawers,

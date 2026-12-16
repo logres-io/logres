@@ -1,99 +1,292 @@
 ---
 title: "Write path"
-description: "Why every change runs as a use case in one transaction with its events and audit row: aggregates, repositories, plans, no-change outcomes, append-only rows, conflict policies, errors, and joining another transaction."
+description: "Every change runs as a use case that returns a plan, and one runner applies the plan in one transaction with its events and audit row: aggregates, repositories, plans, no-change outcomes, append-only rows, conflict policies, errors and tests."
 sources:
   - "fw:docs/contracts/write-path.md"
   - "fw:docs/framework-plumbing.md (section 7)"
   - "fw:seroni-data/src/main/java/io/logres/seroni/usecase"
-  - "fw:go/usecase/dispatch_timer_test.go"
-  - "fw:go/usecase/nochange_test.go"
-  - "fw:go/usecase/errlog_test.go"
-  - "fw:seroni-data/src/test/java/io/logres/seroni/usecase/UseCaseErrorLogTest.java"
-  - "fw:seroni-core/src/main/java/io/logres/seroni/core/ErrorLog.java"
-  - "fw:rust/crates/seroni-usecase/src/lib.rs"
+  - "fw:seroni-data/src/main/java/io/logres/seroni/usecase/OutboxTesting.java"
   - "fw:go/usecase"
+  - "fw:go/usecase/loaded.go"
+  - "fw:go/usecase/dispatch.go"
+  - "fw:go/usecase/usecasetest"
   - "fw:go/event"
+  - "fw:rust/crates/seroni-usecase/src"
   - "fw:examples/orders-demo"
   - "fw:go/examples/orders-demo"
+  - "fw:rust/examples/orders-demo"
   - "fw:ts/packages/usecase/src/types.ts"
   - "fw:ts/packages/usecase/src/runner.ts"
-  - "fw:ts/packages/usecase/src/outbox.ts"
-  - "fw:ts/packages/usecase/src/migrations.ts"
-  - "fw:ts/examples/orders-demo/src/domain/orders.ts"
   - "fw:ts/examples/orders-demo/src/app/repository.ts"
   - "fw:ts/examples/orders-demo/src/app/usecases.ts"
+  - "fw:ts/examples/orders-demo/src/api/routes.ts"
   - "fw:ts/examples/orders-demo/src/server.ts"
 ---
 
 import { TabItem } from '@astrojs/starlight/components';
 import LangTabs from '../../../../components/LangTabs.astro';
+import Why from '../../../../components/Why.astro';
 
-When a service changes business data, other systems usually need to hear about it: a billing service
-wants to know an order was placed, an audit trail must record who cancelled it, a webhook must go out
-to a partner. The obvious way to do that is to save the row and then publish the event. But those are
-two writes to two places, and either can fail on its own. If the process crashes after the commit and
-before the publish, the order exists and nobody ever hears of it. If it publishes first and the commit
-then fails, every other system believes in an order that does not exist. Retrying does not fix this,
-because the process that knew what to retry is gone. This is the **dual-write problem**, and it is the
-reason the framework's write path looks the way it does.
+Every change to business data runs as a **use case**. It checks the command and the caller, loads
+what it needs, and returns a **plan**: the rows to write and the events that record them. The
+**runner** applies the plan, the events and an audit row in one transaction. Your code never opens
+a transaction. <Why title="Why only the runner writes">Saving a row and then publishing an event are two writes, and either can fail alone. Because a use case can only return a plan, and only the runner applies plans, a row is never written without its event and audit row.</Why>
 
-The framework's answer: all behaviour that changes data goes through a **use case**. A use case
-validates, authorizes, loads, decides and returns a *plan* (a value that describes the writes to make
-and the events that record them). One runner then applies the plan in a **single database
-transaction**, together with the domain events, any dispatch jobs and an audit row, all written to an
-outbox table in the same database. Either all of it commits or none of it does. The platform delivers
-the outbox rows afterwards. Application code never begins, commits or rolls back a transaction. The
-idea is explained, for all of Logres, in [The write path: use cases](/concepts/write-path/) and
-[The transactional outbox](/concepts/outbox/).
+## A use case, top to bottom
 
-The running example is `orders-demo` (`examples/orders-demo` for Java, `go/examples/orders-demo` for
-Go): an `Order` with `OrderLine`s and three use cases, `placeOrder`, `addLine` and `cancelOrder`. The
-normative rules are in the [write path specification](/framework/specs/write-path/).
+For example, here is `cancel-order` from the `orders-demo` example, complete:
 
-## When to write a use case, and when not to
+<LangTabs>
+<TabItem label="Go">
 
-Write a use case for every operation that **changes business data**: a request that places an order, a
-receiver that records a delivery, a scheduled job that closes overdue tickets, an admin screen that
-changes a per-client setting. It does not matter who calls it (a person over HTTP, the platform through
-a receiver, a loop); the same use case serves them all, with the caller described by the
-[Context](/framework/core/context/). Name it for what the business does ("cancel order"), not for the
-table it touches, so that one transaction wraps one decision and its event means something.
+```go title="orders/usecases.go" {39-46}
+// CancelOrderUseCase cancels an open order.
+type CancelOrderUseCase struct {
+	Orders Store
+	Events *event.Factory
+}
 
-Some things look like they belong in a use case but do not:
+// Name returns cancel-order.
+func (CancelOrderUseCase) Name() usecase.Name {
+	return usecase.MustName("cancel-order")
+}
 
-| You want to | Use instead | Why |
-|---|---|---|
-| Show a screen, a list or a report | A typed query ([Checked SQL](/framework/core/checked-sql/)) | Reads do not load aggregates and need no transaction, event or audit row |
-| Write a row that is only ever inserted (an activity line, a projection row) as part of a change | An [append-only row](#append-only-rows) in the same plan | It needs no version and must not become the audit row's subject |
-| Call another system (an HTTP API, a payment provider) as a consequence of a change | A [dispatch job](/framework/core/events-and-outbox/#dispatch-jobs) in the plan, handled by a [receiver](/framework/logres/receivers/) | A call made inside `execute` is in no transaction and runs again on every retry |
-| Do something later: a deadline, a reminder, a timeout | A [durable timer](/framework/core/events-and-outbox/#durable-timers): a dispatch job with `ScheduledFor` | It commits with the change that needs it and survives restarts; an in-process timer does neither |
-| Tell browsers that something changed | A [push](/framework/web/push/) step in the plan | It is sent only if the transaction commits |
-| Make sure only one replica does a piece of work at a time | A [lock](/framework/core/locks/), or a [lock-gated loop](/framework/core/background-and-metrics/#one-replica-at-a-time-the-lock-gate) | A use case protects one aggregate with its version; it does not stop two replicas starting the same job |
+// Validate has nothing to check.
+func (CancelOrderUseCase) Validate(context.Context, fw.Context, CancelOrder) error {
+	return nil
+}
 
-## How the write path behaves when things go wrong
+// Authorize requires a principal.
+func (CancelOrderUseCase) Authorize(
+	_ context.Context, cx fw.Context, _ usecase.Valid[CancelOrder],
+) (usecase.Grant, error) {
+	return principalRequired(cx)
+}
 
-Three ideas explain almost everything on this page.
+// Execute loads the order once and cancels it when it is open.
+func (u CancelOrderUseCase) Execute(
+	ctx context.Context, cx fw.Context,
+	a usecase.Authorized[CancelOrder], db *database.DB,
+) (*usecase.Plan[OrderCancelled], error) {
+	cmd := a.Command()
+	loaded, found, err := u.Orders.Find(ctx, db, cx.Client(), cmd.Order)
+	if err != nil {
+		return nil, err
+	}
+	if !found {
+		return nil, usecase.NotFound(OrderNotFound, "There is no such order.")
+	}
+	switch o := loaded.Get().(type) {
+	case domain.OpenOrder:
+		ev := OrderCancelled{
+			Meta:      u.Events.Metadata(cx, Cancelled, cmd.Order.String()),
+			OrderID:   cmd.Order,
+			Reason:    cmd.Reason.String(),
+			LineCount: len(o.Lines()),
+		}
+		next := loaded.With(domain.Order(o.Cancel()))
+		return usecase.NewPlan(ev, usecase.Update(next, u.Orders)), nil
+	case domain.CancelledOrder:
+		return nil, usecase.BusinessRule(OrderNotOpen,
+			"The order is cancelled and cannot change.")
+	}
+	return nil, usecase.Internal(usecase.MustErrorCode("UNKNOWN_ORDER_STATE"))
+}
+```
 
-**The runner owns the transaction, and only the runner.** A use case cannot open a connection to write;
-it can only return a plan, and only the runner applies plans. That is what makes the guarantee hold by
-construction rather than by discipline: if a business row was written, its event and its audit row were
-written too, in the same transaction, and if the transaction rolled back none of them exist. A use
-case that opened its own transaction, or wrote a row outside its plan, would bring the dual-write
-problem straight back.
+</TabItem>
+<TabItem label="Java">
 
-**Conflicts are detected, not prevented.** Every aggregate row carries a version. A use case loads the
-aggregate (outside any transaction), decides, and the runner writes it back only if the version is still
-the one that was loaded. If someone else committed in between, the write affects no row, the whole
-attempt rolls back, and the use case's **conflict policy** decides: give up with `409 STALE_AGGREGATE`,
-or run the whole use case again on fresh data. Nothing holds a row lock while a person thinks or a
-remote call runs. This is **optimistic locking**, and the framework uses it everywhere.
+```java title="OrderUseCases.java" {19-27}
+UseCase.named("cancel-order", CancelOrder.class, OrderCancelled.class)
+    .validate(
+        (context, command) ->
+            command.reason().isBlank()
+                ? Optional.of(UseCaseError.validation(
+                    "REASON_REQUIRED", "A reason is required."))
+                : Optional.empty())
+    .authorize(PRINCIPAL_REQUIRED)
+    .execute(
+        (context, command) -> {
+          Optional<Order> found = load(context, command.orderId());
+          if (found.isEmpty()) {
+            return orderNotFound();
+          }
+          Order order = found.get();
+          if (!order.isOpen()) {
+            return orderNotOpen();
+          }
+          Order cancelled = order.cancel();
+          return Plan.save(
+              cancelled,
+              repository,
+              new OrderCancelled(
+                  events.metadata(context, OrderEvents.CANCELLED, order.id()),
+                  order.id().value(),
+                  command.reason(),
+                  order.lines().size()));
+        });
+```
 
-**Everything outside the database is outside the transaction.** The outbox rows are written in the
-transaction, but they are delivered by the platform after the commit, at least once. An HTTP call, an
-email or a message sent from inside `execute` is not rolled back with the transaction, and it is sent
-again when a conflict makes the use case run again. Anything that leaves the process belongs in the
-plan as a dispatch job (or a push), so that it happens only when the change committed, and its handler
-must be idempotent.
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts title="src/app/usecases.ts" {17-22}
+export function cancelOrderUseCase(
+  deps: OrderUseCaseDeps,
+): UseCase<CancelOrderCmd, DomainEvent> {
+  return {
+    name: useCaseName("cancel-order"),
+    authorize: (ctx) => requirePermission(ctx, ORDERS_WRITE),
+    auditData: auditCommand<CancelOrderCmd>({ order: "omit", reason: "include" }),
+    async execute(ctx, authorized, db) {
+      const cmd = command(authorized);
+      const found = await orderRepository.find!(db, ctx.client, cmd.order);
+      if (!found.ok) return found;
+      if (found.value === undefined) {
+        return err(notFoundError("ORDER_NOT_FOUND", "No such order."));
+      }
+      const decided = cancelOrder(found.value.value, cmd.reason);
+      if (!decided.ok) return err(fromRejection(decided.error));
+      const event = deps.events.of(ctx, ORDER_CANCELLED_EVENT, cmd.order, {
+        orderId: decided.value.data.orderId,
+        reason: decided.value.data.reason,
+      });
+      const next = mapLoaded(found.value, () => decided.value.next);
+      return ok(save(next, orderRepository, event));
+    },
+  };
+}
+```
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust title="src/usecases.rs" {32-38}
+impl UseCase for CancelOrderUseCase {
+    const NAME: UseCaseName = UseCaseName::of("cancel-order");
+    type Command = CancelOrder;
+    type Event = OrderCancelled;
+
+    async fn authorize(
+        &self,
+        ctx: &Context,
+        _cmd: Valid<'_, CancelOrder>,
+    ) -> Result<Grant, UseCaseError> {
+        principal_required(ctx)
+    }
+
+    async fn execute<'a>(
+        &'a self,
+        ctx: &'a Context,
+        cmd: Authorized<'a, CancelOrder>,
+        db: &'a Db,
+    ) -> Result<Plan<'a, OrderCancelled>, UseCaseError> {
+        let order = self
+            .repo
+            .find(db, ctx.client(), &cmd.order)
+            .await?
+            .ok_or_else(not_found)?;
+        let (order, line_count) = order.try_map(|o| match o {
+            Order::Open(open) => {
+                let count = open.lines().len();
+                Ok((Order::Cancelled(open.cancel()), count))
+            }
+            Order::Cancelled(_) => Err(not_open()),
+        })?;
+        let event = OrderCancelled {
+            meta: self.events.metadata::<OrderCancelled>(ctx, cmd.order.as_str()),
+            order_id: cmd.order.clone(),
+            reason: cmd.reason.clone(),
+            line_count: u32::try_from(line_count).map_err(UseCaseError::failure)?,
+        };
+        Ok(Plan::save(order, &self.repo, event))
+    }
+}
+```
+
+</TabItem>
+</LangTabs>
+
+The highlighted lines are the decision: the cancelled order and the event that records it, returned
+as a value. Nothing has been written yet.
+
+Define the use case once, at startup:
+
+<LangTabs>
+<TabItem label="Go">
+
+```go title="orders/usecases.go"
+cancel, err := usecase.Define(r,
+	CancelOrderUseCase{Orders: store, Events: events},
+	usecase.WithConflictPolicy(p.Cancel))
+```
+
+</TabItem>
+<TabItem label="Java">
+
+```java title="OrderUseCases.java"
+this.cancelOrder = defineCancelOrder();
+```
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts title="src/server.ts"
+const runner = new UseCaseRunner({ db: opts.db, clock, ids, metrics, logger });
+const cancelOrder = cancelOrderUseCase({ ids, events });
+```
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust title="src/lib.rs"
+let use_cases = UseCases::build(boot, &dbs)?;
+let orders = OrderUseCases::new(boot.ids().clone(), events, policies);
+```
+
+</TabItem>
+</LangTabs>
+
+Then run it from wherever a change starts: an HTTP handler, a receiver, a scheduled job.
+
+<LangTabs>
+<TabItem label="Go">
+
+```go title="orders/api.go"
+cmd := CancelOrder{Order: oid, Reason: reason}
+if _, err := a.Service.CancelOrder.Run(ctx, cx, cmd); err != nil {
+	return OrderView{}, err // a *usecase.Error: HTTP answers with its status
+}
+```
+
+</TabItem>
+<TabItem label="Java">
+
+```java title="OrdersWeb.java"
+useCases
+    .run(orders.cancelOrder(), r.context(), new CancelOrder(id, r.body().reason()))
+    .fold(cancelled -> view(repository, db, r.context(), id), Outcome::failed);
+```
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts title="src/api/routes.ts"
+const res = await deps.runner.run(deps.cancelOrder, c.ctx, cmd.value);
+```
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust
+let committed = use_cases.run(&orders.cancel_order, &ctx, cmd).await?;
+```
+
+</TabItem>
+</LangTabs>
+
+The runner does the rest:
 
 ```mermaid
 sequenceDiagram
@@ -114,155 +307,49 @@ sequenceDiagram
   P->>DB: read the outbox rows after the commit
 ```
 
-In the diagram, the use case only reads and decides; the runner does every write inside one
-transaction; and the platform picks the outbox rows up after the commit, so nothing is published for a
-change that rolled back. If the version check fails, the runner rolls back and the conflict policy
-decides whether the use case runs again from the start.
+The events go into an `outbox_messages` table in the same transaction, and the platform delivers
+them after the commit. So a committed change always has its event, and a rolled-back change never
+leaks one. See [the transactional outbox](/concepts/outbox/) for the idea behind it.
 
-## The modules
+## When to write a use case
 
-Three pieces are wired once per application: the database, the outbox (its table and its writer) and
-the runner that applies plans. Your own module then provides the use cases, built from your
-repositories.
+Write one for every operation that **changes business data**, whoever calls it. Name it for what
+the business does ("cancel order"), not for the table it touches. Some things look like use cases
+but are not:
 
-<LangTabs>
-<TabItem label="Go">
+| You want to | Use instead |
+|---|---|
+| Show a screen, a list or a report | A typed query ([Checked SQL](/framework/core/checked-sql/)) |
+| Record an activity line or a projection row with a change | An [append-only row](#append-only-rows) in the same plan |
+| Call another system because of a change | A [dispatch job](/framework/core/events-and-outbox/#dispatch-jobs) in the plan |
+| Do something later: a reminder, a timeout | A [durable timer](/framework/core/events-and-outbox/#durable-timers) |
+| Tell browsers that something changed | A [push](/framework/web/push/) step in the plan |
+| Make sure only one replica does a piece of work | A [lock](/framework/core/locks/) |
 
-```go
-d := Declared{db: database.Declare(app), outbox: usecase.Declare(app)}
-// ...
-runner, err := usecase.NewRunner(b, d.outbox, db)
-svc, err := orders.NewService(runner, b.Ids(), event.NewFactory(b.Clock(), b.Ids()))
-```
+## Aggregates
 
-`usecase.Declare(app)` declares the outbox module (id `outbox`) and contributes its migration set: the
-Logres SDK's own migration for the `outbox_messages` table, unchanged (so its checksum matches the
-SDK's), then a migration widening `client_id`.
-`NewRunner` takes the returned `*Declared` as proof that the migrations are part of the application.
-`event.NewFactory(clock, ids)` makes event metadata. The packages are `usecase`, `event` and `id`.
-
-</TabItem>
-<TabItem label="Java">
-
-```java
-// declare:
-Databases.declare(app);
-UseCases.declare(app);    // declares the outbox_messages migration under module id "outbox"
-MigrationSet.contribute(app.module("orders"), OrdersDemo.class, "db/migration/orders");
-
-// build(Boot boot):
-Databases databases = Databases.build(boot);
-Database db = databases.defaultInstance();
-UseCases useCases = UseCases.build(boot, db);
-Events events = Events.create(boot);
-OrderUseCases orders = new OrderUseCases(
-    new OrderRepository(), db, events, boot.ids(), OrderUseCases.Policies.defaults());
-```
-
-`UseCases`, `OutboxWriter` and `Events` live in `seroni-data`. `UseCases.declare(app)` registers
-the `outbox_messages` migration; `UseCases.build(boot, db)` builds the transactional runner on the
-default database instance.
-
-</TabItem>
-<TabItem label="TypeScript">
-
-```ts
-import { runMigrations } from "@seroni/db";
-import { Events, OUTBOX_MIGRATION_SET, UseCaseRunner } from "@seroni/usecase";
-
-// migrations:
-await runMigrations(db, [OUTBOX_MIGRATION_SET, ORDERS_MIGRATION_SET]);
-
-// build:
-const events = new Events(boot.ids, boot.clock);
-const runner = new UseCaseRunner({
-  db,
-  clock: boot.clock,
-  ids: boot.ids,
-  metrics: boot.metrics,
-  logger: boot.logger,
-});
-const placeOrder = placeOrderUseCase({ ids: boot.ids, events });
-const addLine = addLineUseCase({ ids: boot.ids, events });
-const cancelOrder = cancelOrderUseCase({ ids: boot.ids, events });
-```
-
-`OUTBOX_MIGRATION_SET`, `UseCaseRunner`, `OutboxWriter`, and `Events` live in `@seroni/usecase`.
-`OUTBOX_MIGRATION_SET` contributes the `outbox` migration set (`V0001` creating `outbox_messages`,
-`V0002` widening `client_id` to `VARCHAR(100)`, and `V0003` adding partial indexes for `OutboxWorker`).
-`UseCaseRunner` creates `OutboxWriter` by default and registers `fw_usecase_runs_total` and
-`fw_usecase_duration_seconds` on the injected `Metrics` instance.
-
-</TabItem>
-<TabItem label="Rust">
-
-```rust
-use seroni_db::{DatabaseModule, Databases};
-use seroni_usecase::{Events, OutboxModule, UseCases};
-
-// declare:
-let db_decl = app.module(DatabaseModule);
-app.module(OutboxModule); // contributes the `outbox` migration set (outbox_messages)
-app.module(OrdersModule); // contributes the application's migrations
-
-// build(boot: &mut Boot):
-let dbs = Databases::connect(boot, &db_decl).await?;
-dbs.migrate(boot).await?;
-let use_cases = UseCases::build(boot, &dbs)?;
-let events = Events::new(boot.clock(), boot.ids().clone());
-let orders = OrderUseCases::new(boot.ids().clone(), events, Policies::default());
-```
-
-`OutboxModule`, `UseCases`, `OutboxWriter`, and `Events` live in `seroni-usecase`. `UseCases::build(boot, &dbs)`
-builds the runner on the default database instance and registers `fw_usecase_runs_total` and
-`fw_usecase_duration_seconds`.
-
-</TabItem>
-</LangTabs>
-
-Use cases run against the **default** database instance only.
-
-## 1. Aggregates
-
-An **aggregate** is the unit a use case loads, changes and saves as one: an order with its lines, a
-ticket with its comments. It holds what its rules need to decide. Methods that change it **return a new
-value** and write nothing. Child collections belong to the aggregate: they are saved with it and covered
-by its version.
-
-Keep aggregates small. Every change to any part of an aggregate bumps its one version, so a large
-aggregate makes unrelated edits conflict with each other, and it is loaded whole on every use case.
-High-volume facts attached to it (readings, telemetry, history) are not part of it: write them as
-[append-only rows](#append-only-rows) and read them with queries.
+An **aggregate** is what a use case loads, changes and saves as one: an order with its lines, a
+ticket with its comments. Its methods return a new value and write nothing.
 
 <LangTabs>
 <TabItem label="Go">
-
-The aggregate knows nothing of storage. It names itself for the audit row (`AuditEntity()`, which
-returns a `usecase.Entity`). The runner wraps it in one of two types that carry what storage needs:
-
-- `usecase.NewFresh(cx, a)` is a new aggregate for the Context's client, written by `usecase.Insert` at
-  version 1.
-- `usecase.LoadedFrom(client, version, a)` is what a repository's `Find` returns, written by
-  `usecase.Update` or `usecase.Delete` where id, client and version still match.
-
-A loaded aggregate cannot be inserted and a new one cannot be updated: they are different types.
-
-Ids are generic: `id.ID[K]` for a marker type `K`, so `id.ID[OrderKind]` and `id.ID[LineKind]` are
-different types.
 
 ```go
 // OrderID is an order's id, ord_ and a TSID.
 type OrderID = id.ID[OrderKind]
+
+// new: inserted at version 1
+fresh := usecase.NewFresh[domain.Order](cx, order)
+
+// loaded: updated only where the stored version still matches
+next := loaded.With(domain.Order(open.Cancel()))
 ```
 
-`id.New[K](ids)` and `id.Parse[K]` make and read them. They marshal as text, bind and scan through
-`driver.Valuer` and `sql.Scanner`, and the zero id is never stored.
+A new aggregate and a loaded one are different types, so a loaded order cannot be inserted by
+mistake. `id.ID[OrderKind]` and `id.ID[LineKind]` are different types too.
 
 </TabItem>
 <TabItem label="Java">
-
-An aggregate is a record implementing `Aggregate`: `id()` (a typed id), `client()` (the `ClientId` it
-belongs to) and `version()` (a `long`; `0` for an aggregate not yet stored).
 
 ```java
 public record OrderId(String value) implements AggregateId {}
@@ -281,27 +368,13 @@ public record Order(
 }
 ```
 
-Ids are typed records, usually a prefix and a TSID: `new OrderId(ids.generate("ord"))` gives `ord_`
-plus 13 time-ordered characters, monotonic within the application.
+An aggregate is a record with an `id()`, a `client()` and a `version()` (`0` until it is stored).
+`new OrderId(ids.generate("ord"))` gives `ord_` plus a time-ordered TSID.
 
 </TabItem>
 <TabItem label="TypeScript">
 
-An aggregate is a plain immutable TypeScript value (often a discriminated union of states such as
-`OpenOrder | CancelledOrder`) with pure transition functions. Storage metadata stays outside the domain
-type in two sealed wrappers from `@seroni/usecase`:
-
-- `freshFor(ctx, aggregate)` returns `Fresh<A>` bound to `ctx.client`, inserted at version `1`.
-- `loaded(client, version, aggregate)` returns `Loaded<A>`, which `Repository.find` returns; transform
-  it with `mapLoaded(found, (order) => next)` while preserving its client and version.
-
-Because `save` accepts `Fresh<A> | Loaded<A>` and branches on the sealed wrapper's `kind`, inserts and
-updates are distinguished by type rather than a `version === 0` convention. Branded ids use `Id<K>` and
-`idParser` from `@seroni/core`:
-
 ```ts
-import { idParser, type Id } from "@seroni/core";
-
 export type OrderId = Id<"ord">;
 export const OrderId = { parse: idParser("ord") } as const;
 
@@ -322,27 +395,13 @@ export interface CancelledOrder {
 export type Order = OpenOrder | CancelledOrder;
 ```
 
-Generate a new id with `const id = ids.next("ord")` (`ord_` plus 13 time-ordered Crockford Base32 TSID
-characters).
+The aggregate is a plain value. `freshFor(ctx, order)` marks a new one and `loaded(client, version,
+order)` a stored one, so `save` knows whether to insert or update from the type.
 
 </TabItem>
 <TabItem label="Rust">
 
-An aggregate implements `seroni_usecase::Aggregate` (`type Id` and `fn id(&self) -> &Self::Id`). The client
-and version stay outside the domain struct in two framework wrappers:
-
-- `Fresh::new(ctx, aggregate)` is a new aggregate bound to `ctx.client()`, inserted at version 1.
-- `Loaded::new(client, version, aggregate)` is what `Repository::find` returns; transform it with
-  `loaded.map(...)` or `loaded.try_map(...)` while preserving its client and version.
-
-Because `Plan::save` accepts `impl Into<Write<A>>` (`Write::Insert(Fresh<A>)` or `Write::Update(Loaded<A>)`),
-the type — not a magic `version == 0` check — decides whether the runner inserts or updates. Typed ids use
-`seroni_core::Id<K>` with `IdKind` and `IdPrefix::of(...)`:
-
 ```rust
-use seroni_core::{Id, IdKind, IdPrefix};
-use seroni_usecase::Aggregate;
-
 impl IdKind for Order {
     const PREFIX: IdPrefix = IdPrefix::of("ord");
 }
@@ -359,57 +418,39 @@ impl Aggregate for Order {
 }
 ```
 
-Generate a new id with `let id: OrderId = ids.next();` (`ord_` plus 13 Crockford TSID characters).
+`Fresh::new(ctx, order)` marks a new aggregate and `Loaded::new(client, version, order)` a stored
+one, so `Plan::save` knows whether to insert or update from the type.
 
 </TabItem>
 </LangTabs>
 
-## 2. Repositories
+Keep aggregates small: every change bumps the one version, so a large aggregate makes unrelated
+edits conflict. Readings, telemetry and history are [append-only rows](#append-only-rows), not part
+of the aggregate.
 
-You write the repository, with explicit SQL (or [checked SQL](/framework/core/checked-sql/)). There is
-no ORM and no generated persistence layer: the repository is where you say exactly which rows an
-aggregate occupies. It reads outside the transaction and writes inside the attempt's transaction, which
-the runner hands it; the repository never begins or commits one itself.
+## Repositories
+
+You write the repository, in plain SQL or [checked SQL](/framework/core/checked-sql/). <Why title="Why there is no ORM" href="/framework/principles/#why-there-is-no-orm-and-no-query-builder" more="No ORM, no query builder">The repository is where you say exactly which rows an aggregate occupies. An ORM decides that for you, along with when queries run and when rows are flushed, and none of it shows in the code a reviewer reads.</Why> It reads outside the transaction and writes inside the one the runner hands it.
 
 <LangTabs>
 <TabItem label="Go">
 
-It implements `usecase.Repository[A, I]`, which composes `Find` with the single-method write interfaces
-`Inserter[A]`, `Updater[A]` and `Deleter[A]`:
-
 ```go
 type Repository[A Aggregate, I comparable] interface {
-	Find(ctx context.Context, db *database.DB, client fw.ClientID, id I) (Loaded[A], bool, error)
+	Find(
+		ctx context.Context, db *database.DB, client fw.ClientID, id I,
+	) (Loaded[A], bool, error)
 	Inserter[A]
 	Updater[A]
 	Deleter[A]
 }
 ```
 
-`usecase.Insert`, `Update` and `Delete` accept only the matching single-method interface, so an
-append-only or write-only repository does not need dummy `Find`, `Update` or `Delete` methods. `Find`
-filters by client and returns the stored version. `Insert` stores version 1. `Update` and
-`Delete` match id, client and version (`VersionCheck{Expected, Next}`, which the runner computes) and
-return the **root row's row count**. The demo's repository runs sqlc's generated queries.
-`usecasetest.Repository` checks that an implementation keeps the contract (stale writes affect no row,
-`Find` filters by client). In Go, `seronivet`'s `writeboundary` analyzer flags direct PostgreSQL write or
-transaction calls inside HTTP handlers, `Load` or `Execute` (in Java, `seroni-errorprone`'s
-`WriteBoundary` enforces the same rule at compile time).
+An append-only or write-only repository implements only the methods it needs. The demo's
+repository runs sqlc's generated queries.
 
 </TabItem>
 <TabItem label="Java">
-
-It implements `Repository<I, A>`:
-
-| Method | Runs in | Contract |
-|---|---|---|
-| `Optional<A> find(Database db, ClientId client, I id)` | no transaction | filters by `client_id`; returns the aggregate with the stored version |
-| `void insert(Tx tx, A a)` | the attempt's transaction | stores `a` with version `1` |
-| `int update(Tx tx, A a)` | the attempt's transaction | `UPDATE ... SET version = <a.version() + 1> ... WHERE id = ? AND client_id = ? AND version = <a.version()>`, then writes children; **returns the root update's row count** |
-| `int delete(Tx tx, A a)` | the attempt's transaction | `DELETE ... WHERE id = ? AND client_id = ? AND version = ?`; returns the row count |
-
-`tx.connection()` gives the `java.sql.Connection` to write on. The runner calls `insert` when
-`version() == 0` and `update` otherwise:
 
 ```java
 @Override
@@ -430,20 +471,7 @@ public int update(Tx tx, Order order) throws SQLException {
 </TabItem>
 <TabItem label="TypeScript">
 
-Implement `Repository<A, I>` from `@seroni/usecase` (with optional `entityType` naming the aggregate
-for the audit row):
-
-| Method | Runs in | Contract |
-|---|---|---|
-| `find?(db: Db \| Tx, client: ClientId, id: I): Promise<Result<Loaded<A> \| undefined, DbError>>` | no transaction (or caller's `Tx` in `runJoined`) | filters by `client_id`; returns `ok(loaded(client, version, aggregate))` or `ok(undefined)` |
-| `insert(tx: Tx, client: ClientId, aggregate: A): Promise<Result<void, DbError>>` | the attempt's transaction | inserts with version `1` |
-| `update(tx: Tx, client: ClientId, aggregate: A, check: VersionCheck): Promise<Result<number, DbError>>` | the attempt's transaction | sets `version = check.next` where `id`, `client_id`, and `version = check.expected` match, then writes children; **returns the root row count** |
-| `delete(tx: Tx, client: ClientId, aggregate: A, check: VersionCheck): Promise<Result<number, DbError>>` | the attempt's transaction | deletes where `id`, `client_id`, and `version = check.expected` match; returns the row count |
-
-`orders-demo` (`ts/examples/orders-demo/src/app/repository.ts`) builds typed queries over `tx` with
-`createKysely` and `execKysely` from `@seroni/db`:
-
-```ts
+```ts title="src/app/repository.ts" collapse={21-25}
 async update(
   tx: Tx,
   client: ClientId,
@@ -476,17 +504,6 @@ async update(
 </TabItem>
 <TabItem label="Rust">
 
-Implement `seroni_usecase::Repository<A>`:
-
-| Method | Runs in | Contract |
-|---|---|---|
-| `find(&self, db: &Db, client: &ClientId, id: &A::Id) -> Result<Option<Loaded<A>>, DbError>` | no transaction | filters by `client_id`; returns `Loaded::new(client, Version::stored(version)?, aggregate)` |
-| `insert(&self, tx: &mut Tx, client: &ClientId, aggregate: &A) -> Result<(), DbError>` | the attempt's transaction | inserts with version `1` |
-| `update(&self, tx: &mut Tx, client: &ClientId, aggregate: &A, v: VersionCheck) -> Result<u64, DbError>` | the attempt's transaction | `SET version = v.next.get() ... WHERE id = $4 AND client_id = $5 AND version = v.expected.get()`, then writes children; **returns the root row count** |
-| `delete(&self, tx: &mut Tx, client: &ClientId, aggregate: &A, v: VersionCheck) -> Result<u64, DbError>` | the attempt's transaction | `DELETE ... WHERE id = $1 AND client_id = $2 AND version = v.expected.get()`; returns the row count |
-
-`tx.conn()` returns `&mut PgConnection` for the runner's active transaction:
-
 ```rust
 async fn update(
     &self,
@@ -509,9 +526,12 @@ async fn update(
     .await?
     .rows_affected();
     if rows == 1 {
-        sqlx::query!("DELETE FROM order_lines WHERE order_id = $1", order.id() as &OrderId)
-            .execute(tx.conn())
-            .await?;
+        sqlx::query!(
+            "DELETE FROM order_lines WHERE order_id = $1",
+            order.id() as &OrderId,
+        )
+        .execute(tx.conn())
+        .await?;
         write_lines(tx, order).await?;
     }
     Ok(rows)
@@ -521,144 +541,84 @@ async fn update(
 </TabItem>
 </LangTabs>
 
-### Optimistic locking
+Every update and delete carries the **version guard**, and every query filters by client:
 
-A row count of `0` from `update` or `delete` means the aggregate is **stale**: someone else committed
-a change since it was loaded. The version is on the root row; because the lines are rewritten together
-with it, adding a line bumps the order's version, so a concurrent edit of the header conflicts. A count
-above `1` is a bug and fails the attempt as `INTERNAL`.
+```sql title="The guard, in any language"
+UPDATE orders
+   SET version = $1, customer = $2, status = $3
+ WHERE id = $4
+   AND client_id = $5   -- another client's order is never touched
+   AND version = $6     -- the version you loaded
+```
 
-You need a `version BIGINT NOT NULL` column and the `WHERE ... AND version = ?` guard in every update.
-The framework cannot add them for you. An update without the guard still reports one row, so the runner
-cannot tell that it overwrote someone else's change: the second writer silently wins. A test that runs
-two use cases on the same aggregate at once is what catches a missing guard (in Go,
-`usecasetest.Repository` checks that a stale write affects no row).
+A row count of `0` means someone else changed the order since you loaded it, and the runner treats
+it as a [conflict](#conflict-policy). The framework cannot add the guard for you: an update without
+it still reports one row, and the second writer silently wins.
 
-## 3. Use cases
+:::caution
+The version is on the root row. Rewrite child rows (the order's lines) in the same update, so that
+changing a line bumps the order's version too.
+:::
 
-A use case is defined once and run many times. It has a name matching `[a-z][a-z0-9-]*`, which appears
-in logs, metrics and the audit row. Its phases run in a fixed order, and each has one job:
+The full method signatures are in the [reference](/framework/core/write-path-reference/#repository-contract).
 
-- **validate** checks the command's shape (required fields, ranges, formats) without loading anything;
-- **authorize** checks that the caller may do this at all, from the Context's principal and permissions;
-- **execute** loads what the decision needs, applies the business rules and returns the outcome.
+## Use cases
 
-Authorization is a **required** phase, not something each use case remembers to do. A check that every
-handler has to remember is a check that one handler eventually forgets; making it a phase means a use
-case without one cannot be defined, and an operation that is deliberately open says so in code where a
-reviewer can see it.
+A use case runs its phases in a fixed order:
+
+- **validate** checks the command's shape, without loading anything;
+- **authorize** checks that the caller may do this at all;
+- **execute** loads what it needs, applies the rules and returns the outcome.
+
+Authorize is required: a use case without it does not compile, or is refused when it is defined. <Why title="Why authorize is required">A check that every handler has to remember is a check that one handler eventually forgets. As a phase, an operation that is deliberately open has to say so in code, where a reviewer sees it.</Why>
 
 <LangTabs>
 <TabItem label="Go">
-
-A use case is an **interface**, `usecase.UseCase[C, E]`, with four methods: `Name`, `Validate`,
-`Authorize` and `Execute`. A use case without `Authorize` **does not compile** where it is defined
-(`usecase.Define` takes a `usecase.UseCase[C, E]`; a test proves it with a type check of
-`testdata/noauth`).
 
 ```go
 type UseCase[C any, E event.Event] interface {
 	Name() Name
 	Validate(ctx context.Context, cx fw.Context, cmd C) error
 	Authorize(ctx context.Context, cx fw.Context, cmd Valid[C]) (Grant, error)
-	Execute(ctx context.Context, cx fw.Context, cmd Authorized[C], db *database.DB) (*Plan[E], error)
+	Execute(
+		ctx context.Context, cx fw.Context, cmd Authorized[C], db *database.DB,
+	) (*Plan[E], error)
 }
 ```
 
-`Authorize` returns a `usecase.Grant`: `usecase.Public()` for a deliberately open operation,
-`usecase.Require(cx, permission)` against the Context's permissions, or an error. Returning the zero
-`Grant` with no error is refused as `AUTHORIZATION` / `NOT_AUTHORIZED` (and logged at WARN), so a
-forgotten grant fails closed. `Execute` receives a `usecase.Authorized[C]`, which only the runner makes
-(`a.Command()` gives the command):
-
-```go
-// AddLineUseCase adds a line to an open order.
-type AddLineUseCase struct {
-	Orders Store
-	Ids    *fw.Ids
-	Events *event.Factory
-}
-
-// Execute loads the order once; only an open order takes a line.
-func (u AddLineUseCase) Execute(ctx context.Context, cx fw.Context, a usecase.Authorized[AddLine], db *database.DB) (*usecase.Plan[OrderLineAdded], error) {
-	cmd := a.Command()
-	loaded, found, err := u.Orders.Find(ctx, db, cx.Client(), cmd.Order)
-	if err != nil {
-		return nil, err
-	}
-	if !found {
-		return nil, usecase.NotFound(OrderNotFound, "There is no such order.")
-	}
-	// ...
-	return usecase.NewPlan(ev, usecase.Update(loaded.With(open), u.Orders)), nil
-}
-```
-
-`usecase.Define(runner, uc, opts...)` registers it, with `usecase.WithConflictPolicy(p)` to choose the
-conflict policy. `Run(ctx, cx, cmd)` returns `(Committed[E], error)`; the error is always a
-`*usecase.Error` (below). Return `usecase.NoChange[E]()` or `usecase.NoChangeBecause[E](reason)`
-from `Execute` for an idempotent no-op — `Committed.Changed()` returns `false`,
-`Committed.NoChangeReason()` returns the reason, no write transaction is opened, and metrics record
-`outcome="no_change"`. The no-change outcome is
-[not released yet](#plans-and-no-change-outcomes).
+`Execute` takes an `Authorized[C]`, which only the runner can make, so it cannot be called with an
+unchecked command.
 
 </TabItem>
 <TabItem label="Java">
-
-`UseCase.named(name, CommandType.class, EventClass.class)` starts a builder (abridged from
-`OrderUseCases`):
 
 ```java
 UseCase.named("add-line", AddLine.class, OrderLineAdded.class)
     .validate(
         (context, command) ->
             command.quantity() <= 0
-                ? Optional.of(UseCaseError.validation("QUANTITY_INVALID", "The quantity must be positive."))
+                ? Optional.of(UseCaseError.validation(
+                    "QUANTITY_INVALID", "The quantity must be positive."))
                 : Optional.empty())
     .authorize(PRINCIPAL_REQUIRED)
-    .conflict(ConflictPolicy.retry(3, Duration.ofMillis(25)))
     .execute(
         (context, command) -> {
-          Optional<Order> found = repository.find(database, context.client(), new OrderId(command.orderId()));
+          OrderId id = new OrderId(command.orderId());
+          Optional<Order> found = repository.find(database, context.client(), id);
           if (found.isEmpty()) {
-            return Decision.reject(UseCaseError.notFound("ORDER_NOT_FOUND", "There is no such order."));
+            return orderNotFound();
           }
           Order updated = found.get().withLine(newLine);
           return Plan.save(updated, repository, new OrderLineAdded(...));
         });
 ```
 
-| Part | Required | Contract |
-|---|---|---|
-| name | yes | `[a-z][a-z0-9-]*` |
-| `validate(Check)` | no | checks the command's shape without loading data; returns `Optional<UseCaseError>` |
-| `authorize(Check)` | **yes** | resource-level access check, same shape. `Authorize.PUBLIC` declares an operation deliberately open. Calling `execute(...)` without one throws `IllegalStateException` when the use case is *defined* |
-| `conflict(ConflictPolicy)` | no | `ConflictPolicy.fail()` (the default) or `ConflictPolicy.retry(maxAttempts, backoff)` |
-| `load(Load, whenMissing)`, `authorizeLoaded(LoadedCheck)` | no | a use case on one stored record (below) |
-| `execute(Execute)` | yes | loads what it needs (once), applies the rules, returns a `Decision` |
-
-A `Check<C>` is `Optional<UseCaseError> check(Context context, C command) throws Exception`. Each phase
-receives the `Context` and the command. The authorize step in the example is a `Check<Object>` shared
-by all three use cases:
-
-```java
-private static final Check<Object> PRINCIPAL_REQUIRED =
-    (context, command) ->
-        context.principal() == null
-            ? Optional.of(UseCaseError.authorization("PRINCIPAL_REQUIRED", "Sign in to change orders."))
-            : Optional.empty();
-```
+Calling `execute(...)` without `authorize(...)` throws when the use case is defined.
 
 </TabItem>
 <TabItem label="TypeScript">
 
-A use case is an object implementing `UseCase<C, E, L>` from `@seroni/usecase`. Both `authorize` and
-`auditData` are required properties on the interface, so a use case without an authorization check or
-an explicit audit policy (`auditCommand<C>({ ... })` or `auditNone()`) fails type-checking.
-`execute` receives a sealed `Authorized<C>` that only `UseCaseRunner` can construct; unwrap it with
-`command(authorized)` (and `validCommand(valid)` inside `authorize`):
-
-```ts
+```ts collapse={1-11}
 import { err, ok, useCaseName } from "@seroni/core";
 import {
   auditNone,
@@ -666,16 +626,16 @@ import {
   mapLoaded,
   notFoundError,
   requirePermission,
-  retryOnConflict,
   save,
   type DomainEvent,
   type UseCase,
 } from "@seroni/usecase";
 
-export function addLineUseCase(deps: OrderUseCaseDeps): UseCase<AddLineCmd, DomainEvent> {
+export function addLineUseCase(
+  deps: OrderUseCaseDeps,
+): UseCase<AddLineCmd, DomainEvent> {
   return {
     name: useCaseName("add-line"),
-    conflict: retryOnConflict(3, 25),
     authorize: (ctx) => requirePermission(ctx, ORDERS_WRITE),
     auditData: auditNone(),
     async execute(ctx, authorized, db) {
@@ -696,41 +656,31 @@ export function addLineUseCase(deps: OrderUseCaseDeps): UseCase<AddLineCmd, Doma
         unitPriceCents: d.unitPriceCents,
         lineCount: d.lineCount,
       });
-      return ok(save(mapLoaded(found.value, () => decided.value.next), orderRepository, event));
+      const next = mapLoaded(found.value, () => decided.value.next);
+      return ok(save(next, orderRepository, event));
     },
   };
 }
 ```
 
-`validate`, `conflict` (defaults to `failOnConflict()`), `load`, `whenMissing`, and `authorizeLoaded`
-are optional properties on `UseCase`. `validate` is often omitted when commands are already
-parsed into branded domain types at the HTTP boundary. `auditData` is required: pass
-`auditCommand<Cmd>({ ... })` (exhaustive over every key of `Cmd`, rejecting `Secret` fields at compile
-time) or `auditNone()`.
+`authorize` and `auditData` are required properties, so leaving either out fails type-checking.
+`auditCommand<Cmd>({ ... })` must name every field of the command and refuses `Secret` fields.
 
 </TabItem>
 <TabItem label="Rust">
 
-A use case implements `seroni_usecase::UseCase`. `authorize` has no default implementation, so a use case
-without an authorisation check does not compile. `execute` receives an `Authorized<'a, Self::Command>`,
-which only the runner can construct:
-
-```rust
+```rust collapse={1-6}
 use seroni_core::{Context, Ids};
 use seroni_db::Db;
 use seroni_usecase::{
-    Authorized, ConflictPolicy, Events, Grant, Plan, Repository, UseCase, UseCaseError,
-    UseCaseName, Valid,
+    Authorized, Events, Grant, Plan, Repository, UseCase,
+    UseCaseError, UseCaseName, Valid,
 };
 
 impl UseCase for AddLineUseCase {
     const NAME: UseCaseName = UseCaseName::of("add-line");
     type Command = AddLine;
     type Event = OrderLineAdded;
-
-    fn conflict_policy(&self) -> ConflictPolicy {
-        self.policy
-    }
 
     async fn authorize(
         &self,
@@ -764,74 +714,99 @@ impl UseCase for AddLineUseCase {
 }
 ```
 
-`validate` defaults to `Ok(())` (often omitted when commands are parsed into validated domain types at
-the edge), `conflict_policy` defaults to `ConflictPolicy::Fail`, and `audit_data` defaults to `None`.
+`authorize` has no default, so a use case without it does not compile. `validate` defaults to
+`Ok(())`.
 
 </TabItem>
 </LangTabs>
 
-**Load once.** `execute` finds each aggregate once; if it needs fresher state the attempt has failed
-and runs again from the start. Reloading half-way through would mix two versions of the same record in
-one decision; failing the attempt and running it again, under the conflict policy, keeps every decision
-based on one consistent read.
+**Load once.** `execute` finds each aggregate once and decides on that one read. <Why title="Why load once">Reloading half-way through would mix two versions of the record in one decision. If the use case needs fresher state, the attempt has failed, and the conflict policy runs it again from the start.</Why>
 
-There is **no built-in permission model**: authorize is your own check of the `Context` (its principal
-and permissions, see [Context](/framework/core/context/)). Two checks ship with the framework:
+### Who may call it
 
-- *Public* declares an operation open to anyone.
-- *Service* grants only a service principal (the receivers' contexts, a scheduled job, or a context
-  you make for an inbound webhook you verified yourself) and refuses everyone else with `AUTHORIZATION`
-  / `SERVICE_REQUIRED`. A service principal carries no permissions, so a permission check cannot say
-  this.
+There is no built-in permission model: authorize is your own check of the
+[Context](/framework/core/context/). Three grants cover most cases:
 
 <LangTabs>
 <TabItem label="Go">
 
-`usecase.Public()` and `usecase.RequireService(cx)`, returned from `Authorize`. A service principal has
-kind `fw.PrincipalService`; `fw.ServiceContextFor(client, principal)` makes the context for a provider
-webhook. The tests show a user, a field worker, a principal of no kind and a user holding every
-permission all being refused.
+```go
+return usecase.Public(), nil             // open to anyone, on purpose
+return usecase.Require(cx, OrdersWrite)  // the caller holds a permission
+return usecase.RequireService(cx)        // a service, never a person
+```
+
+The zero `Grant` with no error is refused as `AUTHORIZATION`, so a forgotten grant fails closed.
 
 </TabItem>
 <TabItem label="Java">
 
-`Authorize.PUBLIC` and `Authorize.SERVICE`. Inside your own check, `Authorize.requireService(context)`
-returns the same `Optional<UseCaseError>`:
+```java
+.authorize(Authorize.PUBLIC)               // open to anyone, on purpose
+.authorize(requires(Permissions.COMMENT))  // the caller holds a permission
+.authorize(Authorize.SERVICE)              // a service, never a person
+```
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts
+// open to anyone, on purpose
+authorize: () => ok(Grant.public()),
+
+// the caller holds a permission
+authorize: (ctx) => requirePermission(ctx, ORDERS_WRITE),
+```
+
+There is no `requireService` helper yet: check `ctx.principal?.kind === "service"` and return
+`ok(Grant.service())`.
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust
+Ok(Grant::public())                      // open to anyone, on purpose
+Grant::require(ctx, &self.orders_write)  // the caller holds a permission
+Grant::require_service(ctx)              // a service, never a person
+```
+
+</TabItem>
+</LangTabs>
+
+A service principal is what a receiver or a scheduled job runs as. For an inbound webhook you
+verified yourself, make the service context in the handler:
+
+<LangTabs>
+<TabItem label="Go">
+
+```go
+// after checking the provider's signature:
+cx := fw.ServiceContextFor(client, principal)
+```
+
+</TabItem>
+<TabItem label="Java">
 
 ```java
-UseCase.named("record-delivery", RecordDelivery.class, DeliveryRecorded.class)
-    .authorize(Authorize.SERVICE)            // a courier's webhook, never a person
-    .execute(...);
-
-// in the webhook handler, after checking the provider's signature:
-Context ctx = Context.ofService(new ClientId("acme"), new PrincipalId("svc:courier-webhook"));
+// after checking the provider's signature:
+Context ctx = Context.ofService(
+    new ClientId("acme"), new PrincipalId("svc:courier-webhook"));
 useCases.run(recordDelivery, ctx, command);
 ```
 
 </TabItem>
 <TabItem label="TypeScript">
 
-`@seroni/usecase` provides `Grant.public()`, `Grant.service()`, `Grant.custom()`, and
-`requirePermission(ctx, permission, code?)`. TypeScript does not yet ship a standalone
-`requireService(ctx)` helper; check `ctx.principal?.kind === "service"` in `authorize` and return
-`ok(Grant.service())` or `err(authorizationError("SERVICE_REQUIRED", ...))`:
-
 ```ts
-import { ClientId, CorrelationId, PrincipalId, createContext, err, ok } from "@seroni/core";
-import { Grant, authorizationError } from "@seroni/usecase";
-
-authorize(ctx) {
-  if (ctx.principal?.kind !== "service") {
-    return err(authorizationError("SERVICE_REQUIRED", "A service principal is required."));
-  }
-  return ok(Grant.service());
-}
-
-// in the webhook handler, after verifying the provider's signature:
+// after verifying the provider's signature:
 const ctx = createContext({
   client: ClientId.of("acme"),
   correlation: CorrelationId.of(ids.generate()),
-  principal: { id: PrincipalId.of("svc:courier-webhook"), kind: "service", permissions: [] },
+  principal: {
+    id: PrincipalId.of("svc:courier-webhook"),
+    kind: "service",
+    permissions: [],
+  },
 });
 const res = await runner.run(recordDelivery, ctx, cmd);
 ```
@@ -839,54 +814,48 @@ const res = await runner.run(recordDelivery, ctx, cmd);
 </TabItem>
 <TabItem label="Rust">
 
-`Grant::public()`, `Grant::allowed()`, `Grant::require(ctx, &permission)`, and
-`Grant::require_service(ctx)`:
-
 ```rust
-async fn authorize(
-    &self,
-    ctx: &Context,
-    _cmd: Valid<'_, RecordDelivery>,
-) -> Result<Grant, UseCaseError> {
-    Grant::require_service(ctx) // a courier's webhook, never a person
-}
-
-// in the webhook handler, after checking the provider's signature:
-let ctx = Context::service(ClientId::new("acme")?, PrincipalId::new("svc:courier-webhook")?);
+// after checking the provider's signature:
+let ctx = Context::service(
+    ClientId::new("acme")?,
+    PrincipalId::new("svc:courier-webhook")?,
+);
 use_cases.run(&record_delivery, &ctx, command).await?;
 ```
 
 </TabItem>
 </LangTabs>
 
-### A rule that needs the record: load and authorizeLoaded
+### Rules that need the record
 
-`authorize` is permission-level: it sees the command and the context, not the stored record. A rule
-that depends on the record belongs after the load. Declare the load, and the record-level check next to
-the other access checks.
-
-The order is validate, authorize, **load**, **authorizeLoaded**, execute. A missing record is the error
-you gave the load and nothing after it runs. A refusal from the record-level check is the result and
-`execute` does not run. A retry after a conflict loads and checks again. Answer with the not-found
-error from the record-level check when the rule must not reveal that the record exists. A failing load
-is `INTERNAL` / `LOAD`; a failing check is `INTERNAL` / `AUTHORIZE`.
+Authorize sees the command, not the stored record. For a rule like "only the requester may comment
+on a ticket", declare a **load** and a record-level check. They run after authorize and before
+execute.
 
 <LangTabs>
 <TabItem label="Go">
 
-`usecase.LoadedUseCase[C, E, L]` is a second interface, registered with `usecase.DefineLoaded`; plain
-use cases are unchanged. It has `Name`, `Validate` and `Authorize` as before, then:
+```go
+type LoadedUseCase[C any, E event.Event, L any] interface {
+	Name() Name
+	Validate(ctx context.Context, cx fw.Context, cmd C) error
+	Authorize(ctx context.Context, cx fw.Context, cmd Valid[C]) (Grant, error)
+	Load(
+		ctx context.Context, cx fw.Context, cmd Authorized[C], db *database.DB,
+	) (record L, found bool, err error)
+	WhenMissing() *Error
+	AuthorizeLoaded(
+		ctx context.Context, cx fw.Context, cmd Authorized[C], record L,
+	) error
+	Execute(
+		ctx context.Context, cx fw.Context, cmd Authorized[C], record L,
+		db *database.DB,
+	) (*Plan[E], error)
+}
+```
 
-- `Load(ctx, cx, cmd, db) (record L, found bool, err error)`
-- `WhenMissing() *usecase.Error`
-- `AuthorizeLoaded(ctx, cx, cmd, record L) error`
-- `Execute(ctx, cx, cmd, record L, db)`
-
-The record-level check is part of the type, so a use case that forgets it, or declares it with a
-drifted signature (another command type, a pointer receiver), does not compile; the runner never skips it. A use case with no record-level rule
-says so by embedding `usecase.NoRecordCheck[C, L]`, which permits every record. (Java makes
-`authorizeLoaded` an optional builder call; Go makes the same choice explicit.) `Find` filters by
-client, so another client's record is missing.
+Register it with `usecase.DefineLoaded`. A use case with no record-level rule embeds
+`usecase.NoRecordCheck[C, L]`, so the choice is visible in review.
 
 </TabItem>
 <TabItem label="Java">
@@ -895,26 +864,25 @@ client, so another client's record is missing.
 UseCase.named("add-comment", AddComment.class, TicketCommented.class)
     .validate(...)
     .authorize(requires(Permissions.COMMENT))
-    .conflict(policy)
     .load((context, command) -> load(context, command.ticketId()), TICKET_NOT_FOUND)
     .authorizeLoaded(
-        (context, command, ticket) ->
-            context.hasPermission(Permissions.WORK) || requester(context).equals(ticket.requesterId())
-                ? Optional.empty()
-                : Optional.of(UseCaseError.authorization("NOT_YOUR_TICKET", "You may comment only on tickets you opened.")))
+        (context, command, ticket) -> {
+          boolean allowed =
+              context.hasPermission(Permissions.WORK)
+                  || requester(context).equals(ticket.requesterId());
+          return allowed
+              ? Optional.empty()
+              : Optional.of(UseCaseError.authorization(
+                  "NOT_YOUR_TICKET",
+                  "You may comment only on tickets you opened."));
+        })
     .execute((context, command, ticket) -> ...);
 ```
-
-`authorizeLoaded` is optional (a load with no record-level rule is fine); `authorize` is still
-required.
 
 </TabItem>
 <TabItem label="TypeScript">
 
-`UseCase<C, E, L>` supports optional `load`, `whenMissing`, and `authorizeLoaded` hooks directly on the
-use case definition:
-
-```ts
+```ts collapse={1-12}
 import { err, hasPermission, ok, useCaseName } from "@seroni/core";
 import {
   Grant,
@@ -932,7 +900,8 @@ const addComment: UseCase<AddCommentCmd, DomainEvent, Loaded<Ticket>> = {
   name: useCaseName("add-comment"),
   authorize: (ctx) => requirePermission(ctx, COMMENT_PERM),
   auditData: auditNone(),
-  load: (ctx, authorized, db) => ticketRepository.find!(db, ctx.client, command(authorized).ticketId),
+  load: (ctx, authorized, db) =>
+    ticketRepository.find!(db, ctx.client, command(authorized).ticketId),
   whenMissing: () => notFoundError("TICKET_NOT_FOUND", "There is no such ticket."),
   authorizeLoaded(ctx, _authorized, loadedTicket) {
     if (
@@ -942,7 +911,10 @@ const addComment: UseCase<AddCommentCmd, DomainEvent, Loaded<Ticket>> = {
       return ok(Grant.custom());
     }
     return err(
-      authorizationError("NOT_YOUR_TICKET", "You may comment only on tickets you opened."),
+      authorizationError(
+        "NOT_YOUR_TICKET",
+        "You may comment only on tickets you opened.",
+      ),
     );
   },
   async execute(ctx, authorized, _db, loadedTicket) {
@@ -951,22 +923,15 @@ const addComment: UseCase<AddCommentCmd, DomainEvent, Loaded<Ticket>> = {
 };
 ```
 
-If `whenMissing` is omitted and `load` returns `ok(undefined)`, `UseCaseRunner` returns a default
-`NOT_FOUND` / `NOT_FOUND` error. `authorizeLoaded` is optional; `authorize` is always required.
-
 </TabItem>
 <TabItem label="Rust">
 
-Implement `seroni_usecase::LoadedUseCase` and run it with `use_cases.run_loaded(&uc, &ctx, cmd)`. Both
-`authorize` and `authorize_loaded` are required methods on the trait; return `Ok(Grant::no_record_check())`
-when a use case genuinely needs no record-level rule:
-
-```rust
+```rust collapse={1-6}
 use seroni_core::Context;
 use seroni_db::Db;
 use seroni_usecase::{
-    Authorized, ErrorCode, Grant, Loaded, LoadedUseCase, Plan, Repository, UseCaseError,
-    UseCaseName, Valid,
+    Authorized, ErrorCode, Grant, Loaded, LoadedUseCase, Plan, Repository,
+    UseCaseError, UseCaseName, Valid,
 };
 
 impl LoadedUseCase for AddCommentUseCase {
@@ -975,7 +940,11 @@ impl LoadedUseCase for AddCommentUseCase {
     type Event = TicketCommented;
     type Record = Loaded<Ticket>;
 
-    async fn authorize(&self, ctx: &Context, _cmd: Valid<'_, AddComment>) -> Result<Grant, UseCaseError> {
+    async fn authorize(
+        &self,
+        ctx: &Context,
+        _cmd: Valid<'_, AddComment>,
+    ) -> Result<Grant, UseCaseError> {
         Grant::require(ctx, &self.comment_perm)
     }
 
@@ -989,7 +958,10 @@ impl LoadedUseCase for AddCommentUseCase {
     }
 
     fn when_missing(&self) -> UseCaseError {
-        UseCaseError::not_found(ErrorCode::of("TICKET_NOT_FOUND"), "There is no such ticket.")
+        UseCaseError::not_found(
+            ErrorCode::of("TICKET_NOT_FOUND"),
+            "There is no such ticket.",
+        )
     }
 
     async fn authorize_loaded<'a>(
@@ -998,7 +970,8 @@ impl LoadedUseCase for AddCommentUseCase {
         _cmd: Authorized<'a, AddComment>,
         record: &'a Self::Record,
     ) -> Result<Grant, UseCaseError> {
-        if ctx.has_permission(&self.work_perm) || ctx.principal() == Some(&record.get().requester_id) {
+        let is_requester = ctx.principal() == Some(&record.get().requester_id);
+        if ctx.has_permission(&self.work_perm) || is_requester {
             Ok(Grant::allowed())
         } else {
             Err(UseCaseError::authorization(
@@ -1020,193 +993,320 @@ impl LoadedUseCase for AddCommentUseCase {
 }
 ```
 
+Run it with `use_cases.run_loaded(&uc, &ctx, cmd)`. Return `Ok(Grant::no_record_check())` when
+there is no record-level rule.
+
 </TabItem>
 </LangTabs>
 
-### Plans and no-change outcomes
+A missing record ends the run with the load's not-found error. When a rule must not reveal that a
+record exists, refuse with that same not-found error. `find` filters by client, so another client's
+record is simply missing.
 
-`execute` returns a rejection (nothing is written), a **no-change** outcome (idempotent no-op:
-valid and authorized, nothing written, no events or audit rows emitted, recorded under
-`outcome="no_change"` rather than `business_rule`), or a **plan**: the writes to make and the
-events to publish. Every plan carries at least one event; the **first is the use case's result**.
-Events are written in step order.
+## Plans and no-change outcomes
+
+`execute` has three answers: a **plan**, **no change**, or a **rejection**.
 
 <LangTabs>
 <TabItem label="Go">
 
-Return `(*Plan[E], error)`; a non-nil error that is a `*usecase.Error` is the rejection.
+```go
+// a plan: the writes and the events that record them
+fresh := usecase.NewFresh(cx, order)
+return usecase.NewPlan(placed, usecase.Insert(fresh, u.Orders)), nil
 
-- `usecase.NewPlan(firstEvent, steps...)`: the first event is the result.
-- Steps: `usecase.Insert(fresh, repo)`, `usecase.Update(loaded, repo)`, `usecase.Delete(loaded, repo)`,
-  `usecase.Append(row, appender)`, `usecase.Push(topic, type, data, opts...)`.
-- `plan.Emit(event)` adds a further event; `plan.Dispatch(job)` adds a [dispatch
-  job](/framework/core/events-and-outbox/#dispatch-jobs); `plan.Push(msg)` adds a validated push built
-  with `usecase.NewPush(...)`.
-- `usecase.NoChange[E]()` or `usecase.NoChangeBecause[E](reason)` is the no-change outcome. It must
-  stay empty: a no-change plan that was given steps, events or dispatch jobs is refused as `INTERNAL`
-  (logged as a bug), and so is a `nil` plan returned with a `nil` error.
-- Every event must carry metadata made by an `event.Factory`; an event with empty metadata fails the
-  run as `INTERNAL` (logged as a bug).
+// no change: valid and allowed, but nothing to do
+return usecase.NoChangeBecause[OrderCancelled]("already cancelled"), nil
+
+// a rejection: the caller hears why
+return nil, usecase.BusinessRule(OrderNotOpen,
+	"The order is cancelled and cannot change.")
+```
 
 </TabItem>
 <TabItem label="Java">
 
-`Decision.reject(UseCaseError)` is a `Rejected`. `Decision.noChange()` (or
-`Decision.noChange(reason)`) returns `UseCaseResult.Unchanged` without opening a write transaction
-or polluting `business_rule` failure metrics. Otherwise return a `Plan`:
+```java
+// a plan: the writes and the events that record them
+return Plan.save(cancelled, repository, orderCancelled);
 
-- `Plan.save(aggregate, repository, event)`: insert (version 0) or update.
-- `Plan.delete(aggregate, repository, event)`.
-- `Plan.emit(event)`: an event with no aggregate write.
-- `.andSave(...)`, `.andDelete(...)`, `.andEmit(event)` add further steps.
-- `.andDispatch(DispatchJob)` adds a [dispatch job](/framework/core/events-and-outbox/#dispatch-jobs).
-- `.andAppend(row, appender)` adds an [append-only row](#append-only-rows).
-- `.andPush(Push.of(topic, type, data))` adds a [push to clients](/framework/web/push/).
+// no change: valid and allowed, but nothing to do
+return Decision.noChange("already cancelled");
 
-`Plan.save` is generic in the aggregate type, so the repository must match it.
+// a rejection: the caller hears why
+return Decision.reject(UseCaseError.businessRule(
+    "ORDER_NOT_OPEN", "The order is cancelled and cannot change."));
+```
 
 </TabItem>
 <TabItem label="TypeScript">
 
-`execute` returns `Promise<Result<ExecutionDecision<E>, UseCaseError | DbError>>`, where
-`ExecutionDecision<E>` is `Plan<E> | NoChange`. Return `err(useCaseError)` for a rejection, or
-`ok(noChange())` / `ok(noChange(reason))` for an idempotent no-op (no write transaction is opened and
-metrics record `outcome="no_change"`). Otherwise build a `Plan<E>` with the functional helpers from
-`@seroni/usecase`:
+```ts
+// a plan: the writes and the events that record them
+return ok(save(mapLoaded(found.value, () => next), orderRepository, event));
 
-- `save(wrapper, repo, event)`: insert (`Fresh<A>`) or update (`Loaded<A>`).
-- `remove(loaded, repo, event)`: delete a `Loaded<A>`.
-- `emit(event)`: an event with no aggregate write.
-- `andSave(plan, wrapper, repo, event?)`, `andRemove(plan, loaded, repo, event?)`, `andEmit(plan, event)`:
-  append further writes and events to a plan.
-- `andDispatch(plan, job)`: attach a validated [dispatch job](/framework/core/events-and-outbox/#dispatch-jobs).
+// no change: valid and allowed, but nothing to do
+return ok(noChange("already cancelled"));
 
-Dedicated append-only (`andAppend`) and browser push (`andPush`) plan steps are not built yet in
-TypeScript `@seroni/usecase`.
+// a rejection: the caller hears why
+return err(
+  businessRuleError("ORDER_NOT_OPEN", "The order is cancelled and cannot change."),
+);
+```
 
 </TabItem>
 <TabItem label="Rust">
 
-`execute` returns `Result<Plan<'a, Self::Event>, UseCaseError>`: `Err(UseCaseError)` is a rejection;
-`Ok(Plan::no_change())` or `Ok(Plan::no_change_because(reason))` is an idempotent no-op (no write
-transaction, `Committed::is_changed() == false`, metrics record `outcome="no_change"`). Otherwise return
-a `Plan`:
+```rust
+// a plan: the writes and the events that record them
+Ok(Plan::save(order, &self.repo, event))
 
-- `Plan::save(write, repo, event)`: insert (`Fresh<A>`) or update (`Loaded<A>`).
-- `Plan::delete(loaded, repo, event)`.
-- `Plan::emit(event)`: an event with no aggregate write.
-- `.and_save(...)`, `.and_delete(...)`, `.and_emit(event)` add further steps.
-- `.and_dispatch(DispatchJob)` adds a [dispatch job](/framework/core/events-and-outbox/#dispatch-jobs).
-- `.and_append(row, &appender)` adds an [append-only row](#append-only-rows).
-- `.and_push(Push)` adds a [push to clients](/framework/web/push/).
+// no change: valid and allowed, but nothing to do
+Ok(Plan::no_change_because("already cancelled"))
 
-A `Plan::no_change()` that was given steps, dispatch jobs, or pushes is refused as `INTERNAL / EXECUTE`.
+// a rejection: the caller hears why
+Err(not_open())
+```
 
 </TabItem>
 </LangTabs>
 
-A push is a row of `fw_push_outbox` for the context's client, written in the same transaction right
-after the steps added so far, and sent only if the transaction commits. It is not an event (not
-audited, never the result). An invalid push, or data over `push.max-data-bytes`, fails the run as
-`INTERNAL` / `INVALID_PUSH` before anything is written; a failure writing it is `INTERNAL` / `PUSH`.
-A push is not an append either: a Go plan whose only steps are pushes is not refused as
-appends-only. In Go the runner takes the data limit from `usecase.WithPushMaxDataBytes(n)` (default
-16384, at most 65536), which the push module's `RunnerOption()` passes with the configured
-`push.max-data-bytes`. See [Push to clients](/framework/web/push/).
+The first event of a plan is the use case's result. A no-change run writes nothing, opens no
+transaction and counts as `outcome="no_change"`. Use it for a command that is already done, such as
+cancelling a cancelled order or a delivery the platform sent twice. <Why title="Why no change is not a rejection">A rejection turns an idempotent retry into a 409 the caller must handle, and fills the business_rule count with runs where nothing went wrong. A receiver acknowledges a no-change run, because retrying would find the same state.</Why>
 
-### Choosing the outcome: rejection, no change or a plan
-
-`execute` has three honest answers, and picking the right one matters for callers and for your
-dashboards.
-
-- **A plan** when the command changes something. Its first event is what the caller gets back.
-- **No change** when the command is valid and allowed, but the state it asks for is already the state
-  that exists, or there is nothing left to do: cancelling an order that is already cancelled, a
-  reminder that fires after the invoice was paid, a delivery the platform sent twice. Nothing is
-  written, no transaction is opened, no event or audit row is produced, and the run counts as
-  `outcome="no_change"`. The caller gets a success without an event (Go: `Committed.Changed()` is
-  `false` and `NoChangeReason()` gives the reason; Java: `UseCaseResult.Unchanged`). A receiver answers
-  such a run with an acknowledgement, because retrying would find the same state.
-- **A rejection** when the command cannot be carried out and the caller should hear why: an order
-  that does not exist (`NOT_FOUND`), a line added to a closed order (`BUSINESS_RULE`). The run counts
-  under the error's kind.
-
-The mistake to avoid is disguising a no-op as a `BUSINESS_RULE` rejection. It turns an idempotent
-retry into a `409` the caller must handle, and it fills the `business_rule` count in
-`fw_usecase_runs_total` with runs where nothing went wrong, which hides the real rule violations you
-want to see.
-
-### Append-only rows
-
-Some rows are only ever inserted: an activity log line, a live-update record, a projection row. They
-are not aggregates (nobody loads, changes or deletes them), so they need no version, produce no event
-and must not become the audit row's subject. Write them with an **appender**, a function that does the
-application's INSERT, and add them to the plan.
+A plan can carry more than one write. For example, to call another system once the cancellation has
+committed, add a [dispatch job](/framework/core/events-and-outbox/#dispatch-jobs):
 
 <LangTabs>
 <TabItem label="Go">
 
-An `Appender[R]` has `Append(ctx, tx *database.Tx, row R) error`:
+```go
+plan := usecase.NewPlan(ev, usecase.Update(loaded.With(next), u.Orders))
+return plan.Dispatch(job), nil // delivered after the commit, to a receiver
+```
+
+</TabItem>
+<TabItem label="Java">
+
+```java
+return Plan.save(cancelled, repository, orderCancelled)
+    .andDispatch(job); // delivered after the commit, to a receiver
+```
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts
+const plan = save(mapLoaded(found.value, () => next), orderRepository, event);
+return ok(andDispatch(plan, job)); // delivered after the commit, to a receiver
+```
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust
+Ok(Plan::save(order, &self.repo, event)
+    .and_dispatch(job)) // delivered after the commit, to a receiver
+```
+
+</TabItem>
+</LangTabs>
+
+Never call the other system from `execute` itself: that call is in no transaction, and it runs again
+on every retry. Every plan builder (more events, deletes, pushes) is in the
+[reference](/framework/core/write-path-reference/#plan-builders).
+
+### Composing use cases in one transaction
+
+A use case never owns a transaction. When one business command needs mapping or enrichment and must
+run several use cases atomically, plan each one without committing and merge their plans so the
+runner applies them in one transaction:
+
+<LangTabs>
+<TabItem label="Go">
+
+```go
+func (c CancelAndCredit) Execute(
+	ctx context.Context, cx fw.Context,
+	a usecase.Authorized[CancelAndCreditCmd], db *database.DB,
+) (*usecase.Plan[OrderCancelled], error) {
+	in := a.Command()
+	// Plan use case 1 (no transaction open yet; outer command owns Authorize)
+	p1, err := usecase.PlanOf(ctx, cx, a, db, c.Cancel, CancelOrder{
+		Order: in.Order, Reason: in.Reason,
+	})
+	if err != nil {
+		return nil, err
+	}
+	// Inspect step 1's planned event to enrich step 2, then merge both plans
+	ev1, _ := p1.Event()
+	p2, err := usecase.PlanOf(ctx, cx, a, db, c.Credit, IssueCredit{
+		OrderID: ev1.OrderID, Amount: in.RefundAmount,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return p1.Merge(p2), nil
+}
+```
+
+Use `usecase.PlanAuthorizedOf` when the sub-use-case's own `Authorize` must also run.
+
+</TabItem>
+<TabItem label="Java">
+
+```java
+UseCase.named("cancel-and-credit", CancelAndCredit.class, OrderCancelled.class)
+    .authorize(requires(Permissions.CANCEL_AND_CREDIT))
+    .execute(
+        (cx, cmd) -> {
+          CancelOrder cancel = new CancelOrder(cmd.orderId(), cmd.reason());
+          Decision<OrderCancelled> d1 = useCases.plan(cancelOrder, cx, cancel);
+          if (!(d1 instanceof Plan<OrderCancelled> p1)) {
+            return d1;
+          }
+          IssueCredit credit =
+              new IssueCredit(p1.result().orderId(), cmd.amount());
+          Decision<CreditIssued> d2 = useCases.plan(issueCredit, cx, credit);
+          if (d2 instanceof Rejected<CreditIssued> r) {
+            return Decision.reject(r.error());
+          }
+          return p1.andDecision(d2);
+        });
+```
+
+Use `useCases.planAuthorized(...)` when the sub-use-case's own `authorize` must also run.
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts
+const cancelAndCredit: UseCase<CancelAndCreditCmd, DomainEvent> = {
+  name: useCaseName("cancel-and-credit"),
+  authorize: (ctx) => requirePermission(ctx, CANCEL_AND_CREDIT),
+  auditData: auditNone(),
+  async execute(ctx, auth) {
+    const cmd = command(auth);
+    const d1 = await runner.plan(cancelOrder, ctx, auth, {
+      order: cmd.order, reason: cmd.reason,
+    });
+    if (!d1.ok || d1.value.kind !== "plan") return d1;
+    const d2 = await runner.plan(issueCredit, ctx, auth, {
+      orderId: String(d1.value.primaryEvent.data["orderId"]),
+      amount: cmd.amount,
+    });
+    if (!d2.ok) return d2;
+    return ok(andPlan(d1.value, d2.value));
+  },
+};
+```
+
+Use `runner.planAuthorized(...)` when the sub-use-case's own `authorize` must also run.
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust
+async fn execute<'a>(
+    &'a self,
+    ctx: &'a Context,
+    auth: Authorized<'a, CancelAndCredit>,
+    db: &'a Db,
+) -> Result<Plan<'a, OrderCancelled>, UseCaseError> {
+    let cancel_cmd = CancelOrder {
+        order: auth.order.clone(),
+        reason: auth.reason.clone(),
+    };
+    let p1 = seroni_usecase::plan_of(&self.cancel, ctx, auth, db, &cancel_cmd)
+        .await?;
+    let credit_cmd = IssueCredit {
+        order_id: p1.result().unwrap().order_id.clone(),
+        amount: auth.amount,
+    };
+    let p2 = seroni_usecase::plan_of(&self.credit, ctx, auth, db, &credit_cmd)
+        .await?;
+    Ok(p1.and_plan(p2))
+}
+```
+
+Use `seroni_usecase::plan_authorized_of` when the sub-use-case's own `authorize` must also run.
+
+</TabItem>
+</LangTabs>
+
+The runner applies all merged steps, events, appends, pushes and dispatch jobs in order inside one
+transaction, with one audit row for the outer command and one conflict-retry loop. Merging a
+no-change outcome into a real plan is a no-op; merging writes into a no-change plan is refused as
+`INTERNAL / MERGE_INTO_NO_CHANGE`.
+
+### Append-only rows
+
+Some rows are only ever inserted: an activity line, a projection row. They need no version and no
+event. Write them with an **appender** and add them to the plan:
+
+<LangTabs>
+<TabItem label="Go">
 
 ```go
 type activityLog struct{}
 
-func (activityLog) Append(ctx context.Context, tx *database.Tx, e ActivityEntry) error {
+func (activityLog) Append(
+	ctx context.Context, tx *database.Tx, e ActivityEntry,
+) error {
 	// INSERT INTO order_activity (client_id, order_id, note) VALUES (...)
 	return dbq.New(tx.Conn()).InsertActivity(ctx, e)
 }
 
+entry := ActivityEntry{ClientID: cx.Client(), OrderID: order.ID, Note: "placed"}
 return usecase.NewPlan(placed,
 	usecase.Insert(usecase.NewFresh(cx, order), u.Orders),
-	usecase.Append(ActivityEntry{ClientID: cx.Client(), OrderID: order.ID, Note: "placed"}, activityLog{}),
+	usecase.Append(entry, activityLog{}),
 ), nil
 ```
 
-The row carries everything it stores, its client included: take it from the Context when the plan is
-built, because the runner's client check covers aggregates only. A plan of appends and no aggregate
-step is refused as `INTERNAL` / `APPEND_ONLY_PLAN` (logged as a bug): appends belong to an aggregate
-change.
+The row carries its own client, taken from the Context: the runner's client check covers
+aggregates only.
 
 </TabItem>
 <TabItem label="Java">
 
-An `Appender<R>` is `void append(Tx tx, R row) throws SQLException`:
-
 ```java
-static final Appender<LogLine> LOG =
-    (tx, line) -> {
-      try (var st = tx.connection().prepareStatement("INSERT INTO thing_log (thing_id, note, things_then) SELECT ?, ?, count(*) FROM thing")) {
-        st.setString(1, line.thingId());
-        st.setString(2, line.note());
+record ActivityEntry(ClientId client, OrderId order, String note) {}
+
+static final String INSERT_ACTIVITY =
+    "INSERT INTO order_activity (client_id, order_id, note) VALUES (?, ?, ?)";
+
+static final Appender<ActivityEntry> ACTIVITY =
+    (tx, e) -> {
+      try (var st = tx.connection().prepareStatement(INSERT_ACTIVITY)) {
+        st.setString(1, e.client().value());
+        st.setString(2, e.order().value());
+        st.setString(3, e.note());
         st.executeUpdate();
       }
     };
 
-return Plan.save(a, repo, eventFor(c, THING_CREATED, a))
-    .andAppend(new LogLine(a.id().value(), cmd.name() + "-a"), LOG)
-    .andSave(b, repo, eventFor(c, THING_CREATED, b))
-    .andAppend(new LogLine(b.id().value(), cmd.name() + "-b"), LOG);
+return Plan.save(order, repository, orderPlaced)
+    .andAppend(new ActivityEntry(context.client(), order.id(), "placed"), ACTIVITY);
 ```
-
-A plan still needs at least one step, the use case's result event: appends alone are not a plan
-(`new Plan<>(...)` with appends and no step throws `IllegalArgumentException`, and `andAppend` is only
-offered on a plan that already has a step). A throwing appender fails the attempt like a repository:
-`UNIQUE_VIOLATION` for a unique constraint, otherwise `INTERNAL` / `PERSIST`.
 
 </TabItem>
 <TabItem label="TypeScript">
 
-A dedicated `Appender` / `andAppend` step is not built yet in TypeScript `@seroni/usecase`. Until it is
-added, either insert tightly coupled child or history rows inside the aggregate repository's `insert` /
-`update` method (within the same `Tx`), or model a separate entity with its own `Repository` and add it
-to the plan with `andSave`.
+```ts
+// No Appender step yet in @seroni/usecase: write the history row in the
+// aggregate repository's insert/update, inside the same Tx.
+async update(tx: Tx, client: ClientId, order: Order, check: VersionCheck) {
+  // ... update the order row, then:
+  // INSERT INTO order_activity (client_id, order_id, note) VALUES (...)
+}
+```
 
 </TabItem>
 <TabItem label="Rust">
 
-Implement `seroni_usecase::Appender<R>` and attach rows with `Plan::and_append`:
-
-```rust
+```rust collapse={1-3}
 use seroni_core::BoxFuture;
 use seroni_db::{DbError, Tx};
 use seroni_usecase::{Appender, Fresh, Plan};
@@ -1214,10 +1314,15 @@ use seroni_usecase::{Appender, Fresh, Plan};
 struct ActivityLog;
 
 impl Appender<ActivityEntry> for ActivityLog {
-    fn append<'a>(&'a self, tx: &'a mut Tx, row: &'a ActivityEntry) -> BoxFuture<'a, Result<(), DbError>> {
+    fn append<'a>(
+        &'a self,
+        tx: &'a mut Tx,
+        row: &'a ActivityEntry,
+    ) -> BoxFuture<'a, Result<(), DbError>> {
         Box::pin(async move {
             sqlx::query!(
-                "INSERT INTO order_activity (client_id, order_id, note) VALUES ($1, $2, $3)",
+                "INSERT INTO order_activity (client_id, order_id, note)
+                 VALUES ($1, $2, $3)",
                 row.client.as_str(),
                 row.order_id.as_str(),
                 row.note,
@@ -1233,31 +1338,18 @@ Ok(Plan::save(Fresh::new(ctx, order), &self.repo, placed)
     .and_append(entry, &self.activity_log))
 ```
 
-A plan containing appends with no aggregate step is refused as `INTERNAL / APPEND_ONLY_PLAN`.
-
 </TabItem>
 </LangTabs>
 
-- An append is written **in plan order**: right after the steps added before it (so it may refer to
-  an aggregate the plan just inserted) and before the steps added after it, in the attempt's
-  transaction. A failed attempt rolls it back with everything else; a retried one writes it again.
-- It is never version-checked and never the audit row's subject: the audit row still names the plan's
-  first **aggregate**, wherever the appends are.
+Appends are written in plan order, so one may refer to an order the plan just inserted. A plan of
+appends alone is refused: an append belongs to an aggregate change. If a rule ever reads the row to
+decide, or the row is ever updated, it is an aggregate, not an append. A large append-only table
+belongs in [partitions](/framework/core/partitions/), not behind a delete sweep.
 
-**Append or aggregate?** If the application ever updates or deletes the row, or a rule reads it to
-decide, it is an aggregate (with a version). If it is written once and only read by screens, reports
-or other services, append it. Do not fake an append-only row as an insert-only aggregate: it would need
-a version column, and placing it first would make it the audit row's subject.
+## Running a use case
 
-An append-only table grows for as long as the service runs. When it will be large, range-partition it on
-its timestamp and let the [partition manager](/framework/core/partitions/) create and drop partitions,
-rather than deleting old rows with a sweep; see [When to partition](/framework/core/partitions/#when-to-partition-and-when-not).
-
-## 4. Running a use case
-
-A caller (an HTTP handler, a receiver, a loop) runs a defined use case with a Context and a command, and
-gets back either the committed result or an error value. Expected outcomes, such as a validation
-failure or a conflict, are never thrown; they are values to branch on.
+`Run` returns the committed result or an error **value**. Expected outcomes, such as a validation
+failure or a conflict, are never thrown. <Why />
 
 <LangTabs>
 <TabItem label="Go">
@@ -1267,70 +1359,50 @@ committed, err := placeOrder.Run(ctx, cx, PlaceOrder{Customer: "Ada Lovelace"})
 if ue, ok := usecase.AsError(err); ok {
 	// ue.Kind(), ue.Code(), ue.Message(), ue.Details(), ue.Status()
 }
-ev, ok := committed.Event()
+ev, ok := committed.Event() // ok is false after a no-change run
 ```
-
-`Run` returns `(Committed[E], error)`; the error is always a `*usecase.Error`. When `execute` chose
-[no change](#plans-and-no-change-outcomes), the error is `nil`, `committed.Changed()` is `false` and
-`committed.Event()` returns `(zero, false)`, so check `ok` (or `Changed()`) before using the event.
 
 </TabItem>
 <TabItem label="Java">
 
 ```java
-UseCaseResult<OrderEvents.OrderPlaced> placed =
+UseCaseResult<OrderEvents.OrderPlaced> result =
     useCases.run(orders.placeOrder(), context, new PlaceOrder("Ada Lovelace"));
-```
 
-`UseCaseResult<E>` is sealed: `Committed(E event)`, `Failed(UseCaseError error)` or
-`Unchanged(String reason)` for a [no-change](#plans-and-no-change-outcomes) outcome (the reason may be
-`null`). It never throws for an expected outcome. A `switch` over it must
-name every case:
-
-```java
 return switch (result) {
   case UseCaseResult.Committed<?> ok -> "committed " + ok.event().metadata().type();
   case UseCaseResult.Unchanged<?> same -> "unchanged";
-  case UseCaseResult.Failed<?> failed -> failed.error().kind() + " " + failed.error().code();
+  case UseCaseResult.Failed<?> failed ->
+      failed.error().kind() + " " + failed.error().code();
 };
 ```
+
+`UseCaseResult` is sealed, so the compiler makes the `switch` name every case.
 
 </TabItem>
 <TabItem label="TypeScript">
 
 ```ts
-import { committed } from "@seroni/usecase";
-
-// When the use case always returns a Plan:
 const res = await runner.run(placeOrder, ctx, cmd);
 if (res.ok) {
   const event = committed(res.value);
-  console.log("committed", event.type);
 } else {
-  // res.error: UseCaseError (kind, httpStatus, code, message, details)
   console.log(res.error.kind, res.error.code);
 }
 
-// When the use case may return noChange(...):
+// a use case that may return noChange(...):
 const decision = await runner.runDecision(cancelOrder, ctx, cancelCmd);
-if (decision.ok) {
-  if (decision.value.kind === "committed") {
-    const event = committed(decision.value.committed);
-  } else {
-    // decision.value.kind === "no-change", optional decision.value.reason
-  }
+if (decision.ok && decision.value.kind === "no-change") {
+  // nothing was written
 }
 ```
-
-`runner.run` returns `Promise<Result<Committed<E>, UseCaseError>>` (unwrap the event with
-`committed(res.value)`). Use `runner.runDecision` for use cases that may return `noChange(...)`; calling
-`runner.run` on a use case that returns `noChange()` produces an `INTERNAL` / `NO_CHANGE` error.
 
 </TabItem>
 <TabItem label="Rust">
 
 ```rust
-match use_cases.run(&orders.place_order, &ctx, PlaceOrder::parse("Ada Lovelace")?).await {
+let cmd = PlaceOrder::parse("Ada Lovelace")?;
+match use_cases.run(&orders.place_order, &ctx, cmd).await {
     Ok(committed) => match committed.into_inner() {
         Some(event) => println!("committed {}", event.meta.event_type),
         None => println!("unchanged"),
@@ -1339,67 +1411,19 @@ match use_cases.run(&orders.place_order, &ctx, PlaceOrder::parse("Ada Lovelace")
 }
 ```
 
-`UseCases::run` (and `run_loaded`) returns `Result<Committed<E>, UseCaseError>`. On `Ok`, check
-`committed.is_changed()` or match `committed.event()` / `committed.into_inner()` (`None` for a
-[no-change](#plans-and-no-change-outcomes) run, with `committed.no_change_reason()`). On `Err`,
-`UseCaseError` implements `seroni_core::ServiceError` (`http_status()`, `code()`, `message()`, `details()`).
-
 </TabItem>
 </LangTabs>
 
-One attempt:
-
-1. `validate`, then `authorize`; the first error is the result.
-2. `execute` (with a load phase: `load`, then `authorizeLoaded`, then `execute`); a rejection is the
-   result.
-3. Every aggregate in the plan must belong to the context's client. A mismatch fails as `INTERNAL` /
-   `CROSS_CLIENT_WRITE`, is logged as a bug, and writes nothing.
-4. Begin a transaction (READ COMMITTED) on the default database.
-5. Apply the plan's writes in order, then write each event to the outbox, then the dispatch jobs, then
-   one audit row.
-6. Commit.
-
-| Failure | Result |
-|---|---|
-| stale aggregate (row count 0) | conflict: the use case's policy applies |
-| SQLSTATE `40001` or `40P01` (serialization failure, deadlock) | conflict: the policy applies |
-| SQLSTATE `23505` (unique violation) | `CONFLICT` / `UNIQUE_VIOLATION`, constraint name in the details, not retried |
-| any other exception from a phase, repository or the database (Go: or a panic in a phase) | `INTERNAL`; the code names the step (`VALIDATE`, `AUTHORIZE`, `LOAD`, `EXECUTE`, `BEGIN`, `PERSIST`, `OUTBOX`, `AUDIT`, `COMMIT`); the cause is logged, never put in the message |
-| interrupted (Go: the context ends) while waiting between attempts | `INTERNAL` / `INTERRUPTED` (Java restores the thread's interrupt flag) |
-| a plan whose aggregates belong to another client | `INTERNAL` / `CROSS_CLIENT_WRITE`, logged as a bug, not retried |
-| (Go) appends and no aggregate step | `INTERNAL` / `APPEND_ONLY_PLAN`, logged as a bug, not retried |
-
-Every failed attempt rolls back fully: a failing line insert rolls back the order header and the
-outbox rows too. Both runners report `fw_usecase_runs_total{usecase,outcome}` (outcome `committed`,
-`no_change` or the failure's kind in lower case) and `fw_usecase_duration_seconds{usecase}`, which
-covers every attempt of a run, retries and their waits included ([built-in
-metrics](/framework/core/background-and-metrics/#built-in-metrics)).
-
-Two rows of the table deserve a word. A **unique violation** is not retried because running the use case
-again would hit the same constraint: it usually means "this already exists", which the caller should
-hear. If a duplicate is a normal, idempotent case for your operation, check for it in `execute` and
-return no change instead. A **serialization failure or deadlock** is treated like a stale aggregate
-because it is the database saying the same thing: another transaction got there first.
+A failed attempt rolls back fully, outbox rows included. [The runner, step by
+step](/framework/core/write-path-reference/#the-runner-step-by-step) lists what each database
+failure becomes.
 
 ### Conflict policy
 
-`fail()` returns `CONFLICT` / `STALE_AGGREGATE`. `retry(n, backoff)` runs the **whole use case again
-from step 1**, up to `n` attempts in total (2 to 10, anything else is refused), waiting `backoff`
-randomised between half and one and a half times its value; when attempts run out the result is
-`CONFLICT` / `STALE_AGGREGATE`.
-
-Choose per use case, by asking whether the decision would still be right on fresh state. Adding a line
-to an order is safe to repeat on whatever the order now holds, so the demo's add-line retries. A
-cancellation that a person made while looking at a stale view of the order is for that person to decide
-again, so it fails and they see the order as it is now.
-
-**The default is `fail()`.** A use case that does not choose a policy gives up at the first conflict.
-That suits a person editing a form: they get `409 STALE_AGGREGATE`, reload and decide again. It rarely
-suits a use case that a **receiver** (a dispatch or scheduled-job handler) or a process step runs:
-nobody is there to reload, and a concurrent request or another delivery touching the same aggregate
-fails the attempt where running it again on fresh state would have succeeded. Those use cases usually
-want `retry`; opt in where you define them. A test that runs two of them at once (two deliveries
-claiming one order) is what finds a missing opt-in.
+When the version guard finds a stale aggregate, the conflict policy decides. `fail` (the default)
+answers `409 STALE_AGGREGATE`. `retry` runs the whole use case again on fresh state, up to 10
+attempts. Go sets the policy when it defines the use case; Java, TypeScript and Rust hand it to
+the runner on each run:
 
 <LangTabs>
 <TabItem label="Go">
@@ -1409,116 +1433,89 @@ retry, err := usecase.Retry(3, 25*time.Millisecond)
 if err != nil {
 	return err
 }
-def, err := usecase.Define(runner, AddLineUseCase{...}, usecase.WithConflictPolicy(retry))
+def, err := usecase.Define(runner, AddLineUseCase{...},
+	usecase.WithConflictPolicy(retry))
 ```
-
-`usecase.Fail()` is the default. Every attempt reloads, so the retry sees the other writer's change.
 
 </TabItem>
 <TabItem label="Java">
 
 ```java
-UseCase.named("add-line", AddLine.class, OrderLineAdded.class)
-    .validate(...)
-    .authorize(PRINCIPAL_REQUIRED)
-    .conflict(ConflictPolicy.retry(3, Duration.ofMillis(25)))   // without this line: ConflictPolicy.fail()
-    .execute(...);
+// the fourth argument; without it: ConflictPolicy.fail()
+UseCaseResult<OrderLineAdded> result =
+    useCases.run(orders.addLine(), context, command,
+        ConflictPolicy.retry(3, Duration.ofMillis(25)));
 ```
 
 </TabItem>
 <TabItem label="TypeScript">
 
 ```ts
-import { auditNone, failOnConflict, retryOnConflict, type UseCase } from "@seroni/usecase";
-
-const addLine: UseCase<AddLineCmd, DomainEvent> = {
-  name: useCaseName("add-line"),
-  // Default when omitted is failOnConflict().
-  // retryOnConflict validates maxAttempts in 2..10 and non-negative backoffMs (default 25ms).
-  conflict: retryOnConflict(3, 25),
-  authorize: (ctx) => requirePermission(ctx, ORDERS_WRITE),
-  auditData: auditNone(),
-  async execute(ctx, authorized, db) {
-    // ...
-  },
-};
+const res = await runner.run(addLine, ctx, cmd, {
+  conflict: retryOnConflict(3, 25), // default: failOnConflict()
+});
 ```
 
 </TabItem>
 <TabItem label="Rust">
 
 ```rust
-use std::time::Duration;
-use seroni_usecase::ConflictPolicy;
-
-impl UseCase for AddLineUseCase {
-    // ...
-    fn conflict_policy(&self) -> ConflictPolicy {
-        // Default is ConflictPolicy::Fail. Retry checks 2..=10 at compile time in a `const`.
-        ConflictPolicy::retry(3, Duration::from_millis(25))
-    }
-}
+// run uses ConflictPolicy::Fail; run_with takes the policy
+let done = use_cases
+    .run_with(
+        &orders.add_line,
+        &ctx,
+        cmd,
+        ConflictPolicy::retry(3, Duration::from_millis(25)),
+    )
+    .await?;
 ```
 
 </TabItem>
 </LangTabs>
 
-A handler that still gets `CONFLICT` after the attempts can answer with a deferral (Go
-`flowcatalyst.Defer{}`, Java `DispatchResult.defer()`) so the platform delivers the job again later,
-without spending its retry budget (see [Receivers](/framework/logres/receivers/)).
+Ask whether the decision would still be right on fresh state. Adding a line is, so add-line retries.
+A person who cancelled while looking at a stale order should see it as it is now, so cancel fails.
+Use cases that receivers or process steps run usually want `retry`: nobody is there to reload.
 
-### Client-supplied expected versions
+### Expected versions from a form
 
-The runner's `WHERE ... AND version = ?` check detects races between load and commit, but not
-two people submitting from the same stale edit screen (because the second request loads the fresh
-row inside `execute`). When a human edit form or API client sends the version it read, check it
-against the loaded aggregate with the framework helper so mismatches return `409 STALE_AGGREGATE`
-with `expected` and `current` in the error details:
+The guard catches races between load and commit. It does not catch two people saving from the same
+stale form, because the second request loads the fresh row. When the client sends the version it
+read, check it:
 
 <LangTabs>
 <TabItem label="Go">
 
 ```go
-// For a Loaded[A] aggregate:
 if err := loaded.RequireVersion(cmd.ExpectedVersion); err != nil {
-	return nil, err
-}
-// Or optional (*int64, nil skips the check; usecase.RequireVersion treats absent rows as version 0):
-if err := usecase.RequireVersion(cmd.Version, found, loaded.Version()); err != nil {
-	return nil, err
+	return nil, err // 409 STALE_AGGREGATE, with expected and current in the details
 }
 ```
-
-In Go, `seronivet`'s `versioncheck` analyzer also checks at lint time that `Repository.Update` and
-`Repository.Delete` methods touching `pgx.Tx` honor `usecase.VersionCheck` instead of discarding it.
 
 </TabItem>
 <TabItem label="Java">
 
 ```java
-// On an existing Aggregate (or Aggregate.requireVersion(expected, aggregate) for create-or-update):
 Optional<UseCaseError> stale = order.requireVersion(cmd.expectedVersion());
 if (stale.isPresent()) {
-    return Decision.rejected(stale.get());
+    // 409 STALE_AGGREGATE, with expected and current in the details
+    return Decision.reject(stale.get());
 }
 ```
 
 </TabItem>
 <TabItem label="TypeScript">
 
-TypeScript `@seroni/usecase` does not yet ship a `requireVersion` helper on `Loaded<A>`. Compare
-`found.value.version` against the command's expected version in `execute` and return a `conflictError`:
-
 ```ts
-import { err } from "@seroni/core";
-import { conflictError } from "@seroni/usecase";
-
-if (cmd.expectedVersion !== undefined && found.value.version !== cmd.expectedVersion) {
+const expected = cmd.expectedVersion;
+if (expected !== undefined && found.value.version !== expected) {
   return err(
-    conflictError("STALE_AGGREGATE", "The record has changed since it was loaded.", {
-      expected: String(cmd.expectedVersion),
-      current: String(found.value.version),
-    }),
+    conflictError(
+      "STALE_AGGREGATE",
+      "The record has changed since it was loaded.",
+      { expected: String(expected), current: String(found.value.version) },
+    ),
   );
 }
 ```
@@ -1527,197 +1524,88 @@ if (cmd.expectedVersion !== undefined && found.value.version !== cmd.expectedVer
 <TabItem label="Rust">
 
 ```rust
-// On Loaded<A> (or seroni_usecase::require_version(cmd.expected_version, loaded.map(|l| l.version()))):
-loaded.require_optional_version(cmd.expected_version)?;
+loaded.require_optional_version(cmd.expected_version)?; // 409 STALE_AGGREGATE
 ```
 
 </TabItem>
 </LangTabs>
 
-:::note[Why three-state `Patch<T>` is intentionally omitted]
-The framework deliberately does not ship a three-state `Patch<T>` (`Absent` / `Null` / `Value`)
-wrapper for partial resource updates. Logres targets business-domain-centric, event-driven
-applications rather than CRUD `PATCH` APIs: express state changes as explicit task-based domain
-commands (`CancelOrder`, `ClearDeliveryNote`, `AssignDriver`), or submit the full representation
-with an expected version on master-data saves (`SaveSite`, `SaveCarrier`).
-:::
+There is no three-state `Patch<T>` for partial updates. <Why title="Why there is no Patch<T>">The framework targets business operations, not CRUD PATCH APIs. Express a change as a command that names it (CancelOrder, AssignDriver), or save the full record with an expected version.</Why>
 
 ### Errors
 
-An error has a `kind`, a `code` (`UPPER_SNAKE`), a `message` (safe to show a caller) and `details` (a
-string map). Build them with `validation`, `authorization`, `notFound`, `conflict`, `businessRule`
-(each takes a code and a message) and `internal(code)`.
-
-| Kind | HTTP status |
-|---|---|
-| `VALIDATION` | 400 |
-| `AUTHORIZATION` | 403 |
-| `NOT_FOUND` | 404 |
-| `CONFLICT` | 409 |
-| `BUSINESS_RULE` | 409 |
-| `INTERNAL` | 500 |
-
-In Java the builders are `UseCaseError.validation(...)` and so on, and `ErrorKind.httpStatus()` gives the
-status. In Go they are `usecase.Validation(...)`, `usecase.NotFound(...)` and so on, codes are
-`usecase.ErrorCode` values (`ParseErrorCode`, `MustErrorCode`), `(*Error).WithDetails` adds details and
-`Status()` gives the status. Java's `UseCaseError` implements core's `ServiceError`, so
-`HttpErrors.of(error)` turns one into the error response ([HTTP](/framework/web/http/)) without the HTTP
-module depending on the write path.
-
-**Choosing a kind.** Use `VALIDATION` for a command that is malformed whatever the data says (from
-`validate`); `AUTHORIZATION` for a caller who may not do this; `NOT_FOUND` for a record that does not
-exist for this client (also when a rule must not reveal that it exists); `BUSINESS_RULE` for a valid
-command that the current state forbids; and leave `CONFLICT` to the runner, which makes it from stale
-aggregates and unique violations. Use `INTERNAL` only for something that should never happen: its
-message is fixed text naming the code ("The operation could not be completed (CODE)." in Go), so the
-caller learns nothing useful, and it is logged as an error. The message of every other kind is shown to
-callers, so write it for a person and never put internal detail in it.
-
-### What an error carries for the log
-
-When an `INTERNAL` reaches the log, the person reading it needs two things the caller must never see:
-what went wrong underneath (a refused connection to a rates service, with its address) and where in
-the code the error was made. An error therefore carries both, kept out of the message, the details and
-the HTTP response:
-
-- **A cause.** `WithCause(...)` keeps what went wrong underneath. Give an `INTERNAL` its cause this way
-  instead of logging the cause yourself beside it; the runner logs it for you.
-- **Where it was made.** The origin is the function, file and line that called the constructor
-  (`notFound`, `businessRule` and the rest). An `INTERNAL` the runner makes from a failed step has none;
-  its code is the step (`EXECUTE`, `PERSIST`, ...).
-- **Whether it was logged.** The runner marks every error it logged as **reported**, so the place that
-  answers it (the HTTP layer) does not log it a second time.
-
-**The runner logs every `INTERNAL` it returns, once, at `ERROR`**: one your use case returned itself
-(from validate, authorize or execute) as well as one it made because a step failed. The line carries
-the use case, the client, the correlation id, the principal when there is one, the step, and the
-error's fields: `error`, `error_type`, `error_kind`, `error_code`, `error_origin`, and when there is a
-cause `error_cause` and `error_cause_type`. An expected outcome (`VALIDATION`, `AUTHORIZATION`,
-`NOT_FOUND`, `CONFLICT`, `BUSINESS_RULE`) is not logged at `ERROR` by anyone; over HTTP it appears on
-the request's access line with its code and origin ([HTTP](/framework/web/http/)). An `INTERNAL` that
-never went through the runner is not reported, so the HTTP layer logs it when it answers it.
+An error has a kind, an `UPPER_SNAKE` code, a message for the caller and optional details:
 
 <LangTabs>
 <TabItem label="Go">
 
-`(*Error).WithCause(err)` keeps the cause, and `errors.Is` and `errors.As` find it again;
-`(*Error).Origin()` gives where it was made and `(*Error).Reported()` whether the runner logged it.
-From `go/usecase/errlog_test.go`:
-
 ```go
-cause := errors.New("dial tcp 10.0.0.7:443: connection refused")
-internal := usecase.Internal(ratesUnavailable).WithCause(cause)
-if !errors.Is(internal, cause) {
-	t.Fatal("errors.Is finds the cause")
-}
+usecase.NotFound(OrderNotFound, "There is no such order.")
+usecase.BusinessRule(OrderNotOpen, "The order is cancelled and cannot change.")
+usecase.Internal(ratesUnavailable).WithCause(err) // logged, never shown
 ```
-
-`internal.Error()` is `INTERNAL RATES_UNAVAILABLE: The operation could not be completed
-(RATES_UNAVAILABLE).`: the cause is in neither the text nor the details. Returned from `Execute`, it
-is logged once as `use case failed`; the test checks the line holds `level=ERROR`,
-`usecase=test-thing`, `step=EXECUTE`, `client=acme`, `error_kind=INTERNAL`,
-`error_code=RATES_UNAVAILABLE`, `error_type=*usecase.Error`, the cause's text,
-`error_cause_type=*errors.errorString` and an `error_origin` naming the test file and line.
-
-To add context while returning an error, wrap it the Go way, `fmt.Errorf("pricing line %s: %w", sku,
-err)`: `usecase.AsError` still finds the kind and code, and `error_type` names the error beneath the
-added context.
 
 </TabItem>
 <TabItem label="Java">
 
-`UseCaseError` has three more components, `origin()` (an `ErrorOrigin`, or `null` for an `INTERNAL`
-the runner made from a step that threw), `cause()` (given with `withCause(throwable)`, or `null`) and
-`reported()`. From `UseCaseErrorLogTest`:
-
 ```java
-ConnectException cause = new ConnectException("dial 10.0.0.7:443: connection refused");
-UseCaseError internal = UseCaseError.internal("RATES_UNAVAILABLE").withCause(cause);
-assertThat(internal.cause()).isSameAs(cause);
-assertThat(internal.message()).isEqualTo("The operation could not be completed (RATES_UNAVAILABLE).");
-assertThat(internal.details()).isEmpty();
-assertThat(internal.toString()).doesNotContain("refused").doesNotContain("10.0.0.7");
+UseCaseError.notFound("ORDER_NOT_FOUND", "There is no such order.");
+UseCaseError.businessRule(
+    "ORDER_NOT_OPEN", "The order is cancelled and cannot change.");
+UseCaseError.internal("RATES_UNAVAILABLE").withCause(cause); // logged, never shown
 ```
-
-`UseCaseError` is still a record, and **two errors a caller cannot tell apart are equal**: `equals`,
-`hashCode` and `toString` use the kind, the code, the message and the details only. A test that
-compares a result with `UseCaseError.conflict("TAKEN", "already taken")` passes although the two were
-made on different lines, and adding a cause does not change equality.
-
-The log line keeps its text, `use case <name> failed at step <STEP>`, and carries the fields above as
-SLF4J key-value pairs; the cause is the line's throwable, so its stack trace follows. A backend that
-knows key-value pairs writes them as fields (a JSON encoder; Logback's pattern needs `%kvp`); slf4j-simple
-prints them as `key=value` in front of the message:
-
-```text
-[main] ERROR io.logres.seroni.usecase.UseCases - usecase=price-thing client=acme correlation_id=dcf485eb-3864-4a63-b3a3-dbe678836951 principal=prn_importer step=EXECUTE error=The operation could not be completed (RATES_UNAVAILABLE). error_type=io.logres.seroni.usecase.UseCaseError error_kind=INTERNAL error_code=RATES_UNAVAILABLE error_origin=usecase.UseCaseErrorLogTest.lambda$anInternalTheUseCaseReturnedIsLoggedOnceWithItsCauseAndWhereItWasMade$0 (UseCaseErrorLogTest.java:177) error_cause=dial 10.0.0.7:443: connection refused error_cause_type=java.net.ConnectException use case price-thing failed at step EXECUTE
-```
-
-When a step throws, the error is `INTERNAL` with the step as its code, the exception as its cause and
-no origin, and the line names the exception (`error=loading the rates: dial 10.0.0.7:443: connection
-refused error_type=java.net.ConnectException`). An application can describe its own failures the same
-way with core's `ErrorLog.add(LOG.atError(), failure).log(...)`.
 
 </TabItem>
 <TabItem label="TypeScript">
 
-Build `UseCaseError` values (extending `@seroni/core`'s `ServiceError`) with `validationUseCaseError`,
-`authorizationError`, `notFoundError`, `conflictError`, `businessRuleError`, and `internalUseCaseError`
-(or `useCaseError(kind, code, message, details?)`).
-
-When a phase throws or returns an unexpected `DbError`, `UseCaseRunner` logs one `ERROR` line
-(`"use case internal failure"` with `{ usecase, step, error }` and `ctx`) on its injected `Logger`, and
-returns `internalUseCaseError(step, ...)` with a generic caller-facing message (keeping the underlying
-error text out of the response):
-
 ```ts
-import { err } from "@seroni/core";
-import { internalUseCaseError } from "@seroni/usecase";
-
-// Runner maps thrown errors or unexpected DbErrors to INTERNAL/<STEP> automatically.
-// For an explicit internal error returned from execute:
-return err(internalUseCaseError("RATES_UNAVAILABLE", "The operation could not be completed (RATES_UNAVAILABLE)."));
+notFoundError("ORDER_NOT_FOUND", "There is no such order.");
+businessRuleError("ORDER_NOT_OPEN", "The order is cancelled and cannot change.");
+internalUseCaseError(
+  "RATES_UNAVAILABLE",
+  "The operation could not be completed (RATES_UNAVAILABLE).",
+);
 ```
-
-Structured cause chaining (`withCause`), automatic call-site `ErrorOrigin`, and `reported`
-deduplication helpers are not built yet on `UseCaseError` in TypeScript (`ServiceError` exposes
-optional `logged` and `origin` fields, while `UseCaseRunner` logs unexpected step failures directly).
 
 </TabItem>
 <TabItem label="Rust">
 
-Inside a phase, return `UseCaseError::failure(cause)` (or use `?` directly on a `sqlx::Error`, which
-converts via `From<sqlx::Error>`) for an unexpected error. The runner maps PostgreSQL `40001`/`40P01` to
-a conflict and `23505` to `CONFLICT / UNIQUE_VIOLATION`; for any other unexpected cause, it logs once via
-`tracing::error!` with `use_case`, `step`, and `cause`, and returns `UseCaseError::internal` naming the
-step (`The operation could not be completed (EXECUTE).`) with the cause kept out of the caller-facing
-message and details.
-
-`UseCaseError`'s `PartialEq` compares `kind`, `code`, `message`, and `details` only (ignoring `cause`).
-For structured error logging across boundaries with single-report deduplication and URL/secret scrubbing,
-`seroni_core::errlog` provides `ErrorFields`, `ErrorOrigin::here()`, `ReportedError`, and
-`log_service_error(message, &err, Some(&ctx))`.
+```rust
+UseCaseError::not_found(
+    ErrorCode::of("ORDER_NOT_FOUND"),
+    "There is no such order.",
+);
+UseCaseError::failure(cause); // logged once by the runner, never shown
+```
 
 </TabItem>
 </LangTabs>
 
+| Kind | Status | Use it for |
+|---|---|---|
+| `VALIDATION` | 400 | A malformed command (from validate) |
+| `AUTHORIZATION` | 403 | A caller who may not do this |
+| `NOT_FOUND` | 404 | No such record for this client |
+| `BUSINESS_RULE` | 409 | A valid command the current state forbids |
+| `CONFLICT` | 409 | Made by the runner: stale aggregates and unique violations |
+| `INTERNAL` | 500 | Something that should never happen |
+
+Messages of every kind but `INTERNAL` reach the caller, so write them for a person. The runner logs
+each `INTERNAL` once, with its cause and where it was made: see [what an error carries for the
+log](/framework/core/write-path-reference/#what-an-error-carries-for-the-log).
+
 ### Inside another transaction
 
-Work that owns the transaction (a receiver's idempotency step) can run a use case in it, so the
-delivery's record, the use case's writes, its events and its audit row commit together or not at all.
+A receiver that owns a transaction can run a use case inside it, so the delivery record and the
+change commit together:
 
 <LangTabs>
 <TabItem label="Go">
 
-`Defined.RunJoined(ctx, cx, cmd, tx)` runs the same attempts on a `*database.Tx` the caller owns, for
-example the one `flowcatalyst.Once` hands to its work. Each attempt runs under a savepoint; a stale
-aggregate, a serialization failure, a deadlock, a unique violation or any failed step rolls back **to
-the savepoint**, so the caller's earlier work survives and the transaction stays usable. The runner
-never commits or rolls back the caller's transaction: `Committed` means "applied in your transaction".
-It is a method of the defined use case, not of the runner, because Go has no generic methods. The
-handle is a `*database.Tx`, which only the framework makes (`Once`, the runner), so Java's
-"connection in auto-commit" error cannot happen in Go. A failure releasing the savepoint is `INTERNAL`
-/ `SAVEPOINT`, as in Java. `usecasetest.Begin` plays the caller in tests.
+```go
+// inside the work logres.Once hands a *database.Tx:
+committed, err := sendInvoice.RunJoined(ctx, cx, cmd, tx)
+```
 
 </TabItem>
 <TabItem label="Java">
@@ -1725,36 +1613,23 @@ handle is a `*database.Tx`, which only the framework makes (`Once`, the runner),
 ```java
 OnceResult<UseCaseResult<InvoiceSent>> once =
     d.once(db, "send-invoice", connection ->
-        useCases.run(sendInvoice, context, new SendInvoice("42"), Tx.of(connection)));
+        useCases.run(
+            sendInvoice, context, new SendInvoice("42"), Tx.of(connection)));
 ```
-
-`run(useCase, context, command, Tx)` writes the plan, the events and the audit row on that connection
-under a savepoint and never commits. A failed or conflicting attempt rolls back to the savepoint only,
-so the caller's earlier work survives; the conflict policy retries on the same transaction (assuming
-READ COMMITTED, which `once` uses). The connection must be in a transaction (auto-commit off), else
-`IllegalArgumentException`. A failure releasing the savepoint is `INTERNAL` / `SAVEPOINT`.
 
 </TabItem>
 <TabItem label="TypeScript">
 
 ```ts
-// Inside a @seroni/logres dispatch receiver owning the `once` transaction:
 const onceRes = await delivery.once(db, "send-invoice", async (tx) =>
   runner.runJoined(sendInvoice, ctx, cmd, tx),
 );
 ```
 
-`runner.runJoined(uc, ctx, cmd, tx, runOpts?)` returns `Promise<Result<RunOutcome<E>, UseCaseError>>`.
-It executes each attempt under a PostgreSQL `SAVEPOINT` inside `tx` and never commits or rolls back the
-caller's transaction. A failed or conflicting attempt rolls back to and releases the savepoint so the
-caller's earlier writes survive and conflict retries proceed on the same `tx`. A failure creating or
-releasing the savepoint returns `INTERNAL` / `BEGIN` or `INTERNAL` / `COMMIT`.
-
 </TabItem>
 <TabItem label="Rust">
 
 ```rust
-// Inside a receiver handler owning `tx: &mut Tx`:
 if seroni_logres::claim_once(&mut tx, "send-invoice", delivery.job_id()).await? {
     let committed = use_cases
         .run_joined(&send_invoice, &ctx, SendInvoice::parse("42")?, &mut tx)
@@ -1762,140 +1637,104 @@ if seroni_logres::claim_once(&mut tx, "send-invoice", delivery.job_id()).await? 
 }
 ```
 
-`use_cases.run_joined(&uc, &ctx, cmd, &mut tx)` (and `run_loaded_joined` for `LoadedUseCase`) executes
-each attempt under a PostgreSQL `SAVEPOINT` inside `tx` and never commits or rolls back the caller's
-transaction. A failed or conflicting attempt rolls back to the savepoint only, so the caller's earlier
-writes survive and retries proceed inside `tx`. A failure releasing the savepoint returns
-`INTERNAL / SAVEPOINT`.
-
 </TabItem>
 </LangTabs>
 
-What still does not compose: reads through a repository's `find` use their own connections and do not
-see the caller's uncommitted writes; and an HTTP call, an email or a message is in no transaction at
-all (a rolled-back transaction does not unsend it). Make those calls idempotent, using the dispatch job
-id as the key.
-
-## 5. Events, outbox, dispatch jobs, and durable timers
-
-Domain events, `outbox_messages`, opt-in `AuditData`, dispatch jobs, and durable timers
-(`ScheduledFor` / `ExpiresAt`) are covered on
-[Events, outbox, and dispatch jobs](/framework/core/events-and-outbox/).
-
-## 6. Reading
-
-Screens and lists do not load aggregates. Query the database directly with
-[Checked SQL](/framework/core/checked-sql/) (and for dynamic filter screens, `database.Filter` /
-`go-jet` in Go or `Jdbc` in Java — see [Dynamic queries](/framework/core/checked-sql/#dynamic-queries)).
-Always filter by `client_id`. For choosing between direct queries, reference tables, and
-projections, see [Principles and design patterns](/framework/principles/#reads-direct-queries-reference-tables-and-projections).
-
-## 7. Common mistakes
-
-- **Doing side effects inside a use case.** A retried use case re-runs `validate`, `authorize` and
-  `execute` from scratch, and a rolled-back transaction does not unsend anything. An HTTP call, an email
-  or a message made inside them can happen several times, or for a change that never committed. Put the
-  work in the plan as a [dispatch job](/framework/core/events-and-outbox/#dispatch-jobs) and do it in a receiver.
-- **Opening a transaction or writing outside the plan.** Application code never begins, commits or
-  rolls back a transaction in a use case. A row written on the side is not covered by the version
-  check, has no event and no audit row, and survives when the use case's own transaction rolls back:
-  the dual-write problem again.
-- **Forgetting the client in the SQL.** The runner refuses a cross-client plan (`INTERNAL` /
-  `CROSS_CLIENT_WRITE`), but a query you write that forgets `client_id` leaks another client's data.
-  The repository contract requires the filter in `find` and in every write.
-- **An update without the version guard.** It reports one row even when the aggregate was stale, so
-  concurrent edits overwrite each other silently. Every `UPDATE` and `DELETE` of an aggregate matches
-  `id`, `client_id` and `version`, and returns the root row's count. A repository that affects more than
-  one root row fails the attempt as `INTERNAL`.
-- **Keeping the default conflict policy for receivers and process steps.** `fail()` suits a person
-  who can reload a form; a use case run by a receiver or a loop usually wants `retry`, or concurrent
-  deliveries fail where a second attempt would have succeeded ([Conflict policy](#conflict-policy)).
-- **Reporting an idempotent no-op as a business rule.** Return no change instead (Go
-  `usecase.NoChange`, Java `Decision.noChange()`), so that a redelivery is acknowledged and the
-  `business_rule` count shows only real violations ([Choosing the
-  outcome](#choosing-the-outcome-rejection-no-change-or-a-plan)).
-- **Ignoring the second return of `Committed.Event()` on a no-change run (Go).** `Committed.Event()`
-  returns `(zero, false)` when `Changed()` is `false`; check `ok` (or `Changed()`) before reading the event.
-- **Building timers in the process.** A `time.AfterFunc`, a sleeping goroutine or a loop polling a
-  due-date table is lost on restart or runs once per replica. Use a [durable
-  timer](/framework/core/events-and-outbox/#durable-timers), with instants from the injected clock, and expect it
-  to fire even when it is no longer needed.
-- **Putting secrets or personal data in `AuditData`.** The command's audit data is copied into the
-  audit row and sent to the platform. Opt in only the fields an auditor needs.
-- **Using the platform's client id instead of the client code.** The outbox sends the `ClientId` value
-  as `clientCode`, so it must be the platform's client identifier (such as `acme`), not the `clt_...`
-  id; an unknown code makes the platform refuse the whole batch.
-- **Expecting the outbox to deliver itself.** Without the platform's outbox processor pointed at your
-  database, rows accumulate and nothing is sent. The event type must also exist on the platform.
-- **Running the outbox migration twice.** An application that already created `outbox_messages` with
-  the SDK's migration must not also list the framework's outbox migration.
-- **Expecting a joined run to see your uncommitted writes.** In a run inside another transaction,
-  `find` reads on its own connection and does not see what the caller wrote earlier in that
-  transaction.
-- **Use cases and migrations use the default database instance.** You may configure several named
-  instances, each with its own pool, and query another one yourself; only the runner, the outbox and
-  the migrations are tied to the default ([Database and Redis](/framework/core/database-and-redis/)).
+Each attempt runs under a savepoint. A failed attempt rolls back to the savepoint, so your earlier
+work survives, and the runner never commits your transaction. `find` still reads on its own
+connection, so it does not see your uncommitted writes.
 
 ## Testing
 
-Tests run use cases against a real PostgreSQL, because the guarantees on this page (the version check,
-the rollback, the outbox rows) live in the database; see [Testing](/framework/testing/testing/). In Go,
-`usecasetest.Repository` checks a repository against the contract (stale writes affect no row, `find`
-filters by client), `usecasetest.Begin` plays the caller of a joined run, and `usecasetest.AssertEmitted[E]` /
-`OutboxEvents[E]` / `AuditLogs` decode and assert on outbox rows. In Java, `OutboxTesting` (`eventsOf`,
-`assertEmitted`, `assertNoneEmitted`, `auditLogs`, in `seroni-data`) gives the same typed assertions.
-A test that runs two use cases on the same aggregate at the same time is the one that finds a missing
-version guard or a missing `retry` opt-in.
-
-## API at a glance
+Run use cases against a real PostgreSQL: the version guard, the rollback and the outbox rows all
+live in the database. Then assert on what was committed:
 
 <LangTabs>
 <TabItem label="Go">
 
-| Group | Symbol | Purpose |
-|---|---|---|
-| Declare & Build | `usecase.Declare(app)` / `usecase.NewRunner(b, outbox, db, opts...)` | Declare outbox migrations and build the transactional runner |
-| Define | `usecase.Define[C, E](runner, uc)` / `usecase.DefineLoaded[C, A, E](runner, uc)` | Register an interface-based use case (`UseCase` or `LoadedUseCase`) |
-| Define (spec) | `usecase.DefineSpec(runner, usecase.Spec[C, E]{...})` / `DefineLoadedSpec` | Register a declarative struct-based use case (`NoRecordAuth`, `ValidateWith`) |
-| Execute | `def.Run(ctx, cx, cmd)` / `def.RunJoined(ctx, cx, cmd, tx)` | Execute a use case in its own transaction or under a savepoint |
-| Authorize | `usecase.Require(cx, perm)` / `RequireService(cx)` / `Public()` | Return a `Grant` from `Authorize` |
-| Plan & Outcome | `usecase.NewPlan(ev, steps...)`, `Insert`, `Update`, `Delete`, `Append`, `Push` | Build the atomic write plan |
-| Plan & Outcome | `usecase.NoChange[E]()` / `NoChangeBecause[E](reason)` / `done.Event()` | Return an idempotent no-op; read `(ev, ok)` from `Committed[E]` |
-| Errors & Jobs | `usecase.ErrorSpec{Status, Code, Summary}`, `BusinessRule`, `NotFound`, `NewDispatchJob` | Shared typed errors (also accepted by `httpfw` operations) and dispatch jobs |
+```go
+cmd := CancelOrder{Order: oid, Reason: reason}
+if _, err := svc.CancelOrder.Run(t.Context(), cx, cmd); err != nil {
+	t.Fatal(err)
+}
+
+// exactly one, decoded
+got := usecasetest.AssertEmitted[OrderCancelled](t, db, Cancelled)
+audits := usecasetest.AuditLogs(t, db)
+```
+
+`usecasetest.Repository` checks your repository against the contract: stale writes affect no row,
+and `Find` filters by client.
 
 </TabItem>
 <TabItem label="Java">
 
-| Group | Symbol | Purpose |
-|---|---|---|
-| Declare & Build | `UseCases.declare(app)`, `UseCases.build(boot, db)`, `Events.create(boot)` (`seroni-data`) | Declare outbox migrations and build the transactional runner |
-| Define | `UseCase.named(name, Cmd.class, Event.class)` | Build a use case with `.validate(...)`, `.authorize(...)`, `.load(...)`, `.authorizeLoaded(...)`, `.execute(...)` |
-| Validate & Auth | `.validate(Validator<C>)`, `CheckResult.allow()` / `CheckResult.deny(err)` | Reuse `io.logres.seroni.validate.Validator` or return readable check results |
-| Execute | `useCases.run(uc, cx, cmd)` / `useCases.run(uc, cx, cmd, Tx.of(conn))` (`@CheckReturnValue`) | Execute in a new transaction or joined under a savepoint |
-| Result bridge | `result.fold(onCommitted, onFailed)` / `fold(onCommitted, onUnchanged, onFailed)` | Map `UseCaseResult<E>` cleanly to an HTTP `Outcome` or view |
-| Plan & Outcome | `Plan.save(...)`, `Plan.emit(ev).andInsert(...)`, `.andUpdate(...)`, `.andDelete(...)`, `.andPush(...)`, `.andDispatch(...)` | Build the atomic write plan |
-| Plan & Outcome | `Decision.of(plan)`, `Decision.noChange()`, `Decision.noChange(reason)`, `Decision.fail(err)` | Return a plan, no-op, or business-rule refusal from `execute` |
-| Testing | `OutboxTesting.assertEmitted`, `eventsOf`, `assertNoneEmitted`, `auditLogs` | Typed assertions over committed `outbox_messages` rows |
+```java
+var cmd = new CancelOrder(orderId, "changed mind");
+useCases.run(orders.cancelOrder(), context, cmd);
+
+// exactly one, decoded
+OutboxEvent<OrderCancelled> got =
+    OutboxTesting.assertEmitted(db, OrderEvents.CANCELLED, OrderCancelled.class);
+List<OutboxAuditLog> audits = OutboxTesting.auditLogs(db);
+```
 
 </TabItem>
 <TabItem label="TypeScript">
 
-| Group | Symbol | Purpose |
-|---|---|---|
-| Setup & Outbox | `OUTBOX_MIGRATION_SET`, `UseCaseRunner`, `OutboxWriter`, `Events` (`@seroni/usecase`) | Outbox migrations, event factory, and transactional runner |
-| Define & Auth | `UseCase<C, E, L>`, `useCaseName`, `Grant.{public,service,custom}()`, `requirePermission`, `auditCommand`, `auditNone`, `validCommand`, `command` | Type-checked validate -> authorize -> `[load -> authorizeLoaded]` -> execute contract with exhaustive audit policy |
-| Wrappers & Repo | `freshFor`, `loaded`, `mapLoaded`, `Repository<A, I>`, `VersionCheck` | Separate insert vs. update wrappers and optimistic-locking repository contract |
-| Execute | `runner.run`, `runner.runDecision`, `runner.runJoined`, `committed` | Run in a new `READ COMMITTED` transaction or under a `SAVEPOINT` |
-| Plan & Policy | `save`, `remove`, `emit`, `andSave`, `andRemove`, `andEmit`, `andDispatch`, `noChange`, `failOnConflict`, `retryOnConflict` | Build atomic write plans, no-op decisions, and conflict retry policies |
-| Errors & Jobs | `validationUseCaseError`, `authorizationError`, `notFoundError`, `conflictError`, `businessRuleError`, `internalUseCaseError`, `createDispatchJob` | Typed `UseCaseError` constructors and validated dispatch jobs |
+```ts
+const rows = await db.query(
+  "SELECT type, client_id, payload FROM outbox_messages ORDER BY created_at, id",
+);
+assert.equal(rows.ok, true);
+const events = rows.value.rows.filter((r) => r["type"] === "EVENT");
+const audits = rows.value.rows.filter((r) => r["type"] === "AUDIT_LOG");
+```
+
+There is no assert helper yet: read `outbox_messages` and check the rows.
 
 </TabItem>
 <TabItem label="Rust">
 
-| Group | Symbol | Purpose |
-|---|---|---|
-| Declare & Build | `seroni_usecase::{OutboxModule, UseCases, Events, OutboxWriter}` | Outbox migration set, event factory, and transactional runner |
-| Typestate Write Path | `UseCase`, `Valid`, `Authorized`, `Fresh`, `Loaded`, `Plan`, `Committed`, `Repository`, `DispatchJob` | Compile-time enforced validate -> authorize -> execute -> commit write path |
+```rust
+let rows: Vec<(String, String)> = sqlx::query_as(
+    "SELECT type, payload FROM outbox_messages ORDER BY created_at, ctid",
+)
+.fetch_all(&pool)
+.await?;
+let events = rows.iter().filter(|(t, _)| t == "EVENT").count();
+```
+
+There is no assert helper yet: read `outbox_messages` and check the rows.
 
 </TabItem>
 </LangTabs>
+
+The test that finds a missing version guard, or a missing `retry`, runs two use cases on the same
+aggregate at once. See [Testing](/framework/testing/testing/).
+
+## Common mistakes
+
+| Mistake | What goes wrong | Instead |
+|---|---|---|
+| A side effect in `execute` | It runs on every retry, and for changes that roll back | A [dispatch job](#plans-and-no-change-outcomes) in the plan |
+| A write outside the plan | No version check, no event, no audit row | A step in the plan |
+| A query without `client_id` | Another client's data leaks | Filter every query by client |
+| An update without the version guard | The second writer silently wins | `AND version = $n` on every update and delete |
+| `fail` for a receiver's use case | Concurrent deliveries fail where a retry would succeed | `retry` |
+| A no-op reported as `BUSINESS_RULE` | A redelivery gets a 409 | No change |
+| An in-process timer | It is lost on restart | A [durable timer](/framework/core/events-and-outbox/#durable-timers) |
+| Secrets or personal data in `AuditData` | They go to the platform in the audit row | Opt in only what an auditor needs |
+| The platform's `clt_...` id as the client | The platform refuses the batch | The client code, such as `acme` |
+| No outbox processor | Rows pile up and nothing is sent | Point the platform's processor at your database, and create the event types on the platform |
+| The outbox migration twice | Two migrations both create `outbox_messages` | The SDK's or the framework's, not both |
+
+## Related
+
+- [Events, outbox and dispatch jobs](/framework/core/events-and-outbox/): event types, `AuditData`,
+  dispatch jobs and durable timers.
+- [Checked SQL](/framework/core/checked-sql/): reads for screens and lists, always filtered by
+  `client_id`.
+- [Write path reference](/framework/core/write-path-reference/): wiring, the repository contract,
+  every plan builder, the runner's failure table and the API at a glance.
+- [The write path: use cases](/concepts/write-path/): the idea, for all of Logres.

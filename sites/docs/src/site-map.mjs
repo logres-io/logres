@@ -235,7 +235,7 @@ export const sections = [
 			p('framework/status', 'Framework status', 'Milestones and known gaps.', ['fw:docs/STATUS.md']),
 			p('framework/benchmarks', 'Benchmarks', 'Pinned-CPU Linux container benchmarks for Seroni Java, Go, Rust, and TypeScript across 1, 2, and 4 CPUs.', ['fw:seroni-http', 'fw:seroni-data', 'fw:go/httpfw', 'fw:rust/crates/seroni-http'], 'mdx'),
 			p('framework/coding-agents', 'Skills for coding agents', 'The skills an application copies into its repository so that a coding agent knows how to do each task.', ['fw:skills/README.md']),
-			{ label: 'Core', items: q('framework/core', ['modules-and-lifecycle', 'config', 'context', 'database-and-redis', 'locks', 'object-stores', 'partitions', 'write-path', 'events-and-outbox', 'long-running-operations', 'workflows', 'process-managers', 'checked-sql', 'background-and-metrics', 'tracing-and-logging', 'secrets', 'data-protection', 'file-signing', 'client-lifecycle', 'client-settings', 'feature-flags', 'money-and-units'], 'Framework capability page (Java, Go, Rust tabs).', ['fw:docs/contracts/*.md'], 'mdx') },
+			{ label: 'Core', items: q('framework/core', ['modules-and-lifecycle', 'config', 'context', 'database-and-redis', 'locks', 'object-stores', 'partitions', 'write-path', 'write-path-reference', 'events-and-outbox', 'long-running-operations', 'workflows', 'process-managers', 'checked-sql', 'background-and-metrics', 'tracing-and-logging', 'secrets', 'data-protection', 'file-signing', 'client-lifecycle', 'client-settings', 'feature-flags', 'money-and-units'], 'Framework capability page (Java, Go, Rust tabs).', ['fw:docs/contracts/*.md'], 'mdx') },
 			{
 				label: 'Web',
 				items: [

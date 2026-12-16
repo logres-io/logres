@@ -21,658 +21,736 @@ sources:
   - "fw:rust/crates/seroni-flags/src/eval.rs"
   - "fw:rust/crates/seroni-flags/src/store.rs"
   - "fw:rust/crates/seroni-admin/src/flags.rs"
+  - "fw:go/flags/fake.go"
+  - "fw:go/flags/module.go"
+  - "fw:go/flags/flag.go"
+  - "fw:go/flags/eval.go"
 ---
+
 
 import { TabItem } from '@astrojs/starlight/components';
 import LangTabs from '../../../../components/LangTabs.astro';
+import Why from '../../../../components/Why.astro';
 
-:::note[Driver availability across languages]
-The flags module, its `memory`, `database` and `redis` drivers and the admin section are released in Go
-(`go/v0.5.0`+), Java (`v0.4.0`+), and Rust (`rust-v0.1.0` via `seroni-flags` and `seroni-admin`). The `platform`
-driver (`PlatformFlags`) is released in Go (`go/flowcatalyst/v0.4.0`+) and Java (`v0.4.0`+) against
-Logres `v0.40.0`+. In Rust, `seroni-logres` syncs flag definitions (`Category::Flags`), while
-the `platform` snapshot/watch runtime driver is not built yet — use `PostgresFlagStore` or
-`RedisFlagStore` for Rust services in the meantime.
-:::
+A **feature flag** is a switch your code reads while it runs. An operator (or a client's administrator,
+where you allow it) changes it without a deployment, per client, per user or per attribute. Flags carry
+**`BOOL`** or closed **`ENUM`** values only. <Why title="Why only BOOL and ENUM">A flag that can hold any value becomes an untyped configuration store nobody reviews.</Why>
 
-A new routing engine is ready, but you want to switch it on for one pilot client first, then for a
-quarter of clients, and switch it off again within seconds if it misbehaves, without a deployment. Or
-a partner's API is failing and you want to stop calling it until it recovers. Code alone cannot do
-this, because changing code means a release; configuration cannot do it well either, because
-configuration is read at start-up, is the same for every client of a deployment, and is not meant to
-change while the service runs.
+## A flag, declared and read
 
-A **feature flag** is a switch the application reads while it runs, whose value an operator (or, where
-allowed, a client's administrator) changes at run time, and which can differ per client, per user or
-per attribute of the request. The framework provides one strictly typed flags capability. Flags carry **`BOOL`** or closed **`ENUM`** values only, evaluate
-purely in memory against an immutable snapshot, and plug into interchangeable drivers: `memory`,
-`database` (`postgres` in Rust), `redis`, and (in Go and Java) `platform` (documented on [Platform flags](/framework/logres/platform-flags/)).
-
-The normative specification is in [Feature flags specification](/framework/specs/flags/), and the platform model is explained in
-[Feature flags](/concepts/feature-flags/).
-
-## When to use a flag, and when not to
-
-Use a feature flag for a **runtime switch on a capability**:
-
-- a **release gate**: new behaviour that ships dark and is turned on later, per client or gradually;
-- a **kill switch**: a way to turn a feature or an integration off at once during an incident;
-- a **gradual rollout**: a deterministic percentage of clients or users, raised step by step;
-- a **pilot or opt-in** for named clients;
-- a choice between a **small, closed set of variants** of one behaviour (two routing engines, three
-  layouts).
-
-Flags are deliberately limited to `BOOL` and closed `ENUM` values. There are no string, number or JSON
-flags, because a flag that can hold any value soon becomes an untyped configuration store that nobody
-reviews. When the value you need is not on/off or one of a few named variants, it is not a flag:
-
-| You want | Use instead | Why |
-|---|---|---|
-| A URL, a pool size, a timeout, a credential, anything that differs per deployment | [Configuration](/framework/core/config/) and [secrets](/framework/core/secrets/) | Read at start-up, validated before the service accepts work, and secrets never printed |
-| A value that differs per client and is part of the business: SLA minutes, a timezone, a retention period, an invoice prefix | [Per-client settings](/framework/core/client-settings/), or a column on your own aggregate | It is business data with its own rule and its own audit trail, written by a use case |
-| To decide who may do something | A permission, checked in the use case's [authorize](/framework/core/write-path/#3-use-cases) phase | A flag decides whether a capability is switched on; it never grants or bypasses access |
-| To pick a value from user input or a large set | A setting or a domain table | A closed `ENUM` lists every allowed value in code |
-
-A flag and a permission work together, never instead of each other: check the permission first, then
-use the flag to decide whether the capability is active for that client.
-
-## How evaluation works
-
-**Definitions are code, values are data.** Every flag is declared once in code: its key, its type, its
-allowed values, its default and who may change it. The application registers its declarations with the
-driver at start-up. What changes at run time (a kill switch, a client's override, targeting rules, a
-global default) lives in the driver's store and is loaded into an immutable **snapshot** in memory.
-
-**Evaluation never does I/O.** Reading a flag looks at the in-memory snapshot and nothing else, so it
-is cheap enough for a hot path and cannot fail because a database is slow. The snapshot is replaced in
-the background when the store changes: through a live notification where the driver has one (database
-`LISTEN`/`NOTIFY`, Redis Pub/Sub, the platform's server-sent events) and by polling every
-`pollInterval` (default 30 s) as a fallback.
-
-**Precedence.** For a flag and an evaluation context, the first of these that applies decides, and the
-result carries a **reason** that says which one did:
-
-1. The flag is not in the snapshot: the code default (`CODE_DEFAULT`).
-2. The flag is **killed**: the off value, `false` for `BOOL` and the declared default for `ENUM`
-   (`KILLED`). Nothing overrides a kill switch.
-3. The client has an **override**: its first matching sub-rule (`CLIENT_RULE`), else its value
-   (`CLIENT_OVERRIDE`). An override with no value and no matching rule falls through.
-4. A **global targeting rule** matches (`GLOBAL_RULE`).
-5. The **global default** if one is set (`GLOBAL_DEFAULT`), else the code default (`CODE_DEFAULT`).
-
-Rules match on the context's client, principal, principal kind, tier, roles and the attributes you attach,
-with seven operators (`eq`, `neq`, `in`, `not_in`, `prefix`, `semver_gte`, `semver_lt`) and an optional
-deterministic percentage rollout. Two properties matter when you write code:
-
-- **A missing attribute fails closed.** When a rule tests an attribute the context does not carry, every
-  operator returns false, `neq` and `not_in` included. A rule on `attr.site` never matches a context
-  without a `site` attribute.
-- **Rollouts are stable.** A client (or the attribute you bucket by) lands in the same bucket on every
-  replica and every evaluation, in Go, Java, and Rust alike, and raising the percentage keeps everyone who
-  already had the feature.
-
-The full semantics, with a diagram, are in [Feature flags](/concepts/feature-flags/#deterministic-in-memory-evaluation).
-
-### When the store is unreachable
-
-Flags are designed to keep the service running when their store is not.
-
-- **While running:** a failed refresh keeps serving the previous snapshot, logs a `WARN`, counts in
-  `fw_flags_refresh_errors_total`, and the informational health check reports degraded once the snapshot
-  is older than the stale threshold (default 5 minutes).
-- **At start-up:** by default (`OnBootError = UseDefaultsAndRetry`), start-up does not fail if the
-  backing store is temporarily unavailable; code-declared defaults are served while the background
-  refresh loop retries. Strict deployments can opt into `FailBoot`. Either way, **choose every code
-  default as the safe value**, because it is what the service runs with until the store answers.
-- **A bad stored value:** values are checked when written (`400 VALIDATION`). If the snapshot still holds
-  a value of the wrong type, or an `ENUM` variant that is no longer declared, evaluation never throws: it
-  logs a throttled `ERROR`, counts in `fw_flags_eval_errors_total`, and returns the code default with
-  reason `FALLBACK_ERROR`.
-
-## Modules and drivers
-
-| Driver | Go package | Java module | Rust crate | Backing & invalidation |
-|---|---|---|---|---|
-| `memory` | `go/flags` (`Fake`) | `seroni-core` (`FakeFlags`) | `seroni-flags` (`MemoryFlagStore`) | In-process mutable state for unit tests |
-| `database` | `go/flags/flagsdb` | `seroni-data` (`DatabaseFlagStores`) | `seroni-flags` (`postgres` feature, `PostgresFlagStore`) | Shared Postgres tables `fw_feature_flags*` + `LISTEN`/`NOTIFY` + poll fallback in Go/Java (`pollInterval`, default 30 s); JSONB snapshot table `fw_feature_flags` (`PostgresFlagStore::SCHEMA_SQL`) with `Flags::refresh` in Rust |
-| `redis` | `go/flags/flagsredis` | `seroni-data` (`RedisFlagStores`) | `seroni-flags` (`redis` feature, `RedisFlagStore`) | Redis hash + revision counter + Pub/Sub + poll fallback in Go/Java (`pollInterval`, default 30 s); snapshot JSON at `<prefix>:<application>` (default prefix `fw:flags`) in Rust |
-| `platform` | `go/logres` (`PlatformFlags`) | `seroni-logres` (`PlatformFlags`) | — | Platform control plane: sync, ETag/304 snapshot, SSE watch + 30 s poll fallback |
-| Admin (headless) | `go/flags/flagsadmin` | `seroni-http` (`FlagsAdmin`) | `seroni-admin` (`register_flags_section`) | Operations under `/api/admin/flags`, permissions, nav item (read-only `listAdminFlags` in Rust; full CRUD + simulator in Go and Java) |
-
-The Go and Java database drivers share a single migration (`V0001__create_feature_flags.sql`, module id
-`flags`); the conformance tests check that the two files are identical, so a Go service and a Java
-service can use the same tables. Rust's `PostgresFlagStore` stores one JSONB `Snapshot` per application
-in `fw_feature_flags` (`PostgresFlagStore::SCHEMA_SQL`).
-
-### Choosing a driver
-
-- **`platform`** is the default choice for a service that runs against Logres. The flags live on
-  the platform, where operators manage every application's flags in one place, and the definitions
-  are synced from code. See [Platform flags](/framework/logres/platform-flags/).
-- **`database`** suits a standalone service without a platform control plane. It needs nothing beyond
-  the PostgreSQL database the service already has; every write bumps a revision and sends a `NOTIFY` in
-  the same transaction, so a rolled-back write notifies nobody and every replica reloads at once.
-- **`redis`** suits a standalone service that already runs Redis and would rather keep flag state out of
-  its database.
-- **`memory`** is for tests and single-process development. It is shared by nothing and forgets every
-  change at restart. It is also what you get when you name no driver, so name one in production.
-
-## 1. Declare flags in code
-
-Declare each flag once as a package-level or class-level constant, so that every evaluation refers to the
-same typed value and a typo is a compile error rather than a missing flag. Duplicate keys fail start-up
-(Go: `flags.Build` returns an error; Java: the module builder throws `IllegalArgumentException`; Rust:
-`Flags::new` returns `Err(FlagError)`).
-
-<LangTabs>
-  <TabItem label="Go">
-    ```go
-    package orders
-
-    import "github.com/logres-io/seroni/go/flags"
-
-    type RoutingMode string
-
-    const (
-        RoutingStandard RoutingMode = "standard"
-        RoutingFast     RoutingMode = "fast"
-    )
-
-    var (
-        ExpressCheckout = flags.Bool("checkout.express", false).
-            Description("Enable express checkout").
-            Lifecycle(flags.LifecycleRelease).
-            Governance(flags.GovernanceClientManaged).
-            ExposeToClient()
-
-        Routing = flags.Enum("routing.mode", RoutingStandard, RoutingStandard, RoutingFast).
-            Description("Route calculation engine").
-            Lifecycle(flags.LifecycleExperiment).
-            Governance(flags.GovernanceOperatorsOnly)
-    )
-    ```
-  </TabItem>
-  <TabItem label="Java">
-    ```java
-    import io.logres.seroni.flags.FlagDefinition.Governance;
-    import io.logres.seroni.flags.FlagDefinition.Lifecycle;
-
-    public final class OrderFlags {
-      public enum RoutingMode {
-        STANDARD("standard"),
-        FAST("fast");
-        // value() accessor
-      }
-
-      public static final BoolFlag EXPRESS_CHECKOUT =
-          BoolFlag.of("checkout.express", false)
-              .description("Enable express checkout")
-              .lifecycle(Lifecycle.RELEASE)
-              .governance(Governance.CLIENT_MANAGED)
-              .exposeToClient();
-
-      public static final EnumFlag<RoutingMode> ROUTING =
-          EnumFlag.ofEnum("routing.mode", RoutingMode.class, RoutingMode.STANDARD, RoutingMode::value)
-              .description("Route calculation engine")
-              .lifecycle(Lifecycle.EXPERIMENT)
-              .governance(Governance.OPERATORS_ONLY);
-    }
-    ```
-    `EnumFlag.ofEnum` takes the function that gives each constant its stored name; `EnumFlag.ofStrings`
-    declares an enum flag over plain strings.
-  </TabItem>
-  <TabItem label="Rust">
-    ```rust
-    use seroni_flags::{FlagDefinition, FlagError, Governance, Lifecycle};
-
-    pub const EXPRESS_CHECKOUT: &str = "checkout.express";
-    pub const ROUTING_MODE: &str = "routing.mode";
-
-    pub fn order_flag_definitions() -> Result<Vec<FlagDefinition>, FlagError> {
-        let express = FlagDefinition::bool_flag(
-            EXPRESS_CHECKOUT,
-            false,
-            "Enable express checkout",
-            Lifecycle::Release,
-        )?
-        .governance(Governance::ClientManaged)
-        .expose_to_client(true);
-
-        let routing = FlagDefinition::enum_flag(
-            ROUTING_MODE,
-            vec!["standard".to_owned(), "fast".to_owned()],
-            "standard",
-            "Route calculation engine",
-            Lifecycle::Experiment,
-        )?
-        .governance(Governance::OperatorsOnly);
-
-        Ok(vec![express, routing])
-    }
-    ```
-    `FlagDefinition::bool_flag` and `FlagDefinition::enum_flag` validate the key, description length
-    (at most `MAX_DESCRIPTION_LENGTH` = 500 chars), enum variants, and default value. Include
-    `seroni_flags::tracing_capture()` (key `seroni_flags::TRACING_CAPTURE_KEY`, `"tracing-capture"`) when
-    wiring per-client trace capture with `seroni-trace`.
-  </TabItem>
-</LangTabs>
-
-What each part of a declaration means, and how to choose it:
-
-| Part | Rule | Choosing it |
-|---|---|---|
-| key | `^[a-z][a-z0-9._-]{0,99}$`, unique in the application | Name the capability, with a dotted prefix per area (`checkout.express`). Changing the key makes a new flag and orphans the old one |
-| default | required; for `ENUM` one of the allowed values | The safe value: what runs when the store is unreachable at start-up |
-| allowed values (`ENUM`) | non-empty, unique, `^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$` | A few named variants. Removing one that is still stored makes evaluation fall back to the default (`FALLBACK_ERROR`) |
-| description | optional, at most 500 characters | What turning it on does, for the operator who sees it in a console |
-| lifecycle | `RELEASE` (default), `EXPERIMENT`, `KILL_SWITCH`, `PERMANENT` | `RELEASE` and `EXPERIMENT` are temporary and should be removed once settled; `KILL_SWITCH` and `PERMANENT` stay |
-| `reviewAfter` | optional `YYYY-MM-DD` date | When a temporary flag should be reviewed for removal |
-| governance | `OPERATORS_ONLY` (default) or `CLIENT_MANAGED` | Keep `OPERATORS_ONLY` unless a client's own administrator should switch it for their client (see [governance](#4-headless-admin-section-and-governance)) |
-| expose to client | default off | Turn on only for flags a browser or mobile app must read |
-
-## 2. Wire the module and a driver
-
-Choose one driver at wiring time. For production services running against Logres, use the
-[platform driver](/framework/logres/platform-flags/). For standalone services without a
-platform control plane, use the `database` or `redis` driver. The examples use the database driver.
-
-<LangTabs>
-  <TabItem label="Go">
-    ```go
-    // Declaring:
-    dbDecl := database.Declare(app)
-    flagsdb.Declare(app) // the fw_feature_flags migration set (module id "flags")
-    flagsDecl := flags.Declare(app, orders.ExpressCheckout.Definition(), orders.Routing.Definition())
-
-    // In build, after the databases are connected and migrated:
-    dbs, err := database.Connect(ctx, b, dbDecl)
-    // ... database.Migrate(ctx, b, dbs)
-    appFlags, err := flags.Build(ctx, b, flagsDecl, flags.WithDriver(flagsdb.Driver(dbs)))
-    ```
-    `flags.Declare` takes each flag's `Definition()`. `flags.Build` loads the first snapshot, adds the
-    informational health check `flags`, starts the watch and poll loop when the application has started
-    and stops it at shutdown. Its options are `WithDriver` (required — omitting it fails start-up; pass
-    `flags.Memory(nil)` explicitly in tests), `PollInterval`, `StaleThreshold` and
-    `OnBootError(flags.FailBoot)`.
-
-    `flagsdb.Driver(dbs, flagsdb.Instance(name))` uses a named database instance instead of the default;
-    the table must already exist there, because migrations run on the default instance only.
-    `flagsredis.Driver(clients, flagsredis.Connection(name), flagsredis.Prefix(p))` is the Redis driver
-    (prefix default `fw:flags:`, at most 100 characters).
-  </TabItem>
-  <TabItem label="Java">
-    ```java
-    // declare:
-    Databases.declare(app);
-    DatabaseFlagStores.declare(app);   // the fw_feature_flags migration set (module id "flags")
-    Flags.Declared flagsDecl = Flags.declare(app)
-        .flag(OrderFlags.EXPRESS_CHECKOUT)
-        .flag(OrderFlags.ROUTING);
-
-    // build(Boot boot):
-    Database db = Databases.build(boot).defaultInstance();
-    Flags flags = Flags.build(boot, flagsDecl, DatabaseFlagStores.store(db));
-    ```
-    `Flags` lives in `seroni-core` (`DatabaseFlagStores` and `RedisFlagStores` in `seroni-data`).
-    `Flags.build(...)` adds the informational health check `flags`, starts the refresh loop when the
-    application has started and stops it at shutdown (use `Flags.memory()` in tests). Pass
-    `Flags.Options` to configure `pollInterval`, `staleThreshold`, and `BootErrorPolicy.FAIL_BOOT`.
-
-    `RedisFlagStores.store(conn)` and `store(conn, prefix)` provide the Redis driver (prefix default
-    `fw:flags:`, at most 100 characters).
-  </TabItem>
-  <TabItem label="Rust">
-    ```rust
-    use seroni_flags::{Flags, PostgresFlagStore}; // requires feature "postgres" on seroni-flags
-
-    let app_flags = Flags::new(order_flag_definitions()?)?;
-    let store = PostgresFlagStore::new(db, "orders");
-    app_flags.refresh(&store).await?;
-    ```
-    `Flags` is cheaply cloneable (`Arc`-backed) and swaps its internal `IndexedSnapshot` atomically
-    on `app_flags.refresh(&store).await` or `app_flags.apply_snapshot(snapshot)`.
-
-    Enable the `postgres` feature on `seroni-flags` for `PostgresFlagStore` (create its table with
-    `PostgresFlagStore::SCHEMA_SQL`), or the `redis` feature for `RedisFlagStore::new(redis_conn, "orders", None)`
-    (default prefix `"fw:flags"`, storing the snapshot under `<prefix>:<application>`). Use
-    `MemoryFlagStore::new()` in tests or single-process development. Refresh periodically from a
-    background loop when serving live traffic.
-  </TabItem>
-</LangTabs>
-
-By default (`OnBootError = UseDefaultsAndRetry`; Java `BootErrorPolicy.USE_DEFAULTS_AND_RETRY`),
-start-up does not fail if the backing store is temporarily unavailable; code-declared defaults are
-served while the background refresh loop retries. Strict deployments can opt into `FailBoot` (Java
-`FAIL_BOOT`), which suits a service that must never run with defaults it was not configured for.
-
-## 3. Evaluate from `Context`
-
-A flag is always evaluated for someone: the client, the principal and the attributes of the request.
-Build an `EvalContext` explicitly from the framework's [`Context`](/framework/core/context/) and attach
-any domain or device attributes with `WithAttr` / `WithRoles`. There is no hidden "current request"
-(no thread-local and no `context.Value`), so the same call gives the same answer in a request, a
-receiver or a loop, and a test controls it fully.
-
-<LangTabs>
-  <TabItem label="Go">
-    ```go
-    evalCtx := flags.FromContext(cx).WithAttr("site", cmd.SiteCode)
-
-    if appFlags.Enabled(cx, orders.ExpressCheckout) {
-        // ...
-    }
-    mode := flags.EvalEnum(appFlags, evalCtx, orders.Routing).Value
-
-    // Full trace (value, reason, ruleID) for logging or diagnostics:
-    res := appFlags.EvalBool(evalCtx, orders.ExpressCheckout)
-    ```
-    `Enabled(cx, flag)` and `flags.Variant(appFlags, cx, flag)` are the short forms: they build the
-    `EvalContext` from the `Context` alone, without roles or attributes.
-  </TabItem>
-  <TabItem label="Java">
-    ```java
-    EvalContext evalCtx = EvalContext.from(ctx).withAttr("site", cmd.siteCode());
-
-    if (appFlags.enabled(ctx, OrderFlags.EXPRESS_CHECKOUT)) {
-        // ...
-    }
-    OrderFlags.RoutingMode mode = appFlags.evalEnum(evalCtx, OrderFlags.ROUTING).value();
-    EvalResult<Boolean> traced = appFlags.evalBool(evalCtx, OrderFlags.EXPRESS_CHECKOUT);
-    ```
-    `enabled(ctx, flag)` and `variant(ctx, flag)` are the short forms: they build the `EvalContext`
-    from the `Context` alone, without roles or attributes. `EvalResult` has `value()`, `reason()` and
-    `ruleId()`.
-  </TabItem>
-  <TabItem label="Rust">
-    ```rust
-    use seroni_flags::{EvalContext, FlagValue};
-
-    let eval_ctx = EvalContext::from_context(&cx).with_attr("site", &cmd.site_code);
-
-    if app_flags.is_enabled(EXPRESS_CHECKOUT, &cx) {
-        // ...
-    }
-    let res = app_flags.evaluate(ROUTING_MODE, &eval_ctx);
-    let mode = match res.as_ref().map(|r| &r.value) {
-        Some(FlagValue::Enum(v)) => v.as_str(),
-        _ => "standard",
-    };
-    ```
-    `is_enabled(key, &cx)` is the short form for boolean flags without roles or custom attributes.
-    `evaluate(key, &eval_ctx)` returns `Option<EvalResult>` (`None` only when `key` was not declared),
-    with fields `value: FlagValue`, `reason: EvalReason`, and `rule_id: String`. Attach roles with
-    `EvalContext::with_roles`.
-  </TabItem>
-</LangTabs>
-
-Use the short forms when the flag's rules target only the client, principal or tier. When an operator
-may target a role or an attribute, build the `EvalContext` with them, or those rules will never match
-(a missing attribute fails closed).
-
-To bootstrap a browser or mobile app, call `EvaluateClientExposed(evalCtx)` (Java
-`evaluateClientExposed`; Rust `app_flags.evaluate_client_exposed(&eval_ctx)`): it evaluates only flags declared with `ExposeToClient()` / `expose_to_client(true)` and returns a flat
-`key -> value` map (plus the snapshot `revision` in Go and Java). Raw targeting rules and other clients' overrides never
-leave the server.
-
-### Long-running work: evaluate once and pin the result
-
-A flag can change at any moment. For one request that does not matter; for a process that spans hours
-or days (a delivery, a trip, an approval workflow) it does. If the routing engine changes half-way
-through a trip, half of the trip is planned one way and half the other. So when a flag selects the path
-of a multi-step workflow, **evaluate it once when the workflow starts and store the chosen value on the
-workflow's aggregate**, then read the stored value at every later step. A later toggle then affects only
-workflows that start after it.
-
-## 4. Headless admin section and governance
-
-Mount the headless admin section (`flagsadmin` / `FlagsAdmin`) to expose `/api/admin/flags`
-operations, permissions and direct in-process methods for server-rendered admin pages. "Headless" means
-it brings the operations and the navigation entry but no screens of its own; your admin UI calls them.
-
-Two tiers of people change flags. Platform **operators** (the `ANCHOR` tier) control everything: kill
-switches, global defaults and rules, and any client's override. A client's own administrator may change
-**only their own client's override, only on `CLIENT_MANAGED` flags, and only when an operator has not
-locked it**. That split lets a client switch on a feature they have opted into, while an operator can
-still pin a client on or off during an incident.
-
-| Permission | Scope | Grants |
-|---|---|---|
-| `{app}:admin:flags:view` | Client or operator | List/inspect flags (non-operators see only `CLIENT_MANAGED` flags and only their own client's override) |
-| `{app}:admin:flags:manage-client` | Client or operator | Set/clear own client's override on `CLIENT_MANAGED`, unlocked flags (`403 FLAG_LOCKED` or `403 FLAG_OPERATORS_ONLY` otherwise) |
-| `{app}:admin:flags:manage` | **Operators only (`ANCHOR`)** | Kill switches, global defaults and rules, any client's override, locks, delete orphaned flag, and simulator |
-
-`{app}:admin:flags:manage` is registered as an **operators-only** permission. Both start-up
-validation (Go `admin.OperatorsOnlyPermissions`, Java `Admin.operatorsOnlyPermissions`, Rust
-`seroni_admin::operators_only_permissions`) and platform
-definition sync refuse any `clientManaged` role that grants `{app}:admin:flags:manage` directly or via
-wildcard (`{app}:admin:*:*`, `{app}:admin:flags:*`). A role that clients manage themselves can therefore
-never hand out the kill switch.
-
-| Operation id | Method and path | Permission |
-|---|---|---|
-| `listAdminFlags` | `GET /api/admin/flags` | `view` |
-| `getAdminFlag` | `GET /api/admin/flags/{key}` | `view` |
-| `updateAdminFlag` | `PATCH /api/admin/flags/{key}` | `manage`, operators only |
-| `setAdminFlagClientOverride` | `PUT /api/admin/flags/{key}/clients/{clientId}` | `manage-client` for the caller's own client; `manage` for another client or a lock |
-| `deleteAdminFlagClientOverride` | `DELETE /api/admin/flags/{key}/clients/{clientId}` | as above |
-| `simulateAdminFlag` | `POST /api/admin/flags/{key}/simulate` | `manage`, operators only |
-| `deleteAdminOrphanFlag` | `DELETE /api/admin/flags/{key}` | `manage`, operators only: removes a flag no longer declared in code |
-
-Besides the codes above, an unknown key is `404 FLAG_NOT_FOUND`, a non-operator naming another client is
-`403 CLIENT_FORBIDDEN`, and a write through a driver that cannot write is `501 FLAGS_READ_ONLY`.
-
-<LangTabs>
-  <TabItem label="Go">
-    ```go
-    // Declaring, next to the admin area (adm := admin.Declare(web, appCode)):
-    flagsAdmin := flagsadmin.Declare(adm)
-
-    // Building, once flags.Build has run:
-    rt := httpfw.NewRoutes("flags-admin")
-    svc := flagsAdmin.Build(rt, appFlags) // *flagsadmin.Service, for server-rendered pages
-    ```
-    When the admin area is operators-only, the flags section is too, automatically; `flagsadmin.OperatorsOnly()`
-    makes it operators-only in any area. `flagsadmin.View(app)`, `ManageClient(app)` and `Manage(app)`
-    give the permission names.
-  </TabItem>
-  <TabItem label="Java">
-    ```java
-    ApplicationCode orders = new ApplicationCode("orders");
-    Admin.Declared admin = Admin.declare(app, orders);
-    FlagsAdmin.Declared flagsAdmin = FlagsAdmin.declare(app, orders);
-
-    // Build:
-    admin.mount(boot, routes);
-    FlagsAdminService svc = flagsAdmin.mount(routes, appFlags);
-    ```
-    For an operators-only admin area (`Admin.declareOperatorsOnly(app, orders)`), use
-    `FlagsAdmin.declareOperatorsOnly(app, orders)`: a section that is not operators-only in such an area is a
-    start-up problem. `flagsAdmin.mount(routes, appFlags)` returns `FlagsAdminService` for server-rendered pages;
-    `FlagsAdmin.view(app)`, `manageClient(app)` and `manage(app)` give the permission names.
-  </TabItem>
-  <TabItem label="Rust">
-    ```rust
-    use std::sync::Arc;
-    use seroni_admin::{
-        AdminRegistry, flags_manage_permission, flags_view_permission, register_flags_section,
-    };
-    use seroni_flags::FlagStore;
-
-    let store: Arc<dyn FlagStore> = Arc::new(store);
-    register_flags_section(&registry, store);
-    ```
-    `register_flags_section` in `seroni-admin` registers the operators-only `flags` section at `/admin/flags`
-    serving `GET /api/admin/flags` (`listAdminFlags`, returning `AdminFlagList` with `revision` and sorted
-    `AdminFlagSummary` entries). `flags_view_permission(&app)` and `flags_manage_permission(&app)` give
-    the permission strings; mutation and simulator admin operations are not yet wired in `seroni-admin`.
-  </TabItem>
-</LangTabs>
-
-When code stops declaring a flag, the store keeps its state and marks it **orphaned** instead of
-deleting it, because replicas still running the old code may read it. Delete it from the admin section
-once every replica runs the new code.
-
-## 5. Testing with the in-memory fake
-
-Use the in-memory fake (`flags.NewFake` / `FakeFlags`) in unit and integration tests without a
-database or platform server. Change the fake, then **refresh** the `Flags` before evaluating: the fake
-holds the stored state, and the evaluator reads only its snapshot.
-
-<LangTabs>
-  <TabItem label="Go">
-    ```go
-    appFlags, fake := flags.NewFakeFlags(orders.ExpressCheckout.Definition(), orders.Routing.Definition())
-    fake.SetBoolForClient(orders.ExpressCheckout, fw.MustClientID("acme"), true)
-    fake.Kill("routing.mode", true)
-    if err := appFlags.Refresh(ctx); err != nil {
-        t.Fatal(err)
-    }
-    ```
-    The fake also has `SetBool`, `SetEnum` and `SetEnumForClient`. In an application test, pass
-    `flags.WithDriver(flags.Memory(fake))` to `flags.Build`.
-  </TabItem>
-  <TabItem label="Java">
-    ```java
-    FakeFlags fake = new FakeFlags();
-    fake.syncDefinitions(List.of(OrderFlags.EXPRESS_CHECKOUT.definition(), OrderFlags.ROUTING.definition()));
-    Flags appFlags =
-        new Flags(
-            List.of(OrderFlags.EXPRESS_CHECKOUT.definition(), OrderFlags.ROUTING.definition()),
-            fake, fake, "memory", InstantSource.system(), null,
-            Flags.DEFAULT_POLL_INTERVAL, Flags.DEFAULT_STALE_THRESHOLD);
-
-    fake.setBoolForClient(OrderFlags.EXPRESS_CHECKOUT, new ClientId("acme"), true);
-    fake.kill("routing.mode", true);
-    appFlags.refresh();
-    ```
-    The fake also has `setBool` and `setEnum`. In an application test, pass `Flags.memory(fake)` to
-    `Flags.build(boot, flagsDecl, Flags.memory(fake))`.
-  </TabItem>
-  <TabItem label="Rust">
-    ```rust
-    use std::collections::BTreeMap;
-    use seroni_flags::{
-        ClientOverride, FlagState, FlagStore, Flags, MemoryFlagStore, Snapshot, ValueType,
-    };
-    use serde_json::Value;
-
-    let app_flags = Flags::new(order_flag_definitions()?)?;
-    let store = MemoryFlagStore::new();
-    let mut overrides = BTreeMap::new();
-    overrides.insert(
-        "acme".to_owned(),
-        ClientOverride {
-            value: Some(Value::Bool(true)),
-            ..ClientOverride::default()
-        },
-    );
-    store
-        .save(&Snapshot {
-            application: "orders".to_owned(),
-            revision: "1".to_owned(),
-            flags: vec![
-                FlagState {
-                    key: EXPRESS_CHECKOUT.to_owned(),
-                    value_type: ValueType::Bool,
-                    killed: false,
-                    default_value: Some(Value::Bool(false)),
-                    salt: String::new(),
-                    rules: Vec::new(),
-                    client_overrides: overrides,
-                },
-                FlagState {
-                    key: ROUTING_MODE.to_owned(),
-                    value_type: ValueType::Enum,
-                    killed: true,
-                    default_value: None,
-                    salt: String::new(),
-                    rules: Vec::new(),
-                    client_overrides: BTreeMap::new(),
-                },
-            ],
-        })
-        .await?;
-    app_flags.refresh(&store).await?;
-    ```
-    For single-flag unit tests you can also call `app_flags.apply_snapshot(snap)` or
-    `app_flags.set_state(state)` directly without a store.
-  </TabItem>
-</LangTabs>
-
-`Kill` changes only a flag the fake already holds, so declare (sync) the definitions first, as
-`NewFakeFlags` does. The evaluation rules themselves are pinned by a shared set of test cases
-(`conformance/flags/evaluation.json`: precedence, every operator, rollout buckets, fallbacks) that Go,
-Java, and Rust all run, so replicas in any of the three languages give the same answer for the same flag
-and context.
-
-## Metrics and health
-
-- `fw_flags_evaluations_total{flag,reason}` — counter per evaluation.
-- `fw_flags_eval_errors_total{flag}` — counter when a stored value fails type or enum validation.
-- `fw_flags_refresh_errors_total{driver}` — counter on failed snapshot reloads.
-- `fw_flags_snapshot_age` — gauge in seconds since the last successful snapshot load.
-- Health check `"flags"` — informational (`UP` when fresh, `DEGRADED` if never loaded or older than
-  `staleThreshold`, default 5 minutes).
-
-The `reason` label tells you how flags are actually being decided: a flag whose evaluations are all
-`CODE_DEFAULT` in production is either unused by operators or not reaching the store, and any
-`FALLBACK_ERROR` means a stored value the code no longer accepts.
-
-## Common mistakes
-
-- **Naming no driver.** Go and Java fall back to the in-memory store (and Rust serves only code defaults
-  until a store snapshot is applied), which is not shared between replicas and forgets every change at
-  restart. Wire the `platform`, `database` / `postgres`, or `redis` driver in production.
-- **A flag for a value.** Flags are `BOOL` or closed `ENUM`. URLs, limits and credentials are
-  configuration; SLAs, timezones and retention periods are per-client settings.
-- **A flag instead of a permission.** Turning a flag on for a client must never let a user do something
-  their permissions do not allow. Check the permission in `authorize`; use the flag only to decide
-  whether the capability is active.
-- **Evaluating from somewhere other than the Context.** Build the `EvalContext` from the `Context` you
-  were given, in requests, receivers and loops alike. A loop that works per client evaluates per client.
-- **Short forms with attribute rules.** `Enabled(cx, ...)` / `enabled(ctx, ...)` / `is_enabled(key, &cx)` carry no roles or
-  attributes, so a rule on `role` or `attr.<name>` never matches through them. Build the `EvalContext`
-  with what the rules need.
-- **Re-evaluating mid-workflow.** Evaluate once at the start of a long-running process and store the
-  result on its aggregate.
-- **An unsafe code default.** The default is what runs before the first snapshot loads and for every
-  `CODE_DEFAULT` evaluation. For a kill switch, the default should be the state you want when nobody has
-  touched it.
-- **Expecting a killed `ENUM` to be "off".** A killed enum flag returns its declared default variant.
-- **Removing an enum variant that is still stored.** Evaluation then falls back to the default with
-  `FALLBACK_ERROR`. Clear overrides and rules that use the variant first.
-- **Renaming a key.** The old key becomes an orphaned flag with its own state, and the new one starts
-  from its default.
-- **A clientManaged role with the manage permission.** Start-up and sync refuse it, wildcards included;
-  give client administrators `view` and `manage-client` only.
-- **Forgetting to refresh in tests.** Changes to the fake or store show only after `Refresh` / `refresh()` / `refresh(&store).await`.
-
-## API at a glance
+For example, declare one flag and branch on it:
 
 <LangTabs>
 <TabItem label="Go">
 
-| Group | Symbol | Purpose |
-|---|---|---|
-| Declare & Build | `flags.Declare(app)`, `flags.Bool(key, defaultVal)`, `flags.Enum[E](key, defaultVal)`, `flags.Build(ctx, b, d, driver)` | Declare typed boolean/enum flags and build the evaluator |
-| Evaluate | `eval.Bool(cx, flag)`, `eval.Enum(cx, flag)`, `eval.EvaluateBool(cx, flag)` | Evaluate a flag for a client/principal context (never returns error; falls back safely) |
+```go title="orders/flags.go" {8-11,15}
+package orders
+
+import (
+	"seroni.logres.io/go/flags"
+	"seroni.logres.io/go/fw"
+)
+
+var ExpressCheckout = flags.Bool("checkout.express", false).
+	Description("Enable express checkout").
+	Lifecycle(flags.LifecycleRelease).
+	Governance(flags.GovernanceClientManaged).
+	ExposeToClient()
+
+func shippingFor(cx fw.Context, appFlags *flags.Flags) string {
+	if appFlags.Enabled(cx, ExpressCheckout) {
+		return "express"
+	}
+	return "standard"
+}
+```
 
 </TabItem>
 <TabItem label="Java">
 
-| Group | Symbol | Purpose |
-|---|---|---|
-| Declare & Build | `Flags.declare(app).flag(...)`, `Flags.build(boot, decl, driver)`, `DatabaseFlagStores`, `RedisFlagStores`, `BoolFlag.of(...)`, `EnumFlag.of(...)` (`seroni-core` / `seroni-data`) | Declare typed flags and configure database/Redis/platform/memory stores |
-| Evaluate | `flags.isEnabled(cx, flag)`, `flags.variant(cx, flag)`, `flags.evaluate(cx, flag)` | Evaluate a flag for a `Context` with safe default fallback |
+```java title="OrderFlags.java" {2-5,10}
+public final class OrderFlags {
+  public static final BoolFlag EXPRESS_CHECKOUT =
+      BoolFlag.of("checkout.express", false)
+          .description("Enable express checkout")
+          .lifecycle(Lifecycle.RELEASE)
+          .governance(Governance.CLIENT_MANAGED)
+          .exposeToClient();
+
+  static String shippingFor(Context ctx, Flags appFlags) {
+    if (appFlags.enabled(ctx, EXPRESS_CHECKOUT)) {
+      return "express";
+    }
+    return "standard";
+  }
+}
+```
 
 </TabItem>
 <TabItem label="Rust">
 
-| Group | Symbol | Purpose |
-|---|---|---|
-| Declare & Build | `seroni_flags::{FlagDefinition, Flags, MemoryFlagStore, PostgresFlagStore, RedisFlagStore, TRACING_CAPTURE_KEY, tracing_capture}` | Declare `BOOL` / closed `ENUM` flags, build `Flags`, and refresh snapshots from memory, PostgreSQL (`postgres` feature), or Redis (`redis` feature) |
-| Evaluate | `flags.is_enabled(key, &cx)`, `flags.evaluate(key, &eval_ctx)`, `flags.evaluate_client_exposed(&eval_ctx)`, `EvalContext::from_context(&cx)` | Evaluate flags in memory against the indexed snapshot with `EvalResult` (`value`, `reason`, `rule_id`) |
-| Admin | `seroni_admin::{register_flags_section, flags_view_permission, flags_manage_permission}` | Register the operators-only `/api/admin/flags` read section |
+```rust title="orders/flags.rs" {3-9,13}
+pub const EXPRESS_CHECKOUT: &str = "checkout.express";
+
+pub fn express_checkout() -> Result<FlagDefinition, FlagError> {
+    Ok(FlagDefinition::bool_flag(
+        EXPRESS_CHECKOUT,
+        false,
+        "Enable express checkout",
+        Lifecycle::Release,
+    )?
+    .governance(Governance::ClientManaged)
+    .expose_to_client(true))
+}
+
+fn shipping_for(app_flags: &Flags, cx: &Context) -> &'static str {
+    if app_flags.is_enabled(EXPRESS_CHECKOUT, cx) {
+        "express"
+    } else {
+        "standard"
+    }
+}
+```
 
 </TabItem>
 </LangTabs>
+
+The default (`false`) is what runs until the store answers, so pick the safe value.
+
+:::note[Availability]
+Released in Go (`go/v0.5.0`+), Java (`v0.4.0`+) and Rust (`rust-v0.1.0`). The `platform` driver is in Go
+(`go/flowcatalyst/v0.4.0`+) and Java (`v0.4.0`+) against Logres `v0.40.0`+. Rust syncs definitions
+(`Category::Flags`) but has no `platform` driver yet: use `PostgresFlagStore` or `RedisFlagStore`.
+:::
+
+See the [specification](/framework/specs/flags/) and [platform model](/concepts/feature-flags/).
+
+## When to use a flag, and when not to
+
+Use a flag for a release gate, kill switch, percentage rollout, pilot or a few closed variants.
+Otherwise:
+
+| You want | Use instead |
+|---|---|
+| A URL, pool size, credential | [Configuration](/framework/core/config/), [secrets](/framework/core/secrets/) |
+| A per-client business value | [Per-client settings](/framework/core/client-settings/) |
+| Who may do something | A permission in [authorize](/framework/core/write-path/#use-cases) |
+| A value from user input | A setting or a domain table |
+
+Check the permission, then the flag.
+
+## How evaluation works
+
+Runtime state (kill switch, overrides, rules, global default) is loaded into an in-memory **snapshot**, so <Why title="Why no I/O on read">A flag read sits on hot paths. A slow database must not slow every request.</Why> a read never does I/O. It refreshes on a notification and every `pollInterval` (default 30 s).
+
+The first step that applies decides, and the result carries its **reason**:
+
+1. Not in the snapshot: `CODE_DEFAULT`.
+2. Killed: `KILLED`, the off value (`false`, or the `ENUM` default).
+3. Client override: `CLIENT_RULE` (first matching sub-rule), else `CLIENT_OVERRIDE`.
+4. Global targeting rule: `GLOBAL_RULE`.
+5. Otherwise `GLOBAL_DEFAULT` if set, else `CODE_DEFAULT`.
+
+For example, an override beats the default, and a kill switch beats the override:
+
+<LangTabs>
+<TabItem label="Go">
+
+```go {3,7}
+fake.SetBoolForClient(orders.ExpressCheckout, acme, true)
+appFlags.Refresh(ctx)
+r := appFlags.EvalBool(flags.FromContext(cx), orders.ExpressCheckout)
+// r.Value == true, r.Reason == flags.ReasonClientOverride
+
+fake.Kill("checkout.express", true)
+appFlags.Refresh(ctx)
+// r.Value == false, r.Reason == flags.ReasonKilled
+```
+
+</TabItem>
+<TabItem label="Java">
+
+```java {3,7}
+fake.setBoolForClient(EXPRESS_CHECKOUT, acme, true);
+appFlags.refresh();
+var r = appFlags.evalBool(EvalContext.from(ctx), EXPRESS_CHECKOUT);
+// r.value() == true, r.reason() == EvalReason.CLIENT_OVERRIDE
+
+fake.kill("checkout.express", true);
+appFlags.refresh();
+// r.value() == false, r.reason() == EvalReason.KILLED
+```
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust {2,5}
+let r = app_flags.evaluate(EXPRESS_CHECKOUT, &eval_ctx).unwrap();
+assert!(matches!(r.reason, EvalReason::ClientOverride));
+
+// after the store marks the flag killed and you refresh:
+assert!(matches!(r.reason, EvalReason::Killed));
+```
+
+</TabItem>
+</LangTabs>
+
+Rules use operators `eq`, `neq`, `in`, `not_in`, `prefix`, `semver_gte`, `semver_lt` and an optional
+percentage rollout. A missing attribute **fails closed**, `neq` and `not_in` included. Rollouts are stable. [Full semantics](/concepts/feature-flags/#deterministic-in-memory-evaluation).
+
+### When the store is unreachable
+
+| Situation | What happens |
+|---|---|
+| A refresh fails | Old snapshot serves; `WARN` |
+| Store down at start-up | Code defaults, retried (default); `FailBoot` fails |
+| Invalid stored value | Code default, reason `FALLBACK_ERROR` |
+
+To fail start-up instead of serving defaults:
+
+<LangTabs>
+<TabItem label="Go">
+
+```go
+appFlags, err := flags.Build(ctx, b, flagsDecl,
+	flags.WithDriver(flagsdb.Driver(dbs)),
+	flags.OnBootError(flags.FailBoot))
+```
+
+</TabItem>
+<TabItem label="Java">
+
+```java
+Flags flags = Flags.build(boot, flagsDecl, DatabaseFlagStores.store(db),
+    Flags.Options.defaults()
+        .withBootErrorPolicy(Flags.BootErrorPolicy.FAIL_BOOT));
+```
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust
+// An error from the first refresh propagates; handle it or exit.
+app_flags.refresh(&store).await?;
+```
+
+</TabItem>
+</LangTabs>
+
+Choose every code default as the safe value: it runs before the first snapshot.
+
+## Modules and drivers
+
+The Go and Java database drivers share one migration (`V0001__create_feature_flags.sql`, module `flags`).
+Rust keeps one snapshot per application (JSONB, or Redis at `<prefix>:<application>`).
+
+### Choosing a driver
+
+| Driver | Pick it when | Backing and invalidation |
+|---|---|---|
+| `platform` | Default on Logres ([Platform flags](/framework/logres/platform-flags/)) | Sync, ETag/304 snapshot, SSE watch, 30 s poll |
+| `database` | Standalone; writes `NOTIFY` in their own transaction | `fw_feature_flags*` tables, `LISTEN`/`NOTIFY`, poll (`pollInterval`, 30 s) |
+| `redis` | Standalone, already on Redis | Hash, revision counter, Pub/Sub, poll |
+| `memory` | Tests; also the default if you name none | In-process, shared by nothing, forgotten at restart |
+
+## 1. Declare flags in code
+
+Declare each flag once as a constant, so <Why title="Why constants">A typo in a string key is a missing flag at run time. A typo in a constant is a compile error.</Why> Duplicate keys fail start-up.
+
+For example, one `BOOL` and one closed `ENUM`:
+
+<LangTabs>
+<TabItem label="Go">
+
+```go title="orders/flags.go" {13-16}
+package orders
+
+import "seroni.logres.io/go/flags"
+
+type RoutingMode string
+
+const (
+	RoutingStandard RoutingMode = "standard"
+	RoutingFast     RoutingMode = "fast"
+)
+
+var Routing = flags.Enum(
+	"routing.mode", RoutingStandard, RoutingStandard, RoutingFast,
+).
+	Description("Route calculation engine").
+	Lifecycle(flags.LifecycleExperiment).
+	ReviewAfter("2027-06-01").
+	Governance(flags.GovernanceOperatorsOnly)
+```
+
+`flags.Build` errors on a duplicate key.
+
+</TabItem>
+<TabItem label="Java">
+
+```java title="OrderFlags.java" {9-14}
+public enum RoutingMode {
+  STANDARD("standard"),
+  FAST("fast");
+  // value() accessor
+}
+
+public static final EnumFlag<RoutingMode> ROUTING =
+    EnumFlag.ofEnum(
+            "routing.mode",
+            RoutingMode.class,
+            RoutingMode.STANDARD,
+            RoutingMode::value)
+        .description("Route calculation engine")
+        .lifecycle(Lifecycle.EXPERIMENT)
+        .reviewAfter("2027-06-01")
+        .governance(Governance.OPERATORS_ONLY);
+```
+
+`ofEnum` takes the function that names each constant; `EnumFlag.ofStrings` uses plain strings. A
+duplicate key throws `IllegalArgumentException`.
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust title="orders/flags.rs" {1-7}
+pub const ROUTING_MODE: &str = "routing.mode";
+
+let routing = FlagDefinition::enum_flag(
+    ROUTING_MODE,
+    vec!["standard".to_owned(), "fast".to_owned()],
+    "standard",
+    "Route calculation engine",
+    Lifecycle::Experiment,
+)?
+.review_after("2027-06-01")
+.governance(Governance::OperatorsOnly);
+```
+
+The constructors validate the key, description (`MAX_DESCRIPTION_LENGTH` = 500), variants and
+default; `Flags::new` returns `Err(FlagError)` on a duplicate key. For per-client trace capture with
+`seroni-trace`, include `seroni_flags::tracing_capture()` (`TRACING_CAPTURE_KEY`).
+
+</TabItem>
+</LangTabs>
+
+| Part | Rule | Choosing it |
+|---|---|---|
+| key | `^[a-z][a-z0-9._-]{0,99}$`, unique | Name the capability, dotted prefix per area; renaming orphans the old flag |
+| default | Required; for `ENUM` one of the allowed values | The safe value: what runs if the store is down at start-up |
+| allowed (`ENUM`) | Non-empty, unique, `^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$` | A few named variants; removing a stored one gives `FALLBACK_ERROR` |
+| description | At most 500 characters | What turning it on does, for the operator |
+| lifecycle | `RELEASE` (default), `EXPERIMENT`, `KILL_SWITCH`, `PERMANENT` | The first two are temporary; the others stay |
+| `reviewAfter` | Optional `YYYY-MM-DD` | When to review a temporary flag |
+| governance | `OPERATORS_ONLY` (default) or `CLIENT_MANAGED` | `OPERATORS_ONLY` unless a client's admin should switch it |
+| expose to client | Default off | Only for flags a browser or app must read |
+
+Remove `RELEASE` and `EXPERIMENT` flags once settled. See [governance](#4-headless-admin-section-and-governance).
+
+## 2. Wire the module and a driver
+
+Choose one driver at wiring time ([which](#choosing-a-driver)). For example, with the database driver:
+
+<LangTabs>
+<TabItem label="Go">
+
+```go title="main.go" {7}
+// Declaring:
+dbDecl := database.Declare(app)
+// the fw_feature_flags migration set (module id "flags")
+flagsdb.Declare(app)
+flagsDecl := flags.Declare(app,
+	orders.ExpressCheckout.Definition(), orders.Routing.Definition())
+
+// In build, after the databases are connected and migrated:
+dbs, err := database.Connect(ctx, b, dbDecl)
+// ... database.Migrate(ctx, b, dbs)
+appFlags, err := flags.Build(ctx, b, flagsDecl,
+	flags.WithDriver(flagsdb.Driver(dbs)))
+
+// A named database instance (its table must already exist):
+//   flagsdb.Driver(dbs, flagsdb.Instance(name))
+// The Redis driver (prefix default "fw:flags:", at most 100 characters):
+//   flagsredis.Driver(clients,
+//       flagsredis.Connection(name), flagsredis.Prefix(p))
+```
+
+`flags.Build` loads the first snapshot, adds the health check `flags` and runs the refresh loop. Options:
+`WithDriver` (required; `flags.Memory(nil)` in tests), `PollInterval`, `StaleThreshold`, `OnBootError`.
+
+</TabItem>
+<TabItem label="Java">
+
+```java title="App.java" {10}
+// declare:
+Databases.declare(app);
+// the fw_feature_flags migration set (module id "flags")
+DatabaseFlagStores.declare(app);
+Flags.Declared flagsDecl = Flags.declare(app)
+    .flag(OrderFlags.EXPRESS_CHECKOUT)
+    .flag(OrderFlags.ROUTING);
+
+// build(Boot boot):
+Database db = Databases.build(boot).defaultInstance();
+Flags flags = Flags.build(boot, flagsDecl, DatabaseFlagStores.store(db));
+
+// Redis instead (prefix default "fw:flags:", at most 100 characters):
+//   RedisFlagStores.store(conn)  or  RedisFlagStores.store(conn, prefix)
+```
+
+`Flags.build` adds the health check `flags` and runs the refresh loop (`Flags.memory()` in tests).
+`Flags.Options` sets `pollInterval`, `staleThreshold` and the boot policy.
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust title="main.rs" {5}
+// requires feature "postgres" on seroni-flags
+use seroni_flags::{Flags, PostgresFlagStore};
+
+let app_flags = Flags::new(order_flag_definitions()?)?;
+let store = PostgresFlagStore::new(db, "orders");
+app_flags.refresh(&store).await?;
+
+// Redis instead (default prefix "fw:flags"; feature "redis"):
+//   RedisFlagStore::new(redis_conn, "orders", None)
+```
+
+`Flags` is cheap to clone and swaps its snapshot atomically. Create the table with
+`PostgresFlagStore::SCHEMA_SQL`, and call `refresh` from a background loop in production.
+
+</TabItem>
+</LangTabs>
+
+## 3. Evaluate from `Context`
+
+Build an `EvalContext` from the framework's [`Context`](/framework/core/context/) and attach your own
+attributes. <Why title="Why no hidden current request">There is no thread-local and no `context.Value`. The same call gives the same answer in a request, a receiver or a loop, and a test controls it fully.</Why>
+
+For example, evaluate with an attribute, and read the full trace:
+
+<LangTabs>
+<TabItem label="Go">
+
+```go {1,6-7}
+evalCtx := flags.FromContext(cx).WithAttr("site", cmd.SiteCode)
+
+if appFlags.Enabled(cx, orders.ExpressCheckout) {
+	// ...
+}
+mode := flags.EvalEnum(appFlags, evalCtx, orders.Routing).Value
+
+// Full trace (value, reason, ruleID) for logging or diagnostics:
+res := appFlags.EvalBool(evalCtx, orders.ExpressCheckout)
+
+// Only ExposeToClient flags, as a key -> value map for a browser or app:
+exposed := appFlags.EvaluateClientExposed(evalCtx)
+```
+
+`Enabled(cx, flag)` and `flags.Variant(appFlags, cx, flag)` are short forms: no roles or attributes.
+
+</TabItem>
+<TabItem label="Java">
+
+```java {1,6-7}
+EvalContext evalCtx = EvalContext.from(ctx).withAttr("site", cmd.siteCode());
+
+if (appFlags.enabled(ctx, OrderFlags.EXPRESS_CHECKOUT)) {
+    // ...
+}
+OrderFlags.RoutingMode mode =
+    appFlags.evalEnum(evalCtx, OrderFlags.ROUTING).value();
+EvalResult<Boolean> traced =
+    appFlags.evalBool(evalCtx, OrderFlags.EXPRESS_CHECKOUT);
+
+// Only exposeToClient flags, as a key -> value map for a browser or app:
+var exposed = appFlags.evaluateClientExposed(evalCtx);
+```
+
+`enabled` and `variant` are short forms: no roles or attributes. `EvalResult` has `value()`, `reason()`, `ruleId()`.
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust {3,7-11}
+use seroni_flags::{EvalContext, FlagValue};
+
+let eval_ctx =
+    EvalContext::from_context(&cx).with_attr("site", &cmd.site_code);
+
+if app_flags.is_enabled(EXPRESS_CHECKOUT, &cx) {
+    // ...
+}
+let res = app_flags.evaluate(ROUTING_MODE, &eval_ctx);
+let mode = match res.as_ref().map(|r| &r.value) {
+    Some(FlagValue::Enum(v)) => v.as_str(),
+    _ => "standard",
+};
+
+// Only expose_to_client flags, as a key -> value map for a browser or app:
+let exposed = app_flags.evaluate_client_exposed(&eval_ctx);
+```
+
+`is_enabled` is the short form, without roles or attributes. `evaluate` returns `Option<EvalResult>`
+(`None` for an undeclared key); add roles with `EvalContext::with_roles`.
+
+</TabItem>
+</LangTabs>
+
+Use the short forms only when rules target the client, principal or tier. `EvaluateClientExposed`
+returns the snapshot `revision` too in Go and Java; rules and other clients' overrides never leave the
+server.
+
+### Long-running work: evaluate once and pin the result
+
+A toggle half-way through a multi-day workflow would split it. Evaluate once at the start and store the
+value on the aggregate:
+
+<LangTabs>
+<TabItem label="Go">
+
+```go
+// At start: evaluate once and keep the answer on the aggregate.
+trip.Routing = flags.Variant(appFlags, cx, orders.Routing)
+// Later steps read trip.Routing, never the flag.
+```
+
+</TabItem>
+<TabItem label="Java">
+
+```java
+// At start: evaluate once and keep the answer on the aggregate.
+trip.routing = appFlags.variant(ctx, OrderFlags.ROUTING);
+// Later steps read trip.routing, never the flag.
+```
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust
+// At start: evaluate once and keep the answer on the aggregate.
+trip.routing = app_flags.evaluate(ROUTING_MODE, &eval_ctx).map(|r| r.value);
+// Later steps read trip.routing, never the flag.
+```
+
+</TabItem>
+</LangTabs>
+
+A later toggle then affects only workflows that start after it.
+
+## 4. Headless admin section and governance
+
+Mount the headless admin section (`flagsadmin` / `FlagsAdmin`): operations, permissions and in-process
+methods, no screens. For example:
+
+<LangTabs>
+<TabItem label="Go">
+
+```go
+// Declaring, next to the admin area (adm := admin.Declare(web, appCode)):
+flagsAdmin := flagsadmin.Declare(adm)
+
+// Building, once flags.Build has run:
+rt := httpfw.NewRoutes("flags-admin")
+// *flagsadmin.Service, for server-rendered pages
+svc := flagsAdmin.Build(rt, appFlags)
+```
+
+An operators-only admin area makes the flags section operators-only; `flagsadmin.OperatorsOnly()` does
+it in any area. `flagsadmin.View(app)`, `ManageClient(app)` and `Manage(app)` give the permission names.
+
+</TabItem>
+<TabItem label="Java">
+
+```java
+ApplicationCode orders = new ApplicationCode("orders");
+Admin.Declared admin = Admin.declare(app, orders);
+FlagsAdmin.Declared flagsAdmin = FlagsAdmin.declare(app, orders);
+
+// Build:
+admin.mount(boot, routes);
+FlagsAdminService svc = flagsAdmin.mount(routes, appFlags);
+```
+
+In an operators-only area (`Admin.declareOperatorsOnly`) use `FlagsAdmin.declareOperatorsOnly(app,
+orders)`. `FlagsAdmin.view(app)`, `manageClient(app)` and `manage(app)` give the permission names.
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust
+use std::sync::Arc;
+use seroni_admin::{
+    AdminRegistry, flags_manage_permission, flags_view_permission,
+    register_flags_section,
+};
+use seroni_flags::FlagStore;
+
+let store: Arc<dyn FlagStore> = Arc::new(store);
+register_flags_section(&registry, store);
+```
+
+`register_flags_section` registers the operators-only section at `/admin/flags`, serving
+`GET /api/admin/flags` (`listAdminFlags`: `AdminFlagList` with `revision` and sorted `AdminFlagSummary`
+entries). `flags_view_permission(&app)` and `flags_manage_permission(&app)` give the permission
+strings. Mutation and simulator operations are not wired in `seroni-admin` yet.
+
+</TabItem>
+</LangTabs>
+
+A client's administrator may change **only their own override, on unlocked `CLIENT_MANAGED` flags**;
+operators (`ANCHOR`) control everything. `{app}:admin:flags:` plus:
+
+| Permission | Scope | Operation ids and routes under `/api/admin/flags` |
+|---|---|---|
+| `view` | Client or operator | `listAdminFlags` (`GET`), `getAdminFlag` (`GET /{key}`) |
+| `manage-client` | Client or operator | `setAdminFlagClientOverride` (`PUT`), `deleteAdminFlagClientOverride` (`DELETE`) on `/{key}/clients/{clientId}`, own client only (`403 FLAG_LOCKED`, `403 FLAG_OPERATORS_ONLY`) |
+| `manage` | Operators only | `updateAdminFlag` (`PATCH /{key}`), `simulateAdminFlag` (`POST /{key}/simulate`), `deleteAdminOrphanFlag` (`DELETE /{key}`), any client's override, locks |
+
+Start-up validation (`admin.OperatorsOnlyPermissions`, `Admin.operatorsOnlyPermissions`,
+`seroni_admin::operators_only_permissions`) and sync refuse a `clientManaged` role holding `manage`.
+
+Errors: `404 FLAG_NOT_FOUND`, `403 CLIENT_FORBIDDEN`, `501 FLAGS_READ_ONLY`. A flag removed from code is
+**orphaned**, not deleted.
+
+## 5. Testing with the in-memory fake
+
+Use the in-memory fake in tests, with no database or platform server. Change the fake, then **refresh**
+the `Flags`: the evaluator reads only its snapshot.
+
+For example:
+
+<LangTabs>
+<TabItem label="Go">
+
+```go {6}
+appFlags, fake := flags.NewFakeFlags(
+	orders.ExpressCheckout.Definition(), orders.Routing.Definition(),
+)
+fake.SetBoolForClient(orders.ExpressCheckout, fw.MustClientID("acme"), true)
+fake.Kill("routing.mode", true)
+if err := appFlags.Refresh(ctx); err != nil {
+	t.Fatal(err)
+}
+
+acme := fw.ContextFor(fw.MustClientID("acme"))
+if !appFlags.Enabled(acme, orders.ExpressCheckout) {
+	t.Fatal("want express checkout on for acme")
+}
+```
+
+Also `SetBool`, `SetEnum`, `SetEnumForClient`. In an application test pass
+`flags.WithDriver(flags.Memory(fake))` to `flags.Build`.
+
+</TabItem>
+<TabItem label="Java">
+
+```java {13}
+FakeFlags fake = new FakeFlags();
+List<FlagDefinition> defs =
+    List.of(
+        OrderFlags.EXPRESS_CHECKOUT.definition(),
+        OrderFlags.ROUTING.definition());
+fake.syncDefinitions(defs);
+Flags appFlags =
+    new Flags(
+        defs, fake, fake, "memory", InstantSource.system(), null,
+        Flags.DEFAULT_POLL_INTERVAL, Flags.DEFAULT_STALE_THRESHOLD);
+
+fake.setBoolForClient(
+    OrderFlags.EXPRESS_CHECKOUT, new ClientId("acme"), true);
+fake.kill("routing.mode", true);
+appFlags.refresh();
+
+assertThat(appFlags.enabled(Context.of(new ClientId("acme")),
+    OrderFlags.EXPRESS_CHECKOUT)).isTrue();
+```
+
+The fake also has `setBool` and `setEnum`. In an application test, pass `Flags.memory(fake)` to
+`Flags.build(boot, flagsDecl, Flags.memory(fake))`.
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust {20}
+use std::collections::BTreeMap;
+use seroni_flags::{
+    ClientOverride, FlagState, FlagStore, Flags, MemoryFlagStore, Snapshot,
+    ValueType,
+};
+use serde_json::Value;
+
+let app_flags = Flags::new(order_flag_definitions()?)?;
+let store = MemoryFlagStore::new();
+let mut overrides = BTreeMap::new();
+overrides.insert(
+    "acme".to_owned(),
+    ClientOverride {
+        value: Some(Value::Bool(true)),
+        ..ClientOverride::default()
+    },
+);
+store
+    .save(&Snapshot {
+        application: "orders".to_owned(),
+        revision: "1".to_owned(),
+        flags: vec![
+            FlagState {
+                key: EXPRESS_CHECKOUT.to_owned(),
+                value_type: ValueType::Bool,
+                killed: false,
+                default_value: Some(Value::Bool(false)),
+                salt: String::new(),
+                rules: Vec::new(),
+                client_overrides: overrides,
+            },
+            FlagState {
+                key: ROUTING_MODE.to_owned(),
+                value_type: ValueType::Enum,
+                killed: true,
+                default_value: None,
+                salt: String::new(),
+                rules: Vec::new(),
+                client_overrides: BTreeMap::new(),
+            },
+        ],
+    })
+    .await?;
+app_flags.refresh(&store).await?;
+```
+
+For single-flag unit tests you can also call `app_flags.apply_snapshot(snap)` or
+`app_flags.set_state(state)` directly without a store.
+
+</TabItem>
+</LangTabs>
+
+Shared test cases (`conformance/flags/evaluation.json`: precedence, every operator, rollout buckets,
+fallbacks) run in Go, Java and Rust, so replicas in any language agree.
+
+## Metrics and health
+
+| Signal | Meaning |
+|---|---|
+| `fw_flags_evaluations_total{flag,reason}` | Per evaluation |
+| `fw_flags_eval_errors_total{flag}` | Stored value invalid |
+| `fw_flags_refresh_errors_total{driver}` | Reload failed |
+| `fw_flags_snapshot_age` | Seconds since last load |
+| health `flags` | `DEGRADED` if unloaded or older than 5 minutes |
+
+## Common mistakes
+
+| Mistake | What goes wrong | Instead |
+|---|---|---|
+| Naming no driver | In-memory store (Rust: code defaults only): unshared, forgotten at restart | Wire `platform`, `database` or `redis` |
+| A flag for a value | Only `BOOL` and closed `ENUM` exist | URLs and limits: configuration; SLAs, timezones: per-client settings |
+| A flag as a permission | A user exceeds their permissions | Check it in `authorize` |
+| Evaluating outside the Context | Wrong client or principal | Build the `EvalContext` from the `Context` you were given |
+| Short forms with attribute rules | The rule never matches | Build an `EvalContext` |
+| Re-evaluating mid-workflow | A toggle splits one workflow | Evaluate once, store it on the aggregate |
+| An unsafe code default | Runs before the first snapshot and for every `CODE_DEFAULT` | Default to the state you want untouched |
+| A killed `ENUM` expected "off" | It returns its declared default | Default to the off variant |
+| Removing a stored variant | `FALLBACK_ERROR` | Clear overrides and rules using it first |
+| Renaming a key | Old key orphaned with its state; new one starts at default | Treat it as a new flag |
+| `clientManaged` role with `manage` | Start-up and sync refuse it, wildcards included | Give client admins `view` and `manage-client` |
+| No refresh in tests | Fake changes are invisible | Refresh before evaluating |

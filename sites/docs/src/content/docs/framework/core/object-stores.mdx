@@ -21,61 +21,93 @@ sources:
   - "fw:go/objectstore/objectroutes"
   - "fw:go/objectstore/signed_test.go"
   - "fw:go/objectstore/s3store"
+  - "fw:go/httpfw/serve.go"
+  - "fw:seroni-core/src/test/java/io/logres/seroni/objectstore/MemoryObjectStoreTest.java"
 ---
+
 
 import { TabItem } from '@astrojs/starlight/components';
 import LangTabs from '../../../../components/LangTabs.astro';
+import Why from '../../../../components/Why.astro';
 
-Services often need to keep a file: a photo a driver took as proof of delivery, an archive of a batch
-that was applied, a report generated overnight. In production that belongs in S3; on a developer's
-machine and in tests a folder or memory is easier. Code written straight against the AWS SDK cannot run
-without S3, and a home-made folder version tends to behave differently from S3 in the details: a key with
-`..` in it escapes the folder, a reader sees a half-written file, a name that works locally is refused
-in production. Those differences show up only after deployment.
+An **object store** keeps named byte values with a content type: a photo a driver took as proof of delivery, an archive of an applied batch, a report generated overnight. Stores are named in code. Every driver (`memory`, `folder`, `s3`) keeps the same small contract, so code tested on memory or a folder behaves the same on S3. <Why title="Why one contract">Home-made folder code differs from S3 in the details: a `..` escapes the folder, a reader sees half a file. Every driver here refuses the same keys and replaces whole values.</Why>
 
-An **object store** is the framework's answer: a deliberately small contract (put, get and delete of a
-named byte value with its content type) that every driver keeps in exactly the same way, so code tested
-against memory or a folder behaves the same on S3.
+## A store, built and used
 
-Whole values stop being enough in three situations. A phone uploads a 50 MiB video: the service should
-not receive the bytes and send them on. A job writes a 2 GiB export: it does not fit in memory. A mail
-tells a customer their invoice is ready: mail carries no attachments, so it needs a link that works
-without signing in. For these all three frameworks add four things beside the whole-value operations, each
-kept the same way by all three drivers: **signed URLs**, **streaming**, **listing** and **multipart
-uploads**. They are described from [Signed URLs](#signed-urls-a-client-reads-or-writes-one-value-directly)
-on.
+For example, build an S3 store called `archive`, put a value and read it back:
 
-| Operation | Go | Java | Rust (`ObjectStore`) | Does |
-|---|---|---|---|---|
-| put | `Put(ctx, key, content)`, `PutObject(ctx, key, Object{Content, ContentType})` | `put(key, bytes)`, `put(key, bytes, contentType)` | `put(key, bytes)`, `put_object(key, bytes, content_type)` | stores the value, replacing any earlier one completely. A reader sees the old value or the new one, never a mixture |
-| get | `Get` (`[]byte, bool, error`), `GetObject` | `get(key)` (`Optional<byte[]>`), `read(key)` (`Optional<StoredObject>`) | `get(key)` (`Option<Vec<u8>>`), `get_object(key)` (`Option<StoredObject>`) | the bytes (and content type); absent is not an error |
-| delete | `Delete(ctx, key)` | `delete(key)` | `delete(key)` | removes the value and its content type; removing one that is not there is not an error |
+<LangTabs>
+<TabItem label="Go">
 
-Beside those:
+```go title="main.go" {4-5,14-15}
+d := objectstore.Declare(app) // in main
 
-| Capability | Go | Java (`ObjectStoreCapabilities.`) | Rust (`seroni_objectstore::`) | Does |
-|---|---|---|---|---|
-| signed URLs | `objectstore.ReadURL`, `objectstore.WriteURL` | `readUrl`, `writeUrl` | `read_url`, `write_url` | a URL a browser, a phone or a mail reader uses to read or write one value directly, until it expires |
-| streaming | `objectstore.Open`, `objectstore.Write` | `open`, `write` | `open_stream`, `write_stream` | reads or writes a value of any size without holding it in memory |
-| listing | `objectstore.List` | `list` | `list` | the keys under a prefix, in order, a page at a time |
-| multipart uploads | `objectstore.StartUpload`, `PartURL`, `WritePart`, `CompleteUpload`, `AbortUpload` | `startUpload`, `partUrl`, `writePart`, `completeUpload`, `abortUpload` | `start_upload`, `part_url`, `write_part`, `complete_upload`, `abort_upload` | a client uploads a large value in parts and can retry one part |
+all, err := objectstore.Build(ctx, b, d,
+	objectstore.WithStore("archive",
+		s3store.Bucket("acme-archive", s3store.Prefix("ingest/sets"))),
+	objectstore.DefaultStore("archive"))
+if err != nil {
+	return err
+}
+archive, err := all.RequireDefault() // or all.Get("archive")
+if err != nil {
+	return err
+}
+err = archive.Put(ctx, "sets/2026-10-21/apply-1.json", data)
+data, found, err := archive.Get(ctx, "sets/2026-10-21/apply-1.json")
+```
 
-These take the store as their first argument and are not required methods of the base store interface:
-the `Store` interface (Java `ObjectStore`, Rust `seroni_objectstore::ObjectStore` with optional
-`as_presigner`/`as_streamer`/`as_lister`/`as_multiparter` hooks) stays small, so a driver or test fake
-without them still compiles and returns an error wrapping `objectstore.ErrUnsupported` (Java
-`ObjectStoreUnsupportedException`, Rust `ObjectStoreError::Unsupported`) when asked for a capability it
-cannot do.
+</TabItem>
+<TabItem label="Java">
+
+```java title="Stores.java" {6-7,12-13}
+// declare:
+ObjectStores.declare(app);
+
+// build(Boot boot):
+ObjectStores stores = ObjectStores.builder(boot)
+    .storeFactory("archive",
+        S3ObjectStores.s3("acme-archive").withPrefix("ingest/sets")::create)
+    .defaultStore("archive")
+    .build();
+
+ObjectStore archive = stores.defaultInstance(); // or stores.get("archive")
+archive.put("sets/2026-10-21/apply-1.json", bytes);
+Optional<byte[]> back = archive.get("sets/2026-10-21/apply-1.json");
+```
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust title="stores.rs" {9,15-16}
+use seroni_objectstore::{ObjectStores, ObjectStoresModule, S3Store};
+
+// Declare on AppBuilder:
+let declared = app.module(ObjectStoresModule);
+
+// Inside build(boot):
+let stores = ObjectStores::builder()
+    .declared(declared)
+    .store("archive", S3Store::new("acme-archive").with_prefix("ingest/sets"))
+    .default_store("archive")
+    .build(boot)
+    .await?;
+
+let archive = stores.default_store().expect("default store"); // or get("archive")
+archive.put("sets/2026-10-21/apply-1.json", &data).await?;
+let back = archive.get("sets/2026-10-21/apply-1.json").await?;
+```
+
+`S3Store` needs the crate feature `s3`.
+
+</TabItem>
+</LangTabs>
+
+The factory chooses the driver; which stores exist is a fact of the code. <Why /> Whole values suit small and medium files. For larger ones, or ones a client sends or fetches itself, use the four capabilities below: **signed URLs**, **streaming**, **listing** and **multipart uploads**.
 
 ## When to use an object store, and when not to
 
-Use an object store for files and documents that your code writes once and reads back by a key it
-already knows: uploaded images and documents, generated reports and exports, archives of processed
-batches. Small and medium values go through put and get; large ones, and ones a client should send or
-fetch itself, go through the capabilities below. The [partition manager](/framework/core/partitions/#choosing-the-retention)
-uses one in the same way to keep old partitions before it drops them.
-
-It is not the right tool for these:
+Use one for files your code writes once and reads back by a key it knows (the [partition manager](/framework/core/partitions/#choosing-the-retention) keeps old partitions in one). It is the wrong tool for these:
 
 | You want to | Use instead | Why |
 |---|---|---|
@@ -84,53 +116,73 @@ It is not the right tool for these:
 | Send a file as a mail attachment | A link to a read URL | Outbound mail carries no attachments |
 | Serve the public assets of a web page | The application's static assets, or a CDN | A signed URL expires and is for one value; it is access control, not hosting |
 | Keep structured data you query or update field by field | A table, written through the [write path](/framework/core/write-path/) | An object is replaced whole on every put and cannot be queried |
-| Change a file and a database row together, atomically | A database row plus a careful order of writes (see below) | A put is not part of a database transaction |
+| Change a file and a database row together, atomically | A row plus a careful order of writes (see below) | A put is not part of a database transaction |
 
 ## How an object store behaves
 
-The mental model is a map from key to whole value, held outside your database:
+The model is a map from key to whole value, held outside your database.
 
-- **A put replaces the whole value.** A reader sees the old value or the new one, never a mixture. When
-  several writers put to one key at once, the store ends up holding one of their values whole; which
-  one wins is not defined, because there are no conditional puts.
-- **Absent is not an error.** A get of a missing key returns empty (Java), `found == false` (Go), or
-  `Ok(None)` (Rust), and deleting a missing key succeeds. Errors are kept for real failures.
-- **Failures are not retried.** If the disk, the network or S3 fails, you get `ObjectStoreException`
-  (Java), an error wrapping `ErrStore` (Go), or `ObjectStoreError::Failed` (Rust), naming the store and
-  key. The framework does not retry, apart from the AWS SDK's own retry policy on S3; your code decides
-  what to do.
-- **A put is not part of your transaction.** The store and the database are separate systems. If a use
-  case puts an object and its transaction then rolls back, the object stays; if the transaction commits
-  and the put failed, the row points at nothing.
+| Rule | What it means |
+|---|---|
+| A put replaces the whole value | A reader sees the old value or the new one, never a mixture. With several writers on one key the store holds one value whole; which one wins is not defined, because there are no conditional puts |
+| Absent is not an error | A get of a missing key returns empty (Java `Optional`), `found == false` (Go) or `Ok(None)` (Rust); deleting a missing key succeeds |
+| Failures are not retried | A failing disk, network or S3 is an error naming the store and key; only the AWS SDK's own retry policy applies on S3. Your code decides what to do |
+| A put is not part of your transaction | If a use case puts an object and its transaction rolls back, the object stays; if the commit succeeds and the put failed, the row points at nothing |
 
-The safe order for a file that a database row refers to follows from the last point. This is a pattern,
-not a framework API: put the object first under a new, unique key (for example one made from a new
-id), then commit the row that refers to it. If the put fails, nothing is committed. If the commit fails,
-an unreferenced object is left behind, which costs storage but breaks nothing, whereas a row that points
-at a missing object would break every read.
-
-## Content types
-
-The content type is the one piece of metadata a store keeps, so that a file can be served back with
-the right `Content-Type` header instead of having its type guessed from the bytes. Pass the media type
-on put and serve it from read. A content type is a media type as Go's `mime.ParseMediaType` reads one
-(`image/jpeg`, `text/plain; charset=utf-8`), at most 255 printable ASCII characters, stored as given.
-Empty (or `null` in Java) means `application/octet-stream`; anything else is refused (an argument
-error) and nothing is stored. Because the type becomes a header, a line break is never allowed. A put
-replaces the type together with the bytes. Go, Java, and Rust accept and refuse the same values.
-
-This stores a photo with its type and serves it back:
+The last rule sets the safe order for a file a row refers to (a pattern, not an API). For example, put first under a new unique key, then commit the row:
 
 <LangTabs>
 <TabItem label="Go">
 
 ```go
-err := photos.PutObject(ctx, "proofs/"+jobID+".jpg", objectstore.Object{Content: jpeg, ContentType: "image/jpeg"})
-obj, found, err := photos.GetObject(ctx, "proofs/"+jobID+".jpg")
+key := "proofs/" + newID + ".jpg"
+if err := photos.PutObject(ctx, key, objectstore.Object{
+	Content: jpeg, ContentType: "image/jpeg",
+}); err != nil {
+	return err // nothing is committed
+}
+// now commit the row that holds key
 ```
 
-A value stored without a type reads back as `objectstore.DefaultContentType`. Validation is
-`objectstore.CheckContentType`; a bad type is `ErrInvalidArgument`.
+</TabItem>
+<TabItem label="Java">
+
+```java
+String key = "proofs/" + newId + ".jpg";
+photos.put(key, jpeg, "image/jpeg"); // throws: nothing is committed
+// now commit the row that holds key
+```
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust
+let key = format!("proofs/{new_id}.jpg");
+photos.put_object(&key, &jpeg, "image/jpeg").await?; // Err: nothing committed
+// now commit the row that holds key
+```
+
+</TabItem>
+</LangTabs>
+
+A failed commit leaves an unreferenced object: it costs storage but breaks nothing. A row pointing at a missing object breaks every read.
+
+## Content types
+
+The content type is the one piece of metadata a store keeps, so a file is served back with the right `Content-Type`. For example, store a photo with its type and serve it back:
+
+<LangTabs>
+<TabItem label="Go">
+
+```go
+err := photos.PutObject(ctx, "proofs/"+jobID+".jpg",
+	objectstore.Object{Content: jpeg, ContentType: "image/jpeg"})
+obj, found, err := photos.GetObject(ctx, "proofs/"+jobID+".jpg")
+// obj.Content, obj.ContentType; without a type on put, the type reads back
+// as objectstore.DefaultContentType
+```
+
+Validation is `objectstore.CheckContentType`; a bad type is `ErrInvalidArgument`.
 
 </TabItem>
 <TabItem label="Java">
@@ -141,9 +193,7 @@ StoredObject photo = photos.read("proofs/" + jobId + ".jpg").orElseThrow();
 return Response.bytes(200, photo.contentType(), photo.content());
 ```
 
-A value put without a content type (or by a custom `ObjectStore` using the interface's default
-methods) reads as `StoredObject.DEFAULT_CONTENT_TYPE`. Validation is `StoredObject.checkContentType`;
-a bad type throws `IllegalArgumentException`.
+Without a type on put it reads as `StoredObject.DEFAULT_CONTENT_TYPE`. Validation is `StoredObject.checkContentType`; a bad type throws `IllegalArgumentException`.
 
 </TabItem>
 <TabItem label="Rust">
@@ -155,86 +205,59 @@ let photo = photos.get_object(&key).await?.expect("stored");
 // photo.content: Vec<u8>, photo.content_type: String ("image/jpeg")
 ```
 
-A value stored without a content type (or via `put`) reads back as `seroni_objectstore::DEFAULT_CONTENT_TYPE`
-(`"application/octet-stream"`). Validation is `seroni_objectstore::check_content_type`; a bad type returns
-`ObjectStoreError::Argument`.
+Without a type (or via `put`) it reads as `DEFAULT_CONTENT_TYPE`. Validation is `check_content_type`; a bad type is `ObjectStoreError::Argument`.
 
 </TabItem>
 </LangTabs>
 
-Per driver: `memory` keeps the type with the bytes; `s3` sets it as the object's `Content-Type` (an
-object put by another tool without one, which S3 reports as `binary/octet-stream`, reads as
-`application/octet-stream`, and an object whose `Content-Type` is not a media type is a store failure); `folder` writes it to a
-hidden file `.<name>.content-type` beside the value and removes it with the value. A type file that
-holds no media type is a store failure, not a guess. The folder driver is for local use: Java writes the
-type file **before** the value and Go **after** it, so a reader racing a put that changes the type may
-briefly see mismatched bytes and type.
+| Type | Result |
+|---|---|
+| A media type as Go's `mime.ParseMediaType` reads one (`image/jpeg`, `text/plain; charset=utf-8`), at most 255 printable ASCII characters | Stored as given; a put replaces the type with the bytes |
+| Empty (Java `null`) | `application/octet-stream` |
+| Anything else, a line break included | An argument error; nothing is stored. All three languages accept and refuse the same values |
+
+| Driver | Where the type lives |
+|---|---|
+| `memory` | With the bytes |
+| `s3` | The object's `Content-Type`. An object put by another tool without one (S3 reports `binary/octet-stream`) reads as `application/octet-stream`; one whose `Content-Type` is not a media type is a store failure |
+| `folder` | A hidden file `.<name>.content-type` beside the value, removed with it. A type file holding no media type is a store failure, not a guess. Java writes it **before** the value and Go **after**, so a reader racing a put that changes the type may briefly see mismatched bytes and type |
 
 ## Setting up
 
-Stores are named **in code**, each with the driver its factory chooses; which stores exist is never
-configuration. The `object-stores` component has five settings, all optional, for the
-[signed routes](#signed-urls-on-memory-and-folder-the-signed-routes) and the
-[clean-up of abandoned uploads](#abandoned-uploads); a misspelt key under `object-stores` fails
-start-up. It is the same pattern as
-[locks](/framework/core/locks/). An application can have several stores (an archive and a scratch area,
-say), and which stores exist is a fact of the code, not of a deployment.
-
-Declare the capability, build the stores with their drivers, then use a store by name or as the default:
+Stores are named in code, as with [locks](/framework/core/locks/). The `object-stores` component has five optional [settings](#signed-urls-on-memory-and-folder-the-signed-routes); a misspelt key under it fails start-up. For example, swap the factory for local and test:
 
 <LangTabs>
 <TabItem label="Go">
 
 ```go
-d := objectstore.Declare(app) // in main
-```
-
-```go
-// Production wiring (use objectstore.Folder(...) or objectstore.Memory() only in local/test):
-all, err := objectstore.Build(ctx, b, d,
-	objectstore.WithStore("archive", s3store.Bucket("acme-archive", s3store.Prefix("ingest/sets"))),
-	objectstore.DefaultStore("archive"))
-if err != nil {
-	return nil, err
-}
-archive, err := all.RequireDefault() // or all.Get("archive")
-if err != nil {
-	return nil, err
-}
-err = archive.Put(ctx, "sets/2026-10-21/apply-1.json", data)
-data, found, err := archive.Get(ctx, "sets/2026-10-21/apply-1.json")
+// Local and test only.
+objectstore.WithStore("scratch", objectstore.Folder("/var/tmp/scratch"))
+objectstore.WithStore("t", objectstore.Memory(objectstore.MaxBytes(4096)))
 ```
 
 | Factory | Driver | Needs |
 |---|---|---|
 | `objectstore.Memory()` | `memory` | nothing; for tests |
-| `objectstore.Folder(dir)` | `folder` | an absolute directory; `APP_ENV` `local` (the default) or `test`; any other value fails start-up |
+| `objectstore.Folder(dir)` | `folder` | an absolute directory; `APP_ENV` `local` (the default) or `test`, else start-up fails |
 | `s3store.Bucket(bucket, ...)` | `s3`: AWS SDK for Go v2 | an existing bucket; credentials and region from the SDK's chains |
 
-`objectstore.MaxBytes(n)` sets the largest whole value (at least 1; default 64 MiB), and
-`objectstore.MaxStreamBytes(n)` the largest value a stream, a write URL or a multipart upload may store
-(see [Keys and limits](#keys-and-limits)). A bad argument (a relative folder, a limit of 0) fails `Build`
-naming the store. S3 options: `s3store.Prefix`, `Region`, `Endpoint`, `MaxBytes`, `MaxStreamBytes`,
-`UploadCleanup`, `VerifyAtStartup`. `all.Get(name)` returns a store or an error naming the known
-stores; `all.Names()` lists them in the order given. Stored and returned slices are copies, so changing
-one afterwards does not change the store.
+| Option or method | Does |
+|---|---|
+| `objectstore.MaxBytes(n)` | Largest whole value (at least 1; default 64 MiB) |
+| `objectstore.MaxStreamBytes(n)` | Largest streamed value; see [Keys and limits](#keys-and-limits) |
+| `all.Get(name)`, `all.Names()` | A store, or an error naming the known stores; the names in the order given |
+
+A bad argument (a relative folder, a limit of 0) fails `Build` naming the store. Stored and returned slices are copies.
 
 </TabItem>
 <TabItem label="Java">
 
 ```java
-// declare:
-ObjectStores.declare(app);
-
-// build(Boot boot) (use ObjectStoreFactories.folder(...) or memory() only in local/test):
-ObjectStores stores = ObjectStores.builder(boot)
-    .storeFactory("archive", S3ObjectStores.s3("acme-archive").withPrefix("ingest/sets")::create)
-    .defaultStore("archive")
+// Local and test only.
+ObjectStores.builder(boot)
+    .store("scratch", ObjectStoreFactories.folder(Path.of("/var/tmp/scratch")))
+    .store("t", ObjectStoreFactories.memory().withMaxBytes(4096))
     .build();
-
-ObjectStore archive = stores.get("archive");
-archive.put("sets/2026-10-21/apply-1.json", bytes);
-Optional<byte[]> back = archive.get("sets/2026-10-21/apply-1.json");
 ```
 
 | Factory | Driver | Artifact |
@@ -243,31 +266,19 @@ Optional<byte[]> back = archive.get("sets/2026-10-21/apply-1.json");
 | `ObjectStoreFactories.folder(directory)` | `folder`: a file per value under an absolute directory (`APP_ENV` `local` or `test` only) | `seroni-core` |
 | `S3ObjectStores.s3(bucket)` | `s3`: AWS SDK for Java 2 (2.59.1 in the BOM) | `seroni-objectstore-s3` |
 
-The memory and folder factories take `withMaxBytes(n)` and `withMaxStreamBytes(n)` (see
-[Keys and limits](#keys-and-limits)). S3 options are copies from `with...` methods: `withPrefix`,
-`withRegion`, `withEndpoint`, `withMaxBytes`, `withMaxStreamBytes`, `withUploadCleanup` and
-`withVerifyAtStartup`.
+The memory and folder factories take `withMaxBytes(n)` and `withMaxStreamBytes(n)` (see [Keys and limits](#keys-and-limits)). S3 options are copies from `with...` methods.
 
 </TabItem>
 <TabItem label="Rust">
 
 ```rust
-use seroni_objectstore::{ObjectStores, ObjectStoresModule, S3Store}; // S3Store requires feature "s3"
-
-// Declare on AppBuilder:
-let declared = app.module(ObjectStoresModule);
-
-// Inside build(boot) (use FolderStore::new(...) or MemoryStore::new() only in local/test):
-let stores = ObjectStores::builder()
+// Local and test only.
+ObjectStores::builder()
     .declared(declared)
-    .store("archive", S3Store::new("acme-archive").with_prefix("ingest/sets"))
-    .default_store("archive")
+    .store("scratch", FolderStore::new("/var/tmp/scratch"))
+    .store("t", MemoryStore::new().with_max_bytes(4096))
     .build(boot)
     .await?;
-
-let archive = stores.default_store().expect("default store"); // or stores.get("archive")
-archive.put("sets/2026-10-21/apply-1.json", &data).await?;
-let back = archive.get("sets/2026-10-21/apply-1.json").await?;
 ```
 
 | Factory | Driver | Crate feature |
@@ -276,65 +287,42 @@ let back = archive.get("sets/2026-10-21/apply-1.json").await?;
 | `FolderStore::new(dir)` | `folder`: a file per value under an absolute directory (`APP_ENV` `local` or `test` only) | default |
 | `S3Store::new(bucket)` | `s3`: AWS SDK for Rust | `s3` |
 
-`MemoryStore` and `FolderStore` support `.with_max_bytes(n)` and `.with_max_stream_bytes(n)`. `S3Store`
-provides `.with_prefix`, `.with_region`, `.with_endpoint`, `.with_max_bytes`, `.with_max_stream_bytes`,
-`.with_verify_at_startup`, and `.with_upload_cleanup`. `build(boot)` registers shutdown hooks and the
-`object-stores-upload-cleanup` background loop automatically.
+`MemoryStore` and `FolderStore` support `.with_max_bytes(n)` and `.with_max_stream_bytes(n)`. `build(boot)` registers the shutdown hooks and the `object-stores-upload-cleanup` loop.
 
 </TabItem>
 </LangTabs>
 
-Store names match `[a-z][a-z0-9-]*` and are unique. With one store it is the default; with several you
-must name the default. The `folder` driver is refused outside `local` and `test` because a folder on one
-machine is not shared storage.
+| Naming | Rule |
+|---|---|
+| Store names | Match `[a-z][a-z0-9-]*` and are unique |
+| The default | With one store it is the default; with several you must name it |
+| A value that differs per deployment (the bucket) | Declare a setting yourself and read it where the stores are built: [making a code-defined thing differ per deployment](/framework/core/config/#making-a-code-defined-thing-differ-per-deployment) |
 
 ### Choosing a driver
 
-- **`s3`** is the driver for any deployed environment. Several replicas, and other services, all see
-  the same bucket.
-- **`folder`** is for running the service on your own machine, where you want to look at the files it
-  wrote. A put writes a hidden temporary file beside the target and moves it into place, so a reader
-  never sees half a file. In Go the folder is opened with `os.Root`, so a path that would leave it,
-  through `..` or a symbolic link, is refused as a store failure (it is not read as "absent"). It is refused in any other environment, so a deployment cannot quietly write
-  to a container's local disk.
-- **`memory`** is for tests. It lives in one process and is lost when the process ends.
-
-Because the driver is chosen in code, a value that must differ per deployment (the bucket name, say)
-comes from a setting you declare yourself and read where the stores are built; see
-[Making a code-defined thing differ per deployment](/framework/core/config/#making-a-code-defined-thing-differ-per-deployment).
-To run the S3 driver locally against LocalStack or MinIO, give it an endpoint.
+| Driver | Use it for |
+|---|---|
+| `s3` | Any deployed environment: several replicas and other services see the same bucket. To run it locally against LocalStack or MinIO, give it an endpoint |
+| `folder` | Your own machine, where you want to look at the files. A put writes a hidden temporary file and moves it into place, so a reader never sees half a file. Go opens the folder with `os.Root`, so a path that leaves it (`..`, a symbolic link) is a store failure, not "absent". Refused in any other environment, so a deployment cannot quietly write to a container's disk |
+| `memory` | Tests. One process; lost when it ends |
 
 ### S3 options
 
-| Option | Meaning |
-|---|---|
-| prefix (`ingest/sets`) | everything is stored under that prefix, so several stores can share a bucket; the prefix must itself be a valid key |
-| region | otherwise the SDK's chain decides (`AWS_REGION`, profile, role) |
-| endpoint | an S3-compatible service such as LocalStack or MinIO; path-style addressing, request and response checksums only where required |
-| max bytes | largest whole value accepted (default 64 MiB) |
-| max stream bytes | largest value a stream, a write URL or a multipart upload may store (default 5 GiB, which is also the most S3 takes in one `PUT`) |
-| upload clean-up | on by default: the clean-up loop aborts this store's abandoned multipart uploads; see [Abandoned uploads](#abandoned-uploads) |
-| verify at start-up | by default start-up checks the bucket with `HeadBucket`, which needs `s3:ListBucket`; turn it off if the role lacks that |
+| Option | Go (`s3store.`) | Java (`with...`) | Rust (`with_...`) | Meaning |
+|---|---|---|---|---|
+| prefix | `Prefix` | `withPrefix` | `with_prefix` | Everything is stored under it, so several stores can share a bucket; it must itself be a valid key |
+| region | `Region` | `withRegion` | `with_region` | Otherwise the SDK's chain decides (`AWS_REGION`, profile, role) |
+| endpoint | `Endpoint` | `withEndpoint` | `with_endpoint` | An S3-compatible service such as LocalStack or MinIO; path-style addressing, checksums only where required |
+| max bytes | `MaxBytes` | `withMaxBytes` | `with_max_bytes` | Largest whole value (default 64 MiB) |
+| max stream bytes | `MaxStreamBytes` | `withMaxStreamBytes` | `with_max_stream_bytes` | Largest streamed, write-URL or multipart value (default 5 GiB, the most S3 takes in one `PUT`) |
+| upload clean-up | `UploadCleanup` | `withUploadCleanup` | `with_upload_cleanup` | On by default: the loop aborts this store's abandoned uploads; see [Abandoned uploads](#abandoned-uploads) |
+| verify at start-up | `VerifyAtStartup` | `withVerifyAtStartup` | `with_verify_at_startup` | On by default: start-up runs `HeadBucket`, which needs `s3:ListBucket`; turn it off if the role lacks that |
 
-A bucket that cannot be reached fails start-up naming the store (and, in Go, the bucket). The SDK's own retry policy applies; the
-framework adds none. The framework never creates the bucket: create it, and grant the service's role
-access, before the first deployment.
+An unreachable bucket fails start-up naming the store. The framework never creates the bucket: create it and grant the role access first.
 
 ## Signed URLs: a client reads or writes one value directly
 
-A **signed URL** is a URL that carries its own permission: whoever holds it may do one thing to one key
-until it expires, with no session and no credentials. The application decides who gets one; the bytes
-then travel between the client and the store, not through the application.
-
-Use a **read URL** to let a browser download a report, to show an image whose bytes should not pass
-through your service, or to put a link in a mail. Use a **write URL** to let a browser or a phone upload
-a file straight to the store. Do not use either as a way around your own permission checks: signing is
-not a check. The route or use case that asks for the URL checks the caller's permission and client
-first, exactly as it would before returning the bytes itself.
-
-The upload flow, which the diagram shows: the client tells the application what it wants to upload, the
-application checks and signs, the client sends the bytes to the store, and the application then records
-that the value is there.
+A **signed URL** carries its own permission: whoever holds it may do one thing to one key until it expires. The bytes travel between the client and the store, not through your application. Signing is not a permission check: the route or use case that asks for the URL checks the caller first.
 
 ```mermaid
 sequenceDiagram
@@ -350,52 +338,48 @@ sequenceDiagram
   A->>S: Open or Get the key to confirm
 ```
 
+For example, sign a download and an upload:
+
 <LangTabs>
 <TabItem label="Go">
 
-A read URL, here one that downloads under a file name of your choosing:
+```go {4-8}
+u, err := objectstore.ReadURL(ctx, s, k,
+	objectstore.ReadURLOptions{DownloadAs: "invoice-2026-11.pdf"})
 
-```go
-u, err := objectstore.ReadURL(ctx, s, k, objectstore.ReadURLOptions{DownloadAs: "invoice-2026-11.pdf"})
+u, err = objectstore.WriteURL(ctx, s, k, objectstore.WriteURLOptions{
+	ContentType: "image/jpeg",
+	Size:        int64(len(jpeg)),
+	Expires:     5 * time.Minute,
+})
 ```
 
-A write URL states the content type and the **exact size in bytes** the client will send:
-
-```go
-u, err := objectstore.WriteURL(ctx, s, k, objectstore.WriteURLOptions{ContentType: "image/jpeg", Size: int64(len(jpeg)), Expires: 5 * time.Minute})
-```
-
-Both return an `objectstore.SignedURL`: `Method` (`GET` or `PUT`), `URL`, `Headers` (the headers the
-client must send with exactly these values: `Content-Type` for a write) and `ExpiresAt`. Hand the three
-to the client; it sends a request with that method to that URL with those headers and, for a write, a
-body of exactly the signed size.
+| `objectstore.SignedURL` | |
+|---|---|
+| `Method`, `URL` | `GET` or `PUT`, and where to send it |
+| `Headers`, `ExpiresAt` | Send exactly these (`Content-Type` for a write); when it stops working |
 
 </TabItem>
 <TabItem label="Java">
 
-A read URL, here one that downloads under a file name of your choosing:
+```java {4-6}
+SignedUrl u = ObjectStoreCapabilities.readUrl(s, k,
+    ReadUrlOptions.defaults().withDownloadName("invoice-2026-11.pdf"));
 
-```java
-SignedUrl u = ObjectStoreCapabilities.readUrl(s, k, ReadUrlOptions.defaults().withDownloadName("invoice-2026-11.pdf"));
+SignedUrl w = ObjectStoreCapabilities.writeUrl(s, k,
+    WriteUrlOptions.of("image/jpeg", jpeg.length)
+        .withExpiry(Duration.ofMinutes(5)));
 ```
 
-A write URL states the content type and the **exact size in bytes** the client will send:
-
-```java
-SignedUrl u = ObjectStoreCapabilities.writeUrl(s, k, WriteUrlOptions.of("image/jpeg", jpeg.length).withExpiry(Duration.ofMinutes(5)));
-```
-
-Both return a `SignedUrl` record: `method()` (`GET` or `PUT`), `url()`, `headers()` (the headers the
-client must send with exactly these values: `Content-Type` for a write) and `expiresAt()`. Hand the
-three to the client; it sends a request with that method to that URL with those headers and, for a
-write, a body of exactly the signed size.
+| `SignedUrl` record | |
+|---|---|
+| `method()`, `url()` | `GET` or `PUT`, and where to send it |
+| `headers()`, `expiresAt()` | Send exactly these (`Content-Type` for a write); when it stops working |
 
 </TabItem>
 <TabItem label="Rust">
 
-A read URL, here one that downloads under a file name of your choosing:
-
-```rust
+```rust {11-18}
 use std::time::Duration;
 use seroni_objectstore::{ReadUrlOptions, WriteUrlOptions, read_url, write_url};
 
@@ -405,12 +389,8 @@ let u = read_url(
     ReadUrlOptions::new().with_download_as("invoice-2026-11.pdf"),
 )
 .await?;
-```
 
-A write URL states the content type and the **exact size in bytes** the client will send:
-
-```rust
-let u = write_url(
+let w = write_url(
     store.as_ref(),
     key,
     WriteUrlOptions::new(jpeg.len() as u64)
@@ -420,72 +400,56 @@ let u = write_url(
 .await?;
 ```
 
-Both return `seroni_objectstore::SignedUrl`: `method()`, `url()`, `headers()` (`BTreeMap<String, String>`),
-and `expires_at()`. `Display` and `Debug` both format `SignedUrl` as `[signed url]` so it cannot leak
-into logs.
+| `SignedUrl` | |
+|---|---|
+| `method()`, `url()` | `GET` or `PUT`, and where to send it |
+| `headers()`, `expires_at()` | A `BTreeMap<String, String>` to send exactly (`Content-Type` for a write); when it stops working |
 
 </TabItem>
 </LangTabs>
 
-What to know before you rely on one:
+A write URL states the content type and the **exact size in bytes**. The client then uploads with whatever HTTP client it has, for example:
 
-- **A URL is for one key and one method.** Changing the key in it, or sending a `PUT` to a read URL, is
-  refused with `403`. So a URL for one customer's file cannot be turned into another's.
-- **A write URL fixes the exact size, not a maximum.** The client knows the size before it uploads (a
-  browser has `file.size`); your code decides whether that size is allowed and signs it. A body of any
-  other length, or another `Content-Type`, is refused and nothing is stored. S3 enforces both itself,
-  because the driver signs the `content-length` and `content-type` headers. The size is at least 1 byte
-  and at most the store's stream limit; write an empty value with `Put`.
-- **Expiry** is `Expires` (Java `withExpiry`, Rust `with_expires`): 1 second to 7 days, 15 minutes when you leave it out. Choose the shortest
-  the client can work with, because anyone who obtains the URL has the access until then.
-- **On S3 a URL can die sooner than its expiry.** A service normally runs with temporary credentials (a
-  role), and a URL signed with them stops working when they expire, usually within 1 to 12 hours. For a
-  link that must work for days (a mail), link to a route of your own that checks the reader and
-  redirects to a read URL signed at that moment.
-- **A read URL is signed without looking for the value.** If the key does not exist the URL answers
-  `404`.
-- **A write URL can be used again** until it expires, replacing the value each time with another of the
-  same size and type. Give each upload a key of its own if you must accept one upload only.
-- **A signed URL is a credential.** Never log one and never put one in an event or an audit row. Printed
-  or logged as a whole, a `SignedURL` (Java / Rust `SignedUrl`) shows `[signed url]`; the URL itself is plain
-  text, so do not log it.
-- **The content type is what the uploader was allowed to claim**, not what the bytes are. Validate an
-  upload (size, real type, a virus scan where it matters) before you serve it to other users.
-- **Browsers and S3.** A browser may call an S3 URL only if the bucket's CORS configuration allows your
-  application's origin, the methods `GET` and `PUT`, the request header `Content-Type`, and exposes the
-  response header `ETag` (needed for multipart uploads). The framework does not change bucket
-  configuration; set it with the bucket.
+```sh
+curl -X PUT -H "Content-Type: image/jpeg" \
+  --data-binary @photo.jpg "$WRITE_URL"   # a body of exactly the signed size
+```
+
+| Rule | What it means |
+|---|---|
+| One key, one method | Changing the key, or sending a `PUT` to a read URL, is refused with `403`, so one customer's URL cannot become another's |
+| A write URL fixes the exact size | Not a maximum. Your code decides whether the size is allowed and signs it; another length or `Content-Type` is refused and nothing is stored. S3 enforces both because the driver signs `content-length` and `content-type`. The size is 1 byte to the stream limit; write an empty value with `Put` |
+| Expiry | 1 second to 7 days, 15 minutes when omitted (Go `Expires`, Java `withExpiry`, Rust `with_expires`). Choose the shortest the client can work with |
+| On S3 a URL can die sooner | A role's temporary credentials usually end within 1 to 12 hours and take the URL with them. For a link that must live for days (a mail), link to a route of your own that checks the reader and redirects to a URL signed at that moment |
+| A read URL is signed without looking | If the key does not exist the URL answers `404` |
+| A write URL can be used again | Until it expires, replacing the value each time with another of the same size and type. Give each upload its own key if you accept one only |
+| A signed URL is a credential | Never log one or put one in an event or audit row. Printed whole it shows `[signed url]`, but the URL itself is plain text |
+| The type is what the uploader may claim | Not what the bytes are. Validate size, real type and (where it matters) scan for viruses before serving it to others |
+| Browsers and S3 | The bucket's CORS must allow your origin, `GET` and `PUT`, the request header `Content-Type`, and expose the response header `ETag` (multipart needs it). The framework does not change bucket configuration |
 
 ### Tenancy: put the client in the key
 
-A store has no notion of which customer a value belongs to; keys are yours. In a service that serves
-several clients, make the client id a segment of every key, take it from the request's `Context` and
-never from request input, and sign only keys built that way. A signed URL names one whole key, so the
-rule holds for everything the client then does with it.
+A store does not know which customer a value belongs to; keys are yours. Make the client id a segment of every key, take it from the request's `Context` and never from request input, and sign only keys built that way:
+
+```go
+key := "clients/" + cx.Client().String() + "/invoices/2026-11.pdf"
+```
 
 ### Signed URLs on memory and folder: the signed routes
 
-S3 verifies its own URLs. The memory and folder drivers have no such service, so their URLs point at two
-routes **of your application**, `GET` and `PUT` on `/object-stores/{store}`, which verify the signature
-and then read or write the store. Code that uses signed URLs therefore runs unchanged on a developer's
-machine and in tests. Mount the routes: in Go by passing one more route table beside your own, in Java
-by adding one more module, and in Rust via `seroni_objectstore::routes::mount` or `routes::router`.
+S3 verifies its own URLs. Memory and folder URLs point at two routes **of your application**, `GET` and `PUT` on `/object-stores/{store}`, so code that signs runs unchanged on a laptop and in tests. The routes take no session and no bearer token: the signature is the only credential. For example, mount them:
 
 <LangTabs>
 <TabItem label="Go">
 
 ```go
-stores, err := objectstore.Build(ctx, b, d, objectstore.WithStore("t", f))
+srv, err := httpfw.NewServer(b, hd, []*httpfw.Routes{
+	orders.Routes(),
+	objectroutes.New(stores),
+})
 ```
 
-```go
-dispatcher, err := httpfw.Compile([]*httpfw.Routes{objectroutes.New(stores)}, httpfw.WithLogger(b.Logger("http")), httpfw.WithClock(b.Clock()))
-```
-
-`objectroutes.New(stores)` (package `objectstore/objectroutes`) returns the table; an application passes
-it among the tables it gives `httpfw.NewServer`. The routes take no session and no bearer token: the
-signature is the only credential. Mounting them in an application whose stores are all S3 is harmless,
-since every request is then refused.
+`objectroutes.New(stores)` is in package `objectstore/objectroutes`; pass its table beside your own.
 
 </TabItem>
 <TabItem label="Java">
@@ -501,129 +465,101 @@ Http.Server http = Http.build(boot);
 ObjectRoutes.mount(stores, http.routes());
 ```
 
-`ObjectRoutes` lives in `seroni-http` (keeping `seroni-core` independent of HTTP). Its routes
-take no session and no bearer token: the signature is the only credential. Mounting it on an
-application whose stores are all S3 is harmless, since every request is then refused. The settings
-below are also constants on `ObjectStores` (`SIGNED_URLS_KEY`, `SIGNED_URLS_PUBLIC_BASE_URL`,
-`SIGNED_URLS_PATH`).
+`ObjectRoutes` lives in `seroni-http`. The settings below are constants on `ObjectStores` (`SIGNED_URLS_KEY`, `SIGNED_URLS_PUBLIC_BASE_URL`, `SIGNED_URLS_PATH`).
 
 </TabItem>
 <TabItem label="Rust">
 
-Enable the `routes` feature on `seroni-objectstore` and mount on `seroni_http::Router` (or merge the standalone
-`axum::Router`):
-
 ```rust
 use seroni_objectstore::{ObjectStores, ObjectStoresModule, routes};
 
-// Declare on AppBuilder:
-let declared = app.module(ObjectStoresModule);
-
-// Inside build(boot):
 let stores = ObjectStores::builder()
     .declared(declared)
     .store("files", factory)
     .build(boot)
     .await?;
 
-routes::mount(&mut router, stores.clone());       // registers GET, HEAD, PUT on seroni_http::Router
+routes::mount(&mut router, stores.clone()); // GET, HEAD, PUT on seroni_http::Router
 // or: let axum_router = routes::router(stores.clone());
 ```
 
-The routes take no session and no bearer token: the HMAC signature in the query string is the only
-credential, and S3 stores are never served through them. The settings below are declared in
-`seroni_objectstore::settings` (`SIGNED_URLS_KEY`, `SIGNED_URLS_PUBLIC_BASE_URL`, `SIGNED_URLS_PATH`,
-`UPLOADS_MAX_AGE`, `UPLOADS_CLEANUP_INTERVAL`).
+Enable the `routes` feature. The settings are in `seroni_objectstore::settings` (`SIGNED_URLS_KEY`, `SIGNED_URLS_PUBLIC_BASE_URL`, `SIGNED_URLS_PATH`, `UPLOADS_MAX_AGE`, `UPLOADS_CLEANUP_INTERVAL`).
 
 </TabItem>
 </LangTabs>
 
-The settings, all optional and none of them used by an S3 store:
+The settings are optional, and an S3 store uses none of the signing ones:
 
 | Key | Default | Meaning |
 |---|---|---|
-| `object-stores.signed-urls.public-base-url` | `auth.public-base-url` when the auth module is declared | Where clients reach the application, for example `https://orders.example.com`. `https`, or `http` when `APP_ENV` is `local` or `test`. Without one, a memory or folder store answers `ErrUnsupported` (Java `ObjectStoreUnsupportedException`, Rust `ObjectStoreError::Unsupported`) to a URL request |
+| `object-stores.signed-urls.public-base-url` | `auth.public-base-url` when the auth module is declared | Where clients reach the application, for example `https://orders.example.com`. `https`, or `http` when `APP_ENV` is `local` or `test`. Without one a memory or folder store answers `ErrUnsupported` (Java `ObjectStoreUnsupportedException`, Rust `ObjectStoreError::Unsupported`) to a URL request |
 | `object-stores.signed-urls.path` | `/object-stores` | The base path of the two routes |
-| `object-stores.signed-urls.key` | none | A secret: the keys that sign and verify, as `<kid>:<base64url of 32 to 64 random bytes>`, comma-separated, the current key first, then the previous one |
+| `object-stores.signed-urls.key` | none | A secret: the signing keys as `<kid>:<base64url of 32 to 64 random bytes>`, comma-separated, the current key first, then the previous one |
+| `object-stores.uploads.max-age` | 24 hours | An unfinished multipart upload older than this is aborted (1 to 168 hours) |
+| `object-stores.uploads.cleanup-interval` | 1 hour | How often the clean-up loop runs (1 minute to 24 hours) |
 
-Without `object-stores.signed-urls.key` each process signs with a random key it makes at start-up, and
-says so in one `INFO` line. That is right for memory (the values are lost with the process too) and for
-a folder on your own machine, and it is allowed only when `APP_ENV` is `local` or `test`: anywhere
-else a store that signs through the application's routes needs the key, or start-up fails. Set the
-key when several processes serve one folder, since one process cannot verify what another signed. To rotate it, put the new key first and keep the old one second,
-deploy everywhere, and remove the old one once the longest expiry has passed; a process verifies with
-either key and signs with the first.
+For example, the settings as environment variables, with a key mid-rotation:
 
-The read route answers with `X-Content-Type-Options: nosniff`, `Content-Security-Policy: sandbox;
-default-src 'none'` and `Cache-Control: private, no-store`, because the bytes were uploaded by someone
-and are served from your application's own origin: a stored HTML page must not run as your application.
-A URL that was changed is answered `403 SIGNED_URL_INVALID` without saying which part was wrong, an
-expired one `403 SIGNED_URL_EXPIRED`. `HEAD` is answered like `GET` without the body, and `Range` is
-not honoured. The format of the URL and its signature is fixed in the
-[specification](/framework/specs/object-stores/) and is identical across Go, Java, and Rust, so a replica
-in any language verifies what another signed with the same key.
+```sh
+OBJECT_STORES_SIGNED_URLS_PUBLIC_BASE_URL=https://orders.example.com
+# current key first, previous second; drop k1 once the longest expiry has passed
+OBJECT_STORES_SIGNED_URLS_KEY=k2:<32-64 random bytes, base64url>,k1:<previous key>
+OBJECT_STORES_UPLOADS_MAX_AGE=24h
+```
+
+| Behaviour | Detail |
+|---|---|
+| No key | Each process signs with a random key of its own and logs one `INFO` line. Allowed only when `APP_ENV` is `local` or `test`; elsewhere a store that signs through your routes needs the key, or start-up fails. Set it when several processes serve one folder |
+| Rotation | Put the new key first and keep the old one second, deploy everywhere, remove the old one after the longest expiry. A process verifies with either key and signs with the first |
+| Read route headers | `X-Content-Type-Options: nosniff`, `Content-Security-Policy: sandbox; default-src 'none'`, `Cache-Control: private, no-store`: the bytes were uploaded by someone and are served from your origin, and a stored HTML page must not run as your application |
+| Refusals | A changed URL is `403 SIGNED_URL_INVALID` without saying which part was wrong; an expired one is `403 SIGNED_URL_EXPIRED` |
+| Methods | `HEAD` is answered like `GET` without the body; `Range` is not honoured |
+| Format | Fixed in the [specification](/framework/specs/object-stores/) and identical across languages, so a replica in any language verifies what another signed with the same key |
 
 ## Streaming: values larger than you want in memory
 
-`Put` and `Get` hold the whole value in memory, which is why they are limited to 64 MiB. A **stream**
-reads or writes a value piece by piece, so an export of several gigabytes can be written by a job and
-served by a handler without ever being in memory whole.
+`Put` and `Get` hold the whole value in memory, so they stop at 64 MiB. A **stream** reads or writes piece by piece. For example, write a CSV from a reader, then open it:
 
 <LangTabs>
 <TabItem label="Go">
 
-Write from any `io.Reader`:
+```go {1-2,11}
+err := objectstore.Write(ctx, s, k, csvReader,
+	objectstore.WriteOptions{ContentType: "text/csv"})
 
-```go
-if err := objectstore.Write(ctx, s, k, slow{bytes.NewReader(csv)}, objectstore.WriteOptions{ContentType: "text/csv"}); err != nil {
-	t.Fatal(err)
+st, found, err := objectstore.Open(ctx, s, k)
+if err != nil {
+	return err
 }
-```
-
-Open for reading, and close the body when done:
-
-```go
-st, found, err := objectstore.Open(t.Context(), s, k)
-if err != nil || !found {
-	t.Fatalf("open %q: %v, %v", k, found, err)
+if !found {
+	return errNoReport
 }
 defer func() { _ = st.Body.Close() }()
 got, err := io.ReadAll(st.Body)
 ```
 
-`Open` returns a `Stream` with `Body`, `Size` and `ContentType`; as with `Get`, a missing key is
-`found == false`, not an error. (The snippets are from the tests, which is why they fail a `t`; the
-reader `slow{...}` stands for any reader, such as a file or a request body.)
+`Write` takes any `io.Reader`. `Open` returns a `Stream` (`Body`, `Size`, `ContentType`); a missing key is `found == false`.
 
 </TabItem>
 <TabItem label="Java">
 
-Write from any `InputStream`:
+```java {1,5}
+ObjectStoreCapabilities.write(s, k, csvStream, WriteOptions.of("text/csv"));
 
-```java
-ObjectStoreCapabilities.write(s, k, slow(csv), WriteOptions.of("text/csv"));
+Optional<ObjectStream> found = ObjectStoreCapabilities.open(s, k);
+if (found.isPresent()) {
+  try (ObjectStream st = found.get()) {
+    byte[] got = st.body().readAllBytes();
+  }
+}
 ```
 
-Open for reading, and close the stream when done:
-
-```java
-Optional<ObjectStream> found = ObjectStoreCapabilities.open(store(), k);
-assertThat(found).as("open %s", k).isPresent();
-try (ObjectStream st = found.get()) {
-  byte[] got = st.body().readAllBytes();
-```
-
-`open` returns an `ObjectStream` record with `body()`, `size()` and `contentType()`; it is
-`AutoCloseable`. A missing key is an empty `Optional`, not an exception. (The snippets are from the
-tests; `slow(...)` stands for any stream, such as a file or a request body.) The stream is not closed
-by `write`.
+`write` takes any `InputStream` and does not close it. `open` returns an `ObjectStream` (`body()`, `size()`, `contentType()`); a missing key is an empty `Optional`.
 
 </TabItem>
 <TabItem label="Rust">
 
-Write from any `tokio::io::AsyncRead + Send`:
-
-```rust
+```rust {5-11}
 use std::io::Cursor;
 use seroni_objectstore::{WriteStreamOptions, open_stream, write_stream};
 use tokio::io::AsyncReadExt;
@@ -635,56 +571,45 @@ write_stream(
     WriteStreamOptions::new().with_content_type("text/csv"),
 )
 .await?;
-```
 
-Open for reading:
-
-```rust
 if let Some(mut st) = open_stream(store.as_ref(), key).await? {
     let mut got = Vec::new();
     st.body.read_to_end(&mut got).await?;
 }
 ```
 
-`open_stream` returns `Result<Option<ObjectStream>, ObjectStoreError>` with `body: BoxAsyncRead<'static>`,
-`size: Option<u64>`, and `content_type: String`; a missing key is `Ok(None)`, not an error.
+`write_stream` takes any `tokio::io::AsyncRead + Send`. `open_stream` returns `Option<ObjectStream>` (`body`, `size: Option<u64>`, `content_type`); a missing key is `Ok(None)`.
 
 </TabItem>
 </LangTabs>
 
-- **A streamed write is as atomic as a put**: a reader sees the old value or the new one, and a stream
-  that fails half-way leaves the old value in place.
-- **`WriteOptions.Size`** (Java `WriteOptions.of(type, size)`, Rust `WriteStreamOptions::with_size`) is the exact number of bytes when you know it; a reader that yields more or
-  fewer is refused and nothing is stored. Leave it zero / `None` when you do not know, and the reader is read to
-  its end.
-- **The limit is the stream limit**, `MaxStreamBytes` (Java `withMaxStreamBytes`, Rust `with_max_stream_bytes`; 5 GiB by default on folder and S3; on memory the
-  store's `MaxBytes`, because memory holds everything in memory). A stream over it is refused and
-  nothing is stored. Reading has no limit.
-- **On S3 the stream need not be seekable or of known length.** The driver sends it in parts of 8 MiB,
-  one in memory at a time, as a multipart upload that it completes itself and aborts on any failure. A
-  stream shorter than one part is a single request.
-- A value written by a stream can be read with `Get` only if it fits the whole-value limit; above that
-  `Get` is a store failure and `Open` is the way to read it.
+| Rule | What it means |
+|---|---|
+| As atomic as a put | A reader sees the old value or the new one; a stream that fails half-way leaves the old value |
+| Exact size | `WriteOptions.Size` (Java `WriteOptions.of(type, size)`, Rust `WriteStreamOptions::with_size`) is the exact byte count when you know it; a reader yielding more or fewer is refused and nothing is stored. Leave it zero or `None` and the reader is read to its end |
+| The stream limit | `MaxStreamBytes` (Java `withMaxStreamBytes`, Rust `with_max_stream_bytes`): 5 GiB by default on folder and S3, the store's `MaxBytes` on memory. A stream over it is refused and nothing is stored. Reading has no limit |
+| S3 needs no seek or length | The driver sends 8 MiB parts, one in memory at a time, as a multipart upload it completes itself and aborts on any failure. A stream shorter than one part is a single request |
+| `Get` after a big stream | A streamed value can be read with `Get` only if it fits the whole-value limit; above that `Get` is a store failure and `Open` is the way |
 
 ## Listing keys by prefix
 
-`List` answers the keys that start with a prefix, in ascending order of the key, a page at a time. Use
-it for work that walks a part of a store: a clean-up of yesterday's scratch files, an export of
-everything under one client's prefix. To find files by date, owner or status, keep a table: a listing
-knows only keys and sizes.
+A listing answers the keys under a prefix, in ascending order, a page at a time: clearing yesterday's scratch files, exporting one client's prefix. For example, page through `base/`:
 
 <LangTabs>
 <TabItem label="Go">
 
-```go
-after, pages := "", 0
+```go {12-15}
+after := ""
 for {
-	page, err := objectstore.List(ctx, s, objectstore.ListOptions{Prefix: base + "/", After: after, Limit: 2})
+	page, err := objectstore.List(ctx, s, objectstore.ListOptions{
+		Prefix: base + "/", After: after, Limit: 2,
+	})
 	if err != nil {
-		t.Fatal(err)
+		return err
 	}
-	paged = append(paged, keys(page)...)
-	pages++
+	for _, e := range page.Entries {
+		use(e.Key, e.Size)
+	}
 	if page.Next == "" {
 		break
 	}
@@ -692,16 +617,19 @@ for {
 }
 ```
 
-A `Page` has `Entries` (each a `Key` and a `Size`) and `Next`: pass `Next` as `After` to read on, and
-stop when it is empty. `Limit` is 1 to 1,000 and defaults to 1,000.
+A `Page` has `Entries` (`Key`, `Size`) and `Next`: pass it as `After`; stop when it is empty.
 
 </TabItem>
 <TabItem label="Java">
 
-```java
+```java {8-11}
+String after = "";
 while (true) {
-  Page page = ObjectStoreCapabilities.list(s, ListOptions.under(base + "/").withAfter(after).withLimit(2));
-  paged.addAll(keys(page));
+  Page page = ObjectStoreCapabilities.list(s,
+      ListOptions.under(base + "/").withAfter(after).withLimit(2));
+  for (Page.Entry e : page.entries()) {
+    use(e.key(), e.size());
+  }
   if (page.next().isEmpty()) {
     break;
   }
@@ -709,18 +637,15 @@ while (true) {
 }
 ```
 
-A `Page` record has `entries()` (each a `Page.Entry` with `key()` and `size()`) and `next()`: pass
-`next()` to `withAfter` to read on, and stop when it is empty. The limit is 1 to 1,000 and defaults to
-1,000.
+A `Page` has `entries()` (`key()`, `size()`) and `next()`: pass it to `withAfter`; stop when it is empty.
 
 </TabItem>
 <TabItem label="Rust">
 
-```rust
+```rust {16-19}
 use seroni_objectstore::{ListOptions, list};
 
 let mut after = String::new();
-let mut keys = Vec::new();
 loop {
     let page = list(
         store.as_ref(),
@@ -730,7 +655,9 @@ loop {
             .with_limit(2),
     )
     .await?;
-    keys.extend(page.entries.into_iter().map(|e| e.key));
+    for e in &page.entries {
+        use_entry(&e.key, e.size);
+    }
     match page.next {
         Some(next) => after = next,
         None => break,
@@ -738,148 +665,117 @@ loop {
 }
 ```
 
-`ListPage` has `entries: Vec<ListEntry>` (`key: String`, `size: u64`) and `next: Option<String>`.
-`with_limit` accepts `1..=1_000` (`MAX_LIST_LIMIT`, the default).
+`ListPage` has `entries` (`key`, `size`) and `next: Option<String>`.
 
 </TabItem>
 </LangTabs>
 
-- **The prefix is a prefix of the text, not of the segments.** `clients/c1` also matches
-  `clients/c10/...`. To list one "folder", end the prefix with `/`. This matters most for tenancy: a
-  prefix built from a client id must end with the slash.
-- **The cursor is a key.** `After` need not be a key that exists, so you can start anywhere.
-- **A listing is not a snapshot.** A key written or deleted while you page may or may not appear.
-- Only values appear: not the folder driver's hidden files, not unfinished uploads.
-- On memory and folder a page costs a walk of the whole store, which is fine for what those drivers are
-  for.
+The limit is 1 to 1,000 and defaults to 1,000 (Rust `MAX_LIST_LIMIT`). Only values appear: not the folder driver's hidden files, not unfinished uploads.
+
+| Gotcha | What to do |
+|---|---|
+| The prefix is a prefix of the text, not of segments: `clients/c1` also matches `clients/c10/...` | End the prefix with `/` to list one "folder"; above all for a prefix built from a client id |
+| The cursor is a key, and need not exist | Start anywhere with `After` |
+| A listing is not a snapshot | A key written or deleted while you page may or may not appear |
+| On memory and folder a page costs a walk of the whole store | Fine for what those drivers are for |
+| To find files by date, owner or status | Keep a table: a listing knows only keys and sizes |
 
 ## Multipart uploads: large files from a client, in parts
 
-A single write URL takes one request. For a large file on a poor connection that is fragile: a failure
-at 95% starts again from zero. A **multipart upload** lets the client send the file in parts, each to a
-signed URL of its own, and retry only the part that failed. The value appears under its key when the
-application completes the upload, and not before.
-
-The steps: the application starts the upload; it signs a URL for each part the client asks for; the
-client `PUT`s each part and keeps the `ETag` header of each answer; it tells the application the part
-numbers and tags; the application completes.
+A write URL takes one request, so a failure at 95% starts again from zero. A **multipart upload** sends parts, each to a signed URL of its own, and retries only the part that failed. The value appears under its key when you complete the upload. For example:
 
 <LangTabs>
 <TabItem label="Go">
 
-```go
-up, err := objectstore.StartUpload(ctx, s, k, objectstore.UploadOptions{ContentType: "video/mp4"})
+```go {1-2,4-5,7-8}
+up, err := objectstore.StartUpload(ctx, s, k,
+	objectstore.UploadOptions{ContentType: "video/mp4"})
+
+u, err := objectstore.PartURL(ctx, s, up, number,
+	objectstore.PartURLOptions{Size: partSize})
+
+size, err := objectstore.CompleteUpload(ctx, s, up,
+	[]objectstore.Part{p1, p2, p3})
+
+// If the client gives up, or you decide against it:
+err = objectstore.AbortUpload(ctx, s, up)
 ```
 
-```go
-u, err := objectstore.PartURL(t.Context(), s, up, number, objectstore.PartURLOptions{Size: int64(len(content))})
-```
-
-```go
-size, err := objectstore.CompleteUpload(ctx, s, up, []objectstore.Part{p1, p2, p3})
-```
-
-An `Upload` is plain data (`Key` and `ID`): keep it in your own table between requests. A `Part` is a
-`Number` and the `ETag` the client received. If the client gives up, or your code decides against the
-upload, discard it:
-
-```go
-if err := objectstore.AbortUpload(ctx, s, up); err != nil {
-	t.Fatal(err)
-}
-```
-
-`objectstore.WritePart(ctx, s, up, number, reader, size)` writes a part from the application itself,
-for the rare case where the service produces the parts.
+An `Upload` is plain data (`Key`, `ID`): keep it in your own table. A `Part` is a `Number` and the client's `ETag`. `objectstore.WritePart(ctx, s, up, number, reader, size)` writes a part from the service itself.
 
 </TabItem>
 <TabItem label="Java">
 
-```java
+```java {1,3-4,6-7}
 Upload up = ObjectStoreCapabilities.startUpload(s, k, "video/mp4");
+
+SignedUrl u = ObjectStoreCapabilities.partUrl(
+    s, up, number, PartUrlOptions.of(partSize)).orElseThrow();
+
+long size = ObjectStoreCapabilities.completeUpload(
+    s, up, List.of(p1, p2, p3)).orElseThrow();
+
+// If the client gives up, or you decide against it:
+ObjectStoreCapabilities.abortUpload(s, up);
 ```
 
-```java
-SignedUrl u = done(ObjectStoreCapabilities.partUrl(store(), up, number, PartUrlOptions.of(content.length)));
-```
-
-```java
-long size = done(ObjectStoreCapabilities.completeUpload(s, up, List.of(p1, p2, p3)));
-```
-
-`partUrl`, `writePart` and `completeUpload` answer the sealed `UploadResult<T>`: `Done(value)`, or
-`NotFound(store, key)` when the upload does not exist any more, so the caller has to decide what that
-means (in the tests `done(...)` takes the value and fails on `NotFound`; `orElseThrow()` does the same
-in code that treats it as a bug). An `Upload` record (`key()`, `id()`) is plain data: keep it in your
-own table between requests. A `Part` is a number and the `ETag` the client received. Discard an upload
-with `ObjectStoreCapabilities.abortUpload(s, up)`.
-
-`ObjectStoreCapabilities.writePart(s, up, number, stream, size)` writes a part from the application
-itself; the S3 driver holds such a part in memory, so it is at most 2 GiB.
+`partUrl`, `writePart` and `completeUpload` answer the sealed `UploadResult<T>`: `Done(value)` or `NotFound(store, key)`; `orElseThrow()` treats a missing upload as a bug. An `Upload` (`key()`, `id()`) is plain data: keep it in your own table. `writePart(s, up, number, stream, size)` writes a part from the service; S3 holds it in memory, so at most 2 GiB.
 
 </TabItem>
 <TabItem label="Rust">
 
-```rust
+```rust {6-8,9,11}
 use seroni_objectstore::{
-    Part, PartUrlOptions, UploadOptions, abort_upload, complete_upload, part_url, start_upload,
+    Part, PartUrlOptions, UploadOptions, abort_upload, complete_upload, part_url,
+    start_upload,
 };
 
-let up = start_upload(store.as_ref(), key, UploadOptions::new().with_content_type("video/mp4")).await?;
+let up = start_upload(
+    store.as_ref(), key, UploadOptions::new().with_content_type("video/mp4"),
+).await?;
 let url = part_url(store.as_ref(), &up, 1, PartUrlOptions::new(part_len)).await?;
-// client PUTs each part and returns its ETag; then complete:
-let total_bytes = complete_upload(store.as_ref(), &up, &[p1, p2, p3]).await?;
+// the client PUTs each part and returns its ETag; then complete:
+let total = complete_upload(store.as_ref(), &up, &[p1, p2, p3]).await?;
+
+// If the client gives up, or you decide against it:
+abort_upload(store.as_ref(), &up).await?;
 ```
 
-`Upload` (`key`, `id`) and `Part` (`number`, `etag`) are plain structs; discard an unfinished upload
-with `abort_upload(store.as_ref(), &up).await?`. To upload a part directly from the service, call
-`seroni_objectstore::write_part(store.as_ref(), &up, number, reader, size).await?`. A missing or finished
-upload returns `ObjectStoreError::UploadNotFound`.
+`Upload` (`key`, `id`) and `Part` (`number`, `etag`) are plain structs. `write_part(store.as_ref(), &up, number, reader, size)` uploads a part from the service.
 
 </TabItem>
 </LangTabs>
 
-The rules, which are S3's and are enforced by every driver, so a test on memory refuses what S3 would:
+The rules are S3's and every driver enforces them, so a test on memory refuses what S3 would:
 
-- Parts are numbered 1 to 10,000. They may be sent in any order; the value is the parts in ascending
-  order of number. A part sent again under the same number replaces the earlier one.
-- **Every part except the last is at least 5 MiB** (`objectstore.MinPartBytes` / Rust `MIN_PART_BYTES`), checked at completion.
-- A part URL states the part's exact size, like a write URL.
-- `CompleteUpload` takes every part in ascending order with its tag. A tag that does not match, a part
-  that was never written or a part that is too small is an error wrapping `ErrInvalidArgument` (Java
-  `IllegalArgumentException`, Rust `ObjectStoreError::Argument`), and the
-  upload stays open so the client can send the part again.
-- **The total size is checked at completion.** A total over the stream limit is refused and the upload
-  is aborted. On S3 the parts were stored until that moment, so sign part URLs only for uploads you
-  decided to allow.
-- An upload that does not exist (never started, completed, aborted) is an error wrapping
-  `objectstore.ErrUploadNotFound` (Java `UploadResult.NotFound`, Rust `ObjectStoreError::UploadNotFound`). Aborting one is not an error.
-- Until completion the key's earlier value, if it has one, is still the value.
+| Rule | What it means |
+|---|---|
+| Part numbers | 1 to 10,000, sent in any order; the value is the parts in ascending order. A part sent again under a number replaces the earlier one |
+| Part size | Every part except the last is at least 5 MiB (`objectstore.MinPartBytes`, Rust `MIN_PART_BYTES`), checked at completion. A part URL states the part's exact size, like a write URL |
+| Completion | Takes every part in ascending order with its tag. A wrong tag, a part never written or a part too small is an argument error (Go `ErrInvalidArgument`, Java `IllegalArgumentException`, Rust `ObjectStoreError::Argument`), and the upload stays open so the client can resend |
+| Total size | Checked at completion. A total over the stream limit is refused and the upload aborted. On S3 the parts were stored until then, so sign part URLs only for uploads you decided to allow |
+| No such upload | Never started, completed or aborted: Go wraps `objectstore.ErrUploadNotFound`, Java returns `UploadResult.NotFound`, Rust `ObjectStoreError::UploadNotFound`. Aborting one is not an error |
+| Until completion | The key's earlier value, if any, is still the value |
 
 ### Abandoned uploads
 
-A client that goes away leaves parts that are stored, and on S3 paid for, but never visible. Two things
-clean them up, and an S3 deployment should have both.
+A client that goes away leaves parts that are stored, and on S3 paid for, but never visible. An S3 deployment should have two clean-ups.
 
-The object stores module runs a background loop, `object-stores-upload-cleanup`, that aborts every
-unfinished upload older than `object-stores.uploads.max-age` (default 24 hours, 1 to 168 hours) in each
-store, every `object-stores.uploads.cleanup-interval` (default 1 hour) and once at start-up. On S3 it
-needs the permissions `s3:ListBucketMultipartUploads` on the bucket and `s3:AbortMultipartUpload` on its
-objects; without them each run logs a warning and the loop's health check shows it.
-
-The loop only runs while the service runs. On S3, also set a lifecycle rule on the bucket, which costs
-nothing and works when the service is down. This is S3 configuration, not a framework API:
+| Clean-up | Detail |
+|---|---|
+| Built-in loop `object-stores-upload-cleanup` | Aborts every unfinished upload older than `object-stores.uploads.max-age`, every `object-stores.uploads.cleanup-interval` and once at start-up. On S3 it needs `s3:ListBucketMultipartUploads` on the bucket and `s3:AbortMultipartUpload` on its objects; without them each run logs a warning and the loop's health check shows it |
+| An S3 lifecycle rule | The loop only runs while the service runs; a rule costs nothing and works when the service is down. It is S3 configuration, not a framework API (below) |
 
 ```json
-{"Rules": [{"ID": "abort-abandoned-uploads", "Status": "Enabled", "Filter": {"Prefix": ""},
+{"Rules": [{"ID": "abort-abandoned-uploads", "Status": "Enabled",
+  "Filter": {"Prefix": ""},
   "AbortIncompleteMultipartUpload": {"DaysAfterInitiation": 2}}]}
 ```
 
-If the rule is in place and you would rather not grant the listing permission, build the store with
-`s3store.UploadCleanup(false)` (Java `withUploadCleanup(false)`, Rust `with_upload_cleanup(false)`) and the loop skips it.
-
-Choose `max-age` longer than the longest upload you allow: an upload older than it is aborted even if a
-client is still sending parts, exactly as S3's own rule does.
+| With the rule in place | Detail |
+|---|---|
+| Skip the permission | Build the store with `s3store.UploadCleanup(false)` (Java `withUploadCleanup(false)`, Rust `with_upload_cleanup(false)`) and the loop skips it |
+| Choose `max-age` | Longer than your longest upload: an older one is aborted even while a client is still sending parts, as S3's own rule does |
 
 ## Choosing between put, a stream, a write URL and a multipart upload
 
@@ -890,149 +786,185 @@ client is still sending parts, exactly as S3's own rule does.
 | Any size up to 5 GiB, one request is acceptable | a browser or a phone | `WriteURL` (Java `writeUrl`, Rust `write_url`) |
 | Large, on a connection where one request may fail | a browser or a phone | a multipart upload |
 
-For reading: `Get` / `get` for a small value your code needs whole, `Open` / `open` / `open_stream` for a large one your code processes
-or serves itself, `ReadURL` / `readUrl` / `read_url` when the reader is a browser, a phone or the recipient of a mail.
+| To read | Use |
+|---|---|
+| A small value your code needs whole | `Get` / `get` |
+| A large one your code processes or serves | `Open` / `open` / `open_stream` |
+| A browser, a phone or the recipient of a mail | `ReadURL` / `readUrl` / `read_url` |
 
 ## Keys and limits
 
-A key is 1 to 512 characters: segments separated by a single `/`, each starting with an ASCII letter or
-digit and holding letters, digits, `.`, `-` and `_`. So there is no leading or trailing slash, no empty
-segment and no `.` or `..`, which keeps a key inside a folder store. Spaces, backslashes, control
-characters and non-ASCII letters are refused too. A key the rules refuse is an argument error from every
-driver, so a key that works in a test works when deployed. Go, Java, and Rust check keys against one shared
-list of 47 accepted and refused examples (`conformance/objectstore/keys.json`), so all three languages
-agree on every key.
-
-Do not use one key as both a value and the start of another (`a` and `a/b`): a folder cannot hold both,
-and the folder driver reports a store failure.
-
-A value over the store's limit (64 MiB unless changed) is an argument error on put and a store failure
-on get. Whole values are held in memory, so put and get are for small and medium objects.
-
-A store has a second limit, the **stream limit** (Go `MaxStreamBytes`, Java `withMaxStreamBytes`, Rust `with_max_stream_bytes`): the largest value a streamed
-write, a write URL or a multipart upload may store. It is 5 GiB by default on the folder and S3 drivers
-and equal to `MaxBytes` on the memory driver. The two are separate because they protect different
-things: the whole-value limit protects the service's memory, the stream limit bounds what a client may
-make you store.
-
-### Choosing keys
-
-Build keys from values your code controls, such as ids and dates (`proofs/<job id>.jpg`,
-`sets/2026-10-21/apply-1.json`), not from what a user typed. An uploaded file's own name may contain
-spaces or non-ASCII letters, which a key refuses; keep the original name in a database column if you need
-it. The key must be something you can find again: store it in the row that refers to the object, or
-derive it from that row's id. A listing finds keys by prefix only.
-
-## Failures and lifecycle
-
-`ObjectStoreException` (Java), an error wrapping `ErrStore` (Go), or `ObjectStoreError::Failed` (Rust) means the store could not be read or
-written, naming the store and key. The framework never retries; the caller decides. A refused key, a
-refused content type or an oversized value is an argument error instead (Java `IllegalArgumentException`,
-Go an error wrapping `ErrInvalidArgument`, Rust `ObjectStoreError::Argument`): it is a bug in the calling code, and retrying will not help.
-
-Go has two more outcomes to test for with `errors.Is`: `objectstore.ErrUnsupported` means the store's
-driver cannot do what was asked (a driver without the capability, or a memory or folder store asked for a
-signed URL when no public base URL is set), and `objectstore.ErrUploadNotFound` means a multipart upload does
-not exist any more. In Rust those are `ObjectStoreError::Unsupported` and `ObjectStoreError::UploadNotFound`.
-In Java the first is `ObjectStoreUnsupportedException` (an `UnsupportedOperationException`) and the second
-is not an exception but the `NotFound` case of the sealed `UploadResult`. Neither is retried by anything.
-
-Stores are closed with the application (S3 closes its client, the folder driver closes its root). In
-Java, `ObjectStores` closes every store that is `AutoCloseable`; in Go, `Build` registers the closing at
-shutdown and `Stores.Close` closes every store that implements `io.Closer`, joins the failures and does
-not stop at the first; in Rust, `ObjectStoresBuilder::build` registers `ObjectStores::close` on
-`boot.on_shutdown` (calling each store's `ObjectStore::close`). A store that fails to build fails start-up
-with a problem naming it, and stores built before it are closed.
-
-## Common mistakes
-
-- **Using an uploaded file's name as the key.** A name with a space, an accent or a leading dot is
-  refused. Make the key from an id.
-- **Writing the database row before the object.** If the put then fails, the row refers to nothing. Put
-  first, then commit.
-- **Expecting a listing to search.** A listing answers keys under a prefix and nothing else; to find a
-  file by owner, date or status, keep the keys in a table.
-- **Listing a client's files with a prefix that does not end in `/`.** `clients/c1` also matches
-  `clients/c10/...`, so one client's listing shows another's keys.
-- **Signing a key that came from the request.** A signed URL is only as safe as the key you signed.
-  Build the key from the `Context` and your own ids, check the permission, then sign.
-- **Logging a signed URL**, or storing one in an event. It is a credential until it expires. In Go,
-  `seronivet`'s `nosink` analyzer flags passing `SignedURL.URL` into `slog`, `fmt.Errorf`, `trace`, or
-  framework error constructors at lint time; in Java, `seroni-errorprone`'s `NoSink` flags
-  passing `DocumentLink.url()` into logs, spans, or exceptions.
-- **Asking for a write URL without a size.** `Size` must be the exact number of bytes; zero is refused.
-  A client that sends another length gets `403` from S3 and `400` from the signed routes.
-- **Expecting a seven-day S3 URL to live seven days.** It ends when the role's temporary credentials do.
-- **Signing a memory or folder URL without mounting the signed routes**, or without a public base URL.
-  The first gives a URL that answers `404`, the second `ErrUnsupported` (Java
-  `ObjectStoreUnsupportedException`).
-- **Uploading to S3 from a browser without CORS on the bucket**, or without exposing `ETag`: the upload
-  is blocked by the browser, or a multipart upload cannot be completed because the client never sees
-  the tags.
-- **Parts smaller than 5 MiB.** Every part but the last must be at least that; completion is refused.
-- **An `object-stores.uploads.max-age` shorter than a real upload takes.** The clean-up aborts it while
-  the client is still sending.
-- **Using `folder` for a deployed service.** Start-up fails outside `local` and `test`. Use `s3`.
-- **Storing large media with put.** A whole value is read into memory and limited to 64 MiB by default;
-  raising `MaxBytes` far beyond that trades the limit for memory pressure on every replica. Use a
-  stream, a write URL or a multipart upload instead.
-- **Using one key as a value and as a prefix** (`reports/2026` and `reports/2026/q1`). The folder driver
-  fails; choose keys that are always leaves.
-- **Leaving `HeadBucket` verification on with a role that lacks `s3:ListBucket`.** Start-up fails although
-  puts and gets would work; turn verification off for that role.
-
-## Writing and testing a driver
-
-A driver implements `ObjectStore` (Java), `Store` (Go), or `seroni_objectstore::ObjectStore` (Rust).
-`ObjectStoreContract` (in `seroni-core`'s test suite) and `objectstoretest.Run(t, harness)` in Go
-check round trip, missing key, replacement, binary-safe and empty values, idempotent delete, nested
-keys, no aliasing, refused keys, the size limit, eight concurrent writers, the content type kept with
-the value, and refused content types. Extend or call it and supply the store; the memory, folder and
-S3 drivers all do.
+A key is 1 to 512 characters: segments separated by a single `/`, each starting with an ASCII letter or digit and holding letters, digits, `.`, `-` and `_`. Every driver refuses the same keys with an argument error, so a key that works in a test works when deployed. For example:
 
 <LangTabs>
 <TabItem label="Go">
 
 ```go
-objectstoretest.Run(t, objectstoretest.Harness{Limit: 4096, New: func(t *testing.T) objectstore.Store {
-	return store // empty or private to the test; the suite's keys are unique per run
-}})
-```
-
-That runs the whole-value cases. A driver that also has the four capabilities sets `StreamLimit` and
-`Client`, and the suite then runs sixteen more cases and the clean-up case, sending real HTTP requests
-to the signed URLs. This is how the memory driver is tested, with `s.client` reaching the signed routes
-on a test server:
-
-```go
-s := serve(t, nil, objectstore.Memory(objectstore.MaxBytes(limit), objectstore.MaxStreamBytes(objectstoretest.RequiredStreamLimit)))
-objectstoretest.Run(t, objectstoretest.Harness{
-	Limit: limit, StreamLimit: objectstoretest.RequiredStreamLimit, Client: s.client,
-	New: func(*testing.T) objectstore.Store { return s.store },
-})
+objectstore.CheckKey("clients/c1/invoices/2026-11.pdf") // nil
+objectstore.CheckKey("../etc/passwd")                    // wraps ErrInvalidArgument
 ```
 
 </TabItem>
 <TabItem label="Java">
 
-Extend the abstract JUnit class `ObjectStoreContract` (or `ObjectStoreCapabilityContract` for drivers
-with signed URLs, streaming, listing and multipart upload) and supply the store. With a stream limit
-of `REQUIRED_STREAM_LIMIT` (12 MiB), the capability suite runs eighteen additional cases sending real
-HTTP requests with the JDK's `HttpClient`. The memory driver is tested this way, with its signed routes on a real server
-(`target` rewrites the signed URL's base to the test server's address):
-
 ```java
-app =
-    RoutedStores.start(
-        config, "mem", ObjectStoreFactories.memory().withMaxBytes(4096).withMaxStreamBytes(REQUIRED_STREAM_LIMIT), RoutedStores.env());
-store = app.get(ObjectStores.class).get("mem");
+ObjectKeys.check("clients/c1/invoices/2026-11.pdf"); // returns the key
+ObjectKeys.check("../etc/passwd"); // throws IllegalArgumentException
 ```
 
 </TabItem>
 <TabItem label="Rust">
 
-Enable the `testing` feature on `seroni-objectstore`, implement `seroni_objectstore::testing::ObjectStoreHarness`,
-and invoke `seroni_objectstore::testing::suite!` (or call `seroni_objectstore::testing::run_all(&harness).await`):
+```rust
+check_key("clients/c1/invoices/2026-11.pdf")?; // Ok
+check_key("../etc/passwd")?; // Err(ObjectStoreError::Argument)
+```
+
+</TabItem>
+</LangTabs>
+
+| Refused | Why |
+|---|---|
+| A leading or trailing slash, an empty segment, `.` or `..` | Keeps a key inside a folder store |
+| Spaces, backslashes, control characters, non-ASCII letters | One portable alphabet on every driver |
+| One key as both a value and a prefix (`a` and `a/b`) | A folder cannot hold both; the folder driver reports a store failure. Choose keys that are always leaves |
+
+Go, Java and Rust check keys against one shared list of 47 accepted and refused examples (`conformance/objectstore/keys.json`).
+
+| Limit | Default | Over it |
+|---|---|---|
+| Whole value (`MaxBytes`) | 64 MiB | An argument error on put, a store failure on get |
+| Stream (Go `MaxStreamBytes`, Java `withMaxStreamBytes`, Rust `with_max_stream_bytes`): a streamed write, write URL or multipart upload | 5 GiB on folder and S3; `MaxBytes` on memory | Refused; nothing is stored |
+
+Each limit guards something different. <Why title="Why two limits">The whole-value limit protects the service's memory; the stream limit bounds what a client may make you store.</Why>
+
+### Choosing keys
+
+Build keys from ids and dates your code controls, not from what a user typed: an uploaded file's own name may hold spaces or non-ASCII letters, which a key refuses, so keep it in a column. Store the key in the row that refers to the object, or derive it from that row's id. For example, `proofs/<job id>.jpg` and `sets/2026-10-21/apply-1.json`, built like this:
+
+```go
+key := fmt.Sprintf("proofs/%s.jpg", jobID) // not the uploaded file's name
+```
+
+## Failures and lifecycle
+
+| Outcome | Go | Java | Rust |
+|---|---|---|---|
+| The store could not be read or written (never retried by the framework) | error wrapping `ErrStore` | `ObjectStoreException` | `ObjectStoreError::Failed` |
+| A refused key or content type, or an oversized value: a bug in the caller, retrying will not help | error wrapping `ErrInvalidArgument` | `IllegalArgumentException` | `ObjectStoreError::Argument` |
+| The driver cannot do it (no capability, or no public base URL for a memory or folder URL) | `errors.Is(err, objectstore.ErrUnsupported)` | `ObjectStoreUnsupportedException` (an `UnsupportedOperationException`) | `ObjectStoreError::Unsupported` |
+| A multipart upload does not exist | `objectstore.ErrUploadNotFound` | the `NotFound` case of `UploadResult`, not an exception | `ObjectStoreError::UploadNotFound` |
+
+Failures name the store and key. For example, tell them apart:
+
+<LangTabs>
+<TabItem label="Go">
+
+```go
+_, _, err := photos.Get(ctx, key)
+switch {
+case errors.Is(err, objectstore.ErrStore):
+	// the store failed: retry later or surface a 503
+case errors.Is(err, objectstore.ErrInvalidArgument):
+	// a bug in the caller
+}
+```
+
+</TabItem>
+<TabItem label="Java">
+
+```java
+try {
+  photos.get(key);
+} catch (ObjectStoreException e) {
+  // the store failed: retry later or surface a 503
+} catch (IllegalArgumentException e) {
+  // a bug in the caller
+}
+```
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust
+match photos.get(&key).await {
+    Err(ObjectStoreError::Failed { .. }) => { /* the store failed: retry later */ }
+    Err(ObjectStoreError::Argument(_)) => { /* a bug in the caller */ }
+    other => { other?; }
+}
+```
+
+</TabItem>
+</LangTabs>
+
+| Lifecycle | Detail |
+|---|---|
+| Closing | Stores close with the application (S3 its client, folder its root). Java's `ObjectStores` closes every `AutoCloseable` store; Go's `Build` registers closing at shutdown and `Stores.Close` closes every `io.Closer`, joining the failures; Rust's `build` registers `ObjectStores::close` on `boot.on_shutdown` |
+| A store that fails to build | Fails start-up with a problem naming it; stores built before it are closed |
+| Spans and metrics | Go (`objectstore.Build`) and Java (via `TracedObjectStore`) emit `objectstore {operation}` client spans and `fw_objectstore_operation_duration_seconds` / `fw_objectstore_operation_errors_total`, without keys or URLs. Signed routes are traced like any request |
+
+## Common mistakes
+
+| Mistake | What goes wrong | Instead |
+|---|---|---|
+| Using an uploaded file's name as the key | A space, an accent or a leading dot is refused | Make the key from an id |
+| Writing the database row before the object | If the put then fails, the row refers to nothing | Put first, then commit |
+| Expecting a listing to search | It answers keys under a prefix and nothing else | Keep the keys in a table |
+| Listing with a prefix that does not end in `/` | `clients/c1` also matches `clients/c10/...`: one client sees another's keys | End the prefix with `/` |
+| Signing a key that came from the request | A signed URL is only as safe as the key you signed | Build the key from the `Context` and your own ids, check the permission, then sign |
+| Logging a signed URL, or storing one in an event | It is a credential until it expires. Go's `seronivet` `nosink` analyzer flags `SignedURL.URL` into `slog`, `fmt.Errorf`, `trace` or framework error constructors; Java's `seroni-errorprone` `NoSink` flags `DocumentLink.url()` into logs, spans or exceptions | Never log it |
+| Asking for a write URL without a size | `Size` must be the exact byte count; zero is refused. A client sending another length gets `403` from S3 and `400` from the signed routes | Sign the exact size |
+| Expecting a seven-day S3 URL to live seven days | It ends when the role's temporary credentials do | Link to a route of your own that signs on demand |
+| Signing a memory or folder URL without mounting the signed routes, or without a public base URL | The first gives a URL that answers `404`, the second `ErrUnsupported` (Java `ObjectStoreUnsupportedException`) | Mount the routes and set the base URL |
+| Uploading to S3 from a browser without CORS on the bucket, or without exposing `ETag` | The browser blocks the upload, or a multipart upload cannot complete because the client never sees the tags | Configure the bucket's CORS |
+| Parts smaller than 5 MiB | Every part but the last must reach it; completion is refused | Size parts at 5 MiB or more |
+| An `object-stores.uploads.max-age` shorter than a real upload | The clean-up aborts it while the client is still sending | Set it longer than your longest upload |
+| Using `folder` for a deployed service | Start-up fails outside `local` and `test` | Use `s3` |
+| Storing large media with put | A whole value is read into memory and limited to 64 MiB; raising `MaxBytes` far beyond that trades the limit for memory pressure on every replica | A stream, a write URL or a multipart upload |
+| Using one key as a value and as a prefix (`reports/2026` and `reports/2026/q1`) | The folder driver fails | Keys that are always leaves |
+| Leaving `HeadBucket` verification on with a role that lacks `s3:ListBucket` | Start-up fails although puts and gets would work | Turn verification off for that role |
+
+## Writing and testing a driver
+
+A driver implements `Store` (Go), `ObjectStore` (Java) or `seroni_objectstore::ObjectStore` (Rust). The shared suite checks round trip, missing key, replacement, binary-safe and empty values, idempotent delete, nested keys, no aliasing, refused keys, the size limit, eight concurrent writers and content types. For example, run it against your store:
+
+<LangTabs>
+<TabItem label="Go">
+
+```go
+objectstoretest.Run(t, objectstoretest.Harness{
+	Limit: 4096,
+	New: func(t *testing.T) objectstore.Store {
+		return store // empty or private to the test; keys are unique per run
+	},
+})
+```
+
+A driver with the four capabilities also sets `StreamLimit` (exactly `objectstoretest.RequiredStreamLimit`, 12 MiB) and `Client`: sixteen more cases and the clean-up case then send real HTTP requests to the signed URLs.
+
+</TabItem>
+<TabItem label="Java">
+
+```java
+class MyStoreTest extends ObjectStoreContract {
+  private final ObjectStore store = newStore(4096);
+
+  @Override
+  protected ObjectStore store() {
+    return store;
+  }
+
+  @Override
+  protected int limit() {
+    return 4096;
+  }
+}
+```
+
+`ObjectStoreContract` is in `seroni-core`'s test-jar. For a driver with the four capabilities extend `ObjectStoreCapabilityContract`: its stream limit must be `REQUIRED_STREAM_LIMIT` (12 MiB), and eighteen more cases use the JDK's `HttpClient`.
+
+</TabItem>
+<TabItem label="Rust">
 
 ```rust
 use std::sync::Arc;
@@ -1056,71 +988,42 @@ seroni_objectstore::testing::suite!(
 );
 ```
 
-`seroni-objectstore/tests/capabilities.rs` tests signed URLs, streaming, listing, multipart uploads, key
-rotation, signed routes (`axum` and `seroni-http`), and abandoned-upload clean-up end to end.
+Enable the `testing` feature, or call `seroni_objectstore::testing::run_all(&harness).await`. `tests/capabilities.rs` covers the four capabilities, key rotation, signed routes and clean-up end to end.
 
 </TabItem>
 </LangTabs>
 
-The S3 tests run against an in-process S3 (in Go a fake on `net/http/httptest`, in Java one on the
-JDK's `HttpServer`, both with the real SDK over HTTP) and need no Docker. Both fakes verify the
-signature of every signed URL with the SDK's own signer, so a URL whose key, method, length or content type was changed is refused as S3 refuses it. Set `FW_S3_ENDPOINT` (for example `http://localhost:4566`) to run the same
-contract against LocalStack or another S3-compatible service; the test then creates a bucket of its
-own with a unique name and removes it with everything in it. LocalStack must run with
-`S3_SKIP_SIGNATURE_VALIDATION=0`, or it accepts a signed URL that was changed.
+In your own tests use the memory driver: what passes there passes on S3. For signed URLs, set `OBJECT_STORES_SIGNED_URLS_PUBLIC_BASE_URL` to your test server's address and mount the signed routes.
 
-In your own tests, build the stores with the memory driver: it keeps the same contract, so what passes
-there passes on S3. For signed URLs, set `OBJECT_STORES_SIGNED_URLS_PUBLIC_BASE_URL` to your test
-server's address and mount the signed routes; the URLs then work against that server.
+| The framework's own S3 tests | Detail |
+|---|---|
+| In-process S3 | Go uses a fake on `net/http/httptest`, Java one on the JDK's `HttpServer`, both with the real SDK over HTTP; no Docker. Both verify each signed URL with the SDK's own signer, so a URL whose key, method, length or content type changed is refused as S3 refuses it |
+| LocalStack or another S3-compatible service | Set `FW_S3_ENDPOINT` (for example `http://localhost:4566`): the same contract runs against it, in a bucket of its own with a unique name that is removed afterwards |
+| LocalStack setting | Run it with `S3_SKIP_SIGNATURE_VALIDATION=0`, or it accepts a signed URL that was changed |
 
 ## Not built
 
-- Form uploads to S3 (a POST policy), which could bound an upload by a size range instead of an exact
-  size.
-- `Range` requests on the signed routes of memory and folder. S3 honours them on its own URLs.
-- Metadata other than the content type, modified times in a listing, conditional puts, copying or
-  moving a value, and encryption settings.
-- A per-client view of a store. Put the client in the key yourself.
-- A separate public address for signing against an S3-compatible service that browsers reach at
-  another address than the service does. Use the folder driver locally.
-
-Both Go (`objectstore.Build`) and Java (`ObjectStores.builder(boot)`, via `TracedObjectStore`) emit
-`objectstore {operation}` client spans and `fw_objectstore_operation_duration_seconds` /
-`fw_objectstore_operation_errors_total` metrics without keys or URLs; a request to the signed routes is
-traced like any other request.
+| Not built | Instead |
+|---|---|
+| Form uploads to S3 (a POST policy), which could bound an upload by a size range | A write URL with the exact size |
+| `Range` requests on the signed routes of memory and folder (S3 honours them on its own URLs) | Open a stream and skip |
+| Metadata other than the content type, modified times in a listing, conditional puts, copying or moving a value, encryption settings | Keep them in a table |
+| A per-client view of a store | Put the client in the key yourself |
+| A separate public address for signing against an S3-compatible service that browsers reach at another address than the service does | Use the folder driver locally |
 
 ## API at a glance
 
-<LangTabs>
-<TabItem label="Go">
+| Operation | Go | Java | Rust |
+|---|---|---|---|
+| put | `Put(ctx, key, content)`, `PutObject(ctx, key, Object{Content, ContentType})` | `put(key, bytes)`, `put(key, bytes, contentType)` | `put(key, bytes)`, `put_object(key, bytes, content_type)` |
+| get | `Get` (`[]byte, bool, error`), `GetObject` | `get(key)` (`Optional<byte[]>`), `read(key)` (`Optional<StoredObject>`) | `get(key)` (`Option<Vec<u8>>`), `get_object(key)` (`Option<StoredObject>`) |
+| delete | `Delete(ctx, key)` | `delete(key)` | `delete(key)` |
+| signed URLs | `objectstore.ReadURL`, `WriteURL` | `ObjectStoreCapabilities.readUrl`, `writeUrl` | `read_url`, `write_url` |
+| streaming | `objectstore.Open`, `Write` | `open`, `write` | `open_stream`, `write_stream` |
+| listing | `objectstore.List` | `list` | `list` |
+| multipart uploads | `objectstore.StartUpload`, `PartURL`, `WritePart`, `CompleteUpload`, `AbortUpload` | `startUpload`, `partUrl`, `writePart`, `completeUpload`, `abortUpload` | `start_upload`, `part_url`, `write_part`, `complete_upload`, `abort_upload` |
+| signed routes | `objectroutes.New(stores)` | `ObjectRoutes.mount(stores, routes)` | `routes::mount`, `routes::router` |
 
-| Group | Symbol | Purpose |
-|---|---|---|
-| Declare & Build | `objectstore.Declare(app)` / `objectstore.Build(ctx, b, d, opts...)` | Declare `object-stores.*` config and open configured stores (S3, folder, memory) |
-| Whole-value | `store.Put(ctx, key, data, contentType)`, `store.Get(ctx, key)`, `store.Delete(ctx, key)` | Read/write values up to 64 MiB |
-| Capabilities | `objectstore.ReadURL`, `WriteURL`, `OpenRead`, `OpenWrite`, `List`, `StartMultipart`, `PartURL`, `CompleteMultipart`, `AbortMultipart` | Signed URLs, streaming I/O, listing, and multipart uploads |
-| Routes | `objectroutes.New(stores)` | Signed-URL routes for memory/folder drivers |
-
-</TabItem>
-<TabItem label="Java">
-
-| Group | Symbol | Purpose |
-|---|---|---|
-| Declare & Build | `ObjectStores.declare(app)`, `ObjectStores.builder(boot)...build()`, `ObjectRoutes.mount(stores, routes)` (`seroni-core` / `seroni-http` / `seroni-objectstore-s3`) | Configure stores (traced + metered automatically) and mount signed-URL routes |
-| Whole-value | `store.put(key, bytes, contentType)`, `store.get(key)`, `store.delete(key)` | Read/write values up to 64 MiB |
-| Capabilities | `ObjectStoreCapabilities.readUrl`, `writeUrl`, `openRead`, `openWrite`, `list`, `startMultipart`, `partUrl`, `completeMultipart`, `abortMultipart` | Signed URLs, streaming I/O, listing, and multipart uploads |
-
-</TabItem>
-<TabItem label="Rust">
-
-| Group | Symbol | Purpose |
-|---|---|---|
-| Declare & Build | `seroni_objectstore::{ObjectStoresModule, ObjectStores, ObjectStoresBuilder, MemoryStore, FolderStore, S3Store}` | Declare `object-stores.*` settings and build memory, folder (`local`/`test` only), and S3 (`s3` feature) stores with shutdown and upload clean-up hooks |
-| Whole-value | `store.put`, `store.put_object`, `store.get`, `store.get_object`, `store.delete` (`ObjectStore`) | Read/write byte values and media types up to `max_bytes` (default 64 MiB) |
-| Capabilities | `seroni_objectstore::{read_url, write_url, open_stream, write_stream, list, start_upload, part_url, write_part, complete_upload, abort_upload, abort_expired_uploads}` | Signed URLs, async streaming I/O, prefix listing, and multipart uploads |
-| Routes | `seroni_objectstore::routes::{mount, router}` (`routes` feature) | Mount signed-URL HTTP routes on `seroni_http::Router` or `axum::Router` for memory/folder stores |
-
-</TabItem>
-</LangTabs>
+The capabilities take the store as their first argument and are not required methods of the store interface (Rust adds optional `as_presigner`, `as_streamer`, `as_lister` and `as_multiparter` hooks), so a driver or fake without them still compiles and answers `ErrUnsupported` when asked.
 
 Specification: [Object stores](/framework/specs/object-stores/).

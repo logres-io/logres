@@ -37,177 +37,76 @@ sources:
   - "fw:ts/packages/logres/test/logres.test.ts"
   - "fw:examples/tickets-trial"
   - "fw:go/logres/examples/tickets-trial"
+  - "fw:go/logres/examples/receivers-demo"
+  - "fw:go/logres/gate.go"
+  - "fw:go/usecase/usecase.go"
+  - "fw:go/usecase/dispatch.go"
+  - "fw:rust/crates/seroni-usecase/src/usecase.rs"
+  - "fw:seroni-logres/src/main/java/io/logres/seroni/flowcatalyst/Definition.java"
+  - "fw:ts/packages/logres/src/platform.ts"
 ---
+
 
 import { TabItem } from '@astrojs/starlight/components';
 import LangTabs from '../../../../components/LangTabs.astro';
+import Why from '../../../../components/Why.astro';
 
-Work reaches an application on Logres in two ways: the application asks for something, or the
-platform hands it something to do. The second kind arrives over HTTP. When an order is placed, the
-platform turns the event into a **dispatch job** for every subscription that wants it and posts each
-job to the subscriber's URL; when a cron slot comes round, it posts a **scheduled-job firing** to the
-job's URL. Without help, every application would write the same code to receive these: check that the
-request really came from the platform, parse the envelope, work out which client it is for, answer in
-the way the platform understands, survive the same job arriving twice, and stop a nightly job from
-running on three replicas at once.
+The platform hands your application work over HTTP: a **dispatch job** (an event for a subscription, or a
+task) or a **scheduled-job firing** (a cron slot). A receiver is the code that takes it: it checks the
+signature, builds the request context, runs your handler and answers the way the platform understands. The
+[Logres module](/framework/logres/module/) mounts the routes for you. <Why title="Why a framework receiver">Every application would otherwise write the same checks: signature, envelope, client, answer codes, duplicate jobs and overlapping nightly runs. Written once, they are tested once.</Why>
 
-The receivers are that code. The [Logres module](/framework/logres/module/) mounts the
-endpoints for you, checks the delivery signature, builds the request context, and calls the handlers
-you register.
-
-| Route | Carries | Answers |
-|---|---|---|
-| `POST /fc/dispatch` | one dispatch job (default receiver) | `200` ack or defer, `422` reject, `503` retry |
-| `POST /fc/dispatch/{endpoint}` | one dispatch job for a named independent subscriber or process manager ([below](#independent-subscribers-on-named-endpoints)) | `200` ack or defer, `422` reject, `503` retry |
-| `POST /fc/scheduled-jobs` | one scheduled-job firing | `202` at once; the job runs in the background |
-
-The prefix is `flowcatalyst.receivers.path` (default `/fc`). The routes need the HTTP module and carry no
-session and no request context requirement, because the signature is the authentication. Point the
-dispatch connection's (or the job's) target URL on the platform at these routes; the framework does not
-set it for you, except for a scheduled job's target when `flowcatalyst.subscription-target-base-url` is
-set ([sync](/framework/logres/module/#what-the-platform-needs-before-the-first-sync)).
-
-**Only a receiver that has a handler answers.** An application that registers no dispatch handler
-answers `404 NOT_FOUND` on `/fc/dispatch` without looking at the signature, and likewise for
-`/fc/scheduled-jobs`. `flowcatalyst.receivers.enabled: false` removes both routes even when handlers
-exist, and a disabled module (`flowcatalyst.enabled: false`) mounts nothing either
-([applications that only want the token](#applications-that-only-want-the-token)).
-
-How the platform produces these calls is described in [Dispatch jobs](/concepts/dispatch-jobs/),
-[Scheduled jobs](/concepts/scheduled-jobs/) and [Delivery](/concepts/delivery/). The signature scheme is
-in [Webhook signatures](/reference/webhook-signatures/). The normative text is the
-[Logres specification](/framework/specs/logres/).
-
-## When to use a receiver, and when not to
-
-Use a receiver whenever the platform has to start work in your application:
-
-- **Reacting to an event**, your own application's or another's: a billing module that invoices every
-  placed order, a notice sent when a ticket is assigned. Declare a subscription to the event type and
-  register a dispatch handler.
-- **Doing deferred or retried work you queued yourself.** A use case can add a dispatch job to its plan
-  ([creating a dispatch job](/framework/logres/module/#creating-a-dispatch-job)); the platform
-  delivers it back to your receiver with retries, pacing and ordering, after the transaction that
-  created it has committed. A job held until a time (Go: `usecase.ScheduledFor`; Rust:
-  `DispatchJobBuilder::scheduled_for`) is the framework's
-  [durable timer](/framework/core/events-and-outbox/#durable-timers): a deadline, a reminder
-  or a process manager's timeout, received here when it is due. Its handler loads the record and decides from
-  what it finds, because a timer cannot be taken back.
-- **Running something on a schedule**: a nightly export, an SLA sweep. Declare a scheduled job and
-  register a scheduled-job handler; the overlap lock stops replicas from running it twice.
-
-Some things look like they belong here but do not:
-
-| You want to | Use instead | Why |
-|---|---|---|
-| Answer a person's request in the browser or an API caller | An ordinary [HTTP operation](/framework/web/typed-operations-and-openapi/) | A receiver has no session and no user; it runs as the application's service principal and authenticates by signature only. |
-| Receive a webhook from a third party (a payment provider, a carrier) | An ordinary HTTP route with that provider's own verification | The receivers accept only the platform's signature and envelope. |
-| Run a background loop every few seconds inside one replica, such as refreshing a gauge | A [background loop](/framework/core/background-and-metrics/) | A scheduled job costs a platform round trip per firing and is meant for business schedules, not for internal housekeeping ticks. |
-| Have two unrelated consumers of the same event type in one service | A [named endpoint](#independent-subscribers-on-named-endpoints) for each, with its own subscription | One handler that calls both shares one retry budget, one timeout and one result between them. |
-| Make sure a step runs only once per job | The [`once`](#at-least-once-the-rule) step, not a [lock](/framework/core/locks/) | Redeliveries can come hours apart; `once` records the job in the same transaction as its work. |
-
-## How a delivery is handled
-
-The platform posts one job per request and reads only the status code and a small JSON answer. The
-receiver runs a fixed series of checks before your handler sees anything, and answers each failure in
-the way that makes the platform do the right thing next:
-
-```mermaid
-sequenceDiagram
-  participant P as Platform
-  participant R as Receiver
-  participant H as Your handler
-  P->>R: POST /fc/dispatch (signed job)
-  Note over R: handler registered? signature? headers and envelope? principal?
-  alt a check fails
-    R-->>P: 404, 401, 400, 422 or 503
-  else checks pass
-    R->>H: context + delivery
-    H-->>R: ack, defer, reject, or an error
-    R-->>P: 200 ack, 200 defer, 422 reject, or 503
-  end
-  Note over P: completes, reschedules, fails for good, or retries with backoff
-```
-
-The diagram shows a dispatch job: the receiver checks the request, runs the handler only when every
-check passes, and turns the handler's result into the answer the platform acts on:
-
-1. A route with no handler answers `404`, before any signature work. Until start-up has checked the
-   registrations, and while the application is stopping, the answer is `503`, so the platform tries
-   later.
-2. A bad or missing signature (or bearer token) is `401`. The platform treats `401` as terminal, so a
-   wrong secret shows up at once instead of as a stream of retries.
-3. Malformed headers or envelope are `400 VALIDATION`; a client header that disagrees with the signed
-   envelope is `400 CLIENT_MISMATCH`. No handler runs, on this attempt or any later one.
-4. No handler for the event type is a `422` reject: a job that can never succeed must not retry.
-5. If the application's service principal cannot be resolved, nothing runs and the answer is `503`.
-6. Your handler runs, bounded by `dispatch-timeout`, and its result becomes the answer.
-
-What the platform then does with each answer, including the backoff between attempts, is in
-[Delivery](/concepts/delivery/#what-each-answer-does) and
-[Dispatch jobs](/concepts/dispatch-jobs/#attempts-retries-and-backoff). The important consequence for
-you: **a handler can run more than once for one job** ([at-least-once](#at-least-once-the-rule)).
-
-## Registering handlers
-
-Register handlers when the application starts; registration closes once start-up has checked it. A
-duplicate or malformed registration is an error at once, which fails start-up. A handler is chosen by
-the event type in the delivery's `X-Event-Type` header (and, on a named endpoint, by the endpoint in the
-path), so one pattern on one endpoint has exactly one handler.
+For example, one dispatch handler and one scheduled job, as the demo registers them:
 
 <LangTabs>
 <TabItem label="Go">
 
-Registration is by function, with an explicit pattern, because a Go type cannot carry its event type. The
-typed handler receives its data decoded into `T`:
-
-```go
-flowcatalyst.OnDispatch(fc.Receivers(), "billing:invoices:invoice:paid",
-	func(ctx context.Context, cx fw.Context, d flowcatalyst.Delivery[InvoicePaid]) (flowcatalyst.DispatchResult, error) {
-		res, err := flowcatalyst.Once(ctx, d.Meta, db, "mark-paid", func(ctx context.Context, tx *database.Tx) (struct{}, error) {
-			return struct{}{}, markPaid(ctx, tx.Conn(), d.Data.OrderID)
-		})
-		...
-		return flowcatalyst.Ack{}, err
+```go title="orders/receivers.go" {3,7-8,15}
+err := logres.OnDispatch(fc.Receivers(), "billing:invoices:invoice:paid",
+	func(
+		ctx context.Context, cx fw.Context, d logres.Delivery[InvoicePaid],
+	) (logres.DispatchResult, error) {
+		_, err := logres.Once(ctx, d.Meta, db, "mark-paid",
+			func(ctx context.Context, tx *database.Tx) (struct{}, error) {
+				return struct{}{}, markPaid(ctx, tx.Conn(), d.Data.OrderID)
+			})
+		if err != nil {
+			return nil, err // transient: the platform retries
+		}
+		return logres.Ack{}, nil
 	})
 
-err := fc.Receivers().OnScheduledJob("nightly-export", flowcatalyst.JobOptions{},
-	func(ctx context.Context, cx fw.Context, f *flowcatalyst.Firing) (flowcatalyst.JobResult, error) {
-		return flowcatalyst.Success{}, nil
+err = fc.Receivers().OnScheduledJob("nightly-export", logres.JobOptions{},
+	func(
+		ctx context.Context, cx fw.Context, f *logres.Firing,
+	) (logres.JobResult, error) {
+		return logres.Success{}, nil
 	})
 ```
 
-Register before `fc.Routes()`: the routes seal the registry, and registering afterwards is an error
-(`ErrSealed`). Data that does not decode into `T` answers `Reject`, because a payload of the wrong shape
-will not decode on the next attempt either. `OnDispatchRaw` and `Delivery[jsontext.Value]` give the raw
-JSON.
+Register before `fc.Routes()`: the routes seal the registry, and registering afterwards is `ErrSealed`.
 
 </TabItem>
 <TabItem label="Java">
 
-`fc.receivers()` returns the `Receivers` built by `FlowCatalyst.builder(boot)...build()`. Register handlers in your build function before `app.start` finishes:
-
-```java
+```java title="OrdersApp.java" {2-7}
 Receivers receivers = fc.receivers();
-
 receivers.onDispatch(
-    "orders:billing:invoice:created",
+    "billing:invoices:invoice:paid",
     (Context ctx, DispatchDelivery d) -> {
-      OnceResult<Integer> sent = d.once(db, "send-invoice", tx -> send(tx, d.jobId()));
+      OnceResult<Integer> sent =
+          d.once(db, "send-invoice", tx -> send(tx, d.jobId()));
       return DispatchResult.ack();
     });
 receivers.onScheduledJob("nightly-export", (ctx, firing) -> JobResult.success());
 ```
 
-`send(tx, ...)` is your own method taking the open `java.sql.Connection`. Registration closes when `Logres`'s `started` hook runs. Pass your `Routes` to `FlowCatalyst.builder(boot).routes(routes)` so the receiver routes are mounted on the Vert.x HTTP server (`Http.serve(boot, routes)`).
+`fc` comes from `FlowCatalyst.builder(boot)...build()`; pass your `Routes` to `.routes(routes)` so the routes are mounted. Register before the module's `started` hook.
 
 </TabItem>
 <TabItem label="TypeScript">
 
-Construct `Receivers` from `@seroni/logres`, register handlers with `onDispatch` / `onScheduledJob`, and
-spread `receivers.routes()` into `@seroni/http`'s `compileApp`:
-
-```ts
+```ts title="orders/receivers.ts" {3-9,12-18}
 import { compileApp } from "@seroni/http";
 import { DispatchResults, JobResults, Receivers } from "@seroni/logres";
 
@@ -229,28 +128,19 @@ receivers
     if (!res.ok) throw new Error(res.error.message);
     return DispatchResults.ack();
   })
-  .onScheduledJob("nightly-export", async (_ctx, _firing, _signal) => {
-    return JobResults.success();
-  });
+  .onScheduledJob("nightly-export", async () => JobResults.success());
 
 const app = compileApp({ routes: [...receivers.routes()] });
 ```
 
-`onDispatch`, `onDispatchNamed`, and `onScheduledJob` validate patterns, endpoint names, and job codes
-immediately and throw `Error` on malformed or duplicate registrations. `receivers.routes()` returns the
-three `auth: "public"` `POST` routes (`{prefix}/dispatch`, `{prefix}/dispatch/:endpoint`,
-`{prefix}/scheduled-jobs`). Call `receivers.setReady(false)` during shutdown and `await receivers.drainBackground()`
-to wait for in-flight asynchronous scheduled-job tasks to settle. Note that `dispatchTimeoutMs` defaults to
-`30_000` (30 s) in `Receivers` unless set explicitly.
+`receivers.routes()` returns the three `auth: "public"` `POST` routes. Call `receivers.setReady(false)` while shutting down, and `await receivers.drainBackground()` to let scheduled-job tasks settle.
 
 </TabItem>
 <TabItem label="Rust">
 
-Construct `Arc<Receivers>` from `ReceiverConfig`, register handlers before calling `receivers.mount(&mut router)`, and pass the router to `seroni-http`:
-
-```rust
+```rust title="orders/receivers.rs" {5-16}
 use std::sync::Arc;
-use seroni_logres::{DispatchResult, JobOptions, JobResult, Receivers, claim_once};
+use seroni_logres::{DispatchResult, JobOptions, JobResult, claim_once};
 
 let db_for_handler = db.clone();
 receivers.on_dispatch(
@@ -274,48 +164,140 @@ receivers.on_dispatch(
 receivers.on_scheduled_job(
     "nightly-export",
     JobOptions::default(),
-    Arc::new(|_ctx, _firing, _cancel| Box::pin(async { Ok(JobResult::Success(None)) })),
+    Arc::new(|_ctx, _firing, _cancel| {
+        Box::pin(async { Ok(JobResult::Success(None)) })
+    }),
 )?;
-
 receivers.mount(&mut router);
 ```
 
-`on_dispatch`, `on_dispatch_named`, and `on_scheduled_job` validate patterns and codes immediately and
-return `Err(String)` on malformed or duplicate registrations. `Delivery` carries `meta: DeliveryMeta`
-and `data: Option<serde_json::Value>`; `on_field_revocation(handler)` is a convenience wrapper for
-`"platform:field:session:revoked"`.
+`receivers` is an `Arc<Receivers>` built from `ReceiverConfig`; register before `mount`. `Delivery` carries `meta: DeliveryMeta` and `data: Option<serde_json::Value>`; `on_field_revocation(handler)` wraps `"platform:field:session:revoked"`.
+
+</TabItem>
+</LangTabs>
+
+Registration is checked at once: a duplicate or malformed pattern fails start-up (Go `ErrSealed` after sealing, Java and TypeScript throw, Rust returns `Err(String)`).
+
+| Route | Carries | Answers |
+|---|---|---|
+| `POST /fc/dispatch` | one dispatch job (default receiver) | `200` ack or defer, `422` reject, `503` retry |
+| `POST /fc/dispatch/{endpoint}` | one dispatch job for a named independent subscriber or process manager ([below](#independent-subscribers-on-named-endpoints)) | `200` ack or defer, `422` reject, `503` retry |
+| `POST /fc/scheduled-jobs` | one scheduled-job firing | `202` at once; the job runs in the background |
+
+| Fact | Detail |
+|---|---|
+| Prefix | `flowcatalyst.receivers.path` (default `/fc`). Needs the HTTP module. No session and no request-context requirement: the signature is the authentication. |
+| Target URL | You point the dispatch connection's (or the job's) target at these routes. The framework sets it only for a scheduled job's target, when `flowcatalyst.subscription-target-base-url` is set ([sync](/framework/logres/module/#what-the-platform-needs-before-the-first-sync)). |
+| No handler, no answer | A receiver without a handler answers `404 NOT_FOUND` before the signature is looked at. |
+| Switched off | `flowcatalyst.receivers.enabled: false` removes both routes even when handlers exist; `flowcatalyst.enabled: false` mounts nothing either ([token-only applications](#applications-that-only-want-the-token)). |
+| Background | [Dispatch jobs](/concepts/dispatch-jobs/), [Scheduled jobs](/concepts/scheduled-jobs/), [Delivery](/concepts/delivery/), [Webhook signatures](/reference/webhook-signatures/) and the [Logres specification](/framework/specs/logres/). |
+
+## When to use a receiver, and when not to
+
+Use a receiver whenever the platform has to start work in your application. The near misses are in the second half of the table.
+
+| You want to | Use | Why |
+|---|---|---|
+| React to an event (invoice every placed order) | A subscription to the event type and a dispatch handler | The platform makes one job per matching subscription. |
+| Run deferred or retried work you queued yourself | A [dispatch job in a plan](/framework/logres/module/#creating-a-dispatch-job), received here | Delivered after the transaction commits, with retries, pacing and ordering. Held until a time (Go `usecase.ScheduledFor`, Rust `DispatchJobBuilder::scheduled_for`) it is a [durable timer](/framework/core/events-and-outbox/#durable-timers): load the record and decide from it, since a timer cannot be taken back. |
+| Run on a schedule (nightly export, SLA sweep) | A scheduled job and a scheduled-job handler | The overlap lock stops replicas running it twice. |
+| Answer a person's request or an API caller | An ordinary [HTTP operation](/framework/web/typed-operations-and-openapi/) | A receiver has no session and no user; it runs as the application's service principal. |
+| Receive a third party's webhook | An ordinary HTTP route with that provider's verification | Receivers accept only the platform's signature and envelope. |
+| Run a loop every few seconds in one replica | A [background loop](/framework/core/background-and-metrics/) | A scheduled job costs a platform round trip per firing; it is for business schedules. |
+| Two unrelated consumers of one event type | A [named endpoint](#independent-subscribers-on-named-endpoints) each, with its own subscription | One handler for both shares one retry budget, timeout and result. |
+| Run a step only once per job | The [`once`](#at-least-once-the-rule) step, not a [lock](/framework/core/locks/) | Redeliveries can come hours apart; `once` records the job in the same transaction as its work. |
+
+## How a delivery is handled
+
+The receiver runs a fixed series of checks before your handler sees anything, and answers each failure so the platform does the right thing next:
+
+```mermaid
+sequenceDiagram
+  participant P as Platform
+  participant R as Receiver
+  participant H as Your handler
+  P->>R: POST /fc/dispatch (signed job)
+  Note over R: handler registered? signature? headers and envelope? principal?
+  alt a check fails
+    R-->>P: 404, 401, 400, 422 or 503
+  else checks pass
+    R->>H: context + delivery
+    H-->>R: ack, defer, reject, or an error
+    R-->>P: 200 ack, 200 defer, 422 reject, or 503
+  end
+  Note over P: completes, reschedules, fails for good, or retries with backoff
+```
+
+| Step | Check | Answer |
+|---|---|---|
+| 1 | No handler on the route (before any signature work) | `404` |
+| 1 | Start-up has not yet checked the registrations, or the application is stopping | `503`: the platform tries later |
+| 2 | Bad or missing signature or bearer token | `401`, terminal on the platform, so a wrong secret shows at once |
+| 3 | Malformed headers or envelope | `400 VALIDATION` |
+| 3 | A client header that disagrees with the signed envelope | `400 CLIENT_MISMATCH` (no handler runs, on this or any attempt) |
+| 4 | No handler for the event type | `422` reject: a job that can never succeed must not retry |
+| 5 | The service principal cannot be resolved | `503`, nothing runs |
+| 6 | Your handler runs, bounded by `dispatch-timeout` | its result becomes the answer |
+
+What the platform does with each answer is in [Delivery](/concepts/delivery/#what-each-answer-does) and [Dispatch jobs](/concepts/dispatch-jobs/#attempts-retries-and-backoff). The consequence for you: **a handler can run more than once for one job** ([at-least-once](#at-least-once-the-rule)).
+
+## Registering handlers
+
+A handler is chosen by the event type in the delivery's `X-Event-Type` header (and, on a named endpoint, by the endpoint in the path), so one pattern on one endpoint has exactly one handler. For example, the typed and raw forms:
+
+<LangTabs>
+<TabItem label="Go">
+
+```go
+// typed: the data is decoded into InvoicePaid
+logres.OnDispatch(fc.Receivers(), "billing:invoices:invoice:paid", typed)
+// raw: Delivery[jsontext.Value] gives the JSON as it arrived
+logres.OnDispatch(fc.Receivers(), "billing:invoices:*", raw)
+```
+
+Go registers by function with an explicit pattern, since a type cannot carry its event type. Data that does not decode into `T` answers `Reject`; `OnDispatchRaw` is the untyped form.
+
+</TabItem>
+<TabItem label="Java">
+
+```java
+receivers.onDispatch(
+    "billing:invoices:invoice:paid", (ctx, d) -> DispatchResult.ack());
+receivers.onDispatch("billing:invoices:*", (ctx, d) -> DispatchResult.ack());
+```
+
+`DispatchDelivery` carries the parsed data and the raw body that was verified.
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts
+receivers.onDispatch("billing:invoices:invoice:paid", async (_ctx, d, _signal) => {
+  return DispatchResults.ack();
+});
+receivers.onDispatch("billing:invoices:*", async () => DispatchResults.ack());
+```
+
+`onDispatch`, `onDispatchNamed` and `onScheduledJob` validate patterns, endpoint names and job codes immediately and throw `Error`. `dispatchTimeoutMs` defaults to `30_000` (30 s) unless set.
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust
+receivers.on_dispatch(
+    "billing:invoices:*",
+    Arc::new(|_ctx, _d| Box::pin(async { Ok(DispatchResult::Ack) })),
+)?;
+```
+
+`on_dispatch`, `on_dispatch_named` and `on_scheduled_job` validate immediately and return `Err(String)`.
 
 </TabItem>
 </LangTabs>
 
 ### Independent subscribers on named endpoints
 
-**The problem.** A service often has more than one independent reaction to the same event. When an
-order is placed, the billing module raises an invoice and an audit module records a notice. The default
-receiver picks a handler by event type only: the delivery carries the job id, the event type and the
-client, but not which subscription it came from. So `/fc/dispatch` can hold only one handler for
-`orders:sales:order:placed`, and the tempting fix is to call billing and then the audit notice from
-inside that one handler. That couples two consumers that have nothing to do with each other:
-
-- **One result for both.** If the audit notice throws, the whole job answers `503` and the platform
-  retries it, so billing runs again (harmless only if billing is behind `once`). If either rejects, both
-  are rejected. If either defers, both wait.
-- **One retry budget and one timeout.** Both share the job's attempts and the receiver's
-  `dispatch-timeout`; a slow audit step can push billing over the limit.
-- **One ordering lane.** In a `BLOCK_ON_ERROR` subscription a failed job holds the jobs behind it in its
-  [message group](/concepts/ordering/), so a broken audit step stops billing for that order too.
-- **One pool and one pause switch.** Both consumers share a [dispatch pool](/concepts/pools/)'s
-  concurrency and rate limit, and pausing the subscription stops both.
-
-The platform already isolates consumers when each has its **own subscription**: every matching
-subscription gets its own job, so two subscribers never share a delivery, a retry or a failure, and a
-job's message group is prefixed with its subscription, so ordering and blocking are per subscriber
-([Subscriptions](/concepts/subscriptions-and-connections/#subscriptions)). A subscriber's failed jobs
-(the platform parks them as `FAILED`, in place of a dead-letter queue) are its own too, so an operator
-requeues only what failed for that consumer. Named endpoints let the
-receiving side keep that separation: each independent subscriber or cross-system process manager
-registers on its own endpoint (`POST /fc/dispatch/{endpoint}`), and its subscription targets that
-endpoint, with its own dispatch pool where it needs its own pace.
+The default receiver picks a handler by event type only, so `/fc/dispatch` holds one handler per type, and chaining billing and an audit notice inside it couples two unrelated consumers. Give each its own subscription and endpoint, `POST /fc/dispatch/{endpoint}`:
 
 ```mermaid
 flowchart LR
@@ -325,29 +307,35 @@ flowchart LR
   S2 -->|own job, retries, pool| R2["/fc/dispatch/audit-notice"]
 ```
 
-In the diagram one event fans out to two subscriptions, each subscription makes its own job, and each
-job is delivered to its own named endpoint, so a failure on one path never touches the other.
+| Chained in one handler they share | With a subscription and endpoint each |
+|---|---|
+| One result: a throw answers `503` and re-runs billing; one reject rejects both; one defer holds both | Each job has its own result |
+| One retry budget and one `dispatch-timeout` | Each has its own attempts and timeout |
+| One ordering lane: in `BLOCK_ON_ERROR` a failed audit step holds billing behind it in the [message group](/concepts/ordering/) | The message group is prefixed with the subscription, so ordering and blocking are per subscriber |
+| One [dispatch pool](/concepts/pools/) and one pause switch | Own pool and pause where needed |
+| One set of `FAILED` jobs for an operator to requeue | Each subscriber's failed jobs are its own ([Subscriptions](/concepts/subscriptions-and-connections/#subscriptions)) |
 
-Register each handler on its endpoint. A pattern may be registered once per endpoint, so the same event
-type can have a handler on the default endpoint and on any number of named ones:
+For example, register each handler on its endpoint. A pattern may be registered once per endpoint, so the same event type can have a handler on the default endpoint and on any number of named ones:
 
 <LangTabs>
 <TabItem label="Go">
 
 ```go
-flowcatalyst.OnDispatchNamed(fc.Receivers(), "billing", "orders:sales:order:placed",
-	func(ctx context.Context, cx fw.Context, d flowcatalyst.Delivery[OrderPlaced]) (flowcatalyst.DispatchResult, error) {
-		return flowcatalyst.Ack{}, nil
+logres.OnDispatchNamed(fc.Receivers(), "billing", "orders:sales:order:placed",
+	func(
+		ctx context.Context, cx fw.Context, d logres.Delivery[OrderPlaced],
+	) (logres.DispatchResult, error) {
+		return logres.Ack{}, nil
 	})
-flowcatalyst.OnDispatchNamed(fc.Receivers(), "audit-notice", "orders:sales:order:placed",
-	func(ctx context.Context, cx fw.Context, d flowcatalyst.Delivery[OrderPlaced]) (flowcatalyst.DispatchResult, error) {
-		return flowcatalyst.Ack{}, nil
+logres.OnDispatchNamed(fc.Receivers(), "audit-notice", "orders:sales:order:placed",
+	func(
+		ctx context.Context, cx fw.Context, d logres.Delivery[OrderPlaced],
+	) (logres.DispatchResult, error) {
+		return logres.Ack{}, nil
 	})
 ```
 
-Point each platform subscription's `target` URL at `/fc/dispatch/<endpoint>` so failures in one
-subscriber never delay or block another. Endpoint names match `[a-z0-9][a-z0-9._-]{0,63}`.
-`Receivers.OnDispatchRawNamed` is the untyped form.
+`Receivers.OnDispatchRawNamed` is the untyped form. Endpoint names match `[a-z0-9][a-z0-9._-]{0,63}`.
 
 </TabItem>
 <TabItem label="Java">
@@ -357,24 +345,21 @@ receivers.onDispatch("billing", "orders:sales:order:placed", (ctx, d) -> ...);
 receivers.onDispatch("audit-notice", "orders:sales:order:placed", (ctx, d) -> ...);
 ```
 
-Each named endpoint mounts its own `POST /fc/dispatch/{endpoint}` route (unregistered endpoints
-answer `404` before signature verification). Endpoint names match `[a-z0-9][a-z0-9._-]{0,63}`.
+Each named endpoint mounts its own `POST /fc/dispatch/{endpoint}` route; an unregistered endpoint answers `404` before signature verification. Names match `[a-z0-9][a-z0-9._-]{0,63}`.
 
 </TabItem>
 <TabItem label="TypeScript">
 
 ```ts
-receivers.onDispatchNamed("billing", "orders:sales:order:placed", async (_ctx, _d) => {
+receivers.onDispatchNamed("billing", "orders:sales:order:placed", async () => {
   return DispatchResults.ack();
 });
-receivers.onDispatchNamed("audit-notice", "orders:sales:order:placed", async (_ctx, _d) => {
+receivers.onDispatchNamed("audit-notice", "orders:sales:order:placed", async () => {
   return DispatchResults.ack();
 });
 ```
 
-`receivers.routes()` mounts `POST {prefix}/dispatch/:endpoint` and answers `404 NOT_FOUND` before
-signature verification for any unregistered endpoint name. Endpoint names match `[a-z0-9][a-z0-9_-]{0,63}`;
-invalid or duplicate registrations throw `Error`.
+`routes()` mounts `POST {prefix}/dispatch/:endpoint`; an unregistered name is `404 NOT_FOUND` before signature verification. Names match `[a-z0-9][a-z0-9_-]{0,63}` (no `.`, unlike the other languages); invalid or duplicate registrations throw.
 
 </TabItem>
 <TabItem label="Rust">
@@ -392,25 +377,21 @@ receivers.on_dispatch_named(
 )?;
 ```
 
-`receivers.mount(&mut router)` mounts `POST {prefix}/dispatch/{endpoint}` only for registered named
-endpoints (unregistered endpoints answer `404` before signature verification). Endpoint names match
-`[a-z0-9][a-z0-9._-]{0,63}`; empty or malformed names return `Err`.
+`receivers.mount(&mut router)` mounts `POST {prefix}/dispatch/{endpoint}` only for registered named endpoints (others answer `404` before signature verification). Names match `[a-z0-9][a-z0-9._-]{0,63}`; a malformed name returns `Err`.
 
 </TabItem>
 </LangTabs>
 
-Then give each consumer its own subscription whose target is its endpoint. A path target resolves
-against `flowcatalyst.subscription-target-base-url` ([declaring definitions](/framework/logres/module/#declaring-definitions)),
-and the path includes the receivers prefix. This declares billing's subscription in a pool of its own;
-the audit subscription is the same with its own code and endpoint:
+Each consumer then gets a subscription targeting its endpoint (a path resolves against `flowcatalyst.subscription-target-base-url`, prefix included; see [declaring definitions](/framework/logres/module/#declaring-definitions)). Billing's, in a pool of its own:
 
 <LangTabs>
 <TabItem label="Go">
 
 ```go
 d.Definitions("billing").
-	DispatchPool(flowcatalyst.DispatchPool{Code: "billing", Name: "Billing", Concurrency: 5}).
-	Subscription(flowcatalyst.NewSubscription("billing-on-placed", "Bill placed orders",
+	DispatchPool(logres.DispatchPool{
+		Code: "billing", Name: "Billing", Concurrency: 5}).
+	Subscription(logres.NewSubscription("billing-on-placed", "Bill placed orders",
 		"/fc/dispatch/billing", "orders:sales:order:placed").InPool("billing"))
 ```
 
@@ -422,7 +403,10 @@ Definitions.in(app.module("billing"))
     .dispatchPool(new Definition.DispatchPool("billing", "Billing", null, null, 5))
     .subscription(
         Definition.Subscription.of(
-                "billing-on-placed", "Bill placed orders", "/fc/dispatch/billing", "orders:sales:order:placed")
+                "billing-on-placed",
+                "Bill placed orders",
+                "/fc/dispatch/billing",
+                "orders:sales:order:placed")
             .inPool("billing"));
 ```
 
@@ -448,82 +432,66 @@ const catalog: DefinitionsCatalog = {
 </TabItem>
 <TabItem label="Rust">
 
-Declare each independent consumer's subscription pointing at its named endpoint path
-(`/fc/dispatch/billing`, `/fc/dispatch/audit-notice`) in its own dispatch pool when syncing
-definitions to the platform. In Rust, use `receivers.dispatch_target("billing")` (below) when
-creating self-targeted dispatch jobs from a use case.
+```rust
+let pool = DispatchPoolDef::new("billing", "Billing").with_concurrency(5);
+let subscription = SubscriptionDef::new(
+    "billing-on-placed",
+    "Bill placed orders",
+    "/fc/dispatch/billing",
+    ["orders:sales:order:placed"],
+)
+.in_pool("billing");
+```
+
+Use `receivers.dispatch_target("billing")` (below) for a job a use case sends to itself.
 
 </TabItem>
 </LangTabs>
 
-Named endpoints use the dispatch receiver's settings: its signing secret and bearer token
-(`dispatch.*`, else the shared ones) and `dispatch-timeout`. They count as dispatch handlers for the
-start-up checks. An application that registers only named handlers answers `404` on `/fc/dispatch`
-itself. A delivery to a named endpoint whose type has no handler there is rejected
-(`no handler for <type>`), exactly as on the default endpoint.
+| Named endpoints share the dispatch receiver's | Detail |
+|---|---|
+| Secret and bearer | `dispatch.*`, else the shared ones |
+| Timeout | `dispatch-timeout` |
+| Start-up checks | They count as dispatch handlers |
+| Default endpoint | An application that registers only named handlers answers `404` on `/fc/dispatch` |
+| No handler for the type | Rejected (`no handler for <type>`), as on the default endpoint |
 
 ### The address of an endpoint, for a job the service sends to itself
 
-A [dispatch job](/framework/core/events-and-outbox/#dispatch-jobs) names the URL the platform delivers
-it to, and so does a [durable timer](/framework/core/events-and-outbox/#durable-timers), which is a
-dispatch job held until a time. Often the receiver is an endpoint of the same service: a reminder
-handled on `reminders`, or a process manager that sets its own timeout. That URL has three parts: the
-public address the platform reaches the service at (`flowcatalyst.subscription-target-base-url`), the
-receivers' prefix (`flowcatalyst.receivers.path`) and `/dispatch/` followed by the endpoint's name. Built
-by hand in each service, the parts drift apart: someone changes the prefix in configuration and the
-string in the code still says `/fc`, and the job is delivered to a route that is not there. The module
-puts the three together for you.
-
-Ask for the address once, where the application is wired, and hand the result to the use case that
-writes the job as an ordinary value. The use case code does not know the Logres module, and does
-not need to.
+A [dispatch job](/framework/core/events-and-outbox/#dispatch-jobs) or [durable timer](/framework/core/events-and-outbox/#durable-timers) addressed to an endpoint of the same service needs its URL: public base, receivers prefix, `/dispatch/` and the name. <Why title="Why ask the module">Built by hand, the parts drift: the prefix changes in configuration, the string in the code still says `/fc`, and the job goes to a route that is not there.</Why> Ask once where the application is wired and hand the value to the use case, which then needs no Logres import. For example:
 
 <LangTabs>
 <TabItem label="Go">
 
-`Platform.DispatchTarget(endpoint)` returns the URL as a string, or an error. Call it in the build
-function, beside the registration of the endpoint's handler:
-
-```go
-if err := flowcatalyst.OnDispatchNamed(fc.Receivers(), "reminders", "orders:reminders:*", ack); err != nil {
+```go title="logres/dispatch_target_test.go"
+err := logres.OnDispatchNamed(
+	fc.Receivers(), "reminders", "orders:reminders:*", ack)
+if err != nil {
 	return err
 }
-// asked once, in the build function: the use case that writes the job is given the value
+// asked once, in the build function: the use case that writes the job is given it
 target, err := fc.DispatchTarget("reminders")
 if err != nil {
 	return err
 }
 ```
 
-(from `flowcatalyst/dispatch_target_test.go`, where the base URL is `https://orders.example.com`, so
-`target` is `https://orders.example.com/fc/dispatch/reminders`.) The use case passes it to
-`usecase.NewDispatchJob("orders:reminders:send", target, ...)`, with `usecase.ScheduledFor` when the job
-is a timer.
+With base URL `https://orders.example.com`, `target` is `https://orders.example.com/fc/dispatch/reminders`. The use case passes it to `usecase.NewDispatchJob("orders:reminders:send", target, ...)`, with `usecase.ScheduledFor` for a timer.
 
 </TabItem>
 <TabItem label="Java">
 
-`Receivers.dispatchTarget(endpoint)` returns the URL as a `java.net.URI`. Call it in your build function, beside the
-registration of the endpoint's handler:
-
-```java
-receivers.onDispatch("reminders", "orders:reminders:*", (ctx, d) -> DispatchResult.ack());
-// the application asks for the endpoint's address once, at build time, and gives it to
-// the use case that writes the job as a value
+```java title="DispatchTargetTest.java"
+receivers.onDispatch(
+    "reminders", "orders:reminders:*", (ctx, d) -> DispatchResult.ack());
+// asked once at build time; the use case that writes the job is given the value
 URI target = receivers.dispatchTarget("reminders");
 ```
 
-(from `DispatchTargetTest`, where the base URL is `https://orders.example.com`, so `target` is
-`https://orders.example.com/fc/dispatch/reminders`.) The use case passes it to
-`DispatchJob.builder("orders:reminders:send", target)`. Durable timers are not built in Java yet, so
-there the address is for a dispatch job that is delivered at once.
+`dispatchTarget` returns a `java.net.URI`. The use case passes it to `DispatchJob.builder("orders:reminders:send", target)`. Durable timers are not built in Java yet, so there the address is for a job delivered at once.
 
 </TabItem>
 <TabItem label="TypeScript">
-
-`receivers.dispatchTarget(endpoint?)` returns the target URL as a `string` (or throws `Error` if
-`subscriptionTargetBaseUrl` was not set or `endpoint` is malformed). Call it once while wiring the
-application beside the handler registration:
 
 ```ts
 receivers.onDispatchNamed("reminders", "orders:reminders:*", handler);
@@ -531,16 +499,10 @@ const target = receivers.dispatchTarget("reminders");
 // target === "https://orders.example.com/fc/dispatch/reminders"
 ```
 
-Pass `target` to `createDispatchJob({ code: "orders:reminders:send", targetUrl: target, ... })` (with
-optional `scheduledFor` and `expiresAt` for a durable timer) and attach it to a plan with
-`andDispatch(plan, job)` from `@seroni/usecase`. Passing no argument or `""` returns `{base}{prefix}/dispatch`.
+`dispatchTarget(endpoint?)` returns a `string`. Pass it to `createDispatchJob({ code: "orders:reminders:send", targetUrl: target, ... })` (optional `scheduledFor` and `expiresAt` for a timer) and attach it with `andDispatch(plan, job)` from `@seroni/usecase`. No argument or `""` gives `{base}{prefix}/dispatch`.
 
 </TabItem>
 <TabItem label="Rust">
-
-`Receivers::dispatch_target(endpoint)` (or the standalone helper
-`resolve_dispatch_target(base_url, prefix, endpoint)`) returns `Result<String, String>`. Ask for it
-once during application wiring beside the handler registration:
 
 ```rust
 receivers.on_dispatch_named("reminders", "orders:reminders:*", handler)?;
@@ -549,74 +511,49 @@ let target = receivers.dispatch_target("reminders")?;
 // target == "https://orders.example.com/fc/dispatch/reminders"
 ```
 
-The use case passes `target` to `seroni_usecase::DispatchJob::builder("orders:reminders:send", &target)`,
-adding `.scheduled_for(due)` (and optional `.expires_at(expiry)`) for a durable timer.
+Also `resolve_dispatch_target(base_url, prefix, endpoint)`; both return `Result<String, String>`. The use case passes `target` to `seroni_usecase::DispatchJob::builder("orders:reminders:send", &target)`, adding `.scheduled_for(due)` (and optional `.expires_at(expiry)`) for a timer.
 
 </TabItem>
 </LangTabs>
 
-What the function does, and what it leaves to you:
-
-- **An empty name is the default endpoint.** `""` gives `{base}{path}/dispatch`, the route of the
-  handlers registered without a name.
-- **The base's trailing slash is dropped, and the prefix is the configured one.** A base of
-  `https://orders.example.com/` and a `receivers.path` of `/hooks/platform` give
-  `https://orders.example.com/hooks/platform/dispatch/reminders`.
-- **A malformed name is refused** with the message a registration gives: `dispatch endpoint 'BadName' is
-  malformed: use [a-z0-9][a-z0-9._-]{0,63}`. In Go and Rust that is the returned error, in Java an
-  `IllegalArgumentException`.
-- **No base URL is refused.** A job's target must be an absolute URL, so without
-  `flowcatalyst.subscription-target-base-url` there is nothing to return: Go and Rust return an error
-  and Java throws an `IllegalStateException`, each naming the setting. Set it in every environment that
-  writes such jobs, tests included.
-- **It works with the module disabled.** With `flowcatalyst.enabled` false the address is still
-  composed, so a service that runs without the platform locally can still be wired. Nothing delivers the
-  job there.
-- **It does not check that a handler is registered on the name.** Nothing at start-up ties a job's target
-  to a registered endpoint. A job sent to a name with no handler is answered `404` when the platform
-  delivers it, so keep the name in one constant and use it for both the registration and the address.
-
-A subscription does not need this function: its target is declared as a path (`/fc/dispatch/billing`)
-and the definition sync resolves it against the same base URL.
+| What the function does | Detail |
+|---|---|
+| Empty name | The default endpoint: `{base}{path}/dispatch` |
+| Trailing slash and prefix | The base's trailing slash is dropped and the configured prefix used: base `https://orders.example.com/` and `receivers.path` `/hooks/platform` give `https://orders.example.com/hooks/platform/dispatch/reminders` |
+| Malformed name | Refused with the registration's message, `dispatch endpoint 'BadName' is malformed: use [a-z0-9][a-z0-9._-]{0,63}` (Go and Rust return the error, Java throws `IllegalArgumentException`) |
+| No base URL | Refused, naming `flowcatalyst.subscription-target-base-url`, because a job's target must be absolute (Go and Rust return an error, Java throws `IllegalStateException`). Set it in every environment that writes such jobs, tests included |
+| Module disabled | Still composed (`flowcatalyst.enabled` false), though nothing delivers the job |
+| Handler not checked | Nothing ties the target to a registered endpoint: a job sent to a name with no handler is `404` on delivery, so keep the name in one constant for registration and address |
+| Subscriptions | Do not need it: a path target (`/fc/dispatch/billing`) is resolved by the definition sync against the same base URL |
 
 ### Dispatch patterns and the request context
 
-A **dispatch pattern** is an exact event type (`orders:billing:invoice:created`), a family ending in
-`:*` on a segment boundary (`orders:billing:*`), or `*`. The most specific wins: exact, then the longest
-family, then `*`. `orders:*` does not match `orders` itself. Segments are `[A-Za-z0-9._-]+`. A
-scheduled-job code is `[A-Za-z0-9._:-]{1,186}`.
+A handler's request context is the same in Go, Java and Rust, fixed by a shared test (`conformance/receivers/context.json`), so a service moved between languages sees the same client, ids and principal.
 
-Every handler receives a request context:
+| Pattern | Matches |
+|---|---|
+| `orders:billing:invoice:created` | exactly that event type |
+| `orders:billing:*` | a family ending in `:*` on a segment boundary; `orders:*` does not match `orders` itself |
+| `*` | everything |
 
-- the **client** is the client code (the platform's client identifier such as `acme`, never the `clt_...`
-  id) from the `{id}:{code}` of the delivery's `X-FlowCatalyst-Client` header, or the platform client
-  (`_platform`, which no real client identifier can equal) for a platform-scoped dispatch job and for
-  every scheduled job;
-- the **application** is `flowcatalyst.application`;
-- the **correlation id** is the envelope's when it is printable ASCII (no spaces) of at most 200
-  characters, else generated;
-- the **execution id** is the dispatch job id or the scheduled-job instance id;
-- the principal and cause are described next.
+The most specific wins: exact, then the longest family, then `*`. Segments are `[A-Za-z0-9._-]+`; a scheduled-job code is `[A-Za-z0-9._:-]{1,186}`.
 
-Go, Java, and Rust build this context the same way; a shared test file (`conformance/receivers/context.json`)
-fixes it, so a service moved between languages sees the same client, ids and principal.
+| Context | Value |
+|---|---|
+| client | The client code (such as `acme`, never the `clt_...` id) from the `{id}:{code}` of the `X-Logres-Client` header (legacy `X-FlowCatalyst-Client`), or `_platform` (no real client identifier can equal it) for a platform-scoped job and for every scheduled job |
+| application | `flowcatalyst.application` |
+| correlation id | The envelope's when printable ASCII with no spaces and at most 200 characters, else generated |
+| execution id | The dispatch job id or the scheduled-job instance id |
+| principal, cause | [Who runs the handler](#who-runs-the-handler) |
 
-A dispatch job your own use case wrote in a client's context comes back **as that client**: the outbox
-writes the context's client as the job's `clientCode`, the platform resolves it and sends the header, and
-the receiving handler's context (and so any use case it runs) is that client. A job written in the
-`_platform` context, or with no client, arrives as `_platform`. See the
-[write path](/framework/core/write-path/). You therefore never need to re-scope a context from a client
-named in the payload.
-
-A scheduled job always runs as `_platform`, because a firing names no client. A sweep over every
-client's data iterates the clients itself (the [support tickets tutorial](/framework/tutorials/support-tickets/)
-does this with `fw.EachClient` under the overlap lock).
+| Comes back as | When |
+|---|---|
+| The client the use case ran as | A job your own use case wrote in a client's context: the outbox writes it as `clientCode`, the platform sends the header ([write path](/framework/core/write-path/)). You never re-scope from a client named in the payload. |
+| `_platform` | A job written in `_platform` context or with no client, and every scheduled job (a firing names no client). A sweep over every client iterates them itself, as the [support tickets tutorial](/framework/tutorials/support-tickets/) does with `fw.EachClient` under the overlap lock. |
 
 ## Who runs the handler
 
-Every handler runs as the **application's service principal**, of kind `SERVICE`, and the delivered
-message is the **cause**. A use case a handler runs therefore writes events and an audit row that say
-who did it and why:
+Every handler runs as the **application's service principal** (kind `SERVICE`), and the delivered message is the **cause**, so a use case the handler runs writes events and an audit row that say who did it and why.
 
 | Context field | Dispatch job | Scheduled-job firing |
 |---|---|---|
@@ -626,42 +563,36 @@ who did it and why:
 | execution id | the job id | the instance id |
 | permissions | empty | empty |
 
-In the outbox that becomes each event's `causationId` and its `contextData` entries `principalId` and
-`executionId`, and the audit row's `principalId`. The platform's audit entry has no causation field, so
-the job id reaches the events, not the audit row.
+| Fact | Detail |
+|---|---|
+| Where it shows | Each event's `causationId` and `contextData` entries `principalId` and `executionId`, and the audit row's `principalId`. The platform's audit entry has no causation field, so the job id reaches the events, not the audit row. |
+| Why the instance id | A scheduled job fires many times; with the job id every run would look like one cause. |
+| Why empty permissions | The service account's permissions are the platform's (`platform:application-service:...`), not the application's; admit receiver runs by principal kind instead (below). |
+| Where the id comes from | The `sub` of the client-credentials token fetched with `flowcatalyst.client-id` and `client-secret`, with `type: SERVICE`. Read once per token, picked up again on renewal. The token came from the platform's token endpoint, so its signature is not checked. |
+| Which account signs a delivery | The platform chooses: the service account of the job's connection when it names one, else (a job with no subscription) the oldest active service account of the application named by the job code's first segment. The receiver's secret must be that account's ([two secrets](#why-there-can-be-two-secrets)); the order is in [Who signs a delivery](/concepts/subscriptions-and-connections/#who-signs-a-delivery). |
+| How to read it | Go `ServicePrincipal(ctx)` (a token without one is `ErrNoServicePrincipal`), Java `servicePrincipal()`, Rust `service_principal().await` |
 
-The cause of a scheduled-job run is the **instance** id rather than the job id, because the job fires
-many times: with the job id every run would look like one cause. Permissions are empty because the
-service account's permissions are the platform's (`platform:application-service:...`), not the
-application's; a use case that receivers run admits them by principal kind instead (below).
+**No principal, no handler.** If the token cannot be fetched or names no service principal (`type` is `USER`, no `sub`, or not a JWT), nothing runs, so no audit row is written that the platform would refuse and lose.
 
-**Where the id comes from.** The `sub` of the client-credentials token the module already fetches with
-`flowcatalyst.client-id` and `client-secret`: the platform puts the service account's principal id there
-and `type: SERVICE` beside it. The platform client returns it (`ServicePrincipal(ctx)` in Go, `servicePrincipal()` in Java,
-`service_principal().await` in Rust); it is read once per token, with no extra request, and picked up
-again when the token is renewed (Go: a token that names no service principal is `ErrNoServicePrincipal`).
-The token came straight from the platform's token endpoint, so its signature is not checked.
+| When there is no principal | Result |
+|---|---|
+| A dispatch job | `503 UNAVAILABLE`; the platform retries |
+| A scheduled-job firing | The same `503` instead of `202`, so the platform delivers it again; no completion is reported |
+| Log | ERROR with the job id (never the token); at start-up INFO for the principal it will use, WARN for the reason it has none |
+| Health | The `flowcatalyst` health check is down with the reason while a receiver has handlers |
 
-**No principal, no handler.** When the token cannot be fetched, or does not name a service principal (its
-`type` is `USER` because the configured credentials are a person's developer credentials, it has no
-`sub`, or it is not a JWT), the receivers run **nothing**:
-
-- a dispatch job is answered `503 UNAVAILABLE` and the platform retries it;
-- a scheduled-job firing is answered the same `503` instead of `202`, so the platform delivers it again;
-  no completion is reported;
-- the reason is logged at ERROR with the job id (never the token); at start-up the module logs the
-  principal it will use at INFO, or the reason it has none at WARN;
-- the `flowcatalyst` health check is down with the reason while a receiver has handlers.
-
-The rule exists so that every event and audit row written by a receiver names who acted. Running a
-handler with no principal would write audit rows that the platform refuses, and they would be lost.
-
-A use case can admit receiver runs by the kind of principal:
+For example, a use case admits receiver runs by the kind of principal:
 
 <LangTabs>
 <TabItem label="Go">
 
-In an `Authorize` method, `usecase.RequireService(cx)` admits only the service principal.
+```go
+func (SendInvoice) Authorize(
+	_ context.Context, cx fw.Context, _ usecase.Valid[Send],
+) (usecase.Grant, error) {
+	return usecase.RequireService(cx)
+}
+```
 
 </TabItem>
 <TabItem label="Java">
@@ -672,14 +603,13 @@ UseCase.named("send-invoice", SendInvoice.class, InvoiceSent.class)
         (ctx, cmd) ->
             ctx.principalKind() == PrincipalKind.SERVICE
                 ? Optional.empty()
-                : Optional.of(UseCaseError.authorization("NOT_A_SERVICE", "only the service sends invoices")))
+                : Optional.of(
+                    UseCaseError.authorization(
+                        "NOT_A_SERVICE", "only the service sends invoices")))
 ```
 
 </TabItem>
 <TabItem label="TypeScript">
-
-In a `@seroni/usecase` use case's `authorize` method, check `ctx.principal?.kind === "service"` and return
-`ok(Grant.service())`:
 
 ```ts
 import { err, ok } from "@seroni/core";
@@ -687,7 +617,9 @@ import { Grant, authorizationError } from "@seroni/usecase";
 
 authorize(ctx) {
   if (ctx.principal?.kind !== "service") {
-    return err(authorizationError("NOT_A_SERVICE", "only the service sends invoices"));
+    return err(
+      authorizationError("NOT_A_SERVICE", "only the service sends invoices"),
+    );
   }
   return ok(Grant.service());
 }
@@ -696,24 +628,36 @@ authorize(ctx) {
 </TabItem>
 <TabItem label="Rust">
 
-In a use case's `authorize` method, `seroni_usecase::Grant::require_service(ctx)` admits only a
-`PrincipalKind::Service` principal and otherwise returns `AUTHORIZATION / SERVICE_REQUIRED`.
+```rust
+async fn authorize(
+    &self,
+    ctx: &Context,
+    _cmd: Valid<'_, SendInvoice>,
+) -> Result<Grant, UseCaseError> {
+    Grant::require_service(ctx)
+}
+```
+
+`require_service` returns `AUTHORIZATION / SERVICE_REQUIRED` for any other principal.
 
 </TabItem>
 </LangTabs>
 
-**Which account signs a delivery** is the platform's choice: the service account of the job's
-connection when the job names one, else, for a job with no subscription, the oldest active service
-account of the application named by the job code's first segment. The receiver's signing secret must be
-that account's ([why there can be two secrets](#why-there-can-be-two-secrets)). The full order is in
-[Who signs a delivery](/concepts/subscriptions-and-connections/#who-signs-a-delivery).
-
 ## Settings
 
-All under `flowcatalyst.receivers.`. Durations are `30s`, `10m` and so on. Secrets come from the
-environment, for example `FLOWCATALYST_RECEIVERS_SIGNING_SECRET`; see
-[Configuration](/framework/core/config/). Most applications set only `signing-secret` and leave the rest
-at their defaults.
+Keys live under `flowcatalyst.receivers.` and can come from the environment ([Configuration](/framework/core/config/)). Most applications set only the secret. For example:
+
+```yaml title="config/application.yaml"
+flowcatalyst:
+  application: orders
+  receivers:
+    path: /fc
+    dispatch-timeout: 25s
+    # secrets belong in the environment:
+    # FLOWCATALYST_RECEIVERS_SIGNING_SECRET
+```
+
+Durations are `30s`, `10m` and so on.
 
 | Key | Type | Default | Meaning |
 |---|---|---|---|
@@ -733,78 +677,86 @@ at their defaults.
 | `once-purge-interval` | duration | `1h` | How often the background purge runs. |
 | `completion-retry-delay` | duration | `1s` | Wait before the first retry of a failed completion call, 0 to 1 m; doubles. |
 
-**Why `dispatch-timeout` is below the platform's timeout.** The platform gives each attempt the
-subscription's timeout (30 seconds unless set). If your handler were still running when the platform
-gave up, the platform would record a timeout and try again while the first run continued, and the two
-runs would overlap. Ending the handler a little earlier means the receiver answers `503` itself and the
-platform's retry starts after the first run has been cancelled. If you raise a subscription's
-`timeoutSeconds` for slow work, raise `dispatch-timeout` with it and keep it below.
+| Not set by these keys | Default |
+|---|---|
+| TypeScript `Receivers` options | `dispatchTimeoutMs` 30 000, `jobTimeoutMs` 10 min, `jobLockLeaseMs` 10 min, `completionRetryDelayMs` 1 000 |
+| Rust `ReceiverConfig` fields | No defaults: you set every field. The field comments suggest `dispatch_timeout` 25 s, `job_default_timeout` 5 min, `job_lock_lease` 30 s, `completion_retry_delay` 100 ms |
+
+| Why `dispatch-timeout` is below the platform's | |
+|---|---|
+| The risk | The platform gives each attempt the subscription's timeout (30 s unless set); a handler still running when it gives up overlaps the retry. |
+| The fix | Ending a little earlier makes the receiver answer `503` itself, and the retry starts after the first run is cancelled. Raising a subscription's `timeoutSeconds` means raising `dispatch-timeout` with it, kept below. |
 
 ### Why there can be two secrets
 
-Dispatch jobs are signed by the service account of the subscription, or of its connection. Scheduled
-jobs are signed by the application's service account. They may be different accounts with different
-secrets. Set the shared `signing-secret` when one account does both; set the per-receiver secrets when
-they differ (the shared one is then optional). A receiver uses its own secret when it is set and not
-blank, else the shared one; the bearer tokens fall back the same way, each independently of the secret.
+Dispatch jobs are signed by the service account of the subscription (or its connection), scheduled jobs by the application's. They may be different accounts with different secrets. For example, when they differ:
 
-At start-up, **a receiver that has handlers needs a non-blank effective secret** when `require-signature`
-is true, or start-up fails naming the receiver's key. A receiver with no handlers needs no secret and
-answers `404`. In Go, deliveries are answered `503` until start-up has checked the registrations (a
-receiver with handlers needs a secret; exclusive scheduled jobs need a default lock store; the routes
-must have been taken from `Routes()`).
+```yaml title="config/application.yaml"
+flowcatalyst:
+  receivers:
+    dispatch:
+      signing-secret: ${DISPATCH_SECRET}
+    scheduled-jobs:
+      signing-secret: ${JOBS_SECRET}
+```
+
+| Rule | Detail |
+|---|---|
+| Fallback | A receiver uses its own secret when set and not blank, else the shared one; bearer tokens fall back the same way, each independently of the secret. |
+| One account | Set only the shared `signing-secret`. |
+| Two accounts | Set the per-receiver secrets; the shared one is then optional. |
+| Start-up | A receiver with handlers needs a non-blank effective secret when `require-signature` is true, or start-up fails naming the key. A receiver with no handlers needs none and answers `404`. |
+| Go readiness | Deliveries are `503` until start-up has checked the registrations (a secret; a default lock store for exclusive scheduled jobs; routes taken from `Routes()`). |
 
 ## Dispatch jobs
 
-A dispatch job is not only an event. The platform has two kinds, `EVENT` (made from an event by a
-subscription) and `TASK` (created directly, for example through its batch endpoint), and for **both** it
-sets `X-Event-Type` to the job's `code`. A handler registered for a code receives a `TASK` job with that
-code exactly as it receives an event of that type; patterns work the same. How to create such a job is
-on [the module page](/framework/logres/module/#creating-a-dispatch-job).
+A job is an `EVENT` (made by a subscription) or a `TASK` ([created directly](/framework/logres/module/#creating-a-dispatch-job)); for **both** the platform sets `X-Event-Type` to the job's `code`, so one handler serves either. For example, a request as the receiver sees it:
 
-The body is the platform's envelope, or the raw payload for a `dataOnly` subscription. The job id and
-type always come from the headers `X-Dispatch-Job-Id` and `X-Event-Type`, which are required;
-`X-FlowCatalyst-Client: {id}:{code}` is optional. A malformed header or envelope is `400 VALIDATION` and
-no handler runs. The signature covers the body, so the envelope's `clientCode`, but not the client
-header: a delivery whose header names another client than its envelope's `clientCode` is refused,
-`400 CLIENT_MISMATCH`, on every attempt, and no handler runs. Only both present and different is a mismatch (an
-envelope without `clientCode`, a data-only body, or no header is not one).
+```http
+POST /fc/dispatch HTTP/1.1
+X-Dispatch-Job-Id: dj_1
+X-Event-Type: orders:billing:invoice:created
+X-Logres-Client: clt_1:acme
+X-Logres-Timestamp: 2026-10-09T12:00:00.000Z
+X-Logres-Signature: <hex HMAC-SHA256 of timestamp + body>
+```
 
-A handler receives the request context and a delivery with: the job id, event type, attempt number
-(empty for data-only), source, subject, message group, correlation id, client, the job's
-[context data](#context-data), whether the body is data-only, the parsed data and the raw body that was
-verified. It returns one of three results:
+The body is the platform's envelope, or the raw payload for a `dataOnly` subscription.
+
+| Header or field | Rule |
+|---|---|
+| `X-Dispatch-Job-Id`, `X-Event-Type` | Required; the job id and type always come from them. |
+| `X-Logres-Client: {id}:{code}` | Optional; legacy name `X-FlowCatalyst-Client`. |
+| Malformed header or envelope | `400 VALIDATION`; no handler runs. |
+| Client mismatch | The signature covers the body (so the envelope's `clientCode`) but not the client header. Both present and different is `400 CLIENT_MISMATCH` on every attempt. An envelope without `clientCode`, a data-only body or no header is not a mismatch. |
+| What a handler gets | Job id, event type, attempt number (empty for data-only), source, subject, message group, correlation id, client, the job's [context data](#context-data), whether the body is data-only, the parsed data and the raw body that was verified. |
+
+A handler returns one of three results:
 
 | Result | Go | Java | TypeScript | Rust | Response | Meaning to the platform |
 |---|---|---|---|---|---|---|
 | Acknowledge | `Ack{}` | `DispatchResult.ack()` | `DispatchResults.ack()` | `DispatchResult::Ack` | `200 {"ack":true}` | Done. |
 | Defer | `Defer{Delay}` | `defer()` or `defer(Duration)` | `DispatchResults.defer(delayMs?)` | `DispatchResult::Defer(duration)` | `200 {"ack":false,"delaySeconds":n}` | Not now; reschedule without spending retry budget. Default delay 30 s (Go: `DefaultDefer`); rounded up to whole seconds, 0 to 2^32-1. |
-| Reject | `Reject{Reason}` | `reject(reason)` | `DispatchResults.reject(reason)` | `DispatchResult::Reject(reason)` | `422` with `FlowCatalyst-Outcome: reject` | Terminal; never retried. The reason is returned after cleaning (non-blank, cut to 500 characters in Go, TypeScript and Rust), so never put internals in it. |
+| Reject | `Reject{Reason}` | `reject(reason)` | `DispatchResults.reject(reason)` | `DispatchResult::Reject(reason)` | `422` with `FlowCatalyst-Outcome: reject` | Terminal; never retried. The reason is cleaned (non-blank, cut to 500 characters in Go, TypeScript and Rust), so never put internals in it. |
 
 ### Context data
 
-An event can carry **context data**: a list of `{key, value}` strings that travel beside its payload,
-such as the id another system gave the event, or the principal and execution the framework records on
-every event it writes. The platform copies an event's context data onto each dispatch job it makes for a
-subscription (a job created directly carries the metadata its creator gave it) and sends it in the
-envelope's `contextData` member, in order. The receiver hands it to the handler, so a subscriber can read
-a value the publisher put there without asking for it in the payload. Released in Go
-(`go/flowcatalyst/v0.8.0`+), Java (`v0.10.1`+) and Rust (`rust-v0.3.0`+).
+An event can carry **context data**: `{key, value}` strings beside its payload, such as an id another system gave it. The platform copies it onto each job it makes (a job created directly carries the metadata its creator gave it) and sends it in the envelope's `contextData`, in order. Released in Go (`go/flowcatalyst/v0.8.0`+), Java (`v0.10.1`+) and Rust (`rust-v0.3.0`+).
 
 | | Go | Java | TypeScript | Rust |
 |---|---|---|---|---|
 | Every entry, in order | `d.Meta.ContextData` (`[]ContextEntry`) | `d.contextData()` (`List<ContextEntry>`) | `d.contextData` (`readonly ContextDataEntry[]`) | `d.meta.context_data` (`Vec<ContextEntry>`) |
 | The first value of a key | `d.Meta.ContextValue(key)` (`string, bool`) | `d.contextValue(key)` (`Optional<String>`) | `d.contextValue(key)` (`string \| undefined`) | `d.meta.context_value(key)` (`Option<&str>`) |
 
-From the framework's tests (`flowcatalyst/deliver_test.go`; Java `ReceiverTestingTest`; Rust
-`seroni-logres` `receivers.rs`), where a job carries `sourceEventId` twice and `channel` once:
+From the framework's tests (`logres/deliver_test.go`; Java `ReceiverTestingTest`; Rust `receivers.rs`), where a job carries `sourceEventId` twice and `channel` once:
 
 <LangTabs>
 <TabItem label="Go">
 
 ```go
-if v, ok := all[0].ContextValue("sourceEventId"); !ok || v != "01JEVT" {
-	t.Errorf("ContextValue(sourceEventId) = %q, %v: want the first entry's value", v, ok)
+v, ok := all[0].ContextValue("sourceEventId")
+if !ok || v != "01JEVT" {
+	t.Errorf("ContextValue(sourceEventId) = %q, %v: want the first value", v, ok)
 }
 ```
 
@@ -836,84 +788,102 @@ assert_eq!(metas[0].context_value("missing"), None);
 </TabItem>
 </LangTabs>
 
-What to expect:
-
-- **Keys are not unique.** The list keeps every entry in the platform's order; the lookup answers the
-  first. Nothing about a key or a value is checked: an empty one is kept.
-- **It may be empty.** A data-only body is the payload alone and carries none, and a platform from before
-  the change sends none. Decide what a missing key means for your handler: reject only a job that can never
-  be handled without it, because a reject is final.
-- **A malformed member refuses the delivery.** Each entry must be an object with a string `key` and a string
-  `value` (other members are ignored, so the platform can add some); anything else is `400 VALIDATION` and
-  no handler runs, as for a malformed `source` or `subject`. The platform builds the member and signs the
-  body, so a bad one is a defect to see, not data to guess at.
-- **It is not authorisation.** Context data is whatever the publisher wrote. Use it to correlate and to look
-  things up, not to decide what a caller may do.
+| What to expect | Detail |
+|---|---|
+| Keys are not unique | Every entry is kept in the platform's order; the lookup answers the first. Nothing about a key or value is checked: an empty one is kept. |
+| It may be empty | A data-only body carries none, and a platform from before the change sends none. Reject only a job that can never be handled without it: a reject is final. |
+| A malformed member | Each entry must be an object with string `key` and `value` (other members are ignored, so the platform can add some); anything else is `400 VALIDATION`, no handler runs. |
+| Not authorisation | It is whatever the publisher wrote. Correlate and look things up with it; do not decide what a caller may do. |
 
 ### What the platform sees
 
 | Situation | Response | Platform behaviour |
 |---|---|---|
 | Handler returned ack, defer or reject | `200` / `200` / `422` | As above. |
-| Handler **threw** (Go / Rust: returned an error or panicked), exceeded `dispatch-timeout`, or returned nothing | `503 UNAVAILABLE`, fixed message | **Transient**: retried with the platform's backoff up to the job's max retries. The cause is logged at ERROR with the job and correlation ids and never returned. |
+| Handler **threw** (Go and Rust: returned an error or panicked), exceeded `dispatch-timeout`, or returned nothing | `503 UNAVAILABLE`, fixed message | **Transient**: retried with the platform's backoff up to the job's max retries. The cause is logged at ERROR with the job and correlation ids and never returned. |
 | No handler for the type | `422` reject `no handler for <type>` | Terminal: a job that can never succeed must not retry. |
 | Bad or missing signature, or bearer | `401 UNAUTHENTICATED` with `details.reason` | The platform treats 401 and 403 as terminal, so a wrong secret shows at once. |
-| Malformed headers or envelope | `400 VALIDATION` | An ordinary failed attempt: retried with backoff and refused the same way each time, until the attempts run out and the job is `FAILED`. |
+| Malformed headers or envelope | `400 VALIDATION` | An ordinary failed attempt: retried with backoff and refused the same way each time until the job is `FAILED`. |
 | Receivers not yet ready, or stopping | `503 UNAVAILABLE` | Retried. |
 | The service principal cannot be resolved | `503 UNAVAILABLE`, no handler runs | Retried. Signature, validation and the no-handler reject come first and need no principal. |
 
-A handler that wants a terminal failure returns `reject` explicitly; throwing is how it says "try
-again". On a timeout the handler is cancelled (Java: its virtual thread is interrupted; Go: its context
-is cancelled and the goroutine is left to finish, tracked, and shutdown waits for it within the drain),
-but the request does not wait for it to stop, so write handlers that notice cancellation.
+A handler wanting a terminal failure returns `reject`; throwing says "try again". On a timeout it is cancelled (Java: thread interrupted; Go: context cancelled, goroutine tracked and awaited at shutdown) but the request does not wait, so notice cancellation.
 
 ### Choosing between ack, defer, reject and an error
 
-The answer is a message to the platform about what to do with the job next, so choose it by asking
-whether trying again could help, and when:
-
-- **Ack** when the work is done, including when it was already done (`once` reports it was) or when there
-  turned out to be nothing to do. An ack is the only answer that completes the job.
-- **Defer** when the application is healthy but cannot take this job *yet*: a record it depends on has
-  not arrived, a downstream system asked it to slow down, a business window has not opened. A deferral
-  does not spend an attempt and is not counted as a failure. Deferrals are **not capped**, though: a
-  handler that defers every time keeps the job (and, in a `BLOCK_ON_ERROR` group, the jobs behind it)
-  waiting for ever. Make sure the condition you are waiting for can come true.
-- **Reject** when no retry can ever succeed: the payload is invalid, the record it names has been
-  deleted, the request breaks a business rule. The job becomes `FAILED` at once and stays there until an
-  operator requeues, cancels or completes it ([operator actions](/concepts/dispatch-jobs/#operator-actions)).
-  The reason goes back to the platform in the response, which the platform keeps with the attempt, so
-  write it for the operators who will read it and keep internals out.
-- **Throw (Go: return an error)** when something is wrong that may pass: the database is unreachable, a
-  downstream call timed out, a conflict with a concurrent update. The platform retries with backoff
-  (5 s, 15 s, 30 s, 60 s, then 120 s by default) until the job's attempts (3 by default) run out, then the
-  job is `FAILED`.
-
-The two costly mistakes are opposite: throwing for a permanent problem spends every attempt for
-nothing, and rejecting a passing problem fails a job that would have succeeded a minute later. In a
-[`BLOCK_ON_ERROR`](/concepts/ordering/#the-three-dispatch-modes) group either one leaves a failed job
-holding the jobs behind it until an operator acts.
-
-### At-least-once: the rule
-
-**A handler can run more than once for one job** (a timeout after a commit, a lost response, a retry
-after a 503). Make it idempotent. The delivery's job id is the idempotency key, and `once` does the
-bookkeeping: it runs the work at most once per (handler name, job id), in one transaction with the
-record in table `fw_dispatch_once`.
-
-Why it happens: the platform learns that a job succeeded only from your answer. If the handler commits
-its work and the answer is then lost (the connection drops, the handler finishes just after
-`dispatch-timeout`, the replica stops before answering), the platform cannot tell that apart from a
-failure and delivers the job again. An operator can also requeue a failed job or redrive a completed
-one later. No receiver can prevent this; it can only make a second run harmless.
+The answer tells the platform what to do next, so ask whether trying again could help, and when. For example, in the notifier from the tickets example (`go/logres/examples/tickets-trial/tickets/receivers.go`):
 
 <LangTabs>
 <TabItem label="Go">
 
-```go
-res, err := flowcatalyst.Once(ctx, d.Meta, db, "send-invoice", func(ctx context.Context, tx *database.Tx) (int, error) {
-	return send(ctx, tx.Conn(), d.Meta.JobID)
-})
+```go {1,3-4,6-7}
+return logres.Reject{Reason: "this client has no notification key"}, nil
+// ...
+switch status := response.Status(); {
+case response.IsSuccess():
+	return logres.Ack{}, nil
+case status >= 400 && status < 500 && status != 429:
+	return logres.Reject{Reason: "the service refused the request"}, nil
+default:
+	return nil, fmt.Errorf("the notification service answered %d", status)
+}
+```
+
+A sent notification acks, a permanent refusal rejects, and an unavailable service returns an error, which the platform retries. `logres.Defer{Delay: time.Minute}` asks for a later retry without spending one.
+
+</TabItem>
+<TabItem label="Java">
+
+```java
+return DispatchResult.reject("this client has no notification key");
+// the platform keeps the reason with the attempt
+return DispatchResult.defer(Duration.ofMinutes(1)); // not yet, no attempt spent
+return DispatchResult.ack(); // done, or already done
+// throw: a transient failure, retried with backoff
+```
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts
+return DispatchResults.reject("this client has no notification key");
+return DispatchResults.defer(60_000); // not yet, no attempt spent
+return DispatchResults.ack(); // done, or already done
+// throw: a transient failure, retried with backoff
+```
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust
+Ok(DispatchResult::Reject("this client has no notification key".into()))
+Ok(DispatchResult::Defer(Duration::from_secs(60))) // not yet, no attempt spent
+Ok(DispatchResult::Ack) // done, or already done
+Err("the service is down".to_owned()) // transient: retried with backoff
+```
+
+</TabItem>
+</LangTabs>
+
+| Answer | Use it when | Effect |
+|---|---|---|
+| Ack | The work is done, was already done (`once` reports it was) or there was nothing to do. | The only answer that completes the job. |
+| Defer | The application is healthy but cannot take this job *yet*: a record has not arrived, a downstream asked it to slow down, a window has not opened. | Spends no attempt and is no failure. Deferrals are **not capped**: a handler that always defers holds the job (and, in `BLOCK_ON_ERROR`, those behind it) for ever, so make sure the condition can come true. |
+| Reject | No retry can succeed: invalid payload, deleted record, a broken business rule. | The job is `FAILED` at once until an operator requeues, cancels or completes it ([operator actions](/concepts/dispatch-jobs/#operator-actions)). The platform keeps the reason with the attempt: write it for operators, without internals. |
+| Throw (Go and Rust: return an error) | Something wrong that may pass: database unreachable, downstream timeout, a concurrent-update conflict. | Retried with backoff (5 s, 15 s, 30 s, 60 s, then 120 s by default) until the job's attempts (3 by default) run out, then `FAILED`. |
+
+### At-least-once: the rule
+
+**A handler can run more than once for one job**: the platform learns success only from your answer, so a commit followed by a lost answer, a timeout or an operator's requeue delivers it again. The job id is the key: `once` runs the work at most once per (handler name, job id), in one transaction with a record in table `fw_dispatch_once`. For example:
+
+<LangTabs>
+<TabItem label="Go">
+
+```go {1}
+res, err := logres.Once(ctx, d.Meta, db, "send-invoice",
+	func(ctx context.Context, tx *database.Tx) (int, error) {
+		return send(ctx, tx.Conn(), d.Meta.JobID)
+	})
 // res.Ran() is true the first time; res.Value() gives the result
 ```
 
@@ -922,26 +892,22 @@ res, err := flowcatalyst.Once(ctx, d.Meta, db, "send-invoice", func(ctx context.
 </TabItem>
 <TabItem label="Java">
 
-```java
+```java {1}
 OnceResult<Integer> first = d.once(db, "send-invoice", tx -> send(tx, "dj_1"));
 OnceResult<Integer> second = d.once(db, "send-invoice", tx -> send(tx, "dj_1"));
 // first is Ran(1), second is AlreadyDone
 ```
 
-`work` receives the open `java.sql.Connection` (READ COMMITTED, not auto-commit; it must not commit).
-The handler name is `[A-Za-z0-9._:-]{1,200}`.
+`work` receives the open `java.sql.Connection` (READ COMMITTED, not auto-commit; it must not commit). The handler name is `[A-Za-z0-9._:-]{1,200}`.
 
 </TabItem>
 <TabItem label="TypeScript">
 
-Run `LOGRES_MIGRATION_SET` with `runMigrations` to create `fw_dispatch_once`, then call
-`delivery.once(db, handlerName, work)` (or `runDispatchOnce(db, handlerName, jobId, work)` directly):
-
-```ts
+```ts {4,8}
 import { runMigrations } from "@seroni/db";
 import { LOGRES_MIGRATION_SET, purgeDispatchOnce } from "@seroni/logres";
 
-await runMigrations(db, [LOGRES_MIGRATION_SET]);
+await runMigrations(db, [LOGRES_MIGRATION_SET]); // creates fw_dispatch_once
 
 // Inside a dispatch handler:
 const res = await delivery.once(db, "send-invoice", async (tx) => {
@@ -950,25 +916,18 @@ const res = await delivery.once(db, "send-invoice", async (tx) => {
   return ran.value;
 });
 if (!res.ok) throw new Error(res.error.message);
-// res.value is { kind: "ran", value } on the first delivery or { kind: "already-done" } on repeats
+// res.value: { kind: "ran", value } the first time, { kind: "already-done" } after
 
 // Periodic cleanup of old records:
 const purged = await purgeDispatchOnce(db, cutoffIso);
 ```
 
-`runDispatchOnce` inserts `(handler, job_id)` first with `ON CONFLICT DO NOTHING` inside a `READ COMMITTED`
-transaction (`@seroni/db` `withTransaction`), so concurrent repeats block until the first transaction
-commits or rolls back. If `work` throws, the transaction rolls back and the error rethrows so the receiver
-returns `503`. Handler names match `[A-Za-z0-9._:-]{1,200}`. `purgeDispatchOnce(db, olderThanIso)` deletes
-rows with `processed_at < olderThanIso::timestamptz` and returns `Result<number, DbError>`.
+Names match `[A-Za-z0-9._:-]{1,200}`.
 
 </TabItem>
 <TabItem label="Rust">
 
-Enable the `postgres` feature on `seroni-logres`, include `seroni_logres::migration_set()` in your
-migrations, and call `claim_once(&mut tx, handler, &d.meta.job_id)` inside a `seroni_db::Tx`:
-
-```rust
+```rust {4}
 use seroni_logres::claim_once;
 
 let mut tx = db.begin().await?;
@@ -978,85 +937,97 @@ if claim_once(&mut tx, "send-invoice", &d.meta.job_id).await? {
 }
 ```
 
-`claim_once` runs `INSERT INTO fw_dispatch_once (handler, job_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`
-and returns `Ok(true)` the first time the pair is claimed or `Ok(false)` on a duplicate delivery.
-`purge_once_before(&db, before)` deletes rows whose `processed_at < before`.
+Enable the `postgres` feature on `seroni-logres` and include `seroni_logres::migration_set()` in your migrations.
 
 </TabItem>
 </LangTabs>
 
-A record of `(handler name, job id)` is inserted in the same transaction as the work, so either both
-commit or neither does. A repeat skips the work (Java: `OnceResult.AlreadyDone`). A concurrent repeat
-waits for the first and then skips, or runs if the first rolled back. If the work throws (Go: returns an
-error or panics), everything rolls back and the failure propagates, so the platform retries. The table is
-created by the module's migration set `flowcatalyst` on the default database.
-
-The handler name says which piece of work the record is for. Give each separate step its own name: two
-steps in one handler that share a name share one record, so the second is skipped as if it had run.
-
-**With a use case.** The work can run a use case in the same transaction (Go:
-`Defined.RunJoined(ctx, cx, cmd, tx)`; Java: `useCases.run(useCase, context, command, Tx.of(connection))`;
-TypeScript: `runner.runJoined(uc, ctx, cmd, tx)`;
-Rust: `runner.run_joined(&uc, &ctx, cmd, &mut tx)` or `run_loaded_joined`),
-so the record, the use case's writes and its outbox rows commit or roll back together. What does not
-compose: an HTTP call, an email or a message send inside the work is in no transaction (a rollback does
-not unsend it), and a read through the pool does not see the work's uncommitted writes. Send the job id as
-the idempotency key on such calls.
-
-**Retention.** Rows older than `once-retention` (30 days by default, measured with the application's clock
-against `processed_at`) are deleted by a background task the module owns (Java: one virtual thread; Go: the
-loop `flowcatalyst-once-purge`): at start-up and then every `once-purge-interval`, in batches of 5 000 rows and
-at most 200 batches per run, stopping at shutdown. With several replicas a run takes the service lock
-`fw-dispatch-once-purge` from the default lock store without waiting and skips when another replica has it;
-with no lock store it just runs, because the delete is idempotent. The task exists only when the database
-module is there and the table exists. If a job is redelivered after its record was purged, the work runs again, so keep the
-retention longer than the platform's retry horizon.
+| Behaviour | Detail |
+|---|---|
+| Same transaction | The record and the work commit or roll back together. A repeat skips the work (Java `OnceResult.AlreadyDone`); a concurrent repeat waits for the first, then skips, or runs if the first rolled back. A throw (Go: an error or panic) rolls everything back and propagates, so the platform retries. |
+| Per language | TypeScript `delivery.once` is `runDispatchOnce(db, handlerName, jobId, work)`: it inserts `(handler, job_id)` with `ON CONFLICT DO NOTHING` in a `READ COMMITTED` transaction, so concurrent repeats block until the first commits or rolls back; a throw rolls back and rethrows (`503`). `purgeDispatchOnce(db, olderThanIso)` deletes rows with `processed_at < olderThanIso::timestamptz`, returning `Result<number, DbError>`. Rust `claim_once` runs `INSERT INTO fw_dispatch_once (handler, job_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`: `Ok(true)` first time, `Ok(false)` on a duplicate; `purge_once_before(&db, before)` deletes rows whose `processed_at < before`. |
+| Migration | The table is created by the module's migration set `flowcatalyst` on the default database. |
+| Names | The handler name says which piece of work the record is for. Two steps that share a name share one record, so the second is skipped as if it had run. Give each step its own. |
+| With a use case | Run it in the same transaction: Go `Defined.RunJoined(ctx, cx, cmd, tx)`; Java `useCases.run(useCase, context, command, Tx.of(connection))`; TypeScript `runner.runJoined(uc, ctx, cmd, tx)`; Rust `runner.run_joined(&uc, &ctx, cmd, &mut tx)` or `run_loaded_joined`. The record, the writes and the outbox rows then commit together. |
+| Does not compose | An HTTP call, email or message send inside the work is in no transaction (a rollback does not unsend it), and a pool read does not see the work's uncommitted writes. Send the job id as the idempotency key on such calls. |
+| Retention | Rows older than `once-retention` (30 days; the application's clock against `processed_at`) are deleted by a background task the module owns (Java: one virtual thread; Go: the loop `flowcatalyst-once-purge`): at start-up, then every `once-purge-interval`, in batches of 5 000 rows and at most 200 batches per run, stopping at shutdown. |
+| Replicas | A run takes the service lock `fw-dispatch-once-purge` from the default lock store without waiting, and skips when another replica has it; with no lock store it just runs, because the delete is idempotent. |
+| When it exists | Only when the database module is there and the table exists. A job redelivered after its record was purged runs again, so keep retention longer than the platform's retry horizon. |
 
 ## Scheduled jobs
 
-The platform's HTTP timeout for a firing is 10 s, so the receiver answers `202 {"ok":true}`
-**immediately** and runs the handler in the background. An unknown job code is `404 NOT_FOUND`; a
-malformed envelope is `400 VALIDATION`; `503` while starting or stopping and when the service principal
-cannot be resolved.
-
-Because of the `202`, the platform does not learn the outcome from the response. It learns it only from
-the completion report, which the receiver sends when the job **tracks completion**. Turn tracking on
-(`Tracking(true)` in Go, `tracking(true)` in Java) for any job whose failures someone should see:
-without it, the platform records the firing as delivered and nothing more, and a failed run shows only in
-your application's log.
-
-A scheduled-job handler receives the context and a firing (job id and code, instance id, `scheduledFor`,
-`firedAt`, trigger kind, correlation id, payload, whether it tracks completion, timeout, whether it is
-concurrent, a fencing token, and `log(...)`) and returns a result: success (optionally with a value sent as
-JSON), or failure with a message. A throw (Go: a returned error), or no result, is a failure. `log(level,
-message)` appends a line to the instance's log on the platform, best effort, never failing the handler.
-
-**Overlap protection is yours, not the platform's.** The platform fires every slot whatever the previous
-instance is doing, and each firing reaches whichever replica takes the request. Unless the firing
-says `concurrent` (absent means false), the run takes the lock `scheduled-job:{jobCode}` (service scope)
-from the **default** lock store, with a lease of `job-lock-lease` refreshed while the handler runs. Pass
-the firing's fencing token on to what you write if a stale run must be rejected there
-([Locks](/framework/core/locks/)). Start-up therefore fails when such a handler is registered and no lock
-store is configured: use a database or Redis store across replicas, and the memory store only for one
-process.
-
-### Opting out of the lock
-
-A handler that is safe to overlap with itself (or protects itself, say with the fencing token or a
-database constraint) can be registered without the lock:
+The platform's HTTP timeout for a firing is 10 s, so the receiver answers `202 {"ok":true}` **immediately** and runs the handler in the background. Because of that, the platform learns the outcome only from the completion report, which the receiver sends when the job **tracks completion**. For example, turn tracking on for any job whose failures someone should see:
 
 <LangTabs>
 <TabItem label="Go">
 
 ```go
-err := fc.Receivers().OnScheduledJob(code, flowcatalyst.JobOptions{AlwaysConcurrent: true}, handler)
+job := logres.NewScheduledJob("nightly-export", "Nightly export", "0 2 * * *").
+	Tracking(true)
 ```
 
 </TabItem>
 <TabItem label="Java">
 
 ```java
-receivers.onScheduledJob(CODE, (ctx, firing) -> JobResult.success(), JobOptions.alwaysConcurrent());
+Definition.ScheduledJob job =
+    Definition.ScheduledJob.of("nightly-export", "Nightly export", "0 2 * * *")
+        .tracking(true);
+```
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts
+const job: ScheduledJobDef = {
+  code: "nightly-export",
+  name: "Nightly export",
+  cron: "0 2 * * *",
+};
+```
+
+`ScheduledJobDef` has no tracking or concurrency member in TypeScript.
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust
+let job = ScheduledJobDef::new("nightly-export", "Nightly export", "0 2 * * *");
+// job.tracks_completion is true by default; set job.concurrent for overlap
+```
+
+</TabItem>
+</LangTabs>
+
+Without tracking the platform records the firing as delivered and nothing more, and a failed run shows only in your application's log.
+
+| Fact | Detail |
+|---|---|
+| Answers | `202 {"ok":true}`; unknown job code `404 NOT_FOUND`; malformed envelope `400 VALIDATION`; `503` while starting or stopping and when the service principal cannot be resolved. |
+| The handler gets | The context and a firing: job id and code, instance id, `scheduledFor`, `firedAt`, trigger kind, correlation id, payload, whether it tracks completion, timeout, whether it is concurrent, a fencing token, and `log(...)`. |
+| It returns | Success (optionally with a value sent as JSON) or failure with a message. A throw (Go: a returned error) or no result is a failure. `log(level, message)` appends a line to the instance's log on the platform, best effort, never failing the handler. |
+| Overlap protection is yours | The platform fires every slot whatever the previous instance is doing, to whichever replica takes the request. Unless the firing says `concurrent` (absent means false), the run takes the lock `scheduled-job:{jobCode}` (service scope) from the **default** lock store, with a lease of `job-lock-lease` refreshed while it runs. |
+| Fencing token | Pass it on to what you write if a stale run must be rejected there ([Locks](/framework/core/locks/)). |
+| Start-up | Fails when such a handler is registered and no lock store is configured: use a database or Redis store across replicas, the memory store only for one process. |
+
+### Opting out of the lock
+
+A handler that is safe to overlap with itself (or protects itself, say with the fencing token or a database constraint) can be registered without the lock:
+
+<LangTabs>
+<TabItem label="Go">
+
+```go
+err := fc.Receivers().OnScheduledJob(
+	code, logres.JobOptions{AlwaysConcurrent: true}, handler)
+```
+
+</TabItem>
+<TabItem label="Java">
+
+```java
+receivers.onScheduledJob(
+    CODE, (ctx, firing) -> JobResult.success(), JobOptions.alwaysConcurrent());
 ```
 
 </TabItem>
@@ -1077,22 +1048,22 @@ receivers.onScheduledJob(
 receivers.on_scheduled_job(
     code,
     JobOptions { always_concurrent: true },
-    Arc::new(|_ctx, _firing, _cancel| Box::pin(async { Ok(JobResult::Success(None)) })),
+    Arc::new(|_ctx, _firing, _cancel| {
+        Box::pin(async { Ok(JobResult::Success(None)) })
+    }),
 )?;
 ```
 
 </TabItem>
 </LangTabs>
 
-Such handlers do not count when start-up checks for a lock store. The job must be **defined on the
-platform with `concurrent` true** (Go: `NewScheduledJob(...).AllowingConcurrent(true)`). If a firing
-arrives with `concurrent` false (or absent), the handler is **not run**: the application was asked for an
-exclusive run and has no lock to give one. The firing is logged at ERROR, and when it tracks completion
-it is reported `FAILURE {skipped:true, reason:"not-registered-for-exclusive-run"}`, so the mismatch shows
-on every tick until the definition or the registration is fixed. Failing loudly was chosen over running
-the job without the exclusion its definition asked for.
+| Opt-out rule | Detail |
+|---|---|
+| Start-up | Such handlers do not count when checking for a lock store. |
+| Definition | The job must be **defined on the platform with `concurrent` true** (Go `NewScheduledJob(...).AllowingConcurrent(true)`). |
+| Mismatch | A firing that arrives `concurrent` false or absent does **not run the handler**: an exclusive run was asked for and there is no lock to give one. It is logged at ERROR and, when it tracks completion, reported `FAILURE {skipped:true, reason:"not-registered-for-exclusive-run"}`, on every tick until fixed. <Why title="Why fail loudly">Running the job without the exclusion its definition asked for would be the quiet, wrong alternative.</Why> |
 
-When the job tracks completion, the outcome is reported to the platform; when it does not, nothing is.
+When the job tracks completion the outcome is reported to the platform; when it does not, nothing is.
 
 | What happened | Reported |
 |---|---|
@@ -1105,123 +1076,77 @@ When the job tracks completion, the outcome is reported to the platform; when it
 | Timeout (`timeoutSeconds`, else `job-timeout`) | Handler cancelled; `FAILURE {error:"timed out after 10s"}` at once, while the lock stays held until the handler really returns. |
 | Application stopping | Handler cancelled; `FAILURE`; the module waits up to `app.shutdown.drain`. |
 
-A failed run is not run again: the receiver does not retry it, and the platform treats a `FAILURE`
-report as final for that instance, so the next run is the next cron slot. If a
-missed run matters, make the handler catch up on what earlier runs left undone (a sweep that processes
-everything overdue, rather than "the last hour"), or fire the job again by hand
-([Scheduled jobs](/concepts/scheduled-jobs/#firing-by-hand-and-by-the-application)).
-
-The completion call is retried by the runner itself: three retries after the first attempt, so at most
-four calls, waiting `completion-retry-delay`, then twice that, then four times that. After the last
-failure it is logged at ERROR and dropped; the platform overwrites an earlier report for the same
-instance, so a late success is safe. The SDK's own transport retry is switched off for these calls (Java
-uses a second SDK client built with no retries; Go switches it off), because the two layers would
-otherwise multiply to up to 16 calls. Log lines are a single best-effort call each.
+| After a failure | Detail |
+|---|---|
+| No re-run | The receiver does not retry, and the platform treats a `FAILURE` report as final for that instance: the next run is the next cron slot. |
+| If a missed run matters | Make the handler catch up (sweep everything overdue, not "the last hour"), or [fire the job by hand](/concepts/scheduled-jobs/#firing-by-hand-and-by-the-application). |
+| Completion call | Retried by the runner: three retries after the first, so at most four calls, waiting `completion-retry-delay`, then twice, then four times that. After the last failure it is logged at ERROR and dropped; the platform overwrites an earlier report for the same instance, so a late success is safe. |
+| SDK retry | Switched off for these calls (Java uses a second SDK client with no retries; Go switches it off), because the two layers would multiply to up to 16 calls. Log lines are one best-effort call each. |
 
 ## Applications that only want the token
 
-An application that uses the module only for its service-account token, the definition sync or the health
-check (an ingestor, say) registers no handlers and does not expose receivers:
+An application that uses the module only for its service-account token, the definition sync or the health check (an ingestor, say) registers no handlers. A receiver with no handler answers `404 NOT_FOUND`, the same body as an unknown route, before the signature is looked at, and needs no secret. To remove the routes entirely:
 
-- A receiver with no handler answers `404 NOT_FOUND`, the same body as an unknown route, before the
-  signature is looked at. No secret is needed.
-- To remove the two routes entirely, set `flowcatalyst.receivers.enabled: false` (environment variable
-  `FLOWCATALYST_RECEIVERS_ENABLED`). Then **nothing is mounted** and every method on `/fc/...` is `404`,
-  even if a module registers handlers; start-up logs a WARN naming those handlers, because the platform
-  can then never deliver to them. None of the start-up checks for receivers (secret, lock store, routes)
-  apply while receivers are disabled.
+```yaml title="config/application.yaml"
+flowcatalyst:
+  receivers:
+    enabled: false # or FLOWCATALYST_RECEIVERS_ENABLED=false
+```
 
-One difference between the languages: with `enabled` true and no handler, Java registers the path, so a
-`GET` gets `405` with `Allow: POST`; Go and Rust mount routes only for receivers that have handlers,
-so every method is `404`.
+| With `enabled: false` | Detail |
+|---|---|
+| Routes | **Nothing is mounted**; every method on `/fc/...` is `404`, even if a module registers handlers. |
+| Warning | Start-up logs a WARN naming those handlers, since the platform can then never deliver to them. |
+| Start-up checks | None of the receiver checks (secret, lock store, routes) apply. |
+| `enabled` true, no handler | Java registers the path, so a `GET` gets `405` with `Allow: POST`; Go and Rust mount routes only for receivers that have handlers, so every method is `404`. |
 
 ## Security properties of the signature check
 
-The check is the platform's webhook signature: hex HMAC-SHA256 over `timestamp + rawBody` with the
-secret, in the headers `X-Logres-Signature` and `X-Logres-Timestamp` (or legacy `X-FlowCatalyst-Signature`
-and `X-FlowCatalyst-Timestamp`). When both primary `X-Logres-*` and legacy `X-FlowCatalyst-*` headers are
-present (including `X-Logres-Client` / `X-FlowCatalyst-Client`), `X-Logres-*` takes explicit precedence;
-sending the same header name twice is refused with `DUPLICATE_HEADER`. It runs before any handler, and
-before the body is read into one.
+The check is the platform's webhook signature, run before any handler and before the body is read into one. A signed delivery carries (see the request above):
 
-- It fails closed: no secret configured means refusal (with `require-signature` true).
-- The timestamp (ISO or Unix seconds, compared in whole seconds) must be within 300 s in the past or 60 s
-  in the future of the application's clock.
-- The signature is compared in constant time; the bearer token is compared as SHA-256 digests.
-- A signature, timestamp or `Authorization` header sent twice is refused (`DUPLICATE_HEADER`).
-- The body is read once and those same bytes are verified, parsed and given to the handler.
-- A refusal is `401` with `details.reason` set to one of `MISSING_SECRET`, `MISSING_SIGNATURE`,
-  `MISSING_TIMESTAMP`, `INVALID_TIMESTAMP`, `TIMESTAMP_EXPIRED`, `TIMESTAMP_IN_FUTURE`, `INVALID_SIGNATURE`,
-  `MISSING_BEARER`, `INVALID_BEARER` or `DUPLICATE_HEADER`; logged as a WARN naming the code and the
-  correlation id, **never a header value or a secret**.
-- With `require-signature: false` an unsigned delivery is accepted, and a signed one is still verified when
-  a secret is configured. The bearer gate applies whenever a token is configured. The platform sends
-  **unsigned** deliveries when it cannot resolve credentials, so leave `require-signature` true unless the
-  routes are reachable only from a trusted network.
+```http
+X-Logres-Signature: <hex HMAC-SHA256 of timestamp + rawBody, keyed with the secret>
+X-Logres-Timestamp: 2026-10-09T12:00:00.000Z
+Authorization: Bearer <token, only when a bearer token is configured>
+```
 
-The timestamp window is what stops a captured delivery from being replayed later. It is measured with the
-application's clock, so a replica whose clock runs more than a minute behind, or five minutes ahead,
-refuses every delivery with `TIMESTAMP_IN_FUTURE` or `TIMESTAMP_EXPIRED`.
+The legacy names `X-FlowCatalyst-Signature` and `X-FlowCatalyst-Timestamp` are read too. When both `X-Logres-*` and legacy `X-FlowCatalyst-*` headers are present (including `X-Logres-Client` and `X-FlowCatalyst-Client`), `X-Logres-*` takes explicit precedence.
+
+| Property | Detail |
+|---|---|
+| Fails closed | No secret configured means refusal (with `require-signature` true). |
+| Timestamp window | ISO or Unix seconds, compared in whole seconds: at most 300 s in the past or 60 s in the future of the application's clock. This stops a captured delivery being replayed later; a replica whose clock runs more than a minute behind, or five minutes ahead, refuses every delivery with `TIMESTAMP_IN_FUTURE` or `TIMESTAMP_EXPIRED`. |
+| Comparison | The signature in constant time; the bearer token as SHA-256 digests. |
+| Duplicates | A signature, timestamp or `Authorization` header (or the same header name twice, `X-Logres-*` or legacy) sent twice is refused, `DUPLICATE_HEADER`. |
+| One read | The body is read once and those same bytes are verified, parsed and given to the handler. |
+| Refusal | `401` with `details.reason` one of `MISSING_SECRET`, `MISSING_SIGNATURE`, `MISSING_TIMESTAMP`, `INVALID_TIMESTAMP`, `TIMESTAMP_EXPIRED`, `TIMESTAMP_IN_FUTURE`, `INVALID_SIGNATURE`, `MISSING_BEARER`, `INVALID_BEARER` or `DUPLICATE_HEADER`; logged as a WARN naming the code and the correlation id, **never a header value or a secret**. |
+| `require-signature: false` | An unsigned delivery is accepted; a signed one is still verified when a secret is configured; the bearer gate applies whenever a token is configured. The platform sends **unsigned** deliveries when it cannot resolve credentials, so leave it true unless the routes are reachable only from a trusted network. |
 
 ## Common mistakes
 
-- **Chaining unrelated consumers in one handler on `/fc/dispatch`.** They then share one result, one retry
-  budget, one timeout and one ordering lane, and a failure in one re-runs or blocks the other. Give each
-  its own [named endpoint](#independent-subscribers-on-named-endpoints) and subscription.
-- **Throwing for a problem that will never go away.** Invalid data or a deleted record is retried until
-  the attempts run out, and in a `BLOCK_ON_ERROR` group holds everything behind it meanwhile. Return
-  `reject` with a reason an operator can act on.
-- **Rejecting a problem that would pass.** A database blip answered with `reject` fails the job for good;
-  it needs an operator to requeue it. Throw instead, and let the platform retry.
-- **Deferring with no way out.** Deferrals are not capped and cost no attempts, so a handler that always
-  defers holds the job indefinitely. Defer only for a condition that will come true.
-- **Side effects outside `once`'s transaction.** An email or an HTTP call made inside the work is not
-  undone by a rollback and is repeated on a redelivery whose first run rolled back. Send the job id as
-  the idempotency key to the other system.
-- **One `once` name for two steps.** The record is keyed by (handler name, job id), so a second step under
-  the same name is skipped.
-- **A `dispatch-timeout` at or above the subscription's timeout.** The platform then retries while the
-  first run is still going, and the two overlap.
-- **Ignoring cancellation.** After a timeout the handler's context is cancelled (Go) or its thread
-  interrupted (Java), but code that never checks keeps running alongside the platform's retry.
-- **Registering after `Routes()` (Go).** The registry is sealed and registration returns `ErrSealed`.
-- **A person's developer credentials as `flowcatalyst.client-id` and `client-secret`.** Their token's
-  `type` is `USER`, so every delivery is answered `503` and nothing runs; the `flowcatalyst` health check
-  says why. Use the application's service account.
-- **One secret where the dispatch and scheduled-job signers differ.** Deliveries signed by the other
-  account fail with `401 INVALID_SIGNATURE`, which the platform treats as terminal. Set
-  `dispatch.signing-secret` and `scheduled-jobs.signing-secret`.
-- **`AlwaysConcurrent` on a job the platform defines as exclusive.** Every firing is skipped with
-  `not-registered-for-exclusive-run`. Define the job with `concurrent` true, or register it exclusive.
+| Mistake | What goes wrong | Instead |
+|---|---|---|
+| Chaining unrelated consumers in one handler on `/fc/dispatch` | They share one result, retry budget, timeout and ordering lane; a failure in one re-runs or blocks the other. | A [named endpoint](#independent-subscribers-on-named-endpoints) and subscription each. |
+| Throwing for a problem that will never go away | Invalid data or a deleted record is retried until the attempts run out, and in `BLOCK_ON_ERROR` holds everything behind it. | `reject` with a reason an operator can act on. |
+| Rejecting a problem that would pass | A database blip answered with `reject` fails the job for good until an operator requeues it. | Throw, and let the platform retry. |
+| Deferring with no way out | Deferrals are not capped and cost no attempts, so the job is held indefinitely. | Defer only for a condition that will come true. |
+| Side effects outside `once`'s transaction | An email or HTTP call is not undone by a rollback and repeats on a redelivery whose first run rolled back. | Send the job id as the idempotency key. |
+| One `once` name for two steps | The record is keyed by (handler name, job id), so the second step is skipped. | One name per step. |
+| `dispatch-timeout` at or above the subscription's timeout | The platform retries while the first run is still going; the two overlap. | Keep it below. |
+| Ignoring cancellation | After a timeout the context is cancelled (Go) or the thread interrupted (Java), but code that never checks keeps running beside the retry. | Check for cancellation. |
+| Registering after `Routes()` (Go) | The registry is sealed and registration returns `ErrSealed`. | Register first. |
+| A person's developer credentials as `flowcatalyst.client-id` and `client-secret` | The token's `type` is `USER`, so every delivery is `503` and nothing runs; the `flowcatalyst` health check says why. | The application's service account. |
+| One secret where the dispatch and scheduled-job signers differ | Deliveries from the other account fail `401 INVALID_SIGNATURE`, terminal on the platform. | Set `dispatch.signing-secret` and `scheduled-jobs.signing-secret`. |
+| `AlwaysConcurrent` on a job the platform defines as exclusive | Every firing is skipped with `not-registered-for-exclusive-run`. | Define the job with `concurrent` true, or register it exclusive. |
 
 ## Testing receivers
 
-The platform stand-in serves the token endpoint and records the completion and log calls a scheduled job
-makes. Helpers sign what the platform signs: the hex HMAC-SHA256 of the timestamp header's text followed by
-the body, keyed with the secret, with the timestamp taken from the clock you gave the application, so
-the application must be built with an injected clock for the timestamp to be inside the tolerance.
+A platform stand-in serves the token endpoint and records a scheduled job's completion and log calls; helpers sign as the platform signs. Build the application with an injected clock, or the timestamp falls outside the tolerance. For example:
 
 <LangTabs>
 <TabItem label="Go">
 
-Package `fakeplatform` serves the token endpoint (`Start()`) and builds the requests the platform sends,
-signed as it signs (`fakeplatform.Signature`). The helpers return an `*http.Request`; the test sends it.
-
-- `Deliver(ctx, receivers, signing, job)` posts a `Job` to `{receivers}/dispatch`: the envelope,
-  `X-Dispatch-Job-Id`, `X-Event-Type`, and for a job with a client `X-FlowCatalyst-Client: {clientId}:{client}`
-  (the client id defaults to `clt_` plus the client). `JobFromOutbox(payload)` is the job the platform
-  delivers for a `DISPATCH_JOB` outbox row; `JobFromEvent(jobID, payload)` the one it delivers to a
-  subscription for an `EVENT` row.
-- `DeliverTo(ctx, receivers, endpoint, signing, job)` posts the same request to a
-  [named endpoint](#independent-subscribers-on-named-endpoints), `{receivers}/dispatch/{endpoint}`. An
-  empty name is the default endpoint (what `Deliver` sends), and a malformed name is an error.
-- A `Job` carries its context data in `ContextData` (`[]fakeplatform.ContextEntry`), sent in the
-  envelope in order. `JobFromEvent` copies the event's `contextData`, and `JobFromOutbox` the item's
-  `metadata`, as the platform does.
-- `Fire(ctx, receivers, signing, firing)` posts a `Firing` (job code, instance id, tracking, concurrency,
-  timeout, payload; the times default to the signing time) to `{receivers}/scheduled-jobs`.
-
-```go
+```go title="logres/deliver_test.go"
 job, err := fakeplatform.JobFromOutbox(payload)
 if err != nil {
 	t.Fatal(err)
@@ -1229,93 +1154,52 @@ if err != nil {
 req, err := fakeplatform.Deliver(t.Context(), receivers, signing, job)
 ```
 
-(from `flowcatalyst/deliver_test.go`; `signing` is `fakeplatform.Signing{Secret: testSecret, At: testNow}`.)
+`signing` is `fakeplatform.Signing{Secret: testSecret, At: testNow}`. Package `fakeplatform` serves the token endpoint (`Start()`); its helpers return an `*http.Request` signed with `fakeplatform.Signature`, and the test sends it. To test a [named endpoint](#independent-subscribers-on-named-endpoints), deliver to it:
 
-To test the handler of a named endpoint, deliver to that endpoint. In the framework's test the same job
-code has a handler on the default endpoint and on two named ones, and only the handler registered on
-`reminders` runs:
-
-```go
-req, err := fakeplatform.DeliverTo(t.Context(), receivers, "reminders", signing, fakeplatform.Job{
-	ID: "dj_1", Code: "orders:things:notify", Client: "acme", Data: `{"id":"thg_1"}`,
-})
+```go title="logres/dispatch_named_test.go"
+req, err := fakeplatform.DeliverTo(
+	t.Context(), receivers, "reminders", signing, fakeplatform.Job{
+		ID: "dj_1", Code: "orders:things:notify", Client: "acme",
+		Data: `{"id":"thg_1"}`,
+	})
 ```
 
-(`receivers` is the application's address with the receivers' prefix, here `http://orders.test/fc`, so a
-service with another `receivers.path` passes its own.)
+`receivers` is the application's address with the receivers' prefix (`http://orders.test/fc`); a service with another `receivers.path` passes its own.
 
 </TabItem>
 <TabItem label="Java">
 
-`FakePlatform` (in `seroni-testing`, a plain test-scoped JAR) serves the token endpoint and records the scheduled-job instance calls
-(`instanceCalls`, `awaitInstanceCalls`, and `failInstanceCalls` to make them fail). `TestClient` (in
-`seroni-http`) posts to the routes without a socket, and `ReceiverTesting` (in `seroni-logres`) signs and sends. The application is built with `FLOWCATALYST_BASE_URL` pointing at the fake,
-`FLOWCATALYST_RECEIVERS_SIGNING_SECRET` and an injected `InstantSource`.
-
 ```java
 TestResponse r =
-    ReceiverTesting.dispatch(client, SECRET, now, "dj_1", TYPE, "clt_1:acme", envelope); // client header null: platform-scoped
-TestResponse fired = ReceiverTesting.scheduledJob(client, SECRET, now, firingJson);      // 202 when accepted
+    ReceiverTesting.dispatch(
+        client, SECRET, now, "dj_1", TYPE, "clt_1:acme", envelope);
+TestResponse fired = ReceiverTesting.scheduledJob(client, SECRET, now, firingJson);
+// a null client header is platform-scoped; the firing answers 202 when accepted
 ```
-
-You rarely need to write the envelope yourself. `ReceiverTesting.Delivery` builds what the platform sends
-from what your application wrote to its outbox: `Delivery.ofJob(payload)` from a `DISPATCH_JOB` row's
-payload and `Delivery.ofEvent(payload, jobId)` from an `EVENT` row's payload, as the platform delivers the
-event to a subscription. `deliver` signs and sends it; `firingBody(now, jobCode, instanceId)` and `fire(...)`
-do the same for a scheduled-job firing (a cron firing that tracks completion and is not concurrent). From the
-framework's receiver tests and the tickets example:
 
 ```java
-String item = pg.query("SELECT payload FROM outbox_messages WHERE type = 'DISPATCH_JOB'");
-TestResponse r = ReceiverTesting.deliver(client, SECRET, NOW, ReceiverTesting.Delivery.ofJob(item));
-
-ReceiverTesting.deliver(client, Deliveries.SECRET, now.get(), ReceiverTesting.Delivery.ofEvent(event.toString(), jobId));
-TestResponse fired = ReceiverTesting.fire(client, Deliveries.SECRET, now.get(), TicketsWeb.SLA_SWEEP, "si_1");
+String item =
+    pg.query("SELECT payload FROM outbox_messages WHERE type = 'DISPATCH_JOB'");
+TestResponse r =
+    ReceiverTesting.deliver(
+        client, SECRET, NOW, ReceiverTesting.Delivery.ofJob(item));
+TestResponse fired =
+    ReceiverTesting.fire(
+        client, Deliveries.SECRET, now.get(), TicketsWeb.SLA_SWEEP, "si_1");
 ```
 
-`ofEvent` sends the event's `contextData` and `ofJob` the item's `metadata` as the envelope's
-`contextData`, as the platform does. To give a delivery the context data another system's event would
-carry, use `withContextData`:
+To give a delivery the context data another system's event would carry, and to test a named endpoint (from `ReceiverTestingNamedEndpointTest`, where only the handler registered on `reminders` runs):
 
 ```java
 ReceiverTesting.Delivery d =
     ReceiverTesting.Delivery.ofJob(ITEM)
-        .withContextData(new DispatchDelivery.ContextEntry("sourceEventId", "01JEVT"));
+        .withContextData(
+            new DispatchDelivery.ContextEntry("sourceEventId", "01JEVT"));
+TestResponse r = ReceiverTesting.deliver(client, SECRET, NOW, "reminders", d);
 ```
-
-A data-only delivery has no envelope to carry it, so `withContextData` throws `IllegalStateException` there.
-
-The fake resolves a client the way the platform does, with one stand-in: the platform id of client code
-`acme` is `clt_acme`, so the client header is `clt_acme:acme`. A job or event without a client code (or with
-`_platform`) gets no client header, and a data-only job's body is its payload alone.
-To test the handler of a [named endpoint](#independent-subscribers-on-named-endpoints), give `deliver` the
-endpoint's name: it posts the same signed request to `/fc/dispatch/{endpoint}`. An empty name is the default
-endpoint, and a malformed name throws `IllegalArgumentException` before anything is sent. From
-`ReceiverTestingNamedEndpointTest`, where the same job code has a handler on the default endpoint and on two
-named ones and only the handler registered on `reminders` runs:
-
-```java
-ReceiverTesting.Delivery delivery = ReceiverTesting.Delivery.ofJob(ITEM);
-
-TestResponse r = ReceiverTesting.deliver(client, SECRET, NOW, "reminders", delivery);
-```
-
-`ReceiverTesting` always posts under `/fc`, the default of `flowcatalyst.receivers.path`; it does not read
-the application's setting. A test of a service with another prefix signs with `Delivery.headers` and posts
-to its own path.
-
-`ReceiverTesting.signature`, `timestamp`, `headers` and `Delivery.headers` are there when a test sends the
-request some other way, such as a real socket. The framework's own `DispatchReceiverTest`,
-`ScheduledJobReceiverTest`, `ReceiverSecretsTest`, `DispatchOnceTest` and `OncePurgeTest` are worked examples
-(the last two run against embedded PostgreSQL 18 via `PostgresFixture`, with no Docker required).
 
 </TabItem>
 <TabItem label="TypeScript">
-
-`@seroni/logres` exports `computeSignatureHex(secret, timestamp, body)` and
-`verifyReceiverGate(config, headers, body)` alongside `Receivers`, so tests can verify signatures directly
-or send signed requests through `@seroni/http`'s `TestClient` (or directly to `receivers.handleDispatch`
-and `receivers.handleScheduledJob`):
 
 ```ts
 import { PrincipalId, ok } from "@seroni/core";
@@ -1352,7 +1236,7 @@ const receivers = new Receivers({
   clock,
 });
 
-receivers.onDispatchNamed("workflows", "orders:wf:*", (_ctx, _d) => DispatchResults.ack());
+receivers.onDispatchNamed("workflows", "orders:wf:*", () => DispatchResults.ack());
 receivers.onScheduledJob("nightly-export", () => JobResults.success());
 
 const compiled = compileApp({ routes: receivers.routes(), clock });
@@ -1377,33 +1261,10 @@ const res = await client.send({
 });
 ```
 
-- `verifyReceiverGate({ signingSecret, bearerToken?, requireSignature?, clock? }, headers, body)` accepts
-  either a WHATWG `Headers` object or an ordered `readonly HeaderEntry[]` tuple array, enforcing
-  `X-Logres-*` precedence over legacy `X-FlowCatalyst-*` headers and returning `Result<void, ReceiverGateFailure>`.
-- After calling `receivers.handleScheduledJob(...)` or posting to `/fc/scheduled-jobs`, call
-  `await receivers.drainBackground()` before asserting on recorded completion callbacks.
-- To test `delivery.once(...)` and `purgeDispatchOnce(...)` against real PostgreSQL, acquire a database with
-  `acquireTestPostgres()` and `createIsolatedDatabase(...)` from `@seroni/testing` and run `LOGRES_MIGRATION_SET`.
+`computeSignatureHex(secret, timestamp, body)` and `verifyReceiverGate(config, headers, body)` are exported beside `Receivers`; you can also call `receivers.handleDispatch` and `receivers.handleScheduledJob` directly.
 
 </TabItem>
 <TabItem label="Rust">
-
-`seroni_logres` ships `TestDelivery`, `deliver`, `deliver_to`, and `deliver_to_path` to build
-signed requests and send them through `seroni_http::TestClient` without a socket:
-
-- `TestDelivery::of_job(batch_item_json)` builds a delivery from a `DISPATCH_JOB` outbox row payload,
-  mapping `clientCode` to `clt_{code}:{code}` (or no client header for platform-scoped jobs).
-- `TestDelivery::of_event(event_row_json, job_id)` builds a delivery from an `EVENT` outbox row payload.
-  It sends the event's `contextData`, and `of_job` the item's `metadata`, as the envelope's `contextData`.
-- `delivery.with_context_data(&[ContextEntry { .. }])` replaces the envelope's context data (an error for a
-  data-only delivery).
-- `deliver(&client, secret, now, &delivery)` signs and posts to `POST /fc/dispatch`.
-- `deliver_to(&client, secret, now, endpoint, &delivery)` signs and posts to
-  `POST /fc/dispatch/{endpoint}` (or `/fc/dispatch` when `endpoint` is empty; malformed names return
-  `Err` before sending).
-- `deliver_to_path(&client, prefix, endpoint, secret, now, &delivery)` targets a custom
-  `receivers.path` prefix, and `TestDelivery::signed_request(path, secret, now)` returns the signed
-  `seroni_http::Request` directly.
 
 ```rust
 use seroni_logres::{TestDelivery, deliver, deliver_to};
@@ -1417,15 +1278,29 @@ let named = deliver_to(&client, SECRET, now, "reminders", &delivery).await?;
 assert_eq!(named.status, 200);
 ```
 
-For `ReceiverConfig`, tests inject a `FixedClock` into `SignatureGate`, provide a stub
-`ServicePrincipalProvider` and `CompletionReporter`, and use `hmac_hex(secret, timestamp, body)`
-when signing scheduled-job firings directly.
+Requests go through `seroni_http::TestClient` with no socket. Inject a `FixedClock` into `SignatureGate`, a stub `ServicePrincipalProvider` and `CompletionReporter`, and sign firings with `hmac_hex(secret, timestamp, body)`.
 
 </TabItem>
 </LangTabs>
 
-Wrong secrets, missing signatures and the other refusals are the framework's own tests; yours only need the
-happy path and your handler's results. Worth testing in your own code: that a second delivery of the same
-job does not repeat its effect (deliver it twice and check), and that each handler returns `reject` for
-the data it can never process. A worked service using all of this is the
-[support tickets tutorial](/framework/tutorials/support-tickets/).
+| Helper | What it does |
+|---|---|
+| Go `Deliver(ctx, receivers, signing, job)` | Posts a `Job` to `{receivers}/dispatch`: the envelope, `X-Dispatch-Job-Id`, `X-Event-Type`, and for a job with a client `X-FlowCatalyst-Client: {clientId}:{client}` (the client id defaults to `clt_` plus the client). `JobFromOutbox(payload)` is the job delivered for a `DISPATCH_JOB` outbox row, `JobFromEvent(jobID, payload)` for an `EVENT` row. |
+| Go `DeliverTo(ctx, receivers, endpoint, signing, job)` | The same to `{receivers}/dispatch/{endpoint}`; an empty name is the default endpoint, a malformed one is an error. |
+| Go `Job.ContextData` | `[]fakeplatform.ContextEntry`, sent in order; `JobFromEvent` copies the event's `contextData`, `JobFromOutbox` the item's `metadata`, as the platform does. |
+| Go `Fire(ctx, receivers, signing, firing)` | Posts a `Firing` (job code, instance id, tracking, concurrency, timeout, payload; times default to the signing time) to `{receivers}/scheduled-jobs`. |
+| Java `FakePlatform`, `TestClient`, `ReceiverTesting` | `FakePlatform` (in `seroni-testing`, a plain test-scoped JAR) serves the token endpoint and records scheduled-job instance calls (`instanceCalls`, `awaitInstanceCalls`, `failInstanceCalls` to make them fail). `TestClient` (in `seroni-http`) posts without a socket; `ReceiverTesting` (in `seroni-logres`) signs and sends. Build the application with `FLOWCATALYST_BASE_URL` pointing at the fake, `FLOWCATALYST_RECEIVERS_SIGNING_SECRET` and an injected `InstantSource`. |
+| Java `Delivery.ofJob(payload)`, `ofEvent(payload, jobId)` | From a `DISPATCH_JOB` or `EVENT` row; `ofEvent` sends the event's `contextData`, `ofJob` the item's `metadata`. `deliver` signs and sends; `firingBody(now, jobCode, instanceId)` and `fire(...)` do the same for a firing (cron, tracks completion, not concurrent). |
+| Java `withContextData` | A data-only delivery has no envelope, so it throws `IllegalStateException` there. |
+| Java client header | The fake maps client code `acme` to `clt_acme:acme`. A job without a client code (or `_platform`) gets no header, and a data-only body is its payload alone. |
+| Java `deliver(..., endpoint, delivery)` | Posts to `/fc/dispatch/{endpoint}`; an empty name is the default endpoint, a malformed one throws `IllegalArgumentException` before sending. |
+| Java prefix | `ReceiverTesting` always posts under `/fc` and ignores `flowcatalyst.receivers.path`; another prefix signs with `Delivery.headers` and posts to its own path. Also `signature`, `timestamp`, `headers` for a real socket. |
+| Java examples | `DispatchReceiverTest`, `ScheduledJobReceiverTest`, `ReceiverSecretsTest`, `DispatchOnceTest` and `OncePurgeTest` (the last two against embedded PostgreSQL 18 via `PostgresFixture`, no Docker). |
+| TypeScript `verifyReceiverGate({ signingSecret, bearerToken?, requireSignature?, clock? }, headers, body)` | Takes a WHATWG `Headers` or an ordered `readonly HeaderEntry[]`, enforces `X-Logres-*` precedence over legacy `X-FlowCatalyst-*`, returns `Result<void, ReceiverGateFailure>`. |
+| TypeScript `drainBackground()` | After `handleScheduledJob(...)` or posting to `/fc/scheduled-jobs`, `await receivers.drainBackground()` before asserting on completion callbacks. |
+| TypeScript `once` | Test `delivery.once(...)` and `purgeDispatchOnce(...)` against real PostgreSQL with `acquireTestPostgres()` and `createIsolatedDatabase(...)` from `@seroni/testing`, running `LOGRES_MIGRATION_SET`. |
+| Rust `TestDelivery::of_job(json)`, `of_event(json, job_id)` | From a `DISPATCH_JOB` or `EVENT` row; `clientCode` maps to `clt_{code}:{code}` (no header for platform-scoped). `of_event` sends the event's `contextData`, `of_job` the item's `metadata`. |
+| Rust `with_context_data(&[ContextEntry { .. }])` | Replaces the envelope's context data (an error for a data-only delivery). |
+| Rust `deliver`, `deliver_to`, `deliver_to_path` | `deliver(&client, secret, now, &delivery)` posts to `/fc/dispatch`; `deliver_to(&client, secret, now, endpoint, &delivery)` to `/fc/dispatch/{endpoint}` (empty means the default; a malformed name is `Err` before sending); `deliver_to_path(&client, prefix, endpoint, secret, now, &delivery)` for a custom `receivers.path`; `TestDelivery::signed_request(path, secret, now)` returns the signed `seroni_http::Request`. |
+
+Refusals are the framework's own tests. Test the happy path, that delivering a job twice does not repeat its effect, and that `reject` comes back for data a handler can never process. A worked service is the [support tickets tutorial](/framework/tutorials/support-tickets/).

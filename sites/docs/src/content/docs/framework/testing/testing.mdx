@@ -13,6 +13,16 @@ sources:
   - "fw:seroni-data/src/main/java/io/logres/seroni/usecase/OutboxTesting.java"
   - "fw:go/usecase/usecasetest"
   - "fw:go/logres/fakeplatform"
+  - "fw:go/fwcli/_template/go-service/sampleitem/usecases_test.go"
+  - "fw:go/fwcli/_template/go-service/sampleitem/main_test.go"
+  - "fw:go/fwcli/_template/go-service/app/receivers_test.go"
+  - "fw:go/fwtest/client_test.go"
+  - "fw:go/examples/orders-demo/ordersweb/demo_test.go"
+  - "fw:go/locks/memory_test.go"
+  - "fw:examples/orders-demo/src/test/java/io/logres/seroni/examples/ordersdemo/OrdersDemoTest.java"
+  - "fw:rust/examples/orders-demo/tests/orders.rs"
+  - "fw:ts/packages/usecase/test/usecase.test.ts"
+  - "fw:ts/packages/locks/test/locks.test.ts"
   - "fw:go/auth/authtest"
   - "fw:go/locks/lockstest"
   - "fw:rust/crates/seroni-test/src/lib.rs"
@@ -27,112 +37,188 @@ sources:
 
 import { TabItem } from '@astrojs/starlight/components';
 import LangTabs from '../../../../components/LangTabs.astro';
+import Why from '../../../../components/Why.astro';
 
-The framework tests itself against **real PostgreSQL 18 and Redis**, and expects you to test your
-application the same way. A mock database proves very little about migrations, transactions, optimistic
-locking and the outbox; a real one proves them. For tests in a browser against the real backend, see [the
-browser end-to-end kit](/framework/testing/e2e-kit/).
+The framework tests itself against **real PostgreSQL 18 and Redis**, and you test your service the same way. A mock database proves little about migrations, transactions, optimistic locking and the outbox; a real one proves them. For tests in a browser, see [the browser end-to-end kit](/framework/testing/e2e-kit/).
 
-## Why a real database, not mocks
+## A test against a real database
 
-Most of what can go wrong in a framework service happens in the database, and a mock only answers
-what its author expected. The write path relies on PostgreSQL's own behaviour at every step:
-
-- **Optimistic locking is a row count.** An update is `... WHERE id = ? AND client_id = ? AND version = ?`;
-  zero rows means someone else changed the record, and the use case's conflict policy decides what
-  happens. A mock returns whatever count you wrote into it.
-- **Database errors become results.** A serialization failure or a deadlock (SQLSTATE `40001`,
-  `40P01`) is treated as a conflict, and a unique-constraint violation (`23505`) fails the use case as
-  `CONFLICT` with the code `UNIQUE_VIOLATION`. Only a real database produces these when it should.
-- **The event, the audit row and the change commit together or not at all.** A test that makes a
-  write fail and then counts the rows in `outbox_messages` proves the rollback; a mock cannot.
-- **Migrations, `CHECK` constraints, the client filter in every query and checked SQL** all meet the
-  real schema only on a real server.
-
-All three languages make this cheap. Go and Java both run an embedded PostgreSQL 18 per test binary or
-JVM and give each test or test class its own isolated database, so tests need **no Docker** by default.
-Rust (`seroni-test`) shares one PostgreSQL 18 and one Redis server per test binary (from
-`FW_TEST_DATABASE_URL` / `FW_TEST_REDIS_URL` or Testcontainers) and gives each test a fresh database. The
-price is a slower first start, which is far less than the price of a test suite that passes while the
-service loses events.
-
-## What to test at which level
-
-- **Use cases: most of your tests.** Run the real use case against a real database and assert on the
-  result and on the rows it wrote, the outbox included. This is where business rules, permissions,
-  client isolation and conflicts are proved. See [Testing use cases](#testing-use-cases).
-- **HTTP handlers and typed operations.** Test routing, request validation, the mapping of errors to
-  status codes and the permission on each route, in process and without a socket, with a real session
-  cookie when the route needs a signed-in user. Do not re-test the business rules here. See [Testing
-  HTTP handlers](#testing-http-handlers).
-- **Receivers and the platform's part.** Build signed deliveries from the outbox rows your use case
-  wrote and hand them to the receiver, and check what the definition sync sends, against the fake
-  platform. See [The fake platform](#the-fake-platform).
-- **The single-page application.** A few browser tests against the real backend, with the strict
-  Content Security Policy on. See [the browser end-to-end kit](/framework/testing/e2e-kit/).
-- **Locks.** Your own code uses a memory store in tests. Only a lock *driver* needs the contract suite.
-  See [Testing locks](#testing-locks).
-
-## The helpers in each language
+For example, run the real use case, then assert on its result and on the rows it wrote. A command that is refused, or changes nothing, must write nothing: no row, no event, no audit row.
 
 <LangTabs>
 <TabItem label="Go">
 
-The standard `testing` package, with the `fwtest` package for real infrastructure:
+```go title="sampleitem/usecases_test.go" {14-17}
+func TestARejectedOpenWritesNothing(t *testing.T) {
+	r := startService(t, nil)
+	_, err := r.built.UseCases.Open.Run(
+		r.ctx, editor(acme), sampleitem.OpenCmd{Title: "   "},
+	)
+	failed(t, err, sampleitem.TitleRequired.String())
+	reader := fw.ContextFor(acme).
+		WithPrincipal(fw.MustPrincipalID("prn_reader")).
+		WithPermissions(sampleitem.Read)
+	_, err = r.built.UseCases.Open.Run(
+		r.ctx, reader, sampleitem.OpenCmd{Title: "No"},
+	)
+	failed(t, err, usecase.PermissionRequired.String())
+	n := r.count(`SELECT count(*) FROM sample_items`) +
+		r.count(`SELECT count(*) FROM outbox_messages`)
+	if n != 0 {
+		t.Errorf("%d rows written by refused commands", n)
+	}
+}
+```
 
-- **PostgreSQL.** One embedded PostgreSQL 18 per test binary on a free port, in a temporary directory
-  removed at the end. A template database is prepared once and a fresh database is cloned from it for
-  each test, so tests may run in parallel. `FW_TEST_DATABASE_URL` points the tests at another server
-  (a CI service container) instead. No Docker is needed. The PostgreSQL binaries are unpacked once per machine, into
-  `flowcatalyst-framework/pgembed` under the user cache directory (named by version, OS and architecture), and every later
-  start uses that copy; deleting it is always safe. When the cache directory cannot be had, the server unpacks its own copy.
-- **An older PostgreSQL.** `FW_EMBEDDED_POSTGRES_VERSION` chooses the major version of the embedded server: `17` or
-  `18`. Unset means `18`. Any other value fails at start with a message that names the variable, the value and the
-  accepted values; it never falls back to the default. It has no effect when `FW_TEST_DATABASE_URL` is set, because
-  that server is not started here. 17 is the oldest version the framework supports. Run
-  `FW_EMBEDDED_POSTGRES_VERSION=17 go test ./...` before a release or on a schedule, to learn that your migrations
-  and tests also pass on your oldest version; running it on every build doubles the time for little gain.
-- **Redis.** A `redis-server` (or `valkey-server`) from `PATH`, started once per test binary on a free
-  port, or the server at `FW_TEST_REDIS_URL`. With neither, a test that asks for Redis **fails** with
-  the instruction to install one: Redis tests need real Lua semantics and are never skipped.
-- **Time.** A fake `fwtest.Clock` that tests set and move.
-
-Nothing here connects to port 15432 or binds port 8080: free ports come from `127.0.0.1:0`, and a
-`FW_TEST_DATABASE_URL` on 15432 is refused.
-
-Other test packages: `usecase/usecasetest` (the repository contract suite and a caller's transaction),
-`httpclient/httpclienttest` (in-memory outbound HTTP fake with `PreventStrayRequests` enabled by default),
-`flowcatalyst/fakeplatform` (the fake platform and signed deliveries), `auth/authtest` (a test OIDC
-provider) and `locks/lockstest` (the lock driver contract suite).
+`startService` is the setup in [Testing with a real application](#testing-with-a-real-application).
 
 </TabItem>
 <TabItem label="Java">
 
-JUnit 6 and AssertJ. `PostgresFixture` starts one embedded PostgreSQL 18 per JVM (Zonky `embedded-postgres`,
-**no Docker needed**; or uses `FW_TEST_DATABASE_URL` when set) and gives each test class an isolated database.
-`RedisFixture` prefers `FW_TEST_REDIS_URL`, then a local `redis-server` or `valkey-server` on `PATH` (no
-Docker needed), falling back to Testcontainers only if neither is installed.
+```java title="OrdersDemoTest.java" {17-18}
+@Test
+void aRejectedCommandWritesNothing() {
+  String id = placeOrder(acme);
+  int outbox = count("SELECT count(*) FROM outbox_messages");
 
-All external test fixtures live in a single plain test-scoped JAR, **`seroni-testing`** — no
-`<type>test-jar</type>` classifier is needed anywhere. In-process test helpers (`TestClient`, `AuthTesting`,
-`OpenApiTesting`, `OutboxTesting`, `ReceiverTesting`) ship in the main JARs of the modules they belong to:
+  assertThat(
+          failed(
+              useCases.run(
+                  orders.addLine(), context(acme), new AddLine(id, "X", 0, 1)))
+              .code())
+      .isEqualTo("QUANTITY_INVALID");
+  assertThat(
+          failed(
+                  useCases.run(
+                      orders.placeOrder(), Context.of(acme), new PlaceOrder("Ada")))
+              .kind())
+      .isEqualTo(ErrorKind.AUTHORIZATION);
 
-| Helper | Artifact | Gives you |
+  assertThat(order(id)).isEqualTo("1:OPEN:0");
+  assertThat(count("SELECT count(*) FROM outbox_messages")).isEqualTo(outbox);
+}
+```
+
+`placeOrder`, `count` and `order` are small helpers in the test class; `count` runs `pg.query`.
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts title="packages/usecase/test/usecase.test.ts"
+const iso = await createIsolatedDatabase(pgHandle.baseUrl, createSqlClient);
+await runMigrations(iso.db, [OUTBOX_MIGRATION_SET]);
+const runner = new UseCaseRunner({ db: iso.db });
+const uc: UseCase<{ skip: boolean }, DomainEvent> = {
+  name: useCaseName("noop-check"),
+  authorize: () => ok(Grant.public()),
+  auditData: auditNone(),
+  async execute() {
+    return ok(noChange("already applied"));
+  },
+};
+const res = await runner.runDecision(uc, ctx, { skip: true });
+assert.equal(res.ok && res.value.kind, "no-change");
+
+const rows = await iso.db.query(
+  "SELECT count(*)::int AS cnt FROM outbox_messages",
+);
+assert.equal(rows.ok && Number(rows.value.rows[0]?.["cnt"]), 0);
+```
+
+A use case that returns `noChange(...)` writes nothing to the outbox. `ctx` comes from `createContext({ client, correlation })`.
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust title="tests/orders.rs"
+#[tokio::test]
+async fn a_rejected_command_writes_nothing() {
+    let d = start(Policies::default()).await;
+    let order = d.place(&d.ctx, "Acme").await.unwrap();
+    d.cancel(&d.ctx, &order).await.unwrap();
+    let before = d.outbox().await.len();
+    assert_eq!(
+        code(d.cancel(&d.ctx, &order).await),
+        (ErrorKind::BusinessRule, "ORDER_NOT_OPEN".into())
+    );
+    let anonymous = Context::new(ClientId::new("acme").unwrap());
+    assert_eq!(
+        code(d.place(&anonymous, "Acme").await),
+        (ErrorKind::Authorization, "PRINCIPAL_REQUIRED".into())
+    );
+    assert_eq!(d.outbox().await.len(), before);
+}
+```
+
+`start`, `place`, `cancel`, `outbox` and `code` are helpers in the test file.
+
+</TabItem>
+</LangTabs>
+
+## Why a real database, not mocks
+
+Most of what can go wrong in a framework service happens in the database, and a mock only answers what its author expected. <Why title="Why not a mock">A mock returns what you told it to. The row count, the error code and the rollback are PostgreSQL's behaviour, so a test is only evidence when PostgreSQL produces them.</Why>
+
+| The write path relies on | Only a real server shows |
+|---|---|
+| Optimistic locking: `... WHERE id = ? AND client_id = ? AND version = ?` | Zero rows means someone else changed the record, and the conflict policy decides; a mock returns whatever count you wrote into it |
+| Database errors become results | Serialization failure and deadlock (SQLSTATE `40001`, `40P01`) are conflicts; a unique violation (`23505`) fails as `CONFLICT` with `UNIQUE_VIOLATION` |
+| The event, the audit row and the change commit together | A test that makes a write fail and counts `outbox_messages` rows proves the rollback |
+| Migrations, `CHECK` constraints, the client filter in every query, checked SQL | They meet the real schema only on a real server |
+
+## What to test at which level
+
+For example, most of your tests are use-case tests, and each higher level tests only what is its own.
+
+| Level | What it proves | See |
 |---|---|---|
-| `PostgresFixture` | `seroni-testing` | an embedded PostgreSQL 18 database for one test class (zero Docker) |
-| `RedisFixture` | `seroni-testing` | a real Redis for one test class (`FW_TEST_REDIS_URL`, local binary, or Testcontainers) |
-| `FakePlatform` | `seroni-testing` | an in-process stand-in for the Logres platform (token, sync, and job callback endpoints) |
-| `TestOidcProvider`, `E2eLauncher` | `seroni-testing` | a test OIDC provider and the Playwright E2E backend launcher |
-| `TestClient`, `TestResponse`, `OpenApiTesting` | `seroni-http` | the full Vert.x HTTP pipeline in-process (no socket) and OpenAPI drift checks |
-| `FakeHttpClients` | `seroni-http` | in-memory outbound HTTP fake with `preventStrayRequests` enabled by default |
-| `AuthTesting` | `seroni-http` | a real session cookie in the configured store (requires `APP_ENV=test`) |
-| `OutboxTesting` | `seroni-data` | typed assertions over committed `outbox_messages` rows (`assertEmitted`, `eventsOf`, `auditLogs`) |
-| `ReceiverTesting` | `seroni-logres` | signed dispatch and scheduled-job deliveries for the receivers, built from your outbox rows |
+| Use cases (most tests) | Business rules, permissions, client isolation and conflicts, on the result and on the rows, outbox included | [Testing use cases](#testing-use-cases) |
+| HTTP handlers and typed operations | Routing, request validation, errors mapped to status codes, the permission on each route, in process, with a real session cookie when a user is needed; not the business rules | [Testing HTTP handlers](#testing-http-handlers) |
+| Receivers and the platform's part | Signed deliveries built from your outbox rows, and what the definition sync sends | [The fake platform](#the-fake-platform) |
+| The single-page application | A few browser tests against the real backend, with the strict Content Security Policy on | [Browser end-to-end kit](/framework/testing/e2e-kit/) |
+| Locks | Your own code uses a memory store; only a lock driver needs the contract suite | [Testing locks](#testing-locks) |
 
-Add `seroni-testing` as an ordinary test dependency (the BOM or `seroni-app-parent` manages the
-version; see [Getting started](/framework/getting-started/)):
+## The helpers in each language
 
-```xml
+Every language gives each test a database of its own, and Redis with a key prefix of its own.
+
+| | PostgreSQL 18 | Isolation | Docker |
+|---|---|---|---|
+| Go | Embedded, one per test binary, on a free port | A clone of a template database per test | No |
+| Java | Embedded (Zonky `embedded-postgres`), one per JVM | A database per test class; `pg.reset()` between tests | No |
+| TypeScript | `FW_TEST_DATABASE_URL`, or a throwaway `postgres:18-alpine` container | `createIsolatedDatabase` per test | Unless the variable is set |
+| Rust | One shared server per test binary: `FW_TEST_DATABASE_URL`, or Testcontainers | `fresh_database()` per test | Unless the variable is set |
+
+<LangTabs>
+<TabItem label="Go">
+
+```go title="sampleitem/main_test.go"
+// TestMain starts the embedded PostgreSQL once for the package; each test
+// gets a database of its own cloned from a template (fwtest.NewDatabase).
+// No Docker, and never the port of a running fcdev.
+func TestMain(m *testing.M) { fwtest.Main(m) }
+```
+
+```bash
+# 17 is the oldest PostgreSQL the framework supports: run before a release
+FW_EMBEDDED_POSTGRES_VERSION=17 go test ./...
+```
+
+The standard `testing` package plus `fwtest`. The first run unpacks the PostgreSQL binaries once per machine into `flowcatalyst-framework/pgembed` under the user cache directory (named by version, OS and architecture); deleting it is always safe.
+
+| Package | Gives you |
+|---|---|
+| `fwtest` | `Main`, `Template`, `NewDatabase`, `NewRedis`, `NewClock`, `NewClient`, `OpenAPI`, `FreePort` |
+| `usecase/usecasetest` | The repository contract suite, a caller's transaction, typed outbox assertions |
+| `httpclient/httpclienttest` | In-memory outbound HTTP fake; `PreventStrayRequests` is the default |
+| `logres/fakeplatform` | The fake platform and signed deliveries |
+| `auth/authtest` | A test OIDC provider |
+| `locks/lockstest` | The lock driver contract suite |
+
+</TabItem>
+<TabItem label="Java">
+
+```xml title="pom.xml"
 <dependency>
   <groupId>io.logres</groupId>
   <artifactId>seroni-testing</artifactId>
@@ -140,64 +226,114 @@ version; see [Getting started](/framework/getting-started/)):
 </dependency>
 ```
 
+JUnit 6 and AssertJ. The BOM or `seroni-app-parent` manages the version; see [Getting started](/framework/getting-started/). `RedisFixture` prefers `FW_TEST_REDIS_URL`, then a local `redis-server` or `valkey-server` on `PATH`, and falls back to Testcontainers only when neither is installed. No `<type>test-jar</type>` classifier is needed anywhere.
+
+| Helper | Artifact | Gives you |
+|---|---|---|
+| `PostgresFixture` | `seroni-testing` | An embedded PostgreSQL 18 database for one test class |
+| `RedisFixture` | `seroni-testing` | A real Redis for one test class |
+| `FakePlatform` | `seroni-testing` | An in-process stand-in for the platform (token, sync, job callbacks) |
+| `TestOidcProvider`, `E2eLauncher` | `seroni-testing` | A test OIDC provider and the Playwright backend launcher |
+| `TestClient`, `TestResponse`, `OpenApiTesting` | `seroni-http` | The Vert.x pipeline in process (no socket), and OpenAPI drift checks |
+| `FakeHttpClients` | `seroni-http` | In-memory outbound HTTP fake; `preventStrayRequests` is the default |
+| `AuthTesting` | `seroni-http` | A real session cookie in the configured store (needs `APP_ENV=test`) |
+| `OutboxTesting` | `seroni-data` | Typed assertions over committed `outbox_messages` rows |
+| `ReceiverTesting` | `seroni-logres` | Signed dispatch and scheduled-job deliveries, built from your outbox rows |
+
 </TabItem>
 <TabItem label="TypeScript">
 
-Workspace package `@seroni/testing` provides PostgreSQL 18, Redis, deterministic time/ID, and conformance
-helpers for tests written with `node:test` and `node:assert/strict`. Suites run identically under Bun and
-Node 24:
-
 ```bash
-FW_TEST_DATABASE_URL="postgresql://..." FW_TEST_REDIS_URL="redis://..." bun run test:bun
-FW_TEST_DATABASE_URL="postgresql://..." FW_TEST_REDIS_URL="redis://..." bun run test:node
+FW_TEST_DATABASE_URL="postgresql://..." \
+FW_TEST_REDIS_URL="redis://..." bun run test:bun
+FW_TEST_DATABASE_URL="postgresql://..." \
+FW_TEST_REDIS_URL="redis://..." bun run test:node
 ```
 
-- **PostgreSQL:** `acquireTestPostgres()` uses `FW_TEST_DATABASE_URL` when set (refusing forbidden ports
-  `15432` and `8080`) or starts a throwaway `postgres:18-alpine` container via Docker on `127.0.0.1:0`
-  (`startEphemeralPostgres()`). Call `createIsolatedDatabase(pg.baseUrl)` for a fresh `seroni_t_<hex>`
-  database (`{ dbName, url, client, db, drop() }`) per test.
-- **Redis:** `acquireTestRedis()` uses `FW_TEST_REDIS_URL` when set (refusing ports `15432` and `8080`) or
-  starts a throwaway `redis:7-alpine` container (`startEphemeralRedis()`), returning
-  `{ url, owned, connect(), release() }`.
-- **Clock & IDs:** `FakeClock` (`new FakeClock(...)`, `FakeClock.atIso(iso)`, `setWallMs`, `setWallIso`,
-  `setMonotonicNanos`, `advanceMs`, `advanceNanos`) controls both wall and monotonic time;
-  `deterministicIds(clock, seed?)` returns an `Ids` generator with deterministic random bits.
-- **Conformance vectors:** `conformancePath(relPath)`, `readConformanceText(relPath)`, and
-  `readConformanceJson<T>(relPath)` load shared files from `conformance/`.
-- **In-process HTTP:** `TestClient` (in `@seroni/http`) invokes `compileApp(...)` directly with no socket.
+`@seroni/testing` works with `node:test` and `node:assert/strict`; suites run the same under Bun and Node 24. With neither variable set, it starts throwaway containers through Docker on `127.0.0.1:0` (`startEphemeralPostgres()`, `startEphemeralRedis()`).
+
+| Symbol | Gives you |
+|---|---|
+| `acquireTestPostgres()` | The server: `FW_TEST_DATABASE_URL` (ports `15432` and `8080` refused) or a container; `release()` |
+| `createIsolatedDatabase(pg.baseUrl, createSqlClient)` | A fresh `seroni_t_<hex>` database: `{ dbName, url, client, db, drop() }` |
+| `acquireTestRedis()` | `{ url, owned, connect(), release() }` |
+| `FakeClock` | `new FakeClock(...)`, `FakeClock.atIso(iso)`, `setWallMs`, `setWallIso`, `setMonotonicNanos`, `advanceMs`, `advanceNanos`: wall and monotonic time |
+| `deterministicIds(clock, seed?)` | An `Ids` generator with deterministic random bits |
+| `conformancePath`, `readConformanceText`, `readConformanceJson<T>` | Shared files from `conformance/` |
+| `TestClient` (`@seroni/http`) | `compileApp(...)` invoked directly, no socket |
 
 </TabItem>
 <TabItem label="Rust">
 
-The `seroni-test` workspace crate provides one shared PostgreSQL 18 server and one shared Redis server per
-test binary, with isolation per test so `#[tokio::test]` cases run in parallel:
+```toml title="Cargo.toml"
+[dev-dependencies]
+seroni-test = { workspace = true }
+```
 
-- **PostgreSQL:** `seroni_test::postgres().await?` returns a `&'static PgServer` (from `FW_TEST_DATABASE_URL`
-  or a `postgres:18-alpine` Testcontainers instance cleaned up on process exit). Call
-  `server.fresh_database().await?` for a `TestDatabase` (`name`, `url`, `jdbc_url`, `username`, `password`)
-  with a unique database name per test.
-- **Redis:** `seroni_test::redis().await?` returns a `&'static RedisServer` (from `FW_TEST_REDIS_URL` or a
-  `redis:8-alpine` container). Call `server.unique_prefix()` for a per-test key prefix (`fwtest:<pid>:<n>:`).
-- **Outbound HTTP fake:** `seroni_httpclient::testing::FakeHttp::new()` provides an in-memory outbound HTTP fake
-  with `prevent_stray_requests` enabled by default and `#[track_caller]` assertions.
+The `seroni-test` crate shares one PostgreSQL 18 and one Redis server per test binary, with isolation per test, so `#[tokio::test]` cases run in parallel.
+
+| Call | Gives you |
+|---|---|
+| `seroni_test::postgres().await?` | A `&'static PgServer`: `FW_TEST_DATABASE_URL`, or a `postgres:18-alpine` Testcontainers instance removed at process exit |
+| `server.fresh_database().await?` | A `TestDatabase` (`name`, `url`, `jdbc_url`, `username`, `password`) with a unique name |
+| `seroni_test::redis().await?` | A `&'static RedisServer`: `FW_TEST_REDIS_URL`, or a `redis:8-alpine` container |
+| `server.unique_prefix()` | A per-test key prefix (`fwtest:<pid>:<n>:`) |
+| `seroni_httpclient::testing::FakeHttp::new()` | In-memory outbound HTTP fake; `prevent_stray_requests` is the default; `#[track_caller]` assertions |
 
 </TabItem>
 </LangTabs>
 
+| Variable | Effect |
+|---|---|
+| `FW_TEST_DATABASE_URL` | Use this server instead of starting one. A URL on port `15432` is refused, and no helper binds port `8080`. |
+| `FW_TEST_REDIS_URL` | Use this Redis instead of starting one. |
+| `FW_EMBEDDED_POSTGRES_VERSION` | Go only: `17` or `18` (unset is `18`). Any other value fails with a message naming the variable, the value and the accepted values; it never falls back. No effect when `FW_TEST_DATABASE_URL` is set. Run it on a schedule, not on every build: it doubles the time for little gain. |
+
 ## Testing with a real application
 
-Start the real application against a real database, pointing it at your configuration and overriding
-the connection through the environment. This is the starting point for use-case and HTTP tests: the
-application is wired exactly as in production, and only the environment, the clock and the database
-differ.
+Start the real application against a real database, point it at your configuration, and override the connection through the environment. The application is wired exactly as in production; only the environment, the clock and the database differ.
 
 <LangTabs>
 <TabItem label="Go">
 
-A package whose tests use PostgreSQL or Redis has a `TestMain`, and may prepare the template database
-once with the migrations it needs (from `go/examples/orders-demo/orders/orders_test.go`):
+```go title="sampleitem/main_test.go"
+func startService(t *testing.T, env map[string]string) *rig {
+	t.Helper()
+	r := &rig{t: t, ctx: t.Context(), clock: fwtest.NewClock(start)}
+	all := map[string]string{
+		"APP_ENV":                          "test",
+		"DATABASE_INSTANCES_MAIN_URL":      fwtest.NewDatabase(t).URL,
+		"DATABASE_INSTANCES_MAIN_USERNAME": "postgres",
+		"DATABASE_INSTANCES_MAIN_PASSWORD": "postgres",
+		"HTTP_HOST":                        "127.0.0.1",
+		"HTTP_PORT":                        "0",
+		// never contacted: no test signs in through it
+		"AUTH_ISSUER":          "http://127.0.0.1:9",
+		"AUTH_CLIENT_ID":       "sample-app-test",
+		"AUTH_PUBLIC_BASE_URL": "http://127.0.0.1:18091",
+	}
+	maps.Copy(all, env)
+	a := app.NewApp(
+		fw.WithEnvironment(all),
+		fw.WithConfigDir(committedConfig(t)),
+		fw.WithClock(r.clock),
+		fw.WithOutput(io.Discard, io.Discard),
+	)
+	run, err := a.Start(t.Context(),
+		app.Build(app.Declare(a), app.Deps{Served: func(b app.Built) {
+			r.built = b
+		}}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = run.Shutdown() })
+	return r
+}
+```
 
-```go
+A package whose tests need PostgreSQL has a `TestMain`, as above. It can prepare the template database once with the migrations it needs (`fwtest.Template`, from `orders/orders_test.go`):
+
+```go title="orders/orders_test.go"
 func TestMain(m *testing.M) {
 	fwtest.Main(m, fwtest.Template(func(ctx context.Context, url string) error {
 		db, err := database.Open(ctx, "main", url)
@@ -211,36 +347,22 @@ func TestMain(m *testing.M) {
 		}, slog.New(slog.DiscardHandler))
 	}))
 }
-
-func open(t *testing.T) *database.DB {
-	t.Helper()
-	db, err := database.Open(t.Context(), "main", fwtest.NewDatabase(t).URL)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(db.Close)
-	return db
-}
 ```
 
-- `fwtest.NewDatabase(t)` returns a `Database{Name, URL}`, a fresh clone dropped when the test ends.
-  Calling it without `fwtest.Main` fails the test with the instruction to add it.
-- `fwtest.NewRedis(t)` returns `Redis{URL, Prefix}`: the shared server and a key prefix unique to the
-  test (`fwtest:<pid>:<n>:`); keys under it belong to the test.
-- `fwtest.NewClock(start)` is a fake clock with `Set` and `Advance`; hand it to `fw.NewIds`, to
-  `fw.WithClock(clock)` when you build the application, and to the packages that take a clock.
-- `fw.WithEnvironment(map)` makes the application read that map instead of the process environment, and
-  `fw.WithConfigDir(dir)` points it at a directory of your own. Include `APP_ENV` in the map, so the
-  configuration is the same on every machine.
-- `fwtest.OpenAPI(t, declared)` returns the OpenAPI document an HTTP declaration would serve.
-- `fwtest.FreePort()` returns a free port other than the two reserved ones.
+| Call | What it does |
+|---|---|
+| `fwtest.NewDatabase(t)` | A `Database{Name, URL}`: a fresh clone, dropped when the test ends. Without `fwtest.Main` the test fails with the instruction to add it. |
+| `fwtest.NewRedis(t)` | `Redis{URL, Prefix}`: the shared server and a key prefix unique to the test (`fwtest:<pid>:<n>:`) |
+| `fwtest.NewClock(start)` | A fake clock with `Set` and `Advance`; hand it to `fw.NewIds`, to `fw.WithClock(clock)` and to packages that take a clock |
+| `fw.WithEnvironment(map)` | The application reads this map, not the process environment. Include `APP_ENV`. |
+| `fw.WithConfigDir(dir)` | Points it at a directory of your own |
+| `fwtest.OpenAPI(t, declared)` | The OpenAPI document an HTTP declaration would serve |
+| `fwtest.FreePort()` | A free port other than the two reserved ones |
 
 </TabItem>
 <TabItem label="Java">
 
-From `examples/orders-demo`'s `OrdersDemoTest`:
-
-```java
+```java title="OrdersDemoTest.java" {21-25}
 static PostgresFixture pg;
 Running<OrdersDemo.Services> running;
 
@@ -263,7 +385,6 @@ void start() {
               .configDirectory(Path.of("config"))
               .environment(
                   Map.of(
-                      "APP_ENV", "test",
                       "DATABASE_INSTANCES_MAIN_URL", pg.jdbcUrl(),
                       "DATABASE_INSTANCES_MAIN_USERNAME", pg.username(),
                       "DATABASE_INSTANCES_MAIN_PASSWORD", pg.password()))
@@ -277,31 +398,21 @@ void stop() {
 }
 ```
 
-- `AppOptions.builder().environment(Map)` replaces the process environment, so tests never read the real one
-  ([Configuration](/framework/core/config/)). It also supplies `APP_ENV`: when the map has no
-  `APP_ENV`, the environment is `local`, and `local` (like `test`) **reads `config/secrets.local.yaml`**
-  from the config directory. With `configDirectory(Path.of("config"))` a test therefore reads the
-  developer's own secrets file unless the map sets `APP_ENV` to something else (a name for which that
-  file is ignored, such as `ci`), or the test points `configDirectory` at a directory of its own.
-  Include an `APP_ENV` entry in the map to make the config the same on every machine.
-- `AppOptions.builder().instantSource(() -> NOW)` fixes the clock; event times and audit rows follow it.
-  `monotonicClock(...)` does the same for locks and timeouts.
-- `running.services()` gives you the typed record of services returned by your build function (`db()`,
-  `useCases()`, `orders()`, etc.) with no service-locator lookups.
-- `pg.reset()` drops and recreates the `public` schema, so each test starts clean and migrations re-run
-  on `start()`.
-- `PostgresFixture` also has `jdbcUrl(database)`, `execute(sql)`, `createDatabase(name)` and
-  `query(sql)` (a single value), which tests use to assert on rows directly, for instance on
-  `outbox_messages`.
-- Redis: `RedisFixture.start()`, `redis.url()`, `redis.close()`, as `examples/locks-demo`'s
-  `LocksDemoTest` does.
+Add an `"APP_ENV"` entry to that map (for example `"test"`) so the configuration is the same on every machine.
+
+| Call | What it does |
+|---|---|
+| `AppOptions.builder().environment(Map)` | Replaces the process environment ([Configuration](/framework/core/config/)). Without `APP_ENV` the environment is `local`, and `local` (like `test`) **reads `config/secrets.local.yaml`**, so a test would read the developer's own secrets. Use a name for which that file is ignored (such as `ci`), or point `configDirectory` at a directory of its own. |
+| `instantSource(() -> NOW)` | Fixes the clock; event times and audit rows follow it. `monotonicClock(...)` does the same for locks and timeouts. |
+| `running.services()` | The typed record your build function returned (`db()`, `useCases()`, `orders()`), with no service-locator lookups |
+| `pg.reset()` | Drops and recreates the `public` schema; migrations re-run on `start()` |
+| `pg.jdbcUrl(database)`, `execute(sql)`, `createDatabase(name)`, `query(sql)` | Assert on rows directly, for instance on `outbox_messages`; `query` returns a single value |
+| `RedisFixture.start()`, `redis.url()`, `redis.close()` | As `examples/locks-demo`'s `LocksDemoTest` does |
 
 </TabItem>
 <TabItem label="TypeScript">
 
-From `ts/examples/orders-demo/test/orders-demo.test.ts`:
-
-```ts
+```ts title="test/orders-demo.test.ts" collapse={1-10} {32-34}
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 import { createSqlClient } from "@seroni/runtime";
@@ -325,7 +436,10 @@ after(() => {
 
 describe("orders-demo integration", () => {
   it("runs against an isolated PostgreSQL 18 database", async () => {
-    const iso = await createIsolatedDatabase(pgHandle.baseUrl, createSqlClient);
+    const iso = await createIsolatedDatabase(
+      pgHandle.baseUrl,
+      createSqlClient,
+    );
     try {
       const mig = await migrateOrdersDemo(iso.db);
       assert.equal(mig.ok, true);
@@ -352,30 +466,22 @@ describe("orders-demo integration", () => {
 });
 ```
 
-- `acquireTestPostgres()` is called once in `before()` and released in `after()`; it reuses
-  `FW_TEST_DATABASE_URL` when set or starts a throwaway `postgres:18-alpine` container otherwise.
-- `createIsolatedDatabase(pgHandle.baseUrl)` creates a unique database for each test and `iso.drop()`
-  terminates connections and drops it in `finally`.
-- Pass `FakeClock` and `deterministicIds(clock)` into your app builder to make timestamps, IDs, and
-  monotonic timers deterministic.
-- For Redis, call `acquireTestRedis()` in `before()`, `redisHandle.connect()` inside a test, and
-  `redisHandle.release()` in `after()`.
+Call `acquireTestPostgres()` once in `before()` and release it in `after()`; `iso.drop()` terminates connections and drops the database in `finally`. Pass `FakeClock` and `deterministicIds(clock)` into your app builder to make timestamps, IDs and monotonic timers deterministic. For Redis, call `acquireTestRedis()` in `before()`, `redisHandle.connect()` inside a test, and `redisHandle.release()` in `after()`.
 
 </TabItem>
 <TabItem label="Rust">
 
-From `rust/examples/orders-demo/tests/orders.rs`:
-
-```rust
+```rust title="tests/orders.rs" collapse={1-4}
 use std::sync::Arc;
 use jiff::Timestamp;
 use seroni_core::config::Environment;
 use seroni_core::{AppBuilder, AppName, Boot, FixedClock};
 
 let db = seroni_test::postgres().await?.fresh_database().await?;
+let ts = Timestamp::constant(2026, 1, 1, 0, 0, 0, 0);
 let mut app = AppBuilder::new(AppName::of("orders-demo"))
     .config_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/config"))
-    .clock(Arc::new(FixedClock::at(Timestamp::constant(2026, 1, 1, 0, 0, 0, 0))))
+    .clock(Arc::new(FixedClock::at(ts)))
     .environment(Environment::from_pairs([
         ("APP_ENV", "test"),
         ("DATABASE_INSTANCES_MAIN_URL", db.jdbc_url.as_str()),
@@ -394,163 +500,218 @@ let _built = app
     .await?;
 ```
 
-- `seroni_test::postgres().await?.fresh_database().await?` creates a unique empty PostgreSQL 18 database per
-  `#[tokio::test]` on the shared binary server (`FW_TEST_DATABASE_URL` or Testcontainers), so tests run
-  in parallel with zero cross-test interference.
-- `Environment::from_pairs(...)` replaces the process environment; set `APP_ENV` to keep config
-  deterministic across developer machines.
-- `FixedClock::at(ts)` fixes wall time, and `ManualClock::starting_at(ts)` lets a test call `set(ts)` or
-  `advance(SignedDuration)` between steps.
-- For Redis, `let redis = seroni_test::redis().await?;` gives `redis.url()` and `redis.unique_prefix()` for
-  per-test key isolation.
+`Environment::from_pairs(...)` replaces the process environment; set `APP_ENV` to keep the configuration deterministic across machines. `FixedClock::at(ts)` fixes wall time; `ManualClock::starting_at(ts)` lets a test call `set(ts)` or `advance(SignedDuration)` between steps.
 
 </TabItem>
 </LangTabs>
 
 ## Testing use cases
 
-Run the real use case against the real database and assert on the result and on the rows. The write path
-examples test, among others, that a rejected command writes nothing, that another client cannot see or
-change an order, that a database failure while writing lines rolls back the header and the outbox rows,
-and that conflicts behave under each conflict policy (a repository that pauses after its first load lets
-a test commit a competing change in between). The orders demo's tests are the best reference for the
-[write path](/framework/core/write-path/).
+For example, run the use case on a test database and check that another client cannot see or change what it wrote. The orders demo's tests are the best reference for the [write path](/framework/core/write-path/).
 
 <LangTabs>
 <TabItem label="Go">
 
-`usecasetest.Repository(t, usecasetest.Harness{...})` runs the repository contract against your
-repository, one subtest per rule (stale writes affect no row, `Find` filters by client, ...). The
-harness supplies `Repo`, `DB`, `New`, `Change` and `Equal`. `usecasetest.Begin(ctx, db)` plays the
-caller that owns a transaction, for testing `RunJoined`.
-
-```go
-runner, err := usecase.NewRunner(b, &usecase.Declared{}, db)
+```go title="orders/orders_test.go"
+func TestOrderRepositoryKeepsTheContract(t *testing.T) {
+	t.Parallel()
+	usecasetest.Repository(t, usecasetest.Harness[domain.Order, domain.OrderID]{
+		Repo: orders.Repository{},
+		DB:   open(t),
+		New: func() (domain.Order, domain.OrderID) {
+			o := newOrder("Contract", "A-1", "B-2")
+			return o, o.ID()
+		},
+		Change: func(o domain.Order) domain.Order {
+			if open, ok := o.(domain.OpenOrder); ok {
+				return open.Cancel()
+			}
+			return o
+		},
+		Equal: sameOrder,
+	})
+}
 ```
 
-Build the runner on a fresh database, run the use case, and assert on the committed event and on
-`outbox_messages`.
+`usecasetest.Repository` runs the repository contract against your repository, one subtest per rule (stale writes affect no row, `Find` filters by client, and so on). The harness supplies `Repo`, `DB`, `New`, `Change` and `Equal`. `usecasetest.Begin(ctx, db)` plays a caller that owns a transaction, for testing `RunJoined`.
+
+```go title="usecase/compose_test.go"
+_ = usecasetest.AssertEmitted[thingEvent](t, e.db, thingCreated)
+ev2 := usecasetest.AssertEmitted[secondEvent](t, e.db, secondCreated)
+audits := usecasetest.AuditLogs(t, e.db)
+if len(audits) != 1 || audits[0].Operation != "create-pair" {
+	t.Fatalf("audits = %+v, want single audit", audits)
+}
+```
 
 </TabItem>
 <TabItem label="Java">
 
-```java
-UseCaseResult<OrderPlaced> r = useCases.run(orders.placeOrder(), context(acme), new PlaceOrder("Ada"));
-assertThat(r).isInstanceOf(UseCaseResult.Committed.class);
-assertThat(count("SELECT count(*) FROM outbox_messages WHERE type = 'EVENT'")).isEqualTo(1);
+```java title="OrdersDemoTest.java"
+@Test
+void anotherClientCannotSeeOrChangeTheOrder() throws Exception {
+  String id = placeOrder(acme);
+
+  UseCaseError error =
+      failed(
+          useCases.run(
+              orders.cancelOrder(),
+              context(globex),
+              new CancelOrder(id, "mine now")));
+
+  assertThat(error.code()).isEqualTo("ORDER_NOT_FOUND");
+  assertThat(order(id)).isEqualTo("1:OPEN:0");
+  assertThat(OrderQueries.summaries(db, globex)).isEmpty();
+  assertThat(OrderQueries.summaries(db, acme)).hasSize(1);
+}
+```
+
+`OutboxTesting` (in `seroni-data`) asserts on the committed rows:
+
+```java title="PlanCompositionTest.java"
+OutboxTesting.assertEmitted(db, FIRST_CREATED, ThingEvent.class);
+OutboxTesting.assertEmitted(db, SECOND_CREATED, ThingEvent.class);
+List<OutboxTesting.OutboxAuditLog> audits = OutboxTesting.auditLogs(db);
 ```
 
 </TabItem>
 <TabItem label="TypeScript">
 
-```ts
-import assert from "node:assert/strict";
-import { Events, UseCaseRunner, committed } from "@seroni/usecase";
-import { FakeClock, deterministicIds } from "@seroni/testing";
-
+```ts title="test/orders.test.ts"
 const clock = FakeClock.atIso("2026-01-01T00:00:00Z");
 const ids = deterministicIds(clock);
 const events = new Events(ids, clock);
 const runner = new UseCaseRunner({ db: iso.db, clock, ids });
 
-const res = await runner.run(placeOrderUseCase({ ids, events }), ctx, { customer: "Ada" });
+// ctx: a Context whose principal holds ORDERS_WRITE
+const res = await runner.run(
+  placeOrderUseCase({ ids, events }),
+  ctx,
+  { customer: "Ada" },
+);
 assert.equal(res.ok, true);
 if (res.ok) {
   const placed = committed(res.value);
   assert.equal(placed.data["customer"], "Ada");
 }
 
-const outbox = await iso.db.query("SELECT type, client_id FROM outbox_messages WHERE type = 'EVENT'");
+const outbox = await iso.db.query(
+  "SELECT type, client_id FROM outbox_messages WHERE type = 'EVENT'",
+);
 assert.equal(outbox.ok && outbox.value.rows.length, 1);
 ```
 
-Run `UseCaseRunner` against an isolated database from `createIsolatedDatabase(...)` with
-`OUTBOX_MIGRATION_SET` and your domain migrations applied, then assert on both the returned
-`Result<Committed<E>, UseCaseError>` (or `runDecision` / `runJoined`) and the rows in `outbox_messages`.
+Run `UseCaseRunner` on a database from `createIsolatedDatabase(...)` with `OUTBOX_MIGRATION_SET` and your domain migrations applied. Assert on the returned `Result<Committed<E>, UseCaseError>` (or use `runDecision` / `runJoined`) and on the rows in `outbox_messages`.
 
 </TabItem>
 <TabItem label="Rust">
 
-```rust
-let committed = app
-    .use_cases
-    .run(&app.orders.place_order, &ctx, PlaceOrder::parse("Ada")?)
-    .await?;
-assert!(committed.is_changed());
-
-let events: i64 = sqlx::query_scalar(
-    "SELECT count(*) FROM outbox_messages WHERE type = 'EVENT'",
-)
-.fetch_one(app.use_cases.db().pool())
-.await?;
-assert_eq!(events, 1);
+```rust title="tests/orders.rs"
+#[tokio::test]
+async fn another_client_cannot_see_or_change_the_order() {
+    let d = start(Policies::default()).await;
+    let order = d.place(&d.ctx, "Acme").await.unwrap();
+    let other = Context::new(ClientId::new("other").unwrap())
+        .with_principal(PrincipalId::new("user-2").unwrap());
+    assert_eq!(
+        code(d.cancel(&other, &order).await),
+        (ErrorKind::NotFound, "ORDER_NOT_FOUND".into())
+    );
+    assert!(
+        summaries(d.app.use_cases.db(), other.client())
+            .await
+            .unwrap()
+            .is_empty()
+    );
+}
 ```
 
-Run against `seroni_test::postgres().await?.fresh_database().await?` and assert on both the returned
-`Committed<E>` / `UseCaseError` and the rows in your domain tables and `outbox_messages`.
+Assert on the returned `Committed<E>` or `UseCaseError`, and on the rows in your domain tables and in `outbox_messages`.
 
 </TabItem>
 </LangTabs>
 
+The orders demo also tests, for the same use cases:
+
+| Test | What it proves |
+|---|---|
+| A rejected command writes nothing | Validation, authorization and business-rule failures leave no row |
+| A database failure while writing lines | The header and the outbox rows roll back with it |
+| Conflicts under each policy | A repository that pauses after its first load lets a test commit a competing change in between |
+
 ## Testing HTTP handlers
 
-An HTTP test checks the edge: that a request reaches the right handler, that a bad body is refused with
-the documented error, that a failed use case becomes the right status, and that a route refuses a caller
-without the permission. Both languages run the full pipeline in process, without opening a port.
+An HTTP test checks the edge: the request reaches the right handler, a bad body is refused with the documented error, a failed use case becomes the right status, and a route refuses a caller without the permission. The full pipeline runs in process, without opening a port.
 
 <LangTabs>
 <TabItem label="Go">
 
-`httpfw.Server.Handler()` returns the dispatcher behind the drain and method guards as an
-`http.Handler`, for `net/http/httptest`; `httpfw.Compile(tables, opts...)` builds a dispatcher from route
-tables alone. Neither needs a socket.
+```go title="fwtest/client_test.go"
+disp, err := httpfw.Compile(
+	[]*httpfw.Routes{rt}, httpfw.WithResolver(fwtest.ContextResolver()),
+)
+if err != nil {
+	t.Fatal(err)
+}
 
-**Signed-in requests.** `authtest.Provider` (from `authtest.Start(clock)`) is a test OIDC provider that
-plays the platform: `Client(id, secret, redirectURI)` registers the client, `SignInAs(claims)` chooses the
-next sign-in, and `AccessToken(changes)` mints a token. With the auth module's `Testing()` (refused unless
-`APP_ENV` is `test`), `t.Cookie(ctx, auth.User("prn_1", "role"))` signs a principal in through the real
-store; send the cookie and, for an unsafe method, `Sec-Fetch-Site: same-origin`. See [Sessions and
-login](/framework/web/sessions-and-login/).
+c := fwtest.NewClient(t, disp)
+// Without a context: 401 UNAUTHENTICATED.
+c.Post("/items", createItemBody{Name: "widget"}).
+	AssertError(http.StatusUnauthorized, "UNAUTHENTICATED")
+
+acme := c.As(fw.ContextFor(fw.MustClientID("acme")).
+	WithPrincipal(fw.MustPrincipalID("prn_ann")))
+got := fwtest.DecodeJSON[itemView](
+	acme.Post("/items", createItemBody{Name: "widget"}).AssertCreated())
+acme.Post("/items", createItemBody{Name: "  "}).AssertValidationError("name")
+```
+
+`httpfw.Compile(tables, opts...)` builds a dispatcher from route tables alone; `httpfw.Server.Handler()` returns the dispatcher behind the drain and method guards as an `http.Handler`, for `net/http/httptest`. Neither needs a socket. `fwtest.NewClient` keeps a cookie jar and has `As`, `WithBearer`, `SameOrigin`, `AssertOK`, `AssertError` and `DecodeJSON[T]`.
+
+**Signed-in requests.** With the auth module's `Testing()` (refused unless `APP_ENV` is `test`), sign a principal in through the real store:
+
+```go title="ordersweb/web_test.go"
+testing, err := s.mod.Testing()
+if err != nil {
+	t.Fatal(err)
+}
+c, err := testing.Cookie(t.Context(),
+	auth.ClientUser("prn_ada", "clt_demo", "demo", roles...))
+```
+
+Send the cookie, and for an unsafe method `Sec-Fetch-Site: same-origin`. `authtest.Start(clock)` is a test OIDC provider that plays the platform: `Client(id, secret, redirectURI)` registers the client, `SignInAs(claims)` chooses the next sign-in and `AccessToken(changes)` mints a token. See [Sessions and login](/framework/web/sessions-and-login/).
 
 </TabItem>
 <TabItem label="Java">
 
-Without a socket, with `TestClient`:
-
 ```java
 Routes routes = new Routes();
 routes.get("/ping", r -> Response.text(200, "pong"));
-TestResponse response = TestClient.of(routes).get("/ping").header("X-Correlation-Id", "t-1").send();
+TestResponse response =
+    TestClient.of(routes)
+        .get("/ping")
+        .header("X-Correlation-Id", "t-1")
+        .send();
 ```
 
-`TestClient.of(routes, resolver)` takes a `ContextResolver`, so a test can resolve every request to a
-chosen `Context`:
+`TestClient.of(routes, resolver)` takes a `ContextResolver`, so a test can resolve every request to a chosen `Context`:
 
 ```java
 TestClient client = TestClient.of(routes, r -> Context.of(new ClientId("acme")));
 ```
 
-Calls: `get`, `post`, `put`, `patch`, `delete`, `request(Method, target)`, then `.header(...)`,
-`.body(text)`, `.jsonBody(json-or-object)`, `.send()`. `TestResponse` has `status()`, `header(name)`,
-`body()`, `json(Class)` and `tree()`. `TestClient.of` compiles the routes, so duplicate routes and
-routes needing a missing `ContextResolver` fail there as `StartupException`.
-
-**Signed-in requests.** With `Auth.Service auth`, `AuthTesting.of(auth).cookie(principal)` gives a real
-session cookie in the configured store (requires `APP_ENV=test`), and `TestOidcProvider` (in
-`seroni-testing`) mints platform access tokens and plays the platform for the login flow. See
-[Sessions and login](/framework/web/sessions-and-login/).
-
-For a real socket on a free port (virtual-thread behaviour, body limits, health endpoints, graceful
-shutdown) start the app with `Http.serve(boot, routes)` and `HTTP_PORT=0`, and read the port from
-the returned `HttpServer.port()`; `seroni-http`'s own tests show the pattern.
+| Call | What it does |
+|---|---|
+| `get`, `post`, `put`, `patch`, `delete`, `request(Method, target)` | Start a request; then `.header(...)`, `.body(text)`, `.jsonBody(json-or-object)`, `.send()` |
+| `TestResponse` | `status()`, `header(name)`, `body()`, `json(Class)`, `tree()` |
+| `TestClient.of` | Compiles the routes: duplicate routes, or routes needing a missing `ContextResolver`, fail there as `StartupException` |
+| `AuthTesting.of(auth).cookie(principal)` | A real session cookie in the configured store (needs `APP_ENV=test`); `TestOidcProvider` plays the platform for the login flow. See [Sessions and login](/framework/web/sessions-and-login/). |
+| `Http.serve(boot, routes)` with `HTTP_PORT=0` | A real socket on a free port (virtual threads, body limits, health endpoints, graceful shutdown); read `HttpServer.port()`. `seroni-http`'s own tests show the pattern. |
 
 </TabItem>
 <TabItem label="TypeScript">
 
-Without a socket, wrap the `CompiledHttpApp` (or its `handler`) from `compileApp` in `TestClient` from
-`@seroni/http`:
-
-```ts
+```ts title="@seroni/http"
 import assert from "node:assert/strict";
 import { ClientId, createContext, ok } from "@seroni/core";
 import { TestClient, compileApp, route, text } from "@seroni/http";
@@ -578,18 +739,12 @@ assert.equal(resp.status, 200);
 assert.equal(await resp.text(), "pong");
 ```
 
-`TestClient` provides `get(path, headers?)`, `post(path, body?, headers?)` (JSON-encoding `body`), and
-`send({ method?, path, headers?, body?, json?, remoteAddress? })`, returning a standard WHATWG `Response`.
-`compileApp` runs the same route-trie and `ContextResolver` startup checks as production. For tests that
-need a real TCP socket on a free port, bind `createServerAdapter().listen(compiled.value.handler, { host: "127.0.0.1", port: 0 })`
-and close the returned server with `await server.close(1000)` (as `orders-demo.test.ts` does).
+`TestClient` has `get(path, headers?)`, `post(path, body?, headers?)` (JSON-encoding `body`) and `send({ method?, path, headers?, body?, json?, remoteAddress? })`, and returns a standard WHATWG `Response`. `compileApp` runs the same route-trie and `ContextResolver` start-up checks as production. For a real socket on a free port, bind `createServerAdapter().listen(compiled.value.handler, { host: "127.0.0.1", port: 0 })` and close it with `await server.close(1000)`, as `orders-demo.test.ts` does.
 
 </TabItem>
 <TabItem label="Rust">
 
-Without a socket, wrap the compiled `Dispatcher` in `seroni_http::TestClient`:
-
-```rust
+```rust title="seroni_http::TestClient"
 use std::sync::Arc;
 use seroni_core::{ClientId, Context};
 use seroni_http::{DispatcherConfig, Request, Router, TestClient, bytes_response};
@@ -610,43 +765,59 @@ assert_eq!(resp.status, 200);
 assert_eq!(resp.text(), "pong");
 ```
 
-`TestClient` provides `get(uri)`, `post_json(uri, &body)`, and `send(Request)`, returning `TestResponse`
-(`status`, `headers`, `body`, `header(name)`, `text()`, `json::<T>()`). Building the `Router` runs the
-same start-up route and OpenAPI checks as production (`router.emit_openapi()` generates the OpenAPI 3.1
-bytes for drift tests). For field-worker DPoP routes, `seroni_auth::testing::TestFieldDevice::generate()`
-generates an ephemeral P-256 keypair and signs `dpop+jwt` proofs (`sign_proof(...)`).
+`TestClient` has `get(uri)`, `post_json(uri, &body)` and `send(Request)`, and returns a `TestResponse` (`status`, `headers`, `body`, `header(name)`, `text()`, `json::<T>()`). Building the `Router` runs the same start-up route and OpenAPI checks as production; `router.emit_openapi()` generates the OpenAPI 3.1 bytes for drift tests. For field-worker DPoP routes, `seroni_auth::testing::TestFieldDevice::generate()` makes an ephemeral P-256 keypair and signs `dpop+jwt` proofs with `sign_proof(...)`.
 
 </TabItem>
 </LangTabs>
 
 ## The fake platform
 
-An application that talks to the platform (definition sync, the platform client, receivers) is tested
-against a stand-in, not the real platform. The fake runs a local HTTP server that accepts one client id and
-secret, serves a client-credentials token endpoint, and **records every request**. It does **not**
-simulate event ingestion, dispatch jobs or the outbox processor.
+An application that talks to the platform (definition sync, the platform client, receivers) is tested against a stand-in. The fake runs a local HTTP server that accepts one client id and secret, serves a client-credentials token endpoint and **records every request**. It does **not** simulate event ingestion, dispatch jobs or the outbox processor.
 
 <LangTabs>
 <TabItem label="Go">
 
-`fakeplatform.Start()` returns a `*Platform` accepting `fakeplatform.ClientID` and
-`fakeplatform.ClientSecret`; its tokens name the service principal `fakeplatform.ServicePrincipal`.
+```go title="app/receivers_test.go"
+func startWithPlatform(t *testing.T) (*site, *fakeplatform.Platform) {
+	t.Helper()
+	p := fakeplatform.Start()
+	t.Cleanup(p.Close)
+	s := startSite(t, map[string]string{
+		"FLOWCATALYST_ENABLED":       "true",
+		"FLOWCATALYST_SYNC_ON_BOOT":  "false",
+		"FLOWCATALYST_BASE_URL":      p.BaseURL(),
+		"FLOWCATALYST_CLIENT_ID":     fakeplatform.ClientID,
+		"FLOWCATALYST_CLIENT_SECRET": fakeplatform.ClientSecret,
 
-- `BaseURL()`, `Close()`, `Requests()` (each `Recorded` has `JSON()`), `TokenRequests()`, `Clear()`.
-- `RespondGet(path, status, body)`, `RespondTo(method, path, status, body)` and
-  `RouteMatching(method, pathRegex, handler)` script answers for GET, POST and DELETE routes.
-- Deliveries: `fakeplatform.JobFromOutbox(payload)` and `JobFromEvent(jobID, payload)` build a dispatch job
-  from your outbox rows, `Deliver(ctx, receivers, signing, job)` builds the signed request to a
-  receiver, and `Fire(ctx, receivers, signing, firing)` does the same for a scheduled-job firing.
-  `fakeplatform.Signature(secret, timestamp, body)` computes the signature.
+		"FLOWCATALYST_RECEIVERS_SIGNING_SECRET": signingSecret,
+	})
+	return s, p
+}
+```
+
+Take a delivery from the outbox row your use case wrote, and sign it as the platform does:
+
+```go title="app/receivers_test.go"
+job, err := fakeplatform.JobFromOutbox(payload)
+req, err := fakeplatform.DeliverTo(
+	s.t.Context(), s.base+"/fc", sampleitem.ReviewEndpoint,
+	fakeplatform.Signing{Secret: signingSecret, At: s.clock.Now()}, job,
+)
+```
+
+| Call | What it does |
+|---|---|
+| `fakeplatform.Start()` | A `*Platform` accepting `fakeplatform.ClientID` and `ClientSecret`; its tokens name `fakeplatform.ServicePrincipal` |
+| `BaseURL()`, `Close()`, `Requests()`, `TokenRequests()`, `Clear()` | The address, shutdown, and what was recorded (each `Recorded` has `JSON()`) |
+| `RespondGet(path, status, body)`, `RespondTo(method, path, status, body)`, `RouteMatching(method, pathRegex, handler)` | Script answers for GET, POST and DELETE routes |
+| `JobFromOutbox(payload)`, `JobFromEvent(jobID, payload)` | A dispatch job built from your outbox rows |
+| `Deliver(ctx, receivers, signing, job)`, `DeliverTo(ctx, receivers, endpoint, signing, job)`, `Fire(ctx, receivers, signing, firing)` | The signed request to a receiver, to a named endpoint, or for a scheduled-job firing |
+| `fakeplatform.Signature(secret, timestamp, body)` | The signature itself |
 
 See [Receivers](/framework/logres/receivers/).
 
 </TabItem>
 <TabItem label="Java">
-
-`FakePlatform.start()` accepts `FakePlatform.CLIENT_ID` and `FakePlatform.CLIENT_SECRET` and serves the
-application sync endpoints:
 
 ```java
 try (FakePlatform platform = FakePlatform.start()) {
@@ -657,30 +828,31 @@ try (FakePlatform platform = FakePlatform.start()) {
           "FLOWCATALYST_CLIENT_ID", FakePlatform.CLIENT_ID,
           "FLOWCATALYST_CLIENT_SECRET", FakePlatform.CLIENT_SECRET);
   // build the app with .environment(env), run sync, then:
-  platform.syncedResources();   // for example [roles, event-types, connections]
+  platform.syncedResources(); // for example [roles, event-types, connections]
 }
 ```
 
-Also: `requests()`, `syncRequests()` (each `Recorded` has `json()` and `isSyncOf(resource)`),
-`tokenRequests()`, `clearRequests()`, `failTokens(status)` (make the token endpoint fail), and `respond`
-to script a sync answer. For scheduled jobs it also records the instance callbacks a job makes:
-`instanceCalls("complete")` and `instanceCalls("log")`, `awaitInstanceCalls(action, count,
-timeoutMillis)` to wait for them, and `failInstanceCalls(action, times, status)` to make the next calls
-fail.
+`FakePlatform.start()` accepts `FakePlatform.CLIENT_ID` and `CLIENT_SECRET` and serves the application sync endpoints. `ReceiverTesting` builds signed deliveries from your outbox rows; see [Receivers](/framework/logres/receivers/).
 
-`ReceiverTesting` builds signed dispatch and scheduled-job deliveries from your outbox rows
-(`Delivery.ofJob`, `Delivery.ofEvent`, `deliver`, `fire`); see [Receivers](/framework/logres/receivers/).
+| Call | What it does |
+|---|---|
+| `requests()`, `syncRequests()`, `tokenRequests()`, `clearRequests()` | What was recorded; each `Recorded` has `json()` and `isSyncOf(resource)` |
+| `failTokens(status)` | Makes the token endpoint fail |
+| `respond` | Scripts a sync answer |
+| `instanceCalls("complete")`, `instanceCalls("log")` | The instance callbacks a scheduled job makes |
+| `awaitInstanceCalls(action, count, timeoutMillis)`, `failInstanceCalls(action, times, status)` | Wait for them; make the next calls fail |
+| `Delivery.ofJob`, `Delivery.ofEvent`, `ReceiverTesting.deliver`, `fire` | Signed dispatch and scheduled-job deliveries |
 
 </TabItem>
 <TabItem label="TypeScript">
 
-For **`PlatformClient` sync and completion tests**, inject an in-memory `HttpTransport` into
-`@seroni/httpclient`'s `ServiceClient` (recording requests and returning scripted `TransportResponse`
-objects) and pass it to `PlatformClient`:
-
-```ts
+```ts title="@seroni/httpclient"
 import { ok } from "@seroni/core";
-import { ServiceClient, noCircuitBreaker, type HttpTransport } from "@seroni/httpclient";
+import {
+  ServiceClient,
+  noCircuitBreaker,
+  type HttpTransport,
+} from "@seroni/httpclient";
 import { PlatformClient } from "@seroni/logres";
 
 const calledPaths: string[] = [];
@@ -703,61 +875,87 @@ const platform = new PlatformClient({
 });
 ```
 
-For **signed receiver deliveries**, configure `Receivers` with `FakeClock.atIso(...)`, a test
-`servicePrincipal`, `memoryLockStore(clock).store`, and a stub `ScheduledJobCompletionReporter`; sign
-bodies with `computeSignatureHex(secret, timestamp, body)` and dispatch via `TestClient` or
-`receivers.handleDispatch(...)` / `receivers.handleScheduledJob(...)` followed by
-`await receivers.drainBackground()`. See [Receivers](/framework/logres/receivers/#testing-receivers).
+That is the way to test `PlatformClient` sync and completion: an in-memory `HttpTransport` that records requests and returns scripted `TransportResponse` objects. For **signed receiver deliveries**, configure `Receivers` with `FakeClock.atIso(...)`, a test `servicePrincipal`, `memoryLockStore(clock).store` and a stub `ScheduledJobCompletionReporter`. Sign bodies with `computeSignatureHex(secret, timestamp, body)`, dispatch through `TestClient` or `receivers.handleDispatch(...)` / `receivers.handleScheduledJob(...)`, then `await receivers.drainBackground()`. See [Receivers](/framework/logres/receivers/#testing-receivers).
 
 </TabItem>
 <TabItem label="Rust">
 
-For **signed receiver deliveries**, `seroni_logres` ships `TestDelivery` and delivery helpers that send
-signed requests straight through `seroni_http::TestClient`:
-
-```rust
+```rust title="seroni_logres::TestDelivery"
 use seroni_logres::{TestDelivery, deliver, deliver_to};
 
-let delivery = TestDelivery::of_job(&outbox_payload_json)?; // or TestDelivery::of_event(&event_json, "dj_1")
+// or TestDelivery::of_event(&event_json, "dj_1")
+let delivery = TestDelivery::of_job(&outbox_payload_json)?;
 let resp = deliver(&client, signing_secret, now, &delivery).await?;
-let named = deliver_to(&client, signing_secret, now, "notifications", &delivery).await?;
+let named =
+    deliver_to(&client, signing_secret, now, "notifications", &delivery).await?;
 ```
 
-`TestDelivery::with_context_data(&entries)` overrides the delivery's context data and `signed_request(...)`
-builds the raw signed `seroni_http::Request`. For testing **definition sync** or `PlatformClient` API calls,
-bind an ephemeral `axum::Router` on `127.0.0.1:0` (recording incoming requests and returning scripted JSON
-responses) and point `FLOWCATALYST_BASE_URL` at `http://{addr}`. See [Receivers](/framework/logres/receivers/).
+`seroni_logres` signs requests and sends them straight through `seroni_http::TestClient`. `TestDelivery::with_context_data(&entries)` overrides the delivery's context data, and `signed_request(...)` builds the raw signed `seroni_http::Request`. To test **definition sync** or `PlatformClient` calls, bind an ephemeral `axum::Router` on `127.0.0.1:0`, record the incoming requests, return scripted JSON, and point `FLOWCATALYST_BASE_URL` at `http://{addr}`. See [Receivers](/framework/logres/receivers/).
 
 </TabItem>
 </LangTabs>
 
 ## Testing locks
 
-For your own code, use a memory lock store in tests; it is exclusive only within the process, which is
-what a test wants. To test a *driver*, run the lock contract suite against it; that is how the framework's
-drivers are tested, and a custom driver is done when it passes.
+For your own code, use a memory lock store in tests; it is exclusive only within the process, which is what a test wants. To test a *driver*, run the lock contract suite against it: that is how the framework's drivers are tested, and a custom driver is done when it passes.
 
 <LangTabs>
 <TabItem label="Go">
 
-Call `lockstest.Run(t, harness)`. The suite includes the fencing-token rules (tokens increase over
-releases and over expiry) and one-of-many acquisition. `lockstest.OffsetClock` is a clock you advance.
+```go title="locks/memory_test.go"
+func TestMemoryDriverContract(t *testing.T) {
+	t.Parallel()
+	lockstest.Run(t, lockstest.Harness{New: func(t *testing.T) lockstest.Env {
+		clock := &lockstest.OffsetClock{}
+		store := locks.NewMemoryStore(clock)
+		return lockstest.Env{
+			Lock: locks.New(store, locks.WithClock(clock)),
+			Expire: func(_ *testing.T, k locks.Key) {
+				store.ExpireNow(k.Stored())
+			},
+			Pass: func(_ *testing.T, d time.Duration) { clock.Advance(d) },
+		}
+	}})
+}
+```
+
+The suite includes the fencing-token rules (tokens increase over releases and over expiry) and one-of-many acquisition. `lockstest.OffsetClock` is a clock you advance.
 
 </TabItem>
 <TabItem label="Java">
 
-Extend `LockStoreContract` (supply `newStore()`, `letTimePass(Duration)` and `expireNow(LockKey)`); the
-framework's three lock drivers are tested this way.
-`AdjustableClock` is a `MonotonicClock` that follows real time and can be advanced at once.
+```java title="MemoryLockStoreTest.java"
+class MemoryLockStoreTest extends LockStoreContract {
+  private final AdjustableClock clock = new AdjustableClock();
+  private MemoryLockDriver driver;
+
+  @Override
+  protected LockStore newStore() {
+    MemoryLockDriver d = new MemoryLockDriver(clock::nanos);
+    if (store == null) {
+      driver = d;
+    }
+    return new LockStore(d, clock);
+  }
+
+  @Override
+  protected void letTimePass(Duration d) {
+    clock.advance(d);
+  }
+
+  @Override
+  protected void expireNow(LockKey key) {
+    driver.expireNow(key.stored());
+  }
+}
+```
+
+Extend `LockStoreContract` and supply `newStore()`, `letTimePass(Duration)` and `expireNow(LockKey)`. The framework's three lock drivers are tested this way. `AdjustableClock` is a `MonotonicClock` that follows real time and can be advanced at once. Both classes are test sources of `seroni-core`, not part of `seroni-testing`.
 
 </TabItem>
 <TabItem label="TypeScript">
 
-For application tests, use `memoryLockStore(clock)` from `@seroni/locks` (returning `{ store, expireNow }`,
-controllable with `FakeClock`). To test a lock driver, pass a `LockSuiteHarness` (`{ name, createStore }`)
-to `buildLockContractCases(harness)` and register each returned `LockContractCase` with `it(c.name, () => c.run())`:
-
-```ts
+```ts title="packages/locks/test/locks.test.ts"
 import { it } from "node:test";
 import { buildLockContractCases, memoryLockStore } from "@seroni/locks";
 
@@ -782,138 +980,116 @@ for (const c of cases) {
 }
 ```
 
+For application tests, use `memoryLockStore(clock)` from `@seroni/locks`; it returns `{ store, expireNow }` and follows a `FakeClock`. To test a driver, pass a `LockSuiteHarness` (`{ name, createStore }`) to `buildLockContractCases(harness)` and register each returned `LockContractCase`.
+
 </TabItem>
 <TabItem label="Rust">
 
-For application tests, construct `Locks::single("local", Arc::new(MemoryLockStore::new()))` and run under
-`#[tokio::test(start_paused = true)]` so tokio's clock advances without real sleeps. For driver tests,
-enable the `testing` feature on `seroni-locks`, implement `seroni_locks::testing::LockHarness`, and expand
-`seroni_locks::testing::suite!(harness(), #[tokio::test(start_paused = true)]);`.
+```rust title="crates/seroni-locks/tests/memory.rs"
+use std::sync::Arc;
+
+use seroni_locks::testing::LockHarness;
+use seroni_locks::{Lock, MemoryLockStore};
+
+struct Memory;
+
+impl LockHarness for Memory {
+    fn lock(&self) -> Lock {
+        Lock::new(Arc::new(MemoryLockStore::new()))
+    }
+    fn foreign_lock(&self) -> Lock {
+        Lock::new(Arc::new(MemoryLockStore::new()))
+    }
+}
+
+async fn harness() -> Memory {
+    Memory
+}
+
+seroni_locks::testing::suite!(harness(), #[tokio::test(start_paused = true)]);
+```
+
+For driver tests, enable the `testing` feature on `seroni-locks`, implement `LockHarness` and expand `suite!`. For application tests, construct `Locks::single("local", Arc::new(MemoryLockStore::new()))` and run under `#[tokio::test(start_paused = true)]`, so tokio's clock advances without real sleeps.
 
 </TabItem>
 </LangTabs>
 
 ## Replacing a service
 
-Sometimes a test needs a collaborator that is not real: a service that would call the outside world, or
-one that should fail on purpose. Neither Go nor Java uses a DI container or service locator — you wire
-services linearly in your own build function, so replacing a collaborator in a test is ordinary
-constructor or parameter injection.
+Sometimes a test needs a collaborator that is not real: one that would call the outside world, or one that should fail on purpose. There is no DI container or service locator <Why />, so replacing a collaborator is constructor or parameter injection in your own build function.
 
 <LangTabs>
 <TabItem label="Go">
 
-Dependencies are passed to constructors, so a test builds the object under test with a fake or a real
-collaborator: `orders.NewService(runner, ids, events)` takes whatever runner you built on a test
-database. Set the clock with `fw.WithClock` and the environment with `fw.WithEnvironment`, and use the
-real database (`fwtest.NewDatabase`) rather than a fake.
+```go title="ordersweb/demo_test.go"
+retry, _ := usecase.Retry(3, 10*time.Millisecond)
+slow, err := orders.NewServiceWith(
+	s.runner, s.boot.Ids(), events, g,
+	orders.Policies{AddLine: retry, Cancel: usecase.Fail()},
+)
+```
+
+`g` is a test store that pauses after its first load. `orders.NewService(runner, ids, events)` takes whatever runner you built on a test database; `NewServiceWith` also takes the store and the conflict policies. Set the clock with `fw.WithClock` and the environment with `fw.WithEnvironment`, and use the real database (`fwtest.NewDatabase`) rather than a fake.
 
 </TabItem>
 <TabItem label="Java">
 
-Because Java uses the same linear Declare → Build style (`App.create(options)` → `app.start(boot -> ...)`),
-there is no service container to override. Pass test collaborators or a customizer callback straight into
-your `start(...)` helper, or construct the class under test directly:
-
-```java
-// Pass a customizer to your app's start helper (as OrdersE2e does):
+```java title="OrdersE2e.java"
 Running<OrdersWeb.Services> running =
     OrdersWeb.start(
-        AppOptions.builder().configDirectory(Path.of("config")).environment(env).build(),
+        AppOptions.builder()
+            .configDirectory(Path.of("config"))
+            .environment(env)
+            .build(),
         auth -> auth.rateLimit(switchable));
 ```
 
-Or build the object under test yourself (`OrdersDemoTest` builds `new OrderUseCases(...)` with a
-different repository and conflict policy, taking `db()`, `events()` and `ids()` from
-`running.services()`). Set the clock with `AppOptions.builder().instantSource(...)` /
-`monotonicClock(...)`, the environment with `environment(...)`, and configure test instances (such as a
-memory lock store) rather than mocking databases or registries.
+Pass a customizer to your app's start helper, as above, or build the object under test yourself:
+
+```java title="OrdersDemoTest.java"
+return new OrderUseCases(
+    repository, db, running.services().events(), running.ids(), policies);
+```
+
+`OrdersDemoTest` builds `new OrderUseCases(...)` with a different repository and conflict policy, taking `db()`, `events()` and `ids()` from `running.services()`. Set the clock with `instantSource(...)` / `monotonicClock(...)`, and configure test instances (such as a memory lock store) rather than mocking databases or registries.
 
 </TabItem>
 <TabItem label="TypeScript">
 
-TypeScript services wire dependencies through plain constructor and options objects with no DI container,
-so replacing a collaborator is direct argument injection. Pass `FakeClock`, `deterministicIds(clock)`, a
-custom `ContextResolver`, or a recording `OutboxSink` into `buildOrdersApp({ db, resolver, clock, ids, metrics, logger })`
-or `new UseCaseRunner({ db, sink, clock, ids, sleep })`, pass a fake `HttpTransport` into `ServiceClient`,
-and use `memoryLockStore(clock).store` for locks — while keeping a real `createIsolatedDatabase(...)`
-PostgreSQL 18 database instead of mocking repositories.
+```ts title="packages/usecase/test/usecase.test.ts"
+const clock = new FakeClock();
+const ids = new Ids(clock);
+const events = new Events(ids, clock);
+
+// sink: your own OutboxSink, recording or failing on purpose
+const runner = new UseCaseRunner({ db: iso.db, sink, clock, ids });
+```
+
+Plain constructor and options objects take the replacement directly. Pass `FakeClock`, `deterministicIds(clock)`, a custom `ContextResolver` or a recording `OutboxSink` into `buildOrdersApp({ db, resolver, clock, ids, metrics, logger })` or `new UseCaseRunner({ db, sink, clock, ids, sleep })`; pass a fake `HttpTransport` into `ServiceClient`; use `memoryLockStore(clock).store` for locks. Keep a real `createIsolatedDatabase(...)` database rather than mocking repositories.
 
 </TabItem>
 <TabItem label="Rust">
 
-Rust services are wired linearly in your `build(boot, &declared, ...)` function with no DI container, so
-replacing a collaborator is ordinary function-argument or struct-field injection. Pass test policies or
-fakes straight into your `build` helper (as `orders-demo` passes `Policies`), pass `FixedClock` or
-`ManualClock` and `Environment::from_pairs(...)` to `AppBuilder`, or construct `UseCases::with_sink(...)`
-for a recording/failing outbox sink — while keeping a real `seroni_test::postgres()` database rather than
-mocking repositories.
+```rust title="tests/orders.rs"
+let d = start(Policies {
+    add_line: ConflictPolicy::retry(10, Duration::from_millis(5)),
+    cancel: ConflictPolicy::Fail,
+})
+.await;
+```
+
+Pass test policies or fakes into your `build(boot, &declared, ...)` function, as `orders-demo` passes `Policies`. Pass `FixedClock` or `ManualClock` and `Environment::from_pairs(...)` to `AppBuilder`, or construct `UseCases::with_sink(db, sink, clock, metrics)` for a recording or failing outbox sink. Keep a real `seroni_test::postgres()` database rather than mocking repositories.
 
 </TabItem>
 </LangTabs>
 
 ## Common mistakes
 
-- **Reading the developer's secrets in a test.** `local` and `test` both read
-  `config/secrets.local.yaml`, and when the environment map has no `APP_ENV`, it is `local`. Set
-  `APP_ENV` in the map you pass (`fw.WithEnvironment` or `AppOptions.builder().environment`), or point the
-  test at a config directory of its own, so the test behaves the same on every machine.
-- **Forgetting `fwtest.Main` (Go).** `fwtest.NewDatabase` fails the test and tells you to add it to
-  `TestMain`.
-- **Expecting Redis tests to skip.** Without `redis-server`, `valkey-server` or `FW_TEST_REDIS_URL`, a
-  Go test that asks for Redis fails, on purpose: Redis tests need real Lua semantics. Java's `RedisFixture`
-  uses `FW_TEST_REDIS_URL`, a local `redis-server`/`valkey-server`, or Testcontainers as a fallback.
-- **Pointing tests at the platform's development database.** A `FW_TEST_DATABASE_URL` on port 15432 is
-  refused, and no helper binds port 8080.
-- **Reading the clock in your code.** A test can only fix time if the code takes it from the injected
-  clock (`fw.WithClock` and `fwtest.NewClock` in Go, `AppOptions.builder().instantSource(...)` in Java).
-  Code that reads the system clock produces event times and audit rows a test cannot predict.
-- **Mocking the repository to test a use case.** It hides the version check, the client filter and the
-  rollback, which are what the test is for. Use the real repository on a test database.
-
-## API at a glance
-
-<LangTabs>
-<TabItem label="Go">
-
-| Group | Symbol | Purpose |
+| Mistake | What goes wrong | Instead |
 |---|---|---|
-| Databases & Redis | `fwtest.Main(m, fwtest.Template(...))`, `fwtest.NewDatabase(t)`, `fwtest.NewRedis(t)` | Embedded PostgreSQL 18 (cloned per test) and Redis with per-test prefix |
-| Time & Ports | `fwtest.NewClock(start)` (`Set`, `Advance`), `fwtest.FreePort()` | Deterministic clock and free localhost ports |
-| HTTP & OpenAPI | `fwtest.NewClient(handler)` (`As`, `WithBearer`, `SameOrigin`, `AssertOK`, `AssertError`, `DecodeJSON[T]`), `fwtest.OpenAPI(t, web)` | In-memory HTTP test client with cookie jar and OpenAPI drift check |
-| Use cases & Outbox | `usecasetest.AssertEmitted[E]`, `OutboxEvents[E]`, `AssertNoneEmitted`, `AuditLogs`, `Repository`, `Begin` | Typed outbox/audit assertions and repository contract suite |
-| Auth & Platform | `authtest.Start(clock)`, `fakeplatform.Start()`, `JobFromOutbox`, `Deliver`, `DeliverTo` | Test OIDC provider, session cookies, and signed platform deliveries |
-
-</TabItem>
-<TabItem label="Java">
-
-| Group | Symbol | Purpose |
-|---|---|---|
-| Databases & Redis | `PostgresFixture` (`start`, `reset`, `query`), `RedisFixture` (`seroni-testing`) | Embedded PostgreSQL 18 (zero Docker) and local/Testcontainers Redis fixtures |
-| HTTP & OpenAPI | `TestClient.of(routes[, resolver])`, `TestResponse`, `OpenApiTesting.assertCommitted` / `assertBuilds` (`seroni-http`) | In-process Vert.x HTTP pipeline client and OpenAPI drift check |
-| Use cases & Outbox | `OutboxTesting.assertEmitted`, `eventsOf`, `assertNoneEmitted`, `auditLogs` (`seroni-data`) | Typed assertions over committed `outbox_messages` rows |
-| Auth & Platform | `AuthTesting.of(auth).cookie(...)`, `TestOidcProvider`, `FakePlatform`, `ReceiverTesting.deliver` | Session cookies, OIDC provider, and signed dispatch/event deliveries |
-| Options & Clocks | `AppOptions.builder().environment(...)`, `instantSource(...)`, `monotonicClock(...)` (`seroni-core`) | Isolated test environments and controllable clocks for linear `App.create` builds |
-
-</TabItem>
-<TabItem label="TypeScript">
-
-| Group | Symbol | Purpose |
-|---|---|---|
-| Databases & Redis | `acquireTestPostgres()`, `createIsolatedDatabase(adminUrl)`, `acquireTestRedis()`, `startEphemeralPostgres()`, `startEphemeralRedis()` (`@seroni/testing`) | Real PostgreSQL 18 (isolated DB per test) and Redis via `FW_TEST_DATABASE_URL` / `FW_TEST_REDIS_URL` or throwaway Docker containers |
-| Clock & IDs | `FakeClock` (`atIso`, `setWallMs`, `setWallIso`, `advanceMs`, `advanceNanos`), `deterministicIds(clock, seed?)` (`@seroni/testing`) | Controllable wall/monotonic clock and deterministic ID generation |
-| Conformance | `conformancePath(relPath)`, `readConformanceText(relPath)`, `readConformanceJson<T>(relPath)` (`@seroni/testing`) | Read shared cross-language conformance vectors from `conformance/` |
-| HTTP | `TestClient` (`get`, `post`, `send`), `compileApp(...)` (`@seroni/http`) | Full HTTP pipeline in-process (no socket) returning WHATWG `Response` |
-| Locks & Receivers | `memoryLockStore(clock)`, `buildLockContractCases(harness)` (`@seroni/locks`); `computeSignatureHex`, `verifyReceiverGate`, `Receivers.drainBackground()` (`@seroni/logres`) | In-memory lock store, driver contract suite, and signed receiver delivery testing |
-| Runners | `bun run test:bun`, `bun run test:node` | Run `node:test` suites under Bun or Node 24 with `FW_TEST_DATABASE_URL` and `FW_TEST_REDIS_URL` |
-
-</TabItem>
-<TabItem label="Rust">
-
-| Group | Symbol | Purpose |
-|---|---|---|
-| PostgreSQL | `seroni_test::postgres()`, `PgServer::fresh_database()`, `TestDatabase` (`url`, `jdbc_url`, `name`) | Shared PostgreSQL 18 per test binary (`FW_TEST_DATABASE_URL` or Testcontainers), fresh DB per test |
-| Redis | `seroni_test::redis()`, `RedisServer::url()`, `RedisServer::unique_prefix()` | Shared Redis per test binary (`FW_TEST_REDIS_URL` or Testcontainers) with per-test key prefix |
-
-</TabItem>
-</LangTabs>
+| Reading the developer's secrets in a test | `local` and `test` both read `config/secrets.local.yaml`, and with no `APP_ENV` in the map the environment is `local`, so the test differs per machine | Set `APP_ENV` in the map (`fw.WithEnvironment`, `AppOptions.builder().environment`, `Environment::from_pairs`), or use a config directory of your own |
+| Forgetting `fwtest.Main` (Go) | `fwtest.NewDatabase` fails the test and tells you to add it | Add `TestMain` calling `fwtest.Main(m)` |
+| Expecting Redis tests to skip | Without `redis-server`, `valkey-server` or `FW_TEST_REDIS_URL`, a Go test that asks for Redis fails on purpose: Redis tests need real Lua semantics | Install one, or set `FW_TEST_REDIS_URL`; Java falls back to Testcontainers |
+| Pointing tests at the platform's development database | A `FW_TEST_DATABASE_URL` on port 15432 is refused, and no helper binds port 8080 | Use a server of its own |
+| Reading the clock in your code | A test can only fix time if the code takes it from the injected clock; the system clock gives event times and audit rows it cannot predict | `fw.WithClock` and `fwtest.NewClock` (Go), `instantSource(...)` (Java), `FakeClock` (TypeScript), `FixedClock` (Rust) |
+| Mocking the repository to test a use case | It hides the version check, the client filter and the rollback, which are what the test is for | The real repository on a test database |

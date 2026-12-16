@@ -44,7 +44,7 @@ The calls above are illustrative, not the real API.
 
 The framework pages use the same `lang` key (Go, Java, TypeScript, Rust), so the choice carries over between SDK pages and framework pages.
 
-On a framework page the reader chooses the language once, in the header, and the tab strip of every language block is hidden: the page reads as one language. So do not write "select the Java tab" on a framework page, and keep prose outside the tabs true for all supported languages. Do not list supported languages (e.g. "in Go and Java" or "in Go, Java and Rust") in shared prose or intros; the reader has already selected a language in the header.
+On a framework page the reader chooses the language once, in the header, or by clicking a tab in any code block; the choice applies to every block on every page. A block whose tabs all open with a code block is drawn as **code tabs**: the language strip is the top of the code frame. A block whose tabs open with text hides its strip, so the section reads as one language. Write code tabs (see [Code first](#code-first)). Either way, do not write "select the Java tab" on a framework page, and keep prose outside the tabs true for all supported languages. Do not list supported languages (e.g. "in Go and Java" or "in Go, Java and Rust") in shared prose or intros; the reader has already selected a language in the header.
 
 For a section or aside that applies only to one language (or a subset of languages), wrap it in `<LangOnly lang="TypeScript">` (or a space-separated list such as `<LangOnly lang="Go Rust">`) so readers viewing another language do not see it in the page or table of contents.
 
@@ -61,6 +61,76 @@ Operations pages use a second synced family, `CloudTabs` (`syncKey="cloud"`), wi
 ```
 
 `pnpm check` fails if a `LangTabs` or `CloudTabs` block uses any other label.
+
+## Code first
+
+The framework guide pages lead with code. Text gives the context and the reason, in short
+sentences; the examples carry the rest. A page must read like a reference you work from, not a
+book, an article or an essay. The model page is
+[Write path](src/content/docs/framework/core/write-path.mdx).
+
+**Page shape.** Two or three sentences say what the capability is for. Then a complete, real
+example (from an example application, not invented), as code tabs. Then the sections.
+
+**Section shape.** The same rhythm every time:
+
+1. one to three sentences: what it is and when you need it;
+2. "For example," and the code;
+3. one or two sentences on the key line, or what the code does not show;
+4. where it helps, a second, smaller example (one to six lines) for a variation;
+5. a link to the page that covers the neighbouring topic, instead of explaining it here.
+
+Give the reason in a clause ("so a loaded order cannot be inserted by mistake"), not a paragraph.
+A list of rules or mistakes is a table. Write to the reader ("you"), and prefer several small
+examples to one long one plus prose.
+
+**Code tabs.** In a `<LangTabs>` block, every tab opens with its code block. A sentence or two of
+language-specific notes may follow the code inside the tab.
+
+**`<Why />`** (`src/components/Why.astro`) answers "why is it done this way?" without arguing it on
+every page. It is a "why?" pill after a sentence; pointing at it shows a card that goes when the
+pointer leaves. With no content it gives the design arc, [code that reads top to
+bottom](src/content/docs/framework/principles.md), and links to it: use that whenever the answer is
+"because nothing is hidden" (no ORM, no container, no interceptor, no thread-local, results as
+values). Give it a `title` and one to three sentences of its own when the reason is specific, and an
+`href` when the reason has a fuller home. Write it on the same line as the end of the sentence it
+explains, with inline text only: a `<Why>` that starts a line becomes a block of its own
+(`pnpm check` refuses it).
+
+**`<Deep summary="...">`** (`src/components/Deep.astro`) folds text away. Use it rarely: if a
+paragraph is worth writing, it is usually worth showing, and if it is not, cut it. It suits an
+optional aside a reader may skip whole, such as a migration note. Leave a blank line after the
+opening tag, and never put a heading inside.
+
+**Showing code.** On a fence:
+
+- `title="orders/usecases.go"` names the file the example comes from;
+- `{30-34}` highlights the lines that matter, and the sentence after the code points at them;
+- `collapse={1-12}` folds lines (imports, boilerplate) behind an "n collapsed lines" bar, so an
+  example can stay complete and still read as its key lines.
+
+Prefer a complete example with folded imports over a fragment with `// ...`.
+
+**Reference pages.** Exhaustive material (every builder, every failure case, full signatures)
+goes on a `-reference` page beside the guide, linked from the section it belongs to.
+
+**The check.** `pnpm check` runs `scripts/check-shape.mjs` on framework pages outside `specs/`
+(reference and meta pages excepted):
+
+- the first code block comes within 40 lines of text;
+- every `<LangTabs>` tab opens with code;
+- no line of code is wider than 84 columns (a tab counts four), so code fits the column without
+  a sideways scroll and clear of the Copy button: break long signatures and calls the way the
+  language's formatter allows, and put a long comment on the line above;
+- for a reader of each language, code is at least 30% of the page (overview pages excepted).
+  Table rows do not count against it: keep facts in tables rather than cut them. A ```text or
+  unlabelled fence counts as text, so a list put in a code box does not help; a diagram is
+  neither;
+- no section has more than 80 words of text without a code block or a table (overview pages
+  excepted).
+
+Pages not converted yet are listed in `scripts/shape-baseline.json`. Take a page off the list when
+you convert it (the check fails until you do), and never add one.
 
 ## Asides
 

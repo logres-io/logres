@@ -18,61 +18,153 @@ sources:
   - "fw:ts/packages/locks/src/shared.ts"
   - "fw:ts/packages/locks/src/contract-suite.ts"
   - "fw:ts/packages/core/src/brand.ts"
+  - "fw:go/locks/with.go"
+  - "fw:go/locks/locks.go"
+  - "fw:go/locks/key.go"
+  - "fw:go/locks/declare.go"
+  - "fw:go/examples/locks-demo/demo.go"
+  - "fw:seroni-core/src/test/java/io/logres/seroni/locks/LocksTest.java"
+  - "fw:rust/crates/seroni-locks/src/lock.rs"
 ---
 
 import { TabItem } from '@astrojs/starlight/components';
 import LangTabs from '../../../../components/LangTabs.astro';
+import Why from '../../../../components/Why.astro';
 
-A lock makes sure that only one process at a time does a particular piece of work. A service on the
-framework usually runs as several replicas, and every replica runs the same code, so without
-coordination a nightly export runs once per replica, two replicas call a supplier's API for the same
-order at the same moment, or a clean-up job races itself. A lock lets the replicas agree that one of
-them, and only one, does the work now.
+A **lock** makes sure that one replica at a time does a piece of work: a nightly export, a call to a supplier, an invoice run. Every replica runs the same code, so without a lock each of them would do the work. A lock is a **lease** with a **fencing token**, and it is a coordination tool, not a correctness guarantee on its own.
+
+## A lock around a job
+
+For example, run the nightly export on one replica and skip it on the others:
+
+<LangTabs>
+<TabItem label="Go">
+
+```go title="export/nightly.go" {6-10}
+func nightlyExport(ctx context.Context, all *locks.Locks) (string, error) {
+	lock, err := all.RequireDefault()
+	if err != nil {
+		return "", err
+	}
+	key := locks.MustServiceKey("nightly-export")
+	res, err := locks.With(ctx, lock, key, 30*time.Second, 0,
+		func(ctx context.Context, lease locks.Lease) (string, error) {
+			return export(ctx, lease.Fence())
+		})
+	if err != nil {
+		return "", err
+	}
+	switch res.Outcome {
+	case locks.Completed:
+		return res.Value, nil
+	case locks.NotAcquired:
+		return "someone else has it", nil
+	default:
+		return "lost the lock", nil
+	}
+}
+```
+
+</TabItem>
+<TabItem label="Java">
+
+```java title="NightlyExport.java" {3-8}
+static String nightlyExport(Locks locks) throws InterruptedException {
+  LockStore store = locks.defaultInstance();
+  WithLockResult<String> result =
+      store.withLock(
+          LockKey.service("nightly-export"),
+          Duration.ofSeconds(30), // lease length
+          Duration.ZERO, // how long to wait for the lock
+          lease -> export(lease.fencingToken()));
+  return switch (result) {
+    case WithLockResult.Completed<String> c -> c.value();
+    case WithLockResult.NotAcquired<String> n -> "someone else has it";
+    case WithLockResult.Lost<String> l -> "lost the lock";
+  };
+}
+```
+
+`export` is your method. The result is a sealed type, so the `switch` must cover all three cases.
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts title="nightly-export.ts" {3-11}
+async function nightlyExport(locks: Locks): Promise<string> {
+  const store = locks.defaultStore();
+  const res = await store.withLock(
+    LockKey.service("nightly-export"),
+    30_000, // lease length (ms)
+    0, // max wait (ms)
+    async (lease, lost) => {
+      if (lost.aborted) return "aborted";
+      return exportRows(lease.fencingToken);
+    },
+  );
+  if (!res.ok) {
+    throw new Error(res.error.message); // the store was unreachable
+  }
+  switch (res.value.kind) {
+    case "completed":
+      return res.value.value;
+    case "not-acquired":
+      return "someone else has it";
+    case "lost":
+      return "lost the lock";
+  }
+}
+```
+
+`LockKey` comes from `@seroni/core`. `exportRows` is your function, and the token is a `bigint`.
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust title="export.rs" {6-10}
+const EXPORT: LockName = LockName::of("nightly-export");
+
+async fn nightly_export(locks: &Locks) -> Result<String, Box<dyn Error>> {
+    let lock = locks.default_lock().unwrap();
+    let lease = LeaseLength::new(Duration::from_secs(30))?;
+    let result = lock
+        .with_lock(&LockKey::service(&EXPORT), lease, MaxWait::ZERO, async |l| {
+            export(l.fencing_token()).await
+        })
+        .await?;
+    Ok(match result {
+        WithLock::Completed(value) => value,
+        WithLock::NotAcquired => "someone else has it".to_owned(),
+        WithLock::Lost(_) => "lost the lock".to_owned(),
+    })
+}
+```
+
+`export` is your async function. The imports are `LeaseLength`, `LockKey`, `LockName`, `MaxWait` and `WithLock` from `seroni_locks`.
+
+</TabItem>
+</LangTabs>
+
+The highlighted lines are the whole call: the key, a 30-second lease, and a wait of zero, so a replica that loses the race skips this run. The call renews the lease while `export` runs and releases it when it returns, even if it fails.
 
 ## When to use a lock, and when not to
 
-Reach for a lock when the work **does not fit in one database transaction** and must not run twice
-at the same time:
+Use a lock when work does not fit in one database transaction and must not run twice at once. Otherwise:
 
-- A scheduled or background job that should run on one replica only: an export, a report, a sweep.
-  For a [background loop](/framework/core/background-and-metrics/#one-replica-at-a-time-the-lock-gate)
-  use the lock gate, which wraps everything on this page for you.
-- A call to an outside system that cannot cope with concurrent requests for the same thing, such as
-  a supplier that double-books if asked twice.
-- A batch over one client's data that would produce wrong results if two copies interleaved
-  (an invoice run, a renumbering).
-- Work that may run in parallel, but only up to a fixed number at once across every replica: at most
-  five exports, at most three calls in flight to a partner that allows three. That is a
-  [funnel](#funnels-at-most-n-at-once-across-the-fleet), built from the same locks.
-
-Do **not** use a lock for these, because the framework already has a better tool:
-
-| You want to | Use instead | Why |
+| You want to | Use | Why |
 |---|---|---|
-| Stop two requests from overwriting each other's changes to the same record | The [write path](/framework/core/write-path/)'s version check | Every aggregate carries a version. A stale update fails with a conflict inside the transaction, with no lock and no extra round trip |
-| Make sure a redelivered dispatch job has its effect once | The receiver's [`once`](/framework/logres/receivers/#at-least-once-the-rule) step, keyed by the job id | Redeliveries can come hours apart, long after any lease has expired; `once` records the job in the same transaction as its work |
+| Run a job on one replica only (an export, a report, a sweep) | A lock; for a [background loop](/framework/core/background-and-metrics/#one-replica-at-a-time-the-lock-gate), its lock gate | The gate wraps everything on this page for you |
+| Call an outside system that double-books if asked twice | A lock | It cannot cope with concurrent requests for one thing |
+| Run a batch over one client's data (an invoice run, a renumbering) | A lock with a client key | Two interleaved copies would give wrong results |
+| Run at most N at once across every replica | A [funnel](#funnels-at-most-n-at-once-across-the-fleet) | It is built from the same locks |
+| Stop two requests overwriting each other's changes to a record | The [write path](/framework/core/write-path/)'s version check | A stale update fails with a conflict inside the transaction, with no lock and no extra round trip |
+| Make a redelivered dispatch job take effect once | The receiver's [`once`](/framework/logres/receivers/#at-least-once-the-rule) step, keyed by the job id | Redeliveries can come hours after any lease expired; `once` records the job in the same transaction as its work |
 | Limit how often a caller may do something | [Rate limiting](/framework/web/rate-limiting/) | A lock admits one at a time; a rate limit admits a number per period |
-| Hold something for a user across several requests ("I am editing this ticket") | A column on the record, with who and until when | A lease is minutes at most and belongs to a process, not to a person |
-
-A lock is a coordination tool, not a correctness guarantee on its own. Read the next section before
-you rely on one.
+| Hold something across several requests ("I am editing this ticket") | A column on the record, with who and until when | A lease is minutes at most and belongs to a process, not a person |
 
 ## How a lock behaves when things go wrong
 
-A lock is held as a **lease**: the holder has it for a fixed time (say 30 seconds) and must renew it
-before that time runs out. If the holder crashes, the lease simply expires and another replica can
-take the lock. Nobody has to clean up after a dead process.
-
-The price of that is that a holder can **lose a lock without knowing it**. A long garbage-collection
-pause, a stalled virtual machine or a network split can last longer than the lease. The store then
-gives the lock to someone else, and when the first holder wakes up it carries on as if it still held
-it. For a moment two processes both believe they hold the lock. No lock implementation can prevent
-this, because the paused process cannot be told anything while it is paused.
-
-The framework's answer is the **fencing token**: every time the lock is acquired, the new holder gets a
-number larger than any number given out before for that key. The holder passes the token along with
-whatever it writes, and the thing being written to remembers the highest token it has seen and refuses
-a write that carries a lower one.
+A holder renews its lease; if it crashes, the lease expires and another replica takes over. The price is that a holder can **lose a lock without knowing it**: a long garbage-collection pause or a network split can outlast the lease, and a paused process cannot be told. <Why title="Why a fencing token">Every acquisition gets a number larger than any given out before for that key, and the resource refuses a write that carries a lower one. The lock alone could not stop the late writer; the token lets the resource stop it.</Why>
 
 ```mermaid
 sequenceDiagram
@@ -92,90 +184,69 @@ sequenceDiagram
   R-->>A: refused, 41 is lower than 42
 ```
 
-In the diagram, replica A is paused past its lease, replica B takes the lock and writes with token 42,
-and A's late write with token 41 is refused. The lock alone could not have stopped A; the token lets
-the resource stop it.
+A's late write with token 41 is refused. For a table you own, keep the highest token in it and add it to the write's condition (plain SQL, a pattern and not a framework API):
 
-What this means for you:
+```sql
+UPDATE export_state SET status = $3, last_fence = $1
+WHERE id = $2 AND last_fence < $1
+```
 
-- If the protected work writes to a table you own, store the highest token in it and add it to the
-  write's condition. For example, in plain SQL (an illustration of the pattern, not a framework API):
-  `UPDATE export_state SET ..., last_fence = $1 WHERE id = $2 AND last_fence < $1`. Zero rows updated
-  means a newer holder has already been there, so stop.
-- If the work writes to something that cannot check a token (an email, a third-party API without
-  idempotency), the lock reduces duplicates to the rare case of a lost lease but cannot rule them out.
-  Design the work so that a rare second run is harmless.
-- When the framework notices that the lease was lost (a renewal failed), it tells your code: the
-  action's context is cancelled in Go and its thread is interrupted in Java, and the result is
-  **Lost**. Code that ignores cancellation keeps running regardless, so check it in long loops.
+Zero rows updated means a newer holder has been there, so stop. Otherwise:
 
-Go and Java share the same `fw_lock` table schema, SQL statements, and Redis Lua scripts, so a Java
-replica and a Go replica exclude each other cleanly on one database or one Redis server. You can
-move a service from one language to the other one replica at a time.
+| If the work | Then |
+|---|---|
+| Writes to something that cannot check a token (an email, a third-party API without idempotency) | The lock only makes duplicates rare. Design the work so that a second run is harmless |
+| Runs for a long time | Check for cancellation in long loops (see [Taking a lock](#taking-a-lock)): an action that ignores it keeps running after the lease is lost |
+
+Go and Java share the `fw_lock` schema, SQL and Redis Lua scripts, so replicas in both exclude each other and you can move a service across one replica at a time.
 
 ## Setting up
 
-Lock stores are named **in code**, each with the driver its factory chooses; there is no `locks`
-configuration (an application can have many lock stores, so they are code, see [Configuration or
-code](/framework/core/config/#configuration-or-code)). The database and Redis instances they use are
-configuration. All three drivers, as in the `locks-demo` example:
+Lock stores are named **in code**, each with the driver its factory chooses; there is no `locks` configuration (see [Configuration or code](/framework/core/config/#configuration-or-code)). For example, all three drivers, as in `locks-demo`:
 
 <LangTabs>
 <TabItem label="Go">
 
-```go
+```go title="locks-demo/demo.go" {5-11}
 d := declared{locks: locks.Declare(app)}
 dblock.Declare(app) // the fw_lock migration
-```
 
-```go
+// in the build function:
 all, err := locks.Build(ctx, b, d.locks,
 	locks.WithStore("main", dblock.Store(dbs)),
-	locks.WithStore("shared", redislock.Store(clients, redislock.Connection("default"), redislock.Prefix("fw:lock:"))),
+	locks.WithStore("shared", redislock.Store(clients,
+		redislock.Connection("default"),
+		redislock.Prefix("fw:lock:"))),
 	locks.WithStore("local", locks.Memory()),
 	locks.DefaultStore("main"))
 ```
 
-The drivers are packages compiled only when imported: the memory driver in `locks`, `locks/dblock`
-(PostgreSQL) and `locks/redislock` (Redis). The Redis prefix defaults to `fw:lock:`, is not blank and
-has at most 100 characters. `dblock.Declare` also contributes the shared `fw_lock` migration set. A
-database instance other than the default is checked for `fw_lock` at start-up. Use
-`all.RequireDefault()` or `all.Get(name)` to look up a store.
-
 </TabItem>
 <TabItem label="Java">
 
-```java
+```java title="LocksDemo.java" {10-16}
 // declare:
 Databases.declare(app);
 RedisConnections.declare(app);
 Locks.declare(app);
-DatabaseLockStores.declare(app);   // the fw_lock migration
+DatabaseLockStores.declare(app); // the fw_lock migration
 
 // build(Boot boot):
 Databases dbs = Databases.build(boot);
 RedisConnections redis = RedisConnections.build(boot);
 Locks locks = Locks.builder()
     .store("main", DatabaseLockStores.store(dbs.defaultInstance(), boot))
-    .store("shared", RedisLockStores.store(redis.get("default"), "fw:lock:", boot))
+    .store("shared",
+        RedisLockStores.store(redis.get("default"), "fw:lock:", boot))
     .store("local", Locks.memory(boot))
     .defaultStore("main")
     .build();
 ```
 
-| Factory | Driver | Artifact |
-|---|---|---|
-| `Locks.memory(boot)` | `memory`: one JVM only | `seroni-core` |
-| `DatabaseLockStores.store(db, boot)` (with `DatabaseLockStores.declare(app)` for `fw_lock`) | `database` on a PostgreSQL `Database` | `seroni-data` |
-| `RedisLockStores.store(conn, boot)` / `store(conn, prefix, boot)` | `redis` on a `RedisConnection`, keys under `fw:lock:` (or your prefix: not blank, at most 100 characters) | `seroni-data` |
-
-`Locks` is the registry (`get(name)`, `defaultInstance()`, `names()`), and `LockStore` methods carry
-`@CheckReturnValue`.
-
 </TabItem>
 <TabItem label="TypeScript">
 
-```ts
+```ts {13-23}
 import { runMigrations } from "@seroni/db";
 import {
   LOCKS_MIGRATION_SET,
@@ -185,37 +256,31 @@ import {
   redisLockStore,
 } from "@seroni/locks";
 
-// migrations (creates fw_lock and fw_lock_fence):
+// creates fw_lock and fw_lock_fence:
 await runMigrations(db, [LOCKS_MIGRATION_SET]);
 
-// build stores and group them in Locks:
 const locks = new Locks(
   [
     { name: "main", store: databaseLockStore(db, boot.clock) },
-    { name: "shared", store: redisLockStore(redis, { prefix: "fw:lock:", clock: boot.clock }) },
+    {
+      name: "shared",
+      store: redisLockStore(redis, { prefix: "fw:lock:", clock: boot.clock }),
+    },
     { name: "local", store: memoryLockStore(boot.clock).store },
   ],
   "main",
 );
 ```
 
-| Factory (`@seroni/locks`) | Driver | Notes |
-|---|---|---|
-| `memoryLockStore(clock?)` | `memory`: single process | returns `{ store, expireNow(storedKey) }` |
-| `databaseLockStore(db, clock?)` | `database`: PostgreSQL `fw_lock` | run `LOCKS_MIGRATION_SET` with `runMigrations` |
-| `redisLockStore(redis, { prefix?, clock? })` | `redis`: Redis / Valkey | default prefix `"fw:lock:"`, uses shared Lua scripts |
-
-Look up stores with `locks.defaultStore()` or `locks.get(name)` (with a single entry, that entry is
-the default automatically).
-
 </TabItem>
 <TabItem label="Rust">
 
-```rust
+```rust {11-19}
 // declare:
 let db_decl = app.module(DatabaseModule);
 let redis_decl = app.module(RedisModule);
-let _locks_decl = app.module(LocksModule); // claims `locks` and (feature `postgres`) adds `fw_lock`
+// claims `locks` and, with feature `postgres`, adds `fw_lock`
+let _locks_decl = app.module(LocksModule);
 
 // build(boot: &mut Boot):
 let dbs = Databases::connect(boot, &db_decl).await?;
@@ -232,316 +297,295 @@ let locks = Locks::builder()
     .await?;
 ```
 
-Drivers are enabled by Cargo features on `seroni-locks`: `memory` is always available, `postgres` enables
-`LockStores::database()` / `LockStores::database_instance(name)` (and contributes the `fw_lock`
-migration from `LocksModule`), and `redis` enables `LockStores::redis()` / `LockStores::redis_with(conn, prefix)`
-(default prefix `fw:lock:`, non-blank, at most 100 characters). On a non-default database instance,
-`build()` checks at start-up that `fw_lock` exists. Look up a lock with `locks.default_lock()`,
-`locks.get(name)`, or `locks.names()`.
-
 </TabItem>
 </LangTabs>
 
-Most applications need one store, `database`, and nothing else. Name more than one only when you have a
-reason: a Redis store for very frequent, short locks that would put load on the database, or a memory
-store in tests.
+The drivers differ by language only in where they live:
 
-Store names match `[a-z][a-z0-9-]*` and are unique. With one store it is the default; with several, you
-must name the default or start-up fails. A leftover `locks` section in a file fails start-up with the
-code to write instead.
+| Driver | Go | Java | TypeScript | Rust |
+|---|---|---|---|---|
+| `memory` | `locks.Memory()` | `Locks.memory(boot)` (`seroni-core`) | `memoryLockStore(clock?)`, returns `{ store, expireNow(storedKey) }` | `LockStores::memory()`, always available |
+| `database` (PostgreSQL) | `dblock.Store(dbs)` in `locks/dblock` | `DatabaseLockStores.store(db, boot)` (`seroni-data`) | `databaseLockStore(db, clock?)`, run `LOCKS_MIGRATION_SET` first | `LockStores::database()` or `database_instance(name)`, feature `postgres` |
+| `redis` | `redislock.Store(clients, ...)` in `locks/redislock` | `RedisLockStores.store(conn, boot)`, or `store(conn, prefix, boot)` for your own key prefix (`seroni-data`) | `redisLockStore(redis, { prefix?, clock? })`, shared Lua scripts | `LockStores::redis()` or `redis_with(conn, prefix)`, feature `redis` |
+
+| Rule | Value |
+|---|---|
+| Look-up | Go `all.RequireDefault()`, `all.Get(name)`; Java `Locks` registry (`get`, `defaultInstance`, `names`), whose `LockStore` methods carry `@CheckReturnValue`; TypeScript `locks.defaultStore()`, `locks.get(name)` (a single entry is the default); Rust `locks.default_lock()`, `get(name)`, `names()` |
+| Redis key prefix | Default `fw:lock:`, not blank, at most 100 characters |
+| Store names | `[a-z][a-z0-9-]*`, unique |
+| Default store | With one store it is the default; with several you must name it, or start-up fails |
+| A leftover `locks` section in a config file | Fails start-up, with the code to write instead |
+| `fw_lock` on a non-default database instance | Checked at start-up (the migrations do not run there) |
+
+Most applications need one store, `database`. Name more only for a reason: a Redis store for very frequent, short locks that would load the database, or a memory store in tests.
 
 ## Taking a lock
 
-The usual call is the "with" form. It acquires the lock (waiting up to a limit you choose), runs your
-action, renews the lease every third of its length while the action runs, and releases the lock when the
-action returns, even if it fails. You do not write any of the renewal or release code yourself, and you
-should prefer this form to the lower-level operations below.
+The "with" form acquires, runs your action, renews the lease every third of its length and releases, even if the action fails. Two durations go into every call:
 
-Two durations go into every call, and they mean different things:
+| Duration | Meaning | Choose it |
+|---|---|---|
+| **Lease** | How long the lock survives if this process stops renewing it (a crash). It is *not* how long your work may take: it is renewed while the action runs | Long enough that a renewal is never late under load (a few seconds at least; 10 to 60 is typical), short enough that a crash does not block the work for long |
+| **Maximum wait** | How long to wait for a lock someone else holds | Zero ("try once") for a job every replica starts on a schedule, where the loser skips this run. Positive for work that must happen and can queue |
 
-- **The lease** is how long the lock survives if this process stops renewing it, for example because it
-  crashed. It is *not* how long your work may take: the lease is renewed for as long as the action runs.
-  Choose it long enough that a renewal is never late under normal load (a few seconds at least; 10 to 60
-  seconds is typical) and short enough that, after a crash, the work is not blocked for too long.
-- **The maximum wait** is how long to wait for a lock someone else holds. Zero means "try once": the
-  right choice for a job that every replica starts on a schedule, where whoever loses should simply skip
-  this run. A positive wait suits work that must happen and can afford to queue.
+When a renewal finds the lease gone, the lease is **lost** and the action is told; one that ignores it keeps running. For example, check in a long loop:
 
 <LangTabs>
 <TabItem label="Go">
 
 ```go
-res, err := locks.With(ctx, lock, key, 10*time.Second, 5*time.Second,
-	func(_ context.Context, lease locks.Lease) (string, error) {
-		return fmt.Sprintf("token %d", lease.Fence()), nil
-	})
+for _, row := range rows {
+	if ctx.Err() != nil { // the lease was lost
+		return ctx.Err()
+	}
+	process(row)
+}
 ```
-
-`With` acquires (retrying with backoff until `maxWait`), runs the action, refreshes the lease every
-`lease / 3`, and releases it afterwards. The action's context is **cancelled when the lease is lost**;
-the result's `Outcome` is `Completed`, `NotAcquired` or `Lost`. An error from the action is returned
-beside the outcome; the context error caused by a loss is not. An action that ignores its context keeps
-running, as a Java thread that ignores interrupts does.
 
 </TabItem>
 <TabItem label="Java">
 
 ```java
-LockStore store = app.get(Locks.class).defaultInstance();
-WithLockResult<String> result =
-    store.withLock(
-        LockKey.service("nightly-export"),
-        Duration.ofSeconds(30),     // lease length
-        Duration.ZERO,              // how long to wait for the lock
-        lease -> "fence " + lease.fencingToken());
-return switch (result) {
-  case WithLockResult.Completed<String> c -> c.value();
-  case WithLockResult.NotAcquired<String> n -> "someone else has it";
-  case WithLockResult.Lost<String> l -> "lost the lock";
-};
+for (Row row : rows) {
+  if (Thread.currentThread().isInterrupted()) { // the lease was lost
+    return;
+  }
+  process(row);
+}
 ```
-
-A virtual thread refreshes the lease. `LockedAction<T>` is `T run(Lease lease) throws Exception`; the
-action receives the lease so it can pass `lease.fencingToken()` to what it writes. Results are sealed
-types: handle them with an exhaustive `switch`. An exception from the action is rethrown after the lock
-is released: unchecked ones unchanged, checked ones wrapped in `LockedActionException`.
 
 </TabItem>
 <TabItem label="TypeScript">
 
 ```ts
-import { LockKey } from "@seroni/core";
-
-const store = locks.defaultStore();
-const res = await store.withLock(
-  LockKey.service("nightly-export"),
-  30_000, // lease length (ms)
-  0,      // max wait (ms)
-  async (lease, lost) => {
-    if (lost.aborted) return "aborted";
-    return `fence ${lease.fencingToken}`;
-  },
-);
-
-if (!res.ok) {
-  // res.error: { kind: "unavailable", message }
-  throw new Error(res.error.message);
-}
-switch (res.value.kind) {
-  case "completed":
-    return res.value.value;
-  case "not-acquired":
-    return "someone else has it";
-  case "lost":
-    return "lost the lock";
+for (const row of rows) {
+  if (lost.aborted) return; // `lost` is the action's second argument
+  await process(row);
 }
 ```
-
-`store.withLock(key, leaseMs, maxWaitMs, action, signal?)` returns `Promise<Result<WithLock<T>, LockStoreError>>`.
-It refreshes the lease every `Math.max(20, Math.floor(leaseMs / 3))` ms while the action runs and
-releases the lock in `finally`. If a refresh detects loss (or fails past the local deadline), `lost`
-(`AbortSignal`) is aborted and the result is `{ kind: "lost", value? }`. `lease.fencingToken` is a
-`bigint`. If the action throws while the lease is still held, the lock is released and the error is
-rethrown.
 
 </TabItem>
 <TabItem label="Rust">
 
 ```rust
-use std::time::Duration;
-use seroni_locks::{LeaseLength, LockKey, LockName, MaxWait, WithLock};
-
-const EXPORT: LockName = LockName::of("nightly-export");
-
-let lock = locks.default_lock().unwrap();
-let lease = LeaseLength::new(Duration::from_secs(30))?;
-let result = lock
-    .with_lock(&LockKey::service(&EXPORT), lease, MaxWait::ZERO, async |l| {
-        format!("fence {}", l.fencing_token())
-    })
-    .await?;
-
-match result {
-    WithLock::Completed(value) => println!("{value}"),
-    WithLock::NotAcquired => println!("someone else has it"),
-    WithLock::Lost(_) => println!("lost the lock"),
+for row in rows {
+    if lease.lost().is_cancelled() {
+        return; // the lease was lost
+    }
+    process(row).await;
 }
 ```
-
-`with_lock` acquires with backoff, refreshes the lease every third of its length in a `tokio::select!`
-loop, and releases it when the action finishes. If the lease is lost, `lease.lost()` (a
-`CancellationToken`) is cancelled so a cooperative action can return cleanly (`WithLock::Lost(Some(v))`);
-otherwise the action's future is dropped (`WithLock::Lost(None)`). Return a `Result` from the action
-for domain errors — the lock is released either way.
 
 </TabItem>
 </LangTabs>
 
-| Result | Meaning |
-|---|---|
-| Completed (value) | the action returned and the lock was held throughout |
-| NotAcquired | the lock was busy for the whole wait; the action did not run |
-| Lost | the lock was lost while the action ran (a refresh found it taken or expired, or kept failing past the lease). The action was interrupted or its context cancelled. A value is present if the action still returned normally. **Treat the work as having run without exclusion.** |
+What to do with each result depends on the work:
 
-What to do with each result is your decision, and it depends on the work. `NotAcquired` usually means
-"another replica is doing it; do nothing", but for work that must happen it may mean "try again later".
-`Lost` means the work may have overlapped with another holder's: log it, and if the work is not safe to
-repeat, check its effects. A failure to reach the store at all (the database is down) is an error, not
-one of these results.
+| Result | Meaning | Usually |
+|---|---|---|
+| Completed (value) | The action returned and the lock was held throughout | Use the value |
+| NotAcquired | The lock was busy for the whole wait; the action did not run | "Another replica is doing it", so do nothing; for work that must happen, try again later |
+| Lost | The lock was lost while the action ran. A value is present if the action still returned normally. **Treat the work as having run without exclusion** | Log it, and if the work is not safe to repeat, check its effects |
+
+A failure to reach the store at all (the database is down) is an error, not one of these results. How each language does the renewal and reports a loss:
+
+| Language | Renewal and loss |
+|---|---|
+| Go | `With` renews every `lease / 3`; the action's context is cancelled on loss. An error from the action is returned beside the outcome, but the context error caused by a loss is not (the outcome is `Lost`). `locks.WithVoid` is `With` for an action with no value |
+| Java | A virtual thread renews; the action's thread is interrupted on loss. An exception from the action is rethrown after release: unchecked unchanged, checked wrapped in `LockedActionException` |
+| TypeScript | `withLock(key, leaseMs, maxWaitMs, action, signal?)` returns `Promise<Result<WithLock<T>, LockStoreError>>`; it renews every `Math.max(20, Math.floor(leaseMs / 3))` ms and releases in `finally`. On loss `lost` is aborted. If the action throws while the lease is held, the lock is released and the error rethrown |
+| Rust | `with_lock` renews in a `tokio::select!` loop. On loss it cancels `lease.lost()`; an action that returns cleanly gives `WithLock::Lost(Some(v))`, otherwise its future is dropped (`WithLock::Lost(None)`). Return a `Result` for domain errors |
 
 ### The lower-level operations
 
-Use these only when the "with" form does not fit, for example when the lock must outlive one function
-call. You are then responsible for renewing the lease before it runs out and for releasing it.
+Use these when the lock must outlive one function call; you then renew and release it yourself. For example:
 
 <LangTabs>
 <TabItem label="Go">
 
-`Lock.TryAcquire` and `Lock.Acquire` return an `Acquisition` (`Acquired` with the `Lease`, or `Busy`);
-`Acquire` retries with backoff (10 ms doubling to 250 ms, with jitter) until `maxWait`. `Refresh`
-returns the refreshed lease and whether it was still held; `Release` whether it was. `Lease` exposes
-`Key()`, `Fence()`, and `Deadline()`. For actions returning no value, use `locks.WithVoid(...)`.
-`locks.NewGate` and `locks.ServiceGate` gate a background loop so a run happens only on the lock
-holder (no wait), with the fencing token in its tick.
+```go
+acq, err := lock.Acquire(ctx, key, 30*time.Second, 5*time.Second)
+if err != nil {
+	return err
+}
+got, ok := acq.(locks.Acquired) // otherwise locks.Busy
+if !ok {
+	return nil
+}
+lease, held, err := lock.Refresh(ctx, got.Lease, 30*time.Second)
+if err == nil && held {
+	_, err = lock.Release(ctx, lease)
+}
+```
 
 </TabItem>
 <TabItem label="Java">
 
-`LockStore` has `tryAcquire(key, lease)` (`Acquired(Lease)` or `Busy`), `acquire(key, lease, maxWait)`
-(retries with backoff, 10 ms doubling to 250 ms with jitter), `refresh(lease, newLease)` (`Refreshed` or
-`Lost`) and `release(lease)` (`Released` or `NotHeld`). `Lease` has `key()`, `ownerToken()`,
-`fencingToken()`, `remaining()` and `expiredLocally()`; its local deadline is computed from the holder's
-monotonic clock reading taken before the request, so it is never later than the store's own expiry.
-`LockGate.of` and `LockGate.service` gate a background loop on a lock.
+```java
+Duration lease = Duration.ofSeconds(30);
+if (store.acquire(key, lease, Duration.ofSeconds(5))
+    instanceof AcquireResult.Acquired a) {
+  Lease held = a.lease();
+  if (store.refresh(held, lease) instanceof RefreshResult.Refreshed r) {
+    held = r.lease();
+  }
+  store.release(held); // Released or NotHeld
+}
+```
 
 </TabItem>
 <TabItem label="TypeScript">
 
-`LockStore` exposes `tryAcquire(key, leaseMs)` and `acquire(key, leaseMs, maxWaitMs, signal?)`
-returning `Promise<Result<Acquire, LockStoreError>>` (`{ kind: "acquired", lease }` or `{ kind: "busy" }`;
-`acquire` retries with 10 ms doubling to 250 ms jittered backoff), `refresh(lease, newLeaseMs)`
-(`{ kind: "refreshed", lease }` or `{ kind: "lost" }`), and `release(lease)` (`{ kind: "released" }`
-or `{ kind: "not-held" }`). `Lease` exposes `key`, `owner`, `fencingToken` (`bigint`),
-`localDeadlineMs`, `remainingMs(clock?)`, and `expiredLocally(clock?)`.
-
-Build keys with `LockKey.service(name)` (`svc:<name>`) or `LockKey.client(clientId, name)`
-(`client:<clientId>:<name>`) from `@seroni/core`. Gate a background loop with
-`lockGate(store, key, leaseMs)` from `@seroni/locks`. Out-of-range durations (`MIN_LEASE_MS = 100` to
-`MAX_LEASE_MS = 86_400_000`, `maxWaitMs` `0` to `MAX_WAIT_MS`) or leases from another `LockStore` throw
-an `Error`; store outages return `err({ kind: "unavailable", message })`.
+```ts
+const acq = await store.acquire(key, 30_000, 5_000);
+if (acq.ok && acq.value.kind === "acquired") {
+  const refreshed = await store.refresh(acq.value.lease, 30_000);
+  const held =
+    refreshed.ok && refreshed.value.kind === "refreshed"
+      ? refreshed.value.lease
+      : acq.value.lease;
+  await store.release(held); // { kind: "released" } or "not-held"
+}
+```
 
 </TabItem>
 <TabItem label="Rust">
 
-`Lock` exposes `try_acquire(&key, lease)` and `acquire(&key, lease, max_wait)` returning
-`Result<Acquire, LockStoreError>` (`Acquire::Acquired(Lease)` or `Acquire::Busy`; `acquire` retries with
-10 ms to 250 ms jittered backoff), `refresh(&lease, length)` (`Refresh::Refreshed(Lease)` or
-`Refresh::Lost`), and `release(&lease)` (`Release::Released` or `Release::NotHeld`). `Lease` provides
-`key()`, `owner_token()`, `fencing_token()`, `remaining()`, `expired_locally()`, and `lost()`.
-`LockGate::new(lock, key, lease)` and `LockGate::service(&locks, &name, lease)` gate a background loop on
-a lock.
+```rust
+let length = LeaseLength::new(Duration::from_secs(30))?;
+let wait = MaxWait::new(Duration::from_secs(5))?;
+if let Acquire::Acquired(lease) = lock.acquire(&key, length, wait).await? {
+    let held = match lock.refresh(&lease, length).await? {
+        Refresh::Refreshed(next) => next,
+        Refresh::Lost => lease,
+    };
+    lock.release(&held).await?; // Release::Released or NotHeld
+}
+```
 
 </TabItem>
 </LangTabs>
 
-Lease lengths run from 100 ms to 24 h and the maximum wait from zero to 24 h; outside that is an
-argument error (`IllegalArgumentException`, `ErrInvalidArgument`). Passing a lease from one store to
-another is also an argument error. Infrastructure failure (store unreachable, query error) is
-`LockStoreUnavailableException` in Java and wraps `ErrStoreUnavailable` in Go. Not being able to get the
-lock is never an exception.
+`acquire` retries with a jittered backoff from 10 ms doubling to 250 ms. To gate a background loop on a lock, use the gate instead of writing this yourself:
+
+| Language | Gate | `Lease` fields and methods | `tryAcquire` (no wait) |
+|---|---|---|---|
+| Go | `locks.NewGate(lock, key, lease)`, `locks.ServiceGate(all, name, lease)` | `Key()`, `Fence()`, `Deadline()`; `Refresh` returns the lease and whether it was held, `Release` whether it was | `lock.TryAcquire(ctx, key, lease)` |
+| Java | `LockGate.of(store, key, lease)`, `LockGate.service(locks, name, lease)` | `key()`, `ownerToken()`, `fencingToken()`, `remaining()`, `expiredLocally()`; the deadline comes from the monotonic clock before the request, so it is never later than the store's expiry | `store.tryAcquire(key, lease)` |
+| TypeScript | `lockGate(store, key, leaseMs)` from `@seroni/locks` | `key`, `owner`, `fencingToken` (`bigint`), `localDeadlineMs`, `remainingMs(clock?)`, `expiredLocally(clock?)` | `store.tryAcquire(key, leaseMs)` |
+| Rust | `LockGate::new(lock, key, lease)`, `LockGate::service(&locks, &name, lease)` | `key()`, `owner_token()`, `fencing_token()`, `remaining()`, `expired_locally()`, `lost()` | `lock.try_acquire(&key, length)` |
+
+Argument limits and failures:
+
+| Case | What happens |
+|---|---|
+| Lease outside 100 ms to 24 h, or maximum wait outside zero to 24 h | Argument error: `IllegalArgumentException` (Java), `ErrInvalidArgument` (Go), a thrown `Error` (TypeScript; `MIN_LEASE_MS`, `MAX_LEASE_MS`, `MAX_WAIT_MS`) |
+| A lease passed to a different store | The same argument error |
+| Store unreachable, query error | `LockStoreUnavailableException` (Java), wraps `ErrStoreUnavailable` (Go), `err({ kind: "unavailable", message })` (TypeScript), `LockStoreError` (Rust) |
+| The lock is busy | Never an exception: the result is `Busy` or `NotAcquired` |
 
 ### Keys
 
-A key names what is being locked. Choose its scope by asking who would conflict:
-
-- A **service** key is one lock for the whole service, across every client: "the nightly export".
-- A **client** key is one lock per client: "client 42's invoice run". Two clients' invoice runs then
-  proceed in parallel, and only two runs for the same client exclude each other. Prefer this scope for
-  any work on one client's data, so that one busy client does not hold up the others.
-
-| Scope | Java | Go | Stored form |
-|---|---|---|---|
-| service | `LockKey.service("nightly-export")` | `locks.ServiceKey("nightly-export")` | `svc:nightly-export` |
-| client | `LockKey.client(clientId, "invoice-run")` | `locks.ClientKey(client, "invoice-run")` | `client:<clientId>:invoice-run` |
-
-Names match `[A-Za-z0-9._:-]{1,200}`. A client-scoped key can never equal a service-scoped one, and two
-clients never collide.
-
-## Funnels: at most N at once, across the fleet
-
-Sometimes the problem is not that work must run once, but that too much of it runs at the same time.
-A partner API allows three concurrent calls; an export is heavy enough that the database copes with five
-at once but not with one per replica per client. A per-process limit does not help, because the number
-of replicas changes. A **funnel** lets at most `slots` holders of one key run at once **across every
-replica together**. It works on every lock driver (`database`, `redis`, `memory`) and needs no extra
-table or store code, because it is built from ordinary locks.
-
-How it works: a funnel with `slots` slots on key `K` is the `slots` lock keys `K:slot:0` to
-`K:slot:<slots-1>`, in the same scope as `K`. Holding a slot is holding one of those locks, with a
-lease, renewal and fencing token exactly as for any lock, so `refresh` and `release` work on the
-returned lease unchanged. The suffix `:slot:<n>` is therefore **reserved**: do not use lock names that
-end that way for anything else.
-
-- **Try once:** the slots are tried in turn, starting at a random slot and wrapping round; the first
-  one acquired wins. All busy is `Busy`. A store failure ends the try with that failure.
-- **Try with a wait:** the try is repeated with the lock backoff (10 ms doubling to 250 ms, with
-  jitter) until a slot is free or the maximum wait has passed.
-- **With:** waits for a slot, then runs the action exactly as the "with" form of a lock does
-  (renewal every third of the lease, cancellation or interrupt on loss, release afterwards). The lease
-  the action receives is the slot's.
+A **service** key is one lock across every client. A **client** key is one lock per client, so two clients' runs go in parallel; prefer it for work on one client's data. For example:
 
 <LangTabs>
 <TabItem label="Go">
 
-From `funnel_test.go`: lease 5 seconds, maximum wait 30 seconds.
-
 ```go
-res, err := locks.WithFunnel(t.Context(), l, k, slots, 5*time.Second, 30*time.Second,
-	func(context.Context, locks.Lease) (int, error) {
-		// at most slots of these run at once, on every replica together
-	})
+service := locks.MustServiceKey("nightly-export")
+perClient := locks.MustClientKey(clientID, "invoice-run")
 ```
 
-The lower-level calls are `(*Lock).TryAcquireFunnel(ctx, k, slots, lease)` and
-`(*Lock).AcquireFunnel(ctx, k, slots, lease, maxWait)`, which return an `Acquisition` like
-`TryAcquire`. `locks.FunnelSlotKey(k, n)` gives the key of slot `n`. The limits are
-`locks.MinFunnelSlots` and `locks.MaxFunnelSlots`.
+`locks.ServiceKey` and `locks.ClientKey` return the key and an error instead of panicking.
 
 </TabItem>
 <TabItem label="Java">
 
-From `LockStoreContract`: lease 10 seconds, maximum wait 30 seconds.
-
 ```java
+LockKey service = LockKey.service("nightly-export");
+LockKey perClient = LockKey.client(clientId, "invoice-run");
+```
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts
+const service = LockKey.service("nightly-export");
+const perClient = LockKey.client(clientId, "invoice-run");
+```
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust
+const INVOICE: LockName = LockName::of("invoice-run");
+let per_client = LockKey::client(&client_id, &INVOICE);
+```
+
+</TabItem>
+</LangTabs>
+
+| Scope | Stored form |
+|---|---|
+| service | `svc:nightly-export` |
+| client | `client:<clientId>:invoice-run` |
+
+Names match `[A-Za-z0-9._:-]{1,200}`. A client-scoped key never equals a service-scoped one, and two clients never collide.
+
+## Funnels: at most N at once, across the fleet
+
+A partner API allows three concurrent calls, and a per-process limit does not help because the replica count changes. A **funnel** lets at most `slots` holders of one key run at once across every replica, on every driver, with no extra table. <Why title="Why built from locks">A funnel is `slots` ordinary lock keys, so every driver gets it for free, and `refresh`, `release` and the fencing token work on the returned lease unchanged.</Why>
+
+For example, at most `slots` of these run at once:
+
+<LangTabs>
+<TabItem label="Go">
+
+```go title="funnel_test.go" {1-2}
+res, err := locks.WithFunnel(ctx, l, k, slots, 5*time.Second, 30*time.Second,
+	func(context.Context, locks.Lease) (int, error) {
+		// at most slots of these run at once, on every replica together
+		return 0, nil
+	})
+```
+
+</TabItem>
+<TabItem label="Java">
+
+```java title="LockStoreContract.java" {1-6}
 WithLockResult<String> r =
     store.withFunnel(
         key,
         slots,
-        Duration.ofSeconds(10),
-        Duration.ofSeconds(30),
+        Duration.ofSeconds(10), // lease
+        Duration.ofSeconds(30), // maximum wait
         lease -> {
           // at most slots of these run at once, on every replica together
           return "ok";
         });
 ```
 
-The lower-level calls are `tryAcquireFunnel(key, slots, lease)` and
-`acquireFunnel(key, slots, lease, maxWait)`, returning `Acquired(Lease)` or `Busy`. `key.funnelSlot(n)`
-gives the key of slot `n`. The limits are `LockStore.MIN_FUNNEL_SLOTS` and `LockStore.MAX_FUNNEL_SLOTS`.
-
 </TabItem>
 <TabItem label="TypeScript">
 
-Lock funnels (`withFunnel`, `tryAcquireFunnel`, `acquireFunnel`) are not built yet in TypeScript
-`@seroni/locks`. If you need bounded concurrency across replicas today, try `N` numbered keys
-(`LockKey.service(\`export:slot:${i}\`)` or `LockKey.client(clientId, \`export:slot:${i}\`)`) with
-`store.tryAcquire` / `store.withLock` using a shared slot-count constant, or use a single `LockStore`
-key when strict one-at-a-time exclusion is required.
+```ts
+// Funnels are not built in @seroni/locks yet. Try N numbered keys instead:
+async function acquireSlot(store: LockStore, slots: number) {
+  for (let i = 0; i < slots; i++) {
+    const key = LockKey.service(`export:slot:${i}`);
+    const r = await store.tryAcquire(key, 30_000);
+    if (r.ok && r.value.kind === "acquired") return r.value.lease;
+  }
+  return undefined; // all slots busy
+}
+```
+
+Keep `slots` in one shared constant. Use `LockKey.client(clientId, ...)` for a per-client funnel, or a single key when strict one-at-a-time exclusion is what you need.
 
 </TabItem>
 <TabItem label="Rust">
 
-```rust
+```rust {2-8}
 let res = lock
     .with_funnel(
         &key,
@@ -556,71 +600,63 @@ let res = lock
     .await?;
 ```
 
-The lower-level calls are `lock.try_acquire_funnel(&key, slots, lease)` and
-`lock.acquire_funnel(&key, slots, lease, max_wait)`, returning `Result<Acquire, LockStoreError>`.
-`key.funnel_slot(n)` builds slot `n`'s key, and the bounds are `seroni_locks::MIN_FUNNEL_SLOTS` and
-`seroni_locks::MAX_FUNNEL_SLOTS`.
-
 </TabItem>
 </LangTabs>
 
+| Language | Lower-level calls | Slot key and limits |
+|---|---|---|
+| Go | `(*Lock).TryAcquireFunnel(ctx, k, slots, lease)`, `AcquireFunnel(ctx, k, slots, lease, maxWait)`, returning an `Acquisition` | `locks.FunnelSlotKey(k, n)`; `locks.MinFunnelSlots`, `locks.MaxFunnelSlots` |
+| Java | `tryAcquireFunnel(key, slots, lease)`, `acquireFunnel(key, slots, lease, maxWait)`, returning `Acquired(Lease)` or `Busy` | `key.funnelSlot(n)`; `LockStore.MIN_FUNNEL_SLOTS`, `LockStore.MAX_FUNNEL_SLOTS` |
+| Rust | `lock.try_acquire_funnel(&key, slots, lease)`, `lock.acquire_funnel(&key, slots, lease, max_wait)`, returning `Result<Acquire, LockStoreError>` | `key.funnel_slot(n)`; `seroni_locks::MIN_FUNNEL_SLOTS`, `MAX_FUNNEL_SLOTS` |
+
+A funnel with `slots` slots on key `K` is the lock keys `K:slot:0` to `K:slot:<slots-1>`, in the same scope as `K`. Holding a slot is holding one of those locks.
+
+| Call | What it does |
+|---|---|
+| Try once | Tries the slots in turn from a random start, wrapping round; the first one acquired wins. All busy is `Busy`. A store failure ends the try with that failure |
+| Try with a wait | Repeats the try with the lock backoff (10 ms doubling to 250 ms, jittered) until a slot is free or the maximum wait has passed |
+| With | Waits for a slot, then runs the action as the "with" form of a lock does (renewal every third of the lease, cancellation or interrupt on loss, release afterwards). The action's lease is the slot's |
+
 The rules and limits:
 
-- `slots` is 1 to 100, and the longest slot name (`<name>:slot:<slots-1>`) must still fit the
-  200-character name limit. Outside that is an argument error (`IllegalArgumentException`,
-  `ErrInvalidArgument`).
-- **Every holder must use the same `slots` for a key.** A holder that asks with more slots lets more
-  holders in than the others expect, and the funnel cannot detect it. Keep the number in one constant.
-- Waiters poll: there is **no queue and no fairness**, so a waiter can lose to a newcomer repeatedly.
-  When the funnel is full, one try costs up to `slots` round trips to the store, which is why `slots`
-  is capped at 100.
-- A slot's fencing token protects that slot, not a resource. A funnel limits load; it does not give
-  exclusion. When the work needs one-at-a-time, use a plain lock.
+| Rule | Detail |
+|---|---|
+| `slots` is 1 to 100 | The longest slot name (`<name>:slot:<slots-1>`) must still fit the 200-character name limit. Outside that is an argument error |
+| The suffix `:slot:<n>` is reserved | Do not end any other lock name that way: it would be counted as one of the funnel's holders |
+| Every holder must use the same `slots` for a key | A holder that asks with more lets more in than the others expect, and the funnel cannot detect it. Keep the number in one constant |
+| No queue and no fairness | Waiters poll, so a waiter can lose to a newcomer repeatedly. A full funnel costs up to `slots` store round trips per try, which is why `slots` is capped at 100 |
+| A slot's fencing token protects the slot, not a resource | A funnel limits load; it does not give exclusion. For one-at-a-time, use a plain lock |
 
 ## Guarantees and the differences between drivers
 
 ### Choosing a driver
 
-Use `database` unless you have a reason not to. It needs nothing beyond the PostgreSQL database the
-service already has, its expiry runs on the database's clock, and its fencing tokens survive restarts and
-failovers because they come from the database.
+Use `database` unless you have a reason not to.
 
-Use `redis` for locks that are taken very often (many times a second) and held briefly, where the
-database round trips would add load you would rather not have, and only if you accept its weakness below.
-Use `memory` for tests and for a service that only ever runs as one process; it does not coordinate
-anything between processes.
+| Driver | Choose it when | Caveat |
+|---|---|---|
+| `database` | The default in production. It needs nothing beyond the PostgreSQL the service already has, expiry runs on the database's clock, and fencing tokens survive restarts and failovers | Needs the `fw_lock` table; on a non-default instance start-up fails if it is missing (migrations do not run there) |
+| `redis` | Locks taken very often (many times a second) and held briefly, where database round trips would add load | **Not Redlock.** On a single Redis or Valkey server that loses data (a failover to a replica that missed writes, a restart without persistence), a lock can be held twice and fencing tokens can repeat. If you need more, use `database` |
+| `memory` | Tests, and a service that only ever runs as one process | Two processes do not exclude each other |
 
 ### What every driver promises
 
-Every driver guarantees:
-
-- At most one unexpired lease per key, judged by the **store's** clock. The clocks of the replicas are
-  never compared with each other, so a replica with a wrong clock cannot break the lock.
-- Fencing tokens that strictly increase per key, including after a release or an expiry. They are not
-  consecutive, so compare them, do not count on them.
-- Renewal and release act only for the current holder, and only before the lease has expired. A lease
-  that expired is lost even if nobody else has taken the key since.
-- Locks are **not reentrant**: asking for a key you already hold returns busy. Do not take the same lock
-  in a function that its caller already took it in.
-- Release is immediate: the next attempt can take the lock straight away.
-
-| Driver | Use it for | Caveat |
-|---|---|---|
-| `memory` | one process: development and tests | two processes do not exclude each other |
-| `database` | the default choice in production; uses the default or a named PostgreSQL instance and its clock | needs the `fw_lock` table; on a non-default instance the driver checks at boot that it exists and fails start-up otherwise (migrations do not run there) |
-| `redis` | a single Redis or Valkey server | **not Redlock.** If the server loses data (a failover to a replica that missed writes, a restart without persistence), a lock can be held twice and fencing tokens can repeat. If you need more, use `database` |
+| Promise | Detail |
+|---|---|
+| At most one unexpired lease per key | Judged by the **store's** clock. Replica clocks are never compared, so a replica with a wrong clock cannot break the lock |
+| Fencing tokens strictly increase per key | Including after a release or an expiry. They are not consecutive: compare them, do not count on them |
+| Renewal and release act only for the current holder | And only before the lease expired. A lease that expired is lost even if nobody has taken the key since |
+| Locks are **not reentrant** | Asking for a key you already hold returns busy, so do not take a lock in a function whose caller already took it |
+| Release is immediate | The next attempt can take the lock straight away |
 
 ## Testing
+
+For example, a test that moves time without sleeping:
 
 <LangTabs>
 <TabItem label="Go">
 
-`lockstest.Run(t, harness)` is the contract's suite, one subtest per case (50 racing acquirers,
-increasing tokens over release and expiry cycles, refresh, loss after expiry, stale release, not
-reentrant, waiting, key scopes, `With` refreshing, losing and releasing, argument limits). Every
-driver's tests call it:
-
-```go
+```go title="locks/memory_test.go"
 lockstest.Run(t, lockstest.Harness{New: func(t *testing.T) lockstest.Env {
 	clock := &lockstest.OffsetClock{}
 	store := locks.NewMemoryStore(clock)
@@ -635,18 +671,22 @@ lockstest.Run(t, lockstest.Harness{New: func(t *testing.T) lockstest.Env {
 </TabItem>
 <TabItem label="Java">
 
-`MemoryLockDriver` takes a clock supplier, so a test can move time without sleeping. Tests of your own
-code can configure `Locks.memory(boot)` and use `AppOptions.builder().monotonicClock(...)`.
+```java title="LocksTest.java"
+try (Running<Locks> running =
+    app.start(b -> Locks.of(Locks.memory(b)))) {
+  LockStore store = running.services().defaultInstance();
+  LockKey key = LockKey.service("x");
+  assertThat(store.tryAcquire(key, Duration.ofSeconds(5)))
+      .isInstanceOf(AcquireResult.Acquired.class);
+  assertThat(store.tryAcquire(key, Duration.ofSeconds(5)))
+      .isInstanceOf(AcquireResult.Busy.class);
+}
+```
 
 </TabItem>
 <TabItem label="TypeScript">
 
-For unit tests, construct `memoryLockStore(clock)` (optionally with `FakeClock` from `@seroni/testing`);
-the returned handle exposes `store` and `expireNow(key.stored)` to expire a lease immediately without
-sleeping. To verify any driver against the full contract suite, call `buildLockContractCases(harness)`
-from `@seroni/locks` (from `ts/packages/locks/test/locks.test.ts`):
-
-```ts
+```ts title="ts/packages/locks/test/locks.test.ts"
 import { buildLockContractCases, memoryLockStore } from "@seroni/locks";
 
 const cases = buildLockContractCases({
@@ -670,12 +710,6 @@ const cases = buildLockContractCases({
 </TabItem>
 <TabItem label="Rust">
 
-For tests of your own code, construct an in-memory registry with
-`Locks::single("local", Arc::new(MemoryLockStore::new()))` (or `LockStores::memory()` in
-`Locks::builder()`) and run under `#[tokio::test(start_paused = true)]` so time advances without
-sleeping. To verify a lock driver against the full contract suite, enable the `testing` feature on
-`seroni-locks`, implement `seroni_locks::testing::LockHarness`, and expand the suite:
-
 ```rust
 use std::sync::Arc;
 use seroni_locks::testing::LockHarness;
@@ -684,8 +718,12 @@ use seroni_locks::{Lock, MemoryLockStore};
 struct Memory;
 
 impl LockHarness for Memory {
-    fn lock(&self) -> Lock { Lock::new(Arc::new(MemoryLockStore::new())) }
-    fn foreign_lock(&self) -> Lock { Lock::new(Arc::new(MemoryLockStore::new())) }
+    fn lock(&self) -> Lock {
+        Lock::new(Arc::new(MemoryLockStore::new()))
+    }
+    fn foreign_lock(&self) -> Lock {
+        Lock::new(Arc::new(MemoryLockStore::new()))
+    }
 }
 
 async fn harness() -> Memory { Memory }
@@ -696,69 +734,41 @@ seroni_locks::testing::suite!(harness(), #[tokio::test(start_paused = true)]);
 </TabItem>
 </LangTabs>
 
+| Language | Test helpers |
+|---|---|
+| Go | `lockstest.Run(t, harness)` is the contract suite, one subtest per case: 50 racing acquirers, increasing tokens over release and expiry cycles, refresh, loss after expiry, stale release, not reentrant, waiting, key scopes, `With` refreshing, losing and releasing, argument limits. Every driver's tests call it |
+| Java | `MemoryLockDriver` takes a clock supplier; set `AppOptions.builder().monotonicClock(...)` to move time without sleeping |
+| TypeScript | `memoryLockStore(clock)` takes an optional `FakeClock` from `@seroni/testing`; `expireNow(key.stored)` expires a lease; `buildLockContractCases(harness)` verifies any driver against the full contract suite |
+| Rust | `Locks::single("local", Arc::new(MemoryLockStore::new()))` with `#[tokio::test(start_paused = true)]`; the contract suite needs the `testing` feature on `seroni-locks` |
+
 See [Testing](/framework/testing/testing/).
 
 ## Common mistakes
 
-- **Treating the lease as a timeout for the work.** The lease is renewed while the action runs; a job
-  that takes an hour with a 30-second lease is fine. Limit the work's duration with its own context
-  deadline if you need to.
-- **Ignoring cancellation.** When the lease is lost, the framework cancels the action's context (Go) or
-  interrupts its thread (Java). An action that never checks keeps running while another replica runs the
-  same work.
-- **Locking around a single database update.** The transaction and the aggregate's version already
-  serialise it; the lock only adds latency.
-- **One service-wide key for per-client work.** Every client then waits for every other. Use a client
-  key.
-- **Relying on Redis locks for money or stock.** See the caveat in the table above, and use `database`.
-- **Using a funnel for exclusion,** or naming an ordinary lock with a name ending in `:slot:<n>`. A
-  funnel with one slot does exclude, but its token belongs to the slot; and a plain lock with a slot's
-  name would be counted as one of that funnel's holders.
+| Mistake | What goes wrong | Instead |
+|---|---|---|
+| Treating the lease as a timeout for the work | Nothing: the lease is renewed while the action runs, so a one-hour job with a 30-second lease is fine. Choosing a huge lease only delays recovery after a crash | Limit the work with its own context deadline |
+| Ignoring cancellation | When the lease is lost, the action keeps running while another replica runs the same work | Check the context, thread interrupt, `lost` signal or `lease.lost()` in long loops |
+| Locking around a single database update | The transaction and the aggregate's version already serialise it; the lock only adds latency | Rely on the [write path](/framework/core/write-path/) |
+| One service-wide key for per-client work | Every client waits for every other | Use a client key |
+| Relying on Redis locks for money or stock | A data-losing Redis failover can hand the lock out twice | Use `database` |
+| Using a funnel for exclusion | A funnel with one slot excludes, but its token belongs to the slot, not the resource | Use a plain lock |
+| Naming an ordinary lock with a name ending `:slot:<n>` | It would be counted as one of that funnel's holders | Pick another name |
 
 ## Not built
 
-There is no purge job for idle `fw_lock` rows (tokens come from one sequence, so rows could be deleted
-later without breaking the guarantees). Wrapper drivers (failover, metered) are not implemented, though
-the driver factory receives the instances already built so that they can be.
+There is no purge job for idle `fw_lock` rows (tokens come from one sequence, so rows could be deleted later without breaking the guarantees). Wrapper drivers (failover, metered) are not implemented, though the driver factory receives the instances already built so that they can be.
 
 ## API at a glance
 
-<LangTabs>
-<TabItem label="Go">
-
-| Group | Symbol | Purpose |
-|---|---|---|
-| Declare & Build | `locks.Declare(app)` / `locks.Build(ctx, b, d, opts...)`, `dblock.Store(dbs)`, `redislock.Store(reds)` | Declare lock migrations and build database/Redis/memory stores |
-| Acquire & Use | `lk.TryAcquire(ctx, key, ttl)`, `lk.Acquire(ctx, key, ttl, opts...)`, `lk.WithLock(ctx, key, ttl, fn)` | Acquire a lease (`Lease.FencingToken()`, `Lease.Lost()`, `Lease.Release(ctx)`) or run inside an auto-refreshed lock |
-| Scoped keys | `locks.ServiceKey(name)`, `locks.ClientKey(cx, name)` | Construct validated service or client-scoped lock keys |
-
-</TabItem>
-<TabItem label="Java">
-
-| Group | Symbol | Purpose |
-|---|---|---|
-| Declare & Build | `Locks.declare(app)`, `DatabaseLockStores.declare(app)`, `Locks.builder().store(...).build()` (`seroni-core` / `seroni-data`) | Declare migrations and build database/Redis/memory lock stores |
-| Acquire & Use | `store.tryAcquire(key, ttl)`, `store.acquire(key, ttl, wait)`, `store.withLock(key, ttl, wait, fn)` (`@CheckReturnValue`) | Acquire a lease (`Lease.fencingToken()`) or run inside an auto-refreshed lock |
-| Scoped keys | `LockKey.service(name)`, `LockKey.forClient(cx, name)` | Construct validated service or client-scoped lock keys |
-
-</TabItem>
-<TabItem label="TypeScript">
-
-| Group | Symbol | Purpose |
-|---|---|---|
-| Setup & Drivers | `LOCKS_MIGRATION_SET`, `Locks`, `LockStore`, `databaseLockStore`, `redisLockStore`, `memoryLockStore` (`@seroni/locks`) | PostgreSQL (`fw_lock`), Redis (Lua), and in-memory lock stores sharing the cross-language SQL/Lua vectors |
-| Acquire & Use | `store.tryAcquire`, `store.acquire`, `store.refresh`, `store.release`, `store.withLock`, `lockGate` | Fencing-token leases (`bigint`), auto-refreshed `withLock` with `AbortSignal`, and background loop lock gate |
-| Scoped keys & Testing | `LockKey.service(name)`, `LockKey.client(clientId, name)` (`@seroni/core`), `buildLockContractCases` (`@seroni/locks`) | Validated service/client lock keys and reusable lock contract test suite |
-
-</TabItem>
-<TabItem label="Rust">
-
-| Group | Symbol | Purpose |
-|---|---|---|
-| Declare & Build | `seroni_locks::LocksModule`, `Locks`, `MemoryLockStore`, `postgres`, `redis_store` | Memory, PostgreSQL (`fw_lock`), and Redis lock stores sharing exact SQL/Lua vectors |
-| Acquire & Use | `lock.with_lock(&key, lease, max_wait, fn)`, `LockGate`, `WithLock` | Fencing-token leases and auto-refreshed `with_lock` |
-
-</TabItem>
-</LangTabs>
+| Group | Go | Java | TypeScript | Rust |
+|---|---|---|---|---|
+| Declare | `locks.Declare(app)`, `dblock.Declare(app)` | `Locks.declare(app)`, `DatabaseLockStores.declare(app)` | `LOCKS_MIGRATION_SET` | `LocksModule` |
+| Build | `locks.Build(ctx, b, d, opts...)` | `Locks.builder()...build()` | `new Locks(entries, default)` | `Locks::builder()...build().await` |
+| Look up | `all.Get(name)`, `all.RequireDefault()` | `locks.get(name)`, `locks.defaultInstance()` | `locks.get(name)`, `locks.defaultStore()` | `locks.get(name)`, `locks.default_lock()` |
+| Run | `locks.With(ctx, lock, key, lease, wait, fn)` | `store.withLock(key, lease, wait, fn)` | `store.withLock(key, leaseMs, waitMs, fn)` | `lock.with_lock(&key, lease, wait, fn)` |
+| By hand | `TryAcquire`, `Acquire`, `Refresh`, `Release` | `tryAcquire`, `acquire`, `refresh`, `release` | `tryAcquire`, `acquire`, `refresh`, `release` | `try_acquire`, `acquire`, `refresh`, `release` |
+| Keys | `ServiceKey`, `ClientKey` (and `Must...`) | `LockKey.service`, `LockKey.client` | `LockKey.service`, `LockKey.client` | `LockKey::service`, `LockKey::client` |
+| Funnel | `locks.WithFunnel` | `store.withFunnel` | not built | `lock.with_funnel` |
 
 Specification: [Locks](/framework/specs/locks/).

@@ -21,135 +21,167 @@ sources:
   - "fw:rust/crates/seroni-measure/src/rounding.rs"
   - "fw:rust/crates/seroni-measure/src/error.rs"
   - "fw:rust/conformance/tests/measure.rs"
+  - "fw:conformance/measure/rounding.json"
+  - "fw:go/decimal/decimal.go"
+  - "fw:go/decimal/example_test.go"
+  - "fw:go/money/money.go"
+  - "fw:go/money/example_test.go"
+  - "fw:go/units/example_test.go"
 ---
+
+
 
 import { TabItem } from '@astrojs/starlight/components';
 import LangTabs from '../../../../components/LangTabs.astro';
+import Why from '../../../../components/Why.astro';
 
-Whenever a service calculates a line item — a unit price times a quantity, a split invoice, a
-subscription charge, a material order, or a freight rate — floating-point numbers quietly introduce
-binary rounding errors (`0.1 + 0.2` is `0.30000000000000004`, and `2.675` rounded to two places is
-`2.67`), so totals drift by a cent depending on the order of operations. Divide 100.00 across three
-invoice lines and round each share, and the lines add up to 99.99. Mix a rate in rand with a total
-in dollars, or kilograms with pounds, and plain numbers compute a result that means nothing. These
-mistakes are easy to make, hard to catch in review, and surface as disputed invoices.
+Prices, weights and totals go wrong quietly in floating point (`0.1 + 0.2` is `0.30000000000000004`),
+and a split invoice drifts by a cent. These types keep amounts exact, tie money to a currency and
+quantities to a unit, and round only where you say so. Go, Java and Rust give the same digits,
+checked against shared vectors ([Conformance](/framework/conformance/)). The rules are in the
+[measure specification](/framework/specs/measure/).
 
-This module provides exact, type-safe arithmetic for commercial and operational applications —
-billing and invoicing, order management, inventory and warehousing, manufacturing, procurement,
-field services, and logistics: money in a currency, quantities in standard units of measure with
-exact conversions, multi-level packaging, prices per unit, and chargeable weight. Go, Java, and Rust give
-the same result to the last digit: the framework's cross-language tests check thousands of cases against
-the shared vectors in `conformance/measure/` (see [Conformance](/framework/conformance/)), so services
-in different languages always agree. The rules are in the [measure specification](/framework/specs/measure/).
+## Price, round once, split
 
-**Nothing rounds unless you ask, nothing divides without a scale, and nothing goes through a
-floating-point number.**
-
-It is deliberately small. It is not a general money or units framework, and it has no exchange-rate
-provider, tax engine or rating engine; those are application concerns that sit on top of these types.
-Display formatting (locale-aware "R 3 132,48") belongs to the UI layer ([Internationalisation](/framework/ui/i18n/)):
-these types only produce plain decimal text.
-
-## When to use these types, and when not
-
-Use them for any amount of money and any physical quantity that a calculation, a comparison or an
-invoice depends on: prices, charges, rates, weights, volumes, distances, pallet and carton counts.
-Use them as soon as an amount comes in (from a request, a file or a partner's message) and keep them
-until it goes out, so that no step in between can turn it into a float.
-
-| You want to | Use instead | Why |
-|---|---|---|
-| Show an amount to a person ("R 3 132,48") | The UI layer's formatting ([Internationalisation](/framework/ui/i18n/)) | These types produce plain decimal text only, the same in every locale |
-| Get today's exchange rate | Your own source: a bank feed, a contract rate, a daily table | There is no rate provider; `ExchangeRate` only applies a rate you supply |
-| Calculate tax or apply pricing tiers | Your own code, built on these types | Tax, discounting, and tariff rules belong to your domain; these types keep the arithmetic exact |
-| Convert between scientific units outside the built-in table | Not provided | The table covers 42 common commercial, industrial, and trade units. An application can add aliases for them, not new units |
-
-Integer minor units (a price in cents as a whole number) are enough for a simple order total, and the
-framework's order examples use them. They cannot hold a rate such as 0.40 per kilogram or an amount
-that has not been rounded yet, which is why `Money` holds a decimal.
-
-## Where it lives
+For example, price a consignment by weight, round the charge once, and split it over three lines:
 
 <LangTabs>
 <TabItem label="Go">
 
-The packages `decimal`, `money` and `units` are in the core module. They use the standard library
-(`math/big`) beyond the framework's own `httpfw/openapi` (schemas), so they add no module requirement.
-Compare money with `Equal`, not `==`.
+```go title="billing/charge.go" {16,22} collapse={1-8}
+package billing
+
+import (
+	"seroni.logres.io/go/decimal"
+	"seroni.logres.io/go/money"
+	"seroni.logres.io/go/units"
+)
+
+func invoiceLines() ([]money.Money, error) {
+	rate := money.MustOf("0.40", money.ZAR) // per kilogram
+	price, err := units.NewUnitPrice(rate, units.KGM)
+	if err != nil {
+		return nil, err
+	}
+	weight := units.MustOf("7.8312", units.TNE)
+	charge, err := price.Times(weight, 2, decimal.HalfEven) // 3132.48 ZAR
+	if err != nil {
+		return nil, err
+	}
+	one := decimal.MustParse("1")
+	ratios := []decimal.Decimal{one, one, one}
+	return charge.Allocate(ratios, decimal.HalfEven) // 1044.16 ZAR each
+}
+```
 
 </TabItem>
 <TabItem label="Java">
 
-The packages `io.logres.seroni.measure.money` and `io.logres.seroni.measure.units`
-live in `seroni-core`. The typed-operation mapper in `seroni-http` puts the types on the wire.
+```java title="InvoiceLines.java" {15,18} collapse={1-8}
+import io.logres.seroni.measure.money.Currency;
+import io.logres.seroni.measure.money.Money;
+import io.logres.seroni.measure.units.Quantity;
+import io.logres.seroni.measure.units.Unit;
+import io.logres.seroni.measure.units.UnitPrice;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.util.List;
+
+final class InvoiceLines {
+  static List<Money> invoiceLines() {
+    Money rate = Money.parse("0.40", Currency.ZAR); // per kilogram
+    UnitPrice price = new UnitPrice(rate, Unit.KGM);
+    Quantity weight = Quantity.parse("7.8312", Unit.TNE);
+    Money charge = price.times(weight, 2, RoundingMode.HALF_EVEN); // 3132.48 ZAR
+    BigDecimal one = BigDecimal.ONE;
+    List<BigDecimal> ratios = List.of(one, one, one);
+    return charge.allocate(ratios, RoundingMode.HALF_EVEN); // 1044.16 ZAR each
+  }
+}
+```
 
 </TabItem>
 <TabItem label="Rust">
 
-All types live in the `seroni-measure` crate (`Decimal`, `RoundingMode`, `Currency`, `Money`,
-`ExchangeRate`, `Dimension`, `Unit`, `UnitRegistry`, `Quantity`, `Packaging`, `UnitPrice`,
-`DensityFactor`, `chargeable_weight`, `MeasureError`). Exact base-10 arithmetic uses `num-bigint`,
-wire JSON serialization uses `serde`, and `MeasureError` implements `seroni_core::ServiceError` (HTTP `400`).
+```rust title="billing/charge.rs" {9,12} collapse={1-3}
+use seroni_measure::{
+    Decimal, MeasureError, Money, Quantity, RoundingMode, Unit, UnitPrice,
+};
+
+fn invoice_lines() -> Result<Vec<Money>, MeasureError> {
+    let rate = Money::parse("0.40", "ZAR")?; // per kilogram
+    let price = UnitPrice::new(rate, Unit::KGM)?;
+    let weight = Quantity::parse("7.8312", "TNE")?;
+    let charge = price.times(&weight, 2, RoundingMode::HalfEven)?; // 3132.48 ZAR
+    let one = Decimal::from_i64(1);
+    let ratios = [one.clone(), one.clone(), one];
+    charge.allocate(&ratios, RoundingMode::HalfEven) // 1044.16 ZAR each
+}
+```
 
 </TabItem>
 </LangTabs>
 
+`price.Times` converts tonnes to kilograms and rounds once. `Allocate` makes the three parts add up
+to the charge. Nothing rounds unless you pass a mode, and nothing goes through a float.
+
+## When to use these types
+
+Use them for any amount of money and any physical quantity that a calculation, comparison or invoice
+depends on, from the moment it arrives until it leaves.
+
+| You want to | Use instead | Why |
+|---|---|---|
+| Show "R 3 132,48" | The UI layer ([Internationalisation](/framework/ui/i18n/)) | These types give plain decimal text, the same in every locale |
+| Today's exchange rate | Your own source: bank feed, contract rate, daily table | `ExchangeRate` applies a rate you supply |
+| Tax or pricing tiers | Your own code on these types | Tax and tariff rules are your domain |
+| Units outside the table | Not provided | 42 built-in units; you add aliases, not units |
+| A simple order total | Integer minor units (cents) | Enough, until you need a rate (0.40 per kg) or an unrounded amount |
+
+## Where it lives
+
+| Language | Where | Notes |
+|---|---|---|
+| Go | `seroni.logres.io/go/decimal`, `money`, `units` | Standard library only (`math/big`), plus `httpfw/openapi` for schemas |
+| Java | `io.logres.seroni.measure`, `.money`, `.units` in `seroni-core` | The typed-operation mapper in `seroni-http` puts them on the wire |
+| Rust | the `seroni-measure` crate | `num-bigint` for arithmetic, `serde` for JSON; `MeasureError` implements `seroni_core::ServiceError` (HTTP 400) |
+
 ## Decimals
 
-Text is plain decimal only (`-?[0-9]+(\.[0-9]+)?`: no exponent, grouping, `+` or locale), and keeps its
-scale (`3132.40` stays `3132.40`). Division always names a scale and a rounding mode, so an inexact
-division can never happen silently. Add and subtract take the larger scale, multiply adds them. The
-seven rounding modes are `UP`, `DOWN`, `CEILING`, `FLOOR`, `HALF_UP`, `HALF_DOWN` and `HALF_EVEN`.
+A `Decimal` is an integer and a scale. Division always names a scale and a rounding mode, so an
+inexact division cannot happen silently. <Why title="Why no default scale">A hidden default is a hidden rounding. Every division says where it rounds.</Why>
+
+For example, parse, reject bad text, and divide:
 
 <LangTabs>
 <TabItem label="Go">
 
-`decimal.Decimal` is the counterpart of `BigDecimal`: an unscaled `big.Int` and a scale, with the same
-rules. Go has no built-in decimal and a general library was rejected (its division uses a
-package-global precision and its string form drops trailing zeros), so this is a small type on
-`math/big`.
-
-From `decimal/example_test.go` (`1e3`, `+1` and `1,000` are all `DECIMAL_INVALID`):
-
 ```go
 d := decimal.MustParse("3132.40")
-fmt.Println(d, d.Scale())                   // 3132.40 2
-_, err := decimal.Parse("1e3")              // VALIDATION DECIMAL_INVALID: not a plain decimal number
+fmt.Println(d, d.Scale()) // 3132.40 2
+_, err := decimal.Parse("1e3") // VALIDATION DECIMAL_INVALID
 
 q, err := decimal.MustParse("1").Div(decimal.MustParse("3"), 4, decimal.HalfEven)
-fmt.Println(q, err)                         // 0.3333 <nil>
+fmt.Println(q, err) // 0.3333 <nil>
 ```
 
-`Round(scale, mode)` is Java's `setScale`. The modes are `decimal.Up`, `Down`, `Ceiling`, `Floor`,
-`HalfUp`, `HalfDown` and `HalfEven` (`ParseRoundingMode("HALF_EVEN")` reads the Java names).
-`Div(o, scale, mode)` is `BigDecimal.divide(o, scale, mode)`; `DivExact` succeeds only when the
-quotient terminates and gives it the smallest scale. `Cmp` and `Equal` are numeric: `2.0` equals
-`2.00`.
-
-A Decimal marshals as text (JSON writes a string and refuses a number), implements `sql.Scanner` and
-`driver.Valuer` (read NUMERIC as text) and `openapi.SchemaProvider` (`{"type": "string", "format":
-"decimal"}`). The zero value is 0.
+Go has no built-in decimal, and a library was rejected (package-global precision, trailing zeros
+dropped), so `decimal.Decimal` is an unscaled `big.Int` and a scale.
 
 </TabItem>
 <TabItem label="Java">
 
-Java uses `BigDecimal` directly. `Decimals` adds the rules the specification fixes:
-
 ```java
 String formatted = Decimals.format(Decimals.parse("3132.40")); // "3132.40"
-String trimmed   = Decimals.format(Decimals.parse("007.5"));   // "7.5"
+String trimmed = Decimals.format(Decimals.parse("007.5")); // "7.5"
 BigDecimal third = Decimals.divide(
     Decimals.parse("1"), Decimals.parse("3"), 4, RoundingMode.HALF_EVEN); // 0.3333
 ```
 
-The modes are `java.math.RoundingMode`'s. A failure is a `MeasureException` (an
-`IllegalArgumentException`) whose `code()` is one of the codes below.
+Java uses `BigDecimal`; `Decimals` adds the parse, format and divide rules the specification fixes.
 
 </TabItem>
 <TabItem label="Rust">
-
-`seroni_measure::Decimal` holds an arbitrary-precision `num_bigint::BigInt` and an `i32` scale with the
-same rules:
 
 ```rust
 use seroni_measure::{Decimal, RoundingMode};
@@ -159,187 +191,322 @@ assert_eq!(d.to_string(), "3132.40");
 assert_eq!(d.scale(), 2);
 assert!(Decimal::parse("1e3").is_err()); // CODE_DECIMAL_INVALID
 
-let q = Decimal::parse("1")?.div(&Decimal::parse("3")?, 4, RoundingMode::HalfEven)?;
+let one = Decimal::parse("1")?;
+let q = one.div(&Decimal::parse("3")?, 4, RoundingMode::HalfEven)?;
 assert_eq!(q.to_string(), "0.3333");
 ```
 
-`round(scale, mode)` rescales; `div(other, scale, mode)` divides with explicit rounding; `div_exact`
-succeeds only when the quotient terminates in base 10. `RoundingMode` variants are `Up`, `Down`,
-`Ceiling`, `Floor`, `HalfUp`, `HalfDown`, and `HalfEven` (implementing `FromStr` for `"HALF_EVEN"`,
-etc.). Equality, ordering, and hashing are numeric (`2.0 == 2.00`). `Decimal` serializes and
-deserializes as a JSON string, refusing JSON numbers.
+`Decimal` holds a `num_bigint::BigInt` and an `i32` scale.
 
 </TabItem>
 </LangTabs>
 
-The error codes are shared: `DECIMAL_INVALID`, `DIVISION_BY_ZERO`, `CURRENCY_UNKNOWN`,
-`CURRENCY_MISMATCH`, `SUM_EMPTY`, `ALLOCATION_INVALID`, `UNIT_UNKNOWN`, `DIMENSION_MISMATCH`,
-`NO_CONVERSION`, `CONVERSION_INEXACT`, `TEMPERATURE_NOT_ADDITIVE`, `UNIT_NOT_IN_PACKAGING`,
-`PACKAGING_INVALID` and `RATE_INVALID`. In Go every failure is a `*decimal.Error` (a leaf type of that
-package) with `Code()`, `Status()` (400), `Message()` and `Details()`, so it satisfies the HTTP error
-interface without importing it; each package exports its codes as constants
-(`decimal.CodeDecimalInvalid`, `money.CodeCurrencyMismatch`, `units.CodeUnitUnknown`, ...). In Rust
-every failure is a `seroni_measure::MeasureError` (with `code()`, `message()`, and `CODE_*` constants such
-as `CODE_DECIMAL_INVALID`, `CODE_CURRENCY_MISMATCH`, `CODE_UNIT_UNKNOWN`), implementing `ServiceError`
-at HTTP `400`. In a request body a bad value is a 400 with the code at the property's path
-(`rate: CURRENCY_UNKNOWN: unknown currency code`), across Go, Java, and Rust.
+The text and scale rules are the same in all three:
+
+| Rule | Result |
+|---|---|
+| Text is `-?[0-9]+(\.[0-9]+)?` | `1e3`, `+1`, `1,000`, spaces: `DECIMAL_INVALID` |
+| Formatting keeps the scale | `3132.40` stays `3132.40`; leading zeros are dropped (`007.5` is `7.5`) |
+| Add, subtract | the larger scale |
+| Multiply | the scales add (`0.40 x 7831.2` is `3132.480`) |
+| `divide(b, scale, mode)` | the scale you pass; zero divisor is `DIVISION_BY_ZERO` |
+| `round(scale, mode)` | the scale you pass; a larger scale appends zeros |
+| Exact division | the smallest scale (at least 0) that holds the quotient; otherwise `CONVERSION_INEXACT` |
+| Compare, equal | numeric: `2.0` equals `2.00` (Java `BigDecimal.equals` does not: use `compareTo`) |
+
+## Rounding modes
+
+Seven modes, the meanings of `java.math.RoundingMode` (there is no `UNNECESSARY`). A tie is a value
+exactly half-way. These are the results of rounding to scale 0, from `conformance/measure/rounding.json`:
+
+| Mode | Rule | 2.5 | -2.5 | 3.5 |
+|---|---|---|---|---|
+| `UP` | away from zero | 3 | -3 | 4 |
+| `DOWN` | toward zero (truncate) | 2 | -2 | 3 |
+| `CEILING` | toward positive infinity | 3 | -2 | 4 |
+| `FLOOR` | toward negative infinity | 2 | -3 | 3 |
+| `HALF_UP` | nearest; ties away from zero | 3 | -3 | 4 |
+| `HALF_DOWN` | nearest; ties toward zero | 2 | -2 | 3 |
+| `HALF_EVEN` | nearest; ties to the even neighbour | 2 | -2 | 4 |
+
+For example, the same value under two modes:
+
+<LangTabs>
+<TabItem label="Go">
+
+```go
+two5 := decimal.MustParse("2.5")
+fmt.Println(two5.Round(0, decimal.HalfEven), two5.Round(0, decimal.HalfUp)) // 2 3
+mode, err := decimal.ParseRoundingMode("HALF_EVEN") // reads the Java names
+```
+
+</TabItem>
+<TabItem label="Java">
+
+```java
+BigDecimal two5 = new BigDecimal("2.5");
+two5.setScale(0, RoundingMode.HALF_EVEN); // 2
+two5.setScale(0, RoundingMode.HALF_UP);   // 3
+```
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust
+let two5 = Decimal::parse("2.5")?;
+two5.round(0, RoundingMode::HalfEven); // 2
+two5.round(0, RoundingMode::HalfUp);   // 3
+let mode: RoundingMode = "HALF_EVEN".parse()?; // FromStr reads the Java names
+```
+
+</TabItem>
+</LangTabs>
+
+## Errors
+
+Every failure is a validation error with one of these codes, a 400 at the property's path in a
+request body (`rate: CURRENCY_UNKNOWN: unknown currency code`).
+
+| Code | Raised when |
+|---|---|
+| `DECIMAL_INVALID` | text is not a plain decimal |
+| `DIVISION_BY_ZERO` | the divisor is zero |
+| `CONVERSION_INEXACT` | an exact result does not terminate (kg to lb, `1/3`) |
+| `CURRENCY_UNKNOWN` | the code is not in the ISO 4217 table |
+| `CURRENCY_MISMATCH` | two currencies meet in `plus`, `minus`, compare, sum or convert |
+| `SUM_EMPTY` | `sum` of an empty list |
+| `ALLOCATION_INVALID` | no ratios, a negative ratio, or every ratio zero |
+| `RATE_INVALID` | an exchange rate or density factor is zero or less |
+| `UNIT_UNKNOWN` | the code or alias is not in the registry |
+| `DIMENSION_MISMATCH` | converting or comparing across dimensions |
+| `NO_CONVERSION` | a packaging unit outside a `Packaging`, or a price per packaging unit |
+| `TEMPERATURE_NOT_ADDITIVE` | adding, subtracting or multiplying temperatures, or a unit price per a temperature unit |
+| `UNIT_NOT_IN_PACKAGING` | the unit is not a level of the `Packaging` |
+| `PACKAGING_INVALID` | a zero or negative count, a repeated unit, or a bad first unit |
+
+How you read the code differs by language:
+
+<LangTabs>
+<TabItem label="Go">
+
+```go
+_, err := money.MustParse("1", "ZAR").Plus(money.MustParse("1", "USD"))
+var me *decimal.Error
+if errors.As(err, &me) && me.Code() == money.CodeCurrencyMismatch {
+	// me.Status() == 400
+}
+```
+
+Every package uses `*decimal.Error` (a leaf type, so the packages import no HTTP code). It has
+`Code()`, `Status()`, `Message()` and `Details()`; each package exports `Code*` constants.
+
+</TabItem>
+<TabItem label="Java">
+
+```java
+try {
+  Money.parse("1", Currency.ZAR).plus(Money.parse("1", Currency.USD));
+} catch (MeasureException e) {
+  String code = e.code(); // "CURRENCY_MISMATCH"
+}
+```
+
+`MeasureException` extends `IllegalArgumentException`.
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust
+let err = Money::parse("1", "ZAR")?
+    .plus(&Money::parse("1", "USD")?)
+    .unwrap_err();
+assert_eq!(err.code(), seroni_measure::CODE_CURRENCY_MISMATCH);
+```
+
+`MeasureError` has `code()` and `message()`, and implements `ServiceError` at HTTP 400.
+
+</TabItem>
+</LangTabs>
 
 ## Money
 
-`Currency` is an ISO 4217 code with its minor units, from the table `conformance/measure/iso4217.json`
-(generated from the JDK's currency list; codes with no defined fraction, such as precious metals, are
-left out). Go, Java, and Rust all embed the same file, so an unknown code is `CURRENCY_UNKNOWN` in all three. `Money`
-is a decimal amount and a currency.
+`Currency` is an ISO 4217 code with its minor units, from `conformance/measure/iso4217.json` (from
+the JDK's list, which keeps withdrawn codes; codes with no defined fraction are left out). All three
+languages embed the same file. `Money` is a decimal amount and a currency.
+
+For example, a rate times a quantity, then rounded to minor units:
 
 <LangTabs>
 <TabItem label="Go">
 
 ```go
 total := money.MustOf("0.40", money.ZAR).Times(decimal.MustParse("7831.2"))
-fmt.Println(total)                          // 3132.480 ZAR
-fmt.Println(total.Round(decimal.HalfEven))  // 3132.48 ZAR
+fmt.Println(total)                         // 3132.480 ZAR
+fmt.Println(total.Round(decimal.HalfEven)) // 3132.48 ZAR
 ```
 
-Every ISO 4217 code in the embedded table is exposed as a typed variable (`money.ZAR`, `money.USD`,
-`money.EUR`, `money.GBP`, `money.JPY`, ...). Use `money.Of` / `money.MustOf` with a typed currency,
-and `money.Parse(amount, code)` / `money.CurrencyOf(code)` when parsing untrusted text from the wire
-or database. `Round(mode)` rounds to the currency's minor units; `Plus`, `Minus`, `Cmp` and
-`money.Sum` return an error for two currencies. Because `Decimal` is uncomparable, writing `==` on
-`Decimal`, `Money`, or `Quantity` fails at compile time — always use `Equal` or `Cmp`.
+Every code is a typed variable (`money.ZAR`, `money.USD`). Use `money.Parse(amount, code)` or
+`money.CurrencyOf(code)` for text from the wire or a database.
 
 </TabItem>
 <TabItem label="Java">
 
 ```java
 Money rate = Money.parse("0.40", Currency.ZAR);
-Money total = rate.times(new BigDecimal("7831.2"));       // 3132.480 ZAR
-Money rounded = total.round(RoundingMode.HALF_EVEN);      // 3132.48 ZAR
+Money total = rate.times(new BigDecimal("7831.2")); // 3132.480 ZAR
+Money rounded = total.round(RoundingMode.HALF_EVEN); // 3132.48 ZAR
 ```
 
-Every ISO 4217 code in the embedded table is exposed as a typed constant (`Currency.ZAR`,
-`Currency.USD`, `Currency.EUR`, `Currency.GBP`, `Currency.JPY`, ...). Use `Money.parse(amount, Currency.ZAR)`
-in code and `Money.parse(amount, code)` / `Currency.of(code)` when parsing text from external input.
-`round(mode)` rounds to the currency's minor units, `round(scale, mode)` to any scale. `plus`, `minus`,
-`compareTo` and `Money.sum(list)` work within one currency.
+Every code is a constant (`Currency.ZAR`). `Money.parse(amount, code)` and `Currency.of(code)` take
+external text.
 
 </TabItem>
 <TabItem label="Rust">
 
 ```rust
-use seroni_measure::{Currency, Decimal, Money, RoundingMode};
-
 let rate = Money::parse("0.40", "ZAR")?;
 let total = rate.times(&Decimal::parse("7831.2")?); // 3132.480 ZAR
-let rounded = total.round(RoundingMode::HalfEven);  // 3132.48 ZAR
+let rounded = total.round(RoundingMode::HalfEven); // 3132.48 ZAR
 ```
 
-`Currency::of("ZAR")` looks up an ISO 4217 code in the embedded table (`Currency` is `Copy` with
-`code()` and `minor_units()`). `Money::zero(currency)` builds zero at minor-unit scale; `round(mode)`
-rounds to minor units and `round_to(scale, mode)` to any scale; `plus`, `minus`, `cmp_same`, and
-`Money::sum(&values)` check that all currencies match. `PartialEq` compares numerically on the amount
-and exactly on the currency.
+`Currency::of("ZAR")?` looks up a code (`Currency` is `Copy`, with `code()` and `minor_units()`).
 
 </TabItem>
 </LangTabs>
 
-Mixing currencies is `CURRENCY_MISMATCH`, never a conversion; the sum of an empty list is `SUM_EMPTY`.
-Equality is numeric: `10.0 ZAR` equals `10.00 ZAR`. Money keeps its full precision until something
-rounds it: nothing rounds implicitly.
+Precision is kept until something rounds it. `Round(mode)` rounds to the currency's minor units;
+`RoundTo(scale, mode)` (Java `round(scale, mode)`, Rust `round_to`) to any scale.
+
+| Rule | Result |
+|---|---|
+| Different currencies in `plus`, `minus`, compare, `sum` | `CURRENCY_MISMATCH`, never a conversion |
+| `sum` of an empty list | `SUM_EMPTY` |
+| Equality | numeric amount, same currency: `10.0 ZAR` equals `10.00 ZAR` |
 
 ### Allocation
 
-`allocate` splits an amount across invoice lines, cost centres, orders, or shipment legs so the parts
-always add up to the whole. The amount is rounded to minor units first, each part is the floor of its
-share, and the leftover minor units go one each to the parts in order (a part with a zero ratio stays
-zero; a negative amount is allocated as its absolute value, every part negated).
+`allocate` splits an amount so the parts add up to the whole. The amount is rounded to minor units
+first with your mode, each part is the floor of its share, and the leftover minor units go one each,
+in order, to the parts with a non-zero ratio.
+
+For example, 100.00 over three equal ratios:
 
 <LangTabs>
 <TabItem label="Go">
 
 ```go
-ratios := []decimal.Decimal{decimal.MustParse("1"), decimal.MustParse("1"), decimal.MustParse("1")}
+one := decimal.MustParse("1")
+ratios := []decimal.Decimal{one, one, one}
 parts, err := money.MustOf("100.00", money.ZAR).Allocate(ratios, decimal.HalfEven)
-// parts: [33.34 ZAR, 33.33 ZAR, 33.33 ZAR]
+// [33.34 ZAR 33.33 ZAR 33.33 ZAR]
 ```
 
 </TabItem>
 <TabItem label="Java">
 
 ```java
-List<BigDecimal> ratios = List.of(BigDecimal.ONE, BigDecimal.ONE, BigDecimal.ONE);
-List<Money> parts = Money.parse("100.00", Currency.ZAR).allocate(ratios, RoundingMode.HALF_EVEN);
-// parts: [33.34 ZAR, 33.33 ZAR, 33.33 ZAR]
+BigDecimal one = BigDecimal.ONE;
+List<BigDecimal> ratios = List.of(one, one, one);
+List<Money> parts =
+    Money.parse("100.00", Currency.ZAR).allocate(ratios, RoundingMode.HALF_EVEN);
+// [33.34 ZAR, 33.33 ZAR, 33.33 ZAR]
 ```
 
 </TabItem>
 <TabItem label="Rust">
 
 ```rust
-let ratios = [Decimal::from_i64(1), Decimal::from_i64(1), Decimal::from_i64(1)];
-let parts = Money::parse("100.00", "ZAR")?.allocate(&ratios, RoundingMode::HalfEven)?;
-// parts: [33.34 ZAR, 33.33 ZAR, 33.33 ZAR]
+let one = Decimal::from_i64(1);
+let ratios = [one.clone(), one.clone(), one];
+let hundred = Money::parse("100.00", "ZAR")?;
+let parts = hundred.allocate(&ratios, RoundingMode::HalfEven)?;
+// [33.34 ZAR, 33.33 ZAR, 33.33 ZAR]
 ```
 
 </TabItem>
 </LangTabs>
 
+| Input | Result |
+|---|---|
+| A part with a zero ratio | always zero |
+| A negative amount | rounded signed, allocated as its absolute value, every part negated |
+| No ratios, a negative ratio, all ratios zero | `ALLOCATION_INVALID` |
+
 ### Exchange rates
 
-`ExchangeRate(from, to, rate, asOf)` converts and rounds to the target currency. There is no rate
-provider: the application decides where rates come from (a bank feed, a contract rate, a daily table)
-and stores the rate it used next to the converted amount.
+`ExchangeRate(from, to, rate, asOf)` converts and rounds to the target currency's minor units. The
+rate must be greater than zero (`RATE_INVALID`), and `from` may equal `to`. There is no rate
+provider: store the rate you used and its date next to the converted amount.
+
+For example, 100.00 USD at 18.3456:
 
 <LangTabs>
 <TabItem label="Go">
 
 ```go
-fx, err := money.NewExchangeRate(money.USD, money.ZAR, decimal.MustParse("18.3456"), asOf)
-converted, err := fx.Convert(money.MustOf("100.00", money.USD), decimal.HalfEven) // 1834.56 ZAR
+rate := decimal.MustParse("18.3456")
+fx, err := money.NewExchangeRate(money.USD, money.ZAR, rate, asOf)
+converted, err := fx.Convert(money.MustOf("100.00", money.USD), decimal.HalfEven)
+// 1834.56 ZAR
 ```
 
 </TabItem>
 <TabItem label="Java">
 
 ```java
-ExchangeRate rate = new ExchangeRate(
+ExchangeRate fx = new ExchangeRate(
     Currency.USD, Currency.ZAR, new BigDecimal("18.3456"), asOf);
-Money converted = rate.convert(Money.parse("100.00", Currency.USD), RoundingMode.HALF_EVEN); // 1834.56 ZAR
+Money converted =
+    fx.convert(Money.parse("100.00", Currency.USD), RoundingMode.HALF_EVEN);
+// 1834.56 ZAR
 ```
 
 </TabItem>
 <TabItem label="Rust">
 
 ```rust
-use seroni_measure::{Currency, Decimal, ExchangeRate, Money, RoundingMode};
-
 let fx = ExchangeRate::new(
     Currency::of("USD")?,
     Currency::of("ZAR")?,
     Decimal::parse("18.3456")?,
-    as_of,
+    as_of, // jiff::Timestamp
 )?;
-let converted = fx.convert(&Money::parse("100.00", "USD")?, RoundingMode::HalfEven)?; // 1834.56 ZAR
+let usd = Money::parse("100.00", "USD")?;
+let converted = fx.convert(&usd, RoundingMode::HalfEven)?;
+// 1834.56 ZAR
 ```
 
 </TabItem>
 </LangTabs>
 
+Converting money that is not in `from` is `CURRENCY_MISMATCH`.
+
 ## Units and quantities
 
-A `Unit` is identified by its UN/ECE Recommendation 20 common code (`KGM`, `TNE`, `MTQ`, `LTR`, `C62`),
-the form on the wire; the symbol is for people. The built-in table is `conformance/measure/units.json`
-(42 units): mass, length, area, volume, count, temperature and packaging units, every factor an exact
-fraction (1 lb is exactly 0.45359237 kg). Parsing accepts the code (case-sensitive) or an alias
-(case-insensitive: `kg`, `m3`, `L`, `degC`, `PX`); an application adds its partners' spellings to a
-registry, and the built-in table cannot change.
+A `Unit` is identified by its UN/ECE Recommendation 20 code (`KGM`, `TNE`, `MTQ`, `LTR`, `C62`),
+which is the wire form. The table is `conformance/measure/units.json`: 42 units, every factor an
+exact fraction (1 lb is exactly 0.45359237 kg). Parsing takes the code (case-sensitive) or an alias
+(case-insensitive, ASCII: `kg`, `m3`, `L`, `degC`, `PX`; `each` is `C62`). You can add your
+partners' spellings to a registry; the built-in table cannot change.
+
+| Dimension | Base unit | Notes |
+|---|---|---|
+| Mass, Length, Area, Volume, Count | `KGM`, `MTQ` and so on | convert within the dimension |
+| Temperature | `KEL` | affine (has an offset): converts, never added or multiplied |
+| Packaging | none | `XPX` pallet, `XCT` carton, `XCS` case, `XBX` box convert only through a `Packaging` |
+
+For example, parse a unit and add a partner's alias:
 
 <LangTabs>
 <TabItem label="Go">
 
-The units are variables (`units.KGM`, `units.TNE`, `units.MTQ`, `units.C62`, `units.XPX`, ...), or
-`units.Parse("kg")` for a code or alias. `units.Builtin().With("KILO", units.KGM)` makes a registry
-with a partner's spelling. The dimensions are `units.Mass`, `Length`, `Area`, `Volume`, `Count`,
-`Temperature` and `PackagingDim`.
+```go
+kg, err := units.Parse("kg") // units.KGM
+registry, err := units.Builtin().With("KILO", units.KGM)
+parsed, err := registry.Parse("kilo") // units.KGM
+```
+
+Dimensions are `units.Mass`, `Length`, `Area`, `Volume`, `Count`, `Temperature` and `PackagingDim`.
 
 </TabItem>
 <TabItem label="Java">
@@ -354,75 +521,73 @@ Unit parsed = registry.parse("kilo"); // Unit.KGM
 <TabItem label="Rust">
 
 ```rust
-use seroni_measure::{Unit, UnitRegistry};
-
 let kg = Unit::parse("kg")?; // Unit::KGM
 let registry = UnitRegistry::builtin().with("KILO", Unit::KGM)?;
 let parsed = registry.parse("kilo")?; // Unit::KGM
 ```
 
-All 42 built-in units are `pub const` values on `Unit` (`Unit::KGM`, `Unit::TNE`, `Unit::MTQ`,
-`Unit::C62`, `Unit::XPX`, ...). Dimensions are `Dimension::{Mass, Length, Area, Volume, Count, Temperature, Packaging}`.
+All 42 units are `pub const` values on `Unit`. Dimensions are `Dimension::{Mass, Length, Area,
+Volume, Count, Temperature, Packaging}`.
 
 </TabItem>
 </LangTabs>
 
-A `Quantity` is a value and a unit. Conversion is computed exactly and rounded once, in one of two
-forms: `to(unit, scale, mode)` rounds, `toExact(unit)` (`to_exact` in Rust) does not and fails with `CONVERSION_INEXACT` when
-the result does not terminate (kilograms to pounds). Another dimension is `DIMENSION_MISMATCH`.
+A `Quantity` is a value and a unit. Conversion is computed exactly and rounded once. `to(unit, scale,
+mode)` rounds; `toExact(unit)` does not, and fails with `CONVERSION_INEXACT` when the result does
+not terminate (kilograms to pounds).
+
+For example, kilograms to tonnes, and pounds to kilograms:
 
 <LangTabs>
 <TabItem label="Go">
 
 ```go
 q := units.MustOf("7831.2", units.KGM)
-got, err := q.To(units.TNE, 6, decimal.HalfEven)   // 7.831200 TNE
-_, err = q.ToExact(units.LBR)                       // VALIDATION CONVERSION_INEXACT: the exact result does not terminate
+got, err := q.To(units.TNE, 6, decimal.HalfEven) // 7.831200 TNE
+_, err = q.ToExact(units.LBR) // VALIDATION CONVERSION_INEXACT
 ```
 
-`Plus`, `Minus`, `Times` and `Cmp` return an error rather than panic (another dimension, a temperature);
-`Equal` is true only for the same unit and an equal value.
+`Plus`, `Minus`, `Times` and `Cmp` return an error rather than panic.
 
 </TabItem>
 <TabItem label="Java">
 
 ```java
 Quantity weight = Quantity.parse("7831.2", Unit.KGM);
-Quantity tonnes = weight.to(Unit.TNE, 6, RoundingMode.HALF_EVEN);       // 7.831200 TNE
-Quantity kg = Quantity.parse("1", Unit.LBR).toExact(Unit.KGM);          // 0.45359237 KGM
+Quantity tonnes = weight.to(Unit.TNE, 6, RoundingMode.HALF_EVEN); // 7.831200 TNE
+Quantity kg = Quantity.parse("1", Unit.LBR).toExact(Unit.KGM); // 0.45359237 KGM
 ```
 
 </TabItem>
 <TabItem label="Rust">
 
 ```rust
-use seroni_measure::{Decimal, Quantity, RoundingMode, Unit};
-
 let weight = Quantity::new(Decimal::parse("7831.2")?, Unit::KGM);
 let tonnes = weight.to(Unit::TNE, 6, RoundingMode::HalfEven)?; // 7.831200 TNE
-let kg = Quantity::parse("1", "LBR")?.to_exact(Unit::KGM)?;    // 0.45359237 KGM
+let kg = Quantity::parse("1", "LBR")?.to_exact(Unit::KGM)?; // 0.45359237 KGM
 ```
 
-`plus`, `minus`, `times`, and `cmp_quantity` return `Result<_, MeasureError>`. `PartialEq` (`==`)
-requires both equal numeric value and the same unit (`1000 GRM != 1 KGM`, while `cmp_quantity` returns
-`Ok(Ordering::Equal)`).
+`plus`, `minus`, `times` and `cmp_quantity` return `Result<_, MeasureError>`.
 
 </TabItem>
 </LangTabs>
 
-`plus` and `minus` convert the right-hand side to the left's unit exactly first; `compareTo` (`Cmp` in Go, `cmp_quantity` in Rust) compares
-across units of one dimension (`1000 GRM` and `1 KGM` compare equal but are not `equals`). Temperature is
-affine (the table carries an offset): it converts (100 °C is 212 °F) but is never added or multiplied
-(`TEMPERATURE_NOT_ADDITIVE`).
+| Operation | Rule |
+|---|---|
+| `plus`, `minus` | the right side is converted to the left's unit exactly first (can be `CONVERSION_INEXACT`) |
+| Compare (`compareTo`, Go `Cmp`, Rust `cmp_quantity`) | any two units of one dimension, exactly: `1000 GRM` equals `1 KGM` |
+| Equality (Go `Equal`, Java `equals`, Rust `==`) | same unit and equal value: `1000 GRM` is not `1 KGM` |
+| Another dimension | `DIMENSION_MISMATCH` |
+| A packaging unit on either side | `NO_CONVERSION`, checked before the dimension |
+| Temperature | converts (100 degC is 212 degF); add or multiply is `TEMPERATURE_NOT_ADDITIVE` |
 
 ## Packaging
 
-How many eaches a pallet holds depends on the product, so the framework does not know it: the
-application supplies a packaging per product. Packaging units (`XPX` pallet, `XCT` carton, `XCS` case,
-`XBX` box, ...) convert only through one. `convert` and `convertExact` (`convert_exact` in Rust) work between any two levels;
-`breakdown` returns every level, largest first, with any fractional rest at the smallest. A unit that is
-not a level is `UNIT_NOT_IN_PACKAGING`; a bad level (a count of zero, a repeated unit, a first unit that
-is not a count or mass unit) is `PACKAGING_INVALID`.
+How many eaches a pallet holds depends on the product, so you supply a `Packaging` per product. Each
+level names a unit and how many of the level below it holds (a positive integer); the first unit is
+any count or mass unit.
+
+For example, 24 eaches to a carton and 40 cartons to a pallet:
 
 <LangTabs>
 <TabItem label="Go">
@@ -432,90 +597,96 @@ p, _ := units.NewPackaging(units.C62)
 p, _ = p.Level(units.XCT, 24)
 p, _ = p.Level(units.XPX, 40)
 parts, err := p.Breakdown(units.MustOf("1000", units.C62))
-fmt.Println(parts, err)                     // [1 XPX 1 XCT 16 C62] <nil>
+fmt.Println(parts, err) // [1 XPX 1 XCT 16 C62] <nil>
 ```
-
-`Convert(q, to, scale, mode)` and `ConvertExact(q, to)` work between any two levels.
 
 </TabItem>
 <TabItem label="Java">
 
 ```java
 Packaging p = Packaging.of(Unit.C62).level(Unit.XCT, 24).level(Unit.XPX, 40);
-Quantity eaches = p.convertExact(Quantity.parse("1", Unit.XPX), Unit.C62);     // 960 C62
-List<Quantity> parts = p.breakdown(Quantity.parse("1000", Unit.C62));          // [1 XPX, 1 XCT, 16 C62]
+Quantity pallet = Quantity.parse("1", Unit.XPX);
+Quantity eaches = p.convertExact(pallet, Unit.C62); // 960 C62
+List<Quantity> parts = p.breakdown(Quantity.parse("1000", Unit.C62));
+// [1 XPX, 1 XCT, 16 C62]
 ```
 
 </TabItem>
 <TabItem label="Rust">
 
 ```rust
-use seroni_measure::{Decimal, Packaging, Quantity, Unit};
-
 let p = Packaging::new(Unit::C62)?
     .level(Unit::XCT, 24)?
     .level(Unit::XPX, 40)?;
-let eaches = p.convert_exact(&Quantity::new(Decimal::from_i64(1), Unit::XPX), Unit::C62)?; // 960 C62
-let parts = p.breakdown(&Quantity::new(Decimal::from_i64(1000), Unit::C62))?;              // [1 XPX, 1 XCT, 16 C62]
+let one_pallet = Quantity::new(Decimal::from_i64(1), Unit::XPX);
+let eaches = p.convert_exact(&one_pallet, Unit::C62)?; // 960 C62
+let parts = p.breakdown(&Quantity::new(Decimal::from_i64(1000), Unit::C62))?;
+// [1 XPX, 1 XCT, 16 C62]
 ```
-
-`p.convert(q, to, scale, mode)` and `p.convert_exact(q, to)` convert between any two declared levels.
 
 </TabItem>
 </LangTabs>
 
+`Convert(q, to, scale, mode)` and `ConvertExact(q, to)` (`convert`, `convert_exact`, `convertExact`)
+go between any two levels. `breakdown` lists every level largest first, zeros included, with any
+fractional rest at the smallest; a negative quantity is broken down on its absolute value and
+every part negated.
+
 ## Prices per unit and chargeable weight
 
-A unit price is a rate: `0.40 ZAR` per `KGM`. Multiplying converts the quantity to the price's unit,
-multiplies and rounds the money once; the exact form is unrounded.
+A `UnitPrice` is a rate, `0.40 ZAR` per `KGM` (not per packaging or temperature unit). `Times`
+converts the quantity to the price's unit, multiplies and rounds once, so it never fails with
+`CONVERSION_INEXACT`; only `TimesExact` can.
+
+For example, the unrounded charge for 7.8312 tonnes:
 
 <LangTabs>
 <TabItem label="Go">
 
 ```go
-price, _ := units.NewUnitPrice(money.MustOf("0.40", money.ZAR), units.KGM)
+rate := money.MustOf("0.40", money.ZAR)
+price, _ := units.NewUnitPrice(rate, units.KGM)
 charge, err := price.TimesExact(units.MustOf("7.8312", units.TNE))
-fmt.Println(charge, err)                    // 3132.480 ZAR <nil>
+fmt.Println(charge, err) // 3132.480 ZAR <nil>
 ```
-
-`Times(q, scale, mode)` is the rounded form (one rounding).
 
 </TabItem>
 <TabItem label="Java">
 
 ```java
 UnitPrice price = new UnitPrice(Money.parse("0.40", Currency.ZAR), Unit.KGM);
-Money exact = price.timesExact(Quantity.parse("7.8312", Unit.TNE));                          // 3132.480 ZAR
-Money rounded = price.times(Quantity.parse("7.8312", Unit.TNE), 2, RoundingMode.HALF_EVEN);  // 3132.48 ZAR
+Quantity tonnes = Quantity.parse("7.8312", Unit.TNE);
+Money exact = price.timesExact(tonnes); // 3132.480 ZAR
+Money rounded = price.times(tonnes, 2, RoundingMode.HALF_EVEN); // 3132.48 ZAR
 ```
 
 </TabItem>
 <TabItem label="Rust">
 
 ```rust
-use seroni_measure::{Money, Quantity, RoundingMode, Unit, UnitPrice};
-
 let price = UnitPrice::new(Money::parse("0.40", "ZAR")?, Unit::KGM)?;
 let qty = Quantity::parse("7.8312", "TNE")?;
-let exact = price.times_exact(&qty)?;                          // 3132.480 ZAR
-let rounded = price.times(&qty, 2, RoundingMode::HalfEven)?;   // 3132.48 ZAR
+let exact = price.times_exact(&qty)?; // 3132.480 ZAR
+let rounded = price.times(&qty, 2, RoundingMode::HalfEven)?; // 3132.48 ZAR
 ```
 
 </TabItem>
 </LangTabs>
 
-Chargeable weight is the larger of the actual weight and `volume x factor`, in `KGM`. It is the
-calculation every freight rating repeats, and easy to get wrong with floats. The factor is a density
-factor, in either form the trade uses: kilograms per cubic metre (`167`) or a divisor in cm³ per kg
-(`6000`).
+Chargeable weight is the larger of the actual weight and `volume x factor`, in `KGM`, computed
+exactly and rounded once. The factor is a density factor, in kilograms per cubic metre (`167`) or
+a divisor in cm3 per kg (`6000`); zero or less is `RATE_INVALID`.
+
+For example, 100 kg in 1 m3 at the air-freight 167 kg per m3:
 
 <LangTabs>
 <TabItem label="Go">
 
 ```go
 air, _ := units.KgPerCubicMetre(decimal.MustParse("167"))
-w, err := units.ChargeableWeight(units.MustOf("100", units.KGM), units.MustOf("1", units.MTQ), air, 0, decimal.HalfEven)
-fmt.Println(w, err)                         // 167 KGM <nil>
+actual, volume := units.MustOf("100", units.KGM), units.MustOf("1", units.MTQ)
+w, err := units.ChargeableWeight(actual, volume, air, 0, decimal.HalfEven)
+fmt.Println(w, err) // 167 KGM <nil>
 ```
 
 `units.Divisor(decimal.MustParse("6000"))` is the other form.
@@ -538,8 +709,6 @@ Quantity light = ChargeableWeight.of(
 <TabItem label="Rust">
 
 ```rust
-use seroni_measure::{Decimal, DensityFactor, Quantity, RoundingMode, chargeable_weight};
-
 let air = DensityFactor::kg_per_cubic_metre(Decimal::from_i64(167))?;
 let light = chargeable_weight(
     &Quantity::parse("100", "KGM")?,
@@ -557,102 +726,144 @@ let light = chargeable_weight(
 
 ## Rounding once, at the end
 
-Because nothing rounds on its own, you decide where rounding happens. The usual rule is to keep full
-precision through the calculation and round once, where the amount becomes a fact: the charge on an
-invoice line, the amount to pay. The types are built for that: `UnitPrice.times` converts, multiplies
-and rounds in one step, `Quantity.to` computes exactly and rounds once, and `allocate` rounds the total
-first and then shares out the minor units so the parts always add up to it.
+Keep full precision through the calculation and round once, where an amount becomes a fact: the
+charge on an invoice line, the amount to pay. Every call that rounds names a mode, so use the one your
+contract, tariff or tax rules specify, or pick one for the application and use it everywhere.
 
-The framework does not choose a rounding mode for you; every call that rounds names one. Use the mode your
-contract, tariff or tax rules specify. If nothing specifies one, pick one for the application and use it
-everywhere, so that the same input always gives the same invoice.
+| Type | How it rounds once |
+|---|---|
+| `UnitPrice.times` | converts, multiplies and rounds in one exact step |
+| `Quantity.to` | computes exactly, then rounds once to your scale |
+| `Money.allocate` | rounds the total, then shares out minor units so the parts add up |
+
+For example, the wrong way and the right way:
+
+<LangTabs>
+<TabItem label="Go">
+
+```go
+// Wrong: each step rounds, so the error can move by a minor unit.
+kg, _ := tonnes.To(units.KGM, 0, decimal.HalfEven)
+bad := rate.Times(kg.Value()).Round(decimal.HalfEven)
+
+// Right: one rounding, at the end.
+good, _ := price.Times(tonnes, 2, decimal.HalfEven)
+```
+
+</TabItem>
+<TabItem label="Java">
+
+```java
+// Wrong: each step rounds, so the error can move by a minor unit.
+Quantity kg = tonnes.to(Unit.KGM, 0, RoundingMode.HALF_EVEN);
+Money bad = rate.times(kg.value()).round(RoundingMode.HALF_EVEN);
+
+// Right: one rounding, at the end.
+Money good = price.times(tonnes, 2, RoundingMode.HALF_EVEN);
+```
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust
+// Wrong: each step rounds, so the error can move by a minor unit.
+let kg = tonnes.to(Unit::KGM, 0, RoundingMode::HalfEven)?;
+let bad = rate.times(kg.value()).round(RoundingMode::HalfEven);
+
+// Right: one rounding, at the end.
+let good = price.times(&tonnes, 2, RoundingMode::HalfEven)?;
+```
+
+</TabItem>
+</LangTabs>
+
+Here `tonnes` is 7.8312 `TNE`, `rate` is 0.40 `ZAR` and `price` is the per-`KGM` price from above.
 
 ## On the wire, in OpenAPI and in the database
 
 Typed operations write and read the types as JSON ([Typed operations and
-OpenAPI](/framework/web/typed-operations-and-openapi/)):
+OpenAPI](/framework/web/typed-operations-and-openapi/)). Amounts and values are JSON **strings**,
+never numbers, so no value passes through a float and each keeps its scale.
+
+```json
+{
+  "price": {"amount": "0.40", "currency": "ZAR"},
+  "per": "KGM",
+  "total": {"amount": "3132.48", "currency": "ZAR"},
+  "weight": {"value": "7831.2", "unit": "KGM"}
+}
+```
 
 | Type | JSON |
 |---|---|
 | `Money` | `{"amount": "3132.48", "currency": "ZAR"}` |
 | `Quantity` | `{"value": "7831.2", "unit": "KGM"}` |
 | `UnitPrice` | `{"price": {...}, "per": "KGM"}` |
-| `Currency`, `Unit` | their code, as a string |
+| `Currency`, `Unit` | their code, as a string (a `Unit` may be read as an alias) |
 
-Amounts and values are always JSON **strings**, never numbers, so no value ever passes through a float,
-and they keep their scale. Reading applies the constructors' validation (a JSON number, an unknown or a
-missing member is refused), and a failure is reported with the specification's code at the property's
-path. The OpenAPI document has the components `Money`, `Quantity` and `UnitPrice` (closed objects,
-amounts `string` with `format: decimal`, the currency `^[A-Z]{3}$`) and `Currency` and `Unit` as strings.
+Reading is strict: every member is required, unknown members and JSON numbers are refused, and a
+failure carries the specification's code at the property's path. The OpenAPI document has
+the closed objects `Money`, `Quantity` and `UnitPrice` (amounts `string` with `format: decimal`,
+currency `^[A-Z]{3}$`) and `Currency` and `Unit` as strings.
 
-In the database a value is two columns by convention: `<field>_amount NUMERIC` and
-`<field>_currency CHAR(3)`, `<field>_value NUMERIC` and `<field>_unit VARCHAR(8)`. Composing the pair
-is the caller's code. In Go `Currency` and `Unit` also implement `sql.Scanner` and `driver.Valuer` for
-text columns.
+In the database a value is two columns, composed in your code:
 
-## Testing and the cross-language checks
+```sql
+CREATE TABLE shipment_charge (
+  charge_amount   NUMERIC  NOT NULL,
+  charge_currency CHAR(3)  NOT NULL,
+  weight_value    NUMERIC  NOT NULL,
+  weight_unit     VARCHAR(8) NOT NULL
+);
+```
 
-The values are plain values, so a unit test builds them directly (Go `MustParse`, `MustParseQuantity`;
-Java `Money.parse` and the constructors; Rust `Decimal::parse`, `Money::parse`, `Quantity::parse`). The
-shared vectors in `conformance/measure/` (decimals, rounding, money, conversions, packaging, pricing and
-errors) are verified by Go (`go/internal/conformance`, `TestMeasure...Vector`), Java, and Rust
-(`rust/conformance/tests/measure.rs`); a value that round-trips through PostgreSQL is checked in Go too
-(`TestMeasureValuesRoundTripThroughPostgres`).
+In Go, `Decimal`, `Currency` and `Unit` implement `sql.Scanner` and `driver.Valuer` as text.
+`Decimal.Scan` accepts text and integers, and refuses a float.
+
+## Testing
+
+Values are plain values, so a test builds them directly.
+
+| Language | Builders |
+|---|---|
+| Go | `decimal.MustParse`, `money.MustOf`, `units.MustOf`, `units.MustParseQuantity` |
+| Java | `Money.parse`, `Quantity.parse`, the record constructors |
+| Rust | `Decimal::parse`, `Money::parse`, `Quantity::parse` |
+
+The shared vectors in `conformance/measure/` (decimals, rounding, money, conversions, packaging,
+pricing, errors) are run by Go (`go/internal/conformance`), Java and Rust
+(`rust/conformance/tests/measure.rs`). Go also checks that a value round-trips through PostgreSQL.
 
 ## Common mistakes
 
-- **Comparing with `==` in Go.** `Decimal` is uncomparable, so `==` on a `Decimal`, `Money` or
-  `Quantity` is a compile error. Use `Equal` (or `Cmp`).
-- **Comparing `BigDecimal` with `equals` in Java.** `BigDecimal.equals` also compares the scale, so `2.0`
-  and `2.00` are not equal; use `compareTo`. `Money` itself compares numerically.
-- **Expecting quantities in different units to be equal.** `1000 GRM` and `1 KGM` compare equal with
-  `compareTo` (`Cmp` in Go, `cmp_quantity` in Rust) but are not `equals` / `==`.
-- **Rounding every intermediate step.** Each rounding can move the result by a minor unit. Keep full
-  precision and round once.
-- **Splitting an amount by computing and rounding each share.** The shares then need not add up to the
-  total. Use `allocate`.
-- **Using `toExact` where the result does not terminate.** Kilograms to pounds fails with
-  `CONVERSION_INEXACT`. Use `to(unit, scale, mode)` and choose the scale.
-- **Converting a pallet to kilograms directly.** Packaging units have no fixed size (`NO_CONVERSION`);
-  convert through the product's `Packaging`.
-- **Adding temperatures.** Temperatures convert but cannot be added, subtracted or multiplied
-  (`TEMPERATURE_NOT_ADDITIVE`).
-- **Sending amounts as JSON numbers.** A request with `"amount": 3132.48` is refused with a 400; send
-  `"amount": "3132.48"`.
-- **Storing amounts in a floating-point column.** Use `NUMERIC`. In Go, `Decimal.Scan` accepts text and
-  integers and refuses a float.
-- **Converting currencies without keeping the rate.** Store the rate you used, and its date, next to the
-  converted amount, so the conversion can be explained later.
-
-## API at a glance
-
-<LangTabs>
-<TabItem label="Go">
-
-| Group | Symbol | Purpose |
+| Mistake | What goes wrong | Instead |
 |---|---|---|
-| Money | `money.Of(amount, money.ZAR)` / `MustOf`, `money.Parse(amount, code)` / `MustParse`, `money.Zero(money.ZAR)`, `money.ZAR`..`money.ZWR` | Construct exact decimal money values with typed ISO 4217 currencies |
-| Money math | `m.Plus`, `m.Minus`, `m.Times`, `m.Round`, `m.Allocate(ratios, mode)`, `fx.Convert(m, mode)` | Currency-checked arithmetic, lossless allocation, and FX conversion |
-| Units | `units.Of(val, units.KGM)` / `MustOf`, `units.ParseQuantity`, `q.To`, `q.ToExact`, `units.NewUnitPrice`, `units.ChargeableWeight` | Dimension-safe physical quantities, conversions, pricing, and chargeable weight |
+| `==` on a Go `Decimal`, `Money` or `Quantity` | compile error: the types are uncomparable | `Equal` or `Cmp` |
+| `BigDecimal.equals` in Java | compares scale, so `2.0` is not `2.00` | `compareTo` (`Money` compares numerically) |
+| Expecting `1000 GRM` to equal `1 KGM` | compares equal but is not `equals` / `==` | compare with `compareTo`, `Cmp` or `cmp_quantity` |
+| Rounding every intermediate step | each rounding can move the result a minor unit | keep precision, round once |
+| Splitting by rounding each share | the shares need not add up to the total | `allocate` |
+| `toExact` on a non-terminating result | `CONVERSION_INEXACT` (kg to lb) | `to(unit, scale, mode)` |
+| Converting a pallet to kilograms directly | `NO_CONVERSION`: packaging has no fixed size | convert through the product's `Packaging` |
+| Adding temperatures | `TEMPERATURE_NOT_ADDITIVE` | convert, compare, but do not add |
+| Sending `"amount": 3132.48` | refused with a 400 | send `"amount": "3132.48"` |
+| A floating-point column | the exactness is lost in storage | `NUMERIC` |
+| Converting without keeping the rate | the conversion cannot be explained later | store the rate and its date beside the amount |
 
-</TabItem>
-<TabItem label="Java">
+## Names by language
 
-| Group | Symbol | Purpose |
-|---|---|---|
-| Money | `Money.parse(amount, Currency.ZAR)`, `Money.parse(amount, code)`, `Money.zero(Currency.ZAR)`, `Currency.ZAR`..`Currency.ZWR` (`seroni-core`) | Construct exact `BigDecimal` money values with typed ISO 4217 currencies |
-| Money math | `m.plus`, `m.minus`, `m.times`, `m.round`, `m.allocate(ratios, mode)`, `rate.convert(m, mode)` | Currency-checked arithmetic, lossless allocation, and FX conversion |
-| Units | `Quantity.parse(val, Unit.KGM)`, `Quantity.parse(val, code)`, `q.to`, `q.toExact`, `UnitPrice`, `ChargeableWeight.of` | Dimension-safe physical quantities, conversions, pricing, and chargeable weight |
-
-</TabItem>
-<TabItem label="Rust">
-
-| Group | Symbol | Purpose |
-|---|---|---|
-| Decimals | `seroni_measure::{Decimal, RoundingMode}` (`parse`, `add`, `sub`, `mul`, `div`, `div_exact`, `round`) | Exact base-10 arithmetic with explicit scale and rounding mode |
-| Money | `Currency::of(code)`, `Money::{new, parse, zero, sum}`, `m.plus`, `m.minus`, `m.times`, `m.round`, `m.round_to`, `m.allocate`, `ExchangeRate::{new, convert}` | Currency-checked arithmetic, lossless allocation, and FX conversion |
-| Units | `Unit::KGM`..`Unit::XDR`, `Unit::parse`, `UnitRegistry::builtin`, `Quantity::{new, parse, to, to_exact, plus, minus, times, cmp_quantity}` | Dimension-safe physical quantities and exact conversions |
-| Packaging & Pricing | `Packaging::{new, level, convert, convert_exact, breakdown}`, `UnitPrice::{new, times, times_exact}`, `DensityFactor::{kg_per_cubic_metre, divisor}`, `chargeable_weight` | Multi-level packaging hierarchies, unit pricing, and volumetric chargeable weight |
-
-</TabItem>
-</LangTabs>
+| Concept | Go | Java | Rust |
+|---|---|---|---|
+| Parse a decimal | `decimal.Parse` | `Decimals.parse` | `Decimal::parse` |
+| Round to a scale | `d.Round(scale, mode)` | `setScale(scale, mode)` | `d.round(scale, mode)` |
+| Divide | `d.Div(o, scale, mode)` | `Decimals.divide(a, b, scale, mode)` | `d.div(&o, scale, mode)` |
+| Divide exactly | `d.DivExact(o)` | none (use `BigDecimal`) | `d.div_exact(&o)` |
+| Money | `money.Of`, `MustOf`, `Parse` | `Money.parse` | `Money::new`, `parse` |
+| Round money | `m.Round(mode)`, `m.RoundTo` | `m.round(mode)`, `round(scale, mode)` | `m.round`, `m.round_to` |
+| Split | `m.Allocate(ratios, mode)` | `m.allocate(ratios, mode)` | `m.allocate(&ratios, mode)` |
+| Exchange | `money.NewExchangeRate`, `fx.Convert` | `new ExchangeRate`, `fx.convert` | `ExchangeRate::new`, `fx.convert` |
+| Convert, rounded | `q.To(unit, scale, mode)` | `q.to(unit, scale, mode)` | `q.to(unit, scale, mode)` |
+| Convert, exact | `q.ToExact(unit)` | `q.toExact(unit)` | `q.to_exact(unit)` |
+| Packaging | `units.NewPackaging`, `p.Level` | `Packaging.of`, `p.level` | `Packaging::new`, `p.level` |
+| Price per unit | `units.NewUnitPrice`, `Times`, `TimesExact` | `new UnitPrice`, `times`, `timesExact` | `UnitPrice::new`, `times`, `times_exact` |
+| Chargeable weight | `units.ChargeableWeight` | `ChargeableWeight.of` | `chargeable_weight` |

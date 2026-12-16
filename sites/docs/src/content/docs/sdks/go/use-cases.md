@@ -252,34 +252,71 @@ builder is covered in [Outbox](/sdks/go/outbox/#dispatch-jobs).
 
 ## Several aggregates in one transaction
 
-When one logical command must write several aggregates, or return something that is not a single
-event, use `usecaseop.TxOperation[C, R]` and `usecaseop.RunTx`. It has the same `Validate`,
-`Authorize` and `Execute` phases, but `Execute` receives a transaction-scoped unit of work and
-returns a custom result `R`.
+### Composing plans and operations (preferred)
+
+Keep transactions out of reusable operations. When one command needs mapping or enrichment and must
+apply multiple operations atomically, plan each sub-operation without committing via
+`usecaseop.PlanOf` (outer command owns coarse `Authorize`; use `usecaseop.PlanAuthorizedOf` if the
+sub-operation's `Authorize` must also run), inspect intermediate events with `plan.Event()`, and
+combine them with `plan.Merge(...)` so `usecaseop.Run` commits everything in **one** transaction:
+
+```go
+op := usecaseop.Operation[CancelAndCreditCommand, OrderCancelled]{
+	Name:      "CancelAndCredit",
+	Authorize: requireCancelAndCredit,
+	Execute: func(ctx context.Context, cmd CancelAndCreditCommand, ec usecase.ExecutionContext) (usecaseop.Plan[OrderCancelled], error) {
+		p1, err := usecaseop.PlanOf(ctx, cancelOrderOp, CancelOrderCommand{OrderID: cmd.OrderID, Reason: cmd.Reason}, ec)
+		if err != nil {
+			return nil, err
+		}
+		p2, err := usecaseop.PlanOf(ctx, issueCreditOp, IssueCreditCommand{OrderID: p1.Event().OrderID, Amount: cmd.RefundCents}, ec)
+		if err != nil {
+			return nil, err
+		}
+		return p1.Merge(p2), nil
+	},
+}
+ev, err := usecaseop.Run(ctx, uow, op, cmd, ec)
+```
+
+`Merge` is immutable and preserves step order and dispatch jobs across all merged plans.
+
+### Custom transaction orchestration (`TxOperation`)
+
+When one logical command genuinely needs mid-transaction SQL reads of uncommitted writes, or must
+return a custom struct `R` that is not a single event, use `usecaseop.TxOperation[C, R]` and
+`usecaseop.RunTx`. It has the same `Validate`, `Authorize` and `Execute` phases, but `Execute`
+receives a transaction-scoped unit of work. You can still reuse standard `Operation`s inside it via
+`usecaseop.PlanOf` and `usecaseop.ApplyScoped`:
 
 ```go
 op := usecaseop.TxOperation[ShipCommand, ShipResult]{
 	Name:      "Ship",
 	Authorize: usecaseop.Public[ShipCommand],
 	Execute: func(ctx context.Context, s *usecasepgx.TxScopedUnitOfWork, cmd ShipCommand, ec usecase.ExecutionContext) (ShipResult, error) {
-		if r := usecasepgx.CommitScoped(ctx, s, &order, orderRepo, shipped, cmd); usecase.IsFailure(r) {
-			_, err := usecase.Into(r)
+		shipPlan, err := usecaseop.PlanOf(ctx, shipOrderOp, cmd, ec)
+		if err != nil {
+			return ShipResult{}, err
+		}
+		if _, err := usecaseop.ApplyScoped(ctx, s, shipPlan, cmd); err != nil {
 			return ShipResult{}, err
 		}
 		if r := usecasepgx.CommitScoped(ctx, s, &ledger, ledgerRepo, debited, cmd); usecase.IsFailure(r) {
 			_, err := usecase.Into(r)
 			return ShipResult{}, err
 		}
-		return ShipResult{OrderID: order.ID}, nil
+		return ShipResult{OrderID: shipPlan.Event().OrderID}, nil
 	},
 }
 res, err := usecaseop.RunTx(ctx, uow, op, cmd, ec)
 ```
 
-Every aggregate write inside `Execute` must go through `CommitScoped`, `CommitDeleteScoped` or
-`EmitEventScoped`, so that each change carries its event and audit row. For a raw write on the same
+Every aggregate write inside `Execute` must go through `usecaseop.ApplyScoped` or the scoped commit
+helpers (`CommitScoped`, `CommitDeleteScoped`, `CommitAllScoped`, `CommitSyncScoped`,
+`EmitEventScoped`), so that each change carries its event and audit row. For a raw write on the same
 transaction use `s.WithTx(ctx, func(tx pgx.Tx) error { ... })`. `RunTx` commits on success and rolls
-back on an error or a panic. Prefer a single-event `Operation` for ordinary create, update and delete.
+back on an error or a panic. Prefer `Operation` + `Plan.Merge` whenever you do not need
+mid-transaction SQL reads or a custom return value.
 
 ### Lower-level functions
 
@@ -288,7 +325,7 @@ back on an error or a panic. Prefer a single-event `Operation` for ordinary crea
 | Function | Purpose |
 |---|---|
 | `Commit`, `CommitDelete`, `CommitAll`, `CommitSync`, `EmitEvent` | Open their own transaction and return a sealed `usecase.Result[E]`. |
-| `CommitScoped`, `CommitDeleteScoped`, `EmitEventScoped` | The same, inside a transaction opened by `Run` or `RunErr`. |
+| `CommitScoped`, `CommitDeleteScoped`, `CommitAllScoped`, `CommitSyncScoped`, `EmitEventScoped` | The same, inside a transaction opened by `Run` or `RunErr`. |
 | `usecasepgx.Run(ctx, uow, fn)` | Open one transaction, call `fn`, commit on a successful `Result`, roll back otherwise. |
 | `usecasepgx.RunErr(ctx, uow, fn)` | The same with `fn` returning an `error`. |
 | `usecasepgx.WithDispatchJobs(jobs...)` | A `CommitOption` that adds dispatch jobs to any commit. |

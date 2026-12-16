@@ -17,6 +17,40 @@ read.
 
 Read this before designing your first tables, queries, or cross-service flows.
 
+## Code that reads top to bottom
+
+This is the one argument behind most of the framework's choices. When a page says "why?" next to
+a rule, this section is the answer.
+
+A use case, an HTTP operation, a receiver or a startup function is code you read from its first
+line to its last: what it checks, who may call it, what it loads, what it decides and what it
+writes. Nothing is added out of sight. No annotation turns a method into a transaction, no
+interceptor runs before it, no container decides what gets built, and no object writes itself to
+the database when it changes.
+
+That costs some lines. It pays back with the three readers every service now has:
+
+- **A coding agent writing it.** The framework has few patterns, and each is spelled out in the
+  code. An agent that copies a use case copies everything that matters, because no behaviour
+  depends on configuration or a convention it cannot see.
+- **A person reviewing it.** A diff shows the change in behaviour. A reviewer does not need to know
+  which interceptor applies, whether an entity is managed, or which bean is injected.
+- **A summary of it.** Code gets compressed: into an agent's shortened context, a review comment, a
+  design note. Explicit code compresses without loss, because the summary of a use case is its
+  phases. Hidden behaviour is the first thing a summary drops, and then the summary is wrong.
+
+| The usual shortcut | What it hides | What the framework does instead |
+|---|---|---|
+| An ORM with change tracking and lazy loading | Which queries run, and when rows are written | A repository with explicit SQL; the runner applies a plan |
+| An annotation such as `@Transactional`, or an interceptor | Where a transaction starts and what runs around the method | One runner owns every write transaction |
+| A dependency-injection container or classpath scanning | Who builds what, and in which order | A startup function that wires everything in plain code |
+| A tenant or user in a thread-local or global | Which client a query runs for | An explicit [`Context`](/framework/core/context/) argument |
+| Exceptions for expected outcomes | Which failures a caller must handle | Sealed result values the compiler checks |
+
+The framework still removes repetition, where the repetition carries no meaning: the runner writes
+the events, the outbox rows and the audit row for every use case, so no use case can forget them.
+What it does not remove is the code that says what your service does.
+
 ## Core principles
 
 Five rules shape almost every API in the framework:

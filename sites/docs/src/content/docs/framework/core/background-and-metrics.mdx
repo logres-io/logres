@@ -28,34 +28,137 @@ sources:
   - "fw:ts/packages/core/src/health.ts"
   - "fw:ts/packages/locks/src/lock-store.ts"
   - "fw:ts/packages/http/src/endpoints.ts"
+  - "fw:go/logres/examples/tickets-trial/tickets/receivers.go"
+  - "fw:examples/tickets-trial/src/main/java/io/logres/seroni/examples/ticketstrial/TicketsWeb.java"
+  - "fw:rust/examples/locks-demo/src/lib.rs"
+  - "fw:go/fw/boot.go"
 ---
 
 import { TabItem } from '@astrojs/starlight/components';
 import LangTabs from '../../../../components/LangTabs.astro';
 import LangOnly from '../../../../components/LangOnly.astro';
+import Why from '../../../../components/Why.astro';
 
-Most services have some work that nobody asks for: a sweeper that closes abandoned carts, a pass that
-retries failed exports, a cache that must be refreshed every minute. Written by hand, each of these is
-a goroutine or a thread with a `sleep` in it, and each gets the hard parts wrong in its own way: it
-starts before the database is ready, it keeps running while the service shuts down, it dies on a panic
-and nobody notices, and with three replicas it runs three times. Every service also needs to tell its
-operators how it is doing (requests per route, how long use cases take, how often a loop fails) without
-each team inventing its own names and blowing up its monitoring with a label per user.
+A **loop** is work the framework runs again and again for as long as the service runs: a sweeper, a
+retry pass, a cache refresh. It gets health, metrics, an orderly start and stop, and an optional lock so
+one replica does each run. **Metrics** are the counters, gauges and timers your operators graph, with
+naming rules and a hard bound on series. The normative rules are in the [specification](/framework/specs/background-and-metrics/).
 
-The framework owns both: **loops** that run work again and again, with health checks, metrics, an
-orderly start and stop and an optional lock so that one replica does each run; and **metrics**
-(counters, gauges, timers and a Prometheus endpoint) with naming rules and a hard bound on the number
-of series. Both are part of the core and always available. The normative rules are in the [background and metrics
-specification](/framework/specs/background-and-metrics/).
+## A gated loop that feeds a gauge
+
+For example, one replica at a time counts the active tickets and every replica exports the answer:
+
+<LangTabs>
+<TabItem label="Go">
+
+```go title="tickets/receivers.go" {12,17}
+func Gauges(
+	b *fw.Boot, db *database.DB, all *locks.Locks, interval time.Duration,
+) error {
+	var active atomic.Int64
+	err := b.Metrics().GaugeFunc(
+		ActiveGauge, "Tickets somebody still has to resolve.",
+		func() float64 { return float64(active.Load()) },
+	)
+	if err != nil {
+		return err
+	}
+	gate, err := locks.ServiceGate(all, "ticket-gauges", time.Minute)
+	if err != nil {
+		return err
+	}
+	b.Loop("ticket-gauges",
+		background.Options{Interval: interval, Gate: gate},
+		func(ctx context.Context, _ background.Tick) error {
+			open, _, err := Totals(ctx, db)
+			if err != nil {
+				return err
+			}
+			active.Store(open)
+			return nil
+		})
+	return nil
+}
+```
+
+`b.Loop` returns nothing: an invalid name, a duplicate or an option out of range stops start-up and names the loop.
+
+</TabItem>
+<TabItem label="Java">
+
+```java title="TicketsWeb.java" {9-11}
+AtomicLong active = new AtomicLong();
+boot.metrics().gauge(
+    ACTIVE_GAUGE,
+    "Tickets somebody still has to resolve.",
+    active::doubleValue);
+boot.background()
+    .loop(
+        "ticket-gauges",
+        LoopOptions.every(gaugeInterval)
+            .gatedBy(
+                LockGate.service(locks, "ticket-gauges", Duration.ofMinutes(1))),
+        tick -> active.set(TicketQueries.totals(db)[0]));
+```
+
+An invalid or duplicate name is an `IllegalArgumentException`; registering after the application began closing is an `IllegalStateException`.
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts {8}
+import { LockKey } from "@seroni/core";
+import { lockGate } from "@seroni/locks";
+
+let active = 0;
+boot.metrics.callbackGauge("app_active_count", "Active tickets.", () => active);
+
+const store = locks.defaultStore();
+const gate = lockGate(store, LockKey.service("ticket-gauges"), 60_000);
+boot.background.loop(
+  "ticket-gauges",
+  { intervalMs: 30_000, gate },
+  async () => {
+    active = await countActive(db);
+  },
+);
+```
+
+An invalid or duplicate name, an out-of-range option, or registering during shutdown throws an `Error`.
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust title="locks-demo/src/lib.rs" {6,9}
+let depth = Arc::new(AtomicI64::new(0));
+let d = Arc::clone(&depth);
+boot.metrics().gauge_fn("app_queue_depth", "Queue depth.", move || {
+    d.load(Ordering::Relaxed) as f64
+})?;
+let gate = LockGate::service(&locks, &HEARTBEAT, lease)?;
+boot.background().spawn_loop(
+    "heartbeat",
+    LoopOptions::every(Duration::from_secs(1)).gated_by(Arc::new(gate)),
+    move |tick| {
+        let depth = Arc::clone(&depth);
+        Box::pin(async move {
+            depth.store(tick.run() as i64, Ordering::Relaxed);
+            Ok(())
+        })
+    },
+)?;
+```
+
+`spawn_loop` returns `Result<(), StartupError>`, failing on an invalid or duplicate name, an out-of-range option or registering after shutdown began.
+
+</TabItem>
+</LangTabs>
+
+The highlighted gate makes the run happen on one replica; the gauge callback reads whatever the last run stored.
 
 ## When to use a loop, and when not to
 
-Use a loop for work that should run **repeatedly at a steady pace** for as long as the service runs, and
-that does not belong to any one request: a sweep over expired records, a retry pass, a cache refresh, a
-partition check, flushing a buffer every few seconds. Add the [lock gate](#one-replica-at-a-time-the-lock-gate)
-when only one replica should do each run.
-
-Some work looks like a loop but has a better home:
+Use a loop for work that repeats at a steady pace and belongs to no request. Add the [lock gate](#one-replica-at-a-time-the-lock-gate) when only one replica should do each run. Some work looks like a loop but has a better home:
 
 | You want to | Use instead | Why |
 |---|---|---|
@@ -68,183 +171,118 @@ Some work looks like a loop but has a better home:
 
 ## Loops
 
-A loop is a named task the framework runs on a schedule, with health, metrics, graceful shutdown and an
-optional lock so that only one replica does each run. You register it once, at start-up; the framework
-decides when it runs.
+You register a loop once, at start-up, with a name, options and a task; the framework decides when it runs. For example, a sweep that works in batches and stops when asked:
 
 <LangTabs>
 <TabItem label="Go">
 
-Register a loop on the `Boot` with `b.Loop(name, background.Options, func)`. It returns nothing: an
-invalid name, a duplicate or an option out of range is a start-up problem, so the application refuses
-to start and says which loop is wrong.
-
-```go
-b.Loop("stale-cleanup", background.Options{Interval: 5 * time.Minute, Gate: gate},
+```go {3}
+b.Loop("expired-sweep", background.Options{Interval: 5 * time.Minute},
 	func(ctx context.Context, tick background.Tick) error {
-		return cleaner.SweepExpired(ctx, tick.Fence())
+		for ctx.Err() == nil {
+			n, err := cleaner.SweepBatch(ctx, 500)
+			if err != nil || n == 0 {
+				return err
+			}
+		}
+		return nil
 	})
 ```
 
-The task gets a context, **cancelled when the application shuts down or a gate loses its lock**, and a
-`background.Tick` with `Loop`, `Run` (counting from 1) and `Fence()` (the fencing token when a lock
-gate admitted the run). A long task checks the context and returns. The options are:
-
-| Option | Meaning |
-|---|---|
-| `Interval` | the wait after a run ends before the next starts: 10 ms to 24 h |
-| `InitialDelay` | the wait before the first run (default none) |
-| `Jitter` | spreads each wait between runs: `Interval` lengthened or shortened by a random amount up to `Jitter` (default zero; must be less than `Interval`; the initial delay is not spread) |
-| `Gate` | decides before each run whether it may run (nil: always) |
-| `Critical` | makes the `background:<name>` health check critical |
-| `DownAfter` | consecutive failed runs that make the check down: 1 to 1000, zero means 3 |
-| `StuckAfter` | makes the check down while one run lasts longer than this |
+The context is **cancelled when the application shuts down or a gate loses its lock**.
 
 </TabItem>
 <TabItem label="Java">
 
-Register a loop in `boot` (or later) through `app.get(Background.class)`. An invalid or duplicate name
-is an `IllegalArgumentException`, and registering after the application began closing is an
-`IllegalStateException`:
-
-```java
+```java {6}
 app.get(Background.class)
     .loop(
-        "stale-cleanup",
-        LoopOptions.every(Duration.ofMinutes(5)).downAfterFailures(3),
-        tick -> cleaner.sweepExpired(tick.fencingToken()));
+        "expired-sweep",
+        LoopOptions.every(Duration.ofMinutes(5)),
+        tick -> {
+          while (!tick.stopping() && cleaner.sweepBatch(500) > 0) {}
+        });
 ```
 
-The task gets a `LoopTick`: `loop()`, `run()` (1, 2, ...), `fencingToken()` (present when a lock gate
-admitted the run) and `stopping()`, which turns true when shutdown begins; a long run should check it
-and return.
-
-`LoopOptions` is a record built from `LoopOptions.every(interval)` and copied by its methods:
-`.initialDelay(d)`, `.jitter(d)`, `.gatedBy(gate)`, `.downAfterFailures(n)`, `.stuckAfter(d)` and
-`.critical()`. `jitter` is a record component after `initialDelay`; the constructor without it still
-exists and means no jitter.
+`stopping()` turns true when shutdown begins.
 
 </TabItem>
 <TabItem label="TypeScript">
 
-Register a loop during build (or later) on `boot.background.loop(name, opts, task)` (from `@seroni/core`).
-An invalid or duplicate name, `intervalMs` outside `10` ms to `24h`, invalid `jitterMs`,
-`downAfterFailures` outside `1` to `1000`, or registering during shutdown throws an `Error`:
-
-```ts
+```ts {5}
 boot.background.loop(
-  "stale-cleanup",
-  {
-    intervalMs: 5 * 60 * 1000,
-    gate,
-    downAfterFailures: 3,
-  },
+  "expired-sweep",
+  { intervalMs: 5 * 60 * 1000 },
   async (tick) => {
-    await cleaner.sweepExpired(tick.fencingToken, tick.signal);
+    while (!tick.stopping() && (await cleaner.sweepBatch(500)) > 0) {}
   },
 );
 ```
 
-The task (`LoopTask`) receives a `LoopTick`: `loop`, `run` (counting from `1`), `fencingToken`
-(`bigint | undefined`, present when a lock gate admitted the run), `signal` (an `AbortSignal` aborted
-on shutdown or lock loss), and `stopping()` (returns `true` once `signal` aborts). Returning a failed
-`Result` (`{ ok: false, error }`) or throwing counts as a failed run.
-
-| Option (`LoopOptions`) | Meaning |
-|---|---|
-| `intervalMs` | wait after a run ends before the next starts: `10` ms to `24h` |
-| `initialDelayMs` | wait before the first run (default `0`, not jittered) |
-| `jitterMs` | random spread `± jitterMs` on waits between runs (default `0`; must be `>= 0` and `< intervalMs`) |
-| `gate` | optional `LoopGate` deciding before each run whether it may run |
-| `critical` | makes the `background:<name>` health check `"critical"` instead of `"informational"` |
-| `downAfterFailures` | consecutive failed runs before health reports `DOWN`: `1` to `1000` (default `3`) |
-| `stuckAfterMs` | marks the health check `DOWN` while a single run lasts longer than this |
+`tick.signal` (an `AbortSignal`) is aborted on shutdown or lock loss; `stopping()` is true once it aborts. Returning a failed `Result` (`{ ok: false, error }`) or throwing counts as a failed run.
 
 </TabItem>
 <TabItem label="Rust">
 
-Register a loop during build (or later) through `boot.background().spawn_loop(name, options, task)`.
-It returns `Result<(), StartupError>`, failing on an invalid or duplicate name, an interval outside
-10 ms to 24 h, `down_after_failures` outside 1 to 1000, or registering after shutdown began:
-
-```rust
-use std::sync::Arc;
-use std::time::Duration;
-use seroni_core::background::{LoopOptions, LoopTick};
-
-let cleaner = Arc::clone(&cleaner);
+```rust {7}
 boot.background().spawn_loop(
-    "stale-cleanup",
-    LoopOptions::every(Duration::from_secs(300))
-        .gated_by(Arc::new(gate))
-        .down_after_failures(3),
+    "expired-sweep",
+    LoopOptions::every(Duration::from_secs(300)),
     move |tick: LoopTick| {
         let cleaner = Arc::clone(&cleaner);
         Box::pin(async move {
-            cleaner.sweep_expired(tick.fencing_token()).await
+            while !tick.stopping() && cleaner.sweep_batch(500).await? > 0 {}
+            Ok(())
         })
     },
 )?;
 ```
 
-The task returns `BoxFuture<'static, Result<(), LoopError>>` (where `LoopError` is
-`Box<dyn Error + Send + Sync>`) and receives a `LoopTick`: `loop_name()`, `run()` (1, 2, ...),
-`fencing_token()` (`Option<i64>`, present when a lock gate admitted the run), `stopping()` (turns
-`true` once shutdown begins), and `stopped()` (a future that completes on shutdown, usable in
-`tokio::select!`).
-
-`LoopOptions` is built from `LoopOptions::every(interval)` with builder methods:
-`.initial_delay(d)`, `.gated_by(Arc<dyn LoopGate>)`, `.critical()`, `.down_after_failures(n)`
-(default 3), and `.stuck_after(d)`.
+The task returns `BoxFuture<'static, Result<(), LoopError>>`, where `LoopError` is `Box<dyn Error + Send + Sync>`. `tick.stopped()` is a future that completes on shutdown, for `tokio::select!`.
 
 </TabItem>
 </LangTabs>
 
+What each task receives, and the options (a blank cell means the language has none):
+
+| | Go | Java | TypeScript | Rust |
+|---|---|---|---|---|
+| Register | `b.Loop(name, opts, fn)` | `app.get(Background.class).loop(...)` | `boot.background.loop(...)` | `boot.background().spawn_loop(...)` |
+| Tick: name, run (from 1) | `Loop`, `Run` | `loop()`, `run()` | `loop`, `run` | `loop_name()`, `run()` |
+| Tick: fencing token | `Fence()` (`int64`, `bool`) | `fencingToken()` (present when gated) | `fencingToken` (`bigint \| undefined`) | `fencing_token()` (`Option<i64>`) |
+| Tick: stop | the context | `stopping()` | `signal`, `stopping()` | `stopping()`, `stopped()` |
+| Wait after a run: 10 ms to 24 h | `Interval` | `every(d)` | `intervalMs` | `every(d)` |
+| Wait before the first run (default none, never jittered) | `InitialDelay` | `.initialDelay(d)` | `initialDelayMs` | `.initial_delay(d)` |
+| Jitter: up to this much longer or shorter (default zero, less than the interval) | `Jitter` | `.jitter(d)` | `jitterMs` | |
+| Decides before each run whether it may run | `Gate` | `.gatedBy(gate)` | `gate` | `.gated_by(gate)` |
+| Make the health check critical | `Critical` | `.critical()` | `critical` | `.critical()` |
+| Consecutive failed runs that make it down: 1 to 1000 (default 3) | `DownAfter` | `.downAfterFailures(n)` | `downAfterFailures` | `.down_after_failures(n)` |
+| Down while one run lasts longer than this | `StuckAfter` | `.stuckAfter(d)` | `stuckAfterMs` | `.stuck_after(d)` |
+
 ### How a loop runs, fails and stops
 
-The rules below are what let you predict a loop's behaviour. In short: a loop starts only once the
-whole application is up, never overlaps itself, survives an ordinary failure, and is the first thing to
-stop at shutdown.
+A loop starts only once the whole application is up, never overlaps itself, survives an ordinary failure and is the first thing to stop. These rules let you predict one:
 
-- **Names** match `[a-z][a-z0-9-]*` (at most 100 characters) and are unique.
-- **When it runs.** Loops registered during start-up begin only after **every** module has started, so
-  a loop never sees a half-started application; one registered later begins at once. Commands run
-  through `launch` (Java and Rust) never start loops.
-- **Schedule.** The interval is a fixed delay: the next run starts `interval` after the previous one
-  *ended*, so runs never overlap. Intervals are 10 ms to 24 h. In Java and Rust that is
-  `LoopOptions.every(interval)` / `LoopOptions::every(interval)` with an optional initial delay.
-- **A failed run** is logged at ERROR and counted; the loop carries on. In Java an exception is a
-  failed run and an `Error` (out of memory, stack overflow) ends the loop. In Go and Rust a returned
-  error is a failed run and a **panic** is caught, logged, and ends the loop with its health check down.
-- **Shutdown.** Loops stop **first**, before any module's shutdown hook. A waiting loop ends at once; a
-  running task gets `app.shutdown.drain`, then it is interrupted (Java), aborted (Rust), or left behind
-  with a warning (Go).
-  Stopping first means a loop never runs against a database pool or a client that has already been
-  closed.
-- **No last run at shutdown.** A loop does not run once more when the service stops: loops stop before
-  the server drains, so a last run would miss what the requests still in flight do. Work that must
-  happen once at the end (writing out what requests buffered) is a shutdown action (Go `b.OnShutdown`,
-  which runs after the server drained; Java a module's `shutdown` hook; Rust `boot.on_shutdown`).
-- **Spreading replicas.** Replicas started together run their loops in step, which can put a burst
-  of load on a shared database every interval. Jitter (Go `Jitter`, Java `.jitter(d)`) lengthens or
-  shortens each wait by a random amount up to its value, so the runs drift apart. See [Spreading runs
-  with jitter](#spreading-runs-with-jitter).
+| Topic | What happens |
+|---|---|
+| Names | `[a-z][a-z0-9-]*`, at most 100 characters, unique |
+| Start | Loops registered during start-up begin after **every** module has started, so a loop never sees a half-started application; one registered later begins at once. Commands run through `launch` (Java and Rust) never start loops |
+| Schedule | A fixed delay: the next run starts `interval` after the previous one *ended*, so runs never overlap |
+| A failed run | Logged at ERROR and counted; the loop carries on. In Java an exception is a failed run |
+| A panic (Go, Rust) | Caught and logged; it **ends the loop** with its health check down. Return errors instead |
+| A Java `Error` (out of memory, stack overflow) | Ends the loop the same way |
+| Shutdown | Loops stop **first**, before any module's shutdown hook, so a loop never meets a closed pool. A waiting loop ends at once; a running task gets `app.shutdown.drain`, then is interrupted (Java), aborted (Rust) or left behind with a warning (Go) |
+| A last run at shutdown | None: loops stop before the server drains, so it would miss in-flight requests. Use a shutdown action (Go `b.OnShutdown`, Java a module's `shutdown` hook, Rust `boot.on_shutdown`) |
+| Replicas started together | Their runs line up and burst on a shared database every interval; spread them with [jitter](#spreading-runs-with-jitter) |
 
 #### Spreading runs with jitter
 
-Jitter is zero by default, which means every wait is exactly the interval. It must be zero or more and
-less than the interval; anything else is refused when the loop is registered (Go: a start-up problem;
-Java: `IllegalArgumentException` with the message `loop jitter must be zero or more and less than the
-interval`). The initial delay is never spread, so a loop with an initial delay still waits exactly that
-long before its first run.
+Jitter is zero by default. It must be zero or more and less than the interval; anything else is refused when the loop is registered (Java: `IllegalArgumentException`, `loop jitter must be zero or more and less than the interval`). For example, a loop that waits 40 to 80 seconds between runs and one second before the first:
 
 <LangTabs>
 <TabItem label="Go">
 
-A loop that runs every 40 to 80 seconds, one second after start (the options from
-`go/background/jitter_test.go`):
-
-```go
+```go title="go/background/jitter_test.go"
 b.Loop("spread", background.Options{
 	Interval:     time.Minute,
 	Jitter:       20 * time.Second,
@@ -255,9 +293,7 @@ b.Loop("spread", background.Options{
 </TabItem>
 <TabItem label="Java">
 
-A loop that waits 20 to 100 ms between runs and exactly 150 ms before the first (from `LoopJitterTest`):
-
-```java
+```java title="LoopJitterTest.java"
 app.get(Background.class)
     .loop(
         "spread",
@@ -267,12 +303,10 @@ app.get(Background.class)
         tick -> starts.add(System.nanoTime()));
 ```
 
+This one waits 20 to 100 ms between runs and exactly 150 ms before the first.
+
 </TabItem>
 <TabItem label="TypeScript">
-
-Set `jitterMs` (`>= 0` and `< intervalMs`) and optional `initialDelayMs` on `LoopOptions`. Each wait
-between runs is `intervalMs` lengthened or shortened by a random amount up to `jitterMs`; `initialDelayMs`
-is never jittered:
 
 ```ts
 boot.background.loop(
@@ -289,9 +323,6 @@ boot.background.loop(
 </TabItem>
 <TabItem label="Rust">
 
-`LoopOptions` in Rust does not yet have a jitter option; loops currently run on a fixed delay
-(`LoopOptions::every(interval)`) with an optional `.initial_delay(d)`:
-
 ```rust
 boot.background().spawn_loop(
     "spread",
@@ -301,104 +332,141 @@ boot.background().spawn_loop(
 )?;
 ```
 
+`LoopOptions` in Rust has no jitter option yet: loops run on a fixed delay.
+
 </TabItem>
 </LangTabs>
 
-Use jitter on loops that every replica runs against a shared resource (a database, a partner's API),
-so the replicas' runs do not arrive together every interval.
+Use jitter on loops every replica runs against a shared resource, so their runs do not arrive together.
 
 #### What a failed run logs
 
-A failed run is one ERROR line that names the loop and the run and carries the fields of the error:
-`error` (the error's full text) and `error_type` (the type that failed, found beneath any wrapper that
-only adds context, so a wrapped import error is reported as the import error's type). A failed turn of
-`PerClient.each` / `EachClient` is logged the same way (see
-[Context](/framework/core/context/)). Search your logs by `error_type` to group failures by cause
-rather than by message text. In Go each run is also the root span of a trace of its own, `loop {name}`, and its
-lines carry that trace's id; the error fields, the log settings and the spans are described on
-[Tracing and logging](/framework/core/tracing-and-logging/).
+A failed run is one ERROR line naming the loop and the run, with `error` (the full text) and `error_type` (the type beneath any wrapper that only adds context). Search by `error_type` to group failures by cause. For example, a task that fails with a wrapped error:
 
 <LangTabs>
 <TabItem label="Go">
 
-The message is `loop run failed` with the attributes `loop`, `run`, `error`, `error_type` and any
-fields the error itself adds (`errlog.Attrs`). From the jitter test, a task that returns
-`fmt.Errorf("nightly import: %w", &importError{file: "rates.csv"})` logs:
-
-```text
-msg="loop run failed" loop=importer run=1 error="nightly import: import of rates.csv failed" error_type=*background_test.importError
+```go title="go/background/jitter_test.go"
+func(context.Context, background.Tick) error {
+	return fmt.Errorf("nightly import: %w", &importError{file: "rates.csv"})
+}
 ```
 
-A run cancelled because the application is stopping is logged at DEBUG, not as a failure line.
+The line is `loop run failed` with `loop=importer`, `run=1`, `error="nightly import: import of rates.csv failed"`, `error_type=*background_test.importError` and any fields the error adds (`errlog.Attrs`).
 
 </TabItem>
 <TabItem label="Java">
 
-The message keeps its text, `loop <name> run <n> failed`; the exception is the line's throwable, so its
-stack trace follows. From `LoopJitterTest`, a task that throws
-`new RuntimeException("nightly import", new ImportException("rates.csv"))` logs (as slf4j-simple
-prints it):
-
-```text
-[loop-importer] ERROR io.logres.seroni.core.Background - error=nightly import: import of rates.csv failed error_type=io.logres.seroni.core.LoopJitterTest$ImportException loop importer run 1 failed
+```java title="LoopJitterTest.java"
+tick -> {
+  throw new RuntimeException("nightly import", new ImportException("rates.csv"));
+}
 ```
 
-and a turn of `PerClient.each` that throws the same logs `work for client <client> failed` with the
-same two fields.
+The message is `loop <name> run <n> failed` and the exception is the line's throwable, so its stack trace follows; `error` and `error_type` are key-value fields.
 
 </TabItem>
 <TabItem label="TypeScript">
 
-When a task throws, `Background` logs an `ERROR` entry `"background loop run threw"` with fields
-`{ loop, run, error }` where `error` is the error's class name (`thrown instanceof Error ? thrown.name : "Error"`).
-When a task returns a failed `Result` (`!res.ok`), it logs `"background loop run returned error"` with
-`{ loop, run }`. The `background:<name>` health check reports only the consecutive failure count and
-the error class name (or `"loop run exceeded stuck threshold"`), never the error message.
+```ts
+async () => {
+  throw new Error("nightly import");
+}
+```
+
+Logs `"background loop run threw"` with `{ loop, run, error }`, where `error` is the error's class name. A returned failed `Result` logs `"background loop run returned error"` with `{ loop, run }`.
 
 </TabItem>
 <TabItem label="Rust">
 
-A failed run emits a `tracing::error!` event with fields `loop_name`, `run`, and `error` and the
-message `background loop run failed`. A skipped run logs at `DEBUG` (`background loop run skipped`
-with `reason`), a lost lock logs at `WARN` (`background loop run lost its lock while running`), and
-a panic logs at `ERROR` (`background loop run panicked; the loop ends`).
+```rust
+move |_tick| Box::pin(async move { Err("nightly import failed".into()) })
+```
+
+Emits `tracing::error!` with `loop_name`, `run` and `error` and the message `background loop run failed`.
 
 </TabItem>
 </LangTabs>
 
+More about the log lines:
+
+| Case | Behaviour |
+|---|---|
+| Go, a run cancelled because the application is stopping | Logged at DEBUG, not as a failure |
+| Go, every run | The root span of its own trace, `loop {name}`; the lines carry its id |
+| Rust, a skipped run | DEBUG `background loop run skipped` with `reason` |
+| Rust, a lost lock | WARN `background loop run lost its lock while running` |
+| Rust, a panic | ERROR `background loop run panicked; the loop ends` |
+| A failed turn of `PerClient.each` / `EachClient` | Logged the same way (see [Context](/framework/core/context/)) |
+
+The error fields, log settings and spans are on [Tracing and logging](/framework/core/tracing-and-logging/).
+
 #### Choosing the interval
 
-The interval is the pause *after* a run, so a run that takes 20 seconds on a 30-second interval starts
-again every 50 seconds or so. Pick it from how stale the result may become, not from how long the work
-takes. A run should be small enough to finish well inside the drain at shutdown; work through a large
-backlog in batches over several runs rather than in one long run, and check the stop signal (Go: the
-context; Java: `tick.stopping()`; Rust: `tick.stopping()` or `tick.stopped()`) between batches.
+The interval is the pause *after* a run: a 20-second run on a 30-second interval starts every 50 seconds or so. Pick it from how stale the result may become, not from how long the work takes. Work through a backlog in batches over several runs, checking the stop signal between batches, as in the sweep above.
 
 ### Health
 
-Each loop adds the check `background:<name>`. It is `Down` when the last N runs (default 3) all failed,
-when the loop ended abnormally, or, with a stuck threshold (`.stuckAfter(d)` in Java, `StuckAfter` in
-Go, `.stuck_after(d)` in Rust), while one run lasts longer than that. In Java the reason names the
-exception **class** only, never its message, because health is served without authentication; in Rust
-the reason reports the failure count, stuck run duration, or panic notice without error details.
+Each loop adds the check `background:<name>`. It is informational by default (reported, never makes the application not ready). For example, a loop that decides readiness and goes down after five failed runs or a ten-minute run:
 
-The check is **informational** by default (reported, never makes the application not ready); mark the
-loop critical (`.critical()` in Java and Rust, `Critical: true` in Go) to make it decide readiness.
-`app.health.critical` and `app.health.informational` override either way (see [health
-checks](/framework/core/modules-and-lifecycle/#health-checks)).
+<LangTabs>
+<TabItem label="Go">
 
-Keep most loops informational. A critical check that goes down takes the replica out of rotation, which
-helps only when restarting or replacing the replica would fix the problem. A sweeper that fails because
-the database is briefly unreachable is better reported than allowed to make every replica not ready at
-once. Mark a loop critical when the service is genuinely broken without it. A run skipped by the lock
-gate does not count as a failure; a run that lost its lock does.
+```go
+b.Loop("partner-sync", background.Options{
+	Interval:   time.Minute,
+	Critical:   true,
+	DownAfter:  5,
+	StuckAfter: 10 * time.Minute,
+}, sync)
+```
+
+</TabItem>
+<TabItem label="Java">
+
+```java
+LoopOptions.every(Duration.ofMinutes(1))
+    .critical()
+    .downAfterFailures(5)
+    .stuckAfter(Duration.ofMinutes(10))
+```
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts
+{
+  intervalMs: 60_000,
+  critical: true,
+  downAfterFailures: 5,
+  stuckAfterMs: 10 * 60_000,
+}
+```
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust
+LoopOptions::every(Duration::from_secs(60))
+    .critical()
+    .down_after_failures(5)
+    .stuck_after(Duration::from_secs(600))
+```
+
+</TabItem>
+</LangTabs>
+
+| Topic | What happens |
+|---|---|
+| Down when | The last N runs (default 3) all failed, the loop ended abnormally, or one run lasts longer than the stuck threshold |
+| What the reason shows | Health is served without authentication, so no error message: the exception **class** (Java), the failure count, stuck duration or panic notice (Rust), the failure count and class name (TypeScript) |
+| Overriding | `app.health.critical` and `app.health.informational` override either way (see [health checks](/framework/core/modules-and-lifecycle/#health-checks)) |
+| A run skipped by the lock gate | Not a failure; a run that lost its lock is |
+| Which loops to mark critical | Few: a critical check that goes down takes the replica out of rotation, which helps only when a restart would fix it. A sweeper failing on a briefly unreachable database should not make every replica not ready at once |
 
 ### One replica at a time: the lock gate
 
-With several replicas, each runs every loop. That is right for work that is local to the replica
-(refreshing its own cache) and wrong for work on shared data (a sweep over a table, a call to a
-partner), which would then run once per replica and race itself. To have only one replica do each run,
-gate the loop with a lock (see [Locks](/framework/core/locks/)).
+With several replicas each runs every loop. That is right for a replica's own cache and wrong for work on shared data, which would race itself. Gate the loop with a lock (see [Locks](/framework/core/locks/)). For example, the gate alone:
 
 <LangTabs>
 <TabItem label="Go">
@@ -407,28 +475,19 @@ gate the loop with a lock (see [Locks](/framework/core/locks/)).
 gate, err := locks.ServiceGate(all, "sweeper", 5*time.Second)
 ```
 
-`locks.ServiceGate(all, name, lease)` gates on the default lock store with the service key `name`;
-`locks.NewGate(lock, key, lease)` takes any lock and key. The lease is 100 ms to 24 h, and
-`ServiceGate` fails when no lock instance is configured. A gate implements `background.Gate` and
-decides each run: `Ran`, `Skipped` or `Lost`.
+A gate implements `background.Gate` and decides each run: `Ran`, `Skipped` or `Lost`.
 
 </TabItem>
 <TabItem label="Java">
 
 ```java
-bg.loop(
-    name,
-    LoopOptions.every(Duration.ofMillis(10))
-        .gatedBy(LockGate.service(app.get(Locks.class), "sweeper", Duration.ofSeconds(5))),
-    tick -> {
-      assertThat(tick.fencingToken()).isPresent();
-      // ... the work
-    });
+LoopOptions.every(Duration.ofSeconds(30))
+    .gatedBy(
+        LockGate.service(
+            app.get(Locks.class), "sweeper", Duration.ofSeconds(5)))
 ```
 
-`LockGate.of(store, key, lease)` takes any store and key. `LockGate.service` throws
-`IllegalStateException` when no lock instance is configured. A gate is a `LoopGate`: `enter(loop, work)`
-returns `Ran`, `Skipped(reason)` or `Lost`.
+A gate is a `LoopGate`: `enter(loop, work)` returns `Ran`, `Skipped(reason)` or `Lost`.
 
 </TabItem>
 <TabItem label="TypeScript">
@@ -438,73 +497,42 @@ import { LockKey } from "@seroni/core";
 import { lockGate } from "@seroni/locks";
 
 const gate = lockGate(locks.defaultStore(), LockKey.service("sweeper"), 5_000);
-
-boot.background.loop(
-  "sweeper",
-  {
-    intervalMs: 30_000,
-    gate,
-  },
-  async (tick) => {
-    const token = tick.fencingToken; // bigint | undefined
-    // ... the work, checking tick.signal / tick.stopping()
-  },
-);
 ```
 
-`lockGate(store, key, leaseMs)` (from `@seroni/locks`) returns a `LoopGate` implementing
-`run(signal, fn)` -> `{ kind: "ran", fencingToken? } | { kind: "skipped", reason } | { kind: "lost" }`.
-Inside a gated tick, `tick.signal` combines shutdown and lock-loss cancellation via `AbortSignal.any`, so
-a lost lease aborts `tick.signal` and flips `tick.stopping()` to `true`.
+`lockGate` returns a `LoopGate` whose `run(signal, fn)` resolves to `{ kind: "ran", fencingToken? }`, `{ kind: "skipped", reason }` or `{ kind: "lost" }`. In a gated tick, `tick.signal` combines shutdown and lock loss.
 
 </TabItem>
 <TabItem label="Rust">
 
 ```rust
-use std::sync::Arc;
-use std::time::Duration;
-use seroni_core::background::LoopOptions;
-use seroni_locks::{LeaseLength, LockGate, LockName};
-
 const SWEEPER: LockName = LockName::of("sweeper");
 let lease = LeaseLength::new(Duration::from_secs(5))?;
 let gate = LockGate::service(&locks, &SWEEPER, lease)?;
-
-boot.background().spawn_loop(
-    "sweeper",
-    LoopOptions::every(Duration::from_secs(30)).gated_by(Arc::new(gate)),
-    move |tick| {
-        Box::pin(async move {
-            let _token = tick.fencing_token();
-            // ... the work
-            Ok(())
-        })
-    },
-)?;
 ```
 
-`LockGate::new(lock, key, lease)` takes any `Lock` and `LockKey`; `LockGate::service(&locks, name, lease)`
-gates on the default lock instance with a service-scoped key and returns a `StartupError` when no lock
-instance is configured. A gate implements `seroni_core::background::LoopGate`: `admit` returns
-`GateOutcome::Ran(Result<(), LoopError>)`, `GateOutcome::Skipped(String)`, or `GateOutcome::Lost`.
+A gate implements `seroni_core::background::LoopGate`: `admit` returns `GateOutcome::Ran(Result<(), LoopError>)`, `GateOutcome::Skipped(String)` or `GateOutcome::Lost`.
 
 </TabItem>
 </LangTabs>
 
-Each run takes the lock with a wait of **zero**: if another replica holds it, this run is skipped (not
-delayed) and counted as `skipped`. While the run lasts the lease is refreshed (every third of it). If
-the lock is lost mid-run, the task is interrupted (Java), its context cancelled (Go), or the lock
-future completes with `WithLock::Lost` (Rust) and the run counts as `lost` (a failure for health): it
-ran without exclusion. Pass the fencing token to whatever the run writes so a write from a run that lost
-its lock can be refused. A lock store that is down is a failed run.
+| | Go | Java | TypeScript | Rust |
+|---|---|---|---|---|
+| Gate on the default lock store, service key | `locks.ServiceGate(all, name, lease)` | `LockGate.service(locks, name, lease)` | `lockGate(locks.defaultStore(), LockKey.service(name), leaseMs)` | `LockGate::service(&locks, &name, lease)` |
+| Any lock and key | `locks.NewGate(lock, key, lease)` | `LockGate.of(store, key, lease)` | `lockGate(store, key, leaseMs)` | `LockGate::new(lock, key, lease)` |
+| No lock instance configured | `ServiceGate` fails | `IllegalStateException` | | `StartupError` |
+| Lease | 100 ms to 24 h | | | |
 
-Be precise about what the gate promises: **no two replicas run the loop at the same time**. It does not
-share one schedule between them. A replica that asks while another holds the lock skips; one that asks
-after the other has finished (and released the lock) runs. With short runs and several replicas, the
-work can therefore run more often than the interval suggests, so write it to be cheap and harmless when
-there is nothing to do (a sweep that finds no rows). Do not read `skipped` as a problem: on a gated loop
-with several replicas it is the normal case. Choose the lease as on the [locks page](/framework/core/locks/#taking-a-lock): it is
-how long the lock outlives a replica that crashed mid-run, not a limit on how long the run may take.
+What the gate promises:
+
+| Situation | What happens |
+|---|---|
+| Another replica holds the lock | The run is skipped (not delayed) and counted `skipped`; on a gated loop with several replicas that is the normal case, not a problem |
+| While a run lasts | The lease is refreshed every third of it |
+| The lock is lost mid-run | The task is interrupted (Java), its context cancelled (Go), its signal aborted (TypeScript) or the lock future completes with `WithLock::Lost` (Rust); the run counts as `lost`, a failure for health, because it ran without exclusion |
+| The lock store is down | A failed run |
+| Fencing token | Pass it to whatever the run writes, so a write from a run that lost its lock can be refused |
+| Not a shared schedule | **No two replicas run the loop at the same time**; a replica that asks after the other released the lock runs. With short runs the work can run more often than the interval, so make it cheap when there is nothing to do |
+| The lease | How long the lock outlives a replica that crashed mid-run, not a limit on the run: see [taking a lock](/framework/core/locks/#taking-a-lock) |
 
 A loop that works per client does the fan-out inside its tick: see [Context](/framework/core/context/).
 
@@ -512,14 +540,11 @@ A loop that works per client does the fan-out inside its tick: see [Context](/fr
 
 ## TypeScript isolated background workers and CPU offload pool
 
-Because each TypeScript HTTP worker runs on a single JavaScript event loop, scaling across CPU cores and isolating bursty outbox polling or synchronous CPU-heavy work (PDF/CSV generation, compression, crypto, large JSON transforms) requires dedicated worker primitives. `@seroni/runtime` provides three production primitives for TypeScript deployments.
+Each TypeScript HTTP worker runs on one JavaScript event loop. `@seroni/runtime` gives you primitives to spread across cores and to keep bursty polling or CPU-heavy work (PDF or CSV generation, compression, crypto, large JSON transforms) off it.
 
 ### Multi-core HTTP clustering and pool sizing (`serveCluster` / `runCluster`)
 
-- **`serveCluster(options)`** and **`runCluster(options)`** run your application either inline on a single process (zero overhead when `workers <= 1`) or as a primary supervisor spawning `N` HTTP worker processes (using `Bun.spawn` on Bun and `node:cluster` on Node, with `SO_REUSEPORT` enabled automatically when `workerCount > 1`).
-- **Container-aware worker counts (`HTTP_WORKERS=auto`).** Resolve `HTTP_WORKERS` with `parseWorkerSpec(process.env["HTTP_WORKERS"], 1)` or `resolveWorkerCountFromEnv()`. Passing `workers: "auto"` calls `detectAvailableCores()`, which inspects `os.availableParallelism()` and Linux cgroup v2 (`/sys/fs/cgroup/cpu.max`) / cgroup v1 CPU quotas so a container never oversubscribes cores.
-- **Database pool budgeting (`splitPoolSize`).** Every HTTP worker receives a `ClusterWorkerContext` with `ctx.splitPoolSize(totalPoolMax)` (also exported standalone as `splitPoolSize(totalPoolMax, workers)`), returning `totalPoolMax` when `workers <= 1` and `Math.max(2, Math.floor(totalPoolMax / workers))` otherwise, keeping total connections across `N` workers within the database pool budget.
-- **Single-instance background isolation.** Pass a `background(ctx)` callback to `serveCluster` / `runCluster`: in multi-worker mode it runs **once** in a dedicated `SERONI_WORKER_ROLE=background` child process (`backgroundIsolation: "process"`, default) or in the primary supervisor (`backgroundIsolation: "primary"`), never duplicated across HTTP workers.
+For example, `workers` of `"auto"` sizes the cluster to the container, each worker gets a share of the database pool, and `background` runs once:
 
 ```ts
 import { createSqlClient, parseWorkerSpec, serveCluster } from "@seroni/runtime";
@@ -547,14 +572,16 @@ const handleRes = await serveCluster({
 });
 ```
 
+| Part | What it does |
+|---|---|
+| `serveCluster(options)`, `runCluster(options)` | Run inline in one process (no overhead when `workers <= 1`), or as a primary supervisor spawning `N` HTTP worker processes (`Bun.spawn` on Bun, `node:cluster` on Node, `SO_REUSEPORT` enabled when `workerCount > 1`) |
+| `HTTP_WORKERS=auto` | Resolve with `parseWorkerSpec(process.env["HTTP_WORKERS"], 1)` or `resolveWorkerCountFromEnv()`. `workers: "auto"` calls `detectAvailableCores()`: `os.availableParallelism()` and the Linux cgroup v2 (`/sys/fs/cgroup/cpu.max`) and v1 CPU quotas, so a container never oversubscribes cores |
+| `ctx.splitPoolSize(totalPoolMax)` | On the `ClusterWorkerContext` (also exported as `splitPoolSize(totalPoolMax, workers)`): `totalPoolMax` when `workers <= 1`, else `Math.max(2, Math.floor(totalPoolMax / workers))`, keeping total connections within budget |
+| `background(ctx)` | In multi-worker mode runs **once**, in a dedicated `SERONI_WORKER_ROLE=background` child process (`backgroundIsolation: "process"`, the default) or in the primary supervisor (`"primary"`), never in every HTTP worker |
+
 ### Isolated background and outbox workers
 
-- **`runIsolatedWorker(options)`** launches a background worker either on a dedicated OS thread (`mode: "thread"`, default, via `node:worker_threads`) or in a dedicated child process (`mode: "process"`, via `Bun.spawn` on Bun or `node:child_process` on Node). Thread mode supports `entry` (file path / `URL`) or inline `script`, `workerData`, optional startup handshake (`waitForReady: true` waiting for `{ type: "seroni:ready" }`, `ISOLATED_READY_TYPE`), and graceful `stop(drainMs)` (sending `{ type: "seroni:shutdown" }`, `ISOLATED_SHUTDOWN_TYPE`, before terminating after `drainMs`). Inside a thread worker module, **`runIsolatedWorkerEntry(fn)`** wires the ready/shutdown protocol and returns an `AbortSignal` plus cleanup hook.
-- **`IsolatedOutboxRunner`** wraps `runIsolatedWorker` (supporting `mode: "thread" | "process" | "inline"`) with a dedicated small DB pool cap (`dbPoolSize`, default `2`, exposed as `workerData.dbPoolSize` in thread mode, `SERONI_OUTBOX_DB_POOL_SIZE` in process mode, or `ctx.dbPoolSize` inline) and automatic **single-poller cluster coordination**.
-- **Cluster coordination (`shouldRunBackgroundWorker` / `SERONI_WORKER_ROLE=background`).** Under multi-core HTTP clustering (`serveCluster` / `runCluster`), `IsolatedOutboxRunner` checks `shouldRunBackgroundWorker(clusterPolicy)` before starting so `N` HTTP workers never spawn `N` duplicate pollers:
-  - `"single"` (default): runs **once** — in a dedicated `SERONI_WORKER_ROLE=background` process, in single-process mode, or on HTTP worker `#1` (`runner.skipped` is `true` on workers `2..N`).
-  - `"dedicated"`: runs only in a dedicated `SERONI_WORKER_ROLE=background` process or single-process mode (never inside clustered HTTP workers).
-  - `"all"`: explicit opt-in to run in every worker process.
+For example, run the outbox poller on its own thread, once per cluster:
 
 ```ts
 import { IsolatedOutboxRunner } from "@seroni/runtime";
@@ -572,9 +599,20 @@ const started = await outbox.start();
 // On shutdown: await outbox.stop(10_000);
 ```
 
+| Part | What it does |
+|---|---|
+| `runIsolatedWorker(options)` | Launches a worker on a dedicated thread (`mode: "thread"`, default, `node:worker_threads`) or child process (`mode: "process"`, `Bun.spawn` or `node:child_process`). Thread mode takes `entry` (path or `URL`) or inline `script`, `workerData`, an optional startup handshake (`waitForReady: true` waits for `{ type: "seroni:ready" }`, `ISOLATED_READY_TYPE`) and `stop(drainMs)` (sends `{ type: "seroni:shutdown" }`, `ISOLATED_SHUTDOWN_TYPE`, then terminates after `drainMs`) |
+| `runIsolatedWorkerEntry(fn)` | Inside a thread worker module: wires the ready and shutdown protocol and returns an `AbortSignal` plus a cleanup hook |
+| `IsolatedOutboxRunner` | Wraps `runIsolatedWorker` (`mode: "thread" \| "process" \| "inline"`) with a small database pool (`dbPoolSize`, default `2`: `workerData.dbPoolSize` in thread mode, `SERONI_OUTBOX_DB_POOL_SIZE` in process mode, `ctx.dbPoolSize` inline) |
+| `clusterPolicy: "single"` (default) | Runs once: in the `SERONI_WORKER_ROLE=background` process, in single-process mode, or on HTTP worker `#1` (`runner.skipped` is `true` on workers `2..N`) |
+| `clusterPolicy: "dedicated"` | Only in a `SERONI_WORKER_ROLE=background` process or single-process mode, never in a clustered HTTP worker |
+| `clusterPolicy: "all"` | Explicit opt-in to run in every worker process |
+
+The runner checks `shouldRunBackgroundWorker(clusterPolicy)` before starting, so `N` HTTP workers never spawn `N` pollers.
+
 ### CPU offload worker pool (`createCpuPool` / `CpuWorkerPool`)
 
-Offload synchronous CPU-bound computations off HTTP event loops onto a fixed-size `node:worker_threads` pool using `createCpuPool` (returns a `CpuWorkerPool`):
+For example, move a synchronous byte transform onto a fixed-size `node:worker_threads` pool:
 
 ```ts
 import { createCpuPool } from "@seroni/runtime";
@@ -584,7 +622,7 @@ const pool = createCpuPool({
   maxQueue: 64, // default: Math.max(size * 16, 64)
   defaultTimeoutMs: 5_000,
   tasks: {
-    // Return a bare ArrayBuffer (auto-transferred) or wrap with ctx.transfer / cpuTransfer:
+    // Return a bare ArrayBuffer (auto-transferred) or wrap with ctx.transfer
     transformBytes(buf: ArrayBuffer, ctx) {
       const view = new Uint8Array(buf);
       for (let i = 0; i < view.length; i++) view[i] ^= 0xff;
@@ -593,71 +631,54 @@ const pool = createCpuPool({
   },
 });
 
-// Zero-copy transfer of input ArrayBuffer to the worker thread:
+// Zero-copy transfer of the input ArrayBuffer to the worker thread:
 const res = await pool.run("transformBytes", inputBuffer, {
   transfer: [inputBuffer],
   timeoutMs: 2_000,
 });
 if (!res.ok) {
-  // Typed CpuPoolError: "QUEUE_FULL" | "TIMEOUT" | "POOL_CLOSED" | "TASK_NOT_FOUND" | "TASK_FAILED" | "WORKER_CRASHED"
+  // CpuPoolError: "QUEUE_FULL" | "TIMEOUT" | "POOL_CLOSED"
+  //   | "TASK_NOT_FOUND" | "TASK_FAILED" | "WORKER_CRASHED"
 }
 
-const { size, active, queued, idle } = pool.stats(); // O(1) utilization snapshot
+const { size, active, queued, idle } = pool.stats(); // O(1)
 // On shutdown: await pool.close(5_000);
 ```
 
-- **Inline tasks or dedicated module.** Pass self-contained `tasks` for full TypeScript input/output type inference on `pool.run(name, payload, opts)`, or pass `workerScript` pointing to a module that registers handlers with `defineCpuWorkerTasks(tasks)` (when tasks need imports or shared native modules).
-- **Zero-copy transfers.** Pass `transfer: [arrayBuffer]` in `pool.run(...)` to move ownership into the worker without copying. On return, a bare `ArrayBuffer` is transferred automatically, or wrap structured values with `ctx.transfer(value, [buf])` / `cpuTransfer(value, [buf])`.
-- **O(1) stats and bounded backpressure.** `pool.stats()` reports `{ size, active, queued, idle }` in O(1) time. When all workers are busy and the FIFO queue reaches `maxQueue`, `pool.run(...)` immediately resolves with `err({ kind: "cpu-pool-error", code: "QUEUE_FULL", ... })` so callers can shed load cleanly.
-- **Per-task timeouts with wedged-worker replacement.** If a task exceeds `timeoutMs` (or `defaultTimeoutMs`) while running — or if a worker thread crashes (`WORKER_CRASHED`) — the pool settles the caller with `TIMEOUT` (or `WORKER_CRASHED`), terminates the wedged thread, and automatically respawns a fresh worker into the slot. Calling `pool.close(drainMs = 5_000)` fails queued tasks with `POOL_CLOSED`, waits up to `drainMs` for active tasks, and terminates all threads.
+| Part | What it does |
+|---|---|
+| Inline tasks or a module | Pass self-contained `tasks` for full type inference on `pool.run(name, payload, opts)`, or `workerScript` pointing to a module that registers handlers with `defineCpuWorkerTasks(tasks)` (when tasks need imports or native modules) |
+| Zero-copy transfers | `transfer: [arrayBuffer]` in `pool.run` moves ownership into the worker. A returned bare `ArrayBuffer` transfers automatically; wrap structured values with `ctx.transfer(value, [buf])` or `cpuTransfer(value, [buf])` |
+| Backpressure | When all workers are busy and the FIFO queue reaches `maxQueue`, `pool.run` resolves at once with `err({ kind: "cpu-pool-error", code: "QUEUE_FULL", ... })`, so callers can shed load |
+| Timeouts and crashes | A task over `timeoutMs` (or `defaultTimeoutMs`), or a crashed worker, settles the caller with `TIMEOUT` or `WORKER_CRASHED`; the pool terminates the thread and respawns a fresh one |
+| `pool.close(drainMs = 5_000)` | Fails queued tasks with `POOL_CLOSED`, waits up to `drainMs` for active ones, terminates all threads |
 
 </LangOnly>
 
 ## Metrics
 
-Metrics are numbers a monitoring system scrapes and graphs over time: how many requests, how long they
-took, how many runs failed. The framework records the common ones for you ([built-in
-metrics](#built-in-metrics)), so before adding your own, check whether they already answer the
-question. Add a metric for something your operators will watch or alert on: orders placed per channel,
-how long an export takes, how deep a queue is. A metric is not a log: it says *how many* and *how long*,
-never *which one*. To find out which order failed, log it.
-
-The application has one registry, which the framework creates and passes to you; there is no global
-registry. An instrument is a **family** with fixed label names (the dimensions you will want to break
-it down by); you ask for the series for a set of label values and record on it, and may keep the series
-for hot paths. A family without labels records directly.
-
-### Choosing an instrument
-
-- A **counter** only goes up: things that happened (`app_orders_total`, `app_exports_failed_total`).
-  Monitoring derives rates from it.
-- A **gauge** is a value that goes up and down: a current level (`app_queue_depth`). When the value is
-  cheap to read, a **callback gauge** reads it when the metrics are exported, so it is never stale and
-  you never forget to update it.
-- A **timer** records durations as a histogram: how long something took (`app_export_seconds`). Give it
-  buckets around the durations you care about; the default buckets run from 5 ms to 10 s (`0.005, 0.01,
-  0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10` seconds), and you may give up to 50 bounds, positive and
-  strictly increasing.
+A metric says *how many* and *how long*, never *which one*: to find the failed order, log it. The framework records the common metrics ([built-in metrics](#built-in-metrics)), so add your own only for what operators will watch or alert on. The application has one registry, passed to you; there is none global. An instrument is a **family** with fixed label names. You ask it for a series by label values and record on it, and may keep the series for hot paths. For example, one counter, one timer and one gauge:
 
 <LangTabs>
 <TabItem label="Go">
 
-`b.Metrics()` is the application's `*metrics.Registry` (never global):
-
 ```go
+reg := b.Metrics()
+
 orders, err := reg.Counter("app_orders_total", "Orders placed.", "kind")
 orders.With("web").Inc()
 
-jobs, err := reg.TimerWithBuckets("app_job_seconds", "Job time.", []float64{0.1, 1.0}, "job")
+jobs, err := reg.TimerWithBuckets(
+	"app_job_seconds", "Job time.", []float64{0.1, 1.0}, "job",
+)
 jobs.With("export").Record(50 * time.Millisecond)
 
-err = reg.GaugeFunc("app_pool_size", "Pool size.", func() float64 { return float64(depth.Load()) })
+err = reg.GaugeFunc("app_pool_size", "Pool size.", func() float64 {
+	return float64(depth.Load())
+})
 ```
 
-The instruments are `Counter` (`Inc`, `Add`), `Gauge` (`Set`, `Add`), `GaugeFunc` (read when exported)
-and `Timer` (`Record`); each family has `With(values...)` for a series. `metrics.WritePrometheus(w,
-snapshot)` writes the text format, the same bytes as the Java writer. Go has no `removeSeries`
-equivalent.
+`Counter` has `Inc` and `Add`, `Gauge` has `Set` and `Add`, `Timer` has `Record`; each family has `With(values...)`. Go has no `removeSeries`.
 
 </TabItem>
 <TabItem label="Java">
@@ -666,123 +687,103 @@ equivalent.
 Counter c = metrics.counter("app_orders_total", "Orders placed.", "kind");
 c.labels("web").inc();
 
-Timer t = metrics.timer("app_job_seconds", "Job time.", List.of(0.1, 1.0), "job");
+Timer t =
+    metrics.timer("app_job_seconds", "Job time.", List.of(0.1, 1.0), "job");
 t.labels("export").record(Duration.ofMillis(50));
 
-metrics.gauge("app_pool_size", "Pool size.", depth::get);   // read when exported
+// read when exported
+metrics.gauge("app_pool_size", "Pool size.", depth::get);
 ```
 
-`counter.inc()`, `gauge.set(v)` and `timer.record(d)` work directly on a family without labels. A
-timer's series also has `time(callable)`, which records even when the work throws.
-
-A label value that will never be recorded again (a closed client, a finished tenant) is dropped with
-`counter.removeSeries("label", "value")` (also on `Timer`), which returns how many series it removed
-and frees their share of `app.metrics.max-series`. A series handle kept from before is detached: ask
-`labels(...)` again to start a new series.
+A family without labels records directly (`counter.inc()`, `gauge.set(v)`, `timer.record(d)`). A timer's series also has `time(callable)`, which records even when the work throws.
 
 </TabItem>
 <TabItem label="TypeScript">
 
-`boot.metrics` is the application's `Metrics` instance (`MemoryMetrics` or `NoopMetrics` from
-`@seroni/core`, never global):
-
 ```ts
-const orders = boot.metrics.counter("app_orders_total", "Orders placed.", "kind");
+const m = boot.metrics;
+
+const orders = m.counter("app_orders_total", "Orders placed.", "kind");
 orders.labels("web").inc();
 
-const jobs = boot.metrics.timer("app_job_seconds", "Job time.", ["job"], [0.1, 1.0]);
+const jobs = m.timer("app_job_seconds", "Job time.", ["job"], [0.1, 1.0]);
 jobs.labels("export").recordMs(50);
 
-boot.metrics.callbackGauge("app_pool_size", "Pool size.", () => depth); // read at snapshot time
+// read at snapshot time
+m.callbackGauge("app_pool_size", "Pool size.", () => depth);
 ```
 
-The instruments are:
-
-- `counter(name, help, ...labelNames)`: `.labels(...vals).inc(amount?)` (or `.inc(amount?)` directly on a label-less counter).
-- `gauge(name, help, ...labelNames)`: `.labels(...vals).set(v)` / `.inc(d?)` / `.dec(d?)` (or directly when label-less).
-- `callbackGauge(name, help, fn)`: evaluated on `snapshot()` (throwing callbacks are omitted from the snapshot).
-- `timer(name, help, labelNames?, buckets?)`: defaults to `DEFAULT_TIMER_BUCKETS`; record via `.labels(...vals).recordMs(ms)`, `.recordSeconds(s)`, or `.recordNanos(ns)`.
-
-Render Prometheus text exposition format 0.0.4 with `PrometheusText.write(metrics.snapshot())`
-(`@seroni/core`), or mount the HTTP endpoint with `metricsRoutes({ metrics, path?, bearerToken? })` from
-`@seroni/http`. Removing individual series (`removeSeries`) is not built yet in TypeScript `Metrics`.
+`gauge(name, help, ...labelNames)` has `set`, `inc` and `dec`; a timer also has `recordSeconds` and `recordNanos`, and defaults to `DEFAULT_TIMER_BUCKETS`. A throwing callback gauge is left out of the snapshot. `boot.metrics` is a `MemoryMetrics` or a `NoopMetrics`.
 
 </TabItem>
 <TabItem label="Rust">
 
-`boot.metrics()` returns the application's `&Metrics` (`seroni_core::metrics::Metrics`, cloneable and
-never global):
-
 ```rust
-use std::time::Duration;
-
 let metrics = boot.metrics();
+
 let orders = metrics.counter("app_orders_total", "Orders placed.", &["kind"])?;
 orders.labels(&["web"])?.inc();
 
 let jobs = metrics.timer_with_buckets(
-    "app_job_seconds",
-    "Job time.",
-    &[0.1, 1.0],
-    &["job"],
+    "app_job_seconds", "Job time.", &[0.1, 1.0], &["job"],
 )?;
 jobs.labels(&["export"])?.record(Duration::from_millis(50));
 
-metrics.gauge_fn("app_pool_size", "Pool size.", move || depth.load(Ordering::Relaxed) as f64)?;
+metrics.gauge_fn("app_pool_size", "Pool size.", move || {
+    depth.load(Ordering::Relaxed) as f64
+})?;
 ```
 
-The instruments are `Counter` (`labels(&[...])?.inc()` / `.inc_by(amount)`, or `.inc()` directly on a
-label-less counter), `Gauge` (`labels(&[...])?.set(v)` / `.inc(d)` / `.dec(d)`), callback gauges via
-`metrics.gauge_fn(name, help, f)` (read when exported), and `Timer` (`timer` with `DEFAULT_BUCKETS` or
-`timer_with_buckets`, recording via `labels(&[...])?.record(duration)`).
-
-`counter.remove_series("label", "value")` (also on `Gauge` and `Timer`) removes matching series, returns
-the count removed, and frees their share of `app.metrics.max-series`. `seroni_core::metrics::prometheus_text(&metrics.snapshot())`
-renders the Prometheus text exposition format with content type `seroni_core::metrics::CONTENT_TYPE`.
+`Counter` has `inc` and `inc_by(amount)`, `Gauge` has `set`, `inc` and `dec`, and `timer` uses `DEFAULT_BUCKETS`. A family without labels records directly.
 
 </TabItem>
 </LangTabs>
 
+| Instrument | Use it for | Example |
+|---|---|---|
+| Counter | Things that happened; it only goes up, monitoring derives rates | `app_orders_total` |
+| Gauge | A current level that goes up and down; a **callback gauge** reads a cheap value when exported, so it is never stale | `app_queue_depth` |
+| Timer | How long something took, as a histogram. Default buckets 5 ms to 10 s (`0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10` seconds); up to 50 bounds, positive and strictly increasing | `app_export_seconds` |
+
 ### Rules
 
-Checked when the instrument is created (an error from the constructor — in Java an
-`IllegalArgumentException`, in Rust a `MetricsError` — is a bug in your code):
+Checked when the instrument is created. A failure is a bug in your code: an error from the constructor, an `IllegalArgumentException` in Java, a `MetricsError` in Rust. For example, in Go:
 
-- names `[a-z][a-z0-9_]*`, at most 200 characters; counters end in **`_total`**, timers in
-  **`_seconds`** (they record seconds), gauges in neither. Prefix with your component (`orders_`);
-  `fw_` is the framework's and applications must not use it.
-- help text 1 to 500 characters; at most 10 label names, `[a-z][a-z0-9_]*`, not `le`, `quantile` or
-  starting with `__`;
-- creating an instrument again with the same definition returns the same family; a different help,
-  type, labels or buckets for the same name is refused.
+```go
+_, err := reg.Counter("app_orders", "Orders placed.")        // no _total
+_, err = reg.Counter("app_orders_total", "Orders placed.")   // ok
+```
 
-At run time recording **never throws** for a label *value*: `null` becomes empty and values longer than
-200 characters are cut. Only a wrong *number* of values is an error.
+| Subject | Rule |
+|---|---|
+| Name | `[a-z][a-z0-9_]*`, at most 200 characters; counters end in **`_total`**, timers in **`_seconds`** (they record seconds), gauges in neither; prefix with your component (`orders_`) |
+| Reserved prefix | `fw_` is the framework's; applications must not use it |
+| Help text | 1 to 500 characters |
+| Label names | At most 10, `[a-z][a-z0-9_]*`, not `le`, `quantile` or starting with `__` |
+| Creating again | The same definition returns the same family; a different help, type, labels or buckets for the name is refused |
+| Label values at run time | Recording **never throws**: `null` becomes empty, values over 200 characters are cut. Only a wrong *number* of values is an error |
+| Cardinality | A family holds at most `app.metrics.max-series` series (default 1000, range 1 to 100 000). Past that, new label combinations are dropped, counted in `fw_metrics_dropped_series_total{metric="..."}` and logged once |
+| Good labels | A small, fixed set of values: a channel, an outcome, a route pattern, a loop name. Never ids, request paths, user input or exception messages |
+| Per client | Only when clients are few and known; drop a departed client's series (Java `removeSeries`, Rust `remove_series`, which also frees its share of `app.metrics.max-series`) |
 
-**Cardinality is bounded.** A family holds at most `app.metrics.max-series` series (default 1000, range
-1 to 100 000). Past that, recordings for new label combinations are dropped, counted in
-`fw_metrics_dropped_series_total{metric="..."}`, and logged once. So never use ids, request paths, user
-input or exception messages as label values.
-
-The reason for the bound: every distinct combination of label values is a separate series, which the
-service holds in memory and the monitoring system stores for as long as it keeps data. A label such as
-an order id creates a new series for every order, so memory and storage grow with traffic until
-something falls over. The bound turns that slow failure into a visible one: the dropped-series counter
-goes up and the new combinations are simply not recorded. Good labels have a small, fixed set of
-values: a channel, an outcome, a route pattern, a loop name. Per-client labels are acceptable only when
-the number of clients is small and known; a client that leaves can be removed (Java `removeSeries`,
-Rust `remove_series`).
+Every label combination is a series held in memory and stored by monitoring, so an order id would grow both with traffic. <Why title="Why a hard bound">The bound turns a slow failure (memory and storage growing until something falls over) into a visible one: the dropped-series counter goes up.</Why>
 
 ### Drivers
 
+Choose the driver in configuration:
+
+```yaml title="config/application.yaml"
+app:
+  metrics:
+    driver: memory
+```
+
 | `app.metrics.driver` | Behaviour |
 |---|---|
-| `memory` (default) | in-process; a snapshot and the Prometheus endpoint read it |
-| `noop` | records nothing; names are still checked |
+| `memory` (default) | In-process; a snapshot and the Prometheus endpoint read it |
+| `noop` | Records nothing, but still checks names and labels, so a wrong name fails in tests with either driver. The endpoint then serves nothing, and start-up warns when it is enabled |
 
-Keep `memory` unless nothing will ever read the metrics. `noop` still checks names and labels, so a
-wrong name fails in tests with either driver, but the endpoint then serves nothing, and start-up warns
-when the endpoint is enabled with it.
+Keep `memory` unless nothing will ever read the metrics.
 
 ### Built-in metrics
 
@@ -796,122 +797,114 @@ when the endpoint is enabled with it.
 | `fw_background_run_duration_seconds` | timer | `loop` (skipped runs are not timed) |
 | `fw_metrics_dropped_series_total` | counter | `metric` |
 
-`route` is the matched route **pattern** (`/orders/{id}`), or `<unmatched>`, so a scan of random paths
-cannot create series.
+`route` is the matched route **pattern** (`/orders/{id}`), or `<unmatched>`, so a scan of random paths cannot create series. Go also times every database statement and reports on its own tracing (`fw_db_*`, `fw_tracing_*`), listed on [Tracing and logging](/framework/core/tracing-and-logging/#metrics).
 
-A few useful readings of these: a rising `fw_usecase_runs_total{outcome="conflict"}` on one use case
-means concurrent writers on the same aggregates, or unique violations, which are counted as conflicts
-too (for the first, consider a `retry` [conflict policy](/framework/core/write-path/#conflict-policy)); `outcome="internal"` is always worth an alert;
-`fw_background_runs_total{outcome="lost"}` means a gated loop ran without exclusion; and any increase of
-`fw_metrics_dropped_series_total` means a label with too many values.
-
-Go also times every database statement and reports on its own tracing (`fw_db_*` and
-`fw_tracing_*`); those metrics are listed on [Tracing and logging](/framework/core/tracing-and-logging/#metrics).
+| Reading | What it means |
+|---|---|
+| `fw_usecase_runs_total{outcome="conflict"}` rising on one use case | Concurrent writers on the same aggregates, or unique violations (counted as conflicts too); for the first, consider a `retry` [conflict policy](/framework/core/write-path/#conflict-policy) |
+| `outcome="internal"` | Always worth an alert |
+| `fw_background_runs_total{outcome="lost"}` | A gated loop ran without exclusion |
+| Any increase of `fw_metrics_dropped_series_total` | A label with too many values |
 
 ### The Prometheus endpoint
 
-Off by default; metrics reveal routes and volumes, so exposing them is your decision. The HTTP module
-mounts it. Turn it on where a Prometheus server (or a compatible agent) scrapes the service, and set a
-bearer token unless the path is reachable only from inside your network:
+It is off by default, because metrics reveal routes and volumes. The HTTP module mounts it. Turn it on where a Prometheus server scrapes the service. For example, on a private path:
 
-| Key | Default | Meaning |
-|---|---|---|
-| `http.metrics.enabled` | `false` | mount the endpoint |
-| `http.metrics.path` | `/metrics` | literal segments, no trailing slash |
-| `http.metrics.bearer-token` | none | a secret, from the environment (`HTTP_METRICS_BEARER_TOKEN`) |
-
-```yaml
+```yaml title="config/application.yaml"
 http:
   metrics:
     enabled: true
     path: /internal/metrics
 ```
 
-With a token set, scrapes need `Authorization: Bearer <token>` (compared in constant time; Go compares
-SHA-256 digests of the two); otherwise `401`. Start-up warns when the endpoint is enabled without a token, or with the `noop` driver. The body
-is the Prometheus text format 0.0.4; timers appear as histograms (`_bucket`, `_sum`, `_count`). Go, Java
-and Rust write the exact same text (numbers in Java's `Double.toString` form), and a shared conformance
-test checks it, so dashboards and alerts keep working when a service moves from one language to another.
+| Key | Default | Meaning |
+|---|---|---|
+| `http.metrics.enabled` | `false` | Mount the endpoint |
+| `http.metrics.path` | `/metrics` | Literal segments, no trailing slash |
+| `http.metrics.bearer-token` | none | A secret, from the environment (`HTTP_METRICS_BEARER_TOKEN`); set it unless the path is reachable only from inside your network |
 
-```
+With a token, scrapes need `Authorization: Bearer <token>` (constant-time compare; Go compares SHA-256 digests) or get `401`. Start-up warns when the endpoint is enabled without a token, or with the `noop` driver. The body is the Prometheus text format 0.0.4, timers as histograms (`_bucket`, `_sum`, `_count`):
+
+```text
 fw_http_server_requests_total{method="GET",route="/ping",status="200"} 1
 ```
 
-In Rust, passing `metrics: Some(boot.metrics().clone())` in `seroni_http::DispatcherConfig` enables the
-built-in `/metrics` endpoint (bypassing global application middleware) and records the HTTP request
-metrics. Without the HTTP module, serve the exposition text yourself: `MetricsEndpoint.handler(metrics, token)`
-in Java, `metrics.Handler(registry, bearerToken)` in Go, or `seroni_core::metrics::prometheus_text(&metrics.snapshot())`
-with `seroni_core::metrics::CONTENT_TYPE` in Rust. See also [HTTP](/framework/web/http/).
+Go, Java, TypeScript and Rust write the same text (Java's numbers in `Double.toString` form) and a shared conformance test checks it, so dashboards survive a move between languages. Without the HTTP module, serve it yourself (see also [HTTP](/framework/web/http/)):
+
+| Language | Serve the text |
+|---|---|
+| Go | `metrics.Handler(registry, bearerToken)`; `metrics.WritePrometheus(w, snapshot)` writes it |
+| Java | `MetricsEndpoint.handler(metrics, token)` |
+| TypeScript | `metricsRoutes({ metrics, path?, bearerToken? })` from `@seroni/http`; `PrometheusText.write(metrics.snapshot())` from `@seroni/core` |
+| Rust | `seroni_core::metrics::prometheus_text(&metrics.snapshot())` with `seroni_core::metrics::CONTENT_TYPE`; passing `metrics: Some(boot.metrics().clone())` in `seroni_http::DispatcherConfig` mounts `/metrics` (bypassing global application middleware) and records HTTP request metrics |
 
 ## Testing
+
+Create a plain registry in a unit test and read it back. For example:
 
 <LangTabs>
 <TabItem label="Go">
 
-`metrics.NewRegistry(metrics.WithMaxSeries(n))` is a plain registry for a unit test; read it with
-`Snapshot()`. For loops, build the loops with `background.NewLoops(logger, registry, clock)`, or start a
-real application and wait for a condition.
+```go
+reg, err := metrics.NewRegistry(metrics.WithMaxSeries(100))
+orders, err := reg.Counter("app_orders_total", "Orders placed.", "kind")
+orders.With("web").Inc()
+snap := reg.Snapshot()
+```
+
+For loops, build them with `background.NewLoops(logger, registry, clock)`, or start a real application and wait for a condition.
 
 </TabItem>
 <TabItem label="Java">
 
-`Metrics.memory(maxSeries, clock)` is a plain registry you can create in a unit test and read with
-`snapshot()`; `TestClient.of(routes, resolver, metrics)` records the request metrics into it. In an
-application test, read `running.services()` or register metrics directly from `boot.metrics()` (see
-[Testing](/framework/testing/testing/)). For loops, start a real `Running` application and wait for a
-condition (the loop runs on real time).
+```java
+Metrics metrics = Metrics.memory(100, clock);
+Counter c = metrics.counter("app_orders_total", "Orders placed.", "kind");
+c.labels("web").inc();
+MetricsSnapshot snap = metrics.snapshot();
+```
+
+`TestClient.of(routes, resolver, metrics)` records request metrics into it. In an application test, read `running.services()` or register from `boot.metrics()` (see [Testing](/framework/testing/testing/)). For loops, start a real `Running` application and wait for a condition (loops run on real time).
 
 </TabItem>
 <TabItem label="TypeScript">
 
-`new MemoryMetrics({ maxSeries })` (or `new NoopMetrics()`) from `@seroni/core` creates a standalone
-registry for unit tests; inspect it with `metrics.snapshot()` or `PrometheusText.write(metrics.snapshot())`.
-To test HTTP metrics without binding a socket, wire `metricsRoutes({ metrics })` into
-`compileApp({ routes, metrics, ... })` (`@seroni/http`) and invoke `compiledApp.handler(request)`. For
-loops, construct `new Background({ health: new HealthRegistry(), metrics, logger, clock })` (optionally
-with `FakeClock` from `@seroni/testing`), call `background.startAll()`, wait for your condition, and
-tear down with `await background.stopAll(drainMs)`.
+```ts
+const metrics = new MemoryMetrics({ maxSeries: 100 });
+const c = metrics.counter("app_orders_total", "Orders placed.", "kind");
+c.labels("web").inc();
+const text = PrometheusText.write(metrics.snapshot());
+```
+
+`new NoopMetrics()` is the other registry. To test HTTP metrics without a socket, wire `metricsRoutes({ metrics })` into `compileApp({ routes, metrics, ... })` and call `compiledApp.handler(request)`. For loops, build `new Background({ health: new HealthRegistry(), metrics, logger, clock })` (optionally with `FakeClock` from `@seroni/testing`), call `startAll()`, wait for your condition, then `await stopAll(drainMs)`.
 
 </TabItem>
 <TabItem label="Rust">
 
-`Metrics::memory(max_series)` (or `Metrics::noop()`) creates a standalone registry for unit tests;
-inspect it with `metrics.snapshot()` or `prometheus_text(&metrics.snapshot())`. Pass
-`metrics: Some(metrics.clone())` in `seroni_http::DispatcherConfig` to record HTTP metrics through
-`seroni_http::TestClient`. For loops, build `Background::new(health, &metrics)?` in a
-`#[tokio::test(start_paused = true)]` test and advance virtual time with `tokio::time::sleep`, or start
-a real `Running` application.
+```rust
+let metrics = Metrics::memory(100)?;
+let c = metrics.counter("app_orders_total", "Orders placed.", &["kind"])?;
+c.labels(&["web"])?.inc();
+let text = prometheus_text(&metrics.snapshot());
+```
+
+`Metrics::noop()` is the other registry. Pass `metrics: Some(metrics.clone())` in `seroni_http::DispatcherConfig` to record HTTP metrics through `seroni_http::TestClient`. For loops, build `Background::new(health, &metrics)?` in a `#[tokio::test(start_paused = true)]` test and advance virtual time with `tokio::time::sleep`, or start a real `Running` application.
 
 </TabItem>
 </LangTabs>
 
 ## Common mistakes
 
-- **A plain goroutine, thread or `tokio::spawn` with a sleep instead of a loop.** It has no health
-  check, no metrics, starts before the application is ready and does not stop in order at shutdown.
-  Register a loop.
-- **Ignoring the stop signal in a long run.** At shutdown a running task gets `app.shutdown.drain` to
-  return; after that Java interrupts it, Rust aborts it, and Go leaves it behind with a warning. Check
-  the stop signal (Go: context; Java: `tick.stopping()`; Rust: `tick.stopping()` or `tick.stopped()`)
-  between batches.
-- **Expecting a final run at shutdown.** There is none. Put "write out what is left" in a shutdown
-  action, which runs after the server has drained.
-- **Panicking in a Go or Rust loop.** A returned error is a failed run and the loop carries on, but a
-  panic is caught, logged and **ends the loop**, with its health check down for good. Return errors; do
-  not panic. (In Java an `Error`, such as running out of memory, ends the loop the same way.)
-- **Shared work without the lock gate.** Every replica runs every loop. A sweep over a shared table or a
-  call to a partner needs the [lock gate](#one-replica-at-a-time-the-lock-gate), and the run should pass
-  the fencing token to what it writes.
-- **Reading the lock gate as "once per interval across replicas".** It stops runs overlapping; it does
-  not divide the schedule. For work at a calendar time, use a platform scheduled job.
-- **Polling a due-date table for deadlines.** Use a [durable
-  timer](/framework/core/events-and-outbox/#durable-timers) instead.
-- **Marking every loop critical.** A transient database problem then makes every replica not ready at
-  once. Keep loops informational unless the service cannot work without them.
-- **Ids, paths or user input as label values.** The family fills up at `app.metrics.max-series` and new
-  combinations are silently dropped (counted in `fw_metrics_dropped_series_total`).
-- **Wrong suffixes.** A counter that does not end in `_total`, a timer that does not end in `_seconds`
-  or a gauge that ends in either is refused when it is created; so is a name starting with anything but
-  a lower-case letter.
-- **Exposing the endpoint without a token.** Start-up warns; anyone who can reach the path can read
-  your routes and volumes.
+| Mistake | What goes wrong | Instead |
+|---|---|---|
+| A plain goroutine, thread or `tokio::spawn` with a sleep | No health check, no metrics, starts before the application is ready, does not stop in order | Register a loop |
+| Ignoring the stop signal in a long run | At shutdown the task gets `app.shutdown.drain`, then Java interrupts it, Rust aborts it and Go leaves it behind with a warning | Check the context (Go) or `tick.stopping()` between batches |
+| Expecting a final run at shutdown | There is none | Put "write out what is left" in a shutdown action, which runs after the drain |
+| Panicking in a Go or Rust loop | The panic is caught and **ends the loop**, health down for good (in Java an `Error` does the same) | Return errors |
+| Shared work without the lock gate | Every replica runs every loop | Use the [lock gate](#one-replica-at-a-time-the-lock-gate) and pass the fencing token to what the run writes |
+| Reading the gate as "once per interval across replicas" | It stops runs overlapping; it does not divide the schedule | For work at a calendar time, use a platform scheduled job |
+| Polling a due-date table for deadlines | Load, and a lock needed | A [durable timer](/framework/core/events-and-outbox/#durable-timers) |
+| Marking every loop critical | A transient database problem makes every replica not ready at once | Keep loops informational unless the service cannot work without them |
+| Ids, paths or user input as label values | The family fills at `app.metrics.max-series`; new combinations are silently dropped (counted in `fw_metrics_dropped_series_total`) | Labels with a small, fixed set of values |
+| Wrong suffixes | A counter without `_total`, a timer without `_seconds`, a gauge with either, or a name not starting with a lower-case letter is refused at creation | Follow the [rules](#rules) |
+| Exposing the endpoint without a token | Start-up warns; anyone who can reach the path can read your routes and volumes | Set `http.metrics.bearer-token` |

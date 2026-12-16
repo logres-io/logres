@@ -19,16 +19,197 @@ sources:
 
 import { TabItem } from '@astrojs/starlight/components';
 import LangTabs from '../../../../components/LangTabs.astro';
+import Why from '../../../../components/Why.astro';
 
-A dashboard page wants a picture of a few numbers: orders per day this week, open tickets per month for
-two queues, a trend beside a total. The usual answer is a JavaScript chart library, and in a
-server-rendered page that answer is expensive. The library is a script of several hundred kilobytes that
-the page must load and the [page policy](/framework/ui/server-rendered/#the-page-policy) must allow, the
-data has to travel to the browser as JSON beside the HTML, the chart is blank until the script has run,
-and a screen reader gets a canvas with nothing in it.
+A dashboard page wants a picture of a few numbers: orders per day, tickets per month, a trend beside a
+total. The kit draws it on the server as SVG, like a table, so there is no chart library, no script and
+no JSON beside the HTML. <Why title="Why not a chart library">A library is a script of hundreds of kilobytes that the page policy must allow, the chart is blank until it runs, and a screen reader gets a canvas with nothing in it.</Why>
 
-The kit's charts avoid all of that for the plain cases. The server draws the chart as SVG in the page,
-exactly as it renders a table. Nothing runs in the browser.
+## Drawing a chart
+
+For example, aggregate in your query, then pass the categories and one list of values per series. Each
+series needs exactly one value per category.
+
+<LangTabs>
+<TabItem label="Go">
+
+```templ title="orders/dashboard.templ" {3,6-7}
+@kit.BarChart(kit.BarChartProps{
+	Title:         "Orders by channel",
+	ID:            "channel-chart",
+	Categories:    []string{"Q1", "Q2", "Q3", "Q4"},
+	CategoryLabel: "Quarter",
+	Series: []kit.ChartSeries{
+		{Label: "Web", Values: []float64{1250, 1410, 1380, 1720}},
+		{Label: "Phone", Values: []float64{640, 590, 505.5, 480}},
+	},
+})
+```
+
+`kit.LineChart(kit.LineChartProps{...})` takes the same fields, with `Area` in place of `Stacked`.
+
+</TabItem>
+<TabItem label="Java">
+
+```java title="Dashboard.java" {3,5-8}
+Kit.barChart(
+    new Props.BarChart(
+        "Orders by channel", false, "channel-chart",
+        List.of("Q1", "Q2", "Q3", "Q4"),
+        List.of(
+            new Props.ChartSeries(
+                "Web", List.of(1250.0, 1410.0, 1380.0, 1720.0)),
+            new Props.ChartSeries(
+                "Phone", List.of(640.0, 590.0, 505.5, 480.0))),
+        false, 0, 0, null, "Quarter", null))
+```
+
+The record's components run `title`, `hideTitle`, `id`, `categories`, `series`, `stacked`, `width`,
+`height`, `dataLabel`, `categoryLabel`, `cls`; `0` and `null` mean the default. `Props.LineChart` swaps
+`stacked` for `area`. In a JTE template the call goes in `${...}`.
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust title="orders/dashboard.rs" {7,9-10}
+use seroni_ui::kit::chart::{BarChartProps, ChartSeries, bar_chart};
+
+let web = vec![1250.0, 1410.0, 1380.0, 1720.0];
+let phone = vec![640.0, 590.0, 505.5, 480.0];
+let html = bar_chart(
+    &ctx,
+    &BarChartProps {
+        title: "Orders by channel".to_owned(),
+        id: "channel-chart".to_owned(),
+        categories: ["Q1", "Q2", "Q3", "Q4"].map(String::from).to_vec(),
+        category_label: "Quarter".to_owned(),
+        series: vec![
+            ChartSeries { label: "Web".to_owned(), values: web },
+            ChartSeries { label: "Phone".to_owned(), values: phone },
+        ],
+        ..Default::default()
+    },
+);
+```
+
+`seroni_ui::kit::chart::line_chart(&ctx, &LineChartProps { .. })` takes the same fields, with `area` in
+place of `stacked`.
+
+</TabItem>
+</LangTabs>
+
+The `id` lets a patch replace the chart later, and the series list is the colour order. With no
+categories or no series the chart shows its title and "No data".
+
+### A line chart, as an area
+
+For example, change over time, filled down to zero:
+
+<LangTabs>
+<TabItem label="Go">
+
+```templ
+@kit.LineChart(kit.LineChartProps{
+	Title:      "Open tickets",
+	Categories: []string{"Jan", "Feb", "Mar"},
+	Series: []kit.ChartSeries{
+		{Label: "Support", Values: []float64{40, 52, 47}},
+	},
+	Area:       true,
+})
+```
+
+</TabItem>
+<TabItem label="Java">
+
+```java
+Kit.lineChart(
+    new Props.LineChart(
+        "Open tickets", false, null, List.of("Jan", "Feb", "Mar"),
+        List.of(new Props.ChartSeries("Support", List.of(40.0, 52.0, 47.0))),
+        true, 0, 0, null, null, null))
+```
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust
+let support = vec![40.0, 52.0, 47.0];
+let html = line_chart(&ctx, &LineChartProps {
+    title: "Open tickets".to_owned(),
+    categories: ["Jan", "Feb", "Mar"].map(String::from).to_vec(),
+    series: vec![ChartSeries {
+        label: "Support".to_owned(),
+        values: support,
+    }],
+    area: true,
+    ..Default::default()
+});
+```
+
+</TabItem>
+</LangTabs>
+
+### Options
+
+For example, a stacked bar chart that is wider and has its own table labels:
+
+<LangTabs>
+<TabItem label="Go">
+
+```templ
+@kit.BarChart(kit.BarChartProps{
+	Title: "Deliveries by outcome", Stacked: true, Width: 720,
+	DataLabel: "Show figures", CategoryLabel: "Week",
+	// Categories and Series as above
+})
+```
+
+</TabItem>
+<TabItem label="Java">
+
+```java
+new Props.BarChart(
+    "Deliveries by outcome", false, null, weeks, outcomes,
+    true, 720, 0, "Show figures", "Week", null)
+```
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust
+BarChartProps {
+    title: "Deliveries by outcome".to_owned(),
+    stacked: true,
+    width: 720,
+    data_label: "Show figures".to_owned(),
+    category_label: "Week".to_owned(),
+    ..Default::default()
+}
+```
+
+</TabItem>
+</LangTabs>
+
+
+The same fields in every language, in the casing of yours (`hideTitle`, `HideTitle`, `hide_title`).
+
+| Prop | Default | What it does |
+|---|---|---|
+| `title` | required | The caption and the picture's accessible name |
+| `hideTitle` | false | Leaves the caption out, for a chart under a heading that already says it |
+| `id` | - | The figure's id, so a patch can replace the chart |
+| `categories` | - | The labels of the category axis, in order |
+| `series` | - | At most eight; each has a `label` and one value per category |
+| `stacked` (bar chart) | false | Stacks the series of each category. Negative values are refused |
+| `area` (line chart) | false | Fills between each line and zero |
+| `width`, `height` | 480, 200 | The size of the drawing's coordinate space (160 to 2000 by 100 to 2000). The chart still scales to its container: a larger space makes text and marks relatively smaller, so raise it for a chart shown wide |
+| `dataLabel` | "Show data" | The label of the table's disclosure |
+| `categoryLabel` | "Category" | The heading of the table's first column |
+| `class` | - | Added to the figure |
+
+To bound a chart's size, give the figure a width through `class` (for example `max-w-xl`) or put it in a
+grid cell. Do not set a height: the plot keeps its proportions.
 
 ## When to use them, and when not to
 
@@ -48,143 +229,64 @@ most eight series, which the user looks at and does not manipulate.
 
 ## How a chart is built
 
-A bar chart or a line chart is a `<figure>` with four parts, always in this order:
+A bar or line chart is a `<figure>` with four parts, always in this order:
 
-1. **The title**, as the figure's caption. It also names the picture for a screen reader, so it is
-   required even when you hide the caption.
-2. **A legend**, when there are two or more series. A single series is named by the title.
-3. **The plot**, an SVG that scales to the width of its container. It has a value axis with up to five
-   steps, a category axis, and the marks. Each mark carries a native tooltip with its category and
-   value.
-4. **The numbers in a table**, inside a closed `<details>` labelled "Show data". It is always rendered,
-   so the chart is never the only form of the data: a screen-reader user, someone who cannot tell two
-   colours apart, and someone who wants the exact figure all open the table.
-
-The value axis **always includes zero**, for lines as well as bars, so the picture cannot exaggerate a
-small change. Its steps are 1, 2 or 5 times a power of ten, and large values are shortened on the axis
-(`5K`, `1.5M`, `10B`). Values are kept to three decimals.
-
-Each series takes its colour from its position in the list: the first series is always the first colour,
-in the light and in the dark theme. The eight colours are tokens of the
-[kit's theme](/framework/ui/ui-kit/) (`--fc-chart-1` to `--fc-chart-8`) and were chosen so that
-neighbouring colours stay apart for people with the common forms of colour blindness.
-
-The geometry is part of the kit's spec and is whole-number arithmetic, so Go, Java, and Rust draw the same
-picture to the last digit, and the kit's fixtures test it.
-
-## Drawing a chart
-
-Aggregate in your query, then pass the categories and one list of values per series. Each series needs
-exactly one value per category.
-
-<LangTabs>
-<TabItem label="Go">
-
-```templ
-@kit.BarChart(kit.BarChartProps{
-	Title:         "Orders by channel",
-	ID:            "channel-chart",
-	Categories:    []string{"Q1", "Q2", "Q3", "Q4"},
-	CategoryLabel: "Quarter",
-	Series: []kit.ChartSeries{
-		{Label: "Web", Values: []float64{1250, 1410, 1380, 1720}},
-		{Label: "Phone", Values: []float64{640, 590, 505.5, 480}},
-	},
-})
+```html
+<figure class="fc-chart" id="channel-chart">
+  <figcaption class="fc-chart-title">Orders by channel</figcaption>
+  <ul class="fc-chart-legend">...</ul>  <!-- two or more series -->
+  <svg class="fc-chart-plot" role="img" aria-label="Orders by channel">
+    <!-- axis, ticks, labels; each mark has a <title> tooltip -->
+  </svg>
+  <details class="fc-chart-data">
+    <summary>Show data</summary>
+    <table>...</table>
+  </details>
+</figure>
 ```
 
-`kit.LineChart(kit.LineChartProps{...})` takes the same fields, with `Area` in place of `Stacked`.
-
-</TabItem>
-<TabItem label="Java">
-
-```java
-Kit.barChart(
-    new Props.BarChart(
-        "Orders by channel", false, "channel-chart",
-        List.of("Q1", "Q2", "Q3", "Q4"),
-        List.of(
-            new Props.ChartSeries("Web", List.of(1250.0, 1410.0, 1380.0, 1720.0)),
-            new Props.ChartSeries("Phone", List.of(640.0, 590.0, 505.5, 480.0))),
-        false, 0, 0, null, "Quarter", null))
-```
-
-The record's components are, in order, `title`, `hideTitle`, `id`, `categories`, `series`, `stacked`,
-`width`, `height`, `dataLabel`, `categoryLabel` and `cls`. A width or height of `0` and a `null` label
-mean the default. `Props.LineChart` has the same components with `area` in place of `stacked`, and is
-drawn by `Kit.lineChart`. In a JTE template the call goes in `${...}`.
-
-</TabItem>
-<TabItem label="Rust">
-
-```rust
-use seroni_ui::kit::chart::{BarChartProps, ChartSeries, bar_chart};
-
-let html = bar_chart(
-    &ctx,
-    &BarChartProps {
-        title: "Orders by channel".to_owned(),
-        id: "channel-chart".to_owned(),
-        categories: vec!["Q1".into(), "Q2".into(), "Q3".into(), "Q4".into()],
-        category_label: "Quarter".to_owned(),
-        series: vec![
-            ChartSeries { label: "Web".to_owned(), values: vec![1250.0, 1410.0, 1380.0, 1720.0] },
-            ChartSeries { label: "Phone".to_owned(), values: vec![640.0, 590.0, 505.5, 480.0] },
-        ],
-        ..Default::default()
-    },
-);
-```
-
-`seroni_ui::kit::chart::line_chart(&ctx, &LineChartProps { .. })` takes the same fields, with `area` in
-place of `stacked`.
-
-</TabItem>
-</LangTabs>
-
-Options:
-
-| Prop | Default | What it does |
-|---|---|---|
-| `title` | required | The caption and the picture's accessible name |
-| `hideTitle` | false | Leaves the caption out, for a chart under a heading that already says it |
-| `id` | - | The figure's id, so a patch can replace the chart |
-| `categories` | - | The labels of the category axis, in order |
-| `series` | - | At most eight; each has a `label` and one value per category |
-| `stacked` (bar chart) | false | Stacks the series of each category. Negative values are refused |
-| `area` (line chart) | false | Fills between each line and zero |
-| `width`, `height` | 480, 200 | The size of the drawing's coordinate space (160 to 2000 by 100 to 2000). The chart still scales to its container: a larger space makes the text and marks relatively smaller, so raise it for a chart shown wide |
-| `dataLabel` | "Show data" | The label of the table's disclosure |
-| `categoryLabel` | "Category" | The heading of the table's first column |
-| `class` | - | Added to the figure, for example a maximum width |
-
-With no categories or no series the chart shows its title and "No data".
-
-To bound a chart's size on the page, give the figure a width through `class` (for example `max-w-xl`)
-or put it in a grid cell. Do not set a height: the plot keeps its proportions.
+| Part | Rule |
+|---|---|
+| Title | The figure's caption, and the plot's accessible name, so it is required even when `hideTitle` hides the caption |
+| Legend | Only with two or more series; a single series is named by the title |
+| Plot | An SVG that scales to its container: value axis of up to five steps, category axis, marks with a native tooltip of category and value |
+| Data table | Always rendered in a closed `<details>`, so the chart is never the only form of the data |
+| Value axis | Always includes zero, for lines as well as bars, so a small change cannot be exaggerated |
+| Axis steps | 1, 2 or 5 times a power of ten; large values are shortened (`5K`, `1.5M`, `10B`) |
+| Precision | Values are kept to three decimals |
+| Colour | Each series takes the colour of its position, in the light and the dark theme: the eight tokens `--fc-chart-1` to `--fc-chart-8` of the [kit's theme](/framework/ui/ui-kit/), chosen to stay apart for common colour blindness |
+| Geometry | Whole-number arithmetic in the kit's spec, so Go, Java and Rust draw the same picture to the last digit, and the fixtures test it |
 
 ## A sparkline beside a number
 
-A sparkline is one small SVG with a line and a dot on the last value. Unlike the charts, it is scaled
-between its own smallest and largest value, because its job is the shape, not the amount.
+A sparkline is one small SVG with a line and a dot on the last value. It is scaled between its own
+smallest and largest value, because its job is the shape, not the amount.
+
+For example, beside a total:
 
 <LangTabs>
 <TabItem label="Go">
 
-```templ
+```templ title="orders/dashboard.templ" {3-6}
 <p>
 	Orders this fortnight: <strong>276</strong>
-	@kit.Sparkline(kit.SparklineProps{Label: "Orders, last 14 days", Values: []float64{12, 18, 9, 24, 31, 7, 14, 22, 19, 27, 31, 18, 15, 29}})
+	@kit.Sparkline(kit.SparklineProps{
+		Label: "Orders, last 14 days",
+		Values: []float64{
+			12, 18, 9, 24, 31, 7, 14, 22, 19, 27, 31, 18, 15, 29,
+		},
+	})
 </p>
 ```
 
 </TabItem>
 <TabItem label="Java">
 
-```java
+```java title="Dashboard.java" {2-5}
 Kit.sparkline(
     new Props.Sparkline(
-        List.of(12.0, 18.0, 9.0, 24.0, 31.0, 7.0, 14.0, 22.0, 19.0, 27.0, 31.0, 18.0, 15.0, 29.0),
+        List.of(12.0, 18.0, 9.0, 24.0, 31.0, 7.0, 14.0,
+                22.0, 19.0, 27.0, 31.0, 18.0, 15.0, 29.0),
         "Orders, last 14 days", 0, 0, null))
 ```
 
@@ -193,14 +295,17 @@ The components are `values`, `label`, `width`, `height` and `cls`.
 </TabItem>
 <TabItem label="Rust">
 
-```rust
+```rust title="orders/dashboard.rs" {5-8}
 use seroni_ui::kit::chart::{SparklineProps, sparkline};
 
 let html = sparkline(
     &ctx,
     &SparklineProps {
         label: "Orders, last 14 days".to_owned(),
-        values: vec![12.0, 18.0, 9.0, 24.0, 31.0, 7.0, 14.0, 22.0, 19.0, 27.0, 31.0, 18.0, 15.0, 29.0],
+        values: vec![
+            12.0, 18.0, 9.0, 24.0, 31.0, 7.0, 14.0,
+            22.0, 19.0, 27.0, 31.0, 18.0, 15.0, 29.0,
+        ],
         ..Default::default()
     },
 );
@@ -211,38 +316,65 @@ let html = sparkline(
 
 Give it a `label` when the trend is information the text does not already state. Without one the
 sparkline is hidden from assistive technology, which is right when the number beside it says everything.
-`width` and `height` are its size in CSS pixels (default 96 by 24).
+`width` and `height` are CSS pixels (default 96 by 24).
 
 ## Updating a chart
 
 A chart has no state in the page, so updating it is rendering it again. Give it an `id` and answer the
 Datastar request with a [patch](/framework/ui/server-rendered/#pages-one-template-a-full-page-or-a-patch)
-of the same component; the new figure replaces the old one by its id. For a chart that follows live
-data, drive that patch from [push](/framework/ui/server-rendered/#live-updates-from-push) rather than a
-polling loop.
+of the same component; the new figure replaces the old one by its id.
 
-Keep the order of `series` the same on every render. A series' colour is its position, so a filter that
-removes the first series and shifts the others would repaint every remaining line. Pass a filtered-out
-series with zero values, or keep the list fixed and filter the categories.
+For example, the handler that answers a filter change:
+
+<LangTabs>
+<TabItem label="Go">
+
+```go title="orders/dashboard.go" {2}
+err = v.Stream(w, r, func(p *views.Patches) error {
+	return p.Outer(kit.BarChart(chartProps(filter)))
+})
+```
+
+</TabItem>
+<TabItem label="Java">
+
+```java title="DashboardRoutes.java" {2}
+return views.stream(request, p ->
+    p.outer(Kit.barChart(chartProps(filter))));
+```
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust title="orders/dashboard.rs" {2}
+let sse = views.stream(|p| {
+    p.outer(&bar_chart(&ctx, &chart_props(&filter)))?;
+    Ok(())
+})?;
+```
+
+</TabItem>
+</LangTabs>
+
+`chartProps` is your own function that builds the props from the filter, with the same `id` every time.
+For a chart that follows live data, drive the patch from
+[push](/framework/ui/server-rendered/#live-updates-from-push) rather than a polling loop.
+
+Keep the order of `series` the same on every render, because a series' colour is its position: a filter
+that drops the first series would repaint the rest. <Why title="Why position, not name">The colour is a function of the list alone, so the same call always draws the same picture.</Why> Pass a filtered-out series with zero values, or filter the categories instead.
 
 ## Common mistakes
 
-- **Passing rows instead of aggregates.** The chart does not group, sum or sample. Thirty categories read
-  well; three hundred do not. Aggregate in SQL.
-- **A series with the wrong number of values.** Each series must have one value per category. A mismatch
-  is refused when the page renders, like an unknown variant: the request fails with a 500 instead of
-  drawing a chart that is silently wrong. Fill a missing period with `0` in the query.
-- **More than eight series.** Refused. Fold the smallest into an "Other" series, or draw one small chart
-  per group.
-- **Values that are not finite, or beyond ±10,000,000,000.** Refused. Scale the unit and say so in the
-  title ("Revenue (millions)").
-- **Money without its currency.** A value is a plain number. Name the currency in the title, and do not
-  mix currencies in one chart.
-- **Relying on colour.** The legend, the table and the tooltips name every series in text; do not remove
-  the title or describe a series in the surrounding text only by its colour.
-- **Styling a mark with a `style` attribute or a colour of your own.** The colours are classes
-  (`fc-chart-s1` to `fc-chart-s8`) that follow the theme. To change the palette, set the `--fc-chart-*`
-  tokens in your [theme](/framework/ui/ui-kit/).
+| Mistake | What goes wrong | Instead |
+|---|---|---|
+| Passing rows instead of aggregates | The chart does not group, sum or sample: thirty categories read well, three hundred do not | Aggregate in SQL |
+| A series with the wrong number of values | Refused when the page renders: the request fails with a 500 instead of drawing a chart that is silently wrong | Fill a missing period with `0` in the query |
+| More than eight series | Refused | Fold the smallest into an "Other" series, or draw one small chart per group |
+| Values that are not finite, or beyond ±10,000,000,000 | Refused | Scale the unit and say so in the title ("Revenue (millions)") |
+| Money without its currency | A value is a plain number, so mixed currencies mislead | Name the currency in the title; never mix currencies in one chart |
+| Relying on colour | Readers who cannot tell colours apart lose the series | Keep the title; the legend, table and tooltips name every series in text |
+| Styling a mark with a `style` attribute or a colour of your own | Breaks the theme in the other mode | The colours are classes (`fc-chart-s1` to `fc-chart-s8`); set the `--fc-chart-*` tokens in your [theme](/framework/ui/ui-kit/) |
+| A filter that reorders or drops the first series | Every remaining series changes colour | Keep the series list fixed |
 
 ## Not built
 

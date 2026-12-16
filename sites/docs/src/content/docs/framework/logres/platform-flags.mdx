@@ -24,60 +24,164 @@ sources:
 
 import { TabItem } from '@astrojs/starlight/components';
 import LangTabs from '../../../../components/LangTabs.astro';
+import Why from '../../../../components/Why.astro';
 
-:::note[Language support]
-The framework's `platform` flags driver (`PlatformFlags`) is released in Go (`go/flowcatalyst/v0.4.0`+)
-and Java (`v0.4.0`+) and connects to Logres `v0.40.0`+ (`/api/applications/{app}/flags/*`). In
-Rust, `seroni-logres` (`rust-v0.1.0`) supports syncing flag definitions (`Category::Flags`), while the
-`platform` runtime snapshot/watch driver is not built yet — use the `database` or `redis` driver of the
-[feature flags module](/framework/core/feature-flags/#choosing-a-driver) for Rust services.
+The `platform` flags driver runs your [feature flags](/framework/core/feature-flags/) from the Logres platform. Operators and client administrators change a flag in one console, with one audit log, and every replica sees it within moments. It reuses the service account of the [Logres module](/framework/logres/module/), so it needs no tables and no Redis.
+
+## Wiring
+
+First, the flags the examples below use. Declaring and evaluating them is on the [feature flags page](/framework/core/feature-flags/):
+
+<LangTabs>
+<TabItem label="Go">
+
+```go title="orders/flags.go"
+var ExpressCheckout = flags.Bool("checkout.express", false).
+	Description("Enable express checkout").
+	Lifecycle(flags.LifecycleRelease).
+	Governance(flags.GovernanceClientManaged)
+
+var Routing = flags.Enum(
+	"routing.mode", RoutingStandard, RoutingStandard, RoutingFast,
+).
+	Description("Route calculation engine").
+	Lifecycle(flags.LifecycleExperiment).
+	Governance(flags.GovernanceOperatorsOnly)
+```
+
+</TabItem>
+<TabItem label="Java">
+
+```java title="OrderFlags.java"
+public static final BoolFlag EXPRESS_CHECKOUT =
+    BoolFlag.of("checkout.express", false)
+        .description("Enable express checkout")
+        .lifecycle(Lifecycle.RELEASE)
+        .governance(Governance.CLIENT_MANAGED);
+
+public static final EnumFlag<RoutingMode> ROUTING =
+    EnumFlag.ofEnum(
+            "routing.mode",
+            RoutingMode.class,
+            RoutingMode.STANDARD,
+            RoutingMode::value)
+        .description("Route calculation engine")
+        .lifecycle(Lifecycle.EXPERIMENT)
+        .governance(Governance.OPERATORS_ONLY);
+```
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust title="orders/flags.rs"
+let routing = FlagDefinition::enum_flag(
+    "routing.mode",
+    vec!["standard".to_owned(), "fast".to_owned()],
+    "standard",
+    "Route calculation engine",
+    Lifecycle::Experiment,
+)?
+.governance(Governance::OperatorsOnly);
+```
+
+</TabItem>
+</LangTabs>
+
+For example, hand the flag declarations to the Logres module, so the sync sends them, and choose the platform driver for the flags module, so the snapshot comes from the platform:
+
+<LangTabs>
+<TabItem label="Go">
+
+```go title="main.go" {1-3,12}
+fcDecl := logres.Declare(app)
+flagsDecl := flags.Declare(app,
+	orders.ExpressCheckout.Definition(), orders.Routing.Definition())
+
+// In build:
+fc, err := logres.Build(ctx, b, fcDecl, logres.WithFlags(flagsDecl))
+if err != nil {
+	return err
+}
+
+appFlags, err := flags.Build(ctx, b, flagsDecl,
+	flags.WithDriver(logres.PlatformFlags(fc.Client())),
+	flags.PollInterval(30*time.Second))
+```
+
+`WithFlags` takes the `*flags.Declared` (or the built `*flags.Flags`). Building the driver fails with `ErrDisabled` when the Logres module is disabled.
+
+</TabItem>
+<TabItem label="Java">
+
+```java title="App.java" {10-11}
+// Declare
+FlowCatalyst.declare(app);
+Flags.Declared flagsDecl =
+    Flags.declare(app)
+        .flag(OrderFlags.EXPRESS_CHECKOUT)
+        .flag(OrderFlags.ROUTING);
+
+// Build
+FlowCatalyst.Service fc =
+    FlowCatalyst.builder(boot).routes(routes).build();
+Flags appFlags =
+    Flags.build(
+        boot,
+        flagsDecl,
+        PlatformFlags.driver(fc.client()),
+        Flags.Options.defaults().withPollInterval(Duration.ofSeconds(30)));
+```
+
+`Flags.declare(app)` contributes every declared `FlagDefinition` to `boot`, and `FlowCatalyst.builder(boot).build()` discovers them for `DefinitionSync` (`Category.FLAGS`), with no duplicate registration. `PlatformFlags.driver(fc.client())` fails start-up when `flowcatalyst.enabled` is false.
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust title="main.rs" {16-17}
+use seroni_flags::{FlagDefinition, Flags, Governance, Lifecycle, PostgresFlagStore};
+
+let express_checkout = FlagDefinition::bool_flag(
+    "express-checkout",
+    false,
+    "Enable express checkout flow",
+    Lifecycle::Release,
+)?
+.governance(Governance::ClientManaged);
+
+let routing = FlagDefinition::enum_flag(
+    "routing",
+    vec!["standard".to_owned(), "priority".to_owned()],
+    "standard",
+    "Order routing strategy",
+    Lifecycle::Experiment,
+)?;
+
+let app_flags = Flags::new(vec![express_checkout, routing])?;
+let store = PostgresFlagStore::new(db, "orders");
+app_flags.refresh(&store).await?;
+```
+
+The `platform` driver is **not built in `seroni-logres` yet**: use `PostgresFlagStore` (feature `postgres`), `RedisFlagStore` (feature `redis`) or `MemoryFlagStore`, all implementing `FlagStore`. `seroni-logres` does sync flag definitions (`Category::Flags`). A custom `FlagStore` (`load` and `save`) can call the platform over `seroni_logres::PlatformClient::exchange` once the endpoints are available.
+
+</TabItem>
+</LangTabs>
+
+:::note[Availability]
+Released in Go (`go/flowcatalyst/v0.4.0`+) and Java (`v0.4.0`+), against Logres `v0.40.0`+ (`/api/applications/{app}/flags/*`). Rust syncs definitions (`rust-v0.1.0`) but has no `platform` driver yet.
 :::
 
-A feature flag is only useful if the people who need to flip it can reach it quickly: an operator who
-has to switch off a failing integration during an incident, or a client's administrator who wants to try
-a new feature for their own company. If each service kept its flags in its own database, every service
-would need its own admin screens and audit trail, and an operator would have to know which service holds
-which switch. The Logres platform holds the flags of every application in one place, with one
-console, one audit log and one set of operator permissions.
+## What the driver does
 
-The **`platform` flags driver** (`PlatformFlags`) connects the framework's
-[feature flags module](/framework/core/feature-flags/) to that control plane, using the application's
-existing service account from the [Logres module](/framework/logres/module/). Declaring flags and evaluating them is on the
-[feature flags page](/framework/core/feature-flags/); what a flag is for is in
-[Feature flags](/concepts/feature-flags/).
+The driver does four jobs, each against `/api/applications/{app}/flags/`:
 
-No extra database tables and no Redis instance are required in the application:
-
-1. **Definition sync:** declared flags are included in `DefinitionSync` (`CategoryFlags` /
-   `Category.FLAGS`) and synced to `POST /api/applications/{app}/flags/sync`.
-2. **Snapshot pull:** fetches `GET /api/applications/{app}/flags/snapshot` with `If-None-Match`, so an
-   unchanged snapshot comes back as `304 Not Modified` and nothing has to be parsed.
-3. **Live invalidation:** keeps a persistent server-sent events (SSE) connection open to
-   `GET /api/applications/{app}/flags/watch`, triggering an immediate conditional refresh whenever
-   an operator or client admin changes a flag in the console, backed by a 30-second poll fallback.
-4. **Delegated client overrides:** implements the admin writer interface for client-managed flags by
-   forwarding `PUT` / `DELETE /api/applications/{app}/flags/{key}/clients/{clientId}` with
-   `X-On-Behalf-Of` carrying the signed-in user's principal id.
-
-## When to use the platform driver, and when not to
-
-Use the `platform` driver for a service that runs next to a Logres platform. Its flags then appear
-in the platform's console beside every other application's, operators use their platform permissions to
-change them, and a change reaches every replica within moments.
-
-The other drivers exist for other situations:
-
-| Your situation | Use instead | Why |
+| Job | Request | What it does |
 |---|---|---|
-| The service runs without a platform | The `database` driver (or `redis`) on the [feature flags page](/framework/core/feature-flags/) | They keep the flags in the service's own PostgreSQL or Redis and need no control plane. |
-| Unit and integration tests | The in-memory fake (`flags.NewFake` in Go, `FakeFlags` in Java, `MemoryFlagStore` / `Flags::set_state` in Rust) | No network, and a test sets a flag directly. |
-| A value that is not on or off, or one of a short fixed list | [Configuration](/framework/core/config/) or [per-client settings](/framework/core/client-settings/) | Flags are deliberately only `BOOL` and closed `ENUM`; see [where a value belongs](/framework/logres/platform-config/#where-a-value-belongs). |
-| Deciding who may do something | Permissions and roles | A flag never grants or bypasses a permission. |
+| Definition sync | `POST .../sync` | Sends the declared flags (`CategoryFlags` / `Category.FLAGS`) with the rest of the [definition sync](/framework/logres/module/#syncing). |
+| Snapshot pull | `GET .../snapshot` with `If-None-Match` | An unchanged snapshot answers `304 Not Modified`, so nothing is parsed. |
+| Live invalidation | `GET .../watch` (server-sent events) | An operator or client admin changes a flag, and the replica refreshes at once. A 30-second poll backs it up. |
+| Delegated client overrides | `PUT` / `DELETE .../{key}/clients/{clientId}` | Implements the admin writer for client-managed flags, with `X-On-Behalf-Of` carrying the signed-in user. |
 
-## How it keeps flags current
-
-Evaluating a flag never calls the platform. Each replica holds the whole set as an immutable **snapshot**
-in memory and evaluates against it; the driver's only job is to replace that snapshot when it changes.
+Evaluating a flag never calls the platform: each replica evaluates against an immutable **snapshot** in memory, and the driver only replaces that snapshot. <Why title="Why a slow platform is harmless">A flag read sits on hot paths. A slow or absent platform must not slow a request.</Why>
 
 ```mermaid
 sequenceDiagram
@@ -93,136 +197,78 @@ sequenceDiagram
   Note over A: every 30 s also: conditional GET, usually 304
 ```
 
-The diagram shows one replica. It loads the snapshot at start-up, then keeps a watch stream open. When a
-flag changes, the platform sends the new revision on the stream, and the replica fetches the snapshot
-again, sending the revision it has so the platform can answer `304` when nothing changed. The poll every
-30 seconds catches anything the stream missed. Evaluation always reads the snapshot in memory, so a slow
-or absent platform never slows a request.
+The replica sends the revision it holds, so the platform answers `304` when nothing changed. The poll every 30 seconds catches anything the stream missed.
 
-Definitions travel the other way. The application's flag declarations are part of the
-[definition sync](/framework/logres/module/#syncing), run at deploy time like the rest of the
-catalog. The sync updates each flag's metadata (type, allowed values, code default, description,
-lifecycle, governance) and never overwrites what operators set at run time: kill switches, global
-defaults, targeting rules and client overrides. A flag that is no longer in code is not deleted; the
-platform marks it **orphaned**, and the sync reports the count (for example `1 orphaned`) so an operator
-can remove it once no running version uses it.
+## Syncing definitions
 
-## Wiring
+The sync updates each flag's metadata (type, allowed values, code default, description, lifecycle, governance). It never overwrites what operators set at run time: kill switches, global defaults, targeting rules and client overrides. A flag removed from code is not deleted: the platform marks it **orphaned**, and the sync result reports the count, for example:
 
-Give the flag declarations to the Logres module, so the sync sends them, and choose the platform
-driver for the flags module, so the snapshot comes from the platform.
+```text
+1 orphaned
+```
 
-<LangTabs>
-  <TabItem label="Go">
-    ```go
-    fcDecl := flowcatalyst.Declare(app)
-    flagsDecl := flags.Declare(app, orders.ExpressCheckout.Definition(), orders.Routing.Definition())
+An operator removes the orphan once no running version reads it.
 
-    // In build:
-    fc, err := flowcatalyst.Build(ctx, b, fcDecl,
-        flowcatalyst.WithFlags(flagsDecl))
-    if err != nil {
-        return err
-    }
+## When to use the platform driver, and when not to
 
-    appFlags, err := flags.Build(ctx, b, flagsDecl,
-        flags.WithDriver(flowcatalyst.PlatformFlags(fc.Client())),
-        flags.PollInterval(30*time.Second))
-    ```
+Use it for a service that runs next to a Logres platform. Otherwise:
 
-    `WithFlags` takes the `*flags.Declared` (or the built `*flags.Flags`). Building the driver fails with
-    `ErrDisabled` when the Logres module is disabled.
-
-    For in-app client self-service toggles on `CLIENT_MANAGED` flags, declare the headless admin section
-    with `flagsadmin.Declare(adm)` and bind it with `Build(routes, appFlags)`. It writes through the
-    flags' driver, so with the platform driver its client overrides go to the platform (operator-only
-    changes remain in the Logres console).
-  </TabItem>
-  <TabItem label="Java">
-    ```java
-    // Declare
-    FlowCatalyst.declare(app);
-    Flags.Declared flagsDecl =
-        Flags.declare(app)
-            .flag(OrderFlags.EXPRESS_CHECKOUT)
-            .flag(OrderFlags.ROUTING);
-    FlagsAdmin.Declared flagsAdmin = FlagsAdmin.declare(app, APP); // optional: in-app client toggles
-
-    // Build
-    FlowCatalyst.Service fc = FlowCatalyst.builder(boot).routes(routes).build();
-    Flags appFlags =
-        Flags.build(
-            boot,
-            flagsDecl,
-            PlatformFlags.driver(fc.client()),
-            Flags.Options.defaults().withPollInterval(Duration.ofSeconds(30)));
-    flagsAdmin.mount(routes, appFlags);
-    ```
-
-    `Flags.declare(app)` contributes every declared `FlagDefinition` to `boot`, and
-    `FlowCatalyst.builder(boot).build()` discovers them for `DefinitionSync` (`Category.FLAGS`) with
-    no duplicate registration. `PlatformFlags.driver(fc.client())` fails start-up when
-    `flowcatalyst.enabled` is false.
-
-    For in-app client self-service toggles, declare `FlagsAdmin.declare(app, application)` (from
-    `seroni-http`) and call `flagsAdmin.mount(routes, appFlags)`; it writes through the flags'
-    driver in the same way.
-  </TabItem>
-  <TabItem label="Rust">
-    The `platform` flags driver is **not built in `seroni-logres` yet**. Until it lands alongside the
-    released platform API, wire `seroni-flags` with `PostgresFlagStore` (feature `postgres`),
-    `RedisFlagStore` (feature `redis`), or `MemoryFlagStore` (all implementing `FlagStore`):
-
-    ```rust
-    use seroni_flags::{FlagDefinition, Flags, Governance, Lifecycle, PostgresFlagStore};
-
-    let express_checkout = FlagDefinition::bool_flag(
-        "express-checkout",
-        false,
-        "Enable express checkout flow",
-        Lifecycle::Release,
-    )?
-    .governance(Governance::ClientManaged);
-
-    let routing = FlagDefinition::enum_flag(
-        "routing",
-        vec!["standard".to_owned(), "priority".to_owned()],
-        "standard",
-        "Order routing strategy",
-        Lifecycle::Experiment,
-    )?;
-
-    let app_flags = Flags::new(vec![express_checkout, routing])?;
-    let store = PostgresFlagStore::new(db, "orders");
-    app_flags.refresh(&store).await?;
-    ```
-
-    `Flags::evaluate(key, &eval_ctx)` and `Flags::is_enabled(key, &cx)` read the atomically swapped
-    in-memory `IndexedSnapshot`. Custom backends can implement `seroni_flags::FlagStore` (`load` and
-    `save`), calling the platform over `seroni_logres::PlatformClient::exchange` once the platform
-    endpoints are available.
-  </TabItem>
-</LangTabs>
+| Your situation | Use instead | Why |
+|---|---|---|
+| The service runs without a platform | The `database` or `redis` driver on the [feature flags page](/framework/core/feature-flags/#choosing-a-driver) | They keep the flags in the service's own PostgreSQL or Redis and need no control plane. |
+| Unit and integration tests | The in-memory fake (`flags.NewFake` in Go, `FakeFlags` in Java, `MemoryFlagStore` / `Flags::set_state` in Rust) | No network, and a test sets a flag directly. |
+| A value that is not on or off, or one of a short fixed list | [Configuration](/framework/core/config/) or [per-client settings](/framework/core/client-settings/) | Flags are deliberately only `BOOL` and closed `ENUM`; see [where a value belongs](/framework/logres/platform-config/#where-a-value-belongs). |
+| Deciding who may do something | Permissions and roles | A flag never grants or bypasses a permission. |
 
 ## Choosing the refresh settings
 
-The defaults suit most services, and you rarely need to change them:
+The defaults suit most services. To change them:
 
-- **Poll interval** (`flags.PollInterval` in Go, `pollInterval` in Java; default 30 seconds) is only the
-  fall-back for a missed watch event. Most polls are answered `304`, so a shorter interval costs little,
-  but it is not how fast changes arrive: the watch stream delivers them at once.
-- **Stale threshold** (`flags.StaleThreshold` / `staleThreshold`; default 5 minutes) is how old the
-  snapshot may get before the `flags` health check reports degraded.
-- **Cold-start policy** (`flags.OnBootError` / `bootErrorPolicy`). The default, `UseDefaultsAndRetry`
-  (`USE_DEFAULTS_AND_RETRY`), starts the application on the code defaults when the platform cannot be
-  reached. Choose `FailBoot` (`FAIL_BOOT`) only when serving a code default could do harm, for example
-  when a flag's code default turns on something that operators currently hold off on the platform; the
-  application then refuses to start without the platform.
+<LangTabs>
+<TabItem label="Go">
+
+```go
+appFlags, err := flags.Build(ctx, b, flagsDecl,
+	flags.WithDriver(logres.PlatformFlags(fc.Client())),
+	flags.PollInterval(10*time.Second),
+	flags.StaleThreshold(2*time.Minute),
+	flags.OnBootError(flags.FailBoot))
+```
+
+</TabItem>
+<TabItem label="Java">
+
+```java
+Flags appFlags = Flags.build(boot, flagsDecl,
+    PlatformFlags.driver(fc.client()),
+    Flags.Options.defaults()
+        .withPollInterval(Duration.ofSeconds(10))
+        .withStaleThreshold(Duration.ofMinutes(2))
+        .withBootErrorPolicy(Flags.BootErrorPolicy.FAIL_BOOT));
+```
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust
+// No platform driver yet. An error from the first refresh propagates:
+// handle it or exit. Then refresh from your own background loop.
+app_flags.refresh(&store).await?;
+```
+
+</TabItem>
+</LangTabs>
+
+| Setting (Go / Java) | Default | Effect |
+|---|---|---|
+| `PollInterval` / `pollInterval` | 30 s | Only the fall-back for a missed watch event. Most polls answer `304`, so a shorter interval costs little, but the watch stream is what delivers changes at once. |
+| `StaleThreshold` / `staleThreshold` | 5 min | How old the snapshot may get before the `flags` health check reports degraded. |
+| `OnBootError` / `bootErrorPolicy` | `UseDefaultsAndRetry` (`USE_DEFAULTS_AND_RETRY`) | Starts on the code defaults when the platform cannot be reached. |
+| `FailBoot` (`FAIL_BOOT`) | | Refuses to start without the platform. Choose it only when serving a code default could do harm, for example when a default turns on something operators hold off. |
 
 ## Required service-account permissions
 
-The platform's built-in `platform:application-service` role carries all three permissions scoped to
-the application's own code and entitled clients:
+The built-in `platform:application-service` role carries all three, scoped to the application's own code and entitled clients:
 
 | Permission | Used by |
 |---|---|
@@ -230,45 +276,153 @@ the application's own code and entitled clients:
 | `platform:application-service:flags:read` | `Load` (`GET .../snapshot`) and `Watch` (`GET .../watch`) |
 | `platform:application-service:flags:client-override` | Delegated `SetClientOverride` / `DeleteClientOverride` (`PUT`/`DELETE .../clients/{clientId}`) |
 
-Operator-level changes (kill switches, global targeting rules, locks, deleting orphaned flags)
-require `platform:admin:flags:manage` in the Logres console and cannot be performed by an
-application service account.
+Operator-level changes (kill switches, global targeting rules, locks, deleting orphaned flags) need `platform:admin:flags:manage` in the Logres console. An application service account cannot make them.
 
-The delegated client override is checked twice. The application's admin section checks the signed-in
-user's own permission (`{app}:admin:flags:manage-client`) and client first; the platform then checks that
-the flag is `CLIENT_MANAGED`, that an operator has not locked that client's override, and that the client
-is enabled for the application, and refuses otherwise (for example `FLAG_OPERATORS_ONLY` or
-`FLAG_LOCKED`). Because the platform sees the application's service account, the driver sends the user's
-principal id as `X-On-Behalf-Of`, so the platform's audit log names the person who made the change.
+## Delegated client overrides
+
+For in-app self-service toggles on `CLIENT_MANAGED` flags, mount the headless admin section. It writes through the flags' driver, so with the platform driver its client overrides go to the platform. For example:
+
+<LangTabs>
+<TabItem label="Go">
+
+```go
+flagsAdmin := flagsadmin.Declare(adm)
+
+// Building, once flags.Build has run:
+rt := httpfw.NewRoutes("flags-admin")
+svc := flagsAdmin.Build(rt, appFlags)
+
+// The permission names to grant to roles:
+view := flagsadmin.View(appCode)
+manageClient := flagsadmin.ManageClient(appCode)
+```
+
+</TabItem>
+<TabItem label="Java">
+
+```java
+FlagsAdmin.Declared flagsAdmin = FlagsAdmin.declare(app, APP);
+
+// Build:
+flagsAdmin.mount(routes, appFlags);
+```
+
+In an operators-only area (`Admin.declareOperatorsOnly`) use `FlagsAdmin.declareOperatorsOnly(app, orders)`.
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust
+use std::sync::Arc;
+use seroni_admin::{
+    AdminRegistry, flags_manage_permission, flags_view_permission,
+    register_flags_section,
+};
+use seroni_flags::FlagStore;
+
+// Not the platform driver: this serves the store you wired above.
+let store: Arc<dyn FlagStore> = Arc::new(store);
+register_flags_section(&registry, store);
+
+// The permission strings to grant:
+let view = flags_view_permission(&app);
+let manage = flags_manage_permission(&app);
+```
+
+The section is operators-only and has no mutation operations yet. See the [feature flags page](/framework/core/feature-flags/#4-headless-admin-section-and-governance).
+
+</TabItem>
+</LangTabs>
+
+The check runs twice. The admin section checks the signed-in user's own permission (`{app}:admin:flags:manage-client`) and client first. The platform then checks that the flag is `CLIENT_MANAGED`, that an operator has not locked that client's override, and that the client is enabled for the application, and refuses otherwise (`FLAG_OPERATORS_ONLY`, `FLAG_LOCKED`). The platform only sees the service account, so the driver names the person like this:
+
+```http
+PUT /api/applications/orders/flags/checkout.express/clients/acme
+X-On-Behalf-Of: <signed-in user's principal id>
+```
+
+The platform's audit log then records who made the change. Operator-only changes stay in the Logres console.
 
 ## Cold start and failure handling
 
-- **Platform unreachable at start-up:** by default (`UseDefaultsAndRetry`), start-up succeeds and
-  flags evaluate to their code-declared defaults while the background loop keeps trying: a poll every
-  poll interval and a watch reconnect with backoff.
-- **SSE stream disconnects:** `Watch` reconnects automatically with exponential backoff (from one second,
-  doubling up to 30 seconds) and runs a conditional snapshot check on reconnect so no revision is missed.
-- **Platform error while running:** the last good immutable snapshot stays active in memory;
-  `fw_flags_refresh_errors_total{driver="platform"}` increments and the `"flags"` health check
-  reports `DEGRADED` once snapshot age exceeds the configured threshold (default 5 minutes).
+| Situation | What happens |
+|---|---|
+| Platform unreachable at start-up | By default (`UseDefaultsAndRetry`) start-up succeeds and flags evaluate to their code defaults while the loop keeps trying: a poll every poll interval and a watch reconnect with backoff. |
+| SSE stream disconnects | `Watch` reconnects with exponential backoff (from one second, doubling to 30 seconds) and runs a conditional snapshot check on reconnect, so no revision is missed. |
+| Platform error while running | The last good snapshot stays active. `fw_flags_refresh_errors_total{driver="platform"}` increments, and the `flags` health check reports `DEGRADED` once the snapshot is older than the stale threshold. |
 
-The health check is informational: a platform outage marks the service degraded but does not take it out
-of the load balancer, because evaluation keeps working from the last snapshot (or the code defaults).
-Choose each flag's code default with that in mind: it is the value every replica uses until the platform
-has answered once.
+The health check is informational: a platform outage marks the service degraded but does not take it out of the load balancer, because evaluation keeps working. Choose each flag's code default with that in mind: it is the value every replica uses until the platform has answered once.
+
+## Testing without a platform
+
+In tests, swap the driver for the in-memory fake, so no platform runs. Change the fake, then refresh:
+
+<LangTabs>
+<TabItem label="Go">
+
+```go {5}
+appFlags, fake := flags.NewFakeFlags(
+	orders.ExpressCheckout.Definition(), orders.Routing.Definition(),
+)
+fake.SetBoolForClient(orders.ExpressCheckout, fw.MustClientID("acme"), true)
+fake.Kill("routing.mode", true)
+if err := appFlags.Refresh(ctx); err != nil {
+	t.Fatal(err)
+}
+```
+
+In an application test, pass `flags.WithDriver(flags.Memory(fake))` to `flags.Build`.
+
+</TabItem>
+<TabItem label="Java">
+
+```java
+FakeFlags fake = new FakeFlags();
+List<FlagDefinition> defs =
+    List.of(
+        OrderFlags.EXPRESS_CHECKOUT.definition(),
+        OrderFlags.ROUTING.definition());
+fake.syncDefinitions(defs);
+Flags appFlags =
+    new Flags(
+        defs, fake, fake, "memory", InstantSource.system(), null,
+        Flags.DEFAULT_POLL_INTERVAL, Flags.DEFAULT_STALE_THRESHOLD);
+
+fake.setBoolForClient(
+    OrderFlags.EXPRESS_CHECKOUT, new ClientId("acme"), true);
+fake.kill("routing.mode", true);
+appFlags.refresh();
+
+assertThat(appFlags.enabled(Context.of(new ClientId("acme")),
+    OrderFlags.EXPRESS_CHECKOUT)).isTrue();
+```
+
+In an application test, pass `Flags.memory(fake)` to `Flags.build(boot, flagsDecl, Flags.memory(fake))`.
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust
+let app_flags = Flags::new(order_flag_definitions()?)?;
+let store = MemoryFlagStore::new();
+// save a Snapshot into the store, then refresh:
+app_flags.refresh(&store).await?;
+// or, for a single-flag unit test, skip the store:
+app_flags.set_state(state);
+```
+
+</TabItem>
+</LangTabs>
+
+The full test setup is on the [feature flags page](/framework/core/feature-flags/#5-testing-with-the-in-memory-fake).
 
 ## Common mistakes
 
-- **Expecting a removed flag to disappear.** The sync marks it orphaned; an operator deletes it in the
-  console once no running version still reads it.
-- **Expecting the sync to reset a flag.** It updates metadata only. Changing the code default does not
-  replace a kill switch, global default, rule or override an operator has set.
-- **Trying to flip a kill switch from the application's own admin section.** The service account cannot
-  make operator changes; the platform refuses them. Make them in the Logres console.
-- **A code default that is unsafe without the platform.** Until the first snapshot loads, every replica
-  serves the code default. If that is the dangerous value, choose `FailBoot` or invert the flag.
-- **Re-evaluating a flag in the middle of a long workflow.** A flag flipped half-way leaves the record
-  between two behaviours. Evaluate it once when the workflow starts and store the result on the record
-  ([domain pinning](/concepts/feature-flags/#domain-pinning)).
-- **Using a flag to decide who may do something.** Check permissions first; a flag only decides whether
-  a capability is switched on for that context.
+| Mistake | What goes wrong | Instead |
+|---|---|---|
+| Expecting a removed flag to disappear | The sync marks it orphaned | An operator deletes it in the console once no running version reads it |
+| Expecting the sync to reset a flag | It updates metadata only, so a new code default does not replace an operator's kill switch, default, rule or override | Change run-time state in the console |
+| Flipping a kill switch from the application's admin section | The service account cannot make operator changes; the platform refuses | Make them in the Logres console |
+| A code default that is unsafe without the platform | Every replica serves it until the first snapshot loads | Use `FailBoot`, or invert the flag |
+| Re-evaluating a flag in the middle of a long workflow | A flag flipped half-way leaves the record between two behaviours | Evaluate once at the start and store the result ([domain pinning](/concepts/feature-flags/#domain-pinning)) |
+| Using a flag to decide who may do something | A flag is not a permission | Check permissions first; a flag only switches a capability on for a context |

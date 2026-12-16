@@ -23,37 +23,113 @@ sources:
   - "fw:rust/crates/seroni-client-lifecycle/src/receiver.rs"
   - "fw:rust/crates/seroni-client-lifecycle/src/http.rs"
   - "fw:rust/crates/seroni-client-lifecycle/src/testing.rs"
+  - "fw:go/auth/resolver.go"
+  - "fw:seroni-http/src/main/java/io/logres/seroni/http/RouteOptions.java"
+  - "fw:rust/crates/seroni-http/src/router.rs"
   - "go:internal/platform/clientlifecycle"
 ---
 
 import { TabItem } from '@astrojs/starlight/components';
 import LangTabs from '../../../../components/LangTabs.astro';
+import Why from '../../../../components/Why.astro';
 
-An application serves many clients, and three things happen to each of them sooner or later. A
-client **arrives**, and something must exist before its first request: reference rows, a setting, a
-key. A client is **suspended** (an unpaid invoice, a security incident), and its requests must stop
-without its data being touched. A client **leaves**, and its data must be handed over and then be
-gone by a date, with something to show for it afterwards.
+An application serves many clients, and each one arrives, may be suspended, and leaves. The client lifecycle module keeps a **registry** of the clients you serve, a **gate** that refuses a client that is not served, **hooks** you register for each transition, and an **offboarding** that exports a leaving client's data, waits, purges it by the platform's date and records a proof.
 
-Without help, each application finds its own list of clients, serves a suspended client for as long
-as its token is valid, and deletes a leaving client's data by hand, if at all, with nothing to prove
-it. The framework's client lifecycle module does this for you: it keeps a **registry** of the
-clients the application serves, a **gate** that refuses or holds work for a client that is not
-served, **hooks** your modules register for each transition, and an **offboarding** that exports,
-waits, purges and records the purge.
+## Wiring the module
+
+For example, declare the module, build it, connect the platform and place the gate:
+
+<LangTabs>
+<TabItem label="Go">
+
+```go title="orders/app.go" {18,21}
+runsDecl := longrun.Declare(app, web)
+cl := clientlifecycle.Declare(app, web,
+	clientlifecycle.ExportPermission(exportPerm))
+
+// In the build function, after the database, object stores, data
+// protection, long runs (runs) and use-case runner:
+reg, err := cl.Build(ctx, b, db, runner, runs,
+	clientlifecycle.WithProtector(prot),
+	clientlifecycle.ObjectStores(stores),
+	clientlifecycle.PurgePrefix("files", func(c fw.ClientID) string {
+		return "clients/" + c.String() + "/"
+	}),
+	clientlifecycle.ExportStore(stores, "exports"),
+)
+if err != nil {
+	return err
+}
+if err := logres.ServeClientLifecycle(fc, reg); err != nil {
+	return err
+}
+authModule.GateClients(reg.Check)
+```
+
+</TabItem>
+<TabItem label="Java">
+
+```java title="OrdersApp.java" {16-17}
+// Declare, before start:
+LongRuns.Declared lrDecl = LongRuns.declare(app);
+ClientLifecycle.Declared clDecl =
+    ClientLifecycle.declare(app).exportPermission(EXPORT_PERM).register();
+LongRunReceiver.declare(app);
+ClientLifecycleReceiver.declare(app);
+
+// In the start function, after LongRuns is mounted:
+ClientRegistry registry =
+    ClientLifecycle.builder(b, clDecl, db, runs, useCases, events)
+        .protector(prot)
+        .objectStores(stores)
+        .purgePrefix("files", c -> "clients/" + c.value() + "/")
+        .exportStore("exports")
+        .mount(routes);
+fc.serveClientLifecycle(registry);
+auth.resolver().gateClients(registry::check);
+```
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust title="orders/app.rs" {20,22-23}
+use seroni_client_lifecycle::{
+    ClientLifecycleModule, serve_client_lifecycle_with_client,
+};
+
+// Declare, beside LongRunModule:
+let cl_decl = app.module(
+    ClientLifecycleModule::new().export_permission(export_perm),
+);
+
+// In the build function:
+let registry = cl_decl
+    .builder()
+    .db(db.clone())
+    .long_runs(runs.clone())
+    .with_protector(protector.clone())
+    .export_store(stores.clone(), "exports")
+    .purge_prefix("files", |c| format!("clients/{c}/"))
+    .build(boot)
+    .await?;
+serve_client_lifecycle_with_client(&receivers, platform, &registry)?;
+registry.mount(&mut router);
+router.client_gate(registry.gate());
+auth_service.gate_clients(Some(registry.gate()));
+```
+
+</TabItem>
+</LangTabs>
+
+`ServeClientLifecycle` subscribes the dispatch endpoint `client-lifecycle`, handles the module's jobs, declares its event types for the platform sync and holds deliveries for a client that is not served. The gate refuses HTTP requests, and the same registry holds dispatch deliveries. The module needs the [long-run module](/framework/core/long-running-operations/) (hooks run as steps of a run), the use-case runner and the Logres module with its receivers.
 
 :::note[Released]
-Client lifecycle is built in Go (`go/clientlifecycle`, with `flowcatalyst.ServeClientLifecycle` in
-`go/logres`, `go/v0.7.0`), in Java (`ClientLifecycle` in `seroni-data`, with
-`ClientLifecycleReceiver` in `seroni-logres`, `v0.4.3`), and in Rust (`seroni-client-lifecycle`,
-with `serve_client_lifecycle` / `serve_client_lifecycle_with_client`).
+Go `go/v0.7.0` (`go/clientlifecycle`, `logres.ServeClientLifecycle`), Java `v0.4.3` (`ClientLifecycle` in `seroni-data`, `ClientLifecycleReceiver` in `seroni-logres`) and Rust (`seroni-client-lifecycle`, `serve_client_lifecycle` and `serve_client_lifecycle_with_client`).
 :::
 
 ## When to use it, and when not to
 
-Use it in any application that serves more than one client, or that will. It is what decides
-whether a request for a client is served, and it is the only way the framework deletes a client's
-data.
+Use it in any application that serves more than one client, or will. It decides whether a request for a client is served, and it is the only way the framework deletes a client's data.
 
 | You want to | Use instead | Why |
 |---|---|---|
@@ -65,12 +141,7 @@ data.
 
 ## How it works
 
-The platform holds the facts every application must agree on: which clients exist, whether one is
-suspended, which applications it is entitled to, and whether it is being offboarded, with a date.
-The application holds what "being gone" means for its own tables and files.
-
-**The registry** is the table `fw_clients` in your database: one row per client, with its state
-and what the platform last said about it. A client is in one of six states:
+The platform holds what every application must agree on: which clients exist, whether one is suspended, which applications it may use, and whether it is being offboarded, with a date. You hold what "being gone" means for your own tables and files. The **registry** is the table `fw_clients` in your database: one row per client, in one of six states.
 
 | State | Requests | Deliveries | Next |
 |---|---|---|---|
@@ -81,176 +152,107 @@ and what the platform last said about it. A client is in one of six states:
 | `PURGING` | `403 CLIENT_CLOSED` | acknowledged and dropped | `PURGED` |
 | `PURGED` | `403 CLIENT_CLOSED` | acknowledged and dropped | `ONBOARDING` if the platform entitles the client again, as a new client |
 
-A platform operator acting for a `SUSPENDED` or `OFFBOARDING` client is let through, so an operator
-can look at a held client; `ONBOARDING`, `PURGING` and `PURGED` refuse everyone. A request for a
-client with no row gets `403 CLIENT_NOT_SERVED`, and the module asks the platform
-about that client (at most once a minute per client) in case an announcement was lost.
+| Rule | What it means |
+|---|---|
+| The platform's read is the truth | An announcement (`platform:lifecycle:client:changed`) names only the client. The module asks the platform for the current state and applies the answer, so a forged, repeated or out-of-order announcement changes nothing. An answer whose revision is not newer is no change |
+| A lost announcement is repaired | An hourly reconcile (loop `client-lifecycle-reconcile`, on one replica) compares the registry with the platform's listing |
+| An unknown client | A request for a client with no row gets `403 CLIENT_NOT_SERVED`, and the module asks the platform about it (at most once a minute per client) |
+| Operators pass | A platform operator acting for a `SUSPENDED` or `OFFBOARDING` client is let through. `ONBOARDING`, `PURGING` and `PURGED` refuse everyone |
+| Only an announced offboarding purges | A client that is deleted, deactivated or disabled on the platform is held (`SUSPENDED`), never erased, because a mistake there must not destroy data |
+| Transitions are use cases | Each writes the row, its audit record and an event `{application}:lifecycle:client:*` (`onboarded`, `suspended`, `purged` and the others), so another subscriber can react <Why title="Why use cases">A transition is a write like any other, so it goes through the runner with its audit row and events, not around it.</Why> |
 
-**The platform's read is the truth; an announcement is a hint.** When something changes for a
-client, the platform delivers the event `platform:lifecycle:client:changed`, which names the client
-and nothing else, to the module's own dispatch endpoint `client-lifecycle`. The module then asks
-the platform for that client's current state and applies the answer. A forged, repeated or
-out-of-order announcement therefore cannot change anything: the same answer of the platform is
-applied, and an answer whose revision is not newer is no change. An hourly **reconcile** (the loop
-`client-lifecycle-reconcile`, on one replica) compares the whole registry with the platform's
-listing and repairs what a lost message left behind.
+### Options
 
-**Only an announced offboarding purges.** A client that is deleted, deactivated or disabled on the
-platform is held (`SUSPENDED`), never erased, because a mistake there must not destroy data.
+Pass these when you build the module. The options marked "declare" go to the declaration, before `Start`.
 
-**Transitions are use cases.** Each writes the row, its audit record and an event
-`{application}:lifecycle:client:*` (`onboarded`, `suspended`, `purged` and the others), so another
-subscriber can react, for example by mailing the administrator that the export is ready.
+| Go option | Java builder | Rust builder | When |
+|---|---|---|---|
+| `WithProtector(p)` | `.protector(p)` | `.with_protector(p)` | The application has protected fields: the purge destroys the client's data key |
+| `ExportStore(stores, name)` | `.exportStore(name)` | `.export_store(stores, name)` | You register an export hook: where the export files go |
+| `PurgePrefix(store, f)` | `.purgePrefix(store, f)` | `.purge_prefix(store, f)` | You keep a client's files in an object store: the prefix to delete. Add `ObjectStores(stores)` / `.objectStores(stores)` / `.object_stores(stores)` when no export store is set |
+| `WithLocks(l)` | `.locks(lockStore)` | `.with_locks(l)` | More than one replica: the reconcile runs on one |
+| `AdoptExisting()` | `.adoptExistingClients()` | `.adopt_existing()` | The first deploy of a service that already has clients: they are written `ACTIVE` at once and their onboarding hooks run behind them |
+| `Static(clients...)` | `.staticClients(...)` | `.static_clients(clients)` | No platform (`flowcatalyst.enabled` false): the clients named in code are onboarded at start-up and never suspended or offboarded |
+| `WithAdmin(adm)` (declare) | `.admin(application)` (declare) | `registry.register_admin_section(&admin)` and `mount_admin_files(...)` | The operators-only admin operations under `/api/admin/clients` |
+| `BasePath(path)` (declare) | `.basePath(path)` (declare) | `.base_path(path)` (declare) | Serve the export routes elsewhere than `/api` |
 
-## Setting it up
-
-The module needs the [long-run module](/framework/core/long-running-operations/) (hooks run as
-steps of a run), the use-case runner, and with the platform the Logres module with its
-receivers. Declare it before `Start` (in Java, add the module after the long-run module); the
-export permission is optional (without it only an operator fetches an export).
+A route a held client must still reach is marked open to held clients. The export routes are marked already; mark nothing else unless a held client truly needs it.
 
 <LangTabs>
-  <TabItem label="Go">
-    ```go
-    runsDecl := longrun.Declare(app, web)
-    cl := clientlifecycle.Declare(app, web, clientlifecycle.ExportPermission(exportPerm))
-    ```
+<TabItem label="Go">
 
-    In the build function, after the database, the object stores, the data protection module, the
-    long runs and the runner:
+```go
+rt.HandleContext("GET /api/terms", showTerms, httpfw.OpenToHeldClients())
+```
 
-    ```go
-    opts := []clientlifecycle.Option{
-    	clientlifecycle.WithProtector(r.prot),
-    	clientlifecycle.ObjectStores(r.stores),
-    	clientlifecycle.PurgePrefix("files", func(c fw.ClientID) string { return "clients/" + c.String() + "/" }),
-    	clientlifecycle.ExportStore(r.stores, "exports"),
-    }
-    if r.registry, err = cl.Build(ctx, b, db, runner, r.runs, opts...); err != nil {
-    	return nil, err
-    }
-    ```
+</TabItem>
+<TabItem label="Java">
 
-    Then connect the platform and place the gate in both edges. `ServeClientLifecycle` subscribes
-    the endpoint `client-lifecycle`, handles the module's jobs, declares its event types for the
-    sync and holds deliveries for a client that is not served; `GateClients` refuses requests:
+```java
+routes.get("/api/terms", this::showTerms, RouteOptions.openToHeldClients());
+```
 
-    ```go
-    if err := flowcatalyst.ServeClientLifecycle(fc, reg); err != nil {
-    	return err
-    }
-    authModule.GateClients(reg.Check)
-    ```
-  </TabItem>
-  <TabItem label="Java">
-    Declare `ClientLifecycle` (`seroni-data`) and `ClientLifecycleReceiver`
-    (`seroni-logres`), then pass the built database, long runs, use cases, protector, and
-    object stores in `build(Boot)`:
+</TabItem>
+<TabItem label="Rust">
 
-    ```java
-    // declare:
-    LongRuns.Declared runsDecl = LongRuns.declare(app);
-    ClientLifecycle.Declared clDecl =
-        ClientLifecycle.declare(app).exportPermission(EXPORT_PERM).build();
-    LongRunReceiver.declare(app);
-    ClientLifecycleReceiver.declare(app);
+```rust
+let options = RouteOptions::new().open_to_held_clients();
+```
 
-    // build(Boot boot):
-    ClientLifecycle cl =
-        ClientLifecycle.builder(boot, clDecl, db, runs, useCases, outbox)
-            .protector(protector)
-            .objectStores(stores)
-            .purgePrefix("files", c -> "clients/" + c.value() + "/")
-            .exportStore("exports")
-            .build();
-    ```
-
-    Then connect the platform and place the gate in both edges. `ClientLifecycleReceiver.mount(...)`
-    subscribes the endpoint `client-lifecycle`, handles the module's jobs, declares its event types
-    for the sync and holds deliveries for a client that is not served; call it beside
-    `LongRunReceiver.mount(...)`. Wire `Auth`'s request gate on `Auth.Service`:
-
-    ```java
-    LongRunReceiver.mount(boot, fc.client(), fc.receivers(), runs);
-    ClientLifecycleReceiver.mount(boot, fc.client(), fc.receivers(), cl);
-    auth.contextResolver().gateClients(cl.registry()::check);
-    ```
-  </TabItem>
-  <TabItem label="Rust">
-    Declare `ClientLifecycleModule` on `AppBuilder` (alongside `LongRunModule`), then build
-    `ClientRegistry` in your `build` function via `cl_decl.builder()`:
-
-    ```rust
-    use seroni_client_lifecycle::{
-        ClientLifecycleModule, serve_client_lifecycle_with_client,
-    };
-
-    // declare:
-    let cl_decl = app.module(
-        ClientLifecycleModule::new().export_permission(export_perm),
-    );
-
-    // build(boot: &mut Boot):
-    let registry = cl_decl
-        .builder()
-        .db(db.clone())
-        .long_runs(runs.clone())
-        .with_protector(protector.clone())
-        .export_store(stores.clone(), "exports")
-        .purge_prefix("files", |c| format!("clients/{c}/"))
-        .build(boot)
-        .await?;
-    ```
-
-    Connect the platform receiver, mount the export and admin routes, and place the gate on both
-    edges (`router.client_gate` / `auth_service.gate_clients` for HTTP; `registry.on_dispatch_gated`
-    / `registry.gate_dispatch` for dispatch receivers):
-
-    ```rust
-    let defs = serve_client_lifecycle_with_client(&receivers, platform, &registry)?;
-    registry.mount(&mut router);
-    registry.register_admin_section(&admin);
-    registry.mount_admin_files(&mut router, &app_code);
-    router.client_gate(registry.gate());
-    ```
-
-    `serve_client_lifecycle(&receivers, app_code, source, &registry)` takes any custom
-    `Arc<dyn PlatformSource>` directly. Both return `LifecycleDefinitions` (the subscription and the
-    14 `{application}:lifecycle:client:*` event types) for platform sync.
-  </TabItem>
+</TabItem>
 </LangTabs>
 
-| Go option | Java builder | Rust builder (`ClientRegistryBuilder`) | When |
-|---|---|---|---|
-| `clientlifecycle.WithProtector` | `.protector()` | `.with_protector(protector)` | the application has protected fields: the purge destroys the client's data key |
-| `clientlifecycle.ExportStore` | `.exportStore(name)` | `.export_store(stores, name)` | you register an export hook: where the export files go |
-| `clientlifecycle.PurgePrefix` | `.purgePrefix(store, prefix)` | `.purge_prefix(store, prefix)` | the application keeps a client's files in an object store: the prefix to delete (pass `.object_stores(stores)` if no export store is set) |
-| `clientlifecycle.WithLocks` | `.locks()` | `.with_locks(locks)` | more than one replica: the reconcile runs on one |
-| `clientlifecycle.AdoptExisting` | `.adoptExisting()` | `.adopt_existing()` | the first deploy of a service that already has clients: they are written `ACTIVE` at once and their onboarding hooks run behind them |
-| `clientlifecycle.Static` | `.staticClients(...)` | `.static_clients(clients)` | no platform (`flowcatalyst.enabled` false): the clients named in code are onboarded at start-up and never suspended or offboarded |
-| `clientlifecycle.WithAdmin` | `.admin(application)` | `registry.register_admin_section(&admin)` + `mount_admin_files(...)` | the operators-only admin operations under `/api/admin/clients` |
+## Reading the registry
 
-A route a held client must still reach is marked with `httpfw.OpenToHeldClients()` (Go),
-`RouteOptions.openToHeldClients()` (Java), or `RouteOptions::new().open_to_held_clients()` (Rust).
-The export routes are marked already; mark nothing else unless a held client truly needs it.
+Ask the registry for a client's row, the list of `ACTIVE` clients, or narrow a list you found yourself. For example, a scheduled job that visits each served client:
 
-### Reading the registry
+<LangTabs>
+<TabItem label="Go">
 
-`registry.State(ctx, client)` answers a client's row. `registry.Active(ctx)` lists the `ACTIVE`
-clients, and `registry.OnlyActive(ctx, clients)` narrows a list you found yourself (the clients
-with an overdue ticket). For work over every client, `clientlifecycle.Each(ctx, registry, log,
-base, task)` is `Active` followed by `fw.EachClient`, so a scheduled job leaves out every held
-client without further code. In Java the same are `registry.state(client)`, `registry.active()`,
-`registry.onlyActive(clients)` and `registry.each(base, task)` (`active()` followed by
-`PerClient.each`). In Rust the same are `registry.state(&client).await`, `registry.active().await`,
-`registry.only_active(&clients).await`, and `registry.each(&base, &stop, task).await` (or the free
-function `seroni_client_lifecycle::each`, running `active()` followed by `seroni_core::each_client`).
+```go
+row, found, err := reg.State(ctx, acme)
+active, err := reg.Active(ctx)
+served, err := reg.OnlyActive(ctx, overdueTickets)
+
+results, err := clientlifecycle.Each(ctx, reg, log, base,
+	func(ctx context.Context, cx fw.Context) (int, error) {
+		return remindOverdue(ctx, cx)
+	})
+```
+
+</TabItem>
+<TabItem label="Java">
+
+```java
+Optional<Client> row = registry.state(acme);
+List<ClientId> active = registry.active();
+List<ClientId> served = registry.onlyActive(overdueTickets);
+
+Map<ClientId, PerClient.Outcome<Integer>> results =
+    registry.each(base, cx -> remindOverdue(cx));
+```
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust
+let row = registry.state(&acme).await?;
+let active = registry.active().await?;
+let served = registry.only_active(&overdue_tickets).await?;
+
+let results = registry
+    .each(&base, &stop, |cx| async move { remind_overdue(cx).await })
+    .await?;
+```
+
+</TabItem>
+</LangTabs>
+
+`Each` is `Active` followed by the framework's per-client loop, so a held client is left out without further code. Rust also has the free function `seroni_client_lifecycle::each`.
 
 ## Writing hooks
 
-A **hook** is what one of your modules does at one transition, registered in code on the registry
-in the build function (in Java, in a module's `boot`), with a name unique at its hook point. In Java
-a hook also names its checkpoint's class, because the checkpoint is read back from JSON.
+A **hook** is what one of your modules does at one transition. Register it on the registry in the build function (in Java, in a module's start function) with a name unique at its hook point.
 
 | Hook | Runs | Order |
 |---|---|---|
@@ -258,172 +260,209 @@ a hook also names its checkpoint's class, because the checkpoint is read back fr
 | `OnSuspend`, `OnResume` | after the state is written; the gate does not wait for them | registration |
 | `OnExport` | in an export run | registration |
 | `BeforeErase` | at the start of the purge, while the client's key still opens its data | registration |
-| `OnPurge` | in the purge, after the key is destroyed | **reverse** registration |
+| `OnPurge` | in the purge, after the key is destroyed | **reverse** registration, so a module registered later, whose rows may point at an earlier module's, deletes first |
 
-The purge runs in reverse so that a module registered later, which may hold rows that point at an
-earlier module's, deletes first.
-
-A hook is a step function in the shape of a long run's step. It is given the step's transaction and
-writes through it, so its work commits with its checkpoint. It answers `s.Continue(next)` when there
-is more to do, `s.Done(count)` when it is finished, or `s.Fail(code, message)` for a failure that
-cannot pass; an error is retried with the long run's backoff. An onboarding hook and a purge hook,
-from the framework's tests:
+A hook is a step function in the shape of a long run's step. It writes through the step's transaction, so its work commits with its checkpoint. It answers continue (more to do), done (with a count) or fail (a code and message, for a failure that cannot pass); an error is retried with the long run's backoff. For example, an onboarding hook and a purge hook:
 
 <LangTabs>
-  <TabItem label="Go">
-    ```go
-    clientlifecycle.OnOnboard(r.registry, "welcome-ticket", func(ctx context.Context, cx fw.Context, s *clientlifecycle.Step[none]) (clientlifecycle.Outcome[none], error) {
-    	sealed, err := r.prot.Seal(ctx, cx, note, protect.NewValue("welcome"))
-    	if err != nil {
-    		return clientlifecycle.Outcome[none]{}, err
-    	}
-    	if _, err := s.Tx.Conn().Exec(ctx, "INSERT INTO tickets (client_id, id, note) VALUES ($1, 1, $2) ON CONFLICT DO NOTHING", cx.Client().String(), sealed); err != nil {
-    		return clientlifecycle.Outcome[none]{}, err
-    	}
-    	return s.Done(1), nil
-    })
+<TabItem label="Go">
 
-    clientlifecycle.OnPurge(r.registry, "tickets", func(ctx context.Context, cx fw.Context, s *clientlifecycle.Step[none]) (clientlifecycle.Outcome[none], error) {
-    	tag, err := s.Tx.Conn().Exec(ctx, "DELETE FROM tickets WHERE client_id = $1", cx.Client().String())
-    	if err != nil {
-    		return clientlifecycle.Outcome[none]{}, err
-    	}
-    	return s.Done(tag.RowsAffected()), nil
-    })
-    ```
+```go title="orders/hooks.go"
+type none struct{} // these hooks keep no checkpoint
 
-    An export hook writes its files with `s.Write(ctx, name, contentType, reader)`:
+const insertTicket = `INSERT INTO tickets (client_id, id, note)
+	VALUES ($1, 1, $2) ON CONFLICT DO NOTHING`
 
-    ```go
-    if err := s.Write(ctx, "tickets.csv", "text/csv", strings.NewReader(fmt.Sprintf("tickets\n%d\n", n))); err != nil {
-    	return clientlifecycle.Outcome[none]{}, err
-    }
-    return s.Done(int64(n)), nil
-    ```
-  </TabItem>
-  <TabItem label="Java">
-    ```java
-    r.onOnboard(
-        "welcome-ticket",
-        None.class,
-        (cx, s) -> {
-          String sealed = prot.seal(cx, NOTE, ProtectedValue.of("welcome"));
-          try (PreparedStatement ps =
-              s.tx().connection().prepareStatement("INSERT INTO tickets (client_id, id, note) VALUES (?, 1, ?) ON CONFLICT DO NOTHING")) {
-            ps.setString(1, cx.client().value());
-            ps.setString(2, sealed);
-            ps.executeUpdate();
-          }
-          return s.done(1);
-        });
+err := clientlifecycle.OnOnboard(reg, "welcome-ticket",
+	func(
+		ctx context.Context, cx fw.Context,
+		s *clientlifecycle.Step[none],
+	) (clientlifecycle.Outcome[none], error) {
+		sealed, err := prot.Seal(ctx, cx, note, protect.NewValue("welcome"))
+		if err != nil {
+			return clientlifecycle.Outcome[none]{}, err
+		}
+		client := cx.Client().String()
+		tx := s.Tx.Conn()
+		if _, err := tx.Exec(ctx, insertTicket, client, sealed); err != nil {
+			return clientlifecycle.Outcome[none]{}, err
+		}
+		return s.Done(1), nil
+	})
 
-    r.onPurge(
-        "tickets",
-        None.class,
-        (cx, s) -> {
-          try (PreparedStatement ps = s.tx().connection().prepareStatement("DELETE FROM tickets WHERE client_id = ?")) {
-            ps.setString(1, cx.client().value());
-            return s.done(ps.executeUpdate());
-          }
-        });
-    ```
+err = clientlifecycle.OnPurge(reg, "tickets",
+	func(
+		ctx context.Context, cx fw.Context,
+		s *clientlifecycle.Step[none],
+	) (clientlifecycle.Outcome[none], error) {
+		tag, err := s.Tx.Conn().Exec(ctx,
+			"DELETE FROM tickets WHERE client_id = $1", cx.Client().String())
+		if err != nil {
+			return clientlifecycle.Outcome[none]{}, err
+		}
+		return s.Done(tag.RowsAffected()), nil
+	})
+```
 
-    An export hook is given the files to write to:
+An export hook is given an `ExportStep` and writes its files with `s.Write(ctx, name, contentType, reader)`:
 
-    ```java
-    r.onExport(
-        "tickets",
-        None.class,
-        (cx, s, files) -> {
-          // ... count the client's tickets into n
-          files.write("tickets.csv", "text/csv", new ByteArrayInputStream(("tickets\n" + n + "\n").getBytes(StandardCharsets.UTF_8)));
-          return s.done(n);
-        });
-    ```
+```go
+err = clientlifecycle.OnExport(reg, "tickets",
+	func(
+		ctx context.Context, cx fw.Context,
+		s *clientlifecycle.ExportStep[none],
+	) (clientlifecycle.Outcome[none], error) {
+		body := strings.NewReader(fmt.Sprintf("tickets\n%d\n", n))
+		if err := s.Write(ctx, "tickets.csv", "text/csv", body); err != nil {
+			return clientlifecycle.Outcome[none]{}, err
+		}
+		return s.Done(int64(n)), nil
+	})
+```
 
-    A step answers `s.continueWith(next)`, `s.done(count)` or `s.fail(code, message)`; an
-    exception is retried with the long run's backoff.
-  </TabItem>
-  <TabItem label="Rust">
-    Register hooks on `ClientRegistry` before start (`on_onboard`, `on_suspend`, `on_resume`,
-    `on_export`, `before_erase`, `on_purge`). Each hook is generic over its checkpoint type
-    (`C: Default + Serialize + DeserializeOwned + Send + Sync + 'static`, or `()` when stateless):
+</TabItem>
+<TabItem label="Java">
 
-    ```rust
-    use seroni_client_lifecycle::{ExportStep, HookOutcome, HookStep};
-    use seroni_protect::ProtectedValue;
+```java title="Hooks.java"
+String insert =
+    "INSERT INTO tickets (client_id, id, note) "
+        + "VALUES (?, 1, ?) ON CONFLICT DO NOTHING";
 
-    let prot = protector.clone();
-    registry.on_onboard::<(), _>("welcome-ticket", move |s: HookStep<'_, ()>| {
-        let prot = prot.clone();
-        Box::pin(async move {
-            let sealed = prot
-                .seal(&s.cx, &note_field, &ProtectedValue::new("welcome"))
-                .await?;
-            sqlx::query(
-                "INSERT INTO tickets (client_id, id, note) VALUES ($1, 1, $2) ON CONFLICT DO NOTHING",
-            )
+registry.onOnboard(
+    "welcome-ticket",
+    None.class,
+    (cx, s) -> {
+      String sealed = prot.seal(cx, NOTE, ProtectedValue.of("welcome"));
+      try (PreparedStatement ps = s.tx().connection().prepareStatement(insert)) {
+        ps.setString(1, cx.client().value());
+        ps.setString(2, sealed);
+        ps.executeUpdate();
+      }
+      return s.done(1);
+    });
+
+registry.onPurge(
+    "tickets",
+    None.class,
+    (cx, s) -> {
+      String sql = "DELETE FROM tickets WHERE client_id = ?";
+      try (PreparedStatement ps = s.tx().connection().prepareStatement(sql)) {
+        ps.setString(1, cx.client().value());
+        return s.done(ps.executeUpdate());
+      }
+    });
+```
+
+An export hook is given the files to write to:
+
+```java
+registry.onExport(
+    "tickets",
+    None.class,
+    (cx, s, files) -> {
+      // ... count the client's tickets into n
+      byte[] body = ("tickets\n" + n + "\n").getBytes(StandardCharsets.UTF_8);
+      files.write("tickets.csv", "text/csv", new ByteArrayInputStream(body));
+      return s.done(n);
+    });
+```
+
+A step answers `s.continueWith(next)`, `s.done(count)` or `s.fail(code, message)`; an exception is retried with the long run's backoff. A hook also names its checkpoint's class (`None.class`) because the checkpoint is read back from JSON.
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust title="orders/hooks.rs"
+use seroni_client_lifecycle::{ExportStep, HookOutcome, HookStep};
+use seroni_protect::ProtectedValue;
+
+const INSERT: &str = "INSERT INTO tickets (client_id, id, note) \
+                      VALUES ($1, 1, $2) ON CONFLICT DO NOTHING";
+
+let prot = protector.clone();
+registry.on_onboard::<(), _>("welcome-ticket", move |s: HookStep<'_, ()>| {
+    let prot = prot.clone();
+    Box::pin(async move {
+        let value = ProtectedValue::new("welcome");
+        let sealed = prot.seal(&s.cx, &note_field, &value).await?;
+        sqlx::query(INSERT)
             .bind(s.cx.client().as_str())
             .bind(sealed)
             .execute(s.tx.conn())
             .await?;
-            Ok(HookOutcome::done(1))
-        })
-    })?;
+        Ok(HookOutcome::done(1))
+    })
+})?;
 
-    registry.on_purge::<(), _>("tickets", |s: HookStep<'_, ()>| {
-        Box::pin(async move {
-            let res = sqlx::query("DELETE FROM tickets WHERE client_id = $1")
-                .bind(s.cx.client().as_str())
-                .execute(s.tx.conn())
-                .await?;
-            Ok(HookOutcome::done(res.rows_affected() as i64))
-        })
-    })?;
-    ```
+registry.on_purge::<(), _>("tickets", |s: HookStep<'_, ()>| {
+    Box::pin(async move {
+        let res = sqlx::query("DELETE FROM tickets WHERE client_id = $1")
+            .bind(s.cx.client().as_str())
+            .execute(s.tx.conn())
+            .await?;
+        Ok(HookOutcome::done(res.rows_affected() as i64))
+    })
+})?;
+```
 
-    An export hook receives an `ExportStep<'_, C>` (with `s.step` and `s.files`) and writes files
-    with `s.write(name, content_type, bytes).await`:
+An export hook receives an `ExportStep<'_, C>` (with `s.step` and `s.files`) and writes files with `s.write(name, content_type, bytes).await`:
 
-    ```rust
-    registry.on_export::<(), _>("tickets", |s: ExportStep<'_, ()>| {
-        Box::pin(async move {
-            // ... count the client's tickets into n
-            let body = format!("tickets\n{n}\n");
-            s.write("tickets.csv", "text/csv", body.as_bytes()).await?;
-            Ok(HookOutcome::done(n))
-        })
-    })?;
-    ```
+```rust
+registry.on_export::<(), _>("tickets", |s: ExportStep<'_, ()>| {
+    Box::pin(async move {
+        // ... count the client's tickets into n
+        let body = format!("tickets\n{n}\n");
+        s.write("tickets.csv", "text/csv", body.as_bytes()).await?;
+        Ok(HookOutcome::done(n))
+    })
+})?;
+```
 
-    A step returns `HookOutcome::cont(next)`, `HookOutcome::done(count)`, or
-    `HookOutcome::fail(code, message)`; returning `Err(...)` (`HookError`) rolls back and retries
-    with the long run's backoff.
-  </TabItem>
+Each hook is generic over its checkpoint type (`C: Default + Serialize + DeserializeOwned + Send + Sync + 'static`, or `()` when stateless). A step returns `HookOutcome::cont(next)`, `done(count)` or `fail(code, message)`; returning `Err(...)` (`HookError`) rolls back and retries with the long run's backoff.
+
+</TabItem>
 </LangTabs>
 
-**A hook must be safe to repeat.** A step can run twice (a delivery repeated after a commit), and a
-failed transition is started again from its first hook. The insert above uses `ON CONFLICT DO
-NOTHING` for that reason. A hook reads and deletes by the `Context`'s client and never by a client
-taken from its checkpoint; anything outside the transaction (an HTTP call, an object write) is
-keyed on the run id and step number (`s.Run` / `s.Number` in Go, `s.run_id` / `s.number` in Rust).
+| Rule | What it means |
+|---|---|
+| A hook must be safe to repeat | A step can run twice (a delivery repeated after a commit), and a failed transition is started again from its first hook. The insert above uses `ON CONFLICT DO NOTHING` for that reason |
+| Use the Context's client | Read and delete by the `Context`'s client, never by a client taken from the checkpoint |
+| Key outside work on the run | Anything outside the transaction (an HTTP call, an object write) is keyed on the run id and step number: `s.Run` and `s.Number` (Go), `s.run_id` and `s.number` (Rust) |
+| A failed hook leaves the state | The client stays in the state it was in. The reconcile records the failure code on the row and starts the transition again, up to `client-lifecycle.transition-attempts` times (5). After that an operator starts it from the admin operations (`POST /api/admin/clients/{client}/retry`) |
+| Rows the law says to keep | A purge hook that must keep rows (an invoice) says so with `Kept`. It may report what is left with `Remaining`. Both are recorded in the proof, and a remainder above what was kept fails the run |
 
-**When a hook fails**, the client stays in the state it was in. The reconcile records the failure
-code on the row and starts the transition again, up to `client-lifecycle.transition-attempts`
-times (5); after that an operator starts it again from the admin operations
-(`POST /api/admin/clients/{client}/retry`).
+For example, a purge hook that keeps invoices for seven years:
 
-**Rows the law says to keep.** A purge hook that must keep rows (an invoice) says so with
-`s.Done(n).Kept(count, basis, until)` (Go), `s.done(n).kept(count, basis, until)` (Java), or
-`HookOutcome::done(n).kept(count, basis, until)` / `.with_kept(Kept::new(...))` (Rust), and may
-report what is left with `Remaining(count)` / `.remaining(count)`. Both are recorded in the proof;
-a remainder above what was kept fails the run.
+<LangTabs>
+<TabItem label="Go">
+
+```go
+until := now.AddDate(7, 0, 0)
+return s.Done(deleted).Kept(kept, "invoices-7y", until).Remaining(kept), nil
+```
+
+</TabItem>
+<TabItem label="Java">
+
+```java
+return s.done(deleted).kept(kept, "invoices-7y", until).remaining(kept);
+```
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust
+Ok(HookOutcome::done(deleted)
+    .kept(kept, "invoices-7y", until)
+    .remaining(kept))
+```
+
+</TabItem>
+</LangTabs>
 
 ## The offboarding
 
-An operator offboards a client on the platform with a date: the instant by which the application
-must have destroyed the client's data and its key. From that moment the client's ordinary requests
-are refused; what stays open is its export. The diagram shows the order.
+An operator offboards a client on the platform with a date: the instant by which the application must have destroyed the client's data and its key. From then on the client's ordinary requests are refused. Only its export stays open.
 
 ```mermaid
 sequenceDiagram
@@ -440,205 +479,186 @@ sequenceDiagram
   M->>P: report
 ```
 
-1. **The export.** A long run of the kind `client-export` calls the export hooks, which write under
-   `clients/{client}/exports/{run}/{hook}/`, then writes `manifest.json` with each file's size and
-   SHA-256. The client's user fetches it through `GET {base}/client-export` and
-   `GET {base}/client-export/files/{hook}/{name}`, which redirects to a signed URL valid for
-   `client-lifecycle.export-link-expiry` (5 minutes); `POST {base}/client-export` starts a new
-   one. The caller needs the export permission for its own client. An application with no export
-   hook has nothing to hand over, and the export counts as done at once.
-2. **The wait.** The purge starts at `purge_at`: the platform's date minus
-   `client-lifecycle.purge-lead` (72 hours), so that a purge of many rows is complete by the date.
-   It is a [durable timer](/framework/core/write-path/), not an in-process one.
-3. **The application's own floor.** `purge_at` is never earlier than the announcement plus
-   `client-lifecycle.min-wait` (30 days). A date that would need an earlier purge records
-   `DATE_TOO_NEAR`, and the purge waits for an operator to confirm it
-   (`POST /api/admin/clients/{client}/confirm-date`): one mistaken account on the platform must not
-   erase a client within the hour.
-4. **The export must be there.** If the export has not succeeded at `purge_at`, the purge does not
-   start: the row gets `EXPORT_NOT_DONE` and counts as overdue. An operator gets the export through
-   or purges without it (`POST /api/admin/clients/{client}/purge-without-export`, with the client's
-   code typed in the body), which is recorded in the proof.
-5. **The claim.** The module tells the platform it is about to purge. The platform accepts, and
-   from then on refuses to cancel; or it answers that the offboarding was cancelled, and nothing is
-   deleted.
-6. **The purge**, one bounded step at a time: the `BeforeErase` hooks; the client's **key is
-   destroyed** through the data protection module, which makes every protected value of the client
-   unreadable in every replica and every backup at once; the `OnPurge` hooks in reverse; the
-   result objects of the client's long runs, through their records and then by the prefix
-   `long-runs/{client}/` in each store of the long-run module (which finds the objects whose
-   records a dropped partition took); the framework's own rows for the client (in `fw_long_runs`,
-   `fw_client_settings`, `fw_feature_flag_overrides`, `fw_document_links` and
-   `fw_idempotency_keys`); the objects under each purge prefix.
-7. **The proof.** A row in `fw_client_purges`, kept for ever, with the instants, the counts per hook
-   and `no_copy_after`: the later of the key's destruction plus 30 days and the purge plus
-   `client-lifecycle.backup-retention` (at most 30 days), the date after which no backup can hold
-   the rows or the key. The module reports it to the platform, which then removes the entitlement.
+| Step | What happens |
+|---|---|
+| 1. Export | A long run of kind `client-export` calls the export hooks, which write under `clients/{client}/exports/{run}/{hook}/`, then writes `manifest.json` with each file's size and SHA-256. An application with no export hook has nothing to hand over, and the export counts as done at once |
+| 2. Wait | The purge starts at `purge_at`: the platform's date minus `client-lifecycle.purge-lead` (72 hours), so a purge of many rows is complete by the date. It is a [durable timer](/framework/core/write-path/), not an in-process one |
+| 3. Your floor | `purge_at` is never earlier than the announcement plus `client-lifecycle.min-wait` (30 days). A date that would need an earlier purge records `DATE_TOO_NEAR`, and the purge waits for an operator to confirm it (`POST /api/admin/clients/{client}/confirm-date`): one mistaken account on the platform must not erase a client within the hour |
+| 4. Export must be there | If the export has not succeeded at `purge_at`, the purge does not start: the row gets `EXPORT_NOT_DONE` and counts as overdue. An operator gets the export through, or purges without it (`POST /api/admin/clients/{client}/purge-without-export`, with the client's code typed in the body as `confirm`), which the proof records |
+| 5. Claim | The module tells the platform it is about to purge. The platform accepts, and from then on refuses to cancel, or answers that the offboarding was cancelled, and nothing is deleted |
+| 6. Purge | One bounded step at a time: the `BeforeErase` hooks; the client's **key is destroyed** through the data protection module, which makes every protected value of the client unreadable in every replica and backup at once; the `OnPurge` hooks in reverse; the result objects of the client's long runs (through their records, then by the prefix `long-runs/{client}/` in each long-run store); the framework's own rows for the client (`fw_long_runs`, `fw_client_settings`, `fw_feature_flag_overrides`, `fw_document_links`, `fw_idempotency_keys`); the objects under each purge prefix |
+| 7. Proof | A row in `fw_client_purges`, kept for ever, with the instants, the counts per hook and `no_copy_after`: the later of the key's destruction plus 30 days and the purge plus `client-lifecycle.backup-retention` (at most 30 days). After that date no backup can hold the rows or the key. The module reports it to the platform, which then removes the entitlement |
 
-**A cancelled offboarding** before the claim returns the client to what the platform now says,
-deletes the export's files, and leaves the timer to find nothing to do. Nothing was deleted, so
-nothing is lost.
+The client's user fetches the export with the export permission for their own client. The file route redirects to a signed URL valid for `client-lifecycle.export-link-expiry` (5 minutes). For example, with the default base path:
 
-**Not purged, by design:** framework tables that empty themselves or age out (the outbox, the
-dispatch records, the push log), copies sent elsewhere (mail already sent), and what the platform
-holds about the client. A long-run result written under a key of your own, outside
-`long-runs/{client}/`, is deleted only while its run's record exists: write results under the key
-the long-run module proposes, or under one of your purge prefixes.
+```sh
+# start a new export, read the latest, then fetch one file
+curl -X POST https://orders.example.com/api/client-export
+curl https://orders.example.com/api/client-export
+curl -L https://orders.example.com/api/client-export/files/tickets/tickets.csv
+```
+
+Without the permission, only an operator fetches an export, from the admin section.
+
+| Case | What happens |
+|---|---|
+| A cancelled offboarding before the claim | The client returns to what the platform now says, the export's files are deleted, and the timer finds nothing to do. Nothing was deleted, so nothing is lost |
+| Not purged, by design | Framework tables that empty themselves or age out (the outbox, the dispatch records, the push log), copies sent elsewhere (mail already sent), and what the platform holds about the client |
+| A long-run result under your own key | Deleted only while its run's record exists: write results under the key the long-run module proposes, or under one of your purge prefixes |
 
 ## Settings
 
+Each key is also an environment variable: upper-case it and turn `.` and `-` into `_` (`client-lifecycle.min-wait` is `CLIENT_LIFECYCLE_MIN_WAIT`).
+
+```sh
+# purge two days before the platform's date; keep at least 45 days' notice
+CLIENT_LIFECYCLE_PURGE_LEAD=48h
+CLIENT_LIFECYCLE_MIN_WAIT=1080h
+```
+
 | Key | Default | Meaning |
 |---|---|---|
-| `client-lifecycle.reconcile-interval` | `1h` | how often the reconcile runs (1 minute to 24 hours) |
-| `client-lifecycle.cache-ttl` | `15s` | how long a replica uses a client's state without reading the table |
-| `client-lifecycle.unknown-recheck` | `1m` | the shortest time between two questions about one unknown client |
-| `client-lifecycle.suspended-defer` | `15m` | the delay answered to a delivery for a held client |
-| `client-lifecycle.transition-attempts` | `5` | how often a failed transition is started again before an operator must |
-| `client-lifecycle.purge-lead` | `72h` | how long before the platform's date the purge starts |
-| `client-lifecycle.min-wait` | `720h` | the shortest time from announcement to purge without an operator; `0` only when `APP_ENV` is `local` or `test` |
-| `client-lifecycle.backup-retention` | `720h` | your database backups' retention, used for the proof's date; at most 30 days |
-| `client-lifecycle.export-link-expiry` | `5m` | how long a signed URL of an export file is valid |
+| `client-lifecycle.reconcile-interval` | `1h` | How often the reconcile runs (1 minute to 24 hours) |
+| `client-lifecycle.cache-ttl` | `15s` | How long a replica uses a client's state without reading the table |
+| `client-lifecycle.unknown-recheck` | `1m` | The shortest time between two questions about one unknown client |
+| `client-lifecycle.suspended-defer` | `15m` | The delay answered to a delivery for a held client |
+| `client-lifecycle.transition-attempts` | `5` | How often a failed transition is started again before an operator must |
+| `client-lifecycle.purge-lead` | `72h` | How long before the platform's date the purge starts |
+| `client-lifecycle.min-wait` | `720h` | The shortest time from announcement to purge without an operator; `0` only when `APP_ENV` is `local` or `test` |
+| `client-lifecycle.backup-retention` | `720h` | Your database backups' retention, used for the proof's date; at most 30 days |
+| `client-lifecycle.export-link-expiry` | `5m` | How long a signed URL of an export file is valid |
 
 ## Common mistakes
 
-- **Keeping your own list of clients.** A table of tenants or a setting with client codes drifts
-  from the platform, and a suspended client stays in it. Use `registry.Active` / `clientlifecycle.Each`
-  (Go) or `registry.active` / `registry.each` (Java and Rust).
-- **Checking the client's state in a handler.** The gate already refused the request or held the
-  delivery; a second check disagrees with the first while the cache is fresh.
-- **Subscribing to the platform's `platform:admin:client:*` events.** They reach every subscriber
-  with names and reasons of clients you do not serve. The module's own announcement is scoped to
-  your application.
-- **Deleting by a client from the checkpoint, or by a prefix without the trailing `/`.**
-  `clients/c1` is also a prefix of `clients/c10/`; start-up refuses a purge prefix without the
-  client segment, and the purge deletes only under `{prefix}` for the client being purged.
-- **A hook that is not safe to repeat.** An insert without a conflict clause fails the second time,
-  and the transition is stuck until an operator looks.
-- **Customer data in a failure code or message.** The code is stored on the row and in the proof,
-  the message is logged.
-- **Purging by hand.** Never delete a client's rows, destroy its key or call the claim yourself: the
-  proof would not record it, and a cancel could arrive after the data is gone.
+| Mistake | What goes wrong | Instead |
+|---|---|---|
+| Keeping your own list of clients | A table of tenants or a setting with client codes drifts from the platform, and a suspended client stays in it | `registry.Active` / `clientlifecycle.Each` (Go), `registry.active` / `registry.each` (Java and Rust) |
+| Checking the client's state in a handler | The gate already refused the request or held the delivery; a second check disagrees with the first while the cache is fresh | Trust the gate |
+| Subscribing to the platform's `platform:admin:client:*` events | They reach every subscriber with names and reasons of clients you do not serve | The module's own announcement, which is scoped to your application |
+| Deleting by a client from the checkpoint, or by a prefix without the trailing `/` | `clients/c1` is also a prefix of `clients/c10/` | Delete by the `Context`'s client; start-up refuses a purge prefix without the client segment |
+| A hook that is not safe to repeat | An insert without a conflict clause fails the second time, and the transition is stuck until an operator looks | `ON CONFLICT DO NOTHING`, or check first |
+| Customer data in a failure code or message | The code is stored on the row and in the proof, and the message is logged | A fixed code and a generic message |
+| Purging by hand | Deleting a client's rows, destroying its key or calling the claim yourself leaves no proof, and a cancel could arrive after the data is gone | Let the offboarding run |
 
 ## Logs, metrics and health
 
-One `INFO` line per transition; `WARN` for a refused answer and a failed transition; `ERROR` for
-`IDENTIFIER_REUSED` (a known code with another platform id), `GONE_WITHOUT_OFFBOARDING` and an
-overdue purge. No line carries a client's name, a count of its rows or a signed URL. The metrics
-have no client label: `fw_client_lifecycle_clients{state}`,
-`fw_client_lifecycle_transitions_total{to,outcome}`, `fw_client_lifecycle_refused_total{edge,code}`,
-`fw_client_lifecycle_reconcile_total{outcome}`, `fw_client_lifecycle_reconcile_differences_total`,
-`fw_client_lifecycle_stuck{state}`, `fw_client_lifecycle_purge_overdue` and
-`fw_client_lifecycle_platform_age` (seconds since the last listing). Alert on
-`fw_client_lifecycle_purge_overdue` and `fw_client_lifecycle_stuck`. The health check
-`client-lifecycle` is critical only until the registry has been filled once;
-`client-lifecycle-freshness` is informational and degrades when the listing is old or a purge is
-overdue.
+One `INFO` line per transition; `WARN` for a refused answer and a failed transition; `ERROR` for `IDENTIFIER_REUSED` (a known code with another platform id), `GONE_WITHOUT_OFFBOARDING` and an overdue purge. No line carries a client's name, a count of its rows or a signed URL, and the metrics have no client label. Alert on `fw_client_lifecycle_purge_overdue` and `fw_client_lifecycle_stuck`.
+
+| Metric | Labels | Meaning |
+|---|---|---|
+| `fw_client_lifecycle_clients` | `state` | Clients in the registry |
+| `fw_client_lifecycle_transitions_total` | `to`, `outcome` | Client state transitions |
+| `fw_client_lifecycle_refused_total` | `edge`, `code` | Requests and deliveries refused or held |
+| `fw_client_lifecycle_reconcile_total` | `outcome` | Reconcile passes |
+| `fw_client_lifecycle_reconcile_differences_total` | none | Differences the reconcile applied |
+| `fw_client_lifecycle_stuck` | `state` | Clients whose transition waits for an operator |
+| `fw_client_lifecycle_purge_overdue` | none | Clients whose `purge_at` has passed and that are not `PURGED` |
+| `fw_client_lifecycle_platform_age` | none | Seconds since the last listing of the platform's clients |
+
+| Health check | Meaning |
+|---|---|
+| `client-lifecycle` | Critical only until the registry has been filled once |
+| `client-lifecycle-freshness` | Informational; degrades when the listing is old or a purge is overdue |
 
 ## Testing
 
-`clientlifecycletest.New(registry, runs, db, clock, application)` stands in for the platform in
-your tests. You set a client's state with `Serve`, `Suspend`, `Deactivate`, `Disable`, `Delete`,
-`Offboard(client, date)` and `CancelOffboarding`, deliver the announcements with `Announce(ctx)`
-and the module's and the long runs' jobs with `Run(ctx)`. Move your test's clock and call `Run`
-again to deliver the timers that came due. `DropAnnouncements()` loses the announcements, to prove
-the reconcile; `Unreachable(true)` makes every call to the platform fail.
+`clientlifecycletest.New(registry, runs, db, clock, application)` stands in for the platform. You set a client's state, deliver the announcements and the module's and long runs' jobs, move your test's clock, and run again to deliver the timers that came due.
+
+| Method (Go) | What it does |
+|---|---|
+| `Serve`, `Suspend`, `Deactivate`, `Disable`, `Delete` | Set the platform's answer for a client |
+| `Offboard(client, date)`, `CancelOffboarding` | Start or cancel an offboarding |
+| `Announce(ctx)`, `Run(ctx)` | Deliver the announcements; deliver the module's and the long runs' jobs |
+| `DropAnnouncements()` | Lose the announcements, to prove the reconcile |
+| `Unreachable(true)` | Make every call to the platform fail |
+| `Claims()`, `Reports()` | What the platform received |
 
 <LangTabs>
-  <TabItem label="Go">
-    ```go
-    r.platform.Serve(acme)
-    r.run()
-    date := t0.Add(60 * day)
-    id := r.platform.Offboard(acme, date)
-    r.run()
-    row := r.wantState(acme, clientlifecycle.Offboarding)
-    // ...
-    r.at(row.PurgeAt)
-    r.run()
-    row = r.wantState(acme, clientlifecycle.Purged)
-    if !slices.Equal(r.platform.Claims(), []string{id}) {
-    	t.Fatalf("claims: %v", r.platform.Claims())
-    }
-    proofs, err := r.registry.Proofs(ctx, acme)
-    ```
+<TabItem label="Go">
 
-    Over the platform's real wire, `fakeplatform.Platform.ClientLifecycle` serves the client-state,
-    claim and report calls, and `fakeplatform.AnnouncementJob` builds the announcement to deliver
-    with `fakeplatform.DeliverTo` to the endpoint `client-lifecycle`.
-  </TabItem>
-  <TabItem label="Java">
-    `ClientLifecycleTestPlatform.of(registry, runs, dataSource, clock, application)` is the stand-in,
-    with the same methods (`serve`, `suspend`, `offboard`, `announce()`, `run()`, `claims()`).
-    Make it in a test module's `boot`, so that the module's loops find the platform connected:
+```go
+r.platform.Serve(acme)
+r.run()
+date := t0.Add(60 * day)
+id := r.platform.Offboard(acme, date)
+r.run()
+row := r.wantState(acme, clientlifecycle.Offboarding)
+// ...
+r.at(row.PurgeAt)
+r.run()
+row = r.wantState(acme, clientlifecycle.Purged)
+if !slices.Equal(r.platform.Claims(), []string{id}) {
+	t.Fatalf("claims: %v", r.platform.Claims())
+}
+proofs, err := r.registry.Proofs(ctx, acme)
+```
 
-    ```java
-    r.platform().serve(ACME);
-    r.run();
-    Instant date = T0.plus(DAY.multipliedBy(60));
-    String id = r.platform().offboard(ACME, date);
-    r.run();
-    Client row = r.wantState(ACME, ClientState.OFFBOARDING);
-    // ...
-    r.at(row.purgeAt());
-    r.run();
-    r.wantState(ACME, ClientState.PURGED);
-    assertThat(r.platform().claims()).containsExactly(id);
-    List<PurgeRecord> proofs = r.registry.proofs(ACME);
-    ```
+Over the platform's real wire, `fakeplatform.Platform.ClientLifecycle` serves the client-state, claim and report calls, and `fakeplatform.AnnouncementJob` builds the announcement to deliver with `fakeplatform.DeliverTo` to the endpoint `client-lifecycle`.
 
-    Over the platform's real wire, `FakeClientLifecycle.on(platform, application, now)` (in the
-    `FakePlatform` (in `seroni-testing`) serves the client-state, claim and report calls, and
-    `FakeClientLifecycle.announcementJob(jobId, clientId)` builds the announcement to deliver with
-    `ReceiverTesting.deliver` to the endpoint `client-lifecycle`.
-  </TabItem>
-  <TabItem label="Rust">
-    `seroni_client_lifecycle::testing::ClientLifecycleTestPlatform::new(registry, runs, db, clock, application)`
-    is the in-process stand-in, with `serve`, `suspend`, `deactivate`, `disable`, `delete`,
-    `offboard`, `cancel_offboarding`, `drop_announcements`, `unreachable`, `announce`, `run`,
-    `claims`, and `reports`:
+</TabItem>
+<TabItem label="Java">
 
-    ```rust
-    use seroni_client_lifecycle::ClientState;
-    use seroni_client_lifecycle::testing::ClientLifecycleTestPlatform;
-    use jiff::SignedDuration;
+```java
+r.platform().serve(ACME);
+r.run();
+Instant date = T0.plus(DAY.multipliedBy(60));
+String id = r.platform().offboard(ACME, date);
+r.run();
+Client row = r.wantState(ACME, ClientState.OFFBOARDING);
+// ...
+r.at(row.purgeAt());
+r.run();
+r.wantState(ACME, ClientState.PURGED);
+assertThat(r.platform().claims()).containsExactly(id);
+List<PurgeRecord> proofs = r.registry.proofs(ACME);
+```
 
-    let mut platform = ClientLifecycleTestPlatform::new(
-        registry.clone(),
-        runs.clone(),
-        db.clone(),
-        clock.clone(),
-        "orders",
-    )?;
-    platform.serve(&acme);
-    platform.run().await?;
+`ClientLifecycleTestPlatform.of(registry, runs, dataSource, clock, application)` is the stand-in, with the same methods (`serve`, `suspend`, `offboard`, `announce()`, `run()`, `claims()`). Make it in a test module's start function, so the module's loops find the platform connected. Over the platform's real wire, `FakeClientLifecycle.on(platform, application, now)` (on `FakePlatform`) serves the client-state, claim and report calls, and `FakeClientLifecycle.announcementJob(jobId, clientId)` builds the announcement to deliver with `ReceiverTesting.deliver` to the endpoint `client-lifecycle`.
 
-    let date = clock.now() + SignedDuration::from_hours(60 * 24);
-    let id = platform.offboard(&acme, date);
-    platform.run().await?;
-    let row = registry.state(&acme).await?.unwrap();
-    assert_eq!(row.state, ClientState::Offboarding);
+</TabItem>
+<TabItem label="Rust">
 
-    clock.set(row.purge_at.unwrap());
-    platform.run().await?;
-    assert_eq!(registry.state(&acme).await?.unwrap().state, ClientState::Purged);
-    assert_eq!(platform.claims(), vec![id]);
-    let proofs = registry.proofs(&acme).await?;
-    ```
+```rust
+use seroni_client_lifecycle::ClientState;
+use seroni_client_lifecycle::testing::ClientLifecycleTestPlatform;
+use jiff::SignedDuration;
 
-    For receiver tests, `platform.source()` returns the `Arc<dyn PlatformSource>` to wire into
-    `serve_client_lifecycle`.
-  </TabItem>
+let mut platform = ClientLifecycleTestPlatform::new(
+    registry.clone(),
+    runs.clone(),
+    db.clone(),
+    clock.clone(),
+    "orders",
+)?;
+platform.serve(&acme);
+platform.run().await?;
+
+let date = clock.now() + SignedDuration::from_hours(60 * 24);
+let id = platform.offboard(&acme, date);
+platform.run().await?;
+let row = registry.state(&acme).await?.unwrap();
+assert_eq!(row.state, ClientState::Offboarding);
+
+clock.set(row.purge_at.unwrap());
+platform.run().await?;
+let purged = registry.state(&acme).await?.unwrap();
+assert_eq!(purged.state, ClientState::Purged);
+assert_eq!(platform.claims(), vec![id]);
+let proofs = registry.proofs(&acme).await?;
+```
+
+`ClientLifecycleTestPlatform` is in `seroni_client_lifecycle::testing`. For receiver tests, `platform.source()` returns the `Arc<dyn PlatformSource>` to wire into `serve_client_lifecycle`.
+
+</TabItem>
 </LangTabs>
 
-A good test serves a client and asserts the onboarding hook's rows; suspends it and asserts
-`CLIENT_SUSPENDED`; offboards it, moves the clock past the purge, and asserts that its rows and
-objects are gone, another client's are not, the proof exists and the platform has the report.
+A good test serves a client and asserts the onboarding hook's rows; suspends it and asserts `CLIENT_SUSPENDED`; offboards it, moves the clock past the purge, and asserts that its rows and objects are gone, another client's are not, the proof exists and the platform has the report.
 
 ## Not built
 
-- An admin page: the operators' operations exist under `/api/admin/clients`, with no screen.
-- Running against a real platform has not been verified; the tests run against the framework's fake
-  of the platform's calls. A local service without the platform uses `clientlifecycle.Static`
-  (Go), `staticClients` (Java), or `static_clients` (Rust).
+| Gap | Today |
+|---|---|
+| An admin page | The operators' operations exist under `/api/admin/clients`, with no screen |
+| A run against a real platform | Not verified; the tests run against the framework's fake of the platform's calls. A local service without the platform uses `clientlifecycle.Static` (Go), `staticClients` (Java) or `static_clients` (Rust) |
 
 The specification is `docs/contracts/tenant-lifecycle.md` in the framework repository.

@@ -11,6 +11,7 @@ sources:
   - "fw:ui-kit/components/form-dialog.md"
   - "fw:go/ui/views/views.go"
   - "fw:go/ui/views/patches.go"
+  - "fw:go/ui/views/csp.go"
   - "fw:go/ui/kit/kit.go"
   - "fw:go/ui/kit/markdown.templ"
   - "fw:go/ui/kit/picklist.templ"
@@ -20,20 +21,26 @@ sources:
   - "fw:ui-kit/components/app-shell.md"
   - "fw:ui-kit/components/table-toolbar.md"
   - "fw:go/ui/fwui/examples/orders-demo-templ/internal/orders/ui.go"
+  - "fw:go/ui/fwui/examples/orders-demo-templ/internal/orders/pages.templ"
   - "fw:go/ui/kit/added_test.go"
   - "fw:seroni-ui/src/test/java/io/logres/seroni/ui/kit/DocumentedCallsTest.java"
   - "fw:ui-kit/components/context-menu.md"
   - "fw:docs/contracts/admin-ui.md"
+  - "fw:go/ui/fwui/adminui/adminui.go"
   - "fw:go/ui/fwui/adminui/adminui_test.go"
   - "fw:go/ui/fwui/examples/orders-demo-templ/admin.go"
+  - "fw:go/ui/fwui/examples/orders-demo-templ/main.go"
   - "fw:seroni-ui/src/test/java/io/logres/seroni/ui/admin/AdminPagesTest.java"
   - "fw:examples/orders-demo-jte/src/main/java/io/logres/seroni/examples/ordersjte/OrdersJteDemo.java"
+  - "fw:examples/orders-demo-jte/src/main/java/io/logres/seroni/examples/ordersjte/OrdersUi.java"
+  - "fw:examples/orders-demo-jte/src/main/jte/order_row.jte"
   - "fw:ui-kit/components/command-palette.md"
   - "fw:ui-kit/components/tree.md"
   - "fw:go/ui/ds/ds.go"
   - "fw:go/ui/assets/assets.go"
   - "fw:go/ui/compress"
   - "fw:go/ui/look"
+  - "fw:go/ui/go.mod"
   - "fw:go/ui/fwui/examples/orders-demo-templ"
   - "fw:go/ui/views/flash.go"
   - "fw:go/ui/fwui/module.go"
@@ -43,7 +50,9 @@ sources:
   - "fw:go/push/watch.go"
   - "fw:go/httpfw/routes.go"
   - "fw:go/httpfw/request.go"
+  - "fw:seroni-ui/assets/kit.css"
   - "fw:seroni-ui/src/main/java/io/logres/seroni/ui/Views.java"
+  - "fw:seroni-ui/src/main/java/io/logres/seroni/ui/Patches.java"
   - "fw:seroni-ui/src/main/java/io/logres/seroni/ui/UiAssets.java"
   - "fw:seroni-ui/src/main/java/io/logres/seroni/ui/kit/Kit.java"
   - "fw:seroni-ui/src/main/java/io/logres/seroni/ui/kit/Markup.java"
@@ -61,6 +70,8 @@ sources:
   - "fw:rust/crates/seroni-ui/src/theme.rs"
   - "fw:rust/crates/seroni-ui/src/views.rs"
   - "fw:rust/crates/seroni-ui/src/live.rs"
+  - "fw:rust/crates/seroni-admin/src/section.rs"
+  - "fw:rust/crates/seroni-admin/src/registry.rs"
   - "fw:rust/conformance/tests/ui_kit.rs"
   - "fw:rust/conformance/tests/ui_theme.rs"
 ---
@@ -68,20 +79,117 @@ sources:
 import { TabItem } from '@astrojs/starlight/components';
 import LangTabs from '../../../../components/LangTabs.astro';
 import LangOnly from '../../../../components/LangOnly.astro';
+import Why from '../../../../components/Why.astro';
 
-A typical business screen is a list, a filter, a detail drawer and a form or two. Building it as a
-single-page application means a second program in another language, a Node build, a generated API
-client and a client-side copy of state the server already has. Server-rendered pages keep all of that
-on the server: a handler loads the data, renders HTML from the kit's components and sends it. The page
-works as plain HTML without any script, and [Datastar](https://data-star.dev) 1.0.5, a small script the
-module serves, adds the drawer, the dialogs and in-place updates by asking the server for a fresh piece of
-HTML and morphing it into the page.
+Server-rendered pages keep a screen's state on the server. A handler loads the data, renders HTML from
+the kit's components and sends it. The page works without script, and [Datastar](https://data-star.dev)
+1.0.5, a small script the module serves, adds the drawer, the dialogs and in-place updates by morphing a
+fresh piece of HTML into the page.
 
-Server-rendered pages are the framework's **default UI**; the [Nuxt UI package](/framework/ui/ui-package/)
-is the second option (see the [UI overview](/framework/ui/overview/) for how to choose). They are still
-a module the application chooses: nothing else in the framework depends on them. The same kit markup is
-rendered in Go, Java, and Rust, so all three implementations (see [Packages](#packages)) pass the same
-fixtures. The normative text is the [server-rendered UI specification](/framework/specs/server-rendered-ui/).
+They are the framework's **default UI**; the [Nuxt UI package](/framework/ui/ui-package/) is the second
+option (see the [UI overview](/framework/ui/overview/)). The kit's markup passes the same fixtures in
+every language. The normative text is the [server-rendered UI
+specification](/framework/specs/server-rendered-ui/).
+
+For example, the orders demo's create handler. The same route answers a Datastar request with patches and
+a plain form post with a redirect:
+
+<LangTabs>
+<TabItem label="Go">
+
+```go title="orders/ui.go" {5-8,19-22,26}
+func (u *UI) create(w http.ResponseWriter, r *http.Request) error {
+	f := Validate(formValues(r))
+	if len(f.Errors) > 0 {
+		// an expected failure: the form again, with its errors
+		if ds.IsDatastar(r) {
+			return u.views.Stream(w, r, func(p *views.Patches) error {
+				return p.Outer(newOrderDialog(f))
+			})
+		}
+		return u.listPage(w, r, http.StatusUnprocessableEntity, f)
+	}
+	o := u.store.Add(f.Customer, f.Status, Cents(f.Amount), u.clock.Now())
+	if ds.IsDatastar(r) {
+		return u.views.Stream(w, r, func(p *views.Patches) error {
+			q := DefaultQuery()
+			l := u.store.List("", "", q.Sort, q.Desc, 1, q.Rows)
+			list := ordersList(ordersView{Query: q, Listing: l, Form: EmptyForm()})
+			return errors.Join(
+				p.Outer(list),
+				p.Replace("#new-order", newOrderDialog(EmptyForm())),
+				p.Flash(kit.FlashSuccess, "Order created.", o.Customer),
+				p.Focus("new-order-open"),
+			)
+		})
+	}
+	return u.views.SeeOther(w, r, "/orders?flash=created", "")
+}
+```
+
+The demo's `create` also calls a same-origin check first, because a Datastar action carries no CSRF token
+(see [native form posts](#native-form-posts-303-and-the-flash-cookie)).
+
+</TabItem>
+<TabItem label="Java">
+
+```java title="OrdersUi.java" {5-8,19-22,25}
+private Response create(Request r) {
+  NewOrderForm f = NewOrderForm.validate(Forms.parse(r.bodyText()));
+  if (!f.errors().isEmpty()) {
+    // an expected failure: the form again, with its errors
+    if (Views.isDatastar(r)) {
+      return views.stream(r, p -> p.outer(Pages.newOrderDialog(f)));
+    }
+    return listPage(r, 422, f);
+  }
+  Order o = store.add(
+      f.customer(), f.status(), NewOrderForm.cents(f.amount()), clock.instant());
+  if (Views.isDatastar(r)) {
+    return views.stream(
+        r,
+        p -> {
+          Query q = new Query(null, null, "created", true, 1, 10);
+          OrderStore.Listing l =
+              store.list(null, null, q.sort(), q.desc(), 1, q.rows());
+          p.outer(Pages.list(new OrdersView(q, l, NewOrderForm.empty())));
+          p.replace("#new-order", Pages.newOrderDialog(NewOrderForm.empty()));
+          p.flash("success", "Order created.", o.customer());
+          p.focus("new-order-open");
+        });
+  }
+  return views.seeOther(r, "/orders?flash=created", null);
+}
+```
+
+`Pages`, `OrdersView`, `Query` and `NewOrderForm` are the demo's own templates and records, not framework
+types.
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust {4-9,11}
+// POST /orders; `orders_list` and `new_order_dialog` are your own renderers.
+// "created" must be a key registered in `ViewsConfig::flashes`.
+if is_datastar(&req.headers) {
+    return views.stream(|p| {
+        p.outer(&orders_list(&view))?;
+        p.replace("#new-order", &new_order_dialog(&empty_form))?;
+        p.flash(&Flash::new(FlashKind::Success, "Order created.", ""))?;
+        Ok(())
+    });
+}
+views.see_other(&req.headers, "/orders?flash=created", Some("created"), true)
+```
+
+Rust has no orders demo for the server-rendered kit yet. This sample follows the `Views` API in
+`views.rs` and the conformance tests.
+
+</TabItem>
+</LangTabs>
+
+The highlighted lines are the three answers: a patch for a failure, patches for a success, and `303` for a
+form post. [Pages](#pages-one-template-a-full-page-or-a-patch) explains each.
 
 ## When to use server-rendered pages, and when not
 
@@ -92,23 +200,26 @@ JavaScript build, and the same handler code serves a link, a form post and a liv
 | You want to | Use instead | Why |
 |---|---|---|
 | Show rich text or markup that users write | The [Nuxt UI package](/framework/ui/ui-package/) | This page policy allows `'unsafe-eval'`, because Datastar compiles its expressions. Plain user text and Markdown are fine here: text is escaped and the kit sanitises Markdown |
-| Use the seven standard admin pages | The [Nuxt UI package](/framework/ui/ui-package/) and [admin](/framework/web/admin/) | They exist only as Vue pages |
+| Use the seven standard admin pages | The [Nuxt UI package](/framework/ui/ui-package/) and [admin](/framework/web/admin/) | They exist only as Vue pages (Go and Java have [server-rendered admin pages](#the-admin-area-the-frameworks-admin-pages) of their own) |
 | Draw charts, a calendar or a rich data grid | The Nuxt UI package, or a browser control inside a kit field | The kit has no such components (see [not in the kit](/framework/ui/components/#not-in-the-server-rendered-kit)) |
 | Offer a JSON API to other programs | [Typed operations](/framework/web/typed-operations-and-openapi/) | Page routes answer HTML and patches; they are not an API |
 | Keep a screen current by reloading it every few seconds | [Live updates from push](#live-updates-from-push) | One open stream, re-rendered only when the data changes |
 
 ## Packages
 
-Go (`go/ui` and `go/ui/fwui`), Java (`seroni-ui`), and Rust (`seroni-ui`) provide the same parts under
-each language's own idioms. Add the package once per application.
+Go (`go/ui` and `go/ui/fwui`), Java (`seroni-ui`) and Rust (`seroni-ui`) provide the same parts. Add the
+package once per application.
 
 <LangTabs>
 <TabItem label="Go">
 
-`github.com/logres-io/seroni/go/ui` is its own Go module, so templ, goldmark, bluemonday and brotli
-stay out of the core module. It requires no framework module: an application that is not built on the
-framework can take it alone. The framework wiring (`fwui`) is a second module that requires the core module
-and `go/ui`.
+```sh
+go get seroni.logres.io/go/ui@v0.13.1
+go get seroni.logres.io/go/ui/fwui@v0.8.0   # the framework wiring (a second module)
+```
+
+`go/ui` is its own Go module, so templ, goldmark, bluemonday and brotli stay out of the core module. It
+requires no framework module: an application that is not built on the framework can take it alone.
 
 | Package | What it is |
 |---|---|
@@ -122,28 +233,21 @@ and `go/ui`.
 | `htmlnorm` | The HTML normaliser the fixture comparison uses |
 | `fwui` | The framework wiring: `Declare` and `Build`, the static routes, the shell user from the session, the use-case error mapper |
 
-Both modules need Go 1.27. Every package except `kit` is plain `net/http` and imports neither the framework's
-lifecycle nor its router. The import paths are `.../go/ui/kit`, `.../go/ui/views`, `.../go/ui/fwui` and so on.
+Both modules need Go 1.27. Every package except `kit` is plain `net/http` and imports neither the
+framework's lifecycle nor its router. An application that takes `go/ui` takes its templ version
+(v0.3.1118, a `tool` of the module) and must regenerate its own `*_templ.go` files with it: see [what templ
+does to attribute values](#what-templ-does-to-attribute-values-go).
 
-Both modules are released by tag: `go/ui/v0.10.0` (`go get github.com/logres-io/seroni/go/ui@v0.10.0`)
-and `go/ui/fwui/v0.2.0` (`go get github.com/logres-io/seroni/go/ui/fwui@v0.2.0`). The templ files are compiled by `templ` (v0.3.1118, a `tool` of
-the module) and the generated `*_templ.go` files are committed. An application that takes this module takes its templ
-version too, and must regenerate its own `*_templ.go` files with it: see [What templ does to attribute
-values](#what-templ-does-to-attribute-values-go).
-
-To work on the kit and your application together before a release, add an **uncommitted** `go.work` in your
-application's repository that points at a checkout of the framework. Your build then uses the working copy,
-and CI, which has no `go.work`, keeps using the tag:
+To work on the kit and your application together before a release, add an **uncommitted** `go.work`. CI,
+which has no `go.work`, keeps using the tag:
 
 ```sh
-go work init . ../flowcatalyst-framework/go/ui   # in the application's repository; keep go.work git-ignored
+# in the application's repository; keep go.work git-ignored
+go work init . ../seroni/go/ui
 ```
 
 </TabItem>
 <TabItem label="Java">
-
-One dependency; the BOM pins the versions (`jte-runtime` 3.2.5; the build plugin below is the application's
-own):
 
 ```xml
 <dependency>
@@ -152,8 +256,9 @@ own):
 </dependency>
 ```
 
-An application writing its own JTE pages adds the plugin that compiles templates to Java during the build,
-so nothing is compiled at run time and no template source is on the production classpath:
+The BOM pins the versions (`jte-runtime` 3.2.5). An application writing its own JTE pages adds the plugin
+that compiles templates to Java during the build, so nothing is compiled at run time and no template
+source is on the production classpath (the plugin version is the application's own):
 
 ```xml
 <plugin>
@@ -175,10 +280,11 @@ so nothing is compiled at run time and no template source is on the production c
 ```
 
 `UiAssets.register(routes)` serves the module's files at `/fw-ui/` (`kit.css`, `datastar.js`, the islands)
-and the icon sprite at `/icons/lucide-sprite.svg`, the path the specs and fixtures use. `assets.url("kit.css")`
-gives a file's hashed URL. Load the assets once and pass the same instance to `Views` and your UI handlers:
+and the icon sprite at `/icons/lucide-sprite.svg`, the path the specs and fixtures use.
+`assets.url("kit.css")` gives a file's hashed URL. Load the assets once and pass the same instance to
+`Views` and your UI handlers:
 
-```java
+```java title="OrdersJteDemo.java" collapse={1-3}
 UiAssets assets = UiAssets.load();
 App app = App.create("orders-demo-jte", options);
 Http.declare(app);
@@ -188,8 +294,12 @@ return app.start(
       Http.Server http = Http.build(boot);
       Routes routes = http.routes();
       assets.register(routes.forModule("ui"));
-      Views views = Views.builder(assets).titleSuffix(" - Orders demo").shell(r -> shell()).build();
-      new OrdersUi(views, store, boot.clock()).register(routes.forModule("orders-ui"));
+      Views views = Views.builder(assets)
+          .titleSuffix(" - Orders demo")
+          .shell(r -> shell())
+          .build();
+      new OrdersUi(views, store, boot.clock())
+          .register(routes.forModule("orders-ui"));
       return new Services(http, store);
     });
 ```
@@ -197,12 +307,19 @@ return app.start(
 </TabItem>
 <TabItem label="Rust">
 
-One workspace crate, `seroni-ui` (with optional Cargo feature `push` to enable `seroni_ui::live::live_stream`
-over `seroni-push`), plus `seroni-i18n` for message catalogs and locale negotiation:
+```toml
+[dependencies]
+seroni-ui = { git = "https://github.com/logres-io/seroni", tag = "rust-v0.8.0" }
+# for message catalogs and locale negotiation:
+seroni-i18n = { git = "https://github.com/logres-io/seroni", tag = "rust-v0.8.0" }
+```
+
+One workspace crate, `seroni-ui`. The Cargo feature `push` enables `seroni_ui::live::live_stream` over
+`seroni-push`.
 
 | Module | What it is |
 |---|---|
-| `seroni_ui::kit` | Rust render functions and `Deserialize` `*Props` structs for every UI-kit spec, with contract hardening |
+| `seroni_ui::kit` | Render functions and `Deserialize` `*Props` structs for every UI-kit spec, with contract hardening |
 | `seroni_ui::html` | Safe `Html`, `HtmlBuf`, `Attrs`, `RenderCtx`, escaping, URL/id/signal/path validation, modal helpers |
 | `seroni_ui::ds` | Datastar 1.0 SSE adapter (`is_datastar`, `format_patch_elements`, `format_patch_signals`, `format_redirect`, `read_signals`, `sse_response`) |
 | `seroni_ui::assets` | Embedded `kit.css`, `datastar.js`, `lucide-sprite.svg`, islands, and licences with SHA-256 `?v=` URLs, `ETag`/304, and on-demand gzip |
@@ -239,54 +356,55 @@ notices.
 
 ## Components
 
-The kit has one component per spec in the [UI kit](/framework/ui/ui-kit/) (buttons, inputs, tables,
-dialogs, drawers, pickers, the app shell, Markdown, the code editor and diagram islands, and more); the
-[component catalogue](/framework/ui/components/) lists them all, and the
-[component gallery](/ui-kit-gallery/index.html) shows each one live. Every fixture of the kit renders
-identically in Go, Java, and Rust after normalisation (attribute order and whitespace do not count).
+The kit has one component per spec in the [UI kit](/framework/ui/ui-kit/); the [component
+catalogue](/framework/ui/components/) lists them all, and the [component gallery](/ui-kit-gallery/index.html)
+shows each one live. Every fixture of the kit renders identically in Go, Java and Rust after normalisation
+(attribute order and whitespace do not count).
 
-You call a component from your own templates with its props. The tabs show the same table row in each
-language.
+For example, one table row with a link. The order's id travels in a plain `data-id` attribute, and the
+click handler is a constant expression:
 
 <LangTabs>
 <TabItem label="Go">
+
+```templ {4-6}
+@kit.TR(kit.TRProps{ID: "row-" + o.ID}) {
+	@kit.TD(kit.TDProps{}) {
+		<a
+			href={ kit.SafeURL("/orders/" + o.ID) }
+			data-id={ o.ID }
+			data-on:click__prevent={ OpenOrder }
+		>{ o.Customer }</a>
+	}
+}
+```
 
 A component is a templ function taking its props: `kit.Button(kit.ButtonProps{...})`. A field is the
 spec's prop name with a capital first letter, and its `json` tag is the prop name, so the shared fixtures
 decode straight into it. The default slot is the templ children; a named slot is a `templ.Component` field.
 The class strings are the spec's; a `Class` prop is appended after them.
 
-```templ
-@kit.TR(kit.TRProps{ID: "row-" + o.ID}) {
-	@kit.TD(kit.TDProps{}) {
-		<a href={ kit.SafeURL("/orders/" + o.ID) } data-id={ o.ID } data-on:click__prevent={ OpenOrder }>{ o.Customer }</a>
-	}
-}
-```
-
 </TabItem>
 <TabItem label="Java">
+
+```html title="order_row.jte" {3-5}
+${Kit.tableRow(new Props.TR(false, false, "row-" + o.id(), null, null), @`
+${Kit.tableCell(new Props.TD(0, null, null),
+  @`<a href="/orders/${o.id()}"
+       data-id="${o.id()}"
+       data-on:click__prevent="${OrdersUi.OPEN_ORDER}">${o.customer()}</a>`)}
+`)}
+```
 
 `Kit` has one method per component and `Props` one record per component, named as the specs' tables
 (`class` is `cls` and `for` is `forId`, because they are Java keywords). An absent prop is `null` or
 `false`. A slot is a `gg.jte.Content`: `Markup.text("...")` for escaped text, `Markup.raw("...")` for markup
 you vouch for, or a content block in a JTE template.
 
-```
-${Kit.tableRow(new Props.TR(false, false, "row-" + o.id(), null, null), @`
-${Kit.tableCell(new Props.TD(0, null, null), @`<a href="/orders/${o.id()}" data-id="${o.id()}" data-on:click__prevent="${OrdersUi.OPEN_ORDER}">${o.customer()}</a>`)}
-`)}
-```
-
 </TabItem>
 <TabItem label="Rust">
 
-Each component is a snake_case function in `seroni_ui::kit::*` taking `&RenderCtx`, a `*Props` struct
-(deriving `Default` and `Deserialize` with camelCase field names matching the specs), and any `&Html`
-slots. Use `HtmlBuf` to build safe escaped fragments (`Html::text` escapes text; `Html::raw` is for
-markup you vouch for):
-
-```rust
+```rust {6-8}
 use seroni_ui::{HtmlBuf, RenderCtx};
 use seroni_ui::kit::table::{TdProps, TrProps, td, tr};
 
@@ -306,136 +424,67 @@ let row = tr(
 );
 ```
 
+Each component is a snake_case function in `seroni_ui::kit::*` taking `&RenderCtx`, a `*Props` struct
+(deriving `Default` and `Deserialize` with camelCase field names matching the specs), and any `&Html`
+slots. `Html::text` escapes text; `Html::raw` is for markup you vouch for.
+
 </TabItem>
 </LangTabs>
 
-In all three samples the order's id travels in a plain `data-id` attribute and the click handler is a constant
-expression. That is the pattern the next section enforces.
+The pattern the next section enforces: user data goes in a `data-*` attribute and is read with
+`el.dataset`, never written into a Datastar expression.
 
 ### What the kit refuses
 
 A Datastar attribute is JavaScript, so a value written into one is code, and a careless template can turn
-a customer name into a script. The kit therefore checks what it renders. It enforces specification
-section 3 where it renders. A refusal throws (Java) or panics (Go and Rust), so a request that reaches a
-bad value fails with a 500 before anything is written.
+a customer name into a script. The kit checks what it renders (specification section 3). A refusal throws
+(Java) or panics (Go and Rust), so a request that reaches a bad value fails with a `500` before anything is
+written.
 
-- **Text and attribute values** are always HTML-escaped (by templ in Go, by JTE's HTML mode in Java, and
-  by `HtmlBuf` / `escape_html` in Rust).
-- **Extra attributes** (`Attrs`, `LinkAttrs`, `FormAttrs` and the like, on every component that takes them)
-  go through one function (`kit.Attrs` in Go, `Markup.attrs` in Java, `Attrs` / `HtmlBuf::spread_attrs` in
-  Rust). A name that is not a plain name (outside `[A-Za-z_][A-Za-z0-9_.:-]*`), or starts with `on` in any
-  case, is refused (an inline handler is script from a string, and the page policy forbids it). A false
-  boolean value is skipped, `true` is a bare attribute and a number is written as decimal text. The values
-  of `href`, `action`, `formaction`, `src` and `xlink:href` go through the URL check.
-- **URLs** (`kit.URL` / `Markup.url` / `seroni_ui::check_url`). Relative references and `http`, `https`,
-  `mailto` and `tel` (any case) pass. `javascript:`, `data:`, `vbscript:` and a scheme hidden by whitespace
-  (characters up to `0x20` and `0x7f` are ignored when looking for the scheme) become
-  `about:invalid#blocked` (`BLOCKED_URL`). In Go every URL a component renders from a prop goes through
-  `kit.SafeURL`, which applies this check and marks the result as a `templ.SafeURL`, so templ's own check
-  (which also admits `ftp`) does not run on top.
-- **Ids, signals and paths** that enter a Datastar expression are code. They are validated (`kit.ID`,
-  `kit.Signal`, `kit.SignalAttr`, `kit.Path` in Go; `Markup.id`, `Markup.signal`, `Markup.path` in Java;
-  `validate_id`, `validate_signal`, `signal_attr`, `validate_path` in Rust) and refused otherwise. User data
-  goes into plain attributes (`data-id`) and is read with `el.dataset.id`, never put in an expression.
-- **Unknown variants and sizes** are errors (for example `kit: unknown button variant "huge"`), never
-  replaced by a default.
-- **Raw markup** has one door (`kit.Raw` / `Markup.raw` / `Html::raw`). The kit uses it for fixture slots,
-  sanitised Markdown and slots it rendered itself. Never pass request data to it.
-- **No application paths.** The kit names none. A permission-denied dialog needs a `homeUrl` or
-  `loginUrl`, and the app shell takes every link from its props.
+```html
+<!-- right: the id is data, read with el.dataset -->
+<a data-id="o_42" data-on:click="$selOrder = el.dataset.id; @get(el.href)">
+<!-- wrong: user data inside the expression is script injection -->
+<a data-on:click="$selOrder = '<user value>'; @get(el.href)">
+```
 
-A refusal names the rule it broke: a Go or Rust panic message, or an `IllegalArgumentException` in Java. An
-XSS sweep test puts a payload into every string prop of every fixture, one at a time, across Go, Java, and
-Rust: the component either refuses it, or the output has no script or image element and no event handler
-beyond the fixture's own (Markdown may keep a sanitised image, never a script or a handler).
+| Input | Rule | Go / Java / Rust |
+|---|---|---|
+| Text and attribute values | Always HTML-escaped | templ / JTE HTML mode / `HtmlBuf`, `escape_html` |
+| Extra attributes (`Attrs`, `LinkAttrs`, `FormAttrs` and the like, on every component that takes them) | One function. A name outside `[A-Za-z_][A-Za-z0-9_.:-]*`, or starting with `on` in any case, is refused (an inline handler is script from a string, and the page policy forbids it). A false boolean is skipped, `true` is a bare attribute, a number is decimal text. The values of `href`, `action`, `formaction`, `src` and `xlink:href` go through the URL check | `kit.Attrs` / `Markup.attrs` / `Attrs`, `HtmlBuf::spread_attrs` |
+| URLs | Relative references and `http`, `https`, `mailto` and `tel` (any case) pass. `javascript:`, `data:`, `vbscript:` and a scheme hidden by whitespace (characters up to `0x20` and `0x7f` are ignored when looking for the scheme) become `about:invalid#blocked` (`BLOCKED_URL`). In Go every URL a component renders from a prop goes through `kit.SafeURL`, which applies this check and marks the result a `templ.SafeURL`, so templ's own check (which also admits `ftp`) does not run on top | `kit.URL` / `Markup.url` / `seroni_ui::check_url` |
+| Ids, signals and paths that enter a Datastar expression | Validated and refused otherwise | `kit.ID`, `kit.Signal`, `kit.SignalAttr`, `kit.Path` / `Markup.id`, `Markup.signal`, `Markup.path` / `validate_id`, `validate_signal`, `signal_attr`, `validate_path` |
+| Unknown variants and sizes | Errors (for example `kit: unknown button variant "huge"`), never replaced by a default | all |
+| Raw markup | One door. The kit uses it for fixture slots, sanitised Markdown and slots it rendered itself. Never pass request data to it | `kit.Raw` / `Markup.raw` / `Html::raw` |
+| Application paths | The kit names none. A permission-denied dialog needs a `homeUrl` or `loginUrl`, and the app shell takes every link from its props | all |
+| What a refusal says | It names the rule it broke: a Go or Rust panic message, or an `IllegalArgumentException` in Java | all |
+| The XSS sweep | A test puts a payload into every string prop of every fixture, one at a time, in all three languages. The component refuses it, or the output has no script or image element and no event handler beyond the fixture's own (Markdown may keep a sanitised image, never a script or a handler) | all |
 
 ### Notes on particular components
 
-Most components need nothing beyond their spec in the [UI kit](/framework/ui/ui-kit/). These have details of
-their own in code.
+Most components need nothing beyond their spec in the [UI kit](/framework/ui/ui-kit/). These have details
+of their own in code.
 
-- **Card, accordion, tooltip, hover card, dropdown menu.** Their named slots are `templ.Component` fields in Go
-  (`Card.Footer`, `Tooltip.Trigger`, `HoverCard.Trigger`, `DropdownMenu.Trigger` and `.Items`, and
-  `Accordion.Panels`, a map from an item's `Value`), extra arguments in Java (`Kit.card(props, body,
-  footer)`, `Kit.accordion(props, panels)` with one slot per item `value`, `Kit.dropdownMenu(props, trigger,
-  items)`, `Kit.hoverCard(props, trigger, body)`, `Kit.tooltip(props, trigger)`), and `&Html` /
-  `&BTreeMap<String, Html>` arguments in Rust (`surface::card(&ctx, &p, &body, &footer)`,
-  `interactive::accordion(&ctx, &p, &panels)`, `surface::dropdown_menu`, `surface::hover_card`,
-  `surface::tooltip`). A card draws its content and footer regions only when the slot writes something.
-- **JSON block.** In Go `JSONBlockProps.Value` is a `json.RawMessage`, re-spaced but never decoded, so key order
-  and the text of numbers stay as given; `kit.JSONValue(v)` encodes a Go value for it without HTML escapes. In
-  Java `Props.JsonBlock` takes a Jackson `JsonNode`, printed by `JsonPretty` (2-space indent, `"key": value`, one
-  member per line, `{}` and `[]` when empty, keys in the node's order, no `<` escapes) before the text is
-  HTML-escaped. In Rust `code::JsonBlockProps::value` is a `serde_json::Value` pretty-printed with
-  `serde_json::to_string_pretty` and HTML-escaped. All three print the same text.
-- **Progress.** The value is a `*float64` in Go, a `BigDecimal` in Java, and an `Option<f64>` in Rust. An absent
-  value is the indeterminate bar; zero is a value.
-- **Alert dialog.** The confirm variant is destructive (the default) or primary; anything else is refused. Java
-  and Rust also refuse unknown sizes, orientations and alignments and heading levels outside 1 to 6, and validate
-  the dirty form's signal. The avatar's `src` and the alert dialog's `action` pass the URL check.
-- **Markdown.** CommonMark with the GFM tables, strikethrough, task lists and autolinks, and heading ids, then
-  sanitised (Go: goldmark and bluemonday; Java: commonmark-java and the OWASP HTML sanitiser; Rust:
-  `pulldown-cmark` and `html5ever` DOM allowlist in `seroni_ui::render_markdown`). Raw HTML in the
-  source, `script`, `iframe`, `svg`, forms, `on*` attributes, `javascript:` and `data:` URLs and any attribute or
-  class outside the policy are removed. Kept are heading ids, `language-*` classes on `code`, `text-align` on
-  table cells, display-only task-list checkboxes, images, and links with `http`, `https`, `mailto` or a relative
-  URL. It may be given user data. A render failure shows the source in a `<pre>`.
-- **Code editor and diagram.** These are islands: the code editor is a `<textarea>` that `fc-code-editor.js`
-  replaces with CodeMirror, and the diagram is Mermaid source (Java: `Kit.diagram(props, Markup.text(source))`,
-  Rust: `diagram::diagram(&ctx, &DiagramProps { .. }, &Html::text(source))`, with a label and the Mermaid bundle
-  URL in the props) that `fc-diagram.js` draws. The components emit no
-  `<script>`; the page names the island (see [pages](#pages-one-template-a-full-page-or-a-patch)).
-- **Permission-denied dialog.** `homeUrl` is required when the kind is `denied` and `loginUrl` when it is
-  `session`; rendering fails without it. In Java `Props.PermissionDeniedDialog.kindOf(message)` and in Rust
-  `permissiondenied::permission_denied_kind_of(message)` apply the
-  single-page application's rule for telling the two apart from an error message.
-- **Search select.** In Java its `href` is a `Function<String, String>` of the option's value; in Rust
-  `SearchSelectProps::href` is a URL template with `{value}` replaced per option. See [the forms
-  page](/framework/ui/forms/#search-select-in-a-server-rendered-form).
-- **Pick list and multi-select.** For long role lists, a pick item takes a `key` (the id token, for a value that
-  is not id-safe), a `group` heading, a `description` and `locked` (shown ticked, counted, submitted through a
-  hidden input, and not removable). The pick list takes `bulk` (adds Select shown and Clear) and `embedded` (the
-  two panes only, for a picker inside a form that already submits). The multi-select takes `chips`. A `value`
-  without a `key` must be id-safe and is refused otherwise; with a `key` it may be any text.
-- **Date, time, number and tag inputs, file upload, calendar.** What each posts and what the server does
-  with it is on [the forms page](/framework/ui/forms/#dates-numbers-tags-and-files-in-a-server-rendered-form).
-  A tag input without a `name` and a calendar whose `month` is not `YYYY-MM` are refused; check a month
-  taken from a request with `kit.ValidMonth` / `Kit.validMonth` / `calendar::valid_month` first.
-- **Context menu.** The menu takes the same actions as row actions (`kit.RowAction` / `Props.RowAction` /
-  `table::RowAction`), one menu per record with an id built from the record. `kit.ContextRegion` /
-  `Kit.contextRegion` / `navigate::context_region` wraps the content that opens it. Where a `<div>` cannot go,
-  such as a table row, `kit.OpenContextMenu(id)` / `Markup.openContextMenu(id)` / `navigate::open_context_menu(id)`
-  returns the one attribute to pass as the element's `attrs`. The region must
-  contain something focusable, or a keyboard user cannot open the menu there. See
-  [the example below](#a-context-menu-on-a-table-row).
-- **Command palette.** Render one per page, in the layout, outside any form, with an `id` and a `signal`
-  for the search text. It opens on Ctrl+K and ⌘K unless `noShortcut` is set; a visible button opens it with
-  `kit.OpenModal(id)` / `Markup.openModal(id)` / `seroni_ui::open_modal(id)`. A mutating item is a button whose action
-  is a POST, never a link, and an item the user has no permission for is left out. For a list searched on the
-  server, put the request on the search box (`inputAttrs`) and answer with `kit.CommandPaletteList` /
-  `Kit.commandPaletteList` / `navigate::command_palette_list`, which renders the list alone as the patch.
-- **Tree.** A branch is open when its `open` is set or a node below it is `current`; you do not compute
-  that. For children loaded when a branch opens, give the node `branch`, an `id` and the request in its
-  `attrs` (`data-on:toggle__once`), and answer with `kit.TreeItems` / `Kit.treeItems` / `navigate::tree_items`,
-  patched into that id in mode `inner`.
-- **Stepper.** The current step is the `value` you pass in `current`; the steps before it are complete and
-  link to their `href`, the rest never link. Decide `current` on the server from the record's state, not
-  from the address alone.
-- **Timeline.** Entries render in the order given. An entry's richer content is a slot named by the entry's
-  `value`: `Bodies`, a map of `templ.Component`, in Go, the second argument of `Kit.timeline(props,
-  bodies)` in Java, and `&BTreeMap<String, Html>` in Rust (`navigate::timeline(&ctx, &p, &bodies)`). `at` is an
-  instant (`time.Time` / `Instant` / `jiff::Timestamp`), shown in the viewer's locale like the
-  local time component.
-- **Table toolbar buttons.** A list page that has no page header keeps its own buttons (New, Import, the
-  primary last) at the right end of the toolbar: pass them as `TableToolbarProps.Actions`, a `templ.Component`
-  in Go, the third argument of `Kit.tableToolbar` in Java, and the `actions: &Html` argument of
-  `list::table_toolbar(&ctx, &p, &filters, &actions)` in Rust. They are drawn beside the toolbar's form, not inside it, because a button may be a form of its own
-  (a POST) and forms do not nest. Without `Actions` the toolbar is the form alone.
-- **Charts.** See [Charts in server-rendered pages](/framework/ui/charts/).
-- **The icon sprite.** Icons reference the sprite by URL. Override the base for a render with
-  `kit.WithSpriteURL(ctx, url)` in Go (the views do this for you from the assets' `SpriteURL()`),
-  `Kit.withSpriteUrl(url, body)` in Java, or `RenderCtx::with_sprite_url(url)` in Rust (`views.render_ctx(...)`
-  sets it from `assets.sprite_url()`).
+| Component | Detail |
+|---|---|
+| Card, accordion, tooltip, hover card, dropdown menu | Named slots. Go: `templ.Component` fields (`Card.Footer`, `Tooltip.Trigger`, `HoverCard.Trigger`, `DropdownMenu.Trigger` and `.Items`, and `Accordion.Panels`, a map from an item's `Value`). Java: extra arguments (`Kit.card(props, body, footer)`, `Kit.accordion(props, panels)` with one slot per item `value`, `Kit.dropdownMenu(props, trigger, items)`, `Kit.hoverCard(props, trigger, body)`, `Kit.tooltip(props, trigger)`). Rust: `&Html` and `&BTreeMap<String, Html>` arguments (`surface::card(&ctx, &p, &body, &footer)`, `interactive::accordion(&ctx, &p, &panels)`, `surface::dropdown_menu`, `surface::hover_card`, `surface::tooltip`). A card draws its content and footer regions only when the slot writes something |
+| JSON block | Go: `JSONBlockProps.Value` is a `json.RawMessage`, re-spaced but never decoded, so key order and the text of numbers stay as given; `kit.JSONValue(v)` encodes a Go value for it without HTML escapes. Java: `Props.JsonBlock` takes a Jackson `JsonNode`, printed by `JsonPretty` (2-space indent, `"key": value`, one member per line, `{}` and `[]` when empty, keys in the node's order, no `<` escapes) before the text is HTML-escaped. Rust: `code::JsonBlockProps::value` is a `serde_json::Value` pretty-printed with `serde_json::to_string_pretty` and HTML-escaped. All three print the same text |
+| Progress | The value is a `*float64` in Go, a `BigDecimal` in Java and an `Option<f64>` in Rust. An absent value is the indeterminate bar; zero is a value |
+| Alert dialog | The confirm variant is destructive (the default) or primary; anything else is refused. Java and Rust also refuse unknown sizes, orientations and alignments and heading levels outside 1 to 6, and validate the dirty form's signal. The avatar's `src` and the alert dialog's `action` pass the URL check |
+| Markdown | CommonMark with the GFM tables, strikethrough, task lists and autolinks, and heading ids, then sanitised (Go: goldmark and bluemonday; Java: commonmark-java and the OWASP HTML sanitiser; Rust: `pulldown-cmark` and an `html5ever` DOM allowlist in `seroni_ui::render_markdown`). Raw HTML in the source, `script`, `iframe`, `svg`, forms, `on*` attributes, `javascript:` and `data:` URLs and any attribute or class outside the policy are removed. Kept are heading ids, `language-*` classes on `code`, `text-align` on table cells, display-only task-list checkboxes, images, and links with `http`, `https`, `mailto` or a relative URL. It may be given user data. A render failure shows the source in a `<pre>` |
+| Code editor and diagram | Islands. The code editor is a `<textarea>` that `fc-code-editor.js` replaces with CodeMirror; the diagram is Mermaid source (Java: `Kit.diagram(props, Markup.text(source))`; Rust: `diagram::diagram(&ctx, &DiagramProps { .. }, &Html::text(source))`, with a label and the Mermaid bundle URL in the props) that `fc-diagram.js` draws. The components emit no `<script>`; the page names the island (see [pages](#pages-one-template-a-full-page-or-a-patch)) |
+| Permission-denied dialog | `homeUrl` is required when the kind is `denied` and `loginUrl` when it is `session`; rendering fails without it. Java `Props.PermissionDeniedDialog.kindOf(message)` and Rust `permissiondenied::permission_denied_kind_of(message)` apply the single-page application's rule for telling the two apart from an error message |
+| Search select | Java: `href` is a `Function<String, String>` of the option's value. Rust: `SearchSelectProps::href` is a URL template with `{value}` replaced per option. See [the forms page](/framework/ui/forms/#search-select-in-a-server-rendered-form) |
+| Pick list and multi-select | A pick item takes a `key` (the id token, for a value that is not id-safe), a `group` heading, a `description` and `locked` (shown ticked, counted, submitted through a hidden input, not removable). The pick list takes `bulk` (adds Select shown and Clear) and `embedded` (the two panes only, for a picker inside a form that already submits). The multi-select takes `chips`. A `value` without a `key` must be id-safe and is refused otherwise; with a `key` it may be any text |
+| Date, time, number and tag inputs, file upload, calendar | What each posts and what the server does with it is on [the forms page](/framework/ui/forms/#dates-numbers-tags-and-files-in-a-server-rendered-form). A tag input without a `name` and a calendar whose `month` is not `YYYY-MM` are refused; check a month taken from a request with `kit.ValidMonth` / `Kit.validMonth` / `calendar::valid_month` first |
+| Context menu | Takes the same actions as row actions (`kit.RowAction` / `Props.RowAction` / `table::RowAction`), one menu per record with an id built from the record. `kit.ContextRegion` / `Kit.contextRegion` / `navigate::context_region` wraps the content that opens it. Where a `<div>` cannot go, such as a table row, `kit.OpenContextMenu(id)` / `Markup.openContextMenu(id)` / `navigate::open_context_menu(id)` returns the one attribute to pass as the element's `attrs`. The region must contain something focusable, or a keyboard user cannot open the menu there. See [the example below](#a-context-menu-on-a-table-row) |
+| Command palette | Render one per page, in the layout, outside any form, with an `id` and a `signal` for the search text. It opens on Ctrl+K and ⌘K unless `noShortcut` is set; a visible button opens it with `kit.OpenModal(id)` / `Markup.openModal(id)` / `seroni_ui::open_modal(id)`. A mutating item is a button whose action is a POST, never a link, and an item the user has no permission for is left out. For a list searched on the server, put the request on the search box (`inputAttrs`) and answer with `kit.CommandPaletteList` / `Kit.commandPaletteList` / `navigate::command_palette_list`, which renders the list alone as the patch |
+| Tree | A branch is open when its `open` is set or a node below it is `current`; you do not compute that. For children loaded when a branch opens, give the node `branch`, an `id` and the request in its `attrs` (`data-on:toggle__once`), and answer with `kit.TreeItems` / `Kit.treeItems` / `navigate::tree_items`, patched into that id in mode `inner` |
+| Stepper | The current step is the `value` you pass in `current`; the steps before it are complete and link to their `href`, the rest never link. Decide `current` on the server from the record's state, not from the address alone |
+| Timeline | Entries render in the order given. An entry's richer content is a slot named by the entry's `value`: `Bodies`, a map of `templ.Component`, in Go; the second argument of `Kit.timeline(props, bodies)` in Java; `&BTreeMap<String, Html>` in Rust (`navigate::timeline(&ctx, &p, &bodies)`). `at` is an instant (`time.Time` / `Instant` / `jiff::Timestamp`), shown in the viewer's locale like the local time component |
+| Table toolbar buttons | A list page with no page header keeps its own buttons (New, Import, the primary last) at the right end of the toolbar: pass them as `TableToolbarProps.Actions`, a `templ.Component` in Go; the third argument of `Kit.tableToolbar` in Java; the `actions: &Html` argument of `list::table_toolbar(&ctx, &p, &filters, &actions)` in Rust. They are drawn beside the toolbar's form, not inside it, because a button may be a form of its own (a POST) and forms do not nest. Without `Actions` the toolbar is the form alone |
+| Charts | See [Charts in server-rendered pages](/framework/ui/charts/) |
+| The icon sprite | Icons reference the sprite by URL. Override the base for a render with `kit.WithSpriteURL(ctx, url)` in Go (the views do this for you from the assets' `SpriteURL()`), `Kit.withSpriteUrl(url, body)` in Java, or `RenderCtx::with_sprite_url(url)` in Rust (`views.render_ctx(...)` sets it from `assets.sprite_url()`) |
 
 ### A context menu on a table row
 
@@ -446,36 +495,52 @@ own attributes.
 <LangTabs>
 <TabItem label="Go">
 
-```templ
-@kit.TR(kit.TRProps{ID: "row-" + o.ID, Attrs: kit.OpenContextMenu("order-" + o.ID + "-ctx")}) {
+```templ {3,16}
+@kit.TR(kit.TRProps{
+	ID:    "row-" + o.ID,
+	Attrs: kit.OpenContextMenu("order-" + o.ID + "-ctx"),
+}) {
 	@kit.TD(kit.TDProps{}) {
 		<a href={ kit.SafeURL("/orders/" + o.ID) }>{ o.Customer }</a>
 	}
 }
-@kit.ContextMenu(kit.ContextMenuProps{ID: "order-" + o.ID + "-ctx", Label: "Actions for order " + o.ID, Items: []kit.RowAction{
-	{Icon: "eye", Label: "Open", Href: "/orders/" + o.ID},
-	{Icon: "trash-2", Label: "Cancel order…", Destructive: true, Attrs: kit.OpenModal("cancel-" + o.ID)},
-}})
+@kit.ContextMenu(kit.ContextMenuProps{
+	ID:    "order-" + o.ID + "-ctx",
+	Label: "Actions for order " + o.ID,
+	Items: []kit.RowAction{
+		{Icon: "eye", Label: "Open", Href: "/orders/" + o.ID},
+		{
+			Icon: "trash-2", Label: "Cancel order…", Destructive: true,
+			Attrs: kit.OpenModal("cancel-" + o.ID),
+		},
+	},
+})
 ```
 
 </TabItem>
 <TabItem label="Java">
 
-```java
-Kit.tableRow(new Props.TR(false, false, "row-" + o.id(), null, Markup.openContextMenu("order-" + o.id() + "-ctx")), cells)
+```java {3,14}
+Kit.tableRow(
+    new Props.TR(false, false, "row-" + o.id(), null,
+        Markup.openContextMenu("order-" + o.id() + "-ctx")),
+    cells)
 
 Kit.contextMenu(
     new Props.ContextMenu(
         "order-" + o.id() + "-ctx", "Actions for order " + o.id(),
         List.of(
-            new Props.RowAction("eye", "Open", "/orders/" + o.id(), null, false, null),
-            new Props.RowAction("trash-2", "Cancel order…", null, Markup.openModal("cancel-" + o.id()), true, null))))
+            new Props.RowAction(
+                "eye", "Open", "/orders/" + o.id(), null, false, null),
+            new Props.RowAction(
+                "trash-2", "Cancel order…", null,
+                Markup.openModal("cancel-" + o.id()), true, null))))
 ```
 
 </TabItem>
 <TabItem label="Rust">
 
-```rust
+```rust {10,32}
 use seroni_ui::kit::navigate::{ContextMenuProps, context_menu, open_context_menu};
 use seroni_ui::kit::table::{RowAction, TrProps, tr};
 use seroni_ui::open_modal;
@@ -518,18 +583,16 @@ let menu = context_menu(
 </TabItem>
 </LangTabs>
 
-A context menu is a shortcut. It shows nowhere that it exists, and iOS Safari opens none, so the same
-actions must be reachable from something visible: give the row its
-[row actions](/framework/ui/components/#buttons-and-menus) as well. Render the menu outside the table
-(it opens in the top layer, so its place in the page does not matter), and keep the region off long text
-and links, where the user expects the browser's own menu.
+A context menu is a shortcut. It shows nowhere that it exists, and iOS Safari opens none, so give the row
+its [row actions](/framework/ui/components/#buttons-and-menus) as well. Render the menu outside the table
+(it opens in the top layer), and keep the region off long text and links, where the user expects the
+browser's own menu.
 
 ## Pages: one template, a full page or a patch
 
-The central idea is that one template serves every way a page is reached. A handler answers a navigation
-with a full document, and a request with `Datastar-Request: true` with an event stream that patches the
-same content. The content is wrapped in `<div id="fw-page">`, which the patch morphs. A link, a form post
-and a live update share one template.
+One template serves every way a page is reached. A navigation gets a full document; a request with
+`Datastar-Request: true` gets an event stream that patches the same content. The content is wrapped in
+`<div id="fw-page">`, which the patch morphs.
 
 ```mermaid
 sequenceDiagram
@@ -543,28 +606,35 @@ sequenceDiagram
   H-->>B: 303 to the result, with a flash key, or 422 and the form again
 ```
 
-The diagram shows the three answers: a navigation gets the whole document, a Datastar request gets
-patches of the same template, and a native form post follows post/redirect/get.
-
-Build the views once, at start-up, with the page title suffix, the login path, the flash messages and the
-shell. Then a handler calls one method per answer.
+The diagram shows the three answers: a navigation gets the whole document, a Datastar request gets patches
+of the same template, and a native form post follows post/redirect/get. Build the views once, at start-up,
+with the title suffix, the login path, the flash messages and the shell. Then a handler calls one method
+per answer:
 
 <LangTabs>
 <TabItem label="Go">
 
-```go
+```go {9,10,16}
 v, err := views.New(a,
 	views.WithTitleSuffix(" - Demo"),
 	views.WithLogin("/auth/login", ""), // the parameter defaults to returnTo
-	views.WithFlashes(map[string]kit.FlashMessageProps{"saved": {Kind: kit.FlashSuccess, Summary: "Saved."}}),
+	views.WithFlashes(map[string]kit.FlashMessageProps{
+		"saved": {Kind: kit.FlashSuccess, Summary: "Saved."},
+	}),
 	views.WithShell(func(r *http.Request) kit.AppShellProps { /* ... */ }))
 
-err = v.Page(w, r, "Orders", content)                              // 200, or a Datastar patch
-err = v.Page(w, r, "Orders", form, views.WithStatus(422),          // a re-rendered form
-	views.WithPageFlashes(kit.FlashMessageProps{Kind: kit.FlashError, Summary: "Check the details."}),
-	views.WithScripts("fc-code-editor.js"))                        // island scripts, by asset name
-err = v.Stream(w, r, func(p *views.Patches) error {                // several patches
-	return errors.Join(p.Inner("#rows", rows), p.Flash(kit.FlashSuccess, "Saved.", ""))
+err = v.Page(w, r, "Orders", content) // 200, or a Datastar patch
+err = v.Page(w, r, "Orders", form,    // a re-rendered form
+	views.WithStatus(422),
+	views.WithPageFlashes(kit.FlashMessageProps{
+		Kind: kit.FlashError, Summary: "Check the details.",
+	}),
+	views.WithScripts("fc-code-editor.js")) // island scripts, by asset name
+err = v.Stream(w, r, func(p *views.Patches) error { // several patches
+	return errors.Join(
+		p.Inner("#rows", rows),
+		p.Flash(kit.FlashSuccess, "Saved.", ""),
+	)
 })
 ```
 
@@ -575,27 +645,33 @@ half-sent.
 <TabItem label="Java">
 
 ```java
-Views views = Views.builder(assets).titleSuffix(" - Orders demo").shell(r -> shell()).build();
+Views views = Views.builder(assets)
+    .titleSuffix(" - Orders demo")
+    .shell(r -> shell())
+    .build();
 
-return views.page(r, status, "Orders", Pages.orders(new OrdersView(q, l, form)), flashes);
+return views.page(r, status, "Orders", Pages.orders(view), flashes);
 ```
 
-A handler that answers more than the page streams patches:
+A handler that answers more than the page streams patches. A page that uses an island lists its script by
+asset name; each becomes a `<script type="module">` in the head, after Datastar. Only JavaScript assets of
+`UiAssets` can be named; anything else is an `IllegalArgumentException`:
 
 ```java
-p.outer(Pages.list(new OrdersView(q, l, NewOrderForm.empty())));
-p.replace("#new-order", Pages.newOrderDialog(NewOrderForm.empty()));
-p.flash("success", "Order created.", o.customer() + " (" + o.id() + ")");
-p.focus("new-order-open");
+return views.stream(r, p -> {
+  p.outer(Pages.list(view));
+  p.replace("#new-order", Pages.newOrderDialog(NewOrderForm.empty()));
+  p.flash("success", "Order created.", o.customer() + " (" + o.id() + ")");
+  p.focus("new-order-open");
+});
+
+return views.page(
+    r, 200, "Editor", Markup.text("x"), List.of(),
+    List.of("fc-code-editor.js", "fc-diagram.js"));
 ```
 
-A page that uses an island lists its script by asset name; each becomes a `<script type="module">` in the head,
-after Datastar. Only JavaScript assets of `UiAssets` can be named; anything else is an
-`IllegalArgumentException`:
-
-```java
-return views.page(r, 200, "Editor", Markup.text("x"), List.of(), List.of("fc-code-editor.js", "fc-diagram.js"));
-```
+`Pages`, `OrdersView` and `NewOrderForm` are the orders demo's own templates and records, not framework
+types.
 
 </TabItem>
 <TabItem label="Rust">
@@ -633,73 +709,58 @@ let sse = views.stream(|p| {
 
 `views.page(&req.headers, title, &body, &ctx)` renders without an authenticated `Context`;
 `views.page_with_context(&req.headers, req.context(), title, &body, &ctx)` (or `page_for_request`)
-resolves per-client theme overrides and shell branding when configured.
+resolves per-client theme overrides and shell branding when configured. Rust does not take island scripts
+as a page argument yet.
 
 </TabItem>
 </LangTabs>
 
-`Pages`, `OrdersView` and `NewOrderForm` in the Java sample are the orders demo's own templates and
-records, not framework types.
+### The patch operations
 
-The patch operations are `outer`, `inner`, `append`, `prepend`, `replace`, `remove`, `page`, `flash`,
-`signals`, `focus`, `closeDialog`, `redirect` and `replaceURL`; each is one event. `redirect` and `replaceURL`
-navigate or set the address bar through a hidden, self-removing `data-init` element (never a `<script>`, which
-the page policy forbids). They accept a local path only (one leading `/`, not `//` or `/\`, no control
-character or backslash; `ds.IsLocalPath` / `Markup.isLocalPath`), otherwise they fail with
-`ds.ErrUnsafeRedirect` (Go) or throw `IllegalArgumentException` (Java). `focus` and `closeDialog` take a
-validated element id. In Go, `p.SSE()` gives the underlying `ds.SSE` when you need its patch options.
+Each is one event. Give every element a patch targets a stable `id`.
 
-Which one to use: `outer` (the default) morphs the element with the same id, which keeps focus, scroll
-position and open `<details>` state, so it is the right choice for most regions. Use `inner`, `append` or
-`prepend` to change the children of a container such as a table body. Use `replace` for a modal dialog the
-answer closes (see the rules below), and `remove` to take a row away. Give every element a patch targets a
-stable `id`.
+| Operation | Use it to | Go / Java | Rust |
+|---|---|---|---|
+| `outer` (the default) | Morph the element with the same id. It keeps focus, scroll position and open `<details>` state: the right choice for most regions | `Outer` / `outer` | `outer` |
+| `inner`, `append`, `prepend` | Change the children of a container such as a table body | `Inner`, `Append`, `Prepend` | `inner`, `append`, `patch` with `PatchOptions::prepend` |
+| `replace` | Replace a modal dialog the answer closes (see the rules below) | `Replace` / `replace` | `replace` |
+| `remove` | Take a row away | `Remove` / `remove` | `remove` |
+| `page` | Patch the `#fw-page` wrapper | `Page` / `page` | `page_for_request` |
+| `flash` | Append a message to the flash stack | `Flash` / `flash` | `flash` (into `#fw-flash-stack`) |
+| `signals` | Set Datastar signals | `Signals` / `signals` | `signals` |
+| `focus`, `closeDialog` | Focus an element, or close a dialog the answer does not re-render. Each takes a validated element id | `Focus`, `CloseDialog` | none yet |
+| `redirect`, `replaceURL` | Navigate, or set the address bar, through a hidden self-removing `data-init` element (never a `<script>`, which the page policy forbids). They accept a local path only: one leading `/`, not `//` or `/\`, no control character or backslash (`ds.IsLocalPath` / `Markup.isLocalPath` / `is_local_path`). Otherwise they fail with `ds.ErrUnsafeRedirect` (Go), throw `IllegalArgumentException` (Java) or return `DatastarError::UnsafeRedirect` (Rust) | `Redirect`, `ReplaceURL` | `redirect` |
+
+In Go, `p.SSE()` gives the underlying `ds.SSE` when you need its patch options.
 
 ### Answering rules
 
-- A handled Datastar request **always answers `200`** with at least one patch, because Datastar applies no
-  other status. An expected failure patches the error where it belongs (the form again, with `aria-invalid`
-  and the message linked by `aria-describedby`). Mutating actions are sent with `{retryMaxCount: 0}`.
-- The same routes answer a native form post. A validation failure re-renders the page with status `422`. A
-  success redirects with `303`.
-- A modal dialog the answer must close is **replaced**, not morphed. Datastar's morph removes the `open`
-  attribute but leaves a `showModal()` dialog in the top layer, which keeps the page inert. The form-dialog
-  spec closes it with a self-removing `data-init` element, which runs after a morph in the same answer;
-  `closeDialog` is for answers that do not re-render the dialog.
-- A **session that has expired** is detected by the document: a Datastar fetch answered `401` navigates to
-  `<login path>?returnTo=<current path and query, percent-encoded>`. Set it with `views.WithLogin(path, param)`
-  in Go or `Views.Builder.sessionExpiredLogin(path)` in Java; `sessionExpiredLogin(path, param)` (or a non-empty
-  `param` in Go) names another parameter, for an application with its own sign-in. In Go the path must be a
-  local path of letters, digits, `/`, `_` and `-`, and the parameter starts with a letter and has letters,
-  digits and `_`.
+| Rule | What happens, and why |
+|---|---|
+| A handled Datastar request **always answers `200`** with at least one patch | Datastar applies no other status. An expected failure patches the error where it belongs (the form again, with `aria-invalid` and the message linked by `aria-describedby`). Mutating actions are sent with `{retryMaxCount: 0}` |
+| The same routes answer a native form post | A validation failure re-renders the page with `422`. A success redirects with `303` |
+| A modal dialog the answer must close is **replaced**, not morphed | Datastar's morph removes the `open` attribute but leaves a `showModal()` dialog in the top layer, which keeps the page inert. The form-dialog spec closes it with a self-removing `data-init` element, which runs after a morph in the same answer; `closeDialog` is for answers that do not re-render the dialog |
+| A session that has expired is detected by the document | A Datastar fetch answered `401` navigates to `<login path>?returnTo=<current path and query, percent-encoded>`. Set it with `views.WithLogin(path, param)` in Go, `Views.Builder.sessionExpiredLogin(path)` in Java or `ViewsConfig::login_path` in Rust. A `param` (Go: non-empty; Java: `sessionExpiredLogin(path, param)`) names another parameter. In Go the path must be a local path of letters, digits, `/`, `_` and `-`, and the parameter starts with a letter and has letters, digits and `_` |
 
 ### The document and the Datastar answer
 
 What a full-page answer holds, so you know what not to add yourself:
 
-- `<!DOCTYPE html>`, `<html lang>` with the theme attributes, and a head with the title (plus the suffix),
-  the stylesheet, `datastar.js` as a module script and the page's island scripts.
-- The app shell around the flash stack (`#flash-stack`) and the content (`<div id="fw-page">`) when the views
-  have a shell, or otherwise a plain wrapper (in Go the look's `Main`, `<main class="mx-auto max-w-xl
-  p-[24px]">` for the module's kit). The shell function gets the request; in Go the module fills in the theme
-  from the cookies when its props leave it empty.
-- No inline script, no `<style>` element and no `on*` attribute.
-- The headers `Content-Security-Policy`, `Cross-Origin-Opener-Policy: same-origin`, `Permissions-Policy:
-  camera=(), microphone=(), geolocation=()`, `X-Content-Type-Options: nosniff` and `Cache-Control: private,
-  no-cache`.
-- Icons use the assets' sprite URL, so an application that serves the assets under another prefix (for example
-  `/ui/assets/`) still shows its icons.
+| Part | Content |
+|---|---|
+| Document | `<!DOCTYPE html>`, `<html lang>` with the theme attributes, and a head with the title (plus the suffix), the stylesheet, `datastar.js` as a module script and the page's island scripts |
+| Body | The app shell around the flash stack (`#flash-stack`) and the content (`<div id="fw-page">`) when the views have a shell, otherwise a plain wrapper (in Go the look's `Main`, `<main class="mx-auto max-w-xl p-[24px]">` for the module's kit). The shell function gets the request; in Go the module fills in the theme from the cookies when its props leave it empty |
+| Never | An inline script, a `<style>` element or an `on*` attribute |
+| Headers | `Content-Security-Policy`, `Cross-Origin-Opener-Policy: same-origin`, `Permissions-Policy: camera=(), microphone=(), geolocation=()`, `X-Content-Type-Options: nosniff` and `Cache-Control: private, no-cache` |
+| Icons | They use the assets' sprite URL, so an application that serves the assets under another prefix (for example `/ui/assets/`) still shows its icons |
+| A Datastar answer | Always `200`, `text/event-stream`, with no page policy, because it is not a document. A page answered to Datastar is one `datastar-patch-elements` event with the wrapped content; the document-only options (the status, flashes from the cookie) do not apply. An invalid option (a script that is not a JavaScript asset, a status a document cannot have) is an error for either kind of request |
 
-A Datastar answer is always `200`, `text/event-stream`, and carries no page policy, because it is not a
-document. A page answered to Datastar is one `datastar-patch-elements` event with the wrapped content; the
-document-only options (the status, flashes from the cookie) do not apply to it. An invalid option (a script that
-is not a JavaScript asset, a status a document cannot have) is an error for either kind of request.
+In Rust the flash stack is `#fw-flash-stack`, the id its `Patches::flash` appends to.
 
 ### What the user sees when something fails
 
 Datastar applies the body of an answer only when its status is `200`; for any other status it reads no
 body at all. That is why the rules above put every failure the handler knows about into a `200` answer.
-The kit's conventions sort failures into four cases:
 
 | Outcome | Status | What the user sees |
 |---|---|---|
@@ -711,30 +772,25 @@ The kit's conventions sort failures into four cases:
 Log the real outcome on the server; the `200` is a transport detail. Mutations are sent with
 `{retryMaxCount: 0}` because Datastar otherwise retries a request whose connection failed up to 10 times,
 and a POST that did reach the server would then be applied twice. With retries off, a network failure ends
-at once with the offline message, which says the change may not have been saved.
-
-In Go, `fwui` maps errors to these answers for you; see [the framework wiring](#go-the-framework-wiring).
+at once with the offline message, which says the change may not have been saved. In Go, `fwui` maps errors
+to these answers for you; see [the framework wiring](#go-the-framework-wiring).
 
 ## Native form posts, `303` and the flash cookie
 
 A kit page must work without script, so its forms also post natively, as
 `application/x-www-form-urlencoded` or `multipart/form-data`. The sessions CSRF guard accepts only JSON
-bodies by default (anything else is `415`). A route a page posts to natively is declared as a **form
-route**, which also accepts `application/x-www-form-urlencoded` and `multipart/form-data`. The provenance
-checks (Fetch Metadata and `Origin`) run first and are unchanged, bearer requests are not checked, and
-every other route stays JSON-only. See [sessions and login](/framework/web/sessions-and-login/).
-
-On success the handler redirects with `303` and a flash key, so the reload after a successful post does not
-post again:
+bodies by default (anything else is `415`), so a route a page posts to natively is declared a **form
+route**. The provenance checks (Fetch Metadata and `Origin`) run first and are unchanged, bearer requests
+are not checked, and every other route stays JSON-only. See [sessions and
+login](/framework/web/sessions-and-login/). On success the handler redirects with `303` and a flash key,
+so the reload after a successful post does not post again:
 
 <LangTabs>
 <TabItem label="Go">
 
-Register the route with `httpfw.AcceptForms()`. On success, `v.SeeOther(w, r, path, key)` answers `303` to
-a local path with the flash cookie (an empty key sets none); a Datastar request cannot follow a `303`, so it gets
-status `200` and a redirect patch instead. `v.SetFlash(w, r, key)` sets the cookie on its own.
+```go {1,7}
+rt.Handle("POST /orders", u.create, httpfw.AcceptForms())
 
-```go
 v, err := views.New(a, views.WithFlashes(map[string]kit.FlashMessageProps{
 	"saved": {Kind: kit.FlashSuccess, Summary: "Saved."},
 }))
@@ -742,98 +798,91 @@ v, err := views.New(a, views.WithFlashes(map[string]kit.FlashMessageProps{
 return v.SeeOther(w, r, "/orders", "saved")
 ```
 
+`v.SeeOther(w, r, path, key)` answers `303` to a local path with the flash cookie (an empty key sets none).
+A Datastar request cannot follow a `303`, so it gets `200` and a redirect patch instead.
+`v.SetFlash(w, r, key)` sets the cookie on its own.
+
 </TabItem>
 <TabItem label="Java">
 
-Declare the route with `RouteOptions.acceptForms()`, or `.acceptingForms()` on options you already have. On
-success, `views.seeOther(r, "/orders?x=1", "saved")` answers `303` with `Location` and a `fw_flash` cookie, or,
-for a Datastar request, `200` with the cookie and a redirect patch.
+```java {1,8}
+routes.post("/orders", this::create, RouteOptions.acceptForms());
 
-```java
 Views views = Views.builder(assets)
-    .flash("saved", new Props.FlashMessage("success", "Saved.", "The order was saved.", false, null))
+    .flash("saved", new Props.FlashMessage(
+        "success", "Saved.", "The order was saved.", false, null))
     .build();
+// in the POST handler, after the use case succeeded:
+return views.seeOther(r, "/orders?x=1", "saved");
 ```
 
+`RouteOptions.acceptingForms()` does the same on options you already have. `seeOther` answers `303` with
+`Location` and a `fw_flash` cookie, or, for a Datastar request, `200` with the cookie and a redirect patch.
 The guard that applies this is the sessions guard (`CsrfGuard.forSessions`). The public guard
 (`CsrfGuard.publicForm`) stays JSON-only on every route.
 
 </TabItem>
 <TabItem label="Rust">
 
-Register the route with `RouteOptions { accept_forms: true, ..RouteOptions::default() }`. On success,
-`views.see_other(&req.headers, "/orders", Some("saved"), is_https)` answers `303` with `Location` and
-a `fw_flash` cookie, or `200` with the cookie and a Datastar redirect patch when `Datastar-Request: true`:
-
-```rust
+```rust {12}
 use std::collections::BTreeMap;
 use seroni_ui::{Flash, FlashKind, Views, ViewsConfig};
 
 let mut flashes = BTreeMap::new();
-flashes.insert("saved".to_owned(), Flash::new(FlashKind::Success, "Saved.", "The order was saved."));
+flashes.insert(
+    "saved".to_owned(),
+    Flash::new(FlashKind::Success, "Saved.", "The order was saved."),
+);
 
 let views = Views::new(assets, ViewsConfig { flashes, ..Default::default() })?;
 // in the POST handler, after the use case succeeded:
 let resp = views.see_other(&req.headers, "/orders", Some("saved"), true)?;
 ```
 
-`views.flash_cookie_header(key, is_https)` formats the `Set-Cookie` header on its own.
+Register the route with `RouteOptions { accept_forms: true, ..RouteOptions::default() }`.
+`views.see_other(...)` answers `303` with `Location` and a `fw_flash` cookie, or `200` with the cookie and a
+Datastar redirect patch when `Datastar-Request: true`. `views.flash_cookie_header(key, is_https)` formats
+the `Set-Cookie` header on its own.
 
 </TabItem>
 </LangTabs>
 
-**The flash cookie holds a key, never text.** The messages are registered when the views are built
-(`WithFlashes` / `Views.Builder.flash`). The next document looks the key up, renders the message in the flash
-stack (`#flash-stack`) and clears the cookie; a Datastar answer leaves the cookie alone. A key must match
-`[a-z0-9-]{1,64}` and be registered, or setting it fails and nothing is sent (Go: `views.ErrInvalidFlashKey`
-and `views.ErrUnknownFlashKey`; Java: `setFlash` and `seeOther` throw `IllegalArgumentException`). An unknown key in a request cookie renders nothing, so request text can never
-become a message. The cookie is `Path=/; HttpOnly; SameSite=Lax; Max-Age=60` and `Secure`; plain-HTTP cookies
-are allowed only when the application opts in (`WithPlainHTTPCookies` / `plainHttpCookies`) and, in Go, the
-request is plain HTTP; `fwui` opts in when `APP_ENV` is `local` or `test`. The Java module cannot see the
-connection, so it cannot decide per request: call `plainHttpCookies()` only for a local or test run over plain
-HTTP.
+**The flash cookie holds a key, never text.** The next document looks the key up in the messages
+registered when the views were built, renders it in the flash stack and clears the cookie.
 
-You can also keep a fixed flash key in the query string (`/orders?flash=created`) and map it to text on the
-server, as both orders demos do; an unknown key shows nothing. In Go that means passing an empty key to
-`SeeOther`. Registering the messages and passing the key keeps it out of the URL.
-
-A Datastar action carries no token, so a POST handler needs a same-origin check, and a real application also
-authorises every handler. With sessions, the CSRF guard is that check. An application without sessions (the
-orders demos have none) writes its own; the demos' check, which is application code and not a framework API,
-accepts `Sec-Fetch-Site` of `same-origin` or `none`, otherwise requires `Origin` to equal the request's own
-`http(s)://Host`, otherwise answers `403`, and lets through a request that has neither header.
+| Rule | Detail |
+|---|---|
+| Registration | `WithFlashes` / `Views.Builder.flash` / `ViewsConfig::flashes`. A Datastar answer leaves the cookie alone |
+| Key shape | `[a-z0-9-]{1,64}`, and registered, or setting it fails and nothing is sent. Go: `views.ErrInvalidFlashKey`, `views.ErrUnknownFlashKey`. Java: `setFlash` and `seeOther` throw `IllegalArgumentException` |
+| Unknown key in a request cookie | Renders nothing, so request text can never become a message |
+| The cookie | `Path=/; HttpOnly; SameSite=Lax; Max-Age=60` and `Secure` |
+| Plain HTTP | Only when the application opts in (`WithPlainHTTPCookies` / `plainHttpCookies` / `plain_http_cookies`) and, in Go, the request is plain HTTP. `fwui` opts in when `APP_ENV` is `local` or `test`. The Java module cannot see the connection, so it cannot decide per request: call `plainHttpCookies()` only for a local or test run over plain HTTP |
+| A fixed key in the query string | `/orders?flash=created`, mapped to text on the server, as both orders demos do; an unknown key shows nothing. In Go, pass an empty key to `SeeOther`. Registering the messages and passing the key keeps it out of the URL |
+| The CSRF check | A Datastar action carries no token, so a POST handler needs a same-origin check, and a real application also authorises every handler. With sessions, the CSRF guard is that check. An application without sessions (the orders demos have none) writes its own; the demos' check is application code, not a framework API: it accepts `Sec-Fetch-Site` of `same-origin` or `none`, otherwise requires `Origin` to equal the request's own `http(s)://Host`, otherwise answers `403`, and lets through a request with neither header |
 
 The form pattern that ties this together (a modal form validated by the server, field errors patched next
-to the fields, success closing the dialog) is described on the [forms page](/framework/ui/forms/#server-rendered-forms).
+to the fields, success closing the dialog) is on the [forms
+page](/framework/ui/forms/#server-rendered-forms).
 
 ## The page policy
 
 The page policy is the `Content-Security-Policy` header that tells the browser which scripts, styles and
-images a page may load. The document policy is the strict policy with two differences:
+images a page may load. It is the strict policy with two differences. <Why title="Why unsafe-eval">Datastar compiles each `data-*` expression with the `Function` constructor, and its 1.0.5 bundle has no build that avoids it. Without the allowance the drawer cannot open and the console reports the violation.</Why>
 
-- `script-src` adds `'unsafe-eval'`, because Datastar compiles each `data-*` expression with the `Function`
-  constructor, and its 1.0.5 bundle has no build that avoids it. With it removed, the drawer cannot open and
-  the console reports the violation.
-- `style-src-attr 'unsafe-inline'`, because the kit has a few `style` attributes (a panel hidden until Datastar
-  runs, the select's check mark, the logo size). `<style>` elements and external styles stay `'self'`.
+| Directive | Value, and why |
+|---|---|
+| `script-src` | Adds `'unsafe-eval'`, because Datastar compiles each `data-*` expression with the `Function` constructor |
+| `style-src-attr` | `'unsafe-inline'`, because the kit has a few `style` attributes (a panel hidden until Datastar runs, the select's check mark, the logo size). `<style>` elements and external styles stay `'self'` |
+| Also set | `frame-ancestors 'none'`, `base-uri 'none'`, `form-action 'self'`, `object-src 'none'`, `Cross-Origin-Opener-Policy: same-origin`, a `Permissions-Policy` that denies camera, microphone and geolocation, and `nosniff` |
+| Inline scripts | There is no inline script and no `<style>` element, so no nonce is needed. An application's own inline script is allowed by hash (`WithScriptHash` / `scriptHash` / `script_hashes`): `sha256-`, `sha384-` or `sha512-` followed by base64, without quotes. In Go a malformed hash is an error at `views.New` |
+| The policy as a string | Go `views.CSP(hashes...)` and `views.CSPWithImageSources(hashes, sources)`; Java `ViewCsp.policy(hashes, sources)`; Rust `seroni_ui::csp` and `csp_with_image_sources` |
+| Datastar answers | Not a document, so no policy |
 
-Also set: `frame-ancestors 'none'`, `base-uri 'none'`, `form-action 'self'`, `object-src 'none'`,
-`Cross-Origin-Opener-Policy: same-origin`, a `Permissions-Policy` that denies camera, microphone and
-geolocation, and `nosniff`. There is no inline script and no `<style>` element, so no nonce is needed; an
-application's own inline script is allowed by hash (`WithScriptHash` / `scriptHash`): `sha256-`, `sha384-` or
-`sha512-` followed by base64, without quotes; in Go a malformed hash is an error at `views.New`. In Go
-`views.CSP(hashes...)` returns the policy. The weaker script policy is the main reason to prefer the Nuxt UI
-package for untrusted content: the kit escapes every dynamic value, and the policy is the second line. A Datastar
-answer is not a document and carries no policy.
+The weaker script policy is the main reason to prefer the Nuxt UI package for untrusted content: the kit
+escapes every dynamic value, and the policy is the second line.
 
-**Images from another host** (a map's tiles, for example) are blocked by `img-src 'self' data:`. An application can
-name extra image sources, which follow `data:` in `img-src` in the order given, a duplicate once. A source is an `https`
-origin, `https://host` or `https://host:port`, optionally with one leading wildcard label (`https://*.example.org`),
-with nothing after the host or port (no path, not even a trailing `/`). Anything else (`*`, `https:`, `data:`, `blob:`,
-`http://...`, quotes, `;`) is refused at build (an error from `views.New` in Go). Only `img-src` can be widened, and
-without the option the policy is unchanged.
-
-Name the image hosts when you build the views:
+**Images from another host** (a map's tiles, for example) are blocked by `img-src 'self' data:`. Name the
+hosts when you build the views:
 
 <LangTabs>
 <TabItem label="Go">
@@ -843,16 +892,16 @@ v, err := views.New(a, views.WithImageSources("https://tile.openstreetmap.org"))
 // or, through the framework wiring: fwui.WithViews(views.WithImageSources(...))
 ```
 
-`views.CSPWithImageSources(hashes, sources)` is the builder behind it.
-
 </TabItem>
 <TabItem label="Java">
 
 ```java
-Views views = Views.builder(assets).imageSource("https://tile.openstreetmap.org").build();
+Views views = Views.builder(assets)
+    .imageSource("https://tile.openstreetmap.org")
+    .build();
 ```
 
-`ViewCsp.policy(hashes, sources)` builds the policy; an invalid source makes `build()` throw `IllegalArgumentException`.
+An invalid source makes `build()` throw `IllegalArgumentException`.
 
 </TabItem>
 <TabItem label="Rust">
@@ -867,11 +916,17 @@ let views = Views::new(
 )?;
 ```
 
-`seroni_ui::csp_with_image_sources(script_hashes, image_sources)` builds the policy; an invalid hash or
-source returns `Err(ViewsError::InvalidCsp(..))`.
+An invalid hash or source returns `Err(ViewsError::InvalidCsp(..))`.
 
 </TabItem>
 </LangTabs>
+
+| Image source rule | Detail |
+|---|---|
+| Allowed | An `https` origin: `https://host` or `https://host:port`, optionally with one leading wildcard label (`https://*.example.org`), with nothing after the host or port (no path, not even a trailing `/`) |
+| Refused at build | `*`, `https:`, `data:`, `blob:`, `http://...`, quotes, `;` (an error from `views.New` in Go) |
+| Order | Sources follow `data:` in `img-src` in the order given, a duplicate once |
+| Scope | Only `img-src` can be widened. Without the option the policy is unchanged |
 
 ## Datastar helpers
 
@@ -881,56 +936,52 @@ writes Datastar events itself.
 <LangTabs>
 <TabItem label="Go">
 
-Package `ds` has no dependency on the Datastar SDK.
-
 ```go
 if ds.IsDatastar(r) {
 	sse := ds.NewSSE(w, r)
-	err := errors.Join(
-		sse.Patch(PoolRows(view)),                         // morphs the element with the same id
+	return errors.Join(
+		sse.Patch(PoolRows(view)), // morphs the element with the same id
 		sse.Patch(PoolCount(view), ds.Inner("#pools-count")),
 	)
-	return err
 }
 ```
 
-- `NewSSE(w, r)` sets `Content-Type: text/event-stream` and `Cache-Control: no-cache` (and `Connection:
-  keep-alive` for HTTP/1.1 only), writes the status line and flushes. Every event is flushed before the call
-  returns. A writer that cannot flush, a failed write and a gone client are errors that stick: every later
-  call returns them.
-- `Patch(component, opts...)` renders into a buffer first, so a failing render sends nothing. `PatchHTML` takes
-  markup you rendered already. Options: `WithSelector`, `WithMode` (`outer`, `inner`, `replace`, `prepend`,
-  `append`, `before`, `after`, `remove`), `WithViewTransition`, `WithNamespace`, `WithEventID` and `WithRetry`
-  (written only when it is not 1000 ms), and the shortcuts `ds.Inner`, `ds.Append`, `ds.Prepend`, `ds.Replace`,
-  `ds.Before` and `ds.After`, each taking a selector. `Remove(selector)` is a patch with mode `remove`.
-- `PatchSignals(v)` JSON-encodes a value; `PatchSignalsJSON(raw)` validates and sends text you have; the
-  option `ds.OnlyIfMissing()` sets a signal only where the page does not have it.
-- `Focus(id)`, `CloseDialog(id)`, `Redirect(path)` and `ReplaceURL(path)` append a self-removing
-  `<span hidden data-init="...">` to the body, never a `<script>`. An invalid id is `ds.ErrInvalidID`; a path
-  that is not local (`ds.IsLocalPath`) is `ds.ErrUnsafeRedirect`.
-- `ReadSignals(r, &v)` reads the `datastar` query parameter for `GET`, `HEAD` and `DELETE` and the JSON body
-  (capped at 1 MiB) for other methods. Absent, empty, `null` or invalid signals are a `*SignalsError` with
-  `Status` 400, a larger body one with 413; unknown members are ignored.
+Package `ds` has no dependency on the Datastar SDK.
+
+| Call | What it does |
+|---|---|
+| `NewSSE(w, r)` | Sets `Content-Type: text/event-stream` and `Cache-Control: no-cache` (and `Connection: keep-alive` for HTTP/1.1 only), writes the status line and flushes. Every event is flushed before the call returns. A writer that cannot flush, a failed write and a gone client are errors that stick: every later call returns them |
+| `Patch(component, opts...)`, `PatchHTML(markup, opts...)` | `Patch` renders into a buffer first, so a failing render sends nothing; `PatchHTML` takes markup you rendered already. Options: `WithSelector`, `WithMode` (`outer`, `inner`, `replace`, `prepend`, `append`, `before`, `after`, `remove`), `WithViewTransition`, `WithNamespace`, `WithEventID` and `WithRetry` (written only when it is not 1000 ms), and the shortcuts `ds.Inner`, `ds.Append`, `ds.Prepend`, `ds.Replace`, `ds.Before` and `ds.After`, each taking a selector |
+| `Remove(selector)` | A patch with mode `remove` |
+| `PatchSignals(v)`, `PatchSignalsJSON(raw)` | The first JSON-encodes a value; the second validates and sends text you have. The option `ds.OnlyIfMissing()` sets a signal only where the page does not have it |
+| `Focus(id)`, `CloseDialog(id)`, `Redirect(path)`, `ReplaceURL(path)` | Append a self-removing `<span hidden data-init="...">` to the body, never a `<script>`. An invalid id is `ds.ErrInvalidID`; a path that is not local (`ds.IsLocalPath`) is `ds.ErrUnsafeRedirect` |
+| `Ping()` | Writes an SSE `: ping` comment (the live bridge uses it as its heartbeat) |
+| `ReadSignals(r, &v)` | Reads the `datastar` query parameter for `GET`, `HEAD` and `DELETE` and the JSON body (capped at 1 MiB) for other methods. Absent, empty, `null` or invalid signals are a `*SignalsError` with `Status` 400, a larger body one with 413; unknown members are ignored |
 
 </TabItem>
 <TabItem label="Java">
 
-The HTTP module's Datastar support (see [HTTP](/framework/web/http/)) is used by `Views` and `Patches`. A
-handler normally uses `Views` and `Patches` rather than writing events itself.
+```java
+return views.stream(r, p -> {
+  p.outer(Pages.rows(view)); // morphs the element with the same id
+  p.inner("#pools-count", Pages.count(view));
+  p.signals(Map.of("selPool", ""));
+});
+```
+
+The HTTP module's Datastar support (see [HTTP](/framework/web/http/)) is used by `Views` and `Patches`, so
+a handler normally does not write events itself. `Patches` also has `ping()`, a `: ping` comment the live
+bridge uses as its heartbeat.
 
 </TabItem>
 <TabItem label="Rust">
 
-`seroni_ui::ds` provides the Datastar 1.0 SSE frame builders and signal decoder:
-
 ```rust
-use seroni_ui::ds::{
-    PatchOptions, SignalsOptions, format_patch_elements, format_patch_signals, format_redirect,
-    is_datastar, read_signals, sse_response,
-};
+use seroni_ui::ds::{PatchOptions, format_patch_elements, is_datastar, sse_response};
 
 if is_datastar(&req.headers) {
-    let mut frames = format_patch_elements(pool_rows.as_str(), &PatchOptions::default())?;
+    let mut frames =
+        format_patch_elements(pool_rows.as_str(), &PatchOptions::default())?;
     frames.push_str(&format_patch_elements(
         pool_count.as_str(),
         &PatchOptions::inner("#pools-count"),
@@ -939,56 +990,50 @@ if is_datastar(&req.headers) {
 }
 ```
 
-- `PatchOptions` offers constructors `inner`, `append`, `prepend`, `replace`, and `remove`, plus
-  `event_id`, `retry` (emitted only when different from `DEFAULT_RETRY`, 1000 ms), `mode`
-  (`PatchMode`), `view_transition`, and `namespace` (`PatchNamespace`).
-- `format_patch_signals(&json_value, &SignalsOptions { only_if_missing, .. })` encodes signal patches.
-- `format_redirect(path)` validates `is_local_path(path)` (returning `DatastarError::UnsafeRedirect`
-  otherwise).
-- `read_signals::<T>(&method, &uri, &body)` reads the `datastar` query parameter for `GET`, `HEAD`,
-  and `DELETE` and the JSON body (capped at `MAX_SIGNAL_BYTES`, 1 MiB) for other methods.
+| Call | What it does |
+|---|---|
+| `PatchOptions` | Constructors `inner`, `append`, `prepend`, `replace` and `remove`, plus `event_id`, `retry` (emitted only when different from `DEFAULT_RETRY`, 1000 ms), `mode` (`PatchMode`), `view_transition` and `namespace` (`PatchNamespace`) |
+| `format_patch_signals(&json_value, &SignalsOptions { only_if_missing, .. })` | Encodes signal patches |
+| `format_redirect(path)` | Validates `is_local_path(path)`, returning `DatastarError::UnsafeRedirect` otherwise |
+| `read_signals::<T>(&method, &uri, &body)` | Reads the `datastar` query parameter for `GET`, `HEAD` and `DELETE` and the JSON body (capped at `MAX_SIGNAL_BYTES`, 1 MiB) for other methods |
 
 </TabItem>
 </LangTabs>
 
 ## The app shell's navigation
 
-The navigation in the sidebar has two levels: pages, and sections that hold pages. A page has no children.
+The sidebar navigation has two levels: pages, and sections that hold pages. A page has no children.
 
-- A **group without a label** is pages at the top level. Use it when the application has a few pages.
-- A **group with a label** is a **section**: one button, with an icon, that opens and closes its pages. The
-  sections are an accordion: one is open at a time, and clicking the open one closes it. Give a section an
-  `Icon` (`folder` if you do not) because on the collapsed sidebar the section is only that icon, and it opens
-  a fly-out of the section's pages. Its `Key` names it in element ids and in the cookie; leave it empty and it is
-  a slug of the label (`Identity & Access` is `identity-access`), and set it when two labels would give the
-  same key or when you rename a label and want a person's stored choice to stay.
+| Group | Meaning |
+|---|---|
+| Without a label | Pages at the top level. Use it when the application has a few pages |
+| With a label | A **section**: one button, with an icon, that opens and closes its pages. Sections are an accordion: one is open at a time, and clicking the open one closes it |
+| `Icon` | Give a section one (`folder` if you do not): on the collapsed sidebar the section is only that icon, and it opens a fly-out of its pages |
+| `Key` | Names the section in element ids and in the cookie. Empty, it is a slug of the label (`Identity & Access` is `identity-access`). Set it when two labels would give the same key, or when you rename a label and want a person's stored choice to stay |
 
 <LangTabs>
 <TabItem label="Go">
 
-An application with two pages lists them at the top level. The admin area is one section, with the settings
-icon:
-
 ```go
-// the orders demo
+// the orders demo: two pages at the top level
 Nav: []kit.NavGroup{{
-	Items: []kit.NavItem{{Label: "Orders", Href: "/orders", Icon: "list", Current: true}, {Label: "Admin", Href: "/admin", Icon: "settings"}},
+	Items: []kit.NavItem{
+		{Label: "Orders", Href: "/orders", Icon: "list", Current: true},
+		{Label: "Admin", Href: "/admin", Icon: "settings"},
+	},
 }},
 
-// the admin pages
+// the admin pages: one section, and the link back at the top level
 return []kit.NavGroup{
 	{Label: i18n.T(ctx, "admin.title"), Icon: "settings", Items: items},
-	{Items: []kit.NavItem{{Label: i18n.T(ctx, "admin.back"), Href: p.back, Icon: "arrow-left"}}},
+	{Items: []kit.NavItem{
+		{Label: i18n.T(ctx, "admin.back"), Href: p.back, Icon: "arrow-left"},
+	}},
 }
 ```
 
 </TabItem>
 <TabItem label="Java">
-
-The Java kit has this navigation from 0.7.0.
-
-The same two shapes, as records. A group's arguments are its label, key, icon and pages; the two-argument
-form is the label and the pages:
 
 ```java
 // the orders demo: pages at the top level
@@ -1001,8 +1046,13 @@ new Props.NavGroup(
 // the admin pages: one section, and the link back at the top level
 return List.of(
     new Props.NavGroup(m.t("admin.title"), null, "settings", items),
-    new Props.NavGroup(null, List.of(new Props.NavItem(m.t("admin.back"), back, "arrow-left", false))));
+    new Props.NavGroup(
+        null,
+        List.of(new Props.NavItem(m.t("admin.back"), back, "arrow-left", false))));
 ```
+
+A group's arguments are its label, key, icon and pages; the two-argument form is the label and the pages.
+The Java kit has this navigation from 0.7.0.
 
 </TabItem>
 <TabItem label="Rust">
@@ -1013,127 +1063,157 @@ use seroni_ui::kit::appshell::{NavGroup, NavItem};
 // Pages at the top level (empty label):
 let nav = vec![NavGroup {
     items: vec![
-        NavItem { label: "Orders".into(), href: "/orders".into(), icon: "list".into(), current: true },
-        NavItem { label: "Admin".into(), href: "/admin".into(), icon: "settings".into(), current: false },
+        NavItem {
+            label: "Orders".into(),
+            href: "/orders".into(),
+            icon: "list".into(),
+            current: true,
+        },
     ],
     ..Default::default()
 }];
 
-// A collapsible section with an icon and a top-level link back:
-let admin_nav = vec![
-    NavGroup { label: ctx.t("admin.title"), icon: "settings".into(), items, ..Default::default() },
-    NavGroup {
-        items: vec![NavItem { label: ctx.t("admin.back"), href: back, icon: "arrow-left".into(), current: false }],
-        ..Default::default()
-    },
-];
+// A collapsible section with an icon:
+let admin_nav = vec![NavGroup {
+    label: ctx.t("admin.title"),
+    icon: "settings".into(),
+    items,
+    ..Default::default()
+}];
 ```
 
-`Views` fills `AppShellProps::nav_open` and `nav_scroll` from the `fc_nav` and `fc_nav_scroll` cookies
-automatically via `nav_open_from_headers` and `nav_scroll_from_headers`; `appshell::nav_flyouts` renders
-the collapsed-sidebar fly-outs.
+`Views` fills `AppShellProps::nav_open` and `nav_scroll` from the `fc_nav` and `fc_nav_scroll` cookies via
+`nav_open_from_headers` and `nav_scroll_from_headers`; `appshell::nav_flyouts` renders the
+collapsed-sidebar fly-outs.
 
 </TabItem>
 </LangTabs>
 
-**What is open when a page loads is decided by the server and is in the HTML**, so the sidebar is drawn as it
-will stay and nothing moves when the page's scripts start. The open section is the one that holds the current
-page. For a page in no section it is the one the person last left open, else the first. A section's button
-stores its choice in the cookie `fc_nav` (the section's key, or `-` for every section closed), and the
-navigation's scroll offset is kept in `fc_nav_scroll`, so a long navigation is drawn where it was left. The
-views read both cookies and fill the shell's `NavOpen` and `NavScroll` (Java: `navOpen`, `navScroll`) when the
-application leaves them empty. An application with its own shell component reads them itself (Go:
-`kit.NavOpenFromRequest`, `kit.NavScrollFromRequest`; Java: `Nav.openFromCookie`, `Nav.scrollFromCookie`) and
-renders the fly-outs after the sidebar (`kit.NavFlyouts`, `Kit.navFlyouts`).
+**What is open when a page loads is decided by the server and is in the HTML**, so the sidebar is drawn as
+it will stay and nothing moves when the page's scripts start.
+
+| Fact | Detail |
+|---|---|
+| The open section | The one that holds the current page. For a page in no section, the one the person last left open, else the first |
+| `fc_nav` | A section's button stores its choice here: the section's key, or `-` for every section closed |
+| `fc_nav_scroll` | The navigation's scroll offset, so a long navigation is drawn where it was left |
+| Who reads them | The views read both cookies and fill the shell's `NavOpen` and `NavScroll` (Java: `navOpen`, `navScroll`) when the application leaves them empty |
+| Your own shell component | Read them yourself (Go: `kit.NavOpenFromRequest`, `kit.NavScrollFromRequest`; Java: `Nav.openFromCookie`, `Nav.scrollFromCookie`) and render the fly-outs after the sidebar (`kit.NavFlyouts`, `Kit.navFlyouts`) |
 
 ## Theme, icons and the stylesheet
 
-Dark mode is a `dark` class on `<html>`, rendered by the server from cookies, so a dark page does not flash
-light: `fc_theme` (`light`, `dark` or `system`; anything else counts as `system`), `fc_scheme` (`dark` when the
-browser reported a dark preference) and `fc_sidebar` (`collapsed`) decide the class and the signals on
-`<html>` (Go: `kit.ThemeHTMLAttrs` and `kit.ShellHTMLAttrs`; Java: `Theme`). A collapsed sidebar is the class
-`fc-collapsed` on `<html>`, as `dark` is. A document that sets both the theme's and the shell's attributes
-joins them with `kit.HTMLAttrs(theme, shell)`, which keeps both classes; spreading them one after the other
-drops one. The navigation's two cookies are described in
-[the app shell's navigation](#the-app-shells-navigation). There is no `?theme=` query
-parameter to override it. Icons reference `/icons/lucide-sprite.svg#i-<name>`.
+Dark mode is a `dark` class on `<html>`, rendered by the server from cookies, so a dark page does not
+flash light. A collapsed sidebar is the class `fc-collapsed` on `<html>`, as `dark` is. There is no
+`?theme=` query parameter to override it. Icons reference `/icons/lucide-sprite.svg#i-<name>`.
+
+| Cookie | Values | Effect |
+|---|---|---|
+| `fc_theme` | `light`, `dark` or `system` (anything else counts as `system`) | Decides the `dark` class and the signals on `<html>` (Go: `kit.ThemeHTMLAttrs`; Java: `Theme`) |
+| `fc_scheme` | `dark` when the browser reported a dark preference | Resolves `system` |
+| `fc_sidebar` | `collapsed` | Adds `fc-collapsed` (Go: `kit.ShellHTMLAttrs`). A document that sets both attribute sets joins them with `kit.HTMLAttrs(theme, shell)`, which keeps both classes; spreading them one after the other drops one |
+| `fc_nav`, `fc_nav_scroll` | See [the app shell's navigation](#the-app-shells-navigation) | The open section and the scroll offset |
 
 `kit.css` is a Tailwind 4 build (4.3.5) of the kit theme plus the classes the module's templates use. It is
-committed, so building the application never runs Node. An application with its own templates writes its own
-input file that imports the kit theme and adds its `@source` lines (see the [UI kit](/framework/ui/ui-kit/)).
-Without that, a Tailwind class used only in your templates is not in any stylesheet and has no effect. The
-module's own input file (`seroni-ui/assets/kit.css` in the framework repository) is the model; it names the
-Java templates and the Go kit's templ sources as its sources. Tailwind also picks up words in comments and prose
-as class names, so the committed `kit.css` holds a few unused rules (`blur`, `italic` and the like).
+committed, so building the application never runs Node. An application with its own templates writes its
+own input file that imports the kit theme and adds its `@source` lines; without that, a Tailwind class used
+only in your templates is not in any stylesheet and has no effect. The module's own input file is the model
+(see the [UI kit](/framework/ui/ui-kit/)):
+
+```css title="seroni-ui/assets/kit.css" {3-8}
+@import "tailwindcss";
+
+@source "../src/main/jte";
+@source "../src/main/java";
+/* The Go kit (go/ui): the same classes in templ sources, so one file does. */
+@source "../../go/ui/kit/*.templ";
+@source "../../go/ui/kit/kit.go";
+@source "../../go/ui/views/*.templ";
+
+@import "../../ui-kit/theme/tokens.css";
+@import "../../ui-kit/theme/fc-components.css";
+```
+
+Tailwind also picks up words in comments and prose as class names, so the committed `kit.css` holds a few
+unused rules (`blur`, `italic` and the like).
 
 ### The files the module vendors
 
-Each third-party file travels with its licence notice and a pinned sha256. The current versions are Datastar 1.0.5
-(`datastar.js`), the Lucide icons 1.73.0 (`lucide-sprite.svg`), Mermaid 12.3.0 (`mermaid.min.js`) and the Tailwind
-4.3.5 build of `kit.css`, plus the islands `fc-code-editor.js` and `fc-diagram.js`. `mermaid.min.js` is fetched only
-by a page that draws a diagram. The Go module serves the same files under the prefix you give `assets` (default
-`/fw-ui/`).
+Each third-party file travels with its licence notice and a pinned sha256. The Go module serves the same
+files under the prefix you give `assets` (default `/fw-ui/`).
+
+| File | Version | Notes |
+|---|---|---|
+| `datastar.js` | Datastar 1.0.5 | Pinned by sha256 (Go `assets.DatastarSHA256`, Java `UiAssets.DATASTAR_SHA256`, Rust `seroni_ui::assets::DATASTAR_SHA256`) |
+| `lucide-sprite.svg` | Lucide 1.73.0 | A test checks that every icon the kit names is in the sprite |
+| `mermaid.min.js` | Mermaid 12.3.0 | Fetched only by a page that draws a diagram |
+| `kit.css` | Tailwind 4.3.5 build | |
+| `fc-code-editor.js`, `fc-diagram.js` | The islands | Pinned by sha256 |
 
 ### How the files are served and cached
 
-Go, Java, and Rust all answer a file with an `ETag` (the quoted first 32 hex digits of its sha256) and answer
-`If-None-Match` matching `*`, the tag or `W/` plus the tag (in a comma-separated list) with `304`. A URL with the
-content hash (`?v=`) is cached for a year (`public, max-age=31536000, immutable`), and one without it for a
-short window (`public, max-age=3600, must-revalidate` in Go and Java; `public, max-age=300` in Rust). Datastar
-is pinned by sha256 (Go: `assets.DatastarSHA256`; Rust: `seroni_ui::assets::DATASTAR_SHA256`), as are Mermaid and the
-islands, and a test checks that every icon the kit names is in the sprite.
+Go, Java and Rust all answer a file with an `ETag` (the quoted first 32 hex digits of its sha256) and
+answer `If-None-Match` matching `*`, the tag or `W/` plus the tag (in a comma-separated list) with `304`.
 
-In Go the files are an instance you load once; `assets.Load` reads every file and fails when one is missing.
-Use these calls when you mount the files yourself rather than through `fwui`:
+| URL | `Cache-Control` |
+|---|---|
+| With the content hash (`?v=`) | `public, max-age=31536000, immutable` (a year) |
+| Without it | `public, max-age=3600, must-revalidate` in Go and Java; `public, max-age=300` in Rust |
+
+In Go the files are an instance you load once; `assets.Load` reads every file and fails when one is
+missing. Use these calls when you mount the files yourself rather than through `fwui`:
 
 ```go
-a, err := assets.Load()                                     // served under /fw-ui/
-a, err := assets.Load(assets.WithPrefix("/ui/assets/"),     // an application mounted elsewhere
-	assets.WithFiles(os.DirFS("static"), "app.js"))         // its own files, served the same way
+a, err := assets.Load() // served under /fw-ui/
+
+// an application mounted elsewhere, with its own files served the same way
+a, err = assets.Load(
+	assets.WithPrefix("/ui/assets/"),
+	assets.WithFiles(os.DirFS("static"), "app.js"))
 
 a.URL("kit.css")   // /fw-ui/kit.css?v=<first 12 hex digits of the sha256>
 a.SpriteURL()      // /fw-ui/lucide-sprite.svg, for <use href>
 mux.Handle(a.Prefix(), a.Handler())
-mux.Handle(assets.SpriteAliasPath, a.Handler()) // /icons/lucide-sprite.svg, the path the specs use
+mux.Handle(assets.SpriteAliasPath, a.Handler()) // /icons/lucide-sprite.svg
 ```
 
-A file added with `WithFiles` cannot take the name of a built-in one. `a.HasIcon(name)` says whether the sprite has
-an icon. In Java, `assets.register(routes.forModule("ui"))` mounts `UiAssets` on your `Routes`; in Rust,
+A file added with `WithFiles` cannot take the name of a built-in one. `a.HasIcon(name)` says whether the
+sprite has an icon. In Java, `assets.register(routes.forModule("ui"))` mounts `UiAssets`; in Rust,
 `views.register_routes(&mut router)` mounts `Assets` (and `assets.has_icon(name)` checks the sprite).
 
 ## Your own look: design tokens
 
-The kit's look is a list of CSS custom properties, the **design tokens**: `ui-kit/theme/tokens.json` gives each
-one's name, kind (colour, background, shadow, length, number, font) and group, and `ui-kit/theme/tokens.css` holds
-the defaults for light and dark. That list is a stable contract. The kit's class names and the Tailwind utilities
-in its templates are not: they move to semantic `fc-*` classes before 1.0, so a theme that targets classes would
-break, and one that sets tokens will not.
+The kit's look is a list of CSS custom properties, the **design tokens**: `ui-kit/theme/tokens.json` gives
+each one's name, kind (colour, background, shadow, length, number, font) and group, and
+`ui-kit/theme/tokens.css` holds the defaults for light and dark. That list is a stable contract. The kit's
+class names and the Tailwind utilities in its templates are not: they move to semantic `fc-*` classes
+before 1.0, so a theme that targets classes would break, and one that sets tokens will not.
 
-The defaults are the kit's own look: the brand's blue as the primary colour and navy text in both modes, a 14px
-root with controls and table text at 13px, 6px controls and 12px cards, and a status (a tag, a badge) drawn as a
-tint with a darker text of its hue. White on every solid colour reads 4.5:1 or better in the light mode, and a
-form control's border 3:1. The default values may still be refined before 1.0; the names will not change. This
-look is in `go/ui` v0.9.0 and Java 0.5.0. Before them the defaults were an emerald primary on a 12.6px root; an
-application's theme written then keeps working, and an application that wants the earlier look sets those values
-in its theme file.
+| You want to change | Use |
+|---|---|
+| The application's colours, fonts and radii | An application theme: one CSS file of token values |
+| One client's colour or logo | A client's override, kept as a client setting |
+| A different layout | Your own copy of the kit (Go only, [below](#go-pages-with-your-own-kit)) |
 
-Choose by how far the look must change:
-
-- **The application's colours, fonts and radii:** an application theme, one CSS file of token values.
-- **One client's colour or logo:** a client's override, kept as a client setting.
-- **A different layout:** your own copy of the kit (Go only, [below](#go-pages-with-your-own-kit)).
+The defaults are the kit's own look: the brand's blue as the primary colour and navy text in both modes, a
+14px root with controls and table text at 13px, 6px controls and 12px cards, and a status (a tag, a badge)
+drawn as a tint with a darker text of its hue. White on every solid colour reads 4.5:1 or better in the
+light mode, and a form control's border 3:1. The default values may still be refined before 1.0; the names
+will not change. This look is in `go/ui` v0.9.0 and Java 0.5.0. Before them the defaults were an emerald
+primary on a 12.6px root; a theme written then keeps working, and an application that wants the earlier
+look sets those values in its theme file.
 
 ### The application's theme
 
 One CSS file with a `:root` rule and a `.dark` rule, each given once, setting only listed tokens. A colour,
-background or shadow set on `:root` must also be set on `.dark`, or the light value shows in dark mode. The values
-are your own CSS (`var()` and `color-mix()` are fine). The document links the file right after `kit.css`. The
-kit's example is `ui-kit/theme/example-theme.css`:
+background or shadow set on `:root` must also be set on `.dark`, or the light value shows in dark mode. The
+values are your own CSS (`var()` and `color-mix()` are fine). The document links the file right after
+`kit.css`. The kit's example is `ui-kit/theme/example-theme.css`:
 
-```css
+```css title="ui-kit/theme/example-theme.css" {5-11,15-21}
 :root {
   --fc-radius-control: 3px;
   --radius-md: 3px;
+
   --primary: #4f46e5;
   --primary-hover: #4338ca;
   --primary-foreground: #ffffff;
@@ -1142,19 +1222,34 @@ kit's example is `ui-kit/theme/example-theme.css`:
   --fc-tag-primary-bg: #eef2ff;
   --fc-tag-primary-fg: #4338ca;
 }
+
+.dark {
+  --primary: #818cf8;
+  --primary-hover: #a5b4fc;
+  --primary-foreground: #1e1b4b;
+  --ring: #a5b4fc;
+  --fc-primary-tint: rgb(129 140 248 / 0.15);
+  --fc-tag-primary-bg: rgb(129 140 248 / 0.18);
+  --fc-tag-primary-fg: #a5b4fc;
+}
 ```
 
-A theme that changes `--primary` sets its companions with it, as the example does: the hover colour, the
-foreground, the ring, the tint, and the primary tag's pair (`--fc-tag-primary-bg`, `--fc-tag-primary-fg`). Without
-the pair, a primary badge keeps the kit's blue while the buttons take yours.
+A theme that changes `--primary` sets its companions with it: the hover colour, the foreground, the ring,
+the tint, and the primary tag's pair (`--fc-tag-primary-bg`, `--fc-tag-primary-fg`). Without the pair, a
+primary badge keeps the kit's blue while the buttons take yours. The example file shows only a few of its
+tokens here; the sidebar and radius tokens are in the file.
 
 <LangTabs>
 <TabItem label="Go">
 
-```go
-// go/ui/fwui/theme_test.go
-files := fstest.MapFS{"app-theme.css": {Data: []byte(":root { --radius-md: 6px; }\n")}}
-r := mustStart(t, setup{opts: []fwui.Option{fwui.WithTheme(files, "app-theme.css"), fwui.WithClientTheme(source)}})
+```go title="go/ui/fwui/theme_test.go"
+files := fstest.MapFS{
+	"app-theme.css": {Data: []byte(":root { --radius-md: 6px; }\n")},
+}
+opts := []fwui.Option{
+	fwui.WithTheme(files, "app-theme.css"),
+	fwui.WithClientTheme(source),
+}
 ```
 
 Without `fwui`, the views take `views.WithTheme(name)` over assets loaded with `assets.WithFiles`.
@@ -1162,10 +1257,10 @@ Without `fwui`, the views take `views.WithTheme(name)` over assets loaded with `
 </TabItem>
 <TabItem label="Java">
 
-```java
-// seroni-ui ViewsThemeTest
-UiAssets.load().withFile("app-theme.css", APP_THEME.getBytes(StandardCharsets.UTF_8));
-Views.builder(ASSETS).theme("app-theme.css").build();
+```java title="ViewsThemeTest.java"
+UiAssets assets = UiAssets.load().withFile(
+    "app-theme.css", APP_THEME.getBytes(StandardCharsets.UTF_8));
+Views views = Views.builder(assets).theme("app-theme.css").build();
 ```
 
 </TabItem>
@@ -1184,34 +1279,46 @@ let views = Views::new(
 )?;
 ```
 
-`Assets::with_theme` and `Views::new` both validate the CSS with `seroni_ui::theme::check_file` against
-the 164 embedded design tokens (`seroni_ui::theme::tokens()`), returning `ThemeError::InvalidFile` /
+`Assets::with_theme` and `Views::new` both validate the CSS with `seroni_ui::theme::check_file` against the
+164 embedded design tokens (`seroni_ui::theme::tokens()`), returning `ThemeError::InvalidFile` /
 `ViewsError::InvalidTheme` on any violation.
 
 </TabItem>
 </LangTabs>
 
-Start-up fails, naming the line and the rule, when the file has another selector, an at-rule, `!important`, a
-name that is not a token or a missing dark value (Go `theme.CheckFile`, Java `ThemeFile.check`, Rust
-`seroni_ui::theme::check_file`).
+Start-up fails, naming the line and the rule, when the file has another selector, an at-rule,
+`!important`, a name that is not a token or a missing dark value (Go `theme.CheckFile`, Java
+`ThemeFile.check`, Rust `seroni_ui::theme::check_file`).
 
 ### A client's override (optional)
 
-An application that serves several businesses can let each client override token values and the shell's logo. The
-override is a `ClientTheme`: `{"tokens": {"root": {...}, "dark": {...}}, "brand": {"name", "logoUrl", "logoSvg",
-"logoHeight"}}`. Keep it in a [client setting](/framework/core/client-settings/) whose rule is the override's own
-check, so a refused theme is never stored, and give the views a source that reads it.
+An application that serves several businesses can let each client override token values and the shell's
+logo. The override is a `ClientTheme`:
+
+```json
+{
+  "tokens": {
+    "root": { "--primary": "#1d4ed8" },
+    "dark": { "--primary": "#60a5fa" }
+  },
+  "brand": { "name": "Acme", "logoUrl": "", "logoSvg": "", "logoHeight": 0 }
+}
+```
+
+Keep it in a [client setting](/framework/core/client-settings/) whose rule is the override's own check, so
+a refused theme is never stored, and give the views a source that reads it.
 
 <LangTabs>
 <TabItem label="Go">
 
-```go
-// go/ui/fwui/theme_test.go
-setting, err := clientsettings.MustSetting("ui.theme", views.ClientTheme{}).WithRule(views.ClientTheme.Problem)
+```go title="go/ui/fwui/theme_test.go"
+setting, err := clientsettings.MustSetting("ui.theme", views.ClientTheme{}).
+	WithRule(views.ClientTheme.Problem)
 
 source := func(_ context.Context, cx fw.Context) (views.ClientTheme, error) {
 	return views.ClientTheme{Tokens: theme.Values{
-		Root: map[string]string{"--primary": "#1d4ed8"}, Dark: map[string]string{"--primary": "#60a5fa"},
+		Root: map[string]string{"--primary": "#1d4ed8"},
+		Dark: map[string]string{"--primary": "#60a5fa"},
 	}}, nil
 }
 // ... fwui.WithClientTheme(source)
@@ -1222,10 +1329,11 @@ source := func(_ context.Context, cx fw.Context) (views.ClientTheme, error) {
 </TabItem>
 <TabItem label="Java">
 
-```java
-// seroni-ui ViewsThemeTest
-Views views =
-    Views.builder(ASSETS).theme("app-theme.css").clientTheme(cx -> themes.getOrDefault(cx.client().value(), ClientTheme.NONE)).build();
+```java title="ViewsThemeTest.java"
+Views views = Views.builder(ASSETS)
+    .theme("app-theme.css")
+    .clientTheme(cx -> themes.getOrDefault(cx.client().value(), ClientTheme.NONE))
+    .build();
 views.register(routes);
 ```
 
@@ -1240,8 +1348,10 @@ use std::sync::Arc;
 use seroni_ui::theme::{ClientTheme, ThemeValues};
 use seroni_ui::{Assets, Views, ViewsConfig};
 
+let assets =
+    Assets::load().with_theme("app-theme.css", app_theme_css.into_bytes())?;
 let views = Arc::new(Views::new(
-    Arc::new(Assets::load().with_theme("app-theme.css", app_theme_css.into_bytes())?),
+    Arc::new(assets),
     ViewsConfig::default()
         .with_theme("app-theme.css")
         .with_client_theme(move |cx| {
@@ -1259,71 +1369,61 @@ views.register_routes(&mut router);
 ```
 
 `ClientTheme::problem(&self) -> Option<String>` plugs directly into `seroni_client_settings` rules;
-`Views::page_with_context` (or `page_for_request`) links `/fw-ui/client/theme.css?v=<12 hex>` and
-applies `ClientTheme::apply_brand` when the shell has no brand of its own.
+`Views::page_with_context` (or `page_for_request`) links `/fw-ui/client/theme.css?v=<12 hex>` and applies
+`ClientTheme::apply_brand` when the shell has no brand of its own.
 
 </TabItem>
 </LangTabs>
 
-What it does, and why it is safe and cheap:
+| What it does | Why it is safe and cheap |
+|---|---|
+| A page of a route that resolves a client links `/fw-ui/client/theme.css?v=<12 hex>` last | The route finds the client from the request's own session or token, never from the URL, so one client cannot load another's |
+| The browser keeps each version for a year (`private`) | A changed value is a new URL. Without these options the document is unchanged, byte for byte |
+| Values pass a strict grammar per kind: hex or functional colours, linear gradients, shadows, lengths, numbers, font names | `var()`, `url()` and `calc()` are refused, and one bad value refuses the whole override |
+| A refused override or a failing source is logged without its values | The page shows the application's theme. The stylesheet route answers `503` while the source fails |
+| The brand fills the shell when the shell's props have none | A logo on another host needs that host in the page policy (Go `views.WithImageSources`, Java `imageSource`) |
 
-- A page of a route that resolves a client links `/fw-ui/client/theme.css?v=<12 hex>` last. That route finds the
-  client from the request's own session or token, never from the URL, so one client cannot load another's.
-- The browser keeps each version for a year (`private`); a changed value is a new URL. Without these options the
-  document is unchanged, byte for byte.
-- Values pass a strict grammar per kind: hex or functional colours, linear gradients, shadows, lengths, numbers,
-  font names. `var()`, `url()` and `calc()` are refused, and one bad value refuses the whole override.
-- A refused override or a failing source is logged without its values, and the page shows the application's
-  theme. The stylesheet route answers `503` while the source fails.
-- The brand fills the shell when the shell's props have none. A logo on another host needs that host in the page
-  policy (Go `views.WithImageSources`, Java `imageSource`).
-
-**Caveats.** There is no `<style>` element and no `style` attribute: the page policy forbids both. A few things
-are not tokens yet: some colours inside templates (warning icons, the dark dialog mask, the permission-denied
-circles, the user menu's chevron), the select's chevron and fixed pixel sizes. They become themable when the
-utilities move into `fc-*` classes.
+**Caveats.** There is no `<style>` element and no `style` attribute: the page policy forbids both. A few
+things are not tokens yet: some colours inside templates (warning icons, the dark dialog mask, the
+permission-denied circles, the user menu's chevron), the select's chevron and fixed pixel sizes. They
+become themable when the utilities move into `fc-*` classes.
 
 <LangOnly lang="Go">
 
 ## Go: pages with your own kit
 
-An organisation that builds several applications on `go/ui` may want its own look while the page plumbing stays a
-dependency. Keep the module's kit and add a stylesheet when you only want to change colours, fonts or spacing. The
-stylesheet is linked after `kit.css`, so its rules win at equal specificity, and the module's kit fixes still reach
-you:
+Keep the module's kit and add a stylesheet when you only want to change colours, fonts or spacing. The
+stylesheet is linked after `kit.css`, so its rules win at equal specificity, and the module's kit fixes
+still reach you:
 
 ```go
 a, err := assets.Load(assets.WithFiles(appFiles, "brand.css"))
 v, err := views.New(a, views.WithStylesheets("brand.css")) // linked after kit.css
 ```
 
-Keep your own copy of the kit (a fork you maintain) when you want to change the markup of the components, the shell, the
-bare page wrapper or the flash messages. The document, the flash stack and every flash message are then rendered through
-a `look.Look` (package `go/ui/look`): `views.WithLook(l)` replaces the module's `kit.Look{}`, `views.WithShellComponent(fn)`
-wraps the page in the application's own shell (giving it together with `WithShell` is an error), and
-`views.WithStylesheets(...)` links more stylesheets after the look's, in order, once each. A nil look, or one whose
-`Stylesheet()` is not a CSS asset, is an error at `views.New`. Flash messages use the shared types `look.Flash` and
-`look.FlashKind` (`kit.FlashMessageProps` and `kit.FlashKind` are aliases of them, so existing code compiles
-unchanged). Package `look` imports only the standard library, templ and `assets`. With none of these options the
-output is exactly what it was before the options existed, and a test pins it. The Java module has no such options.
+Keep your own copy of the kit (a fork you maintain) when you want to change the markup of the components,
+the shell, the bare page wrapper or the flash messages. The document, the flash stack and every flash
+message are then rendered through a `look.Look` (package `go/ui/look`):
 
-To make the copy:
+| Option | What it does |
+|---|---|
+| `views.WithLook(l)` | Replaces the module's `kit.Look{}`. A nil look, or one whose `Stylesheet()` is not a CSS asset, is an error at `views.New` |
+| `views.WithShellComponent(fn)` | Wraps the page in the application's own shell (giving it together with `WithShell` is an error) |
+| `views.WithStylesheets(...)` | Links more stylesheets after the look's, in order, once each |
 
-1. Copy the directory `go/ui/kit` into your module (for example as `yourmodule/kit`) **without the `_test.go`
-   files**, which read the module's fixtures. Copy the generated `_templ.go` files too, or run `templ generate`
-   on the `.templ` files. The copy imports the module's `i18n`, `assets`, `md` and `look` packages; it must not
-   import the module's `kit`.
-2. Copy the kit's theme (`ui-kit/theme`) and build your stylesheet with the Tailwind standalone CLI, with your
-   kit's templ sources as the `@source`. Give it a name of your own, such as `own.css`.
-3. Serve the stylesheet, and your icon sprite if you changed it, with `assets.WithFiles`. An added file cannot
-   take the name of a built-in one, so the stylesheet cannot be called `kit.css`.
-4. In the copy's `look.go`, make `Stylesheet()` return your stylesheet's name, and change what else you want
-   (`Main` in `look.templ` is the wrapper of a page without a shell).
-5. Pass your kit to the views with `views.WithLook(yourkit.Look{})`, and your own shell with
-   `views.WithShellComponent(fn)`. `fn` returns, for a request, a component whose children are the flash stack
-   and the page; when it returns nil (a sign-in page, say), that document has no shell and uses the look's
-   `Main`.
-6. Write flash messages with `look.Flash` and `look.FlashKind`, so your code never imports the module's `kit`.
+Flash messages use the shared types `look.Flash` and `look.FlashKind` (`kit.FlashMessageProps` and
+`kit.FlashKind` are aliases of them, so existing code compiles unchanged). Package `look` imports only the
+standard library, templ and `assets`. With none of these options the output is exactly what it was before
+the options existed, and a test pins it. The Java module has no such options. To make the copy:
+
+| Step | Do |
+|---|---|
+| 1 | Copy the directory `go/ui/kit` into your module (for example as `yourmodule/kit`) **without the `_test.go` files**, which read the module's fixtures. Copy the generated `_templ.go` files too, or run `templ generate` on the `.templ` files. The copy imports the module's `i18n`, `assets`, `md` and `look` packages; it must not import the module's `kit` |
+| 2 | Copy the kit's theme (`ui-kit/theme`) and build your stylesheet with the Tailwind standalone CLI, with your kit's templ sources as the `@source`. Give it a name of your own, such as `own.css` |
+| 3 | Serve the stylesheet, and your icon sprite if you changed it, with `assets.WithFiles`. An added file cannot take the name of a built-in one, so the stylesheet cannot be called `kit.css` |
+| 4 | In the copy's `look.go`, make `Stylesheet()` return your stylesheet's name, and change what else you want (`Main` in `look.templ` is the wrapper of a page without a shell) |
+| 5 | Pass your kit to the views with `views.WithLook(yourkit.Look{})`, and your own shell with `views.WithShellComponent(fn)`. `fn` returns, for a request, a component whose children are the flash stack and the page; when it returns nil (a sign-in page, say), that document has no shell and uses the look's `Main` |
+| 6 | Write flash messages with `look.Flash` and `look.FlashKind`, so your code never imports the module's `kit` |
 
 The application then uses only its own kit:
 
@@ -1332,73 +1432,64 @@ a, err := assets.Load(assets.WithFiles(appFiles, "own.css"))
 v, err := views.New(a,
 	views.WithLook(ownkit.Look{}),
 	views.WithShellComponent(ownShell),
-	views.WithFlashes(map[string]look.Flash{"saved": {Kind: look.FlashSuccess, Summary: "Saved."}}))
+	views.WithFlashes(map[string]look.Flash{
+		"saved": {Kind: look.FlashSuccess, Summary: "Saved."},
+	}))
 ```
 
-The framework's own check of this path copies the kit into a throwaway module, changes the stylesheet and the bare
-wrapper's class, and asserts that the document links the new stylesheet and not `kit.css`, that flash messages
-from the cookie and from `Patches.Flash` render through the copy, that the page sits inside the shell component, and
-that nothing imports the module's `kit`.
-
-What a copy costs: the module's kit fixes and new components no longer reach it (you merge them by hand), and the
-kit's conformance fixtures describe the module's kit, not your copy.
-
-What stays a dependency: the document skeleton (doctype, `<html lang>`, the head, Datastar and the island scripts,
-the session-expired listener), the page policy and the document headers, the flash cookie with `SetFlash` and
-`SeeOther`, the `fw-page` wrapper and the patches, and the packages `ds`, `assets`, `md`, `i18n`, `compress` and
-`fwui`.
-
-A copy keeps the third-party notices: the kit's components come from the Topcoat UI components and the icons from
-Lucide, so copy `ui-kit/THIRD-PARTY-NOTICES.md` and the licence files under `ui-kit/icons` with it.
+| What a copy costs, and what stays | Detail |
+|---|---|
+| Costs | The module's kit fixes and new components no longer reach it (you merge them by hand), and the kit's conformance fixtures describe the module's kit, not your copy |
+| Stays a dependency | The document skeleton (doctype, `<html lang>`, the head, Datastar and the island scripts, the session-expired listener), the page policy and the document headers, the flash cookie with `SetFlash` and `SeeOther`, the `fw-page` wrapper and the patches, and the packages `ds`, `assets`, `md`, `i18n`, `compress` and `fwui` |
+| Tested | The framework's own check copies the kit into a throwaway module, changes the stylesheet and the bare wrapper's class, and asserts that the document links the new stylesheet and not `kit.css`, that flash messages from the cookie and from `Patches.Flash` render through the copy, that the page sits inside the shell component, and that nothing imports the module's `kit` |
+| Notices | A copy keeps the third-party notices: the kit's components come from the Topcoat UI components and the icons from Lucide, so copy `ui-kit/THIRD-PARTY-NOTICES.md` and the licence files under `ui-kit/icons` with it |
 
 ## What templ does to attribute values (Go)
 
-From templ v0.3.1118, two rules change what a page sends. An application regenerates its own `*_templ.go` files with that
-version.
+From templ v0.3.1118, two rules change what a page sends. Regenerate your own `*_templ.go` files with that
+version, then search the rendered pages for `TemplFailedSanitization`: it is the only trace a refused
+value leaves.
 
-- **A URL attribute given a plain string lets only `http`, `https`, `mailto`, `tel` and relative URLs through.** That
-  covers `src`, `href`, `action`, `formaction`, `poster` and any attribute whose name contains `src`, `url` or `uri`
-  (also after `data-`), whether written in a template or passed as spread attributes. Anything else, an image `data:`
-  URL included, is replaced by `about:invalid#TemplFailedSanitizationURL`: the page still renders and the image is simply
-  missing. Wrap a value the application built or checked itself in `templ.SafeURL(...)`. The kit does this for its own
-  (the brand logo given as SVG).
-- **A style value ends with `;`**, whatever it is given. A test that compares a rendered `style="..."` attribute as text
-  must expect it.
+```templ
+<!-- a value the application checked itself, as the brand logo does -->
+<img src={ templ.SafeURL(b.imageSrc()) } alt={ b.imageAlt() }/>
+```
 
-After upgrading, search the rendered pages for `TemplFailedSanitization`: it is the only trace a refused value leaves.
+| Rule | Detail |
+|---|---|
+| A URL attribute given a plain string lets only `http`, `https`, `mailto`, `tel` and relative URLs through | It covers `src`, `href`, `action`, `formaction`, `poster` and any attribute whose name contains `src`, `url` or `uri` (also after `data-`), whether written in a template or passed as spread attributes. Anything else, an image `data:` URL included, is replaced by `about:invalid#TemplFailedSanitizationURL`: the page still renders and the image is simply missing. Wrap a value the application built or checked itself in `templ.SafeURL(...)`. The kit does this for its own (the brand logo given as SVG) |
+| A style value ends with `;` | Whatever it is given. A test that compares a rendered `style="..."` attribute as text must expect it |
 
 ## Go: the framework wiring
 
-`fwui` plugs the views into the [module lifecycle](/framework/core/modules-and-lifecycle/): it declares the `ui`
-module, builds the assets and views in the build step, and gives you the static routes and an error mapper. Declare it
-with the other modules and build it in the build function:
+`fwui` plugs the views into the [module lifecycle](/framework/core/modules-and-lifecycle/): it declares the
+`ui` module, builds the assets and views in the build step, and gives you the static routes and an error
+mapper. Declare it with the other modules and build it in the build function:
 
-```go
-ui := fwui.Declare(app)                                  // declaring: adds the "ui" module, no settings
+```go title="main.go"
+ui := fwui.Declare(app) // declaring: adds the "ui" module, no settings
 // ...
-mod, err := ui.Build(b,                                  // in the build function
-	fwui.WithViews(views.WithLogin("/auth/login", ""), views.WithShell(shellFor)))
-srv, err := httpfw.NewServer(b, web, []*httpfw.Routes{authModule.Routes(), mod.Routes(), pages})
+mod, err := ui.Build(b, // in the build function
+	fwui.WithViews(
+		views.WithLogin("/auth/login", ""),
+		views.WithShell(shellFor)))
+srv, err := httpfw.NewServer(b, web,
+	[]*httpfw.Routes{authModule.Routes(), mod.Routes(), pages})
 ```
 
-- `Build` loads the assets (`fwui.WithAssets(assets.WithPrefix("/ui/assets/"))`), builds the views
-  (`fwui.WithViews(...)`), and creates the routes `GET <prefix>{file}` and `GET /icons/lucide-sprite.svg`. Any
-  start-up problem is a `*fw.StartupError` naming module `ui`. `mod.Views()` and `mod.Assets()` are for your
-  handlers, and `mod.Routes()` goes to the server. `fwui.CompressAssets()` serves the files compressed; wrap the
-  server in `compress.Handler(srv.Handler())` for pages and streams.
-- `fwui.ShellUser(r)` gives the app shell's user from the session: display name (the email, then the principal
-  id when the token had no email), email and initials (`fwui.Initials`). It needs a route that requires a
-  context.
-- **Errors.** `fwui.Classify(err)` maps an error to a `Failure` (status, code, message, details), and
-  `mod.Fail(w, r, err)` classifies and answers. A service error with a 4xx status keeps its
-  message; anything else is a 500 with a generic message, because it may name internals. A Datastar request is
-  answered itself (status `200`, one error flash patch; the real status is only logged). A native request writes nothing and the handler
-  re-renders the form when `f.Rerender()` is true, with status `f.FormStatus()` (`422`), or returns the error
-  for the framework's envelope.
+| Part | What it does |
+|---|---|
+| `Build` | Loads the assets (`fwui.WithAssets(assets.WithPrefix("/ui/assets/"))`), builds the views (`fwui.WithViews(...)`), and creates the routes `GET <prefix>{file}` and `GET /icons/lucide-sprite.svg`. Any start-up problem is a `*fw.StartupError` naming module `ui` |
+| `mod.Views()`, `mod.Assets()`, `mod.Routes()` | For your handlers; `mod.Routes()` goes to the server |
+| Compression | `fwui.CompressAssets()` serves the files compressed; wrap the server in `compress.Handler(srv.Handler())` for pages and streams |
+| `fwui.ShellUser(r)` | The app shell's user from the session: display name (the email, then the principal id when the token had no email), email and initials (`fwui.Initials`). It needs a route that requires a context |
+| `fwui.Classify(err)`, `mod.Fail(w, r, err)` | Map an error to a `Failure` (status, code, message, details), and classify and answer. A service error with a 4xx status keeps its message; anything else is a 500 with a generic message, because it may name internals |
+| A Datastar request | Answered by `Fail` itself: status `200`, one error flash patch; the real status is only logged |
+| A native request | Writes nothing. The handler re-renders the form when `f.Rerender()` is true, with status `f.FormStatus()` (`422`), or returns the error for the framework's envelope |
 
 The usual shape of a handler's error branch, after a use case returned `err`:
 
-```go
+```go {1,5}
 f, answered := mod.Fail(w, r, err)
 if answered {
 	return nil
@@ -1406,177 +1497,188 @@ if answered {
 if !f.Rerender() {
 	return err
 }
-return mod.Views().Page(w, r, "Orders", form, views.WithStatus(f.FormStatus()),
-	views.WithPageFlashes(kit.FlashMessageProps{Kind: kit.FlashError, Summary: f.Title(), Detail: f.Message}))
+return mod.Views().Page(w, r, "Orders", form,
+	views.WithStatus(f.FormStatus()),
+	views.WithPageFlashes(kit.FlashMessageProps{
+		Kind: kit.FlashError, Summary: f.Title(), Detail: f.Message,
+	}))
 ```
 
 What the mapping decides, from `fwui/failure.go`:
 
-- `Rerender()` is true for `400` (validation), `409` (a conflict or a broken business rule) and `422`. A `403`, a
-  `404` or a `5xx` is not about the form's fields, so the handler returns the error instead.
-- `Title()` is the flash headline: "Not allowed." for `401` and `403`, "Not found." for `404`, "That could not be
-  done." for `409`, "Check the details." for another 4xx, and "Something went wrong." otherwise.
-- `Details` carries the error's field messages for an expected failure, so the form can put each next to its
-  field.
-- An expected failure is logged at info level ("ui: action refused"), an unexpected one at error level with the
-  cause ("ui: handler failed"). The cause is never shown to the user.
-- On a stream the handler has already opened (the status line is sent), use `mod.FlashFailure(p, r, err)`, which
-  appends the error flash as a patch.
+| Part | Rule |
+|---|---|
+| `Rerender()` | True for `400` (validation), `409` (a conflict or a broken business rule) and `422`. A `403`, a `404` or a `5xx` is not about the form's fields, so the handler returns the error instead |
+| `Title()` | The flash headline: "Not allowed." for `401` and `403`, "Not found." for `404`, "That could not be done." for `409`, "Check the details." for another 4xx, and "Something went wrong." otherwise |
+| `Details` | The error's field messages for an expected failure, so the form can put each next to its field |
+| Logging | An expected failure is logged at info level ("ui: action refused"), an unexpected one at error level with the cause ("ui: handler failed"). The cause is never shown to the user |
+| An opened stream | Once the status line is sent, use `mod.FlashFailure(p, r, err)`, which appends the error flash as a patch |
 
 </LangOnly>
 
 ## The admin area: the framework's admin pages
 
-A service needs an admin area: who the users are, which roles exist, what the configuration resolved to, which
-events went out and which deliveries failed. The framework already has a typed operation for each of these
-([admin](/framework/web/admin/)). A server-rendered service should not draw those pages itself: every team
-would write the same users page, each a little different, and each would have to repeat the permission checks
-the operations already make. The framework draws them for you, in your application's shell.
-
-**Use them** in any server-rendered service with an admin area. **Do not use them** in an application whose UI
+A service needs an admin area: who the users are, which roles exist, what the configuration resolved to,
+which events went out and which deliveries failed. The framework already has a typed operation for each
+([admin](/framework/web/admin/)), and it draws the pages for you, in your application's shell, so every
+team does not write the same users page a little differently and repeat the permission checks. **Use
+them** in any server-rendered service with an admin area. **Do not use them** in an application whose UI
 is the Nuxt package: it has the same pages as Vue components.
+
+A page exists only for a section your registry has:
+
+| Pages | Needs |
+|---|---|
+| About, configuration | Built in |
+| Event types, roles, users (with invitations), activity (events and dispatch jobs) | The Logres module, which registers the platform's sections |
+| Platform config (the platform's properties and secrets for your application) | Java only |
 
 ### How the pages work
 
-- **The shell is yours.** An admin page is a document in your application's own app shell (the logo, the user
-  menu, sign out), with the navigation replaced, for admin pages only, by one "Admin" section holding the admin
-  sections the viewer may use, in the order they were registered, and a link back to the application.
-- **The data comes from the operations.** Each page calls its section's typed operations in process, with the
-  request's `Context`, as an HTTP request would: the permission check, the operators-only gate, validation, the
-  platform module's confinement to your application and its error mapping all hold. The pages read no platform
-  client and add no second path to the data. Start-up refuses an operation that is declared but not served, so
-  give the pages' routes to the server that serves the admin operations.
-- **Permissions are hidden and checked.** A section the viewer may not use is missing from the navigation, and
-  its page answers `403` without calling anything. An action (invite, resend, revoke; in Java add, edit, delete,
-  reveal) is shown only to a viewer who holds its operation's permission, and its route checks it again.
-- **Datastar does the rest.** Filters and the cursor pager update the list and the address bar; a row opens its
-  record in a drawer (the same address also works as a page of its own, for a link or a new tab). Everything
-  works without JavaScript as plain links and form posts.
-- **Credentials are shown once.** An invitation link and a revealed secret come back in that one answer with
-  `Cache-Control: no-store`, never in a redirect or a list.
-
-The pages are about, configuration, event types, roles, users (with invitations), activity (events and dispatch
-jobs) and, in Java only, platform config (the platform's properties and secrets for your application). A page
-exists only for a section your registry has: the platform's sections need the Logres module.
+| Part | Behaviour |
+|---|---|
+| The shell is yours | An admin page is a document in your application's own app shell (the logo, the user menu, sign out), with the navigation replaced, for admin pages only, by one "Admin" section holding the admin sections the viewer may use, in the order they were registered, and a link back to the application |
+| The data comes from the operations | Each page calls its section's typed operations in process, with the request's `Context`, as an HTTP request would: the permission check, the operators-only gate, validation, the platform module's confinement to your application and its error mapping all hold. The pages read no platform client and add no second path to the data. Start-up refuses an operation that is declared but not served, so give the pages' routes to the server that serves the admin operations |
+| Permissions are hidden and checked | A section the viewer may not use is missing from the navigation, and its page answers `403` without calling anything. An action (invite, resend, revoke; in Java add, edit, delete, reveal) is shown only to a viewer who holds its operation's permission, and its route checks it again |
+| Datastar does the rest | Filters and the cursor pager update the list and the address bar; a row opens its record in a drawer (the same address also works as a page of its own, for a link or a new tab). Everything works without JavaScript as plain links and form posts |
+| Credentials are shown once | An invitation link and a revealed secret come back in that one answer with `Cache-Control: no-store`, never in a redirect or a list |
 
 ### Mounting them
 
-Build the pages from the UI module (Go) or your `Views` (Java) and the admin registry, then add their routes.
-`BackTo` is where "Back to the application" goes.
+Build the pages from the UI module (Go) or your `Views` (Java) and the admin registry, then add their
+routes. `BackTo` is where "Back to the application" goes.
 
 <LangTabs>
-  <TabItem label="Go">
-    ```go
-    adminPages, err := adminui.New(mod, adm, adminui.BackTo("/orders"))
-    if err != nil {
-    	return nil, err
-    }
-    srv, err := httpfw.NewServer(b, web,
-    	[]*httpfw.Routes{mod.Routes(), pages, admRoutes, adminPages.Routes(), adminRoutes(adminPages, store)},
-    	httpfw.WithResolver(demoAdministrator{}))
-    ```
-  </TabItem>
-  <TabItem label="Java">
-    ```java
-    AdminRegistry registry = admin.mount(boot, routes);
-    AdminPages pages = AdminPages.builder(views, registry).backTo("/orders").build();
-    pages.routes(routes.forModule("orders-admin"));
-    ```
-  </TabItem>
-  <TabItem label="Rust">
-    Server-rendered HTML admin pages (`adminui` / `AdminPages`) are not built in `seroni-ui` yet. Rust
-    services serve the JSON admin operations via `seroni-admin` and `seroni-logres::admin`
-    (`register_catalog_sections`, `register_users_section`, `register_activity_section`) and can render
-    custom admin pages directly with `seroni_ui::Views` and `seroni_ui::kit`.
-  </TabItem>
+<TabItem label="Go">
+
+```go title="main.go"
+adminPages, err := adminui.New(mod, adm, adminui.BackTo("/orders"))
+if err != nil {
+	return nil, err
+}
+srv, err := httpfw.NewServer(b, web,
+	[]*httpfw.Routes{
+		mod.Routes(), pages, admRoutes,
+		adminPages.Routes(), adminRoutes(adminPages, store),
+	},
+	httpfw.WithResolver(demoAdministrator{}))
+```
+
+</TabItem>
+<TabItem label="Java">
+
+```java title="OrdersJteDemo.java"
+AdminRegistry registry = admin.mount(boot, routes);
+AdminPages pages = AdminPages.builder(views, registry).backTo("/orders").build();
+pages.routes(routes.forModule("orders-admin"));
+```
+
+In Java the pages are a package of `seroni-ui` that uses `AdminRegistry` from `seroni-http`.
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust
+// No adminui yet: draw your own admin page with Views and the kit.
+let ctx = views.render_ctx(&req.headers, None, None);
+let resp = views.page_for_request(&req, "Orders admin", &counts_html, &ctx)?;
+```
+
+Server-rendered HTML admin pages (`adminui` / `AdminPages`) are not built in `seroni-ui` yet. Rust
+services serve the JSON admin operations via `seroni-admin` and `seroni-logres::admin`
+(`register_catalog_sections`, `register_users_section`, `register_activity_section`).
+
+</TabItem>
 </LangTabs>
 
-`PageSize` (Java `pageSize`) sets the rows of a list page (1 to 200, default 25). `Without(adminui.Roles)` (Java
-`without(AdminPages.ROLES)`) leaves a standard page to you: no route is mounted for it, the section stays in the
-navigation, and your own page answers at its path. In Java the pages are a package of `seroni-ui` that uses
-`AdminRegistry` from `seroni-http`.
+| Option | Go / Java | What it does |
+|---|---|---|
+| Page size | `PageSize` / `pageSize` | The rows of a list page: 1 to 200, default 25 |
+| Leave a page to you | `Without(adminui.Roles)` / `without(AdminPages.ROLES)` | No route is mounted for it, the section stays in the navigation, and your own page answers at its path |
 
 ### Your own section in the admin shell
 
-Register your section in the admin registry as usual, then draw its page with the pages' `Page` (Java `page`),
-which puts it in the admin shell with its breadcrumbs and refuses a viewer who may not use the section.
+Register your section in the admin registry as usual, then draw its page with the pages' `Page` (Java
+`page`), which puts it in the admin shell with its breadcrumbs and refuses a viewer who may not use the
+section.
 
 <LangTabs>
-  <TabItem label="Go">
-    ```go
-    var ordersAdmin = admin.NewSection("orders", "Orders", admin.PathPrefix+"/orders", application+":admin:orders:view").
-    	WithIcon("i-lucide-list").WithDescription("How many orders the demo holds, by status.")
+<TabItem label="Go">
 
-    rt.HandleContext("GET "+ordersAdmin.Path, func(w http.ResponseWriter, r *http.Request, cx fw.Context) error {
-    	return pages.Page(w, r, cx, ordersAdmin.ID, "Orders", orderCounts(store))
-    })
-    ```
-  </TabItem>
-  <TabItem label="Java">
-    ```java
-    routes.get(SECTION.path(), r -> pages.page(r, SECTION.id(), "Orders", counts(store)), RouteOptions.requiresContext());
-    ```
-  </TabItem>
-  <TabItem label="Rust">
-    Register custom sections on `seroni_admin::AdminRegistry` and render their pages using `Views` with
-    your application's `AppShellProps` until server-rendered admin pages are added to `seroni-ui`.
-  </TabItem>
+```go title="admin.go" {1-5,9}
+var ordersAdmin = admin.NewSection(
+	"orders", "Orders",
+	admin.PathPrefix+"/orders", application+":admin:orders:view").
+	WithIcon("i-lucide-list").
+	WithDescription("How many orders the demo holds, by status.")
+
+rt.HandleContext("GET "+ordersAdmin.Path,
+	func(w http.ResponseWriter, r *http.Request, cx fw.Context) error {
+		return pages.Page(w, r, cx, ordersAdmin.ID, "Orders", orderCounts(store))
+	})
+```
+
+</TabItem>
+<TabItem label="Java">
+
+```java title="OrdersJteDemo.java"
+adminRoutes.get(
+    ORDERS_ADMIN_SECTION.path(),
+    r -> pages.page(r, ORDERS_ADMIN_SECTION.id(), "Orders", counts(store)),
+    RouteOptions.requiresContext());
+```
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust
+use seroni_admin::AdminSection;
+
+registry.section(
+    AdminSection::new(
+        "orders", "Orders", "/admin/orders", "orders:admin:orders:view")
+        .with_icon("i-lucide-list")
+        .with_description("How many orders the demo holds, by status."),
+);
+```
+
+Register the section as above and render its page with `Views` and your application's `AppShellProps`
+until server-rendered admin pages are added to `seroni-ui`.
+
+</TabItem>
 </LangTabs>
 
-A section icon the kit's sprite lacks is drawn as a grid. The words of the pages are in the `admin.` namespace of
-the kit's catalogs, in English and Afrikaans; a language you add needs them too.
+A section icon the kit's sprite lacks is drawn as a grid. The words of the pages are in the `admin.`
+namespace of the kit's catalogs, in English and Afrikaans; a language you add needs them too.
 
 ### Mistakes with the admin pages
 
-- **Serving the pages from a server that does not serve the admin operations.** Start-up stops with the
-  operation's name. Give both sets of routes to one server.
-- **Copying a standard page to change it.** The copy drifts from the operations and loses the framework's
-  tests. Use `Without` and write your page against the same operations.
-- **Treating a hidden button as the permission check.** The action's route checks again; your own section's
-  actions must too.
-- **Putting a link or a secret where it is stored.** A redirect, a flash cookie, a list or a log line keeps it.
-  Answer it once with `no-store`.
+| Mistake | What goes wrong | Instead |
+|---|---|---|
+| Serving the pages from a server that does not serve the admin operations | Start-up stops with the operation's name | Give both sets of routes to one server |
+| Copying a standard page to change it | The copy drifts from the operations and loses the framework's tests | Use `Without` and write your page against the same operations |
+| Treating a hidden button as the permission check | A hidden button is not a guard | The action's route checks again; your own section's actions must too |
+| Putting a link or a secret where it is stored | A redirect, a flash cookie, a list or a log line keeps it | Answer it once with `no-store` |
 
-Not built: a platform-config page in Go (Go has no such section), pages for the operators-only `partitions`,
-`flags` and `migrations` sections, and live updates of the lists. The specification is
+Not built: a platform-config page in Go (Go has no such section), pages for the operators-only
+`partitions`, `flags` and `migrations` sections, and live updates of the lists. The specification is
 `docs/contracts/admin-ui.md` in the framework repository.
 
 ## Live updates from push
 
 An operator's board of open orders should change when an order changes, not when someone presses reload.
-The tempting answer, a page that refreshes itself every few seconds, runs a query per open page per interval
-whether anything changed or not, and is still up to one interval behind. The live bridge instead keeps one
-Datastar stream open per page and re-renders the fragment you name only when the [push
-module](/framework/web/push/) says the data changed.
+A page that refreshes itself every few seconds runs a query per open page per interval whether anything
+changed or not. The live bridge instead keeps one Datastar stream open per page and re-renders the
+fragment you name only when the [push module](/framework/web/push/) says the data changed.
 
-How it behaves:
-
-- **On connect** it runs your render callback once, so the page is current at once (turn that off with
-  `WithoutInitialRender()` in Go, `Options.withoutInitialRender()` in Java).
-- **It watches the topics you name** in-process, for the request's client, with the same client isolation,
-  stream limits, principal revocation and shutdown drain as a browser's push stream. A push for another client
-  never triggers a render. Name concrete topics (no patterns), at least one and no more than the push module's
-  topic limit.
-- **Bursts are folded into one render.** The first push opens a window (150 ms by default) and every push inside
-  it is absorbed into the same render, so a bulk change that publishes hundreds of pushes renders once. Your
-  callback is not given the pushes: it reads the current state and renders it.
-- **Without push it polls.** In Go, when `pushes` is nil or the push module uses the `platform` driver (which
-  publishes through the platform and keeps no local stream), the bridge renders every 15 seconds instead. In
-  Java the same happens when you pass `null` for the pushes. A fallback interval of zero turns polling off.
-- **It ends** when the browser goes away, when the watch ends (the push hub drains at shutdown, the
-  stream is revoked, or the stream limit is reached), or when your render callback returns an error. It does not
-  reconnect by itself.
-- In Go it clears the HTTP server's write deadline for the response, so the server's write timeout does not cut
-  the long-lived stream.
-
-The handler for the stream is a normal route. `loadBoard`, `BoardFragment` and `Pages.board` below are the
-application's own code, not framework APIs:
+For example, the handler for the stream is a normal route. `loadBoard`, `BoardFragment` and `Pages.board`
+are the application's own code, not framework APIs:
 
 <LangTabs>
 <TabItem label="Go">
 
-```go
-// GET /ui/orders/live, registered with the page's permission, so the request has a context
+```go {4,5,11}
+// GET /ui/orders/live, registered with the page's permission (so it has a context)
 func (h *Handler) LiveBoard(w http.ResponseWriter, r *http.Request) error {
 	cx := httpfw.ContextOf(r)
 	return fwui.Live(w, r, h.ui.Views(), h.pushes, cx,
@@ -1592,13 +1694,21 @@ func (h *Handler) LiveBoard(w http.ResponseWriter, r *http.Request) error {
 ```
 
 `fwui.Live(w, r, views, pushes, cx, topics, render, opts...)` takes the options `fwui.WithDebounce(d)`,
-`fwui.WithFallbackPoll(d)`, `fwui.WithHeartbeat(d)` and `fwui.WithoutInitialRender()`. The defaults are the constants
-`fwui.DefaultLiveDebounce` (150 ms), `fwui.DefaultLiveFallbackPoll` (15 s) and `fwui.DefaultLiveHeartbeat` (25 s, which writes an SSE `: ping` comment while idle to keep load balancers such as AWS ALB from closing the stream).
+`fwui.WithFallbackPoll(d)`, `fwui.WithHeartbeat(d)` and `fwui.WithoutInitialRender()`. The module's
+`mod.Live(w, r, pushes, cx, topics, render, opts...)` is the same call with its own views. In Go the bridge
+clears the HTTP server's write deadline for the response, so the server's write timeout does not cut the
+stream.
+
+| Default | Constant | Value |
+|---|---|---|
+| Debounce | `fwui.DefaultLiveDebounce` | 150 ms |
+| Fallback poll | `fwui.DefaultLiveFallbackPoll` | 15 s |
+| Heartbeat | `fwui.DefaultLiveHeartbeat` | 25 s (an SSE `: ping` comment while idle, to keep load balancers such as AWS ALB from closing the stream) |
 
 </TabItem>
 <TabItem label="Java">
 
-```java
+```java {8,9-10}
 // GET /ui/orders/live
 routes.get("/ui/orders/live", request ->
     PushLive.stream(
@@ -1607,19 +1717,19 @@ routes.get("/ui/orders/live", request ->
         pushes,
         request.context(),
         List.of("orders:board"),
-        patches -> patches.outer(Pages.board(loadBoard(request.context().client())))));
+        patches ->
+            patches.outer(Pages.board(loadBoard(request.context().client())))));
 ```
 
 `PushLive.stream(request, views, pushes, context, topics, render)` uses `PushLive.Options.defaults()`; the
 overload with an `Options` takes `withDebounce(d)`, `withFallbackPoll(d)`, `withHeartbeat(d)` and
-`withoutInitialRender()`. The defaults are `PushLive.DEFAULT_DEBOUNCE` (150 ms), `PushLive.DEFAULT_FALLBACK_POLL`
-(15 s), and a 25 s SSE `: ping` heartbeat while idle. `Pushes` lives in `seroni-data`, which is an optional
-dependency of `seroni-ui` — add `seroni-data` when using `PushLive`.
+`withoutInitialRender()` (turn off the first render with `Options.withoutInitialRender()`). The defaults are
+`PushLive.DEFAULT_DEBOUNCE` (150 ms), `PushLive.DEFAULT_FALLBACK_POLL` (15 s) and `PushLive.DEFAULT_HEARTBEAT`
+(25 s, an SSE `: ping` while idle). `Pushes` lives in `seroni-data`, an optional dependency of `seroni-ui`:
+add `seroni-data` when using `PushLive`.
 
 </TabItem>
 <TabItem label="Rust">
-
-Enable the `push` Cargo feature on `seroni-ui` to use `seroni_ui::live_stream` over `Arc<seroni_push::PushHub>`:
 
 ```rust
 use seroni_ui::{LiveOptions, live_stream};
@@ -1629,7 +1739,8 @@ let resp = live_stream(
     Some(Arc::clone(&push_hub)),
     cx.clone(),
     vec!["orders:board".to_owned()],
-    LiveOptions::default(), // debounce: 150ms, fallback_poll: 15s, initial_render: true
+    // debounce: 150ms, fallback_poll: 15s, initial_render: true
+    LiveOptions::default(),
     move |patches| {
         let board = load_board(&cx);
         patches.outer(&render_board(&board))?;
@@ -1638,85 +1749,83 @@ let resp = live_stream(
 );
 ```
 
-`LiveOptions` configures `debounce` (default `DEFAULT_LIVE_DEBOUNCE`, 150 ms), `fallback_poll`
-(default `DEFAULT_LIVE_FALLBACK_POLL`, 15 s; `Duration::ZERO` disables polling when `hub` is `None`),
-and `initial_render` (default `true`). It filters `PushHub::subscribe_live()` events by topic and
-`entry.visible_to(client_id)`, coalesces bursts within the debounce window, and returns a streaming
-`200 text/event-stream` response with `Cache-Control: no-cache` and `X-Accel-Buffering: no`.
+Enable the `push` Cargo feature on `seroni-ui`. `LiveOptions` configures `debounce`
+(`DEFAULT_LIVE_DEBOUNCE`, 150 ms), `fallback_poll` (`DEFAULT_LIVE_FALLBACK_POLL`, 15 s; `Duration::ZERO`
+disables polling when `hub` is `None`) and `initial_render` (default `true`). It filters
+`PushHub::subscribe_live()` events by topic and `entry.visible_to(client_id)`, coalesces bursts within the
+debounce window, and returns a streaming `200 text/event-stream` response with `Cache-Control: no-cache` and
+`X-Accel-Buffering: no`. The Rust bridge has no heartbeat.
 
 </TabItem>
 </LangTabs>
 
-The Go and Java bridges start watching the topics before they render the first patch, and wait until the watch says it
-is open before they render (see [watching topics on the server](/framework/web/push/#watching-topics-on-the-server)).
-Your render callback therefore reads the state only once every later push will reach the stream, so a change
-made while the page connects is always rendered, at worst once more than needed. Opening is an in-memory step;
-if the watch has not said it is open within two seconds the bridge renders anyway, and a change made before
-the watch opens shows with the next push. A run of a [long-running operation](/framework/core/long-running-operations/) has a
-ready-made component on top of these bridges: see
-[the progress component](/framework/core/long-running-operations/#on-a-page-the-progress-component).
+How the bridge behaves:
+
+| Behaviour | Detail |
+|---|---|
+| On connect | Runs your render callback once, so the page is current at once (turn that off with `WithoutInitialRender()` in Go, `Options.withoutInitialRender()` in Java) |
+| Watches the topics you name | In-process, for the request's client, with the same client isolation, stream limits, principal revocation and shutdown drain as a browser's push stream. A push for another client never triggers a render. Name concrete topics (no patterns), at least one and no more than the push module's topic limit |
+| Folds bursts into one render | The first push opens a window (150 ms by default) and every push inside it is absorbed into the same render, so a bulk change that publishes hundreds of pushes renders once. Your callback is not given the pushes: it reads the current state and renders it |
+| Without push it polls | In Go, when `pushes` is nil or the push module uses the `platform` driver (which publishes through the platform and keeps no local stream), the bridge renders every 15 seconds instead. In Java the same happens when you pass `null` for the pushes. A fallback interval of zero turns polling off |
+| It ends | When the browser goes away, when the watch ends (the push hub drains at shutdown, the stream is revoked, or the stream limit is reached), or when your render callback returns an error. It does not reconnect by itself |
+| Opens before the first render | Go and Java start watching the topics and wait until the watch says it is open (see [watching topics on the server](/framework/web/push/#watching-topics-on-the-server)). Your callback therefore reads the state only once every later push will reach the stream, so a change made while the page connects is always rendered, at worst once more than needed. Opening is an in-memory step; if the watch has not said it is open within two seconds the bridge renders anyway, and a change made before the watch opens shows with the next push |
 
 The page opens the stream with a Datastar `@get` to that route, for example from an element that is on the
-page while the board is shown. In plain Datastar (an illustration, not a framework API):
-`<div id="board-live" data-init="@get('/ui/orders/live')"></div>`. The render callback patches by id, so the
-fragment it renders must carry the same `id` as the element on the page.
+page while the board is shown. The render callback patches by id, so the fragment it renders must carry the
+same `id` as the element on the page:
 
-**Authorise the route.** The bridge does not apply the topic's push rules (the permission a browser needs for
-a push ticket). The route's own permission check is the only guard, so register the live route with the same
-permission as the page it updates.
+```html
+<div id="board-live" data-init="@get('/ui/orders/live')"></div>
+```
+
+A run of a [long-running operation](/framework/core/long-running-operations/) has a ready-made component
+on top of these bridges: see [the progress
+component](/framework/core/long-running-operations/#on-a-page-the-progress-component).
+
+**Authorise the route.** The bridge does not apply the topic's push rules (the permission a browser needs
+for a push ticket). The route's own permission check is the only guard, so register the live route with the
+same permission as the page it updates.
 
 ## Compression
 
-In Go, `assets.Load(assets.WithCompression())` compresses each CSS, JavaScript and SVG file once per coding
-(Brotli 9, gzip 9) on first request and keeps the bytes, so a file is not compressed again per request.
-`compress.Handler` compresses pages and Datastar streams (and `text/css`, `text/javascript` and `image/svg+xml`, so
-it can wrap the assets handler too), flushes each event, gives each coding its own `ETag` suffix and matches
-`If-None-Match` per variant. In Rust, `seroni_ui::Assets` compresses compressible static assets on demand with gzip
-(cached once per file; enabled by default and configurable via `Assets::with_compression(bool)`). Compression is
-off unless switched on in Go, and the Java module has none.
+Go compresses in two places: the assets option for the static files, and the middleware for pages and
+streams. Java has none. Rust compresses static assets on demand.
 
-Use the assets option for the static files and the middleware for pages and streams. Without `WithCompression`
-the middleware compresses a file again on every request that negotiates a coding; with it, the answer already has
-a `Content-Encoding` and passes through the middleware unchanged. The compressed answers carry the variant's
-`Content-Length`. Brotli's best level is not used because the request that pays for it waits too long: 6.7 s
-for the 5.5 MB `mermaid.min.js`, against 0.3 s at level 9 for an 11% larger file (gzip 9 takes 0.13 s).
+```go
+// each CSS, JS and SVG file, compressed once per coding
+a, err := assets.Load(assets.WithCompression())
+// pages and Datastar streams
+srv := compress.Handler(httpServer.Handler())
+```
 
-How the tags work: a compressed answer's `ETag` gets the coding as a suffix inside the quotes (`"abc"` becomes
-`"abc-br"` or `"abc-gz"`; a weak tag keeps its `W/`), and `Vary: Accept-Encoding` is on every answer that could
-have been compressed. A request that negotiated Brotli and sent `"abc-br"` gets `304` with the variant's tag;
-`"abc-gz"` matches nothing for it. The middleware turns a suffixed tag back into the handler's own tag, so the
-handler's conditional logic is unchanged. A tag without a suffix (sent only by a client that cached the
-uncompressed body) still matches the uncompressed tag. A `HEAD` carries the headers of the `GET`.
+| Part | Behaviour |
+|---|---|
+| `assets.WithCompression()` | Compresses each CSS, JavaScript and SVG file once per coding (Brotli 9, gzip 9) on first request and keeps the bytes. Without it the middleware compresses a file again on every request that negotiates a coding; with it, the answer already has a `Content-Encoding` and passes through the middleware unchanged |
+| `compress.Handler` | Compresses pages and Datastar streams (and `text/css`, `text/javascript` and `image/svg+xml`, so it can wrap the assets handler too), flushes each event, gives each coding its own `ETag` suffix and matches `If-None-Match` per variant. The compressed answers carry the variant's `Content-Length` |
+| Rust | `seroni_ui::Assets` compresses compressible static assets on demand with gzip (cached once per file; on by default, `Assets::with_compression(bool)` switches it) |
+| Brotli level | Brotli's best level is not used because the request that pays for it waits too long: 6.7 s for the 5.5 MB `mermaid.min.js`, against 0.3 s at level 9 for an 11% larger file (gzip 9 takes 0.13 s) |
+| Tags | A compressed answer's `ETag` gets the coding as a suffix inside the quotes (`"abc"` becomes `"abc-br"` or `"abc-gz"`; a weak tag keeps its `W/`), and `Vary: Accept-Encoding` is on every answer that could have been compressed. A request that negotiated Brotli and sent `"abc-br"` gets `304` with the variant's tag; `"abc-gz"` matches nothing for it. The middleware turns a suffixed tag back into the handler's own tag, so the handler's conditional logic is unchanged. A tag without a suffix (sent only by a client that cached the uncompressed body) still matches the uncompressed tag. A `HEAD` carries the headers of the `GET` |
 
 ## Testing and demos
 
-Go, Java, and Rust all run the kit's shared fixtures against their renderers (all 100 fixture
-directories, 382 cases today; in Rust via `rust/conformance/tests/ui_kit.rs` and `ui_theme.rs`) and
-carry an XSS sweep. Go and Java each also ship an orders demo with the same in-memory orders (23 seeded),
-pages, URLs, element ids and signals, so one browser check runs against both:
-`go/ui/fwui/examples/orders-demo-templ` and `examples/orders-demo-jte`. The demos are the best worked examples of everything on this page. Neither needs a
-database, a configuration file or a sign-in: the Go demo uses `fw.App`, `httpfw` and `fwui` with plain handlers
-and no `auth` module.
+Go, Java and Rust run the kit's shared fixtures against their renderers (all 100 fixture directories, 382
+cases today; in Rust via `rust/conformance/tests/ui_kit.rs` and `ui_theme.rs`) and carry an XSS sweep. Go
+and Java each also ship an orders demo with the same in-memory orders (23 seeded), pages, URLs, element ids
+and signals, so one browser check runs against both: `go/ui/fwui/examples/orders-demo-templ` and
+`examples/orders-demo-jte`. The demos are the best worked examples of everything on this page. Neither
+needs a database, a configuration file or a sign-in: the Go demo uses `fw.App`, `httpfw` and `fwui` with
+plain handlers and no `auth` module.
 
-Their routes show the one-template pattern end to end: `GET /` redirects to `/orders`; `GET /orders` is the list;
-`GET /orders/{id}` is the drawer for a Datastar request and the record page for a navigation; `POST /orders`
-creates; `POST /orders/{id}/cancel` cancels. A failed create answers the form again with its errors (status
-`200` with a patch for Datastar, `422` with the page for a navigation):
+| Route | Answers |
+|---|---|
+| `GET /` | Redirects to `/orders` |
+| `GET /orders` | The list |
+| `GET /orders/{id}` | The drawer for a Datastar request, the record page for a navigation |
+| `POST /orders` | Creates. A failed create answers the form again with its errors: `200` with a patch for Datastar, `422` with the page for a navigation |
+| `POST /orders/{id}/cancel` | Cancels |
 
-```go
-f := Validate(formValues(r))
-if len(f.Errors) > 0 {
-	if ds.IsDatastar(r) {
-		return u.views.Stream(w, r, func(p *views.Patches) error { return p.Outer(newOrderDialog(f)) })
-	}
-	return u.listPage(w, r, http.StatusUnprocessableEntity, f)
-}
-```
-
-The row link's click handler is the constant `$selOrder = el.dataset.id; @get(el.href)`, so no user data enters
-a Datastar expression.
-
-Run them:
+The row link's click handler is the constant `$selOrder = el.dataset.id; @get(el.href)`, so no user data
+enters a Datastar expression. Run them:
 
 ```sh
 # Go, from go/ui/fwui; binds 127.0.0.1 and has no default port
@@ -1726,77 +1835,57 @@ HTTP_PORT=<port> java -cp ... OrdersJteDemo
 BASE_URL=http://127.0.0.1:<port> node e2e/browser-check.mjs
 ```
 
-The browser check (`examples/orders-demo-jte/e2e/browser-check.mjs`) drives Chromium with Playwright and axe and
-covers Datastar, the drawer, dialog and cancel flow, the absence of policy violations, dark mode, no-JavaScript
-pages and accessibility. It needs a browser and a running server, so it is not part of the Maven build. The Java
-demo's in-process tests use `TestClient`: list state in every link, the drawer, validation as patches, `422` and
-`303` for native posts, cross-site refusal and the escaping of a hostile customer name.
+The browser check (`examples/orders-demo-jte/e2e/browser-check.mjs`) drives Chromium with Playwright and
+axe and covers Datastar, the drawer, dialog and cancel flow, the absence of policy violations, dark mode,
+no-JavaScript pages and accessibility. It needs a browser and a running server, so it is not part of the
+Maven build. The Java demo's in-process tests use `TestClient`: list state in every link, the drawer,
+validation as patches, `422` and `303` for native posts, cross-site refusal and the escaping of a hostile
+customer name.
 
 ## Common mistakes
 
-- **Answering a Datastar request with an error status.** Datastar ignores the body of anything but `200`, so the
-  user sees only the generic fallback message. Patch the error into the page with status `200` (in Go,
-  `mod.Fail` does it).
-- **Morphing a modal dialog closed.** The morph removes `open` but the dialog stays in the top layer and the page
-  stays inert. Use `replace` (or `closeDialog`).
-- **Leaving retries on for a mutation.** Without `{retryMaxCount: 0}` a POST whose connection dropped can be sent
-  again and applied twice.
-- **Putting user data into a Datastar expression.** The kit refuses it with a 500, and in your own markup it is a
-  script injection. Put the value in a `data-*` attribute and read it with `el.dataset`.
-- **Reusing a signal name on one page.** Signals are global to the page, so two components sharing one name share
-  their state. Give every stateful instance its own name.
-- **Putting message text in the flash cookie.** It holds a registered key only; an unregistered key fails when set
-  and renders nothing when read.
-- **Posting a native form to a route that is not a form route.** The CSRF guard answers `415`. Declare it with
-  `httpfw.AcceptForms()` or `RouteOptions.acceptForms()`.
-- **Writing a `<script>` element for an island.** The page names the script by asset name (`WithScripts`, or the
-  `page` overload with scripts); a component never writes one.
-- **Passing request data to `kit.Raw` or `Markup.raw`.** That is the one unescaped door.
-- **Loading images from another host without naming it.** `img-src` blocks it silently; add the host with the image
-  sources option.
-- **Expecting a live page without authorising its stream route.** The bridge checks no push rules of its own.
+| Mistake | What goes wrong | Instead |
+|---|---|---|
+| Answering a Datastar request with an error status | Datastar ignores the body of anything but `200`, so the user sees only the generic fallback message | Patch the error into the page with status `200` (in Go, `mod.Fail` does it) |
+| Morphing a modal dialog closed | The morph removes `open` but the dialog stays in the top layer and the page stays inert | Use `replace` (or `closeDialog`) |
+| Leaving retries on for a mutation | Without `{retryMaxCount: 0}` a POST whose connection dropped can be sent again and applied twice | Send mutations with `{retryMaxCount: 0}` |
+| Putting user data into a Datastar expression | The kit refuses it with a 500, and in your own markup it is a script injection | Put the value in a `data-*` attribute and read it with `el.dataset` |
+| Reusing a signal name on one page | Signals are global to the page, so two components sharing one name share their state | Give every stateful instance its own name |
+| Putting message text in the flash cookie | An unregistered key fails when set and renders nothing when read | Register the message, and put the key in the cookie |
+| Posting a native form to a route that is not a form route | The CSRF guard answers `415` | Declare it with `httpfw.AcceptForms()` or `RouteOptions.acceptForms()` |
+| Writing a `<script>` element for an island | The page policy refuses it | Name the script by asset name (`WithScripts`, or the `page` overload with scripts); a component never writes one |
+| Passing request data to `kit.Raw` or `Markup.raw` | It is the one unescaped door | Escape it as text, or sanitise it as Markdown |
+| Loading images from another host without naming it | `img-src` blocks it silently | Add the host with the image sources option |
+| Expecting a live page without authorising its stream route | The bridge checks no push rules of its own | Register the live route with the page's permission |
 
 ## Not provided
 
-A login page (the platform hosts login), a CSRF token helper, and rich-text or chart components. In Java there is no
-jar of JTE template sources for calling kit templates with `@template` (call `Kit` from Java or from a template
-instead), and kit templates are not hot-reloaded, because the build compiles them. The platform's own `/ui` console
-is built on this module (`go/ui`), including its brand theming.
+| Not provided | Instead |
+|---|---|
+| A login page | The platform hosts login |
+| A CSRF token helper, rich-text and chart components | See [when to use server-rendered pages](#when-to-use-server-rendered-pages-and-when-not) |
+| A jar of JTE template sources for `@template` (Java) | Call `Kit` from Java or from a template instead |
+| Hot-reloaded kit templates (Java) | The build compiles them |
 
-One known accessibility finding comes from the kit's spec, not from either module: axe reports an `aria-label`
-on the disabled paginator's `<span>` elements. The browser check pins it as a ratchet: a new rule broken, or more
-elements breaking one, fails the check. The colour-contrast findings of the earlier default look (white on the
-primary colour at 3.35:1, the status badges, the page subtitle, the outline Filters button) are gone with the
-kit's own look: the check allows none.
+The platform's own `/ui` console is built on this module (`go/ui`), including its brand theming.
+
+One known accessibility finding comes from the kit's spec, not from either module: axe reports an
+`aria-label` on the disabled paginator's `<span>` elements. The browser check pins it as a ratchet: a new
+rule broken, or more elements breaking one, fails the check. The colour-contrast findings of the earlier
+default look (white on the primary colour at 3.35:1, the status badges, the page subtitle, the outline
+Filters button) are gone with the kit's own look: the check allows none.
 
 ## API at a glance
 
-<LangTabs>
-<TabItem label="Go">
-
-| Group | Symbol | Purpose |
-|---|---|---|
-| Views & Pages | `views.New(assets, opts...)`, `v.Page(...)`, `v.Patch(...)`, `v.Redirect(...)`, `v.Ping()` | Render full pages, Datastar SSE patches, flashes, and `: ping` heartbeats |
-| Live & Admin | `fwui.New(b, web, opts...)`, `fwui.Live(...)` (25s default `: ping` heartbeat), `fwui.NewLongRuns(...)` | Wire live push-backed SSE pages, failure handling, and long-run progress components |
-| Components & i18n | `kit.*`, `kit.SafeURL`, `i18n.T(ctx, key, args...)`, `ds.PatchElements` / `ds.Ping` | Server-rendered UI kit components, URL guards, and Datastar helpers |
-
-</TabItem>
-<TabItem label="Java">
-
-| Group | Symbol | Purpose |
-|---|---|---|
-| Views & Pages | `Views`, `UiAssets.load()`, `assets.register(routes)`, `Patches.ping()`, `Datastar.stream(req, fn)` | Render full JTE/Markup pages, static assets, Datastar SSE patches, and `: ping` heartbeats |
-| Live & Admin | `PushLive.stream(...)` (25s default `: ping` heartbeat), `AdminPages`, `LongRunViews` | Push-backed live Datastar streams, server-rendered admin pages, and long-run progress UI |
-| Components & i18n | `Kit.*`, `Props.*`, `Markup.*`, `Messages` | Server-rendered UI kit components, safe URLs, and localized messages |
-
-</TabItem>
-<TabItem label="Rust">
-
-| Group | Symbol | Purpose |
-|---|---|---|
-| Views & Pages | `Views::new`, `Assets::load`, `views.register_routes(&mut router)`, `views.page_for_request`, `views.stream`, `views.see_other` | Render full HTML5 pages, CSP, flash cookies, static assets, `/fw-ui/client/theme.css`, and Datastar SSE patches |
-| Live & Theme | `seroni_ui::live_stream` (feature `push`), `seroni_ui::theme::{tokens, check_file, ClientTheme}` | Push-backed live Datastar streams and 164 validated design tokens with per-client overrides |
-| Components & i18n | `seroni_ui::kit::*`, `Html` / `HtmlBuf` / `Attrs` / `RenderCtx`, `seroni_ui::ds::*`, `seroni_i18n::{Bundle, Localizer, LocaleResolver}` | Server-rendered UI kit components (100 fixture directories), URL/XSS guards, Datastar SSE helpers, and localized catalogs |
-
-</TabItem>
-</LangTabs>
+| Task | Go | Java | Rust |
+|---|---|---|---|
+| Build the views | `views.New(assets, opts...)` | `Views.builder(assets)...build()` | `Views::new(assets, ViewsConfig)` |
+| Load and serve the assets | `assets.Load(opts...)`, `mod.Routes()` | `UiAssets.load()`, `assets.register(routes)` | `Assets::load()`, `views.register_routes(&mut router)` |
+| Answer a page | `v.Page(w, r, title, content, opts...)` | `views.page(r, status, title, content, flashes)` | `views.page_for_request(&req, title, &body, &ctx)` |
+| Answer with patches | `v.Stream(w, r, fn)` | `views.stream(r, events)` | `views.stream(build)` |
+| Redirect after a post | `v.SeeOther(w, r, path, key)` | `views.seeOther(r, path, key)` | `views.see_other(&headers, path, key, is_https)` |
+| Is it a Datastar request | `ds.IsDatastar(r)` | `Views.isDatastar(r)` | `is_datastar(&headers)` |
+| Write events yourself | `ds.NewSSE(w, r)`, `sse.Patch(...)`, `sse.Ping()` | `Patches` (`ping()`) | `format_patch_elements`, `sse_response` |
+| Live updates | `fwui.Live(...)` | `PushLive.stream(...)` | `live_stream(...)` (feature `push`) |
+| Admin pages | `adminui.New(mod, adm, opts...)` | `AdminPages.builder(views, registry).build()` | not built |
+| Components | `kit.*`, `kit.SafeURL`, `i18n.T(ctx, key, args...)` | `Kit.*`, `Props.*`, `Markup.*`, `Messages` | `seroni_ui::kit::*`, `Html`, `HtmlBuf`, `RenderCtx`, `seroni_i18n::{Bundle, Localizer, LocaleResolver}` |

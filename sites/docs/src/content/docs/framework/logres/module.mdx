@@ -7,204 +7,140 @@ sources:
   - "fw:seroni-logres/src/main/java/io/logres/seroni/flowcatalyst/DefinitionCatalog.java"
   - "fw:seroni-logres/src/main/java/io/logres/seroni/flowcatalyst/FlowCatalyst.java"
   - "fw:seroni-logres/src/main/java/io/logres/seroni/flowcatalyst/PlatformClient.java"
+  - "fw:seroni-logres/src/main/java/io/logres/seroni/flowcatalyst/PlatformException.java"
   - "fw:seroni-logres/src/main/java/io/logres/seroni/flowcatalyst/Definitions.java"
   - "fw:seroni-logres/src/main/java/io/logres/seroni/flowcatalyst/DefinitionSync.java"
+  - "fw:seroni-logres/src/test/java/io/logres/seroni/flowcatalyst/PlatformApiCallTest.java"
+  - "fw:seroni-testing/src/main/java/io/logres/seroni/flowcatalyst/FakePlatform.java"
+  - "fw:seroni-data/src/main/java/io/logres/seroni/usecase/Plan.java"
+  - "fw:examples/orders-demo/src/main/java/io/logres/seroni/examples/ordersdemo/OrdersWeb.java"
+  - "fw:examples/tickets-trial/src/main/java/io/logres/seroni/examples/ticketstrial/TicketsWeb.java"
   - "fw:go/logres/settings.go"
   - "fw:go/logres/module.go"
   - "fw:go/logres/definitions.go"
+  - "fw:go/logres/admindefs.go"
   - "fw:go/logres/sync.go"
+  - "fw:go/logres/sdk_test.go"
   - "fw:go/logres/go.mod"
   - "fw:go/logres/health.go"
+  - "fw:go/logres/examples/receivers-demo/main.go"
+  - "fw:go/logres/examples/tickets-trial/tickets/definitions.go"
+  - "fw:go/usecase/plan.go"
   - "fw:rust/crates/seroni-logres/src/lib.rs"
   - "fw:rust/crates/seroni-logres/src/catalog.rs"
   - "fw:rust/crates/seroni-logres/src/client.rs"
   - "fw:rust/crates/seroni-logres/src/definitions.rs"
   - "fw:rust/crates/seroni-logres/src/once.rs"
   - "fw:rust/crates/seroni-logres/src/sync.rs"
+  - "fw:rust/crates/seroni-logres/tests/sync.rs"
   - "fw:rust/crates/seroni-usecase/src/dispatch.rs"
+  - "fw:rust/crates/seroni-usecase/src/plan.rs"
   - "fw:ts/packages/logres/src/platform.ts"
   - "fw:ts/packages/logres/src/receivers.ts"
   - "fw:ts/packages/logres/src/migrations.ts"
   - "fw:ts/packages/logres/test/logres.test.ts"
+  - "fw:ts/packages/usecase/src/types.ts"
   - "go:cmd/logres/outbox.go"
 ---
 
 import { TabItem } from '@astrojs/starlight/components';
 import LangTabs from '../../../../components/LangTabs.astro';
 import LangOnly from '../../../../components/LangOnly.astro';
+import Why from '../../../../components/Why.astro';
 
-An application next to the Logres platform needs three things from it. It has to **prove who it
-is**, so the platform can authorise what it does. It has to **tell the platform what it is**: the event
-types it publishes, the roles people can be given, the subscriptions and scheduled jobs it wants. And it
-has to **exchange work** with it: events going out, dispatch jobs and scheduled-job firings coming in.
-Done by hand, that means a token client in every service, event types and roles created in the console
-and drifting from the code, and every team writing its own webhook endpoint.
+The Logres module is an application's one connection to the platform. It holds the
+**service-account credentials**, **syncs the application's definitions** at deploy time, reports
+health, and mounts the [receivers](/framework/logres/receivers/) through which the platform
+delivers work back. No other framework module talks to the platform's APIs.
 
-The Logres module is the framework's one connection to the platform, and it does all three. It
-holds the application's **service-account credentials**, **syncs the application's definitions** (event
-types, roles and permissions, connections, dispatch pools, subscriptions, processes, scheduled jobs) to
-the platform at deploy time, reports health, and mounts the [receivers](/framework/logres/receivers/)
-through which the platform delivers work back. It is the only framework module that talks to the
-Logres platform APIs (importing the Java SDK in Java, `github.com/logres-io/go-sdk` in Go,
-and using its own self-contained `reqwest` client in Rust), and no other module depends on it.
-
-The platform is **not on the request path**. If it cannot be reached at start-up the application still
-starts, logs the failure, and the `flowcatalyst` health check reports it.
-
-The normative text is the [Logres specification](/framework/specs/logres/).
-
-## When you need the module, and when you do not
-
-You need the module in any application that runs next to a Logres platform and does at least one
-of these: publishes events or dispatch jobs, receives dispatch jobs or scheduled-job firings, declares
-roles and permissions that people are given on the platform, or calls platform APIs. The framework has
-no local fan-out, subscription or job dispatch, so an application that wants any of them needs the
-module and a platform ([the outbox](#the-outbox-the-platform-delivers-it)).
-
-An application that only uses the token, the sync or the health check (an ingestor, say) still lists the
-module and registers no handlers ([applications that only want the token](/framework/logres/receivers/#applications-that-only-want-the-token)).
-For local development or a test without a platform, `flowcatalyst.enabled: false` makes the module inert,
-and the tests use the platform stand-in ([testing](#testing)).
-
-Some jobs look like they belong to the module but do not:
-
-| You want to | Use instead | Why |
-|---|---|---|
-| Deliver the outbox to the platform from the application | The platform's outbox relay, `logres outbox` ([below](#the-outbox-the-platform-delivers-it)) | The framework writes outbox rows and never delivers them; delivery, retries and ordering are the relay's. |
-| Create event types, roles or subscriptions in the platform console | [Declarations in code](#declaring-definitions) and the [`sync` command](#syncing) | Code is the source of truth: the next sync overwrites what it sends (a role's client-managed flag, a subscription's declared mode). |
-| Sync definitions from every replica as it starts | `app sync` as a deploy step | A failed category fails the deploy step (exit code `1`); on start-up a failure is only logged. |
-| Keep an application-wide credential (a database password) on the platform | A configuration setting of type secret ([Configuration](/framework/core/config/)) | The platform's configuration holds per-client values; see [where a value belongs](/framework/logres/platform-config/#where-a-value-belongs). |
-| Write your own HTTP client and token handling for a platform API | The client's `SDK()` / `sdk()` (Go / Java), `PlatformClient::exchange` (Rust), or a named HTTP client with the module's token ([below](#calling-a-platform-api-yourself)) | They share one cached token and refresh it automatically. |
-
-## How the application and the platform exchange work
-
-Work crosses between the two in three directions, and each has its own path:
-
-```mermaid
-flowchart LR
-  subgraph App[Application]
-    UC[Use case] -->|same transaction| OB[(outbox_messages)]
-    PC[Platform client]
-    RV[Receivers /fc/...]
-  end
-  OB -->|read by| Relay[Outbox relay, logres outbox]
-  Relay -->|batch endpoints| P[Platform]
-  PC -->|token, sync, API calls| P
-  P -->|signed deliveries| RV
-```
-
-The diagram shows the three paths. A use case writes events, dispatch jobs and audit rows to the
-`outbox_messages` table in its own transaction, and the platform's relay reads that table and posts the
-rows to the platform. The platform client calls the platform directly as the application's service
-account: for its token, for the definition sync and for any platform API. And the platform sends
-dispatch jobs and scheduled-job firings back to the receivers, signed.
-
-What happens when the platform cannot be reached:
-
-- **Requests keep being served.** Use cases do not call the platform: they still commit, and their outbox
-  rows wait in your database until the relay can deliver them. The `outbox` health check turns down once
-  the oldest one is older than `flowcatalyst.outbox.stale-after`. Only what reads platform data, such as
-  the platform-backed [admin](/framework/web/admin/) sections, fails while it is away.
-- **Deliveries to you wait at the platform**, which retries them when it is back
-  ([Delivery](/concepts/delivery/)).
-- **Platform calls fail** with the module's platform error. The token is cached and renewed about a
-  minute before it expires, so calls and the `flowcatalyst` health check can keep working briefly after
-  the platform goes down.
-- **Receivers need the token too**: a handler runs as the service principal named in it, so when no token
-  can be fetched, deliveries are answered `503` and retried ([who runs the handler](/framework/logres/receivers/#who-runs-the-handler)).
-
-Both health checks are informational by default, so a platform outage does not take every replica out
-of the load balancer ([health and readiness](#health-and-readiness)).
-
-## What it is not
-
-| Not built | Notes |
-|---|---|
-| A framework call that creates a dispatch job outside a use case | Inside a use case, the plan writes one to the outbox ([below](#creating-a-dispatch-job)). Outside one, call the platform endpoint yourself. |
-| Per-client sync, principals sync, OpenAPI sync | Not exposed. |
-| Wrappers for most platform APIs (events, dispatch jobs, users) | The client wraps what the framework's own admin pages read. For everything else use the SDK client or `exchange` helper it exposes ([below](#calling-a-platform-api-yourself)). |
-| Docs sync in Java | `Definitions.docs(...)` is accepted and skipped with a warning, because the Java SDK cannot sync documentation pages yet. Go sends them. |
-| Automatic `flowcatalyst`/`outbox` health check wiring in Rust | `seroni-logres` provides `Definitions`, `Catalog`, `sync`, `SyncCommand`, and `register_sync_on_boot` across all 13 categories, plus `PlatformClient::exchange`; automatic `flowcatalyst`/`outbox` health-check registration is not built in Rust yet. |
-| Extended sync categories and admin read wrappers in TypeScript | `@seroni/logres` syncs `roles`, `eventTypes`, `dispatchPools`, `subscriptions`, and `scheduledJobs` via `PlatformClient.sync` and provides `createOutboxHealthCheck`; `connections`, `processes`, `docs`, `mailTypes`, `push`, `flags`, `meters`, and `resources` sync categories, CLI `sync` command wiring, and platform admin read wrappers are not yet in `@seroni/logres`. |
+The platform is not on the request path. <Why title="Why start-up survives an outage">A platform outage must not stop replicas from starting; the `flowcatalyst` health check reports it.</Why> The normative text is the [Logres specification](/framework/specs/logres/).
 
 ## Setting it up
 
-The module is listed among the application's modules and configured under `flowcatalyst.*`. You need the
-platform's address, the application's code on the platform, and the client id and secret of the
-application's service account; the platform administrator creates the last two
+List the module among the application's modules and configure it under `flowcatalyst.*`. The
+administrator creates the application and its service account first
 ([what the platform needs](#what-the-platform-needs-before-the-first-sync)).
 
 <LangTabs>
 <TabItem label="Go">
 
-```go
-d := flowcatalyst.Declare(app)                    // in main: settings, migration set, component claim
+```go title="main.go" {5,19-20,24}
+func declare(app *fw.App) declared {
+	d := declared{db: database.Declare(app), locks: locks.Declare(app)}
+	dblock.Declare(app)
+	// settings, the fw_dispatch_once migrations, the component claim
+	d.fc = logres.Declare(app)
+	d.web = httpfw.Declare(app)
+	return d
+}
 
-fc, err := flowcatalyst.Build(ctx, b, d,          // in the build function
-	flowcatalyst.WithDatabases(dbs), flowcatalyst.WithLocks(all))
-routes, err := fc.Routes()                        // hand these to httpfw.NewServer
+func build(d declared) fw.BuildFunc {
+	return func(ctx context.Context, b *fw.Boot) (fw.Serve, error) {
+		dbs, err := database.Connect(ctx, b, d.db)
+		if err != nil {
+			return nil, err
+		}
+		if err := database.Migrate(ctx, b, dbs); err != nil {
+			return nil, err
+		}
+		all, err := locks.Build(ctx, b, d.locks,
+			locks.WithStore("main", dblock.Store(dbs)))
+		if err != nil {
+			return nil, err
+		}
+		fc, err := logres.Build(ctx, b, d.fc,
+			logres.WithDatabases(dbs), logres.WithLocks(all))
+		if err != nil {
+			return nil, err
+		}
+		routes, err := fc.Routes() // the receivers
+		if err != nil {
+			return nil, err
+		}
+		return httpfw.NewServer(b, d.web, []*httpfw.Routes{routes})
+	}
+}
 ```
 
-`Declare` claims the `flowcatalyst` component, declares the settings and contributes the migration
-set that creates `fw_dispatch_once` (module `flowcatalyst`). Run `database.Migrate` before `Build`.
-`WithDatabases` and `WithLocks` give the module what it uses when the application has it (the
-`outbox` check, the purge, the scheduled-job lock); both are optional. `Build` registers the `sync`
-command that `app.Launch` runs. Three more options feed the sync: `WithFlags` sends the declared
-[feature flags](/framework/logres/platform-flags/), `WithPushes` sends the push gateway its topic
-rules when `push.driver` is `platform`, and `WithPermissionMapping` lets start-up check client-managed
-roles ([below](#declaring-definitions)).
-
-Module path: `seroni.logres.io/go/logres`, a Go module of its own so that no other
-framework package pulls in the platform SDK. It requires `github.com/logres-io/go-sdk` v0.1.0, released from its
-own repository and resolved from the module proxy, so no platform checkout is needed (up to v0.0.8 the SDK was
-`github.com/flowcatalyst/flowcatalyst/pkg/fcsdk`). An application needs both framework modules released with tags.
-To develop against an unreleased SDK, `make -C go fc-modfile FCSDK=<path to the SDK checkout>` writes an uncommitted
-`go/logres/go.local.work` and `go.local.mod` with a `replace` to it.
+Run `database.Migrate` before `Build`, which registers the `sync` command.
 
 </TabItem>
 <TabItem label="Java">
 
-```java
-App app = App.create(AppOptions.defaults());
-Databases.declare(app);
-Outbox.declare(app);
+```java title="OrdersWeb.java" {3,15-20}
+App app = App.create("orders-demo", options);
+// ... the application's own modules, then:
 FlowCatalyst.declare(app);
-Orders.declare(app);
-Http.declare(app);
 
-switch (app.launch(
-    args,
-    boot -> {
-      Databases dbs = Databases.build(boot);
-      Database db = dbs.defaultInstance();
-      Outbox outbox = Outbox.build(boot, db);
-      UseCases useCases = UseCases.build(boot, db, outbox);
-      Routes routes = Routes.create();
-      FlowCatalyst.Service fc =
-          FlowCatalyst.builder(boot).database(db).routes(routes).build();
-      Orders.mount(boot, db, useCases, routes, fc.receivers());
-      Http.serve(boot, routes);
-      return new Services(dbs, fc);
-    })) {
-  case Launch.Ran ran -> System.exit(ran.exitCode());
-  case Launch.Started<?> started -> { }
+switch (app.launch(args, boot -> build(boot, declared))) {
+  case App.LaunchResult.Ran<?> ran -> System.exit(ran.exitCode());
+  case App.LaunchResult.Started<?> started -> {}
 }
+
+// in build(boot, declared):
+Database db = core.db();
+Routes routes = Routes.create();
+// ...
+FlowCatalyst.Service fc =
+    FlowCatalyst.builder(boot)
+        .database(db)
+        .routes(routes)
+        .permissionMapping(permissions)
+        .build();
 ```
 
-`app.launch(args, build)` (rather than `app.start(build)`) is what lets `FlowCatalyst.builder(boot)...build()` claim the `sync` command ([below](#syncing)). `FlowCatalyst.declare(app)` declares all `flowcatalyst.*` settings, contributes the `fw_dispatch_once` migration set, and claims the `flowcatalyst` component. `FlowCatalyst.builder(boot)` takes optional `.database(db)`, `.routes(routes)`, `.locks(locks)`, and `.permissionMapping(mapper)`.
+Use `app.launch`, not `app.start`, so the builder can claim the `sync` command ([below](#syncing)).
 
 </TabItem>
 <TabItem label="TypeScript">
 
-```ts
+```ts title="platform.ts" collapse={1-9}
 import { HealthRegistry } from "@seroni/core";
 import { runMigrations } from "@seroni/db";
-import { compileApp } from "@seroni/http";
 import { ServiceClient } from "@seroni/httpclient";
 import {
   LOGRES_MIGRATION_SET,
   PlatformClient,
-  Receivers,
   createOutboxHealthCheck,
 } from "@seroni/logres";
 
@@ -233,41 +169,21 @@ const platform = new PlatformClient({
 });
 
 const health = new HealthRegistry();
-health.add(
-  "outbox",
-  "informational",
-  createOutboxHealthCheck(db, { staleAfterMs: 5 * 60_000 }),
-);
-
-const receivers = new Receivers({
-  application: "orders",
-  prefix: "/fc",
-  subscriptionTargetBaseUrl: "https://orders.example.com",
-  gate: {
-    signingSecret: process.env["FLOWCATALYST_RECEIVERS_SIGNING_SECRET"] ?? "",
-    requireSignature: true,
-  },
-  tokenProvider: getServiceToken,
-  lockStore,
-  completionReporter: platform,
-});
-// register handlers on receivers, then mount receivers.routes() in compileApp({ routes: [...] })
-const app = compileApp({ routes: [...receivers.routes()] });
+health.add("outbox", "informational", createOutboxHealthCheck(db));
 ```
 
-Workspace package: `@seroni/logres`. Include `LOGRES_MIGRATION_SET` in `runMigrations` to create
-`fw_dispatch_once` under module `"flowcatalyst"`. Register `createOutboxHealthCheck(db, opts)` on your
-`HealthRegistry` as `"informational"` (default `staleAfterMs` is `300_000`, i.e., 5 minutes; passing a
-non-positive or non-finite value throws `RangeError`).
+There is no `flowcatalyst.*` configuration in TypeScript: you pass the options in code.
 
 </TabItem>
 <TabItem label="Rust">
 
-```rust
+```rust title="src/lib.rs" collapse={1-6}
 use std::sync::Arc;
 use std::time::Duration;
-use seroni_core::{ApplicationCode, Clock, Secret};
-use seroni_logres::{PlatformClient, PlatformConfig, ReceiverConfig, Receivers, SignatureGate};
+use seroni_core::{ApplicationCode, Secret};
+use seroni_logres::{
+    PlatformClient, PlatformConfig, ReceiverConfig, Receivers, SignatureGate,
+};
 
 let client = Arc::new(PlatformClient::new(
     PlatformConfig {
@@ -296,18 +212,34 @@ let receivers = Arc::new(Receivers::new(ReceiverConfig {
     lock: Some(lock),
     completion_reporter: Some(Receivers::reporter_from_client(Arc::clone(&client))),
 }));
-// register handlers on receivers, then mount on the seroni-http Router:
-receivers.mount(&mut router);
+receivers.mount(&mut router); // register handlers first
 ```
 
-Crate: `seroni-logres`. Enable the `postgres` Cargo feature to pull in `seroni_logres::migration_set()` (creating `fw_dispatch_once` under `FLOWCATALYST_MODULE_ID = "flowcatalyst"`), `claim_once`, and `purge_once_before`. `PlatformConfig::disabled(application)` constructs a disabled client configuration whose calls fail with a `PlatformError` carrying code `"DISABLED"`.
+`PlatformConfig::disabled(application)` gives a client whose calls fail with code `"DISABLED"`.
 
 </TabItem>
 </LangTabs>
 
+What each language ships, and what it adds to the wiring:
+
+| Language | Package | Notes |
+|---|---|---|
+| Go | `seroni.logres.io/go/logres` | A Go module of its own, so no other framework package pulls in the platform SDK. It requires `github.com/flowcatalyst/go-sdk` v0.13.0 from the module proxy, so no platform checkout is needed. Both framework modules must be released with tags. To build against an unreleased SDK, `make -C go fc-modfile FCSDK=<path to the SDK checkout>` writes an uncommitted `go/logres/go.local.work` with a `replace` to it. |
+| Java | `seroni-logres`, package `io.logres.seroni.flowcatalyst` | The only module that imports the SDK, `io.flowcatalyst:flowcatalyst-sdk`. |
+| TypeScript | `@seroni/logres` | Workspace package. |
+| Rust | `seroni-logres` | Its own `reqwest` client. The `postgres` Cargo feature adds `seroni_logres::migration_set()` (the `fw_dispatch_once` table under `FLOWCATALYST_MODULE_ID`, `"flowcatalyst"`), `claim_once` and `purge_once_before`. |
+
+| Option | Language | Effect |
+|---|---|---|
+| `WithDatabases(dbs)` | Go | Gives the module what it uses when the application has it: the `outbox` check and the purge. Optional. |
+| `WithLocks(all)` | Go | The scheduled-job overlap lock. Optional. |
+| `WithFlags`, `WithPushes` | Go | Send the declared [feature flags](/framework/logres/platform-flags/), and the push gateway's topic rules when `push.driver` is `platform`. |
+| `WithPermissionMapping(mapper)` | Go | Lets start-up check client-managed roles ([below](#declaring-definitions)). |
+| `.database(db)`, `.routes(routes)`, `.locks(locks)`, `.permissionMapping(mapper)` | Java | The same four, as builder methods. All optional. |
+
 The settings, with the secret taken from the environment:
 
-```yaml
+```yaml title="config/application.yaml"
 flowcatalyst:
   base-url: https://platform.example.com
   application: orders
@@ -327,121 +259,165 @@ flowcatalyst:
 | `flowcatalyst.sync.on-boot` | boolean | `false` | Also sync definitions in the started phase. Failures are logged, never fatal. |
 | `flowcatalyst.outbox.stale-after` | duration | `5m` | The `outbox` health check is down when the oldest undelivered row is older than this. Must be positive. |
 | `flowcatalyst.receivers.*` | | | The receivers' settings, on the [Receivers](/framework/logres/receivers/#settings) page. |
+| Any other key under `flowcatalyst` | | | Fails start-up, listing the keys the module reads (it claims the component). While enabled, a missing or malformed setting fails start-up with one error naming every one. |
 
-The service account (client id and secret) and the application code must already exist on the
-platform; the framework does not create them ([what the platform needs](#what-the-platform-needs-before-the-first-sync)).
-When the module is enabled, missing or malformed settings fail start-up with one error naming every
-one. The module claims the `flowcatalyst` component, so a misspelt key under it
-(`flowcatalyst.receivers.enabeld`) fails start-up too, listing the keys it reads.
+## When you need the module, and when you do not
+
+You need it to publish events or dispatch jobs, receive deliveries, declare roles, or call platform APIs: the framework has no local fan-out, subscription or job dispatch. An application that only wants the token or the sync [registers no handlers](/framework/logres/receivers/#applications-that-only-want-the-token). Without a platform, set `flowcatalyst.enabled: false` or use the stand-in ([testing](#testing)).
+
+Some jobs look like they belong to the module but do not:
+
+| You want to | Use instead | Why |
+|---|---|---|
+| Deliver the outbox to the platform from the application | The platform's outbox relay, `logres outbox` ([below](#the-outbox-the-platform-delivers-it)) | The framework writes outbox rows and never delivers them; delivery, retries and ordering are the relay's. |
+| Create event types, roles or subscriptions in the platform console | [Declarations in code](#declaring-definitions) and the [`sync` command](#syncing) | Code is the source of truth: the next sync overwrites what it sends (a role's client-managed flag, a subscription's declared mode). |
+| Sync definitions from every replica as it starts | `app sync` as a deploy step | A failed category fails the deploy step (exit code `1`); on start-up a failure is only logged. |
+| Keep an application-wide credential (a database password) on the platform | A configuration setting of type secret ([Configuration](/framework/core/config/)) | The platform's configuration holds per-client values; see [where a value belongs](/framework/logres/platform-config/#where-a-value-belongs). |
+| Write your own HTTP client and token handling for a platform API | The client's `SDK()` / `sdk()` (Go / Java), `PlatformClient::exchange` (Rust), or a named HTTP client with the module's token ([below](#calling-a-platform-api-yourself)) | They share one cached token and refresh it automatically. |
+
+## How the application and the platform exchange work
+
+Work crosses between the two in three directions, and each has its own path:
+
+```mermaid
+flowchart LR
+  subgraph App[Application]
+    UC[Use case] -->|same transaction| OB[(outbox_messages)]
+    PC[Platform client]
+    RV[Receivers /fc/...]
+  end
+  OB -->|read by| Relay[Outbox relay, logres outbox]
+  Relay -->|batch endpoints| P[Platform]
+  PC -->|token, sync, API calls| P
+  P -->|signed deliveries| RV
+```
+
+Use cases write to `outbox_messages` and the relay posts the rows; the client calls the platform as the service account; the platform signs deliveries back to the receivers. When the platform cannot be reached:
+
+| What | Happens |
+|---|---|
+| Requests to your application | Keep being served. Use cases do not call the platform: they still commit, and their outbox rows wait in your database until the relay can deliver them. The `outbox` health check turns down once the oldest is older than `flowcatalyst.outbox.stale-after`. Only what reads platform data, such as the platform-backed [admin](/framework/web/admin/) sections, fails while it is away. |
+| Deliveries to you | Wait at the platform, which retries them when it is back ([Delivery](/concepts/delivery/)). |
+| Platform calls | Fail with the module's platform error. The token is cached and renewed about a minute before it expires (Rust: 30 seconds), so calls and the `flowcatalyst` health check can keep working briefly after the platform goes down. |
+| Receivers | Need the token too: a handler runs as the service principal named in it, so when no token can be fetched, deliveries are answered `503` and retried ([who runs the handler](/framework/logres/receivers/#who-runs-the-handler)). |
+
+## What it is not
+
+| Not built | Notes |
+|---|---|
+| A framework call that creates a dispatch job outside a use case | Inside a use case, the plan writes one to the outbox ([below](#creating-a-dispatch-job)). Outside one, call the platform endpoint yourself. |
+| Per-client sync, principals sync, OpenAPI sync | Not exposed. |
+| Wrappers for most platform APIs (events, dispatch jobs, users) | The client wraps what the framework's own admin pages read. For everything else use the SDK client or `exchange` helper it exposes ([below](#calling-a-platform-api-yourself)). |
+| Docs sync in Java | `Definitions.docs(...)` is accepted and skipped with a warning, because the Java SDK cannot sync documentation pages yet. Go sends them. |
+| Automatic `flowcatalyst`/`outbox` health check wiring in Rust | `seroni-logres` provides `Definitions`, `Catalog`, `sync`, `SyncCommand`, and `register_sync_on_boot` across all 13 categories, plus `PlatformClient::exchange`; automatic `flowcatalyst`/`outbox` health-check registration is not built in Rust yet. |
+| Extended sync categories and admin read wrappers in TypeScript | `@seroni/logres` syncs `roles`, `eventTypes`, `dispatchPools`, `subscriptions`, and `scheduledJobs` via `PlatformClient.sync` and provides `createOutboxHealthCheck`; `connections`, `processes`, `docs`, `mailTypes`, `push`, `flags`, `meters`, and `resources` sync categories, CLI `sync` command wiring, `clientManaged` roles and platform admin read wrappers are not yet in `@seroni/logres`. |
 
 ## Health and readiness
 
-Two checks are added, both **informational** (see
-[modules and lifecycle](/framework/core/modules-and-lifecycle/)): `/health/ready` reports them
-(top-level `DEGRADED`, still `200`) but they do not make it answer `503`, so a platform outage does not
-take every replica out of rotation.
+Two checks are added, both **informational** ([modules and lifecycle](/framework/core/modules-and-lifecycle/)): `/health/ready` reports `DEGRADED` but still answers `200`.
 
 | Check | Down when |
 |---|---|
-| `flowcatalyst` | Fetching a token with the service-account credentials fails (the platform refuses them or cannot be reached, and the cached token has run out). While a receiver has handlers it is also down when the token does not name the application's service principal, because then no handler can run ([who runs the handler](/framework/logres/receivers/#who-runs-the-handler)). The SDK caches the token and refreshes it about a minute before expiry, so the check can stay up briefly after the platform goes down. |
+| `flowcatalyst` | Fetching a token with the service-account credentials fails (the platform refuses them or cannot be reached, and the cached token has run out). While a receiver has handlers it is also down when the token does not name the application's service principal, because then no handler can run ([who runs the handler](/framework/logres/receivers/#who-runs-the-handler)). |
 | `outbox` | The oldest undelivered `outbox_messages` row (status `PENDING` or `IN_PROGRESS`; terminal failures are not a backlog) is strictly older than `flowcatalyst.outbox.stale-after`. Two `min(created_at)` queries, no writes. Added only when a database module exists and the default database has an `outbox_messages` table; otherwise there is no check and an INFO line says why. |
 
 To make either decide readiness, list it as critical:
 
-```yaml
+```yaml title="config/application.yaml"
 app:
   health:
     critical: [flowcatalyst, outbox]
 ```
 
-Leave them informational unless a replica really cannot do useful work without the platform. A critical
-`flowcatalyst` check takes **every** replica out of rotation during a platform outage, including for
-requests that never touch the platform. Alert on the checks instead: a down `outbox` check means events
-are not leaving your database, usually because the relay is not running or cannot reach the platform.
+A critical `flowcatalyst` check takes **every** replica out of rotation during a platform outage. Alert on the checks instead: a down `outbox` check means events are not leaving your database, usually because the relay is not running.
 
 ## The platform client
 
-The module provides a client acting as the application's own service account. Failures are the
-module's platform error (Go: `*PlatformError`; Java: unchecked `PlatformException`; Rust: `PlatformError`). The messages carry
-the status and the platform's code, never a response body or a credential, because they appear on the
-unauthenticated health endpoint.
+The module provides a client acting as the application's own service account. For example, to read its token, the principal handlers run as, and the platform's address:
 
 <LangTabs>
 <TabItem label="Go">
 
-`Platform.Client()` returns a `*PlatformClient`: `AccessToken(ctx)` (a `config.Secret`, cached),
-`ClearToken()`, `VerifyCredentials`, `ServicePrincipal(ctx)`, `CompleteJobInstance`, `LogJobInstance`,
-`BaseURL()` (`flowcatalyst.base-url` without its trailing slash) and `SDK()`. It holds two SDK clients over one
-token source, because the SDK retries inside every call and the completion calls have their own bounded retry.
-Once receivers have handlers, the `flowcatalyst` check also resolves the service principal, and start-up logs which
-principal the handlers run as.
+```go
+cl := fc.Client() // fc is the *logres.Platform from Build
+token, err := cl.AccessToken(ctx) // a config.Secret, cached; never log it
+principal, err := cl.ServicePrincipal(ctx)
+base, err := cl.BaseURL() // flowcatalyst.base-url without a trailing slash
+```
+
+It holds two SDK clients over one token source: the completion calls have their own bounded retry.
 
 </TabItem>
 <TabItem label="Java">
 
-`PlatformClient` offers `isEnabled()`, `application()`, `baseUrl()`, `verifyCredentials()`,
-`accessToken()` (a bearer token cached by the SDK; never log it), `clearToken()`,
-`servicePrincipal()` (the `sub` of that token when its `type` is `SERVICE`: the principal the
-receivers run handlers as; read once per token) and `sdk()`. The receivers use two more,
-`completeJobInstance(instanceId, Completion, result)` and `logJobInstance(instanceId, level, message)`.
-It also has read methods used by the framework's admin pages (event types, roles, users,
-invitations, events, dispatch jobs, platform config). A failed call is a `PlatformException` whose
-`kind()` says whether the platform refused it (`FORBIDDEN`) or did not know the record (`NOT_FOUND`).
+```java
+PlatformClient platform = fc.client();
+String token = platform.accessToken(); // cached by the SDK; never log it
+PrincipalId principal = platform.servicePrincipal(); // the sub of a SERVICE token
+try {
+  platform.roles();
+} catch (PlatformException e) {
+  // e.kind(): FORBIDDEN, NOT_FOUND, REJECTED or OTHER
+}
+```
+
+`servicePrincipal()` is read once per token. It also has the read methods the admin pages use.
 
 </TabItem>
 <TabItem label="TypeScript">
 
-`PlatformClient` wraps a `@seroni/httpclient` `ServiceClient` (configured with `client-credentials` or
-`bearer` auth) and implements `ScheduledJobCompletionReporter`. Construct it with `PlatformClientOptions`
-(`application`, `httpClient`, and optional `subscriptionTargetBaseUrl`, `receiversPath` defaulting to
-`"/fc"`, and `receiversEnabled` defaulting to `true`). It exposes:
+```ts
+const dry = await platform.sync(catalog, { mode: "DRY_RUN" });
 
-- `application`: the configured application code;
-- `sync(catalog, opts?)`: validates scheduled-job targets and pushes the `DefinitionsCatalog` to the
-  platform (`Promise<Result<SyncReport, readonly string[]>>`);
-- `complete(instanceId, payload)`: posts `{ status: "SUCCESS" | "FAILURE", result? }` to
-  `/api/scheduled-jobs/instances/{id}/complete` (`Promise<Result<void, string>>`).
+await platform.complete(instanceId, {
+  status: "SUCCESS",
+  result: { exported: 42 },
+});
+```
 
-`createOutboxHealthCheck(db, { staleAfterMs?, clock? })` returns a `HealthCheckFn` that checks the oldest
-undelivered row (`status = 0` or `status = 9`) in `outbox_messages` and reports `"down"` strictly when its
-age exceeds `staleAfterMs` (default 5 minutes). Platform admin read wrappers and `logJobInstance` are not
-wrapped on `PlatformClient` yet; call those routes through your `ServiceClient`.
+`PlatformClient` wraps a `ServiceClient`. `logJobInstance` and the admin read wrappers are not wrapped yet: call those routes through your `ServiceClient`.
 
 </TabItem>
 <TabItem label="Rust">
 
-`PlatformClient` is a self-contained `reqwest` (rustls-tls) client that exchanges `client_credentials`
-directly against `{base_url}/oauth/token`, caches the token (renewing 30 seconds before expiry), and
-parses the service principal's `sub` claim (when `type == "SERVICE"`) once per token. It provides
-`enabled()`, `application()`, `base_url()`, `service_principal()`, `canonical_client(client)`,
-`remember_client_alias(alias, canonical)`, `exchange(method, path, query, body, classify_rejected)`,
-`reveal_config_secret(section, property, client)`, `complete_job_instance(instance_id, status, result_json)`,
-`log_job_instance(instance_id, level, message)`, and the read/write methods backing the platform admin
-sections (`event_types`, `event_type`, `roles`, `role`, `users`, `user`, `invite_user`, `invitations`,
-`resend_invitation`, `revoke_invitation`, `events`, `event`, `dispatch_jobs`, `dispatch_jobs_for_event`,
-`dispatch_job`, `dispatch_job_attempts`). Failures return `PlatformError` with `kind: PlatformErrorKind`
-(`NotFound`, `Rejected`, `Forbidden`, `Other`), `status`, `code`, `server_message`, and `message`.
+```rust
+let principal = client.service_principal().await?;
+let roles = client.roles().await?;
+match client.event_type("evt_0123").await {
+    Err(e) if e.kind == PlatformErrorKind::NotFound => { /* no such type */ }
+    other => { other?; }
+}
+```
+
+A `PlatformError` carries `kind`, `status`, `code`, `server_message` and `message`. It exchanges `client_credentials` against `{base_url}/oauth/token` itself.
 
 </TabItem>
 </LangTabs>
 
+| | Go | Java | Rust |
+|---|---|---|---|
+| Error type (status and platform code, never a body or credential: it shows on the health endpoint) | `*PlatformError` (`Kind()`, `Status()`, `Code()`) | unchecked `PlatformException` | `PlatformError`, `PlatformErrorKind` (`NotFound`, `Rejected`, `Forbidden`, `Other`) |
+| Built on | `github.com/flowcatalyst/go-sdk/client` | `io.flowcatalyst.sdk.FlowCatalystClient` | its own `reqwest` (rustls-tls) client |
+| Is it enabled | `Enabled()` | `isEnabled()` | `enabled()` |
+| Application code | `Application()` | `application()` | `application()` |
+| Platform address | `BaseURL()` | `baseUrl()` | `base_url()` |
+| Check the credentials | `VerifyCredentials(ctx)` | `verifyCredentials()` | none |
+| Access token | `AccessToken(ctx)` | `accessToken()` | none |
+| Drop the cached token | `ClearToken()` | `clearToken()` | none |
+| Service principal | `ServicePrincipal(ctx)` | `servicePrincipal()` | `service_principal()` |
+| Report a firing's completion | `CompleteJobInstance` | `completeJobInstance(id, Completion, result)` | `complete_job_instance` |
+| Log on a firing | `LogJobInstance` | `logJobInstance(id, level, message)` | `log_job_instance` |
+| The SDK or a raw call | `SDK()` | `sdk()` | `exchange(method, path, query, body, classify_rejected)` |
+| Other | | | `canonical_client`, `remember_client_alias`, `reveal_config_secret` |
+
 ## Calling a platform API yourself
 
-For platform APIs the client has no method for, use the SDK client it exposes, or the framework's
-[HTTP client](/framework/web/http-client/) authenticated with the application's token. The platform
-authorises each call by the service account's roles.
+For an API the client has no method for, use its SDK client, or the framework's [HTTP client](/framework/web/http-client/) with the application's token. The platform authorises each call by the service account's roles.
 
 <LangTabs>
 <TabItem label="Go">
 
-`SDK()` returns a `*client.FlowCatalystClient` of `github.com/logres-io/go-sdk` that calls the
-platform as the application's service account over the token `AccessToken` caches. A call the platform
-answers `401` clears that token and is sent once more with a fresh one (a second `401` is the
-answer); the SDK retries 408, 425, 429 and 5xx itself. Its errors are the SDK's: a `*client.APIError`
-carries the platform's answer, so log it and never return it to a caller. Both `SDK()` and `BaseURL()`
-fail with `ErrDisabled` while the module is disabled. From `flowcatalyst/sdk_test.go`:
-
-```go
+```go title="sdk_test.go"
 sdk, err := r.fc.Client().SDK()
 if err != nil {
 	t.Fatal(err)
@@ -449,40 +425,29 @@ if err != nil {
 c, err := sdk.Clients().GetByIdentifier(t.Context(), "acme")
 ```
 
-`AccessToken(ctx)` can also be the credential of a named `httpclient` for routes the SDK does not cover.
+`SDK()` returns a `*client.FlowCatalystClient` over the cached token, and fails with `ErrDisabled` while the module is disabled.
 
 </TabItem>
 <TabItem label="Java">
 
-`platformClient.sdk()` is the Java SDK's `FlowCatalystClient` (`io.logres:logres-sdk`, the
-version the framework BOM pins), sharing the token cache with `accessToken()` and `clearToken()`. On a
-`401` it drops the cached token, fetches a new one and sends the request once more; it retries `408`,
-`429`, `502`, `503` and `504` inside each call. Its failures are the SDK's `FlowCatalystException`,
-not `PlatformException`.
-
-```java
+```java title="PlatformApiCallTest.java"
 var roles = platformClient.sdk().roles().list();
 ```
 
-For a route the pinned SDK has no method for, register a named HTTP client with the application's
-token as bearer credential (from `PlatformApiCallTest`):
+For a route the SDK has no method for, register a named HTTP client with the token as bearer credential:
 
-```java
+```java title="PlatformApiCallTest.java"
 ServiceClient api =
     serviceClients.register(
         ServiceOptions.builder("platform", boot.config().get(FlowCatalyst.BASE_URL))
-            .auth(Auth.bearer(platformClient::accessToken, platformClient::clearToken))
+            .auth(
+                Auth.bearer(
+                    platformClient::accessToken, platformClient::clearToken))
             .build());
 ```
 
-After a `401` the client calls `clearToken()` and sends the request once more with a fresh token.
-Timeouts and retries are the HTTP client's; `flowcatalyst.timeout` covers only the module's own calls.
-
 </TabItem>
 <TabItem label="TypeScript">
-
-Reuse the `@seroni/httpclient` `ServiceClient` that backs `PlatformClient` for any platform endpoint not
-wrapped by `PlatformClient`:
 
 ```ts
 const res = await platformHttp.get("/api/clients/by-identifier/{identifier}", {
@@ -493,15 +458,8 @@ if (res.ok && res.value.isSuccess) {
 }
 ```
 
-With `auth: { kind: "client-credentials", options: ... }` (or `{ kind: "bearer", token, onUnauthorized }`),
-a `401` clears the cached token and retries once outside the retry budget; transport retries default to 3
-attempts on `429`, `502`, `503`, and `504` (`DEFAULT_RETRY_POLICY`).
-
 </TabItem>
 <TabItem label="Rust">
-
-`PlatformClient::exchange` sends any authenticated JSON request against the platform using the
-client's cached service-account token and classifies failures into `PlatformErrorKind`:
 
 ```rust
 use reqwest::Method;
@@ -517,102 +475,243 @@ let value = client
     .await?;
 ```
 
-Pass `classify_rejected = true` to map `400`, `409`, `422` (and domain `403` rejections on writes)
-to `PlatformErrorKind::Rejected` instead of `Other` or `Forbidden`.
+`classify_rejected = true` maps `400`, `409`, `422` (and domain `403` rejections on writes) to `Rejected`.
 
 </TabItem>
 </LangTabs>
 
+How each language handles a rejected token and transient failures:
+
+| Language | On `401` | Retries |
+|---|---|---|
+| Go | Clears the cached token and sends the call once more with a fresh one; a second `401` is the answer. | The SDK retries 408, 425, 429 and 5xx itself. An SDK `*client.APIError` carries the platform's answer: log it, never return it to a caller. |
+| Java | Drops the cached token, fetches a new one and sends the request once more (SDK client and the `Auth.bearer` client alike). | The SDK retries `408`, `429`, `502`, `503` and `504` inside each call. Its failures are the SDK's `FlowCatalystException`, not `PlatformException`. |
+| TypeScript | With `client-credentials` auth (or `bearer` with `onUnauthorized`), clears the token and retries once outside the retry budget. | `DEFAULT_RETRY_POLICY`: 3 attempts on `429`, `502`, `503`, `504`. |
+| Rust | Not retried: `exchange` returns the classified error. | None. |
+
 ## Creating a dispatch job
 
-A dispatch job is the platform's unit of delivery ([Dispatch jobs](/concepts/dispatch-jobs/)). Most are
-made by the platform from an event and a subscription. Create one yourself when your application wants
-work done later, with the platform's retries, pacing and ordering: a call to another system that may
-fail, a follow-up step, a deadline. To create one from your application, add it to a
-use case's plan (Go: `plan.AndDispatch(...)`; Java: `plan.andDispatch(DispatchJob)`; TypeScript: `andDispatch(plan, job)`; Rust: `plan.and_dispatch(DispatchJob)`): it is written to the outbox in the same
-transaction and the platform's outbox relay delivers it to `POST /api/dispatch-jobs/batch`. See the
-[write path](/framework/core/write-path/).
-
-- The service account the relay runs with needs `platform:messaging:batch:dispatch-jobs-write`, which
-  the platform's `application-service` role grants.
-- The platform sets `X-Event-Type` to the job's `code`, so a dispatch handler registered for that code
-  receives it like any other ([Receivers](/framework/logres/receivers/#dispatch-jobs)).
-- A job's code must start with the application code (`{application}:...`).
-- Its target URL is where the platform delivers it. To have your own application do the work, target
-  your own receiver, `/fc/dispatch` or a [named endpoint](/framework/logres/receivers/#independent-subscribers-on-named-endpoints).
-
-Outside a use case there is no framework call. Calling the endpoint yourself works: `{"items": [...]}`,
-at most 1000 items, answered by `{"results": [{"id", "status", "error?"}]}` in item order. Send
-`metadata` as an array of `{"key", "value"}`: the platform refuses the whole batch for an object.
-
-## Declaring definitions
-
-Definitions are the application's platform-side catalog, written in code next to the code that uses
-them. Declaring them in code means the event types, roles and subscriptions a version of the application
-needs travel with that version: a reviewer sees a new subscription in the same change as its handler,
-and every environment gets the same catalog from the same sync. A module contributes them while it is being declared; nothing is checked at that point, because
-settings are not readable yet. Everything is validated together at start-up (Go: in `Build`) and each
-problem names the contributing module.
+A [dispatch job](/concepts/dispatch-jobs/) is the platform's unit of delivery. Create one yourself when you want work done later, with the platform's retries and ordering. For example, add one to a use case's plan; it joins the outbox in the same transaction:
 
 <LangTabs>
 <TabItem label="Go">
 
-```go
-d := flowcatalyst.Declare(app)
-d.Definitions("orders").
-	EventTypeOf(orders.Placed, "Order placed", "A customer placed an order.").
-	Permission("orders:sales:order:read", "Read orders").
-	Role(flowcatalyst.NewRole("order-clerk", "orders:sales:order:read")).
-	Connection("main", "Main").
-	Subscription(flowcatalyst.NewSubscription("billing-on-placed", "Bill placed orders",
-		"/webhooks/billing", "orders:sales:order:placed").ViaConnection("main")).
-	ScheduledJob(flowcatalyst.NewScheduledJob("nightly-export", "Nightly export", "0 0 2 * * *").Tracking(true))
-```
-
-`Declared.Definitions(module)` collects event types (`EventType`, or `EventTypeOf` for a typed
-`event.Type`), permissions, roles (`NewRole`), connections, dispatch pools, subscriptions
-(`NewSubscription(...).ViaConnection(...).InPool(...)`), scheduled jobs
-(`NewScheduledJob(...).Tracking(true).Targeting(url).WithTimeout(n)`; a job's target is an absolute
-URL), processes and docs (`Docs(slug, content)`). Optional numbers (`MaxRetries`, `RateLimit`, ...) are
-0 for "the platform's default"; a negative number is a problem. (Java's are nullable `Integer`s: `null` is the
-default, and 0 is refused.)
-
-A role has `WithDisplayName`, `WithDescription` and `WithClientManaged` copies. `WithClientManaged()` sets
-`Role.ClientManaged`, the platform's `clientManaged` flag: a client's own administrators may assign the role to their
-users. The sync sends `clientManaged: true` for such a role and leaves the field off for the others, which the platform
-stores as false, so a role marked client-managed on the platform but not in code loses the flag at the next sync:
-
-```go
-Role(flowcatalyst.NewRole("operator", "orders:sales:order:read").
-	WithDisplayName("Operator").WithClientManaged().WithDescription("Runs the day's orders.")).
+```go {1-6,11}
+job, err := usecase.NewDispatchJob(
+	"orders:billing:export",
+	exportURL,
+	usecase.JSONPayload(exportPayload),
+	usecase.MessageGroup("invoice:"+invoiceID),
+	usecase.IdempotencyKey("export:"+invoiceID),
+)
+if err != nil {
+	return nil, err
+}
+plan := usecase.NewPlan(ev, steps...).Dispatch(job)
 ```
 
 </TabItem>
 <TabItem label="Java">
 
-```java
-Definitions.in(app.module("orders"))
-    .eventType("orders:sales:order:placed", "Order placed", "A customer placed an order.")
-    .permission("orders:sales:order:read", "Read orders")
-    .role("order-clerk", "orders:sales:order:read")
-    .connection("main", "Main")
-    .subscription(
-        Definition.Subscription.of(
-                "billing-on-placed", "Bill placed orders", "/webhooks/billing", "orders:sales:order:placed")
-            .viaConnection("main"))
-    .scheduledJob(Definition.ScheduledJob.of("nightly-export", "Nightly export", "0 0 2 * * *").tracking(true));
+```java {1-5,7}
+DispatchJob job =
+    DispatchJob.builder("orders:billing:export", exportUrl)
+        .messageGroup("invoice:inv_1")
+        .maxRetries(5)
+        .build();
+
+return Plan.save(order, repo, event).andDispatch(job);
 ```
 
-Methods: `eventType`, `permission`, `role` (a name and permission codes, or a `Definition.Role`),
-`subscription`, `connection`, `dispatchPool`, `scheduledJob`, `process` and `docs`. The `Definition`
-records have `of(...)` factories and `with...` copies (for example `Subscription.viaConnection`,
-`viaSharedConnection`, `inPool`, `withMode`, `ScheduledJob.tracking`, `inZone`).
+</TabItem>
+<TabItem label="TypeScript">
 
-A `Definition.Role` has `withDisplayName`, `withDescription` and `withClientManaged()`. The last marks the role
-client-managed (the record component `clientManaged`, the platform's flag of that name): a client's own administrators
-may assign it to their users. The sync sends `clientManaged: true` for such a role and leaves the field off for the
-others, which the platform stores as false, so a role marked client-managed on the platform but not in code loses the
-flag at the next sync:
+```ts {1-6,11}
+const jobRes = createDispatchJob({
+  code: "orders:billing:export",
+  targetUrl: exportUrl,
+  jsonPayload: exportPayload,
+  messageGroup: `invoice:${invoiceId}`,
+  idempotencyKey: `export:${invoiceId}`,
+});
+if (!jobRes.ok) {
+  return err(internalUseCaseError("DISPATCH_JOB", jobRes.error));
+}
+return ok(andDispatch(save(order, orderRepository, event), jobRes.value));
+```
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust {1-3,5}
+let job = DispatchJob::builder("orders:billing:export", &export_url)
+    .json_payload(&export_payload)
+    .build()?;
+
+Ok(Plan::save(order, &self.repo, event).and_dispatch(job))
+```
+
+</TabItem>
+</LangTabs>
+
+The builder checks every rule, so a job the platform would refuse is never written. See [Events and the outbox](/framework/core/events-and-outbox/#dispatch-jobs) for the options.
+
+| Rule | Detail |
+|---|---|
+| Permission | The service account the relay runs with needs `platform:messaging:batch:dispatch-jobs-write`, which the platform's `application-service` role grants. |
+| Code | Must start with the application code (`{application}:...`). The platform sets `X-Event-Type` to it, so a dispatch handler registered for that code receives the job like any other ([Receivers](/framework/logres/receivers/#dispatch-jobs)). |
+| Target | Where the platform delivers it. To have your own application do the work, target your own receiver, `/fc/dispatch` or a [named endpoint](/framework/logres/receivers/#independent-subscribers-on-named-endpoints). |
+| Outside a use case | There is no framework call. Calling the endpoint yourself works: `{"items": [...]}`, at most 1000 items, answered by `{"results": [{"id", "status", "error?"}]}` in item order. Send `metadata` as an array of `{"key", "value"}`: the platform refuses the whole batch for an object. |
+
+## Declaring definitions
+
+Definitions are the application's platform-side catalog, written in code next to the code that uses them. <Why title="Why in code">A new subscription is reviewed in the same change as its handler, and every environment gets the same catalog.</Why> They are validated together at start-up; each problem names the contributing module.
+
+For example, one event type, a permission and role, a connection, a subscription and a nightly job:
+
+<LangTabs>
+<TabItem label="Go">
+
+```go title="orders/definitions.go"
+d := logres.Declare(app)
+d.Definitions("orders").
+	EventTypeOf(orders.Placed, "Order placed", "A customer placed an order.").
+	Permission("orders:sales:order:read", "Read orders").
+	Role(logres.NewRole("order-clerk", "orders:sales:order:read")).
+	Connection("main", "Main").
+	Subscription(logres.NewSubscription("billing-on-placed",
+		"Bill placed orders", "/webhooks/billing",
+		"orders:sales:order:placed").ViaConnection("main")).
+	ScheduledJob(logres.NewScheduledJob("nightly-export",
+		"Nightly export", "0 0 2 * * *").Tracking(true))
+```
+
+Optional numbers (`MaxRetries`, `RateLimit`, ...) are 0 for "the platform's default"; a negative number is a problem.
+
+</TabItem>
+<TabItem label="Java">
+
+```java title="TicketsWeb.java"
+definitions
+    .eventType(TicketEvents.OPENED, "Ticket opened", "A requester opened a ticket.")
+    .connection(CONNECTION, "Tickets")
+    .subscription(
+        Definition.Subscription.of(
+                NOTIFY_SUBSCRIPTION, "Notify the assignee", "/fc/dispatch",
+                TicketEvents.ASSIGNED.type())
+            .viaConnection(CONNECTION))
+    .scheduledJob(
+        Definition.ScheduledJob.of(SLA_SWEEP, "SLA sweep", "0 * * * * *")
+            .tracking(true));
+```
+
+`definitions` is `FlowCatalyst.declare(app).definitions()`. Optional numbers are nullable `Integer`s: `null` is the default, and 0 is refused.
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts
+import type { DefinitionsCatalog } from "@seroni/logres";
+
+const catalog: DefinitionsCatalog = {
+  application: "orders",
+  roles: [{
+    name: "order-clerk",
+    displayName: "Order Clerk",
+    permissions: ["orders:sales:order:read"],
+  }],
+  eventTypes: [{
+    code: "orders:sales:order:placed",
+    name: "Order placed",
+    description: "A customer placed an order.",
+  }],
+  dispatchPools: [
+    { code: "orders-default", name: "Orders Default", concurrency: 4 },
+  ],
+  subscriptions: [{
+    code: "billing-on-placed",
+    name: "Bill placed orders",
+    eventTypes: ["orders:sales:order:placed"],
+    target: "https://orders.example.com/fc/dispatch/billing",
+    dispatchPool: "orders-default",
+  }],
+  scheduledJobs: [
+    { code: "nightly-export", name: "Nightly export", cron: "0 0 2 * * *" },
+  ],
+};
+```
+
+A scheduled job's `targetUrl` is resolved by `resolveScheduledJobTarget(declaredTargetUrl, opts)`.
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust
+let mut defs = Definitions::new();
+defs.module("orders")
+    .event_type(OPENED, "Order opened", "An order was opened.")
+    .dispatch_pool(
+        DispatchPoolDef::new("orders-pool", "Orders").with_concurrency(4),
+    )
+    .subscription(
+        SubscriptionDef::new("order-reviews", "Order reviews",
+            "/fc/dispatch/reviews", [OPENED])
+        .in_pool("orders-pool"),
+    )
+    .scheduled_job(
+        ScheduledJobDef::new("nightly-close", "Nightly close", "0 0 2 * * *")
+            .in_zone("Africa/Johannesburg"),
+    );
+```
+
+`event_type` takes the code as text: pass `OrderOpened::TYPE.as_str()`. Validate when the application is built:
+
+```rust
+let catalog = defs
+    .catalog(&application, &CatalogConfig { targets, admin_sections: &sections })
+    .map_err(StartupError::new)?;
+```
+
+`catalog` returns every problem at once (a code declared twice, a wildcard in a role, an unresolvable target, an invalid RFC 8707 resource URI, private key material `"d"` in push JWKS), so start-up fails with the whole list.
+
+</TabItem>
+</LangTabs>
+
+| | What it declares |
+|---|---|
+| Go `Definitions(module)` | `EventType`, `EventTypeOf` (a typed `event.Type`), `Permission`, `Role` (`NewRole`), `Connection`, `DispatchPool`, `Subscription` (`NewSubscription(...).ViaConnection(...).InPool(...)`), `ScheduledJob` (`NewScheduledJob(...).Tracking(true).Targeting(url).WithTimeout(n)`; a target is an absolute URL), `Process`, `Docs(slug, content)` |
+| Java `Definitions` | `eventType`, `permission`, `role` (a name and permission codes, or a `Definition.Role`), `subscription`, `connection`, `dispatchPool`, `scheduledJob`, `process`, `docs`; the `Definition` records have `of(...)` factories and `with...` copies (`Subscription.viaConnection`, `viaSharedConnection`, `inPool`, `withMode`, `ScheduledJob.tracking`, `inZone`) |
+| TypeScript `DefinitionsCatalog` | `roles` (`RoleDef`), `eventTypes` (`EventTypeDef`), `dispatchPools` (`DispatchPoolDef`), `subscriptions` (`SubscriptionDef`), `scheduledJobs` (`ScheduledJobDef`) |
+| Rust `ModuleDefinitions` | `event_type`, `permission`, `connection`, `dispatch_pool`, `subscription`, `role`, `process`, `scheduled_job`, `docs`, `mail_type`, `push`, `flag`, `meter`, `resource`. `ScheduledJobDef::new` defaults `tracks_completion` to `true` and `concurrent` to `false`. The long-run end event a framework module writes is not added for you: declare it with your own. |
+
+The framework's validation is stricter than the platform's:
+
+| Rule | Detail |
+|---|---|
+| Segments | Lowercase `[a-z0-9][a-z0-9_-]*`. |
+| Codes | Event type, permission and process codes start with `flowcatalyst.application`. Codes are unique across modules. |
+| Role names | Carry no `app:` prefix (the platform adds it). |
+| Cron | **Six fields, seconds first.** |
+| Subscription | Names at least one event type, and a target that is an absolute URL, or a path when `subscription-target-base-url` is set (a path target without the base fails start-up). |
+| Permissions | Travel only inside roles: a declared permission no role grants is logged as a warning. |
+| Removal | Removing a definition from code does **not** delete it on the platform. Deletions are an operator action. |
+
+### Client-managed roles
+
+A **client-managed** role is one a client's own administrators may assign (the platform's `clientManaged` flag). The sync sends `clientManaged: true` for it and leaves the field off for the others, so a role marked on the platform but not in code loses the flag at the next sync. For example:
+
+<LangTabs>
+<TabItem label="Go">
+
+```go
+Role(logres.NewRole("operator", "orders:sales:order:read").
+	WithDisplayName("Operator").
+	WithClientManaged().
+	WithDescription("Runs the day's orders."))
+```
+
+</TabItem>
+<TabItem label="Java">
 
 ```java
 .role(
@@ -623,173 +722,27 @@ flag at the next sync:
 ```
 
 </TabItem>
-<TabItem label="TypeScript">
-
-Declare the catalog as a `DefinitionsCatalog` object passed to `PlatformClient.sync`:
-
-```ts
-import type { DefinitionsCatalog } from "@seroni/logres";
-
-const catalog: DefinitionsCatalog = {
-  application: "orders",
-  roles: [
-    {
-      name: "order-clerk",
-      displayName: "Order Clerk",
-      permissions: ["orders:sales:order:read"],
-    },
-  ],
-  eventTypes: [
-    {
-      code: "orders:sales:order:placed",
-      name: "Order placed",
-      description: "A customer placed an order.",
-    },
-  ],
-  dispatchPools: [
-    {
-      code: "orders-default",
-      name: "Orders Default",
-      concurrency: 4,
-    },
-  ],
-  subscriptions: [
-    {
-      code: "billing-on-placed",
-      name: "Bill placed orders",
-      eventTypes: ["orders:sales:order:placed"],
-      target: "https://orders.example.com/fc/dispatch/billing",
-      dispatchPool: "orders-default",
-    },
-  ],
-  scheduledJobs: [
-    {
-      code: "nightly-export",
-      name: "Nightly export",
-      cron: "0 0 2 * * *",
-    },
-  ],
-};
-```
-
-`DefinitionsCatalog` currently supports five categories: `roles` (`RoleDef`), `eventTypes`
-(`EventTypeDef`), `dispatchPools` (`DispatchPoolDef`), `subscriptions` (`SubscriptionDef`), and
-`scheduledJobs` (`ScheduledJobDef`). Scheduled-job `targetUrl` values (omitted, path starting with `/`,
-or absolute `http(s)` URL) are resolved with `resolveScheduledJobTarget(declaredTargetUrl, opts)` under the
-same rules as the shared `conformance/flowcatalyst/job-targets.json` suite.
-
-Sync categories not yet in `@seroni/logres` include `connections`, `processes`, `docs`, `mailTypes`,
-`push`, `flags`, `meters`, and `resources`; automatic admin-definition registration is also not yet
-implemented.
-
-</TabItem>
 <TabItem label="Rust">
 
-Definitions are collected in a `Definitions` value, one `module(id)` at a time, and validated into a
-`Catalog` when the application is built:
-
 ```rust
-use seroni_logres::{
-    CatalogConfig, Definitions, DispatchPoolDef, JobTargetConfig, RoleDef, ScheduledJobDef,
-    SubscriptionDef,
-};
-
-let mut defs = Definitions::new();
-defs.module("orders")
-    .event_type(OPENED, "Order opened", "An order was opened.")
-    .dispatch_pool(DispatchPoolDef::new("orders-pool", "Orders").with_concurrency(4))
-    .subscription(
-        SubscriptionDef::new(
-            "order-reviews",
-            "Order reviews",
-            "/fc/dispatch/reviews",
-            [OPENED],
-        )
-        .in_pool("orders-pool"),
-    )
-    .scheduled_job(
-        ScheduledJobDef::new("nightly-close", "Nightly close", "0 0 2 * * *")
-            .in_zone("Africa/Johannesburg"),
-    );
-defs.module("roles").role(
-    RoleDef::new("editor", [READ, MANAGE])
-        .with_display_name("Editor")
-        .with_description("Opens and closes orders.")
-        .with_client_managed(),
-);
-// After the application's own roles: the admin sections' permissions and the role `admin`.
-defs.admin_definitions(&admin_sections);
-
-let catalog = defs
-    .catalog(
-        &application,
-        &CatalogConfig {
-            targets: JobTargetConfig {
-                subscription_target_base_url: Some("https://orders.example.com".to_owned()),
-                receivers_path: "/fc".to_owned(),
-                receivers_enabled: true,
-                has_scheduled_job_handler: true,
-            },
-            admin_sections: &admin_sections,
-        },
-    )
-    .map_err(StartupError::new)?;
+RoleDef::new("editor", [READ, MANAGE])
+    .with_display_name("Editor")
+    .with_description("Opens and closes orders.")
+    .with_client_managed()
 ```
-
-`event_type` takes the code as text: pass the event's constant, `OrderOpened::TYPE.as_str()`.
-`ModuleDefinitions` also accepts the other platform-synced categories on the same builder:
-`mail_type` (`MailTypeDef`), `push` (`PushSyncDef` / `PushRuleDef`), `flag` (`FlagDef`), `meter`
-(`MeterDef`), and `resource` (`ResourceDef`). `catalog` returns every problem at once (a code
-declared twice, a wildcard in a role, a target that cannot be resolved, an invalid or non-canonical
-RFC 8707 resource URI, or private key material `"d"` in push JWKS), so start-up fails with the
-whole list. `ScheduledJobDef::new` defaults `tracks_completion` to `true` and `concurrent` to
-`false`; targets resolve by the same rules as Go and Java (tested against
-`conformance/flowcatalyst/job-targets.json`). An event type a framework module writes (the long-run
-end event) is not added for you in Rust: declare it with your own.
 
 </TabItem>
 </LangTabs>
 
-**Validation** is the framework's and is stricter than the platform's:
-
-- Segments are lowercase `[a-z0-9][a-z0-9_-]*`.
-- Event type, permission and process codes start with `flowcatalyst.application`.
-- Role names carry no `app:` prefix (the platform adds it).
-- Cron expressions have **6 fields, seconds first**.
-- A subscription names at least one event type and a target that is an absolute URL, or a path when
-  `subscription-target-base-url` is set (a path target without the base fails start-up).
-- Codes are unique across modules.
-
-Permissions travel only inside roles: a declared permission that no role grants is logged as a warning.
-
-When the application registers [admin sections](/framework/web/admin/), their permissions and a role
-`admin` that grants them one by one join the catalog by themselves (Go: `Declared.AdminDefinitions(adm)`).
-Declaring your own role named `admin` turns that off.
-
-The suggested role can be named or declined, in Go and in Java. In Go `AdminDefinitions(adm, flowcatalyst.AdminRoleName("platform-operator"))`
-declares it under another name, in Java `FlowCatalyst.builder(boot).adminRoleName("platform-operator")`; the display name is
-`AdminRoleDisplayName("...")` / `adminRoleDisplayName("...")` (otherwise `Administrator` for `admin`, and for another name
-the name with hyphens as spaces and the first letter upper-case, so `platform-operator` gives `Platform operator`);
-`WithoutAdminRole()` / `withoutAdminRole()` adds the permissions and no role (using it with a name fails start-up; when no
-declared role grants `{app}:admin:console:view`, by its definition or through the permission mapping, start-up logs a
-warning, not a failure). An empty or malformed name fails the ordinary role-name check at start-up and never falls back to
-`admin`. **Renaming the role creates a new role on the platform: people who held
-the old one must be given the new one.** Declaring your own role of the chosen name keeps yours and adds nothing.
-
-**Client-managed roles and operators-only admin sections.** A client-managed role must not carry the permission of an
-**operators-only** admin section (the [partitions section](/framework/core/partitions/#the-admin-section-operators-only) is
-one: a partition holds every client's rows; see [operators-only sections](/framework/web/admin/#operators-only-sections)).
-Give the module the application's permission mapping, the same value the auth module has, and start-up (and the sync)
-refuses such a role, naming it and the permission, whether the role's definition lists the permission or the mapping
-grants it (`orders:admin:*:*` included):
+A client-managed role must not carry the permission of an **operators-only** admin section (the [partitions section](/framework/core/partitions/#the-admin-section-operators-only) is one; see [operators-only sections](/framework/web/admin/#operators-only-sections)). Give the module the application's permission mapping, and start-up and the sync refuse such a role, naming it and the permission:
 
 <LangTabs>
 <TabItem label="Go">
 
 ```go
-fc.AdminDefinitions(adm) // at declaration time: the registry the check reads
-...
-flowcatalyst.Build(ctx, b, fc, flowcatalyst.WithPermissionMapping(mapper))
+d.AdminDefinitions(adm) // at declaration time: the registry the check reads
+// ...
+fc, err := logres.Build(ctx, b, d, logres.WithPermissionMapping(mapper))
 ```
 
 </TabItem>
@@ -804,111 +757,130 @@ FlowCatalyst.Service fc =
         .build();
 ```
 
-`FlowCatalyst.builder(boot)` reads the declared admin sections from `boot` automatically. The refusal is made even when `flowcatalyst.enabled` is
-false, and `fc.sync().run(...)` makes it again before it sends anything (an `IllegalStateException`, "the definitions
-are not sent").
-
-</TabItem>
-<TabItem label="TypeScript">
-
-`@seroni/logres`'s `RoleDef` currently holds `name`, `displayName`, and `permissions` without a
-`clientManaged` flag or built-in admin-section conflict check. Keep operators-only permissions out of
-client-managed roles in application code until client-managed role declarations and admin-definition checks
-are added to `@seroni/logres`.
+The builder reads the admin sections from `boot`. The refusal is made even when `flowcatalyst.enabled` is false, and `fc.sync().run(...)` makes it again before it sends anything (an `IllegalStateException`).
 
 </TabItem>
 <TabItem label="Rust">
 
-`Definitions::catalog` makes the refusal: a `client_managed` role that grants an operators-only
-permission of one of the `admin_sections` it is given is a problem in the list it returns, so the
-application does not start and nothing is sent. `check_client_managed_role_conflicts(&roles,
-&sections)` is the same check on its own.
+```rust
+let problems = check_client_managed_role_conflicts(&roles, &sections);
+```
+
+`Definitions::catalog` makes the same refusal as one of its problems.
 
 </TabItem>
 </LangTabs>
 
-The operators' role is never client-managed, and neither is the suggested role. The mapping is run for a principal that
-holds only the role, so it can be checked only if it depends on the principal's roles. In an operators-only admin area
-`console:view` is itself an operators-only permission, so a client-managed role that holds it fails start-up.
+| Detail | |
+|---|---|
+| What is checked | A role whose definition lists the permission, or whose mapping grants it (`orders:admin:*:*` included). The mapping is run for a principal that holds only the role, so it can be checked only if it depends on the principal's roles. |
+| Never client-managed | The operators' role and the suggested role. |
+| `console:view` | In an operators-only admin area it is itself operators-only, so a client-managed role that holds it fails start-up. |
 
-Removing a definition from code does **not** delete it on the platform. Deletions are an operator action.
+### The suggested admin role
 
-## Syncing
-
-Sync is a **deploy-time** action, not a start-up one. Run it once per deploy, before the new version
-takes traffic, so the event types, roles and subscriptions the new code relies on exist when it starts.
-Running it as a separate step also means a failure stops the deploy (exit code `1`) instead of being a
-log line on every replica. The module claims the command `sync`:
-
-```
-app sync --dry-run     # validate and report; sends nothing to the platform
-app sync               # push to the platform
-```
-
-(for a Java jar, `java -jar app.jar sync`).
-
-- **Exit codes:** `0` success, `1` a category failed, `2` bad argument or module disabled.
-- **`--dry-run` never contacts the platform** (neither SDK has a preview). It validates and prints
-  `WOULD_SYNC` with the codes.
-- **Order:** roles, event types, connections, dispatch pools, subscriptions, processes, scheduled jobs,
-  docs. Connections and pools come before the subscriptions that name them, so a first deploy works.
-  Each category is its own SDK call, so one failure does not stop the others. It prints one line
-  per category, for example `ROLES SYNCED sent=2 created=1 updated=1 deleted=0`. After them come the
-  feature flags (`FLAGS`) when any are declared and, in Go with `WithPushes` and `push.driver: platform`,
-  the push gateway's rules (`PUSH`, before `FLAGS`).
-- **Idempotent.** Running it again with unchanged definitions changes nothing.
-- The command runs after services are built and **before** any `boot` hook; no server starts.
-- `flowcatalyst.sync.on-boot: true` also syncs in the started phase, logging and continuing on failure.
-  It suits a developer's machine or a single-replica test environment; in production keep it `false` and
-  run `sync` as a deploy step, because every replica would otherwise sync on every start and a failure
-  would not stop anything.
-
-<LangOnly lang="Java">
-
-:::caution[Java `sync --dry-run` connects to the database and runs pending migrations]
-If your build function calls `Databases.build(boot)`, building services connects to the default database and
-**applies pending migrations** even during `sync --dry-run` (a checksum mismatch fails it). If a
-deploy step must not touch the schema, pass `database.instances.<name>.migrate: false` (or
-`DATABASE_INSTANCES_<NAME>_MIGRATE=false`) for that run; the instance must still be reachable.
-:::
-
-</LangOnly>
+The [admin sections](/framework/web/admin/) add their permissions and a role `admin` to the catalog; declaring your own `admin` turns that off. Go and Java can rename or decline it:
 
 <LangTabs>
 <TabItem label="Go">
 
-Programmatically: `Platform.Sync(ctx, mode)` with `flowcatalyst.SyncApply` or `flowcatalyst.SyncDryRun`
-returns a `SyncReport`, and a `*SyncError` carrying it when any category failed. The sync never sets a
-remove-unlisted flag (nor sends an explicit `removeUnlisted=false`). Because the Go SDK has the docs category,
-`Sync` sends documentation pages and a dry run lists them. The SDK's transport retries 408, 425, 429 and 5xx,
-3 attempts, for the main client.
+```go
+d.AdminDefinitions(adm, logres.AdminRoleName("platform-operator"),
+	logres.AdminRoleDisplayName("Platform operator"))
+```
 
 </TabItem>
 <TabItem label="Java">
 
-Programmatically: `fc.sync().run(DefinitionSync.Mode.APPLY)` (or `DRY_RUN`) returns a
-`SyncReport` of `CategoryResult`s and throws `SyncException` (carrying the report) if any category
-failed, after attempting all of them.
+```java
+FlowCatalyst.builder(boot)
+    .adminRoleName("platform-operator")
+    .adminRoleDisplayName("Platform operator")
+```
+
+</TabItem>
+</LangTabs>
+
+| Call (Go / Java) | Effect |
+|---|---|
+| `AdminRoleName(name)` / `adminRoleName(name)` | Declares the role under another name. **Renaming creates a new role on the platform: people who held the old one must be given the new one.** Declaring your own role of the chosen name keeps yours and adds nothing. |
+| `AdminRoleDisplayName(text)` / `adminRoleDisplayName(text)` | The display name. Otherwise `Administrator` for `admin`, and for another name the name with hyphens as spaces and the first letter upper-case (`platform-operator` gives `Platform operator`). |
+| `WithoutAdminRole()` / `withoutAdminRole()` | Adds the permissions and no role. Using it with a name fails start-up. When no declared role grants `{app}:admin:console:view`, by its definition or through the permission mapping, start-up logs a warning, not a failure. |
+| An empty or malformed name | Fails the ordinary role-name check at start-up and never falls back to `admin`. |
+
+In Rust, `defs.admin_definitions(&admin_sections)` adds the admin permissions and the role `admin`; call it after the application's own roles.
+
+## Syncing
+
+Sync is a **deploy-time** step: run it once per deploy, before the new version takes traffic, so a failure stops the deploy. The module claims the command `sync`:
+
+```sh
+app sync --dry-run     # validate and report; sends nothing to the platform
+app sync               # push to the platform
+java -jar app.jar sync # a Java jar
+```
+
+| Behaviour | Detail |
+|---|---|
+| Exit codes | `0` success, `1` a category failed, `2` bad argument or module disabled. |
+| `--dry-run` | Never contacts the platform (neither SDK has a preview). It validates and prints `WOULD_SYNC` with the codes. |
+| Order | Roles, event types, connections, dispatch pools, subscriptions, processes, scheduled jobs, docs. Connections and pools come before the subscriptions that name them, so a first deploy works. In Go the feature flags (`FLAGS`) and, with `WithPushes` and `push.driver: platform`, the push gateway's rules (`PUSH`, before `FLAGS`) follow when declared. |
+| Failure | Each category is its own SDK call, so one failure does not stop the others. One line per category, for example `ROLES SYNCED sent=2 created=1 updated=1 deleted=0`. |
+| Idempotent | Running it again with unchanged definitions changes nothing. |
+| When it runs | After services are built and **before** any `boot` hook; no server starts. |
+| `flowcatalyst.sync.on-boot: true` | Also syncs in the started phase, logging and continuing on failure. It suits a developer's machine or a single-replica test environment. In production keep it `false`: every replica would otherwise sync on every start and a failure would not stop anything. |
+
+<LangOnly lang="Java">
+
+:::caution[Java `sync --dry-run` connects to the database and runs pending migrations]
+If your build function calls `Databases.build(boot)`, building services connects to the default database and **applies pending migrations** even during `sync --dry-run` (a checksum mismatch fails it). If a deploy step must not touch the schema, pass `database.instances.<name>.migrate: false` (or `DATABASE_INSTANCES_<NAME>_MIGRATE=false`) for that run; the instance must still be reachable.
+:::
+
+</LangOnly>
+
+To run the sync from code, for example in a test or an admin action:
+
+<LangTabs>
+<TabItem label="Go">
+
+```go
+report, err := fc.Sync(ctx, logres.SyncDryRun) // or logres.SyncApply
+for _, line := range report.Describe() {
+	fmt.Println(line)
+}
+var failed *logres.SyncError // some category failed; failed.Report has all
+if errors.As(err, &failed) {
+	return failed
+}
+```
+
+The sync never sets a remove-unlisted flag. `Sync` sends documentation pages, and a dry run lists them. The SDK retries 408, 425, 429 and 5xx, 3 attempts.
+
+</TabItem>
+<TabItem label="Java">
+
+```java
+try {
+  SyncReport report = fc.sync().run(DefinitionSync.Mode.DRY_RUN); // or APPLY
+  report.describe().forEach(System.out::println);
+} catch (SyncException e) {
+  e.report(); // every category was attempted
+}
+```
+
+`SyncException` carries the report when any category failed.
 
 </TabItem>
 <TabItem label="TypeScript">
 
-Programmatically: call `platform.sync(catalog, opts)` with `mode: "APPLY"` (default) or `mode: "DRY_RUN"`,
-passing `hasAnyScheduledJobHandler: receivers.hasScheduledJobHandlers()` so scheduled jobs without an
-explicit `targetUrl` resolve to `{base}{receiversPath}/scheduled-jobs`:
-
 ```ts
-const dry = await platform.sync(catalog, {
-  mode: "DRY_RUN",
-  hasAnyScheduledJobHandler: receivers.hasScheduledJobHandlers(),
-});
-
 const applied = await platform.sync(catalog, {
   mode: "APPLY",
   hasAnyScheduledJobHandler: receivers.hasScheduledJobHandlers(),
 });
 if (!applied.ok) {
-  // validation problems (e.g. unresolvable scheduled-job targetUrl); nothing was sent
+  // validation problems (e.g. unresolvable scheduled-job targetUrl);
+  // nothing was sent
   console.error(applied.error);
 } else if (!applied.value.ok) {
   // one or more categories returned status: "FAILED"
@@ -916,19 +888,10 @@ if (!applied.ok) {
 }
 ```
 
-`sync` sends the five categories currently in `@seroni/logres` in order — `roles`, `eventTypes`,
-`dispatchPools`, `subscriptions`, `scheduledJobs` — and returns `Result<SyncReport, readonly string[]>`.
-Each `SyncCategoryOutcome` carries `category`, `status` (`"SYNCED" | "WOULD_SYNC" | "FAILED" | "SKIPPED"`),
-`codes`, and optional `error`. `DRY_RUN` makes zero HTTP calls; in `APPLY` mode a failed category sets
-`report.ok = false` without skipping subsequent categories. Categories such as `connections`, `processes`,
-`docs`, `flags`, `meters`, `push`, `mailTypes`, and `resources`, as well as a built-in CLI `sync` command
-wrapper and `on-boot` hook, are not yet in `@seroni/logres`.
+`"DRY_RUN"` makes zero HTTP calls. `hasAnyScheduledJobHandler` lets a job without a `targetUrl` resolve to `{base}{receiversPath}/scheduled-jobs`. Each `SyncCategoryOutcome` has `category`, `status` (`"SYNCED"`, `"WOULD_SYNC"`, `"FAILED"`, `"SKIPPED"`), `codes` and `error?`. There is no CLI `sync` command or `on-boot` hook.
 
 </TabItem>
 <TabItem label="Rust">
-
-Register the command where the application is built, with the platform client and the catalog (or
-`SyncCommand::from_shared` to share an `Arc<Catalog>` with sync-on-boot):
 
 ```rust
 use std::sync::Arc;
@@ -939,30 +902,22 @@ let sync_on_boot = decl.setting(settings::SYNC_ON_BOOT);
 
 // In build:
 let catalog = Arc::new(catalog);
-boot.command(SyncCommand::from_shared(Arc::clone(&platform), Arc::clone(&catalog)));
-register_sync_on_boot(boot, sync_on_boot, Arc::clone(&platform), Arc::clone(&catalog));
+let (p, c) = (Arc::clone(&platform), Arc::clone(&catalog));
+boot.command(SyncCommand::from_shared(Arc::clone(&p), Arc::clone(&c)));
+register_sync_on_boot(boot, sync_on_boot, p, c);
+
+// Or run it yourself:
+let report = sync(&platform, &catalog, SyncMode::DryRun).await?;
 ```
 
-`settings::SYNC_ON_BOOT` declares `flowcatalyst.sync.on-boot` (default `false`), and
-`register_sync_on_boot` (wrapping `SyncOnBoot`) runs the full sync synchronously during the
-`started` phase when both `flowcatalyst.enabled` and `flowcatalyst.sync.on-boot` are true, logging
-any failure at `ERROR` without stopping start-up and skipping cleanly when disabled.
-
-Programmatically: `sync(&platform, &catalog, SyncMode::Apply)` (or `SyncMode::DryRun`) sends all 13
-categories in order in one `SyncReport` of `CategoryResult`s — `Roles`, `EventTypes`, `MailTypes`,
-`Connections`, `DispatchPools`, `Subscriptions`, `Processes`, `ScheduledJobs`, `Docs`, `Push`,
-`Flags`, `Meters`, and `Resources` (last) — and returns `SyncError::Failed` carrying the report
-when any category failed, after attempting all of them, or `SyncError::Disabled` when
-`flowcatalyst.enabled` is false.
+`sync` sends all 13 categories (`Roles`, `EventTypes`, `MailTypes`, `Connections`, `DispatchPools`, `Subscriptions`, `Processes`, `ScheduledJobs`, `Docs`, `Push`, `Flags`, `Meters`, `Resources`) and returns `SyncError::Failed` with the report when any failed, or `SyncError::Disabled`. `register_sync_on_boot` logs a failure at `ERROR` without stopping start-up.
 
 </TabItem>
 </LangTabs>
 
 ### What the platform needs before the first sync
 
-The sync authenticates as the application's service account (`flowcatalyst.client-id`), and the
-platform refuses it until that account is set up. These came from running a real service against a
-real platform:
+The sync authenticates as the application's service account, and the platform refuses it until that account is set up:
 
 | Without | The platform answers | Do |
 |---|---|---|
@@ -970,124 +925,126 @@ real platform:
 | The account attached to the application | `400 APPLICATION_SERVICE_ACCOUNT_REQUIRED` for connections, then `404 CONNECTION_NOT_FOUND` for the subscription that uses it | `POST /api/applications/{id}/service-account` (or `provision-service-account`) |
 | Anchor reach (a service account created with `clientIds` is `PARTNER`, and `scope: ANCHOR` is ignored while it has any) | `403 ANCHOR_REQUIRED_FOR_PLATFORM_SWEEP` for scheduled jobs, which the sync sends platform-scoped | An account with no `clientIds` and `scope: ANCHOR` |
 
-The roles the application declares exist on the platform only after the first successful sync, so
-assign them to people after it. A **new client's dispatch queue is picked up by the platform's router
-within 5 minutes**, so the first dispatch job for a client created just before may wait that long in
-`QUEUED`.
+Declared roles exist on the platform only after the first successful sync. A new client's dispatch queue is picked up by the router within 5 minutes, so its first dispatch job may wait that long in `QUEUED`.
 
-A scheduled job is delivered to its `targetUrl`, and **the platform has no default for it**: a job
-without one fails every firing with `No target URL configured for job`. So, with
-`flowcatalyst.subscription-target-base-url` set, the sync sends this service's own
-`{subscription-target-base-url}{flowcatalyst.receivers.path}/scheduled-jobs` for a job that declares no
-target, as long as a scheduled-job handler is registered and the receivers are enabled. A path target
-(`/internal/run`) resolves against the base like a subscription's, and an absolute URL is sent as
-declared. Without the base nothing is guessed. Go, Java, and Rust behave the same: a shared test file
-(`conformance/flowcatalyst/job-targets.json`) fixes the target each language sends, so a service
-moved from one language to another syncs the same targets.
+The platform has **no default** `targetUrl` for a scheduled job (a job without one fails every firing with `No target URL configured for job`), so the sync fills it in:
 
-A service written by [`seroni new`](/framework/new-service/) prints this list with its own application
-code, and its README links here.
+| The job declares | The sync sends | Condition |
+|---|---|---|
+| Nothing | `{subscription-target-base-url}{flowcatalyst.receivers.path}/scheduled-jobs` | The base is set, a scheduled-job handler is registered and the receivers are enabled. Without the base nothing is guessed. |
+| A path (`/internal/run`) | The path resolved against the base, like a subscription's | The base is set. |
+| An absolute URL | The URL as declared | None. |
+
+`conformance/flowcatalyst/job-targets.json` fixes the target each language sends. A service written by [`seroni new`](/framework/new-service/) prints the setup list above with its own application code.
 
 ## The outbox: the platform delivers it
 
-The framework's [write path](/framework/core/write-path/) writes event and audit rows to
-`outbox_messages` in your database. **It does not deliver them.** Delivery is the platform's outbox
-relay, configured with the application's own service-account credentials and pointed at your database;
-it posts to the platform's batch endpoints, and the platform fans events out to subscriptions.
-Consequently:
+The [write path](/framework/core/write-path/) writes event and audit rows to `outbox_messages` in your database and **does not deliver them**. <Why title="Why the platform delivers">One relay owns delivery, ordering and retry for every application and language, runs with the application's own credentials, and keeps the application up when the platform is down.</Why> The platform's outbox relay is pointed at your database and posts to the batch endpoints.
 
-- An application that wants events, dispatch jobs, subscriptions or scheduled jobs needs a platform.
-  The framework has no local fan-out, subscription or job dispatch.
-- The relay has to be pointed at **your** database. `logres outbox` is the standalone poller for an
-  application's own database. The platform server's own processor (`logres-server` with `FC_OUTBOX_ENABLED=true`
-  and `FC_OUTBOX_PLATFORM_URL`) runs the same processor over the **platform's** database pool and does not
-  read an application's separate PostgreSQL, so use it only when the application's `outbox_messages` lives in
-  the platform's database. Both are described in [The transactional outbox](/concepts/outbox/) and
-  [the outbox processor](/platform/outbox-processor/), and every `logres outbox` flag and environment variable
-  is in the [logres reference](/reference/logres-cli/).
-- The `outbox` health check (above) watches the backlog.
+For example, the standalone poller, run beside the application:
 
-Minimal use of the standalone poller, run beside the application:
-
-```
+```sh
 logres outbox \
   --source-db-url 'postgres://user:pass@db-host:5432/app' \
   --target-url https://platform.example.com \
   --client-id orders-service --client-secret "$FLOWCATALYST_CLIENT_SECRET"
 ```
 
-Why the platform delivers and not the application: the relay is one implementation of delivery, ordering
-and retry for every application and language, it runs with the application's own credentials so the
-platform can confine each application to its own data, and the application stays up when the platform
-is not, because nothing on the request path waits for it.
+Every flag and environment variable is in the [logres reference](/reference/logres-cli/); see also [the transactional outbox](/concepts/outbox/) and [the outbox processor](/platform/outbox-processor/).
 
-Every setting is a flag or an environment variable (the flag wins; a `.env` file in the working directory, or the
-file named by `--env-file`, is loaded without overriding the real environment). The client id and secret fall back
-from `FC_OUTBOX_CLIENT_ID` / `FC_OUTBOX_CLIENT_SECRET` to `FLOWCATALYST_CLIENT_ID` / `FLOWCATALYST_CLIENT_SECRET`,
-so the service's own variables serve both. The poller mints and refreshes the token with the client-credentials grant.
-
-It claims rows with `FOR UPDATE SKIP LOCKED`, posts by row type (`EVENT` to `/api/events/batch`, `DISPATCH_JOB` to
-`/api/dispatch-jobs/batch`, `AUDIT_LOG` to `/api/audit-logs/batch`) and deletes a row once the platform accepts it, so
-the table holds only the backlog. By default (`--init-schema`, `FC_OUTBOX_INIT_SCHEMA=true`) it runs
-`CREATE TABLE IF NOT EXISTS outbox_messages` and its three indexes at start-up, which changes nothing against a
-database the framework already migrated. But the framework's migration is a plain `CREATE TABLE`: if the poller
-starts first (beside a new application, on an empty database) and creates the table, the application's first
-migration fails with `relation "outbox_messages" already exists` and every restart fails the same way. So set
-`FC_OUTBOX_INIT_SCHEMA=false` for a poller beside a framework application; it then runs no DDL and waits for the
-table to appear. `logres outbox create-table` creates the table without running the poller, for a database nothing
-else migrates. The service account needs the batch-ingest permissions that the platform's
-`application-service` role carries. Several pollers on one outbox elect a leader through a lock in the source
-database (on by default), so you can run one beside each replica: only the leader claims and sends, and the order of a
-message group holds across a takeover ([`logres outbox` in production](/platform/outbox-processor/#logres-outbox-in-production)).
+| Topic | Detail |
+|---|---|
+| Which relay | The platform server's own processor (`logres-server` with `FC_OUTBOX_ENABLED=true` and `FC_OUTBOX_PLATFORM_URL`) runs over the **platform's** database pool and does not read an application's separate PostgreSQL. Use it only when the application's `outbox_messages` lives in the platform's database. |
+| Settings | Every setting is a flag or an environment variable (the flag wins). A `.env` file in the working directory, or the file named by `--env-file`, is loaded without overriding the real environment. |
+| Credentials | The client id and secret fall back from `FC_OUTBOX_CLIENT_ID` / `FC_OUTBOX_CLIENT_SECRET` to `FLOWCATALYST_CLIENT_ID` / `FLOWCATALYST_CLIENT_SECRET`, so the service's own variables serve both. The poller mints and refreshes the token with the client-credentials grant. The service account needs the batch-ingest permissions that the platform's `application-service` role carries. |
+| Delivery | Claims rows with `FOR UPDATE SKIP LOCKED`, posts by row type (`EVENT` to `/api/events/batch`, `DISPATCH_JOB` to `/api/dispatch-jobs/batch`, `AUDIT_LOG` to `/api/audit-logs/batch`) and deletes a row once the platform accepts it, so the table holds only the backlog. |
+| Table creation | By default (`--init-schema`, `FC_OUTBOX_INIT_SCHEMA=true`) it runs `CREATE TABLE IF NOT EXISTS outbox_messages` and its three indexes at start-up. The framework's migration is a plain `CREATE TABLE`, so if the poller starts first on an empty database, the application's first migration fails with `relation "outbox_messages" already exists` and every restart fails the same way. Set `FC_OUTBOX_INIT_SCHEMA=false` for a poller beside a framework application: it then runs no DDL and waits for the table. `logres outbox create-table` creates the table without running the poller, for a database nothing else migrates. |
+| Several pollers | They elect a leader through a lock in the source database (on by default), so you can run one beside each replica: only the leader claims and sends, and the order of a message group holds across a takeover ([`logres outbox` in production](/platform/outbox-processor/#logres-outbox-in-production)). |
+| Health | The `outbox` health check (above) watches the backlog. |
 
 ## Common mistakes
 
-- **Expecting a definition removed from code to disappear from the platform.** The sync never deletes;
-  ask an operator to remove it.
-- **Changing a definition in the console.** The next sync sends what the code says. A role marked
-  client-managed on the platform but not in code loses the flag, and a subscription whose definition
-  declares a mode gets that mode back.
-- **Assigning the application's roles before the first sync.** They do not exist on the platform until
-  the sync has created them.
-- **Renaming the suggested admin role.** It creates a new role; the people who held the old one must be
-  given the new one.
-- **Five-field cron expressions.** The framework requires six fields, seconds first, and start-up fails
-  on anything else.
-- **A path target without `flowcatalyst.subscription-target-base-url`.** Start-up fails. And a scheduled
-  job without a target, when no base is set, fails every firing on the platform with
-  `No target URL configured for job`.
-- **Running the Java `sync --dry-run` against a database you must not change.** Building the services
-  applies pending migrations; set `migrate: false` for that run ([above](#syncing)).
-- **Leaving the poller's `--init-schema` on beside a framework application.** If the poller creates
-  `outbox_messages` before the application's migration runs, that migration fails and the application cannot
-  start. Set `FC_OUTBOX_INIT_SCHEMA=false`.
-- **Turning off the poller's leader election with several pollers.** With `--leader=false` there is no
-  election, and two pollers on one outbox no longer keep a message group's order. Leave the default on unless
-  something else guarantees one poller.
-- **Making `flowcatalyst` a critical health check by reflex.** A platform outage then takes every replica
-  out of rotation.
-- **Sending `metadata` as an object when calling the dispatch-job batch endpoint yourself.** The platform
-  refuses the whole batch; send an array of `{"key", "value"}`.
-- **Logging the access token.** `AccessToken` / `accessToken()` is a bearer credential; the module's own
-  error messages never include it, and yours should not either.
+| Mistake | What goes wrong | Instead |
+|---|---|---|
+| Expecting a definition removed from code to disappear from the platform | The sync never deletes. | Ask an operator to remove it. |
+| Changing a definition in the console | The next sync sends what the code says: a role marked client-managed on the platform but not in code loses the flag, and a subscription whose definition declares a mode gets that mode back. | Change it in code and sync. |
+| Assigning the application's roles before the first sync | They do not exist on the platform until the sync has created them. | Sync first, then assign. |
+| Renaming the suggested admin role | It creates a new role; the people who held the old one lose it. | Give the new role to the people who held the old one. |
+| Five-field cron expressions | Start-up fails: the framework requires six fields, seconds first. | `0 0 2 * * *` |
+| A path target without `flowcatalyst.subscription-target-base-url` | Start-up fails. A scheduled job without a target, when no base is set, fails every firing on the platform with `No target URL configured for job`. | Set the base, or declare an absolute URL. |
+| Running the Java `sync --dry-run` against a database you must not change | Building the services applies pending migrations. | Set `migrate: false` for that run ([above](#syncing)). |
+| Leaving the poller's `--init-schema` on beside a framework application | If the poller creates `outbox_messages` before the application's migration runs, that migration fails and the application cannot start. | `FC_OUTBOX_INIT_SCHEMA=false` |
+| Turning off the poller's leader election with several pollers | With `--leader=false` there is no election, and two pollers on one outbox no longer keep a message group's order. | Leave the default on unless something else guarantees one poller. |
+| Making `flowcatalyst` a critical health check by reflex | A platform outage takes every replica out of rotation. | Leave it informational and alert on it. |
+| Sending `metadata` as an object to the dispatch-job batch endpoint yourself | The platform refuses the whole batch. | An array of `{"key", "value"}`. |
+| Logging the access token | `AccessToken` / `accessToken()` is a bearer credential. The module's own error messages never include it. | Never log it. |
 
 ## Receivers
 
-The module also mounts the receivers for dispatch jobs and scheduled-job firings
-(`POST /fc/dispatch`, `POST /fc/scheduled-jobs`) with signature checks and ack, defer and reject
-results. They have their own page: [Receivers](/framework/logres/receivers/). A receiver with no
-registered handler answers `404`, and `flowcatalyst.receivers.enabled: false` removes both routes, for
-an application that wants only the token, the sync or the health check.
+The module mounts `POST /fc/dispatch` and `POST /fc/scheduled-jobs`: see [Receivers](/framework/logres/receivers/). A receiver with no handler answers `404`; `flowcatalyst.receivers.enabled: false` removes both routes.
 
 ## Testing
 
-Go and Java ship an in-process stand-in for the platform that serves a token endpoint and the sync
-endpoints and records scheduled-job completion and log calls: package `fakeplatform` (Go) and
-`FakePlatform` in `seroni-testing` (Java, a plain test-scoped JAR — no `test-jar` classifier).
-In Rust, tests configure `PlatformConfig::static_token` and `static_service_principal` (or pass a
-stub `ServicePrincipalProvider` and `CompletionReporter` to `ReceiverConfig`) and build signed
-deliveries with `TestDelivery` and `deliver` / `deliver_to`. In TypeScript, tests pass an in-memory
-`HttpTransport` into `ServiceClient` for `PlatformClient` sync/completion tests, pass `FakeClock` and a
-test `servicePrincipal` into `Receivers`, and sign deliveries with `computeSignatureHex`. See
-[Testing](/framework/testing/testing/) and, for building signed deliveries,
-[Receivers](/framework/logres/receivers/#testing-receivers).
+Go and Java ship an in-process stand-in for the platform (token and sync endpoints, completion and log calls recorded). For example, answer one route:
+
+<LangTabs>
+<TabItem label="Go">
+
+```go title="sdk_test.go"
+p := fakeplatform.Start()
+t.Cleanup(p.Close)
+p.RespondGet("/api/clients/by-identifier/acme", http.StatusOK,
+	`{"id":"clt_0ACME","identifier":"acme","name":"Acme"}`)
+```
+
+`fakeplatform.ClientID`, `ClientSecret` and `p.BaseURL()` feed the `FLOWCATALYST_*` settings.
+
+</TabItem>
+<TabItem label="Java">
+
+```java title="PlatformApiCallTest.java"
+FakePlatform platform = FakePlatform.start();
+platform.respondGet("/api/roles", 200, rolesJson);
+// FakePlatform.CLIENT_ID, CLIENT_SECRET and baseUrl() feed FLOWCATALYST_*
+```
+
+`FakePlatform` is in `seroni-testing`, a plain test-scoped JAR.
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts title="logres.test.ts"
+const transport: HttpTransport = {
+  async send(req) {
+    calledPaths.push(new URL(req.url).pathname);
+    return ok<TransportResponse>({
+      status: 200, headers: hmap(), body: new Uint8Array(),
+    });
+  },
+};
+```
+
+Pass the transport to `ServiceClient` (`hmap()` is the test file's empty header map). Give `Receivers` a `FakeClock` and a `servicePrincipal`, and sign with `computeSignatureHex`.
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust title="tests/sync.rs"
+let cfg = PlatformConfig {
+    enabled: true,
+    base_url: base_url.to_owned(),
+    application: app(),
+    client_id: "orders-svc".to_owned(),
+    client_secret: None,
+    static_token: Some(Secret::new("test-token".to_owned())),
+    static_service_principal: Some(PrincipalId::try_from("prn_0SVC")?),
+    timeout: Duration::from_secs(2),
+};
+```
+
+Or pass a stub `ServicePrincipalProvider` and `CompletionReporter` to `ReceiverConfig`; sign deliveries with `TestDelivery`.
+
+</TabItem>
+</LangTabs>
+
+See [Testing](/framework/testing/testing/) and, for building signed deliveries, [Receivers](/framework/logres/receivers/#testing-receivers).

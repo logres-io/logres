@@ -10,116 +10,48 @@ sources:
   - "fw:seroni-logres/src/main/java/io/logres/seroni/flowcatalyst/processmanager"
   - "fw:go/process"
   - "fw:go/logres/processes.go"
-  - "fw:rust/crates/seroni-process"
+  - "fw:go/process/spec.go"
+  - "fw:go/process/decision.go"
+  - "fw:go/process/process_test.go"
+  - "fw:rust/crates/seroni-process/src/lib.rs"
+  - "fw:seroni-logres/src/main/java/io/logres/seroni/flowcatalyst/processmanager/ProcessDecision.java"
 ---
 
 import { TabItem } from '@astrojs/starlight/components';
 import LangTabs from '../../../../components/LangTabs.astro';
 
-Business processes that span multiple systems — order release to warehouse picking, custom customer QA holds, carrier booking, billing, and exception escalation — rarely begin from a single synchronous HTTP request. They react to **domain events** arriving in any order from several applications, resolve which live orchestration each event belongs to, and emit the right **`DispatchJob` commands** atomically.
+A **Process Manager** coordinates a business process that spans several systems. It reacts to **domain events** that arrive in any order, finds the live instance each event belongs to, and returns a **decision**: the next state, plus the **`DispatchJob` commands** to emit. The platform owns state, locking and atomic dispatch. **Scenarios** let each customer pick or override a flow.
 
-**Process Managers** extend Logres's explicit state-machine model to event-driven, correlation-based orchestration — with **Scenarios** so applications can let each enterprise customer select or override a flow (including customer-specific JVM Functions in `client_code`) without branching inside core code.
+## A Process Manager, top to bottom
 
-```mermaid
-stateDiagram-v2
-    direction LR
-    [*] --> awaiting_pick : order∶released / dispatch warehouse∶pick-order
-    awaiting_pick --> qa_hold : order∶picked (VIP) / dispatch acme∶request-qa
-    awaiting_pick --> awaiting_delivery : order∶picked / dispatch shipping∶create-label
-    awaiting_pick --> escalated : 4h SLA timeout
-    qa_hold --> awaiting_delivery : qa∶passed / dispatch shipping∶create-label
-    awaiting_delivery --> completed : parcel∶delivered / dispatch orders∶notify
-    completed --> [*]
-```
-
-## Features and capabilities at a glance
-
-- **Event-driven & correlation-based:** Automatically matches incoming domain events against active instances via dynamic multi-key correlation (`order_id`, then `qa_ticket_id`, then `shipment_ref`) — and deduplicates redeliveries with `pm_seen_events`.
-- **Three execution modes, one contract:**
-  1. **Declarative** — evaluated inline in `logres-server` (JSONPath correlation, join barriers, state timeouts, `${...}` payload templates, simple comparison guards).
-  2. **JVM Functions (primary default for custom & `client_code` flows)** — stateless Java 25 functions on the ingestor runner returning a typed `Decision`; `logres-server` owns state, locking, and atomic `DispatchJob` emission.
-  3. **Full Service Deployments (Go, Java 25, Rust)** — high-throughput remote `Decision` handlers or self-hosted in-app processes when transitions must share a local database transaction.
-- **Scenarios & per-client flow overrides:** Applications declare named **Scenarios** (expected input events, permitted output dispatch codes, default flow). Customers pick from the default, shared variants, or their own `CLIENT_SCOPED` custom JVM Functions — with **pinned-version in-flight draining** when switching flows mid-day.
-- **Out-of-order events, join barriers & timeouts:** `DEFER_IF_MISSING` uses Logres's native delivery backoff; `barriers` wait for multiple events in any order (`all(picked, paid)`); durable state timeouts use `scheduledFor` and ignore stale firings.
-- **Deterministic Mermaid diagrams & live Console UI:** Every Process Manager validates its graph at build/publish time, syncs a Mermaid v12-safe `stateDiagram-v2` into `Processes`, and surfaces live runs with clickable deep links to platform **Events** and **Dispatch Jobs**.
-
----
-
-## Durable workflows vs. Process Managers
-
-Use [Durable workflows](/framework/core/workflows/) for imperative, command-started flows owned by one service; use **Process Managers** for event-driven orchestration and customer-selectable flows:
-
-| Dimension | Durable workflows | Process Managers |
-|---|---|---|
-| **How a run starts** | Imperative `wf.Start(...)` from a use case | Reactive: a subscribed event matches a trigger |
-| **Instance lookup** | `run_id` or single active `WaitState` token | Multi-key correlation table (`order_id`, `shipment_ref`, …) |
-| **Primary side effect** | Local DB transactions & external HTTP steps | Atomic `DispatchJob` commands across apps/functions |
-| **Multi-event patterns** | Named wait branches | `ANY_ACTIVE` handlers, join barriers, out-of-order `DEFER_IF_MISSING` |
-| **Customer overrides** | Fixed in service code | **Scenarios** with per-client selectable flows & draining |
-| **Console / Admin UI** | Dedicated **Workflows** section | Dedicated **Processes** section (**Definitions**, **Runs**, **Scenarios**) |
-
----
-
-## Where to run a Process Manager: Declarative vs. Functions vs. In-App
-
-Every Process Manager shares the same graph schema, correlation engine, Mermaid renderer, and Scenario binding model — so you can choose the execution tier per flow (and even mix Declarative triggers with Function or Service triggers inside one Process Manager):
-
-| Dimension | Platform Declarative | JVM Function (Ingestor Runner) | In-App / Dedicated Service (Go, Java, Rust) |
-|---|---|---|---|
-| **Best for** | Event routing, operational notices/alerts, join barriers, SLA timers, simple field guards | Most custom & cross-system flows, and **per-client Scenario overrides** (`client_code`) | Heavyweight / very high-volume processes, or flows tightly coupled to rich in-app domain rules |
-| **Deployment footprint** | Zero — runs inline inside `logres-server` | Stateless JAR promoted via `logres fn promote` onto the shared ingestor runner | Full service deployment (application's own binary/container and scaling envelope) |
-| **State & locking** | Platform coordinator (`pm_instances`) | Platform coordinator (`pm_instances`); function stays 100% stateless | Platform coordinator calls your service's `POST /fc/process/{code}/decide` endpoint (or service runs domain use cases alongside its own DB) |
-| **Throughput & latency** | Lowest latency (in-process) | Great for standard business throughput & custom client rules | Highest throughput; custom concurrency pools, local caches, or direct read-model queries |
-| **Client overrides (`Scenarios`)** | Shared defaults & declarative variants | **Primary choice** for `CLIENT_SCOPED` customer flows in `client_code` | Default/core application flow that customer Functions can override per client |
-| **Typical examples** | Operational notices (`raise`/`resolve`), simple alert escalation, multi-event join barriers | Custom QA holds, ERP/WMS cross-system integrations, customer-specific approval branches | High-volume multi-part order orchestration, real-time dispatch settlement |
-
-### Practical rules of thumb
-
-1. **Start Declarative whenever the decision is pure routing.** If the transition only needs correlation keys, `DEFER_IF_MISSING`, join barriers (`all(a, b)`), state timeouts, simple field guards (`==`, `!=`, `>`, `>=`, `<`, `<=`, `in`, `exists`), and `${...}` dispatch templates — keep it declarative. Zero extra deployment, instant Mermaid fidelity, and no cold start.
-2. **Default to JVM Functions for custom logic and customer overrides.** Whenever a transition needs branching logic, payload transformation, or customer-specific rules that do not belong in the core product, author a stateless `ProcessManagerSpec` JVM Function in `client_code` (or an `INTEGRATION` application) and promote it to the ingestor runner. Your core application declares the **Scenario**, and customers select their Function without redeploying the core service.
-3. **Use an In-App Service (Go, Java, Rust) when volume or domain coupling demands it.** If a process runs at very high event volume, needs direct access to in-app domain policies/aggregates during decision evaluation, or must scale independently with the core application, declare the Process Manager in the service (`go/process`, Java `ProcessManagerSpec`, or Rust `seroni-process`) and serve its decision endpoint from the application itself — while still exposing a **Scenario** so individual customers can override the default flow with a Function later.
-
-### When *not* to use a Process Manager
-
-Not every event listener or multi-step flow should be a Process Manager:
-
-- **Step-by-step external API loops & retries inside one service** (e.g., walking a ranked list of carrier APIs, recording rejections, waiting on a driver offer timer, then walking the next carrier) → use a **[Durable workflow](/framework/core/workflows/)**. External HTTP calls belong in `ExternalState` with explicit local transactions and `WaitState` timers.
-- **Human-operated domain aggregates** (e.g., a warehouse picker claiming, scanning, and completing a pick task) → keep them as standard **domain aggregates + use cases**. Let the Process Manager orchestrate *between* aggregates, not replace them.
-- **Stateless fan-out / batch sweeps** (e.g., subscribing to 30 configuration-change events to re-evaluate fleet coverage across a client under a single client lock) → keep as a **standard subscription receiver**. There is no per-entity correlation lifecycle to track.
-
----
-
-## How cross-system & per-client routing works
-
-```mermaid
-flowchart LR
-  Events["Domain Events"] --> Router["Scenario Router\n(per client_id binding)"]
-  Router --> Coord["logres-server Coordinator\npm_instances · pm_correlations\npm_transitions · pm_seen_events"]
-  Coord --> Decl["Declarative Evaluator\n(joins, guards, timers)"]
-  Coord --> JVM["JVM Function Runner\n(custom & client_code)"]
-  Coord --> Svc["Go / Java / Rust Service\n(heavy deployments)"]
-  Coord --> Jobs["Atomic DispatchJobs\n+ Scheduled Timeouts"]
-```
-
-When an event arrives for a client:
-
-1. **In-flight instances always finish on their pinned flow:** If an active `pm_correlations` row matches the event's extracted key(s), the coordinator delivers the event to that instance under the exact `(manager_id, manager_version)` that started it.
-2. **New starts consult the client's Scenario binding:** Only the client's bound flow (or the Scenario's default when unbound) may create a new instance on `START_IF_MISSING` — default and custom flows never double-fire.
-3. **Switching flows drains safely:** Re-binding a customer from Standard to Custom leaves existing orders draining on Standard while every new order starts on Custom, with live draining counts shown in the UI.
-
----
-
-## Authoring a Process Manager in code
+For example, an order flow that holds high-value orders for QA:
 
 <LangTabs>
-  <TabItem label="Go">
+<TabItem label="Go">
+
 ```go
+type OrderState struct {
+    OrderID    string `json:"orderId"`
+    TotalCents int64  `json:"totalCents"`
+}
+
+type OrderReleased struct {
+    OrderID    string `json:"orderId"`
+    TotalCents int64  `json:"totalCents"`
+}
+
+type OrderPicked struct {
+    OrderID string `json:"orderId"`
+}
+
 b := process.Define[OrderState]("acme-int:orders:acme-qa-order").
     Name("Acme QA-Hold Order Flow").
     Scenario("orders:dispatch:order-lifecycle").
     ClientScoped("acme").
     InitialState("awaiting_pick").
-    State("awaiting_pick", "picking", &process.StateTimeout{After: 4 * time.Hour, To: "escalated", Label: "pick SLA 4h"}).
+    State("awaiting_pick", "picking", &process.StateTimeout{
+        After: 4 * time.Hour, To: "escalated", Label: "pick SLA 4h",
+    }).
     State("qa_hold", "qa", nil).
     State("escalated", "", nil).
     Terminal("completed", process.OutcomeCompleted).
@@ -127,21 +59,30 @@ b := process.Define[OrderState]("acme-int:orders:acme-qa-order").
     DispatchTarget("acme-int:request-qa", "acme-qa")
 
 process.OnEvent(b, "orders:dispatch:order:released", process.TriggerConfig{
-    WhenMissing:        process.StartIfMissing,
-    Correlate:          []process.CorrelationDef{{Key: "order_id", Path: "$.orderId"}},
+    WhenMissing: process.StartIfMissing,
+    Correlate: []process.CorrelationDef{
+        {Key: "order_id", Path: "$.orderId"},
+    },
     AllowedNextStates:  []string{"awaiting_pick"},
     EmitsDispatchCodes: []string{"warehouse:pick-order"},
-}, func(_ context.Context, _ process.TypedInstance[OrderState], ev OrderReleased) (*process.Decision[OrderState], error) {
-    return process.GoTo("awaiting_pick", OrderState{OrderID: ev.OrderID, TotalCents: ev.TotalCents}).
-        Dispatch("warehouse:pick-order", map[string]any{"orderId": ev.OrderID}, ev.OrderID), nil
+}, func(
+    _ context.Context, _ process.TypedInstance[OrderState], ev OrderReleased,
+) (*process.Decision[OrderState], error) {
+    next := OrderState{OrderID: ev.OrderID, TotalCents: ev.TotalCents}
+    return process.GoTo("awaiting_pick", next).
+        Dispatch("warehouse:pick-order",
+            map[string]any{"orderId": ev.OrderID}, ev.OrderID), nil
 })
 
 spec, err := b.Build()
 ```
-  </TabItem>
-  <TabItem label="Java">
-```java
-// Stateless Java 25 Process Manager — runs as a JVM Function on the ingestor runner
+
+`Build` validates the graph and generates the Mermaid diagram. The first argument to `Define` is a three-part code: `application:area:name`.
+
+</TabItem>
+<TabItem label="Java">
+
+```java {7-15,17-24}
 public final class AcmeQaOrderProcess {
 
   public record OrderState(String orderId, long totalCents) {}
@@ -154,8 +95,8 @@ public final class AcmeQaOrderProcess {
           .scenario("orders:dispatch:order-lifecycle")
           .clientScoped("acme")
           .initialState("awaiting_pick")
-          .state("awaiting_pick", "picking",
-              new ProcessManagerSpec.TimeoutDef(Duration.ofHours(4), "escalated", "pick SLA 4h"))
+          .state("awaiting_pick", "picking", new ProcessManagerSpec.TimeoutDef(
+              Duration.ofHours(4), "escalated", "pick SLA 4h"))
           .state("qa_hold", "qa", null)
           .state("escalated")
           .terminal("completed", ProcessManagerSpec.TerminalOutcome.COMPLETED)
@@ -167,32 +108,41 @@ public final class AcmeQaOrderProcess {
               .transitionsTo("awaiting_pick")
               .emits("warehouse:pick-order")
               .handle((inst, ev) -> ProcessDecision
-                  .goTo("awaiting_pick", new OrderState(ev.orderId(), ev.totalCents()))
-                  .dispatch("warehouse:pick-order", Map.of("orderId", ev.orderId()), ev.orderId())
+                  .goTo("awaiting_pick",
+                      new OrderState(ev.orderId(), ev.totalCents()))
+                  .dispatch("warehouse:pick-order", Map.of("orderId", ev.orderId()),
+                      ev.orderId())
                   .build())
-          .onEvent("warehouse:picking:order:picked", OrderPicked.class)
-              .from("awaiting_pick", "escalated")
-              .deferIfMissing(Duration.ofMinutes(10))
-              .correlate("order_id", "$.orderId")
-              .transitionsTo("qa_hold", "completed")
-              .emits("acme-int:request-qa")
-              .handle((inst, ev) -> {
-                var st = inst.data();
-                if (st != null && st.totalCents() >= 100_000) {
-                  String ticket = "QA-" + ev.orderId();
-                  return ProcessDecision.goTo("qa_hold", st)
-                      .bindKey("qa_ticket_id", ticket)
-                      .dispatch("acme-int:request-qa", Map.of("ticketId", ticket), ev.orderId())
-                      .build();
-                }
-                return ProcessDecision.goTo("completed", st).build();
-              })
           .build();
 }
 ```
-  </TabItem>
-  <TabItem label="Rust">
+
+This is stateless Java 25: it runs as a JVM Function on the ingestor runner, and the platform keeps the state.
+
+</TabItem>
+<TabItem label="Rust">
+
 ```rust
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct OrderState {
+    order_id: String,
+    total_cents: i64,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct OrderReleased {
+    order_id: String,
+    total_cents: i64,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct OrderPicked {
+    order_id: String,
+}
+
 let spec = ProcessSpec::<OrderState>::builder("acme-int:orders:acme-qa-order")
     .name("Acme QA-Hold Order Flow")
     .scenario("orders:dispatch:order-lifecycle")
@@ -213,24 +163,426 @@ let spec = ProcessSpec::<OrderState>::builder("acme-int:orders:acme-qa-order")
             from: vec![FROM_START.into()],
             when_missing: WhenMissing::StartIfMissing,
             defer_max_wait: None,
-            correlate: vec![CorrelationDef { key: "order_id".into(), path: "$.orderId".into() }],
+            correlate: vec![CorrelationDef {
+                key: "order_id".into(),
+                path: "$.orderId".into(),
+            }],
             allowed_next_states: vec!["awaiting_pick".into()],
             emits_dispatch_codes: vec!["warehouse:pick-order".into()],
         },
         |_inst, ev: OrderReleased| {
             let group = ev.order_id.clone();
             let payload = serde_json::json!({ "orderId": ev.order_id });
-            Decision::go_to("awaiting_pick", Some(OrderState { order_id: ev.order_id, total_cents: ev.total_cents }))
+            let next = OrderState {
+                order_id: ev.order_id,
+                total_cents: ev.total_cents,
+            };
+            Decision::go_to("awaiting_pick", Some(next))
                 .dispatch("warehouse:pick-order", &payload, Some(group))
         },
     )
     .build()?;
 ```
-  </TabItem>
+
+`build` validates the graph and generates the Mermaid diagram.
+
+</TabItem>
 </LangTabs>
 
-## Surfacing Scenarios in your application
+The Console shows the graph as this diagram:
 
-Applications query candidate flows for a client via `GET /api/process-managers/scenarios/{code}/candidates?clientId={clientId}` (wrapped by `flowcatalyst.ProcessManagerClient` in Go), display each candidate's Mermaid diagram and scope badge (`Default`, `Shared variant`, `Client custom`), and persist the selection with `PUT /api/clients/{clientId}/process-scenarios/{code}`.
+```mermaid
+stateDiagram-v2
+    direction LR
+    [*] --> awaiting_pick : order∶released / dispatch warehouse∶pick-order
+    awaiting_pick --> qa_hold : order∶picked (VIP) / dispatch acme∶request-qa
+    awaiting_pick --> awaiting_delivery : order∶picked / dispatch shipping∶create-label
+    awaiting_pick --> escalated : 4h SLA timeout
+    qa_hold --> awaiting_delivery : qa∶passed / dispatch shipping∶create-label
+    awaiting_delivery --> completed : parcel∶delivered / dispatch orders∶notify
+    completed --> [*]
+```
 
-For the complete normative contract — PostgreSQL DDL, wire schemas, `abi.Describe` extension, RBAC rules, and Mermaid hygiene rules — see the [Process Managers specification](/framework/specs/process-managers/).
+## Features and capabilities at a glance
+
+| Capability | What you get | In code |
+|---|---|---|
+| Correlation | Each event finds its instance by key (`order_id`, then `qa_ticket_id`, then `shipment_ref`); redeliveries are dropped via `pm_seen_events` | `Correlate`, `BindKey` |
+| Three execution modes | Declarative rules, JVM Functions, or a Go, Java 25 or Rust service, under one contract | [Where to run it](#where-to-run-a-process-manager-declarative-vs-functions-vs-in-app) |
+| Scenarios | Named flows a customer can pick or override, with pinned-version draining on a switch | `Scenario`, `ClientScoped` |
+| Out-of-order events | `DEFER_IF_MISSING` uses the platform's delivery backoff | `DeferIfMissing` |
+| Join barriers | Wait for several events in any order, `all(picked, paid)` | `Barrier`, `SetFlag` |
+| State timeouts | Durable; stale firings are ignored | `StateTimeout`, `Timeout` |
+| Mermaid and Console | The graph is validated at build and publish time, synced as a Mermaid v12-safe `stateDiagram-v2` into `Processes`, with live runs linking to **Events** and **Dispatch Jobs** | `Mermaid()` |
+
+## React to events in any order
+
+An event can arrive before the instance it belongs to exists. Set `WhenMissing` to `DeferIfMissing` and the platform redelivers it with backoff, up to `DeferMaxWait`. `StartIfMissing` begins a run; `IgnoreIfMissing` drops the event.
+
+For example, the `picked` trigger can arrive early, and binds a new key:
+
+<LangTabs>
+<TabItem label="Go">
+
+```go {3-4,14-16}
+process.OnEvent(b, "warehouse:picking:order:picked", process.TriggerConfig{
+    From:         []string{"awaiting_pick", "escalated"},
+    WhenMissing:  process.DeferIfMissing,
+    DeferMaxWait: 10 * time.Minute,
+    Correlate: []process.CorrelationDef{
+        {Key: "order_id", Path: "$.orderId"},
+    },
+    AllowedNextStates:  []string{"qa_hold", "completed"},
+    EmitsDispatchCodes: []string{"acme-int:request-qa"},
+}, func(
+    _ context.Context, inst process.TypedInstance[OrderState], ev OrderPicked,
+) (*process.Decision[OrderState], error) {
+    if inst.Data.TotalCents < 100_000 {
+        return process.GoTo("completed", inst.Data), nil
+    }
+    ticket := "QA-" + ev.OrderID
+    return process.GoTo("qa_hold", inst.Data).
+        BindKey("qa_ticket_id", ticket).
+        Dispatch("acme-int:request-qa",
+            map[string]any{"ticketId": ticket}, ev.OrderID), nil
+})
+```
+
+</TabItem>
+<TabItem label="Java">
+
+```java {2-3,9-11}
+          .onEvent("warehouse:picking:order:picked", OrderPicked.class)
+              .from("awaiting_pick", "escalated")
+              .deferIfMissing(Duration.ofMinutes(10))
+              .correlate("order_id", "$.orderId")
+              .transitionsTo("qa_hold", "completed")
+              .emits("acme-int:request-qa")
+              .handle((inst, ev) -> {
+                var st = inst.data();
+                if (st != null && st.totalCents() >= 100_000) {
+                  String ticket = "QA-" + ev.orderId();
+                  return ProcessDecision.goTo("qa_hold", st)
+                      .bindKey("qa_ticket_id", ticket)
+                      .dispatch("acme-int:request-qa",
+                          Map.of("ticketId", ticket), ev.orderId())
+                      .build();
+                }
+                return ProcessDecision.goTo("completed", st).build();
+              })
+```
+
+This continues the builder chain above, before `.build()`.
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust {3-4,16-18}
+    .on_event(
+        "warehouse:picking:order:picked",
+        TriggerConfig {
+            from: vec!["awaiting_pick".into(), "escalated".into()],
+            when_missing: WhenMissing::DeferIfMissing,
+            defer_max_wait: Some(Duration::from_secs(600)),
+            correlate: vec![CorrelationDef {
+                key: "order_id".into(),
+                path: "$.orderId".into(),
+            }],
+            allowed_next_states: vec!["qa_hold".into(), "completed".into()],
+            emits_dispatch_codes: vec!["acme-int:request-qa".into()],
+        },
+        |inst, ev: OrderPicked| {
+            let st = inst.data;
+            if st.as_ref().is_some_and(|s| s.total_cents >= 100_000) {
+                let ticket = format!("QA-{}", ev.order_id);
+                let payload = serde_json::json!({ "ticketId": ticket });
+                Decision::go_to("qa_hold", st)
+                    .bind_key("qa_ticket_id", ticket)
+                    .dispatch("acme-int:request-qa", &payload, Some(ev.order_id))
+            } else {
+                Ok(Decision::go_to("completed", st))
+            }
+        },
+    )
+```
+
+This continues the builder chain above, before `.build()`.
+
+</TabItem>
+</LangTabs>
+
+`BindKey` adds a correlation key, so a later `qa_ticket_id` event finds the same instance. `AllowedNextStates` and `EmitsDispatchCodes` bound what the handler may return and draw the diagram. To handle an event in any live state, use `FromAnyActive` (Java: `onAnyActive`).
+
+## Join barriers and timeouts
+
+A **barrier** fires once every named flag is set, in any order. A **timeout** fires if nothing happens in time. For example:
+
+<LangTabs>
+<TabItem label="Go">
+
+```go
+b.Barrier("awaiting_both", []string{"picked", "paid"}, "ready", "picked and paid")
+
+// In a handler: set one flag, and give this state a shorter timeout.
+return process.GoTo("awaiting_both", inst.Data).
+    SetFlag("picked").
+    Timeout(2*time.Hour, "pickup SLA"), nil
+```
+
+</TabItem>
+<TabItem label="Java">
+
+```java
+.barrier("awaiting_both", List.of("picked", "paid"), "ready", "picked and paid")
+
+// In a handler: set one flag, and give this state a shorter timeout.
+return ProcessDecision.goTo("awaiting_both", st)
+    .setFlag("picked")
+    .timeout(Duration.ofHours(2), "pickup SLA")
+    .build();
+```
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust
+.barrier(
+    "awaiting_both",
+    vec!["picked".into(), "paid".into()],
+    "ready",
+    Some("picked and paid".into()),
+)
+
+// In a handler: set one flag, and give this state a shorter timeout.
+Decision::go_to("awaiting_both", st)
+    .set_flag("picked")
+    .timeout(Duration::from_secs(2 * 3600), Some("pickup SLA".into()))
+```
+
+</TabItem>
+</LangTabs>
+
+The states `awaiting_both` and `ready` must exist in the graph. Without a label, the diagram shows `all(paid, picked)`.
+
+## Durable workflows vs. Process Managers
+
+Use [Durable workflows](/framework/core/workflows/) for imperative, command-started flows owned by one service. Use a Process Manager for event-driven orchestration and customer-selectable flows:
+
+| Dimension | Durable workflows | Process Managers |
+|---|---|---|
+| **How a run starts** | Imperative `wf.Start(...)` from a use case | Reactive: a subscribed event matches a trigger |
+| **Instance lookup** | `run_id` or single active `WaitState` token | Multi-key correlation table (`order_id`, `shipment_ref`, ...) |
+| **Primary side effect** | Local DB transactions & external HTTP steps | Atomic `DispatchJob` commands across apps/functions |
+| **Multi-event patterns** | Named wait branches | `ANY_ACTIVE` handlers, join barriers, out-of-order `DEFER_IF_MISSING` |
+| **Customer overrides** | Fixed in service code | **Scenarios** with per-client selectable flows & draining |
+| **Console / Admin UI** | Dedicated **Workflows** section | Dedicated **Processes** section (**Definitions**, **Runs**, **Scenarios**) |
+
+## Where to run a Process Manager: Declarative vs. Functions vs. In-App
+
+Every Process Manager shares the same graph schema, correlation engine, Mermaid renderer and Scenario binding model, so you choose the execution tier per flow. You can even mix Declarative, Function and Service triggers inside one Process Manager:
+
+| Dimension | Platform Declarative | JVM Function (Ingestor Runner) | In-App / Dedicated Service (Go, Java, Rust) |
+|---|---|---|---|
+| **Best for** | Event routing, operational notices/alerts, join barriers, SLA timers, simple field guards | Most custom & cross-system flows, and **per-client Scenario overrides** (`client_code`) | Heavyweight / very high-volume processes, or flows tightly coupled to rich in-app domain rules |
+| **Deployment footprint** | Zero: runs inline inside `logres-server` | Stateless JAR promoted via `logres fn promote` onto the shared ingestor runner | Full service deployment (the application's own binary/container and scaling envelope) |
+| **State & locking** | Platform coordinator (`pm_instances`) | Platform coordinator (`pm_instances`); the function stays 100% stateless | Platform coordinator calls your service's `POST /fc/process/{code}/decide` endpoint (or the service runs domain use cases alongside its own DB) |
+| **Throughput & latency** | Lowest latency (in-process) | Great for standard business throughput & custom client rules | Highest throughput; custom concurrency pools, local caches, or direct read-model queries |
+| **Client overrides (`Scenarios`)** | Shared defaults & declarative variants | **Primary choice** for `CLIENT_SCOPED` customer flows in `client_code` | Default/core application flow that customer Functions can override per client |
+| **Typical examples** | Operational notices (`raise`/`resolve`), simple alert escalation, multi-event join barriers | Custom QA holds, ERP/WMS cross-system integrations, customer-specific approval branches | High-volume multi-part order orchestration, real-time dispatch settlement |
+
+### Practical rules of thumb
+
+| The transition needs | Run it as | Why |
+|---|---|---|
+| Only correlation keys, `DEFER_IF_MISSING`, barriers (`all(a, b)`), state timeouts, simple guards (`==`, `!=`, `>`, `>=`, `<`, `<=`, `in`, `exists`) and `${...}` dispatch templates | Declarative | No extra deployment, exact Mermaid, no cold start |
+| Branching logic, payload transformation, or customer rules that do not belong in the core product | A stateless JVM Function in `client_code` (or an `INTEGRATION` application), built with `ProcessManagerSpec` and promoted to the ingestor runner | The core application declares the **Scenario**; customers select their Function without a redeploy |
+| Very high event volume, direct access to in-app domain policies or aggregates while deciding, or independent scaling | An in-app service: `go/process`, Java `ProcessManagerSpec` or Rust `seroni-process`, serving its own decision endpoint | Still expose a **Scenario** so a customer can override the default flow with a Function later |
+
+### When not to use a Process Manager
+
+| You want to | Use instead |
+|---|---|
+| Loop over external APIs with retries inside one service (walk a ranked list of carrier APIs, record rejections, wait on a driver offer timer, try the next carrier) | A [Durable workflow](/framework/core/workflows/): external HTTP calls belong in `ExternalState`, with explicit local transactions and `WaitState` timers |
+| Let a person drive a domain aggregate (a picker claims, scans and completes a pick task) | Domain aggregates and use cases. The Process Manager orchestrates *between* aggregates and does not replace them |
+| Fan out or sweep without per-entity state (30 configuration-change events re-evaluating fleet coverage under one client lock) | A standard subscription receiver. There is no correlation lifecycle to track |
+
+## How cross-system and per-client routing works
+
+```mermaid
+flowchart LR
+  Events["Domain Events"] --> Router["Scenario Router\n(per client_id binding)"]
+  Router --> Coord["logres-server Coordinator\npm_instances · pm_correlations\npm_transitions · pm_seen_events"]
+  Coord --> Decl["Declarative Evaluator\n(joins, guards, timers)"]
+  Coord --> JVM["JVM Function Runner\n(custom & client_code)"]
+  Coord --> Svc["Go / Java / Rust Service\n(heavy deployments)"]
+  Coord --> Jobs["Atomic DispatchJobs\n+ Scheduled Timeouts"]
+```
+
+When an event arrives for a client:
+
+1. **In-flight instances finish on their pinned flow.** If an active `pm_correlations` row matches the event's key, the event goes to the `(manager_id, manager_version)` that started it.
+2. **New starts follow the client's Scenario binding.** Only the bound flow (or the Scenario default when unbound) may create an instance on `START_IF_MISSING`, so default and custom flows never both fire.
+3. **Switching flows drains safely.** Re-binding a customer from Standard to Custom leaves existing orders on Standard while new ones start on Custom. The UI shows the draining counts.
+
+## Register a Process Manager
+
+Register the built spec so the platform learns its diagram:
+
+<LangTabs>
+<TabItem label="Go">
+
+```go
+reg := process.NewRegistry()
+if err := reg.Register(spec); err != nil { // rejects a duplicate code
+    return err
+}
+logres.DeclareProcessManagers(platform, reg) // syncs each diagram into Processes
+```
+
+</TabItem>
+<TabItem label="Java">
+
+```java
+// One processManagers[] entry for META-INF/flowcatalyst/function.json
+String entry = AcmeQaOrderProcess.SPEC.toDescribeEntryJson(
+    "/fc/process/acme-int:orders:acme-qa-order/decide");
+
+// At runtime: decode the request body, return the decision JSON
+String reply = AcmeQaOrderProcess.SPEC.handleJson(requestBody);
+```
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust
+// The describe entry for the platform, and the decision handler
+let path = "/fc/process/acme-int:orders:acme-qa-order/decide";
+let entry = spec.to_describe_entry(path);
+let reply = spec.handle_decision_json(&request_body)?;
+```
+
+</TabItem>
+</LangTabs>
+
+In Go, `spec.HandleDecision` takes a `process.DecisionRequest` and returns a `process.DecisionResponse`; mount it behind `POST /fc/process/{code}/decide`.
+
+## Test a decision
+
+Send a request, read the response. For example, a high-value `picked` event must reach `qa_hold`:
+
+<LangTabs>
+<TabItem label="Go">
+
+```go
+resp, err := spec.HandleDecision(ctx, process.DecisionRequest{
+    ProtocolVersion: 1,
+    ProcessCode:     spec.Code(),
+    Instance: process.DecisionInstanceRef{
+        ID: "pmi_1", ClientID: "clt_acme", State: "awaiting_pick",
+        Keys: map[string]string{"order_id": "ORD-7"},
+        Data: json.RawMessage(`{"orderId":"ORD-7","totalCents":250000}`),
+    },
+    Trigger: process.DecisionTriggerRef{
+        Kind: "EVENT", EventID: "evn_2",
+        EventType: "warehouse:picking:order:picked",
+        Data:      json.RawMessage(`{"orderId":"ORD-7"}`),
+    },
+})
+// resp.Outcome == process.DecisionTransition, resp.NextState == "qa_hold"
+```
+
+</TabItem>
+<TabItem label="Java">
+
+```java
+String reply = AcmeQaOrderProcess.SPEC.handleJson("""
+    {
+      "protocolVersion": 1,
+      "processCode": "acme-int:orders:acme-qa-order",
+      "processVersion": 1,
+      "instance": {
+        "id": "pmi_1", "clientId": "clt_acme", "isNew": false,
+        "state": "awaiting_pick", "version": 2, "correlationId": "cor_1",
+        "keys": {"order_id": "ORD-7"}, "flags": [],
+        "data": {"orderId": "ORD-7", "totalCents": 250000}
+      },
+      "trigger": {
+        "kind": "EVENT", "eventId": "evn_2",
+        "eventType": "warehouse:picking:order:picked",
+        "data": {"orderId": "ORD-7"}
+      }
+    }
+    """);
+// reply: "outcome":"TRANSITION", "nextState":"qa_hold"
+```
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust
+let reply = spec.handle_decision_json(r#"{
+    "protocolVersion": 1,
+    "processCode": "acme-int:orders:acme-qa-order",
+    "processVersion": 1,
+    "instance": {
+        "id": "pmi_1", "clientId": "clt_acme", "isNew": false,
+        "state": "awaiting_pick", "version": 2, "correlationId": "cor_1",
+        "keys": {"order_id": "ORD-7"}, "flags": [],
+        "data": {"orderId": "ORD-7", "totalCents": 250000}
+    },
+    "trigger": {
+        "kind": "EVENT", "eventId": "evn_2",
+        "eventType": "warehouse:picking:order:picked",
+        "data": {"orderId": "ORD-7"}
+    }
+}"#)?;
+// reply: "outcome":"TRANSITION", "nextState":"qa_hold"
+```
+
+</TabItem>
+</LangTabs>
+
+## Surface Scenarios in your application
+
+List a client's candidate flows (scope `Default`, `Shared variant` or `Client custom`, each with its diagram) and save the choice:
+
+<LangTabs>
+<TabItem label="Go">
+
+```go
+c := &logres.ProcessManagerClient{BaseURL: baseURL, Token: tokenFn}
+
+cands, err := c.ListCandidates(ctx, "orders:dispatch:order-lifecycle", clientID)
+if err != nil {
+    return err
+}
+err = c.SetScenarioBinding(ctx, clientID,
+    "orders:dispatch:order-lifecycle", cands.Candidates[0].ManagerCode)
+```
+
+`ClearScenarioBinding` returns the client to the Scenario's default flow. `SyncScenarios` publishes your declared Scenarios.
+
+</TabItem>
+<TabItem label="Java">
+
+```http
+GET /api/process-managers/scenarios/{code}/candidates?clientId={clientId}
+PUT /api/clients/{clientId}/process-scenarios/{code}
+```
+
+The Java framework has no client for these endpoints; call them directly.
+
+</TabItem>
+<TabItem label="Rust">
+
+```http
+GET /api/process-managers/scenarios/{code}/candidates?clientId={clientId}
+PUT /api/clients/{clientId}/process-scenarios/{code}
+```
+
+The Rust framework has no client for these endpoints; call them directly.
+
+</TabItem>
+</LangTabs>
+
+For the complete normative contract (PostgreSQL DDL, wire schemas, the `abi.Describe` extension, RBAC rules and Mermaid hygiene rules), see the [Process Managers specification](/framework/specs/process-managers/).

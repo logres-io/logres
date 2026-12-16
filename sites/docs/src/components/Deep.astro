@@ -1,0 +1,26 @@
+---
+// A section the reader opens when they want it: the reasoning, the edge cases, the paragraph that
+// explains every symbol of the example above. The page reads as code and short sentences; the
+// depth is one click away and is still in the HTML, so site search and the browser's
+// find-in-page reach it (Chrome opens a closed <details> on a match).
+//
+// <Deep summary="How a conflict is detected">
+//
+// Markdown, code blocks and <LangTabs> all work inside. Leave a blank line after the opening tag.
+//
+// </Deep>
+//
+// Do not put a heading inside: the table of contents would point into a closed box. A link to an
+// id inside opens the box first (the script in overrides/MarkdownContent.astro).
+interface Props {
+	summary: string;
+	open?: boolean;
+}
+
+const { summary, open = false } = Astro.props;
+---
+
+<details class="fc-deep" open={open}>
+	<summary><span class="fc-deep-label">{summary}</span></summary>
+	<div class="fc-deep-body"><slot /></div>
+</details>

@@ -208,8 +208,8 @@ Rules, keys and tickets for who may listen are covered with the push sync in
 
 ### In a use case
 
-When you use the SDK's use-case envelope, add pushes to the plan so they are written after the event
-in the plan's transaction:
+When you use the SDK's use-case envelope (`Operation`, `Plan`, `Runner`), add pushes to the plan so
+they are written after the events in the plan's transaction:
 
 ```php
 return Plan::save($order, $repo, $event)->andPush(
@@ -220,6 +220,28 @@ return Plan::save($order, $repo, $event)->andPush(
 An invalid push fails the plan with a validation error and the transaction rolls back. The unit of
 work must implement `PushesUnitOfWork`; `OutboxUnitOfWork`, the default binding of `UnitOfWork`,
 does.
+
+`Plan` also supports composing multiple operations in one atomic transaction without letting any
+individual operation own a transaction:
+
+```php
+// Inside a composite Operation::execute():
+$p1 = Runner::plan($cancelOrderOp, $cancelCmd, $context);
+if ($p1 instanceof UseCaseError) {
+    return $p1;
+}
+$p2 = Runner::plan($issueCreditOp, new IssueCredit($p1->event()->orderId(), $amount), $context);
+if ($p2 instanceof UseCaseError) {
+    return $p2;
+}
+return $p1->merge($p2); // Runner::run commits all writes, events and pushes in one transaction
+```
+
+- `Plan::andSave(...)`, `Plan::andDelete(...)`, `Plan::andEmit(...)`, and `$plan->merge(...$others)`
+  are immutable and apply all steps in order inside the single transaction opened by `Runner::run`.
+- `Runner::plan($op, $cmd, $ctx)` runs `validate → execute` without opening a transaction (outer
+  command owns coarse `authorize`); use `Runner::planAuthorized($op, $cmd, $ctx)` when the
+  sub-operation's own `authorize` must also run.
 
 ## Transactions
 

@@ -16,252 +16,383 @@ sources:
   - "fw:ui-kit/components/local-number.md"
   - "fw:ui-kit/components/local-money.md"
   - "fw:ui-kit/components/local-quantity.md"
+  - "fw:go/ui/views/views.go"
+  - "fw:go/ui/kit/time_templ.go"
+  - "fw:seroni-ui/src/main/java/io/logres/seroni/ui/Views.java"
+  - "fw:rust/crates/seroni-ui/src/views.rs"
 ---
 
 import { TabItem } from '@astrojs/starlight/components';
 import LangTabs from '../../../../components/LangTabs.astro';
+import Why from '../../../../components/Why.astro';
 
-A service used in more than one country soon needs its screens in more than one language, and every date,
-number and amount written the way the reader expects. Doing it by hand means string tables scattered through
-templates, plurals that are wrong in one language, a date formatted on the server in the server's locale, and
-kit components (a pager's "Showing 1 to 10 of 55", a dialog's Cancel) that stay in English whatever you do.
+Language support shows the [server-rendered UI](/framework/ui/server-rendered/) in more than one language,
+with dates, numbers and amounts written the way the reader expects. English is the source language and the
+fallback of every message; Afrikaans ships as the showcase. See the [specification](/framework/specs/i18n/).
 
-This is the mechanism for showing the [server-rendered UI](/framework/ui/server-rendered/) in more than one
-language. English is the source language, the default and the fallback of every message. Afrikaans ships as
-the showcase; more languages follow as needed. API error bodies do not change: they keep their code and their
-English `message`. The normative text is the [languages specification](/framework/specs/i18n/).
+For example, declare the languages, load your catalogs over the kit's, and translate in a handler:
 
-The Nuxt UI package does not ship a message catalog. Its date display (`FwLocalTime`) formats in the
-viewer's browser locale, or a locale you pass.
+<LangTabs>
+<TabItem label="Go">
+
+```go title="main.go" {8-11,15}
+//go:embed i18n/*.json
+var catalogs embed.FS
+
+func wire(mux http.Handler) (http.Handler, error) {
+	layer, err := i18n.LoadFS(catalogs, "i18n")
+	if err != nil {
+		return nil, err
+	}
+	cfg := i18n.Config{
+		Supported: []string{"en", "af"},
+		Bundle:    i18n.Kit().With(layer),
+	}
+	return i18n.Middleware(cfg)(mux), nil
+}
+
+// in a handler, with the request's context:
+label := i18n.T(ctx, "app.orders.count", i18n.Args{"count": n})
+```
+
+</TabItem>
+<TabItem label="Java">
+
+```java title="App.java" {3-8,13}
+var catalogs = Bundle.loadClasspath(
+    App.class.getClassLoader(), "i18n", List.of("en", "af"));
+var views = Views.builder(ASSETS)
+    .locales(LocaleResolver.builder()
+        .supported("en", "af")
+        .build())
+    .catalogs(Bundle.kit().with(catalogs))
+    .build();
+
+// in a handler:
+var messages = views.messages(request);
+String label = messages.t("app.orders.count", Map.of("count", n));
+```
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust title="main.rs" {2-9,14}
+let app_layer = load_dir(Path::new("i18n"))?;
+let bundle = Arc::new(kit().with_layer(app_layer));
+let config = ViewsConfig {
+    locales: Some(LocaleConfig {
+        supported: vec!["en".to_owned(), "af".to_owned()],
+        bundle: Some(bundle),
+    }),
+    ..Default::default()
+};
+let views = Views::new(assets, config)?;
+
+// per request:
+let ctx = views.render_ctx(&headers, user_locale, tenant_locale);
+let label = ctx.t_args("app.orders.count", &args([("count", "3")]));
+```
+
+</TabItem>
+</LangTabs>
+
+The resolved tag goes to `<html lang>`; the page, its flashes and its Datastar patches render with it. A
+catalog is plain JSON, one file per language:
+
+```json title="i18n/af.json"
+{
+  "app.orders.count": {
+    "one": "{count} bestelling",
+    "other": "{count} bestellings"
+  },
+  "flash.saved": "Gestoor.",
+  "flash.saved.detail": "Die bestelling is gestoor."
+}
+```
 
 ## When to use it, and when not
 
-Use it for the text and the formatted values of server-rendered pages: your own labels and messages, the kit's
-own strings, validation messages and flash messages. Even an application that ships only English benefits from
-the date, number and money components, which format in the reader's browser.
+Use it for the text of server-rendered pages: your labels, the kit's strings, validation messages and flashes.
+Even an English-only application benefits from the date, number and money components.
 
-It does not cover:
+| Not covered | What happens instead |
+|---|---|
+| API responses | Error bodies keep their code and English `message`; a client maps the code to its own text |
+| The Nuxt UI package | It ships no catalog; its `FwLocalTime` formats in the viewer's browser locale, or a locale you pass |
+| Formatting on the server | There is no server-side locale data: the server writes plain values, the browser formats them |
+| The brand and third-party scripts | The logo's accessible name and the code editor's and diagram's own phrases stay as they are |
 
-- **API responses.** Error bodies keep their code and their English `message`; a client that shows them to a
-  user maps the code to its own text.
-- **The Nuxt UI package.** It has no catalog; a Vue application uses its own approach.
-- **Formatting on the server.** There is no server-side locale data. The server writes plain values and the
-  browser formats them, so the page reads correctly in the reader's language without the server knowing the
-  rules of every locale.
-- **The brand and third-party scripts.** The logo's accessible name and the code editor's and diagram's own
-  phrases are not translated.
+## Catalogs and lookup
 
-## What it does
+A message is a string, or a plural object keyed by CLDR category. <Why title="Why not ICU MessageFormat">A translator edits plain JSON, and there is no message syntax to get wrong.</Why> Only `{name}` placeholders and plural objects are syntax.
 
-- **Catalogs.** One flat JSON file per language, `ui-kit/messages/<tag>.json`. A message is a string, or a
-  plural object whose keys are CLDR categories (`zero`, `one`, `two`, `few`, `many`, `other`; `other` is
-  required, and a category a message lacks falls back to `other`). Placeholders are `{name}`; a doubled opening
-  or closing brace is a literal brace, and a placeholder whose argument is not given stays as it is. Nothing
-  else is syntax, so this is not ICU MessageFormat: a translator edits plain JSON, and there is no message
-  syntax to get wrong.
-- **Keys** start with a namespace: `kit.` for the UI kits, `validation.<CODE>` for validation codes,
-  `flash.<key>` for an application's flashes, and the application's own (`app.` by convention). A key matches
-  `[a-z0-9]+(\.[A-Za-z0-9_-]+)+`. An application's catalogs live in its own `i18n/<tag>.json` files.
-- **Lookup**, per key: the locale's tag (`af-ZA`), then its language (`af`), then `en`. A key no catalog has
-  renders as itself, and the tests fail on it.
-- **Layers.** The kit's catalog first, then the application's catalogs on top. Within one tag the top layer
-  wins, so an application can override a kit message in a language it ships. An English override never beats
-  the kit's Afrikaans for an Afrikaans user.
-- **Plurals.** The category comes from the argument `count` (an integer or a decimal) by the CLDR rule of the
-  message's language: `en` (one when the number is exactly 1 with no fraction digits), `af` (one when n = 1,
-  so `1.0` too), `zu` (one when the integer part is 0 or n = 1). Any other language uses `en`'s rule.
-- **Locale of a request**, resolved once: the user's preference, the tenant's default, `Accept-Language` by
-  quality, then `en`, keeping the first that names a language the application supports (`en` is always added to
-the supported tags). The result is always
-  one of the tags the application declared: a candidate that is not supported gives the first supported tag of
-  its language (`af-ZA` asked, `af` supported, gives `af`), so `<html lang>` never carries a region the
-  application did not declare.
+| Part | Rule |
+|---|---|
+| Message | A string, or a plural object with keys `zero`, `one`, `two`, `few`, `many`, `other` |
+| Plural object | `other` is required; a category a message lacks falls back to `other` |
+| Placeholder | `{name}`; a doubled brace is a literal brace; a placeholder with no argument stays as written |
+| Key | Starts with a namespace and matches `[a-z0-9]+(\.[A-Za-z0-9_-]+)+`: `kit.`, `validation.<CODE>`, `flash.<key>`, `app.` by convention |
+| Catalog file | `ui-kit/messages/<tag>.json` for the kit; `i18n/<tag>.json` for an application |
+| Lookup | Per key: the locale's tag (`af-ZA`), then its language (`af`), then `en` |
+| Missing key | Renders as itself, and the tests fail on it; add it to `en` first |
+| Layers | The kit's catalog first, your catalogs on top; within one tag the top layer wins |
+| Plural rule | From the argument `count` by CLDR: `en` one when exactly 1 with no fraction digits; `af` one when n = 1 (so `1.0` too); `zu` one when the integer part is 0 or n = 1; any other language uses `en`'s |
+
+For example, an override in a language you ship beats the kit's message:
+
+```json title="i18n/af.json"
+{ "kit.dialog.cancel": "Gaan terug" }
+```
+
+An English override never beats the kit's Afrikaans for an Afrikaans reader: lookup tries their language first.
+
+## Choosing the locale of a request
+
+The locale is resolved once per request. The first candidate naming a language you support wins, and `en` always
+is supported.
 
 ```mermaid
 flowchart LR
   U[User's preference] --> T[Tenant's default] --> A[Accept-Language, by quality] --> E[en]
 ```
 
-The diagram shows the order in which candidates are tried; the first one whose language the application
-supports wins, and `en` always does.
-
-## Wiring it
-
-You declare the languages the application supports and, optionally, where a user's and a tenant's preference
-come from. The resolved tag is written to `<html lang>`, and the page, its flash messages and its Datastar patches are
-rendered with that request's messages.
+The result is always a tag you declared (`af-ZA` asked, `af` supported, gives `af`), so `<html lang>` never
+carries a region you did not declare. For example, read the preferences from your own data:
 
 <LangTabs>
 <TabItem label="Go">
 
 ```go
-h := i18n.Middleware(i18n.Config{Supported: []string{"en", "af"}})(next)
-// in a handler or a templ component, with the request's context:
-i18n.T(ctx, "kit.paginator.showing", i18n.Args{"from": 1, "to": 10, "total": 55, "noun": "rye"})
+cfg := i18n.Config{
+	Supported: []string{"en", "af"},
+	User:      func(r *http.Request) string { return userLocale(r) },
+	Tenant:    func(r *http.Request) string { return tenantLocale(r) },
+}
 ```
 
-`Config` also takes `User` and `Tenant` (functions of the request returning a tag, or `""`) and `Bundle`
-(the application's catalogs over the kit's). `i18n.FromContext(ctx)` gives the tag (`en` when nothing was
-resolved). Read application catalogs with `i18n.LoadFS(fsys, "i18n")` (files `i18n/<tag>.json`) and layer them
-with `i18n.Kit().With(layer)`.
-
-`views.New` takes the same configuration as an option, for an application that does not run the middleware:
-
-```go
-views.New(a, views.WithLocales(i18n.Config{Supported: []string{"en", "af"}, Bundle: bundle}))
-```
-
-`Views.Context(r)` gives a handler the same context. A locale the middleware already stored is kept.
-Components get the request through the templ `ctx`; a label prop still wins over the catalog.
-`i18n.T` falls back to the kit's English messages when the context carries no locale or bundle, so a component
-rendered with a bare context still works. `i18n.Bundle.OnMissing` reports a lookup no catalog answers; the kit's
-tests use it to fail on a raw key. `MultiSelectProps.Summary()` stays English; `SummaryFor(ctx)` is the
-translated form.
+`User` and `Tenant` return a tag, or `""` for none. `i18n.FromContext(ctx)` gives the resolved tag.
 
 </TabItem>
 <TabItem label="Java">
 
 ```java
-Views.builder(ASSETS)
-    .locales(LocaleResolver.builder().supported("en", "af").user(r -> r.header("X-User-Locale")).build())
-    .catalogs(
-        Bundle.kit()
-            .with(Map.of("af", Catalog.parse("{\"flash.saved\": \"Gestoor.\"}"))))
+LocaleResolver.builder()
+    .supported("en", "af")
+    .user(r -> r.header("X-User-Locale"))
+    .tenant(r -> tenantLocale(r))
     .build();
 ```
 
-A real application reads the principal's `locale` in `user`, the client's default in `tenant`, and loads its
-catalogs from `i18n/<tag>.json` with `Bundle.loadClasspath`. Without `locales(...)` pages are English. In a
-handler, `views.messages(request)` gives the request's `Messages`:
-
-```java
-Bundle.kit().messages("af").t("kit.paginator.showing", Map.of("from", 1, "to", 10, "total", 55, "noun", "rye"));
-// "Wys 1 tot 10 van 55 rye"
-```
-
-A plural message takes `count`: `messages.t("kit.list.rows", Map.of("count", n))`. The kit's templates read the
-request's messages from `Messages.current()`, a scoped value `Views` binds.
+Without `locales(...)` pages are English.
 
 </TabItem>
 <TabItem label="Rust">
 
 ```rust
-use std::path::Path;
-use std::sync::Arc;
-use seroni_i18n::{LocaleConfig, args, kit, load_dir};
-use seroni_ui::{Views, ViewsConfig};
-
-let app_layer = load_dir(Path::new("i18n"))?; // loads i18n/<tag>.json
-let bundle = Arc::new(kit().with_layer(app_layer));
-
-let views = Views::new(
-    assets,
-    ViewsConfig {
-        locales: Some(LocaleConfig {
-            supported: vec!["en".to_owned(), "af".to_owned()],
-            bundle: Some(bundle),
-        }),
-        ..Default::default()
-    },
-)?;
-
-// Per request, resolve a RenderCtx (which wraps seroni_i18n::Localizer):
-let ctx = views.render_ctx(&req.headers, user_locale, tenant_locale);
-let label = ctx.t_args(
-    "kit.paginator.showing",
-    &args([("from", "1"), ("to", "10"), ("total", "55"), ("noun", "rye")]),
-);
-// "Wys 1 tot 10 van 55 rye"
+let ctx = views.render_ctx(&headers, Some("af"), Some("en"));
 ```
 
-`seroni-i18n` provides `Bundle`, `Catalog`, `Layer`, `Localizer`, `LocaleResolver`, `LocaleConfig`,
-`parse_catalog`, `load_dir`, `kit()`, `kit_catalogs()`, `args(...)`, `format_message`,
-`placeholders`, `plural_category`, `normalize_tag`, and `parse_accept_language`. `Bundle::on_missing`
-registers a callback invoked on any missing key; `RenderCtx` carries the resolved `Localizer` into
-every `seroni-ui` component (and `MultiSelectProps::summary(&ctx)` uses it).
+The two options are the user's and the tenant's locale hints; `None` skips that step.
 
 </TabItem>
 </LangTabs>
 
+Without the middleware, Go takes the same configuration as a views option:
+
+```go
+views.New(a, views.WithLocales(i18n.Config{Supported: []string{"en", "af"}}))
+```
+
+`Views.Context(r)` gives a handler the same context.
+
+## The same operations in each language
+
+| Operation | Go | Java | Rust |
+|---|---|---|---|
+| Translate | `i18n.T(ctx, key, i18n.Args{...})` | `messages.t(key, Map.of(...))` | `ctx.t_args(key, &args([...]))` |
+| Request's messages | `ctx` from `Views.Context(r)` | `views.messages(request)` | `views.render_ctx(...)` |
+| Report a missing key | `Bundle.OnMissing(fn)` | `Bundle.onMissing(fn)` | `Bundle::on_missing(hook)` |
+| Kit's English bundle | `i18n.Kit()` | `Bundle.kit()` | `kit()` |
+| Layer your catalogs | `Kit().With(layer)` | `Bundle.kit().with(map)` | `kit().with_layer(layer)` |
+| Read catalogs | `i18n.LoadFS(fsys, "i18n")` | `Bundle.loadClasspath(...)` | `load_dir(path)` |
+
+Go's `i18n.T` falls back to the kit's English when the context carries no locale. Java's kit templates read
+`Messages.current()`, a scoped value `Views` binds. Rust's `RenderCtx` carries the `Localizer` into every
+`seroni-ui` component.
+
 ## The kit's strings
 
-Every user-visible string of the kit's templates (labels, aria-labels, titles, placeholders, dialog and pager
-text, label defaults, generic flash fallbacks) is a `kit.` message. A prop that sets a label wins over the
-catalog, so `cancelLabel` set on an alert dialog is kept in every language. The English catalog holds exactly
-the text the kit had before translation was added, so English pages did not change.
+Every user-visible string of the kit's templates is a `kit.` message. A label prop wins over the catalog, so <Why title="Why a prop pins the text">A prop is the application's own text. The kit does not second-guess it.</Why> setting one pins that text in every language. For example:
 
-A consequence worth knowing: setting a label prop pins that text in every language. Leave the prop empty when
-the kit's own message is what you want, or pass the result of your own catalog lookup.
+<LangTabs>
+<TabItem label="Go">
 
-Texts that end up inside a Datastar expression (the password toggle's labels, the strength words, the
-multi-select chips' remove label) are quoted for JavaScript (Go: the unexported `jsq` and `jsMessage`;
-Java: `Kit.jsq` and `Kit.jsMessage`; Rust: `seroni_ui::jsq` and `RenderCtx::js_message`). A text with markup
-in it (the secret-reference help, the permission line of the permission-denied dialog) is written by
-`htmlMessage` (Go), `Kit.htmlMessage` (Java), or `RenderCtx::html_message` (Rust), which escapes the
-message and splices in only the markup the template passes for named placeholders.
+```go {2}
+// pinned: Cancel in every language
+kit.AlertDialogProps{ID: "del", CancelLabel: "Cancel"}
+// translated: leave it empty, or pass your own lookup
+kit.AlertDialogProps{ID: "del", CancelLabel: i18n.T(ctx, "app.back")}
+```
 
-Two texts are not translated: the logo's `aria-label` (the brand) and the islands' own scripts (the diagram
-says "Rendering diagram..." and CodeMirror has its own phrases).
+Go's `MultiSelectProps.Summary()` stays English; `SummaryFor(ctx)` is the translated form.
+
+</TabItem>
+<TabItem label="Java">
+
+```java {2-3}
+// pinned: Cancel in every language
+new Props.AlertDialog("del", "Delete?", null, "Cancel",
+    null, null, null, null, null);
+// translated: a null cancelLabel uses the catalog
+new Props.AlertDialog("del", "Delete?", null, null,
+    null, null, null, null, null);
+```
+
+`Props.AlertDialog` is a record; its fourth component is `cancelLabel`.
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust {3}
+let pinned = AlertDialogProps {
+    id: "del".to_owned(),
+    cancel_label: "Cancel".to_owned(), // Cancel in every language
+    ..Default::default()
+};
+// translated: an empty cancel_label uses the catalog
+let translated = AlertDialogProps {
+    id: "del".to_owned(),
+    ..Default::default()
+};
+```
+
+`MultiSelectProps::summary(&ctx)` uses the resolved `Localizer`.
+
+</TabItem>
+</LangTabs>
+
+Texts that end up inside a Datastar expression, or that carry markup, are quoted or escaped by helpers:
+
+| Need | Go | Java | Rust |
+|---|---|---|---|
+| Quote for JavaScript | `jsq`, `jsMessage` (unexported) | `Kit.jsq`, `Kit.jsMessage` | `seroni_ui::jsq`, `RenderCtx::js_message` |
+| Message with markup | `htmlMessage` | `Kit.htmlMessage` | `RenderCtx::html_message` |
+
+`htmlMessage` escapes the message and splices in only the markup the template passes for named placeholders.
 
 ## Validation and flashes
 
-- `validation.<CODE>` returns the message for a validation code with the error's parameters as arguments. It
-  returns the error's own English message when no catalog has the key or the text needs a parameter the error
-  did not carry. Every code has a key in `en` and `af`: `NOT_NULL`, `NOT_BLANK`, `TOO_SHORT`, `TOO_LONG`,
-  `PATTERN`, `OUT_OF_RANGE`, `SIZE`, `NOT_ONE_OF`. Rule violations carry no parameters yet, so a parameterised
-  text falls back to the English message until they do.
-- The helper is `i18n.Validation(ctx, code, params, message)` in Go, `messages.validation(code, params,
-  message)` in Java, and `localizer.validation(code, &params, fallback_message)` (or `bundle.validation`)
-  in Rust.
-- A flash registered with the views is shown from `flash.<key>` (its summary) and `flash.<key>.detail` (its
-  detail) when the catalogs have them, otherwise as registered.
+`validation.<CODE>` returns the message for a validation code, with the error's parameters as arguments.
+For example:
+
+<LangTabs>
+<TabItem label="Go">
+
+```go
+msg := i18n.Validation(ctx, "TOO_SHORT", i18n.Args{"min": 8}, err.Message)
+```
+
+</TabItem>
+<TabItem label="Java">
+
+```java
+String msg =
+    messages.validation("TOO_SHORT", Map.of("min", 8), err.message());
+```
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust
+let params = args([("min", "8")]);
+let msg = localizer.validation("TOO_SHORT", &params, &fallback);
+```
+
+`bundle.validation` does the same for a given locale.
+
+</TabItem>
+</LangTabs>
+
+| Fact | Detail |
+|---|---|
+| Fallback | The error's own English message, when no catalog has the key or the text needs a parameter the error did not carry |
+| Codes in `en` and `af` | `NOT_NULL`, `NOT_BLANK`, `TOO_SHORT`, `TOO_LONG`, `PATTERN`, `OUT_OF_RANGE`, `SIZE`, `NOT_ONE_OF` |
+| Rule violations | Carry no parameters yet, so a parameterised text falls back to English until they do |
+| Flashes | A registered flash shows from `flash.<key>` (summary) and `flash.<key>.detail` (detail) when the catalogs have them, otherwise as registered |
 
 ## Dates, numbers, money and quantities
 
-A date or an amount formatted on the server comes out in the server's conventions, not the reader's, and
-getting every locale right on the server would mean shipping locale tables with every service. The server writes plain values and the **browser** formats them with `Intl`, in the language of the page.
-There is no server-side locale data.
+The server writes plain values and the **browser** formats them with `Intl`, in the page's language. <Why title="Why not format on the server">A server formats in its own conventions, and getting every locale right would mean shipping locale tables with every service.</Why> For example:
 
-| Component (Go / Java / Rust) | Server text | Browser |
+<LangTabs>
+<TabItem label="Go">
+
+```go title="order.templ"
+@kit.LocalTime(kit.LocalTimeProps{At: o.PlacedAt})
+@kit.LocalNumber(kit.LocalNumberProps{Value: "1234.5"})
+@kit.LocalMoney(kit.LocalMoneyProps{Amount: "3132.48", Currency: "ZAR"})
+@kit.LocalQuantity(kit.LocalQuantityProps{Value: "12.5", Unit: "kg"})
+```
+
+`LocalMoneyProps.Digits` is a `*int`.
+
+</TabItem>
+<TabItem label="Java">
+
+```java
+Kit.localTime(new Props.LocalTime(placedAt, false, null));
+Kit.localNumber(new Props.LocalNumber("1234.5", null));
+Kit.localMoney(new Props.LocalMoney("3132.48", "ZAR", null, null));
+Kit.localQuantity(new Props.LocalQuantity("12.5", "kg", null));
+```
+
+`Props.LocalMoney` takes `Integer digits`.
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust
+let money = LocalMoneyProps {
+    amount: "3132.48".to_owned(),
+    currency: "ZAR".to_owned(),
+    ..Default::default()
+};
+let html = time::local_money(&ctx, &money);
+```
+
+`time::local_time`, `local_number` and `local_quantity` work alike; `digits` is an `Option<i32>`.
+
+</TabItem>
+</LangTabs>
+
+| Component | Server text | Browser |
 |---|---|---|
-| Local time (`kit.LocalTime` / `Kit.localTime` / `time::local_time`) | UTC instant | `toLocaleString(document.documentElement.lang)` |
-| Local number (`kit.LocalNumber` / `Kit.localNumber` / `time::local_number`) | the plain decimal | `Intl.NumberFormat`, keeping the value's fraction digits |
-| Local money (`kit.LocalMoney` / `Kit.localMoney` / `time::local_money`) | `3132.48 ZAR` | currency style, the currency's minor units unless `digits` is given |
-| Local quantity (`kit.LocalQuantity` / `Kit.localQuantity` / `time::local_quantity`) | `12.5 kg` | the number formatted, the unit symbol after it |
+| Local time | UTC instant | `toLocaleString(document.documentElement.lang)` |
+| Local number | the plain decimal | `Intl.NumberFormat`, keeping the value's fraction digits |
+| Local money | `3132.48 ZAR` | currency style, the currency's minor units unless `digits` is given |
+| Local quantity | `12.5 kg` | the number formatted, the unit symbol after it |
 
-The components take plain strings (`amount` and `currency` for local money, `value` and `unit` for
-local quantity; Go `kit.LocalMoney` takes `Digits *int`, Java `Props.LocalMoney` takes `Integer`, and
-Rust `LocalMoneyProps` takes `digits: Option<i32>`), so they depend on no money or units type. A value
-that is not a plain decimal, or a currency that is not three capital letters, is refused at render time
-like every kit input. The plain value is also the element's text, so the page still reads correctly,
-unformatted, without JavaScript. See [money and units](/framework/core/money-and-units/) for the
-server-side types.
+The components take plain strings, so they depend on no money or units type; a value that is not a plain
+decimal, or a currency that is not three capital letters, is refused at render time. The plain value is also the
+element's text, so the page reads without JavaScript. See [money and units](/framework/core/money-and-units/).
 
 ## Checks
 
-Go, Java, and Rust all assert that every key of a translated catalog exists in `en` with the same
-placeholders and plural shape, that every kit fixture renders with no missing message in `en`, `af`,
-`af-ZA`, `zu` and an unknown language, and that plural objects have `other`. A shared file of test cases
-(`conformance/i18n/cases.json`: lookup, fallback, placeholders, plurals, resolution, validation) is run by
-Go, Java, and Rust (`rust/conformance/tests/i18n.rs`), so all three resolve and format messages the same
-way. A report, printed by the tests, lists the English keys each catalog lacks; it is not a failure, so a
-language can ship partly translated and fall back to English for the rest.
-
-In Go (`go/ui/i18n`) and Rust (`seroni-i18n`), the crate embeds a copy of the shared catalogs (`en.json`,
-`af.json`); conformance tests verify that the embedded copy matches `ui-kit/messages/` exactly.
+| Check | What it asserts |
+|---|---|
+| Catalog shape | Every key of a translated catalog exists in `en` with the same placeholders and plural shape, and plural objects have `other` |
+| Kit fixtures | Every kit fixture renders with no missing message in `en`, `af`, `af-ZA`, `zu` and an unknown language |
+| Shared cases | `conformance/i18n/cases.json` (lookup, fallback, placeholders, plurals, resolution, validation) runs in Go, Java and Rust (`rust/conformance/tests/i18n.rs`), so all three agree |
+| Embedded copy | Go (`go/ui/i18n`) and Rust (`seroni-i18n`) embed a copy of `en.json` and `af.json`; conformance tests verify it matches `ui-kit/messages/` exactly |
+| Coverage report | Printed by the tests, lists the English keys each catalog lacks; not a failure, so a language can ship partly translated and fall back to English |
 
 ## Common mistakes
 
-- **Setting a kit component's label prop to English text.** The prop wins over the catalog in every language.
-  Leave it empty, or pass a translated string.
-- **Formatting a date or an amount on the server.** Write the plain value with the local time, number, money or
-  quantity component and let the browser format it.
-- **Expecting an English override to change an Afrikaans page.** Lookup tries the reader's language before
-  `en`, so the kit's Afrikaans message still wins for an Afrikaans reader. Override the message in each language
-  you ship.
-- **Translating API error messages on the server.** They stay English with their code; map the code in the
-  page.
-- **Writing a message with ICU syntax** (`{count, plural, ...}`). Only `{name}` placeholders and plural objects
-  are syntax; use a plural object keyed by category.
-- **A key no catalog has.** It renders as the key itself, and the kit's tests fail on it; add the key to `en`
-  first.
+| Mistake | What goes wrong | Instead |
+|---|---|---|
+| A kit label prop set to English text | The prop wins over the catalog in every language | Leave it empty, or pass a translated string |
+| Formatting a date or amount on the server | It comes out in the server's conventions | Write the plain value with the local time, number, money or quantity component |
+| Expecting an English override to change an Afrikaans page | The kit's Afrikaans message still wins for an Afrikaans reader | Override the message in each language you ship |
+| Translating API error messages on the server | They stay English with their code | Map the code in the page |
+| Writing ICU syntax (`{count, plural, ...}`) | Only `{name}` and plural objects are syntax | Use a plural object keyed by category |
+| A key no catalog has | It renders as the key, and the kit's tests fail | Add the key to `en` first |

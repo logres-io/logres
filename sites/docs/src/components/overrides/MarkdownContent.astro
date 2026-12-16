@@ -1,5 +1,7 @@
 ---
-// Starlight's page body, plus two scripts.
+// Starlight's page body, plus four scripts.
+//
+// A link to an id inside a closed <Deep> block opens the block (Deep.astro).
 //
 // A long name in code inside a table cell (an environment variable, a path) may wrap after "_",
 // "/", "." or ":", so it does not set the width of its column. Without the script the stylesheet
@@ -8,10 +10,51 @@
 // A diagram gets a button that opens it in a dialog the size of the window, where it can be
 // zoomed and dragged. The diagram itself is moved into the dialog and back, so it is drawn once
 // and still follows the theme. Styles: "Diagrams" in redesign.css.
+//
+// A code block's Copy button says "Copied!" in its label too, for a moment after a click
+// (Expressive Code changes only the icon and announces it).
 import Default from '@astrojs/starlight/components/MarkdownContent.astro';
 ---
 
 <Default><slot /></Default>
+
+<script>
+	// A link to an id inside a closed <Deep> block (or several, nested) opens them, then scrolls.
+	function reveal() {
+		const id = decodeURIComponent(location.hash.slice(1));
+		const target = id ? document.getElementById(id) : null;
+		if (!target) return;
+		let opened = false;
+		for (let d = target.closest('details'); d; d = d.parentElement?.closest('details') ?? null) {
+			if (!d.open) {
+				d.open = true;
+				opened = true;
+			}
+		}
+		if (opened) target.scrollIntoView();
+	}
+	reveal();
+	addEventListener('hashchange', reveal);
+</script>
+
+<script>
+	document.addEventListener('click', (e) => {
+		const button = (e.target as Element | null)?.closest<HTMLButtonElement>('.expressive-code .copy button');
+		if (!button) return;
+		const label = button.dataset.label ?? button.title;
+		button.dataset.label = label;
+		const done = button.dataset.copied ?? 'Copied!';
+		button.title = done;
+		button.setAttribute('aria-label', done);
+		clearTimeout(Number(button.dataset.timer));
+		button.dataset.timer = String(
+			setTimeout(() => {
+				button.title = label;
+				button.setAttribute('aria-label', label);
+			}, 2000),
+		);
+	});
+</script>
 
 <script>
 	for (const code of document.querySelectorAll('.sl-markdown-content td code')) {

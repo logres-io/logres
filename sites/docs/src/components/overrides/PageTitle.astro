@@ -1,6 +1,8 @@
 ---
 // The top of a page: where it sits (the sidebar group it is in), its title, and on a framework
-// page with Go/Java/Rust tabs, which language is showing. `description` stays in <meta> for SEO
+// page with language tabs, a line on the language: "Showing Go" where the tab strips are hidden
+// (prose tabs), or "Not yet in Rust" where the page lacks the chosen one (redesign.css picks which).
+// `description` stays in <meta> for SEO
 // rather than repeating a prelude above the opening paragraph.
 import type { StarlightRouteData } from '@astrojs/starlight/route-data';
 import { locate } from '../../nav.mjs';
@@ -54,7 +56,7 @@ const languages = place?.product.languages?.filter((l) => !l.soon) ?? [];
 							Not yet in <strong>{l.label}</strong>
 						</span>
 						<span class="fc-showing-also">
-							Showing available languages below &mdash; switch in the header or see{' '}
+							Showing the languages this page has &mdash; see{' '}
 							<a href="/framework/status/">framework status</a>
 						</span>
 					</span>

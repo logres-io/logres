@@ -36,33 +36,171 @@ sources:
   - "fw:rust/crates/seroni-mcp/src/resource.rs"
   - "fw:rust/crates/seroni-mcp/src/schema.rs"
   - "fw:rust/conformance/tests/mcp.rs"
+  - "fw:rust/crates/seroni-mcp/tests/mcp.rs"
+  - "fw:rust/crates/seroni-mcp/src/call.rs"
+  - "fw:seroni-http/src/main/java/io/logres/seroni/mcp/McpTesting.java"
+  - "fw:seroni-http/src/main/java/io/logres/seroni/mcp/ResourceUris.java"
+  - "fw:go/mcp/declare.go"
+  - "fw:go/mcp/tool.go"
 ---
+
 
 import { TabItem } from '@astrojs/starlight/components';
 import LangTabs from '../../../../components/LangTabs.astro';
+import Why from '../../../../components/Why.astro';
 
-A support team wants an AI assistant that can look up a customer's orders and cancel one when asked.
-The order service already has an HTTP API for exactly that. Without anything else, someone has to
-write the assistant a client for that API, describe every endpoint to the model by hand, and keep the
-description true as the API changes. Worse, the shortcut people reach for is a second, "internal" way
-into the data for the assistant, which skips the permission checks and the audit record the API has.
+The **Model Context Protocol** (MCP) is how an agent (a model that can call tools) asks a server
+which tools it has and calls them. The MCP module serves **some of your typed operations as tools**. You
+name them; a tool call runs the operation itself, with its permission check, validation, use case and
+audit record, so there is no second, "internal" way into the data. <Why title="Why a tool is an operation">A separate handler for agents is a second path that skips the checks the API has. A tool that is only a name on an operation cannot.</Why>
 
-The **Model Context Protocol** (MCP) is the standard way for an agent (a model that can call tools) to
-ask a server which tools it has and to call them. The framework's MCP module serves **some of your
-typed operations as MCP tools**. You name the operations an agent may use; the framework describes
-them to the agent from the schemas you already have, and a tool call runs the operation itself, with
-its permission check, its validation, its use case and its audit record.
+For example, the orders example names five of its operations as tools:
+
+<LangTabs>
+<TabItem label="Go">
+
+```go title="orders/api.go" collapse={1-3}
+func DeclareTools(agents *mcp.Declared) {
+	agents.Instructions("orders-demo holds a client's orders. " +
+		"An order has a customer, lines and a status, OPEN or CANCELLED; " +
+		"only an open order can change. Amounts are in cents.")
+	agents.Tools(
+		mcp.ToolFor(ListOrdersOp, "list_orders",
+			"List the client's orders as summaries, in the order they were "+
+				"placed, optionally only those with one status. When the "+
+				"answer has a nextCursor, pass it as after to read the "+
+				"next page."),
+		mcp.ToolFor(GetOrderOp, "get_order",
+			"Read one order with its lines and its total, by the "+
+				"order's id."),
+		mcp.ToolFor(PlaceOrderOp, "place_order",
+			"Place a new, empty order for a customer. Returns the order; "+
+				"add its lines with add_order_line.").Writes(),
+		mcp.ToolFor(AddOrderLineOp, "add_order_line",
+			"Add a line to an open order: a SKU, a quantity and a unit "+
+				"price in cents. Returns the order with its new total.").
+			Writes(),
+		mcp.ToolFor(CancelOrderOp, "cancel_order",
+			"Cancel an open order, with a reason. A cancelled order "+
+				"cannot be opened again.").Destructive(),
+	)
+}
+```
+
+`mcp.Declare(app, d.web)` takes the HTTP module's declaration, because the schemas come from its OpenAPI document. It adds the `mcp.*` settings and the `mcp-tools` command:
+
+```go title="ordersweb/app.go"
+d.agents = mcp.Declare(app, d.web)
+orders.DeclareTools(d.agents)
+```
+
+</TabItem>
+<TabItem label="Java">
+
+```java title="OrdersWeb.java"
+Mcp.Declared mcp =
+    Mcp.declare(
+        app,
+        APPLICATION,
+        List.of(
+            McpTool.of(
+                OrdersApi.LIST,
+                "list_orders",
+                "List the client's orders as summaries, in the order they "
+                    + "were placed, optionally only those with one status. "
+                    + "When the answer has a nextCursor, pass it as after "
+                    + "to read the next page."),
+            McpTool.of(
+                OrdersApi.GET,
+                "get_order",
+                "Read one order with its lines and its total, by the "
+                    + "order's id."),
+            McpTool.of(
+                    OrdersApi.PLACE,
+                    "place_order",
+                    "Place a new, empty order for a customer. Returns the "
+                        + "order; add its lines with add_order_line.")
+                .writes(),
+            McpTool.of(
+                    OrdersApi.ADD_LINE,
+                    "add_order_line",
+                    "Add a line to an open order: a SKU, a quantity and a "
+                        + "unit price in cents. Returns the order with its "
+                        + "new total.")
+                .writes(),
+            McpTool.of(
+                    OrdersApi.CANCEL,
+                    "cancel_order",
+                    "Cancel an open order, with a reason. A cancelled "
+                        + "order cannot be opened again.")
+                .destructive()));
+```
+
+`Mcp` lives in `seroni-http`. Call `Mcp.declare` during declaration; it registers the `mcp.*` settings and the `mcp-tools` command. The schemas come from the operations declared with `OpenApi.declare`.
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust title="orders/tools.rs"
+use seroni_mcp::{McpModule, McpTool};
+
+fn orders_tools() -> Vec<McpTool> {
+    vec![
+        McpTool::for_operation(
+            list_orders_spec(),
+            "list_orders",
+            "List the client's orders as summaries, in the order they \
+             were placed, optionally only those with one status. When \
+             the answer has a nextCursor, pass it as after to read the \
+             next page.",
+        ),
+        McpTool::for_operation(
+            get_order_spec(),
+            "get_order",
+            "Read one order with its lines and its total, by the \
+             order's id.",
+        ),
+        McpTool::for_operation(
+            place_order_spec(),
+            "place_order",
+            "Place a new, empty order for a customer. Returns the \
+             order; add its lines with add_order_line.",
+        )
+        .writes(),
+        McpTool::for_operation(
+            add_order_line_spec(),
+            "add_order_line",
+            "Add a line to an open order: a SKU, a quantity and a unit \
+             price in cents. Returns the order with its new total.",
+        )
+        .writes(),
+        McpTool::for_operation(
+            cancel_order_spec(),
+            "cancel_order",
+            "Cancel an open order, with a reason. A cancelled order \
+             cannot be opened again.",
+        )
+        .destructive(),
+    ]
+}
+
+let mcp_declared = app.module(McpModule::new(orders_tools()));
+```
+
+`seroni-mcp` declares the `mcp.*` settings and the `mcp-tools` command through `McpModule`. Each tool wraps a `seroni_http::openapi::OperationSpec`.
+
+</TabItem>
+</LangTabs>
 
 :::note[Released]
-MCP tools are built in Go (`go/mcp`, `go/v0.7.0`), Java (`Mcp` in `seroni-http`, `v0.4.3`), and Rust (`seroni-mcp`).
+MCP tools are built in Go (`go/mcp`, `go/v0.7.0`), Java (`Mcp` in `seroni-http`, `v0.4.3`) and Rust (`seroni-mcp`).
 Tokens issued for the endpoint use the platform's resource indicators (built on the platform,
 shipping with the next platform release).
 :::
 
 ## When to offer tools, and when not to
 
-Offer a tool when an agent should be able to do, for a signed-in principal, something your HTTP API
-already lets that principal do: read a record, list records, place or change one.
+Offer a tool when an agent should do, for a signed-in principal, something your HTTP API already lets that principal do.
 
 | You want to | Use instead | Why |
 |---|---|---|
@@ -75,11 +213,7 @@ already lets that principal do: read a record, list records, place or change one
 
 ## How a tool call runs
 
-A tool is a [typed operation](/framework/web/typed-operations-and-openapi/) plus a name and a
-description. When an agent calls it, the module turns the arguments into the HTTP request the operation
-expects and runs the operation's **own route** inside the process: the route's middleware, the
-permission check, parameter and body validation, your handler, and whatever the handler does (a use
-case, its events, its audit row). The answer becomes the tool's result.
+The module turns the arguments into the HTTP request the operation expects and runs the operation's **own route** in the process: middleware, permission check, validation, your handler and whatever it does (a use case, its events, its audit row).
 
 ```mermaid
 sequenceDiagram
@@ -97,290 +231,186 @@ sequenceDiagram
   MCP-->>Agent: tool result
 ```
 
-The diagram shows one call: the endpoint resolves the caller and checks its permissions, then hands the
-request to the same route an HTTP caller would reach, and wraps what comes back.
+| You get | Because |
+|---|---|
+| One path to the data | The handler cannot tell an HTTP call from a tool call. The [`Context`](/framework/core/context/) is the caller's, the correlation id is the MCP request's, and the trace continues |
+| One validator | The module builds the request and the route validates it as always, so a tool and its operation never disagree about what is valid |
+| One description | A tool's input and output schemas are copied from the OpenAPI document, so a changed request field changes the tool |
+| No state | No session, no stream: any replica answers any request |
 
-What this gives you, and what to expect:
-
-- **One path to the data.** The operation's handler cannot tell an HTTP call from a tool call. The
-  [`Context`](/framework/core/context/) is the caller's (client, principal, permissions), the
-  correlation id is the MCP request's, and the trace continues.
-- **One validator.** The module does not validate arguments against the schema it publishes. It builds
-  the request and the route validates it as always, so a tool and its HTTP operation can never disagree
-  about what is valid.
-- **One description.** A tool's input and output schemas are copied from the application's OpenAPI
-  document. Change a field of a request type and the tool's schema changes with it.
-- **No state.** The endpoint keeps nothing between requests: no session, no stream. Any replica answers
-  any request.
-
-Global middleware (which already ran for the MCP request), CORS and a second access-log line are not
-repeated for the inner call.
+Global middleware (already run for the MCP request), CORS and a second access-log line are not repeated for the inner call.
 
 ### What the agent sends and gets
 
-A tool takes one JSON object: each path parameter of the operation by its name, each query parameter by
-its name, and the request body under **`body`** when the operation has one. From the orders example:
+A tool takes one JSON object: each path and query parameter by its name, and the request body under **`body`**. For example:
 
 ```json
-{"name": "cancel_order", "arguments": {"orderId": "ord_0HZ...", "body": {"reason": "duplicate"}}}
+{
+  "name": "cancel_order",
+  "arguments": {"orderId": "ord_0HZ...", "body": {"reason": "duplicate"}}
+}
 ```
 
-The result is the operation's response JSON as text. When the response is a JSON object, the tool also
-declares its schema (`outputSchema`) and the result carries the same JSON as `structuredContent`. An
-operation that answers `204` gives `Done. The operation returned no content.`
+The result is the operation's response JSON as text. For a JSON object the tool also declares `outputSchema` and the result carries the same JSON as `structuredContent`. A `204` gives `Done. The operation returned no content.`
 
-Failures are split the way MCP asks, so that a model can correct itself:
+An operation that refuses comes back as `isError: true` with the framework's error envelope, as HTTP returns it:
 
-- **The operation refused** (a validation error, a business rule, not found, a conflict, its own rate
-  limit, an internal error): the result has `isError: true` and its text is the framework's error
-  envelope exactly as the HTTP call returns it, for example
-  `{"error":"VALIDATION","message":"request is invalid","details":{"name":"NOT_BLANK: must not be blank"}}`.
-  When the answer carried `Retry-After`, a second text block says `Retry after N seconds.` An internal
-  error says nothing of its cause, as on HTTP.
-- **The call itself was wrong** (an unknown tool, malformed JSON, an unknown method): a JSON-RPC error.
-- **The caller lacks a permission**: an HTTP `403` (see [Permissions are the scopes](#permissions-are-the-scopes)).
+```json
+{
+  "error": "VALIDATION",
+  "message": "request is invalid",
+  "details": {"name": "NOT_BLANK: must not be blank"}
+}
+```
 
-A result larger than `mcp.max-result-bytes` is not returned. The agent gets an error with the code
-`RESULT_TOO_LARGE` that tells it to ask for less (a filter, a smaller page). For a writing tool the
-write has already happened, and the message says so.
+| Failure | What the agent gets |
+|---|---|
+| The operation refused (validation, a business rule, not found, a conflict, its own rate limit, an internal error) | `isError: true` and the error envelope. A `Retry-After` adds a text block `Retry after N seconds.` An internal error says nothing of its cause |
+| The call itself was wrong (unknown tool, malformed JSON, unknown method) | A JSON-RPC error |
+| The caller lacks a permission | HTTP `403` (see [Permissions are the scopes](#permissions-are-the-scopes)) |
+| The result is larger than `mcp.max-result-bytes` | Error `RESULT_TOO_LARGE`, asking for less (a filter, a smaller page). For a writing tool the write has already happened, and the message says so |
 
 ## Naming the tools
 
-Declare the module next to the HTTP module, then name the tools. Both happen at declaration time, like
-operations, so that the tool list can be printed without configuration or a database.
+Both the module and the tools are declared at declaration time, so the tool list can be printed without configuration or a database. Set server-wide text and the reported version beside the tools:
 
 <LangTabs>
-  <TabItem label="Go">
-    `mcp.Declare` adds the `mcp.*` settings and the `mcp-tools` command. It takes the HTTP module's
-    declaration because the schemas come from its OpenAPI document.
+<TabItem label="Go">
 
-    ```go
-    d.auth = auth.Declare(app, d.web)
-    d.agents = mcp.Declare(app, d.web)
-    orders.DeclareTools(d.agents)
-    ```
+```go
+agents.Instructions("orders-demo holds a client's orders. ...")
+agents.Version("1") // default "0"
+```
 
-    Each tool is `mcp.ToolFor(operation, name, description)`. The example's orders tools:
+The markers are `.Writes()`, `.Destructive()` and `.Idempotent()`.
 
-    ```go
-    func DeclareTools(agents *mcp.Declared) {
-    	agents.Instructions("orders-demo holds a client's orders. An order has a customer, lines and a status, OPEN or CANCELLED; " +
-    		"only an open order can change. Amounts are in cents.")
-    	agents.Tools(
-    		mcp.ToolFor(ListOrdersOp, "list_orders",
-    			"List the client's orders as summaries, in the order they were placed, optionally only those with one status. "+
-    				"When the answer has a nextCursor, pass it as after to read the next page."),
-    		mcp.ToolFor(GetOrderOp, "get_order", "Read one order with its lines and its total, by the order's id."),
-    		mcp.ToolFor(PlaceOrderOp, "place_order",
-    			"Place a new, empty order for a customer. Returns the order; add its lines with add_order_line.").Writes(),
-    		mcp.ToolFor(AddOrderLineOp, "add_order_line",
-    			"Add a line to an open order: a SKU, a quantity and a unit price in cents. Returns the order with its new total.").Writes(),
-    		mcp.ToolFor(CancelOrderOp, "cancel_order",
-    			"Cancel an open order, with a reason. A cancelled order cannot be opened again.").Destructive(),
-    	)
-    }
-    ```
+</TabItem>
+<TabItem label="Java">
 
-    `Instructions` is the text an agent is given about the server as a whole. `Version` sets the version
-    the server reports (default `0`).
-  </TabItem>
-  <TabItem label="Java">
-    `Mcp` lives in `seroni-http`. Call `Mcp.declare(app, application, tools)` during declaration
-    (which registers the `mcp.*` settings and the `mcp-tools` command), then build and mount it with
-    `Mcp.builder(boot, declared)...mount(routes)`. The schemas come from the operations declared with
-    `OpenApi.declare`.
+```java
+Mcp.builder(boot, mcp)
+    .instructions("orders-demo holds a client's orders. ...")
+    .version("1"); // default "0"
+```
 
-    Each tool is `McpTool.of(operation, name, description)`. From `OrdersWeb`:
+The markers are `.writes()`, `.destructive()` and `.idempotent()`. Build and mount it under [Serving the endpoint](#serving-the-endpoint).
 
-    ```java
-    // declare:
-    Mcp.Declared mcp = Mcp.declare(app, APPLICATION, List.of(
-        McpTool.of(
-            OrdersApi.LIST,
-            "list_orders",
-            "List the client's orders as summaries, in the order they were placed, optionally only those with one status. "
-                + "When the answer has a nextCursor, pass it as after to read the next page."),
-        McpTool.of(OrdersApi.GET, "get_order", "Read one order with its lines and its total, by the order's id."),
-        McpTool.of(
-                OrdersApi.PLACE,
-                "place_order",
-                "Place a new, empty order for a customer. Returns the order; add its lines with add_order_line.")
-            .writes(),
-        McpTool.of(
-                OrdersApi.ADD_LINE,
-                "add_order_line",
-                "Add a line to an open order: a SKU, a quantity and a unit price in cents. Returns the order with its new total.")
-            .writes(),
-        McpTool.of(
-                OrdersApi.CANCEL,
-                "cancel_order",
-                "Cancel an open order, with a reason. A cancelled order cannot be opened again.")
-            .destructive()));
+</TabItem>
+<TabItem label="Rust">
 
-    // build(Boot boot):
-    Mcp.builder(boot, mcp)
-        .instructions(
-            "orders-demo holds a client's orders. An order has a customer, lines and a status, OPEN or CANCELLED; "
-                + "only an open order can change. Amounts are in cents.")
-        .limit(
-            RateLimit.by(
-                    MemoryRateLimiter.create("mcp", new RateLimitPolicy(120, Duration.ofMinutes(1), 30)),
-                    KeyResolvers.principal())
-                .build())
-        .mount(routes);
-    ```
+```rust
+let cfg = McpConfig::new("orders-demo")
+    .with_instructions("orders-demo holds a client's orders. ...")
+    .with_version("1"); // default "0"
+```
 
-    `instructions` is the text an agent is given about the server as a whole. `version` sets the version
-    the server reports (default `0`). The markers are `.writes()`, `.destructive()` and `.idempotent()`.
-  </TabItem>
-  <TabItem label="Rust">
-    `seroni-mcp` declares the `mcp.*` settings and the `mcp-tools` declaration command via `McpModule::new(tools)`.
-    Each tool wraps an `seroni_http::openapi::OperationSpec` with `McpTool::for_operation(spec, name, description)`:
+The markers are `.writes()`, `.destructive()` and `.idempotent()`. The `mcp.instructions` setting does the same.
 
-    ```rust
-    use seroni_mcp::{McpModule, McpTool};
-
-    fn orders_tools() -> Vec<McpTool> {
-        vec![
-            McpTool::for_operation(
-                list_orders_spec(),
-                "list_orders",
-                "List the client's orders as summaries, in the order they were placed, optionally only those with one status. \
-                 When the answer has a nextCursor, pass it as after to read the next page.",
-            ),
-            McpTool::for_operation(
-                get_order_spec(),
-                "get_order",
-                "Read one order with its lines and its total, by the order's id.",
-            ),
-            McpTool::for_operation(
-                place_order_spec(),
-                "place_order",
-                "Place a new, empty order for a customer. Returns the order; add its lines with add_order_line.",
-            )
-            .writes(),
-            McpTool::for_operation(
-                add_order_line_spec(),
-                "add_order_line",
-                "Add a line to an open order: a SKU, a quantity and a unit price in cents. Returns the order with its new total.",
-            )
-            .writes(),
-            McpTool::for_operation(
-                cancel_order_spec(),
-                "cancel_order",
-                "Cancel an open order, with a reason. A cancelled order cannot be opened again.",
-            )
-            .destructive(),
-        ]
-    }
-
-    let mcp_declared = app.declare(McpModule::new(orders_tools()));
-    ```
-
-    Set server-wide instructions and version on `McpConfig` (`.with_instructions(...)`, `.with_version(...)`, default `"0"`).
-    The markers are `.writes()`, `.destructive()`, and `.idempotent()`.
-  </TabItem>
+</TabItem>
 </LangTabs>
 
-The rules, each checked at start-up and reported together with every other start-up problem:
+Every rule is checked at start-up and reported with the other start-up problems:
 
-- **The name** is `[a-z][a-z0-9_]{0,63}` and unique. It is chosen for an agent, so it is not derived
-  from the operation's id.
-- **The description** is required and at most 1,024 characters. Write it for a model: what the tool
-  does, when to use it, what comes back, what a typical error means. The tool's title is the operation's
-  summary.
-- **A tool is read-only unless you say otherwise.** A tool over a `GET` operation is read-only. A tool
-  over any other method must be marked `.Writes()`, and a tool over `DELETE`, or one whose effect another
-  tool cannot undo, `.Destructive()`. A writing tool that changes nothing more when called again with the
-  same arguments may add `.Idempotent()`. An unmarked writing tool, or a `GET` tool marked as writing,
-  stops start-up. The marks become the hints an MCP client shows its user (`readOnlyHint`,
-  `destructiveHint`, `idempotentHint`); they are hints for a user interface, and the permission check is
-  what protects the data.
-- **The operation must name a permission.** An operation open to any signed-in caller cannot be a tool.
-- **An operators-only operation cannot be a tool.**
-- **The operation must be declared** with the HTTP module, and each operation is a tool at most once.
-- At most 128 tools.
+| Part | Rule |
+|---|---|
+| Name | `[a-z][a-z0-9_]{0,63}`, unique. Chosen for an agent, so not derived from the operation's id |
+| Description | Required, at most 1,024 characters. Write it for a model: what the tool does, when to use it, what comes back, what a typical error means. The title is the operation's summary |
+| Read-only | The default. A tool over a `GET` is read-only; any other method must be marked writing |
+| Writing | `.Writes()`. Add `.Destructive()` for a `DELETE` or an effect no other tool can undo, and `.Idempotent()` when repeating the same arguments changes nothing more |
+| Mismatch | An unmarked writing tool, or a `GET` tool marked as writing, stops start-up |
+| Hints | The marks become `readOnlyHint`, `destructiveHint` and `idempotentHint`: hints for a client's interface, not protection. The permission check protects the data |
+| Permission | The operation must name one. An operation open to any signed-in caller cannot be a tool |
+| Operators-only | An operators-only operation cannot be a tool |
+| Declared | The operation must be declared with the HTTP module, and each operation is a tool at most once |
+| Count | At most 128 tools |
 
 ## Serving the endpoint
 
-In the build function, build the module's routes with a rate limit and give them to the server with
-your other route tables.
+Build the module's routes with a rate limit and give them to the server with your other route tables.
 
 <LangTabs>
-  <TabItem label="Go">
-    ```go
-    agentBudget, err := ratelimit.NewMemory("mcp", ratelimit.MustPolicy(120, time.Minute, 30))
-    if err != nil {
-    	return nil, err
-    }
-    agentLimit, err := ratelimit.Middleware(agentBudget, ratelimit.Principal())
-    if err != nil {
-    	return nil, err
-    }
-    agentRoutes, err := d.agents.Build(b, mcp.Options{Limit: agentLimit})
-    if err != nil {
-    	return nil, err
-    }
-    tables := []*httpfw.Routes{mod.Routes(), rt, agentRoutes}
-    ```
+<TabItem label="Go">
 
-    `Build` refuses to build without `Limit`. It checks the tools whether or not the endpoint is
-    enabled, so a bad tool fails start-up in every environment.
-  </TabItem>
-  <TabItem label="Java">
-    The limit is the builder's `.limit(...)`, a route middleware: in the example above, a memory limiter
-    keyed by principal. For a limiter that needs the application's services, such as the Redis one, pass
-    a provider instead (`.limit(lookup -> ...)`), which is called only when the endpoint is enabled.
+```go title="ordersweb/app.go" {1-2,6,10}
+agentBudget, err := ratelimit.NewMemory("mcp",
+	ratelimit.MustPolicy(120, time.Minute, 30))
+if err != nil {
+	return nil, err
+}
+agentLimit, err := ratelimit.Middleware(agentBudget, ratelimit.Principal())
+if err != nil {
+	return nil, err
+}
+agentRoutes, err := d.agents.Build(b, mcp.Options{Limit: agentLimit})
+if err != nil {
+	return nil, err
+}
+tables := []*httpfw.Routes{mod.Routes(), rt, agentRoutes}
+```
 
-    With `mcp.enabled` true, start-up refuses an endpoint without a limit. The tools are checked whether
-    or not the endpoint is enabled, so a bad tool fails start-up in every environment.
-  </TabItem>
-  <TabItem label="Rust">
-    Read `McpConfig::from_config(app_name, boot.config(), &mcp_declared, auth_base_url, auth_issuer)`, build
-    `McpServer` with a rate limiter (or custom `Middleware`), and mount it onto `seroni_http::Router`:
+`Build` refuses to build without `Limit`. It checks the tools whether or not the endpoint is enabled, so a bad tool fails start-up in every environment.
 
-    ```rust
-    use std::sync::Arc;
-    use std::time::Duration;
-    use seroni_mcp::{McpConfig, McpServer};
-    use seroni_ratelimit::{DEFAULT_MAX_KEYS, MemoryRateLimiter, RateLimitPolicy};
+</TabItem>
+<TabItem label="Java">
 
-    let cfg = McpConfig::from_config(
-        "orders-demo",
-        boot.config(),
-        &mcp_declared,
-        Some(&auth_public_base_url),
-        Some(&auth_issuer),
-    )
-    .with_instructions("orders-demo holds a client's orders. Amounts are in cents.");
+```java title="OrdersWeb.java" {4-10}
+Mcp.builder(boot, mcp)
+    .instructions(
+        "orders-demo holds a client's orders. Amounts are in cents.")
+    .limit(
+        RateLimit.by(
+                MemoryRateLimiter.create(
+                    "mcp",
+                    new RateLimitPolicy(120, Duration.ofMinutes(1), 30)),
+                KeyResolvers.principal())
+            .build())
+    .mount(routes);
+```
 
-    let limiter = Arc::new(MemoryRateLimiter::new(
-        "mcp",
-        RateLimitPolicy::new(120, Duration::from_secs(60), 30)?,
-        DEFAULT_MAX_KEYS,
-    )?);
+The limit is a route middleware. For a limiter that needs the application's services, such as the Redis one, pass a provider (`.limit(lookup -> ...)`), called only when the endpoint is enabled. With `mcp.enabled` true, start-up refuses an endpoint without a limit. The tools are checked whether or not it is enabled.
 
-    let mcp = McpServer::builder(cfg)
-        .tools(orders_tools())
-        .metrics(boot.metrics().clone())
-        .rate_limiter(limiter) // or .rate_limit(custom_middleware)
-        .build()?;
+</TabItem>
+<TabItem label="Rust">
 
-    mcp.mount(&mut router)?;
-    ```
+```rust title="main.rs" {13-17,21}
+use std::sync::Arc;
+use std::time::Duration;
+use seroni_mcp::{McpConfig, McpServer};
+use seroni_ratelimit::{DEFAULT_MAX_KEYS, MemoryRateLimiter, RateLimitPolicy};
 
-    `build()` always validates every tool and setting (even when `mcp.enabled` is `false`), returning a `StartupError`
-    listing all problems at once; when `mcp.enabled` is `true`, a missing rate limit fails `build()`.
-  </TabItem>
+let cfg = McpConfig::from_config(
+    "orders-demo",
+    boot.config(),
+    &mcp_declared,
+    Some(&auth_public_base_url),
+    Some(&auth_issuer),
+);
+let limiter = Arc::new(MemoryRateLimiter::new(
+    "mcp",
+    RateLimitPolicy::new(120, Duration::from_secs(60), 30)?,
+    DEFAULT_MAX_KEYS,
+)?);
+let mcp = McpServer::builder(cfg)
+    .tools(orders_tools())
+    .metrics(boot.metrics().clone())
+    .rate_limiter(limiter) // or .rate_limit(custom_middleware)
+    .build()?;
+mcp.mount(&mut router)?;
+```
+
+`build()` validates every tool and setting even when `mcp.enabled` is `false`, and returns a `StartupError` listing every problem. When `mcp.enabled` is `true`, a missing rate limit fails `build()`.
+
+</TabItem>
 </LangTabs>
 
-**The limit is required** because an agent in a loop calls far faster than a person. Every MCP request
-counts once, whatever its method. Key it by principal, so that one agent cannot spend another's budget,
-and use the Redis limiter when the service runs as more than one replica (see
-[Rate limiting](/framework/web/rate-limiting/)). A request over the limit is `429` with `Retry-After`.
-A limit on an operation's own route applies to the tool call as well.
+**The limit is required** because an agent in a loop calls far faster than a person. Every MCP request counts once, whatever its method. Key it by principal, and use the Redis limiter with more than one replica (see [Rate limiting](/framework/web/rate-limiting/)). Over the limit is `429` with `Retry-After`. A limit on an operation's own route applies to the tool call too.
 
-The endpoint is **off until you turn it on**. With `mcp.enabled` false its routes do not exist.
+The endpoint is **off until you turn it on**: with `mcp.enabled` false its routes do not exist. For example, as environment variables (a key's dots and dashes become underscores, as in the module's test):
+
+```sh
+MCP_ENABLED=true
+MCP_PUBLIC_URL=https://orders.example.com/mcp
+```
 
 | Setting | Default | Meaning |
 |---|---|---|
@@ -388,366 +418,351 @@ The endpoint is **off until you turn it on**. With `mcp.enabled` false its route
 | `mcp.path` | `/mcp` | Where it is served: literal path segments |
 | `mcp.public-url` | `auth.public-base-url` followed by `mcp.path`, when the auth module is declared | The endpoint's public URL, as agents reach it, and in canonical form the audience its tokens carry. Required when enabled and there is no default. `https`, or `http` on `localhost`, `127.0.0.1` or `[::1]` when `APP_ENV` is `local` or `test`; no user, query or fragment |
 | `mcp.authorization-server` | `auth.issuer`, when the auth module is declared | The platform's base URL, where an agent gets its token. Required when enabled and there is no default |
-| `mcp.accept-issuer-audience` | `false` | A transition for one release: also accept a token issued for the platform rather than for the endpoint (see [The transition](#the-transition)). Removed in the release after next |
-| `mcp.allowed-origins` | none | Origins (`scheme://host[:port]`) a browser-based MCP client may call from |
+| `mcp.accept-issuer-audience` | `false` | A transition for one release: also accept a token issued for the platform (see [The transition](#the-transition)). Removed in the release after next |
+| `mcp.allowed-origins` | none | Origins (`scheme://host[:port]`) a browser-based MCP client may call from. A request with an `Origin` not listed is `403`. Agents that are not browsers send none, so most services leave it empty |
 | `mcp.max-result-bytes` | `262144` | The largest tool result returned; 1,024 to 4,194,304 |
-
-A request that carries an `Origin` header is refused with `403` unless its origin is listed. Agents
-that are not browsers send no `Origin`, so most services leave the list empty; this stops a web page
-from using a visitor's network position to reach the endpoint.
+| `mcp.max-response-bytes` | none | Rust only: an alias for `mcp.max-result-bytes` |
+| `mcp.instructions` | none | Rust only: the server-wide instructions |
 
 ### Declaring the endpoint to the platform
 
-An agent can get a token for the endpoint only once the platform knows the endpoint belongs to your
-application (see [Signing an agent in](#signing-an-agent-in)). So the endpoint is declared with the
-application's other definitions: give the MCP declaration to the Logres module, and `sync`
-(and sync on boot) sends the endpoint's URL to the platform as the application's **protected
-resource**.
+An agent can get a token for the endpoint only once the platform knows it belongs to your application. Give the MCP declaration to the Logres module, and `sync` (and sync on boot) sends the endpoint's URL as the application's **protected resource**.
 
 <LangTabs>
-  <TabItem label="Go">
-    Pass the MCP declaration (what `mcp.Declare` returned) to `flowcatalyst.Build` as a build option:
+<TabItem label="Go">
 
-    ```go
-    func Build(ctx context.Context, b *fw.Boot, d *Declared, opts ...BuildOption) (*Platform, error)
-    func WithMCP(d *mcp.Declared) BuildOption
-    ```
+```go
+// func WithMCP(d *mcp.Declared) BuildOption
+platform, err := logres.Build(ctx, b, declared, logres.WithMCP(d.agents))
+```
 
-    The module's test builds it with `flowcatalyst.WithMCP(md)`, where `md` is
-    `mcp.Declare(app, httpfw.Declare(app))`.
-  </TabItem>
-  <TabItem label="Java">
-    Declare `PlatformResources.declare(app.module("mcp-resources"), application)` (from
-    `seroni-logres`) so `sync` publishes the MCP protected-resource metadata to the platform.
-  </TabItem>
-  <TabItem label="Rust">
-    `McpServer::resource_definition()` (and `resource_definitions()`, or `McpConfig::protected_resource()?`) returns
-    the `ProtectedResource { uri, name }` to send in the platform `RESOURCES` sync (`None` / empty when `mcp.enabled`
-    is `false`):
+The module's test builds it with `logres.WithMCP(md)`, where `md` is `mcp.Declare(app, httpfw.Declare(app))`.
 
-    ```rust
-    let resources = mcp.resource_definitions(); // empty when mcp.enabled == false
-    ```
-  </TabItem>
+</TabItem>
+<TabItem label="Java">
+
+```java
+// seroni-logres: publishes the protected resource on sync
+mcp.sync(PlatformResources.sync());
+```
+
+`PlatformResources.sync()` is the one implementation of `Mcp.Sync`.
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust
+// None / empty when mcp.enabled is false
+let resources = mcp.resource_definitions();
+```
+
+`McpServer::resource_definition()` and `McpConfig::protected_resource()?` return the `ProtectedResource { uri, name }` to send in the platform `RESOURCES` sync.
+
+</TabItem>
 </LangTabs>
 
-The sync sends `{"resources":[{"uri":"https://orders.example.com/mcp","name":"orders tools"}]}`: the
-canonical form of `mcp.public-url` (see [The audience rule](#the-audience-rule)) and the
-application's name followed by `tools`, which the platform shows a person who approves an agent. It is
-the category `RESOURCES`, sent after every other category; a dry run (`sync --dry-run`) reports the URL
-and sends nothing.
+The sync sends the canonical `mcp.public-url` and the application's name followed by `tools`, which the platform shows a person who approves an agent. It is the category `RESOURCES`, sent last; `sync --dry-run` reports the URL and sends nothing:
 
-- **Nothing is sent while `mcp.enabled` is false.** The platform treats the list as the complete set
-  and deletes a resource that is not in it, so a process that does not serve the endpoint (a worker
-  with the endpoint off) must not take it away from the processes that do. Without the platform
-  (`flowcatalyst.enabled` false) nothing is synced either.
-- **`RESOURCE_TAKEN`**: another application already holds that URL. Set `mcp.public-url` to your
-  application's own address, or have an operator sort it out; until then no agent can get a token for
-  your endpoint.
-- **`RESOURCE_RESERVED`**: the URL is on the platform's own address. Serve the endpoint at your
-  application's own address.
+```json
+{"resources":[{"uri":"https://orders.example.com/mcp","name":"orders tools"}]}
+```
 
-A refusal fails the sync the way any sync failure does: the `sync` command exits `1`, and sync on boot
-logs it at `ERROR` and the application keeps running.
+| Situation | What happens |
+|---|---|
+| `mcp.enabled` is false | Nothing is sent. The platform treats the list as the complete set and deletes a resource not in it, so a worker with the endpoint off must not take it from the processes that serve it |
+| The platform is off (`flowcatalyst.enabled` false) | Nothing is synced |
+| `RESOURCE_TAKEN` | Another application holds that URL. Set `mcp.public-url` to your own address, or have an operator sort it out. No agent can get a token for your endpoint until then |
+| `RESOURCE_RESERVED` | The URL is on the platform's own address. Serve the endpoint at your application's own address |
+
+A refusal fails the sync like any sync failure: the `sync` command exits `1`, and sync on boot logs `ERROR` and the application keeps running.
 
 ## Signing an agent in
 
-The endpoint accepts **only a bearer token issued for it**: `Authorization: Bearer <token>`, issued
-by the Logres platform for the endpoint's URL. A request without one is `401`, whatever else it
-carries. A browser session cookie or a field worker's token never opens this endpoint.
+The endpoint accepts **only a bearer token issued for it** (`Authorization: Bearer <token>`, issued by the platform for the endpoint's URL). Without one the answer is `401`, whatever else the request carries: a browser session cookie or a field worker's token never opens it.
 
-The agent asks the platform for such a token by naming the endpoint as the **`resource`** of its token
-or authorization request (OAuth resource indicators, RFC 8707): `resource=https://orders.example.com/mcp`
-on the platform's `/oauth/token` request (or `/oauth/authorize`). The token it gets back has the
-endpoint's URL as its audience (`aud`) and only the roles the principal holds in your application. MCP
-clients send `resource` by themselves; a service account's own code must add it.
+The agent names the endpoint as the **`resource`** of its token or authorization request (OAuth resource indicators, RFC 8707). The token's audience (`aud`) is then the endpoint's URL, and it holds only the roles the principal has in your application. MCP clients send `resource` by themselves; a service account's own code must add it:
 
-The token is otherwise checked as on any other route (see
-[Sessions and login](/framework/web/sessions-and-login/)): issuer, signature, expiry, an access token
-and a subject. There are two ways for an agent to hold one:
-
-- **An agent of its own.** Create a service account on the platform, give it roles, and let the agent
-  take a token with the client-credentials grant and `resource` set to the endpoint's URL. Its calls
-  are recorded under the service account, so the audit trail says "the support agent did this". This is
-  the default choice for an agent that works on its own.
-- **An agent acting for a person.** The person signs in at the platform through an OAuth client an
-  operator registered for the agent application (or, where the platform's operator has turned them on,
-  a client that describes itself with a Client ID Metadata Document), with `resource` set to the
-  endpoint's URL, and the agent calls with that person's token. Calls are recorded under the person.
-  Choose this for an assistant in a person's own chat window, where the person's own rights should
-  bound what it can do.
-
-An MCP client finds out where to sign in by itself. Every `401` carries a `WWW-Authenticate` header
-that points to the endpoint's **protected resource metadata**, which the module serves without
-authentication at `/.well-known/oauth-protected-resource/mcp` (and at
-`/.well-known/oauth-protected-resource`). For an application named `things`:
-
-```json
-{"resource":"https://things.example.com/mcp","authorization_servers":["https://platform.example.com"],"scopes_supported":["things:admin:mcp:call","things:thing:read","things:thing:manage"],"bearer_methods_supported":["header"],"resource_name":"things"}
+```sh
+curl -s https://platform.example.com/oauth/token \
+  -d grant_type=client_credentials \
+  -d client_id="$CLIENT_ID" -d client_secret="$CLIENT_SECRET" \
+  -d resource=https://orders.example.com/mcp
 ```
 
-`resource` is the canonical form of `mcp.public-url`, the value the agent sends as `resource` and finds
-in its token's `aud`. The platform is the only authorization server.
+The token is otherwise checked as on any route (see [Sessions and login](/framework/web/sessions-and-login/)): issuer, signature, expiry, an access token and a subject. Two ways to hold one:
+
+| | An agent of its own | An agent acting for a person |
+|---|---|---|
+| How | A platform service account with roles, using the client-credentials grant with `resource` | The person signs in at the platform through an OAuth client an operator registered for the agent (or, where enabled, a Client ID Metadata Document client), with `resource` |
+| Calls recorded under | The service account | The person |
+| Choose it for | An agent that works on its own (the default) | An assistant in a person's own chat window, bounded by their rights |
+
+An MCP client finds where to sign in by itself. Every `401` carries a `WWW-Authenticate` header pointing at the **protected resource metadata**, which the module serves without authentication at `/.well-known/oauth-protected-resource/mcp` (and `/.well-known/oauth-protected-resource`). For an application named `things`:
+
+```json
+{
+  "resource": "https://things.example.com/mcp",
+  "authorization_servers": ["https://platform.example.com"],
+  "scopes_supported": [
+    "things:admin:mcp:call", "things:thing:read", "things:thing:manage"
+  ],
+  "bearer_methods_supported": ["header"],
+  "resource_name": "things"
+}
+```
+
+`resource` is the canonical form of `mcp.public-url`: what the agent sends as `resource` and finds in its token's `aud`. The platform is the only authorization server.
 
 ### The audience rule
 
-MCP requires a server to accept only tokens issued for it, so that a token an agent got for one
-service cannot be replayed at another. The framework applies it on the route:
+MCP requires a server to accept only tokens issued for it, so a token an agent got for one service cannot be replayed at another. The route applies the rule:
 
-- **At the endpoint**, a token is accepted only when its `aud` (a string, or an array containing it)
-  is the canonical `mcp.public-url`. A token issued for the platform, whose audience is the platform's
-  issuer, is refused (`401`), as is a token for another service's endpoint.
-- **On every other route** the platform's issuer stays the required audience. A token issued for the
-  endpoint opens nothing else of your application, and nothing of the platform.
-- **The comparison is exact, on the canonical form**, which is the platform's: the scheme and host in
-  lower case, no default port (`:443`, `:80`), no path that is only `/`, and the rest of the path as
-  written. `HTTPS://Orders.Example.com:443/mcp` becomes `https://orders.example.com/mcp`, but
-  `https://orders.example.com/mcp/` is a different resource. The function is `mcp.CanonicalResource` in Go,
-  `ResourceUris.canonical` in Java, and `seroni_mcp::canonical_resource` in Rust, and all three languages and the platform
-  are checked against the same vectors (`conformance/mcp/resource-uris.json`).
+| Where | Rule |
+|---|---|
+| The endpoint | Accepts a token only when its `aud` (a string, or an array containing it) is the canonical `mcp.public-url`. A token for the platform (audience the platform's issuer) or for another service is `401` |
+| Every other route | The platform's issuer stays the required audience. A token for the endpoint opens nothing else of your application, and nothing of the platform |
+| The comparison | Exact, on the platform's canonical form: scheme and host in lower case, no default port (`:443`, `:80`), no path that is only `/`, the rest of the path as written. `https://orders.example.com/mcp/` is a different resource |
+| The resolver | The auth module's resolver enforces it (Go `httpfw.ResourceResolver`, Java `ResourceResolver`, Rust `seroni_http::ResourceResolver` via `auth.install_resolvers(&mut router)`). A custom resolver that is not one stops start-up while the endpoint is enabled. One that adds its own credentials passes `ResolveResource` (Java `resolveResource`, Rust `ResourceResolver::resolve_resource`) through to the auth module's |
+| Shared vectors | All three languages and the platform are checked against `conformance/mcp/resource-uris.json` |
 
-The auth module's resolver enforces the rule (Go `httpfw.ResourceResolver`, Java `ResourceResolver`, Rust
-`seroni_http::ResourceResolver` installed via `auth.install_resolvers(&mut router)`).
-If the application provides a resolver of its own that is not one, the server does not start while the
-endpoint is enabled, so a custom resolver can never let a platform token through by accident. A
-resolver of your own that adds its own credentials and passes everything else to the auth module's
-passes `ResolveResource` (Java `resolveResource`, Rust `ResourceResolver::resolve_resource`) to it too.
+For example, the canonical form of a spelling that differs only in case and port:
+
+<LangTabs>
+<TabItem label="Go">
+
+```go
+u, err := mcp.CanonicalResource("HTTPS://Orders.Example.com:443/mcp")
+// u == "https://orders.example.com/mcp"
+```
+
+</TabItem>
+<TabItem label="Java">
+
+```java
+var c = ResourceUris.canonical("HTTPS://Orders.Example.com:443/mcp");
+if (c instanceof ResourceUris.Accepted ok) {
+  // ok.uri() is "https://orders.example.com/mcp"
+}
+```
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust
+let u = seroni_mcp::canonical_resource("HTTPS://Orders.Example.com:443/mcp")?;
+// u == "https://orders.example.com/mcp"
+```
+
+</TabItem>
+</LangTabs>
 
 ### The transition
 
-Service accounts that call the endpoint today hold tokens issued for the platform, because the platform
-could not issue one for an endpoint before. For one release, `mcp.accept-issuer-audience: true` lets
-the endpoint accept those as well. The first time it lets one through, the application logs at `WARN`
-once per process, naming the setting and the endpoint's URL (never the token). Use it while the
-agents' configuration is changed to send `resource`, then turn it off.
+Service accounts that call the endpoint today hold tokens issued for the platform, because the platform could not issue one for an endpoint before. For one release, this lets the endpoint accept them as well:
 
-:::caution
-`mcp.accept-issuer-audience` is off by default and is **removed in the release after next**. It affects
-only the endpoint; it never lets a token for another resource in.
-:::
+```sh
+MCP_ACCEPT_ISSUER_AUDIENCE=true
+```
+
+| Fact | Detail |
+|---|---|
+| Warning | The first time it lets one through, the application logs `WARN` once per process, naming the setting and the endpoint's URL (never the token) |
+| Scope | Only the endpoint. It never lets a token for another resource in |
+| Use it | While the agents' configuration changes to send `resource`; then turn it off |
+| Removal | Off by default, and **removed in the release after next** |
 
 ### Permissions are the scopes
 
-The platform puts a principal's permissions in its token, and the same strings are what MCP calls
-scopes. Two permissions decide every call:
+The platform puts a principal's permissions in its token, and the same strings are what MCP calls scopes. Two decide every call:
 
-- **The endpoint's own permission, `{application}:admin:mcp:call`.** A caller without it gets `403` on
-  every method. Grant it in the roles meant for agents, beside the tools' permissions. An operator can
-  then see, and remove, agent access in one place.
-- **Each tool's permission is its operation's.** `tools/list` shows a caller only the tools it holds
-  the permission for, and calling a tool without the permission is `403`.
+| Permission | Who needs it | Without it |
+|---|---|---|
+| `{application}:admin:mcp:call` | Every agent, in the roles meant for agents beside the tools' permissions, so an operator sees and removes agent access in one place | `403` on every method |
+| The operation's own permission | The caller of that tool | `tools/list` omits the tool, and calling it is `403` |
 
-Every such `403` names the missing permission
-(`WWW-Authenticate: Bearer error="insufficient_scope", scope="orders:order:manage", ...`), so a client
-that can ask its user for more access knows what to ask for.
+Every such `403` names the missing permission, so a client that can ask its user for more access knows what to ask for:
 
-In the orders example, an agent whose role grants `orders:order:read` and
-`orders-demo:admin:mcp:call` is listed `list_orders` and `get_order` and nothing else, and its call to
-`cancel_order` is refused.
+```http
+WWW-Authenticate: Bearer error="insufficient_scope",
+  scope="orders:order:manage", ...
+```
 
-The audience decides which tokens may reach the endpoint; the permission decides which principals.
-Both are needed: do not grant `{application}:admin:mcp:call` through a wildcard role you hand out for
-other reasons.
+In the orders example, an agent whose role grants `orders:order:read` and `orders-demo:admin:mcp:call` is listed `list_orders` and `get_order` and nothing else, and its call to `cancel_order` is refused. The audience decides which tokens reach the endpoint; the permission decides which principals. Do not grant `{application}:admin:mcp:call` through a wildcard role you hand out for other reasons.
 
 ## Keeping the tool list reviewed
 
-What an agent can do should change only when someone decided it should. The `mcp-tools` command prints
-every tool with its schemas, as an agent holding every permission would be listed them, with no
-configuration and no database. Commit the file and compare it in a test, as you do the OpenAPI
-document.
+What an agent can do should change only when someone decided it should. The `mcp-tools` command prints every tool with its schemas, as an agent holding every permission would be listed them, with no configuration and no database. Commit the file and compare it in a test, as you do the OpenAPI document, so a pull request that adds a tool or changes a field shows up as a change to that file.
 
 <LangTabs>
-  <TabItem label="Go">
-    ```sh
-    go run ./examples/orders-demo mcp-tools --out examples/orders-demo/web/mcp-tools.json
-    ```
+<TabItem label="Go">
 
-    The example's test:
+```go title="ordersweb/web_test.go" {8-10}
+func TestTheCommittedToolListIsCurrent(t *testing.T) {
+	t.Parallel()
+	var out bytes.Buffer
+	app := NewApp(
+		fw.WithEnvironment(map[string]string{}),
+		fw.WithConfigDir(t.TempDir()),
+		fw.WithOutput(&out, io.Discard))
+	args := []string{"mcp-tools"}
+	if code := app.Launch(t.Context(), args,
+		BuildWeb(Declare(app, nil), Deps{})); code != 0 {
+		t.Fatalf("mcp-tools: exit %d", code)
+	}
+	if !bytes.Equal(out.Bytes(), web.MCPTools()) {
+		t.Fatal("web/mcp-tools.json is stale")
+	}
+}
+```
 
-    ```go
-    func TestTheCommittedToolListIsCurrent(t *testing.T) {
-    	t.Parallel()
-    	var out bytes.Buffer
-    	app := NewApp(fw.WithEnvironment(map[string]string{}), fw.WithConfigDir(t.TempDir()), fw.WithOutput(&out, io.Discard))
-    	if code := app.Launch(t.Context(), []string{"mcp-tools"}, BuildWeb(Declare(app, nil), Deps{})); code != 0 {
-    		t.Fatalf("mcp-tools: exit %d", code)
-    	}
-    	if !bytes.Equal(out.Bytes(), web.MCPTools()) {
-    		t.Fatal("web/mcp-tools.json is stale: run `go run ./examples/orders-demo mcp-tools --out examples/orders-demo/web/mcp-tools.json` from go/")
-    	}
-    }
-    ```
-  </TabItem>
-  <TabItem label="Java">
-    ```sh
-    java -jar app.jar mcp-tools --out web/mcp-tools.json
-    ```
+Regenerate the file from `go/`:
 
-    `McpTesting.assertCommitted` lists the tools from the application's builder and compares them with
-    the file; run the test with `-Dmcp.update=true` to rewrite it. The example's test also checks that
-    the Java and Go orders demos commit the same bytes:
+```sh
+go run ./examples/orders-demo mcp-tools \
+  --out examples/orders-demo/web/mcp-tools.json
+```
 
-    ```java
-    @Test
-    void theCommittedToolListIsCurrent() throws Exception {
-      McpTesting.assertCommitted(OrdersWeb.builder(), TOOLS);
-      // the same bytes as the Go orders demo's: one tool list, whichever framework serves it
-      assertThat(Files.readString(TOOLS, StandardCharsets.UTF_8))
-          .isEqualTo(Files.readString(Path.of("../../go/examples/orders-demo/web/mcp-tools.json"), StandardCharsets.UTF_8));
-    }
-    ```
-  </TabItem>
-  <TabItem label="Rust">
-    `McpModule` registers the declaration-phase `mcp-tools` command:
+</TabItem>
+<TabItem label="Java">
 
-    ```sh
-    cargo run -- mcp-tools --out web/mcp-tools.json
-    ```
+```java title="OrdersMcpTest.java" {3}
+@Test
+void theCommittedToolListIsCurrent() throws Exception {
+  McpTesting.assertCommitted(OrdersWeb.declare(), TOOLS);
+  // the same bytes as the Go orders demo's: one tool list
+  assertThat(Files.readString(TOOLS, StandardCharsets.UTF_8))
+      .isEqualTo(
+          Files.readString(
+              Path.of("../../go/examples/orders-demo/web/mcp-tools.json"),
+              StandardCharsets.UTF_8));
+}
+```
 
-    In a test, compare the deterministic manifest from `seroni_mcp::manifest_json(&tools)?` (or `mcp.manifest_json()`)
-    against the committed file with `seroni_mcp::assert_committed` (or `seroni_mcp::check_committed`):
+`McpTesting.assertCommitted` lists the tools and compares them with the file; run the test with `-Dmcp.update=true` to rewrite it. From the command line: `java -jar app.jar mcp-tools --out web/mcp-tools.json`.
 
-    ```rust
-    let generated = seroni_mcp::manifest_json(&orders_tools()).expect("valid MCP tools");
-    seroni_mcp::assert_committed(&generated, "web/mcp-tools.json");
-    ```
-  </TabItem>
+</TabItem>
+<TabItem label="Rust">
+
+```rust
+let generated =
+    seroni_mcp::manifest_json(&orders_tools()).expect("valid MCP tools");
+seroni_mcp::assert_committed(&generated, "web/mcp-tools.json");
+```
+
+`McpModule` registers the declaration-phase `mcp-tools` command (`cargo run -- mcp-tools --out web/mcp-tools.json`). `mcp.manifest_json()` and `seroni_mcp::check_committed` are the same checks on a built server and as a `Result`.
+
+</TabItem>
 </LangTabs>
-
-A pull request that adds a tool, or changes a field an agent sends, then shows up as a change to that
-file.
 
 ## Which MCP clients work
 
-The endpoint speaks MCP's Streamable HTTP transport with JSON answers, and serves four revisions of the
-protocol on the one path: **2026-07-28**, which has no handshake and no sessions, and **2025-11-25**,
-**2025-06-18** and **2025-03-26**, which open with `initialize`. A client does not have to be
-configured for either: the module tells the two apart on each request. The Go module is checked
-against the official MCP Go SDK's client in all four. The Java module is checked against the official
-MCP Java SDK's client in the three revisions that client speaks (2025-11-25, 2025-06-18 and
-2025-03-26); its answers in 2026-07-28 are pinned by its tests to the Go module's. Rust's `seroni-mcp` serves all four revisions on the same path.
+The endpoint speaks MCP's Streamable HTTP transport with JSON answers. It tells the revisions apart on each request, so a client needs no configuration for them.
 
-It serves tools only. Resources, prompts, sampling, elicitation, tasks, subscriptions and server-sent
-streams are not served, and the stdio transport is not offered: the endpoint is a network service for
-agents that sign in.
+| Revision | Opens with | Checked against |
+|---|---|---|
+| 2026-07-28 | No handshake, no sessions | Go: the official MCP Go SDK client. Java: its answers pinned by tests to the Go module's. Rust: served on the same path |
+| 2025-11-25, 2025-06-18, 2025-03-26 | `initialize` | Go: the official Go SDK client. Java: the official MCP Java SDK client. Rust: served on the same path |
+
+Only tools are served. Resources, prompts, sampling, elicitation, tasks, subscriptions, server-sent streams and the stdio transport are not: the endpoint is a network service for agents that sign in.
 
 ## Traces, logs and metrics
 
-An MCP request is traced like any other request (see
-[Tracing and logging](/framework/core/tracing-and-logging/)). Its span carries `fw.mcp.method` and, for
-a call, `fw.mcp.tool`. The operation's run is a span beneath it named `call {METHOD} {pattern}`, and
-the use case and its statements hang beneath that.
+An MCP request is traced like any other (see [Tracing and logging](/framework/core/tracing-and-logging/)). The operation's run is a span beneath it named `call {METHOD} {pattern}`, with the use case and its statements below. Each tool call writes one `INFO` line, `tool call`, with `tool`, `operation`, `status`, `took_ms` and `error_code` when it failed. Arguments and results are never logged.
 
-Each tool call writes one `INFO` line, `tool call`, with `tool`, `operation`, `status`, `took_ms` and
-`error_code` when it failed. Arguments and results are never logged.
-
-| Metric | Labels |
+| Signal | Detail |
 |---|---|
+| Span attributes | `fw.mcp.method`; for a call, `fw.mcp.tool` |
 | `fw_mcp_requests_total` | `method`, `outcome` (`ok`, `error`, `refused`) |
 | `fw_mcp_tool_calls_total` | `tool`, `outcome` (`ok`, `error`) |
 | `fw_mcp_tool_call_duration_seconds` | `tool` |
 
 ## Common mistakes
 
-- **Writing descriptions for people.** The description is the only thing a model has to choose a tool
-  by. Say when to use it and what an error means ("a `STALE_AGGREGATE` error means the order changed;
-  read it again"). A description that repeats the name gets the tool misused.
-- **Putting stored data in a description or in the instructions.** Both are written in code. If a
-  record's text could reach them, anyone who can edit that record could instruct every agent. What a
-  tool *returns* is data, in the fields of the response, as in your HTTP API.
-- **Marking a tool read-only that writes.** The framework stops a non-`GET` tool that is not marked,
-  but it cannot see a `GET` handler that changes something. Keep `GET` operations free of effects.
-- **Expecting a retry to be safe.** An agent may call a tool twice. There is no idempotency key for
-  tool calls: an operation that must be safe to repeat takes a reference of the caller's in its
-  request, as it would for any client that retries, and its use case returns no change the second time
-  (see [the write path](/framework/core/write-path/)).
-- **Calling an operation from a handler through the same mechanism.** The in-process call
-  (`httpfw.CallOperation`, Java `OperationCalls.call`, Rust `req.call_operation_spec` / `Dispatcher::call_operation_by_id`) exists for adapters like this one. A handler that needs another operation's
-  behaviour calls the use case.
-- **Returning very large lists.** A result over `mcp.max-result-bytes` is refused after the operation
-  ran. Give list operations a page size and a filter, and say in the description how to read on.
-- **Giving the agent an administrator's role.** The agent then holds every tool. Make a role for it
-  that grants the endpoint's permission and exactly the operations it needs.
-- **Asking for a token without `resource`.** The agent gets a token for the platform, and the endpoint
-  answers `401`. Set `resource` to `mcp.public-url` in the service account's token request.
-- **Spelling the URL differently in different places.** Resources are compared as strings after the
-  canonical form: a trailing `/`, another path or another host is another resource. Use the
-  `resource` value from the protected resource metadata.
-- **Forgetting to declare the endpoint.** Without `WithMCP` (Java `.sync(PlatformResources.sync())`)
-  the platform does not know the resource and refuses the agent's request (`invalid_target`).
-- **Expecting the audit record to say "through MCP".** It records the principal. With an agent of its
-  own that is the service account; for an agent acting for a person, the log line and the trace say
-  that the call came through MCP.
+| Mistake | What goes wrong | Instead |
+|---|---|---|
+| Writing descriptions for people | The description is all a model has to choose a tool by; one that repeats the name gets the tool misused | Say when to use it and what an error means ("`STALE_AGGREGATE` means the order changed; read it again") |
+| Stored data in a description or the instructions | Both are written in code. If a record's text could reach them, anyone who can edit it could instruct every agent | Return data in the response's fields, as your HTTP API does |
+| Marking a writing tool read-only | The framework stops an unmarked non-`GET` tool, but cannot see a `GET` handler that changes something | Keep `GET` operations free of effects |
+| Expecting a retry to be safe | An agent may call a tool twice, and there is no idempotency key for tool calls | Take a caller's reference in the request; the use case returns no change the second time (see [the write path](/framework/core/write-path/)) |
+| Calling an operation from a handler through the same mechanism | The in-process call (`httpfw.CallOperation`, Java `OperationCalls.call`, Rust `req.call_operation_spec`) exists for adapters like this one | Call the use case |
+| Returning very large lists | A result over `mcp.max-result-bytes` is refused after the operation ran | Give list operations a page size and a filter, and say in the description how to read on |
+| Giving the agent an administrator's role | The agent holds every tool | A role with the endpoint's permission and exactly the operations it needs |
+| Asking for a token without `resource` | The agent gets a token for the platform and the endpoint answers `401` | Set `resource` to `mcp.public-url` in the token request |
+| Spelling the URL differently in different places | Resources are compared as strings after canonicalising: a trailing `/`, another path or host is another resource | Use the `resource` value from the protected resource metadata |
+| Forgetting to declare the endpoint | The platform does not know the resource and refuses the agent's request (`invalid_target`) | `WithMCP` (Java `mcp.sync(PlatformResources.sync())`) |
+| Expecting the audit record to say "through MCP" | It records the principal: the service account for an agent of its own | For an agent acting for a person, the log line and the trace say the call came through MCP |
 
 ## Testing
 
-Test a tool through the endpoint, with a real token from the framework's test identity provider,
-issued for the endpoint: set `aud` to the endpoint's URL. The example signs an agent in with two
-permissions, lists the tools and calls one:
+Test a tool through the endpoint, with a real token from the framework's test identity provider and `aud` set to the endpoint's URL. The example signs an agent in with two permissions and lists the tools:
 
 <LangTabs>
-  <TabItem label="Go">
-    ```go
-    // the agent's token was issued for the endpoint (RFC 8707 resource): its audience is the endpoint
-    claims := map[string]any{
-    	"sub": "prn_agent", "tier": "CLIENT", "clients": []any{"clt_demo:demo"},
-    	"scope": "orders:order:read orders-demo:admin:mcp:call", "aud": s.base + "/mcp",
-    }
-    agent := "Bearer " + s.provider.AccessToken(claims)
-    rpc := func(body string) answer {
-    	return s.call(t, "POST", "/mcp", body, "Authorization", agent, "Content-Type", "application/json")
-    }
-    list := rpc(`{"jsonrpc":"2.0","id":1,"method":"tools/list"}`)
-    ```
-  </TabItem>
-  <TabItem label="Java">
-    ```java
-    String agent =
-        "Bearer "
-            + provider.accessToken(
-                Map.of(
-                    "aud", "http://127.0.0.1:4400/mcp",
-                    "sub", "prn_agent",
-                    "tier", "CLIENT",
-                    "clients", List.of("clt_demo:demo"),
-                    "scope", "orders:order:read orders-demo:admin:mcp:call"));
-    TestResponse list = rpc(client, agent, "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\"}");
-    ```
-  </TabItem>
-  <TabItem label="Rust">
-    Mount both `auth` (`auth.install_resolvers(&mut router)`) and `mcp` (`mcp.mount(&mut router)?`) on `seroni_http::Router`
-    and call `POST /mcp` through `seroni_http::TestClient` with a bearer token whose `aud` equals `mcp.canonical_public_url()`:
+<TabItem label="Go">
 
-    ```rust
-    let mut req = seroni_http::Request::new(http::Method::POST, "/mcp");
-    req.headers.insert("authorization", format!("Bearer {agent_token}").parse()?);
-    req.headers.insert("content-type", "application/json".parse()?);
-    req.body = bytes::Bytes::from_static(br#"{"jsonrpc":"2.0","id":1,"method":"tools/list"}"#);
-    let resp = client.send(req).await;
-    assert_eq!(resp.status, 200);
-    ```
+```go title="ordersweb/web_test.go"
+// issued for the endpoint (RFC 8707 resource): the audience is the endpoint
+claims := map[string]any{
+	"sub": "prn_agent", "tier": "CLIENT",
+	"clients": []any{"clt_demo:demo"},
+	"scope": "orders:order:read orders-demo:admin:mcp:call",
+	"aud":   s.base + "/mcp",
+}
+agent := "Bearer " + s.provider.AccessToken(claims)
+rpc := func(body string) answer {
+	return s.call(t, "POST", "/mcp", body, "Authorization", agent,
+		"Content-Type", "application/json")
+}
+list := rpc(`{"jsonrpc":"2.0","id":1,"method":"tools/list"}`)
+```
 
-    `rust/conformance/tests/mcp.rs` runs both `conformance/mcp/resource-uris.json` against `seroni_mcp::canonical_resource`
-    and end-to-end `seroni-mcp` + `seroni-auth` RFC 8707 resource-audience enforcement tests.
-  </TabItem>
+</TabItem>
+<TabItem label="Java">
+
+```java title="OrdersMcpTest.java"
+String agent =
+    "Bearer "
+        + provider.accessToken(
+            Map.of(
+                "aud", "http://127.0.0.1:4400/mcp",
+                "sub", "prn_agent",
+                "tier", "CLIENT",
+                "clients", List.of("clt_demo:demo"),
+                "scope", "orders:order:read orders-demo:admin:mcp:call"));
+TestResponse list = rpc(client, agent,
+    "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\"}");
+```
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust title="conformance/tests/mcp.rs"
+let mut req = Request::new(Method::POST, "/mcp");
+req.headers.insert(
+    AUTHORIZATION,
+    HeaderValue::from_str(&format!("Bearer {agent_token}")).unwrap(),
+);
+req.headers
+    .insert(CONTENT_TYPE, HeaderValue::from_static("application/json"));
+req.body = Bytes::from_static(
+    br#"{"jsonrpc":"2.0","id":1,"method":"tools/list"}"#,
+);
+let resp = client.send(req).await;
+assert_eq!(resp.status, 200);
+```
+
+Mount `auth` (`auth.install_resolvers(&mut router)`) and `mcp` (`mcp.mount(&mut router)?`) on `seroni_http::Router`, and use a token whose `aud` equals `mcp.canonical_public_url()`. `rust/conformance/tests/mcp.rs` also runs `resource-uris.json` against `canonical_resource`.
+
+</TabItem>
 </LangTabs>
 
-The operations behind the tools are tested as HTTP operations; a tool needs no second set of tests for
-its behaviour. What is worth testing per application is the reach: which tools a role is listed, that
-a tool outside the role is refused, and that the agent's token opens nothing else (the example checks
-that it gets `401` at `GET /api/orders`, and that a token issued for the platform gets `401` at
-`/mcp`). See [Testing](/framework/testing/testing/).
+The operations behind the tools are tested as HTTP operations. What is worth testing per application is the reach: which tools a role is listed, that a tool outside the role is refused, and that the agent's token opens nothing else. The example checks `401` at `GET /api/orders` for it, and `401` at `/mcp` for a token issued for the platform. See [Testing](/framework/testing/testing/).
 
 ## Not built
 
-- **Withdrawing the resource.** Nothing is synced while the endpoint is off, so the resource stays
-  registered on the platform after an application turns its endpoint off for good. Tokens issued for
-  it reach nothing, but there is no sync that takes it away on purpose.
-- **Dynamic client registration.** An OAuth client for an agent acting for a person is registered by an
-  operator, or is a Client ID Metadata Document client where the platform's operator has turned those
-  on.
-- **The channel on the audit record**, operators-only operations as tools, tools that are not typed
-  operations, more than one endpoint per application, an MCP client.
+| Not built | Detail |
+|---|---|
+| Withdrawing the resource | Nothing is synced while the endpoint is off, so the resource stays registered after an application turns it off for good. Tokens for it reach nothing, but no sync takes it away on purpose |
+| Dynamic client registration | An OAuth client for an agent acting for a person is registered by an operator, or is a Client ID Metadata Document client where the platform's operator enabled those |
+| Others | The channel on the audit record, operators-only operations as tools, tools that are not typed operations, more than one endpoint per application, an MCP client |
 
-Specification: the MCP contract, `docs/contracts/mcp.md` in the framework repository (not yet mirrored
-on this site).
+Specification: the MCP contract, `docs/contracts/mcp.md` in the framework repository (not yet mirrored on this site).

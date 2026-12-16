@@ -5,29 +5,92 @@ sources:
   - "fw:examples/orders-demo"
   - "fw:go/examples/orders-demo"
   - "fw:rust/examples/orders-demo"
+  - "fw:ts/examples/orders-demo"
   - "fw:docs/go/orders-showcase.md"
 ---
 
 import { TabItem } from '@astrojs/starlight/components';
 import LangTabs from '../../../../components/LangTabs.astro';
+import Why from '../../../../components/Why.astro';
 
-`orders-demo` is the framework's smaller example service, and it exists in Go, Java and Rust with the
-same table, the same use cases and the same events, so the same outbox rows. It is deliberately small: one
-aggregate (an order with its lines), three use cases, a checked-SQL repository, and a typed HTTP API on
-top. Read it first; the [support tickets tutorial](/framework/tutorials/support-tickets/) adds everything
-this one leaves out (a status machine, receivers, definitions, per-client settings).
+`orders-demo` is the framework's small example service: one aggregate (an order with its lines), three
+use cases, a checked-SQL repository and a typed HTTP API. The Go, Java and Rust versions share the same
+table, use cases and events, so they write the same outbox rows. Read it first; the [support tickets
+tutorial](/framework/tutorials/support-tickets/) adds a status machine, receivers, definitions and
+per-client settings.
 
-The page walks through the service in the order you would build it. Every snippet is from the example's
-source. The ideas behind it are on [the write path](/framework/core/write-path/); this page shows them
-working.
+You build it in the order below. Every snippet comes from the example's source, and the ideas behind it are
+on [the write path](/framework/core/write-path/).
 
-## What the service does
+## Step 1: What the service does
 
-An order belongs to a client (the tenant). You can place an order, add lines to it while it is open,
-and cancel it. A cancelled order accepts nothing more. Each successful operation:
+An order belongs to a client (the tenant). You place an order, add lines while it is open and cancel it.
+For example, here is the scenario the example runs:
 
-1. changes the order (one row, plus its lines);
-2. writes a domain event and an audit row to the **outbox**, in the **same transaction**.
+<LangTabs>
+<TabItem label="Go">
+
+```go title="ordersweb/app.go"
+cx := fw.ContextFor(client).WithPrincipal(fw.MustPrincipalID("usr_demo"))
+placed, err := svc.PlaceOrder.Run(ctx, cx, orders.PlaceOrder{Customer: customer})
+ev, _ := placed.Event()
+cmd, err := orders.ParseAddLine(ev.OrderID, "PUNCH-CARDS", 500, 3)
+_, err = svc.AddLine.Run(ctx, cx, cmd)
+_, err = svc.CancelOrder.Run(ctx, cx,
+	orders.CancelOrder{Order: ev.OrderID, Reason: reason})
+```
+
+</TabItem>
+<TabItem label="Java">
+
+```java title="OrdersDemo.java"
+Context context = Context.of(client).withPrincipal(new PrincipalId("usr_demo"));
+
+UseCaseResult<OrderEvents.OrderPlaced> placed =
+    useCases.run(orders.placeOrder(), context, new PlaceOrder("Ada Lovelace"));
+// ...
+useCases.run(orders.addLine(), context,
+    new AddLine(orderId, "PUNCH-CARDS", 500, 3));
+useCases.run(orders.cancelOrder(), context,
+    new CancelOrder(orderId, "changed my mind"));
+```
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts title="src/api/routes.ts"
+const res = await deps.runner.run(deps.addLine, c.ctx, cmd.value, {
+  conflict: retryOnConflict(3, 25),
+});
+if (!res.ok) return res;
+const ev = committed(res.value);
+```
+
+The TypeScript example has no command-line scenario. Its test drives the same
+steps over HTTP.
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust title="src/main.rs"
+let ctx = Context::new(client).with_principal(principal);
+let Some(placed) = app
+    .use_cases
+    .run(&app.orders.place_order, &ctx, PlaceOrder::parse("Acme")?)
+    .await?
+    .into_inner()
+else {
+    return Err(UseCaseError::internal(ErrorCode::of("NO_CHANGE")));
+};
+```
+
+`into_inner()` is `None` for a no-change outcome. The source writes the error with full paths.
+
+</TabItem>
+</LangTabs>
+
+A cancelled order accepts nothing more. Each successful use case changes the order (one row, plus its lines)
+and writes an event and an audit row to the **outbox** in the **same transaction**:
 
 | Use case | Command | Event (`orders:sales:order:...`) |
 |---|---|---|
@@ -35,18 +98,17 @@ and cancel it. A cancelled order accepts nothing more. Each successful operation
 | `add-line` | order id, SKU, quantity, unit price in cents | `line-added` |
 | `cancel-order` | order id, reason | `cancelled` |
 
-Nothing delivers the events inside the service. The platform's outbox relay does that
+Nothing in the service delivers the events: the platform's outbox relay does
 ([The transactional outbox](/concepts/outbox/)).
 
-## The schema
+## Step 2: The schema
 
-Start with the table, because the framework's rules show up in it. One migration, owned by the
-application's module (Go, Java and Rust use the identical SQL file, recorded under the same `orders`
-module id). The `orders` row carries the client and a `version` used for optimistic locking; the lines
-belong to the order, are rewritten with it and are covered by its version. The index starts with
-`client_id` because every query the service makes is filtered by client.
+Start with the table, because the framework's rules show up in it. One migration, owned by the application's
+module under the module id `orders`. The `orders` row carries the client and the `version` for optimistic
+locking; the lines belong to the order and are rewritten with it. The index starts with `client_id` because
+every query is filtered by client.
 
-```sql
+```sql title="V0001__create_orders.sql" {4,9}
 CREATE TABLE orders (
     id          VARCHAR(26) PRIMARY KEY,
     client_id   TEXT        NOT NULL,
@@ -57,6 +119,9 @@ CREATE TABLE orders (
 
 CREATE INDEX idx_orders_client ON orders (client_id, id);
 
+-- The lines belong to the order: they are rewritten with it and covered
+-- by its version. The CHECKs are the last line of defence; use cases
+-- validate before they get here.
 CREATE TABLE order_lines (
     order_id         VARCHAR(26) NOT NULL REFERENCES orders (id) ON DELETE CASCADE,
     position         INTEGER     NOT NULL,
@@ -68,35 +133,39 @@ CREATE TABLE order_lines (
 );
 ```
 
-The `CHECK` constraints are the last line of defence; the use cases validate before they get there.
+The `CHECK` constraints are the last line of defence. The same bytes live in each example:
 
-## The domain
+| Language | File |
+|---|---|
+| Go | `go/examples/orders-demo/orders/migrations/V0001__create_orders.sql` |
+| Java | `examples/orders-demo/src/main/resources/db/migration/orders/V0001__create_orders.sql` |
+| Rust | `rust/examples/orders-demo/migrations/orders/V0001__create_orders.sql` |
+| TypeScript | `ORDERS_V0001_SQL` in `ts/examples/orders-demo/src/migrations.ts` |
 
-The domain types hold the rules that do not need the database: what a valid customer name or quantity
-is, and which states accept which changes. Keeping them out of the use case means the use case only
-decides, and the types make most invalid input impossible to construct.
+## Step 3: The domain
+
+The domain types hold the rules that need no database: what a valid customer or quantity is, and which
+states accept which changes. The use case then only decides, and invalid input is hard to construct.
 
 <LangTabs>
 <TabItem label="Go">
 
-Go makes the invalid states unrepresentable instead. Ids are typed (`id.ID[OrderKind]` is not
-`id.ID[LineKind]`), fields are value types whose only constructor validates, and the aggregate is a sealed
-sum of its states, so a `switch` over it must name both (the linter `gochecksumtype` enforces it):
-
-```go
+```go title="domain/domain.go"
 type OrderKind struct{}
-func (OrderKind) Prefix() string { return "ord" }
-type OrderID = id.ID[OrderKind] // "ord_" + 13 Crockford characters
 
-type CustomerName struct{ v string }
+func (OrderKind) Prefix() string { return "ord" }
+
+type OrderID = id.ID[OrderKind] // "ord_" + 13 Crockford characters
 
 func ParseCustomerName(raw string) (CustomerName, error) {
 	s := strings.TrimSpace(raw)
 	switch {
 	case s == "":
-		return CustomerName{}, usecase.Validation(CustomerRequired, "A customer is required.")
-	case utf8.RuneCountInString(s) > 100:
-		return CustomerName{}, usecase.Validation(CustomerTooLong, "At most 100 characters.")
+		return CustomerName{}, usecase.Validation(CustomerRequired,
+			"A customer is required.")
+	case utf8.RuneCountInString(s) > MaxCustomerLength:
+		return CustomerName{}, usecase.Validation(CustomerTooLong,
+			"At most 200 characters.")
 	}
 	return CustomerName{v: s}, nil
 }
@@ -110,32 +179,37 @@ type Order interface {
 	isOrder()
 }
 
-type OpenOrder struct{ /* id, customer, lines */ } // accepts lines
-type CancelledOrder struct{ /* ... */ }            // accepts nothing
-
-func (o OpenOrder) WithLine(l OrderLine) OpenOrder      { /* ... */ }
-func (o OpenOrder) Cancel() CancelledOrder              { return CancelledOrder(o) }
+func (o OpenOrder) Cancel() CancelledOrder {
+	return CancelledOrder(o)
+}
 ```
 
-`SKU`, `Quantity`, `Cents` and `CancelReason` follow the same pattern (`ParseSKU`, `NewQuantity`,
-`NewCents`, `ParseCancelReason`). A command built from them is valid by construction.
+Ids are typed (`id.ID[OrderKind]` is not `id.ID[LineKind]`), fields are value types whose only
+constructor validates, and `Order` is a sealed sum of `OpenOrder` and `CancelledOrder`: a `switch` over it
+must name both (the linter `gochecksumtype` enforces it).
 
 </TabItem>
 <TabItem label="Java">
 
-The aggregate is an immutable record. State changes return a new value; nothing mutates.
+```java title="OrderId.java and Order.java" {20-28}
+public record OrderId(String value) implements AggregateId {}
 
-```java
 public record Order(
-    OrderId id, ClientId client, long version, String customer,
-    OrderStatus status, List<OrderLine> lines)
+    OrderId id,
+    ClientId client,
+    long version,
+    String customer,
+    OrderStatus status,
+    List<OrderLine> lines)
     implements Aggregate {
 
   public static Order place(OrderId id, ClientId client, String customer) {
     return new Order(id, client, 0, customer, OrderStatus.OPEN, List.of());
   }
 
-  public boolean isOpen() { return status == OrderStatus.OPEN; }
+  public boolean isOpen() {
+    return status == OrderStatus.OPEN;
+  }
 
   public Order withLine(OrderLine line) {
     List<OrderLine> more = new ArrayList<>(lines);
@@ -149,25 +223,49 @@ public record Order(
 }
 ```
 
-`OrderId` is a one-line record implementing `AggregateId` (`ord_` plus a TSID); `OrderStatus` is
-`OPEN` or `CANCELLED`.
+The aggregate is an immutable record: a change returns a new value. `OrderId` implements `AggregateId`
+(`ord_` plus a TSID), and `OrderStatus` is `OPEN` or `CANCELLED`.
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts title="src/domain/orders.ts"
+export type OrderId = Id<"ord">;
+export const OrderId = { parse: idParser("ord") } as const;
+
+export type CustomerName = Brand<string, "CustomerName">;
+export const CustomerName = {
+  parse(raw: unknown): Result<CustomerName, FieldError> {
+    if (typeof raw !== "string") {
+      return err(fieldError("CUSTOMER_REQUIRED", "A customer is required."));
+    }
+    const s = raw.trim();
+    if (s.length === 0) {
+      return err(fieldError("CUSTOMER_REQUIRED", "A customer is required."));
+    }
+    return ok(unsafeBrand<CustomerName>(s));
+  },
+} as const;
+
+export interface OpenOrder {
+  readonly status: "open";
+  readonly id: OrderId;
+  readonly customer: CustomerName;
+  readonly lines: readonly OrderLine[];
+}
+
+export type Order = OpenOrder | CancelledOrder;
+```
+
+`CancelledOrder` has the same fields with `status: "cancelled"`. The source also rejects a customer
+over 200 characters (`CUSTOMER_TOO_LONG`).
 
 </TabItem>
 <TabItem label="Rust">
 
-Rust models each state as its own type inside an `enum Order`, so `with_line` and `cancel` only
-exist on `OpenOrder` and cannot be called on a `CancelledOrder`. Typed ids (`Id<Order>` vs
-`Id<LineKind>`) and `#[sqlx(transparent)]` value types prevent mixing identifiers or constructing
-invalid values:
-
-```rust
+```rust title="src/domain.rs"
 impl IdKind for Order {
     const PREFIX: IdPrefix = IdPrefix::of("ord");
-}
-
-pub struct LineKind;
-impl IdKind for LineKind {
-    const PREFIX: IdPrefix = IdPrefix::of("lin");
 }
 
 pub type OrderId = Id<Order>;
@@ -177,54 +275,68 @@ pub type LineId = Id<LineKind>;
 #[sqlx(transparent)]
 pub struct CustomerName(String);
 
-impl CustomerName {
-    pub fn parse(raw: &str) -> Result<Self, UseCaseError> {
-        let s = raw.trim();
-        if s.is_empty() {
-            return Err(UseCaseError::validation(
-                ErrorCode::of("CUSTOMER_REQUIRED"),
-                "A customer is required.",
-            ));
+impl OpenOrder {
+    pub fn cancel(self) -> CancelledOrder {
+        CancelledOrder {
+            id: self.id,
+            customer: self.customer,
+            lines: self.lines,
         }
-        Ok(Self(s.to_owned()))
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Order {
     Open(OpenOrder),
     Cancelled(CancelledOrder),
 }
 ```
 
-`Sku`, `Quantity`, and `Cents` follow the same `parse` pattern (`rust/examples/orders-demo/src/domain.rs`).
+Each state is its own type, so `with_line` and `cancel` exist only on `OpenOrder`. Typed ids
+(`Id<Order>` against `Id<LineKind>`) and `#[sqlx(transparent)]` value types stop identifiers
+and values from being mixed up.
 
 </TabItem>
 </LangTabs>
 
-## Commands and events
+The value types the commands use follow one rule each:
 
-A command says what the caller wants; it also says what goes in the **audit row**. An event says what
-happened; its fields are the outbox row's `data`.
+| Value | Rule | Error code |
+|---|---|---|
+| Customer | trimmed, not blank | `CUSTOMER_REQUIRED` |
+| SKU | not blank | `SKU_REQUIRED` |
+| Quantity | at least 1 | `QUANTITY_INVALID` |
+| Unit price | not negative | `PRICE_INVALID` |
+| Cancel reason | not blank | `REASON_REQUIRED` |
+
+Go adds maximum lengths (customer 200, SKU 64, reason 500: `CUSTOMER_TOO_LONG`, `SKU_TOO_LONG`,
+`REASON_TOO_LONG`) and parses with `ParseSKU`, `NewQuantity`, `NewCents` and `ParseCancelReason`; Rust has
+`Sku`, `Quantity`, `Cents` and a `parse` on each. Java checks the same rules in each use case's `validate`
+step. The TypeScript example differs: SKU 1 to 20 characters (`SKU_INVALID`), quantity up to 1,000,000, and
+`UNIT_PRICE_INVALID` for the price.
+
+## Step 4: Commands and events
+
+A command says what the caller wants and what goes in the **audit row**. An event says what happened; its
+fields are the outbox row's `data`.
 
 <LangTabs>
 <TabItem label="Go">
 
-```go
+```go title="orders/commands.go and orders/events.go" {5,17}
 type AddLine struct {
 	Order     domain.OrderID
 	SKU       domain.SKU
 	Quantity  domain.Quantity
-	UnitPrice domain.Cents
+	UnitPrice domain.Cents `audit:"omit"`
 }
 
 func (c AddLine) AuditData() []usecase.AuditField {
 	return []usecase.AuditField{
-		usecase.Field("orderId", c.Order.String()), usecase.Field("sku", c.SKU.String()), usecase.Field("quantity", c.Quantity.Int()),
+		usecase.Field("orderId", c.Order.String()),
+		usecase.Field("sku", c.SKU.String()),
+		usecase.Field("quantity", c.Quantity.Int()),
 	}
 }
-
-var LineAdded = event.MustType("orders:sales:order:line-added")
 
 type OrderLineAdded struct {
 	Meta           event.Metadata `json:"-"`
@@ -237,13 +349,14 @@ type OrderLineAdded struct {
 }
 ```
 
-The JSON keys use camelCase, matching the shared outbox payload contract.
+The JSON keys are camelCase, matching the shared outbox payload.
 
 </TabItem>
 <TabItem label="Java">
 
-```java
-public record AddLine(String orderId, String sku, int quantity, long unitPriceCents)
+```java title="Commands.java and OrderEvents.java" {2}
+public record AddLine(
+    String orderId, String sku, int quantity, @AuditOmit long unitPriceCents)
     implements AuditData {
   @Override
   public Map<String, Object> auditData() {
@@ -251,19 +364,52 @@ public record AddLine(String orderId, String sku, int quantity, long unitPriceCe
   }
 }
 
-public static final EventType LINE_ADDED = new EventType("orders", "sales", "order", "line-added");
+public static final EventType LINE_ADDED =
+    new EventType("orders", "sales", "order", "line-added");
 
 public record OrderLineAdded(
-    EventMetadata metadata, String orderId, String lineId, String sku,
-    int quantity, long unitPriceCents, int lineCount)
+    EventMetadata metadata,
+    String orderId,
+    String lineId,
+    String sku,
+    int quantity,
+    long unitPriceCents,
+    int lineCount)
     implements DomainEvent {}
 ```
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts title="src/domain/orders.ts"
+export const ORDER_LINE_ADDED_EVENT = eventTypeCode(
+  "orders:sales:order:line-added",
+);
+
+export interface AddLineCmd {
+  readonly order: OrderId;
+  readonly sku: Sku;
+  readonly quantity: Quantity;
+  readonly unitPrice: Cents;
+}
+
+export interface LineAddedData {
+  readonly orderId: OrderId;
+  readonly lineId: LineId;
+  readonly sku: Sku;
+  readonly quantity: Quantity;
+  readonly unitPriceCents: Cents;
+  readonly lineCount: number;
+}
+```
+
+The event is built in the use case as a plain object (`deps.events.of(...)`) with the same keys.
+`add-line` records no audit fields (`auditNone()`).
+
+</TabItem>
 <TabItem label="Rust">
 
-```rust
-#[derive(Debug, Clone)]
+```rust title="src/usecases.rs and src/events.rs" {11-12}
 pub struct AddLine {
     pub order: OrderId,
     pub sku: Sku,
@@ -292,30 +438,31 @@ impl DomainEvent for OrderLineAdded {
 }
 ```
 
-`#[serde(rename_all = "camelCase")]` keeps the serialized outbox payload identical across Go, Java,
-and Rust. Audit fields are returned from `UseCase::audit_data`.
+`#[serde(rename_all = "camelCase")]` keeps the payload identical to Go and Java. The audit fields come
+from `UseCase::audit_data`.
 
 </TabItem>
 </LangTabs>
 
-## The use cases
+Highlighted: the unit price stays out of the audit row (`audit:"omit"`, `@AuditOmit`), and the event's
+metadata stays out of `data` (`json:"-"`, `#[serde(skip)]`).
 
-A use case is **one business operation**, defined once, with a fixed shape: *validate* the command,
-*authorize* the caller, then *execute*, which loads what it needs once, applies the rules and returns a
-**plan**: the entity change plus the event. The framework runs the plan in one transaction together with
-the audit row and the outbox rows. A rule that rejects returns an error with a kind (`VALIDATION`,
-`AUTHORIZATION`, `NOT_FOUND`, `CONFLICT`, `BUSINESS_RULE`, `INTERNAL`) and a code; nothing is written.
+## Step 5: The use cases
 
-`add-line` shows all of it:
+A use case is one business operation with a fixed shape: *validate* the command, *authorize* the caller,
+then *execute*. Execute loads what it needs once, applies the rules and returns a **plan**: the entity
+change plus the event. The runner applies the plan in one transaction with the audit row and the outbox
+rows. A rule that rejects returns an error with a kind (`VALIDATION`, `AUTHORIZATION`, `NOT_FOUND`,
+`CONFLICT`, `BUSINESS_RULE`, `INTERNAL`) and a code, and nothing is written. For example, `add-line`:
 
 <LangTabs>
 <TabItem label="Go">
 
-A use case is a struct with methods `Name`, `Validate`, `Authorize` and `Execute`. Validation of the
-command's shape already happened when it was parsed, so `Validate` here has nothing to do.
-
-```go
-func (u AddLineUseCase) Execute(ctx context.Context, cx fw.Context, a usecase.Authorized[AddLine], db *database.DB) (*usecase.Plan[OrderLineAdded], error) {
+```go title="orders/usecases.go" {24-31}
+func (u AddLineUseCase) Execute(
+	ctx context.Context, cx fw.Context,
+	a usecase.Authorized[AddLine], db *database.DB,
+) (*usecase.Plan[OrderLineAdded], error) {
 	cmd := a.Command()
 	loaded, found, err := u.Orders.Find(ctx, db, cx.Client(), cmd.Order)
 	if err != nil {
@@ -329,303 +476,399 @@ func (u AddLineUseCase) Execute(ctx context.Context, cx fw.Context, a usecase.Au
 	case domain.OpenOrder:
 		open = o
 	case domain.CancelledOrder:
-		return nil, usecase.BusinessRule(OrderNotOpen, "The order is cancelled and cannot change.")
+		return nil, usecase.BusinessRule(OrderNotOpen,
+			"The order is cancelled and cannot change.")
 	}
-	line := domain.NewOrderLine(id.New[domain.LineKind](u.Ids), cmd.SKU, cmd.Quantity, cmd.UnitPrice)
+	line := domain.NewOrderLine(
+		id.New[domain.LineKind](u.Ids), cmd.SKU, cmd.Quantity, cmd.UnitPrice)
 	open = open.WithLine(line)
 	ev := OrderLineAdded{
 		Meta:    u.Events.Metadata(cx, LineAdded, cmd.Order.String()),
-		OrderID: cmd.Order, LineID: line.ID(), SKU: line.SKU().String(), Quantity: line.Quantity().Int(),
-		UnitPriceCents: line.UnitPrice().Int(), LineCount: len(open.Lines()),
+		OrderID: cmd.Order, LineID: line.ID(), SKU: line.SKU().String(),
+		Quantity: line.Quantity().Int(), LineCount: len(open.Lines()),
+		UnitPriceCents: line.UnitPrice().Int(),
 	}
-	return usecase.NewPlan(ev, usecase.Update(loaded.With(open), u.Orders)), nil
+	return usecase.NewPlan(ev,
+		usecase.Update(loaded.With(open), u.Orders)), nil
 }
 ```
 
-The use cases are defined once on a runner, with their conflict policies:
-
-```go
-add, err := usecase.Define(r, AddLineUseCase{Orders: store, Ids: ids, Events: events},
-	usecase.WithConflictPolicy(p.AddLine)) // usecase.Retry(3, 25*time.Millisecond)
-cancel, err := usecase.Define(r, CancelOrderUseCase{Orders: store, Events: events},
-	usecase.WithConflictPolicy(p.Cancel))  // usecase.Fail()
-```
+A use case is a struct with `Name`, `Validate`, `Authorize` and `Execute`. `Validate` has nothing to do
+here because the command was parsed (and so validated) at the edge.
 
 </TabItem>
 <TabItem label="Java">
 
-```java
+```java title="OrderUseCases.java" {20-31}
 UseCase.named("add-line", AddLine.class, OrderLineAdded.class)
-    .validate((context, command) -> {
-      if (command.sku().isBlank()) {
-        return Optional.of(UseCaseError.validation("SKU_REQUIRED", "A sku is required."));
-      }
-      if (command.quantity() <= 0) {
-        return Optional.of(UseCaseError.validation("QUANTITY_INVALID", "The quantity must be positive."));
-      }
-      return Optional.empty();
-    })
+    // .validate(...) checks sku, quantity and price: see the rules above
     .authorize(PRINCIPAL_REQUIRED)
-    .conflict(ConflictPolicy.retry(3, Duration.ofMillis(25)))
-    .execute((context, command) -> {
-      Optional<Order> found = load(context, command.orderId());
-      if (found.isEmpty()) {
-        return orderNotFound();
-      }
-      Order order = found.get();
-      if (!order.isOpen()) {
-        return orderNotOpen();
-      }
-      OrderLine line = new OrderLine(ids.generate("lin"), command.sku(), command.quantity(), command.unitPriceCents());
-      Order updated = order.withLine(line);
-      return Plan.save(
-          updated,
-          repository,
-          new OrderLineAdded(
-              events.metadata(context, OrderEvents.LINE_ADDED, order.id()),
-              order.id().value(), line.lineId(), line.sku(),
-              line.quantity(), line.unitPriceCents(), updated.lines().size()));
-    });
+    .execute(
+        (context, command) -> {
+          Optional<Order> found = load(context, command.orderId());
+          if (found.isEmpty()) {
+            return orderNotFound();
+          }
+          Order order = found.get();
+          if (!order.isOpen()) {
+            return orderNotOpen();
+          }
+          OrderLine line =
+              new OrderLine(
+                  ids.generate("lin"),
+                  command.sku(),
+                  command.quantity(),
+                  command.unitPriceCents());
+          Order updated = order.withLine(line);
+          return Plan.save(
+              updated,
+              repository,
+              new OrderLineAdded(
+                  events.metadata(context, OrderEvents.LINE_ADDED, order.id()),
+                  order.id().value(),
+                  line.lineId(),
+                  line.sku(),
+                  line.quantity(),
+                  line.unitPriceCents(),
+                  updated.lines().size()));
+        });
 ```
 
-Where `PRINCIPAL_REQUIRED` is a `Check` that returns `UseCaseError.authorization("PRINCIPAL_REQUIRED", ...)`
+`PRINCIPAL_REQUIRED` is a `Check` that returns `UseCaseError.authorization("PRINCIPAL_REQUIRED", ...)`
 when `context.principal()` is null. `orderNotFound()` and `orderNotOpen()` return
-`Decision.reject(UseCaseError.notFound(...))` and `Decision.reject(UseCaseError.businessRule(...))`.
+`Decision.reject(...)` with a `NOT_FOUND` and a `BUSINESS_RULE` error.
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts title="src/app/usecases.ts" {15-27}
+export function addLineUseCase(
+  deps: OrderUseCaseDeps,
+): UseCase<AddLineCmd, DomainEvent> {
+  return {
+    name: useCaseName("add-line"),
+    authorize: (ctx) => requirePermission(ctx, ORDERS_WRITE),
+    auditData: auditNone(),
+    async execute(ctx, authorized, db) {
+      const cmd = command(authorized);
+      const found = await orderRepository.find!(db, ctx.client, cmd.order);
+      if (!found.ok) return found;
+      if (found.value === undefined) {
+        return err(notFoundError("ORDER_NOT_FOUND", "No such order."));
+      }
+      const decided = addOrderLine(found.value.value, cmd, deps.ids.next("lin"));
+      if (!decided.ok) return err(fromRejection(decided.error));
+      const d = decided.value.data;
+      const event = deps.events.of(ctx, ORDER_LINE_ADDED_EVENT, cmd.order, {
+        orderId: d.orderId,
+        lineId: d.lineId,
+        sku: d.sku,
+        quantity: d.quantity,
+        unitPriceCents: d.unitPriceCents,
+        lineCount: d.lineCount,
+      });
+      const next = mapLoaded(found.value, () => decided.value.next);
+      return ok(save(next, orderRepository, event));
+    },
+  };
+}
+```
+
+`addOrderLine` in `src/domain/orders.ts` returns a `Result`: a cancelled order rejects with
+`ORDER_NOT_OPEN`. Permissions are checked with `requirePermission`, not a bare principal check.
 
 </TabItem>
 <TabItem label="Rust">
 
-```rust
-impl UseCase for AddLineUseCase {
-    const NAME: UseCaseName = UseCaseName::of("add-line");
-    type Command = AddLine;
-    type Event = OrderLineAdded;
-
-    fn conflict_policy(&self) -> ConflictPolicy {
-        self.policy // ConflictPolicy::retry(3, Duration::from_millis(25))
-    }
-
-    async fn authorize(
-        &self,
-        ctx: &Context,
-        _cmd: Valid<'_, AddLine>,
-    ) -> Result<Grant, UseCaseError> {
-        principal_required(ctx)
-    }
-
-    async fn execute<'a>(
-        &'a self,
-        ctx: &'a Context,
-        cmd: Authorized<'a, AddLine>,
-        db: &'a Db,
-    ) -> Result<Plan<'a, OrderLineAdded>, UseCaseError> {
-        let order = self
-            .repo
-            .find(db, ctx.client(), &cmd.order)
-            .await?
-            .ok_or_else(not_found)?;
-        let line = OrderLine {
-            id: self.ids.next::<LineKind>(),
-            sku: cmd.sku.clone(),
-            quantity: cmd.quantity,
-            unit_price: cmd.unit_price,
-        };
-        let (order, line_count) = order.try_map(|o| match o {
-            Order::Open(open) => {
-                let open = open.with_line(line.clone());
-                let count = open.lines().len();
-                Ok((Order::Open(open), count))
-            }
-            Order::Cancelled(_) => Err(not_open()),
-        })?;
-        let event = OrderLineAdded {
-            meta: self.events.metadata::<OrderLineAdded>(ctx, cmd.order.as_str()),
-            order_id: cmd.order.clone(),
-            line_id: line.id,
-            sku: line.sku,
-            quantity: line.quantity,
-            unit_price_cents: line.unit_price,
-            line_count: u32::try_from(line_count).map_err(UseCaseError::failure)?,
-        };
-        Ok(Plan::save(order, &self.repo, event))
-    }
-
-    fn audit_data(&self, cmd: &AddLine) -> Option<AuditData> {
-        Some(
-            AuditData::new()
-                .with("orderId", cmd.order.as_str())
-                .with("sku", cmd.sku.as_str())
-                .with("quantity", cmd.quantity.get()),
-        )
-    }
+```rust title="src/usecases.rs" {26-37}
+async fn execute<'a>(
+    &'a self,
+    ctx: &'a Context,
+    cmd: Authorized<'a, AddLine>,
+    db: &'a Db,
+) -> Result<Plan<'a, OrderLineAdded>, UseCaseError> {
+    let order = self
+        .repo
+        .find(db, ctx.client(), &cmd.order)
+        .await?
+        .ok_or_else(not_found)?;
+    let line = OrderLine {
+        id: self.ids.next::<LineKind>(),
+        sku: cmd.sku.clone(),
+        quantity: cmd.quantity,
+        unit_price: cmd.unit_price,
+    };
+    let (order, line_count) = order.try_map(|o| match o {
+        Order::Open(open) => {
+            let open = open.with_line(line.clone());
+            let count = open.lines().len();
+            Ok((Order::Open(open), count))
+        }
+        Order::Cancelled(_) => Err(not_open()),
+    })?;
+    let event = OrderLineAdded {
+        meta: self
+            .events
+            .metadata::<OrderLineAdded>(ctx, cmd.order.as_str()),
+        order_id: cmd.order.clone(),
+        line_id: line.id,
+        sku: line.sku,
+        quantity: line.quantity,
+        unit_price_cents: line.unit_price,
+        line_count: u32::try_from(line_count).map_err(UseCaseError::failure)?,
+    };
+    Ok(Plan::save(order, &self.repo, event))
 }
 ```
 
-The `Valid<'_, C>` and `Authorized<'a, C>` typestates guarantee that `execute` only receives a
-command that has passed validation and authorization.
+This is the body of `impl UseCase for AddLineUseCase`. The `Valid<'_, C>` and `Authorized<'a, C>`
+typestates mean `execute` only ever receives a command that passed validation and authorization.
 
 </TabItem>
 </LangTabs>
 
+The highlighted lines are the decision: the changed order and its event, returned as a value. Nothing is
+written until the runner applies the plan.
+
 ### Conflicts and the two policies
 
 Every update is `UPDATE ... WHERE id = ? AND client_id = ? AND version = ?`. If the row count is not 1,
-someone else changed the order since this use case loaded it, and the use case's **conflict policy**
-decides: `retry(3, 25 ms)` loads again and re-applies the rule on fresh state, `fail()` returns
-`CONFLICT` with the code `STALE_AGGREGATE` (the default).
-
-The demo chooses per use case, and the reasoning is worth copying: **adding a line is safe to repeat** on
-fresh state, so it retries; **a cancellation made on a stale view is for the caller to decide again**, so
-it fails.
-
-## The repository
-
-The repository is the only place that touches SQL. It reads through the database pool and writes inside the
-use case's transaction, always filtered by `client_id`, so one client can never load another's order.
+someone changed the order since this use case loaded it, and the **conflict policy** decides. The demo
+chooses per use case, and the reasoning is worth copying: adding a line is safe to repeat on fresh state, so
+it retries; a cancellation made on a stale view is for the caller to decide again, so it fails.
 
 <LangTabs>
 <TabItem label="Go">
 
-```go
-func (Repository) Update(ctx context.Context, tx *database.Tx, client fw.ClientID, o domain.Order, v usecase.VersionCheck) (int64, error) {
-	q := dbq.New(tx.Conn())
-	n, err := q.UpdateOrder(ctx, dbq.UpdateOrderParams{
-		NewVersion: v.Next, Customer: o.Customer().String(), Status: domain.StatusOf(o),
-		ID: o.ID(), ClientID: client.String(), Version: v.Expected,
-	})
-	...
+```go title="orders/orders.go"
+add, err := usecase.Define(r,
+	AddLineUseCase{Orders: store, Ids: ids, Events: events},
+	usecase.WithConflictPolicy(p.AddLine))
+cancel, err := usecase.Define(r,
+	CancelOrderUseCase{Orders: store, Events: events},
+	usecase.WithConflictPolicy(p.Cancel))
+```
+
+`DefaultPolicies` builds `usecase.Retry(3, 25*time.Millisecond)` for `AddLine` and `usecase.Fail()` for
+`Cancel`.
+
+</TabItem>
+<TabItem label="Java">
+
+```java title="OrderUseCases.java"
+public static Policies defaults() {
+  return new Policies(
+      ConflictPolicy.retry(3, Duration.ofMillis(25)), ConflictPolicy.fail());
 }
 ```
 
-The queries live in `sql/orders.sql` with sqlc annotations, for example:
+The policy is passed when you run the use case:
+`useCases.run(useCase, context, command, orders.policies().addLine())`.
+Plain `run(useCase, context, command)` uses `ConflictPolicy.fail()`.
 
-```sql
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts title="src/api/routes.ts"
+const res = await deps.runner.run(deps.addLine, c.ctx, cmd.value, {
+  conflict: retryOnConflict(3, 25),
+});
+```
+
+The runner owns the policy, so `run` takes it as an option; without one it uses `failOnConflict()`.
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust title="src/usecases.rs"
+impl Default for Policies {
+    fn default() -> Self {
+        Self {
+            add_line: ConflictPolicy::retry(3, Duration::from_millis(25)),
+            cancel: ConflictPolicy::Fail,
+        }
+    }
+}
+```
+
+Pass a policy with `UseCases::run_with(&use_case, &ctx, command, policy)`; plain `run` uses
+`ConflictPolicy::Fail`.
+
+</TabItem>
+</LangTabs>
+
+| Policy | On a stale write | Used by |
+|---|---|---|
+| retry (3 attempts, 25 ms) | loads again and re-applies the rule on fresh state | `add-line` |
+| fail (the default) | returns `CONFLICT` with the code `STALE_AGGREGATE` | `cancel-order` |
+
+## Step 6: The repository
+
+The repository is the only place that touches SQL. It reads through the database pool and writes inside the
+use case's transaction, always filtered by `client_id`, so one client can never load another's order. For
+example, `update` is the optimistic-locking write: only a row count of 1 means the version still matched,
+so only then are the lines rewritten.
+
+<LangTabs>
+<TabItem label="Go">
+
+```go title="orders/repository.go" {11-13}
+func (Repository) Update(
+	ctx context.Context, tx *database.Tx, client fw.ClientID,
+	o domain.Order, v usecase.VersionCheck,
+) (int64, error) {
+	q := dbq.New(tx.Conn())
+	n, err := q.UpdateOrder(ctx, dbq.UpdateOrderParams{
+		NewVersion: v.Next, Customer: o.Customer().String(),
+		Status: domain.StatusOf(o), ID: o.ID(),
+		ClientID: client.String(), Version: v.Expected,
+	})
+	if err != nil || n != 1 {
+		return n, err // 0: stale, the runner applies the policy
+	}
+	if err := q.DeleteLines(ctx, o.ID()); err != nil {
+		return n, err
+	}
+	return n, writeLines(ctx, q, o)
+}
+```
+
+The query is in `sql/orders.sql`, written for sqlc:
+
+```sql title="sql/orders.sql"
 -- name: UpdateOrder :execrows
--- The optimistic-locking write: the row count says whether the version still matched.
+-- The optimistic-locking write: the row count says whether the version
+-- still matched.
 UPDATE orders
    SET version = @new_version, customer = @customer, status = @status
  WHERE id = @id AND client_id = @client_id AND version = @version;
 ```
 
-`go run ./tools/fwsql check` runs sqlc's checks against a PostgreSQL migrated by the framework's runner
-([checked SQL](/framework/core/checked-sql/)).
+From `go/examples/orders-demo`, `go run ./tools/fwsql check` runs sqlc's checks against a PostgreSQL
+migrated by the framework's runner ([checked SQL](/framework/core/checked-sql/)).
 
 </TabItem>
 <TabItem label="Java">
 
-```java
+```java title="OrderRepository.java" {12-15}
 @Override
 public int update(Tx tx, Order order) throws SQLException {
-  Connection c = tx.connection();
   int rows =
-      OrderSql.updateOrder(c, order.version() + 1, order.customer(), order.status(),
-          order.id(), order.client(), order.version());
+      SQL.updateOrder(
+          tx,
+          order.version() + 1,
+          order.customer(),
+          order.status(),
+          order.id(),
+          order.client(),
+          order.version());
   if (rows == 1) {
-    OrderSql.deleteLines(c, order.id());
-    writeLines(c, order);
+    SQL.deleteLines(tx, order.id());
+    writeLines(tx, order);
   }
   return rows;
 }
 ```
 
-`OrderSql` is generated from `OrderSql.sql` by [checked SQL](/framework/core/checked-sql/): the queries are
-checked against the migrated schema at build time.
+`OrderSql` is an `@SqlQueries` interface whose `@Sql` methods are checked at compile time against the
+migrated schema ([checked SQL](/framework/core/checked-sql/)).
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts title="src/app/repository.ts"
+updateOrderVersioned: sqlQuery.execRows<{
+  readonly id: OrderId;
+  readonly clientId: ClientId;
+  readonly expectedVersion: number;
+  readonly nextVersion: number;
+  readonly customer: CustomerName;
+  readonly status: Order["status"];
+}>(`
+  UPDATE orders
+  SET version = :nextVersion, customer = :customer, status = :status
+  WHERE id = :id AND client_id = :clientId AND version = :expectedVersion
+`),
+```
+
+`orderRepository.update` runs this inside the transaction and, when one row matched, rewrites the lines.
+The test calls `checkQueries(db, orderQueries)`, which prepares every query against the migrated schema.
 
 </TabItem>
 <TabItem label="Rust">
 
-```rust
-async fn update(
-    &self,
-    tx: &mut Tx,
-    client: &ClientId,
-    order: &Order,
-    v: VersionCheck,
-) -> Result<u64, DbError> {
-    let rows = sqlx::query!(
-        "UPDATE orders SET version = $1, customer = $2, status = $3
-          WHERE id = $4 AND client_id = $5 AND version = $6",
-        v.next.get(),
-        order.customer() as &CustomerName,
-        order.status() as OrderStatus,
-        order.id() as &OrderId,
-        client as &ClientId,
-        v.expected.get(),
-    )
-    .execute(tx.conn())
-    .await?
-    .rows_affected();
-    if rows == 1 {
-        sqlx::query!(
-            "DELETE FROM order_lines WHERE order_id = $1",
-            order.id() as &OrderId
-        )
-        .execute(tx.conn())
-        .await?;
-        write_lines(tx, order).await?;
-    }
-    Ok(rows)
-}
+```rust title="src/repository.rs"
+let rows = sqlx::query!(
+    "UPDATE orders SET version = $1, customer = $2, status = $3
+      WHERE id = $4 AND client_id = $5 AND version = $6",
+    v.next.get(),
+    order.customer() as &CustomerName,
+    order.status() as OrderStatus,
+    order.id() as &OrderId,
+    client as &ClientId,
+    v.expected.get(),
+)
+.execute(tx.conn())
+.await?
+.rows_affected();
 ```
 
-Queries use `sqlx::query!` / `sqlx::query_as!` checked at compile time against the committed
-`.sqlx/` cache refreshed with `cargo seroni sql prepare` ([checked SQL](/framework/core/checked-sql/)).
+`sqlx::query!` is checked at compile time against the committed `.sqlx/` cache. Refresh the cache with
+`cargo run -p cargo-seroni -- sql prepare` from `rust/` ([checked SQL](/framework/core/checked-sql/)).
 
 </TabItem>
 </LangTabs>
 
-## Wiring
+## Step 7: Wiring
 
-Nothing in the framework is discovered by scanning, so the application has to say what it uses. The
-application's module declares its migrations and provides its use cases, and the application lists the
-framework modules it needs: the database, the outbox and the use-case runner.
+Nothing in the framework is discovered by scanning, so the application says what it uses. The orders module
+declares its migrations, and the application lists the modules it needs: the database, the outbox and the
+use-case runner. <Why title="Why declare, then build">Go splits start-up in two: a declaration step (settings, migrations, claims) that runs before configuration is read, and a build step (connections and services) that runs after it.</Why>
 
 <LangTabs>
 <TabItem label="Go">
 
-Go splits an application into a *declaration* step (settings, migrations, claims; before configuration is
-read) and a *build* step (connections and services):
-
-```go
+```go title="ordersweb/app.go"
 func DeclareScenario(app *fw.App) Declared {
 	d := Declared{db: database.Declare(app), outbox: usecase.Declare(app)}
-	orders.Declare(app) // app.Module("orders").Migrations(Migrations())
+	orders.Declare(app)
 	return d
 }
 
 func BuildScenario(d Declared, x Deps) fw.BuildFunc {
 	return func(ctx context.Context, b *fw.Boot) (fw.Serve, error) {
 		dbs, err := database.Connect(ctx, b, d.db)
-		if err != nil { return nil, err }
-		if err := database.Migrate(ctx, b, dbs); err != nil { return nil, err }
-		db, _ := dbs.Default()
+		if err != nil {
+			return nil, err
+		}
+		if err := database.Migrate(ctx, b, dbs); err != nil {
+			return nil, err
+		}
+		db, err := dbs.RequireDefault()
+		if err != nil {
+			return nil, err
+		}
 		runner, err := usecase.NewRunner(b, d.outbox, db)
-		if err != nil { return nil, err }
-		svc, err := orders.NewService(runner, b.Ids(), event.NewFactory(b.Clock(), b.Ids()))
-		...
-	}
-}
+		if err != nil {
+			return nil, err
+		}
+		svc, err := orders.NewService(runner, b.Ids(),
+			event.NewFactory(b.Clock(), b.Ids()))
+		// ...
 ```
 
-(error handling shortened). `app.Launch(ctx, args, build)` runs the result.
+`orders.Declare` is `app.Module("orders").Migrations(Migrations())`. `app.Launch(ctx, args, build)` runs
+the result.
 
 </TabItem>
 <TabItem label="Java">
 
-Java splits declaration and build in the same linear shape (`OrdersDemo.java`):
-
-```java
-public record Services(
-    Databases databases,
-    Database db,
-    UseCases useCases,
-    Events events,
-    OrderUseCases orders) {}
-
+```java title="OrdersDemo.java"
 public static void declare(App app) {
   Databases.declare(app);
   UseCases.declare(app);
-  MigrationSet.contribute(app.module("orders"), OrdersDemo.class, "db/migration/orders");
+  MigrationSet.contribute(
+      app.module(MODULE_ID), OrdersDemo.class, "db/migration/orders");
 }
 
 public static Services build(Boot boot) {
@@ -635,7 +878,11 @@ public static Services build(Boot boot) {
   Events events = Events.create(boot);
   OrderUseCases orders =
       new OrderUseCases(
-          new OrderRepository(), db, events, boot.ids(), OrderUseCases.Policies.defaults());
+          new OrderRepository(),
+          db,
+          events,
+          boot.ids(),
+          OrderUseCases.Policies.defaults());
   return new Services(databases, db, useCases, events, orders);
 }
 
@@ -647,13 +894,40 @@ public static Running<Services> start(AppOptions options) {
 ```
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts title="src/server.ts"
+export async function migrateOrdersDemo(
+  db: Db,
+): Promise<Result<void, StartupError>> {
+  const res = await runMigrations(db, [OUTBOX_MIGRATION_SET, ORDERS_MIGRATION_SET]);
+  if (!res.ok) return res;
+  return ok(undefined);
+}
+
+// in buildOrdersApp:
+const events = new Events(ids, clock);
+const runner = new UseCaseRunner({ db: opts.db, clock, ids, metrics, logger });
+const deps = {
+  db: opts.db,
+  runner,
+  placeOrder: placeOrderUseCase({ ids, events }),
+  addLine: addLineUseCase({ ids, events }),
+  cancelOrder: cancelOrderUseCase({ ids, events }),
+};
+```
+
+TypeScript has no declare step: you pass a `Db`, run the migration sets (the outbox set first) and
+build the runner yourself.
+
+</TabItem>
 <TabItem label="Rust">
 
-```rust
+```rust title="src/lib.rs"
 pub fn declare(app: &mut AppBuilder) -> Declared {
     let database = app.module(DatabaseModule);
     app.module(OutboxModule);
-    app.module(OrdersModule); // contributes V0001__create_orders.sql
+    app.module(OrdersModule);
     Declared { database }
 }
 
@@ -673,16 +947,17 @@ pub async fn build(
 }
 ```
 
-`main.rs` calls `launch(app, env::args(), async |boot: &mut Boot| { ... })` to validate config,
-build services, dispatch commands, and shut down cleanly.
+`OrdersModule` contributes `V0001__create_orders.sql`. `main.rs` calls
+`launch(app, env::args(), async |boot: &mut Boot| { ... })`, which validates config, runs the build and
+shuts down cleanly.
 
 </TabItem>
 </LangTabs>
 
-Configuration is one PostgreSQL; every value can be overridden by the environment variable named after its
-path:
+Configuration is one PostgreSQL. Any value can be overridden by the environment variable named after its
+path, so `database.instances.main.url` becomes `DATABASE_INSTANCES_MAIN_URL`:
 
-```yaml
+```yaml title="config/application.yaml"
 database:
   default: main
   instances:
@@ -694,109 +969,137 @@ database:
       migrate: true
 ```
 
-Set `DATABASE_INSTANCES_MAIN_URL` and `DATABASE_INSTANCES_MAIN_PASSWORD` rather than editing the file; put
-secrets in `config/secrets.local.yaml` (never committed). The example's Logres module is off
-(`flowcatalyst.enabled: false`), so it runs with no platform.
+Set `DATABASE_INSTANCES_MAIN_PASSWORD` rather than editing the file, or put secrets in
+`config/secrets.local.yaml` (never committed). The Java file also has `flowcatalyst.enabled: false`, so
+that example runs with no platform. The TypeScript example has no config file: you pass the `Db`.
 
-## Running a scenario
+## Step 8: Running a scenario
 
-Before putting an API in front of the use cases, run them directly. This shows the write path on its
-own: what a success writes, and that a failure writes nothing. The example ships a scenario that places an order, adds two lines, cancels it, then tries to add a line
-after the cancel, and prints the result.
+Before you put an API in front of the use cases, run them directly: a success writes its rows, and a
+failure writes nothing. You need a PostgreSQL at the address in the config (database `app`, user `app`, no
+password). For example, with Docker:
+
+```sh
+docker run -d --name orders-pg -p 5432:5432 -e POSTGRES_DB=app \
+  -e POSTGRES_USER=app -e POSTGRES_HOST_AUTH_METHOD=trust postgres:18
+```
+
+Then run the example from a checkout of `github.com/logres-io/seroni` (the Go module is
+`seroni.logres.io/go`):
 
 <LangTabs>
 <TabItem label="Go">
 
-```go
-cx := fw.ContextFor(client).WithPrincipal(fw.MustPrincipalID("usr_demo"))
-customer, _ := domain.ParseCustomerName("Ada Lovelace")
-placed, err := svc.PlaceOrder.Run(ctx, cx, orders.PlaceOrder{Customer: customer})
-placedEv, _ := placed.Event()
-orderID := placedEv.OrderID
-
-cmd, _ := orders.ParseAddLine(orderID, "ANALYTICAL-ENGINE", 1, 120_000)
-_, err = svc.AddLine.Run(ctx, cx, cmd)
+```sh title="seroni/go/examples/orders-demo"
+go run .
 ```
 
-A failure is an error that `usecase.AsError(err)` turns into a kind and a code. Run with
-`go run . ` from `go/examples/orders-demo` (no arguments runs the scenario).
-
-</TabItem>
-<TabItem label="Java">
-
-```java
-Context context = Context.of(client).withPrincipal(new PrincipalId("usr_demo"));
-
-UseCaseResult<OrderEvents.OrderPlaced> placed =
-    useCases.run(orders.placeOrder(), context, new PlaceOrder("Ada Lovelace"));
-// ...
-String orderId = ((UseCaseResult.Committed<OrderEvents.OrderPlaced>) placed).event().orderId();
-useCases.run(orders.addLine(), context, new AddLine(orderId, "ANALYTICAL-ENGINE", 1, 120_000));
-useCases.run(orders.cancelOrder(), context, new CancelOrder(orderId, "changed my mind"));
-useCases.run(orders.addLine(), context, new AddLine(orderId, "PUNCH-CARDS", 1, 3)); // fails
-```
-
-`UseCaseResult` is `Committed` (with the event) or `Failed` (with the error). Run with
-`OrdersDemo.main`.
-
-</TabItem>
-<TabItem label="Rust">
-
-```rust
-let ctx = Context::new(ClientId::new("demo-client")?)
-    .with_principal(PrincipalId::new("demo-user")?);
-
-let placed = app.use_cases
-    .run(&app.orders.place_order, &ctx, PlaceOrder::parse("Acme")?)
-    .await?
-    .into_inner();
-let order_id = placed.unwrap().order_id;
-
-app.use_cases
-    .run(&app.orders.add_line, &ctx, AddLine::parse(order_id.clone(), "BOLT-1", 3, 125)?)
-    .await?;
-app.use_cases
-    .run(&app.orders.cancel_order, &ctx, CancelOrder::parse(order_id, "changed mind")?)
-    .await?;
-```
-
-Run the scenario command from `rust/examples/orders-demo` with `cargo run -p orders-demo -- demo`.
-
-</TabItem>
-</LangTabs>
-
-The output shows each step's outcome. The last add fails with a business-rule error and writes nothing:
-
-```
+```text
 place: committed orders:sales:order:placed
 add: committed orders:sales:order:line-added
 add: committed orders:sales:order:line-added
 cancel: committed orders:sales:order:cancelled
 add after cancel: BUSINESS_RULE ORDER_NOT_OPEN
-order ord_... CANCELLED v<n>: 2 lines, <total> cents
+order ord_... CANCELLED v4: 2 lines, 121500 cents
 ```
 
-(Ids and versions vary.) Afterwards `outbox_messages` holds an event row and an audit row for each of the four
-successful steps, and none for the failed one; they were written in the same transactions as the orders.
-
-## Over HTTP
-
-The same use cases sit behind typed operations. An operation declares its method, path, request body with
-its validation rules, response type, permission and documented errors, and the framework derives the
-OpenAPI document from them ([typed operations](/framework/web/typed-operations-and-openapi/)):
-
-<LangTabs>
-<TabItem label="Go">
-
-`orders-demo serve` serves the API behind sessions and login, the embedded single-page application and
-the admin area; `orders-demo openapi --out web/openapi.json` writes the OpenAPI document with no
-configuration or database. The operations are declared in `orders/api.go` and bound to the use cases with
-`api.Bind(rt)`; the request is parsed at the edge into the validated command types shown earlier.
+No arguments runs the scenario. A failure is an error that `usecase.AsError(err)` turns into a kind
+and a code.
 
 </TabItem>
 <TabItem label="Java">
 
-```java
+```sh title="seroni"
+./mvnw -pl examples/orders-demo -am -Dsurefire.failIfNoSpecifiedTests=false \
+  -Dtest=OrdersDemoTest test
+```
+
+`OrdersDemoTest` runs the same scenario against an embedded PostgreSQL and asserts the lines shown for
+Go above. To run it against your own database, start `OrdersDemo.main` with `examples/orders-demo` as the
+working directory.
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```sh title="seroni/ts"
+bun install && bun run build
+node --test examples/orders-demo/test/orders-demo.test.ts
+```
+
+The test starts a PostgreSQL in Docker (or uses `FW_TEST_DATABASE_URL`) and drives place, add (twice, concurrently), get, list and cancel over
+real HTTP.
+
+</TabItem>
+<TabItem label="Rust">
+
+```sh title="seroni/rust"
+cargo run -p orders-demo -- demo
+```
+
+```text
+placed ord_... for Acme
+added lin_... (3 x 125 cents), 1 line(s)
+cancelled ord_...: changed mind
+```
+
+The Rust `demo` command places, adds one line and cancels; it has no failing step.
+
+</TabItem>
+</LangTabs>
+
+Ids and versions vary. Afterwards the outbox holds an event row and an audit row for each successful
+step, and none for the failed one, written in the same transactions as the orders:
+
+```sh
+psql -h localhost -U app app -c \
+  "SELECT type, count(*) FROM outbox_messages GROUP BY type"
+```
+
+You should see four `EVENT` and four `AUDIT_LOG` rows after the Go or Java scenario (three each after
+Rust's).
+
+## Step 9: Over HTTP
+
+The same use cases sit behind typed operations. An operation declares its method, path, request body with
+its validation rules, response type, permission and documented errors, and the framework derives the
+OpenAPI document from them ([typed operations](/framework/web/typed-operations-and-openapi/)). For
+example, `add-line`:
+
+<LangTabs>
+<TabItem label="Go">
+
+```go title="orders/api.go"
+AddOrderLineOp = httpfw.Post[AddLineBody, OrderView](
+	"/api/orders/{orderId}/lines", addLineRules).
+	ID("addOrderLine").Summary("Add a line to an open order").Tag("orders").
+	Path(orderID).Permission(Manage).
+	Error(404, "ORDER_NOT_FOUND", "there is no such order").
+	Error(409, "ORDER_NOT_OPEN", "the order is cancelled and cannot change").
+	Error(409, "STALE_AGGREGATE",
+		"the order was changed by someone else; reload it and try again").Build()
+
+addLineRules = validate.For(func(b *AddLineBody) []validate.FieldRule {
+	return []validate.FieldRule{
+		validate.Bind(&b.SKU, validate.NotBlank(),
+			validate.MaxLength(domain.MaxSKULength),
+			validate.Pattern("[A-Z0-9][A-Z0-9-]*")),
+		validate.Bind(&b.Quantity, validate.Range[int32](1, 10_000)),
+		validate.Bind(&b.UnitPriceCents,
+			validate.Range[int64](0, 100_000_000)),
+	}
+})
+```
+
+`api.Bind(rt)` binds the five operations with `rt.Bind(httpfw.Handle(op, handler))`; the handler parses
+the body into the validated command types from step 3. From `go/examples/orders-demo`, `go run . openapi
+--out web/openapi.json` writes the OpenAPI document with no configuration or database, and `go run .
+serve` serves the API behind sessions and login (it needs `AUTH_ISSUER`, `AUTH_CLIENT_ID` and
+`AUTH_PUBLIC_BASE_URL`).
+
+</TabItem>
+<TabItem label="Java">
+
+```java title="OrdersApi.java"
 public static final Operation<AddLineBody, OrderView> ADD_LINE =
     Operation.post("/api/orders/{orderId}/lines", AddLineBody.V, OrderView.class)
         .id("addOrderLine")
@@ -806,22 +1109,63 @@ public static final Operation<AddLineBody, OrderView> ADD_LINE =
         .permission(MANAGE)
         .error(404, "ORDER_NOT_FOUND", "there is no such order")
         .error(409, "ORDER_NOT_OPEN", "the order is cancelled and cannot change")
-        .error(409, "STALE_AGGREGATE", "the order was changed by someone else; reload it and try again")
+        .error(
+            409,
+            "STALE_AGGREGATE",
+            "the order was changed by someone else; reload it and try again")
         .build();
 
 public record AddLineBody(String sku, int quantity, long unitPriceCents) {
   static final Validator<AddLineBody> V =
       Validator.of(AddLineBody.class)
-          .field("sku", AddLineBody::sku, notBlank(), maxLength(64), pattern("[A-Z0-9][A-Z0-9-]*"))
+          .field(
+              "sku",
+              AddLineBody::sku,
+              notBlank(),
+              maxLength(64),
+              pattern("[A-Z0-9][A-Z0-9-]*"))
           .field("quantity", AddLineBody::quantity, range(1, 10_000))
-          .field("unitPriceCents", AddLineBody::unitPriceCents, range(0, 100_000_000));
+          .field(
+              "unitPriceCents",
+              AddLineBody::unitPriceCents,
+              range(0, 100_000_000));
 }
 ```
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts title="src/api/routes.ts" {18-20}
+export const AddLineBody = Obj({
+  sku: Str(),
+  quantity: Int(),
+  unitPriceCents: Int(),
+});
+
+route({
+  method: "POST",
+  path: "/orders/:id/lines",
+  module: "orders",
+  params: Obj({ id: Str() }),
+  body: AddLineBody,
+  response: { 200: LineAddedView },
+  auth: { context: true },
+  async handler(_req, c) {
+    const cmd = toAddLine(c.body, c.params.id);
+    if (!cmd.ok) return err(validationError(cmd.error));
+    const res = await deps.runner.run(deps.addLine, c.ctx, cmd.value, {
+      conflict: retryOnConflict(3, 25),
+    });
+    // ...
+```
+
+`toAddLine` parses the body into the validated command with `all({...})`. Routes mount under
+`/api` (`scope({ prefix: "/api", ... })`) and check `orders:orders:read` and `orders:orders:write`.
+
+</TabItem>
 <TabItem label="Rust">
 
-```rust
+```rust title="src/api.rs"
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ApiSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct AddLineBody {
@@ -829,16 +1173,6 @@ pub struct AddLineBody {
     pub quantity: i32,
     pub unit_price_cents: i64,
 }
-
-let add_line_validator = validate::Validator::<AddLineBody>::builder()
-    .string_field("sku", |b| &b.sku, vec![
-        validate::not_blank(),
-        validate::max_length(64),
-        validate::pattern("[A-Z0-9][A-Z0-9-]*"),
-    ])
-    .field("quantity", |b| &b.quantity, vec![validate::range_i32(1, 10_000)])
-    .field("unitPriceCents", |b| &b.unit_price_cents, vec![validate::range_i64(0, 100_000_000)])
-    .build();
 
 OperationBuilder::new("POST", "/api/orders/{orderId}/lines", "addOrderLine")
     .summary("Add a line to an open order")
@@ -848,45 +1182,100 @@ OperationBuilder::new("POST", "/api/orders/{orderId}/lines", "addOrderLine")
     .require_permission(MANAGE_PERMISSION)
     .response::<OrderView>(200)
     .error(404, "ORDER_NOT_FOUND", "there is no such order")
-    .error(409, "ORDER_NOT_OPEN", "the order is cancelled and cannot change")
-    .error(409, "STALE_AGGREGATE", "the order was changed by someone else; reload it and try again")
     .build()
 ```
 
-`rust/examples/orders-demo/src/api.rs` emits the exact same OpenAPI 3.1 JSON document byte-for-byte
-as Go and Java (verified against `conformance/openapi/orders-demo.json`).
+The source also declares the two `409` errors, as in the Go tab. `operations()` emits the same OpenAPI
+document as Go and Java; a test compares it with `conformance/openapi/orders-demo.json`.
 
 </TabItem>
 </LangTabs>
 
 The API sits behind [sessions and login](/framework/web/sessions-and-login/): the user's client in the
-session becomes the request context's client, which is what scopes every repository query. Roles map to
-permissions in the application's sign-in configuration; the demo has a clerk and a viewer for the orders
-API and an administrator and an auditor for the admin area.
+session becomes the request context's client, which scopes every repository query. Go and Java map roles to
+permissions in the sign-in configuration:
 
-## What you built, and why it is shaped this way
+| Role | Grants |
+|---|---|
+| `orders-demo:clerk` | read and manage orders (`orders:order:read`, `orders:order:manage`) |
+| `orders-demo:viewer` | read orders |
+| `orders-demo:admin` | the whole admin area |
+| `orders-demo:auditor` | view the admin console, users and activity |
+
+## Step 10: What you built, and why it is shaped this way
 
 You built a service with one aggregate, three use cases, a repository over checked SQL and a typed API.
-Every piece has one job: the domain types reject invalid values, the use case decides, the repository
-is the only code that touches SQL, the framework runs the transaction, and the API only translates
-HTTP into commands. The shape is the same in every framework service, which is what makes the next one
+Every piece has one job, and the shape is the same in every framework service, which makes the next one
 quick to read.
 
-- **One path for every change.** An HTTP handler, a receiver or a script all call the same use case, so the
-  validation, the permission check, the transaction, the audit row and the event are never skipped.
-- **The event is part of the change.** It is written in the same transaction, so a committed order always
-  has its event and a rolled-back one never leaks one.
-- **Tenancy is not optional.** The client is in the context, in every table and in every `WHERE`.
-- **Concurrency is a policy.** Choose retry or fail per use case, from the nature of the operation.
-- **Same behaviour in all three languages.** Go, Java and Rust run against the same database schema:
-  same table, same version column, same outbox rows.
+| Piece | Its one job | Why it holds |
+|---|---|---|
+| Domain types | reject invalid values | an order or value that exists is valid |
+| Use case | decide | one path for every change: an HTTP handler, a receiver or a script all call it, so validation, permission, transaction, audit row and event are never skipped |
+| Repository | the only code that touches SQL | every query filters by `client_id`, so tenancy is not optional |
+| Runner | run the plan in one transaction | the event is written with the change: a committed order always has its event, a rolled-back one never leaks one |
+| Conflict policy | retry or fail, per use case | concurrency is chosen from the nature of the operation |
+| API | translate HTTP into commands | nothing else |
 
-## Tests
+Go, Java and Rust run against the same schema (same table, version column and outbox rows). The TypeScript
+example is shaped the same way but is not byte-compatible: it stores `status` as `open` or `cancelled`, uses
+some different error codes and has a looser quantity limit.
 
-The Java example's tests run real use cases against a real PostgreSQL: the life of an order, rollback on
-failure, client isolation (a second client cannot see or change the first client's order), concurrent
-`add-line` calls that both land through retry, and the same conflict without retry, which fails and leaves
-the other use case's line and the outbox untouched. The API tests
-use real session cookies for users of two clients. Go (`orders_test.go` and `ordersweb/`) and Rust
-(`rust/examples/orders-demo/tests/orders.rs`, using `seroni-test`) exercise the same suite against
-PostgreSQL. See [Testing](/framework/testing/testing/).
+## Step 11: Tests
+
+The Java example's tests run real use cases against a real PostgreSQL; the other examples cover most of
+the same ground:
+
+| Test | What it proves |
+|---|---|
+| the scenario | place, add, add, cancel writes the order, its lines and one event and audit row per step |
+| a rejected command | writes nothing |
+| client isolation | a second client cannot see or change the first client's order |
+| concurrent `add-line` | both calls land through retry, and the version counts both |
+| the same conflict without retry | fails and leaves the other use case's line and the outbox untouched (Java, Go) |
+| API tests | use real session cookies for users of two clients (Go, Java) |
+
+<LangTabs>
+<TabItem label="Go">
+
+```sh title="seroni/go"
+go test ./examples/orders-demo/...
+```
+
+The tests are in `orders/orders_test.go` and `ordersweb/` (`TestTheJavaDemosScenario`,
+`TestConcurrencyUnderTheConflictPolicies`). Go starts an embedded PostgreSQL, so it needs no Docker.
+
+</TabItem>
+<TabItem label="Java">
+
+```sh title="seroni"
+./mvnw -pl examples/orders-demo -am test
+```
+
+The tests are `OrdersDemoTest`, `OrdersApiTest` and `OrdersOpenApiTest` in
+`examples/orders-demo/src/test/java/io/logres/seroni/examples/ordersdemo`.
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```sh title="seroni/ts"
+node --test examples/orders-demo/test/orders-demo.test.ts
+```
+
+The one file, `test/orders-demo.test.ts`, checks every query against the migrated schema, then drives
+the API with two clients. It needs Docker or `FW_TEST_DATABASE_URL`.
+
+</TabItem>
+<TabItem label="Rust">
+
+```sh title="seroni/rust"
+cargo test -p orders-demo
+```
+
+The tests are in `tests/orders.rs`, using `seroni-test`. They need PostgreSQL (Docker, or
+`FW_TEST_DATABASE_URL`).
+
+</TabItem>
+</LangTabs>
+
+See [Testing](/framework/testing/testing/) for the helpers.

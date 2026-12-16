@@ -24,91 +24,89 @@ sources:
   - "fw:ts/packages/core/src/yaml.ts"
   - "fw:ts/packages/core/src/app.ts"
   - "fw:ts/packages/core/src/ports.ts"
+  - "fw:ts/packages/core/src/result.ts"
+  - "fw:ts/packages/core/test/core.test.ts"
+  - "fw:ts/packages/httpclient/src/client.ts"
+  - "fw:go/auth/module.go"
+  - "fw:go/httpclient/module/module.go"
+  - "fw:go/examples/orders-demo/config/application.yaml"
+  - "fw:examples/tickets-trial/config/application.yaml"
+  - "fw:examples/tickets-trial/src/main/java/io/logres/seroni/examples/ticketstrial/NotifyAssignee.java"
+  - "fw:examples/orders-demo-jte/src/test/java/io/logres/seroni/examples/ordersjte/OrdersAdminTest.java"
+  - "fw:seroni-core/src/main/java/io/logres/seroni/core/App.java"
+  - "fw:seroni-core/src/main/java/io/logres/seroni/core/Declarer.java"
+  - "fw:seroni-data/src/main/java/io/logres/seroni/mail/Mails.java"
+  - "fw:rust/crates/seroni-httpclient/src/module.rs"
+  - "fw:rust/crates/seroni-core/src/problem.rs"
+  - "fw:rust/examples/locks-demo/tests/demo.rs"
 ---
 
 import { TabItem } from '@astrojs/starlight/components';
 import LangTabs from '../../../../components/LangTabs.astro';
+import Why from '../../../../components/Why.astro';
 
-Configuration is how one build of a service is told where it runs: which database to connect to, which
-port to listen on, how long shutdown may take, which credentials to use. Handled loosely, it fails in
-quiet ways. A misspelt key is ignored and the default is used; a required value is missing and nobody
-notices until the code that reads it runs; a value out of range is quietly corrected or used as it
-is; a password ends up in a log line or a committed file.
+Configuration tells one build of a service where it runs: the database, the port, the shutdown time, the credentials. Every setting is declared once, in code, by the module that reads it, with a type and a default or a "required" marker. <Why title="Why declare settings in code">A key read by name from a map fails quietly: a misspelt key gives the default, and a missing value shows only when the code that reads it runs. A declaration lets start-up check every key before anything connects.</Why> At start-up every setting is read and checked, and every problem is reported at once.
 
-The framework's answer is that **every setting is declared once, in code, by the module or package
-that reads it**, with a type, a default or a "required" marker, and optionally a range. Values come
-from files and the environment; there is no object binding and no reflection. At start-up every
-declared setting is read and checked, and every problem is reported at once, before anything connects.
-Values then stay fixed while the application runs.
+## A module with settings
 
-All implementations follow the same rules and pass a shared set of test cases
-(`conformance/config/config.json`), so the same files and environment give the same values, the same
-errors and the same error texts in each language, and you can move a service from one language to
-another without changing its configuration.
-
-## When a value belongs in configuration, and when not
-
-Configuration is for values that are **the same for every client** and **differ per deployment**, and
-that are read at start-up. Several other places look similar but suit other values better:
-
-| You want to | Use instead | Why |
-|---|---|---|
-| Store a value that differs per client and that someone changes while the service runs (an SLA, an invoice prefix) | [Per-client settings](/framework/core/client-settings/) | Configuration has no client dimension and does not change while running; per-client settings are rows in the database, written by a use case |
-| Keep a credential that belongs to one client (that client's SFTP password) | [Per-client secrets](/framework/core/secrets/) | A configuration secret is the application's; a per-client secret is resolved for the client being served, and a reference can never reach another client's |
-| Switch a capability on or off at run time, roll it out gradually, or keep a kill switch | [Feature flags](/framework/core/feature-flags/) | Flags change without a restart and can differ per client; configuration is fixed at start-up |
-| Define several lock stores, HTTP clients, rate limiters or loops | Code ([Configuration or code](#configuration-or-code)) | Their number and policies are a fact of the code, the same in every deployment |
-
-There is no hot reload. A value that must change while the service runs is not configuration.
-
-## Configuration or code
-
-Configuration holds the settings of **services and connections**, and secrets: the shutdown drain,
-health timeouts and criticality, the metrics driver, the HTTP server's limits, the Logres
-module's switches and timeouts, database and Redis instances with their pools, URLs, user names,
-client ids, passwords, tokens and keys.
-
-**Code** defines the things an application can have **many of**, each with its own policy: rate
-limiters, background loops, lock stores, secret stores and named HTTP clients with their retry and
-authentication policies, and which driver backs each. The test:
-
-- *Could an application want several of these, with different values?* Then it is code.
-- *Is it one setting of the service, or of a connection?* Then it is configuration.
-
-A key whose behaviour moved to code **fails start-up** when it is still in a file or in the
-environment, and the message says where it went (see [Removed keys](#removed-keys-and-claimed-components)).
-The reasoning is in the [config and code specification](/framework/specs/config-and-code/).
-
-## Declaring and reading a setting
-
-You declare a setting in the module or package that reads it, keep the declaration in a constant or a
-field, and read it after configuration has loaded. The declaration is the single source of the key,
-its type, its default and its description; nothing else in the application names the key.
+For example, a `mail` module declares three settings and reads them when it builds:
 
 <LangTabs>
 <TabItem label="Go">
 
-Settings are immutable descriptors with a type; `config.Declare` returns the handle that reads the
-value after configuration:
+```go title="mail/mail.go" collapse={1-8}
+package mail
 
-```go
-drain: config.Declare(d, config.Duration("app.shutdown.drain",
-	"Time each shutdown step may take before it is logged as overrun.").WithDefault(10*time.Second)),
+import (
+	"time"
+
+	"seroni.logres.io/go/config"
+	"seroni.logres.io/go/fw"
+)
+
+// Declared holds the handles; the keys appear only in these declarations.
+type Declared struct {
+	host     config.Handle[string]
+	timeout  config.Handle[time.Duration]
+	password config.Handle[config.Secret]
+}
+
+// Declare claims the component and declares the settings.
+func Declare(app *fw.App) *Declared {
+	d := app.Module("mail")
+	d.ClaimComponent("mail")
+	return &Declared{
+		host: config.Declare(d, config.String("mail.host", "SMTP host.").
+			Required()),
+		timeout: config.Declare(d, config.Duration("mail.timeout",
+			"SMTP timeout.").WithDefault(10*time.Second)),
+		password: config.Declare(d, config.SecretValue("mail.password",
+			"SMTP password.")),
+	}
+}
+
+// Build reads the values once configuration has loaded.
+func Build(b *fw.Boot, d *Declared) *Mailer {
+	// optional: Lookup returns (value, false) when nobody set it
+	password, _ := d.password.Lookup(b)
+	return &Mailer{
+		Host: d.host.Get(b), Timeout: d.timeout.Get(b), Password: password,
+	}
+}
 ```
-
-Constructors: `config.String`, `Int` (32 bits), `Int64`, `Bool`, `Duration`, `URL`, `StringList`,
-`SecretValue` and `Enum[E](key, description, values...)`. A setting takes `.WithDefault(v)`,
-`.Required()`, and `.Checked(config.Between(lo, hi))` (or a custom check function returning `""`
-when valid).
-
-`handle.Get(b)` cannot fail for a required setting or one with a default; `handle.Lookup(b)` returns
-`(value, false)` for an optional one that nobody set.
 
 </TabItem>
 <TabItem label="Java">
 
-Declare on a `Declarer`, keep the `Setting` in a constant, and read it in `build(Boot)` through `boot.config()`:
+```java title="Mail.java" collapse={1-7}
+import io.logres.seroni.config.Config;
+import io.logres.seroni.config.Secret;
+import io.logres.seroni.config.Setting;
+import io.logres.seroni.core.App;
+import io.logres.seroni.core.Boot;
+import io.logres.seroni.core.Declarer;
+import java.time.Duration;
 
-```java
 static final Setting<String> HOST =
     Setting.string("mail.host").asRequired().describedAs("SMTP host.");
 static final Setting<Duration> TIMEOUT =
@@ -117,174 +115,332 @@ static final Setting<Secret> PASSWORD = Setting.secret("mail.password");
 
 static void declare(App app) {
   Declarer d = app.module("mail");
-  d.claim("mail");
-  d.setting(HOST);
-  d.setting(TIMEOUT);
-  d.setting(PASSWORD);
+  d.claimComponent("mail");
+  d.declare(HOST);
+  d.declare(TIMEOUT);
+  d.declare(PASSWORD);
 }
 
 static Mailer build(Boot boot) {
   Config config = boot.config();
-  return new Mailer(config.get(HOST), config.find(PASSWORD).orElse(Secret.of("")));
+  return new Mailer(
+      config.get(HOST),
+      config.get(TIMEOUT),
+      config.find(PASSWORD).orElse(Secret.of("")));
 }
 ```
-
-Settings are values, not annotations: `Setting.string`, `integer`, `longValue`, `bool`, `duration`,
-`uri`, `stringList`, `enumOf(key, values)` and `secret`. Each starts optional with no default;
-`asRequired()`, `withDefault(value)`, `describedAs(text)`, and `checked(Setting.between(lo, hi))`
-(or a custom check returning `null`/empty when valid) return a modified copy.
-
-- `config.get(setting)` throws `IllegalStateException` for an optional setting nobody set, so use
-  `config.find(setting)` (an `Optional`) for those. Passing a setting that was not declared, or that
-  was declared differently, is `IllegalArgumentException`.
-- Settings are **not readable during declaration**; read them from `boot.config()` during `build` or later.
-- The framework's own settings are declared the same way and many are public constants you can read
-  too, for example `HttpSettings.PORT`. `setting.envName()` returns the environment variable that
-  overrides a setting.
 
 </TabItem>
 <TabItem label="TypeScript">
 
-Declare settings with `Setting` from `@seroni/core` inside a `Module`'s `declare(d)` function
-(returning typed `SettingHandle<T, P>` handles), and read them during `build(boot)` via `boot.read(handle)`
-or `boot.config.get(handle)`:
+```ts title="src/mail.ts" collapse={1-8}
+import {
+  App,
+  Setting,
+  type Boot,
+  type Module,
+  type Secret,
+  type SettingHandle,
+} from "@seroni/core";
 
-```ts
-import { App, Secret, Setting, type Boot, type Module, type SettingHandle } from "@seroni/core";
-
-interface ExportHandles {
+interface MailHandles {
   readonly host: SettingHandle<string, "present">;
   readonly timeout: SettingHandle<bigint, "present">;
-  readonly apiKey: SettingHandle<Secret, "optional">;
+  readonly password: SettingHandle<Secret, "optional">;
 }
 
-const exportModule: Module<ExportHandles> = {
-  id: "export",
+const mailModule: Module<MailHandles> = {
+  id: "mail",
   declare(d) {
     return {
-      host: d.setting(Setting.string("export.host", "Export host.").required()),
-      timeout: d.setting(Setting.duration("export.timeout", "Export timeout.").default(10_000_000_000n)),
-      apiKey: d.setting(Setting.secret("export.api-key", "Export API key.").optional()),
+      host: d.setting(Setting.string("mail.host", "SMTP host.").required()),
+      timeout: d.setting(
+        Setting.duration("mail.timeout", "SMTP timeout.").default(10_000_000_000n),
+      ),
+      password: d.setting(
+        Setting.secret("mail.password", "SMTP password.").optional(),
+      ),
     };
   },
 };
 
-const app = App.declare({ name: "export-svc" });
-const cfg = app.module(exportModule);
+const app = App.declare({ name: "mail-svc" });
+const mail = app.module(mailModule);
 
 // inside build(boot: Boot):
-const host: string = boot.read(cfg.host);              // "present": always defined
-const timeoutNs: bigint = boot.read(cfg.timeout);      // "present": nanoseconds as bigint
-const apiKey: Secret | undefined = boot.read(cfg.apiKey); // "optional": T | undefined
+const host: string = boot.read(mail.host); // "present": always defined
+const timeoutNs: bigint = boot.read(mail.timeout); // nanoseconds as a bigint
+const password: Secret | undefined = boot.read(mail.password); // "optional"
 ```
 
-- Constructors on `Setting`: `string`, `integer` (32-bit `number`), `long` (64-bit `number`),
-  `boolean`, `duration` (`bigint` nanoseconds via `parseDurationNanos`), `stringList` (`readonly string[]`),
-  `secret` (`Secret`), and `enum(key, values, description?)`.
-- Presence modifiers on `SettingBuilder<T>`: `.required()` and `.default(value)` produce
-  `SettingSpec<T, "present">` (so `boot.read(handle)` returns `T`); `.optional()` produces
-  `SettingSpec<T, "optional">` (so `boot.read(handle)` returns `T | undefined`).
-- `keyToEnvName(key)` returns the overriding environment variable name; `isValidConfigKey(key)`
-  validates the key grammar.
-- **Not built yet in TypeScript:** `Setting.url` / `Setting.uri` (declare `Setting.string(...)` and
-  validate with `new URL(...)` in `build`), built-in range checks on `SettingBuilder` (check ranges
-  in `build` and return `err(startupError(...))`), claimed components (`claimComponent`), and
-  framework removed-key rules (`frameworkRemovedKeys`). Note also that `@seroni/core` defaults
-  `app.shutdown.drain` to `15s` and `app.health.timeout` to `5s`.
+There is no `claimComponent` in TypeScript yet, so a misspelt key under `mail` is not caught.
 
 </TabItem>
 <TabItem label="Rust">
 
-Define `const` settings with `seroni_core::config::{Key, Optional, Present, Setting}`, declare them in
-`Module::declare` (which returns typed `SettingHandle<T, P>` proofs), and read them in `build` from
-`boot.config()`:
-
-```rust
+```rust title="src/mail.rs" collapse={1-3}
 use std::time::Duration;
 use seroni_core::{Boot, Declarations, Module, ModuleId, Secret};
 use seroni_core::config::{Key, Optional, Present, Setting, SettingHandle};
 
+// A malformed key in a const is a compile error (Key::parse: at run time).
 const HOST: Setting<String, Present> =
-    Setting::new(Key::of("export.host"), "Export host.").required();
+    Setting::new(Key::of("mail.host"), "SMTP host.").required();
 const TIMEOUT: Setting<Duration, Present> =
-    Setting::new(Key::of("export.timeout"), "Export timeout.")
+    Setting::new(Key::of("mail.timeout"), "SMTP timeout.")
         .default(Duration::from_secs(10));
-const API_KEY: Setting<Secret, Optional> =
-    Setting::new(Key::of("export.api-key"), "Export API key.");
+const PASSWORD: Setting<Secret, Optional> =
+    Setting::new(Key::of("mail.password"), "SMTP password.");
 
-struct ExportDeclared {
+struct MailDeclared {
     host: SettingHandle<String, Present>,
     timeout: SettingHandle<Duration, Present>,
-    api_key: SettingHandle<Secret, Optional>,
+    password: SettingHandle<Secret, Optional>,
 }
 
-impl Module for ExportModule {
-    type Declared = ExportDeclared;
-    fn id(&self) -> ModuleId { ModuleId::of("export") }
-    fn declare(self, d: &mut Declarations<'_>) -> ExportDeclared {
-        d.claim_component("export");
-        ExportDeclared {
+struct MailModule;
+
+impl Module for MailModule {
+    type Declared = MailDeclared;
+    fn id(&self) -> ModuleId { ModuleId::of("mail") }
+    fn declare(self, d: &mut Declarations<'_>) -> MailDeclared {
+        d.claim_component("mail");
+        MailDeclared {
             host: d.setting(HOST),
             timeout: d.setting(TIMEOUT),
-            api_key: d.setting(API_KEY),
+            password: d.setting(PASSWORD),
         }
     }
 }
 
 // inside build(boot: &mut Boot):
 let cfg = boot.config();
-let host: String = cfg.get(decl.host);               // Present: infallible
-let timeout: Duration = cfg.get(decl.timeout);       // Present: infallible
-let api_key: Option<Secret> = cfg.find(decl.api_key); // Optional: Option<T>
+let host: String = cfg.get(decl.host);                 // Present: infallible
+let timeout: Duration = cfg.get(decl.timeout);         // Present: infallible
+let password: Option<Secret> = cfg.find(decl.password); // Optional
 ```
-
-- `Key::of(...)` validates the key grammar during constant evaluation, so a malformed key in a `const`
-  is a compile error (`Key::parse` validates runtime keys).
-- Supported `SettingType` types: `String`, `ConfigUri`, `i32`, `i64`, `u16`, `u32`, `u64`, `bool`,
-  `std::time::Duration`, `Vec<String>` (with `.default_list(&[...])`), `Secret`, and any enum
-  implementing `ConfigEnum`.
-- Type-state presence: `Setting::new` starts as `Optional` (read with `cfg.find(handle)` -> `Option<T>`);
-  `.default(v)` or `.required()` changes it to `Present` (read with `cfg.get(handle)` -> `T`, which
-  cannot fail). A `Secret` has `type Const = NoDefault`, so giving a secret a default does not compile.
-- Because `AppBuilder::configure` transitions to a separate `Configured` type before `build`, it is
-  impossible to read a setting during declaration or declare one after configuration.
-- `key.env_name()` (or `seroni_core::config::env_name(dotted)`) returns the overriding environment variable
-  name. Range checks are validated in your module's `build` function, collecting `Problem`s into a
-  `StartupError`.
 
 </TabItem>
 </LangTabs>
 
-Rules:
+Values come from files and the environment, so the same build runs anywhere:
 
-- The key is dotted lowercase, `[a-z][a-z0-9_-]*(\.[a-z][a-z0-9_-]*)*`. A key declared twice fails
-  start-up.
-- **Required** means start-up fails when no source gives a value. A default counts as a value.
-- Values do not change while the application runs. There is no hot reload.
-- A range check is part of the setting; a value out of range is a problem naming the key, never
-  corrected silently.
+```yaml title="config/application.yaml"
+mail:
+  host: smtp.acme.example
+  timeout: 15s
+```
+
+```sh title="Environment, which wins over the file"
+MAIL_HOST=smtp.internal.acme.example
+MAIL_PASSWORD=...   # a secret: never in a committed file
+```
+
+`host` is required, so start-up fails when no source gives it. There is no object binding and no reflection.
+
+## Declaring and reading a setting
+
+Declare a setting in the module that reads it, and read it after configuration has loaded. Nothing else names the key.
+
+Each type has a constructor, and the key is in the first argument:
+
+<LangTabs>
+<TabItem label="Go">
+
+```go
+config.String("mail.host", "SMTP host.")
+config.Int("mail.port", "SMTP port.")            // 32 bits; Int64 for 64
+config.Bool("mail.verify", "Verify the certificate.")
+config.Duration("mail.timeout", "SMTP timeout.")
+config.URL("mail.base-url", "Web API of the relay.")
+config.StringList("mail.relays", "Fallback hosts.")
+config.SecretValue("mail.password", "SMTP password.")
+config.Enum[TLS]("mail.tls", "TLS mode.", StartTLS, ImplicitTLS)
+```
+
+</TabItem>
+<TabItem label="Java">
+
+```java
+Setting.string("mail.host");
+Setting.integer("mail.port");                    // longValue for 64 bits
+Setting.bool("mail.verify");
+Setting.duration("mail.timeout");
+Setting.uri("mail.base-url");
+Setting.stringList("mail.relays");
+Setting.secret("mail.password");
+Setting.enumOf("mail.tls", List.of(TlsMode.values()));
+```
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts
+Setting.string("mail.host", "SMTP host.");
+Setting.integer("mail.port", "SMTP port.");      // 32-bit number; long for 64
+Setting.boolean("mail.verify", "Verify the certificate.");
+Setting.duration("mail.timeout", "SMTP timeout."); // bigint nanoseconds
+Setting.stringList("mail.relays", "Fallback hosts.");
+Setting.secret("mail.password", "SMTP password.");
+Setting.enum("mail.tls", ["starttls", "tls"], "TLS mode.");
+```
+
+There is no `Setting.url` yet: use a `string` and `new URL(...)` in `build`. `parseDurationNanos` parses duration text.
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust
+const PORT: Setting<i32, Optional> =
+    Setting::new(Key::of("mail.port"), "SMTP port.");
+const RELAYS: Setting<Vec<String>, Present> =
+    Setting::new(Key::of("mail.relays"), "Fallback hosts.")
+        .default_list(&["smtp-1"]);
+```
+
+The type picks the parser: `String`, `ConfigUri`, `i32`, `i64`, `u16`, `u32`, `u64`, `bool`, `Duration`, `Vec<String>`, `Secret` or a `ConfigEnum`.
+
+</TabItem>
+</LangTabs>
+
+Modifiers return a modified copy: a setting is an immutable value.
+
+| Modifier | Go | Java | TypeScript | Rust |
+|---|---|---|---|---|
+| required | `.Required()` | `.asRequired()` | `.required()` | `.required()` |
+| default | `.WithDefault(v)` | `.withDefault(v)` | `.default(v)` | `.default(v)` |
+| optional, no default | the starting point | the starting point | `.optional()` | the starting point (`Setting::new`) |
+| description | an argument | `.describedAs(text)` | an argument | an argument |
+| range check | `.Checked(...)` | `.checked(...)` | not built | in `build` |
+
+For example, a range check. An out-of-range value is a problem naming the key, never corrected silently:
+
+<LangTabs>
+<TabItem label="Go">
+
+```go title="database/database.go"
+config.Int("pool.max", "Most connections in the pool (1 to 1000).").
+	WithDefault(10).Checked(config.Between(1, 1000))
+```
+
+A custom check is a function that returns `""` when the value is valid.
+
+</TabItem>
+<TabItem label="Java">
+
+```java
+Setting.integer("mail.pool.max")
+    .withDefault(10)
+    .checked(Setting.between(1, 1000));
+```
+
+A custom check returns `null` (or an empty string) when the value is valid.
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts
+const max = boot.read(mail.poolMax);
+if (max < 1 || max > 1000) {
+  return err(startupError([{
+    module: "mail",
+    key: "mail.pool.max",
+    message: `must be 1 to 1000, was ${max}`,
+  }]));
+}
+```
+
+`SettingBuilder` has no range checks yet, so check in `build` and return the `startupError`.
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust
+let max = cfg.get(decl.pool_max);
+if !(1..=1000).contains(&max) {
+    return Err(StartupError::of(
+        Some("mail"),
+        Some("mail.pool.max"),
+        format!("must be 1 to 1000, was {max}"),
+    ));
+}
+```
+
+There are no built-in range checks: collect `Problem`s into a `StartupError` in `build`.
+
+</TabItem>
+</LangTabs>
+
+A setting with a value (required or default) is read infallibly. One that may have none is read as an optional:
+
+<LangTabs>
+<TabItem label="Go">
+
+```go
+host := d.host.Get(b)                     // cannot fail
+password, found := d.password.Lookup(b)   // (value, false) when unset
+```
+
+</TabItem>
+<TabItem label="Java">
+
+```java
+String host = config.get(HOST);
+Optional<Secret> password = config.find(PASSWORD);
+```
+
+`config.get` on an optional setting nobody set throws `IllegalStateException`; reading during declaration is not possible.
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts
+const host: string = boot.read(mail.host);
+const password: Secret | undefined = boot.read(mail.password);
+```
+
+`boot.config.get(handle)` reads the same values.
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust
+let host: String = cfg.get(decl.host);           // Present: cannot fail
+let password: Option<Secret> = cfg.find(decl.password);
+```
+
+`Setting::new` starts `Optional`; `.default(v)` or `.required()` makes it `Present`.
+
+</TabItem>
+</LangTabs>
+
+The rules every language shares:
+
+| Rule | What happens |
+|---|---|
+| Key: dotted lowercase, `[a-z][a-z0-9_-]*(\.[a-z][a-z0-9_-]*)*` | Declared twice: start-up fails |
+| **Required** | No source gives a value (a default counts): start-up fails |
+| Read at start-up | No hot reload |
+
+Java rejects an undeclared setting with `IllegalArgumentException`, and settings are not readable during declaration; Rust makes both impossible, because `AppBuilder::configure` moves to a separate `Configured` type before `build`. The framework's own settings are declared the same way (in Java, public constants such as `HttpSettings.PORT`). `setting.envName()` (Go, Java), `keyToEnvName(key)` (TypeScript) and `key.env_name()` (Rust) give the overriding variable; TypeScript's `isValidConfigKey(key)` checks the grammar.
 
 ### Value formats
 
-| Type | Accepts |
-|---|---|
-| string, integer, long | as written |
-| boolean | `true` or `false` only |
-| duration | `500ms`, `30s`, `5m`, `2h`, `1d`, or ISO-8601 such as `PT30S` |
-| URI / URL | any URI |
-| string list | a YAML list, or comma-separated text |
-| enum | the constant names |
-| secret | text, kept in a `Secret` |
+A value that does not parse fails start-up with the key, source and expected type; a secret's text is never in an error.
 
-A value that does not parse fails start-up with the key, the source it came from and the expected
-type. The raw text of a secret is never included in an error.
+```yaml title="config/application.yaml"
+mail:
+  timeout: 500ms            # 500ms, 30s, 5m, 2h, 1d, or ISO-8601 such as PT30S
+  relays: [smtp-1, smtp-2]  # a YAML list, or "smtp-1,smtp-2" in a variable
+  tls: starttls             # an enum: the constant names
+  verify: true              # a boolean is true or false only
+  base-url: https://mail.acme.example  # a URI: any URI
+  # a string or integer is taken as written; a secret is kept in a Secret
+```
 
 ## Sources, lowest to highest
 
-Values are layered. The declaration gives a default, the files describe the deployment, and the
-environment overrides single values, which is how a container platform injects a URL or a password
-without changing a file. Each key is resolved on its own, so one variable overrides one key and
-leaves the rest of the file in force.
+Values are layered: the declaration gives a default, the files describe the deployment, and the environment overrides single values, as a container platform does for a URL or a password. A later source wins over an earlier one, key by key: one variable overrides one key and leaves the rest of the file in force.
 
 ```mermaid
 flowchart LR
@@ -294,110 +450,166 @@ flowchart LR
   Env --> Value[The value the setting reads]
 ```
 
-The diagram reads left to right: each source overrides the ones before it, key by key.
+| Order | Source | Notes |
+|---|---|---|
+| 1 | The declaration's default | |
+| 2 | `config/application.yaml`, then `config/application-{env}.yaml` | Missing files are fine |
+| 3 | `config/secrets.local.yaml` | Only when `env` is `local` or `test` |
+| 4 | Environment variables | Never scanned; only declared keys are looked up |
 
-1. The declaration's default.
-2. `config/application.yaml`, then `config/application-{env}.yaml`. Missing files are fine.
-3. `config/secrets.local.yaml`, **only when `env` is `local` or `test`**. In any other environment
-   this file is ignored.
-4. Environment variables.
+`env` is `APP_ENV`, default `local`. There are no external stores yet. The directory is `config/` under the working directory unless you change it:
 
-`env` is the environment variable `APP_ENV`, default `local`. The config directory is `config/` under
-the working directory unless you change it (`fw.WithConfigDir(dir)` in Go, `builder.configDirectory(path)`
-in Java, `App.declare({ name, configDir })` in TypeScript, `app.config_dir(dir)` in Rust). A later source wins over an earlier one, key by key. There are no
-external stores yet.
+<LangTabs>
+<TabItem label="Go">
+
+```go
+app := fw.New("mail-svc", fw.WithConfigDir("/etc/mail-svc"))
+```
+
+</TabItem>
+<TabItem label="Java">
+
+```java
+AppOptions options =
+    AppOptions.builder().configDirectory(Path.of("/etc/mail-svc")).build();
+```
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts
+const app = App.declare({ name: "mail-svc", configDir: "/etc/mail-svc" });
+```
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust
+let app = AppBuilder::new(AppName::of("mail-svc")).config_dir("/etc/mail-svc");
+```
+
+</TabItem>
+</LangTabs>
 
 ### Environment variable names
 
-The key uppercased, with `.` and `-` replaced by `_`: `mail.host` is `MAIL_HOST`, `http.port` is
-`HTTP_PORT`, `flowcatalyst.client-secret` is `FLOWCATALYST_CLIENT_SECRET`. The environment is **never scanned**: only names derived from declared keys and instance
-sections are looked up. Tests pass their own map (`fw.WithEnvironment` in Go, `builder.environment(Map)`
-in Java, `App.declare({ name, env: memoryEnvironment(...) })` in TypeScript, `app.environment(Environment::from_pairs([...]))` in Rust) so they never touch the real one.
+The key uppercased, with `.` and `-` replaced by `_`. The environment is **never scanned**: only names derived from declared keys and instance sections are looked up.
 
-**Two keys, one variable.** A key may contain `_`, and both `.` and `-` become `_`, so `a.b-c`,
-`a.b_c` and `a.b.c` all read `A_B_C`, so setting that variable would configure all of them. Start-up
-**fails** when it finds two such keys: two declared keys (the message names both keys and both
-modules), or a key under an `instances` section in your files (`database.instances.main.url`) and a
-declared key or another instance key. Rename one. The check looks only at keys the framework knows
-about, the declared ones and the instance keys present in the files; a typo in some other YAML key is
-not its business (see [claimed components](#removed-keys-and-claimed-components) for that).
+```sh title="Environment"
+MAIL_HOST=smtp.acme.example               # mail.host
+HTTP_PORT=8080                            # http.port
+FLOWCATALYST_CLIENT_SECRET=...            # flowcatalyst.client-secret
+DATABASE_INSTANCES_MAIN_URL=jdbc:...      # database.instances.main.url
+```
+
+**Two keys, one variable.** A key may contain `_`, so these keys all read `A_B_C`, and one variable would set all of them:
+
+```sh
+A_B_C=1   # a.b-c, a.b_c and a.b.c all read this one variable
+```
+
+Start-up **fails** when two declared keys, or an instance key and another key, share a variable. The message names both keys and their modules; rename one. Tests pass their own environment map: see [Testing](#testing).
 
 ### Names and components
 
-Keys are one global namespace shared by every module: pick a key that cannot collide, usually
-starting with your component (`mail.host`). The first segment is the **component**, the rest the
-**path**: in `mail.smtp.host` the component is `mail` and the path is `smtp.host`. The framework adds
-no module prefix, and a module id does not have to appear in its keys. The framework's own settings
-(`app`, `http`, `database`, `redis`, `flowcatalyst`, `auth`) stay in environment variables and files.
+Keys are one global namespace with no module prefix: start yours with your own component, the first segment. The rest is the **path**.
 
-The component and path matter for one planned feature: settings held by the Logres platform
-(not built). There the same setting is addressed as `{application}:{component}` plus the path, for
-example `orders:mail` / `smtp.host` for an application with the code `orders`. The application code
-comes from `flowcatalyst.application` and is never written in a key, and the framework's own
-components can never be stored on the platform.
+```yaml title="config/application.yaml"
+mail:            # the component, claimed by the mail module
+  smtp:
+    host: smtp.acme.example   # the path: smtp.host (key mail.smtp.host)
+```
+
+Planned, not built: settings held by the Logres platform, addressed as `{application}:{component}` plus the path (`orders:mail`, `smtp.host`). The application code comes from `flowcatalyst.application` and is never written in a key. The framework's own components (`app`, `http`, `database`, `redis`, `flowcatalyst`, `auth`) can never be stored there.
 
 ## Named instances
 
-Connections are configured as named instances under a section. An instance section holds the
-connection, its secrets and its settings.
+Connections are configured as named instances under a section. An instance section holds the connection, its secrets and its settings. For example, one PostgreSQL and one Redis:
 
-```yaml
+```yaml title="config/application.yaml"
 database:
-  default: main
+  default: main              # may be omitted with exactly one instance
   instances:
     main:
-      url: jdbc:postgresql://localhost:5432/app
+      url: jdbc:postgresql://localhost:5432/app   # required
       username: app
-      password: ""
-      pool: { max: 10, min-idle: 1, connect-timeout: 5s, login-timeout: 10s }
-      migrate: true
+      password: ""           # a secret
+      pool:
+        max: 10              # 1 to 1000
+        min-idle: 1          # 0 to pool.max
+        connect-timeout: 5s  # 250 ms to 5 min
+        login-timeout: 10s   # Java only; 1 s to 5 min, whole seconds
+      migrate: true          # counts on the default instance
 
 redis:
   default: default
   instances:
-    default: { url: "redis://localhost:6379/0", timeout: 2s }
+    default:
+      url: "redis://localhost:6379/0"  # required; redis:// or rediss://,
+                                       # may carry user, password, database
+      password: ""           # a secret; wins over the URL's
+      timeout: 2s            # more than 0, at most 5 min
+      pool: { max: 16 }      # 1 to 1000
 ```
 
-The instance must be named in a YAML file; `DATABASE_INSTANCES_MAIN_URL` or
-`DATABASE_INSTANCES_MAIN_PASSWORD` then override single values. An instance cannot be created from
-environment variables alone. A key an instance does not read fails start-up as unknown.
-`<section>.default` names the default instance; with exactly one instance it may be omitted.
-
-| Section | Keys |
-|---|---|
-| `database.instances.<n>` | `url` (required), `username`, `password` (secret), `pool.max` (10; 1 to 1000), `pool.min-idle` (1; 0 to `pool.max`), `pool.connect-timeout` (5s; 250 ms to 5 min), `pool.login-timeout` (10s; 1 s to 5 min, whole seconds; `DATABASE_INSTANCES_<NAME>_POOL_LOGIN_TIMEOUT`; **Java only**), `migrate` (true; counts on the default instance) |
-| `redis.instances.<n>` | `url` (required, `redis://` or `rediss://`, may carry user, password and database number), `password` (secret, wins over the URL's), `timeout` (2s; more than 0, at most 5 min), `pool.max` (16; 1 to 1000) |
-
-A `driver` key in an instance section fails start-up as removed: each connection type has one driver.
+Name the instance in a file; then `DATABASE_INSTANCES_MAIN_URL` or `DATABASE_INSTANCES_MAIN_PASSWORD` override single values. An unknown key fails start-up, and so does `driver` (one driver per connection type).
 
 ### Settings the framework declares
 
 | Key | Type | Default | Module |
 |---|---|---|---|
-| `app.shutdown.drain` | duration | `10s` | core |
-| `app.health.timeout` | duration | `2s` | core |
+| `app.shutdown.drain` | duration | `10s` (TypeScript `15s`) | core |
+| `app.health.timeout` | duration | `2s` (TypeScript `5s`) | core |
 | `app.health.critical`, `app.health.informational` | string lists | empty | core |
 | `app.metrics.driver` | `memory` or `noop` | `memory` | core |
 | `app.metrics.max-series` | integer, 1 to 100 000 | `1000` | core |
 | `app.log.level` (Go only so far) | `debug`, `info`, `warn` or `error` | `info` | core |
-| `app.log.format` (Go only so far) | `json` or `text`; `text` is a start-up problem unless `APP_ENV` is `local` or `test` ([Tracing and logging](/framework/core/tracing-and-logging/#logging-with-the-context)) | `json` | core |
-| `tracing.*` (Go, Java, and Rust) | the exporter, the share kept, the slow threshold, database spans and the limits ([Tracing and logging](/framework/core/tracing-and-logging/)) | `tracing.exporter` `none` | core / `seroni-trace` |
-| `http.host`, `http.port`, `http.max-body-bytes`, `http.request-timeout`, `http.shutdown-grace`, `http.metrics.*`, `http.cors.*` | | | [HTTP](/framework/web/http/) |
+| `app.log.format` (Go only so far) | `json` or `text` (`text` only when `APP_ENV` is `local` or `test`; [logging](/framework/core/tracing-and-logging/#logging-with-the-context)) | `json` | core |
+| `tracing.*` (not TypeScript) | exporter, sampling, limits ([Tracing](/framework/core/tracing-and-logging/)) | exporter `none` | core |
+| `http.*` (host, port, body size, timeouts, metrics, CORS) | | | [HTTP](/framework/web/http/) |
 | `http-client.max-connections-per-host`, `http-client.event-loops` (Java only) | integer | `50`, `2` | [HTTP client](/framework/web/http-client/) |
 | `flowcatalyst.*`, `flowcatalyst.receivers.*` | | | [Logres module](/framework/logres/module/), [Receivers](/framework/logres/receivers/) |
-| `auth.issuer`, `client-id`, `client-secret`, `public-base-url`, `cookie-keys` | | | [Sessions and login](/framework/web/sessions-and-login/) |
+| `auth.*` (issuer, client id and secret, public base URL, cookie keys) | | | [Sessions and login](/framework/web/sessions-and-login/) |
 | `push.*` | | | [Push](/framework/web/push/) |
 
-Locks and secrets declare no settings: their stores are built in code. Named HTTP clients are also registered
-in code (only the singleton `http-client.*` engine settings above remain configuration).
+## When a value belongs in configuration, and when not
+
+Configuration is for values the same for every client, different per deployment, read at start-up.
+
+| You want to | Use instead | Why |
+|---|---|---|
+| A per-client value changed while running (an SLA, an invoice prefix) | [Per-client settings](/framework/core/client-settings/) | Configuration has no client and is fixed while running; these are database rows |
+| A credential of one client (its SFTP password) | [Per-client secrets](/framework/core/secrets/) | A configuration secret is the application's; a per-client secret is resolved for the client being served |
+| Switch a capability at run time | [Feature flags](/framework/core/feature-flags/) | No restart, and per client |
+| Several lock stores, HTTP clients, rate limiters or loops | Code ([Configuration or code](#configuration-or-code)) | Their number and policies are code, the same in every deployment |
+
+## Configuration or code
+
+Could an application want several of these, with different values? Then it is code. The reasoning is in the [config and code specification](/framework/specs/config-and-code/).
+
+| Configuration: one setting of the service or a connection | Code: there can be many, each with a policy |
+|---|---|
+| `app.*`, `http.*`, `flowcatalyst.*`, `auth.*`, instances with pools | rate limiters, loops, lock and secret stores, named HTTP clients |
+
+A key that moved to code **fails start-up** when it is still in a file ([Removed keys](#removed-keys-and-claimed-components)).
 
 ## Making a code-defined thing differ per deployment
 
-Service settings need nothing; they are configuration already. For a thing defined in code that must
-differ per deployment, declare a setting of your own in your own component and read it where the
-thing is built. In Java, read `boot.config().get(...)` right inside `build(Boot)`:
+For a thing defined in code that must differ per deployment, declare a setting in your own component and read it where the thing is built. For example, a billing HTTP client whose URL and timeout come from settings:
 
-```java
+<LangTabs>
+<TabItem label="Go">
+
+```go title="billing/billing.go"
+base := d.billingURL.Get(b) // a url.URL
+_, err := clients.Register("billing", &base,
+	httpclient.RequestTimeout(d.billingTimeout.Get(b)))
+```
+
+</TabItem>
+<TabItem label="Java">
+
+```java title="TicketsWeb.java"
 ServiceClients clients = ServiceClients.build(boot);
 clients.register(
     ServiceOptions.builder("billing", boot.config().get(BILLING_URL))
@@ -405,85 +617,126 @@ clients.register(
         .build());
 ```
 
-In Go, TypeScript, and Rust the build function reads the handle (`handle.Get(b)` in Go,
-`boot.read(handle)` in TypeScript, `boot.config().get(handle)` in Rust) and passes the value in. A
-value out of range, or a setting nobody declared, fails start-up as a problem of the module that
-resolved it.
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts
+clients.register({
+  name: "billing",
+  baseUrl: boot.read(billing.url),
+});
+```
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust
+let url = boot.config().get(decl.billing_url); // a ConfigUri
+let Ok(base) = Url::parse(url.as_str()) else {
+    return Err(StartupError::of(Some("billing"), Some("billing.url"), "not a URL"));
+};
+let mut client = HttpClientConfig::new("billing", base);
+client.request_timeout = boot.config().get(decl.billing_timeout);
+clients
+    .register(client)
+    .map_err(|e| StartupError::of(Some("billing"), None, e))?;
+```
+
+`HttpClientConfig::new` takes a `url::Url`, and `register` returns `Result<HttpClient, String>`.
+
+</TabItem>
+</LangTabs>
+
+A bad value, or an undeclared setting, fails start-up as a problem of the module that resolved it.
 
 ## Removed keys and claimed components
 
-**Removed keys.** The framework keeps one list of keys whose behaviour moved to code (Go
-`config.FrameworkRemovedKeys()`, Java `KeyRules.frameworkRemovedKeys()`, Rust
-`seroni_core::config::framework_removed_keys()`). Start-up fails when one is in
-a file (the key or anything under it; `locks` covers every `locks.*`), or in the environment (the
-variable named after the key; a `*` is replaced by each instance name your files have there). Patterns
-of one segment (`locks`) are not looked up in the environment. The problem says where the thing is defined now, for example:
+**Removed keys.** Keys whose behaviour moved to code fail start-up, in a file (the key or anything under it) or in the environment (the variable named after it). The problem says where the thing is defined now:
 
 ```text
-key 'http-clients.default' (from environment variable HTTP_CLIENTS_DEFAULT): moved to code: ServiceClients.register(ServiceOptions) with app-declared settings for URL and credentials (see /framework/core/config/#migrating-older-configuration)
+key 'http-clients.default' (from environment variable HTTP_CLIENTS_DEFAULT):
+  moved to code: ServiceClients.register(ServiceOptions) with app-declared
+  settings for URL and credentials
+  (see /framework/core/config/#migrating-older-configuration)
 ```
 
-The list applies whatever capabilities you declare, so a leftover section of something you dropped still
-fails. A key that some module **declares** is never treated as removed. In a file pattern, a `*`
-stands for any instance name. The full table of removed keys is section 8 of the
-[config and code specification](/framework/specs/config-and-code/).
+A key some module **declares** is never removed. In a file pattern a `*` stands for any instance name; in the environment it is replaced by each instance name your files have there. One-segment patterns such as `locks` are not looked up in the environment. The full list is section 8 of the [config and code specification](/framework/specs/config-and-code/).
 
-**Claimed components.** A module claims a component (the first key segment) so that a typo does not
-pass silently: every key under it in your files must be declared by some module, or start-up fails
-naming the keys the component has. Go: `Declarer.ClaimComponent`; Java: `app.module("mail").claim("mail")`;
-Rust: `d.claim_component("mail")` in `Module::declare`. The framework's modules claim their own
-components (`app`, `http`, `http-client`, `locks`, `secrets`, `flowcatalyst`, `auth`, `object-stores`,
-`push`, `flags`, `tracing`, `client-lifecycle`, and in Java `idempotency`). Two claims of one component
-fail start-up. Environment variables are not checked for unknown keys, because they are never listed.
+**Claimed components.** A module claims a component so that a typo cannot pass silently: every key under it in your files must be declared, or start-up fails naming the component's keys. With the opening example's claim on `mail`, this fails:
 
-A key under a component that **nobody** claims is not checked at all: if your files say `mail.hots`
-and no module claimed `mail`, the misspelt key is ignored and `mail.host` keeps its default. Claim the
-components your own modules use.
+```yaml title="config/application.yaml"
+mail:
+  hots: smtp.acme.example   # misspelt: start-up fails, naming the keys of "mail"
+```
+
+| | Go | Java | TypeScript | Rust |
+|---|---|---|---|---|
+| Removed-key list | `config.FrameworkRemovedKeys()` | `KeyRules.frameworkRemovedKeys()` | not built | `seroni_core::config::framework_removed_keys()` |
+| Claim a component | `Declarer.ClaimComponent` | `Declarer.claimComponent` | not built | `d.claim_component` in `Module::declare` |
+
+The framework claims `app`, `http`, `http-client`, `locks`, `secrets`, `flowcatalyst`, `auth`, `object-stores`, `push`, `flags`, `tracing`, `client-lifecycle` (and `idempotency` in Java). Two claims of one component fail start-up. A component nobody claims is not checked at all, and environment variables are never checked for unknown keys.
 
 ### Migrating older configuration
 
-Earlier versions of the framework configured lock stores, secret stores, HTTP client policies and rate
-limiters in YAML. Those keys now fail start-up, because these things are defined in code (see
-[Configuration or code](#configuration-or-code)). If you upgrade an application written that way, this
-is what each old key becomes:
+Lock stores, secret stores, HTTP client policies and rate limiters used to be YAML; they are code now. Each leftover key fails start-up naming its replacement. Delete it and write the replacement; for a per-deployment value, [declare a setting](#making-a-code-defined-thing-differ-per-deployment).
 
 | Old configuration | Now |
 |---|---|
-| `locks.*` (store with `driver`, `database`, `connection`, `prefix`, `locks.default`) | `Locks.builder().store(name, DatabaseLockStores.store(db, boot) / RedisLockStores.store(conn, boot) / Locks.memory(boot))` and `.defaultStore(..)` ([Locks](/framework/core/locks/)) |
-| `secrets.*` (stores, `cache-ttl`, `cache-max`, `default`) | `SecretResolver.builder(boot).store(name, SecretStores.env(..) / SecretStores.file(..) / PlatformSecrets.store())`, `.withCache(CachePolicy.of(..))`, `.defaultStore(..)` ([Secrets](/framework/core/secrets/)) |
-| `http-clients.*` (`http-clients.default`, `http-clients.instances.*`) | Programmatic `clients.Register(...)` (Go), `ServiceClients.register(ServiceOptions)` (Java), or `clients.register(...)` (TypeScript / Rust) with application-declared settings for URL and credentials ([HTTP client](/framework/web/http-client/)) |
+| `locks.*` | `Locks.builder().store(name, ...)` and `.defaultStore(..)` ([Locks](/framework/core/locks/)) |
+| `secrets.*` | `SecretResolver.builder(boot).store(name, ...)`, `.withCache(..)`, `.defaultStore(..)` ([Secrets](/framework/core/secrets/)) |
+| `http-clients.*` | `clients.Register(...)` (Go), `ServiceClients.register(ServiceOptions)` (Java), `clients.register(...)` (TypeScript, Rust), with settings of your own for URL and credentials ([HTTP client](/framework/web/http-client/)) |
 | `rate-limits.*` | `MemoryRateLimiter.create(..)` or `RedisRateLimiter.create(..)` ([Rate limiting](/framework/web/rate-limiting/)) |
 | `driver:` in database or Redis instances | delete it (one driver each) |
 
-Start the application: each leftover key fails with a message naming it and its replacement, so
-nothing is ignored silently. Delete the key and write the replacement in code; if one of its values
-must differ per deployment, declare a setting of your own and read it where the thing is built
-([above](#making-a-code-defined-thing-differ-per-deployment)). The Go packages have the equivalents
-(`locks.WithStore`, `secrets` stores built in code, `ratelimit` limiters in code). Everything else is
-still configuration: `app.*`, `http.*`, `flowcatalyst.*` (receivers included), `auth.*` and the
-database and Redis instances with their pools and `migrate`.
+Go has the equivalents (`locks.WithStore`, secret stores and `ratelimit` limiters in code). Pool keys are now range-checked ([Named instances](#named-instances)): a connect timeout under 250 ms used to be raised silently and is now refused.
 
-**Database and Redis instances.** Only `driver` moves: delete `driver: postgresql` and `driver: redis`.
-The pool keys are now range-checked at start-up (the ranges in [Named instances](#named-instances));
-a connect timeout under 250 ms used to be raised silently and is now refused.
+**Locks and secrets.** Before, in YAML:
 
-**Locks** (the whole `locks` section):
+```yaml title="config/application.yaml (before)"
+locks:
+  default: main
+  main: { driver: database }
+  shared: { driver: redis, connection: cache, prefix: "x:" }
+secrets:
+  default: files
+  cache-ttl: 1m
+  cache-max: 500
+  env: { driver: env, prefix: CLIENT_SECRET_ }
+  files: { driver: file, directory: /run/secrets/clients, max-bytes: 4096 }
+```
 
-| Before | Now (Java `v0.4+`) |
+Now, in code (Java `v0.4+`):
+
+```java
+Locks locks =
+    Locks.builder()
+        .store("main", DatabaseLockStores.store(db, boot))
+        .store("shared", RedisLockStores.store(redis.get("cache"), "x:", boot))
+        .defaultStore("main") // needed with several stores
+        .build();
+
+SecretResolver secrets =
+    SecretResolver.builder(boot)
+        .store("env", SecretStores.env("CLIENT_SECRET_"))
+        .store("files",
+            SecretStores.file(Path.of("/run/secrets/clients")).withMaxBytes(4096))
+        .withCache(CachePolicy.of(Duration.ofMinutes(1), 500))
+        .defaultStore("files")
+        .build();
+```
+
+| Before (locks) | Now (Java `v0.4+`) |
 |---|---|
-| `main: { driver: memory }` | `Locks.builder().store("main", Locks.memory(boot))` |
+| `main: { driver: memory }` | `.store("main", Locks.memory(boot))` |
 | `main: { driver: database }` | `.store("main", DatabaseLockStores.store(db, boot))` (with `DatabaseLockStores.declare(app)`) |
 | `main: { driver: database, database: reporting }` | `.store("main", DatabaseLockStores.store(dbs.get("reporting"), boot))` |
 | `shared: { driver: redis }` | `.store("shared", RedisLockStores.store(redis.defaultInstance(), boot))` |
 | `shared: { driver: redis, connection: cache, prefix: "x:" }` | `.store("shared", RedisLockStores.store(redis.get("cache"), "x:", boot))` |
 | `locks.default: main` | `.defaultStore("main")` (needed with several stores) |
 
-The database store checks for the `fw_lock` table on the database instance: without
-`DatabaseLockStores.declare(app)`, start-up fails saying so, rather than the first lock failing.
+The database store checks for the `fw_lock` table: without `DatabaseLockStores.declare(app)`, start-up fails saying so, rather than the first lock failing.
 
-**Secrets** (the whole `secrets` section):
-
-| Before | Now (Java `v0.4+`) |
+| Before (secrets) | Now (Java `v0.4+`) |
 |---|---|
 | `env: { driver: env, prefix: CLIENT_SECRET_ }` | `SecretResolver.builder(boot).store("env", SecretStores.env("CLIENT_SECRET_"))` |
 | `files: { driver: file, directory: /run/secrets/clients, max-bytes: 4096 }` | `.store("files", SecretStores.file(Path.of("/run/secrets/clients")).withMaxBytes(4096))` |
@@ -493,110 +746,173 @@ The database store checks for the `fw_lock` table on the database instance: with
 
 A relative directory and a forbidden prefix are refused when the store is built.
 
-**HTTP clients** (`http-client.*`, `http-clients.*`). The entire `http-clients` YAML section is removed and
-fails start-up. Declare your own settings (for example `billing.base-url`, `billing.token-url`,
-`billing.client-id`, `billing.client-secret`) in your own component and register each client in code:
-
-| Key | Default | Now |
-|---|---|---|
-| `http-clients.instances.<n>.*` (`base-url`, timeouts, `retry.*`, `auth.*`) | | Declare app settings in your own component and register with `clients.Register(...)` (Go), `ServiceClients.register(ServiceOptions)` (Java), or `clients.register(...)` (TypeScript / Rust) |
-| `http-clients.default`, `driver` | | delete them |
-| `http-client.max-connections-per-host`, `http-client.event-loops` (Java) | `50`, `2` | unchanged: configuration (one engine for all clients), range-checked at start-up (1 to 1000, 1 to 64) |
+**HTTP clients.** The `http-clients` section is removed (`http-clients.default` and `driver` too). `http-client.max-connections-per-host` (`50`) and `http-client.event-loops` (Java, `2`) stay configuration, range-checked at start-up (1 to 1000, 1 to 64). Declare settings such as `billing.base-url` and `billing.client-secret`, and register each client in code:
 
 ```java
 // before: http-clients.instances.billing: { base-url: ..., request-timeout: 10s,
-//           auth: { type: client-credentials, token-url: ..., client-id: orders, scope: billing } }
-// after:  billing: { base-url: ..., token-url: ..., client-id: orders } (+ BILLING_CLIENT_SECRET env var)
+//   auth: { type: client-credentials, token-url: ..., client-id: orders } }
+// after:  billing: { base-url: ..., token-url: ..., client-id: orders }
+//         plus the BILLING_CLIENT_SECRET environment variable
 ServiceClients clients = ServiceClients.build(boot);
 clients.register(
     ServiceOptions.builder("billing", cfg.get(BILLING_URL))
         .requestTimeout(Duration.ofSeconds(10))
         .auth(Auth.clientCredentials(
             ClientCredentials.builder(
-                    cfg.get(BILLING_TOKEN_URL), cfg.get(BILLING_CLIENT_ID), cfg.get(BILLING_SECRET)::reveal)
+                    cfg.get(BILLING_TOKEN_URL),
+                    cfg.get(BILLING_CLIENT_ID),
+                    cfg.get(BILLING_SECRET)::reveal)
                 .scope("billing")
                 .build()))
         .build());
 ```
 
-**Rate limits** (`rate-limits.*`). A leftover section fails start-up; build the limiter with
-`MemoryRateLimiter.create` or `RedisRateLimiter.create`.
-
 ## Secrets
 
-Passwords, tokens and keys are settings like any other, with one difference: their value must never
-end up in a log line, an error message, a JSON response or a committed file. The framework makes that
-the default rather than something each call site has to remember.
+A secret's value never ends up in a log line, an error, a JSON response or a committed file:
 
-`Secret` is its own type. It prints `Secret[****]` (or `[REDACTED]` in TypeScript's `toString()` /
-`toJSON()`, `Secret([REDACTED])` in Node inspect) through every formatting path (in Rust, `Debug`
-prints `Secret[****]`, there is no `Display` or `Serialize`, and the backing string is zeroized on
-drop), cannot be serialised with its raw value, and gives its value only through `Reveal` (Go) or
-`reveal()` (Java, TypeScript, and Rust). `matches(candidate)` compares a presented value in constant
-time (over SHA-256 digests in TypeScript and Rust). A secret declaration never has a default: in Go
-it is reported as a start-up problem, in Java declaring one throws `IllegalArgumentException`, and in
-Rust `Secret`'s default type is the uninhabited `NoDefault` so a default does not compile.
+<LangTabs>
+<TabItem label="Go">
 
-- **Local and tests:** put it in `config/secrets.local.yaml` (add the file to your `.gitignore`) or set
-  the environment variable.
-- **Anywhere else:** the environment variable. `secrets.local.yaml` is ignored when `APP_ENV` is not
-  `local` or `test`.
-- Do not commit a real secret in `application.yaml`.
+```go
+password := d.password.Get(b) // a config.Secret
+fmt.Println(password)         // Secret[****], through every formatting path
+dial(password.Reveal())       // the only way to the text
+ok := password.Matches(presented) // constant time
+```
 
-Application-level secrets come from the environment and that local file only. Credentials that belong
-to a client rather than the application are [per-client secrets](/framework/core/secrets/).
+`Secret` cannot be encoded as JSON with its raw value. A secret declaration with a default is reported as a start-up problem.
+
+</TabItem>
+<TabItem label="Java">
+
+```java
+Secret password = config.get(PASSWORD);
+log.info("password {}", password);   // Secret[****]
+dial(password.reveal());             // the only way to the text
+boolean ok = password.matches(presented); // constant time
+```
+
+Declaring a secret with a default throws `IllegalArgumentException`.
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts
+const password = boot.read(mail.password);
+console.log(String(password));         // [REDACTED], also in toJSON()
+dial(password?.reveal());              // the only way to the text
+const ok = password?.matches(presented); // SHA-256 digests, constant time
+```
+
+Node's `inspect` prints `Secret([REDACTED])`.
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust
+let password: Option<Secret> = cfg.find(decl.password);
+println!("{password:?}");              // Some(Secret[****]); no Display
+dial(password.as_ref().map(Secret::reveal));
+let ok = password.is_some_and(|p| p.matches(presented)); // constant time
+```
+
+There is no `Serialize`, and the string is zeroized on drop. A `Secret` has `type Const = NoDefault`, so giving a secret a default does not compile.
+
+</TabItem>
+</LangTabs>
+
+Where the value lives:
+
+| Environment | Where the secret goes |
+|---|---|
+| Local and tests | `config/secrets.local.yaml` (in `.gitignore`), or the variable |
+| Anywhere else | The variable; the file is ignored unless `APP_ENV` is `local` or `test` |
+
+Never commit a secret in `application.yaml`. A client's own credentials are [per-client secrets](/framework/core/secrets/).
 
 ## Errors
 
-Configuration problems are collected and reported together from start-up (`*fw.StartupError` in Go,
-`StartupException` in Java, `StartupError` via `Result` in TypeScript, `seroni_core::StartupError` in
-Rust): an unparseable value, a missing required setting, an unknown key in an instance section, a
-duplicate declaration, two keys reading one environment variable, an invalid YAML file, a removed
-key, an unknown key under a claimed component. Each names the key and the source, for example the
-file or `environment variable MAIL_HOST`.
+Problems are reported together, each naming the module, the key and the source:
 
-**One known difference between the languages.** A YAML file with a duplicate key is refused by Go
-(`invalid YAML: ... mapping key "k" already defined`), TypeScript (`parseYaml` rejects duplicate
-keys in the same mapping), and Rust, where the Java reader keeps the last value. The shared test
-cases contain no duplicate key, so this is a recorded, accepted difference rather than a bug. Keep
-each key once per file so every language behaves the same.
+```text
+module 'svc': key 'svc.port' (from config/application.yaml):
+  expected an integer, found 'eighty'
+module 'svc': key 'svc.name': missing required setting;
+  set it in config/application.yaml or as environment variable SVC_NAME
+module 'svc': key 'svc.mode' (from config/application.yaml):
+  expected one of FAST, SLOW_START, found 'medium'
+```
+
+| Go | Java | TypeScript | Rust |
+|---|---|---|---|
+| `*fw.StartupError` | `StartupException` | `StartupError` in a `Result` | `seroni_core::StartupError` |
+
+Problems include bad values, missing required settings, unknown or duplicate keys, two keys on one variable, invalid YAML and removed keys. All four implementations pass `conformance/config/config.json`, so error texts match.
+
+**One difference.** Go, TypeScript and Rust refuse a YAML file with a duplicate key; the Java reader keeps the last value. Keep each key once per file.
 
 ## Common mistakes
 
-- **A misspelt key under your own component.** Unless some module claims the component, the typo is
-  ignored and the default applies. Claim your component (Go `Declarer.ClaimComponent`, Java
-  `app.module("mail").claim("mail")`, Rust `d.claim_component("mail")`) so the typo fails start-up
-  instead.
-- **Reading an optional setting with `get` (Java).** `config.get(setting)` throws
-  `IllegalStateException` when an optional setting without a default has no value. Use
-  `config.find(setting)`, or give the setting a default. In Go, use `Lookup` for the same case; in Rust,
-  `Config::get` only accepts a `Present` handle and `Optional` handles require `Config::find`.
-- **Reading settings during declaration (Java).** Settings are loaded only after declaration; read
-  them from `boot.config()` inside `build(Boot)` or later.
-- **Creating a connection from the environment alone.** `DATABASE_INSTANCES_REPORTING_URL` does nothing
-  unless a YAML file names the `reporting` instance. Name the instance in a file, then override its
-  values from the environment.
-- **Two keys that become one variable.** `mail.host-name` and `mail.host.name` both read
-  `MAIL_HOST_NAME`, and start-up fails naming both. Rename one.
-- **Relying on `secrets.local.yaml` outside development.** It is read only when `APP_ENV` is `local`
-  or `test`. In any other environment its values are simply absent, so a required secret fails
-  start-up as missing. Deployments set secrets as environment variables.
-- **Expecting a change to take effect without a restart.** Values are read once at start-up. For a
-  value that changes at run time, see [When a value belongs in
-  configuration](#when-a-value-belongs-in-configuration-and-when-not).
-- **Leftover keys after an upgrade.** A key that moved to code fails start-up with a message naming
-  its replacement; follow it rather than deleting the key and moving on, or the behaviour it set is
-  lost. See [Migrating older configuration](#migrating-older-configuration).
+| Mistake | What goes wrong | Instead |
+|---|---|---|
+| A misspelt key under your own component | Ignored: the default applies | [Claim the component](#removed-keys-and-claimed-components) |
+| A connection from the environment alone | `DATABASE_INSTANCES_REPORTING_URL` does nothing unless a file names `reporting` | Name the instance in a file |
+| Two keys, one variable | `mail.host-name` and `mail.host.name` both read `MAIL_HOST_NAME` | Rename one |
+| `secrets.local.yaml` outside development | Read only when `APP_ENV` is `local` or `test`: a required secret is missing | Environment variables |
+| Expecting a change without a restart | Values are read once | A run-time value is [not configuration](#when-a-value-belongs-in-configuration-and-when-not) |
+| Leftover keys after an upgrade | Deleting one loses its behaviour | Follow the message: [Migrating](#migrating-older-configuration) |
 
 ## Testing
 
-Give the application its own environment map so a test never reads, or depends on, the real
-environment: `fw.WithEnvironment` in Go, `builder.environment(Map)` in Java,
-`App.declare({ name, env: memoryEnvironment(...) })` in TypeScript,
-`app.environment(Environment::from_pairs([...]))` in Rust. Put `APP_ENV` in that map
-(`test` also lets `config/secrets.local.yaml` be read), and point the configuration directory at test
-files with `fw.WithConfigDir(dir)` (Go), `builder.configDirectory(path)` (Java), `configDir` /
-`memoryFileSystem(...)` (TypeScript), or `app.config_dir(dir)` (Rust) when a test needs its own YAML.
+Give the application its own environment map, so a test never reads the real one. `APP_ENV=test` also lets `secrets.local.yaml` be read. Point the directory at test files for your own YAML:
 
-The specifications are [Core](/framework/specs/core/), [Config and code](/framework/specs/config-and-code/)
-and [Database and Redis](/framework/specs/database-and-redis/).
+<LangTabs>
+<TabItem label="Go">
+
+```go
+app := fw.New("mail-svc",
+	fw.WithEnvironment(map[string]string{
+		"APP_ENV": "test", "MAIL_HOST": "smtp.test",
+	}),
+	fw.WithConfigDir("testdata/config"))
+```
+
+</TabItem>
+<TabItem label="Java">
+
+```java
+AppOptions options =
+    AppOptions.builder()
+        .environment(Map.of("APP_ENV", "test", "MAIL_HOST", "smtp.test"))
+        .configDirectory(Path.of("src/test/resources/config"))
+        .build();
+```
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts
+const app = App.declare({
+  name: "mail-svc",
+  env: memoryEnvironment({ APP_ENV: "test", MAIL_HOST: "smtp.test" }),
+  fs: memoryFileSystem({ "config/application.yaml": "mail:\n  timeout: 1s\n" }),
+});
+```
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust
+let app = AppBuilder::new(AppName::of("mail-svc"))
+    .config_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/config"))
+    .environment(Environment::from_pairs([
+        ("APP_ENV", "test"),
+        ("MAIL_HOST", "smtp.test"),
+    ]));
+```
+
+</TabItem>
+</LangTabs>
+
+The specifications are [Core](/framework/specs/core/), [Config and code](/framework/specs/config-and-code/) and [Database and Redis](/framework/specs/database-and-redis/).

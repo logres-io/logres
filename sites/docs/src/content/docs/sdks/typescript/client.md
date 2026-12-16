@@ -404,8 +404,17 @@ Points to know:
   clientId, options)`. Options: `auditEnabled` (write an audit log with every event, default false),
   `fallbackPrincipalId` (default `"system"`), `applicationCode`, `clientCode`.
 - `run` needs a driver with `withTransaction`; otherwise it fails with `DRIVER_NOT_TX_AWARE`.
+- `Plan.andSave`, `Plan.andDelete`, `Plan.andEmit`, and `Plan.merge(plan, ...others)` compose
+  multiple aggregate writes, events, and pushes into one atomic transaction (all steps roll back
+  together if any step fails). Inspect a plan's primary event before commit with `plan.event` or
+  `Plan.event(plan)`.
+- `usecase.plan(op, cmd, ctx)` runs an operation's `validate → execute` phases without opening a
+  transaction (returning `Plan | UseCaseError`, check with `usecase.isPlan(...)`), so an authorized
+  composite command can do mapping/enrichment, plan multiple reusable operations, merge their plans
+  with `Plan.merge(...)`, and commit everything once via `usecase.run`. Use
+  `usecase.planAuthorized(op, cmd, ctx)` when the sub-operation's own `authorize` must also run.
 - `Plan.andPush(plan, ...pushes)` adds `CreatePushDto`s (or functions of the committed event) written
-  in the plan's transaction after the event. An invalid push fails the plan and rolls back.
+  in the plan's transaction after the events. An invalid push fails the plan and rolls back.
 - The older `uow.commit(event, command, persist)` path exists and writes the identical outbox payload,
   but `persist` is not wrapped in a transaction for you. Prefer `run`.
 

@@ -1,0 +1,93 @@
+---
+// A "why?" pill after a sentence, with a card that gives the reason.
+//
+// With a mouse, pointing at the pill shows the card and moving away hides it; a click pins it open
+// (to read it, copy from it or follow its link) and a second click closes it. A tap or Enter
+// toggles it. Escape, a click outside and focus moving elsewhere close it. One card is open at a time.
+//
+// With no content, the card gives the framework's one argument, the design arc: code that reads
+// top to bottom with nothing hidden. Most "why not the magic way?" questions have that answer, so
+// a page states the rule and points here instead of arguing it again.
+//
+//   Application code never opens a transaction. <Why />
+//   Authorize is a required phase. <Why title="Why a phase">A check every handler must remember is one handler eventually forgets.</Why>
+//
+// Keep it on the same line as the end of its sentence (a line that starts with <Why> is a
+// block in MDX, and pnpm check refuses it), on one line, with inline text only (`code`, **bold**, links): the
+// card sits inside the sentence, so a blank line or a block (a list, a code fence) breaks it.
+interface Props {
+	/** The card's heading. */
+	title?: string;
+	/** Where the card's link goes: the design arc unless the reason has a fuller home. */
+	href?: string;
+	/** The link's text. */
+	more?: string;
+}
+
+const arc = '/framework/principles/#code-that-reads-top-to-bottom';
+const { title = 'Why it is written out', href = arc, more = href === arc ? 'The design arc' : 'Read more' } = Astro.props;
+const id = `fc-why-${crypto.randomUUID().slice(0, 8)}`;
+const custom = Astro.slots.has('default');
+---
+
+<span class="fc-why"><button type="button" class="fc-why-pill" aria-expanded="false" aria-controls={id} aria-label={title}>why?</button><span class="fc-why-card" id={id}><span class="fc-why-title">{title}</span><span class="fc-why-text">{custom ? <slot /> : <Fragment>Seroni code reads top to bottom: what you see is what runs. No annotations that generate behaviour, no interceptors, no container wiring things up out of sight. It costs a few lines, and buys code that a coding agent writes from the patterns on these pages, a reviewer checks in one pass, and a summary describes without losing anything.</Fragment>}</span><a class="fc-why-more" href={href}>{more} →</a></span></span>
+
+<script>
+	const hover = matchMedia('(hover: hover) and (pointer: fine)');
+	const all = [...document.querySelectorAll<HTMLElement>('.fc-why')];
+
+	// Keep the card inside the window: shift it sideways when the pill sits near an edge.
+	function place(why: HTMLElement) {
+		const card = why.querySelector<HTMLElement>('.fc-why-card');
+		if (!card) return;
+		why.style.setProperty('--fc-why-shift', '0px');
+		const box = card.getBoundingClientRect();
+		const over = box.right - (document.documentElement.clientWidth - 12);
+		const under = 12 - box.left;
+		why.style.setProperty('--fc-why-shift', `${over > 0 ? -over : under > 0 ? under : 0}px`);
+	}
+
+	function pill(why: HTMLElement) {
+		return why.querySelector<HTMLButtonElement>('.fc-why-pill')!;
+	}
+
+	function open(why: HTMLElement, pinned: boolean) {
+		for (const other of all) if (other !== why) close(other);
+		why.dataset.open = pinned ? 'pinned' : 'hover';
+		pill(why).setAttribute('aria-expanded', 'true');
+		place(why);
+	}
+
+	function close(why: HTMLElement) {
+		if (!why.dataset.open) return;
+		delete why.dataset.open;
+		pill(why).setAttribute('aria-expanded', 'false');
+	}
+
+	for (const why of all) {
+		// From here the script shows and hides the card; the CSS :hover fallback stops.
+		why.dataset.ready = '';
+		why.addEventListener('pointerenter', (e) => {
+			if (e.pointerType === 'mouse' && hover.matches && !why.dataset.open) open(why, false);
+		});
+		why.addEventListener('pointerleave', (e) => {
+			if (e.pointerType === 'mouse' && why.dataset.open === 'hover') close(why);
+		});
+		pill(why).addEventListener('click', () => {
+			if (why.dataset.open === 'pinned') close(why);
+			else open(why, true);
+		});
+		why.addEventListener('keydown', (e) => {
+			if (e.key !== 'Escape' || !why.dataset.open) return;
+			close(why);
+			pill(why).focus();
+		});
+		why.addEventListener('focusout', (e) => {
+			if (!why.contains(e.relatedTarget as Node | null)) close(why);
+		});
+	}
+
+	document.addEventListener('pointerdown', (e) => {
+		for (const why of all) if (!why.contains(e.target as Node)) close(why);
+	});
+</script>

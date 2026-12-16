@@ -545,14 +545,16 @@ h1#_top {
 }
 .fc-showing {
 	display: none;
-	margin: 1.25rem 0 0;
+	margin: 0;
 	font-size: 0.8125rem;
 	color: var(--sl-color-gray-3);
 }
+/* The margin is on the line, not the paragraph, so a paragraph with no line showing takes no room. */
 .fc-showing > span {
 	display: none;
 	align-items: center;
 	gap: 0.625rem;
+	margin-top: 1.25rem;
 }
 .fc-showing-chip {
 	border-radius: 999px;
@@ -567,10 +569,11 @@ h1#_top {
 :root[data-product='frameworks']:has(.sl-markdown-content .fc-langtabs) .fc-showing {
 	display: block;
 }
-:root[data-lang='Go']:has(.sl-markdown-content .fc-langtabs[data-langs~='Go']) .fc-showing > [data-has-lang='Go'],
-:root[data-lang='Java']:has(.sl-markdown-content .fc-langtabs[data-langs~='Java']) .fc-showing > [data-has-lang='Java'],
-:root[data-lang='TypeScript']:has(.sl-markdown-content .fc-langtabs[data-langs~='TypeScript']) .fc-showing > [data-has-lang='TypeScript'],
-:root[data-lang='Rust']:has(.sl-markdown-content .fc-langtabs[data-langs~='Rust']) .fc-showing > [data-has-lang='Rust'] {
+/* "Showing Go" only where the tab strips are hidden (prose tabs); code tabs show their own strip. */
+:root[data-lang='Go']:has(.sl-markdown-content .fc-langtabs:not(.fc-codetabs)[data-langs~='Go']) .fc-showing > [data-has-lang='Go'],
+:root[data-lang='Java']:has(.sl-markdown-content .fc-langtabs:not(.fc-codetabs)[data-langs~='Java']) .fc-showing > [data-has-lang='Java'],
+:root[data-lang='TypeScript']:has(.sl-markdown-content .fc-langtabs:not(.fc-codetabs)[data-langs~='TypeScript']) .fc-showing > [data-has-lang='TypeScript'],
+:root[data-lang='Rust']:has(.sl-markdown-content .fc-langtabs:not(.fc-codetabs)[data-langs~='Rust']) .fc-showing > [data-has-lang='Rust'] {
 	display: flex;
 }
 :root[data-lang='Go']:not(:has(.sl-markdown-content .fc-langtabs[data-langs~='Go'])) .fc-showing > [data-missing-lang='Go'],
@@ -667,6 +670,11 @@ h1#_top {
 .sl-markdown-content tr:nth-child(2n):not(:where(.not-content *)) {
 	background: transparent;
 }
+/* The last row has no rule: the section rule or the space below closes the table, and a table
+   that ends a section does not draw a second line just above the next heading's. */
+.sl-markdown-content tbody tr:last-child td:not(:where(.not-content *)) {
+	border-bottom: 0;
+}
 
 /* A note is a tinted box, not a bar down the side. */
 .starlight-aside {
@@ -683,10 +691,10 @@ h1#_top {
 
 /* ---- Go/Java/TypeScript/Rust tabs on a framework page: the language is chosen in the header */
 
-:root[data-product='frameworks'][data-lang='Go'] .fc-langtabs[data-langs~='Go'] .tablist-wrapper,
-:root[data-product='frameworks'][data-lang='Java'] .fc-langtabs[data-langs~='Java'] .tablist-wrapper,
-:root[data-product='frameworks'][data-lang='TypeScript'] .fc-langtabs[data-langs~='TypeScript'] .tablist-wrapper,
-:root[data-product='frameworks'][data-lang='Rust'] .fc-langtabs[data-langs~='Rust'] .tablist-wrapper {
+:root[data-product='frameworks'][data-lang='Go'] .fc-langtabs:not(.fc-codetabs)[data-langs~='Go'] .tablist-wrapper,
+:root[data-product='frameworks'][data-lang='Java'] .fc-langtabs:not(.fc-codetabs)[data-langs~='Java'] .tablist-wrapper,
+:root[data-product='frameworks'][data-lang='TypeScript'] .fc-langtabs:not(.fc-codetabs)[data-langs~='TypeScript'] .tablist-wrapper,
+:root[data-product='frameworks'][data-lang='Rust'] .fc-langtabs:not(.fc-codetabs)[data-langs~='Rust'] .tablist-wrapper {
 	display: none;
 }
 :root[data-product='frameworks'][data-lang='Go'] .fc-langtabs[data-langs~='Go'] [role='tabpanel'],
@@ -818,7 +826,9 @@ h1#_top {
 .expressive-code pre > code {
 	padding-block: 1rem;
 }
-.expressive-code .frame:not(.has-title):not(.is-terminal) .copy {
+/* The Copy button sits in the block's top bar (its language or its file title), never over the
+   first line of code. */
+.expressive-code .frame:not(.is-terminal) .copy {
 	inset-block-start: 0.1875rem;
 }
 .expressive-code .copy button {
@@ -1111,4 +1121,214 @@ dialog.fc-zoom .fc-zoom-stage > pre.mermaid svg {
 	.fc-diagram-open {
 		display: none;
 	}
+}
+
+/* ---- Code tabs: the language strip is the top of the code frame (LangTabs.astro) ------------ */
+
+.fc-codetabs {
+	margin-block: 1.25rem;
+}
+.fc-codetabs starlight-tabs > .tablist-wrapper {
+	border: 1px solid var(--fc-code-line);
+	border-bottom: 0;
+	border-radius: 0.625rem 0.625rem 0 0;
+	background: var(--fc-code-bg);
+	padding-inline: 0.5rem;
+}
+.fc-codetabs [role='tablist'] {
+	border-bottom: 1px solid var(--fc-code-line);
+	margin: 0;
+}
+.fc-codetabs .tab > [role='tab'] {
+	box-shadow: none;
+	border-bottom: 2px solid transparent;
+	margin-bottom: -1px;
+	padding: 0.625rem 0.875rem 0.5625rem;
+	font-family: var(--sl-font-mono);
+	font-size: 0.8125rem;
+	font-weight: 500;
+	color: var(--fc-code-muted);
+}
+.fc-codetabs .tab > [role='tab']:hover {
+	color: #E5E7EB;
+}
+.fc-codetabs .tab [role='tab'][aria-selected='true'] {
+	border-bottom-color: var(--brand-accent, #10B981);
+	color: #F3F4F6;
+	font-weight: 500;
+}
+.fc-codetabs starlight-tabs > [role='tabpanel'] {
+	margin-top: 0;
+}
+.fc-codetabs [role='tabpanel'] > .expressive-code:first-child {
+	margin-top: 0;
+}
+/* The tab names the language, so the block's own language header goes; a file title stays. */
+.fc-codetabs [role='tabpanel'] > .expressive-code:first-child .frame:not(.has-title) > figcaption.header {
+	display: none;
+}
+.fc-codetabs [role='tabpanel'] > .expressive-code:first-child .frame > figcaption.header,
+.fc-codetabs [role='tabpanel'] > .expressive-code:first-child .frame:not(.has-title) > pre {
+	border-top: 0;
+	border-start-start-radius: 0;
+	border-start-end-radius: 0;
+}
+.fc-codetabs [role='tabpanel'] > .expressive-code:first-child .frame.has-title > figcaption.header {
+	border-radius: 0;
+}
+/* In code tabs the Copy button moves up into the language strip: the frame stops being its
+   positioning box, so it sits against .fc-codetabs. Only the open tab's button shows. */
+.fc-codetabs {
+	position: relative;
+}
+.fc-codetabs [role='tabpanel'] > .expressive-code:first-child .frame {
+	position: static;
+}
+.fc-codetabs [role='tabpanel'] > .expressive-code:first-child .frame .copy {
+	inset-block-start: 0.1875rem;
+	inset-inline-end: 0.375rem;
+}
+.fc-codetabs [role='tablist'] {
+	padding-inline-end: 2.75rem;
+}
+
+/* ---- Deep: depth one click away (Deep.astro) ----------------------------------------------- */
+
+.sl-markdown-content details.fc-deep {
+	border: 1px solid var(--sl-color-hairline);
+	border-radius: 0.625rem;
+	padding: 0;
+	margin-block: 1rem;
+	background: transparent;
+}
+.sl-markdown-content details.fc-deep:not([open]):hover,
+.sl-markdown-content details.fc-deep:has(> summary:hover) {
+	border-color: var(--sl-color-gray-4);
+}
+.sl-markdown-content details.fc-deep > summary {
+	display: flex;
+	align-items: center;
+	gap: 0.625rem;
+	padding: 0.625rem 1rem;
+	margin: 0;
+	font-size: 0.9375rem;
+	font-weight: 600;
+	color: var(--sl-color-white);
+	cursor: pointer;
+	list-style: none;
+}
+.sl-markdown-content details.fc-deep > summary::before {
+	content: '';
+	flex: none;
+	width: 0.5rem;
+	height: 0.5rem;
+	margin: 0;
+	border-right: 2px solid var(--sl-color-gray-3);
+	border-bottom: 2px solid var(--sl-color-gray-3);
+	background: none;
+	mask: none;
+	transform: rotate(-45deg);
+	transition: transform 0.15s ease;
+}
+.sl-markdown-content details.fc-deep[open] > summary::before {
+	transform: rotate(45deg);
+}
+.sl-markdown-content details.fc-deep > summary::after {
+	content: 'Show';
+	margin-inline-start: auto;
+	font-family: var(--sl-font-mono);
+	font-size: 0.6875rem;
+	font-weight: 500;
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+	color: var(--sl-color-gray-3);
+}
+.sl-markdown-content details.fc-deep[open] > summary::after {
+	content: 'Hide';
+}
+.sl-markdown-content details.fc-deep[open] > summary {
+	border-bottom: 1px solid var(--sl-color-hairline);
+}
+.sl-markdown-content details.fc-deep > .fc-deep-body {
+	padding: 0.25rem 1rem 1rem;
+}
+.sl-markdown-content details.fc-deep > .fc-deep-body > :first-child {
+	margin-top: 0.75rem;
+}
+
+/* ---- Why: a reason on pointing, gone when the pointer leaves (Why.astro) ------------------- */
+
+.fc-why {
+	position: relative;
+	display: inline-block;
+	line-height: 1;
+}
+.fc-why-pill {
+	padding: 0.1875rem 0.4375rem;
+	border: 1px solid color-mix(in srgb, var(--sl-color-accent) 40%, transparent);
+	border-radius: 999px;
+	background: var(--sl-color-accent-low);
+	font-family: var(--sl-font-mono);
+	font-size: 0.6875rem;
+	font-weight: 600;
+	letter-spacing: 0.03em;
+	line-height: 1;
+	color: var(--sl-color-text-accent);
+	vertical-align: 0.125em;
+	cursor: pointer;
+}
+.fc-why-card {
+	position: absolute;
+	top: calc(100% + 0.5rem);
+	left: 50%;
+	z-index: 30;
+	display: none;
+	width: min(24rem, calc(100vw - 1.5rem));
+	transform: translateX(calc(-50% + var(--fc-why-shift, 0px)));
+	padding: 0.875rem 1rem 0.75rem;
+	border: 1px solid var(--sl-color-gray-5);
+	border-radius: 0.625rem;
+	background: var(--sl-color-bg);
+	box-shadow: 0 12px 32px rgb(0 0 0 / 0.18);
+	font-size: 0.875rem;
+	font-weight: 400;
+	line-height: 1.6;
+	text-align: start;
+	white-space: normal;
+}
+/* A bridge over the gap, so the pointer can move from the pill onto the card and its link. */
+.fc-why-card::before {
+	content: '';
+	position: absolute;
+	inset: -0.625rem 0 100% 0;
+}
+/* Why.astro's script sets data-open; until it runs (or without it), hover and focus show the card. */
+.fc-why[data-open] .fc-why-card,
+.fc-why:not([data-ready]):hover .fc-why-card,
+.fc-why:not([data-ready]):has(:focus-visible) .fc-why-card {
+	display: block;
+}
+.fc-why[data-open='pinned'] .fc-why-pill {
+	background: color-mix(in srgb, var(--sl-color-accent) 22%, transparent);
+}
+.fc-why-title {
+	display: block;
+	margin-bottom: 0.25rem;
+	font-weight: 600;
+	color: var(--sl-color-white);
+}
+.fc-why-text {
+	display: block;
+	color: var(--sl-color-gray-2);
+}
+.fc-why-more {
+	display: inline-block;
+	margin-top: 0.5rem;
+	font-size: 0.8125rem;
+	font-weight: 600;
+	color: var(--sl-color-text-accent);
+	text-decoration: none;
+}
+.fc-why-more:hover {
+	text-decoration: underline;
 }
