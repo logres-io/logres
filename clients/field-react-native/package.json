@@ -24,7 +24,7 @@
 		"./app.plugin.js": "./app.plugin.js",
 		"./package.json": "./package.json"
 	},
-	"files": ["lib", "src", "android", "ios", "plugin", "app.plugin.js", "FlowcatalystFieldReactNative.podspec", "README.md", "!**/*.test.js", "!android/src/test", "!ios/Tests", "!ios/Package.swift"],
+	"files": ["lib", "src", "android", "ios", "plugin", "app.plugin.js", "LogresFieldReactNative.podspec", "README.md", "!**/*.test.js", "!android/src/test", "!ios/Tests", "!ios/Package.swift"],
 	"scripts": {
 		"build": "tsc -p tsconfig.build.json",
 		"prepack": "npm run build",
@@ -34,7 +34,7 @@
 		"codegen": "node node_modules/react-native/scripts/generate-codegen-artifacts.js -p . -o android/build/codegen -t android -s library"
 	},
 	"codegenConfig": {
-		"name": "FcFieldSpec",
+		"name": "LogresFieldSpec",
 		"type": "modules",
 		"jsSrcsDir": "src"
 	},

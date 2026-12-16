@@ -54,7 +54,7 @@ export type {
 	SubscribedDetail,
 } from "./push.js";
 export { definePinPad } from "./pin-pad.js";
-export type { FcPinPadElement, PinEventDetail } from "./pin-pad.js";
+export type { LogresPinPadElement, FcPinPadElement, PinEventDetail } from "./pin-pad.js";
 export { accessTokenHash, buildProof, jwkThumbprint } from "./proof.js";
 export {
 	IdbDb,
@@ -74,5 +74,5 @@ export type {
 
 import { definePinPad } from "./pin-pad.js";
 
-// Register <fc-pin-pad> when there is a DOM.
+// Register <logres-pin-pad> (and backwards-compatible <fc-pin-pad> alias) when there is a DOM.
 definePinPad();

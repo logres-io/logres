@@ -1,6 +1,6 @@
-# field-android (`io.flowcatalyst:field-android`)
+# field-android (`io.logres:field-android`)
 
-Kotlin library (AAR) that owns a field worker's FlowCatalyst session on Android: device key, DPoP proofs,
+Kotlin library (AAR) that owns a field worker's Logres session on Android: device key, DPoP proofs,
 tokens, refresh, nonces, an OkHttp interceptor. No UI, no React Native dependency, never needs the main thread.
 Spec: `docs/field-native-session-spec.md` section 1. Wire behaviour is a port of `clients/field-js/src/auth.ts`.
 
@@ -9,15 +9,15 @@ minSdk 26, compileSdk 35. Dependencies: OkHttp 4, kotlinx-coroutines, androidx.b
 ## Setup
 
 Released builds (v0.1.0 and later, the `VERSION` file) come from GitHub Packages
-(`https://maven.pkg.github.com/flowcatalyst/flowcatalyst`, coordinates
-`io.flowcatalyst:field-android:<version>`; GitHub Packages needs credentials,
+(`https://maven.pkg.github.com/logres-io/logres`, coordinates
+`io.logres:field-android:<version>`; GitHub Packages needs credentials,
 `GITHUB_ACTOR`/`GITHUB_TOKEN` or gradle properties `gpr.user`/`gpr.key`), then
-`implementation("io.flowcatalyst:field-android:<version>")`. They are published
+`implementation("io.logres:field-android:<version>")`. They are published
 by the `release-field-android.yml` workflow (run by `workflow_dispatch`); see
 `docs/releasing.md`. For local work on the library itself, use a composite
 build instead: in the app's `settings.gradle`
 `includeBuild("../path/to/clients/field-android")`, then
-`implementation("io.flowcatalyst:field-android")`. To publish by hand:
+`implementation("io.logres:field-android")`. To publish by hand:
 `./gradlew publishReleasePublicationToGitHubPackagesRepository`.
 
 The library manifest declares `INTERNET` and `USE_BIOMETRIC`.

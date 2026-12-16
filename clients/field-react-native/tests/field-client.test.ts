@@ -11,7 +11,7 @@ import {
 	type NativeEventSource,
 	type Session,
 } from "../src/FieldClient";
-import type { FcFieldNative } from "../src/native";
+import type { LogresFieldNative } from "../src/native";
 
 const SESSION: Session = {
 	worker: { id: "w1", workerCode: "W001", name: "Ann", photoVersion: null, canSetOwnPhoto: false },
@@ -32,7 +32,7 @@ const CONFIG = { platformUrl: "https://p.example.com", appCode: "fulfil" };
 
 type Call = [string, ...unknown[]];
 
-function mockNative(over: Record<string, unknown> = {}): { native: FcFieldNative; calls: Call[] } {
+function mockNative(over: Record<string, unknown> = {}): { native: LogresFieldNative; calls: Call[] } {
 	const calls: Call[] = [];
 	const rec =
 		(name: string, result: unknown) =>
@@ -63,7 +63,7 @@ function mockNative(over: Record<string, unknown> = {}): { native: FcFieldNative
 		addListener: () => {},
 		removeListeners: () => {},
 		...Object.fromEntries(Object.entries(over).map(([k, v]) => [k, typeof v === "function" ? rec(k, v) : v])),
-	} as unknown as FcFieldNative;
+	} as unknown as LogresFieldNative;
 	return { native, calls };
 }
 
@@ -273,7 +273,7 @@ describe("error mapping", () => {
 	it("maps a rejection the way React Native iOS delivers it (code, message, userInfo from the NSError)", async () => {
 		const iosReject = Object.assign(new Error("wrong PIN"), {
 			code: "INVALID_CREDENTIALS",
-			domain: "io.flowcatalyst.field",
+			domain: "io.logres.field",
 			userInfo: { status: 401, retryAfterSeconds: 30, violations: ["too short", 7] },
 			nativeStackIOS: [],
 		});
@@ -546,7 +546,7 @@ describe("the codegen spec and the client agree", () => {
 		const { dirname, join } = await import("node:path");
 		const { fileURLToPath } = await import("node:url");
 		const src = join(dirname(fileURLToPath(import.meta.url)), "..", "src");
-		const spec = readFileSync(join(src, "NativeFcField.ts"), "utf8");
+		const spec = readFileSync(join(src, "NativeLogresField.ts"), "utf8");
 		const client = readFileSync(join(src, "FieldClient.ts"), "utf8");
 		for (const m of ["unlockKeyAvailability", "unlockKey", "enableUnlockKey", "loginWithUnlockKey", "disableUnlockKey"]) {
 			assert.match(spec, new RegExp(`\\b${m}\\(`), m);

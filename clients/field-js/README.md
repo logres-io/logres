@@ -1,17 +1,17 @@
-# @flowcatalyst/field-js
+# @logres/field-js
 
-Browser / WebView library for FlowCatalyst field workers: device enrolment, PIN sign-in, an authenticated `fetch` for application backends, and a reader for the push stream.
+Browser / WebView library for Logres field workers: device enrolment, PIN sign-in, an authenticated `fetch` for application backends, and a reader for the push stream.
 
 ## Install
 
 Not on npm. Install from a git tag of the published repository
-([flowcatalyst/field-js](https://github.com/flowcatalyst/field-js)):
+([logres-io/field-js](https://github.com/logres-io/field-js)):
 
 ```bash
-npm install github:flowcatalyst/field-js#v0.6.0
+npm install github:logres-io/field-js#v0.6.0
 ```
 
-(or `"@flowcatalyst/field-js": "github:flowcatalyst/field-js#v0.6.0"` in `package.json`). See `docs/releasing.md`.
+(or `"@logres/field-js": "github:logres-io/field-js#v0.6.0"` in `package.json`). See `docs/releasing.md`.
 
 ## On a web page
 
@@ -44,7 +44,7 @@ await auth.disableUnlockKey();           // resolves; nothing to do
 ```
 
 The method names and the `UnlockKeyAvailability` values are those of field-android, field-ios and
-`@flowcatalyst/field-react-native`, which have unlock keys. `auth.session.unlockKeys` keeps the platform's token
+`@logres/field-react-native`, which have unlock keys. `auth.session.unlockKeys` keeps the platform's token
 answer (`{allowed, attestationRequired, registerExpiresAt}`, null when it sends none) as they do; here it changes
 nothing. `unlock()` (the local biometric unlock of the stored
 refresh token) is unrelated and unchanged.
@@ -119,7 +119,7 @@ A host that uses the framework's push module (contract: `docs/contracts/push.md`
 `PushStream` subscribes with the credentials you give it, listens over server-sent events, remembers the last id, and reconnects and resumes on its own.
 
 ```ts
-import { FieldAuth, PushStream } from "@flowcatalyst/field-js";
+import { FieldAuth, PushStream } from "@logres/field-js";
 
 const principal = auth.session!.worker.id; // the worker's id (use the principal id your app puts in topics)
 const stream = new PushStream({
@@ -149,4 +149,4 @@ stream.start();
 - When the server ends the stream with `auth-expired`, or answers 401, the reader subscribes again and resumes with the last id. Other drops reconnect after the server's `retry` (3 s) with jitter, and back off up to 60 s on repeated failures. `403 NO_TOPICS` stops the stream and reports it.
 - The stream is read with `fetch` and a streaming body. Where bodies are not streamable (React Native's default `fetch`), the reader falls back to `EventSource` if there is one; give `eventTypes` (your push types) in that case, because `EventSource` only hears event types it is told about. Or pass a streaming `streamFetch`.
 - On a web page, pass `fetch: globalThis.fetch.bind(globalThis)` for cookie sessions.
-- The reader's logic is `src/push-core.ts`, with no DOM; `@flowcatalyst/field-react-native` carries a verbatim copy for Hermes (its `PushStream` uses `addListener` instead of `EventTarget`).
+- The reader's logic is `src/push-core.ts`, with no DOM; `@logres/field-react-native` carries a verbatim copy for Hermes (its `PushStream` uses `addListener` instead of `EventTarget`).

@@ -16,8 +16,8 @@ const upstream = join(pkg, "..", "field-ios");
 
 /** [source dir, destination dir] pairs, relative to the upstream package and to this package. */
 export const MAPPINGS = [
-	[join("Sources", "FlowCatalystFieldCore"), join("ios", "FieldIos", "Core")],
-	[join("Sources", "FlowCatalystField"), join("ios", "FieldIos", "Apple")],
+	[join("Sources", "LogresFieldCore"), join("ios", "FieldIos", "Core")],
+	[join("Sources", "LogresField"), join("ios", "FieldIos", "Apple")],
 ];
 export const VERSION_FILE = [join("VERSION"), join("ios", "FieldIos", "VERSION")];
 

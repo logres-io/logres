@@ -1,1 +1,1 @@
--keep class io.flowcatalyst.field.** { *; }
+-keep class io.logres.field.** { *; }

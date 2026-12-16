@@ -54,7 +54,7 @@ describe("pure modifiers", () => {
 
 	it("adds the dependency once and can change its version", () => {
 		const s = addFieldAndroidDependency(APP_GRADLE);
-		assert.ok(s.includes('implementation "io.flowcatalyst:field-android:' + constants.FIELD_ANDROID_VERSION + '"'));
+		assert.ok(s.includes('implementation "io.logres:field-android:' + constants.FIELD_ANDROID_VERSION + '"'));
 		assert.equal(addFieldAndroidDependency(s), s);
 		const v = addFieldAndroidDependency(s, "9.9.9");
 		assert.ok(v.includes("field-android:9.9.9"));
@@ -87,7 +87,7 @@ describe("plugin through compileModsAsync (real files)", () => {
 		assert.match(out.manifest, /android\.permission\.INTERNET/);
 		assert.match(out.props, /android\.minSdkVersion=26/);
 		assert.ok(out.root.includes(constants.MAVEN_URL));
-		assert.ok(out.app.includes("io.flowcatalyst:field-android:"));
+		assert.ok(out.app.includes("io.logres:field-android:"));
 	});
 
 	it("is idempotent when run twice over the same files", async () => {
@@ -95,7 +95,7 @@ describe("plugin through compileModsAsync (real files)", () => {
 		await run(root, {});
 		const second = await run(root, {});
 		assert.equal(second.root.split(constants.MAVEN_URL).length, 2);
-		assert.equal(second.app.split("io.flowcatalyst:field-android").length, 2);
+		assert.equal(second.app.split("io.logres:field-android").length, 2);
 		assert.equal(second.manifest.split("USE_BIOMETRIC").length, 2);
 		assert.equal(second.props.match(/android\.minSdkVersion/g).length, 1);
 	});
@@ -122,10 +122,10 @@ describe("the field-android version this bridge is built against", () => {
 		assert.equal(gradleDefault, constants.FIELD_ANDROID_VERSION);
 	});
 
-	it("leaves the codegen Java package at React Native's default, which FcFieldModule imports", () => {
+	it("leaves the codegen Java package at React Native's default, which LogresFieldModule imports", () => {
 		const codegen = require(path.join(pkg, "package.json")).codegenConfig;
-		assert.equal(codegen.android, undefined, "an android.javaPackageName moves NativeFcFieldSpec out of com.facebook.fbreact.specs in an app build");
-		const module = fs.readFileSync(path.join(pkg, "android/src/main/kotlin/io/flowcatalyst/field/rn/FcFieldModule.kt"), "utf8");
-		assert.ok(module.includes("import com.facebook.fbreact.specs.NativeFcFieldSpec"));
+		assert.equal(codegen.android, undefined, "an android.javaPackageName moves NativeLogresFieldSpec out of com.facebook.fbreact.specs in an app build");
+		const module = fs.readFileSync(path.join(pkg, "android/src/main/kotlin/io/logres/field/rn/LogresFieldModule.kt"), "utf8");
+		assert.ok(module.includes("import com.facebook.fbreact.specs.NativeLogresFieldSpec"));
 	});
 });

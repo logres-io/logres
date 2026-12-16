@@ -69,7 +69,7 @@ jobs:
         run: swift test
       - name: Build for iOS (generic device)
         run: |
-          for scheme in FlowCatalystFieldCore FlowCatalystField; do
+          for scheme in LogresFieldCore LogresField; do
             xcodebuild build \
               -scheme "$scheme" \
               -destination 'generic/platform=iOS' \
@@ -107,7 +107,7 @@ jobs:
         working-directory: clients/field-react-native/ios
         run: |
           xcodebuild build \
-            -scheme FcFieldBridge \
+            -scheme LogresFieldBridge \
             -destination 'generic/platform=iOS' \
             -skipPackagePluginValidation \
             CODE_SIGNING_ALLOWED=NO

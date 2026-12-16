@@ -3,7 +3,7 @@
 	"version": "0.8.0",
 	"description": "Browser / WebView library for Logres field workers: device enrolment and PIN sign-in",
 	"keywords": [
-		"flowcatalyst",
+		"logres",
 		"field-worker",
 		"dpop",
 		"pin"

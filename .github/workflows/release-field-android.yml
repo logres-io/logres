@@ -2,7 +2,7 @@ name: Release field-android
 
 # Fires on `field-android/v*` (cut via `make release-field-android BUMP=…`).
 # Runs the library's JVM tests, then publishes the AAR as
-# io.flowcatalyst:field-android:X.Y.Z to this repository's GitHub Packages
+# io.logres:field-android:X.Y.Z to this repository's GitHub Packages
 # Maven registry (https://maven.pkg.github.com/logres-io/logres).
 # Needs only GITHUB_TOKEN with packages: write. Consumers resolve it with a
 # token that has read:packages (GitHub Packages Maven always needs one).

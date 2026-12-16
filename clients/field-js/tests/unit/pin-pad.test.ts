@@ -2,7 +2,9 @@ import { strict as assert } from "node:assert";
 import { before, describe, it } from "node:test";
 import { Window } from "happy-dom";
 
-type Pad = HTMLElement & { clear(): void };
+import type { FcPinPadElement, LogresPinPadElement } from "../../src/pin-pad.js";
+
+type Pad = LogresPinPadElement;
 let doc: Document;
 let win: InstanceType<typeof Window>;
 
@@ -17,8 +19,8 @@ before(async () => {
 	doc = win.document as unknown as Document;
 });
 
-function mount(attrs: Record<string, string> = {}): Pad {
-	const el = doc.createElement("fc-pin-pad") as Pad;
+function mount(attrs: Record<string, string> = {}, tag = "logres-pin-pad"): Pad {
+	const el = doc.createElement(tag) as Pad;
 	for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
 	doc.body.append(el);
 	return el;
@@ -34,7 +36,7 @@ function press(el: Pad, label: string): void {
 	b.click();
 }
 
-describe("<fc-pin-pad>", () => {
+describe("<logres-pin-pad>", () => {
 	it("renders a 3x4 keypad with dots, in a shadow root", () => {
 		const el = mount();
 		assert.equal(keys(el).length, 12);
@@ -122,5 +124,13 @@ describe("<fc-pin-pad>", () => {
 		press(el, "1");
 		el.clear();
 		assert.equal(el.shadowRoot?.querySelectorAll(".dot.on").length, 0);
+	});
+
+	it("keeps <fc-pin-pad> registered as a backwards-compatible alias", () => {
+		const el: FcPinPadElement = mount({ length: "4" }, "fc-pin-pad");
+		const got: string[] = [];
+		el.addEventListener("pin", (e) => got.push((e as CustomEvent<{ pin: string }>).detail.pin));
+		for (const d of ["2", "4", "6", "8"]) press(el, d);
+		assert.deepEqual(got, ["2468"]);
 	});
 });

@@ -14,11 +14,11 @@ apply plugin: "com.android.library"
 apply plugin: "org.jetbrains.kotlin.android"
 apply plugin: "maven-publish"
 
-group = "io.flowcatalyst"
+group = "io.logres"
 version = file("VERSION").text.trim()
 
 android {
-    namespace "io.flowcatalyst.field"
+    namespace "io.logres.field"
     compileSdk 35
 
     defaultConfig {
@@ -60,7 +60,7 @@ afterEvaluate {
         publications {
             release(MavenPublication) {
                 from components.release
-                groupId = "io.flowcatalyst"
+                groupId = "io.logres"
                 artifactId = "field-android"
                 version = project.version
             }
@@ -68,7 +68,7 @@ afterEvaluate {
         repositories {
             maven {
                 name = "GitHubPackages"
-                url = uri("https://maven.pkg.github.com/flowcatalyst/flowcatalyst")
+                url = uri("https://maven.pkg.github.com/logres-io/logres")
                 credentials {
                     username = System.getenv("GITHUB_ACTOR")
                     password = System.getenv("GITHUB_TOKEN")

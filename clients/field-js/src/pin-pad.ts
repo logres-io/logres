@@ -1,24 +1,25 @@
-// <fc-pin-pad>: a framework-free PIN keypad. It never writes the PIN to an
-// attribute, the DOM text, storage or the console; the digits live in one
-// private array until `pin` is emitted, then are wiped.
+// <logres-pin-pad> (and backwards-compatible <fc-pin-pad> alias): a framework-free
+// PIN keypad. It never writes the PIN to an attribute, the DOM text, storage or the
+// console; the digits live in one private array until `pin` is emitted, then are wiped.
 
 const STYLE = `
-:host { display: inline-block; font-family: var(--fc-pin-font, system-ui, sans-serif);
-  color: var(--fc-pin-fg, #111); user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+:host { display: inline-block; font-family: var(--logres-pin-font, var(--fc-pin-font, system-ui, sans-serif));
+  color: var(--logres-pin-fg, var(--fc-pin-fg, #111)); user-select: none; -webkit-user-select: none; touch-action: manipulation; }
 :host([hidden]) { display: none; }
 .wrap { display: flex; flex-direction: column; align-items: center; gap: 16px;
-  background: var(--fc-pin-bg, transparent); padding: 8px; }
+  background: var(--logres-pin-bg, var(--fc-pin-bg, transparent)); padding: 8px; }
 .label { font-size: 1.1rem; min-height: 1.4em; text-align: center; }
 .dots { display: flex; gap: 12px; min-height: 20px; }
 .dot { width: 18px; height: 18px; border-radius: 50%; box-sizing: border-box;
-  border: 2px solid var(--fc-pin-dot, currentColor); background: transparent; }
-.dot.on { background: var(--fc-pin-dot, currentColor); }
+  border: 2px solid var(--logres-pin-dot, var(--fc-pin-dot, currentColor)); background: transparent; }
+.dot.on { background: var(--logres-pin-dot, var(--fc-pin-dot, currentColor)); }
 .keys { display: grid; grid-template-columns: repeat(3, minmax(64px, 1fr)); gap: 12px; }
 button { min-width: 64px; min-height: 64px; font: inherit; font-size: 1.6rem; border-radius: 12px;
-  border: 1px solid var(--fc-pin-key-border, #bbb); background: var(--fc-pin-key-bg, #f4f4f4);
-  color: var(--fc-pin-key-fg, inherit); cursor: pointer; }
-button:active { background: var(--fc-pin-key-active-bg, #ddd); }
-button:focus-visible { outline: 3px solid var(--fc-pin-focus, #2563eb); outline-offset: 2px; }
+  border: 1px solid var(--logres-pin-key-border, var(--fc-pin-key-border, #bbb));
+  background: var(--logres-pin-key-bg, var(--fc-pin-key-bg, #f4f4f4));
+  color: var(--logres-pin-key-fg, var(--fc-pin-key-fg, inherit)); cursor: pointer; }
+button:active { background: var(--logres-pin-key-active-bg, var(--fc-pin-key-active-bg, #ddd)); }
+button:focus-visible { outline: 3px solid var(--logres-pin-focus, var(--fc-pin-focus, #2563eb)); outline-offset: 2px; }
 button[disabled] { opacity: 0.45; cursor: not-allowed; }
 .fn { font-size: 1.1rem; }
 `;
@@ -38,7 +39,7 @@ function shuffled(): string[] {
 	return d;
 }
 
-export interface FcPinPadElement extends HTMLElement {
+export interface LogresPinPadElement extends HTMLElement {
 	length: number;
 	scrambled: boolean;
 	disabled: boolean;
@@ -46,16 +47,15 @@ export interface FcPinPadElement extends HTMLElement {
 	clear(): void;
 }
 
+/** Backwards-compatible alias for {@link LogresPinPadElement}. */
+export type FcPinPadElement = LogresPinPadElement;
+
 export interface PinEventDetail {
 	pin: string;
 }
 
-/** Registers `<fc-pin-pad>` (or `name`); false when there is no DOM. */
-export function definePinPad(name = "fc-pin-pad"): boolean {
-	if (typeof customElements === "undefined" || typeof HTMLElement === "undefined") {
-		return false;
-	}
-	if (customElements.get(name)) return true;
+function registerPinPad(name: string): void {
+	if (customElements.get(name)) return;
 
 	class PinPad extends HTMLElement {
 		static get observedAttributes(): string[] {
@@ -220,5 +220,21 @@ export function definePinPad(name = "fc-pin-pad"): boolean {
 	}
 
 	customElements.define(name, PinPad);
+}
+
+/**
+ * Registers `<logres-pin-pad>` (and the backwards-compatible `<fc-pin-pad>` alias) when called
+ * without arguments, or registers a single custom element under `name`. Returns false when there is no DOM.
+ */
+export function definePinPad(name?: string): boolean {
+	if (typeof customElements === "undefined" || typeof HTMLElement === "undefined") {
+		return false;
+	}
+	if (name !== undefined) {
+		registerPinPad(name);
+		return true;
+	}
+	registerPinPad("logres-pin-pad");
+	registerPinPad("fc-pin-pad");
 	return true;
 }

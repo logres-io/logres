@@ -1,6 +1,6 @@
-# field-ios (`FlowCatalystField`)
+# field-ios (`LogresField`)
 
-Swift package that owns a field worker's FlowCatalyst session on iOS: device key (Secure Enclave), DPoP proofs, tokens,
+Swift package that owns a field worker's Logres session on iOS: device key (Secure Enclave), DPoP proofs, tokens,
 refresh, nonces, request signing with retry. No UI. It is the iOS counterpart of `clients/field-android` and speaks to
 the platform in exactly the same way: the same requests, DPoP proofs, state machine, timers and error codes (the Kotlin
 tests define the wire behaviour; they are ported one for one, see "Tests"). The wire behaviour is a port of
@@ -13,21 +13,21 @@ Two library targets:
 
 | Target | Contents | Platforms |
 |---|---|---|
-| `FlowCatalystFieldCore` | Everything that is not Apple-specific: `FieldSession` (the state machine), DPoP proofs, DER signature conversion, models, errors, timers, request authorisation and retry. Written against protocols (`SecureStorage`, `DeviceKeyProvider`, `HTTPTransport`, `FieldClock`, `UnlockPrompter`). Foundation only (plus CryptoKit or swift-crypto for SHA-256). | iOS, macOS, Linux |
-| `FlowCatalystField` | The real implementations: `SecureEnclaveKeyProvider`, `KeychainStorage`, `LocalAuthenticationUnlocker`, `URLSessionTransport`, `FieldSession.get(config:)`, the `URLRequest` helpers. Re-exports the core: an app only does `import FlowCatalystField`. | iOS, macOS |
+| `LogresFieldCore` | Everything that is not Apple-specific: `FieldSession` (the state machine), DPoP proofs, DER signature conversion, models, errors, timers, request authorisation and retry. Written against protocols (`SecureStorage`, `DeviceKeyProvider`, `HTTPTransport`, `FieldClock`, `UnlockPrompter`). Foundation only (plus CryptoKit or swift-crypto for SHA-256). | iOS, macOS, Linux |
+| `LogresField` | The real implementations: `SecureEnclaveKeyProvider`, `KeychainStorage`, `LocalAuthenticationUnlocker`, `URLSessionTransport`, `FieldSession.get(config:)`, the `URLRequest` helpers. Re-exports the core: an app only does `import LogresField`. | iOS, macOS |
 
 ## Setup
 
-Swift Package Manager. Each release is published to `github.com/flowcatalyst/field-ios` (this package at the root of
+Swift Package Manager. Each release is published to `github.com/logres-io/field-ios` (this package at the root of
 its own repository, one commit and one `vX.Y.Z` tag per release), and an app depends on a version:
 
 ```swift
-.package(url: "https://github.com/flowcatalyst/field-ios.git", from: "0.5.0"),
+.package(url: "https://github.com/logres-io/field-ios.git", from: "0.5.0"),
 // target dependency:
-.product(name: "FlowCatalystField", package: "field-ios")
+.product(name: "LogresField", package: "field-ios")
 ```
 
-In Xcode: File > Add Package Dependencies, and enter `https://github.com/flowcatalyst/field-ios`.
+In Xcode: File > Add Package Dependencies, and enter `https://github.com/logres-io/field-ios`.
 
 To work against a checkout of the source instead, use `.package(path: "../path/to/clients/field-ios")` (in Xcode:
 Add Package Dependencies > Add Local...).
@@ -45,7 +45,7 @@ module uses; a host that sets a custom `keychain-access-groups` must keep both o
 ## Use
 
 ```swift
-import FlowCatalystField
+import LogresField
 
 let config = FieldConfig(
     platformUrl: "https://platform.example.com",
@@ -108,7 +108,7 @@ what `keepAlive` can and cannot do offline, and the rules for a queue on a share
 
 ## API (Swift name, Kotlin name)
 
-`FlowCatalystFieldCore` (all `public`):
+`LogresFieldCore` (all `public`):
 
 | Swift | Kotlin |
 |---|---|
@@ -144,7 +144,7 @@ what `keepAlive` can and cannot do offline, and the rules for a queue on a share
 | `protocol UnlockKeyProvider`, `protocol PreparedSignature`, `protocol UnlockKeyPrompter` | same |
 | `UnlockKeyErrorMapping` | `BiometricErrors.forUnlockKey` |
 | `FieldAuthError` (`code, message, status, retryAfterSeconds, violations, isPinResetRequired`) | `FieldAuthException` |
-| `FcFieldError` (`code, message`) | `FcFieldException` |
+| `LogresFieldError` (`code, message`) | `LogresFieldException` |
 | `protocol SecureStorage`, `InMemoryStorage` | `SecureStorage`, `InMemoryStorage` |
 | `protocol DeviceKeyProvider`, `DeviceKey` | `DeviceKeyProvider`, `DeviceKey` |
 | `protocol UnlockPrompter` | `UnlockPrompter` |
@@ -152,7 +152,7 @@ what `keepAlive` can and cannot do offline, and the rules for a queue on a share
 | `protocol FieldClock`, `SystemClock` | the `clock` lambda and coroutine `delay` |
 | `DerSignature`, `Base64URL`, `UnlockErrorMapping` | `DerSignature` (internal), `Base64`, `BiometricUnlocker.mapError` |
 
-`FlowCatalystField` (Apple):
+`LogresField` (Apple):
 
 | Swift | Kotlin |
 |---|---|
@@ -361,14 +361,14 @@ re-enrolling, as long as only one of them owns the refresh token at a time (toke
 rotated token revokes the family).
 
 The React Native package (`clients/field-react-native`) is built on this library. Its pod compiles a verbatim copy of
-these sources (`Sources/FlowCatalystFieldCore` and `Sources/FlowCatalystField`, plus `VERSION`) together with the
-bridge into one Swift module named `FlowcatalystFieldReactNative`; `scripts/sync-field-ios.mjs` in that package makes
-the copy and a test checks it. That is why every `import FlowCatalystFieldCore` in the Apple target is wrapped in
-`#if canImport(FlowCatalystFieldCore)`: the same bytes compile as two modules here and as one there. After changing
-these sources, run `pnpm sync:field-ios` in `clients/field-react-native`. The bridge's `FcField` module holds the
+these sources (`Sources/LogresFieldCore` and `Sources/LogresField`, plus `VERSION`) together with the
+bridge into one Swift module named `LogresFieldReactNative`; `scripts/sync-field-ios.mjs` in that package makes
+the copy and a test checks it. That is why every `import LogresFieldCore` in the Apple target is wrapped in
+`#if canImport(LogresFieldCore)`: the same bytes compile as two modules here and as one there. After changing
+these sources, run `pnpm sync:field-ios` in `clients/field-react-native`. The bridge's `LogresField` module holds the
 process-wide `FieldSession.get(config:)` and forwards; the React Native key/store methods use `SecureEnclaveKeyProvider`
 (one key per app). Native code in the same app (for example a background location module) reaches this library with
-`import FlowcatalystFieldReactNative` and rebuilds the JS config with `FieldBridgeConfig.fieldConfig(from:)`.
+`import LogresFieldReactNative` and rebuilds the JS config with `FieldBridgeConfig.fieldConfig(from:)`.
 
 ## Behaviour (same as Android)
 
@@ -429,7 +429,7 @@ process-wide `FieldSession.get(config:)` and forwards; the React Native key/stor
 
 ## Tests
 
-`Tests/FlowCatalystFieldCoreTests` ports the Kotlin tests one for one against the core with fakes (an in-memory
+`Tests/LogresFieldCoreTests` ports the Kotlin tests one for one against the core with fakes (an in-memory
 platform and application server, a software P-256 key, an in-memory store, a virtual clock): `DpopProofTests`,
 `WireFlowTests`, `RefreshAndPerformTests`, `UnlockTests`, `TimersTests`, `UnlockKeyTests`, `UnlockJwsTests` (the
 platform's byte vectors in `api/field-fixtures/unlock.json`; skipped where the package is checked out without them),
@@ -442,14 +442,14 @@ docker run --rm -v "$PWD/clients/field-ios":/work -w /work swift:6.2 swift test 
 # macOS: compile both targets (with Xcode installed, `swift test` also runs the tests):
 swift build --package-path clients/field-ios
 # iOS: both library products for a device
-xcodebuild build -scheme FlowCatalystField -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO
+xcodebuild build -scheme LogresField -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO
 ```
 
 `.github/workflows/field-ios.yml` does all three on a macOS runner and in a Linux container.
 
 ## Not verified on a device
 
-Everything under `Sources/FlowCatalystField` that talks to the system was compiled (macOS) but never run on an iPhone,
+Everything under `Sources/LogresField` that talks to the system was compiled (macOS) but never run on an iPhone,
 and the core tests do not exercise it. Only a real device proves:
 
 - Secure Enclave key creation, signing, and what happens to it after a passcode removal, a biometry change, a restore
