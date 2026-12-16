@@ -182,6 +182,8 @@ class LogresServiceProvider extends ServiceProvider
         // even before any FlowCatalyst\* symbol is directly instantiated.
         foreach ([
             'FlowCatalyst\\Auth\\DTOs\\FlowCatalystUser',
+            'FlowCatalyst\\Auth\\Rbac\\RbacBuilder',
+            'FlowCatalyst\\Auth\\Rbac\\RbacCatalogue',
             'FlowCatalyst\\Exceptions\\FlowCatalystException',
             'FlowCatalyst\\Exceptions\\AuthenticationException',
             'FlowCatalyst\\Exceptions\\DeliveryParseException',
@@ -221,6 +223,23 @@ class LogresServiceProvider extends ServiceProvider
             return $app->make($primary);
         }
         return null;
+    }
+
+    /**
+     * Resolve LogresClient while honoring test doubles bound directly under the
+     * legacy `FlowCatalyst\Client\FlowCatalystClient` abstract via `$app->instance(...)`.
+     *
+     * @internal
+     */
+    protected static function resolveClient($app): LogresClient
+    {
+        $legacy = 'FlowCatalyst\\Client\\FlowCatalystClient';
+        if ($app->bound($legacy) && !$app->isAlias($legacy)) {
+            /** @var LogresClient */
+            return $app->make($legacy);
+        }
+
+        return $app->make(LogresClient::class);
     }
 
     /**
@@ -355,7 +374,7 @@ class LogresServiceProvider extends ServiceProvider
                 : $app->make('cache.store');
 
             return new \Logres\Flags\FeatureFlagsClient(
-                client: $app->make(LogresClient::class),
+                client: self::resolveClient($app),
                 appCode: (string) ($config['application_code'] ?? ''),
                 cache: $cache,
                 ttlSeconds: (int) ($config['flags']['ttl_seconds'] ?? 30),
@@ -375,7 +394,7 @@ class LogresServiceProvider extends ServiceProvider
     {
         $this->app->singletonIf(ScheduledJobRunner::class, function ($app) {
             $runner = new ScheduledJobRunner(
-                $app->make(LogresClient::class)->scheduledJobs(),
+                self::resolveClient($app)->scheduledJobs(),
                 ['lockProvider' => new CacheLockProvider($app->make('cache.store'))],
             );
 
@@ -871,7 +890,7 @@ class LogresServiceProvider extends ServiceProvider
 
         $this->app->singleton(DefinitionSynchronizer::class, function ($app) {
             return new DefinitionSynchronizer(
-                client: $app->make(LogresClient::class),
+                client: self::resolveClient($app),
                 defaultScheduledJobTargetUrl: $this->scheduledJobProcessUrl($app),
                 subscriptionTargetBaseUrl: $this->subscriptionTargetBaseUrl($app),
             );
