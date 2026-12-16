@@ -166,6 +166,40 @@ class LogresServiceProvider extends ServiceProvider
             if (!$this->app->bound($legacy)) {
                 $this->app->alias($current, $legacy);
             }
+            $ensureAlias = static function () use ($legacy): void {
+                // PHP does not invoke spl_autoload during constructor parameter
+                // type-hint checks or catch blocks; trigger compat.php eagerly so
+                // class_alias($current, $legacy) exists before DI injects $current.
+                class_exists($legacy, true) || interface_exists($legacy, false);
+            };
+            $ensureAlias();
+            $this->app->beforeResolving($legacy, $ensureAlias);
+            $this->app->resolving($current, $ensureAlias);
+        }
+
+        // Also eagerly alias core exceptions and DTOs so catch blocks and typed
+        // method parameters referencing FlowCatalyst\* match Logres\* instances
+        // even before any FlowCatalyst\* symbol is directly instantiated.
+        foreach ([
+            'FlowCatalyst\\Auth\\DTOs\\FlowCatalystUser',
+            'FlowCatalyst\\Exceptions\\FlowCatalystException',
+            'FlowCatalyst\\Exceptions\\AuthenticationException',
+            'FlowCatalyst\\Exceptions\\DeliveryParseException',
+            'FlowCatalyst\\Exceptions\\OutboxException',
+            'FlowCatalyst\\Exceptions\\OutcomeUnknownException',
+            'FlowCatalyst\\Exceptions\\PushException',
+            'FlowCatalyst\\Exceptions\\ValidationException',
+            'FlowCatalyst\\Exceptions\\WebhookValidationException',
+            'FlowCatalyst\\Flags\\EvalContext',
+            'FlowCatalyst\\Flags\\EvalResult',
+            'FlowCatalyst\\Outbox\\DTOs\\CreateAuditLogDto',
+            'FlowCatalyst\\Outbox\\DTOs\\CreateEventDto',
+            'FlowCatalyst\\Outbox\\DTOs\\CreateDispatchJobDto',
+            'FlowCatalyst\\Outbox\\DTOs\\CreatePushDto',
+            'FlowCatalyst\\UseCase\\ExecutionContext',
+            'FlowCatalyst\\UseCase\\Result',
+        ] as $legacyType) {
+            class_exists($legacyType, true) || interface_exists($legacyType, false);
         }
     }
 
