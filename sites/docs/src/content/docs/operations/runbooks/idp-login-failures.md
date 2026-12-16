@@ -36,7 +36,10 @@ unaffected.
 
 The user's browser shows an error envelope with a `code`. For server-side failures the platform log
 has the underlying error: search for `internal error response` with that `code`, and read its `err`.
-The **Login Attempts** page in the console also records SSO attempts with the reason.
+The **Login Attempts** page in the console also records interactive sign-in attempts (`USER_LOGIN`
+rows — written on password, MFA, passkey, and federated OIDC callbacks, not on silent `/oauth/authorize`
+session reuse) together with the failure reason, requesting OAuth **Client**, and **Redirect URI**,
+which helps correlate application callback host mismatches against platform logins.
 
 | Code | Meaning | Usual cause and fix |
 |---|---|---|

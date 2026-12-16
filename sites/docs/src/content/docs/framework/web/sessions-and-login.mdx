@@ -270,7 +270,7 @@ const appRes = compileApp({
 });
 ```
 
-`CombinedContextResolver` checks `Authorization` first (via `BearerContextResolver`) and falls back to `SessionContextResolver` only when no `Authorization` header was sent. `authRoutes(...)` uses `cookieKeys` to AES-256-GCM seal the `__Host-fw_login` PKCE binding cookie (10-minute lifetime) and rotates any existing session on `/auth/callback`.
+`CombinedContextResolver` checks `Authorization` first (via `BearerContextResolver`) and falls back to `SessionContextResolver` only when no `Authorization` header was sent. `authRoutes(...)` redirects secondary hosts to `redirectUri`'s host before creating state, uses `cookieKeys` to AES-256-GCM seal a per-attempt `__Host-fw_login_<state-prefix>` PKCE binding cookie (10-minute lifetime) so concurrent tabs do not clobber one another, leaves live attempts intact on stale/foreign callbacks, and rotates any existing session on `/auth/callback`.
 
 </TabItem>
 <TabItem label="Rust">
@@ -348,11 +348,12 @@ and starts its own session.
 
 The browser (or your SPA) goes to `/auth/login?returnTo=/orders`. The framework:
 
-1. reads the platform's discovery document (once; a failure answers `502 PLATFORM_UNAVAILABLE`, or your failure page
+1. checks that the incoming request host matches `auth.public-base-url`'s host (if it arrived on a secondary host, it redirects `302` with `Cache-Control: no-store` to `/auth/login` on `auth.public-base-url`, preserving `returnTo`, `prompt`, and `login_hint`, without setting a binding cookie);
+2. reads the platform's discovery document (once; a failure answers `502 PLATFORM_UNAVAILABLE`, or your failure page
    for a browser navigation);
-2. creates a login record (`state`, `nonce`, PKCE verifier, the `returnTo`) for 10 minutes and sets a binding cookie
-   `__Host-fw_login_<hash>` for this browser (the hash is 16 hex characters of the SHA-256 of `state`);
-3. redirects to the platform's `/oauth/authorize` with PKCE `S256`, the parameters in the specification's order.
+3. creates a login record (`state`, `nonce`, PKCE verifier, the `returnTo`) for 10 minutes and sets a per-attempt binding cookie
+   `__Host-fw_login_<hash>` for this browser (in Go, Java and Rust the suffix is 16 hex characters of the SHA-256 of `state`; in TypeScript, the first 8 characters of `state`);
+4. redirects to the platform's `/oauth/authorize` with PKCE `S256`, the parameters in the specification's order.
 
 All four auth endpoints answer with `Cache-Control: no-store`.
 
@@ -383,7 +384,9 @@ the id_token to this login. The cookies are `SameSite=Lax`, not `Strict`, becaus
 navigation from the platform's origin and must carry the binding cookie.
 
 The callback completes only in the browser that started it (`400 LOGIN_NOT_STARTED_HERE` otherwise) and only once
-(`400 INVALID_STATE` on a replay). It exchanges the code and verifies the id_token: RS256 only; issuer, audience,
+(`400 INVALID_STATE` on a replay). Because each attempt has its own binding cookie, a stale or foreign callback never
+destroys another live sign-in in the same browser; state and binding failures log the request host, callback host, and
+whether a session is already authenticated, without logging raw state values. It exchanges the code and verifies the id_token: RS256 only; issuer, audience,
 `azp`, expiry with 60 seconds of allowance, and `nonce`; an access token is never taken for an id_token. It then
 starts a new session (any older session cookie is deleted first: **rotation**), sets `__Host-fw_session` and
 redirects to `returnTo`. Every answer of the callback, success or failure, clears the binding cookie. Cookies are

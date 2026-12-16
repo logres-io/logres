@@ -278,14 +278,29 @@ resolver you bind, then a bound `RbacCatalogue` (offline), then the configured d
 (`token`, reading the `scope` claim, or `api_me`). See
 [Permissions](/sdks/php/permissions/#custom-permission-resolvers).
 
+## Multi-domain and concurrent sign-in resilience
+
+- **Canonical callback host:** if `/flowcatalyst/login` is reached on a host other than the callback URL's host (for example a tenant's secondary domain when the application generates its callback URL on the primary domain), the SDK redirects to `/flowcatalyst/login` on the callback host before creating or storing OIDC state, preserving `returnTo`, `prompt`, `provider`, `client`, and `login_hint`. That guarantees the session cookie holding the OIDC state is written on the same host that will receive `/flowcatalyst/callback`.
+- **Per-attempt state map:** each sign-in attempt is stored under its own `state` key in a capped session map (`flowcatalyst_oidc_states`, up to 10 concurrent attempts, 15-minute TTL) rather than a single session slot, so opening multiple tabs does not overwrite an in-flight sign-in.
+- **Non-destructive mismatch:** a stale or foreign callback never removes other pending attempts from the session. On mismatch, the SDK logs `request_host`, `redirect_uri_host`, `session_authenticated`, `pending_state_count`, and whether a `state` parameter was received — never the raw state value.
+
 ## Errors
 
 | Situation | Result |
 |---|---|
 | No or invalid bearer token on `auth:fc-token` / `fc.bearer` | 401 |
 | Guest on a web route with the bridge on | Redirect into `/flowcatalyst/login` |
-| OIDC callback failure | Redirect to `FLOWCATALYST_ERROR_REDIRECT` (default `/`) |
+| OIDC callback failure | Redirect to `FLOWCATALYST_ERROR_REDIRECT` (default `/`) with flashed `error` message and machine-readable `error_code` |
 | Token with `token_use` other than `api` or `identity` (for example a field token) | Refused by the `fc-token` guard |
+
+When redirecting to `FLOWCATALYST_ERROR_REDIRECT`, the SDK flashes both `error` (human-readable text) and `error_code` so your error page can distinguish a failed OIDC handshake from an application refusal:
+
+| `error_code` | Meaning |
+|---|---|
+| `state_mismatch` | The callback `state` did not match any active login attempt in the session (for example cookies blocked, cross-browser link, or replayed callback). |
+| `session_expired` | The matching login attempt exceeded the 15-minute state TTL before the callback returned. |
+| `provider_error` | The identity provider returned an OAuth/OIDC `error` parameter on the callback, or token exchange/validation failed. |
+| `refused` | The OIDC handshake succeeded, but your `OidcUserHandler` rejected the user (for example no matching local account or tenant access). |
 
 ## Testing
 

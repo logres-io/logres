@@ -247,6 +247,24 @@ is cosmetic only: it changes nothing about who may sign in. TypeScript `client: 
 `?client=` on the login route), Laravel `FLOWCATALYST_OIDC_CLIENT=acme`, framework
 `.loginTheme("acme")` / `auth.LoginTheme`.
 
+## Multi-domain apps and concurrent sign-ins
+
+An OIDC state cookie or session is host-scoped. If a user starts sign-in on a secondary domain while
+your application builds its `redirect_uri` on a primary domain, the callback arrives on the primary
+domain without the state cookie written on the secondary host, producing a state mismatch even after
+the platform authenticated the user.
+
+The Laravel SDK (`laravel-sdk` ≥ 0.37.1), the TypeScript Fastify plugin (`@logres/sdk` ≥ 0.39.1),
+and all four Seroni frameworks (Go, Java, Rust, TypeScript) guard against this automatically:
+
+- **Canonical host redirect:** hitting the login route on a host other than the callback host bounces
+  to the login route on the callback host (preserving `returnTo` and login query parameters) before
+  creating or storing state.
+- **Per-attempt state storage with TTL:** concurrent sign-ins in multiple tabs each keep their own
+  state entry rather than overwriting a single slot.
+- **Non-destructive mismatch:** a stale or foreign callback never deletes other active sign-in
+  attempts in the session, and logs host/authentication context without raw state values.
+
 ## Customers, not staff?
 
 For a client's own customers (people who are not platform users), use the separate **portal**

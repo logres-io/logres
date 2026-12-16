@@ -118,8 +118,8 @@ The plugin adds three routes:
 
 | Route | Behaviour |
 |---|---|
-| `GET /auth/login` | Starts the authorization-code flow with PKCE, storing state in a short-lived encrypted cookie, and redirects to the platform. `?returnTo=/path` is accepted only if it is a same-origin path. |
-| `GET /auth/callback` | Checks state, exchanges the code, verifies the ID token, writes the session and redirects to `returnTo`. A bad state answers `400 { "error": "invalid_oauth_state" }`. |
+| `GET /auth/login` | When `publicBaseUrl` is configured and its host differs from the incoming request host, redirects to the login route on the `publicBaseUrl` origin (preserving `returnTo` and `client`, with `Cache-Control: no-store`) before generating state so the state cookie is written on the callback host. Otherwise starts the authorization-code flow with PKCE, storing the attempt in a per-attempt map (up to 5 concurrent attempts, 10-minute TTL) inside the short-lived encrypted `fc_oauth_state` cookie scoped to the common path prefix of the login and callback routes, and redirects to the platform. `?returnTo=/path` is accepted only if it is a same-origin path. |
+| `GET /auth/callback` | Looks up the incoming `state` in the per-attempt map, consumes only the matching attempt, exchanges the code, verifies the ID token, writes the session and redirects to `returnTo`. A stale or foreign callback leaves other pending attempts intact and answers `400 { "error": "invalid_oauth_state" }` (or `400 { "error": "session_expired" }` if the matched attempt exceeded the 10-minute TTL), logging `request_host`, `redirect_uri_host`, `session_authenticated`, and pending attempt count without raw state values. |
 | `POST /auth/logout` | Clears the session and answers `204`, or redirects to `redirectTo` from the JSON body. |
 
 The session's identity comes from the verified ID token, which proves who signed in; authority
@@ -262,9 +262,9 @@ distinct `routes`.
 ## Errors
 
 The plugin answers with HTTP statuses rather than throwing: `302` or `401` from guards,
-`400 invalid_oauth_state` from the callback. Token verification failures leave `request.principal`
-unset, so a guard answers `401`. A failed OIDC discovery is retried on the next request rather than
-cached.
+`400 invalid_oauth_state` or `400 session_expired` from the callback. Token verification failures
+leave `request.principal` unset, so a guard answers `401`. A failed OIDC discovery is retried on the
+next request rather than cached.
 
 ## Testing
 
