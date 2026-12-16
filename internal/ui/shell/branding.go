@@ -120,6 +120,33 @@ func themeOverrideCSS(c ThemeColors) string {
 		fmt.Fprintf(&dark, "--sidebar:%s;--fc-sidebar-background:%s;--fc-topbar-background:%s;", darkSidebar, darkSidebar, darkSidebar)
 	}
 
+	// Surface neutrals (page canvas, table header/stripes, .fc-json, row hover
+	// and dividers): replace logres.css's warm stone tints with clean neutrals
+	// subtly harmonised with the tenant's brand colour.
+	surfaceBase := ""
+	switch {
+	case hasPrim:
+		surfaceBase = prim
+	case hasBg:
+		surfaceBase = bg
+	case hasAcc:
+		surfaceBase = acc
+	}
+	if surfaceBase != "" {
+		darkBase := darkSidebar
+		if darkBase == "" {
+			darkBase = fmt.Sprintf("color-mix(in oklab, %s 28%%, #0b0f14)", surfaceBase)
+		}
+		fmt.Fprintf(&light,
+			"--background:color-mix(in srgb, %s 2.5%%, white);--subtle:color-mix(in srgb, %s 3.5%%, white);--fc-hover:color-mix(in srgb, %s 6%%, white);--fc-row-rule:color-mix(in srgb, %s 8%%, white);--border:color-mix(in srgb, %s 12%%, white);--fc-secondary-bg:color-mix(in srgb, %s 7%%, white);--fc-secondary-bg-hover:color-mix(in srgb, %s 11%%, white);--fc-outline-border:color-mix(in srgb, %s 20%%, white);--fc-outline-border-hover:color-mix(in srgb, %s 42%%, white);--fc-code-block-bg:color-mix(in srgb, %s 88%%, black);",
+			surfaceBase, surfaceBase, surfaceBase, surfaceBase, surfaceBase, surfaceBase, surfaceBase, surfaceBase, surfaceBase, surfaceBase,
+		)
+		fmt.Fprintf(&dark,
+			"--background:color-mix(in srgb, %s 55%%, #0b0f14);--card:color-mix(in srgb, %s 65%%, #12171e);--popover:color-mix(in srgb, %s 72%%, #181f28);--subtle:color-mix(in srgb, %s 75%%, #161d26);--fc-surface:color-mix(in srgb, %s 65%%, #12171e);--fc-hover:color-mix(in srgb, %s 82%%, #1f2936);--fc-row-rule:color-mix(in srgb, %s 82%%, #1f2936);--border:color-mix(in srgb, %s 80%%, #2c3a4b);--fc-secondary-bg:color-mix(in srgb, %s 85%%, #24303f);--fc-secondary-bg-hover:color-mix(in srgb, %s 85%%, #2f3e50);--fc-outline-border:color-mix(in srgb, %s 65%%, #485b70);--fc-outline-border-hover:color-mix(in srgb, %s 50%%, #6b7f96);--fc-code-block-bg:color-mix(in srgb, %s 70%%, black);",
+			darkBase, darkBase, darkBase, darkBase, darkBase, darkBase, darkBase, darkBase, darkBase, darkBase, darkBase, darkBase, darkBase,
+		)
+	}
+
 	// Primary action, links, active nav highlight, focus ring, and primary tints.
 	// Theme Settings labels AccentColor as "Button and link color"; if only
 	// PrimaryColor is customised, fall back to it.

@@ -131,9 +131,12 @@ func TestShellAppliesCustomThemeColors(t *testing.T) {
 	for _, want := range []string{
 		"<style>:root{",
 		"--fc-sidebar-background:#102a43;",
+		"--subtle:color-mix(in srgb, #102a43 3.5%, white);",
+		"--fc-row-rule:color-mix(in srgb, #102a43 8%, white);",
 		"--primary:#0967d2;",
 		"--fc-sidebar-accent:color-mix(in oklab, #0967d2 68%, white);",
 		".dark{--sidebar:#0a1929;",
+		"--subtle:color-mix(in srgb, #0a1929 75%, #161d26);",
 	} {
 		if !strings.Contains(custom, want) {
 			t.Errorf("custom theme page lacks %q:\n%s", want, custom)
