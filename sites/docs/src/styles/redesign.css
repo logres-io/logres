@@ -696,6 +696,18 @@ h1#_top {
 	margin-top: 0;
 }
 
+/* ---- Single-language sections on framework pages: show only for the selected language ------ */
+
+.fc-langonly {
+	display: contents;
+}
+:root[data-product='frameworks'][data-lang='Go'] .fc-langonly:not([data-langs~='Go']),
+:root[data-product='frameworks'][data-lang='Java'] .fc-langonly:not([data-langs~='Java']),
+:root[data-product='frameworks'][data-lang='TypeScript'] .fc-langonly:not([data-langs~='TypeScript']),
+:root[data-product='frameworks'][data-lang='Rust'] .fc-langonly:not([data-langs~='Rust']) {
+	display: none;
+}
+
 /* ---- Code blocks --------------------------------------------------------------------------- */
 
 .expressive-code {

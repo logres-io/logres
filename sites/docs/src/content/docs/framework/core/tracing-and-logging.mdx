@@ -46,6 +46,7 @@ sources:
 
 import { TabItem } from '@astrojs/starlight/components';
 import LangTabs from '../../../../components/LangTabs.astro';
+import LangOnly from '../../../../components/LangOnly.astro';
 
 A customer says that placing an order took nine seconds and then failed. The request went through a
 route, a use case, a handful of database statements and a call to a pricing service, and the event it
@@ -482,6 +483,8 @@ Tracing reports on itself, and the database is timed whether or not tracing is o
 The tracing metrics exist only when an exporter is configured. A rising `dropped_queue` or
 `dropped_send` means the collector is slow or unreachable; the `tracing` health check says the same.
 
+<LangOnly lang="Java">
+
 ## Tracing in Java
 
 Java has the same model: the same `tracing.*` settings with the same defaults and bounds, the same
@@ -557,6 +560,10 @@ What differs from Go:
 | A streamed response | Its span ends when the body has been written; `text/event-stream` is exempt from the slow rule |
 | `app.log.level`, `app.log.format` | Go only: a Java application's level and layout are its SLF4J backend's |
 | Profiling endpoints, the `logctx` vet rule | Go only |
+
+</LangOnly>
+
+<LangOnly lang="Rust">
 
 ## Tracing in Rust
 
@@ -651,6 +658,8 @@ What differs from Go and Java:
 | Active span propagation | Tokio task-local (`fw_trace::scope`, `current`, `current_span`); `tokio::spawn` requires re-binding `current_span()` |
 | Logging & profiling | Uses the application's `tracing` subscriber; no `app.log.level`/`app.log.format` settings and no `/debug/pprof/` endpoints |
 | Automatic client spans | `fw-longrun` and `fw-client-lifecycle` emit spans and outbox trace headers; other database/Redis/object-store calls are instrumented explicitly with `traced` / `start_guarded` and `sql_span_name` |
+
+</LangOnly>
 
 ## Common mistakes
 

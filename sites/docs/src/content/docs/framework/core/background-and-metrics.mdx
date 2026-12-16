@@ -32,6 +32,7 @@ sources:
 
 import { TabItem } from '@astrojs/starlight/components';
 import LangTabs from '../../../../components/LangTabs.astro';
+import LangOnly from '../../../../components/LangOnly.astro';
 
 Most services have some work that nobody asks for: a sweeper that closes abandoned carts, a pass that
 retries failed exports, a cache that must be refreshed every minute. Written by hand, each of these is
@@ -507,6 +508,8 @@ how long the lock outlives a replica that crashed mid-run, not a limit on how lo
 
 A loop that works per client does the fan-out inside its tick: see [Context](/framework/core/context/).
 
+<LangOnly lang="TypeScript">
+
 ## TypeScript isolated background workers and CPU offload pool
 
 Because each TypeScript HTTP worker runs on a single JavaScript event loop, scaling across CPU cores and isolating bursty outbox polling or synchronous CPU-heavy work (PDF/CSV generation, compression, crypto, large JSON transforms) requires dedicated worker primitives. `@seroni/runtime` provides three production primitives for TypeScript deployments.
@@ -607,6 +610,8 @@ const { size, active, queued, idle } = pool.stats(); // O(1) utilization snapsho
 - **Zero-copy transfers.** Pass `transfer: [arrayBuffer]` in `pool.run(...)` to move ownership into the worker without copying. On return, a bare `ArrayBuffer` is transferred automatically, or wrap structured values with `ctx.transfer(value, [buf])` / `cpuTransfer(value, [buf])`.
 - **O(1) stats and bounded backpressure.** `pool.stats()` reports `{ size, active, queued, idle }` in O(1) time. When all workers are busy and the FIFO queue reaches `maxQueue`, `pool.run(...)` immediately resolves with `err({ kind: "cpu-pool-error", code: "QUEUE_FULL", ... })` so callers can shed load cleanly.
 - **Per-task timeouts with wedged-worker replacement.** If a task exceeds `timeoutMs` (or `defaultTimeoutMs`) while running — or if a worker thread crashes (`WORKER_CRASHED`) — the pool settles the caller with `TIMEOUT` (or `WORKER_CRASHED`), terminates the wedged thread, and automatically respawns a fresh worker into the slot. Calling `pool.close(drainMs = 5_000)` fails queued tasks with `POOL_CLOSED`, waits up to `drainMs` for active tasks, and terminates all threads.
+
+</LangOnly>
 
 ## Metrics
 

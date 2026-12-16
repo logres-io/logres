@@ -22,6 +22,7 @@ sources:
 
 import { TabItem } from '@astrojs/starlight/components';
 import LangTabs from '../../../../components/LangTabs.astro';
+import LangOnly from '../../../../components/LangOnly.astro';
 
 Calling another service looks like one line of code, but a call that is safe in production needs much
 more around it. It needs a timeout, or a hung service hangs your requests too. It should be retried when
@@ -736,6 +737,8 @@ and metrics](/framework/core/background-and-metrics/). Without the framework mod
 The `service` label is the client's name, which is one reason to name one client per service and not one per
 request: each name is a metrics series.
 
+<LangOnly lang="Java">
+
 ## Capturing calls (Java)
 
 To see what a piece of work's outbound calls sent and received (a trace or a diagnostic), bind a sink around it.
@@ -755,6 +758,8 @@ status 0, empty response headers, no response body and the failure `Kind`. Heade
 yours to filter. The sink runs on the calling thread after the attempt, so keep it quick. Anything it throws is
 logged at `WARN` and ignored, so capturing never changes a request, its retries or its response. When no sink is
 bound, a call pays one `isBound()` check. There is no capture hook in the Go or Rust client.
+
+</LangOnly>
 
 ## Without the framework
 

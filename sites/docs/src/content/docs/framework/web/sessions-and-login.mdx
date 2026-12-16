@@ -37,6 +37,7 @@ sources:
 
 import { TabItem } from '@astrojs/starlight/components';
 import LangTabs from '../../../../components/LangTabs.astro';
+import LangOnly from '../../../../components/LangOnly.astro';
 
 Every application on Logres has two kinds of caller. People use it from a browser, and they
 should sign in once with their Logres account, not with a password your application stores.
@@ -902,6 +903,8 @@ platform takes effect at the next sign-in, at most the absolute timeout later. T
 If a deactivated person must lose access sooner, shorten the absolute timeout; that is the only lever,
 and it means everyone signs in more often.
 
+<LangOnly lang="Go">
+
 ### Inside the stores (Go)
 
 You need this only to write a store of your own or to read the stored data. A store is an `auth.Store`: `Create(kind,
@@ -926,6 +929,8 @@ wrapping `auth.ErrStore` (the request gets `500`). Stores are built at start-up 
 `auth/storetest` is a contract suite for a store: run it against your own (the framework runs it against the memory,
 database and Redis stores) to check malformed handles, kind separation, expiry to the millisecond, a take that only one
 of 16 concurrent callers wins, update without resurrection and revocation.
+
+</LangOnly>
 
 ## When the platform or the store is down
 

@@ -22,6 +22,7 @@ sources:
 
 import { TabItem } from '@astrojs/starlight/components';
 import LangTabs from '../../../../components/LangTabs.astro';
+import LangOnly from '../../../../components/LangOnly.astro';
 
 Some credentials belong to a **client**, not to the application: the password of a client's SFTP server,
 the API key for a client's own ERP. An application that serves fifty clients has fifty of them, they
@@ -261,6 +262,8 @@ endpoints with `PlatformClient::exchange` ([module page](/framework/logres/modul
 </TabItem>
 </LangTabs>
 
+<LangOnly lang="Java">
+
 ## The admin section (Java)
 
 The admin section gives the people who run the application a page to manage its platform configuration,
@@ -356,6 +359,8 @@ to show; the server checks every call again.
   value field.
 - **Names** are checked as the module checks them: a section `[a-z][a-z0-9-]{0,63}`, a property a secret
   name.
+
+</LangOnly>
 
 ## Common mistakes
 

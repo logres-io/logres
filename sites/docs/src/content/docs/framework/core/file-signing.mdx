@@ -14,6 +14,7 @@ sources:
 
 import { TabItem } from '@astrojs/starlight/components';
 import LangTabs from '../../../../components/LangTabs.astro';
+import LangOnly from '../../../../components/LangOnly.astro';
 
 When your service exports invoices, audit archives, or batch CSVs for a downstream system — or ingests
 files pushed from SAP S/4HANA, SAP BTP Integration Suite, banks, or trading partners — TLS only protects
@@ -38,11 +39,15 @@ application framework (Go and Java), all five SDKs (Go, Java, TypeScript, PHP/La
 The normative wire format and refusal reasons are specified in
 [File signing specification](/framework/specs/file-signing/).
 
+<LangOnly lang="Rust">
+
 :::note[Rust]
 File signing is built in the Go and Java application frameworks; the Rust framework workspace does not
 yet include a `filesign` crate. Rust services can sign and verify `fc-file-sig/v1` payloads via the
 [Rust SDK](/sdks/rust/) or the `logres filesign` CLI.
 :::
+
+</LangOnly>
 
 ## Why XMLDSig is intentionally omitted
 

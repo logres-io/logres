@@ -46,6 +46,8 @@ The framework pages use the same `lang` key (Go, Java, TypeScript, Rust), so the
 
 On a framework page the reader chooses the language once, in the header, and the tab strip of every language block is hidden: the page reads as one language. So do not write "select the Java tab" on a framework page, and keep prose outside the tabs true for all supported languages. Do not list supported languages (e.g. "in Go and Java" or "in Go, Java and Rust") in shared prose or intros; the reader has already selected a language in the header.
 
+For a section or aside that applies only to one language (or a subset of languages), wrap it in `<LangOnly lang="TypeScript">` (or a space-separated list such as `<LangOnly lang="Go Rust">`) so readers viewing another language do not see it in the page or table of contents.
+
 ### Cloud tabs
 
 Operations pages use a second synced family, `CloudTabs` (`syncKey="cloud"`), with labels **AWS, Google Cloud, Generic**.

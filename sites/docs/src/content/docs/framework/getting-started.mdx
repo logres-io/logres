@@ -28,6 +28,7 @@ sources:
 
 import { TabItem } from '@astrojs/starlight/components';
 import LangTabs from '../../../components/LangTabs.astro';
+import LangOnly from '../../../components/LangOnly.astro';
 
 Go from an empty directory to a running, production-shaped service in minutes — connected to
 PostgreSQL, running migrations automatically, checking its configuration on startup, and ready to
@@ -715,6 +716,8 @@ Problems outside start-up:
 - **Go Redis tests fail instead of skipping.** That is deliberate: install `redis-server` or
   `valkey-server`, or set `FW_TEST_REDIS_URL`.
 
+<LangOnly lang="Java">
+
 ## Compile-time nullness and guardrails in Java
 
 The framework's own build runs Error Prone with NullAway as an error, and every framework package is
@@ -754,6 +757,8 @@ If you import `seroni-bom` directly without `seroni-app-parent`, you can copy th
 `io.logres:seroni-errorprone`) from `seroni-app-parent/pom.xml`, or omit Error
 Prone entirely — an application is not required to run it. (In Go, `seronivet` and `nilaway` are wired in
 `make check` by `seroni new`.)
+
+</LangOnly>
 
 ## Next
 

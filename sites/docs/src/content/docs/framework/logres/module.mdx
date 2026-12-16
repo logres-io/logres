@@ -31,6 +31,7 @@ sources:
 
 import { TabItem } from '@astrojs/starlight/components';
 import LangTabs from '../../../../components/LangTabs.astro';
+import LangOnly from '../../../../components/LangOnly.astro';
 
 An application next to the Logres platform needs three things from it. It has to **prove who it
 is**, so the platform can authorise what it does. It has to **tell the platform what it is**: the event
@@ -862,12 +863,16 @@ app sync               # push to the platform
   run `sync` as a deploy step, because every replica would otherwise sync on every start and a failure
   would not stop anything.
 
+<LangOnly lang="Java">
+
 :::caution[Java `sync --dry-run` connects to the database and runs pending migrations]
 If your build function calls `Databases.build(boot)`, building services connects to the default database and
 **applies pending migrations** even during `sync --dry-run` (a checksum mismatch fails it). If a
 deploy step must not touch the schema, pass `database.instances.<name>.migrate: false` (or
 `DATABASE_INSTANCES_<NAME>_MIGRATE=false`) for that run; the instance must still be reachable.
 :::
+
+</LangOnly>
 
 <LangTabs>
 <TabItem label="Go">

@@ -30,6 +30,7 @@ sources:
 
 import { TabItem } from '@astrojs/starlight/components';
 import LangTabs from '../../../../components/LangTabs.astro';
+import LangOnly from '../../../../components/LangOnly.astro';
 
 A dispatcher has the order board open. A driver's device marks an order delivered. Without push, the board
 shows the old state until the dispatcher reloads, or the page polls every few seconds, which costs a request
@@ -862,6 +863,8 @@ The prefix is empty in production; it goes before both keys, so tests give each 
   against both the PostgreSQL and Redis log backends; Go's package tests run against both drivers
   the same way.
 
+<LangOnly lang="Go">
+
 ## The platform gateway driver (Go)
 
 With `push.driver=platform`, the application does not host push: its pushes go to the **platform's push gateway**, which
@@ -959,6 +962,8 @@ verified credential.)
   `httpfw.WithDrain` is the matching option for any dispatcher. A host that owns the tables declares the module with
   `Declare(app, ExternalMigrations())` and creates them exactly as `go/push/migrations/V0001__create_push_tables.sql`
   does.
+
+</LangOnly>
 
 ## Reading pushes in a Vue app
 
@@ -1066,6 +1071,8 @@ the Go example server `go/examples/push-demo`.
 `fw_push_resets_total{reason}` and `fw_push_replay_source_total{source}` (`memory`, `log`). See [background work and
 metrics](/framework/core/background-and-metrics/).
 
+<LangOnly lang="Go">
+
 ## Load test (Go)
 
 `go/examples/push-demo` is a small server with the push module (a public topic `pushdemo:t:{id}`, a ticket endpoint, a
@@ -1076,6 +1083,8 @@ a `kill -9`, resumes after a restart served from the log, and a slow shutdown. A
 about 42 KiB per stream, pushes back about 5 seconds after a `kill -9`, resumes served from memory, and the framework's
 part of a 50,000-stream shutdown under a second. The method, the commands and the numbers are in the framework
 repository's `docs/push-load-test-results.md`.
+
+</LangOnly>
 
 ## What is not built
 

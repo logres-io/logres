@@ -19,6 +19,7 @@ sources:
 
 import { TabItem } from '@astrojs/starlight/components';
 import LangTabs from '../../../../components/LangTabs.astro';
+import LangOnly from '../../../../components/LangOnly.astro';
 
 Serving a single-page application looks trivial (return the file, or `index.html`), and most hand-written
 handlers get the details wrong in ways that only show up in production. A typo in an API call answers `200` with
@@ -526,7 +527,11 @@ you know that one, these differences are deliberate:
 - The index is built at start-up, so a missing `index.html` is found then, not on the first request.
 - Unclean paths (`/dashboard/`, `//x`) are a `404` instead of being cleaned into a client route.
 
+<LangOnly lang="Go">
+
 ## Go notes
 
 The ETag is stored under the name `ETag` as the specification spells it, where `http.Header.Get` looks for `Etag`; a
 client on the wire sees either.
+
+</LangOnly>

@@ -26,6 +26,7 @@ sources:
 
 import { TabItem } from '@astrojs/starlight/components';
 import LangTabs from '../../../../components/LangTabs.astro';
+import LangOnly from '../../../../components/LangOnly.astro';
 
 When a use case commits a change, other services often need to react to it: billing wants to know an
 order was placed, a webhook needs to go out to a partner, or a reminder must fire three days later.
@@ -216,19 +217,24 @@ public record PlaceOrder(String customer) implements AuditData {
 </TabItem>
 <TabItem label="TypeScript">
 
-Add an optional `auditData(cmd)` method to the `UseCase` object returning a `JsonObject | undefined`:
+Every `UseCase<C, E>` requires a sealed `auditData` specification built with `auditCommand<C>(policy)` or `auditNone()`. `auditCommand` forces every field on `C` (required and optional) to be explicitly classified as `"include"`, `"omit"`, or a formatter `(value) => JsonValue | undefined` — adding a new field to `C` fails compilation until classified, and `Secret` fields can only be `"omit"`:
 
 ```ts
+import { auditCommand, auditNone } from "@seroni/usecase";
+
 export function placeOrderUseCase(deps: OrderUseCaseDeps): UseCase<PlaceOrderCmd, DomainEvent> {
   return {
     name: useCaseName("place-order"),
     authorize: (ctx) => requirePermission(ctx, ORDERS_WRITE),
-    auditData: (cmd) => ({ customer: cmd.customer }),
+    auditData: auditCommand<PlaceOrderCmd>({ customer: "include" }),
     async execute(ctx, authorized) {
       // ...
     },
   };
 }
+
+// Explicit opt-out when no command fields belong in operationData:
+// auditData: auditNone()
 ```
 
 Run `OUTBOX_MIGRATION_SET` from `@seroni/usecase` (`runMigrations(db, [OUTBOX_MIGRATION_SET, ...])`)
@@ -268,6 +274,8 @@ An application that already manages the SDK's `outbox_messages` migration itself
 register the framework's outbox migration. The framework ships the SDK's base migration plus a
 second migration widening `client_id` to `VARCHAR(100)`.
 
+<LangOnly lang="TypeScript">
+
 :::tip[TypeScript: keep outbox polling off HTTP event loops]
 When running an in-app TypeScript outbox poller alongside an HTTP server, isolate it with `IsolatedOutboxRunner` from `@seroni/runtime` so polling spikes never stall HTTP event loops and multi-worker HTTP clusters run only one poller (`clusterPolicy: "single"`):
 
@@ -285,6 +293,8 @@ await outbox.start();
 
 See [TypeScript isolated background workers and CPU offload pool](/framework/core/background-and-metrics/#typescript-isolated-background-workers-and-cpu-offload-pool) for thread/process modes and lifecycle details.
 :::
+
+</LangOnly>
 
 ## Dispatch jobs
 

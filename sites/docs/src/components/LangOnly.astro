@@ -1,0 +1,19 @@
+---
+// Renders its content only when the reader's selected framework language matches `lang`
+// (one language or a space-separated list / array of Go, Java, TypeScript, Rust).
+// Outside `/framework/` pages, content stays visible.
+interface Props {
+	lang: string | string[];
+}
+
+const known = new Set(['Go', 'Java', 'TypeScript', 'Rust']);
+const list = (Array.isArray(Astro.props.lang) ? Astro.props.lang : Astro.props.lang.split(/\s+/)).filter(Boolean);
+for (const l of list) {
+	if (!known.has(l)) {
+		throw new Error(`LangOnly: unknown language "${l}" (expected one of ${[...known].join(', ')})`);
+	}
+}
+const langs = [...new Set(list)].join(' ');
+---
+
+<div class="fc-langonly" data-langs={langs}><slot /></div>

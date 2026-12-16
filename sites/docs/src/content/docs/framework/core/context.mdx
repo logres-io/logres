@@ -22,6 +22,7 @@ sources:
 
 import { TabItem } from '@astrojs/starlight/components';
 import LangTabs from '../../../../components/LangTabs.astro';
+import LangOnly from '../../../../components/LangOnly.astro';
 
 Every piece of work in a service on the framework is done for a **client** (a tenant), usually by
 someone, and as part of something larger: an HTTP request, a delivered dispatch job, a scheduled run.
@@ -640,6 +641,8 @@ behind the [lock gate](/framework/core/background-and-metrics/#one-replica-at-a-
 a lock so that two replicas do not sweep at once, and expect one client's work to take as long as it
 takes before the next one starts.
 
+<LangOnly lang="Go">
+
 ## Several things at once (Go)
 
 The fan-out helper runs one client after another on purpose. Sometimes you want the opposite: several
@@ -690,6 +693,8 @@ Four rules, each a line in the example:
 This form is all or nothing: the first error cancels the rest. When every item should report its own
 outcome while the others carry on, that is what `fw.EachClient` does for clients; for other items,
 collect an error per slot instead of returning it.
+
+</LangOnly>
 
 ## The Context in log lines
 

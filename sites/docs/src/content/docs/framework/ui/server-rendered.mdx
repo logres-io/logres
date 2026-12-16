@@ -67,6 +67,7 @@ sources:
 
 import { TabItem } from '@astrojs/starlight/components';
 import LangTabs from '../../../../components/LangTabs.astro';
+import LangOnly from '../../../../components/LangOnly.astro';
 
 A typical business screen is a list, a filter, a detail drawer and a form or two. Building it as a
 single-page application means a second program in another language, a Node build, a generated API
@@ -1282,6 +1283,8 @@ are not tokens yet: some colours inside templates (warning icons, the dark dialo
 circles, the user menu's chevron), the select's chevron and fixed pixel sizes. They become themable when the
 utilities move into `fc-*` classes.
 
+<LangOnly lang="Go">
+
 ## Go: pages with your own kit
 
 An organisation that builds several applications on `go/ui` may want its own look while the page plumbing stays a
@@ -1419,6 +1422,8 @@ What the mapping decides, from `fwui/failure.go`:
   cause ("ui: handler failed"). The cause is never shown to the user.
 - On a stream the handler has already opened (the status line is sent), use `mod.FlashFailure(p, r, err)`, which
   appends the error flash as a patch.
+
+</LangOnly>
 
 ## The admin area: the framework's admin pages
 

@@ -39,6 +39,7 @@ sources:
 
 import { TabItem } from '@astrojs/starlight/components';
 import LangTabs from '../../../../components/LangTabs.astro';
+import LangOnly from '../../../../components/LangOnly.astro';
 
 Every service on the framework answers HTTP: its JSON API, its pages, the platform's deliveries, its
 health probes. Each of those needs the same plumbing, and when every team writes its own, the details
@@ -1544,6 +1545,8 @@ serve without the thing it checks. A dependency that other replicas share (anoth
 better informational: if it is down for one replica it is down for all, and taking them all out of the load
 balancer turns a partial outage into a complete one.
 
+<LangOnly lang="Go">
+
 ## Profiling (Go)
 
 When a Go service uses too much memory or CPU in production, a runtime profile shows where. With
@@ -1556,6 +1559,8 @@ secret fails start-up, because a profile shows memory contents and goroutines. E
 with `curl -H 'Authorization: Bearer ...' -o heap.pb.gz` and open it with `go tool pprof`. The framework does not
 import `net/http/pprof`, so nothing is registered on `http.DefaultServeMux`. There is no Java counterpart; use the
 JVM's own tools there.
+
+</LangOnly>
 
 ## Graceful shutdown
 
@@ -1654,6 +1659,8 @@ disp.serve(listener, drain).await?;
 </TabItem>
 </LangTabs>
 
+<LangOnly lang="TypeScript">
+
 ## TypeScript multi-core HTTP workers
 
 In the TypeScript implementation (`@seroni/runtime`), a single JavaScript event loop uses one CPU core. To scale across multiple cores inside a container or VM without an external process manager, use `serveCluster` (high-level HTTP server wiring) or `runCluster` (generic cluster supervisor).
@@ -1700,6 +1707,8 @@ const res = await serveCluster({
 - **Database pool budgeting (`splitPoolSize`).** Calling `splitPoolSize(totalPoolMax, workers)` (or `ctx.splitPoolSize(totalPoolMax)` inside `createHandler` / `worker`) returns `totalPoolMax` when `workers <= 1`, and `Math.max(2, Math.floor(totalPoolMax / workers))` when clustered, preventing `N` workers from multiplying total PostgreSQL connections by `N`.
 - **Worker metadata & lifecycle.** Each spawned HTTP worker receives `SERONI_WORKER_ROLE=http`, `SERONI_HTTP_WORKER_ID=1..N`, and `SERONI_HTTP_WORKER_COUNT=N` (readable via `getClusterWorkerInfo()`). If a `background` entrypoint is given in multi-worker mode, it runs **once** — either in a dedicated child process (`backgroundIsolation: "process"`, default, with `SERONI_WORKER_ROLE=background`) or in the primary supervisor (`backgroundIsolation: "primary"`). The primary forwards `SIGINT`/`SIGTERM` to every child, waits up to `drainTimeoutMs` (default `10_000` ms) before sending `SIGKILL`, and exits non-zero if all HTTP workers crash.
 - **Memory and in-memory state trade-offs.** Each HTTP worker is a separate OS process with its own JS heap (plan roughly `N×` base RSS and bound `maxWorkers` to fit container memory). In-memory stores (in-process rate limiters, `MemoryIdempotencyStore`, local caches, or single-process SSE fan-out) are **not shared** between workers — use PostgreSQL- or Redis-backed stores whenever `HTTP_WORKERS > 1`.
+
+</LangOnly>
 
 ## Testing
 

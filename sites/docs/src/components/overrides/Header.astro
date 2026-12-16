@@ -125,9 +125,28 @@ const frameworks = products.find((p) => p.languages);
 	const key = 'starlight-synced-tabs__lang';
 	const root = document.documentElement;
 
+	function syncToc(lang: string) {
+		if (root.dataset.product !== 'frameworks') return;
+		document.querySelectorAll<HTMLAnchorElement>('starlight-toc a[href^="#"], mobile-starlight-toc a[href^="#"]').forEach((a) => {
+			const id = a.getAttribute('href')?.slice(1);
+			if (!id) return;
+			const target = document.getElementById(id);
+			const scope = target?.closest<HTMLElement>('.fc-langonly');
+			const li = a.closest('li');
+			if (!li) return;
+			if (!scope) {
+				li.style.display = '';
+				return;
+			}
+			const allowed = (scope.dataset.langs ?? '').split(/\s+/).filter(Boolean);
+			li.style.display = allowed.includes(lang) ? '' : 'none';
+		});
+	}
+
 	function show(lang: string) {
 		root.dataset.lang = lang;
 		document.querySelectorAll<HTMLElement>('button[data-fc-lang]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.fcLang === lang)));
+		syncToc(lang);
 	}
 
 	function choose(lang: string) {
@@ -145,6 +164,16 @@ const frameworks = products.find((p) => p.languages);
 			tab.blur();
 			window.scrollTo({ top: y, behavior: 'instant' });
 		}
+	}
+
+	// If a deep link targets a heading inside a hidden <LangOnly> block, switch to its language first.
+	const hashId = location.hash ? decodeURIComponent(location.hash.slice(1)) : '';
+	const hashScope = hashId ? document.getElementById(hashId)?.closest<HTMLElement>('.fc-langonly') : null;
+	const hashLangs = hashScope ? (hashScope.dataset.langs ?? '').split(/\s+/).filter(Boolean) : [];
+	if (hashLangs.length && root.dataset.lang && !hashLangs.includes(root.dataset.lang)) {
+		choose(hashLangs[0]);
+	} else if (root.dataset.lang) {
+		syncToc(root.dataset.lang);
 	}
 
 	document.querySelectorAll<HTMLElement>('[data-fc-lang]').forEach((el) => {

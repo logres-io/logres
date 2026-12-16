@@ -652,14 +652,16 @@ private static final Check<Object> PRINCIPAL_REQUIRED =
 </TabItem>
 <TabItem label="TypeScript">
 
-A use case is an object implementing `UseCase<C, E, L>` from `@seroni/usecase`. `authorize` is a
-required property on the interface, so a use case without an authorization check fails type-checking.
+A use case is an object implementing `UseCase<C, E, L>` from `@seroni/usecase`. Both `authorize` and
+`auditData` are required properties on the interface, so a use case without an authorization check or
+an explicit audit policy (`auditCommand<C>({ ... })` or `auditNone()`) fails type-checking.
 `execute` receives a sealed `Authorized<C>` that only `UseCaseRunner` can construct; unwrap it with
 `command(authorized)` (and `validCommand(valid)` inside `authorize`):
 
 ```ts
 import { err, ok, useCaseName } from "@seroni/core";
 import {
+  auditNone,
   command,
   mapLoaded,
   notFoundError,
@@ -675,6 +677,7 @@ export function addLineUseCase(deps: OrderUseCaseDeps): UseCase<AddLineCmd, Doma
     name: useCaseName("add-line"),
     conflict: retryOnConflict(3, 25),
     authorize: (ctx) => requirePermission(ctx, ORDERS_WRITE),
+    auditData: auditNone(),
     async execute(ctx, authorized, db) {
       const cmd = command(authorized);
       const found = await orderRepository.find!(db, ctx.client, cmd.order);
@@ -699,9 +702,11 @@ export function addLineUseCase(deps: OrderUseCaseDeps): UseCase<AddLineCmd, Doma
 }
 ```
 
-`validate`, `conflict` (defaults to `failOnConflict()`), `load`, `whenMissing`, `authorizeLoaded`, and
-`auditData` are optional properties on `UseCase`. `validate` is often omitted when commands are already
-parsed into branded domain types at the HTTP boundary.
+`validate`, `conflict` (defaults to `failOnConflict()`), `load`, `whenMissing`, and `authorizeLoaded`
+are optional properties on `UseCase`. `validate` is often omitted when commands are already
+parsed into branded domain types at the HTTP boundary. `auditData` is required: pass
+`auditCommand<Cmd>({ ... })` (exhaustive over every key of `Cmd`, rejecting `Secret` fields at compile
+time) or `auditNone()`.
 
 </TabItem>
 <TabItem label="Rust">
@@ -913,6 +918,7 @@ use case definition:
 import { err, hasPermission, ok, useCaseName } from "@seroni/core";
 import {
   Grant,
+  auditNone,
   authorizationError,
   command,
   notFoundError,
@@ -925,6 +931,7 @@ import {
 const addComment: UseCase<AddCommentCmd, DomainEvent, Loaded<Ticket>> = {
   name: useCaseName("add-comment"),
   authorize: (ctx) => requirePermission(ctx, COMMENT_PERM),
+  auditData: auditNone(),
   load: (ctx, authorized, db) => ticketRepository.find!(db, ctx.client, command(authorized).ticketId),
   whenMissing: () => notFoundError("TICKET_NOT_FOUND", "There is no such ticket."),
   authorizeLoaded(ctx, _authorized, loadedTicket) {
@@ -1422,7 +1429,7 @@ UseCase.named("add-line", AddLine.class, OrderLineAdded.class)
 <TabItem label="TypeScript">
 
 ```ts
-import { failOnConflict, retryOnConflict, type UseCase } from "@seroni/usecase";
+import { auditNone, failOnConflict, retryOnConflict, type UseCase } from "@seroni/usecase";
 
 const addLine: UseCase<AddLineCmd, DomainEvent> = {
   name: useCaseName("add-line"),
@@ -1430,6 +1437,7 @@ const addLine: UseCase<AddLineCmd, DomainEvent> = {
   // retryOnConflict validates maxAttempts in 2..10 and non-negative backoffMs (default 25ms).
   conflict: retryOnConflict(3, 25),
   authorize: (ctx) => requirePermission(ctx, ORDERS_WRITE),
+  auditData: auditNone(),
   async execute(ctx, authorized, db) {
     // ...
   },
@@ -1875,7 +1883,7 @@ version guard or a missing `retry` opt-in.
 | Group | Symbol | Purpose |
 |---|---|---|
 | Setup & Outbox | `OUTBOX_MIGRATION_SET`, `UseCaseRunner`, `OutboxWriter`, `Events` (`@seroni/usecase`) | Outbox migrations, event factory, and transactional runner |
-| Define & Auth | `UseCase<C, E, L>`, `useCaseName`, `Grant.{public,service,custom}()`, `requirePermission`, `validCommand`, `command` | Type-checked validate -> authorize -> `[load -> authorizeLoaded]` -> execute contract |
+| Define & Auth | `UseCase<C, E, L>`, `useCaseName`, `Grant.{public,service,custom}()`, `requirePermission`, `auditCommand`, `auditNone`, `validCommand`, `command` | Type-checked validate -> authorize -> `[load -> authorizeLoaded]` -> execute contract with exhaustive audit policy |
 | Wrappers & Repo | `freshFor`, `loaded`, `mapLoaded`, `Repository<A, I>`, `VersionCheck` | Separate insert vs. update wrappers and optimistic-locking repository contract |
 | Execute | `runner.run`, `runner.runDecision`, `runner.runJoined`, `committed` | Run in a new `READ COMMITTED` transaction or under a `SAVEPOINT` |
 | Plan & Policy | `save`, `remove`, `emit`, `andSave`, `andRemove`, `andEmit`, `andDispatch`, `noChange`, `failOnConflict`, `retryOnConflict` | Build atomic write plans, no-op decisions, and conflict retry policies |
