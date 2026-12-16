@@ -38,15 +38,6 @@ func (v evView) toolbar() kit.TableToolbarProps {
 	}
 	size := &kit.ResultSize{Options: evSizes, Selected: v.Query.Size}
 	hidden := append(v.Query.hidden(), v.Query.hiddenFields()...)
-	if v.Key != nil {
-		// The Find by key view has no result size or pager; its form keeps the
-		// view, and Clear keeps the search.
-		size, clear = nil, ""
-		hidden = append(hidden, kit.HiddenField{Name: keyViewParam, Value: keyViewKey})
-		if v.Query.keyNarrowed() {
-			clear = v.Query.keyClearURL()
-		}
-	}
 	return kit.TableToolbarProps{
 		ID: evFormID, Action: evPath, SearchPlaceholder: "Search by source...", SearchValue: v.Query.Q,
 		Size:      size,
@@ -60,13 +51,20 @@ func (v evView) toolbar() kit.TableToolbarProps {
 
 // windowBarProps is the window bar of this view.
 func (v evView) windowBarProps() windowBarProps {
+	choices := windowChoices(v.Query.windowQuery, v.Query.windowURL)
+	if v.KeyMode {
+		choices = keyWindowChoices(v.Query.windowQuery, v.Query.windowURL)
+	}
 	p := windowBarProps{
 		ID: evWindowID, FormID: evFormID, Live: evWindowGet, Nav: liveLink,
-		Choices: windowChoices(v.Query.windowQuery, v.Query.windowURL),
-		Text:    v.WindowText, Defaulted: v.Window.Defaulted,
+		Choices: choices,
+		Text:    v.WindowText, Defaulted: v.Window.Defaulted && !v.KeyMode,
 		From: v.Query.fromInput(), To: v.Query.toInput(),
 	}
-	if v.Window.Defaulted {
+	switch {
+	case v.KeyMode && v.KeyNotice != "":
+		p.Note, p.NoteTestID = v.KeyNotice, "key-notice"
+	case !v.KeyMode && v.Window.Defaulted:
 		p.Note = "No dates were chosen, so only the last 24 hours are shown. Pick a longer window to look further back (up to " + strconv.Itoa(v.MaxDays) + " days at once)."
 	}
 	return p
@@ -96,11 +94,14 @@ func (v evView) empty() *kit.EmptyStateProps {
 	if len(v.Rows) > 0 {
 		return nil
 	}
-	if v.Key != nil {
-		if v.Key.NoKeys || !v.Query.Key.ready() {
-			return &kit.EmptyStateProps{Message: keyHintText, Status: true}
+	if v.KeyMode {
+		if v.KeyFilter != nil && v.KeyFilter.NoKeys {
+			return &kit.EmptyStateProps{Message: "No searchable keys are declared yet.", Status: true}
 		}
-		return &kit.EmptyStateProps{Message: "No events found for this key and value", Status: true}
+		if v.KeyNotice == keyNeedKeyText || v.KeyNotice == keyNeedClientText {
+			return &kit.EmptyStateProps{Message: v.KeyNotice, Status: true}
+		}
+		return &kit.EmptyStateProps{Message: "No events found for this key and value", ClearHref: v.Query.clearURL(), Status: true}
 	}
 	e := &kit.EmptyStateProps{Message: "No events found", Status: true}
 	if v.Query.filtered() {
@@ -112,28 +113,26 @@ func (v evView) empty() *kit.EmptyStateProps {
 templ evPage(v evView) {
 	<div data-signals={ v.signals() }>
 		@listHeading("Events")
-		if v.Tabs != nil {
-			@keyTabsBar(*v.Tabs)
-		}
 		<div class="fc-card-flush">
-			if v.Key != nil {
-				@keyPanelC(*v.Key)
-			} else {
-				@evWindowBar(v)
-			}
+			@evWindowBar(v)
 			@kit.TableToolbar(v.toolbar())
 			@evTable(v)
-			if v.Key == nil {
-				@kit.CursorPager(v.pager())
-			}
+			@evPagerSlot(v)
 		</div>
 		@evDrawer(v.Drawer)
 		@drawerAddress(evDrawerSig, evPath)
 	</div>
 }
 
-// evWindowBar is the shared window bar with the active client banner pill when
-// narrowed to a single client.
+templ evPagerSlot(v evView) {
+	<div id="ev-pager-slot">
+		if !v.KeyMode {
+			@kit.CursorPager(v.pager())
+		}
+	</div>
+}
+
+// evWindowBar is the shared window bar with active Client and Key banner pills.
 templ evWindowBar(v evView) {
 	@windowBar(v.windowBarProps()) {
 		if v.ActiveClient != "" {
@@ -143,14 +142,15 @@ templ evWindowBar(v evView) {
 				<a href={ v.ClearClientHref } class="ml-0.5 text-muted-foreground hover:text-foreground" title="Clear client filter" aria-label="Clear client filter" data-on:click__prevent={ evNavLink }>×</a>
 			</span>
 		}
+		if v.ActiveKey != "" {
+			@activeKeyPill(v.ActiveKey, v.ClearKeyHref, evNavLink)
+		}
 	}
 }
 
 templ evFilters(v evView) {
 	for _, f := range evFacets {
-		if f != evFacetClients || v.Key == nil {
-			@kit.MultiSelect(v.facetProps(f))
-		}
+		@kit.MultiSelect(v.facetProps(f))
 	}
 	@kit.FormField(kit.FormFieldProps{Label: "Message group", For: "ev-group"}) {
 		<input
@@ -166,6 +166,9 @@ templ evFilters(v evView) {
 			data-on:input__debounce.400ms={ evLiveGet }
 		/>
 		<p class="mt-1 text-xs text-muted-foreground">Exact match, or end with * for a prefix: orders:*</p>
+	}
+	if v.KeyFilter != nil {
+		@keyFilterFields(*v.KeyFilter)
 	}
 }
 

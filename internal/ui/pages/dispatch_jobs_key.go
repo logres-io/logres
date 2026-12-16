@@ -2,59 +2,62 @@ package pages
 
 import (
 	"context"
-	"errors"
 	"slices"
 
-	"github.com/flowcatalyst/framework/go/ui/ds"
 	"github.com/flowcatalyst/framework/go/ui/kit"
 	"github.com/logres-io/logres/internal/common"
 	"github.com/logres-io/logres/internal/platform/dispatchjob"
 	djops "github.com/logres-io/logres/internal/platform/dispatchjob/operations"
-	"github.com/logres-io/logres/internal/platform/searchkey"
 	"github.com/logres-io/logres/internal/platform/shared/auth"
 )
 
-// The Find by key tab of the dispatch jobs page: see keysearch.go. A key finds
-// the jobs raised from the events whose key matches, and the jobs whose own
-// metadata key matches.
+// Key/value lookup on the main Dispatch Jobs page: see keysearch.go. A key
+// finds the jobs raised from the events whose key matches, and the jobs whose
+// own metadata key matches.
 
-// keyView builds the Find by key view: the form, and the matches once a
-// client, a key and a value are chosen. Nothing is read before that. A client
-// outside the caller's scope is refused by the read (403), not shown as empty.
-func (h *DispatchJobs) keyView(ctx context.Context, ac *auth.AuthContext, v djView) (djView, error) {
+// keyView populates v when a key/value search is active (or waiting on a
+// missing key or client). Nothing is read until a client, a key and a value are
+// known. A client outside the caller's scope is refused (403).
+func (h *DispatchJobs) keyView(ctx context.Context, ac *auth.AuthContext, v djView, activeClients []kit.Option) (djView, error) {
 	q := v.Query
-	keys, err := declaredKeyOptions(ctx, h.KeyDefs, h.KeyApps, ac)
-	if err != nil {
-		return djView{}, err
+	v.KeyMode = true
+	v.WindowText = keyWindowText(q.windowQuery)
+	if v.KeyFilter == nil || v.KeyFilter.NoKeys {
+		return v, nil
 	}
-	v.Key = &keyPanel{
-		ID: djKeyID, FormID: djFormID, Live: djLiveGet,
-		Clients: keyClientOptions(v.Facets[djFacetClients], q.Key.Client), Keys: withChosenOption(keys, q.Key.Key),
-		Client: preselected(q.Key.Client, v.Facets[djFacetClients]), Key: q.Key.Key, Value: q.Key.Value, From: q.fromInput(), To: q.toInput(),
-		NoKeys: len(keys) == 0,
+	if q.Key.needsKey() {
+		v.KeyNotice = keyNeedKeyText
+		return v, nil
 	}
-	if v.Key.NoKeys || !q.Key.ready() {
+	clients := resolveKeyClients(q.facet(djFacetClients), activeClients)
+	if len(clients) == 0 {
+		v.KeyNotice = keyNeedClientText
 		return v, nil
 	}
 	if err := q.validate(); err != nil {
 		return djView{}, err
 	}
-	// The narrowing filters, scoped to the caller as the list's are; the
-	// dates bound the key match (KeyQuery), not the filter.
 	p := djops.VisibleTo(ac, q.filterParams())
-	// A client outside the caller's scope is refused before any read (the
-	// repository refuses it again).
-	if err := (searchkey.Query{ClientID: q.Key.Client}).CheckScope(p.AccessibleClientIDs); err != nil {
+	kq := keyQueryFor(clients, q.Key.Key, q.Key.Value)
+	if err := kq.CheckScope(p.AccessibleClientIDs); err != nil {
 		return djView{}, err
 	}
+	now := h.now()
+	kq.Since, kq.Until = q.keyBounds(now)
+	if q.stuckLens() {
+		if cap := now.Add(-djStuckAfter); kq.Until == nil || cap.Before(*kq.Until) {
+			kq.Until = &cap
+		}
+	}
 	p.Since, p.Until = nil, nil
+	p.SortAscending = q.Dir == kit.SortAsc
+	var err error
 	p, err = h.Jobs.ResolveRefs(ctx, p)
 	if err != nil {
 		return djView{}, readFailed(err, "resolve_refs failed")
 	}
-	since, until := q.customBounds()
 	res, err := boundedRead(ctx, h.ReadLimit, func(ctx context.Context) (dispatchjob.KeyResult, error) {
-		return h.Keys.FindByKey(ctx, dispatchjob.KeyQuery{ClientID: q.Key.Client, Key: q.Key.Key, Value: q.Key.Value, Since: since, Until: until}, p.AccessibleClientIDs, p)
+		return h.Keys.FindByKey(ctx, kq, p.AccessibleClientIDs, p)
 	})
 	if err != nil {
 		return djView{}, readFailed(err, "find_by_key failed")
@@ -67,30 +70,7 @@ func (h *DispatchJobs) keyView(ctx context.Context, ac *auth.AuthContext, v djVi
 		v.Rows = append(v.Rows, row)
 	}
 	if res.CapReached {
-		v.Key.Notice = keyCapText
+		v.KeyNotice = keyCapText
 	}
 	return v, nil
-}
-
-// patchKey patches what a live read of the Find by key view changes: the
-// table, the selection bar, the cap notice, the toolbar's live parts and the
-// address. The form is left alone (the operator may be typing in it).
-func (v djView) patchKey(sse *ds.SSE) error {
-	errs := []error{
-		patchDjTable(sse, v), sse.Patch(djBulkBar(v)), sse.Patch(keyNotice(*v.Key)),
-		sse.PatchSignals(map[string]any{djSelSig: 0}),
-		sse.Patch(kit.TableToolbarState(v.toolbar().State())),
-	}
-	for _, f := range djFacets {
-		if f == djFacetClients {
-			continue
-		}
-		p := v.facetProps(f)
-		errs = append(errs, sse.Patch(kit.MultiSelectSummary(p)))
-		if f != djFacetStatuses && f != djFacetApps {
-			errs = append(errs, sse.Patch(kit.MultiSelectOptions(p)))
-		}
-	}
-	errs = append(errs, sse.ReplaceURL(v.Query.URL()))
-	return errors.Join(errs...)
 }

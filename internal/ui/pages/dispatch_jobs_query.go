@@ -41,9 +41,8 @@ type djQuery struct {
 	// After is the page's keyset position: rows after this one in the
 	// list's order ("Older"). Nil is the first page.
 	After *dispatchjob.ListCursor
-	// Key is the Find by key view (Key.On); there the clients facet, the window
-	// preset, the quick views and the keyset position do not apply.
-	Key keySearch
+	// Key is the optional key/value filter integrated into the main page.
+	Key keyFilter
 }
 
 func parseDJQuery(v url.Values) djQuery {
@@ -66,9 +65,15 @@ func parseDJQuery(v url.Values) djQuery {
 	if at, id, ok := parseCursor(v.Get("after")); ok {
 		q.After = &dispatchjob.ListCursor{CreatedAt: at, ID: id}
 	}
-	if ks := parseKeySearch(v); ks.On {
-		q.Key, q.After, q.Window, q.Lens, q.Size = ks, nil, "", "", djDefaultSize
-		q.listQuery = q.withFacet(djFacetClients, nil)
+	q.Key = parseKeyFilter(v)
+	if legacy := legacyKeyClient(v); legacy != "" && len(q.facet(djFacetClients)) == 0 {
+		q.listQuery = q.withFacet(djFacetClients, []string{legacy})
+	}
+	if q.Key.ready() || q.Key.needsKey() {
+		q.After = nil
+		if !q.custom() && v.Get("window") == "24h" {
+			q.Window = "24h"
+		}
 	}
 	return q
 }
@@ -151,19 +156,14 @@ func (q djQuery) values() url.Values {
 	return v
 }
 
-// keyNarrowed reports whether the Find by key view carries narrowing filters
-// (everything but the client, key, value and dates).
-func (q djQuery) keyNarrowed() bool {
-	return q.listQuery.filtered() || q.Group != "" || len(q.EventTypes) > 0 || q.Subscription != "" || q.Connection != ""
-}
-
-// keyClearURL is the Find by key view without its narrowing filters: the
-// client, key, value and dates stay.
-func (q djQuery) keyClearURL() string {
-	clear := djQuery{Size: q.Size, ShowError: q.ShowError, Key: q.Key}
-	clear.From, clear.To = q.From, q.To
-	clear.spec, clear.Sort, clear.Dir = djList, q.Sort, q.Dir
-	return clear.URL()
+// clearKeyURL drops the key and value filter from the current view, from page 1.
+func (q djQuery) clearKeyURL() string {
+	next := q.first()
+	next.Key = keyFilter{}
+	if next.Window == "24h" {
+		next.Window = ""
+	}
+	return next.URL()
 }
 
 func encodeURL(path string, v url.Values) string {
@@ -242,7 +242,7 @@ func (q djQuery) withGroup(group string) djQuery {
 }
 
 func (q djQuery) filtered() bool {
-	return q.listQuery.filtered() || q.Group != "" || q.From != "" || q.To != "" || q.Window != "" ||
+	return q.listQuery.filtered() || q.Group != "" || q.Key.hasAny() || q.From != "" || q.To != "" || q.Window != "" ||
 		len(q.EventTypes) > 0 || q.Subscription != "" || q.Connection != ""
 }
 
@@ -300,6 +300,9 @@ func (q djQuery) activeFilters() int {
 		}
 	}
 	if len(q.EventTypes) > 0 {
+		n++
+	}
+	if q.Key.hasAny() {
 		n++
 	}
 	return n

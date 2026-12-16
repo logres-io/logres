@@ -46,7 +46,13 @@ var (
 		"1h": {"Last hour", time.Hour},
 		"7d": {"Last week", 7 * 24 * time.Hour},
 	}
-	windowOrder = []string{"1h", "", "7d"}
+	keyWindowPresets = map[string]windowPreset{
+		"1h":  {"Last hour", time.Hour},
+		"24h": {"Last 24 hours", 24 * time.Hour},
+		"7d":  {"Last week", 7 * 24 * time.Hour},
+	}
+	windowOrder    = []string{"1h", "", "7d"}
+	keyWindowOrder = []string{"", "1h", "24h", "7d"}
 )
 
 const (
@@ -130,6 +136,19 @@ func (w windowQuery) bounds(now time.Time) (since, until *time.Time) {
 		return since, until
 	}
 	if p, ok := windowPresets[w.Window]; ok {
+		s := now.Add(-p.d)
+		return &s, nil
+	}
+	return nil, nil
+}
+
+// keyBounds is the range a key search starts from: custom dates, else a preset
+// (including 24h), else unbounded (all retained history).
+func (w windowQuery) keyBounds(now time.Time) (since, until *time.Time) {
+	if since, until = w.customBounds(); since != nil || until != nil {
+		return since, until
+	}
+	if p, ok := keyWindowPresets[w.Window]; ok {
 		s := now.Add(-p.d)
 		return &s, nil
 	}
@@ -227,9 +246,45 @@ func windowChoices(cur windowQuery, href func(key string) string) []windowChoice
 		if p, ok := windowPresets[key]; ok {
 			label = p.label
 		}
+		active := !cur.custom() && (cur.Window == key || (key == "" && cur.Window == "24h"))
+		out = append(out, windowChoice{Label: label, Href: href(key), Active: active})
+	}
+	return out
+}
+
+// keyWindowChoices are the preset buttons while a key search is active:
+// empty means all retained history (no 24-hour default).
+func keyWindowChoices(cur windowQuery, href func(key string) string) []windowChoice {
+	out := make([]windowChoice, 0, len(keyWindowOrder))
+	for _, key := range keyWindowOrder {
+		label := "All retained"
+		if p, ok := keyWindowPresets[key]; ok {
+			label = p.label
+		}
 		out = append(out, windowChoice{Label: label, Href: href(key), Active: !cur.custom() && cur.Window == key})
 	}
 	return out
+}
+
+// keyWindowText describes the time range applied to a key search.
+func keyWindowText(q windowQuery) string {
+	since, until := q.customBounds()
+	switch {
+	case since != nil && until != nil:
+		return "Showing " + since.UTC().Format("2006-01-02 15:04") + " to " + until.UTC().Format("2006-01-02 15:04") + " UTC"
+	case since != nil:
+		return "Showing from " + since.UTC().Format("2006-01-02 15:04") + " UTC"
+	case until != nil:
+		return "Showing up to " + until.UTC().Format("2006-01-02 15:04") + " UTC"
+	case q.Window == "1h":
+		return "Showing the last hour"
+	case q.Window == "24h":
+		return "Showing the last 24 hours"
+	case q.Window == "7d":
+		return "Showing the last 7 days"
+	default:
+		return "Searching all retained history"
+	}
 }
 
 // windowBarProps is the window bar of a list page: its preset buttons, the

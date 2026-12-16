@@ -76,9 +76,9 @@ type Config struct {
 	LoginClients     pages.LoginClientLookup
 	AppDocs          pages.AppDocsLister
 	// SearchKeys and SearchKeyOps are the declared searchable keys: the
-	// application detail's Searchable keys section, and the keys the events and
-	// dispatch jobs pages' Find by key tab offers (with EventKeys and
-	// DispatchKeys, their reads). nil leaves the section and the tabs out.
+	// application detail's Searchable keys section, and the key/value filter on
+	// the events and dispatch jobs pages (with EventKeys and DispatchKeys, their
+	// reads). nil leaves the section and key filter out.
 	SearchKeys   pages.KeyDirectory
 	SearchKeyOps pages.SearchKeyCommands
 	EventKeys    pages.EventKeySearch

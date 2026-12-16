@@ -7,26 +7,26 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/a-h/templ"
 	"github.com/flowcatalyst/framework/go/ui/kit"
 	"github.com/logres-io/go-sdk/usecase"
+	"github.com/logres-io/logres/internal/platform/client"
 	"github.com/logres-io/logres/internal/platform/searchkey"
 	"github.com/logres-io/logres/internal/platform/shared/auth"
 )
 
-// The "Find by key" view of the events and dispatch jobs pages: a record is
-// found by a key an application declared searchable (migration 180) and the
-// key's exact value, for one client. Both pages share the URL state, the
-// key and client choices and the form; the reads are the repositories'
-// FindByKey. The view is part of the URL (view=key) so a search can be linked.
+// Key/value search integrated into the Events and Dispatch Jobs pages: a record
+// is found by a key an application declared searchable (migration 180) and its
+// exact value, narrowed by the page's Client, Application, Status, Message
+// group, and optional time window filters.
 
 const (
-	keyViewParam = "view"
-	keyViewKey   = "key"
-
 	// keyCapText is shown when a search matched more records than the cap.
 	keyCapText = "Showing the newest 1,000 matches. Narrow the date range or add a filter."
-	// keyHintText is the empty state until a client, a key and a value are chosen.
-	keyHintText = "Choose a client and a key, enter the value to look for, then press Search."
+	// keyNeedClientText is shown when a key and value are entered without a client filter.
+	keyNeedClientText = "Choose a client in Filters to search by key."
+	// keyNeedKeyText is shown when a value is entered without choosing a key.
+	keyNeedKeyText = "Choose a key in Filters to search for this value."
 )
 
 // KeyDirectory reads the keys applications declared searchable;
@@ -36,71 +36,79 @@ type KeyDirectory interface {
 	ListAll(ctx context.Context) ([]searchkey.SearchableKey, error)
 }
 
-// keySearch is the Find by key part of a page's URL: On for the view,
-// then the client, key and value searched.
-type keySearch struct {
-	On                 bool
-	Client, Key, Value string
+// keyFilter is the key/value part of the Events and Dispatch Jobs URLs.
+type keyFilter struct {
+	Key, Value string
 }
 
-func parseKeySearch(v url.Values) keySearch {
-	if v.Get(keyViewParam) != keyViewKey {
-		return keySearch{}
+func parseKeyFilter(v url.Values) keyFilter {
+	return keyFilter{
+		Key:   clipQuery(v.Get("key")),
+		Value: strings.TrimSpace(clipQuery(v.Get("value"))),
 	}
-	return keySearch{On: true, Client: clipQuery(v.Get("client")), Key: clipQuery(v.Get("key")), Value: strings.TrimSpace(clipQuery(v.Get("value")))}
 }
 
-func (k keySearch) values() url.Values {
+// legacyKeyClient reads the old ?view=key&client=... parameter so bookmarked
+// Find-by-key links keep working after integrating into the main page.
+func legacyKeyClient(v url.Values) string {
+	return clipQuery(v.Get("client"))
+}
+
+func (k keyFilter) values() url.Values {
 	v := url.Values{}
-	if !k.On {
-		return v
+	if k.Key != "" {
+		v.Set("key", k.Key)
 	}
-	v.Set(keyViewParam, keyViewKey)
-	for name, val := range map[string]string{"client": k.Client, "key": k.Key, "value": k.Value} {
-		if val != "" {
-			v.Set(name, val)
-		}
+	if k.Value != "" {
+		v.Set("value", k.Value)
 	}
 	return v
 }
 
-// ready reports whether the search names everything a read needs; until it
-// does no read happens.
-func (k keySearch) ready() bool { return k.Client != "" && k.Key != "" && k.Value != "" }
+// hasAny reports whether either key or value is set in the query.
+func (k keyFilter) hasAny() bool { return k.Key != "" || k.Value != "" }
 
-// keyTabs are the two tabs at the top of a page.
-type keyTabs struct {
-	BrowseHref, KeyHref string
-	// OnKey is true on the Find by key tab.
-	OnKey bool
+// ready reports whether both key and value are set so a key search can run.
+func (k keyFilter) ready() bool { return k.Key != "" && k.Value != "" }
+
+// needsKey reports whether a value was typed without choosing a key.
+func (k keyFilter) needsKey() bool { return k.Key == "" && k.Value != "" }
+
+// pillLabel is the compact "key=value" label shown in the window bar pill.
+func (k keyFilter) pillLabel() string {
+	if !k.ready() {
+		return ""
+	}
+	return k.Key + "=" + k.Value
 }
 
-// keyPanel is the Find by key form and what it says about the result.
-type keyPanel struct {
-	// ID prefixes the element ids; FormID is the toolbar form the fields
-	// submit with; Live is the Datastar action that reads that form.
-	ID, FormID, Live string
-	Clients, Keys    []kit.Option
-	Client, Key      string
-	Value            string
-	From, To         string
-	// NoKeys: no key is declared, so the tab shows a message and no form.
+// keyFilterProps configures the Key + Value filter controls inside the
+// Filters popover.
+type keyFilterProps struct {
+	// ID prefixes the element ids (e.g. "ev-key", "dj-key").
+	ID, Signal, Live string
+	Options          []kit.Option
+	Key, Value       string
+	// NoKeys is true when no searchable keys are declared for the caller.
 	NoKeys bool
-	// Notice is the line under the form (the cap message), empty for none.
-	Notice string
 }
 
-// noticeID is the element the live reads patch.
-func (p keyPanel) noticeID() string { return p.ID + "-notice" }
+func (p keyFilterProps) selectProps() kit.SearchSelectProps {
+	return kit.SearchSelectProps{
+		ID: p.ID, Name: "key", Label: "Search key", Signal: p.Signal,
+		Options: p.Options, Selected: p.Key, Placeholder: "Any key",
+		OptionAttrs: templ.Attributes{"data-on:change": p.Live},
+	}
+}
 
-// declaredKeyOptions lists the declared keys the caller's applications have,
-// one option per key name (the same key name declared by several applications
-// appears once). A caller confined to some applications sees only those
-// applications' keys.
-func declaredKeyOptions(ctx context.Context, dir KeyDirectory, apps ApplicationStore, ac *auth.AuthContext) ([]kit.Option, error) {
+// declaredKeyState lists the declared keys the caller's applications have,
+// narrowed to selectedApps when the Application filter is active, one option
+// per key name, and reports whether the caller has any declared keys at all
+// (ignoring selectedApps).
+func declaredKeyState(ctx context.Context, dir KeyDirectory, apps ApplicationStore, ac *auth.AuthContext, selectedApps []string) (opts []kit.Option, anyDeclared bool, err error) {
 	all, err := dir.ListAll(ctx)
 	if err != nil {
-		return nil, usecase.Internal("REPO", "list searchable keys failed", err)
+		return nil, false, usecase.Internal("REPO", "list searchable keys failed", err)
 	}
 	var allowed map[string]bool
 	if ac.IsApplicationScoped() {
@@ -108,7 +116,7 @@ func declaredKeyOptions(ctx context.Context, dir KeyDirectory, apps ApplicationS
 		if apps != nil {
 			list, err := apps.FindWithFilters(ctx, nil, nil)
 			if err != nil {
-				return nil, usecase.Internal("REPO", "find applications failed", err)
+				return nil, false, usecase.Internal("REPO", "find applications failed", err)
 			}
 			for _, a := range list {
 				if ac.CanAccessApplication(string(a.ID)) {
@@ -122,18 +130,23 @@ func declaredKeyOptions(ctx context.Context, dir KeyDirectory, apps ApplicationS
 		if allowed != nil && !allowed[k.ApplicationCode] {
 			continue
 		}
+		anyDeclared = true
+		if len(selectedApps) > 0 && !slices.Contains(selectedApps, k.ApplicationCode) {
+			continue
+		}
 		seen[k.Key] = true
 	}
-	opts := make([]kit.Option, 0, len(seen))
+	opts = make([]kit.Option, 0, len(seen))
 	for key := range seen {
 		opts = append(opts, kit.Option{Value: key, Label: key})
 	}
 	slices.SortFunc(opts, func(a, b kit.Option) int { return cmp.Compare(a.Value, b.Value) })
-	return opts, nil
+	return opts, anyDeclared, nil
 }
 
 // withChosenOption keeps a chosen value that is not an option (a linked
-// search for a key since removed), so the form shows what was searched.
+// search for a key since removed or belonging to another app), so the filter
+// shows what was searched.
 func withChosenOption(opts []kit.Option, chosen string) []kit.Option {
 	if chosen == "" || slices.ContainsFunc(opts, func(o kit.Option) bool { return o.Value == chosen }) {
 		return opts
@@ -141,24 +154,51 @@ func withChosenOption(opts []kit.Option, chosen string) []kit.Option {
 	return append(slices.Clone(opts), kit.Option{Value: chosen, Label: chosen})
 }
 
-// keyClientOptions are the Client choices of a key search: the caller's
-// clients, then "(no client)" for the records that have none (the platform's
-// own events and jobs carry keys too). Which of those a scoped caller sees is
-// the list's own rule, applied when the matches are read.
-func keyClientOptions(clients []kit.Option, chosen string) []kit.Option {
-	if chosen == searchkey.NoClient {
-		chosen = ""
-	}
-	out := slices.Clone(withChosenOption(clients, chosen))
-	return append(out, kit.Option{Value: searchkey.NoClient, Label: "(no client)"})
+// clientFilterOptionsWithNone appends "(no client)" to the caller's active
+// client choices so records with no client can be filtered or key-searched.
+func clientFilterOptionsWithNone(cs []client.Client, ac *auth.AuthContext) []kit.Option {
+	return append(clientFilterOptions(cs, ac), kit.Option{Value: searchkey.NoClient, Label: "(no client)"})
 }
 
-// preselected is the client the form shows chosen: the one in the URL, else the
-// caller's only client. Showing it chosen runs nothing; the search does when it
-// is submitted.
-func preselected(chosen string, clients []kit.Option) string {
-	if chosen == "" && len(clients) == 1 {
-		return clients[0].Value
+// resolveKeyClients returns the client id(s) to pass to FindByKey: the
+// explicitly selected client facet(s), or, when none are selected and the
+// caller has exactly one active client, that client automatically.
+func resolveKeyClients(selected []string, activeClients []kit.Option) []string {
+	if len(selected) > 0 {
+		return selected
 	}
-	return chosen
+	if len(activeClients) == 1 {
+		return []string{activeClients[0].Value}
+	}
+	return nil
+}
+
+// keyQueryFor builds a searchkey.Query for one or more client IDs, keeping
+// ClientID populated for single-client searches and ClientIDs for multi-client
+// searches.
+func keyQueryFor(clients []string, key, value string) searchkey.Query {
+	q := searchkey.Query{Key: key, Value: value}
+	if len(clients) == 1 {
+		q.ClientID = clients[0]
+	} else {
+		q.ClientIDs = clients
+	}
+	return q
+}
+
+func keyFilterSearchText(o kit.Option) string {
+	if o.Label == o.Value {
+		return strings.ToLower(o.Label)
+	}
+	return strings.ToLower(o.Label + " " + o.Value)
+}
+
+func keyFilterShowExpr(signal string) string {
+	s := "$" + kit.Signal(signal)
+	return "!" + s + ".trim() || el.dataset.filterText.includes(" + s + ".trim().toLowerCase())"
+}
+
+func keyFilterEmptyExpr(signal string) string {
+	s := "$" + kit.Signal(signal)
+	return s + ".trim() && ![...el.parentElement.querySelectorAll('[data-filter-text]')].some(o => o.dataset.filterText.includes(" + s + ".trim().toLowerCase()))"
 }

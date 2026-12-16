@@ -191,7 +191,7 @@ func TestEventsMessageGroupFilter(t *testing.T) {
 	// URL round-trip + ActiveFilterCount + FilterParams.MessageGroup.
 	q := parseEvQuery(url.Values{"group": {"order-*"}, "q": {"svc"}})
 	again := parseEvQuery(mustQuery(t, q.URL()))
-	if !reflect.DeepEqual(again.values(), q.values()) || q.Group != "order-*" || q.activeFilters() != 1 || !q.filtered() || !q.keyNarrowed() {
+	if !reflect.DeepEqual(again.values(), q.values()) || q.Group != "order-*" || q.activeFilters() != 1 || !q.filtered() {
 		t.Fatalf("query round trip failed: %+v vs %+v", q, again)
 	}
 	if p := q.filterParams(); p.MessageGroup == nil || *p.MessageGroup != "order-*" {

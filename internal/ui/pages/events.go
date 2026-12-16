@@ -21,6 +21,7 @@ import (
 	"github.com/logres-io/go-sdk/usecase"
 	"github.com/logres-io/logres/internal/ids"
 	"github.com/logres-io/logres/internal/platform/event"
+	"github.com/logres-io/logres/internal/platform/searchkey"
 	"github.com/logres-io/logres/internal/platform/shared/auth"
 	"github.com/logres-io/logres/internal/platform/shared/httperror"
 	"github.com/logres-io/logres/internal/platform/shared/timewindow"
@@ -39,7 +40,7 @@ type EventStore interface {
 	ContextByID(ctx context.Context, id string) ([]event.ContextEntry, error)
 }
 
-// EventKeySearch is the slice of the event repository the Find by key tab
+// EventKeySearch is the slice of the event repository the key/value filter
 // reads (event.Repository.FindByKey).
 type EventKeySearch interface {
 	FindByKey(ctx context.Context, q event.KeyQuery, accessibleClientIDs *[]string, filters event.FilterParams) (event.KeyResult, error)
@@ -57,9 +58,9 @@ type Events struct {
 	// ReadLimit is how long a table read may run before it is stopped and
 	// refused as too broad (boundedRead); zero is listReadLimit.
 	ReadLimit time.Duration
-	// Keys and KeyDefs give the Find by key tab (the declared keys are read
+	// Keys and KeyDefs wire key/value filtering (the declared keys are read
 	// through KeyDefs; KeyApps confines a caller bound to some applications to
-	// their keys). The tab is offered only when both Keys and KeyDefs are set.
+	// their keys). The filter is offered only when both Keys and KeyDefs are set.
 	Keys    EventKeySearch
 	KeyDefs KeyDirectory
 	KeyApps ApplicationStore
@@ -85,7 +86,7 @@ const (
 	// bar, whose inputs sit outside it.
 	evWindowID  = "ev-window"
 	evWindowGet = "@get('/ui/events', {contentType: 'form', selector: '#" + evFormID + "'})"
-	// evKeyID is the Find by key form's element id prefix.
+	// evKeyID is the key/value filter's element id prefix.
 	evKeyID = "ev-key"
 
 	// Facets: the SPA's URL keys.
@@ -128,9 +129,8 @@ type evQuery struct {
 	Group string
 	Size  int
 	After *event.ListCursor
-	// Key is the Find by key view (Key.On); there the clients facet, the window
-	// preset, the size and the keyset position do not apply.
-	Key keySearch
+	// Key is the optional key/value filter integrated into the main page.
+	Key keyFilter
 }
 
 func parseEvQuery(v url.Values) evQuery {
@@ -142,9 +142,15 @@ func parseEvQuery(v url.Values) evQuery {
 	if at, id, ok := parseCursor(v.Get("after")); ok {
 		q.After = &event.ListCursor{CreatedAt: at, ID: id}
 	}
-	if ks := parseKeySearch(v); ks.On {
-		q.Key, q.After, q.Window, q.Size = ks, nil, "", evDefaultSize
-		q.listQuery = q.withFacet(evFacetClients, nil)
+	q.Key = parseKeyFilter(v)
+	if legacy := legacyKeyClient(v); legacy != "" && len(q.facet(evFacetClients)) == 0 {
+		q.listQuery = q.withFacet(evFacetClients, []string{legacy})
+	}
+	if q.Key.ready() || q.Key.needsKey() {
+		q.After = nil
+		if !q.custom() && v.Get("window") == "24h" {
+			q.Window = "24h"
+		}
 	}
 	return q
 }
@@ -168,13 +174,14 @@ func (q evQuery) values() url.Values {
 // URL is the canonical URL of this view.
 func (q evQuery) URL() string { return encodeURL(evPath, q.values()) }
 
-// keyClearURL is the Find by key view without its narrowing filters: the
-// client, key, value and dates stay.
-func (q evQuery) keyClearURL() string {
-	clear := evQuery{Size: q.Size, Key: q.Key}
-	clear.From, clear.To = q.From, q.To
-	clear.spec, clear.Sort, clear.Dir = evList, q.Sort, q.Dir
-	return clear.URL()
+// clearKeyURL drops the key and value filter from the current view, from page 1.
+func (q evQuery) clearKeyURL() string {
+	next := q.first()
+	next.Key = keyFilter{}
+	if next.Window == "24h" {
+		next.Window = ""
+	}
+	return next.URL()
 }
 
 func (q evQuery) first() evQuery {
@@ -188,12 +195,6 @@ func (q evQuery) clearURL() string {
 	clear := evQuery{Size: q.Size}
 	clear.spec, clear.Sort, clear.Dir = evList, q.Sort, q.Dir
 	return clear.URL()
-}
-
-// keyNarrowed reports whether the Find by key view carries narrowing filters
-// (everything but the client, key, value and dates).
-func (q evQuery) keyNarrowed() bool {
-	return q.listQuery.filtered() || q.Group != ""
 }
 
 // withGroup is the first page of this view narrowed to one message group.
@@ -210,10 +211,14 @@ func (q evQuery) clearClientsURL() string {
 	return next.URL()
 }
 
-// activeFilters is the Filters badge: the facets in use plus the message group.
+// activeFilters is the Filters badge: the facets in use plus the message group
+// and any active key/value filter.
 func (q evQuery) activeFilters() int {
 	n := len(q.Facets)
 	if q.Group != "" {
+		n++
+	}
+	if q.Key.hasAny() {
 		n++
 	}
 	return n
@@ -221,7 +226,7 @@ func (q evQuery) activeFilters() int {
 
 // filtered reports whether search, a filter or a chosen range narrows the list.
 func (q evQuery) filtered() bool {
-	return q.listQuery.filtered() || q.Group != "" || q.Window != "" || q.custom()
+	return q.listQuery.filtered() || q.Group != "" || q.Key.hasAny() || q.Window != "" || q.custom()
 }
 
 // windowURL is this view with a window preset ("" is the default) and no
@@ -285,10 +290,14 @@ type evView struct {
 	WindowText string
 	// MaxDays is the widest range the page reads at once.
 	MaxDays int
-	// Tabs is set when the Find by key tab is offered; Key when it is the
-	// view shown.
-	Tabs *keyTabs
-	Key  *keyPanel
+	// KeyFilter configures the key/value filter inside the Filters popover
+	// (nil when key search is not wired). KeyMode is true when a key/value
+	// lookup is active (or waiting on a missing client/key).
+	KeyFilter    *keyFilterProps
+	KeyMode      bool
+	KeyNotice    string
+	ActiveKey    string
+	ClearKeyHref string
 }
 
 func (h *Events) list(w http.ResponseWriter, r *http.Request) {
@@ -333,14 +342,11 @@ func (h *Events) renderPage(w http.ResponseWriter, r *http.Request, view evView)
 }
 
 // patchList replaces the table (local times, see patchDjTable), patches
-// the pager, the window bar, the toolbar's live parts (or, with full, the whole
-// toolbar) and the summaries, and the address.
+// the pager slot, the window bar, the toolbar's live parts (or, with full, the
+// whole toolbar) and the summaries, and the address.
 func (v evView) patchList(sse *ds.SSE, full bool) error {
-	if v.Key != nil {
-		return v.patchKey(sse, full)
-	}
 	errs := []error{
-		sse.Patch(evTable(v), ds.WithMode(ds.ModeReplace)), sse.Patch(kit.CursorPager(v.pager())), sse.Patch(evWindowBar(v)),
+		sse.Patch(evTable(v), ds.WithMode(ds.ModeReplace)), sse.Patch(evPagerSlot(v)), sse.Patch(evWindowBar(v)),
 	}
 	if full {
 		errs = append(errs, sse.Patch(kit.TableToolbar(v.toolbar())))
@@ -353,6 +359,10 @@ func (v evView) patchList(sse *ds.SSE, full bool) error {
 				errs = append(errs, sse.Patch(kit.MultiSelectOptions(p)))
 			}
 		}
+		if v.KeyFilter != nil && !v.KeyFilter.NoKeys {
+			kp := v.KeyFilter.selectProps()
+			errs = append(errs, sse.Patch(keySelectSummary(kp)), sse.Patch(keySelectOptions(kp)))
+		}
 	}
 	errs = append(errs, sse.ReplaceURL(v.Query.URL()))
 	return errors.Join(errs...)
@@ -362,22 +372,20 @@ func (h *Events) keysOn() bool { return h.Keys != nil && h.KeyDefs != nil }
 
 func (h *Events) listView(ctx context.Context, ac *auth.AuthContext, q evQuery) (evView, error) {
 	if !h.keysOn() {
-		q.Key = keySearch{}
+		q.Key = keyFilter{}
 	}
 	v := evView{Query: q}
-	if h.keysOn() {
-		v.Tabs = &keyTabs{BrowseHref: evPath, KeyHref: encodeURL(evPath, keySearch{On: true}.values()), OnKey: q.Key.On}
-	}
 	cs, err := allClients(ctx, h.Clients)
 	if err != nil {
 		return evView{}, err
 	}
 	v.ClientNames = clientNames(cs)
-	if !q.Key.On {
-		if name := activeClientLabel(q.facet(evFacetClients), v.ClientNames); name != "" {
-			v.ActiveClient = name
-			v.ClearClientHref = q.clearClientsURL()
-		}
+	if h.keysOn() {
+		v.ClientNames[searchkey.NoClient] = "(no client)"
+	}
+	if name := activeClientLabel(q.facet(evFacetClients), v.ClientNames); name != "" {
+		v.ActiveClient = name
+		v.ClearClientHref = q.clearClientsURL()
 	}
 	// The SPA's options: applications, subdomains and event types from the
 	// API's filter-options (aggregates it leaves empty); here every level
@@ -388,15 +396,33 @@ func (h *Events) listView(ctx context.Context, ac *auth.AuthContext, q evQuery) 
 		return evView{}, err
 	}
 	levels := codeLevels(distinct["type"], q.facet(evFacetApps), q.facet(evFacetSubs), q.facet(evFacetAggs))
-	v.Facets = map[string][]kit.Option{evFacetClients: clientFilterOptions(cs, ac)}
+	activeClients := clientFilterOptions(cs, ac)
+	clientOpts := activeClients
+	if h.keysOn() {
+		clientOpts = clientFilterOptionsWithNone(cs, ac)
+	}
+	v.Facets = map[string][]kit.Option{evFacetClients: clientOpts}
 	for i, f := range []string{evFacetApps, evFacetSubs, evFacetAggs, evFacetTypes} {
 		v.Facets[f] = plainOptions(levels[i])
 	}
 	for _, f := range evFacets {
 		v.Facets[f] = withChosen(v.Facets[f], q.facet(f), v.ClientNames)
 	}
-	if q.Key.On {
-		return h.keyView(ctx, ac, v, cs)
+	if h.keysOn() {
+		keyOpts, anyDeclared, err := declaredKeyState(ctx, h.KeyDefs, h.KeyApps, ac, q.facet(evFacetApps))
+		if err != nil {
+			return evView{}, err
+		}
+		v.KeyFilter = &keyFilterProps{
+			ID: evKeyID, Signal: "evKeyQ", Live: evLiveGet,
+			Options: withChosenOption(keyOpts, q.Key.Key), Key: q.Key.Key, Value: q.Key.Value,
+			NoKeys: !anyDeclared,
+		}
+		v.ActiveKey = q.Key.pillLabel()
+		v.ClearKeyHref = q.clearKeyURL()
+		if q.Key.ready() || q.Key.needsKey() {
+			return h.keyView(ctx, ac, v, activeClients)
+		}
 	}
 	p := evScope(ac, q.filterParams())
 	// One reading of the clock: a preset's since and the window's "now" must

@@ -252,7 +252,7 @@ func (p FilterParams) where() repocommon.Filter {
 		f.Cond("status <> 'COMPLETED'")
 	}
 	f.EqPtr("client_id", p.ClientID)
-	f.Any("client_id", p.ClientIDs)
+	searchkey.FilterClientIDs(&f, "client_id", p.ClientIDs)
 	if p.AccessibleClientIDs != nil {
 		// SECURITY: SQL-level tenant scoping — platform-scoped rows plus the
 		// principal's own tenants. Parenthesization matters: the OR group

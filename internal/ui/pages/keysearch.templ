@@ -1,102 +1,93 @@
 package pages
 
-import "github.com/flowcatalyst/framework/go/ui/kit"
+import (
+	"slices"
 
-// keyTabsBar is the Browse and Find by key tabs of a page: two links, styled
-// as the window bar's preset buttons.
-templ keyTabsBar(t keyTabs) {
-	<nav class="mb-3 flex flex-wrap items-center gap-1" aria-label="View" data-testid="key-tabs">
-		<a
-			href={ t.BrowseHref }
-			class={ "fc-btn fc-btn-sm", templ.KV("fc-btn-secondary", !t.OnKey), templ.KV("fc-btn-outline", t.OnKey) }
-			if !t.OnKey {
-				aria-current="page"
-			}
-		>Browse</a>
-		<a
-			href={ t.KeyHref }
-			class={ "fc-btn fc-btn-sm", templ.KV("fc-btn-secondary", t.OnKey), templ.KV("fc-btn-outline", !t.OnKey) }
-			if t.OnKey {
-				aria-current="page"
-			}
-		>Find by key</a>
-	</nav>
-}
+	"github.com/flowcatalyst/framework/go/ui/kit"
+)
 
-// keyNotice is the line under the form that the live reads patch.
-templ keyNotice(p keyPanel) {
-	<p id={ p.noticeID() } class="text-sm text-muted-foreground" data-testid="key-notice">{ p.Notice }</p>
-}
-
-// keyPanelC is the Find by key form. Its fields belong to the toolbar's form
-// (form="..."), so a search reads them with the narrowing filters; nothing is
-// read until the Search button or Enter.
-templ keyPanelC(p keyPanel) {
-	<div id={ p.ID } class="flex flex-col gap-2 border-b border-border px-3 py-3 text-sm">
-		if p.NoKeys {
-			<p data-testid="key-none">
-				No searchable keys are declared yet. An application declares the keys its events and dispatch jobs can be found by on its page under
+// keyFilterFields renders the Key and Value controls inside the Events and
+// Dispatch Jobs Filters popover.
+templ keyFilterFields(p keyFilterProps) {
+	if p.NoKeys {
+		<div class="fc-form-field" data-testid="key-none">
+			<span class="fc-field-label">Search by key</span>
+			<p class="text-xs text-muted-foreground">
+				No searchable keys are declared yet. Declare them on an application under
 				<a href="/ui/applications" class="text-primary">Applications</a>.
 			</p>
-		} else {
-			<div class="flex flex-wrap items-start gap-3">
-				@kit.SearchSelect(kit.SearchSelectProps{
-					ID: p.ID + "-client", Name: "client", Label: "Client", Signal: "keyClientQ",
-					Options: p.Clients, Selected: p.Client, Placeholder: "Choose a client", Required: true, Class: "w-56",
-					OptionAttrs: templ.Attributes{"form": p.FormID},
-				})
-				@kit.SearchSelect(kit.SearchSelectProps{
-					ID: p.ID + "-key", Name: "key", Label: "Key", Signal: "keyNameQ",
-					Options: p.Keys, Selected: p.Key, Placeholder: "Choose a key", Required: true, Class: "w-56",
-					OptionAttrs: templ.Attributes{"form": p.FormID},
-				})
-				@kit.FormField(kit.FormFieldProps{Label: "Value", For: p.ID + "-value"}) {
-					<input
-						type="text"
-						id={ p.ID + "-value" }
-						name="value"
-						form={ p.FormID }
-						class="fc-input w-64"
-						placeholder="Exact value, such as an order number"
-						autocomplete="off"
-						maxlength="200"
-						required
-						if p.Value != "" {
-							value={ p.Value }
-						}
-					/>
+		</div>
+	} else {
+		@kit.SearchSelect(p.selectProps())
+		@kit.FormField(kit.FormFieldProps{Label: "Key value", For: p.ID + "-value"}) {
+			<input
+				type="text"
+				id={ p.ID + "-value" }
+				name="value"
+				class="fc-input"
+				placeholder="Exact value, such as an order number"
+				autocomplete="off"
+				maxlength="200"
+				if p.Value != "" {
+					value={ p.Value }
 				}
-				@kit.FormField(kit.FormFieldProps{Label: "From (UTC)", For: p.ID + "-from"}) {
-					<input
-						type="datetime-local"
-						id={ p.ID + "-from" }
-						name="from"
-						form={ p.FormID }
-						class="fc-input w-56"
-						if p.From != "" {
-							value={ p.From }
-						}
-					/>
-				}
-				@kit.FormField(kit.FormFieldProps{Label: "To (UTC)", For: p.ID + "-to"}) {
-					<input
-						type="datetime-local"
-						id={ p.ID + "-to" }
-						name="to"
-						form={ p.FormID }
-						class="fc-input w-56"
-						if p.To != "" {
-							value={ p.To }
-						}
-					/>
-				}
-				<div class="fc-form-field">
-					<span class="fc-field-label" aria-hidden="true">&nbsp;</span>
-					<button type="submit" form={ p.FormID } class="fc-btn fc-btn-primary fc-btn-sm" data-testid="key-search">Search</button>
-				</div>
-			</div>
-			<p class="text-xs text-muted-foreground">The value must match exactly. Leave the dates empty to search everything that is kept.</p>
+				data-on:input__debounce.400ms={ p.Live }
+			/>
+			<p class="mt-1 text-xs text-muted-foreground">Exact match. Choose a client to search; covers all retained history unless a window or dates are set.</p>
 		}
-		@keyNotice(p)
+	}
+}
+
+// keySelectSummary patches the SearchSelect summary text by id during live updates.
+templ keySelectSummary(p kit.SearchSelectProps) {
+	<span id={ kit.SearchSelectSummaryID(p.ID) } class="fc-multiselect-summary">{ p.Summary() }</span>
+}
+
+// keySelectOptions patches the SearchSelect option list by id when the
+// Application filter narrows the available declared keys.
+templ keySelectOptions(p kit.SearchSelectProps) {
+	<div id={ kit.ID(p.ID) + "-options" } class="fc-multiselect-options" role="radiogroup" aria-labelledby={ p.ID + "-label" }>
+		if p.Placeholder != "" && !p.Required {
+			<label class="fc-multiselect-option">
+				<input
+					type="radio"
+					class="fc-multiselect-radio"
+					name={ p.Name }
+					value=""
+					checked?={ !slices.ContainsFunc(p.Options, func(o kit.Option) bool { return o.Value == p.Selected }) }
+					{ kit.Attrs(p.OptionAttrs)... }
+				/>
+				<span>{ p.Placeholder }</span>
+			</label>
+		}
+		if len(p.Options) == 0 {
+			<p class="fc-multiselect-empty">No options</p>
+		}
+		for _, o := range p.Options {
+			<label class="fc-multiselect-option" data-filter-text={ keyFilterSearchText(o) } data-show={ keyFilterShowExpr(p.Signal) }>
+				<input
+					type="radio"
+					class="fc-multiselect-radio"
+					name={ p.Name }
+					value={ o.Value }
+					checked?={ o.Value == p.Selected }
+					{ kit.Attrs(p.OptionAttrs)... }
+				/>
+				<span>{ o.Label }</span>
+			</label>
+		}
+		if len(p.Options) > 0 {
+			<p class="fc-multiselect-empty" style="display: none" data-show={ keyFilterEmptyExpr(p.Signal) }>No matches</p>
+		}
 	</div>
+}
+
+// activeKeyPill renders the active key=value pill in the window bar with a
+// one-click clear button (matching the active-client pill).
+templ activeKeyPill(label, clearHref, nav string) {
+	<span class="inline-flex items-center gap-1 rounded-md border border-border bg-muted/50 px-2 py-0.5 text-xs font-medium" data-testid="active-key">
+		<span class="text-muted-foreground">Key:</span>
+		<span class="font-mono">{ label }</span>
+		<a href={ clearHref } class="ml-0.5 text-muted-foreground hover:text-foreground" title="Clear key filter" aria-label="Clear key filter" data-on:click__prevent={ nav }>×</a>
+	</span>
 }

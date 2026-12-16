@@ -654,7 +654,7 @@ func ListSQL(p FilterParams) (string, []any) {
 	f.EqPtr("source", p.Source)
 	f.EqPtr("subject", p.Subject)
 	f.EqPtr("client_id", p.ClientID)
-	f.Any("client_id", p.ClientIDs)
+	searchkey.FilterClientIDs(&f, "client_id", p.ClientIDs)
 	if p.AccessibleClientIDs != nil {
 		f.Clause(readScopeClause, *p.AccessibleClientIDs)
 	}

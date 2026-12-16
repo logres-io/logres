@@ -27,4 +27,14 @@ func TestNonPlatformEventHitsSQL(t *testing.T) {
 	assert.Contains(t, sql, "k.client_id = $1")
 	assert.Contains(t, sql, "ORDER BY k.created_at DESC, k.event_id DESC LIMIT $6")
 	require.Equal(t, []any{"", "order", "555", since, until, 26}, args)
+
+	multiSQL, multiArgs := nonPlatformEventHitsSQL(KeyQuery{
+		ClientIDs: []string{"clt_1", searchkey.NoClient},
+		Key:       "order",
+		Value:     "555",
+		Limit:     10,
+	})
+	assert.Contains(t, multiSQL, "k.client_id = ANY($1)")
+	assert.Contains(t, multiSQL, "(k.client_id <> '' OR e.application IS DISTINCT FROM 'platform')")
+	require.Equal(t, []any{[]string{"clt_1", ""}, "order", "555", 11}, multiArgs)
 }

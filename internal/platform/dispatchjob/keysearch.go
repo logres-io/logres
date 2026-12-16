@@ -117,12 +117,13 @@ func (r *Repository) FindByKey(ctx context.Context, q KeyQuery, accessibleClient
 	if filters.Until == nil || maxAt.Before(*filters.Until) {
 		filters.Until = &maxAt
 	}
+	filters.ClientID = nil
+	filters.ClientIDs = nil
 	filters.AccessibleClientIDs = accessibleClientIDs
 	filters.Limit = searchkey.MaxMatches
 	filters.Offset = 0
 	filters.Cursor = nil
 	filters.AfterID = nil
-	filters.SortAscending = false
 	filters.byKey = &keyMatch{eventIDs: eventIDs, jobs: jobHits}
 	res.Jobs, err = r.FindWithFilters(ctx, filters)
 	if len(res.Jobs) >= searchkey.MaxMatches {

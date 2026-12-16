@@ -49,12 +49,10 @@ func TestUIWiresTheKeySearchPages(t *testing.T) {
 		require.Equal(t, http.StatusOK, w.Code, "%s: %s", path, w.Body.String())
 		return w.Body.String()
 	}
-	for _, path := range []string{"/ui/events?view=key", "/ui/dispatch-jobs?view=key"} {
+	for _, path := range []string{"/ui/events", "/ui/dispatch-jobs"} {
 		body := get(path)
-		assert.Contains(t, body, `data-testid="key-tabs"`, "%s: the Find by key tab", path)
-		assert.Contains(t, body, ">wireorder ("+code+")<", "%s: the declared key is offered", path)
+		assert.Contains(t, body, ">wireorder<", "%s: the declared key is offered in Filters", path)
 	}
-	assert.Contains(t, get("/ui/events"), `data-testid="key-tabs"`, "the Browse view carries the tabs too")
 	app := get("/ui/applications/" + appID)
 	assert.Contains(t, app, "Searchable keys")
 	assert.Contains(t, app, "<code>wireorder</code>")

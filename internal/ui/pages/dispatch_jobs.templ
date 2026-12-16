@@ -48,15 +48,6 @@ func (v djView) toolbar() kit.TableToolbarProps {
 		clear = v.Query.clearURL()
 	}
 	size, hidden := &kit.ResultSize{Options: djSizes, Selected: v.Query.Size}, v.hidden()
-	if v.Key != nil {
-		// The Find by key view has no result size or pager; its form keeps the
-		// view, and Clear keeps the search.
-		size, clear = nil, ""
-		hidden = append(hidden, kit.HiddenField{Name: keyViewParam, Value: keyViewKey})
-		if v.Query.keyNarrowed() {
-			clear = v.Query.keyClearURL()
-		}
-	}
 	return kit.TableToolbarProps{
 		ID: djFormID, Action: djPath, SearchPlaceholder: "Search by source or job ID...", SearchValue: v.Query.Q,
 		Size:      size,
@@ -108,11 +99,14 @@ func (v djView) empty() *kit.EmptyStateProps {
 	if len(v.Rows) > 0 {
 		return nil
 	}
-	if v.Key != nil {
-		if v.Key.NoKeys || !v.Query.Key.ready() {
-			return &kit.EmptyStateProps{Message: keyHintText, Status: true}
+	if v.KeyMode {
+		if v.KeyFilter != nil && v.KeyFilter.NoKeys {
+			return &kit.EmptyStateProps{Message: "No searchable keys are declared yet.", Status: true}
 		}
-		return &kit.EmptyStateProps{Message: "No dispatch jobs found for this key and value", Status: true}
+		if v.KeyNotice == keyNeedKeyText || v.KeyNotice == keyNeedClientText {
+			return &kit.EmptyStateProps{Message: v.KeyNotice, Status: true}
+		}
+		return &kit.EmptyStateProps{Message: "No dispatch jobs found for this key and value", ClearHref: v.Query.clearURL(), Status: true}
 	}
 	e := &kit.EmptyStateProps{Message: "No dispatch jobs found", Status: true}
 	if v.Query.filtered() {
@@ -125,21 +119,12 @@ templ djPage(v djView) {
 	<div data-signals={ v.signals() }>
 		<script defer src={ uiassets.URL("fc-code-editor.js") }></script>
 		@listHeading("Dispatch Jobs")
-		if v.Tabs != nil {
-			@keyTabsBar(*v.Tabs)
-		}
 		<div class="fc-card-flush">
-			if v.Key != nil {
-				@keyPanelC(*v.Key)
-			} else {
-				@djWindowBar(v)
-			}
+			@djWindowBar(v)
 			@kit.TableToolbar(v.toolbar())
 			@djBulkBar(v)
 			@djTable(v)
-			if v.Key == nil {
-				@kit.CursorPager(v.pager())
-			}
+			@djPagerSlot(v)
 		</div>
 		<form id="dj-row-form" method="post" hidden>
 			<input type="hidden" name="drawer" data-attr:value={ "$" + djDrawerSig }/>
@@ -158,6 +143,14 @@ templ djPage(v djView) {
 	</div>
 }
 
+templ djPagerSlot(v djView) {
+	<div id="dj-pager-slot">
+		if !v.KeyMode {
+			@kit.CursorPager(v.pager())
+		}
+	</div>
+}
+
 // djWindowBar is the shared window bar with the page's quick views: Failed
 // (FAILED and ERROR jobs) and Stuck (PENDING and QUEUED created more than five
 // minutes ago). Dates chosen in the bar override a preset.
@@ -169,6 +162,9 @@ templ djWindowBar(v djView) {
 				<span>{ v.ActiveClient }</span>
 				<a href={ v.ClearClientHref } class="ml-0.5 text-muted-foreground hover:text-foreground" title="Clear client filter" aria-label="Clear client filter" data-on:click__prevent={ djNavLink }>×</a>
 			</span>
+		}
+		if v.ActiveKey != "" {
+			@activeKeyPill(v.ActiveKey, v.ClearKeyHref, djNavLink)
 		}
 		<span class="fc-field-label">Quick view</span>
 		<a
@@ -211,9 +207,7 @@ templ djWindowBar(v djView) {
 }
 
 templ djFilters(v djView) {
-	if v.Key == nil {
-		@kit.MultiSelect(v.facetProps(djFacetClients))
-	}
+	@kit.MultiSelect(v.facetProps(djFacetClients))
 	@kit.MultiSelect(v.facetProps(djFacetApps))
 	@kit.MultiSelect(v.facetProps(djFacetSubs))
 	@kit.MultiSelect(v.facetProps(djFacetAggs))
@@ -233,6 +227,9 @@ templ djFilters(v djView) {
 			data-on:input__debounce.400ms={ djLiveGet }
 		/>
 		<p class="mt-1 text-xs text-muted-foreground">Exact event group (matches across subscriptions), full group, or end with * for a prefix: orders:*</p>
+	}
+	if v.KeyFilter != nil {
+		@keyFilterFields(*v.KeyFilter)
 	}
 	@kit.FormField(kit.FormFieldProps{Label: "Event type", For: "dj-event-types"}) {
 		<input

@@ -31,7 +31,12 @@ type KeyResult struct {
 // visible application events nor leak CapReached = true.
 func nonPlatformEventHitsSQL(q KeyQuery) (string, []any) {
 	var f repocommon.Filter
-	f.Eq("k.client_id", "")
+	clients := q.MappedClientIDs()
+	if len(clients) == 1 {
+		f.Eq("k.client_id", clients[0])
+	} else {
+		f.Any("k.client_id", clients)
+	}
 	f.Eq("k.key", q.Key)
 	f.Eq("k.value", q.Value)
 	if q.Since != nil {
@@ -40,7 +45,11 @@ func nonPlatformEventHitsSQL(q KeyQuery) (string, []any) {
 	if q.Until != nil {
 		f.Clause("k.created_at < $%d", *q.Until)
 	}
-	f.Cond("e.application IS DISTINCT FROM 'platform'")
+	if len(clients) == 1 {
+		f.Cond("e.application IS DISTINCT FROM 'platform'")
+	} else {
+		f.Cond("(k.client_id <> '' OR e.application IS DISTINCT FROM 'platform')")
+	}
 	limit := q.EffectiveLimit()
 	sql := `SELECT k.event_id, k.created_at FROM msg_event_search_keys k` +
 		` JOIN msg_events_read e ON e.id = k.event_id AND e.created_at = k.created_at` +
@@ -93,7 +102,7 @@ func (r *Repository) FindByKey(ctx context.Context, q KeyQuery, accessibleClient
 		capped bool
 		err    error
 	)
-	if accessibleClientIDs != nil && q.ClientID == searchkey.NoClient {
+	if accessibleClientIDs != nil && q.IncludesNoClient() {
 		hits, capped, err = r.nonPlatformEventHits(ctx, q)
 	} else {
 		hits, capped, err = q.Hits(ctx, r.pool, "msg_event_search_keys", "event_id")
@@ -105,6 +114,8 @@ func (r *Repository) FindByKey(ctx context.Context, q KeyQuery, accessibleClient
 	if len(hits) == 0 {
 		return res, nil
 	}
+	filters.ClientID = nil
+	filters.ClientIDs = nil
 	filters.AccessibleClientIDs = accessibleClientIDs
 	filters.WithoutData = true
 	filters.Limit = searchkey.MaxMatches

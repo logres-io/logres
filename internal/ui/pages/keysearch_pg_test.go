@@ -158,7 +158,7 @@ func TestKeySearchPagesEndToEndAgainstPostgres(t *testing.T) {
 	}
 
 	search := func(path, client string) string {
-		return path + "?view=key&client=" + client + "&key=order&value=A-1001"
+		return path + "?clients=" + client + "&key=order&value=A-1001"
 	}
 	t.Run("events", func(t *testing.T) {
 		body := okBody(t, evPage, anchorAdmin(), req{target: search("/ui/events", clientA)})
@@ -167,7 +167,7 @@ func TestKeySearchPagesEndToEndAgainstPostgres(t *testing.T) {
 		other := okBody(t, evPage, anchorAdmin(), req{target: search("/ui/events", clientB)})
 		mustContain(t, other, `href="/ui/events/0UIKEYEV0002"`)
 		mustNotContain(t, other, "0UIKEYEV0001")
-		none := okBody(t, evPage, anchorAdmin(), req{target: "/ui/events?view=key&client=" + clientA + "&key=order&value=nope"})
+		none := okBody(t, evPage, anchorAdmin(), req{target: "/ui/events?clients=" + clientA + "&key=order&value=nope"})
 		mustContain(t, none, "No events found for this key and value")
 		mustContain(t, okBody(t, evPage, anchorAdmin(), req{target: "/ui/events/0UIKEYEV0001", datastar: true}), "acme:shop:order:placed")
 

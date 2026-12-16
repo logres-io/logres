@@ -43,8 +43,8 @@ type DispatchJobAudit interface {
 	FindWithFilters(ctx context.Context, p audit.FilterParams) ([]audit.Log, error)
 }
 
-// DispatchJobKeySearch is the slice of the dispatch-job repository the Find by
-// key tab reads (dispatchjob.Repository.FindByKey).
+// DispatchJobKeySearch is the slice of the dispatch-job repository the
+// key/value filter reads (dispatchjob.Repository.FindByKey).
 type DispatchJobKeySearch interface {
 	FindByKey(ctx context.Context, q dispatchjob.KeyQuery, accessibleClientIDs *[]string, filters dispatchjob.FilterParams) (dispatchjob.KeyResult, error)
 }
@@ -87,9 +87,9 @@ type DispatchJobs struct {
 	// ReadLimit is how long a table read may run before it is stopped and
 	// refused as too broad (boundedRead); zero is listReadLimit.
 	ReadLimit time.Duration
-	// Keys and KeyDefs give the Find by key tab (the declared keys are read
+	// Keys and KeyDefs wire key/value filtering (the declared keys are read
 	// through KeyDefs; KeyApps confines a caller bound to some applications to
-	// their keys). The tab is offered only when both Keys and KeyDefs are set.
+	// their keys). The filter is offered only when both Keys and KeyDefs are set.
 	Keys    DispatchJobKeySearch
 	KeyDefs KeyDirectory
 	KeyApps ApplicationStore
@@ -162,7 +162,7 @@ const (
 	// the bar, whose inputs sit outside it.
 	djWindowID  = "dj-window"
 	djWindowGet = "@get('/ui/dispatch-jobs', {contentType: 'form', selector: '#" + djFormID + "'})"
-	// djKeyID is the Find by key form's element id prefix.
+	// djKeyID is the key/value filter's element id prefix.
 	djKeyID = "dj-key"
 
 	djDrawerID   = "dj-drawer"
