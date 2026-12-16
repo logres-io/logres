@@ -1,8 +1,8 @@
 package examples;
 
-import io.flowcatalyst.sdk.outbox.CreateEventDto;
-import io.flowcatalyst.sdk.outbox.JdbcOutboxDriver;
-import io.flowcatalyst.sdk.outbox.OutboxManager;
+import io.logres.sdk.outbox.CreateEventDto;
+import io.logres.sdk.outbox.JdbcOutboxDriver;
+import io.logres.sdk.outbox.OutboxManager;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.util.Map;
@@ -16,7 +16,7 @@ import org.postgresql.ds.PGSimpleDataSource;
  *
  * <pre>
  * export FC_DB_URL="jdbc:postgresql://localhost:5432/app?user=app&password=..."
- * export FC_CLIENT_ID_TSID=clt_...   # your FlowCatalyst client (tenant) id
+ * export FC_CLIENT_ID_TSID=clt_...   # your Logres client (tenant) id
  * mvn -q test-compile org.codehaus.mojo:exec-maven-plugin:3.5.0:java \
  *     -Dexec.mainClass=examples.OrderService -Dexec.classpathScope=test
  * </pre>
@@ -37,7 +37,7 @@ public final class OrderService {
 
         return driver.withTransaction(tx -> {
             Connection connection = (Connection) tx;
-            String orderId = io.flowcatalyst.sdk.tsid.Tsid.generateWithPrefix("ord");
+            String orderId = io.logres.sdk.tsid.Tsid.generateWithPrefix("ord");
 
             try (PreparedStatement insert = connection.prepareStatement(
                     "INSERT INTO orders (id, status) VALUES (?, 'PLACED')")) {

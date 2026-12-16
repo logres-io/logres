@@ -1,0 +1,223 @@
+package io.logres.sdk.webhook;
+
+import java.nio.charset.StandardCharsets;
+import java.security.InvalidKeyException;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.time.Instant;
+import java.time.format.DateTimeParseException;
+import java.util.HexFormat;
+import java.util.OptionalLong;
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
+
+/**
+ * Verification for Logres-signed deliveries: scheduled-job firings and
+ * dispatch webhooks both carry
+ *
+ * <pre>
+ *   X-Logres-Signature: hex(HMAC-SHA256(timestamp + rawBody, secret))
+ *   X-Logres-Timestamp: 2026-08-07T09:32:12.123Z   (ms-precision ISO8601)
+ * </pre>
+ *
+ * (with legacy {@code X-FlowCatalyst-Signature} / {@code X-FlowCatalyst-Timestamp}
+ * header names kept as {@link #LEGACY_SIGNATURE_HEADER} and
+ * {@link #LEGACY_TIMESTAMP_HEADER} for wire compatibility),
+ *
+ * signed with your application service account's signing secret. Byte-format
+ * matches the platform's router/dispatcher signers and the TypeScript/Laravel
+ * SDK validators: 5-minute replay tolerance, 60-second future grace,
+ * constant-time compare.
+ *
+ * <p>The verifier is framework-agnostic — hand it the raw body and the two
+ * header values from whatever HTTP framework hosts your handler. The body
+ * MUST be the raw bytes as received (sign-then-parse; a re-serialised JSON
+ * body will not verify).
+ */
+public final class WebhookSignature {
+
+    /** Says exactly what failed. */
+    public enum ErrorCode {
+        MISSING_SECRET,
+        MISSING_SIGNATURE,
+        MISSING_TIMESTAMP,
+        INVALID_TIMESTAMP,
+        TIMESTAMP_EXPIRED,
+        TIMESTAMP_IN_FUTURE,
+        INVALID_SIGNATURE,
+        MISSING_BEARER,
+        INVALID_BEARER
+    }
+
+    /** Verification failure; {@link #code()} says exactly what to fix. */
+    public static final class WebhookSignatureException extends RuntimeException {
+        private final ErrorCode code;
+
+        public WebhookSignatureException(ErrorCode code, String message) {
+            super(message);
+            this.code = code;
+        }
+
+        public ErrorCode code() {
+            return code;
+        }
+    }
+
+    public static final String LOGRES_SIGNATURE_HEADER = "X-Logres-Signature";
+    public static final String LOGRES_TIMESTAMP_HEADER = "X-Logres-Timestamp";
+    public static final String LEGACY_SIGNATURE_HEADER = "X-FlowCatalyst-Signature";
+    public static final String LEGACY_TIMESTAMP_HEADER = "X-FlowCatalyst-Timestamp";
+
+    public static final int DEFAULT_TOLERANCE_SECONDS = 300;
+    private static final int FUTURE_GRACE_SECONDS = 60;
+
+    private WebhookSignature() {}
+
+    /**
+     * The outcome of {@link #check}: a returned result, so a handler branches on it
+     * rather than catching (owner ruling 2026-09-25, backlog "Overnight review" item
+     * 11). {@link #verify} is the throwing form of the same check.
+     */
+    public sealed interface Verification permits Valid, Invalid {
+    }
+
+    /** The delivery is genuine. */
+    public record Valid() implements Verification {
+    }
+
+    /** The delivery failed; {@code code} says exactly what to fix. */
+    public record Invalid(ErrorCode code, String message) implements Verification {
+    }
+
+    /** Check with the default 300s replay tolerance and no bearer gate. */
+    public static Verification check(byte[] rawBody, String signature, String timestamp, String secret) {
+        return check(rawBody, signature, timestamp, secret, DEFAULT_TOLERANCE_SECONDS, null, null);
+    }
+
+    /**
+     * Check a signed delivery (fail-closed: an empty secret is {@link Invalid}, not a bypass).
+     *
+     * @param rawBody             raw request body, exactly as received
+     * @param signature           value of the X-Logres-Signature (or legacy X-FlowCatalyst-Signature) header
+     * @param timestamp           value of the X-Logres-Timestamp (or legacy X-FlowCatalyst-Timestamp) header
+     * @param secret              your application service account's signing secret
+     * @param toleranceSeconds    max age before a delivery is considered a replay
+     * @param expectedBearerToken optional second gate, AND-ed with the
+     *                            signature (never a substitute): when set, the
+     *                            Authorization header must be exactly
+     *                            {@code Bearer <expectedBearerToken>}
+     * @param authorization       value of the Authorization header (required
+     *                            when {@code expectedBearerToken} is set)
+     */
+    public static Verification check(
+            byte[] rawBody,
+            String signature,
+            String timestamp,
+            String secret,
+            int toleranceSeconds,
+            String expectedBearerToken,
+            String authorization) {
+        if (secret == null || secret.isEmpty()) {
+            return new Invalid(ErrorCode.MISSING_SECRET, "Webhook signing secret is not configured.");
+        }
+        if (signature == null || signature.isEmpty()) {
+            return new Invalid(ErrorCode.MISSING_SIGNATURE, "Missing X-Logres-Signature header.");
+        }
+        if (timestamp == null || timestamp.isEmpty()) {
+            return new Invalid(ErrorCode.MISSING_TIMESTAMP, "Missing X-Logres-Timestamp header.");
+        }
+
+        OptionalLong parsed = parseTimestamp(timestamp);
+        if (parsed.isEmpty()) {
+            return new Invalid(ErrorCode.INVALID_TIMESTAMP, "Unparseable X-Logres-Timestamp '" + timestamp + "'.");
+        }
+        long webhookSeconds = parsed.getAsLong();
+        long nowSeconds = System.currentTimeMillis() / 1000;
+        if (webhookSeconds < nowSeconds - toleranceSeconds) {
+            return new Invalid(ErrorCode.TIMESTAMP_EXPIRED,
+                    "Delivery timestamp older than " + toleranceSeconds + "s — replay rejected.");
+        }
+        if (webhookSeconds > nowSeconds + FUTURE_GRACE_SECONDS) {
+            return new Invalid(ErrorCode.TIMESTAMP_IN_FUTURE, "Delivery timestamp is in the future — check clock sync.");
+        }
+
+        // HMAC over the raw timestamp header string + raw body bytes.
+        String expected = hmacHex(secret, timestamp, rawBody);
+        byte[] a = expected.getBytes(StandardCharsets.UTF_8);
+        byte[] b = signature.toLowerCase(java.util.Locale.ROOT).getBytes(StandardCharsets.UTF_8);
+        if (a.length != b.length || !MessageDigest.isEqual(a, b)) {
+            return new Invalid(ErrorCode.INVALID_SIGNATURE, "Signature mismatch.");
+        }
+
+        // Layered bearer gate (opt-in). Runs AFTER the signature so the strong
+        // check is always exercised; both must pass when configured.
+        if (expectedBearerToken != null && !expectedBearerToken.isEmpty()) {
+            String prefix = "Bearer ";
+            if (authorization == null || !authorization.startsWith(prefix)) {
+                return new Invalid(ErrorCode.MISSING_BEARER, "Missing Authorization bearer token.");
+            }
+            byte[] presented = authorization.substring(prefix.length()).getBytes(StandardCharsets.UTF_8);
+            byte[] want = expectedBearerToken.getBytes(StandardCharsets.UTF_8);
+            if (presented.length != want.length || !MessageDigest.isEqual(presented, want)) {
+                return new Invalid(ErrorCode.INVALID_BEARER, "Invalid bearer token.");
+            }
+        }
+        return new Valid();
+    }
+
+    /** Verify with the default 300s replay tolerance and no bearer gate. */
+    public static void verify(byte[] rawBody, String signature, String timestamp, String secret) {
+        verify(rawBody, signature, timestamp, secret, DEFAULT_TOLERANCE_SECONDS, null, null);
+    }
+
+    /**
+     * {@link #check}, throwing {@link WebhookSignatureException} on any failure —
+     * for handlers whose framework turns an exception into a 401.
+     */
+    public static void verify(
+            byte[] rawBody,
+            String signature,
+            String timestamp,
+            String secret,
+            int toleranceSeconds,
+            String expectedBearerToken,
+            String authorization) {
+        if (check(rawBody, signature, timestamp, secret, toleranceSeconds, expectedBearerToken, authorization)
+                instanceof Invalid(ErrorCode code, String message)) {
+            throw new WebhookSignatureException(code, message);
+        }
+    }
+
+    /** Compute {@code hex(HMAC-SHA256(timestamp + body, secret))} — exposed for tests/signers. */
+    public static String hmacHex(String secret, String timestamp, byte[] body) {
+        try {
+            Mac mac = Mac.getInstance("HmacSHA256");
+            mac.init(new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
+            mac.update(timestamp.getBytes(StandardCharsets.UTF_8));
+            mac.update(body);
+            return HexFormat.of().formatHex(mac.doFinal());
+        } catch (NoSuchAlgorithmException | InvalidKeyException e) {
+            throw new IllegalStateException("HmacSHA256 unavailable", e);
+        }
+    }
+
+    /**
+     * The platform emits millisecond-ISO8601 UTC; a bare Unix-seconds integer
+     * is accepted for backward compatibility. The HMAC always covers the raw
+     * header string — parsing only feeds the replay-window check.
+     */
+    private static OptionalLong parseTimestamp(String timestamp) {
+        if (timestamp.chars().allMatch(Character::isDigit)) {
+            try {
+                return OptionalLong.of(Long.parseLong(timestamp));
+            } catch (NumberFormatException e) {
+                return OptionalLong.empty();
+            }
+        }
+        try {
+            return OptionalLong.of(Instant.parse(timestamp).getEpochSecond());
+        } catch (DateTimeParseException e) {
+            return OptionalLong.empty();
+        }
+    }
+}

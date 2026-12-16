@@ -1,0 +1,228 @@
+package io.logres.sdk;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import io.logres.sdk.error.LogresException;
+import io.logres.sdk.error.SdkError;
+import io.logres.sdk.generated.model.EventTypeListResponse;
+import java.time.Duration;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+class ClientCoreTest {
+
+    private StubServer server;
+
+    @BeforeEach
+    void setUp() throws Exception {
+        server = new StubServer();
+    }
+
+    @AfterEach
+    void tearDown() {
+        server.close();
+    }
+
+    private LogresClient client() {
+        return LogresClient.builder()
+                .baseUrl(server.baseUrl())
+                .clientCredentials("id", "secret")
+                .retryDelay(Duration.ofMillis(1))
+                .build();
+    }
+
+    @Test
+    void clientCredentialsTokenIsFetchedCachedAndInjected() {
+        server.stubToken("tok-1");
+        server.on("GET", "/api/event-types", 200, "{\"eventTypes\":[],\"total\":0}");
+
+        LogresClient client = client();
+        EventTypeListResponse first = client.eventTypes().list(null);
+        EventTypeListResponse second = client.eventTypes().list(null);
+
+        assertNotNull(first);
+        assertNotNull(second);
+        long tokenFetches = server.requests.stream()
+                .filter(r -> r.pathAndQuery().equals("/oauth/token")).count();
+        assertEquals(1, tokenFetches, "token must be cached between calls");
+        assertEquals("Bearer tok-1", server.requests.getLast().authorization());
+    }
+
+    @Test
+    void unauthorizedTriggersOneTokenRefreshThenSucceeds() {
+        AtomicInteger tokens = new AtomicInteger();
+        server.on("POST", "/oauth/token", r -> StubServer.Reply.json(200,
+                "{\"access_token\":\"tok-" + tokens.incrementAndGet()
+                        + "\",\"token_type\":\"Bearer\",\"expires_in\":3600}"));
+        server.on("GET", "/api/event-types", r ->
+                "Bearer tok-2".equals(r.authorization())
+                        ? StubServer.Reply.json(200, "{\"eventTypes\":[],\"total\":0}")
+                        : StubServer.Reply.json(401, "{\"error\":\"UNAUTHORIZED\"}"));
+
+        assertNotNull(client().eventTypes().list(null));
+        assertEquals(2, tokens.get(), "401 should force exactly one refresh");
+    }
+
+    @Test
+    void transientStatusesAreRetriedWithBackoff() {
+        server.stubToken("tok");
+        AtomicInteger calls = new AtomicInteger();
+        server.on("GET", "/api/event-types", r ->
+                calls.incrementAndGet() < 3
+                        ? StubServer.Reply.json(503, "{\"error\":\"UNAVAILABLE\"}")
+                        : StubServer.Reply.json(200, "{\"eventTypes\":[],\"total\":0}"));
+
+        assertNotNull(client().eventTypes().list(null));
+        assertEquals(3, calls.get());
+    }
+
+    @Test
+    void retriesAreCappedAndSurfaceTheFinalError() {
+        server.stubToken("tok");
+        server.on("GET", "/api/event-types", 503, "{\"error\":\"UNAVAILABLE\"}");
+
+        LogresException e = assertThrows(LogresException.class,
+                () -> client().eventTypes().list(null));
+        SdkError.HttpStatus status = assertInstanceOf(SdkError.HttpStatus.class, e.error());
+        assertEquals(503, status.status());
+        long apiCalls = server.requests.stream()
+                .filter(r -> r.pathAndQuery().startsWith("/api/")).count();
+        assertEquals(4, apiCalls, "initial call + 3 retries");
+    }
+
+    @Test
+    void errorStatusesMapToTypedVariants() {
+        server.stubToken("tok");
+        server.on("GET", "/api/event-types/missing", 404,
+                "{\"error\":\"NOT_FOUND\",\"message\":\"event type not found\"}");
+        server.on("POST", "/api/event-types", 422,
+                "{\"error\":\"VALIDATION\",\"message\":\"invalid\",\"errors\":{\"code\":[\"required\"]}}");
+        server.on("POST", "/api/clients", 409,
+                "{\"error\":\"DUPLICATE\",\"message\":\"identifier taken\"}");
+
+        LogresClient client = client();
+
+        LogresException notFound = assertThrows(LogresException.class,
+                () -> client.eventTypes().get("missing"));
+        assertEquals("event type not found",
+                assertInstanceOf(SdkError.NotFound.class, notFound.error()).message());
+
+        LogresException validation = assertThrows(LogresException.class,
+                () -> client.eventTypes().create(
+                        new io.logres.sdk.generated.model.CreateEventTypeRequest()));
+        SdkError.Validation v = assertInstanceOf(SdkError.Validation.class, validation.error());
+        assertEquals(List.of("required"), v.errors().get("code"));
+
+        LogresException conflict = assertThrows(LogresException.class,
+                () -> client.clients().create(
+                        new io.logres.sdk.generated.model.CreateClientRequest()));
+        assertEquals("DUPLICATE",
+                assertInstanceOf(SdkError.Conflict.class, conflict.error()).code());
+    }
+
+    @Test
+    void invalidCredentialsSurfaceAsTypedError() {
+        server.on("POST", "/oauth/token", 401, "{\"error\":\"invalid_client\"}");
+
+        LogresException e = assertThrows(LogresException.class,
+                () -> client().eventTypes().list(null));
+        assertInstanceOf(SdkError.InvalidCredentials.class, e.error());
+    }
+
+    @Test
+    void userTokenModeDoesNotRefreshOn401() {
+        server.on("GET", "/api/event-types", 401, "{\"error\":\"UNAUTHORIZED\"}");
+
+        LogresClient client = LogresClient.builder()
+                .baseUrl(server.baseUrl())
+                .accessToken("user-token")
+                .retryDelay(Duration.ofMillis(1))
+                .build();
+
+        LogresException e = assertThrows(LogresException.class,
+                () -> client.eventTypes().list(null));
+        assertInstanceOf(SdkError.TokenExpired.class, e.error());
+        assertTrue(server.requests.stream().noneMatch(
+                r -> r.pathAndQuery().equals("/oauth/token")), "must not call token endpoint");
+        assertEquals("Bearer user-token", server.requests.getFirst().authorization());
+    }
+
+    @Test
+    void queryParametersAreEncodedAndListsRepeated() {
+        server.stubToken("tok");
+        server.on("GET", "/api/principals", 200, "{\"principals\":[],\"total\":0}");
+
+        client().principals().list(new io.logres.sdk.resources.PrincipalsResource.Filters(
+                "USER", null, true, "a b", List.of("r1", "r2"), 1, 20, null, null));
+
+        String path = server.requests.getLast().pathAndQuery();
+        assertTrue(path.contains("q=a+b"), path);
+        assertTrue(path.contains("roles=r1&roles=r2"), path);
+        assertTrue(path.contains("active=true"), path);
+    }
+
+    @Test
+    void appScopedSyncHitsTheRightPathWithRemoveUnlisted() {
+        server.stubToken("tok");
+        server.on("POST", "/api/applications/my-app/event-types/sync", 200,
+                "{\"created\":1,\"updated\":0,\"removed\":0,\"unchanged\":0}");
+
+        client().eventTypes().sync("my-app",
+                List.of(new io.logres.sdk.generated.model.SyncEventTypeInputRequest()
+                        .code("orders:order:created").name("Order Created")),
+                true);
+
+        StubServer.Recorded recorded = server.requests.getLast();
+        assertTrue(recorded.pathAndQuery().endsWith("?removeUnlisted=true"), recorded.pathAndQuery());
+        assertTrue(recorded.body().contains("orders:order:created"), recorded.body());
+    }
+
+    @Test
+    void voidEndpointsAcceptEmptyBodies() {
+        server.stubToken("tok");
+        server.on("POST", "/api/subscriptions/sub_1/pause", 204, null);
+
+        client().subscriptions().pause("sub_1");
+        assertEquals("POST", server.requests.getLast().method());
+    }
+
+    @Test
+    void subscriptionDisableAndEnablePostTheirRoutes() {
+        server.stubToken("tok");
+        server.on("POST", "/api/subscriptions/sub_1/disable", 204, null);
+        server.on("POST", "/api/subscriptions/sub_1/enable", 204, null);
+
+        client().subscriptions().disable("sub_1");
+        assertEquals("POST", server.requests.getLast().method());
+        assertEquals("/api/subscriptions/sub_1/disable", server.requests.getLast().pathAndQuery());
+
+        client().subscriptions().enable("sub_1");
+        assertEquals("/api/subscriptions/sub_1/enable", server.requests.getLast().pathAndQuery());
+    }
+
+    @Test
+    void connectionDisableAndEnableReturnTheConnection() {
+        server.stubToken("tok");
+        server.on("POST", "/api/connections/con_1/disable", 200,
+                "{\"id\":\"con_1\",\"code\":\"c\",\"name\":\"n\",\"status\":\"DISABLED\","
+                        + "\"serviceAccountId\":\"sa_1\",\"source\":\"UI\",\"createdAt\":\"\",\"updatedAt\":\"\"}");
+        server.on("POST", "/api/connections/con_1/enable", 200,
+                "{\"id\":\"con_1\",\"code\":\"c\",\"name\":\"n\",\"status\":\"ACTIVE\","
+                        + "\"serviceAccountId\":\"sa_1\",\"source\":\"UI\",\"createdAt\":\"\",\"updatedAt\":\"\"}");
+
+        assertEquals("DISABLED", client().connections().disable("con_1").getStatus());
+        assertEquals("POST", server.requests.getLast().method());
+        assertEquals("/api/connections/con_1/disable", server.requests.getLast().pathAndQuery());
+
+        assertEquals("ACTIVE", client().connections().enable("con_1").getStatus());
+        assertEquals("/api/connections/con_1/enable", server.requests.getLast().pathAndQuery());
+    }
+}

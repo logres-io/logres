@@ -1,8 +1,8 @@
 package examples;
 
-import io.flowcatalyst.sdk.FlowCatalystClient;
-import io.flowcatalyst.sdk.error.FlowCatalystException;
-import io.flowcatalyst.sdk.generated.model.EventTypeListResponse;
+import io.logres.sdk.LogresClient;
+import io.logres.sdk.error.LogresException;
+import io.logres.sdk.generated.model.EventTypeListResponse;
 
 /**
  * Minimal example: authenticate with client credentials and list event types.
@@ -18,7 +18,7 @@ import io.flowcatalyst.sdk.generated.model.EventTypeListResponse;
 public final class ListEventTypes {
 
     public static void main(String[] args) {
-        FlowCatalystClient client = FlowCatalystClient.builder()
+        LogresClient client = LogresClient.builder()
                 .baseUrl(env("FC_BASE_URL", "http://localhost:8080"))
                 .clientCredentials(env("FC_CLIENT_ID", null), env("FC_CLIENT_SECRET", null))
                 .build();
@@ -28,7 +28,7 @@ public final class ListEventTypes {
             System.out.println("Total event types: " + response.getItems().size());
             response.getItems().forEach(et ->
                     System.out.println("  " + et.getCode() + "  (" + et.getName() + ")"));
-        } catch (FlowCatalystException e) {
+        } catch (LogresException e) {
             System.err.println("Failed [" + e.error().getClass().getSimpleName() + "]: "
                     + e.getMessage());
             System.exit(1);

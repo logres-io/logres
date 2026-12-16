@@ -1,13 +1,15 @@
-# FlowCatalyst Java SDK
+# Logres Java SDK
 
-Plain-Java client SDK for the FlowCatalyst platform. Java 25+, blocking API
+Plain-Java client SDK for the Logres platform. Java 25+, blocking API
 (scale with virtual threads), Jackson as the only runtime dependency. Mirrors
 the TypeScript SDK's surface: control-plane resources, transactional outbox,
 declaration sync, and webhook signature verification.
 
 ```java
-var client = FlowCatalystClient.builder()
-        .baseUrl("https://your-instance.flowcatalyst.io")
+import io.logres.sdk.LogresClient;
+
+var client = LogresClient.builder()
+        .baseUrl("https://your-instance.logres.io")
         .clientCredentials("oac_your_client_id", "your_client_secret")
         .build();
 
@@ -15,7 +17,7 @@ var eventTypes = client.eventTypes().list(null);
 ```
 
 This SDK is standalone: its `pom.xml` has no parent and no dependency on any
-other FlowCatalyst module, so the directory builds on its own
+other Logres module, so the directory builds on its own
 (`mvn test` in this directory). It is mirrored byte-for-byte between
 `flowcatalyst-go` (`clients/java-sdk`) and `flowcatalyst-javalin` (`sdk`),
 apart from `openapi/openapi.json`; `tools/sdk-drift.sh` in the Javalin repo
@@ -42,9 +44,9 @@ current state of the release process.
 
 | Package | What it does |
 |---|---|
-| `io.flowcatalyst.sdk` | `FlowCatalystClient` — builder config, resource accessors |
+| `io.logres.sdk` | `LogresClient` — builder config, resource accessors |
 | `…sdk.resources` | 18 typed resource families (ingestions, ingestion sets, event types, subscriptions, dispatch pools, dispatch jobs, connections, roles, permissions, applications, clients, principals, processes, scheduled jobs, audit logs, me, router) |
-| `…sdk.error` | `sealed interface SdkError` + `FlowCatalystException` — handle failures with a pattern-matching `switch` |
+| `…sdk.error` | `sealed interface SdkError` + `LogresException` — handle failures with a pattern-matching `switch` |
 | `…sdk.outbox` | Transactional outbox: `OutboxManager`, DTO builders, `OutboxDriver` SPI + `JdbcOutboxDriver`, raw SQL migrations in `migrations/` |
 | `…sdk.tsid` | TSID generation (13-char Crockford Base32, platform-compatible; collision-free monotonic sequence) |
 | `…sdk.sync` | `DefinitionSynchronizer` + `DefinitionSet` — bulk-sync roles / event types / connections / subscriptions / dispatch pools / principals / processes / scheduled jobs / searchable keys / OpenAPI / documentation pages per application, optionally scoped to one client (`forClient`) and merged across sets (`syncGrouped`) |
@@ -100,7 +102,7 @@ again:
 ```java
 try {
     creds = client.applications().provisionServiceAccount(appId);
-} catch (FlowCatalystException e) {
+} catch (LogresException e) {
     if (!(e.error() instanceof SdkError.OutcomeUnknown)) throw e;
     // Did the first attempt provision it? Then its one-time secrets are gone:
     // regenerate them (POST /api/service-accounts/{id}/regenerate-secret, ...).
@@ -115,12 +117,12 @@ A custom call through `Transport` marks a POST it knows is safe to repeat with
 
 ## Error handling
 
-Every failure is a `FlowCatalystException` carrying one `SdkError` variant:
+Every failure is a `LogresException` carrying one `SdkError` variant:
 
 ```java
 try {
     client.eventTypes().get(id);
-} catch (FlowCatalystException e) {
+} catch (LogresException e) {
     switch (e.error()) {
         case SdkError.NotFound nf -> handleMissing();
         case SdkError.RateLimited rl -> backOff(rl.retryAfter());
@@ -509,15 +511,15 @@ full URL — resolved at sync time against a base URL, so one definition
 works across every environment. An absolute target (has a scheme) is always
 sent verbatim. The base comes from, in order: the row's own `DefinitionSet`'s
 `forClient(client, targetBaseUrl)` override, then the synchronizer's own
-default (`FlowCatalystClient.Builder.subscriptionTargetBaseUrl(...)`, or the
+default (`LogresClient.Builder.subscriptionTargetBaseUrl(...)`, or the
 second argument to `new DefinitionSynchronizer(transport, baseUrl)` when
 building one directly). A path with no base available anywhere fails that
 subscription's sync locally, naming it, rather than being silently dropped —
 under `removeUnlisted` a dropped subscription would be deleted.
 
 ```java
-var client = FlowCatalystClient.builder()
-        .baseUrl("https://platform.flowcatalyst.io")
+var client = LogresClient.builder()
+        .baseUrl("https://platform.logres.io")
         .clientCredentials(id, secret)
         .subscriptionTargetBaseUrl("https://api.myapp.com") // the default for path-style targets
         .build();
@@ -531,7 +533,7 @@ var tenantSet = Definitions.DefinitionSet.define("orders")
 ```
 
 `sync`, `syncAll` and `syncGrouped` all throw `DefinitionSyncException` (a
-`FlowCatalystException` carrying `SdkError.PartialFailure`) if any category —
+`LogresException` carrying `SdkError.PartialFailure`) if any category —
 most commonly connections or subscriptions — could not be synced: a
 duplicate code within one scope, or an HTTP failure. A connection sync
 failure skips that SAME scope's subscription sync (their `connectionCode`s
@@ -564,7 +566,7 @@ JDK's `java.security` and `java.net.http` (no JOSE dependency, no web-framework 
 
 ```java
 var verifier = FieldTokenVerifier.builder()
-        .issuer("https://auth.flowcatalyst.io")   // the platform base URL (token iss)
+        .issuer("https://auth.logres.io")   // the platform base URL (token iss)
         .appCode("my-app")                        // tokens must be addressed to this app (aud)
         .build();                                 // jwksUrl(...) skips OIDC discovery
 
@@ -623,7 +625,7 @@ client.fieldWorkers().removePhoto(id);                                  // not a
 client.fieldPolicies().deletePhotos(clientId).getRemoved();            // every photo of the client's workers
 ```
 
-A refusal is a `FlowCatalystException` (`error()` carries the status and the body with the platform's
+A refusal is a `LogresException` (`error()` carries the status and the body with the platform's
 code: `PHOTO_EMPTY`, `PHOTO_TOO_LARGE` 413, `PHOTO_UNSUPPORTED_TYPE` 415, `PHOTO_TYPE_MISMATCH`,
 `PHOTO_DIMENSIONS_TOO_LARGE`, `PHOTO_UNREADABLE`, `PHOTO_BUSY` 503, `PHOTOS_DISABLED_FOR_CLIENT` 409,
 `PHOTOS_DISABLED` 404); a worker with no photo is a not-found error. The policy has `photosEnabled`
@@ -658,10 +660,12 @@ hand-made request only to set every setting.
 
 ```java
 WebhookSignature.verify(rawBodyBytes,
-        request.header("X-FlowCatalyst-Signature"),
-        request.header("X-FlowCatalyst-Timestamp"),
+        request.header(WebhookSignature.LOGRES_SIGNATURE_HEADER),
+        request.header(WebhookSignature.LOGRES_TIMESTAMP_HEADER),
         signingSecret);
 ```
+
+(`WebhookSignature.LEGACY_SIGNATURE_HEADER` / `WebhookSignature.LEGACY_TIMESTAMP_HEADER` are also exposed for legacy `X-FlowCatalyst-*` fallback.)
 
 The body must be the raw bytes as received (sign-then-parse).
 
@@ -692,7 +696,7 @@ the raw payload with no envelope, so `Delivery` is not for it.
 make build-java-sdk        # from the repo root: regenerates models + verify
 ```
 
-Models under `io.flowcatalyst.sdk.generated.model` are generated at build time
+Models under `io.logres.sdk.generated.model` are generated at build time
 from `openapi/openapi.json` (refreshed by `make sdk-spec`) — wire drift
 surfaces as compile errors in the hand-written resource layer.
 

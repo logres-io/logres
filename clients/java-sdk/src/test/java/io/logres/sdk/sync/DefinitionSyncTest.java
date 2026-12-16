@@ -1,0 +1,277 @@
+package io.logres.sdk.sync;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import io.logres.sdk.LogresClient;
+import io.logres.sdk.StubServer;
+import io.logres.sdk.annotations.AsDispatchPool;
+import io.logres.sdk.annotations.AsEventType;
+import io.logres.sdk.annotations.AsRole;
+import io.logres.sdk.annotations.AsSubscription;
+import io.logres.sdk.annotations.DefinitionScanner;
+import io.logres.sdk.sync.Definitions.DefinitionSet;
+import io.logres.sdk.sync.Definitions.Permission;
+import io.logres.sdk.sync.Definitions.PermissionRef;
+import io.logres.sdk.sync.SyncResult.Category;
+import java.util.List;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+class DefinitionSyncTest {
+
+    private static final ObjectMapper MAPPER = new ObjectMapper();
+    private static final String SYNC_OK =
+            "{\"applicationCode\":\"orders\",\"created\":1,\"updated\":0,\"deleted\":0,"
+                    + "\"syncedCodes\":[\"x\"]}";
+
+    private StubServer server;
+
+    @BeforeEach
+    void setUp() throws Exception {
+        server = new StubServer();
+        server.stubToken("tok");
+    }
+
+    @AfterEach
+    void tearDown() {
+        server.close();
+    }
+
+    private LogresClient client() {
+        return LogresClient.builder()
+                .baseUrl(server.baseUrl())
+                .clientCredentials("id", "secret")
+                .build();
+    }
+
+    @Test
+    void syncsCategoriesInOrderAndSkipsAbsentOnes() {
+        server.on("POST", "/api/applications/orders/roles/sync", 200, SYNC_OK);
+        server.on("POST", "/api/applications/orders/event-types/sync", 200, SYNC_OK);
+
+        DefinitionSet set = DefinitionSet.define("orders")
+                .withRoles(List.of(Definitions.Role.of("admin")))
+                .withEventTypes(List.of(
+                        Definitions.EventType.of("orders:sales:order:created", "Order Created")));
+
+        SyncResult result = client().definitions().sync(set, SyncOptions.removingUnlisted());
+
+        assertInstanceOf(Category.Synced.class, result.roles());
+        assertInstanceOf(Category.Synced.class, result.eventTypes());
+        assertEquals(Category.SKIPPED, result.subscriptions());
+        assertEquals(Category.SKIPPED, result.openapi());
+
+        List<String> syncCalls = server.requests.stream()
+                .map(StubServer.Recorded::pathAndQuery)
+                .filter(p -> p.contains("/sync"))
+                .toList();
+        assertEquals(2, syncCalls.size());
+        assertTrue(syncCalls.get(0).startsWith("/api/applications/orders/roles/sync"), "roles first");
+        assertTrue(syncCalls.stream().allMatch(p -> p.endsWith("removeUnlisted=true")));
+    }
+
+    @Test
+    void rolePermissionsResolveAgainstTheApplicationCode() throws Exception {
+        server.on("POST", "/api/applications/orders/roles/sync", 200, SYNC_OK);
+
+        DefinitionSet set = DefinitionSet.define("orders")
+                .withRoles(List.of(Definitions.Role.of("editor").withPermissions(List.of(
+                        Permission.of("Posts", "Post", "Edit"),
+                        PermissionRef.raw("ORDERS:admin:shipment:cancel")))));
+
+        client().definitions().sync(set);
+
+        JsonNode body = MAPPER.readTree(server.requests.getLast().body());
+        JsonNode permissions = body.get("roles").get(0).get("permissions");
+        assertEquals("orders:posts:post:edit", permissions.get(0).asText());
+        assertEquals("orders:admin:shipment:cancel", permissions.get(1).asText());
+    }
+
+    @Test
+    void scheduledJobsGroupByClientIdWithArchiveUnlistedInBody() throws Exception {
+        server.on("POST", "/api/applications/orders/scheduled-jobs/sync", 200,
+                "{\"applicationCode\":\"orders\",\"created\":[\"j1\"],\"updated\":[],"
+                        + "\"archived\":[]}");
+
+        DefinitionSet set = DefinitionSet.define("orders").withScheduledJobs(List.of(
+                Definitions.ScheduledJob.of("job-a", "Job A", List.of("0 0 * * * *")),
+                Definitions.ScheduledJob.of("job-b", "Job B", List.of("0 30 * * * *"))
+                        .withClientId("clt_X")));
+
+        SyncResult result = client().definitions().sync(set, SyncOptions.removingUnlisted());
+
+        List<StubServer.Recorded> calls = server.requests.stream()
+                .filter(r -> r.pathAndQuery().contains("scheduled-jobs/sync")).toList();
+        assertEquals(2, calls.size(), "one request per clientId group");
+
+        JsonNode platformBody = MAPPER.readTree(calls.get(0).body());
+        assertFalse(platformBody.has("clientId"));
+        assertTrue(platformBody.get("archiveUnlisted").asBoolean());
+        assertFalse(platformBody.get("jobs").get(0).has("clientId"),
+                "clientId must not ride along inside job objects");
+
+        JsonNode clientBody = MAPPER.readTree(calls.get(1).body());
+        assertEquals("clt_X", clientBody.get("clientId").asText());
+
+        Category.Synced jobs = assertInstanceOf(Category.Synced.class, result.scheduledJobs());
+        assertEquals(2, jobs.created(), "results merged across groups");
+    }
+
+    @Test
+    void openapiResultIsNormalisedToCategoryShape() {
+        server.on("POST", "/api/applications/orders/openapi/sync", 200,
+                "{\"applicationCode\":\"orders\",\"version\":\"3\","
+                        + "\"archivedPriorVersion\":\"2\",\"unchanged\":false}");
+
+        SyncResult result = client().definitions().sync(
+                DefinitionSet.define("orders")
+                        .withOpenapiSpec(java.util.Map.of("openapi", "3.1.0")));
+
+        Category.Synced openapi = assertInstanceOf(Category.Synced.class, result.openapi());
+        assertEquals(0, openapi.created());
+        assertEquals(1, openapi.updated());
+        assertEquals(List.of("3"), openapi.syncedCodes());
+    }
+
+    @Test
+    void skipFlagsForceSkipPresentCategories() {
+        DefinitionSet set = DefinitionSet.define("orders")
+                .withRoles(List.of(Definitions.Role.of("admin")));
+
+        SyncResult result = client().definitions().sync(set,
+                SyncOptions.defaults().skipping(SyncOptions.SyncCategory.ROLES));
+
+        assertEquals(Category.SKIPPED, result.roles());
+        assertTrue(server.requests.stream().noneMatch(r -> r.pathAndQuery().contains("/sync")));
+    }
+
+    // ── local duplicate-code checks ─────────────────────────────────
+    //
+    // Go's own SDK test suite added these checks (DefinitionSynchronizer's
+    // syncRoles/syncEventTypes/syncDispatchPools/syncScheduledJobs) without a
+    // single dedicated test for any of them — the connections/subscriptions
+    // duplicate checks are tested, these were not. Ported here in the same
+    // shape as the connections/subscriptions duplicate tests.
+
+    @Test
+    void duplicateRoleNameFailsLocallyAndThrows() {
+        DefinitionSet set = DefinitionSet.define("orders")
+                .withRoles(List.of(Definitions.Role.of("dup"), Definitions.Role.of("dup")));
+
+        DefinitionSyncException ex = assertThrows(
+                DefinitionSyncException.class, () -> client().definitions().sync(set));
+
+        Category.Failed failed = assertInstanceOf(Category.Failed.class, ex.result().roles());
+        assertTrue(failed.error().contains("dup"));
+        assertTrue(server.requests.stream().noneMatch(r -> r.pathAndQuery().contains("roles/sync")));
+    }
+
+    @Test
+    void duplicateEventTypeCodeFailsLocallyAndThrows() {
+        DefinitionSet set = DefinitionSet.define("orders")
+                .withEventTypes(List.of(
+                        Definitions.EventType.of("orders:sales:order:dup", "First"),
+                        Definitions.EventType.of("orders:sales:order:dup", "Second")));
+
+        DefinitionSyncException ex = assertThrows(
+                DefinitionSyncException.class, () -> client().definitions().sync(set));
+
+        Category.Failed failed = assertInstanceOf(Category.Failed.class, ex.result().eventTypes());
+        assertTrue(failed.error().contains("orders:sales:order:dup"));
+        assertTrue(server.requests.stream().noneMatch(r -> r.pathAndQuery().contains("event-types/sync")));
+    }
+
+    @Test
+    void duplicateDispatchPoolCodeFailsLocallyAndThrows() {
+        DefinitionSet set = DefinitionSet.define("orders")
+                .withDispatchPools(List.of(
+                        Definitions.DispatchPool.of("dup", "First"),
+                        Definitions.DispatchPool.of("dup", "Second")));
+
+        DefinitionSyncException ex = assertThrows(
+                DefinitionSyncException.class, () -> client().definitions().sync(set));
+
+        Category.Failed failed = assertInstanceOf(Category.Failed.class, ex.result().dispatchPools());
+        assertTrue(failed.error().contains("dup"));
+        assertTrue(server.requests.stream().noneMatch(r -> r.pathAndQuery().contains("dispatch-pools/sync")));
+    }
+
+    /**
+     * A duplicate scheduled-job code in one clientId group fails just that
+     * group; a distinct group still syncs (mirrors the connections/
+     * subscriptions "one scope's failure doesn't block a sibling" rule).
+     */
+    @Test
+    void duplicateScheduledJobCodeInOneGroupFailsThatGroupButOthersStillSync() throws Exception {
+        server.on("POST", "/api/applications/orders/scheduled-jobs/sync", 200,
+                "{\"applicationCode\":\"orders\",\"created\":[\"j1\"],\"updated\":[],"
+                        + "\"archived\":[]}");
+
+        DefinitionSet set = DefinitionSet.define("orders").withScheduledJobs(List.of(
+                Definitions.ScheduledJob.of("dup", "First", List.of("0 0 * * * *")),
+                Definitions.ScheduledJob.of("dup", "Second", List.of("0 0 * * * *")),
+                Definitions.ScheduledJob.of("ok", "OK", List.of("0 0 * * * *")).withClientId("clt_X")));
+
+        DefinitionSyncException ex = assertThrows(
+                DefinitionSyncException.class, () -> client().definitions().sync(set));
+
+        Category.Failed failed = assertInstanceOf(Category.Failed.class, ex.result().scheduledJobs());
+        assertTrue(failed.error().contains("dup"));
+        assertEquals(1, failed.created(), "the other (non-duplicate) group still synced");
+
+        List<StubServer.Recorded> calls = server.requests.stream()
+                .filter(r -> r.pathAndQuery().contains("scheduled-jobs/sync")).toList();
+        assertEquals(1, calls.size(), "only the clt_X group's request was sent");
+    }
+
+    // ── annotation scanning ─────────────────────────────────────────
+
+    @AsEventType(code = "orders:sales:order:created", name = "Order Created",
+            description = "A new order")
+    record OrderCreated(String orderId) {}
+
+    @AsSubscription(code = "order-hook", name = "Order Hook",
+            target = "https://app.example.com/hook",
+            eventTypes = {"orders:sales:order:created"},
+            mode = "BLOCK_ON_ERROR", maxRetries = 7)
+    static final class OrderHookHandler {}
+
+    @AsDispatchPool(code = "orders-pool", rateLimit = 200)
+    @AsRole(name = "admin", displayName = "Administrator",
+            permissions = {"orders:admin:*:*"}, clientManaged = true)
+    static final class OrdersDeclarations {}
+
+    @Test
+    void scannerBuildsDefinitionSetFromAnnotatedClasses() {
+        DefinitionSet set = DefinitionScanner.scan("orders",
+                List.of(OrderCreated.class, OrderHookHandler.class, OrdersDeclarations.class));
+
+        assertEquals("orders", set.applicationCode());
+        assertEquals("orders:sales:order:created", set.eventTypes().getFirst().code());
+        assertEquals("A new order", set.eventTypes().getFirst().description());
+
+        Definitions.Subscription subscription = set.subscriptions().getFirst();
+        assertEquals(Definitions.SubscriptionMode.BLOCK_ON_ERROR, subscription.mode());
+        assertEquals(7, subscription.maxRetries());
+        assertEquals(null, subscription.timeoutSeconds(), "sentinel -1 becomes null");
+        assertEquals("orders:sales:order:created",
+                subscription.eventTypes().getFirst().eventTypeCode());
+
+        Definitions.DispatchPool pool = set.dispatchPools().getFirst();
+        assertEquals("orders-pool", pool.name(), "name defaults to code");
+        assertEquals(200, pool.rateLimit());
+        assertEquals(null, pool.concurrency());
+
+        Definitions.Role role = set.roles().getFirst();
+        assertEquals("admin", role.name());
+        assertEquals(true, role.clientManaged());
+        assertEquals("orders:admin:*:*", role.permissions().getFirst().resolve("orders"));
+    }
+}

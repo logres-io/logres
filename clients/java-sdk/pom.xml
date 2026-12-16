@@ -132,13 +132,13 @@
               <inputSpec>${project.basedir}/openapi/openapi.json</inputSpec>
               <generatorName>java</generatorName>
               <library>native</library>
-              <modelPackage>io.flowcatalyst.sdk.generated.model</modelPackage>
+              <modelPackage>io.logres.sdk.generated.model</modelPackage>
               <generateApis>false</generateApis>
               <generateModelDocumentation>false</generateModelDocumentation>
               <generateApiDocumentation>false</generateApiDocumentation>
               <!-- Models only. The generator's own client (ApiClient, the RFC3339 date
                    classes) is Jackson 2 by template and nothing here used it; the SDK's
-                   client is io.flowcatalyst.sdk.http on Jackson 3 (owner ruling 2026-09-06:
+                   client is io.logres.sdk.http on Jackson 3 (owner ruling 2026-09-06:
                    no Jackson 2 in the SDK). -->
               <generateSupportingFiles>false</generateSupportingFiles>
               <configOptions>

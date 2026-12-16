@@ -1,0 +1,36 @@
+package io.logres.sdk.error;
+
+/**
+ * The single exception thrown by SDK operations. The {@link SdkError} variant
+ * it carries identifies the failure; switch on {@link #error()} to handle
+ * specific cases.
+ *
+ * <p>Not {@code final}: an operation that needs to carry extra typed context
+ * beyond the {@link SdkError} — e.g. {@code
+ * io.logres.sdk.sync.DefinitionSyncException}, which carries the
+ * partial {@code SyncResult} a failed definition sync still produced — does
+ * so as a subclass, so {@code catch (LogresException e)} keeps
+ * catching everything the SDK throws.
+ */
+public class LogresException extends RuntimeException {
+
+    private final transient SdkError error;
+
+    public LogresException(SdkError error) {
+        super(error.message(), cause(error));
+        this.error = error;
+    }
+
+    public SdkError error() {
+        return error;
+    }
+
+    private static Throwable cause(SdkError error) {
+        return switch (error) {
+            case SdkError.Network n -> n.cause();
+            case SdkError.TokenFetchFailed t -> t.cause();
+            case SdkError.OutcomeUnknown u -> u.cause();
+            default -> null;
+        };
+    }
+}
