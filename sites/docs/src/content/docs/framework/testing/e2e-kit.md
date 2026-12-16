@@ -218,11 +218,7 @@ Its configuration (`go/examples/orders-demo/e2e/playwright.config.ts`) is `defin
 make -C go e2e-orders
 ```
 
-That builds the SPA and the launcher, then runs the shared orders suite against it. Read the first caution below before you run it.
-
-:::caution[`make -C go e2e-orders` names a path that does not exist]
-The target runs `node_modules/@flowcatalyst/ui/src/e2e/cli.ts`, but the package is `@seroni/ui`. Until the Makefile is fixed, run the Makefile's steps yourself with `@seroni/ui` in that path.
-:::
+That builds the SPA and the launcher, then runs the shared orders suite against it.
 
 See also [Testing](/framework/testing/testing/).
 

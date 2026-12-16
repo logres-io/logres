@@ -224,8 +224,8 @@ What each language ships, and what it adds to the wiring:
 
 | Language | Package | Notes |
 |---|---|---|
-| Go | `seroni.logres.io/go/logres` | A Go module of its own, so no other framework package pulls in the platform SDK. It requires `github.com/flowcatalyst/go-sdk` v0.13.0 from the module proxy, so no platform checkout is needed. Both framework modules must be released with tags. To build against an unreleased SDK, `make -C go fc-modfile FCSDK=<path to the SDK checkout>` writes an uncommitted `go/logres/go.local.work` with a `replace` to it. |
-| Java | `seroni-logres`, package `io.logres.seroni.flowcatalyst` | The only module that imports the SDK, `io.flowcatalyst:flowcatalyst-sdk`. |
+| Go | `seroni.logres.io/go/logres` | A Go module of its own, so no other framework package pulls in the platform SDK. It requires `github.com/logres-io/go-sdk` v0.16.0 from the module proxy, so no platform checkout is needed. Both framework modules must be released with tags. To build against an unreleased SDK, `make -C go fc-modfile FCSDK=<path to the SDK checkout>` writes an uncommitted `go/logres/go.local.work` with a `replace` to it. |
+| Java | `seroni-logres`, package `io.logres.seroni.flowcatalyst` | The only module that imports the SDK, `io.logres:logres-sdk`. |
 | TypeScript | `@seroni/logres` | Workspace package. |
 | Rust | `seroni-logres` | Its own `reqwest` client. The `postgres` Cargo feature adds `seroni_logres::migration_set()` (the `fw_dispatch_once` table under `FLOWCATALYST_MODULE_ID`, `"flowcatalyst"`), `claim_once` and `purge_once_before`. |
 
@@ -397,7 +397,7 @@ A `PlatformError` carries `kind`, `status`, `code`, `server_message` and `messag
 | | Go | Java | Rust |
 |---|---|---|---|
 | Error type (status and platform code, never a body or credential: it shows on the health endpoint) | `*PlatformError` (`Kind()`, `Status()`, `Code()`) | unchecked `PlatformException` | `PlatformError`, `PlatformErrorKind` (`NotFound`, `Rejected`, `Forbidden`, `Other`) |
-| Built on | `github.com/flowcatalyst/go-sdk/client` | `io.flowcatalyst.sdk.FlowCatalystClient` | its own `reqwest` (rustls-tls) client |
+| Built on | `github.com/logres-io/go-sdk/client` | `io.logres.sdk.LogresClient` | its own `reqwest` (rustls-tls) client |
 | Is it enabled | `Enabled()` | `isEnabled()` | `enabled()` |
 | Application code | `Application()` | `application()` | `application()` |
 | Platform address | `BaseURL()` | `baseUrl()` | `base_url()` |

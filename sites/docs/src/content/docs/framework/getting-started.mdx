@@ -126,7 +126,7 @@ tags. For example, make your build resolve it:
 <TabItem label="Go">
 
 ```sh
-go get seroni.logres.io/go@v0.16.0
+go get seroni.logres.io/go@v0.17.0
 ```
 
 The Go framework is five modules under `go/` of the framework repository. A version is a tag with
@@ -134,11 +134,11 @@ the directory as prefix, resolved by the Go module proxy:
 
 | Module | Tag | Released | What it is |
 |---|---|---|---|
-| `seroni.logres.io/go` | `go/vX.Y.Z` | **v0.16.0** | The core: `fw`, `config`, `database`, `usecase`, `httpfw`, `locks`, `push`, `auth`, `admin`, `flags`, `protect`, `longrun`, `mcp`, and the rest |
+| `seroni.logres.io/go` | `go/vX.Y.Z` | **v0.17.0** | The core: `fw`, `config`, `database`, `usecase`, `httpfw`, `locks`, `push`, `auth`, `admin`, `flags`, `protect`, `longrun`, `mcp`, and the rest |
 | `seroni.logres.io/go/ui` | `go/ui/vX.Y.Z` | **v0.13.1** | The optional server-rendered UI (templ, Datastar, design tokens and themes, i18n) |
-| `seroni.logres.io/go/logres` | `go/logres/vX.Y.Z` | **v0.13.0** | The platform integration (client, definition sync, receivers). The only module that imports the platform SDK (`github.com/flowcatalyst/go-sdk`) |
-| `seroni.logres.io/go/ui/fwui` | `go/ui/fwui/vX.Y.Z` | **v0.8.0** | Wiring between `go/ui`, `httpfw`, `push` and `longrun` (live views, admin pages, long-run progress) |
-| `seroni.logres.io/go/fwcli` | `go/fwcli/vX.Y.Z` | **v0.12.0** | `seroni`, the scaffolding and skills CLI (`seroni new`, `seroni skills update`) |
+| `seroni.logres.io/go/logres` | `go/logres/vX.Y.Z` | **v0.14.0** | The platform integration (client, definition sync, receivers). The only module that imports the platform SDK (`github.com/logres-io/go-sdk`) |
+| `seroni.logres.io/go/ui/fwui` | `go/ui/fwui/vX.Y.Z` | **v0.9.0** | Wiring between `go/ui`, `httpfw`, `push` and `longrun` (live views, admin pages, long-run progress) |
+| `seroni.logres.io/go/fwcli` | `go/fwcli/vX.Y.Z` | **v0.13.0** | `seroni`, the scaffolding and skills CLI (`seroni new`, `seroni skills update`) |
 
 There is no BOM, build tag or feature flag: a driver is a package (`locks/redislock`) compiled only
 when you import it. The core module requires directly:
@@ -153,7 +153,7 @@ when you import it. The core module requires directly:
 | embedded-postgres, `lib/pq`, `golang.org/x/tools` | test and build tooling |
 
 See [In Go, the standard library is most of the framework](/framework/#in-go-the-standard-library-is-most-of-the-framework).
-The platform integration is `go get seroni.logres.io/go/logres@v0.13.0`
+The platform integration is `go get seroni.logres.io/go/logres@v0.14.0`
 ([Framework status](/framework/status/)). For tests, one line starts an embedded PostgreSQL 18 per
 test binary, and `fwtest.NewDatabase(t)` clones a database per test
 ([Testing](/framework/testing/testing/)):
@@ -182,7 +182,7 @@ func TestMain(m *testing.M) { fwtest.Main(m) }
 
 The framework is published to **GitHub Packages** (`https://maven.pkg.github.com/logres-io/seroni`)
 whenever a tag `v<major>.<minor>.<patch>` is pushed; the tag sets the version of every module. The
-latest tag is **0.16.0**. GitHub Packages wants a token with `read:packages` even for a public
+latest tag is **0.17.0**. GitHub Packages wants a token with `read:packages` even for a public
 package, so keep it in `~/.m2/settings.xml`, never in the project. Then add the repository to your
 `pom.xml`, for dependencies and for the checked-SQL plugin:
 
@@ -213,7 +213,7 @@ configures Java 25, imports `seroni-bom`, enables Error Prone, NullAway and the 
 <parent>
   <groupId>io.logres</groupId>
   <artifactId>seroni-app-parent</artifactId>
-  <version>0.16.0</version>
+  <version>0.17.0</version>
   <relativePath/>
 </parent>
 
@@ -246,7 +246,7 @@ Zonky):
 
 ```xml title="pom.xml"
 <properties>
-  <seroni.version>0.16.0</seroni.version>
+  <seroni.version>0.17.0</seroni.version>
   <maven.compiler.release>25</maven.compiler.release>
   <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 </properties>
@@ -284,10 +284,9 @@ List the modules you use without versions, plus `maven-compiler-plugin` `3.16.0`
 | `seroni-errorprone` | Six compile-time Error Prone guardrails | [Tracing and logging](/framework/core/tracing-and-logging/) |
 | `seroni-logging-logback` | Optional `SpanLogEventAppender`: safe SLF4J `WARN` and `ERROR` events on the active span | [Tracing and logging](/framework/core/tracing-and-logging/) |
 
-`seroni-logres` depends on the platform's Java SDK, `io.flowcatalyst:flowcatalyst-sdk` (the BOM's
-`flowcatalyst-sdk.version`, 0.5.0). The framework does not publish it, and `seroni-core`,
-`seroni-http` and `seroni-data` do not need it, so leave `seroni-logres` out until you use the
-platform.
+`seroni-logres` depends on the platform's Java SDK, `io.logres:logres-sdk` (the BOM's
+`logres-sdk.version`, 0.8.0). `seroni-core`, `seroni-http` and `seroni-data` do not need it, so
+leave `seroni-logres` out until you use the platform.
 
 To build the framework yourself instead of using the registry, install it from a clone (no Docker;
 leave Redis tests out or run a `redis-server`):
@@ -303,11 +302,11 @@ the release version only while it runs. So the install above gives `0.1.0-SNAPSH
 release under its own version, do what the workflow does:
 
 ```sh
-git checkout v0.16.0
+git checkout v0.17.0
 V=org.codehaus.mojo:versions-maven-plugin:2.19.1
 ./mvnw -B $V:set-property -f seroni-app-parent/pom.xml \
-  -Dproperty=seroni.version -DnewVersion=0.16.0 -DgenerateBackupPoms=false
-./mvnw -B $V:set -DnewVersion=0.16.0 -DprocessAllModules=true \
+  -Dproperty=seroni.version -DnewVersion=0.17.0 -DgenerateBackupPoms=false
+./mvnw -B $V:set -DnewVersion=0.17.0 -DprocessAllModules=true \
   -DgenerateBackupPoms=false
 ./mvnw install -DskipTests
 git checkout -- .          # put the poms back
@@ -883,7 +882,7 @@ Problems outside start-up:
 | Problem | Cause | Instead |
 |---|---|---|
 | Maven cannot download `io.logres:seroni-*` | GitHub Packages needs a `read:packages` token, even for a public package | A `github` server entry in `~/.m2/settings.xml`, the repository in `pom.xml`, and not `0.1.0` |
-| Maven cannot resolve `io.flowcatalyst:flowcatalyst-sdk` | `seroni-logres` needs the platform's Java SDK, which the framework does not publish | Leave `seroni-logres` out until you need the platform |
+| Maven cannot resolve `io.logres:logres-sdk` | `seroni-logres` needs the platform's Java SDK (`io.logres:logres-sdk`, published to Maven Central) | Verify Maven Central access or leave `seroni-logres` out until you need the platform |
 | Go Redis tests fail instead of skipping | Deliberate: a Redis test never skips | Install `redis-server` or `valkey-server`, or set `FW_TEST_REDIS_URL` |
 
 <LangOnly lang="Java">
