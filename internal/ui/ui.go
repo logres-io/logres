@@ -441,7 +441,7 @@ func Mount(r chi.Router, cfg Config) error {
 			(&pages.IdentityProviders{Store: cfg.IdentityProviders, Ops: cfg.IdentityProviderOps, Roles: cfg.Roles, Clients: cfg.Clients, ClientNames: cfg.ClientStore, Certs: cfg.IdentityProviderCerts, CertOps: cfg.IdentityProviderCertOps, Issuer: cfg.IdentityProviderIssuer, Shell: sh}).Mount(r)
 			(&pages.EmailDomains{Store: cfg.EmailDomains, Ops: cfg.EmailDomainOps, IdPs: cfg.IdentityProviders, Clients: cfg.Clients, ClientNames: cfg.ClientStore, Shell: sh}).Mount(r)
 			(&pages.AuditLogPage{Store: cfg.Audit, Apps: cfg.ApplicationStore, Clients: cfg.ClientStore, Shell: sh}).Mount(r)
-			(&pages.LoginAttempts{Store: cfg.LoginAttempts, Principals: cfg.LoginPrincipals, Shell: sh}).Mount(r)
+			(&pages.LoginAttempts{Store: cfg.LoginAttempts, Principals: cfg.LoginPrincipals, OAuthClients: cfg.OAuthClients, Shell: sh}).Mount(r)
 			if cfg.Partitions != nil {
 				(&pages.Partitions{Reader: cfg.Partitions, Shell: sh}).Mount(r)
 			}

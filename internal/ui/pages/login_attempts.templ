@@ -69,6 +69,9 @@ templ loginPage(v loginView) {
 templ loginFilters(v loginView) {
 	@kit.FilterSelect(kit.FilterSelectProps{Name: "attemptType", Label: "Attempt Type", Placeholder: "All Types", Options: withChosen(loginTypeOptions, nonEmpty(v.Query.Type), nil), Selected: v.Query.Type, Attrs: templ.Attributes{"data-on:change": loginLiveGet}})
 	@kit.FilterSelect(kit.FilterSelectProps{Name: "outcome", Label: "Outcome", Placeholder: "All Outcomes", Options: withChosen(loginOutcomeOptions, nonEmpty(v.Query.Outcome), nil), Selected: v.Query.Outcome, Attrs: templ.Attributes{"data-on:change": loginLiveGet}})
+	if len(v.ClientOptions) > 0 || v.Query.OAuthClientID != "" {
+		@kit.FilterSelect(kit.FilterSelectProps{Name: "oauthClientId", Label: "OAuth Client", Placeholder: "All Clients", Options: withChosen(v.ClientOptions, nonEmpty(v.Query.OAuthClientID), nil), Selected: v.Query.OAuthClientID, Attrs: templ.Attributes{"data-on:change": loginLiveGet}})
+	}
 	@kit.DateRange(kit.DateRangeProps{
 		ID: "login-range", Label: "Attempted (UTC days)", FromName: "from", ToName: "to", From: v.Query.From, To: v.Query.To,
 		FromLabel: "Attempted from", ToLabel: "Attempted to",
@@ -85,7 +88,7 @@ templ loginMuted(text string) {
 }
 
 templ loginTable(v loginView) {
-	@kit.Table(kit.TableProps{ID: "login-table", Dense: true, Class: "min-w-[48rem]"}) {
+	@kit.Table(kit.TableProps{ID: "login-table", Dense: true, Class: "min-w-[56rem]"}) {
 		@kit.THead(kit.THeadProps{Caps: true}) {
 			@kit.TR(kit.TRProps{Static: true}) {
 				@kit.TH(kit.THProps{}) {
@@ -101,6 +104,9 @@ templ loginTable(v loginView) {
 					Identifier
 				}
 				@kit.TH(kit.THProps{}) {
+					Client
+				}
+				@kit.TH(kit.THProps{}) {
 					Failure Reason
 				}
 				@kit.TH(kit.THProps{}) {
@@ -113,7 +119,7 @@ templ loginTable(v loginView) {
 		}
 		@kit.TBody(kit.TBodyProps{ID: "login-rows", Striped: true, Attrs: templ.Attributes{"data-on:click": loginRowClick}}) {
 			if e := v.empty(); e != nil {
-				@kit.EmptyRow(kit.EmptyRowProps{Colspan: 7, Empty: *e})
+				@kit.EmptyRow(kit.EmptyRowProps{Colspan: 8, Empty: *e})
 			}
 			for _, row := range v.Rows {
 				@kit.TR(kit.TRProps{Clickable: true}) {
@@ -128,6 +134,17 @@ templ loginTable(v loginView) {
 					}
 					@kit.TD(kit.TDProps{}) {
 						<span class="font-mono text-sm">{ row.Identifier }</span>
+					}
+					@kit.TD(kit.TDProps{}) {
+						if row.ClientLabel != "" {
+							if row.ClientLabel != row.ClientID {
+								<span class="text-sm" title={ row.ClientID }>{ row.ClientLabel }</span>
+							} else {
+								<span class="font-mono text-sm">{ row.ClientLabel }</span>
+							}
+						} else {
+							<span class="text-muted-foreground">-</span>
+						}
 					}
 					@kit.TD(kit.TDProps{}) {
 						@loginMuted(row.Reason)
@@ -195,6 +212,27 @@ templ loginDrawerBody(d loginDetail) {
 			if d.PrincipalID != "" {
 				@kit.DetailField(kit.DetailFieldProps{Label: "Principal ID", Span: true}) {
 					@loginLinked(d.PrincipalID, d.PrincipalHref)
+				}
+			}
+			if d.OAuthClientID != "" {
+				@kit.DetailField(kit.DetailFieldProps{Label: "OAuth Client", Span: true}) {
+					if d.OAuthClientName != "" {
+						<div class="flex flex-wrap items-baseline gap-2">
+							if d.ClientHref != "" {
+								<a href={ templ.SafeURL(d.ClientHref) } class="text-primary">{ d.OAuthClientName }</a>
+							} else {
+								<span>{ d.OAuthClientName }</span>
+							}
+							<span class="font-mono text-xs text-muted-foreground wrap-anywhere">{ d.OAuthClientID }</span>
+						</div>
+					} else {
+						@loginLinked(d.OAuthClientID, d.ClientHref)
+					}
+				}
+			}
+			if d.RedirectURI != "" {
+				@kit.DetailField(kit.DetailFieldProps{Label: "Callback URL", Span: true}) {
+					<span class="font-mono text-sm wrap-anywhere">{ d.RedirectURI }</span>
 				}
 			}
 			if d.IP != "" {

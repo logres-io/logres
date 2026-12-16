@@ -734,6 +734,8 @@ type IamLoginAttempt struct {
 	IpAddress     *string          `db:"ip_address"`
 	UserAgent     *string          `db:"user_agent"`
 	AttemptedAt   time.Time        `db:"attempted_at"`
+	OauthClientID *string          `db:"oauth_client_id"`
+	RedirectUri   *string          `db:"redirect_uri"`
 }
 
 type IamMfaEmailPin struct {

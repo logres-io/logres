@@ -288,6 +288,9 @@ func (s *State) recordAttempt(r *http.Request, t loginattempt.AttemptType, outco
 	if ua := strings.TrimSpace(r.UserAgent()); ua != "" {
 		a.UserAgent = &ua
 	}
+	if t == loginattempt.AttemptServiceAccountToken {
+		a.OAuthClientID = loginattempt.SanitizeClientID(identifier)
+	}
 	_ = s.LoginAttempts.Record(r.Context(), a)
 }
 

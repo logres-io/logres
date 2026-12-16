@@ -382,3 +382,48 @@ func TestDropPartitionsOlderThan_DropsOnlyPartitionsWhollyBeforeCutoff(t *testin
 		`SELECT COUNT(*) FROM pg_class WHERE relname = $1`, currentName).Scan(&currentCount))
 	assert.Equal(t, 1, currentCount, "the current quarter's partition must survive")
 }
+
+func TestRecordAndFindPage_OAuthClientContext(t *testing.T) {
+	ctx := context.Background()
+	pool := testpg.Pool(t)
+	repo := loginattempt.NewRepository(pool)
+
+	const email = "oauth-context-test@example.com"
+	ident := email
+
+	a1 := loginattempt.New(loginattempt.AttemptUserLogin, loginattempt.OutcomeSuccess)
+	a1.Identifier = &ident
+	a1.SetClientContext("client_integral", "https://integral.example.com/flowcatalyst/callback?code=secret&state=123#frag")
+	require.NoError(t, repo.Record(ctx, a1))
+
+	a2 := loginattempt.New(loginattempt.AttemptUserLogin, loginattempt.OutcomeSuccess)
+	a2.Identifier = &ident
+	a2.SetClientContext("client_portal", "https://portal.example.com/auth/callback")
+	require.NoError(t, repo.Record(ctx, a2))
+
+	// Filter by OAuthClientID returns only the matching attempt, with query/fragment stripped.
+	clientFilter := "client_integral"
+	rows, err := repo.FindPage(ctx, loginattempt.ListParams{
+		Identifier:    &ident,
+		OAuthClientID: &clientFilter,
+		Limit:         10,
+	})
+	require.NoError(t, err)
+	require.Len(t, rows, 1)
+	require.NotNil(t, rows[0].OAuthClientID)
+	require.NotNil(t, rows[0].RedirectURI)
+	assert.Equal(t, "client_integral", *rows[0].OAuthClientID)
+	assert.Equal(t, "https://integral.example.com/flowcatalyst/callback", *rows[0].RedirectURI)
+
+	// FindRecentByIdentifier also hydrates both columns.
+	recent, err := repo.FindRecentByIdentifier(ctx, email, 5)
+	require.NoError(t, err)
+	require.Len(t, recent, 2)
+	var seen []string
+	for _, r := range recent {
+		if r.OAuthClientID != nil {
+			seen = append(seen, *r.OAuthClientID)
+		}
+	}
+	assert.ElementsMatch(t, []string{"client_integral", "client_portal"}, seen)
+}

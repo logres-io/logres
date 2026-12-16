@@ -14,6 +14,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"github.com/logres-io/go-sdk/usecase"
+	"github.com/logres-io/logres/internal/platform/loginattempt"
 	"github.com/logres-io/logres/internal/platform/mfa"
 	"github.com/logres-io/logres/internal/platform/principal"
 	"github.com/logres-io/logres/internal/platform/shared/httperror"
@@ -117,6 +118,8 @@ type verifyRequest struct {
 	Method         string `json:"method"`
 	Code           string `json:"code"`
 	RememberDevice bool   `json:"rememberDevice"`
+	OAuthClientID  string `json:"oauthClientId,omitempty"`
+	RedirectURI    string `json:"redirectUri,omitempty"`
 }
 
 func (e *Endpoint) handle2FAVerify(w http.ResponseWriter, r *http.Request) {
@@ -124,6 +127,7 @@ func (e *Endpoint) handle2FAVerify(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSON(w, r, &req) {
 		return
 	}
+	r = r.WithContext(loginattempt.WithClientContext(r.Context(), req.OAuthClientID, req.RedirectURI))
 	p, err := e.tf.Verify(w, r, req.MFAToken, req.Method, req.Code, req.RememberDevice)
 	if err != nil {
 		if pcr, ok := errors.AsType[*PasswordChangeRequiredError](err); ok {
@@ -166,8 +170,10 @@ type enrollBeginRequest struct {
 }
 
 type enrollConfirmRequest struct {
-	EnrollToken string `json:"enrollToken"`
-	Code        string `json:"code"`
+	EnrollToken   string `json:"enrollToken"`
+	Code          string `json:"code"`
+	OAuthClientID string `json:"oauthClientId,omitempty"`
+	RedirectURI   string `json:"redirectUri,omitempty"`
 }
 
 func (e *Endpoint) handle2FAEnrollTOTPBegin(w http.ResponseWriter, r *http.Request) {
@@ -210,6 +216,7 @@ func (e *Endpoint) enrollConfirm(w http.ResponseWriter, r *http.Request, method 
 	if !decodeJSON(w, r, &req) {
 		return
 	}
+	r = r.WithContext(loginattempt.WithClientContext(r.Context(), req.OAuthClientID, req.RedirectURI))
 	p, codes, err := e.tf.CompleteEnrollment(w, r, req.EnrollToken, method, req.Code)
 	if err != nil {
 		e.writeEnrollErr(w, method, err)

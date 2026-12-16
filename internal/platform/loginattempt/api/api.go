@@ -41,6 +41,8 @@ type LoginAttemptResponse struct {
 	PrincipalID   *string         `json:"principalId"`
 	IPAddress     *string         `json:"ipAddress"`
 	UserAgent     *string         `json:"userAgent"`
+	OAuthClientID *string         `json:"oauthClientId,omitempty"`
+	RedirectURI   *string         `json:"redirectUri,omitempty"`
 	AttemptedAt   httpcompat.Time `json:"attemptedAt"`
 }
 
@@ -65,19 +67,22 @@ func attemptFromEntity(a *loginattempt.LoginAttempt) LoginAttemptResponse {
 		PrincipalID:   a.PrincipalID,
 		IPAddress:     a.IPAddress,
 		UserAgent:     a.UserAgent,
+		OAuthClientID: a.OAuthClientID,
+		RedirectURI:   a.RedirectURI,
 		AttemptedAt:   jsontime.New(a.AttemptedAt),
 	}
 }
 
 type listInput struct {
-	AttemptType string `query:"attemptType"`
-	Outcome     string `query:"outcome"`
-	Identifier  string `query:"identifier"`
-	PrincipalID string `query:"principalId"`
-	DateFrom    string `query:"dateFrom"`
-	DateTo      string `query:"dateTo"`
-	After       string `query:"after"`
-	PageSize    int    `query:"pageSize"`
+	AttemptType   string `query:"attemptType"`
+	Outcome       string `query:"outcome"`
+	Identifier    string `query:"identifier"`
+	PrincipalID   string `query:"principalId"`
+	OAuthClientID string `query:"oauthClientId"`
+	DateFrom      string `query:"dateFrom"`
+	DateTo        string `query:"dateTo"`
+	After         string `query:"after"`
+	PageSize      int    `query:"pageSize"`
 }
 
 func (s *State) list(ctx context.Context, in *listInput) (*apicommon.Out[LoginAttemptListResponse], error) {
@@ -91,11 +96,12 @@ func (s *State) list(ctx context.Context, in *listInput) (*apicommon.Out[LoginAt
 		size = 50
 	}
 	params := loginattempt.ListParams{
-		Limit:       size + 1,
-		AttemptType: apicommon.OptStr(in.AttemptType),
-		Outcome:     apicommon.OptStr(in.Outcome),
-		Identifier:  apicommon.OptStr(in.Identifier),
-		PrincipalID: apicommon.OptStr(in.PrincipalID),
+		Limit:         size + 1,
+		AttemptType:   apicommon.OptStr(in.AttemptType),
+		Outcome:       apicommon.OptStr(in.Outcome),
+		Identifier:    apicommon.OptStr(in.Identifier),
+		PrincipalID:   apicommon.OptStr(in.PrincipalID),
+		OAuthClientID: apicommon.OptStr(in.OAuthClientID),
 	}
 	if t, ok := parseTime(in.DateFrom); ok {
 		params.DateFrom = &t

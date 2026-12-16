@@ -11,6 +11,7 @@ import (
 	"github.com/logres-io/logres/internal/platform/auth/mfatoken"
 	"github.com/logres-io/logres/internal/platform/auth/passwordhash"
 	"github.com/logres-io/logres/internal/platform/auth/passwordpolicy"
+	"github.com/logres-io/logres/internal/platform/loginattempt"
 	"github.com/logres-io/logres/internal/platform/mfa"
 	"github.com/logres-io/logres/internal/platform/principal"
 	platformmw "github.com/logres-io/logres/internal/platform/shared/middleware"
@@ -142,10 +143,13 @@ func (e *Endpoint) handleChangeRequiredPassword(w http.ResponseWriter, r *http.R
 	var req struct {
 		PasswordChangeToken string `json:"passwordChangeToken"`
 		NewPassword         string `json:"newPassword"`
+		OAuthClientID       string `json:"oauthClientId,omitempty"`
+		RedirectURI         string `json:"redirectUri,omitempty"`
 	}
 	if !decodeJSON(w, r, &req) {
 		return
 	}
+	r = r.WithContext(loginattempt.WithClientContext(r.Context(), req.OAuthClientID, req.RedirectURI))
 	var (
 		claims      *mfatoken.Claims
 		mfaVerified bool

@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -82,7 +83,102 @@ type LoginAttempt struct {
 	PrincipalID   *string     `json:"principalId,omitempty"`
 	IPAddress     *string     `json:"ipAddress,omitempty"`
 	UserAgent     *string     `json:"userAgent,omitempty"`
+	OAuthClientID *string     `json:"oauthClientId,omitempty"`
+	RedirectURI   *string     `json:"redirectUri,omitempty"`
 	AttemptedAt   time.Time   `json:"attemptedAt"`
+}
+
+// ClientContext identifies the OAuth client and callback URL that initiated an
+// interactive login attempt (empty for direct Platform Console sign-ins).
+type ClientContext struct {
+	OAuthClientID string
+	RedirectURI   string
+}
+
+type clientContextKey struct{}
+
+// WithClientContext attaches OAuth client/callback metadata to ctx so
+// downstream login attempt recording captures it without threading extra
+// parameters through every intermediate helper.
+func WithClientContext(ctx context.Context, oauthClientID, redirectURI string) context.Context {
+	if strings.TrimSpace(oauthClientID) == "" && strings.TrimSpace(redirectURI) == "" {
+		return ctx
+	}
+	return context.WithValue(ctx, clientContextKey{}, ClientContext{
+		OAuthClientID: oauthClientID,
+		RedirectURI:   redirectURI,
+	})
+}
+
+// ClientContextFrom retrieves any OAuth client/callback metadata attached to ctx.
+func ClientContextFrom(ctx context.Context) ClientContext {
+	if ctx == nil {
+		return ClientContext{}
+	}
+	v, _ := ctx.Value(clientContextKey{}).(ClientContext)
+	return v
+}
+
+// SetClientContext sanitizes and populates the OAuth client ID and callback URL
+// on a login attempt.
+func (a *LoginAttempt) SetClientContext(oauthClientID, redirectURI string) {
+	a.OAuthClientID = SanitizeClientID(oauthClientID)
+	a.RedirectURI = SanitizeRedirectURI(redirectURI)
+}
+
+const (
+	maxOAuthClientIDLen = 255
+	maxRedirectURILen   = 1024
+)
+
+// SanitizeClientID trims and validates an OAuth client ID for persistence on
+// iam_login_attempts, returning nil when empty or containing control characters.
+func SanitizeClientID(raw string) *string {
+	s := strings.TrimSpace(raw)
+	if s == "" || hasControlChar(s) {
+		return nil
+	}
+	if len(s) > maxOAuthClientIDLen {
+		s = s[:maxOAuthClientIDLen]
+	}
+	return &s
+}
+
+// SanitizeRedirectURI strips credentials, query strings, and fragments from a
+// callback URL before persisting it on iam_login_attempts so OAuth codes,
+// state values, or secrets are never written to the audit table. Returns nil
+// for empty, malformed, or schemeless values.
+func SanitizeRedirectURI(raw string) *string {
+	s := strings.TrimSpace(raw)
+	if s == "" || hasControlChar(s) {
+		return nil
+	}
+	u, err := url.Parse(s)
+	if err != nil || u.Scheme == "" || (u.Host == "" && u.Opaque == "") {
+		return nil
+	}
+	u.User = nil
+	u.RawQuery = ""
+	u.ForceQuery = false
+	u.Fragment = ""
+	u.RawFragment = ""
+	clean := u.String()
+	if clean == "" {
+		return nil
+	}
+	if len(clean) > maxRedirectURILen {
+		clean = clean[:maxRedirectURILen]
+	}
+	return &clean
+}
+
+func hasControlChar(s string) bool {
+	for i := 0; i < len(s); i++ {
+		if s[i] < 0x20 || s[i] == 0x7f {
+			return true
+		}
+	}
+	return false
 }
 
 // New constructs a LoginAttempt.
@@ -103,13 +199,21 @@ func NewRepository(pool *pgxpool.Pool) *Repository { return &Repository{pool: po
 
 // Record persists a single attempt. Called by the auth subdomain on every login.
 func (r *Repository) Record(ctx context.Context, a *LoginAttempt) error {
+	var oauthClientID, redirectURI *string
+	if a.OAuthClientID != nil {
+		oauthClientID = SanitizeClientID(*a.OAuthClientID)
+	}
+	if a.RedirectURI != nil {
+		redirectURI = SanitizeRedirectURI(*a.RedirectURI)
+	}
 	_, err := r.pool.Exec(ctx,
 		`INSERT INTO iam_login_attempts
 		     (id, attempt_type, outcome, failure_reason, identifier, principal_id,
-		      ip_address, user_agent, attempted_at)
-		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+		      ip_address, user_agent, attempted_at, oauth_client_id, redirect_uri)
+		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
 		a.ID, string(a.AttemptType), string(a.Outcome), a.FailureReason,
-		a.Identifier, a.PrincipalID, a.IPAddress, a.UserAgent, a.AttemptedAt)
+		a.Identifier, a.PrincipalID, a.IPAddress, a.UserAgent, a.AttemptedAt,
+		oauthClientID, redirectURI)
 	return err
 }
 
@@ -270,15 +374,16 @@ func (r *Repository) GlobalCeilingTrippedAt(ctx context.Context, identifier stri
 // ListParams filters a cursor-paginated query. AfterTime+AfterID together
 // form the keyset cursor (exclusive) for the next page.
 type ListParams struct {
-	AttemptType *string
-	Outcome     *string
-	Identifier  *string
-	PrincipalID *string
-	DateFrom    *time.Time
-	DateTo      *time.Time
-	AfterTime   *time.Time
-	AfterID     *string
-	Limit       int
+	AttemptType   *string
+	Outcome       *string
+	Identifier    *string
+	PrincipalID   *string
+	OAuthClientID *string
+	DateFrom      *time.Time
+	DateTo        *time.Time
+	AfterTime     *time.Time
+	AfterID       *string
+	Limit         int
 }
 
 // FindPage returns attempts ordered by (attempted_at, id) DESC, applying the
@@ -290,6 +395,7 @@ func (r *Repository) FindPage(ctx context.Context, p ListParams) ([]LoginAttempt
 	f.EqPtr("outcome", p.Outcome)
 	f.EqPtr("identifier", p.Identifier)
 	f.EqPtr("principal_id", p.PrincipalID)
+	f.EqPtr("oauth_client_id", p.OAuthClientID)
 	if p.DateFrom != nil {
 		f.Clause("attempted_at >= $%d", *p.DateFrom)
 	}
@@ -304,7 +410,7 @@ func (r *Repository) FindPage(ctx context.Context, p ListParams) ([]LoginAttempt
 	}
 	limit := f.Arg(p.Limit)
 	q := `SELECT id, attempt_type, outcome, failure_reason, identifier, principal_id,
-	             ip_address, user_agent, attempted_at
+	             ip_address, user_agent, attempted_at, oauth_client_id, redirect_uri
 	        FROM iam_login_attempts` + f.Where() +
 		fmt.Sprintf(" ORDER BY attempted_at DESC, id DESC LIMIT $%d", limit)
 
@@ -327,7 +433,7 @@ func (r *Repository) FindPage(ctx context.Context, p ListParams) ([]LoginAttempt
 func (r *Repository) FindRecentByIdentifier(ctx context.Context, identifier string, limit int) ([]LoginAttempt, error) {
 	rows, err := r.pool.Query(ctx,
 		`SELECT id, attempt_type, outcome, failure_reason, identifier, principal_id,
-		        ip_address, user_agent, attempted_at
+		        ip_address, user_agent, attempted_at, oauth_client_id, redirect_uri
 		   FROM iam_login_attempts WHERE identifier = $1
 		   ORDER BY attempted_at DESC LIMIT $2`, identifier, limit)
 	if err != nil {
@@ -371,6 +477,8 @@ func rowToLoginAttempt(row dbq.IamLoginAttempt) LoginAttempt {
 		PrincipalID:   ids.StringPtr(row.PrincipalID),
 		IPAddress:     row.IpAddress,
 		UserAgent:     row.UserAgent,
+		OAuthClientID: row.OauthClientID,
+		RedirectURI:   row.RedirectUri,
 		AttemptedAt:   row.AttemptedAt,
 	}
 }

@@ -186,6 +186,7 @@ func (h *AuthMFA) enrollTOTPBegin(w http.ResponseWriter, r *http.Request) {
 func (h *AuthMFA) enrollTOTPConfirm(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	next := authLanding(r.PostFormValue("next"))
+	r = withLandingOAuthContext(r, next)
 	_, codes, err := h.Flow.CompleteEnrollment(w, r, challengeToken(r), mfa.MethodTOTP, r.PostFormValue("code"))
 	if err == nil {
 		h.enrolled(w, r, codes, next)
@@ -221,6 +222,7 @@ func (h *AuthMFA) enrollEmailBegin(w http.ResponseWriter, r *http.Request) {
 
 func (h *AuthMFA) enrollEmailConfirm(w http.ResponseWriter, r *http.Request) {
 	next := authLanding(r.PostFormValue("next"))
+	r = withLandingOAuthContext(r, next)
 	_, codes, err := h.Flow.CompleteEnrollment(w, r, challengeToken(r), mfa.MethodEmailPin, r.PostFormValue("code"))
 	if err == nil {
 		h.enrolled(w, r, codes, next)

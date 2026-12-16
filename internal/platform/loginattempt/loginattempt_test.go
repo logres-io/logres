@@ -1,10 +1,13 @@
 package loginattempt
 
 import (
+	"context"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/logres-io/logres/internal/sqlc/dbq"
 )
@@ -59,4 +62,45 @@ func TestRowToLoginAttempt_UnknownOutcomeFailsSafe(t *testing.T) {
 func TestRowToLoginAttempt_KnownOutcomesPassThrough(t *testing.T) {
 	assert.Equal(t, OutcomeSuccess, rowToLoginAttempt(rowWithOutcome("id1", "SUCCESS")).Outcome)
 	assert.Equal(t, OutcomeFailure, rowToLoginAttempt(rowWithOutcome("id2", "FAILURE")).Outcome)
+}
+
+func TestSanitizeClientID(t *testing.T) {
+	assert.Nil(t, SanitizeClientID(""))
+	assert.Nil(t, SanitizeClientID("   "))
+	assert.Nil(t, SanitizeClientID("bad\nid"))
+	assert.Nil(t, SanitizeClientID("bad\x00id"))
+
+	got := SanitizeClientID("  client_integral  ")
+	require.NotNil(t, got)
+	assert.Equal(t, "client_integral", *got)
+
+	long := strings.Repeat("a", 300)
+	gotLong := SanitizeClientID(long)
+	require.NotNil(t, gotLong)
+	assert.Len(t, *gotLong, maxOAuthClientIDLen)
+}
+
+func TestSanitizeRedirectURI(t *testing.T) {
+	assert.Nil(t, SanitizeRedirectURI(""))
+	assert.Nil(t, SanitizeRedirectURI("/relative/path"))
+	assert.Nil(t, SanitizeRedirectURI("https://app.example/cb\r\nX-Inject: 1"))
+
+	got := SanitizeRedirectURI("https://user:pass@integral.example.com/flowcatalyst/callback?code=secret&state=xyz#frag")
+	require.NotNil(t, got)
+	assert.Equal(t, "https://integral.example.com/flowcatalyst/callback", *got)
+
+	custom := SanitizeRedirectURI("myapp://auth/callback?token=123")
+	require.NotNil(t, custom)
+	assert.Equal(t, "myapp://auth/callback", *custom)
+
+	longPath := "https://app.example/" + strings.Repeat("x", 1200)
+	gotLong := SanitizeRedirectURI(longPath)
+	require.NotNil(t, gotLong)
+	assert.Len(t, *gotLong, maxRedirectURILen)
+}
+
+func TestClientContextRoundTrip(t *testing.T) {
+	assert.Equal(t, ClientContext{}, ClientContextFrom(context.Background()))
+	ctx := WithClientContext(context.Background(), "app_1", "https://app.example/cb")
+	assert.Equal(t, ClientContext{OAuthClientID: "app_1", RedirectURI: "https://app.example/cb"}, ClientContextFrom(ctx))
 }

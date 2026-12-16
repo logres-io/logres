@@ -18,6 +18,7 @@ import (
 
 	"github.com/logres-io/logres/internal/ids"
 	"github.com/logres-io/logres/internal/platform/auth/login"
+	"github.com/logres-io/logres/internal/platform/loginattempt"
 	"github.com/logres-io/logres/internal/platform/mfa"
 	"github.com/logres-io/logres/internal/platform/principal"
 	platformmw "github.com/logres-io/logres/internal/platform/shared/middleware"
@@ -212,6 +213,25 @@ func challengeView(c *login.Challenge, next, method string) mfaChallengeView {
 	return v
 }
 
+// withLandingOAuthContext attaches OAuth client/callback metadata parsed from
+// an /oauth/authorize?... landing URL onto r's context so login.TwoFactor
+// records which client initiated the login attempt.
+func withLandingOAuthContext(r *http.Request, landing string) *http.Request {
+	q, ok := strings.CutPrefix(landing, "/oauth/authorize?")
+	if !ok {
+		return r
+	}
+	vals, err := url.ParseQuery(q)
+	if err != nil {
+		return r
+	}
+	clientID, redirectURI := strings.TrimSpace(vals.Get("client_id")), strings.TrimSpace(vals.Get("redirect_uri"))
+	if clientID == "" && redirectURI == "" {
+		return r
+	}
+	return r.WithContext(loginattempt.WithClientContext(r.Context(), clientID, redirectURI))
+}
+
 func (h *AuthMFA) verify(w http.ResponseWriter, r *http.Request) {
 	c := h.pendingChallenge(r)
 	if c == nil {
@@ -231,6 +251,7 @@ func (h *AuthMFA) verify(w http.ResponseWriter, r *http.Request) {
 		retry(http.StatusUnprocessableEntity, "Enter your code.")
 		return
 	}
+	r = withLandingOAuthContext(r, next)
 	_, err := h.Flow.Verify(w, r, challengeToken(r), method, code, r.PostFormValue("remember") != "")
 	var throttled *login.ThrottledError
 	var pcr *login.PasswordChangeRequiredError

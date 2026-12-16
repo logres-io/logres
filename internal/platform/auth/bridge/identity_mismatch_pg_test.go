@@ -11,6 +11,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/logres-io/logres/internal/platform/loginattempt"
 )
 
 func TestOIDCLoginForwardsLoginHintAndPrompt(t *testing.T) {
@@ -162,4 +164,45 @@ func TestOIDCCallbackRejectsIdentityMismatch(t *testing.T) {
 		require.Equal(t, http.StatusOK, cbRec.Code, cbRec.Body.String())
 		assert.True(t, f.lastSessionCalled)
 	})
+}
+
+func TestOIDCCallbackRecordsOAuthClientContext(t *testing.T) {
+	f := newOidcTestFixture(t)
+	ctx := context.Background()
+	attempts := loginattempt.NewRepository(f.pool)
+	f.endpoint.LoginAttempts = attempts
+
+	email := "client-ctx@" + f.domain
+	req := httptest.NewRequest(http.MethodGet,
+		"/auth/oidc/login?domain="+f.domain+
+			"&login_hint="+url.QueryEscape(email)+
+			"&oauth_client_id=client_integral"+
+			"&oauth_redirect_uri="+url.QueryEscape("https://integral.example.com/flowcatalyst/callback?foo=bar#frag"), nil)
+	rec := httptest.NewRecorder()
+	f.endpoint.handleLogin(rec, req)
+	require.Equal(t, http.StatusFound, rec.Code)
+
+	loc, err := url.Parse(rec.Header().Get("Location"))
+	require.NoError(t, err)
+	state := loc.Query().Get("state")
+	f.idp.idTokenClaims = map[string]any{"nonce": loc.Query().Get("nonce"), "email": email}
+
+	cb := httptest.NewRequest(http.MethodGet, "/auth/oidc/callback?state="+state+"&code=fake-code", nil)
+	for _, c := range rec.Result().Cookies() {
+		if c.Name == f.endpoint.loginBindingCookieName(state) {
+			cb.AddCookie(c)
+		}
+	}
+	cbRec := httptest.NewRecorder()
+	f.endpoint.handleCallback(cbRec, cb)
+	require.Equal(t, http.StatusOK, cbRec.Code, cbRec.Body.String())
+
+	rows, err := attempts.FindRecentByIdentifier(ctx, email, 5)
+	require.NoError(t, err)
+	require.Len(t, rows, 1)
+	assert.Equal(t, loginattempt.OutcomeSuccess, rows[0].Outcome)
+	require.NotNil(t, rows[0].OAuthClientID)
+	require.NotNil(t, rows[0].RedirectURI)
+	assert.Equal(t, "client_integral", *rows[0].OAuthClientID)
+	assert.Equal(t, "https://integral.example.com/flowcatalyst/callback", *rows[0].RedirectURI)
 }

@@ -548,7 +548,7 @@ func (e *LoginEndpoint) handleCallback(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		// Unverified — never record the presented (untrusted) token's claims
 		// as an identifier here.
-		e.recordSSOAttempt(r, isPortal, loginattempt.OutcomeFailure, nil, nil, "SSO: id_token verification failed")
+		e.recordSSOAttempt(r, isPortal, loginState, loginattempt.OutcomeFailure, nil, nil, "SSO: id_token verification failed")
 		httperror.Write(w, usecase.Authorization("OIDC_VERIFY", "id_token verification failed: "+err.Error()))
 		return
 	}
@@ -566,7 +566,7 @@ func (e *LoginEndpoint) handleCallback(w http.ResponseWriter, r *http.Request) {
 		// Malformed claims yield no usable identifier. Recorded as a
 		// verification failure, the same row Java writes (its claim parse
 		// is part of id_token verification).
-		e.recordSSOAttempt(r, isPortal, loginattempt.OutcomeFailure, nil, nil, "SSO: id_token verification failed")
+		e.recordSSOAttempt(r, isPortal, loginState, loginattempt.OutcomeFailure, nil, nil, "SSO: id_token verification failed")
 		httperror.Write(w, httperror.BadRequest("OIDC_CLAIMS", "id_token claims malformed"))
 		return
 	}
@@ -582,7 +582,7 @@ func (e *LoginEndpoint) handleCallback(w http.ResponseWriter, r *http.Request) {
 		if nonceIdentifier != "" {
 			identifier = &nonceIdentifier
 		}
-		e.recordSSOAttempt(r, isPortal, loginattempt.OutcomeFailure, identifier, nil, "SSO: nonce mismatch")
+		e.recordSSOAttempt(r, isPortal, loginState, loginattempt.OutcomeFailure, identifier, nil, "SSO: nonce mismatch")
 		httperror.Write(w, usecase.Authorization("NONCE_MISMATCH", "nonce did not match"))
 		return
 	}
@@ -593,13 +593,13 @@ func (e *LoginEndpoint) handleCallback(w http.ResponseWriter, r *http.Request) {
 		email = claims.PreferredUsername
 	}
 	if email == "" {
-		e.recordSSOAttempt(r, isPortal, loginattempt.OutcomeFailure, nil, nil, "SSO: no email claim")
+		e.recordSSOAttempt(r, isPortal, loginState, loginattempt.OutcomeFailure, nil, nil, "SSO: no email claim")
 		httperror.Write(w, usecase.Authorization("NO_EMAIL", "id_token has no email / preferred_username claim"))
 		return
 	}
 
 	if e.RejectUnverifiedEmail && claimExplicitlyFalse(claims.EmailVerified) {
-		e.recordSSOAttempt(r, isPortal, loginattempt.OutcomeFailure, &email, nil, "SSO: email not verified by the IdP")
+		e.recordSSOAttempt(r, isPortal, loginState, loginattempt.OutcomeFailure, &email, nil, "SSO: email not verified by the IdP")
 		httperror.Write(w, usecase.Authorization("EMAIL_NOT_VERIFIED", "the identity provider reports this email address as unverified"))
 		return
 	}
@@ -607,7 +607,7 @@ func (e *LoginEndpoint) handleCallback(w http.ResponseWriter, r *http.Request) {
 	// Reject Entra external/guest accounts (#EXT# UPNs): their identity is owned
 	// by another organisation and falls outside this domain's trust boundary.
 	if strings.Contains(strings.ToLower(email), "#ext#") {
-		e.recordSSOAttempt(r, isPortal, loginattempt.OutcomeFailure, &email, nil, "SSO: external guest account")
+		e.recordSSOAttempt(r, isPortal, loginState, loginattempt.OutcomeFailure, &email, nil, "SSO: external guest account")
 		httperror.Write(w, usecase.Authorization("EXTERNAL_GUEST", "external guest accounts are not supported"))
 		return
 	}
@@ -645,7 +645,7 @@ func (e *LoginEndpoint) handleCallback(w http.ResponseWriter, r *http.Request) {
 				"the token's email domain is not allowed for this identity provider")
 			return
 		}
-		if !e.checkTenantPin(w, r, isPortal, dm, claims.Tid, email) {
+		if !e.checkTenantPin(w, r, isPortal, loginState, dm, claims.Tid, email) {
 			return
 		}
 	} else {
@@ -654,7 +654,7 @@ func (e *LoginEndpoint) handleCallback(w http.ResponseWriter, r *http.Request) {
 				"the token's email domain does not match the login domain")
 			return
 		}
-		if !e.checkTenantPin(w, r, isPortal, mapping, claims.Tid, email) {
+		if !e.checkTenantPin(w, r, isPortal, loginState, mapping, claims.Tid, email) {
 			return
 		}
 	}
@@ -703,7 +703,7 @@ func (e *LoginEndpoint) handleCallback(w http.ResponseWriter, r *http.Request) {
 			// infrastructure noise and is not recorded
 			// (docs/spec/sso-login-attempts.md).
 			if isProvisioningRefusal(err) {
-				e.recordSSOAttempt(r, isPortal, loginattempt.OutcomeFailure, &email, nil, "SSO: account provisioning refused")
+				e.recordSSOAttempt(r, isPortal, loginState, loginattempt.OutcomeFailure, &email, nil, "SSO: account provisioning refused")
 			}
 			httperror.Write(w, err)
 			return
@@ -758,7 +758,7 @@ func (e *LoginEndpoint) handleCallback(w http.ResponseWriter, r *http.Request) {
 	// (docs/spec/sso-login-attempts.md). isPortal is always false on this
 	// path — the portal sink returned earlier — kept for symmetry with the
 	// refusal call sites above.
-	e.recordSSOAttempt(r, isPortal, loginattempt.OutcomeSuccess, &email, ids.StringPtr(&p.ID), "")
+	e.recordSSOAttempt(r, isPortal, loginState, loginattempt.OutcomeSuccess, &email, ids.StringPtr(&p.ID), "")
 
 	e.SessionWriter(w, r, string(p.ID), target)
 }
@@ -820,7 +820,7 @@ func safeRelativeReturnURL(u string) string {
 // LoginAttempts is unset, or when isPortal — a login state that routes to
 // the portal completion writes no row at all, success or failure. A write
 // failure is logged at WARN and never changes the response.
-func (e *LoginEndpoint) recordSSOAttempt(r *http.Request, isPortal bool, outcome loginattempt.Outcome, identifier, principalID *string, failureReason string) {
+func (e *LoginEndpoint) recordSSOAttempt(r *http.Request, isPortal bool, loginState *OIDCLoginState, outcome loginattempt.Outcome, identifier, principalID *string, failureReason string) {
 	if e.LoginAttempts == nil || isPortal {
 		return
 	}
@@ -838,6 +838,16 @@ func (e *LoginEndpoint) recordSSOAttempt(r *http.Request, isPortal bool, outcome
 	}
 	if failureReason != "" {
 		a.FailureReason = &failureReason
+	}
+	if loginState != nil {
+		var clientID, redirectURI string
+		if loginState.OAuthClientID != nil {
+			clientID = *loginState.OAuthClientID
+		}
+		if loginState.OAuthRedirectURI != nil {
+			redirectURI = *loginState.OAuthRedirectURI
+		}
+		a.SetClientContext(clientID, redirectURI)
 	}
 	if err := e.LoginAttempts.Record(r.Context(), a); err != nil {
 		slog.Warn("failed to record SSO login attempt", "outcome", outcome, "err", err)
@@ -930,17 +940,17 @@ const idpNoEmailDomainsMsg = "This identity provider has no email domain mapped 
 // checkTenantPin applies a mapping's required_oidc_tenant_id to the token's
 // tid claim. It returns false after writing the refusal. Shared by the mapping
 // and provider-direct branches so they cannot drift.
-func (e *LoginEndpoint) checkTenantPin(w http.ResponseWriter, r *http.Request, isPortal bool, mapping *emaildomainmapping.EmailDomainMapping, tid, email string) bool {
+func (e *LoginEndpoint) checkTenantPin(w http.ResponseWriter, r *http.Request, isPortal bool, loginState *OIDCLoginState, mapping *emaildomainmapping.EmailDomainMapping, tid, email string) bool {
 	if mapping == nil || mapping.RequiredOIDCTenantID == nil || *mapping.RequiredOIDCTenantID == "" {
 		return true
 	}
 	if tid == "" {
-		e.recordSSOAttempt(r, isPortal, loginattempt.OutcomeFailure, &email, nil, "SSO: tenant mismatch")
+		e.recordSSOAttempt(r, isPortal, loginState, loginattempt.OutcomeFailure, &email, nil, "SSO: tenant mismatch")
 		httperror.Write(w, usecase.Authorization("TENANT_MISMATCH", "id_token has no tenant id (tid) claim"))
 		return false
 	}
 	if tid != *mapping.RequiredOIDCTenantID {
-		e.recordSSOAttempt(r, isPortal, loginattempt.OutcomeFailure, &email, nil, "SSO: tenant mismatch")
+		e.recordSSOAttempt(r, isPortal, loginState, loginattempt.OutcomeFailure, &email, nil, "SSO: tenant mismatch")
 		httperror.Write(w, usecase.Authorization("TENANT_MISMATCH", "id_token tenant does not match the configured tenant"))
 		return false
 	}
@@ -1392,7 +1402,7 @@ func (e *LoginEndpoint) rejectIdentityMismatch(
 		reason = "SSO: email domain not allowed"
 		code = "EMAIL_DOMAIN_MISMATCH"
 	}
-	e.recordSSOAttempt(r, isPortal, loginattempt.OutcomeFailure, &returnedEmail, nil, reason)
+	e.recordSSOAttempt(r, isPortal, loginState, loginattempt.OutcomeFailure, &returnedEmail, nil, reason)
 
 	if e.IdentityMismatchHandler != nil && !isPortal && strings.Contains(r.Header.Get("Accept"), "text/html") {
 		requested := ""

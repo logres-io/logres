@@ -38,6 +38,8 @@ func (e *Endpoint) handleLoginHistory(w http.ResponseWriter, r *http.Request) {
 			FailureReason: strDeref(a.FailureReason),
 			IPAddress:     strDeref(a.IPAddress),
 			UserAgent:     strDeref(a.UserAgent),
+			OAuthClientID: strDeref(a.OAuthClientID),
+			RedirectURI:   strDeref(a.RedirectURI),
 			AttemptedAt:   a.AttemptedAt,
 		})
 	}
@@ -54,6 +56,8 @@ type loginHistoryItem struct {
 	FailureReason string    `json:"failureReason,omitempty"`
 	IPAddress     string    `json:"ipAddress,omitempty"`
 	UserAgent     string    `json:"userAgent,omitempty"`
+	OAuthClientID string    `json:"oauthClientId,omitempty"`
+	RedirectURI   string    `json:"redirectUri,omitempty"`
 	AttemptedAt   time.Time `json:"attemptedAt"`
 }
 

@@ -38,12 +38,13 @@ type LoginPrincipals interface {
 
 // LoginAttempts is the login attempts page (/ui/login-attempts), mirroring
 // the SPA's LoginAttemptListPage: a read-only, newest-first list filtered by
-// type, outcome, identifier and date, with a detail drawer. Like the API it
-// needs an anchor caller with platform:admin:login-attempt:view.
+// type, outcome, OAuth client, identifier and date, with a detail drawer. Like
+// the API it needs an anchor caller with platform:admin:login-attempt:view.
 type LoginAttempts struct {
-	Store      LoginAttemptStore
-	Principals LoginPrincipals
-	Shell      *shell.Shell
+	Store        LoginAttemptStore
+	Principals   LoginPrincipals
+	OAuthClients OAuthClientStore
+	Shell        *shell.Shell
 }
 
 const (
@@ -87,6 +88,7 @@ func (h *LoginAttempts) Mount(r chi.Router) {
 // From and To are whole UTC days (YYYY-MM-DD), as on the jobs lists.
 type loginQuery struct {
 	Type, Outcome, Identifier string
+	OAuthClientID             string
 	From, To                  string
 	After                     *loginCursor
 }
@@ -99,7 +101,8 @@ type loginCursor struct {
 func parseLoginQuery(v url.Values) loginQuery {
 	q := loginQuery{
 		Type: queryValue(v.Get("attemptType")), Outcome: queryValue(v.Get("outcome")), Identifier: queryValue(v.Get("q")),
-		From: validDay(v.Get("from")), To: validDay(v.Get("to")),
+		OAuthClientID: queryValue(v.Get("oauthClientId")),
+		From:          validDay(v.Get("from")), To: validDay(v.Get("to")),
 	}
 	if at, id, ok := parseCursor(v.Get("after")); ok {
 		q.After = &loginCursor{At: at, ID: id}
@@ -108,14 +111,14 @@ func parseLoginQuery(v url.Values) loginQuery {
 }
 
 func (q loginQuery) filtered() bool {
-	return q.Type != "" || q.Outcome != "" || q.Identifier != "" || q.From != "" || q.To != ""
+	return q.Type != "" || q.Outcome != "" || q.Identifier != "" || q.OAuthClientID != "" || q.From != "" || q.To != ""
 }
 
 // activeFilters counts the Filters popover's controls in use (the search box
 // has its own).
 func (q loginQuery) activeFilters() int {
 	n := 0
-	for _, s := range []string{q.Type, q.Outcome, q.From, q.To} {
+	for _, s := range []string{q.Type, q.Outcome, q.OAuthClientID, q.From, q.To} {
 		if s != "" {
 			n++
 		}
@@ -126,7 +129,10 @@ func (q loginQuery) activeFilters() int {
 // URL is the canonical URL of this view.
 func (q loginQuery) URL() string {
 	v := url.Values{}
-	for k, s := range map[string]string{"attemptType": q.Type, "outcome": q.Outcome, "q": q.Identifier, "from": q.From, "to": q.To} {
+	for k, s := range map[string]string{
+		"attemptType": q.Type, "outcome": q.Outcome, "q": q.Identifier,
+		"oauthClientId": q.OAuthClientID, "from": q.From, "to": q.To,
+	} {
 		if s != "" {
 			v.Set(k, s)
 		}
@@ -153,6 +159,9 @@ func (q loginQuery) params() loginattempt.ListParams {
 	if q.Identifier != "" {
 		p.Identifier = &q.Identifier
 	}
+	if q.OAuthClientID != "" {
+		p.OAuthClientID = &q.OAuthClientID
+	}
 	// The whole-day range: the "to" day is included (FindPage's bound is
 	// inclusive, so the last microsecond of that day).
 	since, until := dayBounds(q.From, q.To)
@@ -174,16 +183,56 @@ type loginRow struct {
 	Type          string
 	Outcome       string
 	Identifier    string
+	ClientLabel   string
+	ClientID      string
 	Reason        string
 	IP            string
 	Time          time.Time
 }
 
 type loginView struct {
-	Query     loginQuery
-	Rows      []loginRow
-	OlderHref string
-	Drawer    *loginDetail
+	Query         loginQuery
+	Rows          []loginRow
+	ClientOptions []kit.Option
+	OlderHref     string
+	Drawer        *loginDetail
+}
+
+type oauthClientInfo struct {
+	ID   string
+	Name string
+}
+
+func (h *LoginAttempts) loadOAuthClients(ctx context.Context) (map[string]oauthClientInfo, []kit.Option) {
+	if h.OAuthClients == nil {
+		return nil, nil
+	}
+	clients, err := h.OAuthClients.FindAll(ctx)
+	if err != nil {
+		slog.DebugContext(ctx, "ui: login attempts oauth client lookup failed", "err", err)
+		return nil, nil
+	}
+	byClientID := make(map[string]oauthClientInfo, len(clients))
+	opts := make([]kit.Option, 0, len(clients))
+	for i := range clients {
+		c := clients[i]
+		if c.ClientID == "" {
+			continue
+		}
+		label := strings.TrimSpace(c.ClientName)
+		if label == "" {
+			label = c.ClientID
+		}
+		byClientID[c.ClientID] = oauthClientInfo{ID: c.ID, Name: label}
+		opts = append(opts, kit.Option{Value: c.ClientID, Label: label})
+	}
+	slices.SortFunc(opts, func(a, b kit.Option) int {
+		if cmp := strings.Compare(strings.ToLower(a.Label), strings.ToLower(b.Label)); cmp != 0 {
+			return cmp
+		}
+		return strings.Compare(a.Value, b.Value)
+	})
+	return byClientID, opts
 }
 
 func (h *LoginAttempts) list(w http.ResponseWriter, r *http.Request) {
@@ -229,8 +278,10 @@ func (h *LoginAttempts) listView(ctx context.Context, q loginQuery) (loginView, 
 	if more {
 		attempts = attempts[:loginPageSize]
 	}
+	clientMap, clientOpts := h.loadOAuthClients(ctx)
+	v.ClientOptions = clientOpts
 	for i := range attempts {
-		v.Rows = append(v.Rows, toLoginRow(&attempts[i]))
+		v.Rows = append(v.Rows, toLoginRow(&attempts[i], clientMap))
 	}
 	if more {
 		last := attempts[len(attempts)-1]
@@ -245,10 +296,16 @@ func loginKey(a *loginattempt.LoginAttempt) string { return formatCursor(a.Attem
 
 func loginURL(key string) string { return loginPath + "/" + url.PathEscape(key) }
 
-func toLoginRow(a *loginattempt.LoginAttempt) loginRow {
+func toLoginRow(a *loginattempt.LoginAttempt, clients map[string]oauthClientInfo) loginRow {
+	cid := deref(a.OAuthClientID)
+	label := cid
+	if info, ok := clients[cid]; ok && info.Name != "" {
+		label = info.Name
+	}
 	return loginRow{
 		ID: a.ID, Key: loginKey(a), Href: loginURL(loginKey(a)), Type: string(a.AttemptType), Outcome: string(a.Outcome),
-		Identifier: deref(a.Identifier), Reason: failureReason(a.FailureReason), IP: deref(a.IPAddress), Time: a.AttemptedAt,
+		Identifier: deref(a.Identifier), ClientLabel: label, ClientID: cid,
+		Reason: failureReason(a.FailureReason), IP: deref(a.IPAddress), Time: a.AttemptedAt,
 	}
 }
 
@@ -287,11 +344,13 @@ func failureReason(r *string) string {
 // ── drawer ─────────────────────────────────────────────────────────────
 
 type loginDetail struct {
-	Key, Type, Outcome, Reason    string
-	Identifier, PrincipalID       string
-	IdentifierHref, PrincipalHref string
-	IP, UserAgent                 string
-	Time                          time.Time
+	Key, Type, Outcome, Reason                  string
+	Identifier, PrincipalID                     string
+	IdentifierHref, PrincipalHref               string
+	OAuthClientID, OAuthClientName, ClientHref  string
+	RedirectURI                                 string
+	IP, UserAgent                               string
+	Time                                        time.Time
 }
 
 func (d loginDetail) drawerProps() kit.DrawerProps {
@@ -319,13 +378,37 @@ func (h *LoginAttempts) principalHref(ctx context.Context, ac *auth.AuthContext,
 	return ""
 }
 
+func (h *LoginAttempts) oauthClientMeta(ctx context.Context, ac *auth.AuthContext, clientID string) (name, href string) {
+	if clientID == "" || h.OAuthClients == nil {
+		return "", ""
+	}
+	clients, err := h.OAuthClients.FindAll(ctx)
+	if err != nil {
+		return "", ""
+	}
+	for i := range clients {
+		c := clients[i]
+		if c.ClientID == clientID {
+			name = strings.TrimSpace(c.ClientName)
+			if auth.CanReadOAuthClients(ac) == nil && c.ID != "" {
+				href = "/ui/oauth-clients/" + url.PathEscape(c.ID)
+			}
+			return name, href
+		}
+	}
+	return "", ""
+}
+
 func (h *LoginAttempts) detailOf(ctx context.Context, ac *auth.AuthContext, a *loginattempt.LoginAttempt) loginDetail {
 	d := loginDetail{
 		Key: loginKey(a), Type: string(a.AttemptType), Outcome: string(a.Outcome), Reason: failureReason(a.FailureReason),
-		Identifier: deref(a.Identifier), PrincipalID: deref(a.PrincipalID), IP: deref(a.IPAddress), UserAgent: deref(a.UserAgent),
+		Identifier: deref(a.Identifier), PrincipalID: deref(a.PrincipalID),
+		OAuthClientID: deref(a.OAuthClientID), RedirectURI: deref(a.RedirectURI),
+		IP: deref(a.IPAddress), UserAgent: deref(a.UserAgent),
 		Time: a.AttemptedAt,
 	}
 	d.PrincipalHref = h.principalHref(ctx, ac, d.PrincipalID)
+	d.OAuthClientName, d.ClientHref = h.oauthClientMeta(ctx, ac, d.OAuthClientID)
 	// The identifier of a user login (a user's page) or a developer token (the
 	// user's own id) goes where the principal goes; a service account token's
 	// is an OAuth client id, which has no page here.

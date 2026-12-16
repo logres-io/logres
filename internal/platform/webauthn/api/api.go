@@ -339,6 +339,9 @@ func (s *State) recordPasskeyAttempt(ctx context.Context, p *principal.Principal
 	if failureReason != "" {
 		a.FailureReason = &failureReason
 	}
+	if in != nil {
+		a.SetClientContext(in.Body.OAuthClientID, in.Body.RedirectURI)
+	}
 	_ = s.LoginAttempts.Record(ctx, a)
 }
 

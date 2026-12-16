@@ -678,5 +678,8 @@ func recordLoginAttempt(ctx context.Context, repo *loginattempt.Repository, outc
 	if failureReason != "" {
 		a.FailureReason = &failureReason
 	}
+	if cc := loginattempt.ClientContextFrom(ctx); cc.OAuthClientID != "" || cc.RedirectURI != "" {
+		a.SetClientContext(cc.OAuthClientID, cc.RedirectURI)
+	}
 	_ = repo.Record(ctx, a)
 }

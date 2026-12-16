@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/logres-io/logres/internal/ids"
+	platformauth "github.com/logres-io/logres/internal/platform/auth"
 	"github.com/logres-io/logres/internal/platform/loginattempt"
 	"github.com/logres-io/logres/internal/platform/principal"
 	"github.com/logres-io/logres/internal/platform/shared/auth"
@@ -28,6 +29,7 @@ func (f *fakeLoginStore) FindPage(_ context.Context, p loginattempt.ListParams) 
 		case p.AttemptType != nil && string(a.AttemptType) != *p.AttemptType,
 			p.Outcome != nil && string(a.Outcome) != *p.Outcome,
 			p.Identifier != nil && deref(a.Identifier) != *p.Identifier,
+			p.OAuthClientID != nil && deref(a.OAuthClientID) != *p.OAuthClientID,
 			p.DateFrom != nil && a.AttemptedAt.Before(*p.DateFrom),
 			p.DateTo != nil && a.AttemptedAt.After(*p.DateTo),
 			p.AfterTime != nil && (a.AttemptedAt.After(*p.AfterTime) || (a.AttemptedAt.Equal(*p.AfterTime) && a.ID >= *p.AfterID)):
@@ -44,6 +46,22 @@ func (f fakeLoginPrincipals) FindByID(_ context.Context, id ids.PrincipalID) (*p
 	return f[string(id)], nil
 }
 
+type fakeLoginOAuthClients []platformauth.OAuthClient
+
+func (f fakeLoginOAuthClients) FindAll(_ context.Context) ([]platformauth.OAuthClient, error) {
+	return f, nil
+}
+
+func (f fakeLoginOAuthClients) FindByID(_ context.Context, id string) (*platformauth.OAuthClient, error) {
+	for i := range f {
+		if f[i].ID == id {
+			c := f[i]
+			return &c, nil
+		}
+	}
+	return nil, nil
+}
+
 var loginBase = time.Date(2026, 10, 6, 8, 30, 0, 0, time.UTC)
 
 func attempt(id string, typ loginattempt.AttemptType, outcome loginattempt.Outcome, ident string, minutesAgo int) loginattempt.LoginAttempt {
@@ -52,12 +70,21 @@ func attempt(id string, typ loginattempt.AttemptType, outcome loginattempt.Outco
 
 func newLoginStore() *fakeLoginStore {
 	reason, ip, agent, pid := "BAD_PASSWORD", "10.0.0.7", "Mozilla <x>", "prn_1"
+	clientID, cbURL := "app_integral", "https://integral.example.com/flowcatalyst/callback"
 	first := attempt("lat_1", loginattempt.AttemptUserLogin, loginattempt.OutcomeFailure, "ada@example.com", 1)
 	first.FailureReason, first.IPAddress, first.UserAgent, first.PrincipalID = &reason, &ip, &agent, &pid
-	svcPid := "prn_2"
+	first.OAuthClientID, first.RedirectURI = &clientID, &cbURL
+	svcPid, svcClient := "prn_2", "oauth_client_1"
 	svc := attempt("lat_2", loginattempt.AttemptServiceAccountToken, loginattempt.OutcomeSuccess, "oauth_client_1", 2)
 	svc.PrincipalID = &svcPid
+	svc.OAuthClientID = &svcClient
 	return &fakeLoginStore{attempts: []loginattempt.LoginAttempt{first, svc, attempt("lat_3", loginattempt.AttemptUserLogin, loginattempt.OutcomeSuccess, "bob@example.com", 3)}}
+}
+
+func loginOAuthClients() fakeLoginOAuthClients {
+	return fakeLoginOAuthClients{
+		{ID: "oac_1", ClientID: "app_integral", ClientName: "Integral App"},
+	}
 }
 
 func loginPrincipals() fakeLoginPrincipals {
@@ -70,7 +97,7 @@ func loginPrincipals() fakeLoginPrincipals {
 
 func loginRec(t *testing.T, store *fakeLoginStore, ac *auth.AuthContext, q req, status int) string {
 	t.Helper()
-	page := &LoginAttempts{Store: store, Principals: loginPrincipals(), Shell: shellForTest()}
+	page := &LoginAttempts{Store: store, Principals: loginPrincipals(), OAuthClients: loginOAuthClients(), Shell: shellForTest()}
 	rec := serveMounted(t, ac, q, page)
 	if rec.Code != status {
 		t.Errorf("%s: status %d, want %d", q.target, rec.Code, status)
@@ -89,9 +116,9 @@ func TestLoginAttemptsList(t *testing.T) {
 	store := newLoginStore()
 	body := loginRec(t, store, anchorAdmin(), req{target: "/ui/login-attempts"}, http.StatusOK)
 	mustContain(t, body, "<title>Login Attempts · Logres</title>", `<h1 class="sr-only">Login Attempts</h1>`,
-		"Failures at the identity provider itself", "ada@example.com", "oauth_client_1", "User Login", "Service Account", "fc-tag-danger", "fc-tag-success",
+		"Failures at the identity provider itself", "ada@example.com", "oauth_client_1", "Integral App", "User Login", "Service Account", "fc-tag-danger", "fc-tag-success",
 		"Bad password", "10.0.0.7", `href="/ui/login-attempts/`+keyOf(store.attempts[0])+`"`, "Showing the 3 most recent attempts",
-		`datetime="2026-10-06T08:29:00Z"`, `name="from"`, `name="to"`,
+		`datetime="2026-10-06T08:29:00Z"`, `name="from"`, `name="to"`, `name="oauthClientId"`,
 		`href="/ui/login-attempts" class="fc-nav-item" title="Login Attempts" aria-current="page"`)
 
 	// An anchor with the permission only: another permission, or a client-scoped caller, is refused.
@@ -108,6 +135,13 @@ func TestLoginAttemptsList(t *testing.T) {
 	wantFrom, wantTo := time.Date(2026, 10, 6, 0, 0, 0, 0, time.UTC), time.Date(2026, 10, 6, 23, 59, 59, 999999000, time.UTC)
 	if *p.AttemptType != "USER_LOGIN" || *p.Outcome != "SUCCESS" || *p.Identifier != "bob@example.com" || !p.DateFrom.Equal(wantFrom) || !p.DateTo.Equal(wantTo) {
 		t.Errorf("params %+v", p)
+	}
+	// Filter by oauthClientId passes through to ListParams and narrows results.
+	byClient := loginRec(t, store, anchorAdmin(), req{target: "/ui/login-attempts?oauthClientId=app_integral", datastar: true}, http.StatusOK)
+	mustContain(t, byClient, "ada@example.com", "Integral App")
+	mustNotContain(t, byClient, "bob@example.com")
+	if got := store.params[len(store.params)-1].OAuthClientID; got == nil || *got != "app_integral" {
+		t.Errorf("oauthClientId param = %v, want app_integral", got)
 	}
 	mustContain(t, loginRec(t, store, anchorAdmin(), req{target: "/ui/login-attempts?outcome=NOPE"}, http.StatusOK), "No login attempts found", `href="/ui/login-attempts"`)
 	// A hand-edited date is no bound.
@@ -138,7 +172,9 @@ func TestLoginAttemptDrawer(t *testing.T) {
 	store := newLoginStore()
 	body := loginRec(t, store, anchorAdmin(), req{target: "/ui/login-attempts/" + keyOf(store.attempts[0]), datastar: true}, http.StatusOK)
 	mustContain(t, body, "data: selector #login-drawer\n", "Login Attempt Details", "Bad password", "10.0.0.7", "Mozilla &lt;x&gt;",
-		`href="/ui/users/prn_1"`, ">ada@example.com<", ">prn_1<")
+		`href="/ui/users/prn_1"`, ">ada@example.com<", ">prn_1<",
+		"OAuth Client", `href="/ui/oauth-clients/oac_1"`, "Integral App", "app_integral",
+		"Callback URL", "https://integral.example.com/flowcatalyst/callback")
 	// The identifier of a user login links to the user too.
 	if got := strings.Count(body, `href="/ui/users/prn_1"`); got != 2 {
 		t.Errorf("user links %d, want identifier and principal", got)
@@ -148,9 +184,10 @@ func TestLoginAttemptDrawer(t *testing.T) {
 	if got := strings.Count(svc, `href="/ui/service-accounts/sac_7"`); got != 1 {
 		t.Errorf("a service account token's client id has no page: %d links", got)
 	}
-	// Without the permission to read principals the ids stay plain text.
+	// Without the permission to read principals or OAuth clients the ids stay plain text.
 	plain := loginRec(t, store, connUser(loginViewPermTest), req{target: "/ui/login-attempts/" + keyOf(store.attempts[0]), datastar: true}, http.StatusOK)
-	mustNotContain(t, plain, `href="/ui/users/`)
+	mustNotContain(t, plain, `href="/ui/users/`, `href="/ui/oauth-clients/`)
+	mustContain(t, plain, "Integral App", "https://integral.example.com/flowcatalyst/callback")
 	page := loginRec(t, store, anchorAdmin(), req{target: "/ui/login-attempts/" + keyOf(store.attempts[0])}, http.StatusOK)
 	mustContain(t, page, `<aside id="login-drawer"`, `{selLogin: &#39;`+keyOf(store.attempts[0])+`&#39;}`)
 

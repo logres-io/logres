@@ -48,8 +48,10 @@ type AuthenticateBeginResponse struct {
 // AuthenticateCompleteRequest is the wire body for
 // POST /auth/webauthn/authenticate/complete.
 type AuthenticateCompleteRequest struct {
-	StateID    string          `json:"stateId"`
-	Credential json.RawMessage `json:"credential"`
+	StateID       string          `json:"stateId"`
+	Credential    json.RawMessage `json:"credential"`
+	OAuthClientID string          `json:"oauthClientId,omitempty"`
+	RedirectURI   string          `json:"redirectUri,omitempty"`
 }
 
 // WebauthnAuthenticateCompleteResponse is returned by

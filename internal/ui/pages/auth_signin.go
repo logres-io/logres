@@ -373,6 +373,21 @@ func (c signinContext) get(k string) string { return c.vals.Get(k) }
 // client is the branding identifier (?client=).
 func (c signinContext) client() string { return c.get("client") }
 
+// addOAuthContext appends oauthClientId and redirectUri to a JSON auth request
+// body when this sign-in belongs to an OAuth round trip so the platform can
+// record which client and callback initiated the login attempt.
+func (c signinContext) addOAuthContext(body map[string]any) {
+	if c.get("oauth") != "true" {
+		return
+	}
+	if cid := c.get("client_id"); cid != "" {
+		body["oauthClientId"] = cid
+	}
+	if uri := c.get("redirect_uri"); uri != "" {
+		body["redirectUri"] = uri
+	}
+}
+
 // query is the context as a query string (links), plus extra pairs.
 func (c signinContext) query(extra ...string) string {
 	q := url.Values{}
@@ -937,7 +952,9 @@ func (s *SignIn) password(w http.ResponseWriter, r *http.Request) {
 		s.renderLogin(w, r, http.StatusUnprocessableEntity, v)
 		return
 	}
-	resp := s.call(r, http.MethodPost, "/auth/login", map[string]any{"email": v.Email, "password": password})
+	body := map[string]any{"email": v.Email, "password": password}
+	v.Ctx.addOAuthContext(body)
+	resp := s.call(r, http.MethodPost, "/auth/login", body)
 	s.afterCredentials(w, r, resp, v)
 }
 
@@ -1065,10 +1082,12 @@ func (s *SignIn) twoFactor(w http.ResponseWriter, r *http.Request) {
 		s.renderLogin(w, r, http.StatusUnprocessableEntity, v)
 		return
 	}
-	resp := s.call(r, http.MethodPost, "/auth/2fa/verify", map[string]any{
+	body := map[string]any{
 		"mfaToken": v.MFAToken, "method": v.Method, "code": code,
 		"rememberDevice": v.RememberAllowed && r.PostFormValue("rememberDevice") != "",
-	})
+	}
+	v.Ctx.addOAuthContext(body)
+	resp := s.call(r, http.MethodPost, "/auth/2fa/verify", body)
 	v.EmailSent = v.Method == "EMAIL_PIN"
 	switch resp.Status {
 	case http.StatusUnauthorized:
@@ -1113,10 +1132,12 @@ func (s *SignIn) changeRequiredPassword(w http.ResponseWriter, r *http.Request) 
 		s.renderLogin(w, r, http.StatusUnprocessableEntity, v)
 		return
 	}
-	resp := s.call(r, http.MethodPost, "/auth/change-required-password", map[string]string{
+	body := map[string]any{
 		"passwordChangeToken": v.PasswordChangeToken,
 		"newPassword":         newPassword,
-	})
+	}
+	v.Ctx.addOAuthContext(body)
+	resp := s.call(r, http.MethodPost, "/auth/change-required-password", body)
 	switch resp.Status {
 	case http.StatusBadRequest:
 		v.Error = resp.message("Choose a different password.")

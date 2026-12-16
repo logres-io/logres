@@ -2194,6 +2194,12 @@
             "type": "string"
           },
           "credential": {},
+          "oauthClientId": {
+            "type": "string"
+          },
+          "redirectUri": {
+            "type": "string"
+          },
           "stateId": {
             "type": "string"
           }
@@ -11873,6 +11879,9 @@
               "null"
             ]
           },
+          "oauthClientId": {
+            "type": "string"
+          },
           "outcome": {
             "type": "string"
           },
@@ -11881,6 +11890,9 @@
               "string",
               "null"
             ]
+          },
+          "redirectUri": {
+            "type": "string"
           },
           "userAgent": {
             "type": [
@@ -39466,6 +39478,14 @@
             "explode": false,
             "in": "query",
             "name": "principalId",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "oauthClientId",
             "schema": {
               "type": "string"
             }

@@ -463,9 +463,11 @@ func (e *Endpoint) handleRefresh(w http.ResponseWriter, r *http.Request) {
 // ── /auth/login ──────────────────────────────────────────────────────────
 
 type loginRequest struct {
-	Email      string `json:"email"`
-	Password   string `json:"password"`
-	RememberMe bool   `json:"rememberMe"`
+	Email         string `json:"email"`
+	Password      string `json:"password"`
+	RememberMe    bool   `json:"rememberMe"`
+	OAuthClientID string `json:"oauthClientId,omitempty"`
+	RedirectURI   string `json:"redirectUri,omitempty"`
 }
 
 // loginResponse is the login body the SPA expects,
@@ -528,6 +530,7 @@ func (e *Endpoint) handleLogin(w http.ResponseWriter, r *http.Request) {
 		httperror.Write(w, httperror.BadRequest("INVALID_JSON", err.Error()))
 		return
 	}
+	r = r.WithContext(loginattempt.WithClientContext(r.Context(), req.OAuthClientID, req.RedirectURI))
 	// Lower-case up front so the backoff identifier matches across attempts:
 	// emails are stored lower-cased (FindByEmail lower-cases for lookup), and
 	// failures recorded under the typed casing would otherwise let an
