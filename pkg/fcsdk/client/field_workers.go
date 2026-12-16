@@ -205,7 +205,7 @@ type FieldWorkerSignInListResponse struct {
 
 // FieldWorkersResource — /api/field-workers/*.
 type FieldWorkersResource struct {
-	c *FlowCatalystClient
+	c *LogresClient
 }
 
 // Ensure — POST /api/field-workers. Creates the worker for (clientId,

@@ -38,7 +38,7 @@ type InPipelineBatchRequest struct {
 // RouterResource — message-router monitoring endpoints. Uses
 // routerBaseURL (or baseURL as fallback).
 type RouterResource struct {
-	c *FlowCatalystClient
+	c *LogresClient
 }
 
 // InPipeline — GET /monitoring/in-flight-messages/check?messageId=...

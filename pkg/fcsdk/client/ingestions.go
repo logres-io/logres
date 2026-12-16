@@ -511,11 +511,11 @@ type ListIngestionsFilters struct {
 // /api/ingestion-tests/*. The runtime's own API (/api/ingestion-runtime/v1/*)
 // is not here: it is the runtime's client, not an application's.
 type IngestionsResource struct {
-	c *FlowCatalystClient
+	c *LogresClient
 }
 
 // Ingestions returns the ingestions resource accessor.
-func (c *FlowCatalystClient) Ingestions() *IngestionsResource {
+func (c *LogresClient) Ingestions() *IngestionsResource {
 	return &IngestionsResource{c: c}
 }
 
@@ -754,11 +754,11 @@ func (r *IngestionsResource) GetTest(ctx context.Context, id string) (*Ingestion
 // IngestionSetsResource — /api/ingestion-sets/*. A set owns its ingestions
 // (read-only to edits) until it is released.
 type IngestionSetsResource struct {
-	c *FlowCatalystClient
+	c *LogresClient
 }
 
 // IngestionSets returns the ingestion-sets resource accessor.
-func (c *FlowCatalystClient) IngestionSets() *IngestionSetsResource {
+func (c *LogresClient) IngestionSets() *IngestionSetsResource {
 	return &IngestionSetsResource{c: c}
 }
 

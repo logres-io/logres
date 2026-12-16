@@ -68,7 +68,7 @@
 //
 // HTTP I/O:
 //
-//   - client     — *FlowCatalystClient + resource families (event types,
+//   - client     — *LogresClient + resource families (event types,
 //     subscriptions, dispatch pools, applications, processes, principals,
 //     roles, permissions, audit logs, clients, connections, field workers,
 //     devices, policies and tokens, me, router, scheduled jobs, openapi, docs). Retry on transient 5xx, typed

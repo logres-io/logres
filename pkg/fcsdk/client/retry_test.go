@@ -90,7 +90,7 @@ func (s *scripted) count() int {
 	return len(s.requests)
 }
 
-func retrying(url string, opts ...client.Option) *client.FlowCatalystClient {
+func retrying(url string, opts ...client.Option) *client.LogresClient {
 	return client.New(url, append([]client.Option{client.WithRetry(3, time.Millisecond)}, opts...)...)
 }
 

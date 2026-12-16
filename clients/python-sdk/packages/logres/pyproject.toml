@@ -1,0 +1,31 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "logres"
+version = "0.0.1"
+description = "Logres platform SDK for Python (async-first)."
+requires-python = ">=3.11"
+dependencies = ["httpx>=0.27", "pydantic>=2.7"]
+
+[project.optional-dependencies]
+# The outbox drivers take your own connection; these are the clients they are
+# tested with (logres.outbox: DbApiOutboxDriver / AsyncDbApiOutboxDriver).
+postgres = ["psycopg[binary]>=3.2"]
+mysql = ["PyMySQL>=1.1"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/logres"]
+
+[tool.mutmut]
+paths_to_mutate = ["src/logres/retry.py", "src/logres/auth/tokens.py", "src/logres/http.py"]
+tests_dir = ["tests/"]
+also_copy = ["tests/", "src/"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+pythonpath = ["tests"]
+markers = [
+  "integration: needs a throwaway Postgres cluster (a server install and psycopg 3); skipped otherwise",
+]

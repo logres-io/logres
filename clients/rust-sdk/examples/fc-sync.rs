@@ -29,7 +29,7 @@
 //!     cargo run --example fc-sync --features client
 //! ```
 
-use logres_sdk::client::FlowCatalystClient;
+use logres_sdk::client::LogresClient;
 use logres_sdk::sync::{
     DefinitionSet, DefinitionSynchronizer, EventTypeDefinition, RoleDefinition,
     SubscriptionBinding, SubscriptionDefinition, SyncOptions,
@@ -43,7 +43,7 @@ async fn main() -> Result<(), Box<dyn error::Error>> {
     let token = env::var("FC_TOKEN")?;
     let app = env::var("FC_APP_CODE").unwrap_or_else(|_| "billing".to_string());
 
-    let client = FlowCatalystClient::new(base_url).with_token(token);
+    let client = LogresClient::new(base_url).with_token(token);
 
     let set = DefinitionSet::for_application(&app)
         // ── Roles ───────────────────────────────────────────────────────

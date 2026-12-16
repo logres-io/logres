@@ -1,7 +1,7 @@
 //! Client (tenant) management operations.
 
 use super::applications::CreatedResponse;
-use super::{ClientError, FlowCatalystClient};
+use super::{ClientError, LogresClient};
 use crate::client::seg;
 use serde::{Deserialize, Serialize};
 
@@ -127,10 +127,10 @@ pub struct ClientApplicationsResponse {
     pub total: Option<u64>,
 }
 
-/// Clients resource accessor — created via [`FlowCatalystClient::clients`].
+/// Clients resource accessor — created via [`LogresClient::clients`].
 #[derive(Debug, Clone, Copy)]
 pub struct Clients<'a> {
-    pub(crate) client: &'a FlowCatalystClient,
+    pub(crate) client: &'a LogresClient,
 }
 
 impl Clients<'_> {
@@ -159,7 +159,7 @@ impl Clients<'_> {
 
     /// Search clients by name or identifier.
     pub async fn search(&self, query: &str) -> Result<ClientListResponse, ClientError> {
-        let query = FlowCatalystClient::query_string(&[("q", query.to_string())]);
+        let query = LogresClient::query_string(&[("q", query.to_string())]);
         self.client
             .get(&format!("/api/clients/search{}", query))
             .await

@@ -65,7 +65,7 @@ type SyncDispatchPoolsRequest struct {
 
 // DispatchPoolsResource — /api/dispatch-pools/*.
 type DispatchPoolsResource struct {
-	c *FlowCatalystClient
+	c *LogresClient
 }
 
 // Create — POST /api/dispatch-pools. Returns the new pool's id; call Get for

@@ -4,7 +4,7 @@
 //! gateway (docs/push-gateway-spec.md section 8) as a declarative full replace:
 //! the payload IS the set, so both halves are sent every time. Add it to a
 //! [`DefinitionSet`](crate::sync::DefinitionSet) with `with_push`, or call
-//! [`client.push().sync(..)`](crate::client::FlowCatalystClient::push).
+//! [`client.push().sync(..)`](crate::client::LogresClient::push).
 //!
 //! Tickets (short-lived grants to listen on topics, minted by the application
 //! after its own access check) are in [`tickets`] (feature `push-tickets`).

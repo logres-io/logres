@@ -219,7 +219,7 @@ type SyncPrincipalsRequest struct {
 
 // PrincipalsResource — /api/principals/*.
 type PrincipalsResource struct {
-	c *FlowCatalystClient
+	c *LogresClient
 }
 
 // CreateUser — POST /api/principals/users.

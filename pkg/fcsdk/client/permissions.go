@@ -26,7 +26,7 @@ type PermissionListResponse struct {
 
 // PermissionsResource — /api/roles/permissions/*.
 type PermissionsResource struct {
-	c *FlowCatalystClient
+	c *LogresClient
 }
 
 // List — GET /api/roles/permissions.

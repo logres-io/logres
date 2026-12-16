@@ -9,7 +9,7 @@ import subprocess
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-SRC = ROOT / "packages/flowcatalyst/src/flowcatalyst"
+SRC = ROOT / "packages/logres/src/logres"
 PY = str(ROOT / ".venv/bin/python")
 M = [
     # retry.py

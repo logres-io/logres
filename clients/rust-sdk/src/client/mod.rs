@@ -3,10 +3,10 @@
 //! Operations are grouped by resource behind accessor methods:
 //!
 //! ```no_run
-//! use logres_sdk::client::{ClientCredentials, FlowCatalystClient};
+//! use logres_sdk::client::{ClientCredentials, LogresClient};
 //!
 //! # async fn demo() -> Result<(), logres_sdk::client::ClientError> {
-//! let client = FlowCatalystClient::new("https://platform.example.com")
+//! let client = LogresClient::new("https://platform.example.com")
 //!     .with_token_source(ClientCredentials::new(
 //!         "https://platform.example.com",
 //!         "svc-orders",
@@ -163,7 +163,7 @@ impl Repeat {
 
 /// HTTP client for the FlowCatalyst platform API. Cheap to clone.
 #[derive(Clone)]
-pub struct FlowCatalystClient {
+pub struct LogresClient {
     base_url: String,
     pub(crate) http: reqwest::Client,
     tokens: Option<Arc<dyn TokenSource>>,
@@ -175,9 +175,9 @@ pub struct FlowCatalystClient {
     retry_delay: Duration,
 }
 
-impl fmt::Debug for FlowCatalystClient {
+impl fmt::Debug for LogresClient {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("FlowCatalystClient")
+        f.debug_struct("LogresClient")
             .field("base_url", &self.base_url)
             .field("router_base_url", &self.router_base_url)
             .field("tokens", &self.tokens)
@@ -187,7 +187,7 @@ impl fmt::Debug for FlowCatalystClient {
     }
 }
 
-impl FlowCatalystClient {
+impl LogresClient {
     /// A client for the platform at `base_url` (no authentication yet).
     pub fn new(base_url: impl Into<String>) -> Self {
         Self {

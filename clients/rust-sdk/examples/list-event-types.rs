@@ -16,14 +16,14 @@
 //! cargo run --example list-event-types --features client
 //! ```
 
-use logres_sdk::client::{ClientCredentials, FlowCatalystClient};
+use logres_sdk::client::{ClientCredentials, LogresClient};
 use std::env;
 use std::error;
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn error::Error>> {
     let base_url = env::var("FC_BASE_URL")?;
-    let client = FlowCatalystClient::new(base_url.clone());
+    let client = LogresClient::new(base_url.clone());
     let client = match (env::var("FC_CLIENT_ID"), env::var("FC_CLIENT_SECRET")) {
         (Ok(id), Ok(secret)) => {
             client.with_token_source(ClientCredentials::new(&base_url, id, secret))

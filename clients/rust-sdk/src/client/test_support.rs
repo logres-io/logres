@@ -1,7 +1,7 @@
 //! A minimal in-process HTTP stub for the client tests.
 //!
 //! Each test registers canned responses by method and path, points a
-//! [`FlowCatalystClient`] at the stub, and afterwards asserts on what the
+//! [`LogresClient`] at the stub, and afterwards asserts on what the
 //! client sent (method, path, query and JSON body). No mock-server crate is
 //! needed: the stub speaks just enough HTTP/1.1 for reqwest.
 
@@ -9,7 +9,7 @@ use std::sync::{Arc, Mutex};
 
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
-use super::FlowCatalystClient;
+use super::LogresClient;
 use tokio::net::TcpListener;
 
 /// One request the stub received.
@@ -174,8 +174,8 @@ impl MockPlatform {
     }
 
     /// A client pointed at this stub.
-    pub fn client(&self) -> FlowCatalystClient {
-        FlowCatalystClient::new(self.base_url.clone()).with_token("tok")
+    pub fn client(&self) -> LogresClient {
+        LogresClient::new(self.base_url.clone()).with_token("tok")
     }
 
     /// Every request received so far, in order.

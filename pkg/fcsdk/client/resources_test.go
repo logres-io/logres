@@ -150,15 +150,15 @@ func TestConnectionsStatusRoutesArePosts(t *testing.T) {
 	for _, tc := range []struct {
 		action string
 		status string
-		call   func(c *client.FlowCatalystClient) (*client.ConnectionResponse, error)
+		call   func(c *client.LogresClient) (*client.ConnectionResponse, error)
 	}{
-		{"activate", "ACTIVE", func(c *client.FlowCatalystClient) (*client.ConnectionResponse, error) {
+		{"activate", "ACTIVE", func(c *client.LogresClient) (*client.ConnectionResponse, error) {
 			return c.Connections().Activate(context.Background(), "con_1")
 		}},
-		{"disable", "DISABLED", func(c *client.FlowCatalystClient) (*client.ConnectionResponse, error) {
+		{"disable", "DISABLED", func(c *client.LogresClient) (*client.ConnectionResponse, error) {
 			return c.Connections().Disable(context.Background(), "con_1")
 		}},
-		{"enable", "ACTIVE", func(c *client.FlowCatalystClient) (*client.ConnectionResponse, error) {
+		{"enable", "ACTIVE", func(c *client.LogresClient) (*client.ConnectionResponse, error) {
 			return c.Connections().Enable(context.Background(), "con_1")
 		}},
 	} {
@@ -176,18 +176,18 @@ func TestConnectionsStatusRoutesArePosts(t *testing.T) {
 func TestSubscriptionsStatusRoutesArePosts(t *testing.T) {
 	for _, tc := range []struct {
 		action string
-		call   func(c *client.FlowCatalystClient) error
+		call   func(c *client.LogresClient) error
 	}{
-		{"pause", func(c *client.FlowCatalystClient) error {
+		{"pause", func(c *client.LogresClient) error {
 			return c.Subscriptions().Pause(context.Background(), "sub_1")
 		}},
-		{"resume", func(c *client.FlowCatalystClient) error {
+		{"resume", func(c *client.LogresClient) error {
 			return c.Subscriptions().Resume(context.Background(), "sub_1")
 		}},
-		{"disable", func(c *client.FlowCatalystClient) error {
+		{"disable", func(c *client.LogresClient) error {
 			return c.Subscriptions().Disable(context.Background(), "sub_1")
 		}},
-		{"enable", func(c *client.FlowCatalystClient) error {
+		{"enable", func(c *client.LogresClient) error {
 			return c.Subscriptions().Enable(context.Background(), "sub_1")
 		}},
 	} {

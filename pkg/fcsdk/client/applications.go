@@ -228,7 +228,7 @@ type CreatedResponse struct {
 
 // ApplicationsResource — /api/applications/*.
 type ApplicationsResource struct {
-	c *FlowCatalystClient
+	c *LogresClient
 }
 
 // Create — POST /api/applications. Returns the new application's id.

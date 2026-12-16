@@ -6,7 +6,7 @@
 //! can log against and mark complete.
 
 use super::applications::CreatedResponse;
-use super::{ClientError, FlowCatalystClient};
+use super::{ClientError, LogresClient};
 use crate::client::seg;
 use serde::{Deserialize, Serialize};
 
@@ -310,10 +310,10 @@ pub struct SyncScheduledJobsResult {
 
 // ── Accessor ──────────────────────────────────────────────────────────────
 
-/// Scheduled-jobs resource accessor — created via [`FlowCatalystClient::scheduled_jobs`].
+/// Scheduled-jobs resource accessor — created via [`LogresClient::scheduled_jobs`].
 #[derive(Debug, Clone, Copy)]
 pub struct ScheduledJobs<'a> {
-    pub(crate) client: &'a FlowCatalystClient,
+    pub(crate) client: &'a LogresClient,
 }
 
 impl ScheduledJobs<'_> {
@@ -348,7 +348,7 @@ impl ScheduledJobs<'_> {
         if let Some(s) = filters.size {
             params.push(("size", s.to_string()));
         }
-        let query = FlowCatalystClient::query_string(&params);
+        let query = LogresClient::query_string(&params);
         self.client
             .get(&format!("/api/scheduled-jobs{}", query))
             .await
@@ -370,7 +370,7 @@ impl ScheduledJobs<'_> {
         let params: Vec<(&str, String)> = client_id
             .map(|c| vec![("clientId", c.to_string())])
             .unwrap_or_default();
-        let query = FlowCatalystClient::query_string(&params);
+        let query = LogresClient::query_string(&params);
         self.client
             .get(&format!(
                 "/api/scheduled-jobs/by-code/{}{}",
@@ -443,7 +443,7 @@ impl ScheduledJobs<'_> {
         if let Some(s) = filters.size {
             params.push(("size", s.to_string()));
         }
-        let query = FlowCatalystClient::query_string(&params);
+        let query = LogresClient::query_string(&params);
         self.client
             .get(&format!(
                 "/api/scheduled-jobs/{}/instances{}",

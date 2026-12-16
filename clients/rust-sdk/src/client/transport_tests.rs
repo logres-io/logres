@@ -105,8 +105,8 @@ fn serve(listener: TcpListener, script: Vec<Step>) -> Arc<Mutex<Vec<String>>> {
     heads
 }
 
-fn client(base: &str) -> FlowCatalystClient {
-    FlowCatalystClient::new(base).with_retry(3, Duration::from_millis(1))
+fn client(base: &str) -> LogresClient {
+    LogresClient::new(base).with_retry(3, Duration::from_millis(1))
 }
 
 #[tokio::test]
@@ -264,10 +264,10 @@ async fn refused_credentials_are_a_token_error() {
 #[test]
 fn query_strings_are_form_encoded() {
     assert_eq!(
-        FlowCatalystClient::query_string(&[("email", "a+b@x.io".into()), ("ids", "1,2".into())]),
+        LogresClient::query_string(&[("email", "a+b@x.io".into()), ("ids", "1,2".into())]),
         "?email=a%2Bb%40x.io&ids=1%2C2"
     );
-    assert_eq!(FlowCatalystClient::query_string(&[]), "");
+    assert_eq!(LogresClient::query_string(&[]), "");
 }
 
 // ── The retry rule: repeatable requests and unknown outcomes ────────────
@@ -441,7 +441,7 @@ async fn a_post_that_could_not_connect_is_retried() {
         tx.send(serve(listener, vec![Step::Answer(201, r#"{"id":"x"}"#)]))
             .ok();
     });
-    let v: serde_json::Value = FlowCatalystClient::new(&base)
+    let v: serde_json::Value = LogresClient::new(&base)
         .with_retry(3, Duration::from_millis(300))
         .post("/api/x", &serde_json::json!({"a": 1}))
         .await
@@ -559,7 +559,7 @@ async fn provisioning_answered_502_is_sent_once_and_its_outcome_is_unknown() {
 #[tokio::test]
 async fn with_no_retries_a_get_answered_502_is_the_ordinary_error() {
     let (base, heads) = scripted(vec![(502, "")]).await;
-    let err = FlowCatalystClient::new(&base)
+    let err = LogresClient::new(&base)
         .with_retry(0, Duration::from_millis(1))
         .get::<serde_json::Value>("/api/x")
         .await

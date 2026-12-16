@@ -2,7 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::{ClientError, FlowCatalystClient};
+use super::{ClientError, LogresClient};
 
 /// Request body for `POST /api/service-accounts`.
 ///
@@ -90,10 +90,10 @@ pub struct CreateServiceAccountResponse {
 }
 
 /// Service accounts accessor — created via
-/// [`FlowCatalystClient::service_accounts`].
+/// [`LogresClient::service_accounts`].
 #[derive(Debug, Clone, Copy)]
 pub struct ServiceAccounts<'a> {
-    pub(crate) client: &'a FlowCatalystClient,
+    pub(crate) client: &'a LogresClient,
 }
 
 impl ServiceAccounts<'_> {

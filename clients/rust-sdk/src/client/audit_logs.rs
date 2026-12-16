@@ -1,6 +1,6 @@
 //! Audit log query operations.
 
-use super::{ClientError, FlowCatalystClient};
+use super::{ClientError, LogresClient};
 use crate::client::seg;
 use serde::{Deserialize, Serialize};
 
@@ -56,10 +56,10 @@ pub struct AuditLogResponse {
     pub performed_at: String,
 }
 
-/// Audit logs resource accessor — created via [`FlowCatalystClient::audit_logs`].
+/// Audit logs resource accessor — created via [`LogresClient::audit_logs`].
 #[derive(Debug, Clone, Copy)]
 pub struct AuditLogs<'a> {
-    pub(crate) client: &'a FlowCatalystClient,
+    pub(crate) client: &'a LogresClient,
 }
 
 impl AuditLogs<'_> {
@@ -93,7 +93,7 @@ impl AuditLogs<'_> {
         if !filters.client_ids.is_empty() {
             params.push(("clientIds", filters.client_ids.join(",")));
         }
-        let query = FlowCatalystClient::query_string(&params);
+        let query = LogresClient::query_string(&params);
         self.client.get(&format!("/api/audit-logs{}", query)).await
     }
 

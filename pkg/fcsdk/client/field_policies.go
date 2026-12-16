@@ -121,7 +121,7 @@ type DeleteClientPhotosResponse struct {
 
 // FieldPoliciesResource — /api/field-policies/*.
 type FieldPoliciesResource struct {
-	c *FlowCatalystClient
+	c *LogresClient
 }
 
 // Get — GET /api/field-policies/{clientId}.

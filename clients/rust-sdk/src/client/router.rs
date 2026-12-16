@@ -13,7 +13,7 @@
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
-use super::{ClientError, FlowCatalystClient};
+use super::{ClientError, LogresClient};
 
 /// Response from `GET /monitoring/in-flight-messages/check`.
 ///
@@ -56,10 +56,10 @@ pub struct InPipelineBatchRequest {
     pub message_ids: Vec<String>,
 }
 
-/// Router monitoring accessor — created via [`FlowCatalystClient::router`].
+/// Router monitoring accessor — created via [`LogresClient::router`].
 #[derive(Debug, Clone, Copy)]
 pub struct Router<'a> {
-    pub(crate) client: &'a FlowCatalystClient,
+    pub(crate) client: &'a LogresClient,
 }
 
 impl Router<'_> {
@@ -76,7 +76,7 @@ impl Router<'_> {
         &self,
         message_id: &str,
     ) -> Result<InPipelineCheckResponse, ClientError> {
-        let query = FlowCatalystClient::query_string(&[("messageId", message_id.to_owned())]);
+        let query = LogresClient::query_string(&[("messageId", message_id.to_owned())]);
         let url = self.router_url(&format!("/monitoring/in-flight-messages/check{query}"));
         self.client.get_absolute(&url).await
     }
@@ -169,7 +169,7 @@ mod tests {
     #[tokio::test]
     async fn in_flight_checks_send_the_platform_bearer_token() {
         let (router_url, seen) = recording_router().await;
-        let client = FlowCatalystClient::new("http://127.0.0.1:1")
+        let client = LogresClient::new("http://127.0.0.1:1")
             .with_router_url(router_url)
             .with_token("tok-1");
 
@@ -197,7 +197,7 @@ mod tests {
             r#"{"messageId":"m1","inPipeline":true,"poolCode":"fast","queueId":"q1"}"#,
         )])
         .await;
-        let client = FlowCatalystClient::new("http://127.0.0.1:1").with_router_url(&stub.base_url);
+        let client = LogresClient::new("http://127.0.0.1:1").with_router_url(&stub.base_url);
         let resp = client.router().in_pipeline("m1").await.unwrap();
         assert!(resp.in_pipeline);
         assert_eq!(resp.pool_code.as_deref(), Some("fast"));

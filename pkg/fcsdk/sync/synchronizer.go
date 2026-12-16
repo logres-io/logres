@@ -10,7 +10,7 @@ import (
 )
 
 // Synchronizer orchestrates per-category sync calls against a
-// FlowCatalystClient. Reuse one Synchronizer across calls — the client
+// LogresClient. Reuse one Synchronizer across calls — the client
 // is cheap to share.
 //
 // Categories are sync'd in a fixed order so references already exist by the
@@ -33,11 +33,11 @@ import (
 // A failure in one category does NOT abort the rest — the error lands
 // on the per-category Result.Error field.
 type Synchronizer struct {
-	client *client.FlowCatalystClient
+	client *client.LogresClient
 }
 
 // NewSynchronizer wires a Synchronizer against an existing client.
-func NewSynchronizer(c *client.FlowCatalystClient) *Synchronizer {
+func NewSynchronizer(c *client.LogresClient) *Synchronizer {
 	return &Synchronizer{client: c}
 }
 

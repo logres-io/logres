@@ -744,7 +744,7 @@ the platform. Wire references: `docs/wire-contract.md`, the OpenAPI lock
   test `client.IsOutcomeUnknown(err)` where you create or change something,
   read the state (for a provisioning, `Applications.GetServiceAccount`), and
   send again only if it was not applied. A POST 500 is no longer retried.
-- **New `FlowCatalystClient.PostRepeatable`** for a custom POST that is safe
+- **New `LogresClient.PostRepeatable`** for a custom POST that is safe
   to send twice.
 - **`WithTimeout` bounds each attempt**, not all attempts together, so a
   repeatable request that times out can be retried. With the defaults a call

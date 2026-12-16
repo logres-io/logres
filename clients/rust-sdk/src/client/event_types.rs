@@ -1,7 +1,7 @@
 //! Event Type management operations.
 
 use super::applications::CreatedResponse;
-use super::{ClientError, FlowCatalystClient};
+use super::{ClientError, LogresClient};
 use crate::client::SyncResult;
 use crate::client::seg;
 use serde::{Deserialize, Serialize};
@@ -127,10 +127,10 @@ pub struct SyncEventTypesRequest {
     pub event_types: Vec<SyncEventTypeItem>,
 }
 
-/// Event types resource accessor — created via [`FlowCatalystClient::event_types`].
+/// Event types resource accessor — created via [`LogresClient::event_types`].
 #[derive(Debug, Clone, Copy)]
 pub struct EventTypes<'a> {
-    pub(crate) client: &'a FlowCatalystClient,
+    pub(crate) client: &'a LogresClient,
 }
 
 impl EventTypes<'_> {
@@ -175,7 +175,7 @@ impl EventTypes<'_> {
         if let Some(s) = status {
             params.push(("status", s.to_string()));
         }
-        let query = FlowCatalystClient::query_string(&params);
+        let query = LogresClient::query_string(&params);
         self.client.get(&format!("/api/event-types{}", query)).await
     }
 

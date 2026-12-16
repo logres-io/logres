@@ -174,9 +174,9 @@ type ClientOverrideResponse struct {
 }
 
 // Client talks to the FlowCatalyst feature-flags endpoints using an
-// authenticated *client.FlowCatalystClient.
+// authenticated *client.LogresClient.
 type Client struct {
-	c *client.FlowCatalystClient
+	c *client.LogresClient
 	// IdleTimeout bounds how long Watch waits for any SSE line (including
 	// ": keepalive" comments) before closing the stream with ErrWatchIdleTimeout.
 	// Zero uses DefaultWatchIdleTimeout (65s).
@@ -184,7 +184,7 @@ type Client struct {
 }
 
 // New returns a feature-flags client backed by c.
-func New(c *client.FlowCatalystClient) *Client {
+func New(c *client.LogresClient) *Client {
 	return &Client{c: c}
 }
 

@@ -5,7 +5,7 @@
 //! mirroring EventType.
 
 use super::applications::CreatedResponse;
-use super::{ClientError, FlowCatalystClient};
+use super::{ClientError, LogresClient};
 use crate::client::SyncResult;
 use crate::client::seg;
 use serde::{Deserialize, Serialize};
@@ -104,10 +104,10 @@ pub struct SyncProcessesRequest {
     pub processes: Vec<SyncProcessInput>,
 }
 
-/// Processes resource accessor — created via [`FlowCatalystClient::processes`].
+/// Processes resource accessor — created via [`LogresClient::processes`].
 #[derive(Debug, Clone, Copy)]
 pub struct Processes<'a> {
-    pub(crate) client: &'a FlowCatalystClient,
+    pub(crate) client: &'a LogresClient,
 }
 
 impl Processes<'_> {
@@ -149,7 +149,7 @@ impl Processes<'_> {
         if let Some(s) = status {
             params.push(("status", s.to_string()));
         }
-        let query = FlowCatalystClient::query_string(&params);
+        let query = LogresClient::query_string(&params);
         self.client.get(&format!("/api/processes{}", query)).await
     }
 

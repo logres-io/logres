@@ -139,7 +139,7 @@ type SyncSubscriptionsRequest struct {
 
 // SubscriptionsResource — /api/subscriptions/*.
 type SubscriptionsResource struct {
-	c *FlowCatalystClient
+	c *LogresClient
 }
 
 // Create — POST /api/subscriptions. Returns the new subscription's id; call

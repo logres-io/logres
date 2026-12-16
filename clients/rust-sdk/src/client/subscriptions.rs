@@ -1,7 +1,7 @@
 //! Subscription management operations.
 
 use super::applications::CreatedResponse;
-use super::{ClientError, FlowCatalystClient};
+use super::{ClientError, LogresClient};
 use crate::client::SyncResult;
 use crate::client::seg;
 use serde::{Deserialize, Serialize};
@@ -205,10 +205,10 @@ pub struct SyncEventTypeBinding {
     pub filter: Option<String>,
 }
 
-/// Subscriptions resource accessor — created via [`FlowCatalystClient::subscriptions`].
+/// Subscriptions resource accessor — created via [`LogresClient::subscriptions`].
 #[derive(Debug, Clone, Copy)]
 pub struct Subscriptions<'a> {
-    pub(crate) client: &'a FlowCatalystClient,
+    pub(crate) client: &'a LogresClient,
 }
 
 impl Subscriptions<'_> {
@@ -242,7 +242,7 @@ impl Subscriptions<'_> {
         if let Some(cid) = client_id {
             params.push(("clientId", cid.to_string()));
         }
-        let query = FlowCatalystClient::query_string(&params);
+        let query = LogresClient::query_string(&params);
         self.client
             .get(&format!("/api/subscriptions{}", query))
             .await

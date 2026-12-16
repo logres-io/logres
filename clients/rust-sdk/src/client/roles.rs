@@ -4,7 +4,7 @@
 //! accessor.
 
 use super::applications::CreatedResponse;
-use super::{ClientError, FlowCatalystClient};
+use super::{ClientError, LogresClient};
 use crate::client::SyncResult;
 use crate::client::seg;
 use serde::{Deserialize, Serialize};
@@ -107,10 +107,10 @@ pub struct SyncRoleItem {
     pub client_managed: bool,
 }
 
-/// Roles resource accessor — created via [`FlowCatalystClient::roles`].
+/// Roles resource accessor — created via [`LogresClient::roles`].
 #[derive(Debug, Clone, Copy)]
 pub struct Roles<'a> {
-    pub(crate) client: &'a FlowCatalystClient,
+    pub(crate) client: &'a LogresClient,
 }
 
 impl Roles<'_> {

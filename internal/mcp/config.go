@@ -139,7 +139,7 @@ func writeCredentialsFileAt(path, clientID, clientSecret, baseURL string) error 
 
 // newPlatformClient builds the platform API client for the given config,
 // choosing the auth mode from which credentials are present (see Config).
-func newPlatformClient(cfg Config) *client.FlowCatalystClient {
+func newPlatformClient(cfg Config) *client.LogresClient {
 	opts := []client.Option{client.WithTimeout(15 * time.Second)}
 	switch {
 	case cfg.ClientID != "" && cfg.ClientSecret != "":

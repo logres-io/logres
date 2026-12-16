@@ -19,7 +19,7 @@ Status: **not published** (`publish = false`, version 0.1.0). See
 | `outbox-postgres` | | `PgOutboxDriver` (sqlx) |
 | `outbox-mysql` | | `MySqlOutboxDriver` (sqlx) |
 | `webhook` | yes | `WebhookVerifier`, `sign`, `MediationResponse`, `X-FlowCatalyst-Client` parsing |
-| `client` | yes | `FlowCatalystClient` (platform HTTP API), `ClientCredentials`, `sync` (definition sync) |
+| `client` | yes | `LogresClient` (platform HTTP API), `ClientCredentials`, `sync` (definition sync) |
 | `push-tickets` | yes | Ed25519 (EdDSA) push tickets (short-lived grants to listen on push topics) and the JWKS the application syncs to the push gateway |
 | `auth` | | access-token claims, JWKS (RS256 and ML-DSA-65) and HS256 validation, OAuth authorization-code client |
 
@@ -44,7 +44,7 @@ decides); jsonwebtoken, ml-dsa and base64 only with `auth`; ed25519-dalek and ba
 ## Quick start
 
 ```rust
-use flowcatalyst_sdk::outbox::{CreateEventDto, DispatchJob, OutboxManager, PgOutboxDriver};
+use logres_sdk::outbox::{CreateEventDto, DispatchJob, OutboxManager, PgOutboxDriver};
 
 let driver = PgOutboxDriver::new(pool.clone());
 let outbox = OutboxManager::new(driver.clone(), "clt_0HZXEQ5Y8JY5Z")?;
@@ -63,9 +63,9 @@ tx.commit().await?;
 ```
 
 ```rust
-use flowcatalyst_sdk::client::{ClientCredentials, FlowCatalystClient};
+use logres_sdk::client::{ClientCredentials, LogresClient};
 
-let client = FlowCatalystClient::new("https://platform.example.com")
+let client = LogresClient::new("https://platform.example.com")
     .with_token_source(ClientCredentials::new("https://platform.example.com", "svc-orders", secret));
 let pools = client.dispatch_pools().list(&Default::default()).await?;
 ```
@@ -108,7 +108,7 @@ still an error. A `401` refreshes a client-credentials token once, apart from
 the retries.
 
 ```rust
-use flowcatalyst_sdk::webhook::{WebhookVerifier, SIGNATURE_HEADER, TIMESTAMP_HEADER};
+use logres_sdk::webhook::{WebhookVerifier, SIGNATURE_HEADER, TIMESTAMP_HEADER};
 
 let verifier = WebhookVerifier::from_env()?; // FLOWCATALYST_SIGNING_SECRET
 verifier.verify(&raw_body, headers.get(SIGNATURE_HEADER), headers.get(TIMESTAMP_HEADER))?;

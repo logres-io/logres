@@ -99,9 +99,9 @@ type SyncEventTypesRequest struct {
 }
 
 // EventTypesResource is the accessor for /api/event-types/*.
-// Construct via FlowCatalystClient.EventTypes.
+// Construct via LogresClient.EventTypes.
 type EventTypesResource struct {
-	c *FlowCatalystClient
+	c *LogresClient
 }
 
 // Create — POST /api/event-types. Returns the new event type's id; call Get

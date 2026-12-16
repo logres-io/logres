@@ -89,7 +89,7 @@ func (s SecretResponse) LogValue() slog.Value {
 
 // PlatformConfigResource — /api/config/*.
 type PlatformConfigResource struct {
-	c *FlowCatalystClient
+	c *LogresClient
 }
 
 func configPath(app, section, property string) string {

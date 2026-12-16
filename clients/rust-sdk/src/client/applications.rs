@@ -1,6 +1,6 @@
 //! Application management operations.
 
-use super::{ClientError, FlowCatalystClient};
+use super::{ClientError, LogresClient};
 use crate::client::seg;
 use serde::{Deserialize, Serialize};
 
@@ -209,10 +209,10 @@ pub struct SuccessResponse {
     pub message: Option<String>,
 }
 
-/// Applications resource accessor — created via [`FlowCatalystClient::applications`].
+/// Applications resource accessor — created via [`LogresClient::applications`].
 #[derive(Debug, Clone, Copy)]
 pub struct Applications<'a> {
-    pub(crate) client: &'a FlowCatalystClient,
+    pub(crate) client: &'a LogresClient,
 }
 
 impl Applications<'_> {
@@ -239,7 +239,7 @@ impl Applications<'_> {
         if let Some(a) = active {
             params.push(("active", a.to_string()));
         }
-        let query = FlowCatalystClient::query_string(&params);
+        let query = LogresClient::query_string(&params);
         self.client
             .get(&format!("/api/applications{}", query))
             .await

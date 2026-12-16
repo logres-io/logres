@@ -76,7 +76,7 @@ type SyncRolesRequest struct {
 
 // RolesResource — /api/roles/*.
 type RolesResource struct {
-	c *FlowCatalystClient
+	c *LogresClient
 }
 
 // List — GET /api/roles.

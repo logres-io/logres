@@ -10,13 +10,13 @@ type SyncSearchableKeysRequest struct {
 }
 
 // SearchableKeysResource is the accessor for the application's searchable
-// keys. Construct via FlowCatalystClient.SearchableKeys.
+// keys. Construct via LogresClient.SearchableKeys.
 type SearchableKeysResource struct {
-	c *FlowCatalystClient
+	c *LogresClient
 }
 
 // SearchableKeys returns the searchable-keys resource accessor.
-func (c *FlowCatalystClient) SearchableKeys() *SearchableKeysResource {
+func (c *LogresClient) SearchableKeys() *SearchableKeysResource {
 	return &SearchableKeysResource{c: c}
 }
 

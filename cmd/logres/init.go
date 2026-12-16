@@ -58,7 +58,7 @@ import (
 //     the account's webhook credentials (SIGNING_SECRET, WEBHOOK_AUTH_TOKEN)
 //     and APP_KEY, in place for existing keys, appended otherwise.
 //
-// With --framework (an application on the FlowCatalyst framework,
+// With --framework (an application on the Seroni framework,
 // docs/fcdev-apps-spec.md) step 6 writes the framework's keys to
 // <root>/config/secrets.local.yaml instead, after provisioning a login client
 // and the application's database (init_framework.go); an existing application
@@ -102,7 +102,7 @@ secret and writes the new one: any running copy of the application that
 verifies with the old secret refuses every delivery until it is restarted
 with the new one.
 
---framework is for an application built on the FlowCatalyst framework, which
+--framework is for an application built on the Seroni framework, which
 reads no .env. Run from (or --root at) the application's repository; init
 refuses, before creating anything, unless git ignores
 config/secrets.local.yaml. It writes, instead of .env, into that file (merged,
@@ -145,10 +145,10 @@ flowcatalyst.enabled is not written.`,
 	// .env target
 	cmd.Flags().String("api-base-url", "http://localhost:8080", "API base URL written to FLOWCATALYST_BASE_URL (with --framework: flowcatalyst.base-url and auth.issuer)")
 
-	// an application on the FlowCatalyst framework (docs/fcdev-apps-spec.md)
-	cmd.Flags().Bool("framework", false, "the application is built on the FlowCatalyst framework: write the framework's keys to <root>/"+secretsLocalRel+" instead of .env, provision a login client for --app-url and create the application's database (refused unless git ignores the file)")
+	// an application on the Seroni framework (docs/fcdev-apps-spec.md)
+	cmd.Flags().Bool("framework", false, "the application is built on the Seroni framework: write the framework's keys to <root>/"+secretsLocalRel+" instead of .env, provision a login client for --app-url and create the application's database (refused unless git ignores the file)")
 	cmd.Flags().String("app-url", "", "with --framework: the application's local origin, e.g. http://localhost:8091 (auth.public-base-url; the login client's redirect URI is {app-url}"+frameworkLoginCallbackPath+")")
-	cmd.Flags().Bool("no-app-db", false, "with --framework: do not create the application's database and role on fcdev's PostgreSQL, and write no database.* key")
+	cmd.Flags().Bool("no-app-db", false, "with --framework: do not create the application's database and role on Logres's PostgreSQL, and write no database.* key")
 	return cmd
 }
 

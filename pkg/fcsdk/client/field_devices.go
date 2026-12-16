@@ -127,7 +127,7 @@ type FieldDeviceFilters struct {
 
 // FieldDevicesResource — /api/field-devices/*.
 type FieldDevicesResource struct {
-	c *FlowCatalystClient
+	c *LogresClient
 }
 
 // CreateEnrolmentCode — POST /api/field-devices/enrolment-codes.

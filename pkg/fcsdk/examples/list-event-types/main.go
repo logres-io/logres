@@ -1,5 +1,5 @@
 // Command list-event-types is the smallest possible FlowCatalyst SDK
-// example. It builds a *client.FlowCatalystClient against a platform
+// example. It builds a *client.LogresClient against a platform
 // URL, calls EventTypes().List, and prints the result.
 //
 // Two auth flavors are shown:

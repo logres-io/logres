@@ -20,12 +20,12 @@ type SyncDocsRequest struct {
 // DocsResource — an application's documentation pages, shown to
 // administrators under Platform → Documentation.
 type DocsResource struct {
-	c *FlowCatalystClient
+	c *LogresClient
 }
 
 // Docs returns the documentation accessor —
 // /api/applications/{appCode}/docs/*.
-func (c *FlowCatalystClient) Docs() *DocsResource {
+func (c *LogresClient) Docs() *DocsResource {
 	return &DocsResource{c: c}
 }
 

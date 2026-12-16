@@ -42,7 +42,7 @@ type MyApplicationsResponse struct {
 
 // MeResource — /api/me/*.
 type MeResource struct {
-	c *FlowCatalystClient
+	c *LogresClient
 }
 
 // Clients — GET /api/me/clients. Access is determined by user scope:

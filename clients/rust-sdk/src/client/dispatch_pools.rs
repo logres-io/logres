@@ -1,7 +1,7 @@
 //! Dispatch pool management operations.
 
 use super::applications::CreatedResponse;
-use super::{ClientError, FlowCatalystClient};
+use super::{ClientError, LogresClient};
 use crate::client::SyncResult;
 use crate::client::seg;
 use serde::{Deserialize, Serialize};
@@ -100,10 +100,10 @@ pub struct SyncDispatchPoolItem {
     pub description: Option<String>,
 }
 
-/// Dispatch pools resource accessor — created via [`FlowCatalystClient::dispatch_pools`].
+/// Dispatch pools resource accessor — created via [`LogresClient::dispatch_pools`].
 #[derive(Debug, Clone, Copy)]
 pub struct DispatchPools<'a> {
-    pub(crate) client: &'a FlowCatalystClient,
+    pub(crate) client: &'a LogresClient,
 }
 
 impl DispatchPools<'_> {
@@ -119,7 +119,7 @@ impl DispatchPools<'_> {
         if let Some(ref cid) = filters.client_id {
             params.push(("clientId", cid.clone()));
         }
-        let query = FlowCatalystClient::query_string(&params);
+        let query = LogresClient::query_string(&params);
         self.client
             .get(&format!("/api/dispatch-pools{}", query))
             .await

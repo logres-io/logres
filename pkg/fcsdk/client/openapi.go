@@ -27,7 +27,7 @@ type SyncOpenAPISpecResponse struct {
 
 // OpenAPIResource — /api/applications/{appCode}/openapi/*.
 type OpenAPIResource struct {
-	c *FlowCatalystClient
+	c *LogresClient
 }
 
 // Sync publishes or replaces this application's OpenAPI document. Each

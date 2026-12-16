@@ -1,6 +1,6 @@
 //! Current-user context (`/api/me/*`).
 
-use super::{ClientError, FlowCatalystClient};
+use super::{ClientError, LogresClient};
 use crate::client::seg;
 use serde::{Deserialize, Serialize};
 
@@ -57,10 +57,10 @@ pub struct MyApplicationsResponse {
     pub client_id: Option<String>,
 }
 
-/// Current-user accessor — created via [`FlowCatalystClient::me`].
+/// Current-user accessor — created via [`LogresClient::me`].
 #[derive(Debug, Clone, Copy)]
 pub struct Me<'a> {
-    pub(crate) client: &'a FlowCatalystClient,
+    pub(crate) client: &'a LogresClient,
 }
 
 impl Me<'_> {

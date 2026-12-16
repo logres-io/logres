@@ -17,7 +17,7 @@
 //! so with [`PlatformConfig::on_behalf_of`]: set, delete and reveal then send
 //! `X-On-Behalf-Of`, which the platform records in the audit row.
 
-use super::{ClientError, FlowCatalystClient};
+use super::{ClientError, LogresClient};
 use crate::client::seg;
 use reqwest::header::HeaderValue;
 use serde::{Deserialize, Serialize};
@@ -117,10 +117,10 @@ pub struct SecretResponse {
 }
 
 /// Platform-config resource accessor — created via
-/// [`FlowCatalystClient::platform_config`].
+/// [`LogresClient::platform_config`].
 #[derive(Debug, Clone, Copy)]
 pub struct PlatformConfig<'a> {
-    pub(crate) client: &'a FlowCatalystClient,
+    pub(crate) client: &'a LogresClient,
     pub(crate) on_behalf_of: Option<&'a str>,
 }
 
@@ -137,7 +137,7 @@ fn client_query(client_id: Option<&str>) -> String {
     let params: Vec<(&str, String)> = client_id
         .map(|v| vec![("clientId", v.to_string())])
         .unwrap_or_default();
-    FlowCatalystClient::query_string(&params)
+    LogresClient::query_string(&params)
 }
 
 impl<'a> PlatformConfig<'a> {

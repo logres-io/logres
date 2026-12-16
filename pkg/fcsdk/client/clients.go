@@ -96,7 +96,7 @@ type ClientApplicationsResponse struct {
 
 // ClientsResource — /api/clients/*.
 type ClientsResource struct {
-	c *FlowCatalystClient
+	c *LogresClient
 }
 
 // Create — POST /api/clients.

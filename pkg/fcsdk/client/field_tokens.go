@@ -38,7 +38,7 @@ type FieldTokenActor struct {
 
 // FieldTokensResource — /api/field-tokens/*.
 type FieldTokensResource struct {
-	c *FlowCatalystClient
+	c *LogresClient
 }
 
 // Introspect — POST /api/field-tokens/introspect. Use it when an offline

@@ -37,7 +37,7 @@ responses are JSON.`
 
 // Server wraps an MCP SDK server bound to a FlowCatalyst platform client.
 type Server struct {
-	platform *client.FlowCatalystClient
+	platform *client.LogresClient
 	mcp      *mcpsdk.Server
 }
 
@@ -50,7 +50,7 @@ func New(cfg Config) *Server {
 // NewWithClient builds the server around an existing platform client. Used by
 // the in-process launcher (which builds the client from EnvCfg) and by tests
 // (which point it at an httptest server).
-func NewWithClient(pc *client.FlowCatalystClient) *Server {
+func NewWithClient(pc *client.LogresClient) *Server {
 	s := &Server{platform: pc}
 	m := mcpsdk.NewServer(
 		&mcpsdk.Implementation{Name: serverName, Version: serverVersion},

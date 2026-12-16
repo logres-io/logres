@@ -25,7 +25,7 @@
 //! names the live definition binds with each runtime's last fetch, never a
 //! value.
 
-use super::{ClientError, FlowCatalystClient};
+use super::{ClientError, LogresClient};
 use crate::client::seg;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
@@ -882,13 +882,13 @@ fn dry_run_query(dry_run: bool) -> String {
     } else {
         Vec::new()
     };
-    FlowCatalystClient::query_string(&params)
+    LogresClient::query_string(&params)
 }
 
-/// Ingestions resource accessor — created via [`FlowCatalystClient::ingestions`].
+/// Ingestions resource accessor — created via [`LogresClient::ingestions`].
 #[derive(Debug, Clone, Copy)]
 pub struct Ingestions<'a> {
-    pub(crate) client: &'a FlowCatalystClient,
+    pub(crate) client: &'a LogresClient,
 }
 
 impl Ingestions<'_> {
@@ -919,7 +919,7 @@ impl Ingestions<'_> {
         if let Some(v) = query.limit {
             params.push(("limit", v.to_string()));
         }
-        let query = FlowCatalystClient::query_string(&params);
+        let query = LogresClient::query_string(&params);
         self.client.get(&format!("/api/ingestions{query}")).await
     }
 
@@ -1033,7 +1033,7 @@ impl Ingestions<'_> {
         if let Some(v) = offset {
             params.push(("offset", v.to_string()));
         }
-        let query = FlowCatalystClient::query_string(&params);
+        let query = LogresClient::query_string(&params);
         self.client
             .get(&format!("/api/ingestions/{}/history{query}", seg(id)))
             .await
@@ -1060,7 +1060,7 @@ impl Ingestions<'_> {
         if query.undismissed {
             params.push(("undismissed", "true".to_string()));
         }
-        let query = FlowCatalystClient::query_string(&params);
+        let query = LogresClient::query_string(&params);
         self.client
             .get(&format!("/api/ingestions/{}/failures{query}", seg(id)))
             .await

@@ -110,7 +110,7 @@ type HandlerFunc func(ctx context.Context, hctx *HandlerContext) (json.RawMessag
 type HandlerContext struct {
 	Envelope Envelope
 
-	api        *client.FlowCatalystClient
+	api        *client.LogresClient
 	instanceID string
 	jobCode    string
 	onError    func(err error, env *Envelope)
@@ -216,7 +216,7 @@ type LockKeyFunc func(env *Envelope) string
 
 // Runner is the registry-of-handlers + envelope dispatcher.
 type Runner struct {
-	api          *client.FlowCatalystClient
+	api          *client.LogresClient
 	lockProvider lock.Provider
 	handlers     map[string]HandlerFunc
 	opts         runnerOpts
@@ -239,7 +239,7 @@ type runnerOpts struct {
 
 // Builder configures a Runner. Start one with NewBuilder.
 type Builder struct {
-	api          *client.FlowCatalystClient
+	api          *client.LogresClient
 	lockProvider lock.Provider
 	handlers     map[string]HandlerFunc
 	opts         runnerOpts
@@ -248,7 +248,7 @@ type Builder struct {
 // NewBuilder starts a builder. Pass the API client used for
 // log/complete callbacks and a lock.Provider (use lock.NewNoOp() if
 // you don't need concurrency control).
-func NewBuilder(api *client.FlowCatalystClient, lockProvider lock.Provider) *Builder {
+func NewBuilder(api *client.LogresClient, lockProvider lock.Provider) *Builder {
 	return &Builder{
 		api:          api,
 		lockProvider: lockProvider,

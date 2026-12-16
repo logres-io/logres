@@ -1,6 +1,6 @@
 // Package client is the FlowCatalyst platform HTTP API client. Resource
 // access is aggregate-scoped: each aggregate has its own type
-// returned by an accessor method on *FlowCatalystClient
+// returned by an accessor method on *LogresClient
 // (c.EventTypes(), c.Subscriptions(), …) that holds a reference back
 // to the client and exposes List/Get/Create/Update/Delete/Sync methods.
 //
@@ -23,8 +23,8 @@ import (
 	"time"
 )
 
-// FlowCatalystClient is the entry point to the platform API.
-type FlowCatalystClient struct {
+// LogresClient is the entry point to the platform API.
+type LogresClient struct {
 	baseURL       string
 	routerBaseURL string
 	http          *http.Client
@@ -34,18 +34,21 @@ type FlowCatalystClient struct {
 	retryDelay    time.Duration
 }
 
+// Deprecated: Use LogresClient.
+type FlowCatalystClient = LogresClient
+
 // TokenProvider returns a fresh bearer token (without the "Bearer "
 // prefix) each time the client needs to make a request. Implementations
 // MUST be safe for concurrent use.
 type TokenProvider func(ctx context.Context) (string, error)
 
-// Option configures a FlowCatalystClient.
-type Option func(*FlowCatalystClient)
+// Option configures a LogresClient.
+type Option func(*LogresClient)
 
 // WithToken sets a static bearer token. Convenience over
 // WithTokenProvider for cases where the token doesn't expire.
 func WithToken(token string) Option {
-	return func(c *FlowCatalystClient) {
+	return func(c *LogresClient) {
 		c.tokenProvider = func(_ context.Context) (string, error) { return token, nil }
 	}
 }
@@ -53,13 +56,13 @@ func WithToken(token string) Option {
 // WithTokenProvider sets a dynamic token source. Use this with an
 // OAuth2 client-credentials manager that refreshes ahead of expiry.
 func WithTokenProvider(p TokenProvider) Option {
-	return func(c *FlowCatalystClient) { c.tokenProvider = p }
+	return func(c *LogresClient) { c.tokenProvider = p }
 }
 
 // WithHTTPClient overrides the underlying *http.Client. Use this for
 // custom transports, proxies, or TLS configuration.
 func WithHTTPClient(h *http.Client) Option {
-	return func(c *FlowCatalystClient) { c.http = h }
+	return func(c *LogresClient) { c.http = h }
 }
 
 // WithTimeout sets the timeout of each attempt of a request (default 30s),
@@ -68,7 +71,7 @@ func WithHTTPClient(h *http.Client) Option {
 // repeatable request is retried, any other ends with *OutcomeUnknownError.
 // The caller's own context bounds the call as a whole.
 func WithTimeout(d time.Duration) Option {
-	return func(c *FlowCatalystClient) { c.timeout = d }
+	return func(c *LogresClient) { c.timeout = d }
 }
 
 // WithRetry configures transient-error retry. attempts is the total
@@ -84,7 +87,7 @@ func WithTimeout(d time.Duration) Option {
 // non-repeatable request that ends with 502, 503, 504 or such a transport
 // failure is not sent again and returns *OutcomeUnknownError.
 func WithRetry(attempts int, baseDelay time.Duration) Option {
-	return func(c *FlowCatalystClient) {
+	return func(c *LogresClient) {
 		c.retryAttempts = attempts
 		c.retryDelay = baseDelay
 	}
@@ -93,12 +96,12 @@ func WithRetry(attempts int, baseDelay time.Duration) Option {
 // WithRouterBaseURL overrides the message-router base URL for
 // /monitoring/in-flight-messages/* endpoints. Default: same as baseURL.
 func WithRouterBaseURL(u string) Option {
-	return func(c *FlowCatalystClient) { c.routerBaseURL = strings.TrimRight(u, "/") }
+	return func(c *LogresClient) { c.routerBaseURL = strings.TrimRight(u, "/") }
 }
 
-// New builds a FlowCatalystClient.
-func New(baseURL string, opts ...Option) *FlowCatalystClient {
-	c := &FlowCatalystClient{
+// New builds a LogresClient.
+func New(baseURL string, opts ...Option) *LogresClient {
+	c := &LogresClient{
 		baseURL:       strings.TrimRight(baseURL, "/"),
 		http:          http.DefaultClient,
 		timeout:       30 * time.Second,
@@ -115,23 +118,23 @@ func New(baseURL string, opts ...Option) *FlowCatalystClient {
 }
 
 // BaseURL returns the configured platform base URL.
-func (c *FlowCatalystClient) BaseURL() string { return c.baseURL }
+func (c *LogresClient) BaseURL() string { return c.baseURL }
 
 // RouterBaseURL returns the configured router base URL.
-func (c *FlowCatalystClient) RouterBaseURL() string { return c.routerBaseURL }
+func (c *LogresClient) RouterBaseURL() string { return c.routerBaseURL }
 
 // ─── HTTP plumbing — exported for use by resource packages ────────────
 
 // Get performs an authenticated GET against the platform. out is
 // json-unmarshalled into. If out is nil, the response body is discarded.
-func (c *FlowCatalystClient) Get(ctx context.Context, path string, out any) error {
+func (c *LogresClient) Get(ctx context.Context, path string, out any) error {
 	return c.do(ctx, http.MethodGet, c.baseURL+path, nil, out)
 }
 
 // GetConditional performs an authenticated GET with an optional If-None-Match
 // header. On 304 Not Modified it returns (etag, true, nil) without modifying
 // out; on 2xx it decodes JSON into out and returns (etag, false, nil).
-func (c *FlowCatalystClient) GetConditional(ctx context.Context, path, ifNoneMatch string, out any) (string, bool, error) {
+func (c *LogresClient) GetConditional(ctx context.Context, path, ifNoneMatch string, out any) (string, bool, error) {
 	cr := &conditionalJSONResponse{ifNoneMatch: ifNoneMatch, target: out}
 	if err := c.do(ctx, http.MethodGet, c.baseURL+path, nil, cr); err != nil {
 		return "", false, err
@@ -142,7 +145,7 @@ func (c *FlowCatalystClient) GetConditional(ctx context.Context, path, ifNoneMat
 // OpenStream opens a long-lived authenticated GET stream (such as Server-Sent
 // Events) without imposing the client's per-request attempt timeout. The caller
 // is responsible for closing resp.Body. Non-2xx answers are returned as *APIError.
-func (c *FlowCatalystClient) OpenStream(ctx context.Context, path, accept string) (*http.Response, error) {
+func (c *LogresClient) OpenStream(ctx context.Context, path, accept string) (*http.Response, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.baseURL+path, nil)
 	if err != nil {
 		return nil, fmt.Errorf("build stream request: %w", err)
@@ -183,14 +186,14 @@ func (c *FlowCatalystClient) OpenStream(ctx context.Context, path, accept string
 }
 
 // GetRouter is Get against the router base URL (different host).
-func (c *FlowCatalystClient) GetRouter(ctx context.Context, path string, out any) error {
+func (c *LogresClient) GetRouter(ctx context.Context, path string, out any) error {
 	return c.do(ctx, http.MethodGet, c.routerBaseURL+path, nil, out)
 }
 
 // postRouterRepeatable is the POST equivalent of GetRouter, for a POST the
 // router answers without changing anything (so it may be sent again).
 // Internal — exposed here for the router resource only.
-func (c *FlowCatalystClient) postRouterRepeatable(ctx context.Context, path string, body, out any) error {
+func (c *LogresClient) postRouterRepeatable(ctx context.Context, path string, body, out any) error {
 	return c.send(ctx, http.MethodPost, c.routerBaseURL+path, body, out, true)
 }
 
@@ -199,7 +202,7 @@ func (c *FlowCatalystClient) postRouterRepeatable(ctx context.Context, path stri
 // it may have been sent is not retried and returns *OutcomeUnknownError,
 // and a 500 is returned as it is. Use PostRepeatable for a POST that may be
 // sent twice.
-func (c *FlowCatalystClient) Post(ctx context.Context, path string, body, out any) error {
+func (c *LogresClient) Post(ctx context.Context, path string, body, out any) error {
 	return c.send(ctx, http.MethodPost, c.baseURL+path, body, out, false)
 }
 
@@ -208,23 +211,23 @@ func (c *FlowCatalystClient) Post(ctx context.Context, path string, body, out an
 // sync) or changes nothing (a read-only query). It is retried like a GET.
 // Never use it for a create, a provision or a state change: when the answer
 // is lost, a repeat creates a second record or is refused.
-func (c *FlowCatalystClient) PostRepeatable(ctx context.Context, path string, body, out any) error {
+func (c *LogresClient) PostRepeatable(ctx context.Context, path string, body, out any) error {
 	return c.send(ctx, http.MethodPost, c.baseURL+path, body, out, true)
 }
 
 // Put performs an authenticated PUT with a JSON body.
-func (c *FlowCatalystClient) Put(ctx context.Context, path string, body, out any) error {
+func (c *LogresClient) Put(ctx context.Context, path string, body, out any) error {
 	return c.do(ctx, http.MethodPut, c.baseURL+path, body, out)
 }
 
 // Patch performs an authenticated PATCH with a JSON body.
-func (c *FlowCatalystClient) Patch(ctx context.Context, path string, body, out any) error {
+func (c *LogresClient) Patch(ctx context.Context, path string, body, out any) error {
 	return c.do(ctx, http.MethodPatch, c.baseURL+path, body, out)
 }
 
 // Delete performs an authenticated DELETE. If out is non-nil, the body
 // is decoded into it (some delete endpoints return the updated entity).
-func (c *FlowCatalystClient) Delete(ctx context.Context, path string, out any) error {
+func (c *LogresClient) Delete(ctx context.Context, path string, out any) error {
 	return c.do(ctx, http.MethodDelete, c.baseURL+path, nil, out)
 }
 

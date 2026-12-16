@@ -1,6 +1,6 @@
 //! Push gateway rules and ticket keys — `POST /api/applications/{appCode}/push/sync`.
 
-use super::{ClientError, FlowCatalystClient};
+use super::{ClientError, LogresClient};
 use crate::client::seg;
 use crate::push::{PushDefinition, PushRule, TicketJwks};
 use serde::{Deserialize, Serialize};
@@ -50,10 +50,10 @@ pub struct PushSyncResponse {
     pub synced_kids: Vec<String>,
 }
 
-/// Push resource accessor — created via [`FlowCatalystClient::push`].
+/// Push resource accessor — created via [`LogresClient::push`].
 #[derive(Debug, Clone, Copy)]
 pub struct Push<'a> {
-    pub(crate) client: &'a FlowCatalystClient,
+    pub(crate) client: &'a LogresClient,
 }
 
 impl Push<'_> {

@@ -1,6 +1,6 @@
 //! Application documentation pages — `POST /api/applications/{appCode}/docs/sync`.
 
-use super::{ClientError, FlowCatalystClient};
+use super::{ClientError, LogresClient};
 use crate::client::SyncResult;
 use crate::client::seg;
 use serde::{Deserialize, Serialize};
@@ -27,10 +27,10 @@ pub struct SyncDocItem {
     pub title: Option<String>,
 }
 
-/// Docs resource accessor — created via [`FlowCatalystClient::docs`].
+/// Docs resource accessor — created via [`LogresClient::docs`].
 #[derive(Debug, Clone, Copy)]
 pub struct Docs<'a> {
-    pub(crate) client: &'a FlowCatalystClient,
+    pub(crate) client: &'a LogresClient,
 }
 
 impl Docs<'_> {

@@ -5,14 +5,14 @@
 //! [`DefinitionSynchronizer::sync`]:
 //!
 //! ```ignore
-//! use logres_sdk::client::FlowCatalystClient;
+//! use logres_sdk::client::LogresClient;
 //! use logres_sdk::sync::{
 //!     DefinitionSet, DefinitionSynchronizer, EventTypeDefinition,
 //!     RoleDefinition, SyncOptions,
 //! };
 //!
 //! # async fn run() {
-//! let client = FlowCatalystClient::new("https://platform.example.com")
+//! let client = LogresClient::new("https://platform.example.com")
 //!     .with_token("…");
 //! let sync = DefinitionSynchronizer::new(client);
 //!

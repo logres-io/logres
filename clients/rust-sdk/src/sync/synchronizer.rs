@@ -41,25 +41,25 @@ use crate::client::docs::SyncDocsRequest;
 use crate::client::push::SyncPushRequest;
 use crate::client::scheduled_jobs::SyncScheduledJobsRequest;
 use crate::client::{
-    ClientError, FlowCatalystClient, SyncConnectionsRequest, SyncDispatchPoolsRequest,
+    ClientError, LogresClient, SyncConnectionsRequest, SyncDispatchPoolsRequest,
     SyncEventTypesRequest, SyncPrincipalsRequest, SyncResult as WireSyncResult, SyncRolesRequest,
     SyncSubscriptionsRequest,
 };
 use crate::push::PushDefinition;
 
-/// Orchestrates per-category sync calls against a `FlowCatalystClient`.
+/// Orchestrates per-category sync calls against a `LogresClient`.
 ///
 /// Create one via [`DefinitionSynchronizer::new`] and reuse — the
 /// underlying HTTP client is `Clone`-cheap and stateless beyond its auth
 /// token.
 #[derive(Debug, Clone)]
 pub struct DefinitionSynchronizer {
-    client: FlowCatalystClient,
+    client: LogresClient,
     subscription_target_base_url: Option<String>,
 }
 
 impl DefinitionSynchronizer {
-    pub fn new(client: FlowCatalystClient) -> Self {
+    pub fn new(client: LogresClient) -> Self {
         Self {
             client,
             subscription_target_base_url: None,
@@ -505,7 +505,7 @@ mod tests {
     /// HTTP call fails — we use this to verify the orchestrator's
     /// fail-soft semantics without spinning up a real server.
     fn dummy_synchronizer() -> DefinitionSynchronizer {
-        let client = FlowCatalystClient::new("http://127.0.0.1:1") // unbound
+        let client = LogresClient::new("http://127.0.0.1:1") // unbound
             .with_token("test-token");
         DefinitionSynchronizer::new(client)
     }

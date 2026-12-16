@@ -1,6 +1,6 @@
 //! Connection management operations.
 
-use super::{ClientError, FlowCatalystClient};
+use super::{ClientError, LogresClient};
 use crate::client::SyncResult;
 use crate::client::seg;
 use serde::{Deserialize, Serialize};
@@ -106,10 +106,10 @@ pub struct SyncConnectionItem {
     pub external_id: Option<String>,
 }
 
-/// Connections resource accessor — created via [`FlowCatalystClient::connections`].
+/// Connections resource accessor — created via [`LogresClient::connections`].
 #[derive(Debug, Clone, Copy)]
 pub struct Connections<'a> {
-    pub(crate) client: &'a FlowCatalystClient,
+    pub(crate) client: &'a LogresClient,
 }
 
 impl Connections<'_> {
@@ -141,7 +141,7 @@ impl Connections<'_> {
         if let Some(v) = client_id {
             params.push(("clientId", v.to_string()));
         }
-        let query = FlowCatalystClient::query_string(&params);
+        let query = LogresClient::query_string(&params);
         self.client.get(&format!("/api/connections{}", query)).await
     }
 
@@ -182,7 +182,7 @@ impl Connections<'_> {
         } else {
             Vec::new()
         };
-        let query = FlowCatalystClient::query_string(&params);
+        let query = LogresClient::query_string(&params);
         // Repeatable: the platform applies a sync as one idempotent batch
         // (`internal/platform/sdksync`), so a repeat leaves the same state;
         // its answer counts the second pass.

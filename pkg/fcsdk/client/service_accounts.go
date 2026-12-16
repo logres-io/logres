@@ -29,11 +29,11 @@ type ServiceAccountResponse struct {
 // exposed; an application's account is linked with
 // ApplicationsResource.LinkServiceAccount.
 type ServiceAccountsResource struct {
-	c *FlowCatalystClient
+	c *LogresClient
 }
 
 // ServiceAccounts returns the service-accounts accessor.
-func (c *FlowCatalystClient) ServiceAccounts() *ServiceAccountsResource {
+func (c *LogresClient) ServiceAccounts() *ServiceAccountsResource {
 	return &ServiceAccountsResource{c: c}
 }
 

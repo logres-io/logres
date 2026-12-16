@@ -32,7 +32,7 @@ type IngestionSource interface{ sourceKind() string }
 type IngestionSplit interface{ splitKind() string }
 
 // HTTPAuth is how the caller of an HTTP source authenticates:
-// HTTPFlowCatalystTokenAuth, HTTPBasicAuth, HTTPBearerAuth, or Unrecognized.
+// HTTPLogresTokenAuth, HTTPBasicAuth, HTTPBearerAuth, or Unrecognized.
 type HTTPAuth interface{ httpAuthKind() string }
 
 // DatabaseTrack tells a database poll's rows read from rows not yet read:
@@ -187,13 +187,16 @@ type CustomSource struct {
 
 // ─── HTTP authentication ─────────────────────────────────────────────
 
-// HTTPFlowCatalystTokenAuth accepts the caller's own platform access token,
+// HTTPLogresTokenAuth accepts the caller's own platform access token,
 // which must reach the client and the Application (a code). PrincipalID
 // (prn_...) narrows it to one principal.
-type HTTPFlowCatalystTokenAuth struct {
+type HTTPLogresTokenAuth struct {
 	Application string  `json:"application"`
 	PrincipalID *string `json:"principalId,omitempty"`
 }
+
+// Deprecated: Use HTTPLogresTokenAuth.
+type HTTPFlowCatalystTokenAuth = HTTPLogresTokenAuth
 
 // HTTPBasicAuth checks a username and a password held as a secret.
 type HTTPBasicAuth struct {
@@ -364,7 +367,7 @@ func (CSVSplit) splitKind() string  { return "csv" }
 func (JSONSplit) splitKind() string { return "json" }
 func (XMLSplit) splitKind() string  { return "xml" }
 
-func (HTTPFlowCatalystTokenAuth) httpAuthKind() string { return "flowcatalyst-token" }
+func (HTTPLogresTokenAuth) httpAuthKind() string { return "flowcatalyst-token" }
 func (HTTPBasicAuth) httpAuthKind() string             { return "basic" }
 func (HTTPBearerAuth) httpAuthKind() string            { return "bearer" }
 
@@ -455,8 +458,8 @@ func (s XMLSplit) MarshalJSON() ([]byte, error) {
 	return marshalTagged(s.splitKind(), plain(s))
 }
 
-func (a HTTPFlowCatalystTokenAuth) MarshalJSON() ([]byte, error) {
-	type plain HTTPFlowCatalystTokenAuth
+func (a HTTPLogresTokenAuth) MarshalJSON() ([]byte, error) {
+	type plain HTTPLogresTokenAuth
 	return marshalTagged(a.httpAuthKind(), plain(a))
 }
 
@@ -585,7 +588,7 @@ func DecodeIngestionSplit(data []byte) (IngestionSplit, error) {
 
 func decodeHTTPAuth(data []byte) (HTTPAuth, error) {
 	return decodeUnion(data, map[string]func([]byte) (HTTPAuth, error){
-		"flowcatalyst-token": variant[HTTPAuth, HTTPFlowCatalystTokenAuth],
+		"flowcatalyst-token": variant[HTTPAuth, HTTPLogresTokenAuth],
 		"basic":              variant[HTTPAuth, HTTPBasicAuth],
 		"bearer":             variant[HTTPAuth, HTTPBearerAuth],
 	})

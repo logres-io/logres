@@ -241,7 +241,7 @@ type SyncScheduledJobsResult struct {
 
 // ScheduledJobsResource — /api/scheduled-jobs/*.
 type ScheduledJobsResource struct {
-	c *FlowCatalystClient
+	c *LogresClient
 }
 
 // Create — POST /api/scheduled-jobs. Returns { id } only.

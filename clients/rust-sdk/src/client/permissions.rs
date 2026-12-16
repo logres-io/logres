@@ -4,7 +4,7 @@
 //! list + get. Mutation of permission grants happens via the role itself
 //! (see [`crate::client::Roles::grant_permission`]).
 
-use super::{ClientError, FlowCatalystClient};
+use super::{ClientError, LogresClient};
 use crate::client::seg;
 use serde::{Deserialize, Serialize};
 
@@ -32,10 +32,10 @@ pub struct PermissionResponse {
     pub category: Option<String>,
 }
 
-/// Permissions resource accessor — created via [`FlowCatalystClient::permissions`].
+/// Permissions resource accessor — created via [`LogresClient::permissions`].
 #[derive(Debug, Clone, Copy)]
 pub struct Permissions<'a> {
-    pub(crate) client: &'a FlowCatalystClient,
+    pub(crate) client: &'a LogresClient,
 }
 
 impl Permissions<'_> {

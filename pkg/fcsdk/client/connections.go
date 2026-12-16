@@ -84,7 +84,7 @@ type SyncConnectionsRequest struct {
 
 // ConnectionsResource — /api/connections/*.
 type ConnectionsResource struct {
-	c *FlowCatalystClient
+	c *LogresClient
 }
 
 // Create — POST /api/connections. The platform answers 201 with the whole

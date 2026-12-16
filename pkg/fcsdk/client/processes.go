@@ -68,7 +68,7 @@ type SyncProcessesRequest struct {
 
 // ProcessesResource — /api/processes/*.
 type ProcessesResource struct {
-	c *FlowCatalystClient
+	c *LogresClient
 }
 
 // Create — POST /api/processes. Returns the new process's id; call Get for

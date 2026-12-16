@@ -33,7 +33,7 @@ import (
 
 // do issues a request whose repeatability follows from its method alone (a
 // POST through do is never repeatable).
-func (c *FlowCatalystClient) do(ctx context.Context, method, fullURL string, body, out any) error {
+func (c *LogresClient) do(ctx context.Context, method, fullURL string, body, out any) error {
 	return c.send(ctx, method, fullURL, body, out, false)
 }
 
@@ -50,7 +50,7 @@ func repeatableMethod(method string) bool {
 // send issues the HTTP request, applying auth, JSON marshalling, the retry
 // rule above and APIError mapping. markedRepeatable is the caller's mark
 // that this POST may be sent again; it adds to the method's own rule.
-func (c *FlowCatalystClient) send(ctx context.Context, method, fullURL string, body, out any, markedRepeatable bool) error {
+func (c *LogresClient) send(ctx context.Context, method, fullURL string, body, out any, markedRepeatable bool) error {
 	repeatable := markedRepeatable || repeatableMethod(method)
 
 	var bodyBytes []byte
@@ -148,7 +148,7 @@ type attemptResult struct {
 
 // attempt makes one attempt under its own timeout. A response's body is read
 // (by handleResponse) before the attempt's context is cancelled.
-func (c *FlowCatalystClient) attempt(ctx context.Context, method, fullURL string, bodyBytes []byte, contentType string, out any, onBehalfOf string) attemptResult {
+func (c *LogresClient) attempt(ctx context.Context, method, fullURL string, bodyBytes []byte, contentType string, out any, onBehalfOf string) attemptResult {
 	actx, cancel := context.WithTimeout(ctx, c.timeout)
 	defer cancel()
 

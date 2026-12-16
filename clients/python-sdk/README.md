@@ -1,14 +1,14 @@
-# FlowCatalyst Python SDK
+# Logres Python SDK
 
-Async-first Python client for the FlowCatalyst platform. Design and plan:
+Async-first Python client for the Logres platform. Design and plan:
 `docs/sdk-audit-and-python-sdk.md` (Part B). **Not published**; nothing here is released or tagged.
 
 Two distributions in a uv workspace:
 
 | Distribution | Import | State |
 |---|---|---|
-| `flowcatalyst` | `flowcatalyst` | M0 built (below) |
-| `flowcatalyst-fastapi` | `flowcatalyst_fastapi` | placeholder (pyproject + empty package); arrives with M4 |
+| `logres` | `logres` | M0 built (below) |
+| `logres-fastapi` | `logres_fastapi` | placeholder (pyproject + empty package); arrives with M4 |
 
 ## Platform token verification
 
@@ -20,7 +20,7 @@ and verifies webhook signatures. It does not verify RS256, EdDSA or ML-DSA-65 to
 The core transport and auth layer (the plan's M1 content, built first because the platform
 prerequisites in the plan's table were assigned to another agent).
 
-* `FlowCatalyst` (async, `httpx.AsyncClient`, pydantic v2) and `FlowCatalystSync` (blocking facade
+* `Logres` (async, `httpx.AsyncClient`, pydantic v2) and `LogresSync` (blocking facade
   that runs the same async client on a private loop thread).
 * Retries: 3 attempts; full-jitter backoff (base 100 ms, cap 5 s); `Retry-After` (seconds or HTTP
   date, capped at 30 s); timeouts connect 5 s / read 30 s / overall 60 s, overridable per call.
@@ -44,7 +44,7 @@ prerequisites in the plan's table were assigned to another agent).
   it; catch `OutcomeUnknownError` first, then read the state before sending again. A DELETE
   answered 404 on a retry after an unknown outcome has succeeded (the first attempt most likely
   deleted it); a 404 on the first attempt is still `NotFoundError`.
-* One error taxonomy (`FlowCatalystError` and subclasses); no `httpx` exception escapes.
+* One error taxonomy (`LogresError` and subclasses); no `httpx` exception escapes.
 * `ClientCredentialsTokenProvider`: cached, single-flight, refreshes 60 s early; one
   refresh-and-retry on 401, then `AuthError`.
 * `metadata_to_wire()`: array of `{key, value}` on the wire, accepts a mapping.
@@ -54,19 +54,19 @@ prerequisites in the plan's table were assigned to another agent).
 * No use-case envelope, no admin client, no generated client.
 
 ```python
-from flowcatalyst import FlowCatalyst, ClientCredentials, SyncRole
+from logres import Logres, ClientCredentials, SyncRole
 
-async with FlowCatalyst(
+async with Logres(
     "https://platform.example", credentials=ClientCredentials(id_, secret)
 ) as fc:
     result = await fc.sync.roles("agent-planner", [SyncRole(name="planner", permissions=[...])])
 ```
 
-Blocking code: `with FlowCatalystSync(url, credentials=...) as fc: fc.sync.roles(...)`.
+Blocking code: `with LogresSync(url, credentials=...) as fc: fc.sync.roles(...)`.
 
 ## Platform config and secret reveal
 
-`fc.platform_config` (and the same on `FlowCatalystSync`): `list(app)`, `get`, `set`, `delete`,
+`fc.platform_config` (and the same on `LogresSync`): `list(app)`, `get`, `set`, `delete`,
 and `reveal_secret(app, section, property, client_id=None)`.
 
 * `list`/`get`/`set` always return the literal `"***"` as `value` for `value_type == "SECRET"`
@@ -90,7 +90,7 @@ and `reveal_secret(app, section, property, client_id=None)`.
 
 ## Ingestions
 
-`fc.ingestions` and `fc.ingestion_sets` (and the same on `FlowCatalystSync`) cover the ingestion
+`fc.ingestions` and `fc.ingestion_sets` (and the same on `LogresSync`) cover the ingestion
 API: CRUD, pause/resume, versions, the YAML definition, history, failures, source kinds, connection
 tests and sets (`apply(..., dry_run=True)`, applies, reapply, release). The runtime operations
 (`/api/ingestion-runtime/v1/*`) are the runtime's own client and are not here.
@@ -119,7 +119,7 @@ tests and sets (`apply(..., dry_run=True)`, applies, reapply, release). The runt
 
 ## Webhooks: receiving deliveries
 
-`flowcatalyst.webhook` verifies the signature of what the platform sends you (dispatch webhooks and
+`logres.webhook` verifies the signature of what the platform sends you (dispatch webhooks and
 scheduled-job firings) and parses the delivery envelope.
 
 * Verify over the **raw bytes** before parsing: `X-FlowCatalyst-Signature` is
@@ -150,7 +150,7 @@ scheduled-job firings) and parses the delivery envelope.
 # FastAPI
 import os
 from fastapi import FastAPI, HTTPException, Request
-from flowcatalyst.webhook import (
+from logres.webhook import (
     DeliveryParseError,
     WebhookSignatureError,
     parse_delivery,
@@ -190,7 +190,7 @@ async def order_placed(request: Request) -> dict[str, bool]:
 ```python
 # Flask
 from flask import Flask, abort, request
-from flowcatalyst.webhook import check_delivery_signature, parse_delivery
+from logres.webhook import check_delivery_signature, parse_delivery
 
 app = Flask(__name__)
 
@@ -213,9 +213,9 @@ def order_placed() -> tuple[str, int]:
 ## Transactional outbox
 
 The drivers take your own connection; install the client you use with the matching extra,
-`flowcatalyst[postgres]` (psycopg 3) or `flowcatalyst[mysql]` (PyMySQL).
+`logres[postgres]` (psycopg 3) or `logres[mysql]` (PyMySQL).
 
-`flowcatalyst.outbox` writes events, dispatch jobs and audit entries to an `outbox_messages` table
+`logres.outbox` writes events, dispatch jobs and audit entries to an `outbox_messages` table
 in **your own database, inside your own transaction**. The platform's outbox poller (Postgres or
 MySQL/MariaDB) then sends each row's payload to `/api/events/batch`, `/api/dispatch-jobs/batch` or
 `/api/audit-logs/batch`, so a business change and the event announcing it commit together or not at
@@ -254,7 +254,7 @@ all. (PUSH rows are not supported.)
 
 ```python
 import psycopg
-from flowcatalyst.outbox import CreateAuditLogDto, CreateEventDto, DbApiOutboxDriver, OutboxManager
+from logres.outbox import CreateAuditLogDto, CreateEventDto, DbApiOutboxDriver, OutboxManager
 
 with psycopg.connect(DSN) as conn:  # leaving the block commits, or rolls back
     outbox = OutboxManager(DbApiOutboxDriver(conn, "postgres"), client_id="clt_0HZXEQ5Y8JY5Z")

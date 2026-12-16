@@ -1,6 +1,6 @@
 //! Principal (user/service) management operations.
 
-use super::{ClientError, FlowCatalystClient};
+use super::{ClientError, LogresClient};
 use crate::client::SyncResult;
 use crate::client::seg;
 use serde::{Deserialize, Serialize};
@@ -188,10 +188,10 @@ fn default_true() -> bool {
     true
 }
 
-/// Principals resource accessor — created via [`FlowCatalystClient::principals`].
+/// Principals resource accessor — created via [`LogresClient::principals`].
 #[derive(Debug, Clone, Copy)]
 pub struct Principals<'a> {
-    pub(crate) client: &'a FlowCatalystClient,
+    pub(crate) client: &'a LogresClient,
 }
 
 impl Principals<'_> {
@@ -221,7 +221,7 @@ impl Principals<'_> {
         if let Some(ref q) = filters.q {
             params.push(("q", q.clone()));
         }
-        let query = FlowCatalystClient::query_string(&params);
+        let query = LogresClient::query_string(&params);
         self.client.get(&format!("/api/principals{}", query)).await
     }
 

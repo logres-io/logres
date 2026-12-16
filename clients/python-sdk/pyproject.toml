@@ -1,13 +1,13 @@
-# uv workspace root for the FlowCatalyst Python SDK. Holds the shared tool
+# uv workspace root for the Logres Python SDK. Holds the shared tool
 # configuration; the two distributions live under packages/.
 [project]
-name = "flowcatalyst-python-sdk-workspace"
+name = "logres-python-sdk-workspace"
 version = "0.0.0"
 requires-python = ">=3.11"
 dependencies = []
 
 [tool.uv.workspace]
-members = ["packages/flowcatalyst", "packages/flowcatalyst-fastapi"]
+members = ["packages/logres", "packages/logres-fastapi"]
 
 [dependency-groups]
 dev = [
@@ -25,7 +25,7 @@ dev = [
 [tool.ruff]
 line-length = 100
 target-version = "py311"
-src = ["packages/flowcatalyst/src", "packages/flowcatalyst-fastapi/src"]
+src = ["packages/logres/src", "packages/logres-fastapi/src"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM", "ASYNC", "S", "RUF"]
@@ -37,19 +37,19 @@ select = ["E", "F", "I", "UP", "B", "SIM", "ASYNC", "S", "RUF"]
 [tool.mypy]
 strict = true
 python_version = "3.11"
-files = ["packages/flowcatalyst/src", "packages/flowcatalyst/tests"]
+files = ["packages/logres/src", "packages/logres/tests"]
 plugins = ["pydantic.mypy"]
 
 [tool.pyright]
 typeCheckingMode = "strict"
 pythonVersion = "3.11"
-include = ["packages/flowcatalyst/src", "packages/flowcatalyst/tests"]
+include = ["packages/logres/src", "packages/logres/tests"]
 venvPath = "."
 venv = ".venv"
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
-testpaths = ["packages/flowcatalyst/tests"]
+testpaths = ["packages/logres/tests"]
 addopts = "-ra"
 markers = [
   "integration: needs a throwaway Postgres cluster (initdb/pg_ctl on PATH and psycopg installed); skipped otherwise",

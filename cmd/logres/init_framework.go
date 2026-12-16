@@ -28,7 +28,7 @@ import (
 	"github.com/logres-io/logres/internal/platform/shared/platformsink"
 )
 
-// `fcdev init --framework`: an application built on the FlowCatalyst framework
+// `fcdev init --framework`: an application built on the Seroni framework
 // reads its settings from config/*.yaml, the environment and, when APP_ENV is
 // local or test, config/secrets.local.yaml; never from .env. This file holds
 // what init does for it (docs/fcdev-apps-spec.md): the framework's keys in
@@ -424,7 +424,7 @@ func canLogIn(ctx context.Context, server *pgx.ConnConfig, role, password string
 
 // ─── config/secrets.local.yaml ─────────────────────────────────────────
 
-const secretsLocalHeader = "# Local secrets of this application, read by the FlowCatalyst framework only when APP_ENV is\n" +
+const secretsLocalHeader = "# Local secrets of this application, read by the Seroni framework only when APP_ENV is\n" +
 	"# local or test. Written by `fcdev init --framework`. Never commit this file."
 
 // yamlReplacedPrefix starts the comment that keeps a replaced secret, as the

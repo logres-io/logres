@@ -53,7 +53,7 @@ type AuditLogListResponse struct {
 
 // AuditLogsResource — /api/audit-logs/*.
 type AuditLogsResource struct {
-	c *FlowCatalystClient
+	c *LogresClient
 }
 
 // List — GET /api/audit-logs with optional filters.

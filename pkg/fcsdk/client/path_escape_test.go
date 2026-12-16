@@ -105,24 +105,24 @@ func TestOtherPathSegmentsAreEscaped(t *testing.T) {
 	cases := []struct {
 		name string
 		want string
-		call func(c *client.FlowCatalystClient)
+		call func(c *client.LogresClient)
 	}{
-		{"ScheduledJobs.ListInstances", "/api/scheduled-jobs/" + e + "/instances", func(c *client.FlowCatalystClient) { _, _ = c.ScheduledJobs().ListInstances(ctx, id, nil) }},
-		{"ScheduledJobs.Get", "/api/scheduled-jobs/" + e, func(c *client.FlowCatalystClient) { _, _ = c.ScheduledJobs().Get(ctx, id) }},
-		{"Applications.GetByCode", "/api/applications/by-code/" + e, func(c *client.FlowCatalystClient) { _, _ = c.Applications().GetByCode(ctx, id) }},
-		{"Applications.Get", "/api/applications/" + e, func(c *client.FlowCatalystClient) { _, _ = c.Applications().Get(ctx, id) }},
-		{"Applications.GetClientConfig", "/api/applications/" + e + "/clients/" + e, func(c *client.FlowCatalystClient) { _, _ = c.Applications().GetClientConfig(ctx, id, id) }},
-		{"Clients.GetByIdentifier", "/api/clients/by-identifier/" + e, func(c *client.FlowCatalystClient) { _, _ = c.Clients().GetByIdentifier(ctx, id) }},
-		{"Roles.Get", "/api/roles/" + e, func(c *client.FlowCatalystClient) { _, _ = c.Roles().Get(ctx, id) }},
-		{"Principals.Get", "/api/principals/" + e, func(c *client.FlowCatalystClient) { _, _ = c.Principals().Get(ctx, id) }},
-		{"Subscriptions.Get", "/api/subscriptions/" + e, func(c *client.FlowCatalystClient) { _, _ = c.Subscriptions().Get(ctx, id) }},
-		{"Connections.Get", "/api/connections/" + e, func(c *client.FlowCatalystClient) { _, _ = c.Connections().Get(ctx, id) }},
-		{"DispatchPools.Get", "/api/dispatch-pools/" + e, func(c *client.FlowCatalystClient) { _, _ = c.DispatchPools().Get(ctx, id) }},
-		{"EventTypes.GetByCode", "/api/event-types/by-code/" + e, func(c *client.FlowCatalystClient) { _, _ = c.EventTypes().GetByCode(ctx, id) }},
-		{"Processes.Get", "/api/processes/" + e, func(c *client.FlowCatalystClient) { _, _ = c.Processes().Get(ctx, id) }},
-		{"Applications.GetServiceAccount", "/api/applications/" + e + "/service-account", func(c *client.FlowCatalystClient) { _, _ = c.Applications().GetServiceAccount(ctx, id) }},
-		{"ServiceAccounts.Get", "/api/service-accounts/" + e, func(c *client.FlowCatalystClient) { _, _ = c.ServiceAccounts().Get(ctx, id) }},
-		{"AuditLogs.Get", "/api/audit-logs/" + e, func(c *client.FlowCatalystClient) { _, _ = c.AuditLogs().Get(ctx, id) }},
+		{"ScheduledJobs.ListInstances", "/api/scheduled-jobs/" + e + "/instances", func(c *client.LogresClient) { _, _ = c.ScheduledJobs().ListInstances(ctx, id, nil) }},
+		{"ScheduledJobs.Get", "/api/scheduled-jobs/" + e, func(c *client.LogresClient) { _, _ = c.ScheduledJobs().Get(ctx, id) }},
+		{"Applications.GetByCode", "/api/applications/by-code/" + e, func(c *client.LogresClient) { _, _ = c.Applications().GetByCode(ctx, id) }},
+		{"Applications.Get", "/api/applications/" + e, func(c *client.LogresClient) { _, _ = c.Applications().Get(ctx, id) }},
+		{"Applications.GetClientConfig", "/api/applications/" + e + "/clients/" + e, func(c *client.LogresClient) { _, _ = c.Applications().GetClientConfig(ctx, id, id) }},
+		{"Clients.GetByIdentifier", "/api/clients/by-identifier/" + e, func(c *client.LogresClient) { _, _ = c.Clients().GetByIdentifier(ctx, id) }},
+		{"Roles.Get", "/api/roles/" + e, func(c *client.LogresClient) { _, _ = c.Roles().Get(ctx, id) }},
+		{"Principals.Get", "/api/principals/" + e, func(c *client.LogresClient) { _, _ = c.Principals().Get(ctx, id) }},
+		{"Subscriptions.Get", "/api/subscriptions/" + e, func(c *client.LogresClient) { _, _ = c.Subscriptions().Get(ctx, id) }},
+		{"Connections.Get", "/api/connections/" + e, func(c *client.LogresClient) { _, _ = c.Connections().Get(ctx, id) }},
+		{"DispatchPools.Get", "/api/dispatch-pools/" + e, func(c *client.LogresClient) { _, _ = c.DispatchPools().Get(ctx, id) }},
+		{"EventTypes.GetByCode", "/api/event-types/by-code/" + e, func(c *client.LogresClient) { _, _ = c.EventTypes().GetByCode(ctx, id) }},
+		{"Processes.Get", "/api/processes/" + e, func(c *client.LogresClient) { _, _ = c.Processes().Get(ctx, id) }},
+		{"Applications.GetServiceAccount", "/api/applications/" + e + "/service-account", func(c *client.LogresClient) { _, _ = c.Applications().GetServiceAccount(ctx, id) }},
+		{"ServiceAccounts.Get", "/api/service-accounts/" + e, func(c *client.LogresClient) { _, _ = c.ServiceAccounts().Get(ctx, id) }},
+		{"AuditLogs.Get", "/api/audit-logs/" + e, func(c *client.LogresClient) { _, _ = c.AuditLogs().Get(ctx, id) }},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
