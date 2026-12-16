@@ -11,7 +11,7 @@
        SDK, never the other way round. -->
   <groupId>io.logres</groupId>
   <artifactId>logres-sdk</artifactId>
-  <version>0.7.0</version>
+  <version>0.8.0</version>
   <packaging>jar</packaging>
 
   <name>Logres Java SDK</name>
