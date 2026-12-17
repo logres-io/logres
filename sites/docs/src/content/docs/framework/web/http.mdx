@@ -60,7 +60,7 @@ health endpoints and a graceful shutdown. The normative text is the [HTTP specif
 An application declares the HTTP module, binds the route tables of its modules, and opens the port last, so no
 request arrives before the application is ready <Why title="Why the port opens last">The server starts listening only after the build function and every start hook have finished.</Why>.
 
-For example, an orders service with an API, a single-page app and a token resolver:
+For example, an orders service with an API, a single-page application and a token resolver:
 
 <LangTabs>
 <TabItem label="Go">

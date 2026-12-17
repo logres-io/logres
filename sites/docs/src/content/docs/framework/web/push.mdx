@@ -38,7 +38,7 @@ import LangOnly from '../../../../components/LangOnly.astro';
 import Why from '../../../../components/Why.astro';
 
 
-The push module sends small messages to browsers, apps and field devices over server-sent events. A push is written in the same transaction as the change, so it goes out only if the change commits. See the [specification](/framework/specs/push/), the [concept](/concepts/push/) and the [client guides](/guides/push/publish-and-subscribe/).
+The push module sends small messages to browsers, applications and field devices over server-sent events. A push is written in the same transaction as the change, so it goes out only if the change commits. See the [specification](/framework/specs/push/), the [concept](/concepts/push/) and the [client guides](/guides/push/publish-and-subscribe/).
 
 For example, here is a use case that announces an order change. The push is part of the plan:
 
@@ -98,7 +98,7 @@ Push when a screen or a device should change soon after the data behind it does:
 |---|---|---|
 | Tell another service that something happened | An event, written by the [write path](/framework/core/write-path/) | A push is not audited, has no subscribers outside listening clients, and is kept for at most 24 hours |
 | Run work in the background when something changes | A dispatch job and a [receiver](/framework/logres/receivers/) | A push only reaches clients that are listening |
-| Reach a phone that is not running the app, or a person by email | Not provided by this module | Mobile push notifications are out of scope |
+| Reach a phone that is not running the application, or a person by email | Not provided by this module | Mobile push notifications are out of scope |
 | Send data the client must trust as the current state | A signal in the push, and a read through your API | The read applies the normal access checks |
 | Let the client send messages over the same connection | Ordinary HTTP requests | The stream is one-way; there are no WebSockets |
 

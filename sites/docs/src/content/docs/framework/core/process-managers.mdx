@@ -372,7 +372,7 @@ Use [Durable workflows](/framework/core/workflows/) for imperative, command-star
 |---|---|---|
 | **How a run starts** | Imperative `wf.Start(...)` from a use case | Reactive: a subscribed event matches a trigger |
 | **Instance lookup** | `run_id` or single active `WaitState` token | Multi-key correlation table (`order_id`, `shipment_ref`, ...) |
-| **Primary side effect** | Local DB transactions & external HTTP steps | Atomic `DispatchJob` commands across apps/functions |
+| **Primary side effect** | Local DB transactions & external HTTP steps | Atomic `DispatchJob` commands across applications/functions |
 | **Multi-event patterns** | Named wait branches | `ANY_ACTIVE` handlers, join barriers, out-of-order `DEFER_IF_MISSING` |
 | **Customer overrides** | Fixed in service code | **Scenarios** with per-client selectable flows & draining |
 | **Console / Admin UI** | Dedicated **Workflows** section | Dedicated **Processes** section (**Definitions**, **Runs**, **Scenarios**) |

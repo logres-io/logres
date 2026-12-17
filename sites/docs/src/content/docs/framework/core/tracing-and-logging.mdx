@@ -579,7 +579,7 @@ The tracing metrics exist only when an exporter is configured. A rising `dropped
 ## Tracing in Java
 
 Java has the same model, in `io.logres.seroni.trace` in `seroni-core`. The `otlp` exporter sends the
-application's name as `service.name`, so name it when you create the app (an `otlp` exporter without
+application's name as `service.name`, so name it when you create the application (an `otlp` exporter without
 a name is a start-up problem):
 
 ```java

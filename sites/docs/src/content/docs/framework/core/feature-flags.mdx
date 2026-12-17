@@ -343,7 +343,7 @@ default; `Flags::new` returns `Err(FlagError)` on a duplicate key. For per-clien
 | lifecycle | `RELEASE` (default), `EXPERIMENT`, `KILL_SWITCH`, `PERMANENT` | The first two are temporary; the others stay |
 | `reviewAfter` | Optional `YYYY-MM-DD` | When to review a temporary flag |
 | governance | `OPERATORS_ONLY` (default) or `CLIENT_MANAGED` | `OPERATORS_ONLY` unless a client's admin should switch it |
-| expose to client | Default off | Only for flags a browser or app must read |
+| expose to client | Default off | Only for flags a browser or application must read |
 
 Remove `RELEASE` and `EXPERIMENT` flags once settled. See [governance](#4-headless-admin-section-and-governance).
 

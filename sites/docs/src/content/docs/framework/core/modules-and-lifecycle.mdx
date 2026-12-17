@@ -186,7 +186,7 @@ The declare lines come first, so a missing or misspelt setting stops start-up be
 
 | | Go | Java | TypeScript | Rust |
 |---|---|---|---|---|
-| Create the app | `fw.New(name, opts...)` | `App.create(name, options)` | `App.declare({ name })` | `AppBuilder::new(AppName::of(name))` |
+| Create the application | `fw.New(name, opts...)` | `App.create(name, options)` | `App.declare({ name })` | `AppBuilder::new(AppName::of(name))` |
 | Declare a module | `app.Module(id)` | `app.module(id)` | `app.module({ id, declare })` | `app.module(impl Module)` |
 | Run from `main` | `app.Launch(ctx, args, build)` | `app.launch(args, build)` | `launch(app, args, build)` | `launch(app, args, build)` |
 | Start in a test | `app.Start(ctx, build)` | `app.start(build)` | `app.configure()` | `.configure().await?.build(f).await?.start()` |
@@ -767,7 +767,7 @@ running.shutdown().await;
 
 [Testing](/framework/testing/testing/) has worked examples.
 
-## App options
+## Application options
 
 | Language | Options |
 |---|---|

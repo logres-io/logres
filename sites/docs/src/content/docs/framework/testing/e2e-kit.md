@@ -72,7 +72,7 @@ Add `@playwright/test` and `@axe-core/playwright` as dev dependencies (the peer 
 
 `vite build` writes the SPA into the module's `web/dist`, and Maven copies it into the classes, so the backend serves the build you just made. Run Playwright through the kit's `cli.ts`, not your own `playwright` binary: with the kit linked, two copies of `@playwright/test` in one process fail with `did not expect test.beforeEach() to be called here`. Every Playwright subcommand works the same way, for example `cli.ts playwright show-trace trace.zip`; in code, use `runPlaywright(args)` or `playwrightCliPath()`.
 
-The orders and tickets apps are workspace members and use plain `vite build && playwright test`; an application outside the workspace needs the form above.
+The orders and tickets applications are workspace members and use plain `vite build && playwright test`; an application outside the workspace needs the form above.
 
 ### 2. The configuration
 

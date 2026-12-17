@@ -466,7 +466,7 @@ describe("orders-demo integration", () => {
 });
 ```
 
-Call `acquireTestPostgres()` once in `before()` and release it in `after()`; `iso.drop()` terminates connections and drops the database in `finally`. Pass `FakeClock` and `deterministicIds(clock)` into your app builder to make timestamps, IDs and monotonic timers deterministic. For Redis, call `acquireTestRedis()` in `before()`, `redisHandle.connect()` inside a test, and `redisHandle.release()` in `after()`.
+Call `acquireTestPostgres()` once in `before()` and release it in `after()`; `iso.drop()` terminates connections and drops the database in `finally`. Pass `FakeClock` and `deterministicIds(clock)` into your application builder to make timestamps, IDs and monotonic timers deterministic. For Redis, call `acquireTestRedis()` in `before()`, `redisHandle.connect()` inside a test, and `redisHandle.release()` in `after()`.
 
 </TabItem>
 <TabItem label="Rust">
@@ -1044,7 +1044,7 @@ Running<OrdersWeb.Services> running =
         auth -> auth.rateLimit(switchable));
 ```
 
-Pass a customizer to your app's start helper, as above, or build the object under test yourself:
+Pass a customizer to your application's start helper, as above, or build the object under test yourself:
 
 ```java title="OrdersDemoTest.java"
 return new OrderUseCases(

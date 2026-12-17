@@ -166,7 +166,7 @@ The framework shines when you are building:
 - **Business services — standalone or alongside Logres** — start on PostgreSQL, any standard
   OIDC provider, and direct SMTP in [standalone mode](/framework/standalone/), and opt into the
   Logres platform later with zero changes to domain code.
-- **Domain-rich multi-tenant apps** — where every write needs business validation, an audit trail,
+- **Domain-rich multi-tenant applications** — where every write needs business validation, an audit trail,
   and events other services can react to.
 - **Teams pairing engineers with coding agents** — because every service shares the same small,
   predictable set of patterns.
@@ -383,7 +383,7 @@ workflow engine.
 | Configuration and secrets | Per-client properties and secrets, encrypted, with an audited reveal | Declared settings, the `platform` secrets driver, per-client settings the application owns |
 | Feature flags | The flag store and the operator's switches | Flags declared in code, evaluated from an explicit `Context` |
 | Push to screens and devices | The gateway that holds the streams (optional) | Topics, rules and tickets; the push written with the change |
-| Phone app updates | The Expo Updates server, signing, rollout and rollback | The app's update configuration and restart policy |
+| Phone app updates | The Expo Updates server, signing, rollout and rollback | The application's update configuration and restart policy |
 | Files | Nothing for applications | Object stores (memory, folder, S3) with signed URLs, streaming, listing and multipart uploads |
 | Outbound mail (framework built; platform pending next release) | Providers and their credentials, sender identities, limits, repeat and loop protection, the suppression list, provider callbacks, the record of what was sent | Which mails exist, their wording and rendering, who receives one and when; a mail is an outbox row |
 | Metering (framework built; platform pending next release) | The usage ledger, shared counters, quotas, usage statements | Meters declared in code; usage recorded with the change that caused it |
