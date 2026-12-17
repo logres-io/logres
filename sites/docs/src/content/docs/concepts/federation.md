@@ -160,8 +160,10 @@ So, by default, the platform refuses a sign-in when the provider returns someone
 returned identity matches when the token's `email` **or** `preferred_username` claim equals the
 requested email, ignoring case. In Entra those are the mail address and the UPN, which can differ for
 one person, and people type either. The refusal is recorded as a failed login attempt, with the
-requested email and the claims the provider returned, and the person sees a page offering to
-sign in with a different account.
+requested email and the claims the provider returned. The person sees a page showing the email
+they asked for next to the account the provider signed in, with **Correct the email address**
+(back to the sign-in page with the typed email filled in, for a typo) and **Try again and choose
+account**, plus how to sign out of the provider when the browser holds someone else's session.
 
 A domain can turn the check off (`matchRequestedEmail: false`, **Signed-in account must match the
 requested email** on the email domain form). Turn it off where people share computers, so the

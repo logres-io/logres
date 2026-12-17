@@ -382,6 +382,9 @@ templ signinIdentityMismatchBody(th signinTheme, info bridge.IdentityMismatchInf
 					Try again and choose account
 				}
 			}
+			@kit.Button(kit.ButtonProps{Href: loginURLWithEmail(info.LoginURL, info.RequestedEmail), Variant: kit.ButtonOutline, Attrs: templ.Attributes{"style": "width:100%"}}) {
+				Correct the email address
+			}
 			if info.ProviderLogoutURL != "" {
 				@kit.Button(kit.ButtonProps{
 					Href:    info.ProviderLogoutURL,
@@ -404,9 +407,6 @@ templ signinIdentityMismatchBody(th signinTheme, info bridge.IdentityMismatchInf
 				}
 			</div>
 		</div>
-		<div style="text-align:center;font-size:14px">
-			<a href={ templ.SafeURL(mismatchLoginHref(info.LoginURL)) } style={ "font-weight:500;color:" + th.Accent }>Use a different email</a>
-		</div>
 	</div>
 }
 
@@ -424,13 +424,6 @@ func identityMismatchSummary(info bridge.IdentityMismatchInfo) string {
 		return "You requested to sign in as " + info.RequestedEmail + ", but " + info.ProviderName + " responded with " + info.ReturnedEmail + "."
 	}
 	return info.ProviderName + " responded with " + info.ReturnedEmail + ", which is not permitted for this sign-in."
-}
-
-func mismatchLoginHref(raw string) string {
-	if raw == "" {
-		return "/ui/auth/login"
-	}
-	return raw
 }
 
 templ signinLogoutBody(th signinTheme) {
@@ -478,7 +471,7 @@ templ signinNoAccountBody(th signinTheme, info bridge.NoAccountInfo) {
 			If this is you, ask your administrator to add you, then sign in again.
 		</p>
 		<p style="color:#475569;font-size:14px;line-height:1.6;margin:0">
-			If you meant to sign in with a different account, this browser may still be signed in to your organisation's account at { info.ProviderName }, for example from someone else using this computer. Signing out of this site is not enough: sign out of { info.ProviderName } itself, your organisation's sign-in, then use a different email.
+			If you meant to sign in with a different account, this browser may still be signed in to your organisation's account at { info.ProviderName }, for example from someone else using this computer. Signing out of this site is not enough: sign out of { info.ProviderName } itself, your organisation's sign-in, then use a different email address.
 		</p>
 		if info.ProviderLogoutURL != "" {
 			<div class="flex flex-col gap-3">
@@ -494,8 +487,8 @@ templ signinNoAccountBody(th signinTheme, info bridge.NoAccountInfo) {
 				</p>
 			</div>
 		}
-		<div style="text-align:center;font-size:14px">
-			<a href={ templ.SafeURL(mismatchLoginHref(info.LoginURL)) } style={ "font-weight:500;color:" + th.Accent }>Use a different email</a>
-		</div>
+		@kit.Button(kit.ButtonProps{Href: loginURLWithEmail(info.LoginURL, ""), Class: signinAccentClass, Attrs: th.accentStyle()}) {
+			Use a different email address
+		}
 	</div>
 }

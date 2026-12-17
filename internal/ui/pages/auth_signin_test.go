@@ -872,7 +872,8 @@ func TestRenderIdentityMismatch(t *testing.T) {
 		"https://support.apple.com/guide/safari/use-profiles-ibrw35004465/mac",
 		"https://support.mozilla.org/en-US/kb/profile-manager-create-remove-switch-firefox-profiles",
 		`rel="noopener noreferrer"`,
-		"Use a different email",
+		"Correct the email address",
+		`href="/ui/auth/login?login_hint=alice%40acme.example"`,
 	} {
 		assert.Contains(t, body, want)
 	}
@@ -986,8 +987,26 @@ func TestRenderNoAccount(t *testing.T) {
 		"Signing out of this site is not enough: sign out of Acme Entra ID itself, your organisation's sign-in",
 		"Sign out of Acme Entra ID",
 		"https://login.microsoftonline.com/common/oauth2/v2.0/logout",
-		"Use a different email",
+		"then use a different email address.",
+		"Use a different email address",
+		`href="/ui/auth/login"`,
 	} {
 		assert.Contains(t, body, want)
 	}
+}
+
+// TestCorrectEmailButtonContinuesTheSameSignIn: "Correct the email address"
+// on the wrong-account page returns to the sign-in page for the same sign-in
+// (here an OAuth request) with the typed address filled in.
+func TestCorrectEmailButtonContinuesTheSameSignIn(t *testing.T) {
+	assert.Equal(t, "/ui/auth/login?client_id=app_1&login_hint=an%40acme.example&oauth=true",
+		loginURLWithEmail("/ui/auth/login?oauth=true&client_id=app_1", "an@acme.example"))
+	assert.Equal(t, "/ui/auth/login?login_hint=an%40acme.example", loginURLWithEmail("", "an@acme.example"))
+	assert.Equal(t, "/ui/auth/login?interaction=i1", loginURLWithEmail("/ui/auth/login?interaction=i1", ""))
+
+	// The sign-in page fills the email box from login_hint.
+	rec := siReq{target: "/ui/auth/login?oauth=true&client_id=app_1&login_hint=an%40acme.example"}.do(signInRouter(siThemed(), false))
+	require.Equal(t, http.StatusOK, rec.Code)
+	assert.Contains(t, rec.Body.String(), `value="an@acme.example"`)
+	assert.Contains(t, rec.Body.String(), `name="client_id" value="app_1"`)
 }

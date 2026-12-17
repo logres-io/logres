@@ -346,6 +346,27 @@ func signinContextFrom(r *http.Request) signinContext {
 	return c
 }
 
+// loginURLWithEmail is the sign-in page URL from the wrong-account and
+// no-account pages (which carries where the sign-in returns: an OAuth
+// request, an interaction or a redirect) with email filled in as
+// login_hint, so a mistyped address can be corrected rather than retyped.
+func loginURLWithEmail(loginURL, email string) string {
+	if loginURL == "" {
+		loginURL = "/ui/auth/login"
+	}
+	if email == "" {
+		return loginURL
+	}
+	u, err := url.Parse(loginURL)
+	if err != nil {
+		return loginURL
+	}
+	q := u.Query()
+	q.Set("login_hint", email)
+	u.RawQuery = q.Encode()
+	return u.String()
+}
+
 // signinContextFromLanding reconstructs a signinContext from an already
 // validated landing URL (a /ui path or /oauth/authorize?...) so standalone
 // hand-offs (e.g. /ui/auth/2fa) preserve where the sign-in ends.
