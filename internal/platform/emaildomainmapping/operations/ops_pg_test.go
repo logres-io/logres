@@ -93,6 +93,45 @@ func TestCreateMapping_HappyPath(t *testing.T) {
 	assert.ElementsMatch(t, []string{"TOTP", "EMAIL_PIN"}, got.Allowed2FAMethods)
 	assert.True(t, got.RememberDeviceEnabled)
 	assert.Equal(t, 14, got.RememberDeviceDays)
+	assert.True(t, got.MatchRequestedEmail, "the requested-email match is on unless turned off")
+	assert.False(t, got.ForceIDPLogin, "forced IdP sign-in is off unless turned on")
+}
+
+func TestCreateAndUpdateMapping_SSOLoginOptions(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	repo := emaildomainmapping.NewRepository(testpg.Pool(t))
+	uow := testpg.NewUoW(t)
+
+	off := false
+	ev, err := runAuthorized(uow, operations.CreateMapping(repo, identityprovider.NewRepository(testpg.Pool(t))), operations.CreateCommand{
+		EmailDomain: "edmsso-opts.example.com", IdentityProviderID: "idp_edmssoopts1", ScopeType: "ANCHOR",
+		MatchRequestedEmail: &off, ForceIDPLogin: true,
+	})
+	require.NoError(t, err)
+	got, err := repo.FindByID(ctx, ev.MappingID)
+	require.NoError(t, err)
+	assert.False(t, got.MatchRequestedEmail)
+	assert.True(t, got.ForceIDPLogin)
+
+	// An update that names neither leaves both alone.
+	require2FA := false
+	_, err = runAuthorized(uow, operations.UpdateMapping(repo), operations.UpdateCommand{ID: ev.MappingID, Require2FA: &require2FA})
+	require.NoError(t, err)
+	got, err = repo.FindByID(ctx, ev.MappingID)
+	require.NoError(t, err)
+	assert.False(t, got.MatchRequestedEmail)
+	assert.True(t, got.ForceIDPLogin)
+
+	on := true
+	_, err = runAuthorized(uow, operations.UpdateMapping(repo), operations.UpdateCommand{
+		ID: ev.MappingID, MatchRequestedEmail: &on, ForceIDPLogin: &off,
+	})
+	require.NoError(t, err)
+	got, err = repo.FindByID(ctx, ev.MappingID)
+	require.NoError(t, err)
+	assert.True(t, got.MatchRequestedEmail)
+	assert.False(t, got.ForceIDPLogin)
 }
 
 func TestCreateMapping_Validation(t *testing.T) {

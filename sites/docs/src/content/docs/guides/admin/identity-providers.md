@@ -151,7 +151,7 @@ If a domain already has a mapping, the existing scope is left alone; choosing Cl
 when the mapping has none, and an existing primary client is never overwritten. This is how you fix a
 mapping that was created without a client: edit the provider and set the scope and client.
 
-### Email Domains: partner, tenant and two-factor policy
+### Email Domains: partner, tenant, sign-in and two-factor policy
 
 **Identity & Access → Email Domains** is the per-domain view and the only place to create `PARTNER`
 mappings. **Create Email Domain Mapping** takes:
@@ -163,10 +163,12 @@ mappings. **Create Email Domain Mapping** takes:
 | Scope Type | `Anchor`, `Partner` or `Client`. Default Client. Cannot be changed after creation. |
 | Primary Client | Required for Client **and** Partner. |
 | Required OIDC Tenant ID | Required when the chosen provider is multi-tenant. |
+| Signed-in account must match the requested email | Only for an OIDC provider. On by default: a sign-in is refused when the provider returns a different person from the email typed or sent by the app. Turn off for people who share computers or hold several accounts in the directory. The account is always taken from the provider's token. See [Federation](/concepts/federation/#the-account-must-be-the-one-asked-for). |
+| Always ask for credentials at the identity provider | Only for an OIDC provider. Off by default. Sends `prompt=login`, so the provider asks for a password (and its MFA) even when the browser is already signed in there. |
 | Two-factor policy | Only for a provider that is not OIDC: require 2FA, allowed methods (**Authenticator app**, **Email code**), and remember-device days (1 to 365). Federated sign-in leaves second factors to the provider. |
 
 The list filters by scope and by provider name. In edit, the domain and scope are read-only; the provider,
-client, tenant and policy can change.
+client, tenant, sign-in options and policy can change. Changes apply from the next sign-in.
 
 ## 3. Sync roles from the provider (optional)
 

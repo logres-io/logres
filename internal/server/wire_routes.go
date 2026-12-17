@@ -333,7 +333,6 @@ func registerPlatformAPI(r chi.Router, cfg EnvCfg, pool *pgxpool.Pool, uow *usec
 		bridgeLoginEP.OnSignOut = svcs.onSignOut
 		bridgeLoginEP.SessionEnder = svcs.authProvider
 		bridgeLoginEP.RejectUnverifiedEmail = cfg.OIDCRejectUnverifiedEmail
-		bridgeLoginEP.EnforceRequestedEmail = cfg.OIDCEnforceRequestedEmail
 		// SSO logins record USER_LOGIN attempts the same way password/passkey
 		// logins do (docs/spec/sso-login-attempts.md), sharing the same
 		// backoff-feeding table.

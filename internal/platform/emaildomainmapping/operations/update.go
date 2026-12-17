@@ -30,6 +30,9 @@ type UpdateCommand struct {
 	Allowed2FAMethods     []string `json:"allowed2faMethods,omitempty"`
 	RememberDeviceEnabled *bool    `json:"rememberDeviceEnabled,omitempty"`
 	RememberDeviceDays    *int     `json:"rememberDeviceDays,omitempty"`
+	// SSO login options: nil = unchanged.
+	MatchRequestedEmail *bool `json:"matchRequestedEmail,omitempty"`
+	ForceIDPLogin       *bool `json:"forceIdpLogin,omitempty"`
 }
 
 // UpdateMapping mutates an existing mapping and emits
@@ -81,6 +84,12 @@ func UpdateMapping(repo *emaildomainmapping.Repository) usecaseop.Operation[Upda
 			}
 			if cmd.RememberDeviceDays != nil {
 				e.RememberDeviceDays = *cmd.RememberDeviceDays
+			}
+			if cmd.MatchRequestedEmail != nil {
+				e.MatchRequestedEmail = *cmd.MatchRequestedEmail
+			}
+			if cmd.ForceIDPLogin != nil {
+				e.ForceIDPLogin = *cmd.ForceIDPLogin
 			}
 			// Validate the resulting 2FA state (require2fa ⇒ ≥1 valid method).
 			if err := validate2FA(e.Require2FA, e.Allowed2FAMethods); err != nil {

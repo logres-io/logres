@@ -80,6 +80,8 @@ type edmForm struct {
 
 	EmailDomain, ProviderID, Scope, Client, Tenant string
 	Require2FA, Remember                           bool
+	// MatchEmail and ForceLogin are the SSO login options (OIDC providers).
+	MatchEmail, ForceLogin bool
 	Methods                                        []string
 	Days                                           string
 
@@ -114,9 +116,9 @@ func (f edmForm) action() string {
 
 func (f edmForm) keys() []string {
 	if f.Edit {
-		return []string{"identityProviderId", "move", "client", "tenant", "require2fa", "methods", "remember", "days"}
+		return []string{"identityProviderId", "move", "client", "tenant", "matchEmail", "forceLogin", "require2fa", "methods", "remember", "days"}
 	}
-	return []string{"emailDomain", "identityProviderId", "scopeType", "client", "tenant", "require2fa", "methods", "remember", "days"}
+	return []string{"emailDomain", "identityProviderId", "scopeType", "client", "tenant", "matchEmail", "forceLogin", "require2fa", "methods", "remember", "days"}
 }
 
 func (f edmForm) firstInvalid() string {
@@ -222,6 +224,8 @@ func submittedEdmForm(r *http.Request, edit bool) edmForm {
 		Tenant:      strings.TrimSpace(r.PostFormValue("tenant")),
 		Require2FA:  r.PostFormValue("require2fa") == "true",
 		Remember:    r.PostFormValue("remember") == "true",
+		MatchEmail:  r.PostFormValue("matchEmail") == "true",
+		ForceLogin:  r.PostFormValue("forceLogin") == "true",
 		Methods:     formSet(r.PostForm["methods"]),
 		Days:        strings.TrimSpace(r.PostFormValue("days")),
 	}
@@ -249,6 +253,12 @@ func (h *EmailDomains) withChoices(r *http.Request, ac *auth.AuthContext, f *edm
 func (f edmForm) show2FA() bool {
 	k, ok := f.Kinds[f.ProviderID]
 	return ok && !k.OIDC
+}
+
+// showSSO is whether the SSO login options apply: an OIDC provider.
+func (f edmForm) showSSO() bool {
+	k, ok := f.Kinds[f.ProviderID]
+	return ok && k.OIDC
 }
 
 func (f edmForm) showTenant() bool {
@@ -285,7 +295,7 @@ func (h *EmailDomains) createForm(w http.ResponseWriter, r *http.Request) {
 		h.Shell.Fail(w, r, err)
 		return
 	}
-	f := edmForm{Open: true, Scope: "CLIENT"}
+	f := edmForm{Open: true, Scope: "CLIENT", MatchEmail: true}
 	h.withChoices(r, ac, &f, providers)
 	h.showForm(w, r, ac, f)
 }
@@ -365,6 +375,10 @@ func (h *EmailDomains) createCommand(r *http.Request, ac *auth.AuthContext, f *e
 			cmd.RequiredOIDCTenantID = &f.Tenant
 		}
 	}
+	if f.showSSO() {
+		cmd.MatchRequestedEmail = &f.MatchEmail
+		cmd.ForceIDPLogin = f.ForceLogin
+	}
 	if f.show2FA() {
 		days, ok := f.twoFactor()
 		if ok {
@@ -421,7 +435,8 @@ func (h *EmailDomains) editForm(w http.ResponseWriter, r *http.Request) {
 		Edit: true, ID: m.ID, Domain: m.EmailDomain, Subtitle: m.EmailDomain, Open: true,
 		ProviderID: m.IdentityProviderID, Scope: string(m.ScopeType), Tenant: deref(m.RequiredOIDCTenantID),
 		Require2FA: m.Require2FA, Methods: slices.Clone(m.Allowed2FAMethods), Remember: m.RememberDeviceEnabled,
-		Days: strconv.Itoa(m.RememberDeviceDays),
+		Days:       strconv.Itoa(m.RememberDeviceDays),
+		MatchEmail: m.MatchRequestedEmail, ForceLogin: m.ForceIDPLogin,
 	}
 	if id := ids.StringPtr(m.PrimaryClientID); id != nil {
 		f.Client = clientIdentifierOf(ctx, h.ClientNames, *id)
@@ -547,6 +562,10 @@ func (h *EmailDomains) updateCommand(r *http.Request, ac *auth.AuthContext, m *e
 			f.Errs.field("tenant", "The required OIDC tenant ID is needed for a multi-tenant provider.")
 		}
 		cmd.RequiredOIDCTenantID = &f.Tenant
+	}
+	if f.showSSO() {
+		cmd.MatchRequestedEmail = &f.MatchEmail
+		cmd.ForceIDPLogin = &f.ForceLogin
 	}
 	if f.show2FA() {
 		if days, ok := f.twoFactor(); ok {

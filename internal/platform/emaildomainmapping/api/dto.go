@@ -28,6 +28,9 @@ type CreateMappingRequest struct {
 	Allowed2FAMethods     []string `json:"allowed2faMethods,omitempty" doc:"Permitted 2FA methods (TOTP, EMAIL_PIN). ≥1 required when require2fa is set."`
 	RememberDeviceEnabled bool     `json:"rememberDeviceEnabled,omitempty"`
 	RememberDeviceDays    int      `json:"rememberDeviceDays,omitempty"`
+	// SSO login options (OIDC domains).
+	MatchRequestedEmail *bool `json:"matchRequestedEmail,omitempty" doc:"Refuse an SSO login when the identity provider returns a user other than the requested email (typed, or an app's login_hint). Default true."`
+	ForceIDPLogin       bool  `json:"forceIdpLogin,omitempty" doc:"Send OIDC prompt=login so the identity provider asks for credentials even when it already has a session. Default false."`
 }
 
 func (r CreateMappingRequest) toCommand() operations.CreateCommand {
@@ -43,6 +46,8 @@ func (r CreateMappingRequest) toCommand() operations.CreateCommand {
 		Allowed2FAMethods:     r.Allowed2FAMethods,
 		RememberDeviceEnabled: r.RememberDeviceEnabled,
 		RememberDeviceDays:    r.RememberDeviceDays,
+		MatchRequestedEmail:   r.MatchRequestedEmail,
+		ForceIDPLogin:         r.ForceIDPLogin,
 	}
 }
 
@@ -65,6 +70,8 @@ type UpdateMappingRequest struct {
 	Allowed2FAMethods     []string       `json:"allowed2faMethods,omitempty"`
 	RememberDeviceEnabled *bool          `json:"rememberDeviceEnabled,omitempty"`
 	RememberDeviceDays    *int           `json:"rememberDeviceDays,omitempty"`
+	MatchRequestedEmail   *bool          `json:"matchRequestedEmail,omitempty" doc:"Refuse an SSO login when the identity provider returns a user other than the requested email. Absent leaves it unchanged."`
+	ForceIDPLogin         *bool          `json:"forceIdpLogin,omitempty" doc:"Send OIDC prompt=login to the identity provider. Absent leaves it unchanged."`
 }
 
 func (r UpdateMappingRequest) toCommand(id string) operations.UpdateCommand {
@@ -78,6 +85,8 @@ func (r UpdateMappingRequest) toCommand(id string) operations.UpdateCommand {
 		Allowed2FAMethods:     r.Allowed2FAMethods,
 		RememberDeviceEnabled: r.RememberDeviceEnabled,
 		RememberDeviceDays:    r.RememberDeviceDays,
+		MatchRequestedEmail:   r.MatchRequestedEmail,
+		ForceIDPLogin:         r.ForceIDPLogin,
 	}
 }
 
@@ -136,6 +145,8 @@ type MappingResponse struct {
 	Allowed2FAMethods     []string        `json:"allowed2faMethods"`
 	RememberDeviceEnabled bool            `json:"rememberDeviceEnabled"`
 	RememberDeviceDays    int             `json:"rememberDeviceDays"`
+	MatchRequestedEmail   bool            `json:"matchRequestedEmail"`
+	ForceIDPLogin         bool            `json:"forceIdpLogin"`
 	CreatedAt             httpcompat.Time `json:"createdAt"`
 	UpdatedAt             httpcompat.Time `json:"updatedAt"`
 }
@@ -169,6 +180,8 @@ func fromEntity(e *emaildomainmapping.EmailDomainMapping, idpName *string) Mappi
 		Allowed2FAMethods:     methods,
 		RememberDeviceEnabled: e.RememberDeviceEnabled,
 		RememberDeviceDays:    e.RememberDeviceDays,
+		MatchRequestedEmail:   e.MatchRequestedEmail,
+		ForceIDPLogin:         e.ForceIDPLogin,
 		CreatedAt:             jsontime.New(e.CreatedAt),
 		UpdatedAt:             jsontime.New(e.UpdatedAt),
 	}

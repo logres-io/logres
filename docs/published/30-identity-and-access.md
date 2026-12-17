@@ -49,7 +49,7 @@ flowchart TD
     E[User enters email] --> D{domain routing}
     D -->|domain mapped to an OIDC IdP| SSO[redirect to org IdP\nEntra, Google, ...]
     D -->|internal domain| PW[password + optional passkey]
-    SSO --> CB[callback: issuer/audience/nonce checks\nemail domain enforced]
+    SSO --> CB[callback: issuer/audience/nonce checks\nemail domain enforced\nrequested account matched, per domain]
     PW --> MFA{2FA required?}
     CB --> SESS[session + tokens]
     MFA -->|yes| TOTP[TOTP / email PIN / trusted device]

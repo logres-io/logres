@@ -2217,6 +2217,8 @@ type TntEmailDomainMapping struct {
 	Require2fa            bool          `db:"require_2fa"`
 	RememberDeviceEnabled bool          `db:"remember_device_enabled"`
 	RememberDeviceDays    int32         `db:"remember_device_days"`
+	MatchRequestedEmail   bool          `db:"match_requested_email"`
+	ForceIdpLogin         bool          `db:"force_idp_login"`
 }
 
 type TntEmailDomainMapping2faMethod struct {

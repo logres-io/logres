@@ -73,10 +73,21 @@ type EmailDomainMapping struct {
 	Allowed2FAMethods []string `json:"allowed2faMethods"`
 	// RememberDeviceEnabled lets users skip the challenge on a remembered
 	// browser for RememberDeviceDays. Only meaningful when Require2FA.
-	RememberDeviceEnabled bool      `json:"rememberDeviceEnabled"`
-	RememberDeviceDays    int       `json:"rememberDeviceDays"`
-	CreatedAt             time.Time `json:"createdAt"`
-	UpdatedAt             time.Time `json:"updatedAt"`
+	RememberDeviceEnabled bool `json:"rememberDeviceEnabled"`
+	RememberDeviceDays    int  `json:"rememberDeviceDays"`
+	// MatchRequestedEmail (SSO domains) refuses a login when the IdP returns
+	// an identity other than the email requested for it (typed, or an app's
+	// login_hint): neither its email nor its preferred_username claim
+	// matches. On by default. Turning it off suits domains whose people
+	// share browsers or hold several accounts in one directory; the account
+	// is still resolved only from the verified id_token, never the request.
+	MatchRequestedEmail bool `json:"matchRequestedEmail"`
+	// ForceIDPLogin (SSO domains) sends OIDC prompt=login, so the IdP asks
+	// for credentials even when the browser has a session there. Off by
+	// default.
+	ForceIDPLogin bool      `json:"forceIdpLogin"`
+	CreatedAt     time.Time `json:"createdAt"`
+	UpdatedAt     time.Time `json:"updatedAt"`
 }
 
 // IDStr satisfies usecase.HasID.
@@ -94,6 +105,7 @@ func New(emailDomain, identityProviderID string, scope ScopeType) *EmailDomainMa
 		GrantedClientIDs:    []string{},
 		Allowed2FAMethods:   []string{},
 		RememberDeviceDays:  30,
+		MatchRequestedEmail: true,
 		CreatedAt:           now,
 		UpdatedAt:           now,
 	}

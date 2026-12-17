@@ -182,6 +182,26 @@ templ edmDrawerBody(d edmDetail) {
 			@kit.DetailField(kit.DetailFieldProps{Label: "Last Updated", Value: d.Updated})
 		</div>
 	}
+	if d.OIDC {
+		@kit.FormSection(kit.FormSectionProps{Title: "Single Sign-On"}) {
+			<div class="fc-detail-grid">
+				@kit.DetailField(kit.DetailFieldProps{Label: "Signed-in Account Must Match Requested Email"}) {
+					if d.MatchEmail {
+						@kit.Tag(kit.TagProps{Severity: kit.TagSuccess, Label: "Required"})
+					} else {
+						@kit.Tag(kit.TagProps{Severity: kit.TagWarn, Label: "Not checked"})
+					}
+				}
+				@kit.DetailField(kit.DetailFieldProps{Label: "Force Sign-In at Identity Provider"}) {
+					if d.ForceLogin {
+						@kit.Tag(kit.TagProps{Severity: kit.TagInfo, Label: "Always (prompt=login)"})
+					} else {
+						@kit.Tag(kit.TagProps{Severity: kit.TagSecondary, Label: "Off"})
+					}
+				}
+			</div>
+		}
+	}
 	if d.show2FA() {
 		@kit.FormSection(kit.FormSectionProps{Title: "Two-Factor Authentication"}) {
 			<div class="fc-detail-grid">
@@ -260,6 +280,14 @@ templ edmFormDialogC(f edmForm) {
 					</div>
 				</div>
 			}
+			<div id={ f.id("sso") } data-show="$edmFormIdp !== '' && $edmFormOidc.includes($edmFormIdp)" style={ hiddenUnless(f.showSSO()) }>
+				@kit.FormSection(kit.FormSectionProps{Title: "Single Sign-On"}) {
+					<div class="flex flex-col gap-4">
+						@edmField(f, "matchEmail")
+						@edmField(f, "forceLogin")
+					</div>
+				}
+			</div>
 			<div id={ f.id("twofactor") } data-show="$edmFormIdp !== '' && !$edmFormOidc.includes($edmFormIdp)" style={ hiddenUnless(f.show2FA()) }>
 				@kit.FormSection(kit.FormSectionProps{Title: "Two-Factor Authentication"}) {
 					<div class="flex flex-col gap-4">
@@ -304,6 +332,16 @@ templ edmField(f edmForm, key string) {
 				@kit.Field(f.fieldProps(key, "Required OIDC Tenant ID", "For Azure AD/Entra, enter the tenant GUID. Only users from this tenant can authenticate for this domain.", true)) {
 					@kit.Input(f.inputProps(key, f.Tenant, kit.InputProps{Placeholder: "e.g., 2e789bd9-a313-462a-b520-df9b586c00ed", Class: "font-mono", Attrs: templ.Attributes{"autocomplete": "off", "spellcheck": "false"}}))
 				}
+			</div>
+		case "matchEmail":
+			<div id={ f.id(key) + "-field" } class="flex flex-col gap-1">
+				@kit.Switch(kit.SwitchProps{ID: f.id(key), Name: key, Value: "true", Checked: f.MatchEmail, Label: "Signed-in account must match the requested email"})
+				<p class="text-sm text-muted-foreground">Refuse the sign-in when the identity provider returns a different user from the email typed on the sign-in page or sent by the app (neither its email nor its preferred_username claim matches). Turn off for people who share computers or have more than one account in the directory; the account is always taken from the identity provider's verified token, never from the typed email.</p>
+			</div>
+		case "forceLogin":
+			<div id={ f.id(key) + "-field" } class="flex flex-col gap-1">
+				@kit.Switch(kit.SwitchProps{ID: f.id(key), Name: key, Value: "true", Checked: f.ForceLogin, Label: "Always ask for credentials at the identity provider"})
+				<p class="text-sm text-muted-foreground">Sends prompt=login, so the identity provider asks the user to sign in again even when the browser already has a session there.</p>
 			</div>
 		case "require2fa":
 			<div id={ f.id(key) + "-field" } class="flex flex-col gap-1">

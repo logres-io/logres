@@ -25,6 +25,10 @@ type CreateCommand struct {
 	Allowed2FAMethods     []string `json:"allowed2faMethods,omitempty"`
 	RememberDeviceEnabled bool     `json:"rememberDeviceEnabled"`
 	RememberDeviceDays    int      `json:"rememberDeviceDays,omitempty"`
+	// SSO login options (OIDC domains). MatchRequestedEmail nil means the
+	// default, on.
+	MatchRequestedEmail *bool `json:"matchRequestedEmail,omitempty"`
+	ForceIDPLogin       bool  `json:"forceIdpLogin,omitempty"`
 }
 
 // validate2FA checks the 2FA fields: every method must be known, and at least
@@ -125,6 +129,10 @@ func CreateMapping(repo *emaildomainmapping.Repository, idps *identityprovider.R
 			if cmd.GrantedClientIDs != nil {
 				e.GrantedClientIDs = cmd.GrantedClientIDs
 			}
+			if cmd.MatchRequestedEmail != nil {
+				e.MatchRequestedEmail = *cmd.MatchRequestedEmail
+			}
+			e.ForceIDPLogin = cmd.ForceIDPLogin
 
 			event := EmailDomainMappingCreated{
 				Metadata:    usecase.NewEventMetadata(ec, EmailDomainMappingCreatedType, Source, subjectFor(e.ID)),

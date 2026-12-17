@@ -4888,6 +4888,10 @@
             "description": "DNS-like email domain (e.g. example.com)",
             "type": "string"
           },
+          "forceIdpLogin": {
+            "description": "Send OIDC prompt=login so the identity provider asks for credentials even when it already has a session. Default false.",
+            "type": "boolean"
+          },
           "grantedClientIds": {
             "items": {
               "type": "string"
@@ -4896,6 +4900,10 @@
           },
           "identityProviderId": {
             "type": "string"
+          },
+          "matchRequestedEmail": {
+            "description": "Refuse an SSO login when the identity provider returns a user other than the requested email (typed, or an app's login_hint). Default true.",
+            "type": "boolean"
           },
           "primaryClientId": {
             "type": "string"
@@ -12770,6 +12778,9 @@
           "emailDomain": {
             "type": "string"
           },
+          "forceIdpLogin": {
+            "type": "boolean"
+          },
           "grantedClientIds": {
             "items": {
               "type": "string"
@@ -12784,6 +12795,9 @@
           },
           "identityProviderName": {
             "type": "string"
+          },
+          "matchRequestedEmail": {
+            "type": "boolean"
           },
           "primaryClientId": {
             "type": "string"
@@ -12820,6 +12834,8 @@
           "allowed2faMethods",
           "rememberDeviceEnabled",
           "rememberDeviceDays",
+          "matchRequestedEmail",
+          "forceIdpLogin",
           "createdAt",
           "updatedAt"
         ],
@@ -21687,11 +21703,19 @@
             },
             "type": "array"
           },
+          "forceIdpLogin": {
+            "description": "Send OIDC prompt=login to the identity provider. Absent leaves it unchanged.",
+            "type": "boolean"
+          },
           "grantedClientIds": {
             "items": {
               "type": "string"
             },
             "type": "array"
+          },
+          "matchRequestedEmail": {
+            "description": "Refuse an SSO login when the identity provider returns a user other than the requested email. Absent leaves it unchanged.",
+            "type": "boolean"
           },
           "primaryClientId": {
             "type": "string"

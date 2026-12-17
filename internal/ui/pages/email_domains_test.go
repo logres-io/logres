@@ -476,3 +476,49 @@ func TestEmailDomainsDelete(t *testing.T) {
 	mustContain(t, failed, "Something went wrong.")
 	mustNotContain(t, failed, "Email domain mapping deleted")
 }
+
+// The SSO login options are offered for an OIDC provider only: on by default
+// for the match, off for forced sign-in, and sent as the form has them.
+func TestEmailDomainsSSOLoginOptions(t *testing.T) {
+	h := newEdmHarness()
+	form := h.do(t, anchorAdmin(), req{target: "/ui/email-domains/new", datastar: true})
+	mustContain(t, form, `name="matchEmail"`, `name="forceLogin"`, "Signed-in account must match the requested email", "Sends prompt=login")
+
+	// Create on an OIDC provider: the switches as submitted (an unchecked
+	// switch posts nothing, which turns the match off).
+	h.post(t, anchorAdmin(), "/ui/email-domains/new", url.Values{
+		"emailDomain": {"shared.example.com"}, "identityProviderId": {"idp_3"}, "scopeType": {"ANCHOR"}, "forceLogin": {"true"},
+	})
+	require.Len(t, h.ops.created, 1)
+	c := h.ops.created[0]
+	require.NotNil(t, c.MatchRequestedEmail)
+	assert.False(t, *c.MatchRequestedEmail)
+	assert.True(t, c.ForceIDPLogin)
+
+	// Create on an internal provider: the options are not sent, so the
+	// platform default (match on) applies.
+	h = newEdmHarness()
+	h.post(t, anchorAdmin(), "/ui/email-domains/new", url.Values{
+		"emailDomain": {"pw.example.com"}, "identityProviderId": {"idp_1"}, "scopeType": {"ANCHOR"}, "matchEmail": {"true"}, "forceLogin": {"true"},
+	})
+	require.Len(t, h.ops.created, 1)
+	assert.Nil(t, h.ops.created[0].MatchRequestedEmail)
+	assert.False(t, h.ops.created[0].ForceIDPLogin)
+
+	// Update on an OIDC mapping sends both.
+	h = newEdmHarness()
+	h.post(t, anchorAdmin(), "/ui/email-domains/edm_2/edit", url.Values{
+		"identityProviderId": {"idp_2"}, "tenant": {"tenant-guid-1234"}, "matchEmail": {"true"}, "drawer": {"edm_2"},
+	})
+	require.Len(t, h.ops.updated, 1)
+	u := h.ops.updated[0]
+	require.NotNil(t, u.MatchRequestedEmail)
+	assert.True(t, *u.MatchRequestedEmail)
+	require.NotNil(t, u.ForceIDPLogin)
+	assert.False(t, *u.ForceIDPLogin)
+
+	// The drawer of an OIDC mapping shows them.
+	drawer := h.do(t, anchorAdmin(), req{target: "/ui/email-domains/edm_2", datastar: true})
+	mustContain(t, drawer, "Single Sign-On", "Signed-in Account Must Match Requested Email", "Force Sign-In at Identity Provider")
+	mustNotContain(t, h.do(t, anchorAdmin(), req{target: "/ui/email-domains/edm_1", datastar: true}), "Force Sign-In at Identity Provider")
+}

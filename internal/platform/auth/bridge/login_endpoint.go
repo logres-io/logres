@@ -92,15 +92,6 @@ type LoginEndpoint struct {
 	// it). Off by default (FC_OIDC_REJECT_UNVERIFIED_EMAIL).
 	RejectUnverifiedEmail bool
 
-	// EnforceRequestedEmail refuses an SSO login when the IdP returns an
-	// identity other than the email requested for it (typed on the sign-in
-	// page, or the login_hint a relying party sent). Off by default
-	// (FC_OIDC_ENFORCE_REQUESTED_EMAIL): an app's remembered-user hint names
-	// whoever last used a shared browser, which refused the person actually
-	// signing in. With it off the account is still resolved only from the
-	// verified id_token; a difference is logged and recorded on the attempt.
-	EnforceRequestedEmail bool
-
 	// LoginAttempts records USER_LOGIN outcomes for the OIDC callback
 	// (docs/spec/sso-login-attempts.md): one row per accepted or refused
 	// identity the IdP sent us, employee-plane only — a login state that
@@ -359,6 +350,7 @@ func (e *LoginEndpoint) handleLogin(w http.ResponseWriter, r *http.Request) {
 		oidcClient *resolved
 		idpID      string
 		mappingID  string
+		forceLogin bool
 	)
 	if providerID != "" {
 		res, idp, err := e.bridge.ResolveByProviderID(r.Context(), providerID)
@@ -401,6 +393,7 @@ func (e *LoginEndpoint) handleLogin(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		oidcClient, idpID, mappingID = res, idp.ID, mapping.ID
+		forceLogin = mapping.ForceIDPLogin
 	}
 
 	state := randString(32)
@@ -416,6 +409,13 @@ func (e *LoginEndpoint) handleLogin(w http.ResponseWriter, r *http.Request) {
 		loginState.ExpectedEmail = &loginHint
 	}
 	prompt := sanitizePrompt(q.Get("prompt"))
+	if forceLogin {
+		// The domain asks for a fresh sign-in at the IdP every time
+		// (force_idp_login): prompt=login makes it ask for credentials even
+		// when the browser has a session there. It replaces a requested
+		// select_account, which would let an existing session through.
+		prompt = "login"
+	}
 	loginState.InteractionUID = optParam(q, "interaction")
 	// OAuth chaining: when this SSO login was started inside an /oauth/authorize
 	// flow (a downstream app using FlowCatalyst as its IdP), the SPA forwards the
@@ -654,6 +654,9 @@ func (e *LoginEndpoint) handleCallback(w http.ResponseWriter, r *http.Request) {
 	//      IdP that owns none refuses everything.
 	//   2. That domain's mapping MUST exist and point at THIS IdP.
 	//   3. If the mapping pins a tenant, the token's `tid` MUST match it.
+	// The mapping whose SSO options apply: the login domain's mapping, or on a
+	// provider-direct login the mapping of the token's domain.
+	optionsMapping := mapping
 	if providerDirect {
 		domain := emailDomain(email)
 		if !domainAllowed(domain, idp.AllowedEmailDomains) {
@@ -674,6 +677,7 @@ func (e *LoginEndpoint) handleCallback(w http.ResponseWriter, r *http.Request) {
 		if !e.checkTenantPin(w, r, isPortal, loginState, dm, claims.Tid, email) {
 			return
 		}
+		optionsMapping = dm
 	} else {
 		if !strings.EqualFold(emailDomain(email), loginState.EmailDomain) {
 			e.rejectIdentityMismatch(w, r, loginState, idp, oidcClient, email, isPortal, true,
@@ -686,18 +690,21 @@ func (e *LoginEndpoint) handleCallback(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Verify the returned identity matches the email the user requested on the
-	// sign-in form: prevents an already-active IdP session for another account
-	// in the same browser from silently signing the user in as the wrong user.
-	// Either the email or preferred_username claim may match: in Entra those are
-	// the mail attribute and the UPN, which can differ for one account, and the
-	// user may have typed either. The account is still resolved by `email`.
+	// sign-in form (or an app's login_hint): prevents an already-active IdP
+	// session for another account in the same browser from silently signing
+	// the user in as the wrong user. Either the email or preferred_username
+	// claim may match: in Entra those are the mail attribute and the UPN,
+	// which can differ for one account, and the user may have typed either.
+	// A domain may turn the check off (match_requested_email); the account is
+	// resolved by `email` from the verified token either way, never from the
+	// request.
 	if !identityMatchesRequested(loginState.ExpectedEmail, email, claims.PreferredUsername) {
-		if e.EnforceRequestedEmail {
+		if optionsMapping == nil || optionsMapping.MatchRequestedEmail {
 			e.rejectIdentityMismatch(w, r, loginState, idp, oidcClient, email, isPortal, false,
 				"the identity provider returned a different user than requested")
 			return
 		}
-		slog.InfoContext(r.Context(), "SSO login: IdP identity differs from the requested email; accepted (enforcement off)",
+		slog.InfoContext(r.Context(), "SSO login: IdP identity differs from the requested email; accepted (domain does not require a match)",
 			"requested_email", *loginState.ExpectedEmail, "claim_email", claims.Email,
 			"claim_preferred_username", claims.PreferredUsername, "identity_provider", loginState.IdentityProviderID)
 	}

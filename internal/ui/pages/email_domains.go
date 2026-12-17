@@ -294,6 +294,8 @@ type edmDetail struct {
 	Methods           []string
 	Remember          bool
 	RememberDays      int
+	MatchEmail        bool
+	ForceLogin        bool
 	EditHref          string
 	ActionBase        string
 	Perms             edmPerms
@@ -305,6 +307,7 @@ func (h *EmailDomains) toDetail(ctx context.Context, ac *auth.AuthContext, m *em
 		Created: m.CreatedAt.UTC().Format("2006-01-02 15:04:05 UTC"), Updated: m.UpdatedAt.UTC().Format("2006-01-02 15:04:05 UTC"),
 		Tenant: deref(m.RequiredOIDCTenantID), Require2FA: m.Require2FA, Methods: m.Allowed2FAMethods,
 		Remember: m.RememberDeviceEnabled, RememberDays: m.RememberDeviceDays,
+		MatchEmail: m.MatchRequestedEmail, ForceLogin: m.ForceIDPLogin,
 		EditHref: edmURL(m.ID) + "/edit", ActionBase: edmURL(m.ID), Perms: edmPermsFor(ac),
 	}
 	if ip, err := h.IdPs.FindByID(ctx, m.IdentityProviderID); err != nil {

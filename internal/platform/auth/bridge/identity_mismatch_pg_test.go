@@ -55,7 +55,6 @@ func TestOIDCLoginForwardsLoginHintAndPrompt(t *testing.T) {
 
 func TestOIDCCallbackRejectsIdentityMismatch(t *testing.T) {
 	f := newOidcTestFixture(t)
-	f.endpoint.EnforceRequestedEmail = true
 	ctx := context.Background()
 
 	startFor := func(t *testing.T, expectedEmail string) (string, *http.Cookie) {
@@ -235,7 +234,6 @@ func startOIDCLogin(t *testing.T, f *oidcTestFixture, loginHint string, claims m
 
 func TestOIDCIdentityMismatchRecordsRequestedIdentifier(t *testing.T) {
 	f := newOidcTestFixture(t)
-	f.endpoint.EnforceRequestedEmail = true
 	ctx := context.Background()
 	attempts := loginattempt.NewRepository(f.pool)
 	f.endpoint.LoginAttempts = attempts
@@ -258,7 +256,6 @@ func TestOIDCIdentityMismatchRecordsRequestedIdentifier(t *testing.T) {
 
 func TestOIDCRejectionStoresIdPClaimsButNotRoles(t *testing.T) {
 	f := newOidcTestFixture(t)
-	f.endpoint.EnforceRequestedEmail = true
 	ctx := context.Background()
 	attempts := loginattempt.NewRepository(f.pool)
 	f.endpoint.LoginAttempts = attempts
@@ -316,7 +313,6 @@ func TestOIDCPreferredUsernameMatchCompletesLogin(t *testing.T) {
 
 func TestOIDCIdentityMismatchLogsReturnedClaims(t *testing.T) {
 	f := newOidcTestFixture(t)
-	f.endpoint.EnforceRequestedEmail = true
 	logs := captureLogs(t)
 
 	requested := "typed-user@" + f.domain
@@ -352,15 +348,24 @@ func TestOIDCSuccessfulLoginLogsNoRejection(t *testing.T) {
 	assert.Equal(t, 0, logs.count("SSO login rejected"))
 }
 
-// With enforcement off (the default) a different returned identity is
-// accepted as itself: the account comes from the verified id_token, never
-// from the hint, and the attempt keeps what was requested.
-func TestOIDCRequestedEmailMismatchAcceptedWhenEnforcementOff(t *testing.T) {
+// setMappingSSOOptions sets the fixture domain's SSO login options.
+func setMappingSSOOptions(t *testing.T, f *oidcTestFixture, matchRequestedEmail, forceIDPLogin bool) {
+	t.Helper()
+	_, err := f.pool.Exec(context.Background(),
+		`UPDATE tnt_email_domain_mappings SET match_requested_email = $2, force_idp_login = $3 WHERE id = $1`,
+		f.mappingID, matchRequestedEmail, forceIDPLogin)
+	require.NoError(t, err)
+}
+
+// A domain that turns the match off accepts a different returned identity
+// as itself: the account comes from the verified id_token, never from the
+// hint, and the attempt keeps what was requested.
+func TestOIDCRequestedEmailMismatchAcceptedWhenDomainTurnsMatchOff(t *testing.T) {
 	f := newOidcTestFixture(t)
 	ctx := context.Background()
 	attempts := loginattempt.NewRepository(f.pool)
 	f.endpoint.LoginAttempts = attempts
-	f.endpoint.EnforceRequestedEmail = false
+	setMappingSSOOptions(t, f, false, false)
 	f.lastSessionCalled = false
 	logs := captureLogs(t)
 
@@ -387,4 +392,44 @@ func TestOIDCRequestedEmailMismatchAcceptedWhenEnforcementOff(t *testing.T) {
 	assert.Equal(t, hinted, *rows[0].RequestedIdentifier)
 	assert.Equal(t, 1, logs.count("differs from the requested email; accepted"))
 	assert.Equal(t, 0, logs.count("SSO login rejected"))
+}
+
+// A new mapping requires the match: the fixture's mapping, created through the
+// identity provider with no options given, refuses a different identity.
+func TestOIDCMappingRequiresRequestedEmailMatchByDefault(t *testing.T) {
+	f := newOidcTestFixture(t)
+	var match, force bool
+	require.NoError(t, f.pool.QueryRow(context.Background(),
+		`SELECT match_requested_email, force_idp_login FROM tnt_email_domain_mappings WHERE id = $1`,
+		f.mappingID).Scan(&match, &force))
+	assert.True(t, match)
+	assert.False(t, force)
+
+	cb := startOIDCLogin(t, f, "someone-else@"+f.domain, map[string]any{"email": "signed-in@" + f.domain})
+	rec := httptest.NewRecorder()
+	f.endpoint.handleCallback(rec, cb)
+	assert.Equal(t, http.StatusForbidden, rec.Code, rec.Body.String())
+}
+
+// force_idp_login sends prompt=login to the IdP, replacing a requested
+// select_account; without it the requested prompt passes through.
+func TestOIDCForceIDPLoginSendsPromptLogin(t *testing.T) {
+	f := newOidcTestFixture(t)
+	promptFor := func(query string) string {
+		t.Helper()
+		rec := httptest.NewRecorder()
+		f.endpoint.handleLogin(rec, httptest.NewRequest(http.MethodGet, "/auth/oidc/login?domain="+f.domain+query, nil))
+		require.Equal(t, http.StatusFound, rec.Code, rec.Body.String())
+		loc, err := url.Parse(rec.Header().Get("Location"))
+		require.NoError(t, err)
+		return loc.Query().Get("prompt")
+	}
+
+	assert.Empty(t, promptFor(""))
+	assert.Equal(t, "select_account", promptFor("&prompt=select_account"))
+
+	setMappingSSOOptions(t, f, true, true)
+	assert.Equal(t, "login", promptFor(""))
+	assert.Equal(t, "login", promptFor("&prompt=select_account"))
+	assert.Equal(t, "login", promptFor("&login_hint="+url.QueryEscape("a@"+f.domain)))
 }

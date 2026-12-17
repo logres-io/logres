@@ -78,6 +78,8 @@ that domain becomes**:
 | `grantedClientIds`, `additionalClientIds` | Further clients a user from this domain reaches |
 | `requiredOidcTenantId` | For a multi-tenant provider, the one tenant whose tokens are accepted |
 | `require2fa`, `allowed2faMethods`, `rememberDevice…` | The [second-factor policy](/concepts/second-factors/) for password sign-in |
+| `matchRequestedEmail` | SSO domains: refuse a sign-in when the provider returns a different person from the email asked for. Default **on**. See [below](#the-account-must-be-the-one-asked-for) |
+| `forceIdpLogin` | SSO domains: send `prompt=login`, so the provider asks for credentials every time. Default **off** |
 
 When someone signs in through an organisation's provider for the first time, the platform creates
 their user **just in time**, with the scope and home client from the mapping. Nothing about scope
@@ -115,6 +117,7 @@ sequenceDiagram
   Org-->>FC: id_token
   FC->>FC: verify signature, expiry, issuer, audience, nonce
   FC->>FC: email domain = login domain, tenant pinned, no guest accounts
+  FC->>FC: returned account = requested email (unless the domain turns this off)
   FC->>FC: find or create the user, sync roles
   FC-->>B: session cookie, then back to where sign-in began
 ```
@@ -133,8 +136,42 @@ The checks on the way back are what make federation safe:
   the sign-in started with. If the mapping pins a tenant, the token's `tid` must equal it. Guest
   accounts from other organisations (`#EXT#` user names) are refused. Optionally
   (`FC_OIDC_REJECT_UNVERIFIED_EMAIL`), an explicit `email_verified: false` is refused too.
+- **The account must be the one asked for.** See the next section.
 - **Safe redirects.** After sign-in the browser goes only to a same-site relative path, or back
   into the OAuth request that sent it, never to an absolute URL taken from the request.
+
+### The account must be the one asked for
+
+The platform knows which person a sign-in is for: the email typed on the sign-in page, or the
+`login_hint` an application sends when it starts the sign-in (the PHP SDK sends the last person
+who signed in on that browser). It forwards that email to the provider as `login_hint`, which only
+pre-fills the provider's page. The provider does not have to honour it: if the browser already has
+a session there for another account, the provider can return that account instead.
+
+So, by default, the platform refuses a sign-in when the provider returns someone else. The
+returned identity matches when the token's `email` **or** `preferred_username` claim equals the
+requested email, ignoring case. In Entra those are the mail address and the UPN, which can differ for
+one person, and people type either. The refusal is recorded as a failed login attempt, with the
+requested email and the claims the provider returned, and the person sees a page offering to
+sign in with a different account.
+
+A domain can turn the check off (`matchRequestedEmail: false`, **Signed-in account must match the
+requested email** on the email domain form). Turn it off where people share computers, so the
+remembered email belongs to whoever used the browser last, or where people have more than one
+account in the same directory. With the check off the sign-in goes ahead and the difference is
+logged and kept on the login attempt.
+
+**Either way, the account comes only from the provider's verified token**, never from the typed
+email or the hint. Typing someone else's address can never sign you in as them: the provider decides
+who signed in, and the platform finds (or creates) the user from the token's `email` claim
+(`preferred_username` when there is no `email`).
+
+**Forcing sign-in at the provider.** A domain can also set `forceIdpLogin` (**Always ask for
+credentials at the identity provider**). The platform then sends `prompt=login`, and the provider
+asks for credentials even when the browser has a session there, so a person on a shared computer
+cannot pass through on the previous person's session. It replaces any other `prompt` the request
+carried, including the `select_account` sent by **Try again and choose account**. Off by
+default, because it adds a sign-in step every time.
 
 For a provider open to many organisations these layers add up: a token must come from an issuer
 the pattern allows, carry an email in the mapped domain, and (when pinned) carry the expected tenant
