@@ -1,6 +1,6 @@
 ---
 title: "Principles and design patterns"
-description: "How to structure an application on the framework: building around use cases, choosing between direct queries, reference tables and projections, why there is no ORM or query builder, and coordinating across services with process managers."
+description: "How to structure an application on the framework: building around use cases, choosing between direct queries, reference tables and projections, why there is no ORM and a query builder only builds dynamic reads, and coordinating across services with process managers."
 sources:
   - "fw:docs/framework-plumbing.md"
   - "fw:docs/contracts/core.md"
@@ -55,9 +55,9 @@ What it does not remove is the code that says what your service does.
 
 Five rules shape almost every API in the framework:
 
-- **One way to do each thing.** Writes go through use cases. Static reads are checked SQL. Wiring
-  is explicit in code. There is no ORM, no query builder, and no second persistence style, so every
-  service has the same shape to learn and review.
+- **One way to do each thing.** Writes go through use cases. Fixed queries and every write are
+  checked SQL. Wiring is explicit in code. There is no ORM and no second persistence style, and a
+  query builder only builds a dynamic read, so every service has the same shape to learn and review.
 - **Explicit over ambient.** Services are constructed in a single startup function (Go) or module
   builder (Java) with no classpath scanning or DI container. Tenant and caller identity travel in an
   explicit [`Context`](/framework/core/context/) parameter, never a thread-local or global.
@@ -178,16 +178,20 @@ You have two ways to update a projection:
   consuming another service's events or keeping write latency independent of read-model updates.
   Make every projection handler idempotent (`once` or upsert by `(id, version)`).
 
-## Why there is no ORM and no query builder
+## Why there is no ORM and a query builder only builds dynamic reads
 
-The framework intentionally excludes both ORMs (Hibernate/JPA, GORM) and fluent query builders for
-static queries.
+The framework has no ORM (Hibernate/JPA, GORM, Prisma). It allows a query builder in one place: a
+read whose shape depends on the input.
 
-- **Static queries are plain SQL in `.sql` files**, verified against a real PostgreSQL schema at
-  build time ([Checked SQL](/framework/core/checked-sql/)).
-- **Dynamic filter screens** (user-chosen optional filters and sorts) use a small, explicit SQL
-  helper (`database.Filter` or `go-jet` in Go; `Jdbc` in Java) over an explicit allow-list of
-  columns.
+- **Fixed queries and every write are plain SQL**, checked against a real PostgreSQL schema
+  ([Checked SQL](/framework/core/checked-sql/)). In Go (sqlc), Java (`@SqlQueries`) and Rust
+  (`sqlx::query!`) the check also gives typed parameters and rows. In TypeScript (`defineQueries`)
+  the SQL is checked, and you declare the parameter and row types yourself.
+- **Dynamic reads** (optional filters, sorting, paging) are built in code over a fixed list of
+  columns: `database.Filter` or go-jet in Go, `SqlFilter` in Java, Kysely in TypeScript,
+  `sqlx::QueryBuilder` in Rust. go-jet and Kysely check table and column names when the code
+  compiles; for the others, a test runs every filter combination. A query builder never writes,
+  never owns a transaction, and never runs a migration.
 
 Why this matters, for the people who review the code and the coding agents that write it:
 
