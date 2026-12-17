@@ -55,6 +55,7 @@ func TestOIDCLoginForwardsLoginHintAndPrompt(t *testing.T) {
 
 func TestOIDCCallbackRejectsIdentityMismatch(t *testing.T) {
 	f := newOidcTestFixture(t)
+	f.endpoint.EnforceRequestedEmail = true
 	ctx := context.Background()
 
 	startFor := func(t *testing.T, expectedEmail string) (string, *http.Cookie) {
@@ -234,6 +235,7 @@ func startOIDCLogin(t *testing.T, f *oidcTestFixture, loginHint string, claims m
 
 func TestOIDCIdentityMismatchRecordsRequestedIdentifier(t *testing.T) {
 	f := newOidcTestFixture(t)
+	f.endpoint.EnforceRequestedEmail = true
 	ctx := context.Background()
 	attempts := loginattempt.NewRepository(f.pool)
 	f.endpoint.LoginAttempts = attempts
@@ -256,6 +258,7 @@ func TestOIDCIdentityMismatchRecordsRequestedIdentifier(t *testing.T) {
 
 func TestOIDCRejectionStoresIdPClaimsButNotRoles(t *testing.T) {
 	f := newOidcTestFixture(t)
+	f.endpoint.EnforceRequestedEmail = true
 	ctx := context.Background()
 	attempts := loginattempt.NewRepository(f.pool)
 	f.endpoint.LoginAttempts = attempts
@@ -313,6 +316,7 @@ func TestOIDCPreferredUsernameMatchCompletesLogin(t *testing.T) {
 
 func TestOIDCIdentityMismatchLogsReturnedClaims(t *testing.T) {
 	f := newOidcTestFixture(t)
+	f.endpoint.EnforceRequestedEmail = true
 	logs := captureLogs(t)
 
 	requested := "typed-user@" + f.domain
@@ -345,5 +349,42 @@ func TestOIDCSuccessfulLoginLogsNoRejection(t *testing.T) {
 	rec := httptest.NewRecorder()
 	f.endpoint.handleCallback(rec, cb)
 	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+	assert.Equal(t, 0, logs.count("SSO login rejected"))
+}
+
+// With enforcement off (the default) a different returned identity is
+// accepted as itself: the account comes from the verified id_token, never
+// from the hint, and the attempt keeps what was requested.
+func TestOIDCRequestedEmailMismatchAcceptedWhenEnforcementOff(t *testing.T) {
+	f := newOidcTestFixture(t)
+	ctx := context.Background()
+	attempts := loginattempt.NewRepository(f.pool)
+	f.endpoint.LoginAttempts = attempts
+	f.endpoint.EnforceRequestedEmail = false
+	f.lastSessionCalled = false
+	logs := captureLogs(t)
+
+	hinted := "previous-user@" + f.domain
+	actual := "current-user@" + f.domain
+	cb := startOIDCLogin(t, f, hinted, map[string]any{"email": actual})
+	rec := httptest.NewRecorder()
+	f.endpoint.handleCallback(rec, cb)
+	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+	assert.True(t, f.lastSessionCalled)
+
+	actualP, err := f.endpoint.principals.FindByEmail(ctx, actual)
+	require.NoError(t, err)
+	assert.NotNil(t, actualP, "the session is for the IdP's identity")
+	hintedP, err := f.endpoint.principals.FindByEmail(ctx, hinted)
+	require.NoError(t, err)
+	assert.Nil(t, hintedP, "the hinted email is never used to find or create an account")
+
+	rows, err := attempts.FindRecentByIdentifier(ctx, actual, 5)
+	require.NoError(t, err)
+	require.Len(t, rows, 1)
+	assert.Equal(t, loginattempt.OutcomeSuccess, rows[0].Outcome)
+	require.NotNil(t, rows[0].RequestedIdentifier)
+	assert.Equal(t, hinted, *rows[0].RequestedIdentifier)
+	assert.Equal(t, 1, logs.count("differs from the requested email; accepted"))
 	assert.Equal(t, 0, logs.count("SSO login rejected"))
 }

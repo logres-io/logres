@@ -92,6 +92,15 @@ type LoginEndpoint struct {
 	// it). Off by default (FC_OIDC_REJECT_UNVERIFIED_EMAIL).
 	RejectUnverifiedEmail bool
 
+	// EnforceRequestedEmail refuses an SSO login when the IdP returns an
+	// identity other than the email requested for it (typed on the sign-in
+	// page, or the login_hint a relying party sent). Off by default
+	// (FC_OIDC_ENFORCE_REQUESTED_EMAIL): an app's remembered-user hint names
+	// whoever last used a shared browser, which refused the person actually
+	// signing in. With it off the account is still resolved only from the
+	// verified id_token; a difference is logged and recorded on the attempt.
+	EnforceRequestedEmail bool
+
 	// LoginAttempts records USER_LOGIN outcomes for the OIDC callback
 	// (docs/spec/sso-login-attempts.md): one row per accepted or refused
 	// identity the IdP sent us, employee-plane only — a login state that
@@ -683,9 +692,14 @@ func (e *LoginEndpoint) handleCallback(w http.ResponseWriter, r *http.Request) {
 	// the mail attribute and the UPN, which can differ for one account, and the
 	// user may have typed either. The account is still resolved by `email`.
 	if !identityMatchesRequested(loginState.ExpectedEmail, email, claims.PreferredUsername) {
-		e.rejectIdentityMismatch(w, r, loginState, idp, oidcClient, email, isPortal, false,
-			"the identity provider returned a different user than requested")
-		return
+		if e.EnforceRequestedEmail {
+			e.rejectIdentityMismatch(w, r, loginState, idp, oidcClient, email, isPortal, false,
+				"the identity provider returned a different user than requested")
+			return
+		}
+		slog.InfoContext(r.Context(), "SSO login: IdP identity differs from the requested email; accepted (enforcement off)",
+			"requested_email", *loginState.ExpectedEmail, "claim_email", claims.Email,
+			"claim_preferred_username", claims.PreferredUsername, "identity_provider", loginState.IdentityProviderID)
 	}
 
 	// Portal-plane handshake → the portal sink: JIT portal identity + code

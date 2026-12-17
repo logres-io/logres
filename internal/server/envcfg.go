@@ -372,6 +372,10 @@ type EnvCfg struct {
 	// OIDCRejectUnverifiedEmail (FC_OIDC_REJECT_UNVERIFIED_EMAIL, default
 	// false): refuse an SSO login when the IdP sends email_verified=false.
 	OIDCRejectUnverifiedEmail bool
+	// OIDCEnforceRequestedEmail (FC_OIDC_ENFORCE_REQUESTED_EMAIL, default
+	// false): refuse an SSO login whose IdP identity differs from the
+	// requested email (typed, or a relying party's login_hint).
+	OIDCEnforceRequestedEmail bool
 	// OIDCIssuerPatternStrict (FC_OIDC_ISSUER_PATTERN_STRICT, default false):
 	// multi-tenant issuer patterns must match the whole issuer.
 	OIDCIssuerPatternStrict bool
@@ -701,6 +705,7 @@ func LoadEnv() EnvCfg {
 		OAuthClientMetadataAllowLoopback: envBool("FC_OAUTH_CLIENT_METADATA_ALLOW_LOOPBACK", false),
 
 		OIDCRejectUnverifiedEmail: envBool("FC_OIDC_REJECT_UNVERIFIED_EMAIL", false),
+		OIDCEnforceRequestedEmail: envBool("FC_OIDC_ENFORCE_REQUESTED_EMAIL", false),
 		OIDCIssuerPatternStrict:   envBool("FC_OIDC_ISSUER_PATTERN_STRICT", false),
 
 		OIDCIssuerPatternRequirePinned:   envBool("FC_OIDC_ISSUER_PATTERN_REQUIRE_PINNED", false),
