@@ -363,13 +363,18 @@ templ signinIdentityMismatchBody(th signinTheme, info bridge.IdentityMismatchInf
 					<strong style="color:#102a43;overflow-wrap:anywhere">{ info.RequestedEmail }</strong>
 				</div>
 			}
-			<div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap">
-				<span style="color:#627d98">Signed in at { info.ProviderName }</span>
-				<strong style="color:#102a43;overflow-wrap:anywhere">{ info.ReturnedEmail }</strong>
-			</div>
+			if info.ReturnedName != "" {
+				@mismatchRow("Signed in at "+info.ProviderName+" as", info.ReturnedName)
+				@mismatchRow("Email", info.ReturnedEmail)
+			} else {
+				@mismatchRow("Signed in at "+info.ProviderName+" as", info.ReturnedEmail)
+			}
+			if info.ReturnedUsername != "" {
+				@mismatchRow("Username", info.ReturnedUsername)
+			}
 		</div>
 		<p style="color:#475569;font-size:14px;line-height:1.6;margin:0">
-			Try signing in again to choose the right account at { info.ProviderName }. If you are still signed in as { info.ReturnedEmail }, sign out of { info.ProviderName } first and then retry.
+			This browser may still be signed in to your organisation's account at { info.ProviderName } as { mismatchWho(info) }, for example from someone else using this computer. Signing out of this site is not enough: sign out of { info.ProviderName } itself, your organisation's sign-in, then try again and choose the right account.
 		</p>
 		<div class="flex flex-col gap-3">
 			if info.RetryURL != "" {
@@ -385,6 +390,9 @@ templ signinIdentityMismatchBody(th signinTheme, info bridge.IdentityMismatchInf
 				}) {
 					Sign out of { info.ProviderName }
 				}
+				<p style="color:#627d98;font-size:12px;line-height:1.5;margin:-4px 0 0;text-align:center">
+					Opens your organisation's sign-out page in a new tab. When it is done, come back and choose <strong>Try again and choose account</strong>.
+				</p>
 			}
 		</div>
 		<div style="padding:14px 16px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;font-size:13px;color:#475569;line-height:1.5">
@@ -400,6 +408,15 @@ templ signinIdentityMismatchBody(th signinTheme, info bridge.IdentityMismatchInf
 			<a href={ templ.SafeURL(mismatchLoginHref(info.LoginURL)) } style={ "font-weight:500;color:" + th.Accent }>Use a different email</a>
 		</div>
 	</div>
+}
+
+// mismatchWho names the returned account in the sign-out note: the display
+// name with the email, or the email alone.
+func mismatchWho(info bridge.IdentityMismatchInfo) string {
+	if info.ReturnedName != "" {
+		return info.ReturnedName + " (" + info.ReturnedEmail + ")"
+	}
+	return info.ReturnedEmail
 }
 
 func identityMismatchSummary(info bridge.IdentityMismatchInfo) string {
@@ -425,4 +442,12 @@ templ signinLogoutBody(th signinTheme) {
 		@signinSubmit("Log out of Identity Server", th)
 		<p style="color:#627d98;font-size:13px;margin:0">If you don't want to log out, you can simply close this tab.</p>
 	</form>
+}
+
+// mismatchRow is one label/value line of the identity-mismatch summary box.
+templ mismatchRow(label, value string) {
+	<div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap">
+		<span style="color:#627d98">{ label }</span>
+		<strong style="color:#102a43;overflow-wrap:anywhere">{ value }</strong>
+	</div>
 }

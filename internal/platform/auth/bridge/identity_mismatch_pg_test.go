@@ -71,7 +71,8 @@ func TestOIDCCallbackRejectsIdentityMismatch(t *testing.T) {
 		require.NoError(t, err)
 		state := loc.Query().Get("state")
 		nonce := loc.Query().Get("nonce")
-		f.idp.idTokenClaims = map[string]any{"nonce": nonce, "email": "bob@" + f.domain}
+		f.idp.idTokenClaims = map[string]any{"nonce": nonce, "email": "bob@" + f.domain,
+			"preferred_username": "robert@" + f.domain, "name": "Bob Builder"}
 		var binding *http.Cookie
 		for _, c := range rec.Result().Cookies() {
 			if c.Name == f.endpoint.loginBindingCookieName(state) {
@@ -123,6 +124,8 @@ func TestOIDCCallbackRejectsIdentityMismatch(t *testing.T) {
 		assert.False(t, f.lastSessionCalled)
 		assert.Equal(t, "alice@"+f.domain, got.RequestedEmail)
 		assert.Equal(t, "bob@"+f.domain, got.ReturnedEmail)
+		assert.Equal(t, "robert@"+f.domain, got.ReturnedUsername, "a username that differs from the email is shown")
+		assert.Equal(t, "Bob Builder", got.ReturnedName)
 		assert.False(t, got.DomainMismatch)
 		assert.NotEmpty(t, got.ProviderName)
 

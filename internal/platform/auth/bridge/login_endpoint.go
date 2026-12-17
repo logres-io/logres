@@ -119,8 +119,14 @@ type LoginEndpoint struct {
 // IdentityMismatchInfo holds the verified server-side facts for a federated
 // sign-in refused because the IdP returned a different identity than requested.
 type IdentityMismatchInfo struct {
-	RequestedEmail    string
-	ReturnedEmail     string
+	RequestedEmail string
+	ReturnedEmail  string
+	// ReturnedUsername is the token's preferred_username (the UPN in Entra)
+	// when it differs from ReturnedEmail; ReturnedName its display name.
+	// Both come from the verified token, shown only to the browser that
+	// just signed in as that account.
+	ReturnedUsername  string
+	ReturnedName      string
 	ProviderName      string
 	RetryURL          string
 	ProviderLogoutURL string
@@ -1489,9 +1495,18 @@ func (e *LoginEndpoint) rejectIdentityMismatch(
 				providerName = idp.Code
 			}
 		}
+		var username, name string
+		if c, ok := rejectionClaimsFrom(r.Context()); ok {
+			if u := strings.TrimSpace(c.PreferredUsername); u != "" && !strings.EqualFold(u, returnedEmail) {
+				username = u
+			}
+			name = strings.TrimSpace(c.Name)
+		}
 		e.IdentityMismatchHandler(w, r, IdentityMismatchInfo{
 			RequestedEmail:    requested,
 			ReturnedEmail:     returnedEmail,
+			ReturnedUsername:  username,
+			ReturnedName:      name,
 			ProviderName:      providerName,
 			RetryURL:          buildRetryURL(loginState, "select_account"),
 			ProviderLogoutURL: oidcClient.EndSessionEndpoint(),
