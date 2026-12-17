@@ -139,3 +139,18 @@ func TestIdentityMatchesRequested(t *testing.T) {
 		})
 	}
 }
+
+func TestRawClaimString(t *testing.T) {
+	cases := map[string]string{
+		``:                   "",
+		`null`:               "",
+		`"MauricoM@x.co.za"`: "MauricoM@x.co.za",
+		`123`:                "123",
+		`["a","b"]`:          `["a","b"]`,
+	}
+	for in, want := range cases {
+		if got := rawClaimString([]byte(in)); got != want {
+			t.Errorf("rawClaimString(%q) = %q, want %q", in, got, want)
+		}
+	}
+}

@@ -282,3 +282,40 @@ func TestOIDCPreferredUsernameMatchCompletesLogin(t *testing.T) {
 	require.NotNil(t, rows[0].RequestedIdentifier)
 	assert.Equal(t, upn, *rows[0].RequestedIdentifier)
 }
+
+func TestOIDCIdentityMismatchLogsReturnedClaims(t *testing.T) {
+	f := newOidcTestFixture(t)
+	logs := captureLogs(t)
+
+	requested := "typed-user@" + f.domain
+	returned := "session-user@" + f.domain
+	cb := startOIDCLogin(t, f, requested, map[string]any{
+		"email":              returned,
+		"preferred_username": "session.upn@" + f.domain,
+		"oid":                "oid-123",
+		"name":               "Session User",
+		"roles":              []string{"secret-role"},
+	})
+	rec := httptest.NewRecorder()
+	f.endpoint.handleCallback(rec, cb)
+	require.Equal(t, http.StatusForbidden, rec.Code, rec.Body.String())
+
+	assert.Equal(t, 1, logs.count("SSO login rejected"))
+	assert.Equal(t, 1, logs.count("requested_email="+requested))
+	assert.Equal(t, 1, logs.count("claim_email="+returned))
+	assert.Equal(t, 1, logs.count("claim_preferred_username=session.upn@"+f.domain))
+	assert.Equal(t, 1, logs.count("claim_oid=oid-123"))
+	assert.Equal(t, 0, logs.count("secret-role"), "roles must not be logged")
+}
+
+func TestOIDCSuccessfulLoginLogsNoRejection(t *testing.T) {
+	f := newOidcTestFixture(t)
+	logs := captureLogs(t)
+
+	email := "ok-user@" + f.domain
+	cb := startOIDCLogin(t, f, email, map[string]any{"email": email})
+	rec := httptest.NewRecorder()
+	f.endpoint.handleCallback(rec, cb)
+	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+	assert.Equal(t, 0, logs.count("SSO login rejected"))
+}

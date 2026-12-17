@@ -553,12 +553,16 @@ func (e *LoginEndpoint) handleCallback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var claims struct {
-		Email             string   `json:"email"`
-		Name              string   `json:"name"`
-		PreferredUsername string   `json:"preferred_username"`
-		Tid               string   `json:"tid"`
-		Nonce             string   `json:"nonce"`
-		Roles             []string `json:"roles"`
+		Email             string `json:"email"`
+		Name              string `json:"name"`
+		PreferredUsername string `json:"preferred_username"`
+		// Diagnostics only (rejection log); raw so an unexpected type from a
+		// non-Entra IdP can never fail claim parsing.
+		UPN   json.RawMessage `json:"upn"`
+		OID   json.RawMessage `json:"oid"`
+		Tid   string          `json:"tid"`
+		Nonce string          `json:"nonce"`
+		Roles []string        `json:"roles"`
 		// Raw: IdPs send a bool or the strings "true"/"false" (Cognito).
 		EmailVerified json.RawMessage `json:"email_verified"`
 	}
@@ -586,6 +590,19 @@ func (e *LoginEndpoint) handleCallback(w http.ResponseWriter, r *http.Request) {
 		httperror.Write(w, usecase.Authorization("NONCE_MISMATCH", "nonce did not match"))
 		return
 	}
+
+	// From here the id_token is verified: carry its identity claims so any
+	// rejection below logs exactly what the IdP returned (recordSSOAttempt).
+	r = r.WithContext(withRejectionClaims(r.Context(), rejectionClaims{
+		IdentityProviderID: loginState.IdentityProviderID,
+		Email:              claims.Email,
+		PreferredUsername:  claims.PreferredUsername,
+		UPN:                rawClaimString(claims.UPN),
+		OID:                rawClaimString(claims.OID),
+		TID:                claims.Tid,
+		Name:               claims.Name,
+		EmailVerified:      strings.TrimSpace(string(claims.EmailVerified)),
+	}))
 
 	// Resolve the user's email — some IdPs only populate preferred_username.
 	email := claims.Email
@@ -824,6 +841,9 @@ func safeRelativeReturnURL(u string) string {
 // the portal completion writes no row at all, success or failure. A write
 // failure is logged at WARN and never changes the response.
 func (e *LoginEndpoint) recordSSOAttempt(r *http.Request, isPortal bool, loginState *OIDCLoginState, outcome loginattempt.Outcome, identifier, principalID *string, failureReason string) {
+	if outcome == loginattempt.OutcomeFailure {
+		logSSORejection(r, isPortal, loginState, failureReason)
+	}
 	if e.LoginAttempts == nil || isPortal {
 		return
 	}
