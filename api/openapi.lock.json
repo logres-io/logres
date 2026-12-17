@@ -11894,6 +11894,9 @@
           "redirectUri": {
             "type": "string"
           },
+          "requestedIdentifier": {
+            "type": "string"
+          },
           "userAgent": {
             "type": [
               "string",

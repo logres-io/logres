@@ -116,3 +116,26 @@ func TestBuildAuthorizeRedirectPreservesStateAndOmitsPrompt(t *testing.T) {
 		t.Errorf("buildAuthorizeRedirect must omit prompt and login_hint to prevent loops: %s", u.String())
 	}
 }
+
+func TestIdentityMatchesRequested(t *testing.T) {
+	cases := []struct {
+		name                     string
+		expected                 *string
+		email, preferredUsername string
+		want                     bool
+	}{
+		{"no requested email always matches", nil, "bob@x.example", "", true},
+		{"empty requested email always matches", strPtr(""), "bob@x.example", "", true},
+		{"email matches case-insensitively", strPtr("alice@x.example"), "Alice@X.example", "", true},
+		{"preferred_username (UPN) matches when mail differs", strPtr("alice.smith@x.example"), "alices@x.example", "Alice.Smith@x.example", true},
+		{"neither claim matches", strPtr("alice@x.example"), "bob@x.example", "bob@x.example", false},
+		{"empty preferred_username does not match", strPtr("alice@x.example"), "bob@x.example", "", false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := identityMatchesRequested(tc.expected, tc.email, tc.preferredUsername); got != tc.want {
+				t.Fatalf("identityMatchesRequested(%v, %q, %q) = %v, want %v", tc.expected, tc.email, tc.preferredUsername, got, tc.want)
+			}
+		})
+	}
+}

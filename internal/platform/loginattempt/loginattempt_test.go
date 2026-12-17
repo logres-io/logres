@@ -104,3 +104,43 @@ func TestClientContextRoundTrip(t *testing.T) {
 	ctx := WithClientContext(context.Background(), "app_1", "https://app.example/cb")
 	assert.Equal(t, ClientContext{OAuthClientID: "app_1", RedirectURI: "https://app.example/cb"}, ClientContextFrom(ctx))
 }
+
+func TestSetRequestedIdentifier(t *testing.T) {
+	returned := "fundiswam@value.example"
+	cases := []struct {
+		name, raw string
+		want      *string
+	}{
+		{"different email is kept, normalised", "  Maurico@Value.Example ", strPtr("maurico@value.example")},
+		{"same email (case-insensitive) is dropped", "FundiswaM@value.example", nil},
+		{"empty is dropped", "  ", nil},
+		{"control characters are dropped", "a\x00b@value.example", nil},
+		{"over-long is dropped", strings.Repeat("a", 321) + "@x", nil},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			a := New(AttemptUserLogin, OutcomeFailure)
+			a.Identifier = &returned
+			a.SetRequestedIdentifier(tc.raw)
+			assert.Equal(t, tc.want, a.RequestedIdentifier)
+		})
+	}
+
+	t.Run("kept when no identifier was returned", func(t *testing.T) {
+		a := New(AttemptUserLogin, OutcomeFailure)
+		a.SetRequestedIdentifier("alice@value.example")
+		require.NotNil(t, a.RequestedIdentifier)
+		assert.Equal(t, "alice@value.example", *a.RequestedIdentifier)
+	})
+}
+
+func TestRowToLoginAttemptCarriesRequestedIdentifier(t *testing.T) {
+	row := rowWithOutcome("lat_1", string(OutcomeFailure))
+	req := "alice@value.example"
+	row.RequestedIdentifier = &req
+	got := rowToLoginAttempt(row)
+	require.NotNil(t, got.RequestedIdentifier)
+	assert.Equal(t, req, *got.RequestedIdentifier)
+}
+
+func strPtr(s string) *string { return &s }

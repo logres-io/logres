@@ -662,7 +662,10 @@ func (e *LoginEndpoint) handleCallback(w http.ResponseWriter, r *http.Request) {
 	// Verify the returned identity matches the email the user requested on the
 	// sign-in form: prevents an already-active IdP session for another account
 	// in the same browser from silently signing the user in as the wrong user.
-	if loginState.ExpectedEmail != nil && *loginState.ExpectedEmail != "" && !strings.EqualFold(email, *loginState.ExpectedEmail) {
+	// Either the email or preferred_username claim may match: in Entra those are
+	// the mail attribute and the UPN, which can differ for one account, and the
+	// user may have typed either. The account is still resolved by `email`.
+	if !identityMatchesRequested(loginState.ExpectedEmail, email, claims.PreferredUsername) {
 		e.rejectIdentityMismatch(w, r, loginState, idp, oidcClient, email, isPortal, false,
 			"the identity provider returned a different user than requested")
 		return
@@ -848,6 +851,11 @@ func (e *LoginEndpoint) recordSSOAttempt(r *http.Request, isPortal bool, loginSt
 			redirectURI = *loginState.OAuthRedirectURI
 		}
 		a.SetClientContext(clientID, redirectURI)
+		// Keep what the user asked to sign in as when the IdP returned someone
+		// else, so an identity-mismatch row is diagnosable on its own.
+		if loginState.ExpectedEmail != nil {
+			a.SetRequestedIdentifier(*loginState.ExpectedEmail)
+		}
 	}
 	if err := e.LoginAttempts.Record(r.Context(), a); err != nil {
 		slog.Warn("failed to record SSO login attempt", "outcome", outcome, "err", err)
@@ -1350,6 +1358,23 @@ func claimExplicitlyFalse(raw json.RawMessage) bool {
 		return strings.EqualFold(strings.TrimSpace(s), "false")
 	}
 	return false
+}
+
+// identityMatchesRequested reports whether the IdP-returned identity matches
+// the email the user requested (no requested email always matches). The
+// resolved email or the preferred_username claim may match, case-insensitively:
+// both come from the same signed id_token for one account, so accepting either
+// still rejects a different signed-in account.
+func identityMatchesRequested(expected *string, email, preferredUsername string) bool {
+	if expected == nil || *expected == "" {
+		return true
+	}
+	want := strings.TrimSpace(*expected)
+	if strings.EqualFold(strings.TrimSpace(email), want) {
+		return true
+	}
+	pu := strings.TrimSpace(preferredUsername)
+	return pu != "" && strings.EqualFold(pu, want)
 }
 
 // sanitizeLoginHint normalizes and validates an optional login_hint email.

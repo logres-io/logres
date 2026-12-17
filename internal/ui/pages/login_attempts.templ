@@ -209,6 +209,11 @@ templ loginDrawerBody(d loginDetail) {
 			@kit.DetailField(kit.DetailFieldProps{Label: "Identifier", Span: true}) {
 				@loginLinked(d.Identifier, d.IdentifierHref)
 			}
+			if d.RequestedIdentifier != "" {
+				@kit.DetailField(kit.DetailFieldProps{Label: "Requested Identifier", Span: true}) {
+					<span class="font-mono text-sm wrap-anywhere">{ d.RequestedIdentifier }</span>
+				}
+			}
 			if d.PrincipalID != "" {
 				@kit.DetailField(kit.DetailFieldProps{Label: "Principal ID", Span: true}) {
 					@loginLinked(d.PrincipalID, d.PrincipalHref)

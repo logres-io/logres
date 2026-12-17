@@ -85,7 +85,11 @@ type LoginAttempt struct {
 	UserAgent     *string     `json:"userAgent,omitempty"`
 	OAuthClientID *string     `json:"oauthClientId,omitempty"`
 	RedirectURI   *string     `json:"redirectUri,omitempty"`
-	AttemptedAt   time.Time   `json:"attemptedAt"`
+	// RequestedIdentifier is the email the user asked to sign in as, kept
+	// only when it differs from Identifier (the identity the IdP returned),
+	// e.g. on an SSO identity-mismatch failure.
+	RequestedIdentifier *string   `json:"requestedIdentifier,omitempty"`
+	AttemptedAt         time.Time `json:"attemptedAt"`
 }
 
 // ClientContext identifies the OAuth client and callback URL that initiated an
@@ -127,9 +131,26 @@ func (a *LoginAttempt) SetClientContext(oauthClientID, redirectURI string) {
 }
 
 const (
-	maxOAuthClientIDLen = 255
-	maxRedirectURILen   = 1024
+	maxOAuthClientIDLen       = 255
+	maxRedirectURILen         = 1024
+	maxRequestedIdentifierLen = 320
 )
+
+// SetRequestedIdentifier records the identifier the user asked to sign in as
+// when it differs (case-insensitively) from the attempt's Identifier. Set
+// Identifier first. Equal, empty, over-long or control-character values leave
+// the field nil.
+func (a *LoginAttempt) SetRequestedIdentifier(raw string) {
+	a.RequestedIdentifier = nil
+	s := strings.ToLower(strings.TrimSpace(raw))
+	if s == "" || hasControlChar(s) || len(s) > maxRequestedIdentifierLen {
+		return
+	}
+	if a.Identifier != nil && strings.EqualFold(strings.TrimSpace(*a.Identifier), s) {
+		return
+	}
+	a.RequestedIdentifier = &s
+}
 
 // SanitizeClientID trims and validates an OAuth client ID for persistence on
 // iam_login_attempts, returning nil when empty or containing control characters.
@@ -209,11 +230,12 @@ func (r *Repository) Record(ctx context.Context, a *LoginAttempt) error {
 	_, err := r.pool.Exec(ctx,
 		`INSERT INTO iam_login_attempts
 		     (id, attempt_type, outcome, failure_reason, identifier, principal_id,
-		      ip_address, user_agent, attempted_at, oauth_client_id, redirect_uri)
-		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+		      ip_address, user_agent, attempted_at, oauth_client_id, redirect_uri,
+		      requested_identifier)
+		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
 		a.ID, string(a.AttemptType), string(a.Outcome), a.FailureReason,
 		a.Identifier, a.PrincipalID, a.IPAddress, a.UserAgent, a.AttemptedAt,
-		oauthClientID, redirectURI)
+		oauthClientID, redirectURI, a.RequestedIdentifier)
 	return err
 }
 
@@ -410,7 +432,8 @@ func (r *Repository) FindPage(ctx context.Context, p ListParams) ([]LoginAttempt
 	}
 	limit := f.Arg(p.Limit)
 	q := `SELECT id, attempt_type, outcome, failure_reason, identifier, principal_id,
-	             ip_address, user_agent, attempted_at, oauth_client_id, redirect_uri
+	             ip_address, user_agent, attempted_at, oauth_client_id, redirect_uri,
+	             requested_identifier
 	        FROM iam_login_attempts` + f.Where() +
 		fmt.Sprintf(" ORDER BY attempted_at DESC, id DESC LIMIT $%d", limit)
 
@@ -433,7 +456,8 @@ func (r *Repository) FindPage(ctx context.Context, p ListParams) ([]LoginAttempt
 func (r *Repository) FindRecentByIdentifier(ctx context.Context, identifier string, limit int) ([]LoginAttempt, error) {
 	rows, err := r.pool.Query(ctx,
 		`SELECT id, attempt_type, outcome, failure_reason, identifier, principal_id,
-		        ip_address, user_agent, attempted_at, oauth_client_id, redirect_uri
+		        ip_address, user_agent, attempted_at, oauth_client_id, redirect_uri,
+		        requested_identifier
 		   FROM iam_login_attempts WHERE identifier = $1
 		   ORDER BY attempted_at DESC LIMIT $2`, identifier, limit)
 	if err != nil {
@@ -469,17 +493,18 @@ func rowToLoginAttempt(row dbq.IamLoginAttempt) LoginAttempt {
 		outcome = OutcomeFailure
 	}
 	return LoginAttempt{
-		ID:            row.ID,
-		AttemptType:   ParseAttemptType(row.AttemptType),
-		Outcome:       outcome,
-		FailureReason: row.FailureReason,
-		Identifier:    row.Identifier,
-		PrincipalID:   ids.StringPtr(row.PrincipalID),
-		IPAddress:     row.IpAddress,
-		UserAgent:     row.UserAgent,
-		OAuthClientID: row.OauthClientID,
-		RedirectURI:   row.RedirectUri,
-		AttemptedAt:   row.AttemptedAt,
+		ID:                  row.ID,
+		AttemptType:         ParseAttemptType(row.AttemptType),
+		Outcome:             outcome,
+		FailureReason:       row.FailureReason,
+		Identifier:          row.Identifier,
+		PrincipalID:         ids.StringPtr(row.PrincipalID),
+		IPAddress:           row.IpAddress,
+		UserAgent:           row.UserAgent,
+		OAuthClientID:       row.OauthClientID,
+		RedirectURI:         row.RedirectUri,
+		RequestedIdentifier: row.RequestedIdentifier,
+		AttemptedAt:         row.AttemptedAt,
 	}
 }
 

@@ -725,17 +725,18 @@ type IamCredentialPublicationItem struct {
 }
 
 type IamLoginAttempt struct {
-	ID            string           `db:"id"`
-	AttemptType   string           `db:"attempt_type"`
-	Outcome       string           `db:"outcome"`
-	FailureReason *string          `db:"failure_reason"`
-	Identifier    *string          `db:"identifier"`
-	PrincipalID   *ids.PrincipalID `db:"principal_id"`
-	IpAddress     *string          `db:"ip_address"`
-	UserAgent     *string          `db:"user_agent"`
-	AttemptedAt   time.Time        `db:"attempted_at"`
-	OauthClientID *string          `db:"oauth_client_id"`
-	RedirectUri   *string          `db:"redirect_uri"`
+	ID                  string           `db:"id"`
+	AttemptType         string           `db:"attempt_type"`
+	Outcome             string           `db:"outcome"`
+	FailureReason       *string          `db:"failure_reason"`
+	Identifier          *string          `db:"identifier"`
+	PrincipalID         *ids.PrincipalID `db:"principal_id"`
+	IpAddress           *string          `db:"ip_address"`
+	UserAgent           *string          `db:"user_agent"`
+	AttemptedAt         time.Time        `db:"attempted_at"`
+	OauthClientID       *string          `db:"oauth_client_id"`
+	RedirectUri         *string          `db:"redirect_uri"`
+	RequestedIdentifier *string          `db:"requested_identifier"`
 }
 
 type IamMfaEmailPin struct {

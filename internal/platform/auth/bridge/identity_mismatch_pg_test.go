@@ -206,3 +206,79 @@ func TestOIDCCallbackRecordsOAuthClientContext(t *testing.T) {
 	assert.Equal(t, "client_integral", *rows[0].OAuthClientID)
 	assert.Equal(t, "https://integral.example.com/flowcatalyst/callback", *rows[0].RedirectURI)
 }
+
+// startOIDCLogin begins an OIDC login with loginHint, sets the upstream
+// id_token claims (nonce added) and returns a callback request carrying the
+// login binding cookie.
+func startOIDCLogin(t *testing.T, f *oidcTestFixture, loginHint string, claims map[string]any) *http.Request {
+	t.Helper()
+	req := httptest.NewRequest(http.MethodGet,
+		"/auth/oidc/login?domain="+f.domain+"&login_hint="+url.QueryEscape(loginHint), nil)
+	rec := httptest.NewRecorder()
+	f.endpoint.handleLogin(rec, req)
+	require.Equal(t, http.StatusFound, rec.Code)
+	loc, err := url.Parse(rec.Header().Get("Location"))
+	require.NoError(t, err)
+	state := loc.Query().Get("state")
+	claims["nonce"] = loc.Query().Get("nonce")
+	f.idp.idTokenClaims = claims
+
+	cb := httptest.NewRequest(http.MethodGet, "/auth/oidc/callback?state="+state+"&code=fake-code", nil)
+	for _, c := range rec.Result().Cookies() {
+		if c.Name == f.endpoint.loginBindingCookieName(state) {
+			cb.AddCookie(c)
+		}
+	}
+	return cb
+}
+
+func TestOIDCIdentityMismatchRecordsRequestedIdentifier(t *testing.T) {
+	f := newOidcTestFixture(t)
+	ctx := context.Background()
+	attempts := loginattempt.NewRepository(f.pool)
+	f.endpoint.LoginAttempts = attempts
+
+	requested := "requested-user@" + f.domain
+	returned := "signed-in-user@" + f.domain
+	cb := startOIDCLogin(t, f, requested, map[string]any{"email": returned, "preferred_username": returned})
+	rec := httptest.NewRecorder()
+	f.endpoint.handleCallback(rec, cb)
+	require.Equal(t, http.StatusForbidden, rec.Code, rec.Body.String())
+
+	rows, err := attempts.FindRecentByIdentifier(ctx, returned, 5)
+	require.NoError(t, err)
+	require.Len(t, rows, 1)
+	assert.Equal(t, loginattempt.OutcomeFailure, rows[0].Outcome)
+	require.NotNil(t, rows[0].RequestedIdentifier)
+	assert.Equal(t, requested, *rows[0].RequestedIdentifier)
+}
+
+func TestOIDCPreferredUsernameMatchCompletesLogin(t *testing.T) {
+	f := newOidcTestFixture(t)
+	ctx := context.Background()
+	attempts := loginattempt.NewRepository(f.pool)
+	f.endpoint.LoginAttempts = attempts
+	f.lastSessionCalled = false
+
+	// Entra: the user typed their UPN; the email claim is a different mail
+	// attribute of the same account.
+	upn := "alice.smith@" + f.domain
+	mail := "alices@" + f.domain
+	cb := startOIDCLogin(t, f, upn, map[string]any{"email": mail, "preferred_username": upn})
+	rec := httptest.NewRecorder()
+	f.endpoint.handleCallback(rec, cb)
+	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+	assert.True(t, f.lastSessionCalled)
+
+	// The principal is resolved by the email claim, not the UPN.
+	p, err := f.endpoint.principals.FindByEmail(ctx, mail)
+	require.NoError(t, err)
+	assert.NotNil(t, p)
+
+	rows, err := attempts.FindRecentByIdentifier(ctx, mail, 5)
+	require.NoError(t, err)
+	require.Len(t, rows, 1)
+	assert.Equal(t, loginattempt.OutcomeSuccess, rows[0].Outcome)
+	require.NotNil(t, rows[0].RequestedIdentifier)
+	assert.Equal(t, upn, *rows[0].RequestedIdentifier)
+}

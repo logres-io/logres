@@ -33,17 +33,20 @@ func Register(api huma.API, s *State) {
 
 // LoginAttemptResponse is the wire shape for a single attempt.
 type LoginAttemptResponse struct {
-	ID            string          `json:"id"`
-	AttemptType   string          `json:"attemptType"`
-	Outcome       string          `json:"outcome"`
-	FailureReason *string         `json:"failureReason"`
-	Identifier    string          `json:"identifier"`
-	PrincipalID   *string         `json:"principalId"`
-	IPAddress     *string         `json:"ipAddress"`
-	UserAgent     *string         `json:"userAgent"`
-	OAuthClientID *string         `json:"oauthClientId,omitempty"`
-	RedirectURI   *string         `json:"redirectUri,omitempty"`
-	AttemptedAt   httpcompat.Time `json:"attemptedAt"`
+	ID            string  `json:"id"`
+	AttemptType   string  `json:"attemptType"`
+	Outcome       string  `json:"outcome"`
+	FailureReason *string `json:"failureReason"`
+	Identifier    string  `json:"identifier"`
+	PrincipalID   *string `json:"principalId"`
+	IPAddress     *string `json:"ipAddress"`
+	UserAgent     *string `json:"userAgent"`
+	OAuthClientID *string `json:"oauthClientId,omitempty"`
+	RedirectURI   *string `json:"redirectUri,omitempty"`
+	// RequestedIdentifier is the email the user asked to sign in as when it
+	// differs from Identifier (the identity the IdP returned).
+	RequestedIdentifier *string         `json:"requestedIdentifier,omitempty"`
+	AttemptedAt         httpcompat.Time `json:"attemptedAt"`
 }
 
 // LoginAttemptListResponse is the cursor-paginated list envelope.
@@ -59,17 +62,18 @@ func attemptFromEntity(a *loginattempt.LoginAttempt) LoginAttemptResponse {
 		identifier = *a.Identifier
 	}
 	return LoginAttemptResponse{
-		ID:            a.ID,
-		AttemptType:   string(a.AttemptType),
-		Outcome:       string(a.Outcome),
-		FailureReason: a.FailureReason,
-		Identifier:    identifier,
-		PrincipalID:   a.PrincipalID,
-		IPAddress:     a.IPAddress,
-		UserAgent:     a.UserAgent,
-		OAuthClientID: a.OAuthClientID,
-		RedirectURI:   a.RedirectURI,
-		AttemptedAt:   jsontime.New(a.AttemptedAt),
+		ID:                  a.ID,
+		AttemptType:         string(a.AttemptType),
+		Outcome:             string(a.Outcome),
+		FailureReason:       a.FailureReason,
+		Identifier:          identifier,
+		PrincipalID:         a.PrincipalID,
+		IPAddress:           a.IPAddress,
+		UserAgent:           a.UserAgent,
+		OAuthClientID:       a.OAuthClientID,
+		RedirectURI:         a.RedirectURI,
+		RequestedIdentifier: a.RequestedIdentifier,
+		AttemptedAt:         jsontime.New(a.AttemptedAt),
 	}
 }
 

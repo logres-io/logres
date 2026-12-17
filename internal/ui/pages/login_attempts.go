@@ -344,13 +344,14 @@ func failureReason(r *string) string {
 // ── drawer ─────────────────────────────────────────────────────────────
 
 type loginDetail struct {
-	Key, Type, Outcome, Reason                  string
-	Identifier, PrincipalID                     string
-	IdentifierHref, PrincipalHref               string
-	OAuthClientID, OAuthClientName, ClientHref  string
-	RedirectURI                                 string
-	IP, UserAgent                               string
-	Time                                        time.Time
+	Key, Type, Outcome, Reason                 string
+	Identifier, PrincipalID                    string
+	IdentifierHref, PrincipalHref              string
+	OAuthClientID, OAuthClientName, ClientHref string
+	RedirectURI                                string
+	RequestedIdentifier                        string
+	IP, UserAgent                              string
+	Time                                       time.Time
 }
 
 func (d loginDetail) drawerProps() kit.DrawerProps {
@@ -404,7 +405,8 @@ func (h *LoginAttempts) detailOf(ctx context.Context, ac *auth.AuthContext, a *l
 		Key: loginKey(a), Type: string(a.AttemptType), Outcome: string(a.Outcome), Reason: failureReason(a.FailureReason),
 		Identifier: deref(a.Identifier), PrincipalID: deref(a.PrincipalID),
 		OAuthClientID: deref(a.OAuthClientID), RedirectURI: deref(a.RedirectURI),
-		IP: deref(a.IPAddress), UserAgent: deref(a.UserAgent),
+		RequestedIdentifier: deref(a.RequestedIdentifier),
+		IP:                  deref(a.IPAddress), UserAgent: deref(a.UserAgent),
 		Time: a.AttemptedAt,
 	}
 	d.PrincipalHref = h.principalHref(ctx, ac, d.PrincipalID)
