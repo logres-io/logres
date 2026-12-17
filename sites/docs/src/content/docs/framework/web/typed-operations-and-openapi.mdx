@@ -4,6 +4,9 @@ description: "Why typed operations exist and when to write one instead of a plai
 sources:
   - "fw:docs/contracts/openapi.md"
   - "fw:go/httpfw/ops.go"
+  - "fw:go/httpfw/group.go"
+  - "fw:docs/contracts/openapi.md (section 14)"
+  - "fw:go/examples/orders-demo/orders/web.go"
   - "fw:go/httpfw/bind.go"
   - "fw:go/httpfw/declare.go"
   - "fw:go/httpfw/sessionapi/sessionapi.go"
@@ -443,6 +446,91 @@ register specs with `router.add_operation_spec(spec)` and call `router.emit_open
 | A failure with a status the document does not list | Not a start-up failure: it is answered as given and logged at `WARN`, once per operation and status (Java: `status 418 is not in the document for ...`; Go: `status is not in the document`, with the operation and status as fields) |
 
 Throwing `HttpException` (Java) still works.
+
+## Groups: one per collection or aggregate
+
+A domain's operations share a lot: the prefix, the tag, the read permission, and for one aggregate
+its path parameter and its `404`. A **group** says those once. It is a value, like an operation:
+extending it returns a new group, and a nested group starts with everything its parent has.
+
+<LangTabs>
+<TabItem label="Go">
+
+```go title="orders/api.go"
+var (
+	Orders = httpfw.NewGroup("/api/orders").Tag("orders").Permission(Read)
+	Order  = Orders.Group("/{orderId}").Path(orderID).
+		Error(404, "ORDER_NOT_FOUND", "there is no such order")
+)
+
+var (
+	ListOrdersOp = httpfw.Get[Page[OrderSummaryView]](Orders.At("")).
+			ID("listOrders").Summary("List the client's orders").
+			Query(status, limit, after).Build()
+
+	CancelOrderOp = httpfw.Post[CancelOrderBody, OrderView](
+		Order.At("/cancel"), cancelOrderRules).
+		ID("cancelOrder").Summary("Cancel an open order").Permission(Manage).
+		Error(409, "ORDER_NOT_OPEN", "the order is already cancelled").Build()
+)
+```
+
+`Get`, `Post` and the others take a pattern string or a place in a group, `group.At(suffix)`.
+`OperationInfo.Group` is the group's prefix.
+
+</TabItem>
+</LangTabs>
+
+| An operation in a group | Rule |
+|---|---|
+| Pattern | The group's prefix followed by the suffix: `/api/orders/{orderId}/cancel`. Fixed when the operation is built, never when it is mounted |
+| Tags | The group's first, then its own |
+| Path parameters | The group's (`{orderId}`) are added to its own |
+| Permission | A read takes the group's unless it sets its own. A write (POST, PUT, PATCH, DELETE) in a group with a permission must set its own, or the service does not start |
+| Operators-only | Set on a group, an operation cannot lift it |
+| Errors | The group's are documented; an operation's error with the same status and code replaces the group's |
+| Route options | `group.With(...)` (middleware, a rate limit, `MaxBody`) apply when the operation is bound, before the binding's own |
+| Mistakes | A prefix without a leading `/`, or a suffix without one, is a start-up problem like any descriptor problem |
+
+The document does not change: the orders demo declared with groups writes the same bytes as before,
+checked against the shared conformance vector. Groups are built in Go; Java, Rust
+and TypeScript follow the same contract. <Why title="Why the prefix is fixed where the operation is written">Prefixing a list of routes when it is mounted makes an operation's path depend on the line that mounts it. Resolved when the operation is built, the path is one value that the document, the routes command, MCP tools and tests all see.</Why>
+
+### One declare and one build per domain
+
+A group registers nothing. Each domain keeps one declare step and one build step, and the
+application calls them one line per domain, so its declare and build functions are the list of what
+it serves:
+
+```go title="orders/web.go"
+func DeclareWeb(web *httpfw.Declared, agents *mcp.Declared) Web {
+	DeclareAPI(web)
+	DeclareTools(agents)
+	return Web{web: web}
+}
+
+func (w Web) Build(a *API) {
+	rt := httpfw.NewRoutes("orders")
+	a.Bind(rt)
+	w.web.AddRoutes(rt)
+}
+```
+
+```go title="ordersweb/app.go"
+// declare
+d.orders = orders.DeclareWeb(d.web, d.agents)
+d.invoices = invoices.DeclareWeb(d.web, d.agents)
+
+// build
+d.orders.Build(&orders.API{Service: svc, DB: db, Store: orders.Repository{}})
+d.invoices.Build(&invoices.API{Service: billing, DB: db})
+srv, err := httpfw.NewServer(b, d.web, nil, httpfw.WithResolver(mod.Resolver()))
+```
+
+Deleting a domain's two lines removes its routes, its document entries and its tools together. If
+the build line is missing, start-up names the group: `operation cancelOrder of the group
+/api/orders/{orderId} is declared but not bound: is the build of the module that declares it
+called?`. There is no registry, no `init` registration and no scanning.
 
 ## What a request goes through
 

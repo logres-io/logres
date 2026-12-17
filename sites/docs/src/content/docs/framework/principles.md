@@ -189,19 +189,25 @@ static queries.
   helper (`database.Filter` or `go-jet` in Go; `Jdbc` in Java) over an explicit allow-list of
   columns.
 
-Why this matters for both people and coding agents:
+Why this matters, for the people who review the code and the coding agents that write it:
 
 1. **SQL is already the clearest query language.** A query builder invents a second, lossy syntax
    that obscures joins, null handling, locking clauses, and index usage. Reading real SQL in a pull
    request tells you immediately whether a query will use an index and whether it filters by
    `client_id`.
-2. **No hidden queries or lazy-loading surprises.** ORMs blur the boundary between in-memory objects
+2. **Coding agents write SQL better than they write any ORM or query builder.** SQL is the query
+   language they have seen most, and it is the same in a Go, Java, TypeScript or Rust service. An
+   ORM or a query builder is one more API, specific to a library and its version, and the agent has
+   to predict what SQL it will generate. Asked for SQL, an agent writes the query it means: the
+   joins, the `client_id` filter, the locking clause, the shape the index needs. Checked SQL then
+   verifies it against the real schema at build time, so a mistake fails the build, not a request.
+3. **No hidden queries or lazy-loading surprises.** ORMs blur the boundary between in-memory objects
    and database round trips, leading to N+1 queries, unexpected flushes, and implicit transactions
    that break the use-case write path.
-3. **Bounded queries by default.** Query builders make it tempting to expose arbitrary filter/sort
+4. **Bounded queries by default.** Query builders make it tempting to expose arbitrary filter/sort
    combinations straight from HTTP parameters, which turns into sequential scans in production.
    Explicit SQL forces you to decide which filter combinations are supported and indexed.
-4. **Build-time verification without runtime reflection.** Checking `.sql` files against PostgreSQL
+5. **Build-time verification without runtime reflection.** Checking `.sql` files against PostgreSQL
    catches typos, wrong column types, and broken migrations before the service ever boots.
 
 ## Coordinating across services: the process manager pattern

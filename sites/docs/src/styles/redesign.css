@@ -1341,3 +1341,274 @@ dialog.fc-zoom .fc-zoom-stage > pre.mermaid svg {
 .fc-why-more:hover {
 	text-decoration: underline;
 }
+
+/* ---- Framework landing (framework/index.mdx): hero, the path of a change, proof points, pillars */
+
+.fc-fw-hero {
+	position: relative;
+	overflow: hidden;
+	margin-top: 1.5rem;
+	border: 1px solid var(--fc-tint-line);
+	border-radius: 1rem;
+	padding: 2rem 2rem 1.75rem;
+	background:
+		radial-gradient(120% 90% at 100% 0%, var(--fc-tint) 0%, transparent 60%),
+		radial-gradient(circle, var(--sl-color-hairline) 1px, transparent 1.2px) 0 0 / 18px 18px,
+		var(--sl-color-gray-7);
+	box-shadow: var(--fc-card-shadow, none);
+}
+.fc-fw-lede {
+	margin: 0;
+	max-width: 40rem;
+	font-size: 1.1875rem;
+	line-height: 1.6;
+	color: var(--sl-color-gray-2);
+}
+.fc-fw-lede strong {
+	color: var(--sl-color-white);
+	font-weight: 600;
+}
+.fc-fw-flow {
+	display: grid;
+	grid-template-columns: repeat(5, minmax(0, 1fr));
+	gap: 0.5rem;
+	margin: 1.75rem 0 0;
+	padding: 0;
+	list-style: none;
+	counter-reset: fc-fw-step;
+}
+.fc-fw-flow li {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	gap: 0.125rem;
+	margin: 0;
+	border: 1px solid var(--sl-color-hairline);
+	border-radius: 0.625rem;
+	padding: 0.625rem 0.75rem;
+	background: var(--sl-color-gray-7);
+	counter-increment: fc-fw-step;
+}
+.fc-fw-flow li::before {
+	content: '0' counter(fc-fw-step);
+	font-family: var(--sl-font-mono);
+	font-size: 0.625rem;
+	font-weight: 600;
+	letter-spacing: 0.08em;
+	color: var(--sl-color-gray-4);
+}
+/* The arrow between two steps sits in the gap, centred on the line between them. */
+.fc-fw-flow li + li::after {
+	content: '';
+	position: absolute;
+	top: 50%;
+	inset-inline-start: -0.5rem;
+	width: 0.5rem;
+	height: 2px;
+	background: var(--sl-color-accent);
+	opacity: 0.6;
+}
+.fc-fw-flow span {
+	font-family: var(--fc-font-heading);
+	font-size: 0.9375rem;
+	font-weight: 600;
+	color: var(--sl-color-white);
+}
+.fc-fw-flow small {
+	font-size: 0.75rem;
+	line-height: 1.35;
+	color: var(--sl-color-gray-3);
+}
+.fc-fw-flow .fc-fw-commit {
+	border-color: var(--sl-color-accent);
+	background: var(--sl-color-accent);
+}
+.fc-fw-flow .fc-fw-commit::before,
+.fc-fw-flow .fc-fw-commit span,
+.fc-fw-flow .fc-fw-commit small {
+	color: var(--sl-color-black);
+}
+:root[data-theme='light'] .fc-fw-flow .fc-fw-commit :is(span, small),
+:root[data-theme='light'] .fc-fw-flow .fc-fw-commit::before {
+	color: #FFFFFF;
+}
+.fc-fw-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.625rem;
+	margin-top: 1.75rem;
+}
+.fc-fw-btn {
+	border: 1px solid var(--sl-color-hairline);
+	border-radius: 999px;
+	padding: 0.5rem 1.125rem;
+	background: var(--sl-color-gray-7);
+	color: var(--sl-color-white);
+	font-size: 0.9375rem;
+	font-weight: 600;
+	text-decoration: none;
+	transition: background-color 0.15s, border-color 0.15s, color 0.15s;
+}
+.fc-fw-btn:hover {
+	border-color: var(--sl-color-accent);
+	color: var(--sl-color-text-accent);
+}
+.fc-fw-btn.fc-fw-primary {
+	border-color: var(--sl-color-accent);
+	background: var(--sl-color-accent);
+	color: #FFFFFF;
+}
+:root[data-theme='dark'] .fc-fw-btn.fc-fw-primary {
+	color: var(--sl-color-black);
+}
+.fc-fw-btn.fc-fw-primary:hover {
+	background: var(--sl-color-accent-high);
+	color: #FFFFFF;
+}
+:root[data-theme='dark'] .fc-fw-btn.fc-fw-primary:hover {
+	color: var(--sl-color-black);
+}
+.fc-fw-btn.fc-fw-ghost {
+	border-color: transparent;
+	background: none;
+}
+.fc-fw-btn code {
+	font-size: 0.875rem;
+}
+.fc-fw-stats {
+	display: grid;
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+	gap: 1.25rem;
+	margin: 1.75rem 0 0;
+	border-top: 1px solid var(--sl-color-hairline);
+	padding-top: 1.25rem;
+}
+.fc-fw-stats div {
+	margin: 0;
+}
+.fc-fw-stats dt {
+	font-family: var(--fc-font-heading);
+	font-size: 1.5rem;
+	font-weight: 600;
+	line-height: 1.2;
+	letter-spacing: -0.02em;
+	color: var(--sl-color-text-accent);
+}
+.fc-fw-stats dd {
+	margin: 0.25rem 0 0;
+	font-size: 0.8125rem;
+	line-height: 1.45;
+	color: var(--sl-color-gray-3);
+}
+.fc-fw-pillars {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 0.75rem;
+	margin-top: 1rem;
+}
+.fc-fw-pillar {
+	display: flex;
+	flex-direction: column;
+	gap: 0.375rem;
+	border: 1px solid var(--sl-color-hairline);
+	border-radius: 0.75rem;
+	padding: 1rem 1.125rem 1.125rem;
+	background: var(--sl-color-gray-7);
+	box-shadow: var(--fc-card-shadow, none);
+	text-decoration: none;
+	transition: border-color 0.15s, box-shadow 0.15s, transform 0.15s;
+}
+.fc-fw-pillar:hover {
+	border-color: var(--sl-color-accent);
+	box-shadow: var(--fc-card-shadow-hover, none);
+	transform: translateY(-1px);
+}
+.fc-fw-kicker {
+	font-family: var(--fc-font-heading);
+	font-size: 1.0625rem;
+	font-weight: 600;
+	color: var(--sl-color-white);
+}
+.fc-fw-text {
+	font-size: 0.875rem;
+	line-height: 1.55;
+	color: var(--sl-color-gray-2);
+}
+/* The numbered notes under the annotated use case: the numbers match the code's line markers. */
+.fc-fw-legend {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 0.75rem 1.5rem;
+	margin: 1.25rem 0 0;
+	padding: 0;
+	list-style: none;
+	counter-reset: fc-fw-note;
+}
+.fc-fw-legend li {
+	position: relative;
+	margin: 0;
+	padding-inline-start: 2.125rem;
+	font-size: 0.9375rem;
+	line-height: 1.55;
+	color: var(--sl-color-gray-2);
+	counter-increment: fc-fw-note;
+}
+.fc-fw-legend li::before {
+	content: counter(fc-fw-note);
+	position: absolute;
+	top: 0.0625rem;
+	inset-inline-start: 0;
+	display: grid;
+	place-items: center;
+	width: 1.5rem;
+	height: 1.5rem;
+	border-radius: 999px;
+	background: var(--sl-color-accent);
+	color: #FFFFFF;
+	font-family: var(--sl-font-mono);
+	font-size: 0.75rem;
+	font-weight: 700;
+}
+:root[data-theme='dark'] .fc-fw-legend li::before {
+	color: var(--sl-color-black);
+}
+.fc-fw-legend strong {
+	color: var(--sl-color-white);
+	font-weight: 600;
+}
+.fc-fw-legend code {
+	border-radius: 0.25rem;
+	padding: 0.0625rem 0.3125rem;
+	background: var(--fc-chip);
+	color: var(--sl-color-white);
+	font-size: 0.86em;
+}
+@media (max-width: 50rem) {
+	.fc-fw-hero {
+		padding: 1.5rem 1.25rem;
+	}
+	.fc-fw-flow {
+		grid-template-columns: 1fr;
+	}
+	.fc-fw-flow li + li::after {
+		top: -0.5rem;
+		inset-inline-start: 1.25rem;
+		width: 2px;
+		height: 0.5rem;
+	}
+	.fc-fw-stats,
+	.fc-fw-pillars,
+	.fc-fw-legend {
+		grid-template-columns: 1fr 1fr;
+	}
+	.fc-fw-pillars,
+	.fc-fw-legend {
+		grid-template-columns: 1fr;
+	}
+}
+/* The annotated use case: its line markers take the framework's indigo, with dark numbers. */
+.fc-fw-anatomy .expressive-code {
+	--ec-tm-markBg: rgba(129, 140, 248, 0.18);
+	--ec-tm-markBrdCol: #818CF8;
+	--ec-tm-lineMarkerLabelCol: #1C1917;
+}

@@ -227,7 +227,7 @@ export const sections = [
 		label: 'Application framework',
 		dir: 'framework',
 		items: [
-			p('framework', 'What the framework is', 'Business services next to the platform. Java is the reference, Go is an interchangeable implementation, Rust and TypeScript are parked.', ['fw:docs/framework-plumbing.md', 'fw:docs/contracts/']),
+			p('framework', 'What the framework is', 'Business services next to the platform, in Go, Java, TypeScript and Rust: peer implementations of one set of contracts. Go currently has the most use.', ['fw:docs/framework-plumbing.md', 'fw:docs/contracts/']),
 			p('framework/principles', 'Principles and design patterns', 'Use cases, direct queries vs reference tables vs projections, why no ORM or query builder, and process managers.', ['fw:docs/framework-plumbing.md', 'fw:docs/contracts/write-path.md']),
 			p('framework/getting-started', 'Getting started with the framework', 'Install (BOM or Go modules) and a first app.', ['fw:framework-bom', 'fw:go/go.mod'], 'mdx'),
 			p('framework/standalone', 'Standalone mode (without the platform)', 'Run Go, Java 25, and Rust services in production on PostgreSQL, any OIDC provider, and SMTP with the Logres platform optional.', ['fw:docs/contracts/standalone.md', 'fw:go/outbox', 'fw:framework-data/src/main/java/io/flowcatalyst/framework/outbox', 'fw:rust/crates/fw-usecase/src/outbox_worker.rs'], 'mdx'),
@@ -369,7 +369,7 @@ export const sections = [
 				['console-templ-and-datastar', 'The console moves to templ and Datastar; the SPA is frozen', ['go:docs/ui-templ-migration-plan.md']],
 				['definition-export-import', 'Definition export and import: codes not ids, UI only', ['go:docs/ui/definition-export-import.md']],
 				['push-over-sse', 'Push over SSE: a signal not state', ['fw:docs/contracts/push.md', 'go:docs/push-gateway-spec.md']],
-				['framework-java-reference-go-interchangeable', 'Framework: Java is the reference, Go is interchangeable', ['fw:go/design.md']],
+				['framework-java-reference-go-interchangeable', 'Framework: Go, Java and Rust as equal interchangeable peers', ['fw:go/design.md']],
 				['framework-config-vs-code', 'Framework: settings are configuration, many-instance things are code', ['fw:docs/contracts/config-and-code.md']],
 				['framework-ui-nuxt-primary', 'Framework UI: Nuxt UI primary, server-rendered optional', ['fw:docs/contracts/server-rendered-ui.md']],
 				['money-and-units', 'Money as an object with a string amount; UN/ECE Rec 20 units', ['fw:docs/contracts/measure.md']],

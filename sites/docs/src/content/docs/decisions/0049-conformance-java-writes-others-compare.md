@@ -63,4 +63,4 @@ Bad:
 
 - [Conformance](/framework/conformance/)
 - [Conformance vectors reference](/reference/conformance-vectors/)
-- [Java is the reference, Go is interchangeable](/decisions/0044-framework-java-reference-go-interchangeable/)
+- [Go, Java and Rust as equal interchangeable peers](/decisions/0044-framework-java-reference-go-interchangeable/)

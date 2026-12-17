@@ -1,6 +1,6 @@
 ---
-title: "What the framework is"
-description: "Build multi-tenant Go, Java, TypeScript, and Rust services that share one clean structure, one set of contracts, and one UI kit."
+title: "Business services you can predict, audit and trust"
+description: "Seroni is the application framework for multi-tenant business services in Go, Java, TypeScript and Rust: every change validated, authorised and committed with its business event and audit record in one transaction."
 sources:
   - "fw:CLAUDE.md"
   - "fw:docs/framework-plumbing.md"
@@ -17,147 +17,245 @@ sources:
   - "fw:go/auth (imports)"
   - "fw:go/config/load.go, sections.go"
   - "fw:conformance/config/config.json"
+  - "fw:go/examples/orders-demo/orders/usecases.go"
+  - "/framework/benchmarks/ (4-CPU ARM64 figures)"
 ---
 
 import { TabItem } from '@astrojs/starlight/components';
 import LangTabs from '../../../components/LangTabs.astro';
 import Why from '../../../components/Why.astro';
 
-## Build services that feel like one system from day one
+<div class="fc-fw-hero not-content">
+<p class="fc-fw-lede"><strong>Seroni</strong> is the application framework for multi-tenant business services in <strong>Go, Java, TypeScript and Rust</strong>. Every change to business data takes the same path: it is validated, authorised, decided by your domain, and committed with its business event and its audit record in one transaction. Code reads the same in every service, behaves the same under load, and leaves a record of everything it did.</p>
+<ol class="fc-fw-flow" aria-label="The path every change takes">
+<li><span>Command</span><small>typed input</small></li>
+<li><span>Validate</span><small>shape and rules</small></li>
+<li><span>Authorize</span><small>a required phase</small></li>
+<li><span>Execute</span><small>the domain decides</small></li>
+<li class="fc-fw-commit"><span>Commit</span><small>state · event · audit</small></li>
+</ol>
+<div class="fc-fw-actions"><a class="fc-fw-btn fc-fw-primary" href="/framework/getting-started/">Get started</a><a class="fc-fw-btn" href="/framework/tutorials/orders/">Build the orders tutorial</a><a class="fc-fw-btn fc-fw-ghost" href="/framework/new-service/"><code>seroni new</code></a></div>
+<dl class="fc-fw-stats">
+<div><dt>13–15k</dt><dd>ACID write transactions a second on 4 CPUs, in every runtime</dd></div>
+<div><dt>3 MB</dt><dd>idle memory for a Go service; 1 MB in Rust</dd></div>
+<div><dt>&lt; 80 ms</dt><dd>cold start in Go, Rust and native Java</dd></div>
+<div><dt>1 contract</dt><dd>four peer implementations, held to it by shared conformance tests</dd></div>
+</dl>
+</div>
 
-A growing business rarely runs one application or service — it runs orders, warehousing, invoicing, field operations,
-and more, often built by different teams. The Logres platform gives them shared sign-in,
-permissions, event routing, and operations. The **application framework** is the matching half
-inside each service: atomic use cases with transactional outbox and audit trails, tenant-scoped
-`Context`, compile-time checked SQL, typed OpenAPI and MCP endpoints, signed webhook receivers,
-distributed locks, background jobs, and a shared UI kit — implemented across **Go, Java 25,
-TypeScript (Bun & Node), and Rust**.
+<div class="fc-fw-pillars not-content">
+<a class="fc-fw-pillar" href="/framework/principles/#code-that-reads-top-to-bottom"><span class="fc-fw-kicker">Predictable</span><span class="fc-fw-text">One way to do each thing. Wiring is plain code: no reflection, annotations or hidden container. What you read is what runs.</span></a>
+<a class="fc-fw-pillar" href="/framework/core/write-path/"><span class="fc-fw-kicker">Reliable</span><span class="fc-fw-text">State, event and audit row commit together or not at all. Optimistic locking, durable timers, and every wiring problem reported before the first request.</span></a>
+<a class="fc-fw-pillar" href="/framework/core/context/"><span class="fc-fw-kicker">Secure by construction</span><span class="fc-fw-text">Authorization is a phase a use case cannot skip, every query is scoped to the tenant, protected fields are encrypted per client.</span></a>
+<a class="fc-fw-pillar" href="/framework/core/tracing-and-logging/"><span class="fc-fw-kicker">Audited</span><span class="fc-fw-text">Every change records who did it, for which client, under which correlation id: written by the framework, not remembered by each handler.</span></a>
+<a class="fc-fw-pillar" href="/framework/principles/"><span class="fc-fw-kicker">Domain first</span><span class="fc-fw-text">Aggregates, typed ids, money and units are values. Business rules live in the domain, and expected outcomes are results, not exceptions.</span></a>
+<a class="fc-fw-pillar" href="/concepts/outbox/"><span class="fc-fw-kicker">Business events</span><span class="fc-fw-text">Events are committed with the change through the transactional outbox, so a committed change always has its event and a rolled-back one never leaks one.</span></a>
+<a class="fc-fw-pillar" href="/framework/benchmarks/"><span class="fc-fw-kicker">Fast and lean</span><span class="fc-fw-text">Standard library first and checked SQL instead of an ORM: small binaries, small dependency graphs, throughput at the database's limit.</span></a>
+<a class="fc-fw-pillar" href="/framework/conformance/"><span class="fc-fw-kicker">Maintainable</span><span class="fc-fw-text">A small, fixed set of patterns that engineers review in one pass and coding agents follow as reliably as people do.</span></a>
+</div>
 
-Instead of spending weeks rebuilding plumbing (and chasing subtle drift between services), every
-new service starts with security, multi-tenancy, durability, and observability already wired —
-freeing your team to focus on your domain.
+## The shape of every change
 
-### What the code looks like
+Here is `cancel-order` from the `orders-demo` example, complete. Whatever the business operation, the
+code has this shape, so a reviewer, a new team member or a coding agent knows where to look.
 
-This is an endpoint of the `orders-demo` example. The operation declares the route, the permission
-and every error a caller can get, and it is also the endpoint's OpenAPI entry. The handler parses the
-request and runs the [`cancel-order` use case](/framework/core/write-path/#a-use-case-top-to-bottom),
-which commits the order, its event and its audit row in one transaction. Nothing else runs. <Why />
-
+<div class="fc-fw-anatomy">
 <LangTabs>
 <TabItem label="Go">
 
-```go title="orders/api.go"
-// CancelOrderOp is POST /api/orders/{orderId}/cancel.
-CancelOrderOp = httpfw.Post[CancelOrderBody, OrderView](
-	"/api/orders/{orderId}/cancel", cancelOrderRules).
-	ID("cancelOrder").Summary("Cancel an open order").Tag("orders").
-	Path(orderID).Permission(Manage).
-	Error(404, "ORDER_NOT_FOUND", "there is no such order").
-	Error(409, "ORDER_NOT_OPEN", "the order is already cancelled").
-	Error(409, "STALE_AGGREGATE",
-		"the order was changed by someone else; reload it and try again").
-	Build()
+```go title="orders/usecases.go" {"1":18-22} {"2":30} {"3":37} {"4":39-46}
+// CancelOrderUseCase cancels an open order.
+type CancelOrderUseCase struct {
+	Orders Store
+	Events *event.Factory
+}
 
-func (a *API) cancel(
-	ctx context.Context, cx fw.Context, in httpfw.In[CancelOrderBody],
-) (OrderView, error) {
-	raw := orderID.Value(in.Params)
-	oid, err := id.Parse[domain.OrderKind](raw)
+// Name returns cancel-order.
+func (CancelOrderUseCase) Name() usecase.Name {
+	return usecase.MustName("cancel-order")
+}
+
+// Validate has nothing to check.
+func (CancelOrderUseCase) Validate(context.Context, fw.Context, CancelOrder) error {
+	return nil
+}
+
+// Authorize requires a principal.
+func (CancelOrderUseCase) Authorize(
+	_ context.Context, cx fw.Context, _ usecase.Valid[CancelOrder],
+) (usecase.Grant, error) {
+	return principalRequired(cx)
+}
+
+// Execute loads the order once and cancels it when it is open.
+func (u CancelOrderUseCase) Execute(
+	ctx context.Context, cx fw.Context,
+	a usecase.Authorized[CancelOrder], db *database.DB,
+) (*usecase.Plan[OrderCancelled], error) {
+	cmd := a.Command()
+	loaded, found, err := u.Orders.Find(ctx, db, cx.Client(), cmd.Order)
 	if err != nil {
-		return OrderView{}, orderNotFound()
+		return nil, err
 	}
-	reason, err := domain.ParseCancelReason(in.Body.Reason)
-	if err != nil {
-		return OrderView{}, err
+	if !found {
+		return nil, usecase.NotFound(OrderNotFound, "There is no such order.")
 	}
-	cmd := CancelOrder{Order: oid, Reason: reason}
-	if _, err := a.Service.CancelOrder.Run(ctx, cx, cmd); err != nil {
-		return OrderView{}, err
+	switch o := loaded.Get().(type) {
+	case domain.OpenOrder:
+		ev := OrderCancelled{
+			Meta:      u.Events.Metadata(cx, Cancelled, cmd.Order.String()),
+			OrderID:   cmd.Order,
+			Reason:    cmd.Reason.String(),
+			LineCount: len(o.Lines()),
+		}
+		next := loaded.With(domain.Order(o.Cancel()))
+		return usecase.NewPlan(ev, usecase.Update(next, u.Orders)), nil
+	case domain.CancelledOrder:
+		return nil, usecase.BusinessRule(OrderNotOpen,
+			"The order is cancelled and cannot change.")
 	}
-	return a.view(ctx, cx, raw)
+	return nil, usecase.Internal(usecase.MustErrorCode("UNKNOWN_ORDER_STATE"))
 }
 ```
 
 </TabItem>
 <TabItem label="Java">
 
-```java title="OrdersApi.java, OrdersWeb.java"
-public static final Operation<CancelOrderBody, OrderView> CANCEL =
-    Operation.post(
-            "/api/orders/{orderId}/cancel", CancelOrderBody.V, OrderView.class)
-        .id("cancelOrder")
-        .summary("Cancel an open order")
-        .tag("orders")
-        .path(ORDER_ID)
-        .permission(MANAGE)
-        .error(404, "ORDER_NOT_FOUND", "there is no such order")
-        .error(409, "ORDER_NOT_OPEN", "the order is already cancelled")
-        .error(
-            409,
-            "STALE_AGGREGATE",
-            "the order was changed by someone else; reload it and try again")
-        .build();
-
-routes.bind(OrdersApi.CANCEL, r -> {
-  String id = r.path(OrdersApi.ORDER_ID);
-  return useCases
-      .run(orders.cancelOrder(), r.context(),
-          new CancelOrder(id, r.body().reason()))
-      .fold(cancelled -> view(repository, db, r.context(), id), Outcome::failed);
-});
+```java title="OrderUseCases.java" {"1":8} {"2":11} {"3":16-17} {"4":19-27}
+UseCase.named("cancel-order", CancelOrder.class, OrderCancelled.class)
+    .validate(
+        (context, command) ->
+            command.reason().isBlank()
+                ? Optional.of(UseCaseError.validation(
+                    "REASON_REQUIRED", "A reason is required."))
+                : Optional.empty())
+    .authorize(PRINCIPAL_REQUIRED)
+    .execute(
+        (context, command) -> {
+          Optional<Order> found = load(context, command.orderId());
+          if (found.isEmpty()) {
+            return orderNotFound();
+          }
+          Order order = found.get();
+          if (!order.isOpen()) {
+            return orderNotOpen();
+          }
+          Order cancelled = order.cancel();
+          return Plan.save(
+              cancelled,
+              repository,
+              new OrderCancelled(
+                  events.metadata(context, OrderEvents.CANCELLED, order.id()),
+                  order.id().value(),
+                  command.reason(),
+                  order.lines().size()));
+        });
 ```
 
 </TabItem>
 <TabItem label="TypeScript">
 
-```ts title="src/api/routes.ts"
-route({
-  method: "POST",
-  path: "/orders/:id/cancel",
-  module: "orders",
-  params: Obj({ id: Str() }),
-  body: CancelOrderBody,
-  auth: { context: true },
-  async handler(_req, c) {
-    const cmd = toCancelOrder(c.body, c.params.id);
-    if (!cmd.ok) return err(validationError(cmd.error));
-    const res = await deps.runner.run(deps.cancelOrder, c.ctx, cmd.value);
-    if (!res.ok) return res;
-    const ev = committed(res.value);
-    return ok(
-      json(200, {
-        orderId: ev.data["orderId"],
-        reason: ev.data["reason"],
-        status: "cancelled",
-      }),
-    );
-  },
-}),
+```ts title="src/app/usecases.ts" {"1":6} {"2":10} {"3":15-16} {"4":17-22}
+export function cancelOrderUseCase(
+  deps: OrderUseCaseDeps,
+): UseCase<CancelOrderCmd, DomainEvent> {
+  return {
+    name: useCaseName("cancel-order"),
+    authorize: (ctx) => requirePermission(ctx, ORDERS_WRITE),
+    auditData: auditCommand<CancelOrderCmd>({ order: "omit", reason: "include" }),
+    async execute(ctx, authorized, db) {
+      const cmd = command(authorized);
+      const found = await orderRepository.find!(db, ctx.client, cmd.order);
+      if (!found.ok) return found;
+      if (found.value === undefined) {
+        return err(notFoundError("ORDER_NOT_FOUND", "No such order."));
+      }
+      const decided = cancelOrder(found.value.value, cmd.reason);
+      if (!decided.ok) return err(fromRejection(decided.error));
+      const event = deps.events.of(ctx, ORDER_CANCELLED_EVENT, cmd.order, {
+        orderId: decided.value.data.orderId,
+        reason: decided.value.data.reason,
+      });
+      const next = mapLoaded(found.value, () => decided.value.next);
+      return ok(save(next, orderRepository, event));
+    },
+  };
+}
 ```
 
 </TabItem>
 <TabItem label="Rust">
 
-```rust title="src/api.rs"
-OperationBuilder::new("POST", "/api/orders/{orderId}/cancel", "cancelOrder")
-    .summary("Cancel an open order")
-    .tag("orders")
-    .path_param::<String>("orderId")
-    .body::<CancelOrderBody>(Some(cancel_validator.describe()))
-    .require_permission(MANAGE_PERMISSION)
-    .response::<OrderView>(200)
-    .error(404, "ORDER_NOT_FOUND", "there is no such order")
-    .error(409, "ORDER_NOT_OPEN", "the order is already cancelled")
-    .error(
-        409,
-        "STALE_AGGREGATE",
-        "the order was changed by someone else; reload it and try again",
-    )
+```rust title="src/usecases.rs" {"1":6-12} {"2":20-24} {"3":25-31} {"4":32-38}
+impl UseCase for CancelOrderUseCase {
+    const NAME: UseCaseName = UseCaseName::of("cancel-order");
+    type Command = CancelOrder;
+    type Event = OrderCancelled;
+
+    async fn authorize(
+        &self,
+        ctx: &Context,
+        _cmd: Valid<'_, CancelOrder>,
+    ) -> Result<Grant, UseCaseError> {
+        principal_required(ctx)
+    }
+
+    async fn execute<'a>(
+        &'a self,
+        ctx: &'a Context,
+        cmd: Authorized<'a, CancelOrder>,
+        db: &'a Db,
+    ) -> Result<Plan<'a, OrderCancelled>, UseCaseError> {
+        let order = self
+            .repo
+            .find(db, ctx.client(), &cmd.order)
+            .await?
+            .ok_or_else(not_found)?;
+        let (order, line_count) = order.try_map(|o| match o {
+            Order::Open(open) => {
+                let count = open.lines().len();
+                Ok((Order::Cancelled(open.cancel()), count))
+            }
+            Order::Cancelled(_) => Err(not_open()),
+        })?;
+        let event = OrderCancelled {
+            meta: self.events.metadata::<OrderCancelled>(ctx, cmd.order.as_str()),
+            order_id: cmd.order.clone(),
+            reason: cmd.reason.clone(),
+            line_count: u32::try_from(line_count).map_err(UseCaseError::failure)?,
+        };
+        Ok(Plan::save(order, &self.repo, event))
+    }
+}
 ```
 
 </TabItem>
 </LangTabs>
+</div>
+
+<ol class="fc-fw-legend not-content">
+<li><strong>Authorization is a phase.</strong> A use case without it does not compile, or is refused when it is defined. No grant, no execution.</li>
+<li><strong>Every read is scoped to the client.</strong> The tenant comes from the <code>Context</code>, never from the request, so one customer's data cannot reach another's.</li>
+<li><strong>The domain decides.</strong> An open order can be cancelled and a cancelled one cannot. A refusal is a value the caller handles, not an exception.</li>
+<li><strong>A plan, not a write.</strong> The new state and the <code>OrderCancelled</code> event come back as a value. The runner commits the order, the event (to the outbox) and an audit row in one transaction, or none of them.</li>
+</ol>
+
+The HTTP endpoint, the MCP tool for agents and the background job that call this use case are each a
+few lines, and none of them can bypass it. See [the write path](/framework/core/write-path/) and
+[typed operations](/framework/web/typed-operations-and-openapi/). <Why />
+
+## One framework, every service
+
+A growing business rarely runs one application. It runs orders, warehousing, invoicing, field
+operations and more, often built by different teams. The Logres platform gives them shared sign-in,
+permissions, event routing and operations. Seroni is the matching half inside each service: atomic
+use cases with the transactional outbox and audit trail, a tenant-scoped `Context`, checked SQL,
+typed OpenAPI and MCP endpoints, signed webhook receivers, distributed locks, background jobs and a
+shared UI kit.
+
+Instead of spending weeks rebuilding plumbing (and chasing drift between services), every new
+service starts with security, multi-tenancy, durability and observability already wired, so your
+team spends its time on the domain.
 
 ### Best fit
 
@@ -184,7 +282,8 @@ bottom](/framework/principles/#code-that-reads-top-to-bottom):
 
 - **One way to do each thing.** Every data change is a **use case**, and static queries live in
   build-time [checked SQL](/framework/core/checked-sql/) `.sql` files. No ORM magic and no second
-  way to save a record means one clear pattern to learn and review.
+  way to save a record means one clear pattern to learn and review, and SQL is the query language
+  coding agents write best.
 - **Explicit wiring.** Services declare their capabilities and wire dependencies linearly in plain
   code (`Declare -> Build` across Go, Java, TypeScript, and Rust). No reflection, no classpath scanning, and no
   hidden DI container.
