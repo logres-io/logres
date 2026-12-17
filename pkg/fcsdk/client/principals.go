@@ -45,6 +45,10 @@ type UpdatePrincipalRequest struct {
 	Name   *string `json:"name,omitempty"`
 	Email  *string `json:"email,omitempty"`
 	Active *bool   `json:"active,omitempty"`
+	// SharedAccount marks a user several people sign in as: every single
+	// sign-on to it asks the identity provider for credentials again. Nil
+	// leaves it unchanged.
+	SharedAccount *bool `json:"sharedAccount,omitempty"`
 }
 
 // ResetPasswordRequest — POST /api/principals/{id}/reset-password. Give
@@ -128,6 +132,9 @@ type PrincipalResponse struct {
 	// PasswordChangeRequired is true when the user must choose a new password
 	// on next sign-in (for example, after an admin password reset).
 	PasswordChangeRequired bool `json:"passwordChangeRequired,omitempty"`
+	// SharedAccount reports a user several people sign in as; every single
+	// sign-on to it asks the identity provider for credentials again.
+	SharedAccount bool `json:"sharedAccount,omitempty"`
 	// InviteLink is set only on the create-user response, when
 	// CreateUserRequest.ReturnInviteLink was requested.
 	InviteLink string `json:"inviteLink,omitempty"`
