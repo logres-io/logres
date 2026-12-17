@@ -92,26 +92,35 @@
 	--fc-code-line: #232725;
 }
 
-/* Seroni Solar Amber accent automatically activates on framework docs pages. */
+/* Seroni Indigo, on a cool grey canvas, automatically activates on framework docs pages. */
 :root[data-product='frameworks'][data-theme='light'] {
-	--brand-primary: #B45309;
-	--brand-accent: #F59E0B;
-	--sl-color-accent-low: #FFFBEB;
-	--sl-color-accent: #B45309;
-	--sl-color-accent-high: #92400E;
-	--sl-color-text-accent: #92400E;
-	--fc-tint: #FFFBEB;
-	--fc-tint-line: rgba(245, 158, 11, 0.38);
+	--brand-primary: #4338CA;
+	--brand-accent: #6366F1;
+	--sl-color-accent-low: #EEF2FF;
+	--sl-color-accent: #4338CA;
+	--sl-color-accent-high: #3730A3;
+	--sl-color-text-accent: #3730A3;
+	--fc-tint: #EEF2FF;
+	--fc-tint-line: rgba(99, 102, 241, 0.35);
+	--sl-color-black: #F5F6F8;
+	--sl-color-bg: #F5F6F8;
+	--sl-color-bg-sidebar: #FAFAFB;
+	--sl-color-bg-nav: #FAFAFB;
+	--sl-color-gray-6: #ECEDF1;
+	--sl-color-hairline: #DDE1E7;
+	--sl-color-hairline-light: #E5E7EC;
+	--sl-color-hairline-shade: #D3D7DF;
+	--fc-chip: #ECEDF1;
 }
 :root[data-product='frameworks'][data-theme='dark'] {
-	--brand-primary: #F59E0B;
-	--brand-accent: #FBBF24;
-	--sl-color-accent-low: rgba(245, 158, 11, 0.14);
-	--sl-color-accent: #F59E0B;
-	--sl-color-accent-high: #FCD34D;
-	--sl-color-text-accent: #FCD34D;
-	--fc-tint: rgba(245, 158, 11, 0.14);
-	--fc-tint-line: rgba(251, 191, 36, 0.38);
+	--brand-primary: #818CF8;
+	--brand-accent: #A5B4FC;
+	--sl-color-accent-low: rgba(129, 140, 248, 0.14);
+	--sl-color-accent: #818CF8;
+	--sl-color-accent-high: #C7D2FE;
+	--sl-color-text-accent: #C7D2FE;
+	--fc-tint: rgba(129, 140, 248, 0.14);
+	--fc-tint-line: rgba(129, 140, 248, 0.38);
 }
 
 /* ---- Header: products, then the current product's sections --------------------------------- */
@@ -898,13 +907,13 @@ h1#_top {
 	transform: translateY(-1px);
 }
 .fc-door-seroni .fc-door-kicker {
-	color: #B45309;
+	color: #4338CA;
 }
 :root[data-theme='dark'] .fc-door-seroni .fc-door-kicker {
-	color: #FCD34D;
+	color: #C7D2FE;
 }
 .fc-door-seroni:hover {
-	border-color: #D97706;
+	border-color: #6366F1;
 }
 .fc-door-kicker,
 .fc-sdk-label {
