@@ -430,7 +430,7 @@ of the aggregate.
 
 ## Repositories
 
-You write the repository, in plain SQL or [checked SQL](/framework/core/checked-sql/). <Why title="Why there is no ORM" href="/framework/principles/#why-there-is-no-orm-and-a-query-builder-only-builds-dynamic-reads" more="No ORM; a query builder only for dynamic reads">The repository is where you say exactly which rows an aggregate occupies. An ORM decides that for you, along with when queries run and when rows are flushed, and none of it shows in the code a reviewer reads.</Why> It reads outside the transaction and writes inside the one the runner hands it.
+You write the repository, in plain SQL or [checked SQL](/framework/core/checked-sql/). <Why title="Why there is no ORM" href="/framework/principles/#why-there-is-no-orm-and-a-query-builder-only-builds-dynamic-statements" more="No ORM; a query builder only for dynamic statements">The repository is where you say exactly which rows an aggregate occupies. An ORM decides that for you, along with when queries run and when rows are flushed, and none of it shows in the code a reviewer reads.</Why> It reads outside the transaction and writes inside the one the runner hands it.
 
 <LangTabs>
 <TabItem label="Go">
