@@ -737,6 +737,7 @@ type IamLoginAttempt struct {
 	OauthClientID       *string          `db:"oauth_client_id"`
 	RedirectUri         *string          `db:"redirect_uri"`
 	RequestedIdentifier *string          `db:"requested_identifier"`
+	IdpClaims           json.RawMessage  `db:"idp_claims"`
 }
 
 type IamMfaEmailPin struct {

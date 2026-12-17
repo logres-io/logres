@@ -144,3 +144,28 @@ func TestRowToLoginAttemptCarriesRequestedIdentifier(t *testing.T) {
 }
 
 func strPtr(s string) *string { return &s }
+
+func TestSetIdPClaimsKeepsOnlyIdentityClaims(t *testing.T) {
+	a := New(AttemptUserLogin, OutcomeFailure)
+	a.SetIdPClaims(map[string]string{
+		"email": " a@x.example ", "preferred_username": "a.upn@x.example", "upn": "",
+		"roles": "admin", "name": strings.Repeat("n", 600),
+	})
+	assert.Equal(t, "a@x.example", a.IdPClaims["email"])
+	assert.Equal(t, "a.upn@x.example", a.IdPClaims["preferred_username"])
+	assert.NotContains(t, a.IdPClaims, "upn", "empty values are dropped")
+	assert.NotContains(t, a.IdPClaims, "roles", "only identity claims are kept")
+	assert.Len(t, a.IdPClaims["name"], maxIdPClaimLen)
+
+	b := New(AttemptUserLogin, OutcomeFailure)
+	b.SetIdPClaims(map[string]string{"roles": "admin"})
+	assert.Nil(t, b.IdPClaims)
+}
+
+func TestDecodeIdPClaims(t *testing.T) {
+	assert.Nil(t, decodeIdPClaims("x", nil))
+	assert.Nil(t, decodeIdPClaims("x", []byte("null")))
+	assert.Nil(t, decodeIdPClaims("x", []byte(`{}`)))
+	assert.Nil(t, decodeIdPClaims("x", []byte(`not json`)))
+	assert.Equal(t, map[string]string{"email": "a@x"}, decodeIdPClaims("x", []byte(`{"email":"a@x"}`)))
+}

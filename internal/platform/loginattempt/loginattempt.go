@@ -7,6 +7,7 @@ package loginattempt
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -88,8 +89,37 @@ type LoginAttempt struct {
 	// RequestedIdentifier is the email the user asked to sign in as, kept
 	// only when it differs from Identifier (the identity the IdP returned),
 	// e.g. on an SSO identity-mismatch failure.
-	RequestedIdentifier *string   `json:"requestedIdentifier,omitempty"`
-	AttemptedAt         time.Time `json:"attemptedAt"`
+	RequestedIdentifier *string `json:"requestedIdentifier,omitempty"`
+	// IdPClaims are the identity claims an upstream IdP returned for an SSO
+	// login rejected after its id_token was verified (keys in IdPClaimKeys);
+	// nil for every other attempt.
+	IdPClaims   map[string]string `json:"idpClaims,omitempty"`
+	AttemptedAt time.Time         `json:"attemptedAt"`
+}
+
+// IdPClaimKeys are the identity claims kept on a rejected SSO attempt, in
+// display order. Nothing else (roles, groups, tokens) is ever stored.
+var IdPClaimKeys = []string{"email", "preferred_username", "upn", "oid", "tid", "name", "email_verified"}
+
+const maxIdPClaimLen = 512
+
+// SetIdPClaims keeps the non-empty values of the IdPClaimKeys claims, each
+// trimmed and capped; any other key is dropped. No values leaves it nil.
+func (a *LoginAttempt) SetIdPClaims(claims map[string]string) {
+	a.IdPClaims = nil
+	for _, k := range IdPClaimKeys {
+		v := strings.TrimSpace(claims[k])
+		if v == "" {
+			continue
+		}
+		if len(v) > maxIdPClaimLen {
+			v = v[:maxIdPClaimLen]
+		}
+		if a.IdPClaims == nil {
+			a.IdPClaims = map[string]string{}
+		}
+		a.IdPClaims[k] = v
+	}
 }
 
 // ClientContext identifies the OAuth client and callback URL that initiated an
@@ -227,15 +257,23 @@ func (r *Repository) Record(ctx context.Context, a *LoginAttempt) error {
 	if a.RedirectURI != nil {
 		redirectURI = SanitizeRedirectURI(*a.RedirectURI)
 	}
+	var idpClaims []byte
+	if len(a.IdPClaims) > 0 {
+		b, err := json.Marshal(a.IdPClaims)
+		if err != nil {
+			return fmt.Errorf("marshal idp claims: %w", err)
+		}
+		idpClaims = b
+	}
 	_, err := r.pool.Exec(ctx,
 		`INSERT INTO iam_login_attempts
 		     (id, attempt_type, outcome, failure_reason, identifier, principal_id,
 		      ip_address, user_agent, attempted_at, oauth_client_id, redirect_uri,
-		      requested_identifier)
-		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+		      requested_identifier, idp_claims)
+		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13::jsonb)`,
 		a.ID, string(a.AttemptType), string(a.Outcome), a.FailureReason,
 		a.Identifier, a.PrincipalID, a.IPAddress, a.UserAgent, a.AttemptedAt,
-		oauthClientID, redirectURI, a.RequestedIdentifier)
+		oauthClientID, redirectURI, a.RequestedIdentifier, idpClaims)
 	return err
 }
 
@@ -433,7 +471,7 @@ func (r *Repository) FindPage(ctx context.Context, p ListParams) ([]LoginAttempt
 	limit := f.Arg(p.Limit)
 	q := `SELECT id, attempt_type, outcome, failure_reason, identifier, principal_id,
 	             ip_address, user_agent, attempted_at, oauth_client_id, redirect_uri,
-	             requested_identifier
+	             requested_identifier, idp_claims
 	        FROM iam_login_attempts` + f.Where() +
 		fmt.Sprintf(" ORDER BY attempted_at DESC, id DESC LIMIT $%d", limit)
 
@@ -457,7 +495,7 @@ func (r *Repository) FindRecentByIdentifier(ctx context.Context, identifier stri
 	rows, err := r.pool.Query(ctx,
 		`SELECT id, attempt_type, outcome, failure_reason, identifier, principal_id,
 		        ip_address, user_agent, attempted_at, oauth_client_id, redirect_uri,
-		        requested_identifier
+		        requested_identifier, idp_claims
 		   FROM iam_login_attempts WHERE identifier = $1
 		   ORDER BY attempted_at DESC LIMIT $2`, identifier, limit)
 	if err != nil {
@@ -504,8 +542,26 @@ func rowToLoginAttempt(row dbq.IamLoginAttempt) LoginAttempt {
 		OAuthClientID:       row.OauthClientID,
 		RedirectURI:         row.RedirectUri,
 		RequestedIdentifier: row.RequestedIdentifier,
+		IdPClaims:           decodeIdPClaims(row.ID, row.IdpClaims),
 		AttemptedAt:         row.AttemptedAt,
 	}
+}
+
+// decodeIdPClaims reads the stored claim document; an unreadable one is
+// logged and shown as none rather than failing the page.
+func decodeIdPClaims(id string, raw []byte) map[string]string {
+	if len(raw) == 0 || string(raw) == "null" {
+		return nil
+	}
+	var m map[string]string
+	if err := json.Unmarshal(raw, &m); err != nil {
+		slog.Warn("login attempt idp_claims unreadable", "id", id, "err", err)
+		return nil
+	}
+	if len(m) == 0 {
+		return nil
+	}
+	return m
 }
 
 // ─── Partition maintenance (owner ruling X-03) ──────────────────────────────

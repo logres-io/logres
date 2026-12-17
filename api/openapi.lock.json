@@ -11873,6 +11873,12 @@
           "identifier": {
             "type": "string"
           },
+          "idpClaims": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
           "ipAddress": {
             "type": [
               "string",

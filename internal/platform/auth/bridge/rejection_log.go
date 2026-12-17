@@ -23,6 +23,14 @@ type rejectionClaims struct {
 	EmailVerified      string
 }
 
+// asMap is the claims keyed by their id_token names (loginattempt.IdPClaimKeys).
+func (c rejectionClaims) asMap() map[string]string {
+	return map[string]string{
+		"email": c.Email, "preferred_username": c.PreferredUsername, "upn": c.UPN,
+		"oid": c.OID, "tid": c.TID, "name": c.Name, "email_verified": c.EmailVerified,
+	}
+}
+
 type rejectionClaimsKey struct{}
 
 func withRejectionClaims(ctx context.Context, c rejectionClaims) context.Context {

@@ -877,6 +877,12 @@ func (e *LoginEndpoint) recordSSOAttempt(r *http.Request, isPortal bool, loginSt
 			a.SetRequestedIdentifier(*loginState.ExpectedEmail)
 		}
 	}
+	// A failure after the id_token verified keeps what the IdP returned.
+	if outcome == loginattempt.OutcomeFailure {
+		if c, ok := rejectionClaimsFrom(r.Context()); ok {
+			a.SetIdPClaims(c.asMap())
+		}
+	}
 	if err := e.LoginAttempts.Record(r.Context(), a); err != nil {
 		slog.Warn("failed to record SSO login attempt", "outcome", outcome, "err", err)
 	}

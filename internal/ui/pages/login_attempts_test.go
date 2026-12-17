@@ -196,3 +196,21 @@ func TestLoginAttemptDrawer(t *testing.T) {
 		loginRec(t, store, anchorAdmin(), req{target: "/ui/login-attempts/" + key}, http.StatusNotFound)
 	}
 }
+
+func TestLoginAttemptDrawerShowsRequestedIdentifierAndIdPClaims(t *testing.T) {
+	store := newLoginStore()
+	requested := "michealc@value.example"
+	store.attempts[0].RequestedIdentifier = &requested
+	store.attempts[0].IdPClaims = map[string]string{"email": "michaelc@value.example", "preferred_username": "michael.c@value.example", "name": "Michael <C>"}
+	body := loginRec(t, store, anchorAdmin(), req{target: "/ui/login-attempts/" + keyOf(store.attempts[0]), datastar: true}, http.StatusOK)
+	mustContain(t, body, "Requested Identifier", requested, "Identity Provider Claims",
+		">email<", "michaelc@value.example", ">preferred_username<", "michael.c@value.example", "Michael &lt;C&gt;")
+	mustNotContain(t, body, "Michael <C>")
+	// Claims appear in their fixed order: email before preferred_username before name.
+	if i, j, k := strings.Index(body, ">email<"), strings.Index(body, ">preferred_username<"), strings.Index(body, ">name<"); !(i < j && j < k) {
+		t.Errorf("claim order %d %d %d", i, j, k)
+	}
+	// An attempt without claims has no section.
+	other := loginRec(t, store, anchorAdmin(), req{target: "/ui/login-attempts/" + keyOf(store.attempts[2]), datastar: true}, http.StatusOK)
+	mustNotContain(t, other, "Identity Provider Claims", "Requested Identifier")
+}

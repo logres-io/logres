@@ -350,8 +350,23 @@ type loginDetail struct {
 	OAuthClientID, OAuthClientName, ClientHref string
 	RedirectURI                                string
 	RequestedIdentifier                        string
+	IdPClaims                                  []loginClaim
 	IP, UserAgent                              string
 	Time                                       time.Time
+}
+
+// loginClaim is one IdP claim shown in the drawer.
+type loginClaim struct{ Name, Value string }
+
+// idpClaimRows orders the stored IdP claims for display.
+func idpClaimRows(m map[string]string) []loginClaim {
+	var out []loginClaim
+	for _, k := range loginattempt.IdPClaimKeys {
+		if v := m[k]; v != "" {
+			out = append(out, loginClaim{Name: k, Value: v})
+		}
+	}
+	return out
 }
 
 func (d loginDetail) drawerProps() kit.DrawerProps {
@@ -405,8 +420,8 @@ func (h *LoginAttempts) detailOf(ctx context.Context, ac *auth.AuthContext, a *l
 		Key: loginKey(a), Type: string(a.AttemptType), Outcome: string(a.Outcome), Reason: failureReason(a.FailureReason),
 		Identifier: deref(a.Identifier), PrincipalID: deref(a.PrincipalID),
 		OAuthClientID: deref(a.OAuthClientID), RedirectURI: deref(a.RedirectURI),
-		RequestedIdentifier: deref(a.RequestedIdentifier),
-		IP:                  deref(a.IPAddress), UserAgent: deref(a.UserAgent),
+		RequestedIdentifier: deref(a.RequestedIdentifier), IdPClaims: idpClaimRows(a.IdPClaims),
+		IP: deref(a.IPAddress), UserAgent: deref(a.UserAgent),
 		Time: a.AttemptedAt,
 	}
 	d.PrincipalHref = h.principalHref(ctx, ac, d.PrincipalID)

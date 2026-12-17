@@ -45,8 +45,11 @@ type LoginAttemptResponse struct {
 	RedirectURI   *string `json:"redirectUri,omitempty"`
 	// RequestedIdentifier is the email the user asked to sign in as when it
 	// differs from Identifier (the identity the IdP returned).
-	RequestedIdentifier *string         `json:"requestedIdentifier,omitempty"`
-	AttemptedAt         httpcompat.Time `json:"attemptedAt"`
+	RequestedIdentifier *string `json:"requestedIdentifier,omitempty"`
+	// IdPClaims are the identity claims the upstream IdP returned for an SSO
+	// login rejected after its id_token was verified.
+	IdPClaims   map[string]string `json:"idpClaims,omitempty"`
+	AttemptedAt httpcompat.Time   `json:"attemptedAt"`
 }
 
 // LoginAttemptListResponse is the cursor-paginated list envelope.
@@ -73,6 +76,7 @@ func attemptFromEntity(a *loginattempt.LoginAttempt) LoginAttemptResponse {
 		OAuthClientID:       a.OAuthClientID,
 		RedirectURI:         a.RedirectURI,
 		RequestedIdentifier: a.RequestedIdentifier,
+		IdPClaims:           a.IdPClaims,
 		AttemptedAt:         jsontime.New(a.AttemptedAt),
 	}
 }

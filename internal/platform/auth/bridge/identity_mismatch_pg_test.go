@@ -251,6 +251,33 @@ func TestOIDCIdentityMismatchRecordsRequestedIdentifier(t *testing.T) {
 	assert.Equal(t, loginattempt.OutcomeFailure, rows[0].Outcome)
 	require.NotNil(t, rows[0].RequestedIdentifier)
 	assert.Equal(t, requested, *rows[0].RequestedIdentifier)
+	assert.Equal(t, map[string]string{"email": returned, "preferred_username": returned}, rows[0].IdPClaims)
+}
+
+func TestOIDCRejectionStoresIdPClaimsButNotRoles(t *testing.T) {
+	f := newOidcTestFixture(t)
+	ctx := context.Background()
+	attempts := loginattempt.NewRepository(f.pool)
+	f.endpoint.LoginAttempts = attempts
+
+	returned := "claims-user@" + f.domain
+	cb := startOIDCLogin(t, f, "typo-user@"+f.domain, map[string]any{
+		"email": returned, "preferred_username": "claims.upn@" + f.domain, "oid": "oid-9", "name": "Claims User",
+		"roles": []string{"secret-role"}, "groups": []string{"secret-group"},
+	})
+	rec := httptest.NewRecorder()
+	f.endpoint.handleCallback(rec, cb)
+	require.Equal(t, http.StatusForbidden, rec.Code, rec.Body.String())
+
+	rows, err := attempts.FindRecentByIdentifier(ctx, returned, 5)
+	require.NoError(t, err)
+	require.Len(t, rows, 1)
+	assert.Equal(t, "claims.upn@"+f.domain, rows[0].IdPClaims["preferred_username"])
+	assert.Equal(t, "oid-9", rows[0].IdPClaims["oid"])
+	assert.Equal(t, "Claims User", rows[0].IdPClaims["name"])
+	for _, v := range rows[0].IdPClaims {
+		assert.NotContains(t, v, "secret")
+	}
 }
 
 func TestOIDCPreferredUsernameMatchCompletesLogin(t *testing.T) {
@@ -281,6 +308,7 @@ func TestOIDCPreferredUsernameMatchCompletesLogin(t *testing.T) {
 	assert.Equal(t, loginattempt.OutcomeSuccess, rows[0].Outcome)
 	require.NotNil(t, rows[0].RequestedIdentifier)
 	assert.Equal(t, upn, *rows[0].RequestedIdentifier)
+	assert.Nil(t, rows[0].IdPClaims, "successful logins keep no claims")
 }
 
 func TestOIDCIdentityMismatchLogsReturnedClaims(t *testing.T) {
