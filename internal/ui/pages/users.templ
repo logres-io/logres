@@ -341,7 +341,75 @@ templ usrDrawerBody(d usrDetail) {
 	}
 	@usrRolesSection(d)
 	@usrAppsSection(d)
+	if d.Perms.ViewAudit {
+		@usrAuditSection(d)
+	}
 	@usrAccountActions(d)
+}
+
+// ── audit log ──────────────────────────────────────────────────────────
+
+templ usrAuditLink(d usrDetail) {
+	@kit.LegacyButton(kit.LegacyButtonProps{Variant: kit.LegacyTextPrimary, Href: d.AuditHref, Icon: "history"}) {
+		View Full Audit Log
+	}
+}
+
+// usrAuditSection is the user's most recent audit entries: changes made to
+// the user and actions the user took, newest first.
+templ usrAuditSection(d usrDetail) {
+	@kit.FormSection(kit.FormSectionProps{Title: "Audit Log", Actions: usrAuditLink(d)}) {
+		if d.AuditFailed {
+			<p class="text-muted-foreground">The audit log could not be read.</p>
+		} else if len(d.Audit) == 0 {
+			<p class="text-muted-foreground">No audit entries for this user.</p>
+		} else {
+			@kit.Table(kit.TableProps{ID: "usr-audit", Dense: true}) {
+				@kit.THead(kit.THeadProps{Caps: true}) {
+					@kit.TR(kit.TRProps{Static: true}) {
+						@kit.TH(kit.THProps{}) {
+							Time
+						}
+						@kit.TH(kit.THProps{}) {
+							Operation
+						}
+						@kit.TH(kit.THProps{}) {
+							Entity
+						}
+						@kit.TH(kit.THProps{}) {
+							Performed By
+						}
+					}
+				}
+				@kit.TBody(kit.TBodyProps{Striped: true}) {
+					for _, e := range d.Audit {
+						@kit.TR(kit.TRProps{Static: true}) {
+							@kit.TD(kit.TDProps{Class: "text-sm"}) {
+								@kit.LocalTime(kit.LocalTimeProps{At: e.Time})
+							}
+							@kit.TD(kit.TDProps{Class: "text-sm"}) {
+								<a href={ templ.SafeURL(e.Href) } class="text-primary">{ e.Operation }</a>
+							}
+							@kit.TD(kit.TDProps{Class: "text-sm"}) {
+								<div class="flex flex-wrap items-center gap-2">
+									@kit.Tag(kit.TagProps{Severity: entityTypeSeverity(e.EntityType), Label: e.EntityType})
+									if e.Relation == "Changed" {
+										<span class="text-xs text-muted-foreground">this user</span>
+									}
+								</div>
+							}
+							@kit.TD(kit.TDProps{Class: "text-sm"}) {
+								{ e.PerformedBy }
+							}
+						}
+					}
+				}
+			}
+			if d.AuditMore {
+				<p class="mt-2 text-sm text-muted-foreground">Showing the { strconv.Itoa(len(d.Audit)) } most recent entries.</p>
+			}
+		}
+	}
 }
 
 templ usrEditButton(d usrDetail) {

@@ -80,7 +80,10 @@ type Users struct {
 	// users created in the UI (e.g. "smoke.<anchor-domain>"). Optional: nil
 	// falls back to "smoke.local.test".
 	SyntheticDomain func(ctx context.Context) string
-	Shell           *shell.Shell
+	// Audit is optional: with it, a caller holding the audit-log view
+	// permission sees the user's recent audit entries in the drawer.
+	Audit AuditStore
+	Shell *shell.Shell
 }
 
 const (
@@ -170,6 +173,9 @@ type usrPerms struct {
 	ResetTwoFactor                       bool
 	ReadRoles, ReadClients, GrantAllApps bool
 	ClientAdmin                          bool
+	// ViewAudit shows the drawer's Audit Log section (the audit log page's
+	// permission).
+	ViewAudit bool
 }
 
 func usrPermsFor(ac *auth.AuthContext) usrPerms {
@@ -186,6 +192,7 @@ func usrPermsFor(ac *auth.AuthContext) usrPerms {
 		ReadClients:    auth.CanReadClients(ac) == nil,
 		// Only an assigner holding all-applications access may grant it.
 		GrantAllApps: ac != nil && ac.AllApplications,
+		ViewAudit:    auth.CanWritePermission(ac, auditViewPerm) == nil,
 	}
 }
 

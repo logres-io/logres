@@ -55,3 +55,44 @@ func TestInsertBatch_SingleRoundTripAndAllOrNothing(t *testing.T) {
 	// Empty batch is a no-op.
 	require.NoError(t, repo.InsertBatch(ctx, nil))
 }
+
+// TestFindWithCursor_EntityPrincipalAndInvolving pins the entity-id,
+// acting-principal and "involving" (entity OR principal) filters, newest first.
+func TestFindWithCursor_EntityPrincipalAndInvolving(t *testing.T) {
+	ctx := context.Background()
+	pool := testpg.Pool(t)
+	repo := audit.NewRepository(pool)
+
+	base := time.Now().UTC().Add(-time.Hour)
+	user, admin := "prn_involvtest01", "prn_involvtest02"
+	mk := func(id, entityID string, principal *string, minutes int) *audit.Log {
+		return &audit.Log{ID: id, EntityType: "InvolvingTest", EntityID: entityID, Operation: "Op",
+			PrincipalID: principal, PerformedAt: base.Add(time.Duration(minutes) * time.Minute)}
+	}
+	require.NoError(t, repo.InsertBatch(ctx, []*audit.Log{
+		mk("audinvolvtest0001", user, &admin, 1),             // admin changed the user
+		mk("audinvolvtest0002", "rol_involvtest", &user, 2),  // the user changed a role
+		mk("audinvolvtest0003", "rol_involvtest", &admin, 3), // unrelated to the user
+		mk("audinvolvtest0004", user, &user, 4),              // the user changed themself
+	}))
+	ids := func(p audit.CursorFilterParams) []string {
+		t.Helper()
+		p.Limit = 50
+		rows, err := repo.FindWithCursor(ctx, p)
+		require.NoError(t, err)
+		var out []string
+		for _, r := range rows {
+			if r.EntityType == "InvolvingTest" {
+				out = append(out, r.ID)
+			}
+		}
+		return out
+	}
+
+	assert.Equal(t, []string{"audinvolvtest0004", "audinvolvtest0001"}, ids(audit.CursorFilterParams{EntityID: &user}))
+	assert.Equal(t, []string{"audinvolvtest0004", "audinvolvtest0002"}, ids(audit.CursorFilterParams{PrincipalID: &user}))
+	assert.Equal(t, []string{"audinvolvtest0004", "audinvolvtest0002", "audinvolvtest0001"}, ids(audit.CursorFilterParams{Involving: &user}))
+	// Involving still combines with the other filters.
+	op := "Nope"
+	assert.Empty(t, ids(audit.CursorFilterParams{Involving: &user, Operation: &op}))
+}

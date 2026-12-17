@@ -9,9 +9,11 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/flowcatalyst/framework/go/ui/ds"
 	"github.com/flowcatalyst/framework/go/ui/kit"
+	"github.com/logres-io/logres/internal/platform/audit"
 	principalapi "github.com/logres-io/logres/internal/platform/principal/api"
 	"github.com/logres-io/logres/internal/platform/role"
 	"github.com/logres-io/logres/internal/platform/shared/auth"
@@ -40,6 +42,18 @@ type usrGrantRow struct {
 type usrClientRef struct {
 	Name, Identifier string
 }
+
+// usrAuditRow is one recent audit entry involving the user: a change to the
+// user (Relation "Changed") or an action the user took ("Action").
+type usrAuditRow struct {
+	ID, Href                        string
+	Operation, EntityType, Relation string
+	PerformedBy                     string
+	Time                            time.Time
+}
+
+// usrAuditLimit is how many recent entries the drawer shows.
+const usrAuditLimit = 10
 
 type usrDetail struct {
 	ID, Name, Email string
@@ -76,6 +90,14 @@ type usrDetail struct {
 	Self          bool
 	Perms         usrPerms
 	Base          string
+	// Audit is the user's most recent audit entries (Perms.ViewAudit);
+	// AuditMore is whether older ones exist, AuditHref the full log of the
+	// entries involving the user, AuditFailed a read error (the drawer still
+	// opens).
+	Audit       []usrAuditRow
+	AuditMore   bool
+	AuditHref   string
+	AuditFailed bool
 }
 
 func (d usrDetail) drawerProps() kit.DrawerProps {
@@ -201,7 +223,45 @@ func (h *Users) buildDetail(ctx context.Context, ac *auth.AuthContext, id string
 	for _, a := range apps.Applications {
 		d.Apps = append(d.Apps, usrAppRow{ID: a.ApplicationID, Name: cmp.Or(a.ApplicationName, a.ApplicationID), Code: a.ApplicationCode})
 	}
+	h.loadAudit(ctx, ac, &d)
 	return d, nil
+}
+
+// loadAudit fills the drawer's recent audit entries involving the user (as
+// the entity changed or the principal acting), under the audit page's
+// permission and tenant confinement. A read failure is logged and shown as
+// such; it never stops the drawer opening.
+func (h *Users) loadAudit(ctx context.Context, ac *auth.AuthContext, d *usrDetail) {
+	if h.Audit == nil || !d.Perms.ViewAudit {
+		d.Perms.ViewAudit = false
+		return
+	}
+	d.AuditHref = AuditInvolvingHref(d.ID)
+	id := d.ID
+	logs, err := h.Audit.FindWithCursor(ctx, audit.CursorFilterParams{
+		Involving: &id, Limit: usrAuditLimit + 1, AccessibleClientIDs: audit.AccessibleClients(ac),
+	})
+	if err != nil {
+		slog.WarnContext(ctx, "ui: user audit entries not read", "principal", d.ID, "err", err)
+		d.AuditFailed = true
+		return
+	}
+	if len(logs) > usrAuditLimit {
+		d.AuditMore, logs = true, logs[:usrAuditLimit]
+	}
+	for i := range logs {
+		l := &logs[i]
+		relation := "Action"
+		if l.EntityID == d.ID {
+			relation = "Changed"
+		}
+		d.Audit = append(d.Audit, usrAuditRow{
+			ID: l.ID, Href: auditURL(l.ID),
+			Operation: operationName(l.Operation), EntityType: l.EntityType, Relation: relation,
+			PerformedBy: cmp.Or(deref(l.PrincipalName), deref(l.PrincipalID), "Unknown"),
+			Time:        l.PerformedAt,
+		})
+	}
 }
 
 // roleIndex is the roles by name, for display names and the role picker; empty

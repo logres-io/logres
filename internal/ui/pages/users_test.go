@@ -17,6 +17,7 @@ import (
 
 	"github.com/flowcatalyst/framework/go/ui/ds"
 	"github.com/logres-io/go-sdk/usecase"
+	"github.com/logres-io/logres/internal/platform/audit"
 	"github.com/logres-io/logres/internal/platform/client"
 	"github.com/logres-io/logres/internal/platform/principal"
 	principalapi "github.com/logres-io/logres/internal/platform/principal/api"
@@ -1292,4 +1293,35 @@ func (h *usrHarness) postFile(t *testing.T, ac *auth.AuthContext, target string,
 	rec := httptest.NewRecorder()
 	mux.ServeHTTP(rec, r)
 	return rec
+}
+
+func TestUserDrawerAuditSection(t *testing.T) {
+	h := newUsrHarness()
+	byAdmin, admin, bob := "Ada Admin", "prn_9", "prn_2"
+	changed := audit.Log{ID: "aud_u1", EntityType: "Principal", EntityID: bob, Operation: "AssignRoles",
+		PrincipalID: &admin, PrincipalName: &byAdmin, PerformedAt: auditBase}
+	acted := audit.Log{ID: "aud_u2", EntityType: "Role", EntityID: "rol_1", Operation: "CreateRole",
+		PrincipalID: &bob, PerformedAt: auditBase.Add(-time.Minute)}
+	other := audit.Log{ID: "aud_u3", EntityType: "Role", EntityID: "rol_2", Operation: "DeleteRole",
+		PrincipalID: &admin, PerformedAt: auditBase.Add(-2 * time.Minute)}
+	store := &fakeAuditStore{logs: []audit.Log{changed, acted, other}}
+	page := h.page()
+	page.Audit = store
+
+	body := usrBody(t, serveMounted(t, anchorAdmin(), req{target: "/ui/users/prn_2", datastar: true}, page))
+	mustContain(t, body, "Audit Log", `href="/ui/audit-log/aud_u1"`, "Assign Roles", "this user", "Ada Admin",
+		`href="/ui/audit-log/aud_u2"`, "Create Role", `href="/ui/audit-log?q=prn_2"`, "View Full Audit Log")
+	mustNotContain(t, body, "aud_u3")
+	p := store.params[len(store.params)-1]
+	if p.Involving == nil || *p.Involving != "prn_2" || p.Limit != usrAuditLimit+1 {
+		t.Errorf("params %+v", p)
+	}
+
+	// Without the audit-log permission there is no section and no read.
+	reads := len(store.params)
+	body = usrBody(t, serveMounted(t, usrAnchor(usrAllPerms...), req{target: "/ui/users/prn_2", datastar: true}, page))
+	mustNotContain(t, body, "View Full Audit Log", "aud_u1")
+	if len(store.params) != reads {
+		t.Error("the audit log was read without the permission")
+	}
 }

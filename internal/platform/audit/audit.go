@@ -123,10 +123,14 @@ type Cursor struct {
 // from a previous page (nil for the first page). Limit is the fetch size and
 // should already include the +1 over-fetch used to compute hasMore.
 type CursorFilterParams struct {
-	EntityType     *string
-	EntityID       *string
-	PrincipalID    *string
-	Operation      *string
+	EntityType  *string
+	EntityID    *string
+	PrincipalID *string
+	Operation   *string
+	// Involving matches rows where the id is either the entity acted on or
+	// the principal who acted (entity_id = x OR principal_id = x): "everything
+	// to do with this id".
+	Involving      *string
 	ApplicationIDs []string
 	ClientIDs      []string
 	After          *Cursor
@@ -166,6 +170,10 @@ func (r *Repository) FindWithCursor(ctx context.Context, p CursorFilterParams) (
 	f.EqPtr("a.entity_id", p.EntityID)
 	f.EqPtr("a.principal_id", p.PrincipalID)
 	f.EqPtr("a.operation", p.Operation)
+	if p.Involving != nil {
+		n := f.Arg(*p.Involving)
+		f.Cond(fmt.Sprintf("(a.entity_id = $%d OR a.principal_id = $%d)", n, n))
+	}
 	f.Any("a.application_id", p.ApplicationIDs)
 	f.Any("a.client_id", p.ClientIDs)
 	confineToClients(&f, p.AccessibleClientIDs)

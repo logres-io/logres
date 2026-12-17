@@ -35,8 +35,9 @@ type AuditStore interface {
 // AuditLogListPage: a read-only, newest-first list filtered by entity type,
 // operation, application and client, with a detail drawer. Like the API it
 // needs platform:admin:audit-log:view and nothing else; a non-anchor
-// sees only the rows of its own clients (platform records are anchor-only). The SPA offers no export and no principal or date filter,
-// so this page has none either.
+// sees only the rows of its own clients (platform records are anchor-only).
+// Beyond the SPA it filters by entity id and by acting principal, and its
+// search box finds every entry involving an id (as the entity or the actor).
 type AuditLogPage struct {
 	Store   AuditStore
 	Apps    ApplicationStore
@@ -83,12 +84,19 @@ func (h *AuditLogPage) Mount(r chi.Router) {
 // auditQuery is one view of the list: the filters and the keyset position.
 type auditQuery struct {
 	EntityType, Operation string
-	Facets                map[string][]string
-	After                 *audit.Cursor
+	// EntityID and PrincipalID are exact filters on the entity acted on and the
+	// principal who acted; Involving (the search box, "q") matches either.
+	EntityID, PrincipalID, Involving string
+	Facets                           map[string][]string
+	After                            *audit.Cursor
 }
 
 func parseAuditQuery(v url.Values) auditQuery {
-	q := auditQuery{EntityType: queryValue(v.Get("entityType")), Operation: queryValue(v.Get("operation"))}
+	q := auditQuery{
+		EntityType: queryValue(v.Get("entityType")), Operation: queryValue(v.Get("operation")),
+		EntityID: queryValue(v.Get("entityId")), PrincipalID: queryValue(v.Get("principalId")),
+		Involving: queryValue(v.Get("q")),
+	}
 	for _, name := range auditFacets {
 		if vals := facetValues(v[name]); len(vals) > 0 {
 			if q.Facets == nil {
@@ -115,7 +123,8 @@ func queryValue(s string) string {
 func (q auditQuery) facet(name string) []string { return q.Facets[name] }
 
 func (q auditQuery) filtered() bool {
-	return q.EntityType != "" || q.Operation != "" || len(q.Facets) > 0
+	return q.EntityType != "" || q.Operation != "" || q.EntityID != "" || q.PrincipalID != "" ||
+		q.Involving != "" || len(q.Facets) > 0
 }
 
 func (q auditQuery) activeFilters() int {
@@ -123,8 +132,10 @@ func (q auditQuery) activeFilters() int {
 	if q.EntityType != "" {
 		n++
 	}
-	if q.Operation != "" {
-		n++
+	for _, s := range []string{q.Operation, q.EntityID, q.PrincipalID} {
+		if s != "" {
+			n++
+		}
 	}
 	return n
 }
@@ -137,6 +148,15 @@ func (q auditQuery) URL() string {
 	}
 	if q.Operation != "" {
 		v.Set("operation", q.Operation)
+	}
+	if q.EntityID != "" {
+		v.Set("entityId", q.EntityID)
+	}
+	if q.PrincipalID != "" {
+		v.Set("principalId", q.PrincipalID)
+	}
+	if q.Involving != "" {
+		v.Set("q", q.Involving)
 	}
 	for _, name := range auditFacets {
 		for _, val := range q.Facets[name] {
@@ -164,6 +184,15 @@ func (q auditQuery) params(ac *auth.AuthContext) audit.CursorFilterParams {
 	}
 	if q.Operation != "" {
 		p.Operation = &q.Operation
+	}
+	if q.EntityID != "" {
+		p.EntityID = &q.EntityID
+	}
+	if q.PrincipalID != "" {
+		p.PrincipalID = &q.PrincipalID
+	}
+	if q.Involving != "" {
+		p.Involving = &q.Involving
 	}
 	return p
 }
@@ -297,6 +326,16 @@ func (h *AuditLogPage) listView(ctx context.Context, ac *auth.AuthContext, q aud
 }
 
 func auditURL(id string) string { return auditPath + "/" + url.PathEscape(id) }
+
+// AuditEntityHref is the audit log filtered to one entity id.
+func AuditEntityHref(id string) string { return auditQuery{EntityID: id}.URL() }
+
+// AuditPrincipalHref is the audit log filtered to what one principal did.
+func AuditPrincipalHref(id string) string { return auditQuery{PrincipalID: id}.URL() }
+
+// AuditInvolvingHref is the audit log of every entry involving id, as the
+// entity acted on or the principal who acted.
+func AuditInvolvingHref(id string) string { return auditQuery{Involving: id}.URL() }
 
 func toAuditRow(l *audit.Log, apps, clients map[string]string) auditRow {
 	return auditRow{

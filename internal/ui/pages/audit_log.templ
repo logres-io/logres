@@ -22,7 +22,9 @@ func (v auditView) toolbar() kit.TableToolbarProps {
 		clear = auditPath
 	}
 	return kit.TableToolbarProps{
-		ID: auditFormID, Action: auditPath, HideSearch: true,
+		ID: auditFormID, Action: auditPath,
+		SearchPlaceholder: "Search by entity or principal ID...", SearchValue: v.Query.Involving,
+		SearchAttrs:       templ.Attributes{"data-on:input__debounce.400ms": auditLiveGet},
 		ClearHref: clear, ClearAttrs: templ.Attributes{"data-on:click__prevent": kit.ClearFilters},
 		ActiveFilterCount: v.Query.activeFilters(),
 		FormAttrs:         templ.Attributes{"data-on:submit": auditLiveGet},
@@ -79,6 +81,12 @@ templ auditFilters(v auditView) {
 	@kit.SearchSelect(filterSearch("operation", "Operation", "All Operations", "auditOperationQ", v.Operations, v.Query.Operation, auditLiveGet))
 	for _, f := range auditFacets {
 		@kit.MultiSelect(v.facetProps(f))
+	}
+	@kit.Field(kit.FieldProps{Label: "Entity ID", For: "audit-filter-entity-id"}) {
+		@kit.Input(kit.InputProps{ID: "audit-filter-entity-id", Name: "entityId", Value: v.Query.EntityID, Placeholder: "Exact entity ID", Class: "font-mono", Attrs: templ.Attributes{"data-on:input__debounce.400ms": auditLiveGet, "autocomplete": "off", "spellcheck": "false"}})
+	}
+	@kit.Field(kit.FieldProps{Label: "Performed By (principal ID)", For: "audit-filter-principal-id"}) {
+		@kit.Input(kit.InputProps{ID: "audit-filter-principal-id", Name: "principalId", Value: v.Query.PrincipalID, Placeholder: "Exact principal ID", Class: "font-mono", Attrs: templ.Attributes{"data-on:input__debounce.400ms": auditLiveGet, "autocomplete": "off", "spellcheck": "false"}})
 	}
 }
 
@@ -183,13 +191,21 @@ templ auditDrawerBody(d auditDetail) {
 				@kit.Tag(kit.TagProps{Severity: entityTypeSeverity(d.EntityType), Label: d.EntityType})
 			}
 			@kit.DetailField(kit.DetailFieldProps{Label: "Entity ID", Span: true}) {
-				<span class="font-mono wrap-anywhere">{ d.EntityID }</span>
+				<div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+					<span class="font-mono wrap-anywhere">{ d.EntityID }</span>
+					if d.EntityID != "" {
+						<a href={ templ.SafeURL(AuditEntityHref(d.EntityID)) } class="text-sm text-primary">All entries for this entity</a>
+					}
+				</div>
 			}
 			@kit.DetailField(kit.DetailFieldProps{Label: "Operation", Value: d.Operation})
 			@kit.DetailField(kit.DetailFieldProps{Label: "Performed By", Value: d.Principal})
 			if d.PrincipalID != "" {
 				@kit.DetailField(kit.DetailFieldProps{Label: "Principal ID", Span: true}) {
-					<span class="font-mono wrap-anywhere">{ d.PrincipalID }</span>
+					<div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+						<span class="font-mono wrap-anywhere">{ d.PrincipalID }</span>
+						<a href={ templ.SafeURL(AuditPrincipalHref(d.PrincipalID)) } class="text-sm text-primary">All actions by this principal</a>
+					</div>
 				}
 			}
 			if d.Application != "" {

@@ -27,6 +27,9 @@ func (f *fakeAuditStore) FindWithCursor(_ context.Context, p audit.CursorFilterP
 		switch {
 		case p.EntityType != nil && l.EntityType != *p.EntityType,
 			p.Operation != nil && l.Operation != *p.Operation,
+			p.EntityID != nil && l.EntityID != *p.EntityID,
+			p.PrincipalID != nil && deref(l.PrincipalID) != *p.PrincipalID,
+			p.Involving != nil && l.EntityID != *p.Involving && deref(l.PrincipalID) != *p.Involving,
 			len(p.ApplicationIDs) > 0 && (l.ApplicationID == nil || !slices.Contains(p.ApplicationIDs, *l.ApplicationID)),
 			len(p.ClientIDs) > 0 && (l.ClientID == nil || !slices.Contains(p.ClientIDs, *l.ClientID)),
 			p.After != nil && (l.PerformedAt.After(p.After.PerformedAt) || (l.PerformedAt.Equal(p.After.PerformedAt) && l.ID >= p.After.ID)):
@@ -179,4 +182,43 @@ func TestAuditLogHelpers(t *testing.T) {
 	if got := operationData(nil); got != "" {
 		t.Errorf("no data: %q", got)
 	}
+}
+
+func TestAuditLogEntityAndPrincipalFilters(t *testing.T) {
+	q := parseAuditQuery(url.Values{"entityId": {" ent_aud_2 "}, "principalId": {"prn_9"}, "q": {"prn_x"}})
+	again := parseAuditQuery(mustQuery(t, q.URL()))
+	if q.EntityID != "ent_aud_2" || q.PrincipalID != "prn_9" || q.Involving != "prn_x" || again.URL() != q.URL() {
+		t.Errorf("round trip %+v: %s vs %s", q, q.URL(), again.URL())
+	}
+	if !q.filtered() || q.activeFilters() != 2 {
+		t.Errorf("filtered=%v active=%d", q.filtered(), q.activeFilters())
+	}
+
+	store := newAuditStore()
+	// Entity ID: exact.
+	body := auditRec(t, store, anchorAdmin(), req{target: "/ui/audit-log?entityId=ent_aud_2", datastar: true})
+	mustContain(t, body, "aud_2")
+	mustNotContain(t, body, "aud_1", "aud_3")
+	if p := store.params[len(store.params)-1]; p.EntityID == nil || *p.EntityID != "ent_aud_2" {
+		t.Errorf("params %+v", p)
+	}
+	// Performed by: exact principal.
+	body = auditRec(t, store, anchorAdmin(), req{target: "/ui/audit-log?principalId=prn_9", datastar: true})
+	mustContain(t, body, "aud_1")
+	mustNotContain(t, body, "aud_2", "aud_3")
+	// The search box finds the id as the entity or the actor.
+	body = auditRec(t, store, anchorAdmin(), req{target: "/ui/audit-log?q=prn_9", datastar: true})
+	mustContain(t, body, "aud_1")
+	if p := store.params[len(store.params)-1]; p.Involving == nil || *p.Involving != "prn_9" {
+		t.Errorf("params %+v", p)
+	}
+	// The page renders the search box and the two filter fields with their values.
+	page := auditRec(t, store, anchorAdmin(), req{target: "/ui/audit-log?entityId=ent_aud_2&principalId=prn_9&q=abc"})
+	mustContain(t, page, `id="audit-filter-entity-id"`, `value="ent_aud_2"`, `id="audit-filter-principal-id"`, `value="prn_9"`,
+		"Search by entity or principal ID", `value="abc"`)
+
+	// The drawer links to the entity's entries and the principal's actions.
+	drawer := auditRec(t, store, anchorAdmin(), req{target: "/ui/audit-log/aud_1", datastar: true})
+	mustContain(t, drawer, `href="/ui/audit-log?entityId=ent_aud_1"`, "All entries for this entity",
+		`href="/ui/audit-log?principalId=prn_9"`, "All actions by this principal")
 }
