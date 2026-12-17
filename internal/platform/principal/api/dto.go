@@ -138,6 +138,9 @@ type UpdatePrincipalRequest struct {
 	Name   *string `json:"name,omitempty"`
 	Active *bool   `json:"active,omitempty"`
 	Email  *string `json:"email,omitempty" doc:"Optional; asserted against the stored email — a different value is rejected, not treated as a rename"`
+	// SharedAccount marks a user several people sign in as; every SSO
+	// sign-in to it asks the identity provider for fresh credentials.
+	SharedAccount *bool `json:"sharedAccount,omitempty" doc:"A user several people sign in as. Every SSO sign-in to it asks the identity provider for fresh credentials (prompt=login). Absent leaves it unchanged."`
 }
 
 func (r UpdatePrincipalRequest) toCommand(id ids.PrincipalID) operations.UpdateCommand {
@@ -146,6 +149,8 @@ func (r UpdatePrincipalRequest) toCommand(id ids.PrincipalID) operations.UpdateC
 		Name:   r.Name,
 		Active: r.Active,
 		Email:  r.Email,
+
+		SharedAccount: r.SharedAccount,
 	}
 }
 
@@ -239,6 +244,7 @@ type PrincipalResponse struct {
 	IsAnchorUser           bool            `json:"isAnchorUser"`
 	Synthetic              bool            `json:"synthetic"`
 	PasswordChangeRequired bool            `json:"passwordChangeRequired,omitempty"`
+	SharedAccount          bool            `json:"sharedAccount"`
 	GrantedClientIDs       []string        `json:"grantedClientIds"`
 	CreatedAt              httpcompat.Time `json:"createdAt"`
 	UpdatedAt              httpcompat.Time `json:"updatedAt"`
@@ -328,6 +334,7 @@ func fromEntity(p *principal.Principal) PrincipalResponse {
 		IsAnchorUser:                 p.Scope.IsAnchor(),
 		Synthetic:                    p.Synthetic,
 		PasswordChangeRequired:       passwordChangeRequired,
+		SharedAccount:                p.SharedAccount,
 		GrantedClientIDs:             ids.Strings(granted),
 		CreatedAt:                    jsontime.New(p.CreatedAt),
 		UpdatedAt:                    jsontime.New(p.UpdatedAt),

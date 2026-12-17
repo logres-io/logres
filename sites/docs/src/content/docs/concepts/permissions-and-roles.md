@@ -152,7 +152,7 @@ Delegation therefore never crosses tenants and never hands out platform authorit
 ## Users with no role see only their profile
 
 A user can authenticate without having been given anything: someone created just in time by single
-sign-on, or an administrator whose roles were removed. Such a user, with **no roles and no
+sign-on (on a domain that creates users), or an administrator whose roles were removed. Such a user, with **no roles and no
 permissions**, may reach only their own profile: the `/auth/*` routes (their session, password,
 second factors and passkeys), the portal plane's sign-in routes and `GET /api/me`. Every other route
 answers `403 NO_PLATFORM_ROLE`.

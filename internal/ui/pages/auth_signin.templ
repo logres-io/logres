@@ -451,3 +451,51 @@ templ mismatchRow(label, value string) {
 		<strong style="color:#102a43;overflow-wrap:anywhere">{ value }</strong>
 	</div>
 }
+
+// signinNoAccountBody explains that the identity provider signed the person
+// in but there is no account for them here, and how to go on: ask an
+// administrator, or sign out of the organisation's sign-in to use another
+// account.
+templ signinNoAccountBody(th signinTheme, info bridge.NoAccountInfo) {
+	@signinTitle("No account for this sign-in")
+	<div class="flex flex-col gap-5">
+		@kit.Alert(kit.AlertProps{
+			Variant:     kit.AlertDestructive,
+			Role:        "alert",
+			Icon:        "user-x",
+			Title:       "Sign-in was not completed",
+			Description: "There is no account here for " + info.ReturnedEmail + ".",
+		})
+		<div style="display:flex;flex-direction:column;gap:8px;padding:14px 16px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;font-size:14px">
+			if info.ReturnedName != "" {
+				@mismatchRow("Signed in at "+info.ProviderName+" as", info.ReturnedName)
+				@mismatchRow("Email", info.ReturnedEmail)
+			} else {
+				@mismatchRow("Signed in at "+info.ProviderName+" as", info.ReturnedEmail)
+			}
+		</div>
+		<p style="color:#475569;font-size:14px;line-height:1.6;margin:0">
+			If this is you, ask your administrator to add you, then sign in again.
+		</p>
+		<p style="color:#475569;font-size:14px;line-height:1.6;margin:0">
+			If you meant to sign in with a different account, this browser may still be signed in to your organisation's account at { info.ProviderName }, for example from someone else using this computer. Signing out of this site is not enough: sign out of { info.ProviderName } itself, your organisation's sign-in, then use a different email.
+		</p>
+		if info.ProviderLogoutURL != "" {
+			<div class="flex flex-col gap-3">
+				@kit.Button(kit.ButtonProps{
+					Href:    info.ProviderLogoutURL,
+					Variant: kit.ButtonOutline,
+					Attrs:   templ.Attributes{"target": "_blank", "rel": "noopener noreferrer", "style": "width:100%"},
+				}) {
+					Sign out of { info.ProviderName }
+				}
+				<p style="color:#627d98;font-size:12px;line-height:1.5;margin:-4px 0 0;text-align:center">
+					Opens your organisation's sign-out page in a new tab.
+				</p>
+			</div>
+		}
+		<div style="text-align:center;font-size:14px">
+			<a href={ templ.SafeURL(mismatchLoginHref(info.LoginURL)) } style={ "font-weight:500;color:" + th.Accent }>Use a different email</a>
+		</div>
+	</div>
+}

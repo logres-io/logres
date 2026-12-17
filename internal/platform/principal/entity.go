@@ -162,7 +162,12 @@ type Principal struct {
 	// 186). Synthetic users never receive platform email, cannot hold ANCHOR
 	// scope, platform roles, or all-applications access, and emit
 	// `"synthetic": true` on minted tokens.
-	Synthetic        bool              `json:"synthetic,omitempty"`
+	Synthetic bool `json:"synthetic,omitempty"`
+	// SharedAccount marks a user several people sign in as (a shared mailbox
+	// or operator account; migration 202). Every SSO sign-in to it asks the
+	// identity provider for fresh credentials (prompt=login), so nobody
+	// passes through on the previous person's session at the provider.
+	SharedAccount    bool              `json:"sharedAccount,omitempty"`
 	ExternalIdentity *ExternalIdentity `json:"externalIdentity,omitempty"`
 	CreatedAt        time.Time         `json:"createdAt"`
 	UpdatedAt        time.Time         `json:"updatedAt"`

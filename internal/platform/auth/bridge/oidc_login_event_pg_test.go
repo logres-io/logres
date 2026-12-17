@@ -238,6 +238,11 @@ func newOidcTestFixture(t *testing.T) *oidcTestFixture {
 	mapping, err := mappings.FindByEmailDomain(ctx, domain)
 	require.NoError(t, err)
 	require.NotNil(t, mapping)
+	// These tests sign in people with no account yet: the fixture's domain
+	// creates users on first sign-in. Domains default to not creating them;
+	// TestOIDCNoAccountRefusedWhenDomainDoesNotCreateUsers covers that.
+	_, err = pool.Exec(ctx, `UPDATE tnt_email_domain_mappings SET auto_create_users = TRUE WHERE id = $1`, mapping.ID)
+	require.NoError(t, err)
 
 	states := NewLoginStateRepo(pool)
 	b := NewBridge(mappings, idps, nil) // enc nil: the fake IdP is a public client (no secret)

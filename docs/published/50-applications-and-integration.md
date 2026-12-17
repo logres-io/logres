@@ -17,7 +17,7 @@ application plugs in.
 | Dispatch pools | SDK sync or admin UI |
 | OpenAPI spec | SDK sync — versioned, with automatic change notes between versions |
 | Documentation pages | SDK sync — Markdown, shown under Platform → Documentation |
-| Users | SDK principal sync, invite APIs, or JIT on federated login |
+| Users | SDK principal sync, invite APIs, or JIT on federated login (when the email domain allows it) |
 
 **Sync is declarative**: the application's code is the source of truth,
 and each sync makes the platform match it. Syncs are idempotent — safe to

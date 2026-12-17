@@ -85,9 +85,14 @@ type EmailDomainMapping struct {
 	// ForceIDPLogin (SSO domains) sends OIDC prompt=login, so the IdP asks
 	// for credentials even when the browser has a session there. Off by
 	// default.
-	ForceIDPLogin bool      `json:"forceIdpLogin"`
-	CreatedAt     time.Time `json:"createdAt"`
-	UpdatedAt     time.Time `json:"updatedAt"`
+	ForceIDPLogin bool `json:"forceIdpLogin"`
+	// AutoCreateUsers (SSO domains) creates a user just in time when someone
+	// with no account signs in through the domain's provider. Off by default
+	// (migration 202): a person must be created or invited first.
+	// Provider-direct portal sign-ins are not affected.
+	AutoCreateUsers bool      `json:"autoCreateUsers"`
+	CreatedAt       time.Time `json:"createdAt"`
+	UpdatedAt       time.Time `json:"updatedAt"`
 }
 
 // IDStr satisfies usecase.HasID.

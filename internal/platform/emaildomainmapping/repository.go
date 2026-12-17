@@ -115,6 +115,7 @@ func (r *Repository) Persist(ctx context.Context, e *EmailDomainMapping, tx *use
 		RememberDeviceDays:    int32(e.RememberDeviceDays),
 		MatchRequestedEmail:   e.MatchRequestedEmail,
 		ForceIdpLogin:         e.ForceIDPLogin,
+		AutoCreateUsers:       e.AutoCreateUsers,
 		CreatedAt:             e.CreatedAt,
 		UpdatedAt:             time.Now().UTC(),
 	}); err != nil {
@@ -259,6 +260,7 @@ func rowToEDM(row dbq.TntEmailDomainMapping) (*EmailDomainMapping, error) {
 		RememberDeviceDays:    int(row.RememberDeviceDays),
 		MatchRequestedEmail:   row.MatchRequestedEmail,
 		ForceIDPLogin:         row.ForceIdpLogin,
+		AutoCreateUsers:       row.AutoCreateUsers,
 		CreatedAt:             row.CreatedAt,
 		UpdatedAt:             row.UpdatedAt,
 		AdditionalClientIDs:   []string{},

@@ -31,6 +31,7 @@ type CreateMappingRequest struct {
 	// SSO login options (OIDC domains).
 	MatchRequestedEmail *bool `json:"matchRequestedEmail,omitempty" doc:"Refuse an SSO login when the identity provider returns a user other than the requested email (typed, or an app's login_hint). Default true."`
 	ForceIDPLogin       bool  `json:"forceIdpLogin,omitempty" doc:"Send OIDC prompt=login so the identity provider asks for credentials even when it already has a session. Default false."`
+	AutoCreateUsers     bool  `json:"autoCreateUsers,omitempty" doc:"Create a user on first SSO sign-in when the person has no account. Default false: users must be created or invited first."`
 }
 
 func (r CreateMappingRequest) toCommand() operations.CreateCommand {
@@ -48,6 +49,7 @@ func (r CreateMappingRequest) toCommand() operations.CreateCommand {
 		RememberDeviceDays:    r.RememberDeviceDays,
 		MatchRequestedEmail:   r.MatchRequestedEmail,
 		ForceIDPLogin:         r.ForceIDPLogin,
+		AutoCreateUsers:       r.AutoCreateUsers,
 	}
 }
 
@@ -72,6 +74,7 @@ type UpdateMappingRequest struct {
 	RememberDeviceDays    *int           `json:"rememberDeviceDays,omitempty"`
 	MatchRequestedEmail   *bool          `json:"matchRequestedEmail,omitempty" doc:"Refuse an SSO login when the identity provider returns a user other than the requested email. Absent leaves it unchanged."`
 	ForceIDPLogin         *bool          `json:"forceIdpLogin,omitempty" doc:"Send OIDC prompt=login to the identity provider. Absent leaves it unchanged."`
+	AutoCreateUsers       *bool          `json:"autoCreateUsers,omitempty" doc:"Create a user on first SSO sign-in when the person has no account. Absent leaves it unchanged."`
 }
 
 func (r UpdateMappingRequest) toCommand(id string) operations.UpdateCommand {
@@ -87,6 +90,7 @@ func (r UpdateMappingRequest) toCommand(id string) operations.UpdateCommand {
 		RememberDeviceDays:    r.RememberDeviceDays,
 		MatchRequestedEmail:   r.MatchRequestedEmail,
 		ForceIDPLogin:         r.ForceIDPLogin,
+		AutoCreateUsers:       r.AutoCreateUsers,
 	}
 }
 
@@ -147,6 +151,7 @@ type MappingResponse struct {
 	RememberDeviceDays    int             `json:"rememberDeviceDays"`
 	MatchRequestedEmail   bool            `json:"matchRequestedEmail"`
 	ForceIDPLogin         bool            `json:"forceIdpLogin"`
+	AutoCreateUsers       bool            `json:"autoCreateUsers"`
 	CreatedAt             httpcompat.Time `json:"createdAt"`
 	UpdatedAt             httpcompat.Time `json:"updatedAt"`
 }
@@ -182,6 +187,7 @@ func fromEntity(e *emaildomainmapping.EmailDomainMapping, idpName *string) Mappi
 		RememberDeviceDays:    e.RememberDeviceDays,
 		MatchRequestedEmail:   e.MatchRequestedEmail,
 		ForceIDPLogin:         e.ForceIDPLogin,
+		AutoCreateUsers:       e.AutoCreateUsers,
 		CreatedAt:             jsontime.New(e.CreatedAt),
 		UpdatedAt:             jsontime.New(e.UpdatedAt),
 	}

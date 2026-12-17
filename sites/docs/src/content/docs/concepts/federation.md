@@ -80,11 +80,19 @@ that domain becomes**:
 | `require2fa`, `allowed2faMethods`, `rememberDevice…` | The [second-factor policy](/concepts/second-factors/) for password sign-in |
 | `matchRequestedEmail` | SSO domains: refuse a sign-in when the provider returns a different person from the email asked for. Default **on**. See [below](#the-account-must-be-the-one-asked-for) |
 | `forceIdpLogin` | SSO domains: send `prompt=login`, so the provider asks for credentials every time. Default **off** |
+| `autoCreateUsers` | SSO domains: create a user the first time someone with no account signs in. Default **off** |
 
-When someone signs in through an organisation's provider for the first time, the platform creates
-their user **just in time**, with the scope and home client from the mapping. Nothing about scope
-comes from the incoming token, so a person who can edit their own claims at the provider still
-cannot promote themselves.
+**Only people with an account sign in, unless the domain says otherwise.** By default, someone who
+signs in at the organisation's provider but has no user here is refused with `NO_ACCOUNT`, and sees
+a page naming the account the provider signed in and asking them to have an administrator add
+them. Users are created in the console, by an application (sync or invitation), or by CSV import.
+
+A domain can instead **create users just in time** (`autoCreateUsers`, **Create users on first
+sign-in** on the email domain form): the first sign-in creates the user with the scope and home
+client from the mapping. Either way nothing about scope comes from the incoming token, so a person
+who can edit their own claims at the provider still cannot promote themselves. Provider-direct
+portal sign-ins are separate: they always create an inert portal identity with no access of its
+own, because the portal application decides what it may do.
 
 **The scope is always explicit.** When an administrator adds domains to an identity provider, each
 new mapping must be `ANCHOR`, or `CLIENT` with a client, chosen on purpose. Without that choice the
@@ -118,7 +126,7 @@ sequenceDiagram
   FC->>FC: verify signature, expiry, issuer, audience, nonce
   FC->>FC: email domain = login domain, tenant pinned, no guest accounts
   FC->>FC: returned account = requested email (unless the domain turns this off)
-  FC->>FC: find or create the user, sync roles
+  FC->>FC: find the user (create only if the domain allows), sync roles
   FC-->>B: session cookie, then back to where sign-in began
 ```
 
@@ -165,6 +173,13 @@ logged and kept on the login attempt.
 email or the hint. Typing someone else's address can never sign you in as them: the provider decides
 who signed in, and the platform finds (or creates) the user from the token's `email` claim
 (`preferred_username` when there is no `email`).
+
+**Shared accounts.** A user that several people sign in as (a shared mailbox or a front-desk
+account) can be marked **Shared account** on the user (`sharedAccount`). Every single sign-on to it
+then asks the provider for credentials again: `prompt=login` is sent when the sign-in names the
+account up front, and when it does not, the platform sends the browser back to the provider once
+with `prompt=login` before it creates a session. Nobody can sign in to a shared account on the
+previous person's session at the provider.
 
 **Forcing sign-in at the provider.** A domain can also set `forceIdpLogin` (**Always ask for
 credentials at the identity provider**). The platform then sends `prompt=login`, and the provider

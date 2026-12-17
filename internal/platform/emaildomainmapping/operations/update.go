@@ -33,6 +33,7 @@ type UpdateCommand struct {
 	// SSO login options: nil = unchanged.
 	MatchRequestedEmail *bool `json:"matchRequestedEmail,omitempty"`
 	ForceIDPLogin       *bool `json:"forceIdpLogin,omitempty"`
+	AutoCreateUsers     *bool `json:"autoCreateUsers,omitempty"`
 }
 
 // UpdateMapping mutates an existing mapping and emits
@@ -90,6 +91,9 @@ func UpdateMapping(repo *emaildomainmapping.Repository) usecaseop.Operation[Upda
 			}
 			if cmd.ForceIDPLogin != nil {
 				e.ForceIDPLogin = *cmd.ForceIDPLogin
+			}
+			if cmd.AutoCreateUsers != nil {
+				e.AutoCreateUsers = *cmd.AutoCreateUsers
 			}
 			// Validate the resulting 2FA state (require2fa ⇒ ≥1 valid method).
 			if err := validate2FA(e.Require2FA, e.Allowed2FAMethods); err != nil {

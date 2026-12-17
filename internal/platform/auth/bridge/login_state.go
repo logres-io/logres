@@ -47,8 +47,12 @@ type OIDCLoginState struct {
 	// Checked on callback so an active browser session for another user at the
 	// IdP cannot silently sign the user in as the wrong identity.
 	ExpectedEmail *string
-	CreatedAt     time.Time
-	ExpiresAt     time.Time
+	// Prompt is the OIDC prompt sent to the provider ("login",
+	// "select_account"), nil for none: the callback uses it to know whether a
+	// fresh sign-in was already asked for (shared accounts).
+	Prompt    *string
+	CreatedAt time.Time
+	ExpiresAt time.Time
 }
 
 // IsExpired reports whether ExpiresAt is in the past.
@@ -86,14 +90,14 @@ func (r *LoginStateRepo) Insert(ctx context.Context, s *OIDCLoginState) error {
 		      oauth_client_id, oauth_redirect_uri, oauth_scope, oauth_state,
 		      oauth_code_challenge, oauth_code_challenge_method, oauth_nonce,
 		      interaction_uid, created_at, expires_at, portal_client_id, oauth_resource,
-		      expected_email)
-		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)`,
+		      expected_email, prompt)
+		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21)`,
 		s.State, s.EmailDomain, s.IdentityProviderID, s.EmailDomainMappingID,
 		s.Nonce, s.CodeVerifier, s.ReturnURL,
 		s.OAuthClientID, s.OAuthRedirectURI, s.OAuthScope, s.OAuthState,
 		s.OAuthCodeChallenge, s.OAuthCodeChallengeMethod, s.OAuthNonce,
 		s.InteractionUID, s.CreatedAt, s.ExpiresAt, s.PortalClientID, s.OAuthResource,
-		s.ExpectedEmail)
+		s.ExpectedEmail, s.Prompt)
 	if err != nil {
 		return fmt.Errorf("oauth_oidc_login_states insert: %w", err)
 	}
@@ -109,7 +113,7 @@ func (r *LoginStateRepo) FindByState(ctx context.Context, state string) (*OIDCLo
 		        oauth_client_id, oauth_redirect_uri, oauth_scope, oauth_state,
 		        oauth_code_challenge, oauth_code_challenge_method, oauth_nonce,
 		        interaction_uid, created_at, expires_at, portal_client_id, oauth_resource,
-		        expected_email
+		        expected_email, prompt
 		   FROM oauth_oidc_login_states
 		  WHERE state = $1`, state)
 	var s OIDCLoginState
@@ -118,7 +122,7 @@ func (r *LoginStateRepo) FindByState(ctx context.Context, state string) (*OIDCLo
 		&s.OAuthClientID, &s.OAuthRedirectURI, &s.OAuthScope, &s.OAuthState,
 		&s.OAuthCodeChallenge, &s.OAuthCodeChallengeMethod, &s.OAuthNonce,
 		&s.InteractionUID, &s.CreatedAt, &s.ExpiresAt, &s.PortalClientID, &s.OAuthResource,
-		&s.ExpectedEmail); err != nil {
+		&s.ExpectedEmail, &s.Prompt); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, nil
 		}
@@ -142,14 +146,14 @@ func (r *LoginStateRepo) Consume(ctx context.Context, state string) (*OIDCLoginS
 		           oauth_client_id, oauth_redirect_uri, oauth_scope, oauth_state,
 		           oauth_code_challenge, oauth_code_challenge_method, oauth_nonce,
 		           interaction_uid, created_at, expires_at, portal_client_id, oauth_resource,
-		           expected_email`, state)
+		           expected_email, prompt`, state)
 	var s OIDCLoginState
 	if err := row.Scan(&s.State, &s.EmailDomain, &s.IdentityProviderID, &s.EmailDomainMappingID,
 		&s.Nonce, &s.CodeVerifier, &s.ReturnURL,
 		&s.OAuthClientID, &s.OAuthRedirectURI, &s.OAuthScope, &s.OAuthState,
 		&s.OAuthCodeChallenge, &s.OAuthCodeChallengeMethod, &s.OAuthNonce,
 		&s.InteractionUID, &s.CreatedAt, &s.ExpiresAt, &s.PortalClientID, &s.OAuthResource,
-		&s.ExpectedEmail); err != nil {
+		&s.ExpectedEmail, &s.Prompt); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, nil
 		}

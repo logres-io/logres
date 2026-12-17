@@ -826,6 +826,7 @@ type IamPrincipal struct {
 	SessionsValidAfter       *time.Time         `db:"sessions_valid_after"`
 	Synthetic                bool               `db:"synthetic"`
 	PasswordChangeRequired   bool               `db:"password_change_required"`
+	SharedAccount            bool               `db:"shared_account"`
 }
 
 type IamPrincipalApplicationAccess struct {
@@ -1887,6 +1888,7 @@ type OauthOidcLoginState struct {
 	PortalClientID           *string   `db:"portal_client_id"`
 	OauthResource            *string   `db:"oauth_resource"`
 	ExpectedEmail            *string   `db:"expected_email"`
+	Prompt                   *string   `db:"prompt"`
 }
 
 type OauthOidcPayload struct {
@@ -2219,6 +2221,7 @@ type TntEmailDomainMapping struct {
 	RememberDeviceDays    int32         `db:"remember_device_days"`
 	MatchRequestedEmail   bool          `db:"match_requested_email"`
 	ForceIdpLogin         bool          `db:"force_idp_login"`
+	AutoCreateUsers       bool          `db:"auto_create_users"`
 }
 
 type TntEmailDomainMapping2faMethod struct {

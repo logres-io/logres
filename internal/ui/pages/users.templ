@@ -300,6 +300,11 @@ templ usrTags(d usrDetail) {
 			Synthetic
 		}
 	}
+	if d.SharedAccount {
+		@kit.Badge(kit.BadgeProps{Variant: kit.BadgeInfo}) {
+			Shared account
+		}
+	}
 	@usrActiveBadge(d.Active)
 }
 

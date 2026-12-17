@@ -51,7 +51,8 @@ Users arrive in several ways:
 - an application creates them for itself (below);
 - an application syncs its users and their roles with principal sync;
 - they sign in for the first time through a federated identity provider, which creates them just in
-  time.
+  time **only when their email domain has Create users on first sign-in turned on** (off by default;
+  see [Federation](/concepts/federation/)).
 
 A new user is client-tier unless the request asks for more, and asking for more is checked: `ANCHOR`
 needs an anchor email domain, `PARTNER` needs a partner domain mapping, and both need an anchor-tier

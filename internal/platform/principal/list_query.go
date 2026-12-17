@@ -16,7 +16,7 @@ const principalSelectCols = `
 	p.email, p.email_domain, p.idp_type, p.external_idp_id, p.password_hash,
 	p.last_login_at, p.service_account_id, p.created_at, p.updated_at, p.all_applications,
 	p.dev_client_secret_ref, p.dev_client_secret_updated_at, p.sessions_valid_after,
-	p.synthetic, p.password_change_required`
+	p.synthetic, p.password_change_required, p.shared_account`
 
 // VisibilityScope encodes the caller's row-level visibility over iam_principals
 // (matching api.PrincipalVisible):

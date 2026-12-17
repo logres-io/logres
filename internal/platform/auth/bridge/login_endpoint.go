@@ -114,6 +114,22 @@ type LoginEndpoint struct {
 	// (or an email on a disallowed domain). When nil — or for non-HTML
 	// callers — the callback answers with a 403 JSON envelope.
 	IdentityMismatchHandler func(w http.ResponseWriter, r *http.Request, info IdentityMismatchInfo)
+
+	// NoAccountHandler, when set, renders the page a browser sees when the
+	// provider signed in someone who has no account here and the domain does
+	// not create accounts. When nil, or for non-HTML callers, the callback
+	// answers 403 NO_ACCOUNT.
+	NoAccountHandler func(w http.ResponseWriter, r *http.Request, info NoAccountInfo)
+}
+
+// NoAccountInfo is what the no-account page shows: who the provider signed
+// in (from the verified token) and the ways forward.
+type NoAccountInfo struct {
+	ReturnedEmail     string
+	ReturnedName      string
+	ProviderName      string
+	ProviderLogoutURL string
+	LoginURL          string
 }
 
 // IdentityMismatchInfo holds the verified server-side facts for a federated
@@ -421,6 +437,14 @@ func (e *LoginEndpoint) handleLogin(w http.ResponseWriter, r *http.Request) {
 		// when the browser has a session there. It replaces a requested
 		// select_account, which would let an existing session through.
 		prompt = "login"
+	}
+	if prompt != "login" && loginHint != "" && e.isSharedAccount(r.Context(), loginHint) {
+		// A shared account always signs in afresh at the IdP. Asked for up
+		// front when the request names it; the callback catches the rest.
+		prompt = "login"
+	}
+	if prompt != "" {
+		loginState.Prompt = &prompt
 	}
 	loginState.InteractionUID = optParam(q, "interaction")
 	// OAuth chaining: when this SSO login was started inside an /oauth/authorize
@@ -734,6 +758,18 @@ func (e *LoginEndpoint) handleCallback(w http.ResponseWriter, r *http.Request) {
 		httperror.Write(w, usecase.Internal("REPO", "principal lookup failed", err))
 		return
 	}
+	if p != nil && p.SharedAccount && (loginState.Prompt == nil || *loginState.Prompt != "login") {
+		// A shared account must not ride on whoever is signed in at the IdP
+		// in this browser: send the browser back once for a fresh sign-in
+		// (prompt=login) as this account. The new login state records the
+		// prompt, so the second callback goes through.
+		retry := *loginState
+		retry.ExpectedEmail = &email
+		slog.InfoContext(r.Context(), "SSO login: shared account; asking the identity provider for a fresh sign-in",
+			"principal_id", p.ID, "identity_provider", loginState.IdentityProviderID)
+		http.Redirect(w, r, buildRetryURL(&retry, "login"), http.StatusFound)
+		return
+	}
 	if p == nil {
 		if providerDirect {
 			// Portal JIT provisioning: an INERT identity (null-client, no
@@ -741,6 +777,12 @@ func (e *LoginEndpoint) handleCallback(w http.ResponseWriter, r *http.Request) {
 			// do is entirely the consuming portal app's membership data; the
 			// platform only records that the person authenticated.
 			p, err = e.autoProvisionPortal(r.Context(), email)
+		} else if mapping == nil || !mapping.AutoCreateUsers {
+			// The domain does not create accounts (auto_create_users, off by
+			// default): only people an administrator created or invited may
+			// sign in.
+			e.refuseNoAccount(w, r, loginState, idp, oidcClient, email, isPortal)
+			return
 		} else {
 			p, err = e.autoProvision(r.Context(), email, loginState.EmailDomainMappingID)
 		}
@@ -1464,6 +1506,64 @@ func sanitizePrompt(raw string) string {
 	}
 }
 
+// isSharedAccount reports whether email names an existing shared-account
+// user. A lookup failure answers false: the callback's own check still
+// applies.
+func (e *LoginEndpoint) isSharedAccount(ctx context.Context, email string) bool {
+	if e.principals == nil {
+		return false
+	}
+	p, err := e.principals.FindByEmail(ctx, email)
+	if err != nil {
+		slog.WarnContext(ctx, "SSO login: shared-account lookup failed; the callback will check", "err", err)
+		return false
+	}
+	return p != nil && p.SharedAccount
+}
+
+// refuseNoAccount answers a verified sign-in by someone with no account here
+// when the domain does not create accounts.
+func (e *LoginEndpoint) refuseNoAccount(
+	w http.ResponseWriter,
+	r *http.Request,
+	loginState *OIDCLoginState,
+	idp *identityprovider.IdentityProvider,
+	oidcClient *resolved,
+	email string,
+	isPortal bool,
+) {
+	e.recordSSOAttempt(r, isPortal, loginState, loginattempt.OutcomeFailure, &email, nil, "SSO: no account for this identity")
+	if e.NoAccountHandler != nil && strings.Contains(r.Header.Get("Accept"), "text/html") {
+		name := ""
+		if c, ok := rejectionClaimsFrom(r.Context()); ok {
+			name = strings.TrimSpace(c.Name)
+		}
+		e.NoAccountHandler(w, r, NoAccountInfo{
+			ReturnedEmail:     email,
+			ReturnedName:      name,
+			ProviderName:      providerDisplayName(idp),
+			ProviderLogoutURL: oidcClient.EndSessionEndpoint(),
+			LoginURL:          buildMismatchLoginURL(loginState),
+		})
+		return
+	}
+	httperror.Write(w, usecase.Authorization("NO_ACCOUNT",
+		"There is no account for this identity; ask an administrator to add you"))
+}
+
+// providerDisplayName is the IdP's name for user-facing pages.
+func providerDisplayName(idp *identityprovider.IdentityProvider) string {
+	if idp != nil {
+		if strings.TrimSpace(idp.Name) != "" {
+			return idp.Name
+		}
+		if strings.TrimSpace(idp.Code) != "" {
+			return idp.Code
+		}
+	}
+	return "your identity provider"
+}
+
 func (e *LoginEndpoint) rejectIdentityMismatch(
 	w http.ResponseWriter,
 	r *http.Request,
@@ -1487,14 +1587,7 @@ func (e *LoginEndpoint) rejectIdentityMismatch(
 		if loginState.ExpectedEmail != nil {
 			requested = *loginState.ExpectedEmail
 		}
-		providerName := "your identity provider"
-		if idp != nil {
-			if strings.TrimSpace(idp.Name) != "" {
-				providerName = idp.Name
-			} else if strings.TrimSpace(idp.Code) != "" {
-				providerName = idp.Code
-			}
-		}
+		providerName := providerDisplayName(idp)
 		var username, name string
 		if c, ok := rejectionClaimsFrom(r.Context()); ok {
 			if u := strings.TrimSpace(c.PreferredUsername); u != "" && !strings.EqualFold(u, returnedEmail) {
@@ -1564,9 +1657,10 @@ func buildRetryURL(s *OIDCLoginState, prompt string) string {
 // the caller's flow.
 func buildMismatchLoginURL(s *OIDCLoginState) string {
 	q := url.Values{}
-	if s.InteractionUID != nil && *s.InteractionUID != "" {
+	switch {
+	case s.InteractionUID != nil && *s.InteractionUID != "":
 		q.Set("interaction", *s.InteractionUID)
-	} else if s.OAuthClientID != nil && *s.OAuthClientID != "" {
+	case s.OAuthClientID != nil && *s.OAuthClientID != "":
 		q.Set("oauth", "true")
 		q.Set("response_type", "code")
 		q.Set("client_id", *s.OAuthClientID)
@@ -1582,7 +1676,7 @@ func buildMismatchLoginURL(s *OIDCLoginState) string {
 		setOpt("code_challenge_method", s.OAuthCodeChallengeMethod)
 		setOpt("nonce", s.OAuthNonce)
 		setOpt("resource", s.OAuthResource)
-	} else if s.ReturnURL != nil {
+	case s.ReturnURL != nil:
 		if target := extractSafeUIRedirect(*s.ReturnURL); target != "" {
 			q.Set("redirect", target)
 		}

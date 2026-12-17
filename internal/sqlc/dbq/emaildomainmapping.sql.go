@@ -153,7 +153,7 @@ const emailDomainMappingFindAll = `-- name: EmailDomainMappingFindAll :many
 SELECT id, email_domain, identity_provider_id, scope_type, primary_client_id,
        required_oidc_tenant_id, sync_roles_from_idp, created_at, updated_at,
        require_2fa, remember_device_enabled, remember_device_days,
-       match_requested_email, force_idp_login
+       match_requested_email, force_idp_login, auto_create_users
 FROM tnt_email_domain_mappings
 ORDER BY email_domain
 `
@@ -182,6 +182,7 @@ func (q *Queries) EmailDomainMappingFindAll(ctx context.Context) ([]TntEmailDoma
 			&i.RememberDeviceDays,
 			&i.MatchRequestedEmail,
 			&i.ForceIdpLogin,
+			&i.AutoCreateUsers,
 		); err != nil {
 			return nil, err
 		}
@@ -197,7 +198,7 @@ const emailDomainMappingFindByDomain = `-- name: EmailDomainMappingFindByDomain 
 SELECT id, email_domain, identity_provider_id, scope_type, primary_client_id,
        required_oidc_tenant_id, sync_roles_from_idp, created_at, updated_at,
        require_2fa, remember_device_enabled, remember_device_days,
-       match_requested_email, force_idp_login
+       match_requested_email, force_idp_login, auto_create_users
 FROM tnt_email_domain_mappings
 WHERE email_domain = $1
 `
@@ -220,6 +221,7 @@ func (q *Queries) EmailDomainMappingFindByDomain(ctx context.Context, emailDomai
 		&i.RememberDeviceDays,
 		&i.MatchRequestedEmail,
 		&i.ForceIdpLogin,
+		&i.AutoCreateUsers,
 	)
 	return i, err
 }
@@ -229,7 +231,7 @@ const emailDomainMappingFindByID = `-- name: EmailDomainMappingFindByID :one
 SELECT id, email_domain, identity_provider_id, scope_type, primary_client_id,
        required_oidc_tenant_id, sync_roles_from_idp, created_at, updated_at,
        require_2fa, remember_device_enabled, remember_device_days,
-       match_requested_email, force_idp_login
+       match_requested_email, force_idp_login, auto_create_users
 FROM tnt_email_domain_mappings
 WHERE id = $1
 `
@@ -259,6 +261,7 @@ func (q *Queries) EmailDomainMappingFindByID(ctx context.Context, id string) (Tn
 		&i.RememberDeviceDays,
 		&i.MatchRequestedEmail,
 		&i.ForceIdpLogin,
+		&i.AutoCreateUsers,
 	)
 	return i, err
 }
@@ -267,7 +270,7 @@ const emailDomainMappingFindByIdentityProvider = `-- name: EmailDomainMappingFin
 SELECT id, email_domain, identity_provider_id, scope_type, primary_client_id,
        required_oidc_tenant_id, sync_roles_from_idp, created_at, updated_at,
        require_2fa, remember_device_enabled, remember_device_days,
-       match_requested_email, force_idp_login
+       match_requested_email, force_idp_login, auto_create_users
 FROM tnt_email_domain_mappings
 WHERE identity_provider_id = $1
 ORDER BY email_domain
@@ -297,6 +300,7 @@ func (q *Queries) EmailDomainMappingFindByIdentityProvider(ctx context.Context, 
 			&i.RememberDeviceDays,
 			&i.MatchRequestedEmail,
 			&i.ForceIdpLogin,
+			&i.AutoCreateUsers,
 		); err != nil {
 			return nil, err
 		}
@@ -370,8 +374,8 @@ INSERT INTO tnt_email_domain_mappings
     (id, email_domain, identity_provider_id, scope_type, primary_client_id,
      required_oidc_tenant_id, require_2fa,
      remember_device_enabled, remember_device_days, created_at, updated_at,
-     match_requested_email, force_idp_login)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+     match_requested_email, force_idp_login, auto_create_users)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
 ON CONFLICT (id) DO UPDATE SET
     email_domain = EXCLUDED.email_domain,
     identity_provider_id = EXCLUDED.identity_provider_id,
@@ -383,6 +387,7 @@ ON CONFLICT (id) DO UPDATE SET
     remember_device_days = EXCLUDED.remember_device_days,
     match_requested_email = EXCLUDED.match_requested_email,
     force_idp_login = EXCLUDED.force_idp_login,
+    auto_create_users = EXCLUDED.auto_create_users,
     updated_at = EXCLUDED.updated_at
 `
 
@@ -400,6 +405,7 @@ type EmailDomainMappingUpsertParams struct {
 	UpdatedAt             time.Time     `db:"updated_at"`
 	MatchRequestedEmail   bool          `db:"match_requested_email"`
 	ForceIdpLogin         bool          `db:"force_idp_login"`
+	AutoCreateUsers       bool          `db:"auto_create_users"`
 }
 
 func (q *Queries) EmailDomainMappingUpsert(ctx context.Context, arg EmailDomainMappingUpsertParams) error {
@@ -417,6 +423,7 @@ func (q *Queries) EmailDomainMappingUpsert(ctx context.Context, arg EmailDomainM
 		arg.UpdatedAt,
 		arg.MatchRequestedEmail,
 		arg.ForceIdpLogin,
+		arg.AutoCreateUsers,
 	)
 	return err
 }

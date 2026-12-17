@@ -165,6 +165,7 @@ mappings. **Create Email Domain Mapping** takes:
 | Required OIDC Tenant ID | Required when the chosen provider is multi-tenant. |
 | Signed-in account must match the requested email | Only for an OIDC provider. On by default: a sign-in is refused when the provider returns a different person from the email typed or sent by the app. Turn off for people who share computers or hold several accounts in the directory. The account is always taken from the provider's token. See [Federation](/concepts/federation/#the-account-must-be-the-one-asked-for). |
 | Always ask for credentials at the identity provider | Only for an OIDC provider. Off by default. Sends `prompt=login`, so the provider asks for a password (and its MFA) even when the browser is already signed in there. |
+| Create users on first sign-in | Only for an OIDC provider. **Off by default**: only users you created, imported or invited (or that an application synced) can sign in, and anyone else is refused with a page saying they have no account. On: the first sign-in creates the user with this mapping's scope and client. |
 | Two-factor policy | Only for a provider that is not OIDC: require 2FA, allowed methods (**Authenticator app**, **Email code**), and remember-device days (1 to 365). Federated sign-in leaves second factors to the provider. |
 
 The list filters by scope and by provider name. In edit, the domain and scope are read-only; the provider,
@@ -182,11 +183,13 @@ assigned by hand stay. A person removed upstream loses the synced roles at their
 
 1. In a private browser window open the platform sign-in page and type an address in the routed domain.
    You should be redirected to the organisation's sign-in.
-2. After sign-in, open **Identity & Access → User Management**. The new user exists, with the scope and
-   home client from the mapping.
+2. After sign-in, open **Identity & Access → User Management**. If the domain has **Create users on
+   first sign-in** on, the new user exists, with the scope and home client from the mapping. If it is
+   off (the default), create the user first; a person with no account sees a "No account for this
+   sign-in" page and the attempt is recorded.
 3. If sign-in fails, open **Platform → Login Attempts** to read the reason. Typical causes: a redirect URI
    not registered at the provider, an issuer that does not match the pattern, a token from the wrong
-   tenant, or an email whose domain is not routed to the provider.
+   tenant, an email whose domain is not routed to the provider, or no account for the person.
 
 ## Changing or removing routing
 

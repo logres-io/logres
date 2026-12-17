@@ -311,6 +311,7 @@ templ usrEditDialogC(f usrEditForm) {
 	@kit.FormDialog(f.dialogProps()) {
 		<div class="flex flex-col gap-4" data-signals={ f.scopeSignals() }>
 			@usrEditField(f, "name")
+			@usrEditField(f, "sharedAccount")
 			if f.CanScope {
 				@usrEditField(f, "scope")
 				@usrEditField(f, "clientId")
@@ -325,6 +326,11 @@ templ usrEditField(f usrEditForm, key string) {
 			@kit.Field(f.fieldProps(key, "Name", "", true)) {
 				@kit.Input(f.inputProps(key, f.Name, kit.InputProps{Required: true, Attrs: templ.Attributes{"maxlength": "255", "autocomplete": "off", "autofocus": true}}))
 			}
+		case "sharedAccount":
+			<div id={ f.id(key) + "-field" } class="flex flex-col gap-1">
+				@kit.Switch(kit.SwitchProps{ID: f.id(key), Name: key, Value: "true", Checked: f.SharedAccount, Label: "Shared account"})
+				<p class="text-sm text-muted-foreground">Several people sign in as this user. Every single sign-on asks the identity provider for a password again, so nobody signs in on the previous person's session.</p>
+			</div>
 		case "scope":
 			@kit.Field(f.fieldProps(key, "Type", "Anchor users reach every client; a partner reaches its home client and the clients it is granted; a client user one client.", false)) {
 				@kit.Select(kit.SelectProps{ID: f.id(key), Name: key, Options: f.scopeOptions(), Selected: f.Scope, Invalid: f.fieldError(key) != "", DescribedBy: f.describedBy(key), Attrs: templ.Attributes{"data-bind:usr-scope": true}})

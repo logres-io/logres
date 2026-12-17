@@ -95,6 +95,7 @@ func TestCreateMapping_HappyPath(t *testing.T) {
 	assert.Equal(t, 14, got.RememberDeviceDays)
 	assert.True(t, got.MatchRequestedEmail, "the requested-email match is on unless turned off")
 	assert.False(t, got.ForceIDPLogin, "forced IdP sign-in is off unless turned on")
+	assert.False(t, got.AutoCreateUsers, "users are not created on first sign-in unless turned on")
 }
 
 func TestCreateAndUpdateMapping_SSOLoginOptions(t *testing.T) {
@@ -106,15 +107,16 @@ func TestCreateAndUpdateMapping_SSOLoginOptions(t *testing.T) {
 	off := false
 	ev, err := runAuthorized(uow, operations.CreateMapping(repo, identityprovider.NewRepository(testpg.Pool(t))), operations.CreateCommand{
 		EmailDomain: "edmsso-opts.example.com", IdentityProviderID: "idp_edmssoopts1", ScopeType: "ANCHOR",
-		MatchRequestedEmail: &off, ForceIDPLogin: true,
+		MatchRequestedEmail: &off, ForceIDPLogin: true, AutoCreateUsers: true,
 	})
 	require.NoError(t, err)
 	got, err := repo.FindByID(ctx, ev.MappingID)
 	require.NoError(t, err)
 	assert.False(t, got.MatchRequestedEmail)
 	assert.True(t, got.ForceIDPLogin)
+	assert.True(t, got.AutoCreateUsers)
 
-	// An update that names neither leaves both alone.
+	// An update that names none of them leaves them alone.
 	require2FA := false
 	_, err = runAuthorized(uow, operations.UpdateMapping(repo), operations.UpdateCommand{ID: ev.MappingID, Require2FA: &require2FA})
 	require.NoError(t, err)
@@ -124,14 +126,16 @@ func TestCreateAndUpdateMapping_SSOLoginOptions(t *testing.T) {
 	assert.True(t, got.ForceIDPLogin)
 
 	on := true
+	assert.True(t, got.AutoCreateUsers)
 	_, err = runAuthorized(uow, operations.UpdateMapping(repo), operations.UpdateCommand{
-		ID: ev.MappingID, MatchRequestedEmail: &on, ForceIDPLogin: &off,
+		ID: ev.MappingID, MatchRequestedEmail: &on, ForceIDPLogin: &off, AutoCreateUsers: &off,
 	})
 	require.NoError(t, err)
 	got, err = repo.FindByID(ctx, ev.MappingID)
 	require.NoError(t, err)
 	assert.True(t, got.MatchRequestedEmail)
 	assert.False(t, got.ForceIDPLogin)
+	assert.False(t, got.AutoCreateUsers)
 }
 
 func TestCreateMapping_Validation(t *testing.T) {

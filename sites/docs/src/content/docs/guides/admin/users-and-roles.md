@@ -40,8 +40,9 @@ There is one Users page, `/ui/users`, for two audiences. A platform administrato
 | `ANCHOR` | Every client (platform staff) | Anchor tier **and** `platform:iam:user:manage-access` |
 
 A `CLIENT` or `PARTNER` user without a client is refused before anything is saved. For a domain mapped
-to an identity provider, the mapping decides the tier and client of anyone who signs in for the first
-time, so you rarely create those users by hand.
+to an identity provider, a person can sign in only once their user exists, unless the email domain
+has **Create users on first sign-in** turned on: then the mapping decides the tier and client of
+anyone who signs in for the first time, and you rarely create those users by hand.
 
 ### Import many users
 
@@ -58,6 +59,7 @@ appear depends on your permissions; the server checks them again on every action
 | Action | Permission |
 |---|---|
 | Edit name | `platform:iam:user:update` |
+| **Shared account** (in Edit): several people sign in as this user, so every single sign-on asks the identity provider for a password again | `platform:iam:user:update` |
 | Change type or home client; grant or revoke client access | Anchor tier **and** `platform:iam:user:manage-access` |
 | Activate, deactivate | `platform:iam:user:update` |
 | Set a password; **Send reset** email | `platform:iam:user:update` |

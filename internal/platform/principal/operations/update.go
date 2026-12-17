@@ -16,6 +16,8 @@ type UpdateCommand struct {
 	Name   *string         `json:"name,omitempty"`
 	Active *bool           `json:"active,omitempty"`
 	Email  *string         `json:"email,omitempty"`
+	// SharedAccount: nil leaves it; see principal.Principal.SharedAccount.
+	SharedAccount *bool `json:"sharedAccount,omitempty"`
 }
 
 // UpdateUser mutates the supplied mutable fields and emits [UserUpdated].
@@ -53,6 +55,9 @@ func UpdateUser(repo *principal.Repository) usecaseop.Operation[UpdateCommand, U
 			}
 			if cmd.Active != nil {
 				p.Active = *cmd.Active
+			}
+			if cmd.SharedAccount != nil {
+				p.SharedAccount = *cmd.SharedAccount
 			}
 			if cmd.Email != nil {
 				// Email is the identity key (login, scope derivation, and the sync's own

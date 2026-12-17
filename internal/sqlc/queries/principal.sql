@@ -14,7 +14,7 @@ SELECT id, type, scope, client_id, application_id, name, active,
        email, email_domain, idp_type, external_idp_id, password_hash,
        last_login_at, service_account_id, created_at, updated_at, all_applications,
        dev_client_secret_ref, dev_client_secret_updated_at, sessions_valid_after,
-       synthetic, password_change_required
+       synthetic, password_change_required, shared_account
 FROM iam_principals
 WHERE id = $1;
 
@@ -27,7 +27,7 @@ SELECT id, type, scope, client_id, application_id, name, active,
        email, email_domain, idp_type, external_idp_id, password_hash,
        last_login_at, service_account_id, created_at, updated_at, all_applications,
        dev_client_secret_ref, dev_client_secret_updated_at, sessions_valid_after,
-       synthetic, password_change_required
+       synthetic, password_change_required, shared_account
 FROM iam_principals
 WHERE type = 'USER' AND LOWER(email) = $1;
 
@@ -36,7 +36,7 @@ SELECT id, type, scope, client_id, application_id, name, active,
        email, email_domain, idp_type, external_idp_id, password_hash,
        last_login_at, service_account_id, created_at, updated_at, all_applications,
        dev_client_secret_ref, dev_client_secret_updated_at, sessions_valid_after,
-       synthetic, password_change_required
+       synthetic, password_change_required, shared_account
 FROM iam_principals
 ORDER BY created_at DESC;
 
@@ -45,7 +45,7 @@ SELECT id, type, scope, client_id, application_id, name, active,
        email, email_domain, idp_type, external_idp_id, password_hash,
        last_login_at, service_account_id, created_at, updated_at, all_applications,
        dev_client_secret_ref, dev_client_secret_updated_at, sessions_valid_after,
-       synthetic, password_change_required
+       synthetic, password_change_required, shared_account
 FROM iam_principals
 WHERE type = 'SERVICE' AND service_account_id = $1;
 
@@ -57,7 +57,7 @@ SELECT id, type, scope, client_id, application_id, name, active,
        email, email_domain, idp_type, external_idp_id, password_hash,
        last_login_at, service_account_id, created_at, updated_at, all_applications,
        dev_client_secret_ref, dev_client_secret_updated_at, sessions_valid_after,
-       synthetic, password_change_required
+       synthetic, password_change_required, shared_account
 FROM iam_principals
 WHERE type = 'USER' AND email_domain = $1
 ORDER BY email;
@@ -69,7 +69,7 @@ SELECT p.id, p.type, p.scope, p.client_id, p.application_id, p.name, p.active,
        p.email, p.email_domain, p.idp_type, p.external_idp_id, p.password_hash,
        p.last_login_at, p.service_account_id, p.created_at, p.updated_at, p.all_applications,
        p.dev_client_secret_ref, p.dev_client_secret_updated_at, p.sessions_valid_after,
-       p.synthetic, p.password_change_required
+       p.synthetic, p.password_change_required, p.shared_account
 FROM iam_principals p
 JOIN iam_principal_roles pr ON pr.principal_id = p.id
 WHERE pr.role_name = $1
@@ -80,8 +80,9 @@ INSERT INTO iam_principals
     (id, type, scope, client_id, application_id, name, active,
      email, email_domain, idp_type, external_idp_id, password_hash,
      last_login_at, service_account_id, all_applications, created_at, updated_at,
-     dev_client_secret_ref, dev_client_secret_updated_at, synthetic, password_change_required)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21)
+     dev_client_secret_ref, dev_client_secret_updated_at, synthetic, password_change_required,
+     shared_account)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22)
 ON CONFLICT (id) DO UPDATE SET
     type = EXCLUDED.type,
     scope = EXCLUDED.scope,
@@ -101,7 +102,8 @@ ON CONFLICT (id) DO UPDATE SET
     dev_client_secret_ref = EXCLUDED.dev_client_secret_ref,
     dev_client_secret_updated_at = EXCLUDED.dev_client_secret_updated_at,
     synthetic = EXCLUDED.synthetic,
-    password_change_required = EXCLUDED.password_change_required;
+    password_change_required = EXCLUDED.password_change_required,
+    shared_account = EXCLUDED.shared_account;
 
 -- name: PrincipalBumpSessionsValidAfter :exec
 -- Ends every browser session minted before $2 (see migration 116). Deliberately

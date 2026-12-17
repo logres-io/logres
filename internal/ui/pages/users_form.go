@@ -750,11 +750,14 @@ type usrEditForm struct {
 	CanScope      bool
 	Clients       []kit.Option
 	CanPickClient bool
+	// SharedAccount is the "Shared account" switch (SSO sign-ins always ask
+	// the identity provider for fresh credentials).
+	SharedAccount bool
 	Open          bool
 }
 
 func newUsrEditForm(canScope bool) usrEditForm {
-	return usrEditForm{usrBase: newUsrBase(usrFormDialog, "name", "scope", "clientId"), CanScope: canScope}
+	return usrEditForm{usrBase: newUsrBase(usrFormDialog, "name", "sharedAccount", "scope", "clientId"), CanScope: canScope}
 }
 
 func (f usrEditForm) dialogProps() kit.FormDialogProps {
@@ -765,7 +768,7 @@ func (f usrEditForm) dialogProps() kit.FormDialogProps {
 }
 
 func (f usrEditForm) fields() []templ.Component {
-	out := []templ.Component{usrEditField(f, "name")}
+	out := []templ.Component{usrEditField(f, "name"), usrEditField(f, "sharedAccount")}
 	if f.CanScope {
 		out = append(out, usrEditField(f, "scope"), usrEditField(f, "clientId"))
 	}
@@ -843,6 +846,7 @@ func (f *usrEditForm) association(storedScope, storedClient string) *principalap
 func (h *Users) editFormFor(r *http.Request, ac *auth.AuthContext, d usrDetail) usrEditForm {
 	f := newUsrEditForm(auth.CanManagePrincipalAccess(ac) == nil)
 	f.UserID, f.Subtitle, f.Name, f.Scope, f.ClientID = d.ID, d.Email, d.Name, d.Scope, d.ClientID
+	f.SharedAccount = d.SharedAccount
 	f.StoredScope = d.Scope
 	h.editChoices(r, ac, &f)
 	return f
@@ -913,6 +917,7 @@ func (h *Users) update(w http.ResponseWriter, r *http.Request) {
 	f.UserID = id
 	f.Name = strings.TrimSpace(r.PostFormValue("name"))
 	f.Scope, f.ClientID = strings.TrimSpace(r.PostFormValue("scope")), strings.TrimSpace(r.PostFormValue("clientId"))
+	f.SharedAccount = r.PostFormValue("sharedAccount") == "true"
 	fail := func() {
 		h.editChoices(r, ac, &f)
 		f.Open = true
@@ -936,7 +941,17 @@ func (h *Users) update(w http.ResponseWriter, r *http.Request) {
 	// user:manage-access: the API's checks, made here first so a refused change
 	// writes nothing. A scope posted by a form that does not offer it (a forged
 	// post) is refused here rather than ignored.
+	// The name and the shared-account switch go in one PUT, sent only when
+	// one of them changed.
+	var upd principalapi.UpdatePrincipalRequest
 	if f.Name != current.Name {
+		upd.Name = &f.Name
+	}
+	if f.SharedAccount != current.SharedAccount {
+		upd.SharedAccount = &f.SharedAccount
+	}
+	changed := upd.Name != nil || upd.SharedAccount != nil
+	if changed {
 		if err := auth.CanUpdatePrincipals(ac); err != nil {
 			f.Errs.apply(r, err, nil)
 		}
@@ -950,8 +965,8 @@ func (h *Users) update(w http.ResponseWriter, r *http.Request) {
 		fail()
 		return
 	}
-	if f.Name != current.Name {
-		if _, err := h.Users.UpdatePrincipal(ctx, id, principalapi.UpdatePrincipalRequest{Name: &f.Name}); err != nil {
+	if changed {
+		if _, err := h.Users.UpdatePrincipal(ctx, id, upd); err != nil {
 			f.Errs.apply(r, err, usrFieldCodes)
 			fail()
 			return

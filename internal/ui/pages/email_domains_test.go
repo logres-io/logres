@@ -482,15 +482,16 @@ func TestEmailDomainsDelete(t *testing.T) {
 func TestEmailDomainsSSOLoginOptions(t *testing.T) {
 	h := newEdmHarness()
 	form := h.do(t, anchorAdmin(), req{target: "/ui/email-domains/new", datastar: true})
-	mustContain(t, form, `name="matchEmail"`, `name="forceLogin"`, "Signed-in account must match the requested email", "Sends prompt=login")
+	mustContain(t, form, `name="matchEmail"`, `name="forceLogin"`, `name="autoCreate"`, "Create users on first sign-in", "Signed-in account must match the requested email", "Sends prompt=login")
 
 	// Create on an OIDC provider: the switches as submitted (an unchecked
 	// switch posts nothing, which turns the match off).
 	h.post(t, anchorAdmin(), "/ui/email-domains/new", url.Values{
-		"emailDomain": {"shared.example.com"}, "identityProviderId": {"idp_3"}, "scopeType": {"ANCHOR"}, "forceLogin": {"true"},
+		"emailDomain": {"shared.example.com"}, "identityProviderId": {"idp_3"}, "scopeType": {"ANCHOR"}, "forceLogin": {"true"}, "autoCreate": {"true"},
 	})
 	require.Len(t, h.ops.created, 1)
 	c := h.ops.created[0]
+	assert.True(t, c.AutoCreateUsers)
 	require.NotNil(t, c.MatchRequestedEmail)
 	assert.False(t, *c.MatchRequestedEmail)
 	assert.True(t, c.ForceIDPLogin)
@@ -516,9 +517,12 @@ func TestEmailDomainsSSOLoginOptions(t *testing.T) {
 	assert.True(t, *u.MatchRequestedEmail)
 	require.NotNil(t, u.ForceIDPLogin)
 	assert.False(t, *u.ForceIDPLogin)
+	require.NotNil(t, u.AutoCreateUsers)
+	assert.False(t, *u.AutoCreateUsers, "an unchecked switch turns it off")
 
 	// The drawer of an OIDC mapping shows them.
 	drawer := h.do(t, anchorAdmin(), req{target: "/ui/email-domains/edm_2", datastar: true})
-	mustContain(t, drawer, "Single Sign-On", "Signed-in Account Must Match Requested Email", "Force Sign-In at Identity Provider")
+	mustContain(t, drawer, "Single Sign-On", "Signed-in Account Must Match Requested Email", "Force Sign-In at Identity Provider",
+		"Create Users on First Sign-In", "Off (users must be added first)")
 	mustNotContain(t, h.do(t, anchorAdmin(), req{target: "/ui/email-domains/edm_1", datastar: true}), "Force Sign-In at Identity Provider")
 }

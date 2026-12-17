@@ -1234,6 +1234,17 @@ func (s *SignIn) RenderIdentityMismatch(w http.ResponseWriter, r *http.Request, 
 	}))).ServeHTTP(w, r)
 }
 
+// RenderNoAccount renders the page a browser sees when the identity provider
+// signed someone in who has no account here and the domain does not create
+// accounts (bridge.LoginEndpoint.NoAccountHandler).
+func (s *SignIn) RenderNoAccount(w http.ResponseWriter, r *http.Request, info bridge.NoAccountInfo) {
+	guard.SecurityHeaders(s.signInHeaders(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		r = r.WithContext(kit.WithSpriteURL(r.Context(), uiassets.SpriteURL()))
+		th := s.theme(r, "")
+		s.render(w, r, http.StatusForbidden, "No account", th, false, signinNoAccountBody(th, info))
+	}))).ServeHTTP(w, r)
+}
+
 // signedIn reports whether the request carries a valid session.
 func signedIn(r *http.Request) bool { return auth.FromContext(r.Context()) != nil }
 

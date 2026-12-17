@@ -70,7 +70,11 @@ flowchart TD
   domain must have an allow-list of the roles it may grant; one that serves
   only the operator's own (anchor) domains may omit it.
 - **JIT provisioning** creates principals on first federated login using
-  the domain mapping's scope and client.
+  the domain mapping's scope and client, only when the domain mapping has
+  `autoCreateUsers` on (off by default); otherwise the sign-in is refused
+  with `NO_ACCOUNT` until the user is created or invited.
+- **Shared accounts** (`sharedAccount` on a user) always sign in afresh at
+  the identity provider (`prompt=login`).
 
 ### How the platform proves itself to an identity provider
 

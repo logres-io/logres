@@ -281,6 +281,38 @@ func TestUpdateUser_HappyPath(t *testing.T) {
 	assert.Equal(t, "prn-update-happy@example.com", got.UserIdentity.Email, "email unchanged")
 }
 
+// The shared-account switch is saved, and left alone by an update that does
+// not name it.
+func TestUpdateUser_SharedAccount(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	repo := principal.NewRepository(testpg.Pool(t))
+	uow := testpg.NewUoW(t)
+	seeded := mustCreateUser(t, repo, uow, "prn-update-shared@example.com", "ANCHOR", nil)
+
+	got, err := repo.FindByID(ctx, seeded.UserID)
+	require.NoError(t, err)
+	assert.False(t, got.SharedAccount, "a new user is not shared")
+
+	_, err = runAuthorized(uow, operations.UpdateUser(repo), operations.UpdateCommand{ID: seeded.UserID, SharedAccount: new(true)})
+	require.NoError(t, err)
+	got, err = repo.FindByID(ctx, seeded.UserID)
+	require.NoError(t, err)
+	assert.True(t, got.SharedAccount)
+
+	_, err = runAuthorized(uow, operations.UpdateUser(repo), operations.UpdateCommand{ID: seeded.UserID, Name: new("Front Desk")})
+	require.NoError(t, err)
+	got, err = repo.FindByID(ctx, seeded.UserID)
+	require.NoError(t, err)
+	assert.True(t, got.SharedAccount, "an update that does not name it leaves it")
+
+	_, err = runAuthorized(uow, operations.UpdateUser(repo), operations.UpdateCommand{ID: seeded.UserID, SharedAccount: new(false)})
+	require.NoError(t, err)
+	got, err = repo.FindByID(ctx, seeded.UserID)
+	require.NoError(t, err)
+	assert.False(t, got.SharedAccount)
+}
+
 func TestUpdateUser_Errors(t *testing.T) {
 	t.Parallel()
 	repo := principal.NewRepository(testpg.Pool(t))

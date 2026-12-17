@@ -4884,6 +4884,10 @@
             },
             "type": "array"
           },
+          "autoCreateUsers": {
+            "description": "Create a user on first SSO sign-in when the person has no account. Default false: users must be created or invited first.",
+            "type": "boolean"
+          },
           "emailDomain": {
             "description": "DNS-like email domain (e.g. example.com)",
             "type": "string"
@@ -12771,6 +12775,9 @@
             },
             "type": "array"
           },
+          "autoCreateUsers": {
+            "type": "boolean"
+          },
           "createdAt": {
             "format": "date-time",
             "type": "string"
@@ -12836,6 +12843,7 @@
           "rememberDeviceDays",
           "matchRequestedEmail",
           "forceIdpLogin",
+          "autoCreateUsers",
           "createdAt",
           "updatedAt"
         ],
@@ -14744,6 +14752,9 @@
           "serviceAccountId": {
             "type": "string"
           },
+          "sharedAccount": {
+            "type": "boolean"
+          },
           "synthetic": {
             "type": "boolean"
           },
@@ -14770,6 +14781,7 @@
           "roles",
           "isAnchorUser",
           "synthetic",
+          "sharedAccount",
           "grantedClientIds",
           "createdAt",
           "updatedAt",
@@ -21703,6 +21715,10 @@
             },
             "type": "array"
           },
+          "autoCreateUsers": {
+            "description": "Create a user on first SSO sign-in when the person has no account. Absent leaves it unchanged.",
+            "type": "boolean"
+          },
           "forceIdpLogin": {
             "description": "Send OIDC prompt=login to the identity provider. Absent leaves it unchanged.",
             "type": "boolean"
@@ -21861,6 +21877,10 @@
           },
           "name": {
             "type": "string"
+          },
+          "sharedAccount": {
+            "description": "A user several people sign in as. Every SSO sign-in to it asks the identity provider for fresh credentials (prompt=login). Absent leaves it unchanged.",
+            "type": "boolean"
           }
         },
         "type": "object"

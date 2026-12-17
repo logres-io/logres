@@ -199,6 +199,13 @@ templ edmDrawerBody(d edmDetail) {
 						@kit.Tag(kit.TagProps{Severity: kit.TagSecondary, Label: "Off"})
 					}
 				}
+				@kit.DetailField(kit.DetailFieldProps{Label: "Create Users on First Sign-In"}) {
+					if d.AutoCreate {
+						@kit.Tag(kit.TagProps{Severity: kit.TagWarn, Label: "On"})
+					} else {
+						@kit.Tag(kit.TagProps{Severity: kit.TagSecondary, Label: "Off (users must be added first)"})
+					}
+				}
 			</div>
 		}
 	}
@@ -285,6 +292,7 @@ templ edmFormDialogC(f edmForm) {
 					<div class="flex flex-col gap-4">
 						@edmField(f, "matchEmail")
 						@edmField(f, "forceLogin")
+						@edmField(f, "autoCreate")
 					</div>
 				}
 			</div>
@@ -342,6 +350,11 @@ templ edmField(f edmForm, key string) {
 			<div id={ f.id(key) + "-field" } class="flex flex-col gap-1">
 				@kit.Switch(kit.SwitchProps{ID: f.id(key), Name: key, Value: "true", Checked: f.ForceLogin, Label: "Always ask for credentials at the identity provider"})
 				<p class="text-sm text-muted-foreground">Sends prompt=login, so the identity provider asks the user to sign in again even when the browser already has a session there.</p>
+			</div>
+		case "autoCreate":
+			<div id={ f.id(key) + "-field" } class="flex flex-col gap-1">
+				@kit.Switch(kit.SwitchProps{ID: f.id(key), Name: key, Value: "true", Checked: f.AutoCreate, Label: "Create users on first sign-in"})
+				<p class="text-sm text-muted-foreground">When someone from this domain with no account signs in at the identity provider, create their user (with this mapping's scope and client). Off: only users an administrator added or invited can sign in.</p>
 			</div>
 		case "require2fa":
 			<div id={ f.id(key) + "-field" } class="flex flex-col gap-1">

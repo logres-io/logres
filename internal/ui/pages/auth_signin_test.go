@@ -963,3 +963,31 @@ func TestSignInForwardsInteractivePromptToSSOAndStripsFromAuthorize(t *testing.T
 		assert.Contains(t, body, url.QueryEscape("/ui/auth/callback?redirect=%2Fui%2Fusers%3Fpage%3D2"))
 	})
 }
+
+func TestRenderNoAccount(t *testing.T) {
+	s := &SignIn{Upstream: siThemed()}
+	rec := httptest.NewRecorder()
+	s.RenderNoAccount(rec, httptest.NewRequest(http.MethodGet, "/auth/oidc/callback", nil), bridge.NoAccountInfo{
+		ReturnedEmail:     "new.person@acme.example",
+		ReturnedName:      "New <Person>",
+		ProviderName:      "Acme Entra ID",
+		ProviderLogoutURL: "https://login.microsoftonline.com/common/oauth2/v2.0/logout",
+		LoginURL:          "/ui/auth/login",
+	})
+	require.Equal(t, http.StatusForbidden, rec.Code)
+	assert.Equal(t, "no-store", rec.Header().Get("Cache-Control"))
+	body := rec.Body.String()
+	for _, want := range []string{
+		"No account for this sign-in",
+		"There is no account here for new.person@acme.example.",
+		"Signed in at Acme Entra ID as",
+		"New &lt;Person&gt;",
+		"If this is you, ask your administrator to add you, then sign in again.",
+		"Signing out of this site is not enough: sign out of Acme Entra ID itself, your organisation's sign-in",
+		"Sign out of Acme Entra ID",
+		"https://login.microsoftonline.com/common/oauth2/v2.0/logout",
+		"Use a different email",
+	} {
+		assert.Contains(t, body, want)
+	}
+}

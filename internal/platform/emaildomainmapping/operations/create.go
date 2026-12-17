@@ -29,6 +29,7 @@ type CreateCommand struct {
 	// default, on.
 	MatchRequestedEmail *bool `json:"matchRequestedEmail,omitempty"`
 	ForceIDPLogin       bool  `json:"forceIdpLogin,omitempty"`
+	AutoCreateUsers     bool  `json:"autoCreateUsers,omitempty"`
 }
 
 // validate2FA checks the 2FA fields: every method must be known, and at least
@@ -133,6 +134,7 @@ func CreateMapping(repo *emaildomainmapping.Repository, idps *identityprovider.R
 				e.MatchRequestedEmail = *cmd.MatchRequestedEmail
 			}
 			e.ForceIDPLogin = cmd.ForceIDPLogin
+			e.AutoCreateUsers = cmd.AutoCreateUsers
 
 			event := EmailDomainMappingCreated{
 				Metadata:    usecase.NewEventMetadata(ec, EmailDomainMappingCreatedType, Source, subjectFor(e.ID)),

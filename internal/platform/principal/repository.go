@@ -600,6 +600,7 @@ func (r *Repository) Persist(ctx context.Context, p *Principal, tx *usecasepgx.D
 		DevClientSecretUpdatedAt: devClientSecretUpdatedAt,
 		Synthetic:                p.Synthetic,
 		PasswordChangeRequired:   passwordChangeRequired,
+		SharedAccount:            p.SharedAccount,
 	}); err != nil {
 		return err
 	}
@@ -1022,6 +1023,7 @@ func rowToPrincipal(row dbq.IamPrincipal) (*Principal, error) {
 		ServiceAccountID:         row.ServiceAccountID,
 		AllApplications:          row.AllApplications,
 		Synthetic:                row.Synthetic,
+		SharedAccount:            row.SharedAccount,
 		CreatedAt:                row.CreatedAt,
 		UpdatedAt:                row.UpdatedAt,
 		SessionsValidAfter:       row.SessionsValidAfter,

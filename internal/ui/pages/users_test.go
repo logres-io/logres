@@ -1325,3 +1325,34 @@ func TestUserDrawerAuditSection(t *testing.T) {
 		t.Error("the audit log was read without the permission")
 	}
 }
+
+// The edit dialog's "Shared account" switch: shown, and sent in the one PUT
+// only when it changed (alone or with the name); the drawer badges it.
+func TestUserEditSharedAccount(t *testing.T) {
+	h := newUsrHarness()
+	body := usrBody(t, h.do(t, anchorAdmin(), req{target: "/ui/users/prn_2/edit", datastar: true}))
+	mustContain(t, body, `name="sharedAccount"`, "Shared account", "Several people sign in as this user.")
+
+	post := func(form url.Values) {
+		h.users.calls, h.users.updated = nil, principalapi.UpdatePrincipalRequest{}
+		usrBody(t, h.do(t, anchorAdmin(), req{method: http.MethodPost, target: "/ui/users/prn_2/edit", datastar: true, multipart: true, form: form}))
+	}
+	post(url.Values{"name": {"Bob <Builder>"}, "scope": {"CLIENT"}, "clientId": {"clt_acme"}, "sharedAccount": {"true"}})
+	if !slices.Equal(h.users.calls, []string{"update:prn_2"}) || h.users.updated.SharedAccount == nil || !*h.users.updated.SharedAccount || h.users.updated.Name != nil {
+		t.Errorf("shared on: calls = %v, update = %+v", h.users.calls, h.users.updated)
+	}
+	// Unchanged (off, as stored): nothing is written.
+	post(url.Values{"name": {"Bob <Builder>"}, "scope": {"CLIENT"}, "clientId": {"clt_acme"}})
+	if len(h.users.calls) != 0 {
+		t.Errorf("unchanged wrote %v", h.users.calls)
+	}
+
+	u := h.users.find("prn_2")
+	u.SharedAccount = true
+	mustContain(t, usrBody(t, h.do(t, anchorAdmin(), req{target: "/ui/users/prn_2", datastar: true})), "Shared account")
+	// Turning it off sends false.
+	post(url.Values{"name": {"Bob <Builder>"}, "scope": {"CLIENT"}, "clientId": {"clt_acme"}})
+	if h.users.updated.SharedAccount == nil || *h.users.updated.SharedAccount {
+		t.Errorf("shared off: update = %+v", h.users.updated)
+	}
+}

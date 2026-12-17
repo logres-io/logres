@@ -81,9 +81,9 @@ type edmForm struct {
 	EmailDomain, ProviderID, Scope, Client, Tenant string
 	Require2FA, Remember                           bool
 	// MatchEmail and ForceLogin are the SSO login options (OIDC providers).
-	MatchEmail, ForceLogin bool
-	Methods                                        []string
-	Days                                           string
+	MatchEmail, ForceLogin, AutoCreate bool
+	Methods                            []string
+	Days                               string
 
 	// Move is set when the save would change the provider and waits for the
 	// confirmation: the names of both providers and the direction.
@@ -116,9 +116,9 @@ func (f edmForm) action() string {
 
 func (f edmForm) keys() []string {
 	if f.Edit {
-		return []string{"identityProviderId", "move", "client", "tenant", "matchEmail", "forceLogin", "require2fa", "methods", "remember", "days"}
+		return []string{"identityProviderId", "move", "client", "tenant", "matchEmail", "forceLogin", "autoCreate", "require2fa", "methods", "remember", "days"}
 	}
-	return []string{"emailDomain", "identityProviderId", "scopeType", "client", "tenant", "matchEmail", "forceLogin", "require2fa", "methods", "remember", "days"}
+	return []string{"emailDomain", "identityProviderId", "scopeType", "client", "tenant", "matchEmail", "forceLogin", "autoCreate", "require2fa", "methods", "remember", "days"}
 }
 
 func (f edmForm) firstInvalid() string {
@@ -226,6 +226,7 @@ func submittedEdmForm(r *http.Request, edit bool) edmForm {
 		Remember:    r.PostFormValue("remember") == "true",
 		MatchEmail:  r.PostFormValue("matchEmail") == "true",
 		ForceLogin:  r.PostFormValue("forceLogin") == "true",
+		AutoCreate:  r.PostFormValue("autoCreate") == "true",
 		Methods:     formSet(r.PostForm["methods"]),
 		Days:        strings.TrimSpace(r.PostFormValue("days")),
 	}
@@ -378,6 +379,7 @@ func (h *EmailDomains) createCommand(r *http.Request, ac *auth.AuthContext, f *e
 	if f.showSSO() {
 		cmd.MatchRequestedEmail = &f.MatchEmail
 		cmd.ForceIDPLogin = f.ForceLogin
+		cmd.AutoCreateUsers = f.AutoCreate
 	}
 	if f.show2FA() {
 		days, ok := f.twoFactor()
@@ -436,7 +438,7 @@ func (h *EmailDomains) editForm(w http.ResponseWriter, r *http.Request) {
 		ProviderID: m.IdentityProviderID, Scope: string(m.ScopeType), Tenant: deref(m.RequiredOIDCTenantID),
 		Require2FA: m.Require2FA, Methods: slices.Clone(m.Allowed2FAMethods), Remember: m.RememberDeviceEnabled,
 		Days:       strconv.Itoa(m.RememberDeviceDays),
-		MatchEmail: m.MatchRequestedEmail, ForceLogin: m.ForceIDPLogin,
+		MatchEmail: m.MatchRequestedEmail, ForceLogin: m.ForceIDPLogin, AutoCreate: m.AutoCreateUsers,
 	}
 	if id := ids.StringPtr(m.PrimaryClientID); id != nil {
 		f.Client = clientIdentifierOf(ctx, h.ClientNames, *id)
@@ -566,6 +568,7 @@ func (h *EmailDomains) updateCommand(r *http.Request, ac *auth.AuthContext, m *e
 	if f.showSSO() {
 		cmd.MatchRequestedEmail = &f.MatchEmail
 		cmd.ForceIDPLogin = &f.ForceLogin
+		cmd.AutoCreateUsers = &f.AutoCreate
 	}
 	if f.show2FA() {
 		if days, ok := f.twoFactor(); ok {
