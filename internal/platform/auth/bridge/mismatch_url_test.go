@@ -5,19 +5,17 @@ import (
 	"testing"
 )
 
-func strPtr(s string) *string { return &s }
-
 func TestBuildMismatchLoginURLPreservesReturnChain(t *testing.T) {
 	t.Run("preserves full OAuth round-trip params", func(t *testing.T) {
 		s := &OIDCLoginState{
-			OAuthClientID:            strPtr("app_1"),
-			OAuthRedirectURI:         strPtr("https://app.example/auth/callback"),
-			OAuthScope:               strPtr("openid profile email"),
-			OAuthState:               strPtr("state_abc"),
-			OAuthCodeChallenge:       strPtr("cc_123"),
-			OAuthCodeChallengeMethod: strPtr("S256"),
-			OAuthNonce:               strPtr("nonce_xyz"),
-			OAuthResource:            strPtr("https://api.example"),
+			OAuthClientID:            new("app_1"),
+			OAuthRedirectURI:         new("https://app.example/auth/callback"),
+			OAuthScope:               new("openid profile email"),
+			OAuthState:               new("state_abc"),
+			OAuthCodeChallenge:       new("cc_123"),
+			OAuthCodeChallengeMethod: new("S256"),
+			OAuthNonce:               new("nonce_xyz"),
+			OAuthResource:            new("https://api.example"),
 		}
 		got := buildMismatchLoginURL(s)
 		u, err := url.Parse(got)
@@ -47,7 +45,7 @@ func TestBuildMismatchLoginURLPreservesReturnChain(t *testing.T) {
 	})
 
 	t.Run("preserves interaction uid", func(t *testing.T) {
-		s := &OIDCLoginState{InteractionUID: strPtr("int_99")}
+		s := &OIDCLoginState{InteractionUID: new("int_99")}
 		if got := buildMismatchLoginURL(s); got != "/ui/auth/login?interaction=int_99" {
 			t.Errorf("got %q", got)
 		}
@@ -55,7 +53,7 @@ func TestBuildMismatchLoginURLPreservesReturnChain(t *testing.T) {
 
 	t.Run("preserves direct console redirect wrapped in /ui/auth/callback", func(t *testing.T) {
 		s := &OIDCLoginState{
-			ReturnURL: strPtr("/ui/auth/callback?redirect=%2Fui%2Fusers%3Fpage%3D2"),
+			ReturnURL: new("/ui/auth/callback?redirect=%2Fui%2Fusers%3Fpage%3D2"),
 		}
 		got := buildMismatchLoginURL(s)
 		u, err := url.Parse(got)
@@ -68,7 +66,7 @@ func TestBuildMismatchLoginURLPreservesReturnChain(t *testing.T) {
 	})
 
 	t.Run("preserves direct /ui path ReturnURL", func(t *testing.T) {
-		s := &OIDCLoginState{ReturnURL: strPtr("/ui/clients/clt_1?tab=settings")}
+		s := &OIDCLoginState{ReturnURL: new("/ui/clients/clt_1?tab=settings")}
 		u, _ := url.Parse(buildMismatchLoginURL(s))
 		if u.Query().Get("redirect") != "/ui/clients/clt_1?tab=settings" {
 			t.Errorf("got %q", u.String())
@@ -83,7 +81,7 @@ func TestBuildMismatchLoginURLPreservesReturnChain(t *testing.T) {
 			"/ui/auth/callback?redirect=https%3A%2F%2Fevil.example",
 			"/dashboard",
 		} {
-			s := &OIDCLoginState{ReturnURL: strPtr(bad)}
+			s := &OIDCLoginState{ReturnURL: new(bad)}
 			if got := buildMismatchLoginURL(s); got != "/ui/auth/login" {
 				t.Errorf("bad ReturnURL %q produced %q, want /ui/auth/login", bad, got)
 			}
@@ -93,13 +91,13 @@ func TestBuildMismatchLoginURLPreservesReturnChain(t *testing.T) {
 
 func TestBuildAuthorizeRedirectPreservesStateAndOmitsPrompt(t *testing.T) {
 	s := &OIDCLoginState{
-		OAuthClientID:            strPtr("app_1"),
-		OAuthRedirectURI:         strPtr("https://app.example/cb"),
-		OAuthScope:               strPtr("openid email"),
-		OAuthState:               strPtr("st_42"),
-		OAuthCodeChallenge:       strPtr("cc"),
-		OAuthCodeChallengeMethod: strPtr("S256"),
-		OAuthNonce:               strPtr("n1"),
+		OAuthClientID:            new("app_1"),
+		OAuthRedirectURI:         new("https://app.example/cb"),
+		OAuthScope:               new("openid email"),
+		OAuthState:               new("st_42"),
+		OAuthCodeChallenge:       new("cc"),
+		OAuthCodeChallengeMethod: new("S256"),
+		OAuthNonce:               new("n1"),
 	}
 	u, err := url.Parse(buildAuthorizeRedirect(s))
 	if err != nil {
@@ -125,11 +123,11 @@ func TestIdentityMatchesRequested(t *testing.T) {
 		want                     bool
 	}{
 		{"no requested email always matches", nil, "bob@x.example", "", true},
-		{"empty requested email always matches", strPtr(""), "bob@x.example", "", true},
-		{"email matches case-insensitively", strPtr("alice@x.example"), "Alice@X.example", "", true},
-		{"preferred_username (UPN) matches when mail differs", strPtr("alice.smith@x.example"), "alices@x.example", "Alice.Smith@x.example", true},
-		{"neither claim matches", strPtr("alice@x.example"), "bob@x.example", "bob@x.example", false},
-		{"empty preferred_username does not match", strPtr("alice@x.example"), "bob@x.example", "", false},
+		{"empty requested email always matches", new(""), "bob@x.example", "", true},
+		{"email matches case-insensitively", new("alice@x.example"), "Alice@X.example", "", true},
+		{"preferred_username (UPN) matches when mail differs", new("alice.smith@x.example"), "alices@x.example", "Alice.Smith@x.example", true},
+		{"neither claim matches", new("alice@x.example"), "bob@x.example", "bob@x.example", false},
+		{"empty preferred_username does not match", new("alice@x.example"), "bob@x.example", "", false},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

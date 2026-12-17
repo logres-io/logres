@@ -368,8 +368,8 @@ func (JSONSplit) splitKind() string { return "json" }
 func (XMLSplit) splitKind() string  { return "xml" }
 
 func (HTTPLogresTokenAuth) httpAuthKind() string { return "flowcatalyst-token" }
-func (HTTPBasicAuth) httpAuthKind() string             { return "basic" }
-func (HTTPBearerAuth) httpAuthKind() string            { return "bearer" }
+func (HTTPBasicAuth) httpAuthKind() string       { return "basic" }
+func (HTTPBearerAuth) httpAuthKind() string      { return "bearer" }
 
 func (WatermarkTrack) trackKind() string { return "watermark" }
 func (StatusTrack) trackKind() string    { return "status" }

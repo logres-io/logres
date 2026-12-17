@@ -63,18 +63,18 @@ func TestDispatchDoesNotChangeThePlanItIsCalledOn(t *testing.T) {
 
 type secondTestEvent struct{ id string }
 
-func (e secondTestEvent) EventID() string             { return e.id }
-func (secondTestEvent) EventType() string             { return "shop:catalog:second:saved" }
-func (secondTestEvent) SpecVersion() string           { return "1.0" }
-func (secondTestEvent) Source() string                { return "shop:catalog" }
-func (secondTestEvent) Subject() string               { return "catalog.second.1" }
-func (secondTestEvent) Time() time.Time               { return time.Unix(0, 0) }
-func (secondTestEvent) PrincipalID() string           { return "" }
-func (secondTestEvent) CorrelationID() string         { return "" }
-func (secondTestEvent) CausationID() string           { return "" }
-func (secondTestEvent) ExecutionID() string           { return "" }
-func (secondTestEvent) MessageGroup() string          { return "" }
-func (secondTestEvent) ToDataJSON() ([]byte, error)   { return []byte(`{}`), nil }
+func (e secondTestEvent) EventID() string           { return e.id }
+func (secondTestEvent) EventType() string           { return "shop:catalog:second:saved" }
+func (secondTestEvent) SpecVersion() string         { return "1.0" }
+func (secondTestEvent) Source() string              { return "shop:catalog" }
+func (secondTestEvent) Subject() string             { return "catalog.second.1" }
+func (secondTestEvent) Time() time.Time             { return time.Unix(0, 0) }
+func (secondTestEvent) PrincipalID() string         { return "" }
+func (secondTestEvent) CorrelationID() string       { return "" }
+func (secondTestEvent) CausationID() string         { return "" }
+func (secondTestEvent) ExecutionID() string         { return "" }
+func (secondTestEvent) MessageGroup() string        { return "" }
+func (secondTestEvent) ToDataJSON() ([]byte, error) { return []byte(`{}`), nil }
 
 func TestPlanMergeAndPlanOf(t *testing.T) {
 	job := func(id string) outbox.DispatchJob {
