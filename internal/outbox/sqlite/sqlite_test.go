@@ -238,7 +238,9 @@ func TestSDKOutboxSQLWriterCompatibility(t *testing.T) {
 
 // End-to-end Processor test against SQLite: simulated platform outage + per-row
 // retryable failures + concurrent group dispatch, verifying every row is
-// delivered once and every message group arrives in exact written order.
+// delivered once and every message group arrives in exact written order. EVENT
+// rows: the per-row retryable answers are ones the push gateway never gives (a
+// PUSH group may go in one request, see outbox.runsKeepOrder).
 func TestProcessorEndToEndOrderAndRecovery(t *testing.T) {
 	t.Parallel()
 	db, repo := openTestDB(t)
@@ -250,13 +252,13 @@ func TestProcessorEndToEndOrderAndRecovery(t *testing.T) {
 		for i := range 8 {
 			id := fmt.Sprintf("%s-%02d", g, i+1)
 			// Mix sub-second and whole-second RFC3339 timestamps to verify unixepoch ordering.
-			insertRow(t, db, id, "PUSH", "grp-"+g, at.Add(time.Duration(i)*time.Millisecond), 0, 0, "")
+			insertRow(t, db, id, "EVENT", "grp-"+g, at.Add(time.Duration(i)*time.Millisecond), 0, 0, "")
 			written["grp-"+g] = append(written["grp-"+g], id)
 			total++
 		}
 	}
 	for i := range 5 {
-		insertRow(t, db, fmt.Sprintf("u-%02d", i+1), "PUSH", "", at.Add(time.Duration(i)*time.Millisecond), 0, 0, "")
+		insertRow(t, db, fmt.Sprintf("u-%02d", i+1), "EVENT", "", at.Add(time.Duration(i)*time.Millisecond), 0, 0, "")
 		total++
 	}
 

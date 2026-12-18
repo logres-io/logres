@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"math/rand/v2"
 	"slices"
 	"strings"
@@ -18,12 +19,19 @@ import (
 
 // Config tunes the outbox processor.
 type Config struct {
+	// PollInterval is the wait after a claim that came back short (fewer than BatchSize rows) or
+	// empty: a full claim is followed by the next one at once while fewer than MaxInFlight rows
+	// are in flight, so a standing backlog drains as fast as the platform takes it, not at
+	// BatchSize rows per PollInterval. At MaxInFlight the next claim waits for in-flight rows to
+	// settle (or for the next tick).
 	PollInterval time.Duration
-	BatchSize    int
-	MaxInFlight  int64
-	HTTPTimeout  time.Duration
-	PlatformURL  string
-	AuthToken    string
+	// BatchSize is the most rows one claim takes, and the most rows one request carries.
+	BatchSize int
+	// MaxInFlight caps the claimed rows not yet settled; at or above it nothing is claimed.
+	MaxInFlight int64
+	HTTPTimeout time.Duration
+	PlatformURL string
+	AuthToken   string
 	// TokenSource, when non-nil, supplies the platform bearer token per request
 	// (self-refreshing) and takes precedence over the static AuthToken. Used by
 	// the standalone poller to mint its own client_credentials token.
@@ -188,7 +196,57 @@ type Processor struct {
 	holdMu   sync.Mutex
 	holds    map[string]time.Time
 	failures map[string]int
+
+	// rateHolds are the rate-limit holds in force, per item type (see rateLimit); rateLimited
+	// counts the rows the platform refused with a 429 since start.
+	rateMu      sync.Mutex
+	rateHolds   map[common.OutboxItemType]*rateHold
+	rateLimited atomic.Uint64
+
+	// settled is signalled (never closed) each time claimed rows settle, so a poll loop waiting at
+	// MaxInFlight with a backlog claims again at once. Buffered 1: one signal is enough.
+	settled chan struct{}
+	// work counts the dispatch goroutines, so Run can let them record their outcome on a stop.
+	work sync.WaitGroup
 }
+
+// rateHold is one rate-limit hold of an item type: from the first 429 until no 429 of the type has
+// come for rateHoldQuiet after its last hold passed.
+type rateHold struct {
+	since, until time.Time
+	retryAfter   time.Duration // the last Retry-After
+	refusals     int           // requests refused
+	rows         int           // rows refused
+	groups       map[string]struct{}
+}
+
+// RateLimitHold is a rate-limit hold in force, for the status/admin surface.
+type RateLimitHold struct {
+	ItemType common.OutboxItemType `json:"itemType"`
+	Since    time.Time             `json:"since"`
+	// Until is when its last hold passes; the hold is over once no 429 has come for a while after.
+	Until time.Time `json:"until"`
+	// RetryAfter is the platform's last Retry-After, as a Go duration ("1s").
+	RetryAfter string `json:"retryAfter"`
+	// Refusals counts the refused requests, Rows their rows, Groups the distinct message groups
+	// held (0 for ungrouped rows, which are held by type).
+	Refusals int `json:"refusals"`
+	Rows     int `json:"rows"`
+	Groups   int `json:"groups"`
+}
+
+const (
+	// rateHoldQuiet is how long after its last hold passed a rate-limit hold is reported over: a
+	// platform that refuses every second or so holds one hold, not one per refusal.
+	rateHoldQuiet = 5 * time.Second
+	// stopRecordTimeout bounds a call that records an outcome once Run's context is cancelled: a
+	// stopping poller still returns its rows (or deletes the delivered ones) at once, instead of
+	// leaving them IN_PROGRESS for crash recovery.
+	stopRecordTimeout = 3 * time.Second
+	// stopWait bounds how long Run waits, on a stop, for the dispatches to record their outcome. It
+	// is under the 5 s the standalone poller gives Run to return.
+	stopWait = 4 * time.Second
+)
 
 // Hold key prefixes: what a hold applies to.
 const (
@@ -310,6 +368,93 @@ func (p *Processor) Holds() []HoldInfo {
 	return out
 }
 
+// rateLimit holds what the platform refused with a 429 for retryAfter (each row's message group,
+// or its type for an ungrouped row), before the rows go back to PENDING, and records the
+// rate-limit hold of their type: it logs one line when a hold starts and none for the refusals
+// that come while it lasts (endRateHolds logs its end). items are the refused rows of one request,
+// or of one wave, all of one type.
+func (p *Processor) rateLimit(items []Item, retryAfter time.Duration) {
+	if len(items) == 0 {
+		return
+	}
+	now := time.Now()
+	until := now.Add(retryAfter)
+	groups := map[string]struct{}{}
+	for _, it := range items {
+		p.holdUntil(holdKey(it), until)
+		if grouped(it) {
+			groups[*it.MessageGroup] = struct{}{}
+		}
+	}
+	p.rateLimited.Add(uint64(len(items)))
+	t := items[0].ItemType
+	p.rateMu.Lock()
+	if p.rateHolds == nil {
+		p.rateHolds = map[common.OutboxItemType]*rateHold{}
+	}
+	h := p.rateHolds[t]
+	started := h == nil
+	if started {
+		h = &rateHold{since: now, groups: map[string]struct{}{}}
+		p.rateHolds[t] = h
+	}
+	if until.After(h.until) {
+		h.until = until
+	}
+	h.retryAfter = retryAfter
+	h.refusals++
+	h.rows += len(items)
+	maps.Copy(h.groups, groups)
+	p.rateMu.Unlock()
+	if started {
+		slog.Warn("outbox rate-limit hold: the platform refuses this type for now; its rows wait in the outbox and go again after the Retry-After",
+			"type", string(t), "groups", len(groups), "rows", len(items), "retryAfter", retryAfter)
+	}
+}
+
+// endRateHolds ends, and logs, the rate-limit holds whose last hold passed rateHoldQuiet before now
+// with no 429 since.
+func (p *Processor) endRateHolds(now time.Time) {
+	type ended struct {
+		t common.OutboxItemType
+		h *rateHold
+	}
+	var over []ended
+	p.rateMu.Lock()
+	for t, h := range p.rateHolds {
+		if now.Sub(h.until) >= rateHoldQuiet {
+			over = append(over, ended{t, h})
+			delete(p.rateHolds, t)
+		}
+	}
+	p.rateMu.Unlock()
+	for _, e := range over {
+		slog.Info("outbox rate-limit hold over",
+			"type", string(e.t), "held", e.h.until.Sub(e.h.since).Round(time.Millisecond),
+			"refusals", e.h.refusals, "rows", e.h.rows, "groups", len(e.h.groups))
+	}
+}
+
+// RateLimitHolds returns the rate-limit holds in force: the item types the platform is refusing
+// with a 429 (the push gateway's PUSH_RATE or PUSH_PAUSED, for one).
+func (p *Processor) RateLimitHolds() []RateLimitHold {
+	p.rateMu.Lock()
+	defer p.rateMu.Unlock()
+	out := make([]RateLimitHold, 0, len(p.rateHolds))
+	for t, h := range p.rateHolds {
+		out = append(out, RateLimitHold{
+			ItemType: t, Since: h.since.UTC(), Until: h.until.UTC(), RetryAfter: h.retryAfter.String(),
+			Refusals: h.refusals, Rows: h.rows, Groups: len(h.groups),
+		})
+	}
+	slices.SortFunc(out, func(a, b RateLimitHold) int { return strings.Compare(string(a.ItemType), string(b.ItemType)) })
+	return out
+}
+
+// RateLimited returns how many rows the platform refused with a 429 since process start (each
+// refusal of a row counts; the row is sent again).
+func (p *Processor) RateLimited() uint64 { return p.rateLimited.Load() }
+
 // claimFilter is what the next claim leaves alone: inactive groups and the holds in force at now.
 func (p *Processor) claimFilter(now time.Time) ClaimFilter {
 	f := ClaimFilter{Groups: p.groups.Inactive()}
@@ -336,14 +481,28 @@ func NewProcessor(cfg Config, repo Repository) *Processor {
 	d := NewHTTPDispatcher(cfg.PlatformURL, cfg.AuthToken, cfg.HTTPTimeout)
 	d.tokenSource = cfg.TokenSource
 	p := &Processor{
-		cfg:          cfg,
-		repo:         repo,
-		dispatcher:   d,
-		groupBatcher: newGroupBatcher(cfg.MaxConcurrentGroups),
-		groups:       NewGroupStateManager(),
+		cfg:        cfg,
+		repo:       repo,
+		dispatcher: d,
+		groups:     NewGroupStateManager(),
+		settled:    make(chan struct{}, 1),
 	}
+	p.groupBatcher = newGroupBatcher(cfg.MaxConcurrentGroups, runMaxRows(cfg.BatchSize), p.maxRequestBytes())
 	d.gate = p.leading
 	return p
+}
+
+// settle counts n claimed rows as settled (recorded, put back or left to crash recovery) and wakes
+// a poll loop waiting at MaxInFlight.
+func (p *Processor) settle(n int) {
+	if n == 0 {
+		return
+	}
+	p.inFlight.Add(-int64(n))
+	select {
+	case p.settled <- struct{}{}:
+	default: // a wake-up is already pending (or nobody waits: NewProcessor makes the channel)
+	}
 }
 
 // leading reports whether this processor may claim and send now.
@@ -355,6 +514,24 @@ func (p *Processor) dbCtx(ctx context.Context) (context.Context, context.CancelF
 		return ctx, func() {}
 	}
 	return context.WithTimeout(ctx, p.cfg.DBTimeout)
+}
+
+// recordCtx bounds a repository call that records what already happened to claimed rows (delivered,
+// refused, failed, or put back unsent). It is detached from ctx's cancel: a poller that is
+// stopping still records it, so a clean stop deletes what was delivered and returns the rest to
+// PENDING at once instead of leaving them IN_PROGRESS until crash recovery. Once ctx is cancelled
+// the call is bounded by stopRecordTimeout (or Config.DBTimeout, if shorter); before that, by
+// Config.DBTimeout as every repository call is.
+func (p *Processor) recordCtx(ctx context.Context) (context.Context, context.CancelFunc) {
+	detached := context.WithoutCancel(ctx)
+	if ctx.Err() == nil {
+		return p.dbCtx(detached)
+	}
+	d := stopRecordTimeout
+	if p.cfg.DBTimeout > 0 {
+		d = min(d, p.cfg.DBTimeout)
+	}
+	return context.WithTimeout(detached, d)
 }
 
 // Activity is what the poll loop last did, for a health check.
@@ -456,6 +633,13 @@ func (p *Processor) prepare(parent context.Context) error {
 
 // Run drives the processor until ctx is cancelled. Two tickers: the poll
 // loop (claim + dispatch) and the crash-recovery loop (reset stuck rows).
+//
+// A claim that comes back full (BatchSize rows) means a backlog stands: the next claim follows at
+// once while fewer than MaxInFlight rows are in flight, and, at MaxInFlight, as soon as claimed
+// rows settle. Only a short or empty claim waits for the next tick (or a push wake-up).
+//
+// On a stop Run waits (up to stopWait) for the dispatches under way to record their outcome, so
+// the rows they hold are deleted or put back to PENDING before it returns.
 func (p *Processor) Run(ctx context.Context) {
 	tick := time.NewTicker(p.cfg.PollInterval)
 	defer tick.Stop()
@@ -492,42 +676,87 @@ func (p *Processor) Run(ctx context.Context) {
 		listen(p.leading())
 	}
 	p.noteIteration()
+	backlog := false // the last claim came back full (or was held back at MaxInFlight)
 	for {
+		if backlog && p.inFlight.Load() < p.cfg.MaxInFlight {
+			// a backlog stands and there is room: claim again at once
+			select {
+			case <-ctx.Done(): // shutdown
+				p.stop()
+				return
+			case <-recoveryTick.C: // crash recovery is due; it must not wait for the backlog
+				p.recoverStuck(ctx)
+			default:
+				backlog = p.poll(ctx, listen)
+			}
+			p.noteIteration()
+			continue
+		}
+		var settled <-chan struct{} // nil (never ready) unless a backlog waits at MaxInFlight
+		if backlog {
+			settled = p.settled
+		}
 		select {
-		case <-ctx.Done():
-			slog.Info("outbox processor stopped")
+		case <-ctx.Done(): // shutdown
+			p.stop()
 			return
-		case <-woken:
-			p.poll(ctx, listen)
-		case <-tick.C:
-			p.poll(ctx, listen)
-		case <-recoveryTick.C:
-			if !p.leading() {
-				break
-			}
-			threshold := p.cfg.RecoveryThreshold
-			if threshold <= 0 {
-				threshold = 5 * time.Minute
-			}
-			rctx, cancel := p.dbCtx(ctx)
-			if n, err := p.repo.RecoverStuck(rctx, threshold); err != nil {
-				slog.Warn("outbox recover stuck failed", "err", err)
-			} else if n > 0 {
-				slog.Info("outbox recovered stuck items", "count", n)
-			}
-			cancel()
+		case <-woken: // a PUSH row was written
+			backlog = p.poll(ctx, listen)
+		case <-tick.C: // the poll interval passed
+			backlog = p.poll(ctx, listen)
+		case <-settled: // claimed rows settled below MaxInFlight; the loop claims again
+		case <-recoveryTick.C: // crash recovery is due
+			p.recoverStuck(ctx)
 		}
 		p.noteIteration()
 	}
 }
 
-// poll is one tick of the poll loop: only the leader claims; a new leadership reloads the stored
-// state; the takeover recovery runs when it is due.
-func (p *Processor) poll(ctx context.Context, listen func(bool)) {
+// stop waits, at most stopWait, for the dispatches under way to record their outcome (they see the
+// cancelled context: a request not yet answered is given up and its rows are put back).
+func (p *Processor) stop() {
+	done := make(chan struct{}) // closed by the waiter below once every dispatch returned
+	go func() {
+		p.work.Wait()
+		close(done)
+	}()
+	select {
+	case <-done: // every dispatch recorded its outcome
+		slog.Info("outbox processor stopped")
+	case <-time.After(stopWait): // a dispatch is stuck; its rows are left to crash recovery
+		slog.Warn("outbox processor stopped with dispatches still running; crash recovery returns their rows",
+			"inFlight", p.inFlight.Load())
+	}
+}
+
+// recoverStuck is the crash-recovery tick: the leader returns rows IN_PROGRESS longer than
+// RecoveryThreshold to PENDING.
+func (p *Processor) recoverStuck(ctx context.Context) {
+	if !p.leading() {
+		return
+	}
+	threshold := p.cfg.RecoveryThreshold
+	if threshold <= 0 {
+		threshold = 5 * time.Minute
+	}
+	rctx, cancel := p.dbCtx(ctx)
+	defer cancel()
+	if n, err := p.repo.RecoverStuck(rctx, threshold); err != nil {
+		slog.Warn("outbox recover stuck failed", "err", err)
+	} else if n > 0 {
+		slog.Info("outbox recovered stuck items", "count", n)
+	}
+}
+
+// poll is one turn of the poll loop: only the leader claims; a new leadership reloads the stored
+// state; the takeover recovery runs when it is due. It reports whether a backlog may stand: the
+// claim came back full, or nothing was claimed because MaxInFlight rows are in flight.
+func (p *Processor) poll(ctx context.Context, listen func(bool)) bool {
+	p.endRateHolds(time.Now())
 	if !p.leading() {
 		p.prepared = false // only the leader polls; a new leadership reloads the stored state
 		listen(false)
-		return
+		return false
 	}
 	if p.Term != nil {
 		if t := p.Term(); t != p.term {
@@ -536,9 +765,9 @@ func (p *Processor) poll(ctx context.Context, listen func(bool)) {
 	}
 	listen(true)
 	if p.inFlight.Load() >= p.cfg.MaxInFlight {
-		return // backpressure; the next poll picks the rows up
+		return true // backpressure: claim again once rows settle
 	}
-	p.tick(ctx)
+	full := p.tick(ctx)
 	if p.prepared && !p.recoverAt.IsZero() && !time.Now().Before(p.recoverAt) {
 		cr := p.repo.(ClaimRecoverer) //nolint:errcheck // recoverAt is set only for a ClaimRecoverer
 		rctx, cancel := p.dbCtx(ctx)
@@ -546,7 +775,7 @@ func (p *Processor) poll(ctx context.Context, listen func(bool)) {
 		cancel()
 		if err != nil {
 			slog.Warn("outbox could not return the rows claimed before this leadership; retrying", "err", err)
-			return
+			return full
 		}
 		p.recoverAt = time.Time{}
 		if n > 0 {
@@ -554,13 +783,18 @@ func (p *Processor) poll(ctx context.Context, listen func(bool)) {
 				"count", n)
 		}
 	}
+	return full
 }
 
-func (p *Processor) tick(ctx context.Context) {
+// tick claims once and dispatches what it claimed. It reports whether the claim came back full
+// (BatchSize rows, some of them dispatched): a backlog may stand, so the poll loop claims again at
+// once. A claim whose rows all went straight back (held, paused, the leadership lost) is not full:
+// claiming again at once would only take them again.
+func (p *Processor) tick(ctx context.Context) bool {
 	if !p.prepared {
 		if err := p.prepare(ctx); err != nil {
 			slog.Warn("outbox start-up preparation failed; nothing is claimed until it succeeds", "err", err)
-			return
+			return false
 		}
 		p.prepared = true
 	}
@@ -570,10 +804,10 @@ func (p *Processor) tick(ctx context.Context) {
 	p.noteClaim(err)
 	if err != nil {
 		slog.Warn("outbox claim failed", "err", err)
-		return
+		return false
 	}
 	if len(items) == 0 {
-		return
+		return false
 	}
 	// A claim's rows come back in no particular order (UPDATE ... RETURNING), and rows written in
 	// the same instant tie on created_at: order them as written, (created_at, id), before a group's
@@ -602,7 +836,7 @@ func (p *Processor) tick(ctx context.Context) {
 		for _, item := range items {
 			release = append(release, item.ID)
 		}
-		return
+		return false
 	}
 	for _, item := range items {
 		key := holdKey(item)
@@ -632,8 +866,9 @@ func (p *Processor) tick(ctx context.Context) {
 	}
 	for _, batch := range byType {
 		p.inFlight.Add(int64(len(batch)))
-		go p.dispatchBatch(ctx, batch)
+		p.work.Go(func() { p.dispatchBatch(ctx, batch) })
 	}
+	return len(items) >= p.cfg.BatchSize && len(release) < len(items)
 }
 
 // dispatchBatch sends a batch of ungrouped, same-ItemType items (OB4) in as
@@ -654,26 +889,31 @@ func (p *Processor) tick(ctx context.Context) {
 // back untouched, after the hold is set.
 //
 // How the cut meets message groups: grouped rows are dispatched by
-// groupBatcher in head-of-line waves containing at most one item per distinct
-// message group (all of the same ItemType), using sendCutGrouped so each wave
-// is cut by count and bytes and bisected on 413 or whole-request 400/403.
-// Because a group's next item is never sent until its predecessor succeeds,
-// neither cutting nor splitting can deliver a later row of a group before an
-// earlier one, nor send a group's later rows after an earlier one failed: no
-// request ever holds two rows of the same group, and a grouped row refused as
-// too large on its own is a terminal BAD_REQUEST, which blocks its group
-// (BlockOnError) without affecting peer groups in the same wave. Ungrouped
-// rows have no order to keep; they are still sent in claim order.
+// groupBatcher in head-of-line waves holding each group's head run (one row,
+// or for PUSH a group's consecutive rows in written order, see runsKeepOrder),
+// all of the same ItemType, using sendCutGrouped so each wave is cut between
+// runs by count and bytes and bisected on 413 or whole-request 400/403.
+// A group's next run is never sent until the one before it is delivered, a
+// cut never splits a run, and a split holds back (NotSent) the later rows of a
+// group whose earlier row was not delivered: so neither can deliver a later
+// row of a group before an earlier one. A grouped row refused as too large on
+// its own is a terminal BAD_REQUEST, which blocks its group (BlockOnError)
+// without affecting peer groups in the same wave. Ungrouped rows have no order
+// to keep; they go here, in claim order.
 func (p *Processor) dispatchBatch(ctx context.Context, batch []Item) {
-	defer p.inFlight.Add(-int64(len(batch)))
+	defer p.settle(len(batch))
 	outcomes, requestFailed := p.dispatcher.sendCut(ctx, batch, p.cfg.BatchSize, p.maxRequestBytes())
 	var succeeded []string
 	var retry []Item
 	// Rows not sent (the leadership lost, or an earlier request of the batch
-	// failed) go back to PENDING untouched once the holds below are set, so
-	// no poll can claim them ahead of the hold.
+	// failed) and rows the platform asked to wait for (429) go back to PENDING
+	// untouched once the holds below are set, so no poll can claim them ahead
+	// of the hold.
 	var unsent []string
 	defer func() { p.releaseIDs(ctx, unsent) }()
+	var limited []Item
+	var limitedFor time.Duration
+	defer func() { p.rateLimit(limited, limitedFor) }() // runs before the release above
 	for _, item := range batch {
 		out, ok := outcomes[item.ID]
 		if !ok {
@@ -684,8 +924,9 @@ func (p *Processor) dispatchBatch(ctx context.Context, batch []Item) {
 			continue
 		}
 		if out.RetryAfter > 0 {
-			p.hold(item, out.RetryAfter)
-			p.release(ctx, item)
+			limited = append(limited, item)
+			limitedFor = max(limitedFor, out.RetryAfter)
+			unsent = append(unsent, item.ID)
 			continue
 		}
 		switch {
@@ -699,7 +940,7 @@ func (p *Processor) dispatchBatch(ctx context.Context, batch []Item) {
 		}
 	}
 	if len(succeeded) > 0 {
-		mctx, cancel := p.dbCtx(ctx)
+		mctx, cancel := p.recordCtx(ctx)
 		err := p.repo.MarkSuccess(mctx, succeeded)
 		cancel()
 		if err != nil {
@@ -737,7 +978,7 @@ func (p *Processor) requeue(ctx context.Context, item Item, out DispatchOutcome)
 	if msg == "" {
 		msg = "no per-item result"
 	}
-	ctx, cancel := p.dbCtx(ctx)
+	ctx, cancel := p.recordCtx(ctx)
 	defer cancel()
 	if err := p.repo.MarkFailed(ctx, []string{item.ID}, out.Status, msg, true); err != nil {
 		slog.Warn("outbox requeue failed; crash recovery will return the row", "id", item.ID, "err", err)
@@ -745,10 +986,43 @@ func (p *Processor) requeue(ctx context.Context, item Item, out DispatchOutcome)
 	p.totalRetried.Add(1)
 }
 
+// requeueAll is requeue for several rows (outs[i] is items[i]'s outcome), one statement per
+// distinct outcome: a request that failed as a whole gives every row of a run the same one.
+func (p *Processor) requeueAll(ctx context.Context, items []Item, outs []DispatchOutcome) {
+	if len(items) == 0 {
+		return
+	}
+	type outcome struct {
+		status common.OutboxStatus
+		msg    string
+	}
+	byOutcome := map[outcome][]string{}
+	var order []outcome
+	for i, it := range items {
+		k := outcome{outs[i].Status, outs[i].Message}
+		if k.msg == "" {
+			k.msg = "no per-item result"
+		}
+		if _, seen := byOutcome[k]; !seen {
+			order = append(order, k)
+		}
+		byOutcome[k] = append(byOutcome[k], it.ID)
+	}
+	ctx, cancel := p.recordCtx(ctx)
+	defer cancel()
+	for _, k := range order {
+		ids := byOutcome[k]
+		if err := p.repo.MarkFailed(ctx, ids, k.status, k.msg, true); err != nil {
+			slog.Warn("outbox requeue failed; crash recovery will return the rows", "ids", ids, "err", err)
+		}
+		p.totalRetried.Add(uint64(len(ids)))
+	}
+}
+
 // refuse records a non-retryable failure: the row keeps its failure status and its message is
 // stored behind BlockingMarker, which is what blocks its group again after a restart.
 func (p *Processor) refuse(ctx context.Context, item Item, out DispatchOutcome) {
-	ctx, cancel := p.dbCtx(ctx)
+	ctx, cancel := p.recordCtx(ctx)
 	defer cancel()
 	if err := p.repo.MarkFailed(ctx, []string{item.ID}, out.Status, BlockingMarker+out.Message, false); err != nil {
 		slog.Warn("outbox mark failed", "id", item.ID, "err", err)
@@ -760,12 +1034,13 @@ func (p *Processor) refuse(ctx context.Context, item Item, out DispatchOutcome) 
 // penalty) so the next poll re-claims it in order behind the failed item.
 func (p *Processor) release(ctx context.Context, item Item) { p.releaseIDs(ctx, []string{item.ID}) }
 
-// releaseIDs puts claimed rows back to PENDING in one statement.
+// releaseIDs puts claimed rows back to PENDING in one statement, also when ctx is cancelled (a
+// stopping poller returns its rows at once; see recordCtx).
 func (p *Processor) releaseIDs(ctx context.Context, ids []string) {
 	if len(ids) == 0 {
 		return
 	}
-	ctx, cancel := p.dbCtx(ctx)
+	ctx, cancel := p.recordCtx(ctx)
 	defer cancel()
 	if err := p.repo.Release(ctx, ids); err != nil {
 		slog.Warn("outbox release failed; crash recovery will return the rows", "ids", ids, "err", err)
@@ -791,12 +1066,12 @@ func (p *Processor) send(ctx context.Context, item Item) groupStep {
 	if out.RetryAfter > 0 {
 		// the platform asked to wait: hold the group, put the row back untouched, and stop the
 		// group for this drain (its other claimed rows are released behind it)
-		p.hold(item, out.RetryAfter)
+		p.rateLimit([]Item{item}, out.RetryAfter)
 		p.release(ctx, item)
 		return stepUndelivered
 	}
 	if out.Status == common.OutboxSuccess {
-		mctx, cancel := p.dbCtx(ctx)
+		mctx, cancel := p.recordCtx(ctx)
 		err := p.repo.MarkSuccess(mctx, []string{item.ID})
 		cancel()
 		if err != nil {
@@ -881,7 +1156,9 @@ func (p *Processor) GroupStates() []GroupInfo { return p.groups.Snapshot() }
 // BlockedGroups returns only the Blocked message groups.
 func (p *Processor) BlockedGroups() []GroupInfo { return p.groups.Blocked() }
 
-// InFlight returns the count of items currently in dispatch.
+// InFlight returns the count of claimed items not yet settled: in dispatch, or waiting in a
+// group's queue for the run before them. Run claims again at once while it is under
+// MaxInFlight and the last claim was full.
 func (p *Processor) InFlight() int64 { return p.inFlight.Load() }
 
 // Totals returns (success, failure) counters since process start; failure

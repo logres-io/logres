@@ -426,19 +426,28 @@ func TestPayloadRefusalsPerItem(t *testing.T) {
 }
 
 // Through Run against an in-memory table, with the cut and the platform's 413
-// in play: no request ever carries two rows of the same message group or mixes
-// grouped and ungrouped rows; distinct groups may share a head-of-line wave
-// request; no grouped row is sent while an earlier row of its group is
-// undelivered; a grouped row refused as too large blocks its group and its
-// later rows are never sent; a retryable failure of a grouped row holds the
-// rest of its group behind it; every ungrouped row is delivered, an oversized
-// one alone.
+// in play, for EVENT rows (one row per group per request) and PUSH rows (a
+// group's consecutive rows in one run): no request ever carries two rows of
+// the same message group (EVENT) or a group's rows apart or out of written
+// order (PUSH), or mixes grouped and ungrouped rows; distinct groups may share
+// a head-of-line wave request; no grouped row is sent while an earlier row of
+// its group is undelivered (or ahead of it in the same request); a grouped row
+// refused as too large blocks its group and its later rows are never sent; a
+// retryable failure of a grouped row holds the rest of its group behind it;
+// every ungrouped row is delivered, an oversized one alone.
 func TestCutAndSplitKeepGroupsInOrder(t *testing.T) {
+	for _, typ := range []common.OutboxItemType{common.OutboxItemEvent, common.OutboxItemPush} {
+		t.Run(string(typ), func(t *testing.T) { cutAndSplitKeepGroupsInOrder(t, typ) })
+	}
+}
+
+func cutAndSplitKeepGroupsInOrder(t *testing.T, typ common.OutboxItemType) {
 	at := time.Date(2026, 11, 20, 12, 0, 0, 0, time.UTC)
 	mk := func(prefix, group string, sizes ...int) []Item {
 		out := make([]Item, len(sizes))
 		for i, n := range sizes {
 			out[i] = sizedItem(fmt.Sprintf("%s-%02d", prefix, i+1), group, n)
+			out[i].ItemType = typ
 			out[i].CreatedAt = at.Add(time.Duration(i) * time.Millisecond)
 		}
 		return out
@@ -466,25 +475,30 @@ func TestCutAndSplitKeepGroupsInOrder(t *testing.T) {
 		mu.Lock()
 		defer mu.Unlock()
 		seenGroups := map[string]bool{}
+		inRequest := map[string]bool{}
 		hasGrouped, hasUngrouped := false, false
+		prevGroup := ""
 		for _, id := range ids {
 			if g, ok := groupOf[id]; ok {
 				hasGrouped = true
-				if seenGroups[g] {
-					violations = append(violations, fmt.Sprintf("group %s appears twice in request %v", g, ids))
+				if seenGroups[g] && (typ != common.OutboxItemPush || prevGroup != g) {
+					violations = append(violations, fmt.Sprintf("group %s appears twice (or apart) in request %v", g, ids))
 				}
 				seenGroups[g] = true
 				for _, earlier := range written[g] {
 					if earlier == id {
 						break
 					}
-					if !delivered[earlier] {
+					if !delivered[earlier] && !inRequest[earlier] {
 						violations = append(violations, id+" sent before "+earlier)
 					}
 				}
+				prevGroup = g
 			} else {
 				hasUngrouped = true
+				prevGroup = ""
 			}
+			inRequest[id] = true
 		}
 		if hasGrouped && hasUngrouped {
 			violations = append(violations, fmt.Sprintf("grouped and ungrouped rows mixed in %v", ids))

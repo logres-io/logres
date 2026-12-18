@@ -14,7 +14,9 @@ import (
 //
 //	GET  /outbox/groups               — non-default (Paused/Blocked) group states
 //	GET  /outbox/groups/blocked       — Blocked groups only
-//	GET  /outbox/holds                — groups/types/rows waiting out a 429 or a retryable failure
+//	GET  /outbox/holds                — groups/types/rows waiting out a 429 or a retryable failure,
+//	                                    the rate-limit holds per type (rateLimits) and the rows
+//	                                    refused with a 429 since start (rateLimitedRows)
 //	POST /outbox/groups/{group}/pause
 //	POST /outbox/groups/{group}/resume
 //	POST /outbox/groups/{group}/unblock  — clear + re-queue the poison (retry)
@@ -28,7 +30,11 @@ func (p *Processor) AdminHandler() http.Handler {
 		writeAdminJSON(w, http.StatusOK, map[string]any{"blocked": p.BlockedGroups()})
 	})
 	r.Get("/outbox/holds", func(w http.ResponseWriter, _ *http.Request) {
-		writeAdminJSON(w, http.StatusOK, map[string]any{"holds": p.Holds()})
+		writeAdminJSON(w, http.StatusOK, map[string]any{
+			"holds":           p.Holds(),
+			"rateLimits":      p.RateLimitHolds(),
+			"rateLimitedRows": p.RateLimited(),
+		})
 	})
 	r.Post("/outbox/groups/{group}/pause", func(w http.ResponseWriter, req *http.Request) {
 		p.PauseGroup(chi.URLParam(req, "group"))

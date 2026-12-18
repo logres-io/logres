@@ -206,18 +206,28 @@ func (d *HTTPDispatcher) sendCut(ctx context.Context, items []Item, maxItems, ma
 	return d.sendCutWith(ctx, items, maxItems, maxBytes, false)
 }
 
-// sendCutGrouped is sendCut for a wave of head-of-line items from distinct
-// message groups: in addition to splitting on 413, a whole-request 400 or 403
-// on multiple items is bisected down to individual items so one malformed or
-// forbidden row cannot falsely mark and block unrelated message groups.
+// sendCutGrouped is sendCut for a wave of grouped items: each message group's
+// head-of-line run (one row, or for a type whose ingest keeps a request's
+// order several consecutive rows, see groupBatcher), the runs of distinct
+// groups one after the other. A run is never cut across two requests
+// (cutRuns), and in addition to splitting on 413, a whole-request 400 or 403
+// on multiple items is bisected, at a run boundary where there is one, so one
+// malformed or forbidden row cannot falsely mark and block unrelated message
+// groups. When a split sends a group's run in two requests, the second
+// request does not carry the group's later rows unless every row of the
+// group in the first was delivered: they are NotSent, to go again in order.
 func (d *HTTPDispatcher) sendCutGrouped(ctx context.Context, items []Item, maxItems, maxBytes int) (map[string]DispatchOutcome, bool) {
 	return d.sendCutWith(ctx, items, maxItems, maxBytes, true)
 }
 
 func (d *HTTPDispatcher) sendCutWith(ctx context.Context, items []Item, maxItems, maxBytes int, isolateRejections bool) (map[string]DispatchOutcome, bool) {
 	parts, out := encodeItems(items)
+	cut := cutParts
+	if isolateRejections {
+		cut = cutRuns
+	}
 	stop, failed := false, false
-	for _, chunk := range cutParts(parts, maxItems, maxBytes) {
+	for _, chunk := range cut(parts, maxItems, maxBytes) {
 		if stop {
 			markNotSent(chunk, out, notSentEarlierFailed)
 			continue
@@ -264,12 +274,18 @@ func requestBytes(parts []part) int {
 }
 
 // encodeItems encodes each item for the request. An item whose payload is not
-// JSON gets a terminal BAD_REQUEST in out and no part; the others keep their
-// order.
+// JSON gets a terminal BAD_REQUEST in out and no part, and the later items of
+// its message group (a run of a grouped wave) are NotSent: they are not sent
+// past it. The others keep their order.
 func encodeItems(items []Item) ([]part, map[string]DispatchOutcome) {
 	out := make(map[string]DispatchOutcome, len(items))
 	parts := make([]part, 0, len(items))
+	var refused map[string]bool // message groups with a row refused here
 	for _, it := range items {
+		if grouped(it) && refused[*it.MessageGroup] {
+			out[it.ID] = DispatchOutcome{NotSent: true, Message: notSentBehindGroup}
+			continue
+		}
 		payload := it.Payload
 		if it.ItemType == common.OutboxItemDispatchJob {
 			payload = normalizeDispatchJobPayload(payload)
@@ -277,11 +293,114 @@ func encodeItems(items []Item) ([]part, map[string]DispatchOutcome) {
 		b, err := json.Marshal(payload)
 		if err != nil {
 			out[it.ID] = DispatchOutcome{Status: common.OutboxBadRequest, Message: "marshal: " + err.Error()}
+			if grouped(it) {
+				if refused == nil {
+					refused = map[string]bool{}
+				}
+				refused[*it.MessageGroup] = true
+			}
 			continue
 		}
 		parts = append(parts, part{item: it, body: b})
 	}
 	return parts, out
+}
+
+// notSentBehindGroup is the message of a grouped item left unsent because an
+// earlier row of its group in the same wave was not delivered.
+const notSentBehindGroup = "not sent: an earlier row of its message group was not delivered"
+
+// sameGroup reports whether a and b are rows of one message group.
+func sameGroup(a, b Item) bool {
+	return grouped(a) && grouped(b) && *a.MessageGroup == *b.MessageGroup
+}
+
+// cutRuns is cutParts for a grouped wave: it cuts only between runs (the
+// consecutive parts of one message group), so a run goes in one request. A run
+// that alone is over maxItems or maxBytes (groupBatcher bounds a run by both,
+// up to the estimate of its bytes) goes in a request of its own.
+func cutRuns(parts []part, maxItems, maxBytes int) [][]part {
+	var chunks [][]part
+	start, size := 0, emptyRequestBytes
+	for i := 0; i < len(parts); {
+		j, runBytes := i+1, len(parts[i].body)
+		for j < len(parts) && sameGroup(parts[j-1].item, parts[j].item) {
+			runBytes += 1 + len(parts[j].body)
+			j++
+		}
+		n := i - start
+		grow := runBytes
+		if n > 0 {
+			grow++ // the comma
+		}
+		if n > 0 && ((maxItems > 0 && n+(j-i) > maxItems) || (maxBytes > 0 && size+grow > maxBytes)) {
+			chunks = append(chunks, parts[start:i:i])
+			start, size, grow = i, emptyRequestBytes, runBytes
+		}
+		size += grow
+		i = j
+	}
+	if start < len(parts) {
+		chunks = append(chunks, parts[start:])
+	}
+	return chunks
+}
+
+// splitPoint is where sendParts splits parts in two: the middle, or for a
+// grouped wave (byRun) the run boundary nearest the middle, when there is one.
+func splitPoint(parts []part, byRun bool) int {
+	h := len(parts) / 2
+	if !byRun {
+		return h
+	}
+	best := -1
+	for i := 1; i < len(parts); i++ {
+		if sameGroup(parts[i-1].item, parts[i].item) {
+			continue
+		}
+		if best < 0 || abs(i-h) < abs(best-h) {
+			best = i
+		}
+	}
+	if best < 0 {
+		return h // one run: split it
+	}
+	return best
+}
+
+func abs(n int) int {
+	if n < 0 {
+		return -n
+	}
+	return n
+}
+
+// behindUndelivered returns rest without the rows of a message group that has
+// a row in sent not delivered (refused, failed, or not sent): those are
+// marked NotSent in out, so a group's later rows never go past an earlier
+// one that was not delivered.
+func behindUndelivered(sent, rest []part, out map[string]DispatchOutcome) []part {
+	var stopped map[string]bool
+	for _, p := range sent {
+		if o := out[p.item.ID]; grouped(p.item) && (o.NotSent || o.Status != common.OutboxSuccess) {
+			if stopped == nil {
+				stopped = map[string]bool{}
+			}
+			stopped[*p.item.MessageGroup] = true
+		}
+	}
+	if len(stopped) == 0 {
+		return rest
+	}
+	keep := make([]part, 0, len(rest))
+	for _, p := range rest {
+		if grouped(p.item) && stopped[*p.item.MessageGroup] {
+			out[p.item.ID] = DispatchOutcome{NotSent: true, Message: notSentBehindGroup}
+			continue
+		}
+		keep = append(keep, p)
+	}
+	return keep
 }
 
 // cutParts cuts parts, in order, into requests of at most maxItems parts and
@@ -348,9 +467,11 @@ func (k requestKind) stops() bool {
 }
 
 // sendParts sends parts in one request and records each part's outcome in
-// out. A 413 of several parts sends the two halves instead, in order; the
-// second only when the first did not stop (a whole failure, a 429, the gate
-// closed), else its parts are NotSent. A 413 of one part is that item's
+// out. A 413 of several parts sends the two halves instead, in order (cut
+// between runs of a group when isolateRejections, see splitPoint); the second
+// only when the first did not stop (a whole failure, a 429, the gate closed),
+// else its parts are NotSent, and in it the rows of a group whose row in the
+// first half was not delivered are NotSent too. A 413 of one part is that item's
 // terminal BAD_REQUEST. When isolateRejections is true, a whole-request 400
 // or 403 of several parts is bisected the same way so a single bad item
 // cannot fail unrelated message groups. It returns how the batch must go on:
@@ -375,12 +496,12 @@ func (d *HTTPDispatcher) sendParts(ctx context.Context, parts []part, out map[st
 		}
 		return kind
 	}
-	h := len(parts) / 2
+	h := splitPoint(parts, isolateRejections)
 	if k := d.sendParts(ctx, parts[:h:h], out, isolateRejections); k.stops() {
 		markNotSent(parts[h:], out, notSentEarlierFailed)
 		return k
 	}
-	return d.sendParts(ctx, parts[h:], out, isolateRejections)
+	return d.sendParts(ctx, behindUndelivered(parts[:h], parts[h:], out), out, isolateRejections)
 }
 
 // post sends parts in one request and maps the answer to an outcome per item,
@@ -405,20 +526,25 @@ func (d *HTTPDispatcher) post(ctx context.Context, parts []part) (map[string]Dis
 	}
 	req.Header.Set("Content-Type", "application/json")
 	if err := d.setAuthHeader(ctx, req); err != nil {
+		if ctx.Err() != nil {
+			return notSentAll(items, notSentStopping), requestNotSent
+		}
 		// Couldn't mint a token → treat like an upstream gateway issue (retryable),
 		// so the batch is re-tried once the token endpoint recovers.
 		return failAll(items, common.OutboxGatewayError, "auth: "+err.Error()), requestFailed
 	}
 
 	if d.gate != nil && !d.gate() {
-		out := make(map[string]DispatchOutcome, len(items))
-		for _, it := range items {
-			out[it.ID] = DispatchOutcome{NotSent: true, Message: "not the leader"}
-		}
-		return out, requestNotSent
+		return notSentAll(items, "not the leader"), requestNotSent
 	}
 	resp, err := d.client.Do(req)
 	if err != nil {
+		if ctx.Err() != nil {
+			// The processor is stopping and gave the request up. It may have reached the platform:
+			// the rows go back to PENDING untouched and are sent again (at least once), without an
+			// attempt or a hold, as a request that was never sent.
+			return notSentAll(items, notSentStopping), requestNotSent
+		}
 		// Transport failure (connect/DNS/timeout) → GATEWAY_ERROR. Retryable.
 		return failAll(items, common.OutboxGatewayError, "request: "+err.Error()), requestFailed
 	}
@@ -432,6 +558,9 @@ func (d *HTTPDispatcher) post(ctx context.Context, parts []part) (map[string]Dis
 		var br batchResponse
 		raw, _ := io.ReadAll(io.LimitReader(resp.Body, 8<<20))
 		if err := json.Unmarshal(raw, &br); err != nil {
+			if ctx.Err() != nil { // the stopping processor gave up reading the answer
+				return notSentAll(items, notSentStopping), requestNotSent
+			}
 			return failAll(items, common.OutboxInternalError, "parse results: "+truncate(string(raw), 200)), requestFailed
 		}
 		// Positional matching: results[i] is the outcome for items[i]. A count
@@ -490,6 +619,18 @@ func (d *HTTPDispatcher) post(ctx context.Context, parts []part) (map[string]Dis
 	default:
 		return failAll(items, common.OutboxInternalError, fmt.Sprintf("%d", resp.StatusCode)), requestFailed
 	}
+}
+
+// notSentStopping is the message of a row whose request the stopping processor gave up.
+const notSentStopping = "not sent: the processor is stopping"
+
+// notSentAll marks every item NotSent: it goes back to PENDING untouched.
+func notSentAll(items []Item, msg string) map[string]DispatchOutcome {
+	m := make(map[string]DispatchOutcome, len(items))
+	for _, it := range items {
+		m[it.ID] = DispatchOutcome{NotSent: true, Message: msg}
+	}
+	return m
 }
 
 // failAll assigns the same outcome to every item (transport/HTTP-level failure).

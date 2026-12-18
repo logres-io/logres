@@ -221,6 +221,17 @@ func rowsFor(prefix, group string, n int, at time.Time) []Item {
 	return out
 }
 
+// ofType returns the items as rows of type t, payload unchanged (pushIDs still reads them). A
+// grouped EVENT row goes one per request per group; a grouped PUSH row may go in a run with its
+// group's next rows (runsKeepOrder).
+func ofType(t common.OutboxItemType, items ...Item) []Item {
+	out := slices.Clone(items)
+	for i := range out {
+		out[i].ItemType = t
+	}
+	return out
+}
+
 // pushIDs reads the pushIds of a batch request.
 func pushIDs(r *http.Request) []string {
 	var body struct {
@@ -484,7 +495,8 @@ func TestClaimFilterNamesHeldAndInactive(t *testing.T) {
 
 // Through Run against an in-memory table: rows of a group fail retryably (a 503, a per-item
 // INTERNAL_ERROR) a few times, and no row of a group is ever sent while an earlier row of the
-// group is undelivered — with BlockOnError on, and off.
+// group is undelivered — with BlockOnError on, and off. EVENT rows: a per-item retryable answer
+// is one the push gateway never gives (see runsKeepOrder).
 func TestRetryKeepsEachGroupInOrder(t *testing.T) {
 	for _, blockOnError := range []bool{true, false} {
 		t.Run(fmt.Sprintf("BlockOnError=%v", blockOnError), func(t *testing.T) {
@@ -492,13 +504,13 @@ func TestRetryKeepsEachGroupInOrder(t *testing.T) {
 			written := map[string][]string{}
 			var all []Item
 			for _, g := range []string{"a", "b", "c"} {
-				rows := rowsFor(g, "shop:"+g, 8, at)
+				rows := ofType(common.OutboxItemEvent, rowsFor(g, "shop:"+g, 8, at)...)
 				for _, r := range rows {
 					written["shop:"+g] = append(written["shop:"+g], r.ID)
 				}
 				all = append(all, rows...)
 			}
-			all = append(all, rowsFor("u", "", 5, at)...)
+			all = append(all, ofType(common.OutboxItemEvent, rowsFor("u", "", 5, at)...)...)
 			repo := newMemRepo(all...)
 			groupOf := map[string]string{}
 			for _, it := range all {
@@ -573,11 +585,12 @@ func TestRetryKeepsEachGroupInOrder(t *testing.T) {
 // A row of a group that fails retryably stops its group's drain, with BlockOnError on and off: the
 // claim's later rows of the group go back to PENDING unsent. The hold does not keep them back: it
 // can pass before the next row's turn (here at once, a nanosecond; on a busy two-core runner, a
-// few milliseconds), and a row sent then overtakes the one put back.
+// few milliseconds), and a row sent then overtakes the one put back. EVENT rows: one row per
+// request per group.
 func TestARetryableFailureStopsItsGroupsDrain(t *testing.T) {
 	for _, blockOnError := range []bool{true, false} {
 		t.Run(fmt.Sprintf("BlockOnError=%v", blockOnError), func(t *testing.T) {
-			rows := rowsFor("g", "shop:g", 3, time.Date(2026, 11, 9, 12, 0, 0, 0, time.UTC))
+			rows := ofType(common.OutboxItemEvent, rowsFor("g", "shop:g", 3, time.Date(2026, 11, 9, 12, 0, 0, 0, time.UTC))...)
 			repo := newMemRepo(rows...)
 			var mu sync.Mutex
 			var sent []string

@@ -172,6 +172,16 @@ func (p *platform) attemptsOf(id string) int {
 	return p.attempts[id]
 }
 
+// asEvents turns every row of the table into an EVENT row. A test whose platform answers a per-item
+// retryable status, or refuses a row with later rows of its group claimed with it, checks the
+// one-row-per-group path: PUSH rows of a group may go in one request (a run, see
+// outbox.runsKeepOrder), since the push gateway answers no per-item retryable status.
+func asEvents(t *testing.T, pool *pgxpool.Pool) {
+	t.Helper()
+	_, err := pool.Exec(t.Context(), `UPDATE outbox_messages SET type = 'EVENT'`)
+	require.NoError(t, err)
+}
+
 // run starts a processor against pool and plat; the returned stop ends it and waits.
 func run(t *testing.T, pool *pgxpool.Pool, plat *platform, tune func(*outbox.Config)) (*outbox.Processor, func()) {
 	t.Helper()
@@ -223,6 +233,8 @@ func TestOutageThenRecoveryDeliversEveryRowInOrder(t *testing.T) {
 		insert(t, pool, fmt.Sprintf("u-%02d", i+1), "", at.Add(time.Duration(i)*time.Millisecond), 0, 0, "")
 		total++
 	}
+
+	asEvents(t, pool)
 
 	plat := newPlatform(t)
 	outageEnds := time.Now().Add(3 * time.Second)
@@ -287,6 +299,7 @@ func TestNonRetryableFailureBlocksItsGroupAcrossARestart(t *testing.T) {
 		insert(t, pool, fmt.Sprintf("p-%02d", i+1), "grp-p", at.Add(time.Duration(i)*time.Millisecond), 0, 0, "")
 		insert(t, pool, fmt.Sprintf("q-%02d", i+1), "grp-q", at.Add(time.Duration(i)*time.Millisecond), 0, 0, "")
 	}
+	asEvents(t, pool)
 	plat := newPlatform(t)
 	plat.setAnswer(func(ids []string) (int, []string) {
 		res := make([]string, len(ids))

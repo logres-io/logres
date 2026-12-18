@@ -151,8 +151,20 @@ func TestCutByBytesOnThePostgresTable(t *testing.T) {
 	for i, req := range requests {
 		if len(req) > 1 {
 			assert.LessOrEqual(t, sizes[i], maxRequest, "a request of %d rows within the processor's cap", len(req))
-			for _, id := range req {
-				assert.False(t, strings.HasPrefix(id, "g-"), "a grouped row is sent alone")
+			// a grouped PUSH row goes alone, or in a run: its group's next rows, adjacent and in
+			// written order (outbox.runsKeepOrder)
+			var run []string
+			for j, id := range req {
+				if strings.HasPrefix(id, "g-") {
+					if len(run) > 0 && !strings.HasPrefix(req[j-1], "g-") {
+						t.Errorf("request %v carries the group's rows apart", req)
+					}
+					run = append(run, id)
+				}
+			}
+			if len(run) > 0 {
+				k := slices.Index(grouped, run[0])
+				assert.Equal(t, grouped[k:k+len(run)], run, "a run of the group in written order")
 			}
 		}
 		if sizes[i] > platformLimit && len(req) > 1 {

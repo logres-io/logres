@@ -99,8 +99,8 @@ and the command exits with status 1, as it does on any condition it cannot recov
 	cmd.Flags().String("token-url", "", "OAuth token endpoint (env FC_OUTBOX_TOKEN_URL, default <target-url>/oauth/token)")
 	cmd.Flags().String("scope", "", "optional requested scope to narrow the minted token (env FC_OUTBOX_SCOPE)")
 	cmd.Flags().Int("batch-size", envIntDefault("FC_OUTBOX_BATCH_SIZE", 0), "rows per poll (0 = library default)")
-	cmd.Flags().Int("max-in-flight", envIntDefault("FC_OUTBOX_MAX_IN_FLIGHT", 0), "outstanding HTTP requests cap (0 = library default)")
-	cmd.Flags().Int("poll-interval-ms", envIntDefault("FC_OUTBOX_POLL_INTERVAL_MS", 0), "sleep between empty polls in ms (0 = library default)")
+	cmd.Flags().Int("max-in-flight", envIntDefault("FC_OUTBOX_MAX_IN_FLIGHT", 0), "claimed rows not yet settled, at most; at the cap nothing more is claimed (env FC_OUTBOX_MAX_IN_FLIGHT; 0 = library default)")
+	cmd.Flags().Int("poll-interval-ms", envIntDefault("FC_OUTBOX_POLL_INTERVAL_MS", 0), "wait after an empty or short claim, in ms; a full claim is followed by the next at once while under --max-in-flight (env FC_OUTBOX_POLL_INTERVAL_MS; 0 = library default)")
 	cmd.Flags().Int("max-request-bytes", envIntDefault("FC_OUTBOX_MAX_REQUEST_BYTES", 0),
 		"largest request body sent to the platform, in bytes; a batch is cut at --batch-size rows or this many bytes, and a larger row goes alone (env FC_OUTBOX_MAX_REQUEST_BYTES; 0 = library default, 8 MiB)")
 	cmd.Flags().Bool("init-schema", envBoolDefault("FC_OUTBOX_INIT_SCHEMA", true),
