@@ -543,6 +543,13 @@ can move between hosting push itself (A1/A2) and the gateway by configuration. I
   Every valid ticket must name the same `client`, or the stream's client when there is a
   credential. Tickets naming another client grant nothing (`TICKET_INVALID`), because a stream
   belongs to one client.
+- **The ticket's client is resolved at subscribe (2026-12-18).** A framework service names its
+  client by identifier, and ingest logs its pushes under the client's id, so before any comparison
+  the gateway resolves each ticket's `client` (`pushgw.TicketClients`, the framework's
+  `push.TicketClientsFrom`): a value shaped as a client id (`ids.ParseClientID`) is taken as it is,
+  any other is looked up as an identifier with ingest's client-code lookup, and one that names no
+  client makes the ticket grant nothing (`TICKET_INVALID`). No access check: the issuer's own key
+  already chose the client, and a stream hears only pushes ingest accepted for that client.
 - **Binding.** `cnf.jkt` binding works as in the framework: the subscribe must prove the key with
   DPoP. Today that means a field-token subscribe: the module takes the proof key from the
   credential (`Credentials.ProofKey`). A DPoP proof on a ticket-only subscribe would be new (a

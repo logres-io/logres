@@ -68,6 +68,10 @@ func TestConformanceTickets(t *testing.T) {
 	v := readTestdata(t, "tickets.json")
 	keys := v["keys"].(map[string]any)
 	w := newWorld(t, "fulfil", "orders")
+	// the vector's tickets name their clients by identifier (acme, other): each names a client
+	// whose id is the identifier, so the stream's client is the vector's
+	w.clientRow("acme", "acme")
+	w.clientRow("other", "other")
 	for _, name := range []string{"current", "previous"} {
 		k := keys[name].(map[string]any)
 		w.ticketKey("fulfil", str(k["kid"]), map[string]string{"kty": "OKP", "crv": "Ed25519", "x": str(k["x"])})

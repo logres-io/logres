@@ -167,7 +167,9 @@ func Start(ctx context.Context, cfg Config) (*Gateway, error) {
 		popts := []push.Option{
 			push.Authenticate(cfg.Authenticator),
 			push.BasePath(BasePath),
-			push.MultiApplication(g.store, g.store, push.AppLimitsFrom(g.store)),
+			// a ticket names its client as its service does (an identifier); the stream takes the
+			// client id ingest logs the pushes under
+			push.MultiApplication(g.store, g.store, push.AppLimitsFrom(g.store), push.TicketClientsFrom(NewTicketClients(client.NewRepository(cfg.Pool)))),
 		}
 		switch push.Driver(cfg.Env["PUSH_DRIVER"]) {
 		case push.DriverRedis:
