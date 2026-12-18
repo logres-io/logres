@@ -7,7 +7,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/flowcatalyst/framework/go/ui/kit"
+	"seroni.logres.io/go/ui/kit"
 	"github.com/logres-io/go-sdk/usecase"
 	"github.com/logres-io/logres/internal/platform/shared/auth"
 )

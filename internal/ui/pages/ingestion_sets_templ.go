@@ -10,7 +10,7 @@ import "github.com/a-h/templ"
 import templruntime "github.com/a-h/templ/runtime"
 
 import "github.com/logres-io/logres/internal/platform/ingestion"
-import "github.com/flowcatalyst/framework/go/ui/kit"
+import "seroni.logres.io/go/ui/kit"
 
 // ingSetsPage is /ui/ingestion-sets and /ui/ingestion-sets/{name}: the sets
 // and, for the one named, its applies. Reading only: a set is applied with

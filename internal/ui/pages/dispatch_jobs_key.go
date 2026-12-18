@@ -4,7 +4,7 @@ import (
 	"context"
 	"slices"
 
-	"github.com/flowcatalyst/framework/go/ui/kit"
+	"seroni.logres.io/go/ui/kit"
 	"github.com/logres-io/logres/internal/common"
 	"github.com/logres-io/logres/internal/platform/dispatchjob"
 	djops "github.com/logres-io/logres/internal/platform/dispatchjob/operations"

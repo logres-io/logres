@@ -9,7 +9,7 @@ package pages
 import "github.com/a-h/templ"
 import templruntime "github.com/a-h/templ/runtime"
 
-import "github.com/flowcatalyst/framework/go/ui/kit"
+import "seroni.logres.io/go/ui/kit"
 
 // toolbar is the SPA's: a search box, no filters.
 func (v clientsView) toolbar() kit.TableToolbarProps {

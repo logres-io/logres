@@ -10,7 +10,7 @@ import "github.com/a-h/templ"
 import templruntime "github.com/a-h/templ/runtime"
 
 import "github.com/logres-io/logres/internal/platform/ingestion"
-import "github.com/flowcatalyst/framework/go/ui/kit"
+import "seroni.logres.io/go/ui/kit"
 
 // ingTestSavedExpr and ingTestFormExpr start a test. A saved ingestion needs
 // no body; the unsaved definition rides in the form the button is in. The URL

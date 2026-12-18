@@ -9,7 +9,7 @@ package pages
 import "github.com/a-h/templ"
 import templruntime "github.com/a-h/templ/runtime"
 
-import "github.com/flowcatalyst/framework/go/ui/kit"
+import "seroni.logres.io/go/ui/kit"
 
 // EventSnippetSections is an event type's samples (an example payload, the
 // schema and generated types), then how to send it through each SDK's

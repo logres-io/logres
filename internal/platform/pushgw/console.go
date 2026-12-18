@@ -10,8 +10,8 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/flowcatalyst/framework/go/fw"
-	"github.com/flowcatalyst/framework/go/push"
+	"seroni.logres.io/go/fw"
+	"seroni.logres.io/go/push"
 )
 
 // What the console reads (docs/push-gateway-spec.md section 11): the applications that use the

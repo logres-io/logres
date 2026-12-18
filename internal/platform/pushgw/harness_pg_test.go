@@ -32,8 +32,8 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/framework/go/fw"
-	"github.com/flowcatalyst/framework/go/fwtest"
+	"seroni.logres.io/go/fw"
+	"seroni.logres.io/go/fwtest"
 
 	"github.com/logres-io/logres/internal/ids"
 	"github.com/logres-io/logres/internal/platform/auth/authservice"

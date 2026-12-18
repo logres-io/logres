@@ -3,7 +3,7 @@ package pages
 import (
 	"strconv"
 
-	"github.com/flowcatalyst/framework/go/ui/kit"
+	"seroni.logres.io/go/ui/kit"
 )
 
 // ── list ───────────────────────────────────────────────────────────────
@@ -353,7 +353,6 @@ templ usrDrawerBody(d usrDetail) {
 }
 
 // ── audit log ──────────────────────────────────────────────────────────
-
 templ usrAuditLink(d usrDetail) {
 	@kit.LegacyButton(kit.LegacyButtonProps{Variant: kit.LegacyTextPrimary, Href: d.AuditHref, Icon: "history"}) {
 		View Full Audit Log

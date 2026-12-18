@@ -20,12 +20,12 @@ import (
 	"testing"
 	"time"
 
-	fwdb "github.com/flowcatalyst/framework/go/database"
-	"github.com/flowcatalyst/framework/go/fw"
-	"github.com/flowcatalyst/framework/go/usecase"
 	"github.com/jackc/pgx/v5"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	fwdb "seroni.logres.io/go/database"
+	"seroni.logres.io/go/fw"
+	"seroni.logres.io/go/usecase"
 
 	outboxpg "github.com/logres-io/logres/internal/outbox/postgres"
 	"github.com/logres-io/logres/internal/testpg"
@@ -33,7 +33,7 @@ import (
 
 // The poller beside an application that owns outbox_messages through its migrations (the Go
 // framework's outbox module). The migrations these tests apply are the framework's own:
-// usecase.OutboxMigrations() of github.com/flowcatalyst/framework/go (the version in go.mod),
+// usecase.OutboxMigrations() of seroni.logres.io/go (the version in go.mod),
 // V0001__create_outbox_messages.sql and V0002__widen_outbox_client_id.sql, applied by the
 // framework's own runner (database.ApplyMigrations), as an application applies them at start.
 

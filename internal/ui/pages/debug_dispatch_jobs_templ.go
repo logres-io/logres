@@ -12,7 +12,7 @@ import templruntime "github.com/a-h/templ/runtime"
 import (
 	"time"
 
-	"github.com/flowcatalyst/framework/go/ui/kit"
+	"seroni.logres.io/go/ui/kit"
 )
 
 func dbgDjPage(v dbgDjView) templ.Component {

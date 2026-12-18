@@ -12,7 +12,7 @@ import templruntime "github.com/a-h/templ/runtime"
 import (
 	"cmp"
 
-	"github.com/flowcatalyst/framework/go/ui/kit"
+	"seroni.logres.io/go/ui/kit"
 )
 
 // ingsFormDialogC is the create or change dialog (kit form-dialog.md).

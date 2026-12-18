@@ -294,8 +294,8 @@ section 17 amendment.
 
 ### 2.2 Module and migrations in this repo
 
-- The platform imports `github.com/flowcatalyst/framework/go`. It already imports
-  `github.com/flowcatalyst/framework/go/ui` (`go.mod:21`). pgx (`v5.9.2`) and go-redis (`v9.19.0`)
+- The platform imports `seroni.logres.io/go`. It already imports
+  `seroni.logres.io/go/ui` (`go.mod:21`). pgx (`v5.9.2`) and go-redis (`v9.19.0`)
   are the same versions in both `go.mod` files, so no version conflicts are expected.
 - The module's tables (`fw_push_outbox`, `fw_push_log`) come from the framework migration
   `go/push/migrations/V0001__create_push_tables.sql`. They are copied byte for byte into a platform

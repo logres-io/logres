@@ -3,7 +3,7 @@ package shell
 import (
 	"net/http"
 
-	"github.com/flowcatalyst/framework/go/ui/kit"
+	"seroni.logres.io/go/ui/kit"
 )
 
 // pageTheme is the theme a page renders with: the user's choice and whether

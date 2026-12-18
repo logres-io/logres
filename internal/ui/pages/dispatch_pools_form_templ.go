@@ -9,7 +9,7 @@ package pages
 import "github.com/a-h/templ"
 import templruntime "github.com/a-h/templ/runtime"
 
-import "github.com/flowcatalyst/framework/go/ui/kit"
+import "seroni.logres.io/go/ui/kit"
 
 // poolFormDialog is the create or edit dialog (kit form-dialog.md).
 func poolFormDialog(f poolForm) templ.Component {

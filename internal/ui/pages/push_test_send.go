@@ -7,9 +7,9 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/flowcatalyst/framework/go/push"
-	"github.com/flowcatalyst/framework/go/ui/ds"
-	"github.com/flowcatalyst/framework/go/ui/kit"
+	"seroni.logres.io/go/push"
+	"seroni.logres.io/go/ui/ds"
+	"seroni.logres.io/go/ui/kit"
 	"github.com/logres-io/go-sdk/usecase"
 	"github.com/logres-io/logres/internal/platform/client"
 	"github.com/logres-io/logres/internal/platform/pushgw"

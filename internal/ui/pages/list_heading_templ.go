@@ -9,7 +9,7 @@ package pages
 import "github.com/a-h/templ"
 import templruntime "github.com/a-h/templ/runtime"
 
-import "github.com/flowcatalyst/framework/go/ui/kit"
+import "seroni.logres.io/go/ui/kit"
 
 // A list page (a sidebar entry whose main content is a table or card list)
 // has no visible title and no subtitle: the selected sidebar entry and the

@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/flowcatalyst/framework/go/ui/ds"
+	"seroni.logres.io/go/ui/ds"
 	"github.com/logres-io/go-sdk/usecase"
 	"github.com/logres-io/logres/internal/platform/portalidentity"
 	"github.com/logres-io/logres/internal/platform/shared/auth"

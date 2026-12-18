@@ -9,7 +9,7 @@ package pages
 import "github.com/a-h/templ"
 import templruntime "github.com/a-h/templ/runtime"
 
-import "github.com/flowcatalyst/framework/go/ui/kit"
+import "seroni.logres.io/go/ui/kit"
 
 // fieldWorkerAvatar is a worker's picture: the thumbnail as a same-origin
 // image, or their initials when there is none. large is the drawer's size.

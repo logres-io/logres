@@ -14,7 +14,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/flowcatalyst/framework/go/ui/kit"
+	"seroni.logres.io/go/ui/kit"
 )
 
 const (

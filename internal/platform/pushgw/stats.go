@@ -20,8 +20,8 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/flowcatalyst/framework/go/fw"
-	"github.com/flowcatalyst/framework/go/metrics"
+	"seroni.logres.io/go/fw"
+	"seroni.logres.io/go/metrics"
 )
 
 // The gateway's stats (spec section 11, console page 2): every gateway task writes one row of

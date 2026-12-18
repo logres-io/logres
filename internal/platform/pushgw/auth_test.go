@@ -7,7 +7,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/framework/go/httpfw"
+	"seroni.logres.io/go/httpfw"
 
 	"github.com/logres-io/logres/internal/platform/shared/auth"
 )

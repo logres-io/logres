@@ -1,5 +1,5 @@
 // Package uiassets is the platform's one assets instance for the server-rendered
-// UI. The framework's go/ui module (github.com/flowcatalyst/framework/go/ui/assets)
+// UI. The framework's go/ui module (seroni.logres.io/go/ui/assets)
 // carries the kit files (datastar.js, the icon sprite, the islands and
 // Mermaid); this package adds the platform's own files and serves everything
 // under /ui/assets/:
@@ -26,7 +26,7 @@ import (
 	"io/fs"
 	"net/http"
 
-	"github.com/flowcatalyst/framework/go/ui/assets"
+	"seroni.logres.io/go/ui/assets"
 )
 
 // Prefix is the URL path the assets are served under.

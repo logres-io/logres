@@ -20,8 +20,6 @@ require (
 	github.com/coreos/go-oidc/v3 v3.21.0
 	github.com/danielgtaylor/huma/v2 v2.40.0
 	github.com/fergusstrange/embedded-postgres v1.34.0
-	github.com/flowcatalyst/framework/go v0.5.0
-	github.com/flowcatalyst/framework/go/ui v0.10.0
 	github.com/go-chi/chi/v5 v5.5.0
 	github.com/go-sql-driver/mysql v1.10.1
 	github.com/go-webauthn/webauthn v0.18.2
@@ -59,6 +57,8 @@ require (
 	golang.org/x/time v0.16.0
 	golang.org/x/tools v0.52.0
 	modernc.org/sqlite v1.62.0
+	seroni.logres.io/go v0.18.0
+	seroni.logres.io/go/ui v0.13.1
 )
 
 require (

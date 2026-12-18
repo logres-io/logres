@@ -12,8 +12,8 @@ import templruntime "github.com/a-h/templ/runtime"
 import (
 	"strconv"
 
-	"github.com/flowcatalyst/framework/go/ui/kit"
 	"github.com/logres-io/logres/internal/platform/principal/api"
+	"seroni.logres.io/go/ui/kit"
 )
 
 // usrCheckAutoGet checks the email domain automatically as soon as the user

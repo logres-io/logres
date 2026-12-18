@@ -13,7 +13,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/flowcatalyst/framework/go/ui/kit"
+	"seroni.logres.io/go/ui/kit"
 )
 
 const edmLiveGet = "@get('/ui/email-domains', {contentType: 'form'})"

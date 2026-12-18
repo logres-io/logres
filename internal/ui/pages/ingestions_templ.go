@@ -13,8 +13,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/flowcatalyst/framework/go/ui/kit"
 	"github.com/logres-io/logres/internal/ui/uiassets"
+	"seroni.logres.io/go/ui/kit"
 )
 
 // ── list ───────────────────────────────────────────────────────────────

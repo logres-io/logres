@@ -12,7 +12,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/flowcatalyst/framework/go/push"
+	"seroni.logres.io/go/push"
 )
 
 // configPoll is how often the caches reload when no NOTIFY arrives (spec 8: "a 60-second poll is

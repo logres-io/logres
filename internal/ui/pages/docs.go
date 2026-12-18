@@ -12,8 +12,8 @@ import (
 	"github.com/a-h/templ"
 	"github.com/go-chi/chi/v5"
 
-	"github.com/flowcatalyst/framework/go/ui/ds"
-	"github.com/flowcatalyst/framework/go/ui/md"
+	"seroni.logres.io/go/ui/ds"
+	"seroni.logres.io/go/ui/md"
 	"github.com/logres-io/logres/internal/platform/docsapi"
 	"github.com/logres-io/logres/internal/platform/shared/auth"
 	"github.com/logres-io/logres/internal/platform/shared/httperror"

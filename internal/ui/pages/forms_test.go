@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/flowcatalyst/framework/go/ui/ds"
+	"seroni.logres.io/go/ui/ds"
 )
 
 // A whole-set save must never be truncated: facetValues caps URL filters at

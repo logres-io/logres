@@ -10,7 +10,7 @@ import (
 	"github.com/prometheus/common/expfmt"
 	"github.com/prometheus/common/model"
 
-	"github.com/flowcatalyst/framework/go/metrics"
+	"seroni.logres.io/go/metrics"
 
 	"github.com/logres-io/logres/internal/platform/pushgw"
 )

@@ -12,7 +12,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/flowcatalyst/framework/go/push"
+	"seroni.logres.io/go/push"
 )
 
 // Limits of a sync (docs/push-gateway-spec.md section 8).

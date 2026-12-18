@@ -8,7 +8,7 @@ import (
 
 	"github.com/a-h/templ"
 
-	"github.com/flowcatalyst/framework/go/ui/ds"
+	"seroni.logres.io/go/ui/ds"
 	"github.com/logres-io/go-sdk/usecase"
 	platformauth "github.com/logres-io/logres/internal/platform/auth"
 	"github.com/logres-io/logres/internal/platform/credentialpublish"

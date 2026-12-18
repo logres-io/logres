@@ -9,7 +9,7 @@ import (
 
 	"github.com/a-h/templ"
 
-	"github.com/flowcatalyst/framework/go/ui/ds"
+	"seroni.logres.io/go/ui/ds"
 )
 
 // A dialog is put into its slot by replacing the slot, never by morphing it

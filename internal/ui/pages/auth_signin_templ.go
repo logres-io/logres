@@ -12,9 +12,9 @@ import templruntime "github.com/a-h/templ/runtime"
 import (
 	"strings"
 
-	"github.com/flowcatalyst/framework/go/ui/kit"
 	"github.com/logres-io/logres/internal/platform/auth/bridge"
 	"github.com/logres-io/logres/internal/ui/uiassets"
+	"seroni.logres.io/go/ui/kit"
 )
 
 // signinDocument is a full sign-in page: no app shell (there is no session),

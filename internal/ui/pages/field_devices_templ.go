@@ -13,7 +13,7 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/flowcatalyst/framework/go/ui/kit"
+	"seroni.logres.io/go/ui/kit"
 )
 
 func (v fieldDevicesView) columns() []kit.DataColumn {

@@ -165,9 +165,12 @@ func TestPushSignOutReadsEitherName(t *testing.T) {
 	hostCookieSecure(t, true)
 	hook := pushSignOut(x.svcs.authProvider, pool)
 
-	conn, err := pool.Acquire(context.Background())
+	// A listening connection must not go back to the shared pool: it would keep receiving
+	// sign-outs, and the next test to acquire it would read them as its own.
+	pooled, err := pool.Acquire(context.Background())
 	require.NoError(t, err)
-	defer conn.Release()
+	conn := pooled.Hijack()
+	defer func() { _ = conn.Close(context.Background()) }()
 	_, err = conn.Exec(context.Background(), `LISTEN `+pushgw.ChannelPrincipalEnd)
 	require.NoError(t, err)
 
@@ -176,7 +179,7 @@ func TestPushSignOutReadsEitherName(t *testing.T) {
 		r.AddCookie(&http.Cookie{Name: name, Value: x.mintNow(pid)})
 		hook(r)
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		n, err := conn.Conn().WaitForNotification(ctx)
+		n, err := conn.WaitForNotification(ctx)
 		cancel()
 		require.NoError(t, err, "sign-out with the %s cookie announced nothing", name)
 		require.Equal(t, pid, n.Payload, name)

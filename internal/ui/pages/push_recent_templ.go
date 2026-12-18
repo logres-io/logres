@@ -9,7 +9,7 @@ package pages
 import "github.com/a-h/templ"
 import templruntime "github.com/a-h/templ/runtime"
 
-import "github.com/flowcatalyst/framework/go/ui/kit"
+import "seroni.logres.io/go/ui/kit"
 
 // pushFilterExpr submits the filter form as a Datastar GET.
 const pushFilterExpr = "@get(el.action, {contentType: 'form', retryMaxCount: 0})"

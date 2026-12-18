@@ -6,7 +6,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/flowcatalyst/framework/go/ui/kit"
+	"seroni.logres.io/go/ui/kit"
 	"github.com/logres-io/logres/internal/ui/shell"
 )
 

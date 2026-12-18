@@ -9,7 +9,7 @@ package pages
 import "github.com/a-h/templ"
 import templruntime "github.com/a-h/templ/runtime"
 
-import "github.com/flowcatalyst/framework/go/ui/kit"
+import "seroni.logres.io/go/ui/kit"
 
 // ingTraceFilterExpr applies a changed filter at once.
 const ingTraceFilterExpr = "el.form.requestSubmit()"

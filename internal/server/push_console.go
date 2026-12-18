@@ -8,7 +8,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/flowcatalyst/framework/go/push"
+	"seroni.logres.io/go/push"
 
 	"github.com/logres-io/logres/internal/platform/pushgw"
 	"github.com/logres-io/logres/internal/platform/sdksync"

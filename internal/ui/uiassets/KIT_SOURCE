@@ -1,4 +1,4 @@
-kit-module: github.com/flowcatalyst/framework/go/ui v0.10.0
-theme-repo: flowcatalyst-framework (ui-kit/theme)
+kit-module: seroni.logres.io/go/ui v0.13.1
+theme-repo: seroni (ui-kit/theme)
 theme-commit: 86c4f5672573073735c8ab1e44dfcaab9f99759c
 tailwind: v4.3.5

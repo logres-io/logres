@@ -12,8 +12,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/framework/go/metrics"
-	"github.com/flowcatalyst/framework/go/push"
+	"seroni.logres.io/go/metrics"
+	"seroni.logres.io/go/push"
 )
 
 func TestHistogramQuantile(t *testing.T) {

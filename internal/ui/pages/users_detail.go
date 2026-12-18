@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/flowcatalyst/framework/go/ui/ds"
-	"github.com/flowcatalyst/framework/go/ui/kit"
+	"seroni.logres.io/go/ui/ds"
+	"seroni.logres.io/go/ui/kit"
 	"github.com/logres-io/logres/internal/platform/audit"
 	principalapi "github.com/logres-io/logres/internal/platform/principal/api"
 	"github.com/logres-io/logres/internal/platform/role"

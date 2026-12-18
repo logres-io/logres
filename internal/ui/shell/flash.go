@@ -7,7 +7,7 @@ import (
 
 	platformmw "github.com/logres-io/logres/internal/platform/shared/middleware"
 
-	"github.com/flowcatalyst/framework/go/ui/kit"
+	"seroni.logres.io/go/ui/kit"
 )
 
 // FlashCookie carries the flash of a native post/redirect/get to the next

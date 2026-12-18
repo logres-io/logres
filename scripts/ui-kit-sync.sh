@@ -2,12 +2,12 @@
 # Rebuild the platform's UI stylesheet (internal/ui/uiassets/static/platform.css).
 #
 # The kit itself (components, datastar.js, icon sprite, islands, fixtures) is the
-# framework's published Go module github.com/flowcatalyst/framework/go/ui; this
+# framework's published Go module seroni.logres.io/go/ui; this
 # repo no longer vendors any of it. What it still builds is its own Tailwind
 # stylesheet, because the module's kit.css cannot carry the classes the
 # platform's pages use. See docs/ui/README.md, "Refreshing the kit".
 #
-#   scripts/ui-kit-sync.sh                 # theme from ../flowcatalyst-framework/ui-kit
+#   scripts/ui-kit-sync.sh                 # theme from ../seroni/ui-kit
 #   KIT_DIR=/path/to/ui-kit scripts/ui-kit-sync.sh
 #
 # What it does:
@@ -32,14 +32,14 @@
 set -eu
 
 repo=$(cd "$(dirname "$0")/.." && pwd)
-kit=${KIT_DIR:-$repo/../flowcatalyst-framework/ui-kit}
+kit=${KIT_DIR:-$repo/../seroni/ui-kit}
 if [ ! -f "$kit/build.sh" ] || [ ! -f "$kit/theme/kit.css" ]; then
   echo "ui-kit not found at $kit (set KIT_DIR)" >&2
   exit 1
 fi
 kit=$(cd "$kit" && pwd)
 
-mod=github.com/flowcatalyst/framework/go/ui
+mod=seroni.logres.io/go/ui
 moddir=$(cd "$repo" && go list -m -f '{{.Dir}}' "$mod")
 modver=$(cd "$repo" && go list -m -f '{{.Version}}' "$mod")
 if [ -z "$moddir" ] || [ ! -d "$moddir/kit" ]; then
@@ -83,7 +83,7 @@ if [ -n "$(git -C "$kit" status --porcelain -- . 2>/dev/null)" ]; then
 fi
 cat > "$repo/internal/ui/uiassets/KIT_SOURCE" <<REC
 kit-module: $mod $modver
-theme-repo: flowcatalyst-framework (ui-kit/theme)
+theme-repo: seroni (ui-kit/theme)
 theme-commit: $kitrev$dirty
 tailwind: $tw_version
 REC

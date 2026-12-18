@@ -10,8 +10,8 @@ import "github.com/a-h/templ"
 import templruntime "github.com/a-h/templ/runtime"
 
 import (
-	"github.com/flowcatalyst/framework/go/ui/kit"
 	"github.com/logres-io/logres/internal/platform/meter"
+	"seroni.logres.io/go/ui/kit"
 )
 
 func usageQuotasPage(v usageQuotasView) templ.Component {

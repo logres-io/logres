@@ -1,5 +1,5 @@
 // Package ui mounts the server-rendered UI under /ui: templ components from
-// the framework's UI kit (github.com/flowcatalyst/framework/go/ui/kit), Datastar for interaction
+// the framework's UI kit (seroni.logres.io/go/ui/kit), Datastar for interaction
 // (.../go/ui/ds), served next to the Vue SPA and switched over area by area
 // (only with the owner's approval; until then the SPA stays the default).
 // Architecture, conventions and the CSRF design: docs/ui/README.md.
@@ -15,9 +15,9 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"github.com/flowcatalyst/framework/go/ui/compress"
-	"github.com/flowcatalyst/framework/go/ui/ds"
-	"github.com/flowcatalyst/framework/go/ui/kit"
+	"seroni.logres.io/go/ui/compress"
+	"seroni.logres.io/go/ui/ds"
+	"seroni.logres.io/go/ui/kit"
 	platformauth "github.com/logres-io/logres/internal/platform/auth"
 	"github.com/logres-io/logres/internal/platform/ingestion"
 	"github.com/logres-io/logres/internal/platform/processmanager"

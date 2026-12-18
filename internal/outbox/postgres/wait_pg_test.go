@@ -13,10 +13,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/flowcatalyst/framework/go/usecase"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"seroni.logres.io/go/usecase"
 
 	outboxpg "github.com/logres-io/logres/internal/outbox/postgres"
 )

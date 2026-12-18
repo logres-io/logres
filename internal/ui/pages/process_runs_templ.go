@@ -13,9 +13,9 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/flowcatalyst/framework/go/ui/kit"
 	pm "github.com/logres-io/logres/internal/platform/processmanager"
 	"github.com/logres-io/logres/internal/ui/uiassets"
+	"seroni.logres.io/go/ui/kit"
 )
 
 func pmStatusSeverity(s pm.InstanceStatus) kit.TagSeverity {

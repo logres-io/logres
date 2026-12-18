@@ -10,8 +10,8 @@ import "github.com/a-h/templ"
 import templruntime "github.com/a-h/templ/runtime"
 
 import (
-	"github.com/flowcatalyst/framework/go/ui/kit"
 	"github.com/logres-io/logres/internal/platform/connection"
+	"seroni.logres.io/go/ui/kit"
 )
 
 var saStatusOptions = []kit.Option{

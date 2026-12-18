@@ -28,7 +28,7 @@ the rendered diagram until 2026-10-24; now drawn by the Mermaid island, see "Isl
 internal/ui/
   ui.go          Mount: the /ui route group (assets, guards, pages, sign-out)
                  (kit, ds, assets, compress, htmlnorm and md are NOT here: they are the framework's
-                 published module github.com/flowcatalyst/framework/go/ui, see "The UI module" below)
+                 published module seroni.logres.io/go/ui, see "The UI module" below)
   shell/         page layout around the kit app shell; sidebar navigation; error pages
   guard/         CSRF, session negotiation, role-less gate, security headers
   pages/         page handlers: dispatch_pools*.go/.templ, connections*.go/.templ and
@@ -48,10 +48,10 @@ internal/schemacodegen/      Go port of the SPA's schema code generator, highlig
 The kit (components, `kit.Attrs`/`kit.URL` hardening), the Datastar adapter (`ds`), the assets
 (datastar.js, icon sprite, Mermaid, the diagram and code-editor islands), the Brotli/gzip middleware
 (`compress`), the HTML normaliser and the Markdown renderer are the framework's Go module
-`github.com/flowcatalyst/framework/go/ui` (pinned in `go.mod`, currently v0.1.0; guide:
+`seroni.logres.io/go/ui` (pinned in `go.mod`, currently v0.13.1; guide:
 `docs/guide/go/ui-templ.md` in the framework repo). This repo imports `.../go/ui/kit`, `.../ds`,
 `.../compress`, `.../md` and `.../assets`; it no longer vendors any of them, nor the conformance
-fixtures (the module tests those). Upgrade with `go get github.com/flowcatalyst/framework/go/ui@vX.Y.Z`,
+fixtures (the module tests those). Upgrade with `go get seroni.logres.io/go/ui@vX.Y.Z`,
 then `make ui-kit-sync` and `make ui-generate`.
 
 `internal/ui/uiassets` builds the single `assets.Load(assets.WithPrefix("/ui/assets/"),

@@ -348,7 +348,7 @@ Runs operator-published serverless functions in-process on `tetratelabs/wazero` 
 
 ### Console UI (`internal/ui/` and `internal/consoleredirect/`)
 
-- **Server-rendered console (`internal/ui/`):** `templ` components + Datastar mounted under `/ui`, built on `github.com/flowcatalyst/framework/go/ui`. Generated `*_templ.go` files are committed and verified in CI (`make ui-verify`).
+- **Server-rendered console (`internal/ui/`):** `templ` components + Datastar mounted under `/ui`, built on `seroni.logres.io/go/ui`. Generated `*_templ.go` files are committed and verified in CI (`make ui-verify`).
 - **Legacy URL redirector (`internal/consoleredirect/`):** standalone fallback handler redirecting root and former SPA browser routes (`/`, `/dashboard`, `/dispatch-jobs`, `/auth/login?...`, etc.) to their `/ui` equivalents while preserving JSON `404` envelopes on unknown API paths.
 
 ### MCP server

@@ -14,7 +14,7 @@ import (
 
 	"github.com/logres-io/logres/internal/platform/fieldidentity"
 
-	"github.com/flowcatalyst/framework/go/ui/kit"
+	"seroni.logres.io/go/ui/kit"
 )
 
 func fieldPolicyPage(v fieldPolicyView) templ.Component {

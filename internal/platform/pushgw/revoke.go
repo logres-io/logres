@@ -7,7 +7,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/flowcatalyst/framework/go/push"
+	"seroni.logres.io/go/push"
 )
 
 // NotifyPrincipalEnd tells every gateway task to end the push streams of a platform principal

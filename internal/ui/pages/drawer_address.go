@@ -3,7 +3,7 @@ package pages
 import (
 	"strconv"
 
-	"github.com/flowcatalyst/framework/go/ui/kit"
+	"seroni.logres.io/go/ui/kit"
 )
 
 // drawerAddressExpr is the Datastar expression behind drawerAddress: it puts

@@ -9,7 +9,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/framework/go/metrics"
+	"seroni.logres.io/go/metrics"
 )
 
 func TestPushEnvironment(t *testing.T) {

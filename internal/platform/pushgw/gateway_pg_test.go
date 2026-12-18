@@ -11,8 +11,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/flowcatalyst/framework/go/fw"
-	"github.com/flowcatalyst/framework/go/push"
+	"seroni.logres.io/go/fw"
+	"seroni.logres.io/go/push"
 
 	"github.com/logres-io/logres/internal/platform/principal"
 )
