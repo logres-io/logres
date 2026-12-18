@@ -10,6 +10,7 @@ package outboxsql
 import (
 	"context"
 	"database/sql"
+	"fmt"
 )
 
 // Dialect picks the placeholder style and dialect-specific SQL.
@@ -49,6 +50,21 @@ CREATE INDEX IF NOT EXISTS idx_outbox_client_pending
     ON outbox_messages(client_id, status, created_at);
 `
 
+// CreatePendingAgeIndexSQLPostgres builds idx_outbox_messages_pending_age, the
+// index the outbox poller needs on Postgres to claim the oldest pending rows
+// first (without it the poller serves message groups in name order under a
+// backlog). It is built CONCURRENTLY, so writes go on while it builds, and so
+// it cannot run inside a transaction block: run it on its own, outside a
+// transaction. On an existing table `logres outbox create-index` runs it. A
+// failed or cancelled build leaves an INVALID index that IF NOT EXISTS then
+// passes over: drop it (DROP INDEX CONCURRENTLY
+// idx_outbox_messages_pending_age) and run it again.
+//
+// MySQL needs no such index: idx_outbox_messages_stuck (status, created_at)
+// serves the oldest-first claim, as InnoDB appends the primary key id to it.
+const CreatePendingAgeIndexSQLPostgres = `CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_outbox_messages_pending_age
+    ON outbox_messages (created_at, id) WHERE status = 0`
+
 // CreateOutboxTableSQLMySQL is the schema for MySQL 8.0+. Includes
 // SDK-specific columns and indexes matching the Java outbox-processor's
 // expectations. Mirrors the TypeScript SDK migration.
@@ -76,18 +92,29 @@ CREATE TABLE IF NOT EXISTS outbox_messages (
 // Idempotent. In production, run your real migration system instead.
 //
 // Postgres: a single Exec covers all statements (the driver handles
-// the script). MySQL: only one statement per Exec; this helper splits
-// on bare semicolons at top level which is sufficient for the schema
-// above (single CREATE TABLE statement, indexes inline). For richer
-// schemas, use a real migration tool.
+// the script); when it creates the table it also builds
+// [CreatePendingAgeIndexSQLPostgres] (on the empty table, at once), and it
+// leaves an existing table as it is (`logres outbox create-index` adds the
+// index to one). MySQL: one statement, the CREATE TABLE with its indexes
+// inline. For richer schemas, use a real migration tool.
 func InitSchema(ctx context.Context, db *sql.DB, dialect Dialect) error {
-	var ddl string
 	switch dialect {
 	case DialectPostgres:
-		ddl = CreateOutboxTableSQLPostgres
+		var existed bool
+		if err := db.QueryRowContext(ctx, `SELECT to_regclass('outbox_messages') IS NOT NULL`).Scan(&existed); err != nil {
+			return err
+		}
+		if _, err := db.ExecContext(ctx, CreateOutboxTableSQLPostgres); err != nil {
+			return err
+		}
+		if existed {
+			return nil
+		}
+		_, err := db.ExecContext(ctx, CreatePendingAgeIndexSQLPostgres)
+		return err
 	case DialectMySQL:
-		ddl = CreateOutboxTableSQLMySQL
+		_, err := db.ExecContext(ctx, CreateOutboxTableSQLMySQL)
+		return err
 	}
-	_, err := db.ExecContext(ctx, ddl)
-	return err
+	return fmt.Errorf("outboxsql: unknown dialect %d", dialect)
 }

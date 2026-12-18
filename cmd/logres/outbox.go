@@ -37,8 +37,15 @@ migration (clients/*/migrations/mysql), and the URL must name the database.
 Who creates outbox_messages (--init-schema, env FC_OUTBOX_INIT_SCHEMA, default true):
 
   true   At start the poller runs CREATE TABLE IF NOT EXISTS outbox_messages and its three
-         indexes (the same DDL as 'fcdev outbox create-table'). For an application that has
-         no migration of its own for the table.
+         indexes (the same DDL as 'fcdev outbox create-table'), and, when it creates the table,
+         the oldest-first claim index too. For an application that has no migration of its own
+         for the table.
+
+The claim order: the poller claims the oldest pending rows first when outbox_messages has the
+index idx_outbox_messages_pending_age (created_at, id) WHERE status = 0, or an equivalent; on
+Postgres it looks for one at start and every 5 minutes, and without one claims message groups in
+name order and logs a warning. 'logres outbox create-index' adds it to an existing table
+(CONCURRENTLY). /health reports the order in use (claimOrder: age or group).
 
   false  The poller runs no DDL at all against the database. If outbox_messages is not there
          yet it waits for it (it checks every 2 seconds and logs that it is waiting, again
@@ -116,6 +123,7 @@ and the command exits with status 1, as it does on any condition it cannot recov
 	cmd.Flags().Bool("health-require-token", envBoolDefault("FC_OUTBOX_HEALTH_REQUIRE_TOKEN", true),
 		"the leader is unhealthy when it cannot obtain a platform token for the stall timeout (env FC_OUTBOX_HEALTH_REQUIRE_TOKEN)")
 	cmd.AddCommand(newOutboxCreateTableCmd())
+	cmd.AddCommand(newOutboxCreateIndexCmd())
 	cmd.AddCommand(newOutboxHealthCmd())
 	return cmd
 }
@@ -224,6 +232,18 @@ func runOutbox(cmd *cobra.Command, _ []string) error {
 		}
 		return fmt.Errorf("resolve outbox_messages: %w", err)
 	}
+	// The claim order: on Postgres the oldest first only with the age index, which is looked for
+	// now (a warning names it when it is missing) and again every few minutes.
+	if d, ok := repo.(interface {
+		DetectClaimOrder(context.Context) (outbox.ClaimOrder, error)
+	}); ok {
+		if _, err := d.DetectClaimOrder(rootCtx); err != nil {
+			slog.Warn("outbox could not look for the oldest-first claim index; the first claim looks again", "err", err)
+		}
+	}
+	if o, ok := repo.(outbox.ClaimOrderer); ok {
+		health.claimOrder(o)
+	}
 
 	pcfg := outbox.DefaultConfig()
 	pcfg.PlatformURL = targetURL
@@ -294,7 +314,7 @@ func runOutbox(cmd *cobra.Command, _ []string) error {
 	}
 
 	slog.Info("fcdev outbox started", "source", redactDBURL(sourceURL), "database", src.kind, "outbox", outboxName, "target", targetURL,
-		"auth", authMode, "leadership", leader, "lease", lease.String(), "health", healthAddr)
+		"auth", authMode, "leadership", leader, "lease", lease.String(), "health", healthAddr, "claim_order", proc.ClaimOrder())
 	if election != nil {
 		go func() { electionDone <- election.Run(rootCtx) }()
 	}

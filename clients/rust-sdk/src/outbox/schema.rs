@@ -16,13 +16,24 @@
 pub const POSTGRES_DDL: &str =
     include_str!("../../migrations/postgresql/001_create_outbox_messages.sql");
 
+/// PostgreSQL: the index the outbox poller needs to claim the oldest pending
+/// rows first, the Java SDK's `002_create_outbox_messages_pending_age_index.sql`.
+/// It is built `CONCURRENTLY`, so it cannot run inside a transaction block:
+/// run it on its own (the file starts with sqlx's `-- no-transaction`). On an
+/// existing table `logres outbox create-index` runs the same statement.
+/// MySQL needs no such index (`idx_outbox_messages_stuck` serves the claim).
+pub const POSTGRES_AGE_INDEX_DDL: &str =
+    include_str!("../../migrations/postgresql/002_create_outbox_messages_pending_age_index.sql");
+
 /// MySQL 8 DDL, the Java SDK's `001_create_outbox_messages.sql`.
 pub const MYSQL_DDL: &str = include_str!("../../migrations/mysql/001_create_outbox_messages.sql");
 
 /// The default table name.
 pub const DEFAULT_TABLE: &str = "outbox_messages";
 
-/// Create the table and its indexes unless the table already exists.
+/// Create the table and its indexes, the oldest-first claim index included,
+/// unless the table already exists (an existing table is left as it is: run
+/// [`POSTGRES_AGE_INDEX_DDL`] or `logres outbox create-index` to add the index).
 #[cfg(feature = "outbox-postgres")]
 pub async fn init_postgres_schema(pool: &sqlx::PgPool) -> Result<(), super::OutboxError> {
     let exists: bool = sqlx::query_scalar("SELECT to_regclass('outbox_messages') IS NOT NULL")
@@ -30,6 +41,8 @@ pub async fn init_postgres_schema(pool: &sqlx::PgPool) -> Result<(), super::Outb
         .await?;
     if !exists {
         sqlx::raw_sql(POSTGRES_DDL).execute(pool).await?;
+        // CREATE INDEX CONCURRENTLY: a statement of its own, outside a transaction.
+        sqlx::raw_sql(POSTGRES_AGE_INDEX_DDL).execute(pool).await?;
     }
     Ok(())
 }
@@ -97,6 +110,15 @@ mod tests {
             !POSTGRES_DDL.contains("JSONB NOT NULL"),
             "payload is TEXT, not JSONB"
         );
+    }
+
+    /// The oldest-first claim index: built concurrently, outside a transaction.
+    #[test]
+    fn postgres_age_index_ddl_is_concurrent() {
+        assert!(POSTGRES_AGE_INDEX_DDL.starts_with("-- no-transaction\n"));
+        assert!(POSTGRES_AGE_INDEX_DDL.contains(
+            "CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_outbox_messages_pending_age\n    ON outbox_messages (created_at, id)\n    WHERE status = 0;"
+        ));
     }
 
     #[test]

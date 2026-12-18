@@ -116,6 +116,7 @@ func (r *Repository) InitSchema(ctx context.Context) error {
 			Keys:    bson.D{{Key: "client_id", Value: 1}, {Key: "status", Value: 1}, {Key: "created_at", Value: 1}},
 			Options: options.Index().SetName("idx_client_pending"),
 		},
+		pendingAgeIndex,
 	})
 	if err != nil {
 		return fmt.Errorf("mongo create indexes: %w", err)
@@ -123,9 +124,27 @@ func (r *Repository) InitSchema(ctx context.Context) error {
 	return nil
 }
 
-// ClaimPending finds up to batchSize PENDING docs outside skip (ordered by
-// message_group + created_at, like the SQL backends) and flips them to
-// IN_PROGRESS. Mongo has no atomic batch claim, so this is a find-then-update;
+// pendingAgeIndex serves the claim's sort, the oldest first: status = 0, then (created_at, id).
+var pendingAgeIndex = mongo.IndexModel{
+	Keys:    bson.D{{Key: "status", Value: 1}, {Key: "created_at", Value: 1}, {Key: "id", Value: 1}},
+	Options: options.Index().SetName("idx_pending_age"),
+}
+
+// CreatePendingAgeIndex adds the index the oldest-first claim sorts on to an existing collection
+// (idempotent: createIndexes does nothing for an index that is there already).
+func (r *Repository) CreatePendingAgeIndex(ctx context.Context) error {
+	if _, err := r.coll.Indexes().CreateOne(ctx, pendingAgeIndex); err != nil {
+		return fmt.Errorf("mongo create index idx_pending_age: %w", err)
+	}
+	return nil
+}
+
+// ClaimOrder implements [outbox.ClaimOrderer]: always the oldest first (see ClaimPending).
+func (r *Repository) ClaimOrder() outbox.ClaimOrder { return outbox.ClaimOrderAge }
+
+// ClaimPending finds up to batchSize PENDING docs outside skip, the oldest
+// first ((created_at, id), like the SQL backends, on idx_pending_age) and flips
+// them to IN_PROGRESS. Mongo has no atomic batch claim, so this is a find-then-update;
 // the fc-server outbox subsystem is leader-gated to keep it single-active.
 func (r *Repository) ClaimPending(ctx context.Context, batchSize int, skip outbox.ClaimFilter) ([]outbox.Item, error) {
 	// A group with a doc IN_PROGRESS is passed over whole: after a relay dies mid-send those docs
@@ -151,7 +170,7 @@ func (r *Repository) ClaimPending(ctx context.Context, batchSize int, skip outbo
 	cur, err := r.coll.Find(ctx,
 		claimFilter(skip),
 		options.Find().
-			SetSort(bson.D{{Key: "message_group", Value: 1}, {Key: "created_at", Value: 1}, {Key: "_id", Value: 1}}).
+			SetSort(bson.D{{Key: "created_at", Value: 1}, {Key: "id", Value: 1}}).
 			SetLimit(int64(batchSize)))
 	if err != nil {
 		return nil, fmt.Errorf("mongo find pending: %w", err)
@@ -338,7 +357,7 @@ func (r *Repository) BlockingFailures(ctx context.Context) ([]outbox.Item, error
 			"error_message": markerPattern(outbox.BlockingMarker),
 		},
 		options.Find().
-			SetSort(bson.D{{Key: "message_group", Value: 1}, {Key: "created_at", Value: 1}, {Key: "_id", Value: 1}}).
+			SetSort(bson.D{{Key: "created_at", Value: 1}, {Key: "id", Value: 1}}).
 			SetProjection(bson.M{"payload": 0}))
 	if err != nil {
 		return nil, fmt.Errorf("mongo find blocking failures: %w", err)

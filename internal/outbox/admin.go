@@ -17,6 +17,9 @@ import (
 //	GET  /outbox/holds                — groups/types/rows waiting out a 429 or a retryable failure,
 //	                                    the rate-limit holds per type (rateLimits) and the rows
 //	                                    refused with a 429 since start (rateLimitedRows)
+//	GET  /outbox/claim-order          — the order claims take pending rows in: "age" (oldest
+//	                                    first) or "group" (message groups by name; Postgres
+//	                                    without the age index), "" not decided yet
 //	POST /outbox/groups/{group}/pause
 //	POST /outbox/groups/{group}/resume
 //	POST /outbox/groups/{group}/unblock  — clear + re-queue the poison (retry)
@@ -35,6 +38,9 @@ func (p *Processor) AdminHandler() http.Handler {
 			"rateLimits":      p.RateLimitHolds(),
 			"rateLimitedRows": p.RateLimited(),
 		})
+	})
+	r.Get("/outbox/claim-order", func(w http.ResponseWriter, _ *http.Request) {
+		writeAdminJSON(w, http.StatusOK, map[string]any{"claimOrder": p.ClaimOrder()})
 	})
 	r.Post("/outbox/groups/{group}/pause", func(w http.ResponseWriter, req *http.Request) {
 		p.PauseGroup(chi.URLParam(req, "group"))

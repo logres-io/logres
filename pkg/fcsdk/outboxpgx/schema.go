@@ -45,10 +45,36 @@ CREATE INDEX IF NOT EXISTS idx_outbox_client_pending
     ON outbox_messages(client_id, status, created_at);
 `
 
+// CreatePendingAgeIndexSQL builds idx_outbox_messages_pending_age, the index the
+// outbox poller needs to claim the oldest pending rows first (without it the
+// poller serves message groups in name order under a backlog). It is built
+// CONCURRENTLY, so writes go on while it builds, and so it cannot run inside a
+// transaction block: run it on its own, outside a transaction (in a migration
+// tool, in a migration that does not run in a transaction). On an existing
+// table `logres outbox create-index` runs it. A failed or cancelled build
+// leaves an INVALID index that IF NOT EXISTS then passes over: drop it
+// (DROP INDEX CONCURRENTLY idx_outbox_messages_pending_age) and run it again.
+const CreatePendingAgeIndexSQL = `CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_outbox_messages_pending_age
+    ON outbox_messages (created_at, id) WHERE status = 0`
+
 // InitSchema creates the outbox_messages table and its indexes on the
 // given pool. Idempotent — safe to call on every boot. In production,
 // run your real migration system instead and skip this helper.
+//
+// When it creates the table it also builds [CreatePendingAgeIndexSQL] (on the
+// empty table, at once). An existing table is left as it is: a build on a
+// large table is an operator's decision (`logres outbox create-index`).
 func InitSchema(ctx context.Context, pool *pgxpool.Pool) error {
-	_, err := pool.Exec(ctx, CreateOutboxTableSQL)
+	var existed bool
+	if err := pool.QueryRow(ctx, `SELECT to_regclass('outbox_messages') IS NOT NULL`).Scan(&existed); err != nil {
+		return err
+	}
+	if _, err := pool.Exec(ctx, CreateOutboxTableSQL); err != nil {
+		return err
+	}
+	if existed {
+		return nil
+	}
+	_, err := pool.Exec(ctx, CreatePendingAgeIndexSQL)
 	return err
 }

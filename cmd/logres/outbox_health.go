@@ -58,6 +58,7 @@ type outboxHealth struct {
 	outboxName  string
 	leadership  *outboxpg.Leadership // nil: leadership off
 	proc        *outbox.Processor
+	order       outbox.ClaimOrderer // nil: the repository does not say
 	token       tokenState
 }
 
@@ -84,6 +85,13 @@ func (h *outboxHealth) running(name string, l *outboxpg.Leadership, p *outbox.Pr
 	h.setPhase(phaseRunning)
 }
 
+// claimOrder records where the report reads the claim order from.
+func (h *outboxHealth) claimOrder(o outbox.ClaimOrderer) {
+	h.mu.Lock()
+	h.order = o
+	h.mu.Unlock()
+}
+
 func (h *outboxHealth) noteToken(err error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -100,10 +108,13 @@ func (h *outboxHealth) noteToken(err error) {
 
 // healthReport is the /health body.
 type healthReport struct {
-	Healthy       bool       `json:"healthy"`
-	Status        string     `json:"status"`
-	Reason        string     `json:"reason,omitempty"`
-	Outbox        string     `json:"outbox,omitempty"`
+	Healthy bool   `json:"healthy"`
+	Status  string `json:"status"`
+	Reason  string `json:"reason,omitempty"`
+	Outbox  string `json:"outbox,omitempty"`
+	// ClaimOrder is the order claims take pending rows in: "age" (the oldest first) or "group"
+	// (message groups by name: Postgres without idx_outbox_messages_pending_age).
+	ClaimOrder    string     `json:"claimOrder,omitempty"`
 	Role          string     `json:"role"`
 	LastIteration *time.Time `json:"lastIteration,omitempty"`
 	LastClaimOK   *time.Time `json:"lastClaimOK,omitempty"`
@@ -128,6 +139,9 @@ func (h *outboxHealth) report() healthReport {
 		lastContact: h.lastContact, outbox: h.outboxName, token: h.token,
 	}
 	l, p := h.leadership, h.proc
+	if h.order != nil {
+		in.claimOrder = h.order.ClaimOrder()
+	}
 	h.mu.Unlock()
 	if l != nil {
 		st := l.Status()
@@ -151,11 +165,12 @@ type healthInput struct {
 	leader       *outboxpg.LeaderStatus // nil: leadership off
 	act          outbox.Activity
 	token        tokenState
+	claimOrder   outbox.ClaimOrder
 }
 
 func verdict(in healthInput) healthReport {
 	stale := func(t time.Time) bool { return in.now.Sub(later(t, in.phaseSince)) > in.stall }
-	r := healthReport{Outbox: in.outbox}
+	r := healthReport{Outbox: in.outbox, ClaimOrder: string(in.claimOrder)}
 	switch in.phase {
 	case phaseStarting:
 		r.Role, r.Status, r.Reason = "starting", "starting", "connecting to the source database"

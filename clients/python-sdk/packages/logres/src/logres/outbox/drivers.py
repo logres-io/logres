@@ -29,6 +29,7 @@ from typing import Any, Final, Literal, Protocol, runtime_checkable
 from logres.outbox.types import OutboxMessage
 
 __all__ = [
+    "CREATE_PENDING_AGE_INDEX_POSTGRES",
     "CREATE_TABLE_MYSQL",
     "CREATE_TABLE_POSTGRES",
     "DEFAULT_TABLE",
@@ -78,6 +79,18 @@ CREATE INDEX IF NOT EXISTS idx_outbox_client_pending
     ON outbox_messages(client_id, status, created_at);
 """
 """The Postgres table and indexes (the same DDL the Go and TypeScript SDKs document)."""
+
+CREATE_PENDING_AGE_INDEX_POSTGRES: Final = """\
+CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_outbox_messages_pending_age
+    ON outbox_messages (created_at, id) WHERE status = 0
+"""
+"""The Postgres index the outbox poller needs to claim the oldest pending rows first.
+
+Built CONCURRENTLY, so writes go on while it builds; it cannot run inside a transaction block,
+so execute it on its own on an autocommit connection, after :data:`CREATE_TABLE_POSTGRES`. On an
+existing table ``logres outbox create-index`` runs it. A failed or cancelled build leaves an
+INVALID index that IF NOT EXISTS then passes over: drop it (``DROP INDEX CONCURRENTLY
+idx_outbox_messages_pending_age``) and run it again. MySQL needs no such index."""
 
 CREATE_TABLE_MYSQL: Final = """\
 CREATE TABLE IF NOT EXISTS outbox_messages (

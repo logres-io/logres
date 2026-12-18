@@ -40,6 +40,7 @@ const (
 var (
 	_ outbox.Repository     = (*Repository)(nil)
 	_ outbox.ClaimRecoverer = (*Repository)(nil)
+	_ outbox.ClaimOrderer   = (*Repository)(nil)
 )
 
 // CreateOutboxTableSQL is the idempotent SQLite schema + indexes, matching the
@@ -65,6 +66,16 @@ CREATE INDEX IF NOT EXISTS idx_outbox_messages_stuck
     ON outbox_messages (status, created_at) WHERE status = 9;
 CREATE INDEX IF NOT EXISTS idx_outbox_client_pending
     ON outbox_messages (client_id, status, created_at);
+` + CreatePendingAgeIndexSQL
+
+// CreatePendingAgeIndexSQL is the index the oldest-first claim walks ([outbox.PendingAgeIndex]):
+// the pending rows in the claim's ORDER BY. The claim orders by the instant created_at names
+// (unixepoch), as SDKs write it in more than one text format. status leads (though the index
+// holds status 0 only) so that, without ANALYZE statistics, SQLite prefers it to
+// idx_outbox_messages_pending for the claim's status = 0 rather than sorting.
+const CreatePendingAgeIndexSQL = `
+CREATE INDEX IF NOT EXISTS idx_outbox_messages_pending_age
+    ON outbox_messages (status, unixepoch(created_at, 'subsec'), created_at, id) WHERE status = 0;
 `
 
 // Repository is the SQLite-backed outbox repository.
@@ -134,6 +145,21 @@ func normalizeDSN(raw string) (dsn string, inMemory bool) {
 	return s, inMemory
 }
 
+// ClaimOrder implements [outbox.ClaimOrderer]: always the oldest first (see ClaimPending).
+func (r *Repository) ClaimOrder() outbox.ClaimOrder { return outbox.ClaimOrderAge }
+
+// CreatePendingAgeIndex adds [CreatePendingAgeIndexSQL] to an existing outbox_messages
+// (idempotent). SQLite builds it under the write lock; it is a development store.
+func (r *Repository) CreatePendingAgeIndex(ctx context.Context) error {
+	if r.db == nil {
+		return errors.New("sqlite outbox: nil db")
+	}
+	r.writeMu.Lock()
+	defer r.writeMu.Unlock()
+	_, err := r.db.ExecContext(ctx, CreatePendingAgeIndexSQL)
+	return err
+}
+
 // InitSchema creates the outbox_messages table and indexes idempotently.
 func (r *Repository) InitSchema(ctx context.Context) error {
 	if r.db == nil {
@@ -147,7 +173,8 @@ func (r *Repository) InitSchema(ctx context.Context) error {
 
 // ClaimPending claims up to batchSize PENDING items outside skip, marks them
 // IN_PROGRESS (status = 9) inside a BEGIN IMMEDIATE transaction, and returns
-// them in (message_group NULLS LAST, created_at, id) order.
+// them oldest first: (created_at, id) order across message groups
+// ([outbox.ClaimOrderAge]), on idx_outbox_messages_pending_age.
 //
 // Like the Postgres backend, any message group that still has an IN_PROGRESS
 // row is skipped whole so a later row cannot overtake an unresolved earlier row
@@ -240,7 +267,7 @@ WHERE status = 0
 		}
 	}
 
-	b.WriteString(` ORDER BY message_group NULLS LAST, unixepoch(created_at, 'subsec'), created_at, id LIMIT ?`)
+	b.WriteString(` ORDER BY unixepoch(created_at, 'subsec'), created_at, id LIMIT ?`)
 	args = append(args, batchSize)
 	return b.String(), args
 }

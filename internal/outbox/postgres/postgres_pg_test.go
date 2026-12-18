@@ -489,10 +489,10 @@ func TestClaimPassesOverTheFilter(t *testing.T) {
 		}()))
 	}
 
-	// unfiltered, the backlog of aaa fills a batch of 5
+	// unfiltered, the five oldest rows (the age order): aaa's first two, bbb's, the ungrouped ones
 	got, err := repo.ClaimPending(t.Context(), 5, outbox.ClaimFilter{})
 	require.NoError(t, err)
-	assert.Equal(t, []string{"a-01", "a-02", "a-03", "a-04", "a-05"}, ids(got))
+	assert.Equal(t, []string{"a-01", "a-02", "b-01", "u-01", "u-02"}, ids(got))
 	release(got)
 
 	// an ungrouped EVENT row whose message_group is the empty string, not NULL

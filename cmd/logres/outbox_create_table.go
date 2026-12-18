@@ -13,6 +13,8 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/logres-io/go-sdk/outboxsql"
+
+	"github.com/logres-io/logres/internal/outbox"
 	outboxmongo "github.com/logres-io/logres/internal/outbox/mongo"
 	outboxpg "github.com/logres-io/logres/internal/outbox/postgres"
 	outboxsqlite "github.com/logres-io/logres/internal/outbox/sqlite"
@@ -38,6 +40,9 @@ func newOutboxCreateTableCmd() *cobra.Command {
 Supports the three stores the FlowCatalyst SDKs target:
 
   postgres  CREATE TABLE outbox_messages (+ indexes)        [--db-type pg]
+            (a new table also gets idx_outbox_messages_pending_age, the
+            oldest-first claim index; an existing one does not: use
+            'create-index', which builds it CONCURRENTLY)
   mysql     CREATE TABLE outbox_messages (+ indexes)        [--db-type mysql]
   mongodb   create the outbox_messages collection's indexes [--db-type mongodb]
 
@@ -127,10 +132,17 @@ func createOutboxPostgres(ctx context.Context, out io.Writer, dbURL string) erro
 	}
 	defer pool.Close()
 
-	if err := outboxpg.New(pool).InitSchema(ctx); err != nil {
+	repo := outboxpg.New(pool)
+	if err := repo.InitSchema(ctx); err != nil {
 		return fmt.Errorf("create outbox table: %w", err)
 	}
 	fmt.Fprintln(out, "Created outbox_messages table + indexes (postgres).")
+	// InitSchema builds the oldest-first claim index with a new table only: say so for an
+	// existing table without it.
+	if found, err := repo.FindAgeIndexes(ctx); err == nil && len(found.Usable) == 0 {
+		fmt.Fprintf(out, "outbox_messages was already there without %s: add it with 'logres outbox create-index' (CREATE INDEX CONCURRENTLY).\n",
+			outbox.PendingAgeIndex)
+	}
 	return nil
 }
 

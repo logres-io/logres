@@ -20,6 +20,11 @@
 //	    headers       JSONB            -- SDK-owned
 //	);
 //
+// Indexes: idx_outbox_messages_pending (status, message_group, created_at) WHERE status = 0,
+// idx_outbox_messages_stuck (status, created_at) WHERE status = 9, idx_outbox_client_pending
+// (client_id, status, created_at), and idx_outbox_messages_pending_age (created_at, id) WHERE
+// status = 0, which the oldest-first claim needs (claim_order.go).
+//
 // status 0 = PENDING, 9 = IN_PROGRESS (claimed). The processor claims
 // PENDING rows (status=0), DELETEs them on success, and on failure bumps
 // retry_count + records error_message (retryable -> back to PENDING, always;
@@ -44,7 +49,12 @@ import (
 // Repository is the Postgres outbox repository.
 type Repository struct {
 	pool *pgxpool.Pool
+	// ord is the claim order (see claim_order.go); orderRecheck how often it is looked at again.
+	ord          orderState
+	orderRecheck time.Duration
 }
+
+var _ outbox.ClaimOrderer = (*Repository)(nil)
 
 // New wires a repository against an existing pool.
 func New(pool *pgxpool.Pool) *Repository { return &Repository{pool: pool} }
@@ -55,7 +65,28 @@ func New(pool *pgxpool.Pool) *Repository { return &Repository{pool: pool} }
 // migration tool): if it runs first, that migration fails with "relation
 // already exists". Such a processor waits for the table instead
 // ([Repository.WaitForTable]).
+//
+// When it creates the table it also builds [outbox.PendingAgeIndex] (CONCURRENTLY, on the empty
+// table: at once). It does not build that index on a table that was already there, which may be
+// large: [Repository.CreatePendingAgeIndex] (logres outbox create-index) does, and until then the
+// claim keeps the message-group order.
 func (r *Repository) InitSchema(ctx context.Context) error {
+	var existed bool
+	if err := r.pool.QueryRow(ctx, `SELECT to_regclass('outbox_messages') IS NOT NULL`).Scan(&existed); err != nil {
+		return err
+	}
+	if err := r.createTable(ctx); err != nil {
+		return err
+	}
+	if existed {
+		return nil
+	}
+	// CREATE INDEX CONCURRENTLY runs outside a transaction block, so on its own.
+	_, err := r.pool.Exec(ctx, outbox.CreatePendingAgeIndexPostgres)
+	return err
+}
+
+func (r *Repository) createTable(ctx context.Context) error {
 	const ddl = `
 CREATE TABLE IF NOT EXISTS outbox_messages (
     id            VARCHAR(26) PRIMARY KEY,
@@ -126,7 +157,17 @@ func (r *Repository) WaitForTable(ctx context.Context, opts WaitOptions) error {
 // uncorrelated subselect over the status = 9 partial index (idx_outbox_messages_stuck),
 // so the cost follows the (small) in-progress set, not the backlog. Ungrouped
 // rows are unaffected.
+//
+// The claim takes the oldest pending rows first, ORDER BY created_at, id, when the table has an
+// index that serves it ([outbox.PendingAgeIndex] or an equivalent; see claim_order.go), and in
+// (message_group, created_at, id) order while it has none. Either order keeps each group's own
+// order: a claim is a prefix of its order minus whole groups and single held rows.
 func (r *Repository) ClaimPending(ctx context.Context, batchSize int, skip outbox.ClaimFilter) ([]outbox.Item, error) {
+	// Decided before the transaction: the catalog look takes a pool connection of its own.
+	query := claimByGroupSQL
+	if r.claimOrder(ctx) == outbox.ClaimOrderAge {
+		query = claimByAgeSQL
+	}
 	tx, err := r.pool.Begin(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("begin: %w", err)
@@ -138,27 +179,7 @@ func (r *Repository) ClaimPending(ctx context.Context, batchSize int, skip outbo
 	for _, t := range skip.Types {
 		types = append(types, string(t))
 	}
-	rows, err := tx.Query(ctx, `
-WITH claimed AS (
-  SELECT id FROM outbox_messages
-   WHERE status = 0
-     AND (COALESCE(message_group, '') = '' OR message_group NOT IN (SELECT unnest($2::text[])))
-     AND (COALESCE(message_group, '') = '' OR message_group NOT IN (
-           SELECT message_group FROM outbox_messages
-            WHERE status = 9 AND message_group IS NOT NULL AND message_group <> ''))
-     AND (COALESCE(message_group, '') <> '' OR type NOT IN (SELECT unnest($3::text[])))
-     AND id NOT IN (SELECT unnest($4::text[]))
-   ORDER BY message_group, created_at, id
-   LIMIT $1
-   FOR UPDATE SKIP LOCKED
-)
-UPDATE outbox_messages m
-   SET status = 9, updated_at = NOW()
-  FROM claimed
- WHERE m.id = claimed.id
- RETURNING m.id, m.type, m.message_group, m.payload, m.status, m.retry_count,
-           m.error_message, m.created_at, m.updated_at
-`, batchSize, nonNil(skip.Groups), types, nonNil(skip.IDs))
+	rows, err := tx.Query(ctx, query, batchSize, nonNil(skip.Groups), types, nonNil(skip.IDs))
 	if err != nil {
 		return nil, fmt.Errorf("claim: %w", err)
 	}
@@ -193,6 +214,37 @@ UPDATE outbox_messages m
 	}
 	return out, nil
 }
+
+// claimSQL is the claim, its ORDER BY left to fill in: $1 batch size, $2 groups, $3 types and $4
+// ids to pass over.
+const claimSQL = `
+WITH claimed AS (
+  SELECT id FROM outbox_messages
+   WHERE status = 0
+     AND (COALESCE(message_group, '') = '' OR message_group NOT IN (SELECT unnest($2::text[])))
+     AND (COALESCE(message_group, '') = '' OR message_group NOT IN (
+           SELECT message_group FROM outbox_messages
+            WHERE status = 9 AND message_group IS NOT NULL AND message_group <> ''))
+     AND (COALESCE(message_group, '') <> '' OR type NOT IN (SELECT unnest($3::text[])))
+     AND id NOT IN (SELECT unnest($4::text[]))
+   ORDER BY %s
+   LIMIT $1
+   FOR UPDATE SKIP LOCKED
+)
+UPDATE outbox_messages m
+   SET status = 9, updated_at = NOW()
+  FROM claimed
+ WHERE m.id = claimed.id
+ RETURNING m.id, m.type, m.message_group, m.payload, m.status, m.retry_count,
+           m.error_message, m.created_at, m.updated_at
+`
+
+var (
+	// claimByAgeSQL walks the age index (idx_outbox_messages_pending_age).
+	claimByAgeSQL = fmt.Sprintf(claimSQL, "created_at, id")
+	// claimByGroupSQL walks idx_outbox_messages_pending (status, message_group, created_at).
+	claimByGroupSQL = fmt.Sprintf(claimSQL, "message_group, created_at, id")
+)
 
 // MarkSuccess deletes successfully dispatched rows (the upstream
 // model DELETEs on success to keep the customer outbox table bounded).

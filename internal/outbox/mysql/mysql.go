@@ -49,7 +49,11 @@ const (
 var (
 	_ outbox.Repository     = (*Repository)(nil)
 	_ outbox.ClaimRecoverer = (*Repository)(nil)
+	_ outbox.ClaimOrderer   = (*Repository)(nil)
 )
+
+// ClaimOrder implements [outbox.ClaimOrderer]: always the oldest first (see ClaimPending).
+func (r *Repository) ClaimOrder() outbox.ClaimOrder { return outbox.ClaimOrderAge }
 
 // Repository is the MySQL outbox repository.
 type Repository struct {
@@ -210,12 +214,105 @@ func (r *Repository) WaitForTable(ctx context.Context, opts outbox.WaitOptions) 
 	return outbox.WaitForTable(ctx, r.TableState, opts)
 }
 
+// AgeIndex returns the name of an index on outbox_messages that serves the oldest-first claim
+// (WHERE status = 0 ORDER BY created_at, id), or "" when there is none: whole ascending columns,
+// either exactly (status, created_at) on InnoDB (which appends the primary key id), or starting
+// (status, created_at, id). The SDK table's idx_outbox_messages_stuck is one.
+func (r *Repository) AgeIndex(ctx context.Context) (string, error) {
+	var engine sql.NullString
+	err := r.db.QueryRowContext(ctx, `SELECT ENGINE FROM information_schema.TABLES
+ WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'outbox_messages'`).Scan(&engine)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", errors.New("outbox_messages does not exist (create it first: logres outbox create-table)")
+	}
+	if err != nil {
+		return "", err
+	}
+	rows, err := r.db.QueryContext(ctx, `
+SELECT INDEX_NAME, COLUMN_NAME, SUB_PART, COLLATION
+  FROM information_schema.STATISTICS
+ WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'outbox_messages'
+ ORDER BY INDEX_NAME, SEQ_IN_INDEX`)
+	if err != nil {
+		return "", err
+	}
+	defer rows.Close()
+	type col struct {
+		name string
+		ok   bool // a whole column, ascending
+	}
+	var order []string
+	cols := map[string][]col{}
+	for rows.Next() {
+		var index string
+		var column, collation sql.NullString
+		var subPart sql.NullInt64
+		if err := rows.Scan(&index, &column, &subPart, &collation); err != nil {
+			return "", err
+		}
+		if _, seen := cols[index]; !seen {
+			order = append(order, index)
+		}
+		cols[index] = append(cols[index], col{
+			name: strings.ToLower(column.String),
+			ok:   column.Valid && !subPart.Valid && collation.String == "A",
+		})
+	}
+	if err := rows.Err(); err != nil {
+		return "", err
+	}
+	innodb := strings.EqualFold(engine.String, "InnoDB")
+	for _, index := range order {
+		c := cols[index]
+		lead := func(names ...string) bool {
+			if len(c) < len(names) {
+				return false
+			}
+			for i, n := range names {
+				if !c[i].ok || c[i].name != n {
+					return false
+				}
+			}
+			return true
+		}
+		if lead("status", "created_at", "id") || (innodb && len(c) == 2 && lead("status", "created_at")) {
+			return index, nil
+		}
+	}
+	return "", nil
+}
+
+// CreateAgeIndex makes sure outbox_messages has an index that serves the oldest-first claim
+// ([Repository.AgeIndex]). The SDK table has one (idx_outbox_messages_stuck), so it normally
+// does nothing; on a table without one it adds idx_outbox_messages_stuck (status, created_at)
+// online (ALGORITHM=INPLACE, LOCK=NONE: writes go on). It returns the index and whether it built
+// it.
+func (r *Repository) CreateAgeIndex(ctx context.Context) (string, bool, error) {
+	name, err := r.AgeIndex(ctx)
+	if err != nil || name != "" {
+		return name, false, err
+	}
+	if _, err := r.db.ExecContext(ctx,
+		`ALTER TABLE outbox_messages ADD INDEX idx_outbox_messages_stuck (status, created_at), ALGORITHM=INPLACE, LOCK=NONE`); err != nil {
+		return "", false, fmt.Errorf("add idx_outbox_messages_stuck (status, created_at): %w", err)
+	}
+	name, err = r.AgeIndex(ctx)
+	if err == nil && name == "" {
+		err = errors.New("the index was added but does not serve the oldest-first claim (is outbox_messages InnoDB?)")
+	}
+	return name, err == nil, err
+}
+
 // ClaimPending claims up to batchSize PENDING rows outside skip with FOR UPDATE SKIP LOCKED, marks
-// them IN_PROGRESS (9) and returns them, in (message_group, created_at, id) order: ungrouped rows
-// first, as MySQL sorts NULL first, which keeps the order on the pending index. Every row of a
-// message group that still has a row IN_PROGRESS is passed over, as on Postgres: after a poller
-// dies mid-send those rows wait for crash recovery, and sending the group's later rows meanwhile
-// would break its order.
+// them IN_PROGRESS (9) and returns them, the oldest first: (created_at, id) order across message
+// groups ([outbox.ClaimOrderAge]). The SDK table's idx_outbox_messages_stuck (status, created_at)
+// serves it with no new index: InnoDB appends the primary key to every secondary index, so for
+// status = 0 its entries are in (created_at, id) order (MySQL 8 reads it with no filesort, and at
+// READ COMMITTED holds no lock on the rows the WHERE passes over). Every row of a message group
+// that still has a row IN_PROGRESS is passed over, as on Postgres: after a poller dies mid-send
+// those rows wait for crash recovery, and sending the group's later rows meanwhile would break its
+// order. A claim is a prefix of the age order minus whole groups and single held rows, so each
+// group's own order holds.
 func (r *Repository) ClaimPending(ctx context.Context, batchSize int, skip outbox.ClaimFilter) ([]outbox.Item, error) {
 	if batchSize <= 0 {
 		return nil, nil
@@ -309,7 +406,7 @@ func claimSelect(batchSize int, skip outbox.ClaimFilter) (string, []any) {
 			args = append(args, id)
 		}
 	}
-	b.WriteString(` ORDER BY message_group, created_at, id LIMIT ? FOR UPDATE SKIP LOCKED`)
+	b.WriteString(` ORDER BY created_at, id LIMIT ? FOR UPDATE SKIP LOCKED`)
 	return b.String(), append(args, batchSize)
 }
 

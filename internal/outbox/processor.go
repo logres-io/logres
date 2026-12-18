@@ -1170,3 +1170,12 @@ func (p *Processor) Totals() (uint64, uint64) {
 // Retried returns how many retryable failures were put back to PENDING since
 // process start.
 func (p *Processor) Retried() uint64 { return p.totalRetried.Load() }
+
+// ClaimOrder returns the order the repository's claims take pending rows in ([ClaimOrderer]), or
+// "" when the repository does not say or has not decided yet.
+func (p *Processor) ClaimOrder() ClaimOrder {
+	if o, ok := p.repo.(ClaimOrderer); ok {
+		return o.ClaimOrder()
+	}
+	return ""
+}

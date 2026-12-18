@@ -335,3 +335,68 @@ func TestProcessorEndToEndOrderAndRecovery(t *testing.T) {
 		assert.Equal(t, want, seq, "group %s delivered in order", g)
 	}
 }
+
+// The claim takes the oldest rows first: an older group before a younger one whose name sorts
+// first, an old ungrouped row before young grouped ones, a group's rows in its own order and none
+// of them while an earlier one is in progress; the age index serves it without a sort.
+func TestClaimTakesTheOldestFirst(t *testing.T) {
+	db, repo := openTestDB(t)
+	ctx := t.Context()
+	at := time.Now().UTC().Add(-time.Minute)
+	insertRow(t, db, "z-01", "PUSH", "zzz", at, 0, 0, "")
+	insertRow(t, db, "u-01", "EVENT", "", at.Add(time.Millisecond), 0, 0, "")
+	insertRow(t, db, "z-02", "PUSH", "zzz", at.Add(2*time.Millisecond), 0, 0, "")
+	insertRow(t, db, "z-03", "PUSH", "zzz", at.Add(4*time.Millisecond), 0, 0, "")
+	for i := range 3 {
+		insertRow(t, db, fmt.Sprintf("a-%02d", i+1), "PUSH", "aaa", at.Add(time.Duration(10+i)*time.Millisecond), 0, 0, "")
+	}
+	claim := func(n int) []string {
+		items, err := repo.ClaimPending(ctx, n, outbox.ClaimFilter{})
+		require.NoError(t, err)
+		ids := make([]string, len(items))
+		for i, it := range items {
+			ids[i] = it.ID
+		}
+		slices.Sort(ids)
+		return ids
+	}
+	assert.Equal(t, outbox.ClaimOrderAge, repo.ClaimOrder())
+	assert.Equal(t, []string{"u-01", "z-01", "z-02"}, claim(3), "the three oldest rows")
+	assert.Equal(t, []string{"a-01", "a-02", "a-03"}, claim(10), "zzz waits for its rows in progress")
+	require.NoError(t, repo.MarkSuccess(ctx, []string{"u-01", "z-01", "z-02", "a-01", "a-02", "a-03"}))
+	assert.Equal(t, []string{"z-03"}, claim(10))
+
+	rows, err := db.QueryContext(ctx, `EXPLAIN QUERY PLAN SELECT id FROM outbox_messages WHERE status = 0
+ ORDER BY unixepoch(created_at, 'subsec'), created_at, id LIMIT 10`)
+	require.NoError(t, err)
+	var plan string
+	for rows.Next() {
+		var id, parent, notused int
+		var detail string
+		require.NoError(t, rows.Scan(&id, &parent, &notused, &detail))
+		plan += detail + "\n"
+	}
+	require.NoError(t, rows.Err())
+	_ = rows.Close()
+	assert.Contains(t, plan, "idx_outbox_messages_pending_age", plan)
+	assert.NotContains(t, plan, "TEMP B-TREE", plan)
+}
+
+// CreatePendingAgeIndex adds the index to a table made before it, and does nothing the second time.
+func TestCreatePendingAgeIndexOnAnExistingTable(t *testing.T) {
+	db, repo := openTestDB(t)
+	ctx := t.Context()
+	_, err := db.ExecContext(ctx, `DROP INDEX `+outbox.PendingAgeIndex)
+	require.NoError(t, err)
+	has := func() bool {
+		var n int
+		require.NoError(t, db.QueryRowContext(ctx,
+			`SELECT count(*) FROM sqlite_master WHERE type = 'index' AND name = ?`, outbox.PendingAgeIndex).Scan(&n))
+		return n == 1
+	}
+	require.False(t, has())
+	require.NoError(t, repo.CreatePendingAgeIndex(ctx))
+	assert.True(t, has())
+	require.NoError(t, repo.CreatePendingAgeIndex(ctx), "a second run")
+	assert.True(t, has())
+}

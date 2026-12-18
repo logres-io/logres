@@ -89,13 +89,25 @@ does nothing; the rows stay in the table for the next one.
 
 ### The claim
 
-On PostgreSQL the claim is one statement: a `SELECT … FOR UPDATE SKIP LOCKED` of `status = 0` rows
-ordered by `message_group, created_at, id`, feeding an `UPDATE` that sets `status = 9`. Held and
+On PostgreSQL the claim is one statement: a `SELECT … FOR UPDATE SKIP LOCKED` of `status = 0` rows,
+oldest first (`created_at, id`), feeding an `UPDATE` that sets `status = 9`. Held and
 blocked groups, held types (for their ungrouped rows) and held single rows are excluded in the
 query. So is every group that still has a row in status 9 (`IN_PROGRESS`): the query reads those
 groups from one subselect over the status 9 partial index, so its cost follows the small in-progress
 set and not the backlog. Ungrouped rows are not affected. Without that, a blocked group with a backlog of a batch or more would fill every claim and
 starve the others.
+
+Oldest first means that under a backlog every group's oldest row is served by its age, whatever the
+group's name, and ungrouped rows take their turn among them; a group's own order still holds, as a
+claim takes a group's oldest rows and never a later one without the earlier ones. On PostgreSQL it
+needs the partial index `idx_outbox_messages_pending_age ON outbox_messages (created_at, id) WHERE
+status = 0` (without it the claim would sort every pending row). The processor looks for an index of
+that definition, whatever its name, when it starts and every 5 minutes after; while there is none (or
+only an `INVALID` one, left by a failed `CREATE INDEX CONCURRENTLY`) it claims in the earlier order,
+`message_group, created_at, id`, which serves the groups whose names sort first, and logs a warning
+naming the index. MySQL / MariaDB claim oldest first on the SDK table's `idx_outbox_messages_stuck
+(status, created_at)` (InnoDB appends the primary key `id` to it); SQLite and MongoDB have the index in
+the schema the processor creates.
 
 On MongoDB there is no `SKIP LOCKED`: the claim is a find followed by an update. Two processors
 could claim the same document, which is one reason the subsystem is leader-gated.
@@ -217,6 +229,7 @@ with no authentication (it is not reachable from outside the host):
 | `GET /outbox/groups` | Paused and blocked groups |
 | `GET /outbox/groups/blocked` | Blocked groups, with the blocking row id and error |
 | `GET /outbox/holds` | What is waiting out a backoff or a `429`, until when, and after how many failures |
+| `GET /outbox/claim-order` | The order claims take pending rows in: `age` (oldest first) or `group` (PostgreSQL without the age index) |
 | `POST /outbox/groups/{group}/pause` and `/resume` | Stop or restart a group (in memory) |
 | `POST /outbox/groups/{group}/unblock` | Re-queue the blocking row as a fresh attempt (`retry_count` reset) and let the group run again in order |
 | `POST /outbox/groups/{group}/skip` | Leave the blocking row failed, mark it `[skipped by operator] `, and let the group move past it |
@@ -295,6 +308,16 @@ gives up the leadership, and the command exits with status 1.
 migrations create the table: those use a plain `CREATE TABLE`, and a poller started beside the
 application can create the table first, so the application's first migration then fails with "already
 exists". With `false` the poller runs no DDL and waits for the table to appear.
+
+**The oldest-first index.** A table the poller (or `logres outbox create-table`, or the SDKs' Go
+helpers) creates gets `idx_outbox_messages_pending_age`, which lets the claim serve the oldest rows
+first (see [The claim](#the-claim)); the SDK migrations add it in `002_…pending_age_index.sql`, and the
+Laravel SDK in its own migration. A table created before it keeps today's group-name order, and the
+poller warns at start. Add it with `logres outbox create-index --db-url …` (on PostgreSQL `CREATE INDEX
+CONCURRENTLY`, so writes go on; it reports an `INVALID` index left by an earlier failed build and asks
+you to drop it first; on MySQL there is nothing to do); a running poller picks it up within 5 minutes,
+without a restart. The health report's `claimOrder` (`age` or `group`) and the start-up log's
+`claim_order` show which order is in use.
 
 **Request size and group batching.** `--max-request-bytes` (`FC_OUTBOX_MAX_REQUEST_BYTES`, default 8 MiB)
 caps the body of one request. Ungrouped rows of a type are sent in requests cut at the batch size or this

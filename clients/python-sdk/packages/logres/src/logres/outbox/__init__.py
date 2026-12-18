@@ -6,6 +6,7 @@ payload to ``/api/events/batch``, ``/api/dispatch-jobs/batch`` or ``/api/audit-l
 """
 
 from logres.outbox.drivers import (
+    CREATE_PENDING_AGE_INDEX_POSTGRES,
     CREATE_TABLE_MYSQL,
     CREATE_TABLE_POSTGRES,
     DEFAULT_TABLE,
@@ -33,6 +34,7 @@ from logres.outbox.types import (
 )
 
 __all__ = [
+    "CREATE_PENDING_AGE_INDEX_POSTGRES",
     "CREATE_TABLE_MYSQL",
     "CREATE_TABLE_POSTGRES",
     "DEFAULT_TABLE",
