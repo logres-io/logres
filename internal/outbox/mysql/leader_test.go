@@ -6,6 +6,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net"
 	"net/http"
@@ -20,6 +21,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/logres-io/logres/internal/common"
 	"github.com/logres-io/logres/internal/outbox"
 	"github.com/logres-io/logres/internal/outbox/leader"
 	outboxmysql "github.com/logres-io/logres/internal/outbox/mysql"
@@ -105,22 +107,55 @@ func (r *recorder) senders() map[string][]string {
 	return out
 }
 
-// assertGroupOrder checks no row of a group ever arrives after a later row of it (ids
-// "<group>-<seq>").
+// assertGroupOrder checks that in every group the rows arrived in the order written: a row arrives
+// for the first time only after every earlier row of its group arrived (earlier, or before it in
+// the same request), and a request carries a group's rows in written order. A row may arrive again
+// (at least once): after a dead leader, its successor sends again what was in flight, one row or
+// a PUSH run of several (whose pushId the gateway takes once). ids are "<group>-<seq>".
 func assertGroupOrder(t *testing.T, arrivals []arrival) {
 	t.Helper()
-	latest := map[string]int{}
+	parse := func(id string) (string, int, bool) {
+		g, n, ok := strings.Cut(id, "-")
+		if !ok {
+			return "", 0, false
+		}
+		seq, err := strconv.Atoi(n)
+		return g, seq, err == nil
+	}
+	first := map[string]int{} // each group's lowest row
 	for _, a := range arrivals {
 		for _, id := range a.ids {
-			g, n, ok := strings.Cut(id, "-")
+			if g, seq, ok := parse(id); ok {
+				if f, seen := first[g]; !seen || seq < f {
+					first[g] = seq
+				}
+			}
+		}
+	}
+	arrived := map[string]map[int]bool{}
+	for _, a := range arrivals {
+		prev := map[string]int{}
+		for _, id := range a.ids {
+			g, seq, ok := parse(id)
 			if !ok {
 				continue
 			}
-			seq, _ := strconv.Atoi(n)
-			if prev, seen := latest[g]; seen && seq < prev {
-				t.Errorf("group %s: row %d arrived (from %s) after row %d", g, seq, a.poller, prev)
+			if p, in := prev[g]; in && seq <= p {
+				t.Errorf("group %s: row %d after row %d in one request (from %s)", g, seq, p, a.poller)
 			}
-			latest[g] = max(latest[g], seq)
+			prev[g] = seq
+			if arrived[g] == nil {
+				arrived[g] = map[int]bool{}
+			}
+			if !arrived[g][seq] {
+				for earlier := first[g]; earlier < seq; earlier++ {
+					if !arrived[g][earlier] {
+						t.Errorf("group %s: row %d arrived (from %s) before row %d", g, seq, a.poller, earlier)
+						break
+					}
+				}
+			}
+			arrived[g][seq] = true
 		}
 	}
 }
@@ -139,6 +174,7 @@ type poller struct {
 type pollerOpts struct {
 	dsn      string // default: the test database's
 	wrapRepo func(outbox.Repository) outbox.Repository
+	tune     func(*outbox.Config)
 	stall    time.Duration
 }
 
@@ -161,6 +197,9 @@ func startPoller(t *testing.T, dsn string, rec *recorder, name string, o pollerO
 	pcfg.HTTPTimeout = 2 * time.Second
 	pcfg.DBTimeout = 2 * time.Second
 	pcfg.TakeoverRecoveryDelay = pcfg.HTTPTimeout + time.Second
+	if o.tune != nil {
+		o.tune(&pcfg)
+	}
 	var r outbox.Repository = repo
 	if o.wrapRepo != nil {
 		r = o.wrapRepo(repo)
@@ -306,13 +345,16 @@ func TestLeadershipTakeoverKeepsGroupOrder(t *testing.T) {
 	d := raw(t, dsn)
 	rec := newRecorder(t)
 	rec.set(80*time.Millisecond, false)
+	// One row a claim: a group's rows go one request each (not in a PUSH run of up to BatchSize,
+	// outbox.runsKeepOrder), so each group's queue outlasts the takeover.
+	oneRow := pollerOpts{tune: func(c *outbox.Config) { c.BatchSize = 1 }}
 	ps := []*poller{
-		startPoller(t, dsn, rec, "a", pollerOpts{}), startPoller(t, dsn, rec, "b", pollerOpts{}),
-		startPoller(t, dsn, rec, "c", pollerOpts{}),
+		startPoller(t, dsn, rec, "a", oneRow), startPoller(t, dsn, rec, "b", oneRow),
+		startPoller(t, dsn, rec, "c", oneRow),
 	}
 	overlapWatch(t, ps...)
 	first := waitLeader(t, 5*time.Second, ps...)
-	ids := insertGroups(t, d, "g", 5, 30)
+	ids := insertGroups(t, d, "g", 5, 30) // each group's queue outlasts the takeover
 	eventually(t, 10*time.Second, "deliveries under way", func() bool { return len(rec.all()) >= 10 })
 
 	killedAt := time.Now()
@@ -355,9 +397,14 @@ func TestLeadershipRecoversADeadLeadersClaims(t *testing.T) {
 	_, dsn := db(t)
 	d := raw(t, dsn)
 	rec := newRecorder(t)
-	a := startPoller(t, dsn, rec, "a", pollerOpts{})
+	// A stop records what it can (a clean stop returns its rows); a dead process writes nothing:
+	// once dead, a's writes fail as on a lost connection.
+	var dead atomic.Bool
+	a := startPoller(t, dsn, rec, "a", pollerOpts{wrapRepo: func(r outbox.Repository) outbox.Repository {
+		return &deadRepo{Repository: r, dead: &dead}
+	}})
 	waitLeader(t, 5*time.Second, a)
-	rec.set(0, true)
+	rec.set(0, true) // the platform takes the requests and never answers
 	insertGroups(t, d, "s", 2, 5)
 	// Both groups' heads in flight. Not "two requests": the heads of distinct groups share a
 	// request (the grouped wave), and a second request would come only after the first is
@@ -366,7 +413,8 @@ func TestLeadershipRecoversADeadLeadersClaims(t *testing.T) {
 		s := rec.senders()
 		return len(s["s0-000"]) > 0 && len(s["s1-000"]) > 0
 	})
-	a.cancel()
+	dead.Store(true)
+	a.cancel() // the process dies: its requests are abandoned, its writes never happen
 	<-a.stopped
 	require.NoError(t, <-a.elected)
 	var stuck int
@@ -377,7 +425,7 @@ func TestLeadershipRecoversADeadLeadersClaims(t *testing.T) {
 	b := startPoller(t, dsn, rec, "b", pollerOpts{})
 	waitLeader(t, 5*time.Second, b)
 	leaderAt := time.Now()
-	insertGroups(t, d, "f", 2, 3)
+	insertGroups(t, d, "f", 2, 3) // groups a never touched
 	eventually(t, 5*time.Second, "the fresh groups delivered", func() bool {
 		s := rec.senders()
 		return len(s["f0-002"]) > 0 && len(s["f1-002"]) > 0
@@ -604,4 +652,33 @@ func TestLeadershipIsPerOutbox(t *testing.T) {
 	b := startPoller(t, dsn2, rec, "b", pollerOpts{})
 	waitLeader(t, 5*time.Second, a)
 	waitLeader(t, 5*time.Second, b)
+}
+
+// deadRepo is a repository whose writes fail once dead is set: the process is gone.
+type deadRepo struct {
+	outbox.Repository
+	dead *atomic.Bool
+}
+
+var errDead = errors.New("the process is dead")
+
+func (r *deadRepo) MarkSuccess(ctx context.Context, ids []string) error {
+	if r.dead.Load() {
+		return errDead
+	}
+	return r.Repository.MarkSuccess(ctx, ids)
+}
+
+func (r *deadRepo) MarkFailed(ctx context.Context, ids []string, st common.OutboxStatus, msg string, requeue bool) error {
+	if r.dead.Load() {
+		return errDead
+	}
+	return r.Repository.MarkFailed(ctx, ids, st, msg, requeue)
+}
+
+func (r *deadRepo) Release(ctx context.Context, ids []string) error {
+	if r.dead.Load() {
+		return errDead
+	}
+	return r.Repository.Release(ctx, ids)
 }
