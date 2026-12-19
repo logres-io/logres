@@ -30,8 +30,9 @@ server-sent events without holding the streams themselves. It is an optional, se
 component of `logres-server` (`FC_PUSH_ENABLED`, default off; `logres` turns it on) that runs the
 application framework's push module, configured for **many applications** at once.
 
-What push is, the topic and ticket model and when to host push in the application instead are on the
-[push concept page](/concepts/push/). The wire is in the [push wire reference](/reference/push-wire/).
+What push is and the topic and ticket model are on the [push concept page](/concepts/push/). An
+application never hosts streams itself: it writes `PUSH` rows and the gateway delivers them (the
+[framework side](/framework/web/push/)). The wire is in the [push wire reference](/reference/push-wire/).
 This page is how the platform hosts it.
 
 ## Architecture

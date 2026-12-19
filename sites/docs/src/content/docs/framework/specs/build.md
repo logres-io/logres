@@ -35,14 +35,14 @@ enough, the framework's own build fails.
 
 ## 2. `framework-bom`
 
-- Artifact `io.flowcatalyst.framework:framework-bom`, packaging `pom`, **no parent**. A BOM that
+- Artifact `io.logres:seroni-bom`, packaging `pom`, **no parent**. A BOM that
   inherited `framework-parent` would export whatever the parent's `dependencyManagement` holds and
   tie its version to the parent; stand-alone, what an application imports is exactly this file.
 - Manages: every framework artifact at the BOM's own version (`${project.version}`), the published
   test-jars (`framework-database`, `framework-redis`, `framework-locks`, `framework-flowcatalyst`,
   `<type>test-jar</type>`, scope `test`), and the versions of every library the framework artifacts
   are built and tested with: jspecify, slf4j-api and slf4j-simple, snakeyaml-engine, HikariCP, the
-  PostgreSQL driver, Jedis, Jackson 3 (`jackson-databind`), Jetty (`jetty-server`), the Logres
+  PostgreSQL driver, Jedis, Jackson 3 (`jackson-databind`), Jetty (`jetty-server`), the FlowCatalyst
   Java SDK, AssertJ, and the JUnit and Testcontainers BOMs (imported), because the published
   test-jars are compiled against them. Libraries added by later items (Vert.x for the HTTP client)
   are added here.
@@ -56,13 +56,13 @@ enough, the framework's own build fails.
 ## 3. Publishing (GitHub Packages)
 
 - `distributionManagement` in `framework-parent` and in `framework-bom` (which does not inherit it):
-  repository id `github`, URL `https://maven.pkg.github.com/logres-io/seroni`.
+  repository id `github`, URL `https://maven.pkg.github.com/flowcatalyst/framework`.
 - Published: `framework-parent`, `framework-bom`, every `framework-*` jar with its sources jar
   (profile `release`, `maven-source-plugin` `jar-no-fork`), the four test-jars, and
   `framework-sql-maven-plugin`. Not published: the examples (`maven.deploy.skip=true`).
 - Workflow `.github/workflows/publish.yml`, on a pushed tag `v<major>.<minor>.<patch>[-qualifier]`:
   JDK 25 (Temurin) with a `github` server entry from the workflow's own `GITHUB_TOKEN`
-  (permissions `contents: read`, `packages: write`); builds and installs the Logres Java SDK
+  (permissions `contents: read`, `packages: write`); builds and installs the FlowCatalyst Java SDK
   from the platform repository's `java-sdk/v<sdk version>` tag (section 4); sets every module's
   version from the tag with `versions-maven-plugin:2.19.1:set -DprocessAllModules=true
   -DgenerateBackupPoms=false` (this moves the BOM, the parent, every module and the example's BOM
@@ -76,20 +76,20 @@ enough, the framework's own build fails.
   that has `read:packages` (in CI, the workflow's `GITHUB_TOKEN` when the consumer is in the same
   organisation and has been granted access). The guide shows both.
 
-## 4. The Logres Java SDK dependency
+## 4. The FlowCatalyst Java SDK dependency
 
-`framework-flowcatalyst` depends on `io.logres:logres-sdk`, which no remote repository
+`framework-flowcatalyst` depends on `io.flowcatalyst:flowcatalyst-sdk`, which no remote repository
 serves (STATUS). The workflow builds it to compile the framework and does **not** publish it. So an
 application that uses `framework-flowcatalyst` from GitHub Packages still has to install the SDK
 itself (getting started, step 1) until the SDK is published somewhere.
 
 ## Rulings pending owner
 
-1. **Publishing the SDK.** Either the platform repository publishes `logres-sdk` (preferred:
+1. **Publishing the SDK.** Either the platform repository publishes `flowcatalyst-sdk` (preferred:
    it owns the artifact), or this workflow also deploys the SDK jar it builds into this repository's
    package registry. The conservative choice taken: neither; documented.
-2. **Group id and naming**: settled 2026-10-21, kept as published: group id `io.flowcatalyst.framework`,
-   artifacts `framework-*`. Consumers build against these now.
+2. **Group id and naming**: group id `io.logres`,
+   artifacts `seroni-*` (rebranded from `io.flowcatalyst.framework` / `framework-*`).
 3. **First version number**: settled 2026-10-21. `v0.1.0` was tagged first and its publish run failed
    midway (framework-http's rate-limit conformance test depended on the host having an `eth0` network
    interface), leaving ten modules uploaded as 0.1.0; **0.1.0 is incomplete, do not use it**. The release is

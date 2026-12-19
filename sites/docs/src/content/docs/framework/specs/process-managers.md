@@ -11,13 +11,13 @@ This page mirrors the framework contract `docs/contracts/process-managers.md` an
 :::
 
 Status: **Approved 2026-12-11 — implementation in progress**  
-Scope: `flowcatalyst-go` (platform coordinator, Scenarios, `INTEGRATION` ownership, console UI), `ingestor` / `function-api` (JVM Function SDK), `flowcatalyst-framework` (Go/Java/Rust in-app Process Managers & SDK client), `acme/mono-repo` (dedicated `Processes` admin pages & Scenario Picker UI).
+Scope: `flowcatalyst-go` (platform coordinator, Scenarios, `INTEGRATION` ownership, console UI), `ingestor` / `function-api` (JVM Function SDK), `flowcatalyst-framework` (Go/Java/Rust/TypeScript in-app Process Managers & SDK client), `acme/mono-repo` (dedicated `Processes` admin pages & Scenario Picker UI).
 
 ---
 
 ## 1. Motivation & Relationship to Durable Workflows
 
-Logres now ships **Durable Workflows** (`go/workflow`, Java `framework-data`, Rust `fw-workflow`) for **command-started, imperative** long-running flows owned by one application (approvals, onboarding, sagas started by `wf.Start(...)`).
+FlowCatalyst now ships **Durable Workflows** (`go/workflow`, Java `framework-data`, Rust `fw-workflow`, TypeScript `@seroni/workflow`) for **command-started, imperative** long-running flows owned by one application (approvals, onboarding, sagas started by `wf.Start(...)`).
 
 Real B2B operational systems — especially across logistics, fulfilment, billing, and partner integrations — also have a second, distinct orchestration pattern: the **Process Manager**.
 
@@ -48,7 +48,7 @@ A Process Manager is **event-driven and correlation-based**:
 
 ### 2.1 Entities & ID Prefixes
 
-All new platform entities follow Logres's 3-character TSID prefix convention (`internal/tsid/tsid.go`):
+All new platform entities follow FlowCatalyst's 3-character TSID prefix convention (`internal/tsid/tsid.go`):
 
 | Concept | Prefix | Code format | Meaning |
 |---|---|---|---|
@@ -66,28 +66,28 @@ Every Process Manager shares **one static Process Graph** (states, trigger event
 flowchart LR
   subgraph Hosting["Execution Modes (same Graph, same Mermaid, same UI)"]
     direction TB
-    DECL["1. Declarative\nInline in logres-server\n(routing, joins, timers,\ntemplate dispatch)"]
-    JVM["2. Function-Backed (Default for custom)\nStateless JVM Function on Ingestor\n(or Wasm Function) +\nlogres-server atomic coordinator"]
+    DECL["1. Declarative\nInline in fc-server\n(routing, joins, timers,\ntemplate dispatch)"]
+    JVM["2. Function-Backed (Default for custom)\nStateless JVM Function on Ingestor\n(or Wasm Function) +\nfc-server atomic coordinator"]
     SVC["3a. Remote Service Handler\nGo / Java / Rust deployment\n(same Decision contract)\n---\n3b. Self-Hosted In-App\nflowcatalyst-framework\n(app Postgres + local tx)"]
   end
 
   Events["Platform Events"] --> Router["Scenario Router\n(per client_id binding)"]
-  Router --> Coord["logres-server Coordinator\n(pm_instances · pm_correlations\npm_transitions · pm_seen_events)"]
+  Router --> Coord["fc-server Coordinator\n(pm_instances · pm_correlations\npm_transitions · pm_seen_events)"]
   Coord --> DECL
   Coord -->|Decision RPC| JVM
   Coord -->|Decision RPC| SVC
   Coord -->|atomic platform tx| Out["DispatchJobs +\nEvents + Timers"]
 ```
 
-1. **Declarative (`EXECUTOR_DECLARATIVE`)**: Evaluated inline inside `logres-server`. Ideal for straightforward event → state → `DispatchJob` routing, multi-event join barriers, SLA escalations, and simple field mappings with zero external hop.
+1. **Declarative (`EXECUTOR_DECLARATIVE`)**: Evaluated inline inside `fc-server`. Ideal for straightforward event → state → `DispatchJob` routing, multi-event join barriers, SLA escalations, and simple field mappings with zero external hop.
 2. **Function-Backed (`EXECUTOR_FUNCTION`) — Primary default for custom & `client_code` flows**:
    - Runs primarily as a **Java 25 JVM Function** on the ingestor runner (also supports Go/Rust/TS Wasm functions).
-   - **State and coordination stay in `logres-server`**: the function is completely stateless (no Postgres pool, no migrations, no locks, no outbox inside the jar) and returns a typed `Decision` that `logres-server` validates and commits atomically with all emitted `DispatchJob`s.
+   - **State and coordination stay in `fc-server`**: the function is completely stateless (no Postgres pool, no migrations, no locks, no outbox inside the jar) and returns a typed `Decision` that `fc-server` validates and commits atomically with all emitted `DispatchJob`s.
    - Uses existing Function **versions & `live` alias promotion** for zero-downtime rollout and instant rollback.
    - Can still use declared read-only databases or allowed HTTP hosts if enrichment is needed during a transition decision.
 3. **Full Deployment (`EXECUTOR_REMOTE_HTTP` or `EXECUTOR_SELF_HOSTED`) — For very busy or local-DB-coupled processes**:
-   - **Remote Decision Handler (`EXECUTOR_REMOTE_HTTP`)**: A dedicated Go, Java 25, or Rust service exposes a signed webhook implementing the exact same `Decision` contract as a JVM Function, scaling horizontally while `logres-server` still coordinates state and console visibility.
-   - **Self-Hosted In-App (`EXECUTOR_SELF_HOSTED`)**: Runs inside an application using `flowcatalyst-framework` (`go/process`, Java, Rust) on the application's own Postgres when a transition must commit local domain tables atomically with process state or handle extreme local throughput. Syncs its `Process` Mermaid, `Scenario` metadata, and optional lightweight instance lifecycle events (`started`, `transitioned`, `ended` — zero PII payloads) to the platform.
+   - **Remote Decision Handler (`EXECUTOR_REMOTE_HTTP`)**: A dedicated Go, Java 25, or Rust service exposes a signed webhook implementing the exact same `Decision` contract as a JVM Function, scaling horizontally while `fc-server` still coordinates state and console visibility.
+   - **Self-Hosted In-App (`EXECUTOR_SELF_HOSTED`)**: Runs inside an application using `flowcatalyst-framework` (`go/process`, Java, Rust, TypeScript `@seroni/process` with its receiver in `@seroni/logres`) on the application's own Postgres when a transition must commit local domain tables atomically with process state or handle extreme local throughput. Syncs its `Process` Mermaid, `Scenario` metadata, and optional lightweight instance lifecycle events (`started`, `transitioned`, `ended` — zero PII payloads) to the platform.
 
 ---
 
@@ -316,7 +316,7 @@ Every Process Manager version stores one validated JSON `graph` document (whethe
 
 1. **Out-of-order events (`whenMissing`)**:
    - `START_IF_MISSING`: acquires a transaction-scoped advisory lock on `(client_id, manager_id, key_name, key_value)` so concurrent starting events can never create duplicate instances; creates the instance in `initialState` and runs the trigger handler in the same transaction.
-   - `DEFER_IF_MISSING` (bounded by `deferMaxWait`, default `5m`, max `1h`): returns Logres's native `Defer{Delay}` with exponential backoff (`2s → 5s → 15s → 30s → 60s`) until the starting event creates the instance. If `deferMaxWait` elapses, the delivery fails into the standard dispatch job failure/dead-letter pipeline for operator visibility. No custom staging queue table needed!
+   - `DEFER_IF_MISSING` (bounded by `deferMaxWait`, default `5m`, max `1h`): returns FlowCatalyst's native `Defer{Delay}` with exponential backoff (`2s → 5s → 15s → 30s → 60s`) until the starting event creates the instance. If `deferMaxWait` elapses, the delivery fails into the standard dispatch job failure/dead-letter pipeline for operator visibility. No custom staging queue table needed!
    - `IGNORE_IF_MISSING`: acknowledges (`200 OK`) as an intentional no-op and records a metric counter.
 2. **Event arrives for an instance in an unhandled state**:
    - If the instance is already **terminal** (`COMPLETED`/`CANCELLED`/`FAILED`): acknowledged as late/ignored (recorded in metrics, never crashes).
@@ -330,7 +330,7 @@ Every Process Manager version stores one validated JSON `graph` document (whethe
 5. **Join / scatter-gather barriers (`barriers`)**:
    - A state can declare `requireAll: ["picked", "paid"]`. Each arriving branch records its flag (either declaratively via `markFlag: "picked"` or via a Function `Decision` returning `setFlags: ["picked"]`). The moment the last flag lands, the coordinator atomically fires the barrier transition and its `dispatch[]` jobs!
 6. **Durable state timeouts**:
-   - Entering a state with `timeout: { after, to }` schedules a Logres internal timer job (`scheduledFor = now + min(after, maxSleepHop)`) carrying `(instance_id, expected_state, expected_version)`.
+   - Entering a state with `timeout: { after, to }` schedules a FlowCatalyst internal timer job (`scheduledFor = now + min(after, maxSleepHop)`) carrying `(instance_id, expected_state, expected_version)`.
    - If the instance already moved on when the timer fires, `expected_version` does not match and the timer is cleanly discarded.
 
 ---
@@ -359,14 +359,14 @@ Add an optional `processManagers` array to `abi.Describe` (`META-INF/flowcatalys
 ```
 
 When a function version is **published**:
-- `logres-server` strictly validates `processManagers[].graph`, verifies the generated Mermaid matches the graph (or regenerates it canonically), validates Scenario compatibility, and validates `dispatchTargets` (connections/pools/functions owned by the app).
+- `fc-server` strictly validates `processManagers[].graph`, verifies the generated Mermaid matches the graph (or regenerates it canonically), validates Scenario compatibility, and validates `dispatchTargets` (connections/pools/functions owned by the app).
 When the version is **promoted to `live`**:
-- `logres-server` atomically creates/updates the `pm_managers` & `pm_versions` rows, syncs the `msg_processes` Mermaid document (`source = CODE`), and reconciles the platform `Subscription`s for every trigger event type!
+- `fc-server` atomically creates/updates the `pm_managers` & `pm_versions` rows, syncs the `msg_processes` Mermaid document (`source = CODE`), and reconciles the platform `Subscription`s for every trigger event type!
 - Rolling `live` back to an older version atomically restores the prior version, subscriptions, and Mermaid doc (while in-flight instances continue on their pinned version).
 
 ### 5.2 Stateless `Decision` Wire Contract (JVM Function & Remote Service)
 
-**Request (`POST {endpointPath}`, signed with Logres HMAC webhook signature):**
+**Request (`POST {endpointPath}`, signed with FlowCatalyst HMAC webhook signature):**
 
 ```json
 {
@@ -427,7 +427,7 @@ Other valid `outcome` values:
 - `"DEFER"` (`"delaySeconds": 30`, `"reason": "..."`) — ask platform to redeliver later without marking seen.
 - `"FAIL"` (`"errorCode": "..."`, `"message": "..."`) — transition instance to `FAILED` (non-retryable business failure).
 
-`logres-server` strictly validates that `nextState` is in the trigger's `allowedNextStates` (or current state) and that every `dispatchJobs[].code` is declared in `emitsDispatchCodes` / `dispatchTargets`. Any violation fails loud and rolls back.
+`fc-server` strictly validates that `nextState` is in the trigger's `allowedNextStates` (or current state) and that every `dispatchJobs[].code` is declared in `emitsDispatchCodes` / `dispatchTargets`. Any violation fails loud and rolls back.
 
 ### 5.3 Java 25 JVM Function Authoring Experience
 
@@ -586,7 +586,7 @@ Every Process Manager version deterministically generates a **Mermaid v12-safe**
 - **Edge label format**: `<event_or_timeout> / dispatch <job1>, <job2>` (using Unicode ratio colon `∶` or clean prose inside transition labels where needed so Mermaid v12's state-diagram parser never trips on `:` or `->`).
 - **States sorted deterministically** (initial first, then breadth-first reachable, terminal last) so diffs across deploys are clean and repeatable.
 - **Global `ANY_ACTIVE` handlers** rendered cleanly via a note or grouped edge rather than drawing N spaghetti lines from every state.
-- **Optional Platform Choreography View (`flowchart LR`)**: Because `logres-server` knows the owning app of every `EventType` and `Connection`/`DispatchTarget`, the Platform Console can also offer a toggle to view **System Flow** (`[Orders App] --order:released--> ((Acme QA Process)) --warehouse:pick-order--> [Warehouse App]`).
+- **Optional Platform Choreography View (`flowchart LR`)**: Because `fc-server` knows the owning app of every `EventType` and `Connection`/`DispatchTarget`, the Platform Console can also offer a toggle to view **System Flow** (`[Orders App] --order:released--> ((Acme QA Process)) --warehouse:pick-order--> [Warehouse App]`).
 
 ---
 
@@ -641,7 +641,7 @@ Every Process Manager version deterministically generates a **Mermaid v12-safe**
 ### Phase 2 — Framework In-App Process Managers & Acme UI (`flowcatalyst-framework` + `acme/mono-repo`)
 1. `go/process` (Go), Java `framework-data` (`ProcessManager`), and Rust `fw-process` for heavy/DB-coupled self-hosted in-app Process Managers + `flowcatalyst.ServeProcessManagers` + `Scenario` declaration sync + client-binding SDK methods.
 2. Dedicated `processpages` admin UI + embeddable `ScenarioSettings` flow picker in `acme/mono-repo` (`libs/go/adminpages/processpages`).
-3. Docs & marketing updates (`docs.logres.io`, `logres.io`), conformance vectors (shared Mermaid + graph validation vectors across Go/Java/Rust), and releases.
+3. Docs & marketing updates (`docs.flowcatalyst.tech`, `flowcatalyst.tech`), conformance vectors (shared Mermaid + graph validation vectors across Go/Java/Rust), and releases.
 
 ---
 

@@ -5,6 +5,11 @@ sources:
   - "fw:docs/contracts/write-path.md"
   - "fw:go/usecase"
   - "fw:go/event"
+  - "fw:go/usecase/jobtype.go"
+  - "fw:java/seroni-data/src/main/java/io/logres/seroni/usecase/JobType.java"
+  - "fw:rust/crates/seroni-usecase/src/jobtype.rs"
+  - "fw:ts/packages/usecase/src/jobtype.ts"
+  - "fw:go/usecase/migrations/V0005__outbox_messages_pending_age_index.sql"
   - "fw:seroni-data/src/main/java/io/logres/seroni/usecase"
   - "fw:rust/crates/seroni-usecase/src/lib.rs"
   - "fw:rust/crates/seroni-usecase/src/event.rs"
@@ -18,7 +23,6 @@ sources:
   - "fw:ts/packages/runtime/src/isolated-worker.ts"
   - "fw:ts/packages/usecase/src/types.ts"
   - "fw:ts/packages/usecase/src/outbox.ts"
-  - "fw:ts/packages/usecase/src/outbox-worker.ts"
   - "fw:ts/packages/usecase/src/migrations.ts"
   - "fw:ts/examples/orders-demo/src/domain/orders.ts"
   - "fw:ts/examples/orders-demo/src/app/usecases.ts"
@@ -269,13 +273,13 @@ to compile until classified. A `Secret` field can only be `"omit"`.
 import { OUTBOX_MIGRATION_SET } from "@seroni/usecase";
 
 // V0001 creates outbox_messages, V0002 widens client_id to VARCHAR(100),
-// V0003 adds the partial indexes for standalone polling.
+// V0003 and V0004 add and then drop the indexes of the removed in-app worker,
+// V0005 (OUTBOX_V0005_SQL) builds the poller's pending-age index.
 await runMigrations(db, [OUTBOX_MIGRATION_SET /* , ... */]);
 ```
 
-`UseCaseRunner` uses `OutboxWriter` by default. Without the platform's processor, `OutboxWorker`
-(`onDispatch`, `onEvent`, `onAudit`, `registerLoops(boot.background)`) polls the table, and
-`createOutboxHealthCheck(db, opts?)` from `@seroni/logres` adds the backlog health check.
+`UseCaseRunner` uses `OutboxWriter` by default. `createOutboxHealthCheck(db, opts?)` from
+`@seroni/logres` adds the backlog health check.
 
 </TabItem>
 <TabItem label="Rust">
@@ -287,7 +291,7 @@ fn audit_data(&self, cmd: &PlaceOrder) -> Option<AuditData> {
 ```
 
 ```rust
-// V0001 creates outbox_messages, V0002 widens client_id
+// V0001 to V0005: the table, then its indexes (see below)
 app.module(OutboxModule);
 
 // Modules that join a use case's transaction (outbox rows, SQL, after-commit
@@ -299,32 +303,39 @@ Override `UseCase::audit_data`; the default records none.
 </TabItem>
 </LangTabs>
 
-If you already manage the SDK's `outbox_messages` migration, do not also register the framework's
-(base migration plus one widening `client_id`).
+### The outbox's migrations
+
+The framework's `outbox` migration set has five files, the same in every language:
+
+| File | What it does |
+|---|---|
+| `V0001` | Creates `outbox_messages` |
+| `V0002` | Widens `client_id` to `VARCHAR(100)` |
+| `V0003`, `V0004` | Add, then drop, the indexes of the removed in-service worker |
+| `V0005` | Builds `idx_outbox_messages_pending_age`, which lets the Logres outbox poller claim the oldest rows first |
+
+The poller serves a backlog oldest first only with the `V0005` index; without it, it serves
+message groups in name order and logs a warning. For example, here is the file:
+
+```sql title="V0005__outbox_messages_pending_age_index.sql"
+-- no-transaction
+CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_outbox_messages_pending_age
+    ON outbox_messages (created_at, id)
+    WHERE status = 0;
+```
+
+The index is built `CONCURRENTLY`, so the service keeps writing while a large table is indexed.
+That cannot run in a transaction: the `-- no-transaction` first line makes the migration runner
+apply the file outside one, and a failed build that leaves an `INVALID` index stops the next start
+until you drop it ([A file outside a transaction](/framework/core/database-and-redis/#a-file-outside-a-transaction)).
+
+If you already manage the SDK's `outbox_messages` migrations, do not also register the
+framework's. The SDK's migrations create the same index under the same name.
 
 :::caution[The framework writes the outbox; it does not deliver it]
 Delivery is the platform's processor ([The Logres module](/framework/logres/module/)). Without one,
 rows pile up until the `outbox` health check reports down.
 :::
-
-<LangOnly lang="TypeScript">
-
-For example, to keep an in-app poller off the HTTP event loop, with one poller per cluster
-([modes](/framework/core/background-and-metrics/#typescript-isolated-background-workers-and-cpu-offload-pool)):
-
-```ts
-import { IsolatedOutboxRunner } from "@seroni/runtime";
-
-const outbox = new IsolatedOutboxRunner({
-  entry: new URL("./outbox-worker.ts", import.meta.url),
-  dbPoolSize: 2,
-  clusterPolicy: "single",
-  waitForReady: true,
-});
-await outbox.start();
-```
-
-</LangOnly>
 
 ## Dispatch jobs
 
@@ -332,16 +343,33 @@ A plan can carry **dispatch jobs**: work the platform delivers to an HTTP URL (s
 [Dispatch jobs](/concepts/dispatch-jobs/)), as `DISPATCH_JOB` rows after the events. Delivery is
 at-least-once, so your [receiver](/framework/logres/receivers/) must be idempotent.
 
+A **job type** binds a job's code to its payload type once, declared next to the payload type. The
+sender makes the job from it and the
+[receiver](/framework/logres/receivers/#declared-job-types) registers its handler with the same
+value, so a misspelt code or a payload of another shape fails to compile, not at delivery.
+
+:::note[Releases]
+Job types are released in Go (`go/v0.19.0`) and TypeScript (`ts-v0.2.0`). Java and Rust have them on
+the framework's main branch and get them with their next release. On an earlier release, use the
+string builder [below](#when-the-string-builder-is-right).
+:::
+
 For example, an invoice export to a partner, added to the plan that saves the order:
 
 <LangTabs>
 <TabItem label="Go">
 
-```go {1-6,11}
-job, err := usecase.NewDispatchJob(
-	"orders:billing:export",
-	exportURL,
-	usecase.JSONPayload(exportPayload),
+```go {6,9-13,17}
+type InvoiceExport struct {
+	InvoiceID string `json:"invoiceId"`
+	OrderID   string `json:"orderId"`
+}
+
+var BillingExport = usecase.MustJobType[InvoiceExport]("orders:billing:export")
+
+// in the use case
+job, err := BillingExport.Job(exportURL,
+	InvoiceExport{InvoiceID: invoiceID, OrderID: orderID},
 	usecase.MessageGroup("invoice:"+invoiceID),
 	usecase.IdempotencyKey("export:"+invoiceID),
 )
@@ -350,90 +378,167 @@ if err != nil {
 }
 plan := usecase.NewPlan(ev, steps...).Dispatch(job)
 
-// More options: TextPayload(text, contentType), DataOnly, Mode, Sequence,
-// TimeoutSeconds, MaxRetries, Metadata(key, value), Queue, JobID, KindOf,
-// ExternalID, EventID, SubscriptionID, ServiceAccountID, DispatchPoolID,
-// PlatformClientID, ConnectionID.
+// More options: DataOnly, Mode, Sequence, TimeoutSeconds, MaxRetries,
+// Metadata(key, value), Queue, JobID, KindOf, ExternalID, EventID,
+// SubscriptionID, ServiceAccountID, DispatchPoolID, DispatchPoolCode,
+// PlatformClientID, ConnectionID, ConnectionCode, Descriptor.
 ```
+
+`MustJobType` panics on a refused code; `seronivet`'s `mustliteral` analyzer reports a bad literal
+at `make vet`. `usecase.NewJobType[T](code)` returns the error instead, for a code read at run time.
+`JSONPayload` and `TextPayload` are refused among the options: the payload is the argument.
 
 </TabItem>
 <TabItem label="Java">
 
-```java {1-9,11}
+```java {3-4,8-16,18}
+public record InvoiceExport(String invoiceId, String orderId) {
+  public static final JobType<InvoiceExport> BILLING_EXPORT =
+      JobType.of("orders:billing:export", InvoiceExport.class);
+}
+
+// in the use case
 DispatchJob job =
-    DispatchJob.builder("orders:billing:export", exportUrl)
-        .payload("<invoice id=\"inv_1\"/>", "application/xml")
-        .messageGroup("invoice:inv_1")
+    InvoiceExport.BILLING_EXPORT
+        .builder(exportUrl, new InvoiceExport(invoiceId, orderId))
+        .messageGroup("invoice:" + invoiceId)
+        .idempotencyKey("export:" + invoiceId)
         .mode(DispatchJob.Mode.BLOCK_ON_ERROR)
         .maxRetries(5)
-        .metadata("invoice", "inv_1")
+        .metadata("invoice", invoiceId)
         .queue(DispatchJob.Queue.HIGH_PRIORITY)
         .build();
 
 return Plan.save(order, repo, event).andDispatch(job);
-
-// Also: jsonPayload(value), kind(EVENT), id(...). build() throws
-// IllegalArgumentException on invalid values.
 ```
+
+`JobType.of` throws `IllegalArgumentException` on a refused code; the `ConstantIdentifier` Error
+Prone check reports a bad literal at compile time. The builder's payload is locked, so `payload` and
+`jsonPayload` throw. `build()` checks every other option as `DispatchJob.builder` does.
 
 </TabItem>
 <TabItem label="TypeScript">
 
-```ts collapse={1-2} {3-12,16}
-import { andDispatch, createDispatchJob, internalUseCaseError, save }
-  from "@seroni/usecase";
+```ts collapse={1-5} {7-8,11-21}
 import { err, ok } from "@seroni/core";
+import { Obj, Str } from "@seroni/schema";
+import {
+  andDispatch, internalUseCaseError, jobType, save,
+} from "@seroni/usecase";
 
-const jobRes = createDispatchJob({
-  code: "orders:billing:export",
-  targetUrl: exportUrl,
-  jsonPayload: exportPayload,
-  messageGroup: `invoice:${invoiceId}`,
-  mode: "BLOCK_ON_ERROR",
-  maxRetries: 5,
-  metadata: [["invoice", invoiceId]],
-  queue: "HIGH_PRIORITY",
-  idempotencyKey: `export:${invoiceId}`,
-});
+export const InvoiceExport = Obj({ invoiceId: Str(), orderId: Str() });
+export const BillingExport = jobType("orders:billing:export", InvoiceExport);
+
+// in the use case
+const jobRes = BillingExport.job(
+  exportUrl,
+  { invoiceId, orderId },
+  {
+    messageGroup: `invoice:${invoiceId}`,
+    mode: "BLOCK_ON_ERROR",
+    maxRetries: 5,
+    metadata: [["invoice", invoiceId]],
+    queue: "HIGH_PRIORITY",
+    idempotencyKey: `export:${invoiceId}`,
+  },
+);
 if (!jobRes.ok) {
   return err(internalUseCaseError("DISPATCH_JOB", jobRes.error));
 }
-
 return ok(andDispatch(save(order, orderRepository, event), jobRes.value));
-
-// More DispatchJobInput fields: id, kind ("TASK" | "EVENT"), source, subject,
-// payloadText, contentType, dataOnly, externalId, eventId, platformClientId,
-// subscriptionId, serviceAccountId, dispatchPoolId, sequence, timeoutSeconds,
-// descriptor, connectionId.
-// mode is "IMMEDIATE" | "NEXT_ON_ERROR" | "BLOCK_ON_ERROR".
 ```
 
-`createDispatchJob(input)` returns `Result<DispatchJob, string>`.
+The payload type is a schema, because a TypeScript type does not exist at run time: the receiver
+decodes the data with it. `jobType` throws on a refused code (the lint rule `job-type` reports a
+refused or non-literal code); `parseJobType` returns a `Result`. `job` returns
+`Result<DispatchJob, string>` and refuses `jsonPayload`, `payloadText` or `contentType` among the
+options.
 
 </TabItem>
 <TabItem label="Rust">
 
-```rust {3-9,11}
-use seroni_usecase::{DispatchJob, DispatchMode, DispatchQueue, Plan};
+```rust collapse={1-2} {10-11,15-22,24}
+use serde::Serialize;
+use seroni_usecase::{DispatchMode, DispatchQueue, JobType, Plan};
 
-let job = DispatchJob::builder("orders:billing:export", &export_url)
-    .json_payload(&export_payload)
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct InvoiceExport {
+    invoice_id: String,
+    order_id: String,
+}
+
+pub const BILLING_EXPORT: JobType<InvoiceExport> =
+    JobType::of("orders:billing:export");
+
+// in the use case
+let export = InvoiceExport { invoice_id: invoice_id.clone(), order_id };
+let job = BILLING_EXPORT
+    .job(&export_url, &export)
     .message_group(&format!("invoice:{invoice_id}"))
     .mode(DispatchMode::BlockOnError)
     .max_retries(5)
-    .metadata("invoice", &invoice_id)
     .queue(DispatchQueue::HighPriority)
     .idempotency_key(&format!("export:{invoice_id}"))
     .build()?;
 
 Ok(Plan::save(order, &self.repo, event).and_dispatch(job))
-
-// More methods: .id, .kind (DispatchKind::Event / Task), .source, .subject,
-// .payload(text, content_type), .data_only(bool), .external_id, .event_id,
-// .platform_client_id, .subscription_id, .service_account_id,
-// .dispatch_pool_id, .sequence, .timeout_seconds, .descriptor, .connection_id
 ```
 
+`JobType::of` is a `const fn`, so a refused code in a `const` does not compile; `JobType::try_of`
+returns a `JobTypeError` instead. `job` returns the `DispatchJobBuilder`; a `payload` or
+`json_payload` call on it makes `build` fail.
+
+</TabItem>
+</LangTabs>
+
+A code has **one payload type** in the application: declaring it twice, or receiving it with
+another payload type, fails start-up. The code is `{application}:{name}`, segments of
+`[A-Za-z0-9._-]`, at most 255 characters, never a pattern. The row a job type writes is the one the
+string builder writes for the same code and options; the platform cannot tell them apart.
+
+### When the string builder is right
+
+Keep the string builder for a code built at run time or a body that is not JSON; a pattern is never
+a job type either. For example, a label printer that takes ZPL:
+
+<LangTabs>
+<TabItem label="Go">
+
+```go
+job, err := usecase.NewDispatchJob("orders:shipping:print-label", printerURL,
+	usecase.TextPayload("^XA^FDshp_1^FS^XZ", "application/zpl"))
+```
+
+</TabItem>
+<TabItem label="Java">
+
+```java
+DispatchJob job = DispatchJob.builder("orders:shipping:print-label", printerUrl)
+    .payload("^XA^FDshp_1^FS^XZ", "application/zpl")
+    .build();
+```
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts
+const jobRes = createDispatchJob({
+  code: "orders:shipping:print-label",
+  targetUrl: printerUrl,
+  payloadText: "^XA^FDshp_1^FS^XZ",
+  contentType: "application/zpl",
+});
+```
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust
+let job = DispatchJob::builder("orders:shipping:print-label", &printer_url)
+    .payload("^XA^FDshp_1^FS^XZ", "application/zpl")
+    .build()?;
+```
 
 </TabItem>
 </LangTabs>
@@ -492,7 +597,7 @@ URI reminders = app.get(Receivers.class).dispatchTarget("reminders");
 const reminderUrl = receivers.dispatchTarget("reminders");
 ```
 
-`receivers` is from `@seroni/logres`; in standalone mode use `OutboxWorker.dispatchTarget`.
+`receivers` is from `@seroni/logres`.
 
 </TabItem>
 <TabItem label="Rust">
@@ -504,17 +609,26 @@ let reminder_url = receivers.dispatch_target("reminders")?;
 </TabItem>
 </LangTabs>
 
-It errors without `flowcatalyst.subscription-target-base-url`. For example, a reminder after 72 hours:
+It errors without `flowcatalyst.subscription-target-base-url`. A timer with a fixed code is a job
+type like any other job. For example, a reminder after 72 hours:
 
 <LangTabs>
 <TabItem label="Go">
 
-```go {4,6-7}
+```go {5-6,13-16}
+type ReminderDue struct {
+	OrderID string `json:"orderId"`
+}
+
+var PaymentReminder = usecase.MustJobType[ReminderDue](
+	"orders:sales:payment-reminder")
+
 // Instants are written in UTC, as Java's Instant.toString() does. A zero time,
-// or ExpiresAt not after ScheduledFor, makes NewDispatchJob return an error.
+// or ExpiresAt not after ScheduledFor, makes Job return an error.
 // A past ScheduledFor is delivered at once: the builder has no clock.
 due := u.Clock.Now().Add(72 * time.Hour)
-job, err := usecase.NewDispatchJob("orders:sales:payment-reminder", reminderURL,
+job, err := PaymentReminder.Job(reminderURL,
+	ReminderDue{OrderID: order.ID.String()},
 	usecase.ScheduledFor(due),
 	usecase.ExpiresAt(due.Add(24*time.Hour)),
 	usecase.IdempotencyKey("remind:"+order.ID.String()))
@@ -527,7 +641,12 @@ return usecase.NewPlan(placed, usecase.Insert(fresh, u.Orders)).Dispatch(job), n
 </TabItem>
 <TabItem label="Java">
 
-```java {6-7,12-13}
+```java {2-3,13-17}
+public record ReminderDue(String orderId) {
+  public static final JobType<ReminderDue> PAYMENT_REMINDER =
+      JobType.of("orders:sales:payment-reminder", ReminderDue.class);
+}
+
 UseCase<Place, ThingEvent> place(InstantSource clock, URI reminders) {
   return UseCase.named("place-thing", Place.class, ThingEvent.class)
       .authorize(Authorize.PUBLIC)
@@ -537,8 +656,8 @@ UseCase<Place, ThingEvent> place(InstantSource clock, URI reminders) {
             Thing t = Thing.create(id, c.client(), "bolt", "B-1");
             Instant due = clock.instant().plus(Duration.ofHours(72));
             DispatchJob reminder =
-                DispatchJob.builder("orders:sales:payment-reminder", reminders)
-                    .jsonPayload(Map.of("thingId", cmd.id()))
+                ReminderDue.PAYMENT_REMINDER
+                    .builder(reminders, new ReminderDue(cmd.id()))
                     .scheduledFor(due)
                     .expiresAt(due.plus(Duration.ofHours(24)))
                     .idempotencyKey("remind:" + cmd.id())
@@ -555,18 +674,21 @@ UseCase<Place, ThingEvent> place(InstantSource clock, URI reminders) {
 </TabItem>
 <TabItem label="TypeScript">
 
-```ts collapse={1-5} {7-8,13-14}
+```ts collapse={1-5} {7-10,14-19}
 import { err, instantFromMillis, ok } from "@seroni/core";
+import { Obj, Str } from "@seroni/schema";
 import {
-  andDispatch, createDispatchJob, freshFor, internalUseCaseError, save,
+  andDispatch, freshFor, internalUseCaseError, jobType, save,
 } from "@seroni/usecase";
+
+export const PaymentReminder = jobType(
+  "orders:sales:payment-reminder",
+  Obj({ orderId: Str() }),
+);
 
 const due = instantFromMillis(clock.now() + 72 * 60 * 60 * 1000);
 const expiry = instantFromMillis(due + 24 * 60 * 60 * 1000);
-const reminderRes = createDispatchJob({
-  code: "orders:sales:payment-reminder",
-  targetUrl: reminderUrl,
-  jsonPayload: { orderId: id },
+const reminderRes = PaymentReminder.job(reminderUrl, { orderId: id }, {
   scheduledFor: due,
   expiresAt: expiry,
   idempotencyKey: `remind:${id}`,
@@ -585,17 +707,25 @@ RFC 3339 string; `expiresAt <= scheduledFor` gives `err("expiresAt must be after
 </TabItem>
 <TabItem label="Rust">
 
-```rust {4-5,10-14}
-use seroni_usecase::{DispatchJob, Plan};
+```rust collapse={1-3} {11-12,16-21}
 use jiff::SignedDuration;
+use serde::Serialize;
+use seroni_usecase::{JobType, Plan};
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReminderDue {
+    order_id: String,
+}
+
+pub const PAYMENT_REMINDER: JobType<ReminderDue> =
+    JobType::of("orders:sales:payment-reminder");
 
 let due = self.clock.now() + SignedDuration::from_hours(72);
 let expiry = due + SignedDuration::from_hours(24);
-let reminder = DispatchJob::builder(
-        "orders:sales:payment-reminder",
-        &self.reminder_url,
-    )
-    .json_payload(&serde_json::json!({ "orderId": id.as_str() }))
+let payload = ReminderDue { order_id: id.as_str().to_owned() };
+let reminder = PAYMENT_REMINDER
+    .job(&self.reminder_url, &payload)
     .scheduled_for(due)
     .expires_at(expiry)
     .idempotency_key(&format!("remind:{id}"))
@@ -609,6 +739,9 @@ Ok(Plan::save(order, &self.repo, placed).and_dispatch(reminder))
 
 </TabItem>
 </LangTabs>
+
+The receiver registers the same job type on its named endpoint
+([Receivers](/framework/logres/receivers/#declared-job-types)).
 
 `ScheduledFor` holds the job; `ExpiresAt` expires it (status `EXPIRED`) when a late delivery is worse
 than none. Use the injected clock, never `time.Now()`, `Instant.now()` or `Timestamp::now()`.

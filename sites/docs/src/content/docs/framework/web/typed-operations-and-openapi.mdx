@@ -129,6 +129,51 @@ routes.bind(OrdersApi.CANCEL, r -> {
 ```
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts title="orders/api.ts" {7-9,11-29}
+import { permission } from "@seroni/core";
+import { Rec, Str, Text, operation, type Handler } from "@seroni/openapi";
+import { MAX_REASON_LENGTH } from "./domain.ts";
+import type { OrderService } from "./service.ts";
+import { OrderView } from "./views.ts";
+
+export const CancelOrderBody = Rec("CancelOrderBody", {
+  reason: Text({ notBlank: true, maxLength: MAX_REASON_LENGTH }),
+});
+
+export const CancelOrderOp = operation({
+  id: "cancelOrder",
+  method: "POST",
+  path: "/api/orders/{orderId}/cancel",
+  summary: "Cancel an open order",
+  tags: ["orders"],
+  params: { orderId: Str() },
+  body: CancelOrderBody,
+  response: OrderView,
+  auth: { context: true, permission: permission("orders:order:manage") },
+  errors: [
+    { status: 404, code: "ORDER_NOT_FOUND", message: "there is no such order" },
+    {
+      status: 409,
+      code: "ORDER_NOT_OPEN",
+      message: "the order is already cancelled",
+    },
+  ],
+});
+
+export const cancelOrderHandler =
+  (svc: OrderService): Handler<typeof CancelOrderOp> =>
+  async ({ params, body, ctx }) => {
+    const done = await svc.cancel(ctx, params.orderId, body.reason);
+    if (!done.ok) return done;
+    return svc.view(ctx, params.orderId);
+  };
+```
+
+The body's rules are options of its schema, and the same schema decodes the request, types `body` in the handler and writes the document. A `Handler` returns a `Result`: a failure is a `ServiceError`, answered with its envelope.
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust title="src/api.rs" {1-7,9-18}
@@ -285,6 +330,57 @@ fail start-up and the `openapi` command with every problem named, so a `static f
 class loading.
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts title="orders/api.ts"
+import { Dflt, Int32, Opt, Str, operation } from "@seroni/openapi";
+import { PlaceOrderBody } from "./bodies.ts";
+import { MANAGE, READ } from "./permissions.ts";
+import { OrderStatus, OrderView, PageOrderSummaryView } from "./views.ts";
+
+export const ListOrdersOp = operation({
+  id: "listOrders",
+  method: "GET",
+  path: "/api/orders",
+  summary: "List the client's orders",
+  tags: ["orders"],
+  query: {
+    status: Opt(OrderStatus),
+    limit: Dflt(Int32(), 50),
+    after: Opt(Str()),
+  },
+  response: PageOrderSummaryView,
+  auth: { context: true, permission: READ },
+});
+
+export const PlaceOrderOp = operation({
+  id: "placeOrder",
+  method: "POST",
+  path: "/api/orders",
+  summary: "Place an order",
+  tags: ["orders"],
+  body: PlaceOrderBody,
+  response: OrderView,
+  status: 201,
+  auth: { context: true, permission: MANAGE },
+});
+```
+
+`operation` takes the method, the path, and the schemas of the body and the response. The handler reads `query.status` (absent: `undefined`) and `query.limit` (absent: `50`), typed from the declaration.
+
+| Field | What to know |
+|---|---|
+| `id` | `[a-z][A-Za-z0-9]*` and unique: it becomes the TypeScript function name |
+| `tags` | Each `[a-z][a-z0-9-]*` |
+| `params` | One schema for each `{name}` in the path: `Str()`, `Int32()`, `Int()` or an `Enum` |
+| `query` | `Str`, `Int32`, `Int`, `Bool` or an `Enum`, or an `Arr` of one. Required unless `Opt(...)` or `Dflt(schema, value)` |
+| `status` | 200, 201, 202 or 204. An operation with no `response` is `204` |
+| `errors` | `{ status, code, message }`: documents an expected failure |
+| `auth` | `"public"` (the default) or `{ context: true, permission?, operatorsOnly? }`. A permission is enforced (`403 FORBIDDEN`) before anything about the request is read; written as `x-fw-permission`. `operatorsOnly` also needs a context whose tier is `ANCHOR`; written as `x-fw-operators-only`. See [the admin area](/framework/web/admin/#operators-only-sections) |
+| Mistakes | `operation` never throws. A mistake (a path parameter missing from `params`, a `204` with a response) is listed in `problems` and reported as a start-up problem and by the `openapi` command |
+| Parameter errors | A missing or malformed parameter is one `400 VALIDATION` naming every bad one (`REQUIRED`, `INVALID`) |
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust title="src/api.rs"
@@ -405,6 +501,44 @@ knows no declarations, so it cannot report an operation declared but not bound, 
 `routes.declare(...)`. The HTTP module's table always knows them.
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts title="orders/web.ts"
+import { bind, serveOperations, type DocumentSpec } from "@seroni/openapi";
+import { CancelOrderOp, ListOrdersOp, cancelOrderHandler } from "./api.ts";
+import { listOrdersHandler } from "./api.ts";
+import { security } from "./security.ts";
+import type { OrderService } from "./service.ts";
+
+// declare: values only, so the document needs no configuration or database
+export const ordersDocument: DocumentSpec = {
+  info: { title: "orders-demo", version: "1" },
+  operations: [ListOrdersOp, CancelOrderOp],
+  security,
+};
+
+// build: the handlers need the services
+export function ordersRoutes(svc: OrderService) {
+  return serveOperations(ordersDocument.operations, [
+    bind(ListOrdersOp, listOrdersHandler(svc)),
+    bind(CancelOrderOp, cancelOrderHandler(svc)),
+  ]);
+}
+```
+
+`serveOperations` returns the routes for `compileApp`, or a `StartupError` listing every mismatch. A handler is `Handler<typeof Op>`: it takes one object and returns a `Result` (or a promise of one).
+
+| `input` field | Holds |
+|---|---|
+| `body` | The decoded and validated body |
+| `params`, `query` | The parsed parameters |
+| `ctx` | The `Context` (`undefined` in a public operation) |
+| `request` | The `Request` |
+| `reply(value, headers)` | Return it in place of the value to set headers on the success response (`Location`, two `Set-Cookie`s) |
+
+An `Opt` property that is absent is left out of the JSON, never written as `null`.
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust
@@ -479,6 +613,58 @@ var (
 `OperationInfo.Group` is the group's prefix.
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts title="orders/api.ts"
+import { group } from "@seroni/http";
+import { Dflt, Int32, Opt, Str, operation } from "@seroni/openapi";
+import { CancelOrderBody } from "./bodies.ts";
+import { MANAGE, READ } from "./permissions.ts";
+import { OrderStatus, OrderView, PageOrderSummaryView } from "./views.ts";
+
+const orders = group({
+  prefix: "/api/orders",
+  tags: ["orders"],
+  auth: { context: true, permission: READ },
+});
+const order = orders.group({
+  prefix: "/{orderId}",
+  params: { orderId: Str() },
+  errors: [
+    { status: 404, code: "ORDER_NOT_FOUND", message: "there is no such order" },
+  ],
+});
+
+export const ListOrdersOp = operation({
+  id: "listOrders",
+  method: "GET",
+  at: orders.at(""),
+  summary: "List the client's orders",
+  query: { status: Opt(OrderStatus), limit: Dflt(Int32(), 50), after: Opt(Str()) },
+  response: PageOrderSummaryView,
+});
+
+export const CancelOrderOp = operation({
+  id: "cancelOrder",
+  method: "POST",
+  at: order.at("/cancel"),
+  summary: "Cancel an open order",
+  body: CancelOrderBody,
+  response: OrderView,
+  auth: { context: true, permission: MANAGE },
+  errors: [
+    {
+      status: 409,
+      code: "ORDER_NOT_OPEN",
+      message: "the order is already cancelled",
+    },
+  ],
+});
+```
+
+An operation takes `at: group.at(suffix)` in place of `path`; giving both is a start-up problem. `{orderId}` is declared once, on the group, and typed in every handler beneath it. The operation's `group` field is the group's prefix. A group's `middleware` and `maxBodyBytes` apply to its operations, outside the operation's own.
+
+</TabItem>
 </LangTabs>
 
 | An operation in a group | Rule |
@@ -493,8 +679,8 @@ var (
 | Mistakes | A prefix without a leading `/`, or a suffix without one, is a start-up problem like any descriptor problem |
 
 The document does not change: the orders demo declared with groups writes the same bytes as before,
-checked against the shared conformance vector. Groups are built in Go; Java, Rust
-and TypeScript follow the same contract. <Why title="Why the prefix is fixed where the operation is written">Prefixing a list of routes when it is mounted makes an operation's path depend on the line that mounts it. Resolved when the operation is built, the path is one value that the document, the routes command, MCP tools and tests all see.</Why>
+checked against the shared conformance vector. Groups are built in Go and TypeScript; Java and
+Rust follow the same contract. <Why title="Why the prefix is fixed where the operation is written">Prefixing a list of routes when it is mounted makes an operation's path depend on the line that mounts it. Resolved when the operation is built, the path is one value that the document, the routes command, MCP tools and tests all see.</Why>
 
 ### One declare and one build per domain
 
@@ -582,6 +768,18 @@ public record OrderSummaryView(
 
 Plain routes in Java keep writing `null`. The context ids (`ClientId`, `PrincipalId`,
 `ApplicationCode`, `CorrelationId`) are written as plain strings.
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts title="orders/views.ts"
+export const OrderSummaryView = Rec("OrderSummaryView", {
+  id: Str(),
+  firstSku: Opt(Str()),
+});
+```
+
+A response is written as the schema says: `firstSku: undefined` leaves the property out.
 
 </TabItem>
 <TabItem label="Rust">
@@ -690,6 +888,44 @@ compile time that the two agree.
 `Rule.describe()` returns a `Constraint` and `Validator.fields()` lists them per field. The demo's
 `sku` becomes `{"type": "string", "pattern": "^(?:[A-Z0-9][A-Z0-9-]*)$", "minLength": 1,
 "maxLength": 64}`.
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts title="orders/bodies.ts"
+import { Int, Int32, Rec, Text } from "@seroni/openapi";
+import { MAX_SKU_LENGTH } from "./domain.ts";
+
+export const AddLineBody = Rec("AddLineBody", {
+  sku: Text({
+    notBlank: true,
+    maxLength: MAX_SKU_LENGTH,
+    pattern: "[A-Z0-9][A-Z0-9-]*",
+  }),
+  quantity: Int32({ minimum: 1, maximum: 10_000 }),
+  unitPriceCents: Int({ minimum: 0, maximum: 100_000_000 }),
+});
+```
+
+The rules are options of the schema, and the property key is the name the error reports, so the two cannot disagree. Two other forms exist:
+
+```ts
+// a list: bounds on the array, rules on each element
+Arr(Text({ maxLength: 20 }), { minItems: 1, maxItems: 5 })
+
+// a rule the declaration cannot express: runs last, documents nothing
+Check(Text(), { code: "NOT_FREE", message: "is not free", valid: isFree })
+```
+
+| TypeScript rule | Notes |
+|---|---|
+| `Text`: `notBlank`, `minLength`, `maxLength`, `pattern` (whole string), `oneOf` | Describe themselves in the document |
+| `Int32`, `Int`, `Num`: `minimum`, `maximum` | `minimum`/`maximum` |
+| `Arr`, `UniqueArr`: `minItems`, `maxItems` | Rules of the element schema apply to each element |
+| `Check` | Documents nothing |
+| `Opt(schema)` | An absent property passes |
+| An `Enum` | Accepts only the declared values; anything else is `400 VALIDATION` with `INVALID_JSON: wrong type or format` at the member's path |
+| A nested `Rec` | Validated with its own rules; the error path is `lines[1].sku` |
 
 </TabItem>
 <TabItem label="Rust">
@@ -850,6 +1086,66 @@ OpenApi.schema(app, Money.class,
 | Jackson annotations | Only `@JsonTypeInfo`, `@JsonSubTypes` (sealed interfaces) and `@JsonIgnore` (methods that are not components) are understood. Any other (`@JsonProperty`, `@JsonInclude`, `@JsonFormat`, `@JsonValue`, `@JsonNaming`) fails the dump, as does a public `getX()` or `isX()` on a record without `@JsonIgnore`. Give the API its own view records: `Order.isOpen()` is why the demo has an `OrderView` |
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts title="orders/views.ts"
+import { Arr, Enum, Int, Int32, Opt, Rec, Str, genericName } from "@seroni/openapi";
+
+export const OrderStatus = Enum(["OPEN", "CANCELLED"]);
+
+export const OrderView = Rec("OrderView", {
+  id: Str(),
+  customer: Str(),
+  status: OrderStatus,
+  version: Int(),
+  totalCents: Int(),
+});
+
+export const OrderSummaryView = Rec("OrderSummaryView", {
+  id: Str(),
+  customer: Str(),
+  status: OrderStatus,
+  version: Int(),
+  lineCount: Int32(),
+  totalCents: Int(),
+  firstSku: Opt(Str()),
+});
+
+export const PageOrderSummaryView = Rec(
+  genericName("Page", OrderSummaryView),
+  {
+    items: Arr(OrderSummaryView),
+    nextCursor: Opt(Str()),
+  },
+);
+```
+
+`genericName("Page", OrderSummaryView)` names the component `PageOrderSummaryView`. A union is a `Disc` (discriminated by a property the variants carry) or a `OneOf`:
+
+```ts
+export const Shape = Disc("Shape", "kind", {
+  square: Rec("ShapeSquare", { side: Num() }),
+  circle: Rec("ShapeCircle", { radius: Num() }),
+});
+```
+
+| TypeScript | Schema |
+|---|---|
+| `Str()`, `Text(...)`, `Bool()` | `string`, `boolean` |
+| `Int32()`, `Int()`, `Num()` | `integer` `int32`, `integer` `int64` (safe integers only), `number` `double` |
+| `DateTime()`, `DateOnly()`, `Duration()`, `Uuid()`, `Decimal()` | A `string` with `format` `date-time`, `date`, `duration`, `uuid`, `decimal`; the value stays a string |
+| `Bytes()` | `{"type": "string", "contentEncoding": "base64"}` |
+| `Json()` | `{}` (any JSON) |
+| `Arr(s)`, `UniqueArr(s)`, `MapOf(s)` | `array`, a set, `object` with `additionalProperties` |
+| `Rec(name, props)` | One component named `name`, with `additionalProperties: false`. A property is required unless it is `Opt(...)` |
+| `Enum([...])` | An enum |
+| `Lit(v)` | `const` |
+| `Disc`, `OneOf` | A discriminated union over records; a union without a discriminator |
+| `Lazy(() => s)` | A recursive type, one component |
+
+A record that is not a `Rec` (a class, a `Date`, a `Map`) cannot be named in a schema, so the document can only describe what you declare. A `Dflt` belongs to a query parameter; on a record property it is a start-up problem.
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust title="src/api.rs"
@@ -933,6 +1229,21 @@ the field-worker scheme when you resolve field tokens yourself. With the auth mo
 `fieldWorkers` on it.
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts title="orders/security.ts"
+import { bearer, cookie, httpBasic, type SecurityDecl } from "@seroni/openapi";
+
+export const security: readonly SecurityDecl[] = [
+  { name: "session", scheme: cookie("__Host-fw_session") },
+  { name: "bearer", scheme: bearer("JWT") },
+  { name: "basic", scheme: httpBasic() },
+];
+```
+
+`dpop()` is the field-worker scheme. Pass the list as `DocumentSpec.security`.
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust
@@ -996,6 +1307,28 @@ declared by `Http.declare(app)`. Tools and tests get the same without the comman
 `Refused(problems)`.
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts title="src/main.ts"
+import { openapiCommand } from "@seroni/openapi";
+import { ordersDocument } from "./orders/web.ts";
+
+if (process.argv[2] === "openapi") {
+  const args = process.argv.slice(3);
+  process.exitCode = await openapiCommand(ordersDocument).run(args);
+} else {
+  // ... launch(app, [], build) as in the service's main
+}
+```
+
+```sh
+orders-demo openapi                      # the document on standard output
+orders-demo openapi --out web/openapi.json
+```
+
+`openapiCommand` returns a `Command` you run yourself before the application is configured, so it reads no configuration file, environment or database. Registering it with `boot.command` would not do: `launch` loads the configuration first. Problems go to standard error with exit code 1; any other argument prints the usage and exits 2.
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust
@@ -1048,6 +1381,25 @@ OpenApiTesting.assertBuilds(
 ```
 
 Tools get the same check with `OpenApi.check(boot)`.
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts title="orders/web.test.ts"
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { buildDocument } from "@seroni/openapi";
+import { ordersDocument } from "./web.ts";
+
+test("the document can be written", () => {
+  const doc = buildDocument(ordersDocument);
+  if (!doc.ok) {
+    assert.fail(doc.error.problems.map((p) => p.message).join("\n"));
+  }
+});
+```
+
+`buildDocument(spec)` builds the document as the command does, both checks included, and returns it as a `Result<string, StartupError>` listing every problem, ready for a drift check.
 
 </TabItem>
 <TabItem label="Rust">
@@ -1107,6 +1459,21 @@ OpenApiTesting.assertCommitted(OrdersWeb.declare(), DOCUMENT);
 It regenerates the document from the declarations and fails with a line diff when the file
 differs. Run the test with `-Dopenapi.update=true` to rewrite the file, then review the diff and
 commit.
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts title="orders/web.test.ts"
+import { assertCommitted } from "@seroni/openapi";
+
+test("web/openapi.json is current", async () => {
+  await assertCommitted(ordersDocument, "web/openapi.json", {
+    update: process.env["OPENAPI_UPDATE"] === "1",
+  });
+});
+```
+
+It regenerates the document from the declarations and throws with the first differing line when the file differs. Run the test with `OPENAPI_UPDATE=1` (the `update` option) to rewrite the file, then review the diff and commit.
 
 </TabItem>
 <TabItem label="Rust">
@@ -1202,6 +1569,28 @@ declared-but-not-bound checks. The drift test is
 committed.
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts title="orders/api.test.ts"
+import { TestClient, compileApp } from "@seroni/http";
+
+const routes = ordersRoutes(svc);
+if (!routes.ok) assert.fail(routes.error.problems[0]?.message);
+const app = compileApp({ routes: routes.value, resolver });
+if (!app.ok) assert.fail(app.error.problems[0]?.message);
+
+const client = new TestClient(app.value);
+const res = await client.send({
+  method: "POST",
+  path: "/api/orders/o1/cancel",
+  json: { reason: " " },
+});
+// 401 UNAUTHENTICATED without a context; with one, 400 VALIDATION on "reason"
+```
+
+`bind(op, handler).call({ context, path, body })` runs an operation in-process without HTTP. The drift test is `buildDocument` plus `assertCommitted`, as in [Keeping it current](#keeping-it-current).
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust title="src/api.rs"
@@ -1216,7 +1605,7 @@ assert_eq!(got, want, "must match byte-for-byte");
 </LangTabs>
 
 The framework's own tests validate every emitted document against the OpenAPI 3.1 schema, and the
-JSON the typed writer produces against the emitted schemas. The Go, Java and Rust emitters are held
+JSON the typed writer produces against the emitted schemas. Every language's emitter is held
 to the same output by the shared vectors `conformance/openapi/fixture.json`, `auth.json` and
 `orders-demo.json`.
 
@@ -1265,6 +1654,31 @@ routes.bind(OrdersApi.PLACE, r -> ...);
 | Validation | `io.logres.seroni.validate.Validator.of(Type.class)` with `Rules.*` (`seroni-core`) | Detached record validators shared by HTTP and `UseCase.Builder.validate(...)`; `ValidatorFieldName` checked |
 | Handler return | `Outcome.ok(v)`, `Outcome.noContent()`, `Outcome.failed(...)` | Typed handler responses (pair with `UseCaseResult.fold(...)`) |
 | Testing | `OpenApiTesting.assertCommitted`, `OpenApiTesting.assertBuilds`, `TestClient` | Drift-test the committed document and invoke operations in-process |
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts
+const CancelOrderOp = operation({
+  id: "cancelOrder",
+  method: "POST",
+  path,
+  body,
+  response,
+});
+const routes = serveOperations([CancelOrderOp], [bind(CancelOrderOp, handler)]);
+await assertCommitted(document, "web/openapi.json");
+```
+
+| Group | Symbol | Purpose |
+|---|---|---|
+| Operations | `operation({ id, method, path, summary, tags, params, query, body, response, status, auth, errors })` (`@seroni/openapi`) | Build a typed operation descriptor |
+| Groups | `group({ prefix, tags, auth, errors, params, middleware })`, `.group(...)`, `.at(suffix)` (`@seroni/http`) | One prefix and one set of defaults for many operations |
+| Schemas | `Rec`, `Text`, `Str`, `Int32`, `Int`, `Num`, `Bool`, `Opt`, `Dflt`, `Arr`, `Enum`, `Disc`, `OneOf`, `Check`, `genericName` | Types, rules and the document's schemas in one value |
+| Declare and bind | `bind(op, handler)`, `serveOperations(declared, bound)` | Attach handlers, check the two lists match, and return the routes |
+| Document | `buildDocument(spec)`, `openapiCommand(spec)`, `assertCommitted(spec, file)` | Write the document, run the `openapi` command, drift-test the committed file |
+| Security | `cookie`, `bearer`, `httpBasic`, `dpop` | Security schemes for `DocumentSpec.security` |
+| Testing | `TestClient`, `compileApp` (`@seroni/http`), `bound.call(...)` | Invoke operations in-process |
 
 </TabItem>
 <TabItem label="Rust">

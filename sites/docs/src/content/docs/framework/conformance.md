@@ -116,7 +116,7 @@ vectors.
 1. Settle the rule in the written [specification](/framework/specs/core/) first.
 2. Add the input and expected output to `conformance/` (either by hand or via a generator/update-mode
    test), review `git diff conformance/` against the specification, and commit it.
-3. Make the Go, Java, and (where implemented) TypeScript and Rust test suites pass against the committed vector.
+3. Make the Go, Java, TypeScript and Rust test suites pass against the committed vector.
 
 Because the contracts and vectors are the shared authority, any behaviour change arrives as a vector
 update verified across every peer implementation in CI.

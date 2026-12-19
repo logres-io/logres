@@ -23,20 +23,20 @@ and Rust builds ignore it. It shares with them the contracts and the conformance
 
 | Module | Directory | May import |
 |---|---|---|
-| `github.com/logres-io/seroni/go` | `go/` | the standard library, `golang.org/x/sync`, pgx v5, go-redis v9, `go.yaml.in/yaml/v3`; embedded-postgres in `fwtest` only; `golang.org/x/tools` in `cmd/fwvet` only |
-| `seroni.logres.io/go/logres` | `go/flowcatalyst/` | the core module and the platform SDK (`github.com/logres-io/go-sdk`, fcsdk); the only module that imports it |
-| `github.com/logres-io/seroni/go/tools` | `go/tools/` | the pinned tools (`tool` directives): golangci-lint, NilAway, gofumpt; never imported |
+| `github.com/flowcatalyst/framework/go` | `go/` | the standard library, `golang.org/x/sync`, pgx v5, go-redis v9, `go.yaml.in/yaml/v3`; embedded-postgres in `fwtest` only; `golang.org/x/tools` in `cmd/fwvet` only |
+| `github.com/flowcatalyst/framework/go/flowcatalyst` | `go/flowcatalyst/` | the core module and the platform SDK (`github.com/flowcatalyst/go-sdk`, fcsdk); the only module that imports it |
+| `github.com/flowcatalyst/framework/go/tools` | `go/tools/` | the pinned tools (`tool` directives): golangci-lint, NilAway, gofumpt; never imported |
 
 - **How `go/flowcatalyst` resolves fcsdk (G4, 2026-10-15; own repository since 2026-10-30).** fcsdk is
-  the module `github.com/logres-io/go-sdk`, developed in the platform repository's `pkg/fcsdk` and
-  published to its own repository `github.com/logres-io/go-sdk` (tags `vX.Y.Z`, one commit per
+  the module `github.com/flowcatalyst/go-sdk`, developed in the platform repository's `pkg/fcsdk` and
+  published to its own repository `github.com/flowcatalyst/go-sdk` (tags `vX.Y.Z`, one commit per
   release; up to v0.0.8 it was `github.com/flowcatalyst/flowcatalyst/pkg/fcsdk`). `go/flowcatalyst/go.mod`
   requires a released version (v0.0.15 since 2026-11-07), with no replace, and the checks and CI resolve it from the module
   proxy (no platform checkout needed). To develop against unreleased
   fcsdk, set `FCSDK=<path to pkg/fcsdk>` (for example `make -C go go-check FCSDK=../flowcatalyst-go/pkg/fcsdk`):
   `make -C go fc-modfile` then writes `go/flowcatalyst/go.local.work` (not committed; a `replace` of
-  fcsdk by that checkout) and every Logres target runs with `GOWORK` set to it. Never commit a
-  `replace`. `go.mod` also has `replace github.com/logres-io/seroni/go => ../`, which only
+  fcsdk by that checkout) and every flowcatalyst target runs with `GOWORK` set to it. Never commit a
+  `replace`. `go.mod` also has `replace github.com/flowcatalyst/framework/go => ../`, which only
   applies inside this repository (a replace in a dependency is ignored by its consumers, who need both
   modules tagged). `make -C go fc-tidy` runs `go mod tidy` against the released fcsdk; bump the version
   in `go.mod` first. `go/flowcatalyst/migrations/` holds a shared file (`shared-files.txt`).

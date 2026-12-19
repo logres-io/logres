@@ -20,6 +20,13 @@ sources:
   - "fw:go/ui/kit/time_templ.go"
   - "fw:seroni-ui/src/main/java/io/logres/seroni/ui/Views.java"
   - "fw:rust/crates/seroni-ui/src/views.rs"
+  - "fw:ts/packages/i18n/src/resolve.ts"
+  - "fw:ts/packages/i18n/src/bundle.ts"
+  - "fw:ts/packages/kit/src/time.ts"
+  - "fw:ts/packages/views/src/views.ts"
+  - "fw:go/ui/i18n/resolve.go"
+  - "fw:seroni-ui/src/main/java/io/logres/seroni/ui/i18n/Locales.java"
+  - "fw:conformance/i18n/cases.json"
 ---
 
 import { TabItem } from '@astrojs/starlight/components';
@@ -71,6 +78,29 @@ var views = Views.builder(ASSETS)
 // in a handler:
 var messages = views.messages(request);
 String label = messages.t("app.orders.count", Map.of("count", n));
+```
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts title="app.ts" {8-11,16}
+import { kitBundle, loadCatalogs, LocaleResolver } from "@seroni/i18n";
+
+const loaded = await loadCatalogs("i18n");
+if (!loaded.ok) throw new Error(loaded.error);
+// in the build function:
+const built = ui.build(boot, {
+  views: {
+    locales: {
+      resolver: new LocaleResolver({ supported: ["en", "af"] }),
+      bundle: kitBundle().with(loaded.value),
+    },
+  },
+});
+
+// in a handler:
+const m = views.context(req).messages;
+const label = m.t("app.orders.count", { count: n });
 ```
 
 </TabItem>
@@ -157,7 +187,50 @@ flowchart LR
 ```
 
 The result is always a tag you declared (`af-ZA` asked, `af` supported, gives `af`), so `<html lang>` never
-carries a region you did not declare. For example, read the preferences from your own data:
+carries a region you did not declare.
+
+`Accept-Language` qualities follow RFC 9110's grammar, the same in every language:
+
+| Quality | What happens to the entry |
+|---|---|
+| None, `0` with up to three decimals, `1` with up to three zeros | Ordered by quality; equal qualities keep the header's order |
+| `q=0`, or the tag `*` | Left out |
+| Anything else: `q=1.5`, `q=0.12345`, `q=.5`, `q=-0.5`, `q=1e-1`, `q=nan`, `q=` | Left out, so `af;q=1.5, en;q=0.1` gives `en` |
+
+The parser is public, for a test or a page that lists the reader's languages:
+
+<LangTabs>
+<TabItem label="Go">
+
+```go
+tags := i18n.ParseAcceptLanguage("af;q=1.5, en-GB, en;q=0.1") // [en-GB en]
+```
+
+</TabItem>
+<TabItem label="Java">
+
+```java
+List<String> tags = Locales.parseAcceptLanguage("af;q=1.5, en-GB, en;q=0.1");
+```
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts
+const tags = parseAcceptLanguage("af;q=1.5, en-GB, en;q=0.1"); // ["en-GB", "en"]
+```
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust
+let tags = parse_accept_language("af;q=1.5, en-GB, en;q=0.1"); // ["en-GB", "en"]
+```
+
+</TabItem>
+</LangTabs>
+
+The first two steps are yours. For example, read the preferences from your own data:
 
 <LangTabs>
 <TabItem label="Go">
@@ -186,6 +259,20 @@ LocaleResolver.builder()
 Without `locales(...)` pages are English.
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts
+const resolver = new LocaleResolver({
+  supported: ["en", "af"],
+  user: (req) => userLocale(req),
+  tenant: (req) => tenantLocale(req),
+});
+```
+
+`user` and `tenant` return a tag, or `undefined` for none. Without `locales` in the views options
+pages are English. `views.context(req).locale` gives the resolved tag.
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust
@@ -207,18 +294,19 @@ views.New(a, views.WithLocales(i18n.Config{Supported: []string{"en", "af"}}))
 
 ## The same operations in each language
 
-| Operation | Go | Java | Rust |
-|---|---|---|---|
-| Translate | `i18n.T(ctx, key, i18n.Args{...})` | `messages.t(key, Map.of(...))` | `ctx.t_args(key, &args([...]))` |
-| Request's messages | `ctx` from `Views.Context(r)` | `views.messages(request)` | `views.render_ctx(...)` |
-| Report a missing key | `Bundle.OnMissing(fn)` | `Bundle.onMissing(fn)` | `Bundle::on_missing(hook)` |
-| Kit's English bundle | `i18n.Kit()` | `Bundle.kit()` | `kit()` |
-| Layer your catalogs | `Kit().With(layer)` | `Bundle.kit().with(map)` | `kit().with_layer(layer)` |
-| Read catalogs | `i18n.LoadFS(fsys, "i18n")` | `Bundle.loadClasspath(...)` | `load_dir(path)` |
+| Operation | Go | Java | TypeScript | Rust |
+|---|---|---|---|---|
+| Translate | `i18n.T(ctx, key, i18n.Args{...})` | `messages.t(key, Map.of(...))` | `messages.t(key, {...})` | `ctx.t_args(key, &args([...]))` |
+| Request's messages | `ctx` from `Views.Context(r)` | `views.messages(request)` | `views.context(req).messages` | `views.render_ctx(...)` |
+| Report a missing key | `Bundle.OnMissing(fn)` | `Bundle.onMissing(fn)` | `bundle.onMissing(fn)` | `Bundle::on_missing(hook)` |
+| Kit's English bundle | `i18n.Kit()` | `Bundle.kit()` | `kitBundle()` | `kit()` |
+| Layer your catalogs | `Kit().With(layer)` | `Bundle.kit().with(map)` | `kitBundle().with(layer)` | `kit().with_layer(layer)` |
+| Read catalogs | `i18n.LoadFS(fsys, "i18n")` | `Bundle.loadClasspath(...)` | `loadCatalogs(dir)` (a `Result`) | `load_dir(path)` |
 
 Go's `i18n.T` falls back to the kit's English when the context carries no locale. Java's kit templates read
-`Messages.current()`, a scoped value `Views` binds. Rust's `RenderCtx` carries the `Localizer` into every
-`seroni-ui` component.
+`Messages.current()`, a scoped value `Views` binds. TypeScript's kit components read the request's
+`RenderContext` through `withContext`, which `Views` renders every page and patch with. Rust's `RenderCtx`
+carries the `Localizer` into every `seroni-ui` component.
 
 ## The kit's strings
 
@@ -251,6 +339,18 @@ new Props.AlertDialog("del", "Delete?", null, null,
 `Props.AlertDialog` is a record; its fourth component is `cancelLabel`.
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts {2}
+// pinned: Cancel in every language
+AlertDialog({ id: "del", title: "Delete?", cancelLabel: "Cancel" });
+// translated: leave it out, or pass your own lookup
+AlertDialog({ id: "del", title: "Delete?", cancelLabel: m.t("app.back") });
+```
+
+`multiSelectSummary(cx, props)` uses the render context's messages.
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust {3}
@@ -273,10 +373,10 @@ let translated = AlertDialogProps {
 
 Texts that end up inside a Datastar expression, or that carry markup, are quoted or escaped by helpers:
 
-| Need | Go | Java | Rust |
-|---|---|---|---|
-| Quote for JavaScript | `jsq`, `jsMessage` (unexported) | `Kit.jsq`, `Kit.jsMessage` | `seroni_ui::jsq`, `RenderCtx::js_message` |
-| Message with markup | `htmlMessage` | `Kit.htmlMessage` | `RenderCtx::html_message` |
+| Need | Go | Java | TypeScript | Rust |
+|---|---|---|---|---|
+| Quote for JavaScript | `jsq`, `jsMessage` (unexported) | `Kit.jsq`, `Kit.jsMessage` | `jsq`, `jsMessage(cx, ...)` | `seroni_ui::jsq`, `RenderCtx::js_message` |
+| Message with markup | `htmlMessage` | `Kit.htmlMessage` | `htmlMessage(cx, key, markup)` | `RenderCtx::html_message` |
 
 `htmlMessage` escapes the message and splices in only the markup the template passes for named placeholders.
 
@@ -298,6 +398,13 @@ msg := i18n.Validation(ctx, "TOO_SHORT", i18n.Args{"min": 8}, err.Message)
 ```java
 String msg =
     messages.validation("TOO_SHORT", Map.of("min", 8), err.message());
+```
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts
+const msg = m.validation("TOO_SHORT", { min: 8 }, error.message);
 ```
 
 </TabItem>
@@ -349,6 +456,18 @@ Kit.localQuantity(new Props.LocalQuantity("12.5", "kg", null));
 `Props.LocalMoney` takes `Integer digits`.
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts title="order.ts"
+LocalTime({ at: o.placedAt });
+LocalNumber({ value: "1234.5" });
+LocalMoney({ amount: "3132.48", currency: "ZAR" });
+LocalQuantity({ value: "12.5", unit: "kg" });
+```
+
+`LocalMoneyProps.digits` is a `number`; `at` takes RFC 3339 text or a `Date`.
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust
@@ -382,8 +501,8 @@ element's text, so the page reads without JavaScript. See [money and units](/fra
 |---|---|
 | Catalog shape | Every key of a translated catalog exists in `en` with the same placeholders and plural shape, and plural objects have `other` |
 | Kit fixtures | Every kit fixture renders with no missing message in `en`, `af`, `af-ZA`, `zu` and an unknown language |
-| Shared cases | `conformance/i18n/cases.json` (lookup, fallback, placeholders, plurals, resolution, validation) runs in Go, Java and Rust (`rust/conformance/tests/i18n.rs`), so all three agree |
-| Embedded copy | Go (`go/ui/i18n`) and Rust (`seroni-i18n`) embed a copy of `en.json` and `af.json`; conformance tests verify it matches `ui-kit/messages/` exactly |
+| Shared cases | `conformance/i18n/cases.json` (lookup, fallback, placeholders, plurals, resolution with `Accept-Language` qualities, validation) runs in every language (Rust in `rust/conformance/tests/i18n.rs`, TypeScript in `@seroni/i18n`'s `test/conformance.test.ts`), so they agree |
+| Embedded copy | Go (`go/ui/i18n`), TypeScript (`@seroni/i18n`, `src/messages`) and Rust (`seroni-i18n`) carry a copy of `en.json` and `af.json`; conformance tests verify it matches `ui-kit/messages/` exactly |
 | Coverage report | Printed by the tests, lists the English keys each catalog lacks; not a failure, so a language can ship partly translated and fall back to English |
 
 ## Common mistakes

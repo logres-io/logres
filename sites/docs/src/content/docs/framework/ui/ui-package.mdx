@@ -32,6 +32,10 @@ This page is about the Vue package only. The framework's default UI is
 [server-rendered pages](/framework/ui/server-rendered/). The
 [component catalogue](/framework/ui/components/) lists every component in each form, including the web
 components.
+
+The name `@seroni/ui` is used twice: here it is the Vue package in the framework's `ui/` workspace. The
+TypeScript framework's server-rendered UI module in `ts/packages/ui` has the same name; see
+[server-rendered pages](/framework/ui/server-rendered/#packages).
 :::
 
 The Vue package gives a single-page application what every one of them needs: Nuxt UI as the component
@@ -365,7 +369,7 @@ const hub = providePushHub({ baseUrl: BASE_URL, getTickets: fetchTickets });
 
 const list = useLiveList<Tick>({
   topics,
-  // Return your rows and the push cursor, read BEFORE the rows.
+  // Return your rows. A service has no push cursor to return.
   load: () => Promise.resolve({ rows: [] }),
   id: (row) => row.id,
   version: (row) => row.seq,
@@ -373,8 +377,8 @@ const list = useLiveList<Tick>({
 });
 ```
 
-Providing the hub makes the page's one stream; the list declares its topics and loads gap-free from the
-cursor. The reader underneath is `@seroni/push`, so reference its declarations project in your
+Providing the hub makes the page's one stream; the list declares its topics and loads. A service has no
+push cursor, so read again once the stream reports `subscribed`. The reader underneath is `@seroni/push`, so reference its declarations project in your
 `tsconfig.app.json`. See [Push to clients](/framework/web/push/#reading-pushes-in-a-vue-app).
 
 ## Common mistakes

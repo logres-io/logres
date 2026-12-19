@@ -214,7 +214,7 @@ Most of what a service exposes has a better tool than a hand-written route. Star
 | Pages rendered on the server, and the forms they post | A plain route, declared as a [form route](#csrf-and-form-routes) when it takes a native form post; see [server-rendered UI](/framework/ui/server-rendered/) | Typed operations are JSON only and cannot be form routes |
 | The browser application itself | The [SPA fallback](/framework/web/static-assets-and-spa/) | It serves the built files with the right caching and security headers, and never answers an API path with HTML |
 | Receiving the platform's events and dispatch jobs | [Receivers](/framework/logres/receivers/) | The framework mounts the dispatch endpoints and checks the platform's signature for you |
-| Live updates to browsers or devices | [Push](/framework/web/push/), or a framework [event stream](#server-sent-events) from your own log | Push publishes in the same transaction as the change and handles fan-out across replicas |
+| Live updates to browsers or devices | [Push](/framework/web/push/), or a framework [event stream](#server-sent-events) from your own log | Push publishes in the same transaction as the change, and the platform's gateway holds the streams |
 | A file download, a feed, or anything that is not JSON | A plain route answering `Response.bytes`, `text` or a stream (Java), writing to `http.ResponseWriter` (Go), returning `text` / a Web `Response` (TypeScript), or returning `bytes_response` / `Response<Body>` (Rust) | The document describes JSON operations only |
 | A third-party webhook in another format, a redirect, a small internal endpoint | A plain route | Everything on this page applies to plain routes and typed operations alike |
 
@@ -1204,23 +1204,19 @@ streams.publish(new SseEvent(row.id(), row.type(), row.payloadJson()));
 <TabItem label="TypeScript">
 
 ```ts
-const body = new ReadableStream<Uint8Array>({
-  start(controller) {
-    controller.enqueue(new TextEncoder().encode("retry: 3000\n\n"));
-    // write `id:`, `event:` and `data:` lines as events arrive
-  },
-});
+import { route, sseQueue, sseResponse } from "@seroni/http";
+
 route({
   method: "GET",
-  path: "/events",
-  handler: () =>
-    new Response(body, {
-      headers: {
-        "Content-Type": "text/event-stream",
-        "Cache-Control": "no-cache",
-        "X-Accel-Buffering": "no",
-      },
-    }),
+  path: "/api/stores/:store/events",
+  handler: (req, c) => {
+    const live = sseQueue(256); // offer() events to it as they commit
+    // subscribe live to your source first, then:
+    return sseResponse({ request: req }, {
+      live,
+      replay: (after, limit) => log.after(c.params.store, after, limit),
+    });
+  },
 });
 ```
 
@@ -1255,7 +1251,7 @@ let resp = serve_sse(last_id, rx, SseOptions {
 | Timeout | `http.request-timeout` does not cut a stream |
 | Go | `ReplayLimit` (the replay's page size) defaults to 1000 and `Heartbeat` to 25 s. An `sse.Event` is an `ID` (0 sends no `id:` line), a `Type` (a line break in it is an error) and `Data`. The event log, its fan-out to the instances and its retention are the application's |
 | Java | `EventStreams` is in `io.logres.seroni.http.sse`; the HTTP module provides one. `publish` is in-process and never blocks. Each instance publishes what its own tail of the shared log reads, so any instance serves any stream (wake the tail with PostgreSQL `NOTIFY`, and poll as a safety net). Ask for replay pages with `Replay.after(lastId, 1000)`; `serve(request, filter)` without a replay starts live |
-| TypeScript | A framework helper (`Last-Event-ID` replay, heartbeats, drain integration) is not built yet in `@seroni/http`, so replay, heartbeats and shutdown draining are yours |
+| TypeScript | `sseResponse(source, opts)` in `@seroni/http`: `replayLimit` defaults to 1000, `heartbeatMs` to 25 000 and `retryMs` to 3000; the stream ends when the client goes, `live` ends, the drain begins or the replay fails (`onEnd` gets the reason). `sseQueue(capacity)` bounds a push-style source: a full queue ends the stream after what it holds, and the client reconnects with its last id. `lastEventId(source)` reads the cursor |
 | Rust | Defaults `DEFAULT_REPLAY_LIMIT` (1000), `DEFAULT_HEARTBEAT` (25s), `DEFAULT_RETRY` (3s). `SseEvent::new(event_type, data)` omits `id:`; `SseEvent::with_id(id, event_type, data)` sets it and deduplicates against replayed events |
 
 ## Idempotency-Key
@@ -1298,8 +1294,20 @@ routes.post(
 <TabItem label="TypeScript">
 
 ```ts
-// Outbound only: send a key when calling a service that honours the header.
-const res = await client.post("/claims", { json: claim, idempotencyKey: key });
+import { IdempotencyModule } from "@seroni/idempotency";
+
+// declare:
+const idempotency = app.module(IdempotencyModule);
+
+// build(boot: Boot):
+const keys = idempotency.keys(boot, db);
+route({
+  method: "POST",
+  path: "/claims",
+  auth: { context: true },
+  middleware: [keys.middleware],
+  handler: createClaim,
+});
 ```
 
 </TabItem>
@@ -1357,7 +1365,7 @@ router.route(
 |---|---|
 | Go | Keys live in the default database, table `fw_idempotency_keys` (migration set of module `http-idempotency`). `keys.Option()` combines `httpfw.RequiresContext()` and `httpfw.With(keys.Middleware)`, so a missing context is caught at registration, not as `500` at request time. Options `Retention`, `Wait` and `InFlightTimeout` of `idempotency.New`. An hourly loop deletes the expired keys |
 | Java | `MemoryIdempotencyStore` (in `seroni-http`) keeps keys in one process: tests only, because a retry that reaches another replica, or arrives after a restart, runs again. `DatabaseIdempotencyStore` (in `seroni-data`, module id `http-idempotency`) uses the same table as Go and registers the loop `http-idempotency-prune`; both pass the shared `IdempotencyStoreContract` tests. Settings: the ones above, read by `DatabaseIdempotencyStore.build`; or `Idempotency.Options(retention, maxWait, inFlightTimeout)` in code (`Idempotency.Options.defaults()` is 24 h, 10 s, 5 min), passed as `Idempotency.middleware(store, clock, options)`. The hourly loop deletes expired keys 1000 at a time |
-| TypeScript | Inbound `Idempotency-Key` middleware and stores (`fw_idempotency_keys`) are not built yet in `@seroni/http`. `idempotencyKey` is a `RequestOptions` field of `@seroni/httpclient` |
+| TypeScript | `@seroni/idempotency`: `IdempotencyModule` contributes the migration set of module `http-idempotency` (the same `fw_idempotency_keys` table), and `keys(boot, db, opts?)` builds the middleware and registers the hourly loop `http-idempotency-prune`. No setting is read: the options `retentionMs`, `waitMs` and `inFlightTimeoutMs` (24 h, 10 s, 5 min) are code. `idempotencyMiddleware(store, opts)` takes another `KeyStore`. On the sending side, `idempotencyKey` is a `RequestOptions` field of `@seroni/httpclient` |
 | Rust | `PostgresIdempotencyStore` needs the `postgres` feature and uses `fw_idempotency_keys` (`seroni_http::idempotency::MIGRATION_V0001`). `IdempotencyConfig::default()` uses `DEFAULT_RETENTION` (24 h), `DEFAULT_WAIT` (10 s) and `DEFAULT_IN_FLIGHT_TIMEOUT` (5 m) |
 
 ## CORS
@@ -1492,7 +1500,7 @@ HTTP_SHUTDOWN_GRACE=20s
 | `http.metrics.bearer-token` | secret | none. When set, scrapes need it (compared in constant time in Go). Enabling metrics without a token logs a warning in Go |
 | `http.sse.heartbeat` | duration | `25s` (Java; in Go the `Heartbeat` option of `sse.Serve`) |
 | `http.cors.*` | | see [CORS](#cors) |
-| `http.max-connections` | integer | `0` (unlimited). Opt-in TCP connection cap; start-up refuses `0 < http.max-connections < push.max-streams` |
+| `http.max-connections` | integer | `0` (unlimited). Opt-in TCP connection cap |
 | `http.profiling.enabled` | boolean | `false` (Go). When true, serves the runtime's profiles; see [Profiling](#profiling-go) |
 | `http.profiling.bearer-token` | secret | none (Go). Required when profiling is enabled |
 

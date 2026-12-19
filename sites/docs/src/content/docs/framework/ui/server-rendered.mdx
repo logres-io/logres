@@ -1,6 +1,6 @@
 ---
 title: "Server-rendered pages"
-description: "The framework's default UI: the kit, Datastar and Go templ, Java JTE, or Rust seroni-ui. One template as a full page or a patch, native form posts, flash messages, failure answers, the page policy, the admin pages, design tokens, live updates from push and the framework wiring."
+description: "The framework's default UI: the kit, Datastar and Go templ, Java JTE, TypeScript typed h() components or Rust seroni-ui. One template as a full page or a patch, native form posts, flash messages, failure answers, the page policy, the admin pages, design tokens, instant updates through the push gateway, compression and the framework wiring."
 sources:
   - "fw:docs/contracts/server-rendered-ui.md"
   - "fw:ui-kit/theme/tokens.json"
@@ -47,7 +47,6 @@ sources:
   - "fw:go/ui/fwui/failure.go"
   - "fw:go/ui/fwui/live.go"
   - "fw:go/ui/fwui/live_test.go"
-  - "fw:go/push/watch.go"
   - "fw:go/httpfw/routes.go"
   - "fw:go/httpfw/request.go"
   - "fw:seroni-ui/assets/kit.css"
@@ -74,6 +73,31 @@ sources:
   - "fw:rust/crates/seroni-admin/src/registry.rs"
   - "fw:rust/conformance/tests/ui_kit.rs"
   - "fw:rust/conformance/tests/ui_theme.rs"
+  - "fw:rust/crates/seroni-ui/src/push.rs"
+  - "fw:rust/crates/seroni-http/src/compress.rs"
+  - "fw:rust/crates/seroni-push/src/route.rs"
+  - "fw:java/seroni-ui/src/main/java/io/logres/seroni/ui/PushListeners.java"
+  - "fw:java/seroni-http/src/main/java/io/logres/seroni/http/ResponseCompression.java"
+  - "fw:java/seroni-data/src/main/java/io/logres/seroni/push/PushTicketRoutes.java"
+  - "fw:go/ui/fwui/push.go"
+  - "fw:docs/contracts/push.md"
+  - "fw:ts/packages/views/src/views.ts"
+  - "fw:ts/packages/views/src/html.ts"
+  - "fw:ts/packages/views/src/ds.ts"
+  - "fw:ts/packages/views/src/csp.ts"
+  - "fw:ts/packages/views/src/assets.ts"
+  - "fw:ts/packages/views/src/compress.ts"
+  - "fw:ts/packages/kit/src/navigate.ts"
+  - "fw:ts/packages/kit/src/appshell.ts"
+  - "fw:ts/packages/kit/src/markdown.ts"
+  - "fw:ts/packages/kit/src/sanitize.ts"
+  - "fw:ts/packages/ui/src/module.ts"
+  - "fw:ts/packages/ui/src/push.ts"
+  - "fw:ts/packages/ui/src/live.ts"
+  - "fw:ts/packages/admin-ui/src/adminui.ts"
+  - "fw:ts/packages/push-server/src/ticket-route.ts"
+  - "fw:ts/examples/orders-demo-ui"
+  - "fw:go/fwcli/_template/ts-service/src/app.ts"
 ---
 
 import { TabItem } from '@astrojs/starlight/components';
@@ -166,6 +190,43 @@ private Response create(Request r) {
 types.
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts title="orders/ui.ts" {4-8,18-21,24}
+async function create(req: Request): Promise<Response> {
+  const f = validate(await formValues(req));
+  if (f.errors.size > 0) {
+    // an expected failure: the form again, with its errors
+    if (isDatastar(req)) {
+      return views.stream(req, (p) => p.outer(newOrderDialog(f)));
+    }
+    return listPage(req, 422, f);
+  }
+  const status = isStatus(f.status) ? f.status : "PENDING";
+  const o = store.add(f.customer, status, cents(f.amount), new Date(clock.now()));
+  if (isDatastar(req)) {
+    return views.stream(req, (p) => {
+      const q = defaultQuery();
+      const listing = store.list({
+        sort: q.sort, descending: q.desc, page: 1, rows: q.rows,
+      });
+      p.outer(ordersList({ query: q, listing, form: emptyForm() }));
+      p.replace("#new-order", newOrderDialog(emptyForm()));
+      p.flash("success", "Order created.", `${o.customer} (${o.id})`);
+      p.focus("new-order-open");
+    });
+  }
+  const answer = await views.seeOther(req, "/orders?flash=created");
+  if (!answer.ok) throw new Error(answer.error);
+  return answer.value;
+}
+```
+
+`ordersList`, `newOrderDialog`, `validate` and the store are the demo's own functions
+(`ts/examples/orders-demo-ui`), not framework APIs. The route that calls `create` carries a same-origin
+check as middleware, because a Datastar action carries no CSRF token.
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust {4-9,11}
@@ -200,15 +261,14 @@ JavaScript build, and the same handler code serves a link, a form post and a liv
 | You want to | Use instead | Why |
 |---|---|---|
 | Show rich text or markup that users write | The [Nuxt UI package](/framework/ui/ui-package/) | This page policy allows `'unsafe-eval'`, because Datastar compiles its expressions. Plain user text and Markdown are fine here: text is escaped and the kit sanitises Markdown |
-| Use the seven standard admin pages | The [Nuxt UI package](/framework/ui/ui-package/) and [admin](/framework/web/admin/) | They exist only as Vue pages (Go and Java have [server-rendered admin pages](#the-admin-area-the-frameworks-admin-pages) of their own) |
+| Use the seven standard admin pages in Rust | The [Nuxt UI package](/framework/ui/ui-package/) and [admin](/framework/web/admin/) | Rust has no server-rendered admin pages yet; Go, Java and TypeScript have [their own](#the-admin-area-the-frameworks-admin-pages) |
 | Draw charts, a calendar or a rich data grid | The Nuxt UI package, or a browser control inside a kit field | The kit has no such components (see [not in the kit](/framework/ui/components/#not-in-the-server-rendered-kit)) |
 | Offer a JSON API to other programs | [Typed operations](/framework/web/typed-operations-and-openapi/) | Page routes answer HTML and patches; they are not an API |
-| Keep a screen current by reloading it every few seconds | [Live updates from push](#live-updates-from-push) | One open stream, re-rendered only when the data changes |
+| Keep a screen current by reloading it every few seconds | [Instant updates](#instant-updates-through-the-push-gateway) | A push makes the page fetch its fragment again; without a gateway, one open stream re-rendered on a poll |
 
 ## Packages
 
-Go (`go/ui` and `go/ui/fwui`), Java (`seroni-ui`) and Rust (`seroni-ui`) provide the same parts. Add the
-package once per application.
+Every language provides the same parts. Add the package once per application.
 
 <LangTabs>
 <TabItem label="Go">
@@ -305,6 +365,59 @@ return app.start(
 ```
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```json title="package.json"
+{
+  "dependencies": {
+    "@seroni/views": "…",
+    "@seroni/kit": "…",
+    "@seroni/i18n": "…",
+    "@seroni/theme": "…",
+    "@seroni/ui": "…",
+    "@seroni/admin-ui": "…"
+  }
+}
+```
+
+These six packages are in the TypeScript release since `ts-v0.2.0`, as tarballs of the GitHub release;
+there is no registry package. The service template (`seroni new --lang ts`) lists them.
+
+| Package | What it is |
+|---|---|
+| `@seroni/views` | The HTML runtime (`h()`, `fragment`, `raw`, escaping, `safeUrl`), the values that enter Datastar expressions (`id`, `signal`, `path`), the Datastar wire, the page policy (`pagePolicy`), the static files (`Assets`), `compression()`, the flash cookie and `Views` |
+| `@seroni/kit` | One function per kit spec (`Button`, `TR`, `FormDialog`, …), their props interfaces, `kitLook`, `appShell` and Markdown with its allow-list sanitiser |
+| `@seroni/i18n` | Catalogs and locale resolution ([languages](/framework/ui/i18n/)) |
+| `@seroni/theme` | The design tokens, the theme-file check, `ClientTheme` |
+| `@seroni/ui` | The framework wiring: `UiModule`, failures, the polling bridge, `PushListeners`, `LongRuns`, `Workflows` |
+| `@seroni/admin-ui` | The framework's admin pages (`AdminPages`) |
+
+A component is a plain function that returns `Html`, written with the typed `h()`; there is no TSX and
+no template compiler. The UI module declares itself, then builds the assets and the views:
+
+```ts title="app.ts" collapse={1-3}
+import { HttpModule } from "@seroni/http";
+import { createServerAdapter } from "@seroni/runtime";
+import { UiModule } from "@seroni/ui";
+
+const http = app.module(HttpModule);
+const ui = app.module(UiModule);
+// in the build function:
+const built = ui.build(boot, {
+  views: { titleSuffix: " - Orders demo", shell },
+});
+if (!built.ok) return built;
+return http.build(boot, {
+  adapter: createServerAdapter(),
+  routes: [...built.value.routes(), ...ordersRoutes(built.value.views)],
+});
+```
+
+`built.value.routes()` serves the module's files at `/fw-ui/` and the icon sprite at
+`/icons/lucide-sprite.svg`. `@seroni/ui` also names the Vue package of the [Nuxt UI
+option](/framework/ui/ui-package/); they are different packages in different workspaces.
+
+</TabItem>
 <TabItem label="Rust">
 
 ```toml
@@ -314,8 +427,7 @@ seroni-ui = { git = "https://github.com/logres-io/seroni", tag = "rust-v0.8.0" }
 seroni-i18n = { git = "https://github.com/logres-io/seroni", tag = "rust-v0.8.0" }
 ```
 
-One workspace crate, `seroni-ui`. The Cargo feature `push` enables `seroni_ui::live::live_stream` over
-`seroni-push`.
+One workspace crate, `seroni-ui`. It has `seroni_ui::live::live_stream`, which takes no push hub.
 
 | Module | What it is |
 |---|---|
@@ -326,7 +438,7 @@ One workspace crate, `seroni-ui`. The Cargo feature `push` enables `seroni_ui::l
 | `seroni_ui::md` | GFM Markdown to sanitised HTML (`pulldown-cmark` + `html5ever` allowlist) |
 | `seroni_ui::theme` | 164 embedded design tokens (`tokens.json`), `check_file`, `ThemeValues` / `ClientTheme`, strict value grammar |
 | `seroni_ui::views` | `Views`, `ViewsConfig`, `Patches`, `Flash`, `csp` / `csp_with_image_sources`, flash cookies, and `/fw-ui/client/theme.css` |
-| `seroni_ui::live` | Push-to-Datastar `live_stream` bridge (behind the `push` Cargo feature) |
+| `seroni_ui::live` | The `live_stream` bridge: renders on connect and on a poll |
 | `seroni_ui::htmlnorm` | HTML5 fragment normaliser and diff used by fixture conformance tests |
 
 ```rust
@@ -358,7 +470,7 @@ notices.
 
 The kit has one component per spec in the [UI kit](/framework/ui/ui-kit/); the [component
 catalogue](/framework/ui/components/) lists them all, and the [component gallery](/ui-kit-gallery/index.html)
-shows each one live. Every fixture of the kit renders identically in Go, Java and Rust after normalisation
+shows each one live. Every fixture of the kit renders identically in every language after normalisation
 (attribute order and whitespace do not count).
 
 For example, one table row with a link. The order's id travels in a plain `data-id` attribute, and the
@@ -402,6 +514,28 @@ ${Kit.tableCell(new Props.TD(0, null, null),
 you vouch for, or a content block in a JTE template.
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts title="orders/pages.ts" {6-8}
+TR(
+  { id: `row-${o.id}` },
+  TD(
+    {},
+    h("a", {
+      href: `/orders/${o.id}`,
+      "data-id": o.id,
+      "data-on:click__prevent": OPEN_ORDER,
+    }, o.customer),
+  ),
+)
+```
+
+A component is a function of `@seroni/kit` taking its props object, then its children:
+`Button({ variant: "primary" }, "Save")`. The props interfaces mirror the specs' tables with the specs'
+own names (`class`, `for`); an absent prop is left out. A named slot is an `Html` prop. `h(tag, attrs,
+...children)` escapes every string child and attribute value; `raw(html)` is for markup you vouch for.
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust {6-8}
@@ -438,8 +572,8 @@ The pattern the next section enforces: user data goes in a `data-*` attribute an
 
 A Datastar attribute is JavaScript, so a value written into one is code, and a careless template can turn
 a customer name into a script. The kit checks what it renders (specification section 3). A refusal throws
-(Java) or panics (Go and Rust), so a request that reaches a bad value fails with a `500` before anything is
-written.
+(Java; `RenderRefused` in TypeScript) or panics (Go and Rust), so a request that reaches a bad value fails
+with a `500` before anything is written.
 
 ```html
 <!-- right: the id is data, read with el.dataset -->
@@ -448,17 +582,17 @@ written.
 <a data-on:click="$selOrder = '<user value>'; @get(el.href)">
 ```
 
-| Input | Rule | Go / Java / Rust |
+| Input | Rule | Go / Java / TypeScript / Rust |
 |---|---|---|
-| Text and attribute values | Always HTML-escaped | templ / JTE HTML mode / `HtmlBuf`, `escape_html` |
-| Extra attributes (`Attrs`, `LinkAttrs`, `FormAttrs` and the like, on every component that takes them) | One function. A name outside `[A-Za-z_][A-Za-z0-9_.:-]*`, or starting with `on` in any case, is refused (an inline handler is script from a string, and the page policy forbids it). A false boolean is skipped, `true` is a bare attribute, a number is decimal text. The values of `href`, `action`, `formaction`, `src` and `xlink:href` go through the URL check | `kit.Attrs` / `Markup.attrs` / `Attrs`, `HtmlBuf::spread_attrs` |
-| URLs | Relative references and `http`, `https`, `mailto` and `tel` (any case) pass. `javascript:`, `data:`, `vbscript:` and a scheme hidden by whitespace (characters up to `0x20` and `0x7f` are ignored when looking for the scheme) become `about:invalid#blocked` (`BLOCKED_URL`). In Go every URL a component renders from a prop goes through `kit.SafeURL`, which applies this check and marks the result a `templ.SafeURL`, so templ's own check (which also admits `ftp`) does not run on top | `kit.URL` / `Markup.url` / `seroni_ui::check_url` |
-| Ids, signals and paths that enter a Datastar expression | Validated and refused otherwise | `kit.ID`, `kit.Signal`, `kit.SignalAttr`, `kit.Path` / `Markup.id`, `Markup.signal`, `Markup.path` / `validate_id`, `validate_signal`, `signal_attr`, `validate_path` |
+| Text and attribute values | Always HTML-escaped | templ / JTE HTML mode / `h()`, `escapeHtml` / `HtmlBuf`, `escape_html` |
+| Extra attributes (`Attrs`, `LinkAttrs`, `FormAttrs` and the like, on every component that takes them) | One function. A name outside `[A-Za-z_][A-Za-z0-9_.:-]*`, or starting with `on` in any case, is refused (an inline handler is script from a string, and the page policy forbids it). A false boolean is skipped, `true` is a bare attribute, a number is decimal text. The values of `href`, `action`, `formaction`, `src` and `xlink:href` go through the URL check | `kit.Attrs` / `Markup.attrs` / `writeAttrs` (every `attrs` prop) / `Attrs`, `HtmlBuf::spread_attrs` |
+| URLs | Relative references and `http`, `https`, `mailto` and `tel` (any case) pass. `javascript:`, `data:`, `vbscript:` and a scheme hidden by whitespace (characters up to `0x20` and `0x7f` are ignored when looking for the scheme) become `about:invalid#blocked` (`BLOCKED_URL`). In Go every URL a component renders from a prop goes through `kit.SafeURL`, which applies this check and marks the result a `templ.SafeURL`, so templ's own check (which also admits `ftp`) does not run on top | `kit.URL` / `Markup.url` / `safeUrl` / `seroni_ui::check_url` |
+| Ids, signals and paths that enter a Datastar expression | Validated and refused otherwise | `kit.ID`, `kit.Signal`, `kit.SignalAttr`, `kit.Path` / `Markup.id`, `Markup.signal`, `Markup.path` / `id`, `signal`, `signalAttr`, `path` / `validate_id`, `validate_signal`, `signal_attr`, `validate_path` |
 | Unknown variants and sizes | Errors (for example `kit: unknown button variant "huge"`), never replaced by a default | all |
-| Raw markup | One door. The kit uses it for fixture slots, sanitised Markdown and slots it rendered itself. Never pass request data to it | `kit.Raw` / `Markup.raw` / `Html::raw` |
+| Raw markup | One door. The kit uses it for fixture slots, sanitised Markdown and slots it rendered itself. Never pass request data to it | `kit.Raw` / `Markup.raw` / `raw` / `Html::raw` |
 | Application paths | The kit names none. A permission-denied dialog needs a `homeUrl` or `loginUrl`, and the app shell takes every link from its props | all |
-| What a refusal says | It names the rule it broke: a Go or Rust panic message, or an `IllegalArgumentException` in Java | all |
-| The XSS sweep | A test puts a payload into every string prop of every fixture, one at a time, in all three languages. The component refuses it, or the output has no script or image element and no event handler beyond the fixture's own (Markdown may keep a sanitised image, never a script or a handler) | all |
+| What a refusal says | It names the rule it broke: a Go or Rust panic message, an `IllegalArgumentException` in Java, or a `RenderRefused` error in TypeScript | all |
+| The XSS sweep | A test puts a payload into every string prop of every fixture, one at a time, in every language. The component refuses it, or the output has no script or image element and no event handler beyond the fixture's own (Markdown may keep a sanitised image, never a script or a handler) | all |
 
 ### Notes on particular components
 
@@ -468,23 +602,23 @@ of their own in code.
 | Component | Detail |
 |---|---|
 | Card, accordion, tooltip, hover card, dropdown menu | Named slots. Go: `templ.Component` fields (`Card.Footer`, `Tooltip.Trigger`, `HoverCard.Trigger`, `DropdownMenu.Trigger` and `.Items`, and `Accordion.Panels`, a map from an item's `Value`). Java: extra arguments (`Kit.card(props, body, footer)`, `Kit.accordion(props, panels)` with one slot per item `value`, `Kit.dropdownMenu(props, trigger, items)`, `Kit.hoverCard(props, trigger, body)`, `Kit.tooltip(props, trigger)`). Rust: `&Html` and `&BTreeMap<String, Html>` arguments (`surface::card(&ctx, &p, &body, &footer)`, `interactive::accordion(&ctx, &p, &panels)`, `surface::dropdown_menu`, `surface::hover_card`, `surface::tooltip`). A card draws its content and footer regions only when the slot writes something |
-| JSON block | Go: `JSONBlockProps.Value` is a `json.RawMessage`, re-spaced but never decoded, so key order and the text of numbers stay as given; `kit.JSONValue(v)` encodes a Go value for it without HTML escapes. Java: `Props.JsonBlock` takes a Jackson `JsonNode`, printed by `JsonPretty` (2-space indent, `"key": value`, one member per line, `{}` and `[]` when empty, keys in the node's order, no `<` escapes) before the text is HTML-escaped. Rust: `code::JsonBlockProps::value` is a `serde_json::Value` pretty-printed with `serde_json::to_string_pretty` and HTML-escaped. All three print the same text |
-| Progress | The value is a `*float64` in Go, a `BigDecimal` in Java and an `Option<f64>` in Rust. An absent value is the indeterminate bar; zero is a value |
+| JSON block | Go: `JSONBlockProps.Value` is a `json.RawMessage`, re-spaced but never decoded, so key order and the text of numbers stay as given; `kit.JSONValue(v)` encodes a Go value for it without HTML escapes. Java: `Props.JsonBlock` takes a Jackson `JsonNode`, printed by `JsonPretty` (2-space indent, `"key": value`, one member per line, `{}` and `[]` when empty, keys in the node's order, no `<` escapes) before the text is HTML-escaped. Rust: `code::JsonBlockProps::value` is a `serde_json::Value` pretty-printed with `serde_json::to_string_pretty` and HTML-escaped. TypeScript: `JSONBlockProps.value` is any value, written with `JSON.stringify` and re-spaced. All print the same text |
+| Progress | The value is a `*float64` in Go, a `BigDecimal` in Java, an optional `number` in TypeScript and an `Option<f64>` in Rust. An absent value is the indeterminate bar; zero is a value |
 | Alert dialog | The confirm variant is destructive (the default) or primary; anything else is refused. Java and Rust also refuse unknown sizes, orientations and alignments and heading levels outside 1 to 6, and validate the dirty form's signal. The avatar's `src` and the alert dialog's `action` pass the URL check |
-| Markdown | CommonMark with the GFM tables, strikethrough, task lists and autolinks, and heading ids, then sanitised (Go: goldmark and bluemonday; Java: commonmark-java and the OWASP HTML sanitiser; Rust: `pulldown-cmark` and an `html5ever` DOM allowlist in `seroni_ui::render_markdown`). Raw HTML in the source, `script`, `iframe`, `svg`, forms, `on*` attributes, `javascript:` and `data:` URLs and any attribute or class outside the policy are removed. Kept are heading ids, `language-*` classes on `code`, `text-align` on table cells, display-only task-list checkboxes, images, and links with `http`, `https`, `mailto` or a relative URL. It may be given user data. A render failure shows the source in a `<pre>` |
+| Markdown | CommonMark with the GFM tables, strikethrough, task lists and autolinks, and heading ids, then sanitised (Go: goldmark and bluemonday; Java: commonmark-java and the OWASP HTML sanitiser; Rust: `pulldown-cmark` and an `html5ever` DOM allowlist in `seroni_ui::render_markdown`; TypeScript: `markdown-it` and an allow-list sanitiser over a `parse5` fragment parse, in `@seroni/kit`'s `Markdown`). Raw HTML in the source, `script`, `iframe`, `svg`, forms, `on*` attributes, `javascript:` and `data:` URLs and any attribute or class outside the policy are removed. Kept are heading ids, `language-*` classes on `code`, `text-align` on table cells, display-only task-list checkboxes, images, and links with `http`, `https`, `mailto` or a relative URL. Every `id` and `name` in the output starts with `user-content-` (a heading `# Setup` gets `id="user-content-setup"`), and in-page links follow (`href="#setup"` becomes `#user-content-setup`), so a user's Markdown cannot take an id the page itself uses, such as a patch target; the page's own ids never start with that prefix. It may be given user data. A render failure shows the source in a `<pre>` |
 | Code editor and diagram | Islands. The code editor is a `<textarea>` that `fc-code-editor.js` replaces with CodeMirror; the diagram is Mermaid source (Java: `Kit.diagram(props, Markup.text(source))`; Rust: `diagram::diagram(&ctx, &DiagramProps { .. }, &Html::text(source))`, with a label and the Mermaid bundle URL in the props) that `fc-diagram.js` draws. The components emit no `<script>`; the page names the island (see [pages](#pages-one-template-a-full-page-or-a-patch)) |
 | Permission-denied dialog | `homeUrl` is required when the kind is `denied` and `loginUrl` when it is `session`; rendering fails without it. Java `Props.PermissionDeniedDialog.kindOf(message)` and Rust `permissiondenied::permission_denied_kind_of(message)` apply the single-page application's rule for telling the two apart from an error message |
 | Search select | Java: `href` is a `Function<String, String>` of the option's value. Rust: `SearchSelectProps::href` is a URL template with `{value}` replaced per option. See [the forms page](/framework/ui/forms/#search-select-in-a-server-rendered-form) |
 | Pick list and multi-select | A pick item takes a `key` (the id token, for a value that is not id-safe), a `group` heading, a `description` and `locked` (shown ticked, counted, submitted through a hidden input, not removable). The pick list takes `bulk` (adds Select shown and Clear) and `embedded` (the two panes only, for a picker inside a form that already submits). The multi-select takes `chips`. A `value` without a `key` must be id-safe and is refused otherwise; with a `key` it may be any text |
-| Date, time, number and tag inputs, file upload, calendar | What each posts and what the server does with it is on [the forms page](/framework/ui/forms/#dates-numbers-tags-and-files-in-a-server-rendered-form). A tag input without a `name` and a calendar whose `month` is not `YYYY-MM` are refused; check a month taken from a request with `kit.ValidMonth` / `Kit.validMonth` / `calendar::valid_month` first |
-| Context menu | Takes the same actions as row actions (`kit.RowAction` / `Props.RowAction` / `table::RowAction`), one menu per record with an id built from the record. `kit.ContextRegion` / `Kit.contextRegion` / `navigate::context_region` wraps the content that opens it. Where a `<div>` cannot go, such as a table row, `kit.OpenContextMenu(id)` / `Markup.openContextMenu(id)` / `navigate::open_context_menu(id)` returns the one attribute to pass as the element's `attrs`. The region must contain something focusable, or a keyboard user cannot open the menu there. See [the example below](#a-context-menu-on-a-table-row) |
-| Command palette | Render one per page, in the layout, outside any form, with an `id` and a `signal` for the search text. It opens on Ctrl+K and ⌘K unless `noShortcut` is set; a visible button opens it with `kit.OpenModal(id)` / `Markup.openModal(id)` / `seroni_ui::open_modal(id)`. A mutating item is a button whose action is a POST, never a link, and an item the user has no permission for is left out. For a list searched on the server, put the request on the search box (`inputAttrs`) and answer with `kit.CommandPaletteList` / `Kit.commandPaletteList` / `navigate::command_palette_list`, which renders the list alone as the patch |
-| Tree | A branch is open when its `open` is set or a node below it is `current`; you do not compute that. For children loaded when a branch opens, give the node `branch`, an `id` and the request in its `attrs` (`data-on:toggle__once`), and answer with `kit.TreeItems` / `Kit.treeItems` / `navigate::tree_items`, patched into that id in mode `inner` |
+| Date, time, number and tag inputs, file upload, calendar | What each posts and what the server does with it is on [the forms page](/framework/ui/forms/#dates-numbers-tags-and-files-in-a-server-rendered-form). A tag input without a `name` and a calendar whose `month` is not `YYYY-MM` are refused; check a month taken from a request with `kit.ValidMonth` / `Kit.validMonth` / `validMonth` / `calendar::valid_month` first |
+| Context menu | Takes the same actions as row actions (`kit.RowAction` / `Props.RowAction` / `RowAction` / `table::RowAction`), one menu per record with an id built from the record. `kit.ContextRegion` / `Kit.contextRegion` / `ContextRegion` / `navigate::context_region` wraps the content that opens it. Where a `<div>` cannot go, such as a table row, `kit.OpenContextMenu(id)` / `Markup.openContextMenu(id)` / `openContextMenu(id)` / `navigate::open_context_menu(id)` returns the one attribute to pass as the element's `attrs`. The region must contain something focusable, or a keyboard user cannot open the menu there. See [the example below](#a-context-menu-on-a-table-row) |
+| Command palette | Render one per page, in the layout, outside any form, with an `id` and a `signal` for the search text. It opens on Ctrl+K and ⌘K unless `noShortcut` is set; a visible button opens it with `kit.OpenModal(id)` / `Markup.openModal(id)` / `openModal(id)` / `seroni_ui::open_modal(id)`. A mutating item is a button whose action is a POST, never a link, and an item the user has no permission for is left out. For a list searched on the server, put the request on the search box (`inputAttrs`) and answer with `kit.CommandPaletteList` / `Kit.commandPaletteList` / `CommandPaletteList` / `navigate::command_palette_list`, which renders the list alone as the patch |
+| Tree | A branch is open when its `open` is set or a node below it is `current`; you do not compute that. For children loaded when a branch opens, give the node `branch`, an `id` and the request in its `attrs` (`data-on:toggle__once`), and answer with `kit.TreeItems` / `Kit.treeItems` / `TreeItems` / `navigate::tree_items`, patched into that id in mode `inner` |
 | Stepper | The current step is the `value` you pass in `current`; the steps before it are complete and link to their `href`, the rest never link. Decide `current` on the server from the record's state, not from the address alone |
 | Timeline | Entries render in the order given. An entry's richer content is a slot named by the entry's `value`: `Bodies`, a map of `templ.Component`, in Go; the second argument of `Kit.timeline(props, bodies)` in Java; `&BTreeMap<String, Html>` in Rust (`navigate::timeline(&ctx, &p, &bodies)`). `at` is an instant (`time.Time` / `Instant` / `jiff::Timestamp`), shown in the viewer's locale like the local time component |
 | Table toolbar buttons | A list page with no page header keeps its own buttons (New, Import, the primary last) at the right end of the toolbar: pass them as `TableToolbarProps.Actions`, a `templ.Component` in Go; the third argument of `Kit.tableToolbar` in Java; the `actions: &Html` argument of `list::table_toolbar(&ctx, &p, &filters, &actions)` in Rust. They are drawn beside the toolbar's form, not inside it, because a button may be a form of its own (a POST) and forms do not nest. Without `Actions` the toolbar is the form alone |
 | Charts | See [Charts in server-rendered pages](/framework/ui/charts/) |
-| The icon sprite | Icons reference the sprite by URL. Override the base for a render with `kit.WithSpriteURL(ctx, url)` in Go (the views do this for you from the assets' `SpriteURL()`), `Kit.withSpriteUrl(url, body)` in Java, or `RenderCtx::with_sprite_url(url)` in Rust (`views.render_ctx(...)` sets it from `assets.sprite_url()`) |
+| The icon sprite | Icons reference the sprite by URL. Override the base for a render with `kit.WithSpriteURL(ctx, url)` in Go (the views do this for you from the assets' `SpriteURL()`), `Kit.withSpriteUrl(url, body)` in Java, or `RenderCtx::with_sprite_url(url)` in Rust (`views.render_ctx(...)` sets it from `assets.sprite_url()`). In TypeScript `kitLook` puts `assets.spriteUrl()` in the render context for every page |
 
 ### A context menu on a table row
 
@@ -535,6 +669,31 @@ Kit.contextMenu(
             new Props.RowAction(
                 "trash-2", "Cancel order…", null,
                 Markup.openModal("cancel-" + o.id()), true, null))))
+```
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts {6,16}
+import { ContextMenu, TD, TR, openContextMenu, openModal } from "@seroni/kit";
+import { h } from "@seroni/views";
+
+const menuId = `order-${o.id}-ctx`;
+const row = TR(
+  { id: `row-${o.id}`, attrs: openContextMenu(menuId) },
+  TD({}, h("a", { href: `/orders/${o.id}` }, o.customer)),
+);
+const menu = ContextMenu({
+  id: menuId,
+  label: `Actions for order ${o.id}`,
+  items: [
+    { icon: "eye", label: "Open", href: `/orders/${o.id}` },
+    {
+      icon: "trash-2", label: "Cancel order…", destructive: true,
+      attrs: openModal(`cancel-${o.id}`),
+    },
+  ],
+});
 ```
 
 </TabItem>
@@ -674,6 +833,41 @@ return views.page(
 types.
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts {15,16,21}
+import { appShell, kitLook } from "@seroni/kit";
+import { Assets, Views } from "@seroni/views";
+
+const assets = Assets.load();
+if (!assets.ok) return fail(assets.error);
+const built = Views.create(assets.value, {
+  look: kitLook,
+  titleSuffix: " - Demo",
+  login: { path: "/auth/login" }, // the parameter defaults to returnTo
+  flashes: { saved: { kind: "success", summary: "Saved." } },
+  shell: appShell(shellProps),
+});
+if (!built.ok) return fail(built.error);
+const views = built.value;
+return views.page(req, "Orders", content); // 200, or a Datastar patch
+return views.page(req, "Orders", form, {   // a re-rendered form
+  status: 422,
+  flashes: [{ kind: "error", summary: "Check the details." }],
+  scripts: ["fc-code-editor.js"],          // island scripts, by asset name
+});
+return views.stream(req, (p) => {          // several patches
+  p.inner("#rows", rows);
+  p.flash("success", "Saved.");
+});
+```
+
+`Assets.load` and `Views.create` return a `Result`; `fail` stands for your start-up error. Everything is
+rendered before the answer is made, so a refusal while rendering sends nothing. With the UI module,
+`ui.build(boot, { views: {...} })` builds the assets and views for you and sets `look: kitLook`; the
+options are the same.
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust
@@ -719,7 +913,7 @@ as a page argument yet.
 
 Each is one event. Give every element a patch targets a stable `id`.
 
-| Operation | Use it to | Go / Java | Rust |
+| Operation | Use it to | Go / Java and TypeScript | Rust |
 |---|---|---|---|
 | `outer` (the default) | Morph the element with the same id. It keeps focus, scroll position and open `<details>` state: the right choice for most regions | `Outer` / `outer` | `outer` |
 | `inner`, `append`, `prepend` | Change the children of a container such as a table body | `Inner`, `Append`, `Prepend` | `inner`, `append`, `patch` with `PatchOptions::prepend` |
@@ -728,8 +922,8 @@ Each is one event. Give every element a patch targets a stable `id`.
 | `page` | Patch the `#fw-page` wrapper | `Page` / `page` | `page_for_request` |
 | `flash` | Append a message to the flash stack | `Flash` / `flash` | `flash` (into `#fw-flash-stack`) |
 | `signals` | Set Datastar signals | `Signals` / `signals` | `signals` |
-| `focus`, `closeDialog` | Focus an element, or close a dialog the answer does not re-render. Each takes a validated element id | `Focus`, `CloseDialog` | none yet |
-| `redirect`, `replaceURL` | Navigate, or set the address bar, through a hidden self-removing `data-init` element (never a `<script>`, which the page policy forbids). They accept a local path only: one leading `/`, not `//` or `/\`, no control character or backslash (`ds.IsLocalPath` / `Markup.isLocalPath` / `is_local_path`). Otherwise they fail with `ds.ErrUnsafeRedirect` (Go), throw `IllegalArgumentException` (Java) or return `DatastarError::UnsafeRedirect` (Rust) | `Redirect`, `ReplaceURL` | `redirect` |
+| `focus`, `closeDialog` | Focus an element, or close a dialog the answer does not re-render. Each takes a validated element id | `Focus`, `CloseDialog` / `focus`, `closeDialog` | none yet |
+| `redirect`, `replaceURL` | Navigate, or set the address bar, through a hidden self-removing `data-init` element (never a `<script>`, which the page policy forbids). They accept a local path only: one leading `/`, not `//` or `/\`, no control character or backslash (`ds.IsLocalPath` / `Markup.isLocalPath` / `isLocalPath` / `is_local_path`). Otherwise they fail with `ds.ErrUnsafeRedirect` (Go), throw `IllegalArgumentException` (Java) or `DatastarError` (TypeScript), or return `DatastarError::UnsafeRedirect` (Rust) | `Redirect`, `ReplaceURL` / `redirect`, `replaceUrl` | `redirect` |
 
 In Go, `p.SSE()` gives the underlying `ds.SSE` when you need its patch options.
 
@@ -740,7 +934,7 @@ In Go, `p.SSE()` gives the underlying `ds.SSE` when you need its patch options.
 | A handled Datastar request **always answers `200`** with at least one patch | Datastar applies no other status. An expected failure patches the error where it belongs (the form again, with `aria-invalid` and the message linked by `aria-describedby`). Mutating actions are sent with `{retryMaxCount: 0}` |
 | The same routes answer a native form post | A validation failure re-renders the page with `422`. A success redirects with `303` |
 | A modal dialog the answer must close is **replaced**, not morphed | Datastar's morph removes the `open` attribute but leaves a `showModal()` dialog in the top layer, which keeps the page inert. The form-dialog spec closes it with a self-removing `data-init` element, which runs after a morph in the same answer; `closeDialog` is for answers that do not re-render the dialog |
-| A session that has expired is detected by the document | A Datastar fetch answered `401` navigates to `<login path>?returnTo=<current path and query, percent-encoded>`. Set it with `views.WithLogin(path, param)` in Go, `Views.Builder.sessionExpiredLogin(path)` in Java or `ViewsConfig::login_path` in Rust. A `param` (Go: non-empty; Java: `sessionExpiredLogin(path, param)`) names another parameter. In Go the path must be a local path of letters, digits, `/`, `_` and `-`, and the parameter starts with a letter and has letters, digits and `_` |
+| A session that has expired is detected by the document | A Datastar fetch answered `401` navigates to `<login path>?returnTo=<current path and query, percent-encoded>`. Set it with `views.WithLogin(path, param)` in Go, `Views.Builder.sessionExpiredLogin(path)` in Java, `login: { path, param }` in TypeScript or `ViewsConfig::login_path` in Rust. A `param` (Go: non-empty; Java: `sessionExpiredLogin(path, param)`) names another parameter. In Go and TypeScript the path must be a local path of letters, digits, `/`, `_` and `-`, and the parameter starts with a letter and has letters, digits and `_` |
 
 ### The document and the Datastar answer
 
@@ -822,6 +1016,25 @@ The guard that applies this is the sessions guard (`CsrfGuard.forSessions`). The
 (`CsrfGuard.publicForm`) stays JSON-only on every route.
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts {1,6}
+route({ method: "POST", path: "/orders", acceptForms: true, handler: create });
+
+const flashes = { saved: { kind: "success", summary: "Saved." } } as const;
+// given to Views.create(assets, { look: kitLook, flashes }) or to ui.build
+// in the POST handler, after the use case succeeded:
+const answer = await views.seeOther(req, "/orders", "saved");
+if (!answer.ok) throw new Error(answer.error); // an unregistered key
+return answer.value;
+```
+
+`views.seeOther(req, path, key)` answers `303` to a local path with the `fw_flash` cookie, or, for a
+Datastar request, `200` with the cookie and a redirect patch. It returns a `Result`: a target that is not
+a local path or a key that is not registered is an error and nothing is sent. `views.flashCookie(req, key)`
+gives the `Set-Cookie` value on its own.
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust {12}
@@ -852,13 +1065,13 @@ registered when the views were built, renders it in the flash stack and clears t
 
 | Rule | Detail |
 |---|---|
-| Registration | `WithFlashes` / `Views.Builder.flash` / `ViewsConfig::flashes`. A Datastar answer leaves the cookie alone |
-| Key shape | `[a-z0-9-]{1,64}`, and registered, or setting it fails and nothing is sent. Go: `views.ErrInvalidFlashKey`, `views.ErrUnknownFlashKey`. Java: `setFlash` and `seeOther` throw `IllegalArgumentException` |
+| Registration | `WithFlashes` / `Views.Builder.flash` / `flashes` / `ViewsConfig::flashes`. A Datastar answer leaves the cookie alone |
+| Key shape | `[a-z0-9-]{1,64}`, and registered, or setting it fails and nothing is sent. Go: `views.ErrInvalidFlashKey`, `views.ErrUnknownFlashKey`. Java: `setFlash` and `seeOther` throw `IllegalArgumentException`. TypeScript: `flashCookie` and `seeOther` return an error |
 | Unknown key in a request cookie | Renders nothing, so request text can never become a message |
 | The cookie | `Path=/; HttpOnly; SameSite=Lax; Max-Age=60` and `Secure` |
-| Plain HTTP | Only when the application opts in (`WithPlainHTTPCookies` / `plainHttpCookies` / `plain_http_cookies`) and, in Go, the request is plain HTTP. `fwui` opts in when `APP_ENV` is `local` or `test`. The Java module cannot see the connection, so it cannot decide per request: call `plainHttpCookies()` only for a local or test run over plain HTTP |
-| A fixed key in the query string | `/orders?flash=created`, mapped to text on the server, as both orders demos do; an unknown key shows nothing. In Go, pass an empty key to `SeeOther`. Registering the messages and passing the key keeps it out of the URL |
-| The CSRF check | A Datastar action carries no token, so a POST handler needs a same-origin check, and a real application also authorises every handler. With sessions, the CSRF guard is that check. An application without sessions (the orders demos have none) writes its own; the demos' check is application code, not a framework API: it accepts `Sec-Fetch-Site` of `same-origin` or `none`, otherwise requires `Origin` to equal the request's own `http(s)://Host`, otherwise answers `403`, and lets through a request with neither header |
+| Plain HTTP | Only when the application opts in (`WithPlainHTTPCookies` / `plainHttpCookies` / `plain_http_cookies`) and, in Go and TypeScript, the request is plain HTTP. `fwui` and TypeScript's UI module opt in when `APP_ENV` is `local` or `test`. The Java module cannot see the connection, so it cannot decide per request: call `plainHttpCookies()` only for a local or test run over plain HTTP |
+| A fixed key in the query string | `/orders?flash=created`, mapped to text on the server, as the orders demos do; an unknown key shows nothing. In Go, pass an empty key to `SeeOther`. Registering the messages and passing the key keeps it out of the URL |
+| The CSRF check | A Datastar action carries no token, so a POST handler needs a same-origin check, and a real application also authorises every handler. With sessions, the CSRF guard is that check. An application without sessions (the orders demos have none) writes its own; the demos' check is application code, not a framework API (the TypeScript demo builds it on `csrfCheck` of `@seroni/http`): it accepts `Sec-Fetch-Site` of `same-origin` or `none`, otherwise requires `Origin` to equal the request's own `http(s)://Host`, otherwise answers `403`, and lets through a request with neither header |
 
 The form pattern that ties this together (a modal form validated by the server, field errors patched next
 to the fields, success closing the dialog) is on the [forms
@@ -874,8 +1087,8 @@ images a page may load. It is the strict policy with two differences. <Why title
 | `script-src` | Adds `'unsafe-eval'`, because Datastar compiles each `data-*` expression with the `Function` constructor |
 | `style-src-attr` | `'unsafe-inline'`, because the kit has a few `style` attributes (a panel hidden until Datastar runs, the select's check mark, the logo size). `<style>` elements and external styles stay `'self'` |
 | Also set | `frame-ancestors 'none'`, `base-uri 'none'`, `form-action 'self'`, `object-src 'none'`, `Cross-Origin-Opener-Policy: same-origin`, a `Permissions-Policy` that denies camera, microphone and geolocation, and `nosniff` |
-| Inline scripts | There is no inline script and no `<style>` element, so no nonce is needed. An application's own inline script is allowed by hash (`WithScriptHash` / `scriptHash` / `script_hashes`): `sha256-`, `sha384-` or `sha512-` followed by base64, without quotes. In Go a malformed hash is an error at `views.New` |
-| The policy as a string | Go `views.CSP(hashes...)` and `views.CSPWithImageSources(hashes, sources)`; Java `ViewCsp.policy(hashes, sources)`; Rust `seroni_ui::csp` and `csp_with_image_sources` |
+| Inline scripts | There is no inline script and no `<style>` element, so no nonce is needed. An application's own inline script is allowed by hash (`WithScriptHash` / `scriptHash` / `pagePolicy.scriptHashes` / `script_hashes`): `sha256-`, `sha384-` or `sha512-` followed by base64, without quotes. In Go a malformed hash is an error at `views.New`, in TypeScript at `Views.create` |
+| The policy as a string | Go `views.CSP(hashes...)` and `views.CSPWithImageSources(hashes, sources)`; Java `ViewCsp.policy(hashes, sources)`; TypeScript `pagePolicy(options)`; Rust `seroni_ui::csp` and `csp_with_image_sources` |
 | Datastar answers | Not a document, so no policy |
 
 The weaker script policy is the main reason to prefer the Nuxt UI package for untrusted content: the kit
@@ -902,6 +1115,19 @@ Views views = Views.builder(assets)
 ```
 
 An invalid source makes `build()` throw `IllegalArgumentException`.
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts
+const views = Views.create(assets, {
+  look: kitLook,
+  pagePolicy: { imageSources: ["https://tile.openstreetmap.org"] },
+});
+// or, through the UI module: ui.build(boot, { views: { pagePolicy: { ... } } })
+```
+
+An invalid hash or source makes `Views.create` return an error.
 
 </TabItem>
 <TabItem label="Rust">
@@ -972,6 +1198,33 @@ return views.stream(r, p -> {
 The HTTP module's Datastar support (see [HTTP](/framework/web/http/)) is used by `Views` and `Patches`, so
 a handler normally does not write events itself. `Patches` also has `ping()`, a `: ping` comment the live
 bridge uses as its heartbeat.
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts
+import {
+  datastarAnswer, isDatastar, patchElementsEvent, render,
+} from "@seroni/views";
+
+if (isDatastar(req)) {
+  return datastarAnswer(req, (sink) => {
+    // morphs the element with the same id
+    sink.write(patchElementsEvent(render(poolRows(view))));
+    sink.write(patchElementsEvent(render(poolCount(view)), {
+      selector: "#pools-count", mode: "inner",
+    }));
+  });
+}
+```
+
+| Call | What it does |
+|---|---|
+| `datastarAnswer(req, fn)` | Runs `fn` to the end, then answers `200` `text/event-stream` with every event, so a refusal while rendering sends nothing. `datastarLive` sends at once and is written to while `fn` runs |
+| `patchElementsEvent(html, opts)`, `patchSignalsEvent(v, opts)` | One event each. `PatchOptions`: `selector`, `mode` (`PatchMode`), `useViewTransition`, `namespace`, `eventId` and `retryMs` (written only when it is not 1000) |
+| `redirectEvent`, `replaceUrlEvent`, `focusEvent`, `closeDialogEvent` | A self-removing element, never a `<script>`; a bad id or a path that is not local throws `DatastarError` |
+| `PING_EVENT` | The `: ping` comment |
+| `readSignals(req)` | The `datastar` query parameter for `GET`, `HEAD` and `DELETE`, else the JSON body (capped at `MAX_SIGNAL_BYTES`, 1 MiB). A `Result` whose error has `status` 400 or 413 |
 
 </TabItem>
 <TabItem label="Rust">
@@ -1055,6 +1308,29 @@ A group's arguments are its label, key, icon and pages; the two-argument form is
 The Java kit has this navigation from 0.7.0.
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts
+import type { NavGroup } from "@seroni/kit";
+
+// the orders demo: two pages at the top level
+const nav: NavGroup[] = [{
+  items: [
+    { label: "Orders", href: "/orders", icon: "list", current: true },
+    { label: "Admin", href: "/admin", icon: "settings" },
+  ],
+}];
+
+// the admin pages: one section, and the link back at the top level
+return [
+  { label: t("admin.title"), icon: "settings", items },
+  { items: [{ label: t("admin.back"), href: back, icon: "arrow-left" }] },
+];
+```
+
+`appShell` fills `navOpen` and `navScroll` from the cookies when the props leave them empty.
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust
@@ -1097,8 +1373,8 @@ it will stay and nothing moves when the page's scripts start.
 | The open section | The one that holds the current page. For a page in no section, the one the person last left open, else the first |
 | `fc_nav` | A section's button stores its choice here: the section's key, or `-` for every section closed |
 | `fc_nav_scroll` | The navigation's scroll offset, so a long navigation is drawn where it was left |
-| Who reads them | The views read both cookies and fill the shell's `NavOpen` and `NavScroll` (Java: `navOpen`, `navScroll`) when the application leaves them empty |
-| Your own shell component | Read them yourself (Go: `kit.NavOpenFromRequest`, `kit.NavScrollFromRequest`; Java: `Nav.openFromCookie`, `Nav.scrollFromCookie`) and render the fly-outs after the sidebar (`kit.NavFlyouts`, `Kit.navFlyouts`) |
+| Who reads them | The views read both cookies and fill the shell's `NavOpen` and `NavScroll` (Java and TypeScript: `navOpen`, `navScroll`) when the application leaves them empty |
+| Your own shell component | Read them yourself (Go: `kit.NavOpenFromRequest`, `kit.NavScrollFromRequest`; Java: `Nav.openFromCookie`, `Nav.scrollFromCookie`; TypeScript: `navOpenFromRequest`, `navScrollFromRequest`) and render the fly-outs after the sidebar (`kit.NavFlyouts`, `Kit.navFlyouts`, `NavFlyouts`) |
 
 ## Theme, icons and the stylesheet
 
@@ -1108,7 +1384,7 @@ flash light. A collapsed sidebar is the class `fc-collapsed` on `<html>`, as `da
 
 | Cookie | Values | Effect |
 |---|---|---|
-| `fc_theme` | `light`, `dark` or `system` (anything else counts as `system`) | Decides the `dark` class and the signals on `<html>` (Go: `kit.ThemeHTMLAttrs`; Java: `Theme`) |
+| `fc_theme` | `light`, `dark` or `system` (anything else counts as `system`) | Decides the `dark` class and the signals on `<html>` (Go: `kit.ThemeHTMLAttrs`; Java: `Theme`; TypeScript: `themeFromRequest`) |
 | `fc_scheme` | `dark` when the browser reported a dark preference | Resolves `system` |
 | `fc_sidebar` | `collapsed` | Adds `fc-collapsed` (Go: `kit.ShellHTMLAttrs`). A document that sets both attribute sets joins them with `kit.HTMLAttrs(theme, shell)`, which keeps both classes; spreading them one after the other drops one |
 | `fc_nav`, `fc_nav_scroll` | See [the app shell's navigation](#the-app-shells-navigation) | The open section and the scroll offset |
@@ -1143,21 +1419,21 @@ files under the prefix you give `assets` (default `/fw-ui/`).
 
 | File | Version | Notes |
 |---|---|---|
-| `datastar.js` | Datastar 1.0.5 | Pinned by sha256 (Go `assets.DatastarSHA256`, Java `UiAssets.DATASTAR_SHA256`, Rust `seroni_ui::assets::DATASTAR_SHA256`) |
+| `datastar.js` | Datastar 1.0.5 | Pinned by sha256 (Go `assets.DatastarSHA256`, Java `UiAssets.DATASTAR_SHA256`, TypeScript `DATASTAR_SHA256` of `@seroni/views`, Rust `seroni_ui::assets::DATASTAR_SHA256`) |
 | `lucide-sprite.svg` | Lucide 1.73.0 | A test checks that every icon the kit names is in the sprite |
 | `mermaid.min.js` | Mermaid 12.3.0 | Fetched only by a page that draws a diagram |
 | `kit.css` | Tailwind 4.3.5 build | |
-| `fc-code-editor.js`, `fc-diagram.js` | The islands | Pinned by sha256 |
+| `fc-code-editor.js`, `fc-diagram.js`, `fc-push.js` | The islands (`fc-push.js` is the push listener, below) | Pinned by sha256 |
 
 ### How the files are served and cached
 
-Go, Java and Rust all answer a file with an `ETag` (the quoted first 32 hex digits of its sha256) and
+Every language answers a file with an `ETag` (the quoted first 32 hex digits of its sha256) and
 answer `If-None-Match` matching `*`, the tag or `W/` plus the tag (in a comma-separated list) with `304`.
 
 | URL | `Cache-Control` |
 |---|---|
 | With the content hash (`?v=`) | `public, max-age=31536000, immutable` (a year) |
-| Without it | `public, max-age=3600, must-revalidate` in Go and Java; `public, max-age=300` in Rust |
+| Without it | `public, max-age=3600, must-revalidate` in Go, Java and TypeScript; `public, max-age=300` in Rust |
 
 In Go the files are an instance you load once; `assets.Load` reads every file and fails when one is
 missing. Use these calls when you mount the files yourself rather than through `fwui`:
@@ -1177,7 +1453,8 @@ mux.Handle(assets.SpriteAliasPath, a.Handler()) // /icons/lucide-sprite.svg
 ```
 
 A file added with `WithFiles` cannot take the name of a built-in one. `a.HasIcon(name)` says whether the
-sprite has an icon. In Java, `assets.register(routes.forModule("ui"))` mounts `UiAssets`; in Rust,
+sprite has an icon. In Java, `assets.register(routes.forModule("ui"))` mounts `UiAssets`; in TypeScript, `assets.routes()` (or
+the UI module's `routes()`) gives the routes and `assets.hasIcon(name)` checks the sprite; in Rust,
 `views.register_routes(&mut router)` mounts `Assets` (and `assets.has_icon(name)` checks the sprite).
 
 ## Your own look: design tokens
@@ -1192,7 +1469,7 @@ before 1.0, so a theme that targets classes would break, and one that sets token
 |---|---|
 | The application's colours, fonts and radii | An application theme: one CSS file of token values |
 | One client's colour or logo | A client's override, kept as a client setting |
-| A different layout | Your own copy of the kit (Go only, [below](#go-pages-with-your-own-kit)) |
+| A different layout | Your own copy of the kit, rendered through its own look (Go, [below](#go-pages-with-your-own-kit); TypeScript, the UI module's `look` option). Java and Rust have no such option |
 
 The defaults are the kit's own look: the brand's blue as the primary colour and navy text in both modes, a
 14px root with controls and table text at 13px, 6px controls and 12px cards, and a status (a tag, a badge)
@@ -1264,6 +1541,19 @@ Views views = Views.builder(assets).theme("app-theme.css").build();
 ```
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts
+const built = ui.build(boot, {
+  theme: { name: "app-theme.css", body: ":root { --radius-md: 6px; }\n" },
+  clientTheme: (ctx) => themeOf(ctx.client),
+});
+```
+
+Without the UI module, add the file with `Assets.load({ files: [...] })` and name it in
+`Views.create(assets, { look, theme: "app-theme.css" })`.
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust
@@ -1288,7 +1578,7 @@ let views = Views::new(
 
 Start-up fails, naming the line and the rule, when the file has another selector, an at-rule,
 `!important`, a name that is not a token or a missing dark value (Go `theme.CheckFile`, Java
-`ThemeFile.check`, Rust `seroni_ui::theme::check_file`).
+`ThemeFile.check`, TypeScript `checkThemeFile`, Rust `seroni_ui::theme::check_file`).
 
 ### A client's override (optional)
 
@@ -1340,6 +1630,26 @@ views.register(routes);
 A `ClientTheme` checks itself with `problem()`; use it as the client setting's rule.
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts
+import type { ClientTheme } from "@seroni/theme";
+
+const built = ui.build(boot, {
+  clientTheme: (ctx): ClientTheme => ({
+    tokens: {
+      root: { "--primary": "#1d4ed8" },
+      dark: { "--primary": "#60a5fa" },
+    },
+  }),
+});
+```
+
+The source gets the request's `Context`; a request without one gets no override. The build registers
+the stylesheet's route itself. `clientThemeProblem(theme)` of `@seroni/theme` is the check to use as the
+client setting's rule.
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust
@@ -1381,7 +1691,7 @@ views.register_routes(&mut router);
 | The browser keeps each version for a year (`private`) | A changed value is a new URL. Without these options the document is unchanged, byte for byte |
 | Values pass a strict grammar per kind: hex or functional colours, linear gradients, shadows, lengths, numbers, font names | `var()`, `url()` and `calc()` are refused, and one bad value refuses the whole override |
 | A refused override or a failing source is logged without its values | The page shows the application's theme. The stylesheet route answers `503` while the source fails |
-| The brand fills the shell when the shell's props have none | A logo on another host needs that host in the page policy (Go `views.WithImageSources`, Java `imageSource`) |
+| The brand fills the shell when the shell's props have none | A logo on another host needs that host in the page policy (Go `views.WithImageSources`, Java `imageSource`, TypeScript `pagePolicy.imageSources`) |
 
 **Caveats.** There is no `<style>` element and no `style` attribute: the page policy forbids both. A few
 things are not tokens yet: some colours inside templates (warning icons, the dark dialog mask, the
@@ -1516,6 +1826,54 @@ What the mapping decides, from `fwui/failure.go`:
 
 </LangOnly>
 
+<LangOnly lang="TypeScript">
+
+## TypeScript: the framework wiring
+
+`UiModule` of `@seroni/ui` plugs the views into the [module lifecycle](/framework/core/modules-and-lifecycle/):
+`app.module(UiModule)` while declaring, `build(boot, options)` in the build function. The build loads the
+assets, builds the views with `kitLook`, and gives you the routes and an error mapper:
+
+```ts title="app.ts"
+const uiModule = app.module(UiModule); // declaring: the "ui" module, no settings
+// in the build function:
+const built = uiModule.build(boot, {
+  views: { titleSuffix: " - Orders", shell, login: { path: "/auth/login" } },
+  compress: true,
+  pushGateway: platformApiUrl, // optional: instant updates
+});
+if (!built.ok) return built; // a StartupError naming module "ui"
+const ui = built.value;
+const served = http.build(boot, {
+  adapter: createServerAdapter(),
+  routes: [...ui.routes(), ...pages(ui)],
+});
+```
+
+The usual shape of a handler's error branch, after a use case returned `error`:
+
+```ts {1,2}
+const { failure, response } = await ui.fail(req, error);
+if (response !== undefined) return response; // a Datastar request
+if (!failure.rerender()) return err(error);
+return ui.views.page(req, "New order", orderForm(failure), {
+  status: failure.formStatus(),
+  flashes: [{ kind: "error", summary: failure.title(), detail: failure.message }],
+});
+```
+
+| Part | What it does |
+|---|---|
+| `ui.routes()` | `GET <prefix>{name}` for each static file, `GET /icons/lucide-sprite.svg`, and the client stylesheet's route when `clientTheme` is set |
+| `ui.views`, `ui.assets` | For your handlers |
+| `classify(error)`, `ui.fail(req, error)` | Map an error to a `Failure` (`status`, `code`, `message`, `details`), and classify and answer. A `ServiceError` with a 4xx status keeps its message; anything else is a 500 with a generic message |
+| A Datastar request | `fail` returns a `response`: status `200` and one error flash patch; the real status is only logged |
+| A native request | `fail` writes nothing. Re-render the form when `failure.rerender()` (`400`, `409`, `422`) with `failure.formStatus()`, or return the error for the framework's envelope |
+| An opened stream | `ui.flashFailure(p, req, error)` appends the error flash as a patch |
+| `APP_ENV` | Read once, in `build`: `local` and `test` set `plainHttpCookies` and allow a loopback push gateway |
+
+</LangOnly>
+
 ## The admin area: the framework's admin pages
 
 A service needs an admin area: who the users are, which roles exist, what the configuration resolved to,
@@ -1532,6 +1890,7 @@ A page exists only for a section your registry has:
 | About, configuration | Built in |
 | Event types, roles, users (with invitations), activity (events and dispatch jobs) | The Logres module, which registers the platform's sections |
 | Platform config (the platform's properties and secrets for your application) | Java only |
+| Workflows (the runs, and a run's record) | The workflow module's admin section; Go and TypeScript |
 
 ### How the pages work
 
@@ -1545,8 +1904,8 @@ A page exists only for a section your registry has:
 
 ### Mounting them
 
-Build the pages from the UI module (Go) or your `Views` (Java) and the admin registry, then add their
-routes. `BackTo` is where "Back to the application" goes.
+Build the pages from the UI module (Go and TypeScript) or your `Views` (Java) and the admin registry, then
+add their routes. `BackTo` is where "Back to the application" goes.
 
 <LangTabs>
 <TabItem label="Go">
@@ -1576,6 +1935,33 @@ pages.routes(routes.forModule("orders-admin"));
 In Java the pages are a package of `seroni-ui` that uses `AdminRegistry` from `seroni-http`.
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts title="app.ts"
+const bound = admin.build(boot);
+if (!bound.ok) return bound;
+const pages = AdminPages.create(ui, admin, {
+  operations: bound.value,
+  backTo: "/orders",
+});
+if (!pages.ok) {
+  return err(startupError([{ module: "admin-ui", message: pages.error }]));
+}
+return http.build(boot, {
+  adapter: createServerAdapter(),
+  routes: [
+    ...ui.routes(), ...served.value,
+    ...pages.value.routes(), ...adminRoutes(pages.value, store),
+  ],
+  resolver,
+});
+```
+
+`operations` are the bound admin operations the server serves (`served` above is
+`serveOperations(admin.operations, bound.value)`); the pages call each by its id. `AdminPages` is in
+`@seroni/admin-ui`.
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust
@@ -1591,15 +1977,15 @@ services serve the JSON admin operations via `seroni-admin` and `seroni-logres::
 </TabItem>
 </LangTabs>
 
-| Option | Go / Java | What it does |
+| Option | Go / Java / TypeScript | What it does |
 |---|---|---|
-| Page size | `PageSize` / `pageSize` | The rows of a list page: 1 to 200, default 25 |
-| Leave a page to you | `Without(adminui.Roles)` / `without(AdminPages.ROLES)` | No route is mounted for it, the section stays in the navigation, and your own page answers at its path |
+| Page size | `PageSize` / `pageSize` / `pageSize` | The rows of a list page: 1 to 200, default 25 |
+| Leave a page to you | `Without(adminui.Roles)` / `without(AdminPages.ROLES)` / `without: ["roles"]` | No route is mounted for it, the section stays in the navigation, and your own page answers at its path |
 
 ### Your own section in the admin shell
 
-Register your section in the admin registry as usual, then draw its page with the pages' `Page` (Java
-`page`), which puts it in the admin shell with its breadcrumbs and refuses a viewer who may not use the
+Register your section in the admin registry as usual, then draw its page with the pages' `Page` (Java and
+TypeScript `page`), which puts it in the admin shell with its breadcrumbs and refuses a viewer who may not use the
 section.
 
 <LangTabs>
@@ -1627,6 +2013,30 @@ adminRoutes.get(
     r -> pages.page(r, ORDERS_ADMIN_SECTION.id(), "Orders", counts(store)),
     RouteOptions.requiresContext());
 ```
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts title="admin.ts" {1-8,15}
+export const ORDERS_ADMIN = adminSection({
+  id: "orders",
+  title: "Orders",
+  path: "/admin/orders",
+  permission: "orders:admin:orders:view",
+  icon: "i-lucide-list",
+  description: "How many orders the demo holds, by status.",
+});
+
+route({
+  method: "GET",
+  path: ORDERS_ADMIN.path,
+  auth: { context: true },
+  handler: (req, c) =>
+    pages.page(req, c.ctx, ORDERS_ADMIN.id, "Orders", orderCounts(store)),
+});
+```
+
+The section is declared with the others: `declareAdmin({ application, config: true, sections: [ORDERS_ADMIN] })`.
 
 </TabItem>
 <TabItem label="Rust">
@@ -1660,16 +2070,134 @@ namespace of the kit's catalogs, in English and Afrikaans; a language you add ne
 | Treating a hidden button as the permission check | A hidden button is not a guard | The action's route checks again; your own section's actions must too |
 | Putting a link or a secret where it is stored | A redirect, a flash cookie, a list or a log line keeps it | Answer it once with `no-store` |
 
-Not built: a platform-config page in Go (Go has no such section), pages for the operators-only
+Not built: a platform-config page in Go (Go has no such section) and TypeScript (it has the section and
+its operations, and no page), pages for the operators-only
 `partitions`, `flags` and `migrations` sections, and live updates of the lists. The specification is
 `docs/contracts/admin-ui.md` in the framework repository.
 
 ## Live updates from push
 
-An operator's board of open orders should change when an order changes, not when someone presses reload.
-A page that refreshes itself every few seconds runs a query per open page per interval whether anything
-changed or not. The live bridge instead keeps one Datastar stream open per page and re-renders the
-fragment you name only when the [push module](/framework/web/push/) says the data changed.
+An operator's board of open orders should change without someone pressing reload. A service holds no
+push stream (the platform's push gateway does, see [push](/framework/web/push/)), so there are two ways:
+
+| Way | When | How it works |
+|---|---|---|
+| [Instant updates](#instant-updates-through-the-push-gateway) | The UI module is given the gateway's address | The browser listens at the gateway; a push makes the page fetch its fragment again from the service |
+| [The polling bridge](#the-polling-bridge) | No gateway, or a page that does not need to change at once | One stream the service holds, re-rendered on connect and every 15 seconds |
+
+### Instant updates through the push gateway
+
+The kit's push listener renders a hidden `<fc-push>` element. Its script asks the service for a ticket,
+listens at the gateway, and on a push on one of its topics fires a Datastar `@get` of the page's own
+path; the handler answers that request with the page fragment, as for any Datastar request. A push is
+only the signal: what the page shows always comes through an ordinary request with the normal access
+checks.
+
+For example, give the UI module the gateway, mount the ticket route, and put a listener on the page:
+
+<LangTabs>
+<TabItem label="Go">
+
+```go {5,7}
+gw, err := platform.PushBaseURL() // {flowcatalyst.base-url}/api
+if err != nil {
+	return nil, err
+}
+mod, err := ui.Build(b, fwui.WithPushGateway(gw))
+// ...
+live, err := fwui.NewPushListeners(mod, pushes) // POST /ui/push/ticket
+srv, err := httpfw.NewServer(b, web,
+	[]*httpfw.Routes{mod.Routes(), live.Routes(), pages})
+```
+
+```templ
+// in the page: it asks for /orders again when the board changes
+@live.Listener("board-live", "/orders", "orders:board")
+```
+
+</TabItem>
+<TabItem label="Java">
+
+```java {2,5,9}
+Views views = Views.builder(assets)
+    .pushGateway(platform.pushBaseUrl()) // {flowcatalyst.base-url}/api
+    .build();
+PushListeners live = PushListeners.builder(views, pushes).build();
+live.routes(routes); // POST /ui/push/ticket
+
+// in the page: it asks for /orders again when the board changes
+Content listener =
+    live.listener("board-live", "/orders", "orders:board");
+```
+
+In `local` and `test`, call `loopbackConnectSources()` on the builder to take a plain-`http` gateway on
+`localhost` or `127.0.0.1`.
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts {2,5,11}
+const built = uiModule.build(boot, {
+  pushGateway: platformApiUrl, // {platform base URL}/api, as the browser reaches it
+});
+if (!built.ok) return built;
+const live = PushListeners.create(built.value, pushes); // POST /ui/push/ticket
+if (!live.ok) return fail(live.error);
+// routes: [...built.value.routes(), ...live.value.routes(), ...]
+
+// in the page: it asks for /orders again when the board changes
+const listener: Html =
+  live.value.listener("board-live", "/orders", "orders:board");
+```
+
+`pushes` is the push module's `Pushes` (`@seroni/push-server`); `PushListeners.create` mounts its checked
+mint, `pushes.routes({ prefix: "/ui" })`. `fail` stands for your start-up error.
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust {3,5,9-10}
+let gateway = platform.push_base_url()?; // {flowcatalyst.base-url}/api
+let config = ViewsConfig::default()
+    .with_push_gateway(gateway, app_env);
+let views = Views::new(assets, config)?;
+let live = PushListeners::new(&views, pushes, "https://orders.example.com")?;
+live.register_routes(&mut router); // POST /ui/push/ticket
+
+// in the page: it asks for /orders again when the board changes
+let topics = ["orders:board".to_owned()];
+let listener = live.listener("board-live", "/orders", &topics);
+```
+
+The third argument of `PushListeners::new` is the address a browser reaches the service at, which the
+sessions' cross-origin guard compares `Origin` with.
+
+</TabItem>
+</LangTabs>
+
+The highlighted lines are the gateway, the ticket route and (in the page) the listener. Without a
+gateway the listener renders nothing, and the pages keep using the polling bridge.
+
+| Part | Behaviour |
+|---|---|
+| The ticket route | `POST {prefix}/push/ticket` (prefix `/ui` by default), body `{"topics": [...]}`, answer `200 {"ticket": "..."}` with `Cache-Control: no-store`. It is the push module's **checked mint**: it signs only when every topic is a concrete topic of this application that the declared rules allow this caller. One forbidden topic refuses the request (`403 TOPIC_FORBIDDEN`, naming no topic); a malformed body or a pattern is `400 VALIDATION`; no session is `401`. The same handler answers the API's `POST /api/push/ticket` for a SPA, so you write no ticket endpoint |
+| The page policy | The gateway's origin joins `connect-src`, and `fc-push.js` loads in every document (a patch may bring a listener into any page). Without a gateway the policy is unchanged |
+| The address | An `https` URL. In `local` and `test`, plain `http` on `localhost` or `127.0.0.1` is also taken; plain `http` on another host gives one warning and no gateway there, and fails start-up in any other environment. `[::1]` cannot be named in a page policy: write it as `localhost` |
+| Bursts | Causes are coalesced: one fetch 150 ms after the first push of a burst, and one on `subscribed` and `reset` |
+| Falling back | When the ticket, the gateway or the stream fails, the element refreshes every 15 seconds and logs one `console.warn` per reason; it keeps trying the gateway and leaves the fallback when the stream is back |
+| Allowed origins | The gateway answers a browser only from an origin in the platform's allowed origins. An operator adds the service's origin there; until then the console shows a CORS error and the page refreshes every 15 seconds |
+| Secrets | A ticket is held in memory only: never logged, written to an attribute, a URL or storage |
+
+One element holds one stream, so a page with several live parts uses one listener with all its topics
+and one fragment. A [long-running operation's progress
+component](/framework/core/long-running-operations/#on-a-page-the-progress-component) uses the gateway the
+same way when the module has one, and so does the workflow progress component in Go and TypeScript.
+
+### The polling bridge
+
+The live bridge keeps one Datastar stream open per page and re-renders the fragment you name on a poll
+(every 15 seconds by default), so the browser runs no polling loop of its own. It does not wait for a
+push.
 
 For example, the handler for the stream is a normal route. `loadBoard`, `BoardFragment` and `Pages.board`
 are the application's own code, not framework APIs:
@@ -1693,15 +2221,15 @@ func (h *Handler) LiveBoard(w http.ResponseWriter, r *http.Request) error {
 }
 ```
 
-`fwui.Live(w, r, views, pushes, cx, topics, render, opts...)` takes the options `fwui.WithDebounce(d)`,
-`fwui.WithFallbackPoll(d)`, `fwui.WithHeartbeat(d)` and `fwui.WithoutInitialRender()`. The module's
+`fwui.Live(w, r, views, pushes, cx, topics, render, opts...)` takes the options
+`fwui.WithFallbackPoll(d)`, `fwui.WithHeartbeat(d)` and `fwui.WithoutInitialRender()`. The `pushes`, `cx` and
+`topics` arguments are kept so existing calls compile; the bridge does not use them. The module's
 `mod.Live(w, r, pushes, cx, topics, render, opts...)` is the same call with its own views. In Go the bridge
 clears the HTTP server's write deadline for the response, so the server's write timeout does not cut the
 stream.
 
 | Default | Constant | Value |
 |---|---|---|
-| Debounce | `fwui.DefaultLiveDebounce` | 150 ms |
 | Fallback poll | `fwui.DefaultLiveFallbackPoll` | 15 s |
 | Heartbeat | `fwui.DefaultLiveHeartbeat` | 25 s (an SSE `: ping` comment while idle, to keep load balancers such as AWS ALB from closing the stream) |
 
@@ -1722,11 +2250,33 @@ routes.get("/ui/orders/live", request ->
 ```
 
 `PushLive.stream(request, views, pushes, context, topics, render)` uses `PushLive.Options.defaults()`; the
-overload with an `Options` takes `withDebounce(d)`, `withFallbackPoll(d)`, `withHeartbeat(d)` and
-`withoutInitialRender()` (turn off the first render with `Options.withoutInitialRender()`). The defaults are
-`PushLive.DEFAULT_DEBOUNCE` (150 ms), `PushLive.DEFAULT_FALLBACK_POLL` (15 s) and `PushLive.DEFAULT_HEARTBEAT`
-(25 s, an SSE `: ping` while idle). `Pushes` lives in `seroni-data`, an optional dependency of `seroni-ui`:
-add `seroni-data` when using `PushLive`.
+overload with an `Options` takes `withFallbackPoll(d)`, `withHeartbeat(d)` and `withoutInitialRender()`. The
+`pushes`, `context` and `topics` arguments are not used (`withDebounce(d)` stays and has no effect). The
+defaults are `PushLive.DEFAULT_FALLBACK_POLL` (15 s) and `PushLive.DEFAULT_HEARTBEAT` (25 s, an SSE `: ping`
+while idle). `Pushes` lives in `seroni-data`, an optional dependency of `seroni-ui`.
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts {7-10}
+// GET /ui/orders/live, registered with the page's permission (so it has a context)
+route({
+  method: "GET",
+  path: "/ui/orders/live",
+  auth: { context: true, permission: BOARD_VIEW },
+  handler: (req, c) =>
+    ui.live(req, async (p) => {
+      const board = await loadBoard(c.ctx.client);
+      p.outer(boardFragment(board));
+    }),
+});
+```
+
+`ui.live(req, render, opts)` is `live(views, req, render, opts)` of `@seroni/ui` with the module's views,
+logging a render error at warning level. `LiveOptions`: `fallbackPollMs` (default
+`DEFAULT_LIVE_FALLBACK_POLL_MS`, 15 000), `heartbeatMs` (`DEFAULT_LIVE_HEARTBEAT_MS`, 25 000, a `: ping`
+while idle) and `initialRender` (default `true`); `0` turns the poll or the heartbeat off. A render that
+throws `LiveDone` ends the stream without it counting as a failure.
 
 </TabItem>
 <TabItem label="Rust">
@@ -1736,10 +2286,7 @@ use seroni_ui::{LiveOptions, live_stream};
 
 // GET /ui/orders/live (registered with require_context and the page's permission)
 let resp = live_stream(
-    Some(Arc::clone(&push_hub)),
-    cx.clone(),
-    vec!["orders:board".to_owned()],
-    // debounce: 150ms, fallback_poll: 15s, initial_render: true
+    // fallback_poll: 15s, initial_render: true
     LiveOptions::default(),
     move |patches| {
         let board = load_board(&cx);
@@ -1749,11 +2296,9 @@ let resp = live_stream(
 );
 ```
 
-Enable the `push` Cargo feature on `seroni-ui`. `LiveOptions` configures `debounce`
-(`DEFAULT_LIVE_DEBOUNCE`, 150 ms), `fallback_poll` (`DEFAULT_LIVE_FALLBACK_POLL`, 15 s; `Duration::ZERO`
-disables polling when `hub` is `None`) and `initial_render` (default `true`). It filters
-`PushHub::subscribe_live()` events by topic and `entry.visible_to(client_id)`, coalesces bursts within the
-debounce window, and returns a streaming `200 text/event-stream` response with `Cache-Control: no-cache` and
+`LiveOptions` configures `fallback_poll` (`DEFAULT_LIVE_FALLBACK_POLL`, 15 s; `Duration::ZERO` renders
+once on connect and never again) and `initial_render` (default `true`). The call takes no hub and no topics.
+It returns a streaming `200 text/event-stream` response with `Cache-Control: no-cache` and
 `X-Accel-Buffering: no`. The Rust bridge has no heartbeat.
 
 </TabItem>
@@ -1763,12 +2308,10 @@ How the bridge behaves:
 
 | Behaviour | Detail |
 |---|---|
-| On connect | Runs your render callback once, so the page is current at once (turn that off with `WithoutInitialRender()` in Go, `Options.withoutInitialRender()` in Java) |
-| Watches the topics you name | In-process, for the request's client, with the same client isolation, stream limits, principal revocation and shutdown drain as a browser's push stream. A push for another client never triggers a render. Name concrete topics (no patterns), at least one and no more than the push module's topic limit |
-| Folds bursts into one render | The first push opens a window (150 ms by default) and every push inside it is absorbed into the same render, so a bulk change that publishes hundreds of pushes renders once. Your callback is not given the pushes: it reads the current state and renders it |
-| Without push it polls | In Go, when `pushes` is nil or the push module uses the `platform` driver (which publishes through the platform and keeps no local stream), the bridge renders every 15 seconds instead. In Java the same happens when you pass `null` for the pushes. A fallback interval of zero turns polling off |
-| It ends | When the browser goes away, when the watch ends (the push hub drains at shutdown, the stream is revoked, or the stream limit is reached), or when your render callback returns an error. It does not reconnect by itself |
-| Opens before the first render | Go and Java start watching the topics and wait until the watch says it is open (see [watching topics on the server](/framework/web/push/#watching-topics-on-the-server)). Your callback therefore reads the state only once every later push will reach the stream, so a change made while the page connects is always rendered, at worst once more than needed. Opening is an in-memory step; if the watch has not said it is open within two seconds the bridge renders anyway, and a change made before the watch opens shows with the next push |
+| On connect | Runs your render callback once, so the page is current at once (turn that off with `WithoutInitialRender()` in Go, `Options.withoutInitialRender()` in Java, `initialRender: false` in TypeScript, `initial_render: false` in Rust) |
+| It polls | It renders again every fallback interval (15 seconds by default). A fallback interval of zero turns polling off, and the page then renders on connect only. Your callback reads the current state and renders it |
+| It does not listen for pushes | A service holds no push stream, so there is nothing to watch on the server. A page that must change at once uses [instant updates](#instant-updates-through-the-push-gateway) instead |
+| It ends | When the browser goes away, when the server drains, or when your render callback returns an error. It does not reconnect by itself |
 
 The page opens the stream with a Datastar `@get` to that route, for example from an element that is on the
 page while the board is shown. The render callback patches by id, so the fragment it renders must carry the
@@ -1788,8 +2331,15 @@ same permission as the page it updates.
 
 ## Compression
 
-Go compresses in two places: the assets option for the static files, and the middleware for pages and
-streams. Java has none. Rust compresses static assets on demand.
+Compression is off by default and switched on in code, in two places: the static files, compressed once
+per coding and kept, and a middleware for pages and Datastar streams, compressed per answer. Go, Rust and
+TypeScript have Brotli and gzip; Java has gzip only, because the JDK has no Brotli encoder (a request
+that allows only `br` gets the uncompressed body, never a `406`).
+
+For example:
+
+<LangTabs>
+<TabItem label="Go">
 
 ```go
 // each CSS, JS and SVG file, compressed once per coding
@@ -1798,23 +2348,65 @@ a, err := assets.Load(assets.WithCompression())
 srv := compress.Handler(httpServer.Handler())
 ```
 
+With `fwui`, `fwui.CompressAssets()` is the assets option.
+
+</TabItem>
+<TabItem label="Java">
+
+```java
+// each CSS, JS and SVG file, compressed once with gzip 9
+UiAssets assets = UiAssets.load().withCompression();
+// pages and Datastar streams
+routes.use(ResponseCompression.middleware());
+```
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts
+const built = uiModule.build(boot, { compress: true }); // the static files
+// pages and Datastar streams
+const served = http.build(boot, {
+  adapter: createServerAdapter(),
+  routes,
+  globalMiddleware: [compression()], // from @seroni/views
+});
+```
+
+Without the UI module, `Assets.load({ compression: true })` is the static files' option.
+`compression()` uses `node:zlib`, on Node and on Bun.
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust
+// each CSS, JS and SVG file, compressed once per coding
+let assets = Arc::new(Assets::load().with_compression(true));
+// pages and Datastar streams
+router.use_middleware(seroni_http::compress::middleware());
+```
+
+</TabItem>
+</LangTabs>
+
 | Part | Behaviour |
 |---|---|
-| `assets.WithCompression()` | Compresses each CSS, JavaScript and SVG file once per coding (Brotli 9, gzip 9) on first request and keeps the bytes. Without it the middleware compresses a file again on every request that negotiates a coding; with it, the answer already has a `Content-Encoding` and passes through the middleware unchanged |
-| `compress.Handler` | Compresses pages and Datastar streams (and `text/css`, `text/javascript` and `image/svg+xml`, so it can wrap the assets handler too), flushes each event, gives each coding its own `ETag` suffix and matches `If-None-Match` per variant. The compressed answers carry the variant's `Content-Length` |
-| Rust | `seroni_ui::Assets` compresses compressible static assets on demand with gzip (cached once per file; on by default, `Assets::with_compression(bool)` switches it) |
+| The static files | Each CSS, JavaScript and SVG file is compressed once per coding (Brotli 9, gzip 9; Java gzip 9) by the first request that negotiates it, and kept; a compressed body that is not smaller is not used. The answer already has a `Content-Encoding`, so the middleware passes it through unchanged |
+| The middleware | Compresses `text/html`, `text/event-stream`, `text/css`, `text/javascript` and `image/svg+xml` answers with the coding `Accept-Encoding` allows (Brotli preferred on a tie, `identity;q=0` honoured), flushes after each event so every Datastar patch reaches the browser at once, and keeps nothing. Brotli is at level 5 per answer |
+| What is never compressed | An answer that already has a `Content-Encoding`, and the SPA handler's files |
 | Brotli level | Brotli's best level is not used because the request that pays for it waits too long: 6.7 s for the 5.5 MB `mermaid.min.js`, against 0.3 s at level 9 for an 11% larger file (gzip 9 takes 0.13 s) |
-| Tags | A compressed answer's `ETag` gets the coding as a suffix inside the quotes (`"abc"` becomes `"abc-br"` or `"abc-gz"`; a weak tag keeps its `W/`), and `Vary: Accept-Encoding` is on every answer that could have been compressed. A request that negotiated Brotli and sent `"abc-br"` gets `304` with the variant's tag; `"abc-gz"` matches nothing for it. The middleware turns a suffixed tag back into the handler's own tag, so the handler's conditional logic is unchanged. A tag without a suffix (sent only by a client that cached the uncompressed body) still matches the uncompressed tag. A `HEAD` carries the headers of the `GET` |
+| Tags | A compressed answer's `ETag` gets the coding as a suffix inside the quotes (`"abc"` becomes `"abc-br"` or `"abc-gz"`; a weak tag keeps its `W/`), and `Vary: Accept-Encoding` is on every answer that could have been compressed. A request that negotiated Brotli and sent `"abc-br"` gets `304` with the variant's tag; `"abc-gz"` matches nothing for it. The middleware turns a suffixed tag back into the handler's own tag, so the handler's conditional logic is unchanged (Java's middleware does this after the handler: a `200` whose variant tag the request named becomes that tag's `304`). A tag without a suffix (sent only by a client that cached the uncompressed body) still matches the uncompressed tag. A `HEAD` carries the headers of the `GET` |
 
 ## Testing and demos
 
-Go, Java and Rust run the kit's shared fixtures against their renderers (all 100 fixture directories, 382
-cases today; in Rust via `rust/conformance/tests/ui_kit.rs` and `ui_theme.rs`) and carry an XSS sweep. Go
-and Java each also ship an orders demo with the same in-memory orders (23 seeded), pages, URLs, element ids
-and signals, so one browser check runs against both: `go/ui/fwui/examples/orders-demo-templ` and
-`examples/orders-demo-jte`. The demos are the best worked examples of everything on this page. Neither
-needs a database, a configuration file or a sign-in: the Go demo uses `fw.App`, `httpfw` and `fwui` with
-plain handlers and no `auth` module.
+Every language runs the kit's shared fixtures against its renderers (all 102 fixture directories, 399
+cases today; in Rust via `rust/conformance/tests/ui_kit.rs` and `ui_theme.rs`, in TypeScript
+`ts/packages/kit/test/conformance.test.ts`) and carries an XSS sweep. Go, Java and TypeScript each also
+ship an orders demo with the same in-memory orders (23 seeded), pages, URLs, element ids and signals, so
+one browser check runs against all of them: `go/ui/fwui/examples/orders-demo-templ`,
+`examples/orders-demo-jte` and `ts/examples/orders-demo-ui`. The demos are the best worked examples of
+everything on this page. None needs a database, a configuration file or a sign-in: the Go demo uses
+`fw.App`, `httpfw` and `fwui` with plain handlers and no `auth` module.
 
 | Route | Answers |
 |---|---|
@@ -1832,6 +2424,8 @@ enters a Datastar expression. Run them:
 go run ./examples/orders-demo-templ serve --port 4711
 # Java, on a port you choose; then point the browser check at it
 HTTP_PORT=<port> java -cp ... OrdersJteDemo
+# TypeScript, from ts/examples/orders-demo-ui; binds 127.0.0.1, no default port
+node src/main.ts serve --port <port>
 BASE_URL=http://127.0.0.1:<port> node e2e/browser-check.mjs
 ```
 
@@ -1852,11 +2446,13 @@ customer name.
 | Putting user data into a Datastar expression | The kit refuses it with a 500, and in your own markup it is a script injection | Put the value in a `data-*` attribute and read it with `el.dataset` |
 | Reusing a signal name on one page | Signals are global to the page, so two components sharing one name share their state | Give every stateful instance its own name |
 | Putting message text in the flash cookie | An unregistered key fails when set and renders nothing when read | Register the message, and put the key in the cookie |
-| Posting a native form to a route that is not a form route | The CSRF guard answers `415` | Declare it with `httpfw.AcceptForms()` or `RouteOptions.acceptForms()` |
-| Writing a `<script>` element for an island | The page policy refuses it | Name the script by asset name (`WithScripts`, or the `page` overload with scripts); a component never writes one |
-| Passing request data to `kit.Raw` or `Markup.raw` | It is the one unescaped door | Escape it as text, or sanitise it as Markdown |
+| Posting a native form to a route that is not a form route | The CSRF guard answers `415` | Declare it with `httpfw.AcceptForms()`, `RouteOptions.acceptForms()` or `acceptForms: true` |
+| Writing a `<script>` element for an island | The page policy refuses it | Name the script by asset name (`WithScripts`, the `page` overload with scripts, or the `scripts` page option); a component never writes one |
+| Passing request data to `kit.Raw`, `Markup.raw` or `raw` | It is the one unescaped door | Escape it as text, or sanitise it as Markdown |
 | Loading images from another host without naming it | `img-src` blocks it silently | Add the host with the image sources option |
 | Expecting a live page without authorising its stream route | The bridge checks no push rules of its own | Register the live route with the page's permission |
+| Writing a ticket endpoint of your own for the push listener | A mint without the rules check gives any signed-in user every topic | Mount the push listeners' ticket route, which is the checked mint |
+| Expecting instant updates without the service's origin in the platform's allowed origins | The gateway refuses the browser; the page falls back to a refresh every 15 seconds | Ask the operator to add the origin |
 
 ## Not provided
 
@@ -1877,15 +2473,16 @@ Filters button) are gone with the kit's own look: the check allows none.
 
 ## API at a glance
 
-| Task | Go | Java | Rust |
-|---|---|---|---|
-| Build the views | `views.New(assets, opts...)` | `Views.builder(assets)...build()` | `Views::new(assets, ViewsConfig)` |
-| Load and serve the assets | `assets.Load(opts...)`, `mod.Routes()` | `UiAssets.load()`, `assets.register(routes)` | `Assets::load()`, `views.register_routes(&mut router)` |
-| Answer a page | `v.Page(w, r, title, content, opts...)` | `views.page(r, status, title, content, flashes)` | `views.page_for_request(&req, title, &body, &ctx)` |
-| Answer with patches | `v.Stream(w, r, fn)` | `views.stream(r, events)` | `views.stream(build)` |
-| Redirect after a post | `v.SeeOther(w, r, path, key)` | `views.seeOther(r, path, key)` | `views.see_other(&headers, path, key, is_https)` |
-| Is it a Datastar request | `ds.IsDatastar(r)` | `Views.isDatastar(r)` | `is_datastar(&headers)` |
-| Write events yourself | `ds.NewSSE(w, r)`, `sse.Patch(...)`, `sse.Ping()` | `Patches` (`ping()`) | `format_patch_elements`, `sse_response` |
-| Live updates | `fwui.Live(...)` | `PushLive.stream(...)` | `live_stream(...)` (feature `push`) |
-| Admin pages | `adminui.New(mod, adm, opts...)` | `AdminPages.builder(views, registry).build()` | not built |
-| Components | `kit.*`, `kit.SafeURL`, `i18n.T(ctx, key, args...)` | `Kit.*`, `Props.*`, `Markup.*`, `Messages` | `seroni_ui::kit::*`, `Html`, `HtmlBuf`, `RenderCtx`, `seroni_i18n::{Bundle, Localizer, LocaleResolver}` |
+| Task | Go | Java | TypeScript | Rust |
+|---|---|---|---|---|
+| Build the views | `views.New(assets, opts...)` | `Views.builder(assets)...build()` | `Views.create(assets, options)`, or `UiModule` | `Views::new(assets, ViewsConfig)` |
+| Load and serve the assets | `assets.Load(opts...)`, `mod.Routes()` | `UiAssets.load()`, `assets.register(routes)` | `Assets.load(options)`, `ui.routes()` | `Assets::load()`, `views.register_routes(&mut router)` |
+| Answer a page | `v.Page(w, r, title, content, opts...)` | `views.page(r, status, title, content, flashes)` | `views.page(req, title, content, options)` | `views.page_for_request(&req, title, &body, &ctx)` |
+| Answer with patches | `v.Stream(w, r, fn)` | `views.stream(r, events)` | `views.stream(req, fn)` | `views.stream(build)` |
+| Redirect after a post | `v.SeeOther(w, r, path, key)` | `views.seeOther(r, path, key)` | `views.seeOther(req, path, key)` | `views.see_other(&headers, path, key, is_https)` |
+| Is it a Datastar request | `ds.IsDatastar(r)` | `Views.isDatastar(r)` | `isDatastar(req)` | `is_datastar(&headers)` |
+| Write events yourself | `ds.NewSSE(w, r)`, `sse.Patch(...)`, `sse.Ping()` | `Patches` (`ping()`) | `datastarAnswer`, `patchElementsEvent` | `format_patch_elements`, `sse_response` |
+| Instant updates | `fwui.WithPushGateway`, `fwui.NewPushListeners` | `pushGateway`, `PushListeners` | `pushGateway`, `PushListeners.create` | `with_push_gateway`, `PushListeners::new` |
+| Polling bridge | `fwui.Live(...)` | `PushLive.stream(...)` | `ui.live(...)` | `live_stream(...)` |
+| Admin pages | `adminui.New(mod, adm, opts...)` | `AdminPages.builder(views, registry).build()` | `AdminPages.create(ui, admin, options)` | not built |
+| Components | `kit.*`, `kit.SafeURL`, `i18n.T(ctx, key, args...)` | `Kit.*`, `Props.*`, `Markup.*`, `Messages` | `@seroni/kit`, `h()`, `safeUrl`, `@seroni/i18n` | `seroni_ui::kit::*`, `Html`, `HtmlBuf`, `RenderCtx`, `seroni_i18n::{Bundle, Localizer, LocaleResolver}` |

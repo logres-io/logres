@@ -26,6 +26,8 @@ sources:
   - "fw:go/auth/resolver.go"
   - "fw:seroni-http/src/main/java/io/logres/seroni/http/RouteOptions.java"
   - "fw:rust/crates/seroni-http/src/router.rs"
+  - "fw:ts/packages/client-lifecycle"
+  - "fw:ts/packages/logres/src/client-lifecycle.ts"
   - "go:internal/platform/clientlifecycle"
 ---
 
@@ -90,6 +92,39 @@ auth.resolver().gateClients(registry::check);
 ```
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts title="src/app.ts" {20,23-24}
+// Declare, before configure():
+const clDecl = declaring.module(ClientLifecycleModule);
+const lrDecl = declaring.module(longRunModule());
+
+// In the build function, after the database, data protection,
+// long runs (runs) and use-case runner:
+const built = await ClientRegistry.builder()
+  .declared(clDecl)
+  .db(db)
+  .longRuns(runs)
+  .runner(runner)
+  .exportPermission(EXPORT_PERM)
+  .withProtector(prot)
+  .exportStore(stores, "exports")
+  .purgePrefix("files", (c) => `clients/${c}/`)
+  .build(boot);
+if (!built.ok) return built;
+const registry = built.value;
+
+const served = serveClientLifecycle(platform, registry);
+if (!served.ok) return served;
+const routes = [
+  ...exportRoutes(registry),
+  ...scope({ middleware: [clientGateMiddleware(registry)] }, appRoutes),
+];
+```
+
+`serveClientLifecycle` is in `@seroni/logres/client-lifecycle`. The gate is a middleware on the routes that serve a client, after the context is resolved; the export routes carry it already.
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust title="orders/app.rs" {20,22-23}
@@ -124,7 +159,7 @@ auth_service.gate_clients(Some(registry.gate()));
 `ServeClientLifecycle` subscribes the dispatch endpoint `client-lifecycle`, handles the module's jobs, declares its event types for the platform sync and holds deliveries for a client that is not served. The gate refuses HTTP requests, and the same registry holds dispatch deliveries. The module needs the [long-run module](/framework/core/long-running-operations/) (hooks run as steps of a run), the use-case runner and the Logres module with its receivers.
 
 :::note[Released]
-Go `go/v0.7.0` (`go/clientlifecycle`, `logres.ServeClientLifecycle`), Java `v0.4.3` (`ClientLifecycle` in `seroni-data`, `ClientLifecycleReceiver` in `seroni-logres`) and Rust (`seroni-client-lifecycle`, `serve_client_lifecycle` and `serve_client_lifecycle_with_client`).
+Go `go/v0.7.0` (`go/clientlifecycle`, `logres.ServeClientLifecycle`), Java `v0.4.3` (`ClientLifecycle` in `seroni-data`, `ClientLifecycleReceiver` in `seroni-logres`), Rust (`seroni-client-lifecycle`, `serve_client_lifecycle` and `serve_client_lifecycle_with_client`) and TypeScript (`@seroni/client-lifecycle`, `serveClientLifecycle` in `@seroni/logres/client-lifecycle`, not published).
 :::
 
 ## When to use it, and when not to
@@ -137,7 +172,7 @@ Use it in any application that serves more than one client, or will. It decides 
 | Store a per-client business parameter (a time zone, an SLA) | [Client settings](/framework/core/client-settings/) | The lifecycle is about whether a client is served, not how |
 | Turn a feature on for some clients | [Feature flags](/framework/core/feature-flags/) | A client's state is not a capability toggle |
 | Erase one person's data inside a client | Your own use case, with [data protection](/framework/core/data-protection/) | The purge removes a whole client |
-| Run a scheduled job for each client | `clientlifecycle.Each` (Go), `registry.each` (Java and Rust) | It takes the list from the registry, so a held client is left out |
+| Run a scheduled job for each client | `clientlifecycle.Each` (Go), `registry.each` (Java, TypeScript and Rust) | It takes the list from the registry, so a held client is left out |
 
 ## How it works
 
@@ -163,18 +198,18 @@ The platform holds what every application must agree on: which clients exist, wh
 
 ### Options
 
-Pass these when you build the module. The options marked "declare" go to the declaration, before `Start`.
+Pass these when you build the module. The options marked "declare" go to the declaration, before `Start`. In TypeScript every option is a method of `ClientRegistry.builder()`.
 
-| Go option | Java builder | Rust builder | When |
-|---|---|---|---|
-| `WithProtector(p)` | `.protector(p)` | `.with_protector(p)` | The application has protected fields: the purge destroys the client's data key |
-| `ExportStore(stores, name)` | `.exportStore(name)` | `.export_store(stores, name)` | You register an export hook: where the export files go |
-| `PurgePrefix(store, f)` | `.purgePrefix(store, f)` | `.purge_prefix(store, f)` | You keep a client's files in an object store: the prefix to delete. Add `ObjectStores(stores)` / `.objectStores(stores)` / `.object_stores(stores)` when no export store is set |
-| `WithLocks(l)` | `.locks(lockStore)` | `.with_locks(l)` | More than one replica: the reconcile runs on one |
-| `AdoptExisting()` | `.adoptExistingClients()` | `.adopt_existing()` | The first deploy of a service that already has clients: they are written `ACTIVE` at once and their onboarding hooks run behind them |
-| `Static(clients...)` | `.staticClients(...)` | `.static_clients(clients)` | No platform (`flowcatalyst.enabled` false): the clients named in code are onboarded at start-up and never suspended or offboarded |
-| `WithAdmin(adm)` (declare) | `.admin(application)` (declare) | `registry.register_admin_section(&admin)` and `mount_admin_files(...)` | The operators-only admin operations under `/api/admin/clients` |
-| `BasePath(path)` (declare) | `.basePath(path)` (declare) | `.base_path(path)` (declare) | Serve the export routes elsewhere than `/api` |
+| Go option | Java builder | TypeScript builder | Rust builder | When |
+|---|---|---|---|---|
+| `WithProtector(p)` | `.protector(p)` | `.withProtector(p)` | `.with_protector(p)` | The application has protected fields: the purge destroys the client's data key |
+| `ExportStore(stores, name)` | `.exportStore(name)` | `.exportStore(stores, name)` | `.export_store(stores, name)` | You register an export hook: where the export files go |
+| `PurgePrefix(store, f)` | `.purgePrefix(store, f)` | `.purgePrefix(store, f)` | `.purge_prefix(store, f)` | You keep a client's files in an object store: the prefix to delete. Add `ObjectStores(stores)` / `.objectStores(stores)` / `.object_stores(stores)` when no export store is set |
+| `WithLocks(l)` | `.locks(lockStore)` | `.withLocks(l)` | `.with_locks(l)` | More than one replica: the reconcile runs on one |
+| `AdoptExisting()` | `.adoptExistingClients()` | `.adoptExisting()` | `.adopt_existing()` | The first deploy of a service that already has clients: they are written `ACTIVE` at once and their onboarding hooks run behind them |
+| `Static(clients...)` | `.staticClients(...)` | `.staticClients([...])` | `.static_clients(clients)` | No platform (`flowcatalyst.enabled` false): the clients named in code are onboarded at start-up and never suspended or offboarded |
+| `WithAdmin(adm)` (declare) | `.admin(application)` (declare) | `adminRoutes(registry)` among your routes | `registry.register_admin_section(&admin)` and `mount_admin_files(...)` | The operators-only admin operations under `/api/admin/clients` |
+| `BasePath(path)` (declare) | `.basePath(path)` (declare) | `.basePath(path)` | `.base_path(path)` (declare) | Serve the export routes elsewhere than `/api` |
 
 A route a held client must still reach is marked open to held clients. The export routes are marked already; mark nothing else unless a held client truly needs it.
 
@@ -190,6 +225,13 @@ rt.HandleContext("GET /api/terms", showTerms, httpfw.OpenToHeldClients())
 
 ```java
 routes.get("/api/terms", this::showTerms, RouteOptions.openToHeldClients());
+```
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts
+route({ method: "GET", path: "/api/terms", openToHeldClients: true, handler })
 ```
 
 </TabItem>
@@ -233,6 +275,18 @@ Map<ClientId, PerClient.Outcome<Integer>> results =
 ```
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts
+const row = await registry.state(acme); // Result<Client | undefined, ...>
+const active = await registry.active();
+const served = await registry.onlyActive(overdueTickets);
+
+const results = await registry.each(base, (cx) => remindOverdue(cx));
+// results.value: [{ client, outcome }], one per ACTIVE client
+```
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust
@@ -248,7 +302,7 @@ let results = registry
 </TabItem>
 </LangTabs>
 
-`Each` is `Active` followed by the framework's per-client loop, so a held client is left out without further code. Rust also has the free function `seroni_client_lifecycle::each`.
+`Each` is `Active` followed by the framework's per-client loop, so a held client is left out without further code. Rust also has the free function `seroni_client_lifecycle::each`, and TypeScript `eachClient(base, clients, task)` for a list you hold.
 
 ## Writing hooks
 
@@ -370,6 +424,47 @@ registry.onExport(
 A step answers `s.continueWith(next)`, `s.done(count)` or `s.fail(code, message)`; an exception is retried with the long run's backoff. A hook also names its checkpoint's class (`None.class`) because the checkpoint is read back from JSON.
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts title="src/hooks.ts"
+const insertTicket = `INSERT INTO tickets (client_id, id, note)
+  VALUES ($1, 1, $2) ON CONFLICT DO NOTHING`;
+
+const onboard = registry.onOnboard("welcome-ticket", async (s) => {
+  const value = ProtectedValue.of("welcome");
+  const sealed = await prot.seal(s.ctx, noteField, value);
+  if (!sealed.ok) return err(sealed.error.message);
+  const ins = await s.tx.execute(insertTicket, [s.ctx.client, sealed.value]);
+  if (!ins.ok) return err(ins.error.message);
+  return s.done(1);
+});
+if (!onboard.ok) return onboard;
+
+const purge = registry.onPurge("tickets", async (s) => {
+  const del = await s.tx.execute(
+    "DELETE FROM tickets WHERE client_id = $1",
+    [s.ctx.client],
+  );
+  if (!del.ok) return err(del.error.message);
+  return s.done(del.value);
+});
+if (!purge.ok) return purge;
+```
+
+An export hook is given an `ExportStep` and writes its files with `s.write(name, contentType, content)`:
+
+```ts
+const exp = registry.onExport("tickets", async (s) => {
+  // ... count the client's tickets into n
+  const w = await s.write("tickets.csv", "text/csv", `tickets\n${n}\n`);
+  if (!w.ok) return err(w.error.message);
+  return s.done(n);
+});
+```
+
+A step answers `s.continue(next)`, `s.done(count)` or `s.fail(code, message)`. Returning `err(message)` (or throwing) rolls back and retries with the long run's backoff. The checkpoint type is the hook's type parameter (`onOnboard<C>`); `s.checkpoint` is `undefined` on the first step.
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust title="orders/hooks.rs"
@@ -427,7 +522,7 @@ Each hook is generic over its checkpoint type (`C: Default + Serialize + Deseria
 |---|---|
 | A hook must be safe to repeat | A step can run twice (a delivery repeated after a commit), and a failed transition is started again from its first hook. The insert above uses `ON CONFLICT DO NOTHING` for that reason |
 | Use the Context's client | Read and delete by the `Context`'s client, never by a client taken from the checkpoint |
-| Key outside work on the run | Anything outside the transaction (an HTTP call, an object write) is keyed on the run id and step number: `s.Run` and `s.Number` (Go), `s.run_id` and `s.number` (Rust) |
+| Key outside work on the run | Anything outside the transaction (an HTTP call, an object write) is keyed on the run id and step number: `s.Run` and `s.Number` (Go), `s.runId` and `s.number` (TypeScript), `s.run_id` and `s.number` (Rust) |
 | A failed hook leaves the state | The client stays in the state it was in. The reconcile records the failure code on the row and starts the transition again, up to `client-lifecycle.transition-attempts` times (5). After that an operator starts it from the admin operations (`POST /api/admin/clients/{client}/retry`) |
 | Rows the law says to keep | A purge hook that must keep rows (an invoice) says so with `Kept`. It may report what is left with `Remaining`. Both are recorded in the proof, and a remainder above what was kept fails the run |
 
@@ -446,6 +541,16 @@ return s.Done(deleted).Kept(kept, "invoices-7y", until).Remaining(kept), nil
 
 ```java
 return s.done(deleted).kept(kept, "invoices-7y", until).remaining(kept);
+```
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts
+return s.done(deleted, {
+  kept: { count: kept, basis: "invoices-7y", until },
+  remaining: kept,
+});
 ```
 
 </TabItem>
@@ -503,7 +608,7 @@ Without the permission, only an operator fetches an export, from the admin secti
 | Case | What happens |
 |---|---|
 | A cancelled offboarding before the claim | The client returns to what the platform now says, the export's files are deleted, and the timer finds nothing to do. Nothing was deleted, so nothing is lost |
-| Not purged, by design | Framework tables that empty themselves or age out (the outbox, the dispatch records, the push log), copies sent elsewhere (mail already sent), and what the platform holds about the client |
+| Not purged, by design | Framework tables that empty themselves or age out (the outbox, the dispatch records), copies sent elsewhere (mail already sent), and what the platform holds about the client |
 | A long-run result under your own key | Deleted only while its run's record exists: write results under the key the long-run module proposes, or under one of your purge prefixes |
 
 ## Settings
@@ -532,7 +637,7 @@ CLIENT_LIFECYCLE_MIN_WAIT=1080h
 
 | Mistake | What goes wrong | Instead |
 |---|---|---|
-| Keeping your own list of clients | A table of tenants or a setting with client codes drifts from the platform, and a suspended client stays in it | `registry.Active` / `clientlifecycle.Each` (Go), `registry.active` / `registry.each` (Java and Rust) |
+| Keeping your own list of clients | A table of tenants or a setting with client codes drifts from the platform, and a suspended client stays in it | `registry.Active` / `clientlifecycle.Each` (Go), `registry.active` / `registry.each` (Java, TypeScript and Rust) |
 | Checking the client's state in a handler | The gate already refused the request or held the delivery; a second check disagrees with the first while the cache is fresh | Trust the gate |
 | Subscribing to the platform's `platform:admin:client:*` events | They reach every subscriber with names and reasons of clients you do not serve | The module's own announcement, which is scoped to your application |
 | Deleting by a client from the checkpoint, or by a prefix without the trailing `/` | `clients/c1` is also a prefix of `clients/c10/` | Delete by the `Context`'s client; start-up refuses a purge prefix without the client segment |
@@ -616,6 +721,32 @@ List<PurgeRecord> proofs = r.registry.proofs(ACME);
 `ClientLifecycleTestPlatform.of(registry, runs, dataSource, clock, application)` is the stand-in, with the same methods (`serve`, `suspend`, `offboard`, `announce()`, `run()`, `claims()`). Make it in a test module's start function, so the module's loops find the platform connected. Over the platform's real wire, `FakeClientLifecycle.on(platform, application, now)` (on `FakePlatform`) serves the client-state, claim and report calls, and `FakeClientLifecycle.announcementJob(jobId, clientId)` builds the announcement to deliver with `ReceiverTesting.deliver` to the endpoint `client-lifecycle`.
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts
+const made = ClientLifecycleTestPlatform.create({
+  registry, db, clock, application: "orders",
+});
+assert.ok(made.ok);
+const platform = made.value;
+platform.serve(acme);
+await platform.run();
+
+const date = instantFromMillis(instantToMillis(clock.now()) + 60 * DAY);
+const id = platform.offboard(acme, date);
+await platform.run();
+const row = await registry.state(acme);
+assert.ok(row.ok && row.value?.state === ClientStates.OFFBOARDING);
+
+clock.setWallMs(instantToMillis(row.value.purgeAt!));
+await platform.run();
+assert.deepEqual(platform.claims(), [id]);
+const proofs = await registry.proofs(acme);
+```
+
+`ClientLifecycleTestPlatform` is exported by `@seroni/client-lifecycle`, with `suspend`, `cancelOffboarding`, `announce()`, `dropAnnouncements()`, `setUnreachable(on)` and `reports()` beside the calls above. `registry.forget(client)` drops the replica's cached state before you read it again.
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust
@@ -659,6 +790,6 @@ A good test serves a client and asserts the onboarding hook's rows; suspends it 
 | Gap | Today |
 |---|---|
 | An admin page | The operators' operations exist under `/api/admin/clients`, with no screen |
-| A run against a real platform | Not verified; the tests run against the framework's fake of the platform's calls. A local service without the platform uses `clientlifecycle.Static` (Go), `staticClients` (Java) or `static_clients` (Rust) |
+| A run against a real platform | Not verified; the tests run against the framework's fake of the platform's calls. A local service without the platform uses `clientlifecycle.Static` (Go), `staticClients` (Java and TypeScript) or `static_clients` (Rust) |
 
 The specification is `docs/contracts/tenant-lifecycle.md` in the framework repository.

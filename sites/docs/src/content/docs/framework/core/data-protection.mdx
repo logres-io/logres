@@ -78,6 +78,50 @@ if (opening instanceof Opening.Opened o) {
 ```
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts title="customers/identity.ts" {1-2,4,10-13}
+const IdentityNumber = ProtectedField.of(
+  "customer.identity-number",
+  (v) => v.trim(),
+);
+
+const sealed = await p.seal(cx, IdentityNumber, ProtectedValue.of(number));
+if (!sealed.ok) {
+  return sealed; // no key: store nothing, never the plaintext
+}
+const opening = await p.open(cx, IdentityNumber, sealed.value);
+if (!opening.ok) return opening;
+switch (opening.value.kind) {
+  case "opened":
+    opening.value.value.reveal(); // the plaintext, in one call
+    break;
+  case "erased":
+    // the client's key is gone: show the field as erased
+    break;
+}
+```
+
+`seal`, `open` and the other operations return a `Promise<Result<...>>`; an erased client is an `ok`
+result of kind `"erased"`, not an error.
+
+A failure is a `ProtectError`; switch on its `code`:
+
+```ts
+function status(error: ProtectError): number {
+  switch (error.code) {
+    case "UNAVAILABLE":
+      return 503; // the secret store or lock failed: retry
+    case "NO_KEY":
+    case "READ_ONLY":
+      return 500; // an operator provisions the key by hand
+    default:
+      return 500; // MALFORMED and the argument errors are defects
+  }
+}
+```
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust title="customers/identity.rs" {1-2,4-6,8}
@@ -100,8 +144,8 @@ The client always comes from the [`Context`](/framework/core/context/), never fr
 field's label is part of the sealed text, so it never changes once data exists.
 
 :::note[Released]
-Go (`go/protect`, `go/v0.7.0`), Java (`Protector` in `seroni-core`, `v0.4.3`) and Rust (`seroni-protect`).
-All three share the stored form: a replica in any of them opens what another sealed.
+Go (`go/protect`, `go/v0.7.0`), Java (`Protector` in `seroni-core`, `v0.4.3`), Rust (`seroni-protect`)
+and TypeScript (`@seroni/protect`). All share the stored form: a replica in any of them opens what another sealed.
 :::
 
 ## When to protect a field, and when not to
@@ -177,6 +221,7 @@ Each language names them differently:
 |---|---|---|
 | Go | `protect.Opened`, `protect.Erased`; test errors with `errors.Is` | `protect.ErrErased`, `ErrNoKey`, `ErrUnavailable`, `ErrMalformed` |
 | Java | `Opening.Opened`, `Opening.Erased` (values, not exceptions) | One unchecked `ProtectException`; `kind()` is `NO_KEY`, `ERASED`, `UNAVAILABLE`, `MALFORMED` or `READ_ONLY` |
+| TypeScript | `{ kind: "opened" }`, `{ kind: "erased", erasure }` (an `ok` result) | `ProtectError`, a union with `kind` and `code`: `NO_KEY`, `ERASED`, `UNAVAILABLE`, `MALFORMED`, `READ_ONLY`, `UNKNOWN_FIELD`, `INVALID_ARGUMENT`, `NOT_TEXT` |
 | Rust | `OpenOutcome::Plain`, `OpenOutcome::Erased(Erasure)` (an `Ok`) | `ProtectError`: `NoKey`, `Erased`, `Unavailable`, `Malformed`, `ReadOnlySecretStore`, `UnknownField`, `InvalidArgument` |
 
 ## Where the key lies, and how to choose
@@ -226,6 +271,21 @@ static final ProtectedField IDENTITY_NUMBER =
 static final ProtectedField EMAIL = ProtectedField.of(
     "customer.email", v -> v.strip().toLowerCase(java.util.Locale.ROOT));
 static final ProtectedField NAME = ProtectedField.of("customer.name");
+```
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts title="customers/fields.ts"
+export const IdentityNumber = ProtectedField.of(
+  "customer.identity-number",
+  (v) => v.trim(),
+);
+export const Email = ProtectedField.of(
+  "customer.email",
+  (v) => v.trim().toLowerCase(),
+);
+export const Name = ProtectedField.of("customer.name");
 ```
 
 </TabItem>
@@ -306,6 +366,29 @@ Protector protector = Protector.builder(boot, secrets)
 ```
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts title="main.ts" {1,8-12}
+const protect = app.module(ProtectModule); // declare
+
+// build(boot: Boot):
+const resolver = new SecretResolver({
+  stores: { platform: new PlatformSecretStore({ platform }) },
+  defaultStore: "platform",
+});
+const built = protect.build(boot, {
+  resolver,
+  fields: [IdentityNumber],
+  locks: databaseLockStore(db), // memoryLockStore().store in local and test
+});
+if (!built.ok) return built;
+const protector = built.value;
+```
+
+`build` returns a `Result` holding every start-up problem together; a memory lock is refused
+outside `local` and `test`. `createProtector` does the same without the module.
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust title="main.rs" {8-10,21}
@@ -341,10 +424,10 @@ database or Redis driver of [Locks](/framework/core/locks/)): <Why title="Why a 
 lock is required and start-up fails without it. With a read-only store (`env`, `file`) no key is ever
 created and no lock is needed.
 
-| Option | Go | Java | Rust |
-|---|---|---|---|
-| Lock store | `protect.WithLock(lock)` | `.locks(store)` / `.locks(name)` | `.locks(&locks)`, `.lock_named(&locks, name)`, `.lock(lock)` |
-| Another secret than `data-key` | `protect.KeyRef(ref)` | `.keyRef(SecretRef)` | `.key_ref(KeyRef::parse(...)?)` |
+| Option | Go | Java | TypeScript | Rust |
+|---|---|---|---|---|
+| Lock store | `protect.WithLock(lock)` | `.locks(store)` / `.locks(name)` | `lock: ...` | `.locks(&locks)`, `.lock_named(&locks, name)`, `.lock(lock)` |
+| Another secret than `data-key` | `protect.KeyRef(ref)` | `.keyRef(SecretRef)` | `keyRef: ...` | `.key_ref(KeyRef::parse(...)?)` |
 
 Like a label, a key reference is fixed once data exists. The module has no settings and no table.
 Start-up reports together: a malformed label, two fields with one label, no secret store for the keys,
@@ -353,7 +436,7 @@ and a writable secret store without a lock. In Rust, `.memory_lock(...)` is refu
 
 ## The value type
 
-`protect.Value` (Go) and `ProtectedValue` (Java, Rust) is how the program holds a plaintext. It redacts
+`protect.Value` (Go) and `ProtectedValue` (Java, Rust, TypeScript) is how the program holds a plaintext. It redacts
 when printed, logged (alone or inside a struct) or debugged, and the plaintext comes out only through
 `Reveal` / `reveal()`, which is what a reviewer searches for.
 
@@ -361,6 +444,7 @@ when printed, logged (alone or inside a struct) or debugged, and the plaintext c
 |---|---|---|---|
 | Go | `Protected[****]` | Encoding fails at runtime | |
 | Java | `Protected[****]` | Serialising and deserialising fail at runtime | Java serialisation fails too |
+| TypeScript | `Protected[****]` | `JSON.stringify` throws | |
 | Rust | `[protected]` | No `Serialize` or `Deserialize` impl: a derived response struct fails at **compile time** (`rust-v0.6.0`) | Constant-time comparison; zeroized on drop |
 
 A response type therefore holds a plain string, filled after the permission check:
@@ -386,6 +470,16 @@ record CustomerView(String id, String identityNumber) {}
 
 String out = json.writeValueAsString(
     new CustomerView("cus_1", v.reveal()));
+```
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts
+type CustomerView = { id: string; identityNumber: string };
+
+const view: CustomerView = { id: "cus_1", identityNumber: v.reveal() };
+JSON.stringify(view);
 ```
 
 </TabItem>
@@ -417,7 +511,7 @@ any other. Never put it on a span, in an error's text, in an event or in an audi
 | Column size | The sealed text is 28 bytes longer than the value before base64, so allow about a third more |
 | Same value, different text | Sealing twice gives two texts, so you cannot search by the sealed text |
 | Lint | Go: the `nosink` analyzer of `seronivet`. Java: the `NoSink` checker of `seroni-errorprone` |
-| Requests | The type cannot be read from JSON: wrap the request's string with `protect.NewValue`, `ProtectedValue.of` or `ProtectedValue::new` |
+| Requests | The type cannot be read from JSON: wrap the request's string with `protect.NewValue`, `ProtectedValue.of`, `ProtectedValue::new` or `ProtectedValue.of` (TypeScript) |
 
 ## Equality search and what it reveals
 
@@ -447,6 +541,16 @@ String stored = protector.index(cx, EMAIL, ProtectedValue.of("Zoe@Example.com ")
 // what a search matches: WHERE email_index = ANY(?)
 List<String> candidates =
     protector.searchValues(cx, EMAIL, ProtectedValue.of(address));
+```
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts
+// what a row stores beside the sealed text
+const stored = await p.index(cx, Email, ProtectedValue.of("Zoe@Example.com "));
+// what a search matches: WHERE email_index = ANY($1)
+const candidates = await p.searchValues(cx, Email, ProtectedValue.of(address));
 ```
 
 </TabItem>
@@ -530,6 +634,32 @@ if (protector.needsReseal(cx, text)) {
 ```
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts
+const needs = await p.needsReseal(cx, text);
+if (!needs.ok || !needs.value) return needs;
+const opening = await p.open(cx, IdentityNumber, text);
+if (!opening.ok) return opening;
+if (opening.value.kind === "opened") {
+  const resealed = await p.seal(cx, IdentityNumber, opening.value.value);
+  const reindexed = await p.index(cx, IdentityNumber, opening.value.value);
+  // persist resealed and reindexed
+}
+```
+
+`reSeal(cx, field, text)` does the open and seal in one call and returns `null` when the text
+is already under the current key.
+
+To rotate in your own tests or tools, the key store adds a key and the next seal uses it:
+
+```ts
+// keys: a memoryKeyStore or postgresKeyStore
+const rotated = await keys.rotateKey(acme);
+if (rotated.ok) console.log(rotated.value.ring.kids.length); // 2: old and new
+```
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust {1,4}
@@ -602,6 +732,28 @@ Destroyed destroyed = protector.destroy(cx);
 ```
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts
+const destroyed = await p.destroy(cx);
+if (!destroyed.ok) return destroyed;
+// destroyed.value.at: when the key was destroyed here
+// destroyed.value.completeAfter: at + ERASURE_WAIT_MS (30 days)
+// destroyed.value.already: true on a repeat call
+```
+
+`at` and `completeAfter` are `Instant`s (milliseconds), or `null` when the marker holds no date.
+
+A repeat call finds the marker and reports it:
+
+```ts
+const again = await p.destroy(cx);
+if (again.ok && again.value.already) {
+  // the key was destroyed before
+}
+```
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust {4,7}
@@ -627,17 +779,17 @@ of the key.
 Erasure is only as final as the last copy of the key, so the record carries two instants. **Tell the
 client the second, not the first.**
 
-| Date | Go / Java / Rust | Meaning |
+| Date | Go / Java / TypeScript / Rust | Meaning |
 |---|---|---|
-| When the key was destroyed here | `At` / `at()` / `at` | The key is gone from this deployment |
-| When no copy can exist | `CompleteAfter` / `completeAfter()` / `complete_after` | 30 days later (`protect.ErasureWait`, `Protector.ERASURE_WAIT`, `seroni_protect::ERASURE_WAIT`). A key the platform stored is gone at once, and from the platform's database backups when those age out |
+| When the key was destroyed here | `At` / `at()` / `at` / `at` | The key is gone from this deployment |
+| When no copy can exist | `CompleteAfter` / `completeAfter()` / `completeAfter` / `complete_after` | 30 days later (`protect.ErasureWait`, `Protector.ERASURE_WAIT`, `ERASURE_WAIT_MS`, `seroni_protect::ERASURE_WAIT`). A key the platform stored is gone at once, and from the platform's database backups when those age out |
 | An AWS-kept key | | The marker replaces the *reference*, not the AWS secret. An operator deletes that in AWS, where a deleted secret stays recoverable for up to 30 days unless deletion is forced |
 
 ### After a key is destroyed
 
 | Operation | Result |
 |---|---|
-| Reading | `Erased` (`protect.Erased`, `Opening.Erased`, `OpenOutcome::Erased(Erasure)`). Show it as such |
+| Reading | `Erased` (`protect.Erased`, `Opening.Erased`, kind `"erased"`, `OpenOutcome::Erased(Erasure)`). Show it as such |
 | Writing | Fails: `protect.ErrErased`, `ProtectException` of kind `ERASED`, `ProtectError::Erased`. <Why title="Why the marker">Without the marker the first write after an offboarding would quietly start the client again under a fresh key.</Why> |
 | Destroying again | Changes nothing and returns the first instant, with `Already` / `already` set |
 | Taking a client back | A deliberate act: an operator removes the marker, and the next write creates a new key. What was sealed under the destroyed key stays erased |
@@ -773,6 +925,32 @@ try (Running<Protector> running = app.start(boot -> {
 ```
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts title="customers/protect.test.ts" {1,10-11}
+const keys = memoryKeyStore({ name: "keys" });
+const resolver = new SecretResolver({ stores: { keys }, defaultStore: "keys" });
+const built = createProtector({
+  resolver,
+  fields: [IdentityNumber, Email],
+  lock: memoryProtectLock(),
+  isMemoryLock: true,
+  appEnv: "test",
+});
+if (!built.ok) throw new Error("protector did not build");
+const p = built.value;
+
+const acme = ClientId.of("acme");
+const cx = createContext({ client: acme, correlation: CorrelationId.of("test") });
+const sealed = await p.seal(cx, IdentityNumber, ProtectedValue.of(number));
+keys.rawEntry(acme, DEFAULT_KEY_NAME); // what the code stored
+
+// Play the operator: once the key is gone (and cache evicted or expired),
+// opening reads as erased
+keys.delete(acme, DEFAULT_KEY_NAME);
+```
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust title="tests/protect.rs" {10,18}
@@ -810,7 +988,7 @@ keys.delete(&acme, DEFAULT_KEY_NAME);
 </TabItem>
 </LangTabs>
 
-A test reads what the code stored with `keys.Lookup` (Go) or `keys.lookup`, seeds a key ring with
+A test reads what the code stored with `keys.Lookup` (Go), `keys.lookup` or `keys.rawEntry` (TypeScript), seeds a key ring with
 `keys.Set` / `keys.set`, and plays the operator with `keys.Delete` / `keys.delete`. Worth testing: an
 erased client's record is shown as erased, not as an error; a search finds a row by a value written with
 different spacing or capitals; and no response or log line carries a value the caller may not see.

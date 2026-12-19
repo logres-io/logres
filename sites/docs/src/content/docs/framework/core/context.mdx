@@ -158,14 +158,17 @@ export type Principal = {
 export type Context = {
   readonly client: ClientId;
   readonly principal?: Principal;
+  readonly actor?: Actor; // who acts as the principal, when someone does
   readonly application?: ApplicationCode;
+  readonly tier?: string; // ANCHOR, PARTNER or CLIENT
   readonly correlation: CorrelationId;
   readonly causation?: CausationId;
   readonly execution?: ExecutionId;
 };
 ```
 
-Not built yet in TypeScript: `actor`, `subjectName`, `tier` and the `"field_worker"` kind.
+Build one with `createContext`; an `actor` needs a `principal`. Not built in TypeScript:
+`subjectName` and a `"field_worker"` principal kind.
 
 </TabItem>
 <TabItem label="Rust">
@@ -758,22 +761,20 @@ Map<ClientId, PerClient.Outcome<int[]>> outcomes =
 <TabItem label="TypeScript">
 
 ```ts
-const seen = new Set<ClientId>();
-for (const client of clients) {
-  if (signal.aborted) break;
-  if (seen.has(client)) continue;
-  seen.add(client);
+import { eachClient } from "@seroni/client-lifecycle";
 
-  const clientCtx: Context = createContext({ ...base, client });
-  const outcome = await runner.run(sweepUseCase, clientCtx, cmd);
-  if (!outcome.ok) {
-    logger.error("client sweep failed", { error: outcome.error.code }, clientCtx);
-  }
-}
+const results = await eachClient(
+  base,
+  clients,
+  (clientCtx) => runner.run(sweepUseCase, clientCtx, cmd),
+  signal,
+  logger,
+);
+// forClient(base, client) is the copy. Each result is { client, outcome };
+// a client listed twice runs once, and a throw is that client's failure.
 ```
 
-Not built yet in `@seroni/core`: `forClient` and a `PerClient.each` helper. Re-scope with
-`createContext` and iterate over the deduplicated clients yourself.
+`eachClient` and `forClient` are in `@seroni/client-lifecycle`.
 
 </TabItem>
 <TabItem label="Rust">

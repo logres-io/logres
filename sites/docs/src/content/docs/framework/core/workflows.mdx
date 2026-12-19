@@ -18,6 +18,9 @@ sources:
   - "fw:rust/crates/seroni-workflow"
   - "fw:rust/crates/seroni-workflow/tests/workflows.rs"
   - "fw:rust/crates/seroni-logres/src/workflow.rs"
+  - "fw:ts/packages/workflow"
+  - "fw:ts/packages/logres/src/workflow.ts"
+  - "fw:conformance/workflows/ledger.json"
 ---
 
 import { Image } from 'astro:assets';
@@ -211,6 +214,115 @@ public final class ExpenseApprovalWorkflow {
 ```
 
 In Java the handler comes before the `StateOptions`. To ask for a retry delay, throw `WorkflowExceptions.retryAfter(delay, cause)` from the external state.
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts title="src/expenses/workflow.ts" {63-71,87-92} collapse={1-7}
+import type { Result, StartupError } from "@seroni/core";
+import {
+  defineKind,
+  defineToken,
+  retryAfter,
+  type Workflows,
+} from "@seroni/workflow";
+
+export interface PayoutGateway {
+  // retryInMs is set when the gateway answers 429.
+  disburse(
+    key: string,
+    cents: number,
+    signal: AbortSignal,
+  ): Promise<{ readonly ref: string; readonly retryInMs?: number }>;
+}
+
+export interface Input {
+  readonly expenseId: string;
+  readonly amountCents: number;
+}
+
+export interface Data extends Input {
+  readonly escalated: boolean;
+  readonly approvedBy: string;
+}
+
+export interface Decision {
+  readonly approved: boolean;
+}
+
+const HOUR = 3_600_000;
+
+export const Kind = defineKind<Input, Data, string>("expense-approval", {
+  initialState: "validate",
+  stages: [
+    { key: "review", label: "Manager review" },
+    { key: "payout", label: "Payout" },
+  ],
+});
+
+export const ManagerDecision = defineToken<Decision>("manager-decision");
+
+export function spec(gw: PayoutGateway) {
+  return Kind.define((i) => ({ ...i, escalated: false, approvedBy: "" }))
+    .txState(
+      "validate",
+      {
+        label: "Validate expense",
+        stage: "review",
+        transitionsTo: ["await-manager"],
+      },
+      (s) => s.goto("await-manager", s.data),
+    )
+    .waitState(
+      "await-manager",
+      {
+        label: "Await manager",
+        stage: "review",
+        transitionsTo: ["disburse"],
+        timeoutTo: "escalate",
+      },
+      (run, _data, w) =>
+        w
+          .onSignal(
+            ManagerDecision.for(run.id),
+            (s) =>
+              s.goto("disburse", { ...s.data, approvedBy: s.resumedBy ?? "" }),
+            { assigneeRole: "finance-manager", label: "Approve" },
+          )
+          .timeout(48 * HOUR, "escalate", (d) => ({ ...d, escalated: true })),
+    )
+    .txState(
+      "escalate",
+      {
+        label: "Escalate to director",
+        stage: "review",
+        transitionsTo: ["await-manager"],
+      },
+      (s) => s.goto("await-manager", s.data),
+    )
+    .externalState(
+      "disburse",
+      { label: "Disburse payout", stage: "payout", retries: 3, terminal: true },
+      async (s) => {
+        const cents = s.data.amountCents;
+        const r = await gw.disburse(s.idempotencyKey, cents, s.signal);
+        if (r.retryInMs !== undefined) {
+          throw retryAfter(r.retryInMs, new Error("payout gateway busy"));
+        }
+        return s.complete(`PAID:${r.ref}`, s.data);
+      },
+    );
+}
+
+export function register(
+  wf: Workflows,
+  gw: PayoutGateway,
+): Result<void, StartupError> {
+  return wf.register(spec(gw));
+}
+```
+
+The options come before the handler. `transitionsTo` and `timeoutTo` are type parameters, so `s.goto` accepts only a declared target. Durations are milliseconds. To ask for a retry delay, throw `retryAfter(delayMs, cause)` from the external state; `s.signal` aborts when the step timeout elapses.
 
 </TabItem>
 <TabItem label="Rust">
@@ -408,6 +520,37 @@ var resumed = workflows.resume(
 `UseCase.named(...).execute((c, cmd) -> ...)` wraps this body; `resumed.step()` goes into the plan like `started.step()`.
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts {4-9,17-22}
+async execute(ctx, authorized) {
+  const cmd = command(authorized);
+  const fastTrack = deps.flags.enabled(ctx, FastTrack);
+  const started = deps.workflows.start(
+    ctx,
+    Kind,
+    { expenseId: cmd.expenseId, amountCents: cmd.cents },
+    { uniqueKey: cmd.expenseId, pinned: { [FastTrack.key]: fastTrack } },
+  );
+  if (!started.ok) return started;
+  const event = deps.events.of(ctx, SUBMITTED, started.value.id, {});
+  return ok(started.value.addTo(emit(event)));
+},
+
+// In the approve use case:
+const resumed = deps.workflows.resume(
+  ctx,
+  ManagerDecision.for(cmd.runId),
+  { approved: true },
+  { requireActive: true },
+);
+if (!resumed.ok) return resumed;
+return ok(resumed.value.addTo(emit(event)));
+```
+
+`start` and `resume` write nothing themselves; `addTo(plan)` adds the step, which commits with the use case. `pinned` takes values you resolved from your flags before the start.
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust {7-9,20}
@@ -438,7 +581,7 @@ let resumed = wf.resume(
 </TabItem>
 </LangTabs>
 
-`Unique` allows one active run per client and key, so a double click cannot start two. `PinBoolFlag` freezes the flag's value on the run, so a toggle mid-flight changes nothing. `RequireActive` refuses the use case when no run owns the token; without it a missed resume is a silent no-op. In Go, `workflow.Cancel(wf, cx, runID, reason)` returns a step the same way.
+`Unique` allows one active run per client and key, so a double click cannot start two. `PinBoolFlag` freezes the flag's value on the run, so a toggle mid-flight changes nothing. `RequireActive` refuses the use case when no run owns the token; without it a missed resume is a silent no-op. A cancel returns a step the same way (see [How a run ends](#how-a-run-ends)).
 
 If a webhook may call `Resume` before the run reaches its wait, pre-claim the token. For example, in Go:
 
@@ -447,6 +590,115 @@ workflow.Start(wf, cx, Kind, in, workflow.Claim(ManagerDecision.For(id).Raw()))
 ```
 
 The early signal is stored in `fw_workflow_resumes` and consumed when the wait is entered.
+
+## How a run ends
+
+A run ends `COMPLETED`, `FAILED` or `CANCELLED`, and every ending leaves the same record in every language, so an operator reads one history whichever service wrote it. A cancel is two steps: your use case marks the run and writes a wake job in its own transaction, and the run ends at its next turn. For example, a cancel use case:
+
+<LangTabs>
+<TabItem label="Go">
+
+```go
+step, err := workflow.Cancel(u.WF, cx, cmd.RunID, cmd.Reason)
+if err != nil {
+	return nil, err
+}
+return usecase.NewPlan(Withdrawn{Meta: meta}, step), nil
+```
+
+</TabItem>
+<TabItem label="Java">
+
+```java
+ModuleStep cancel = workflows.cancel(c, cmd.runId(), cmd.reason());
+return Plan.emit(new Withdrawn(meta)).andStep(cancel);
+```
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts
+const cancelled = deps.workflows.cancel(ctx, cmd.runId, cmd.reason);
+if (!cancelled.ok) return cancelled;
+return ok(cancelled.value.addTo(emit(event)));
+```
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust
+let cancelled = wf.cancel(ctx, &cmd.run_id, &cmd.reason)?;
+Ok(Plan::emit(event).and_step(cancelled.into_step()))
+```
+
+</TabItem>
+</LangTabs>
+
+The wake job ends a sleeping or waiting run at once; a run that has already ended is left alone. Until it ends, the run view shows `cancelRequested` and the `cancelReason`. The reason is your caller's text, so it is kept there only, never in the run's error message.
+
+The engine can also end a run itself: past its overall deadline, or past its maximum number of transitions (default 256, a guard against a loop that never ends). For example, a kind with both:
+
+<LangTabs>
+<TabItem label="Go">
+
+```go
+var Kind = workflow.NewKind[Input, Data, string](
+	"expense-approval",
+	workflow.InitialState("validate"),
+	workflow.DefaultTimeout(30*24*time.Hour),
+	workflow.MaxTransitions(100),
+)
+```
+
+</TabItem>
+<TabItem label="Java">
+
+```java
+WorkflowKind.builder("expense-approval", Input.class, Data.class, String.class)
+        .initialState("validate")
+        .timeLimit(Duration.ofDays(30))
+        .maxTransitions(100)
+        .build();
+```
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts
+export const Kind = defineKind<Input, Data, string>("expense-approval", {
+  initialState: "validate",
+  defaultTimeoutMs: 30 * 24 * HOUR,
+  maxTransitions: 100,
+});
+```
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust
+WorkflowKind::new("expense-approval", "validate")
+    .time_limit(SignedDuration::from_hours(30 * 24))
+    .max_transitions(100)
+```
+
+</TabItem>
+</LangTabs>
+
+A start can override the deadline for one run (`RunTimeout` in Go, `runTimeout` in Java, `timeoutMs` in TypeScript, `run_timeout` in Rust). Each ending sets the run and writes the ledger row (`fw_workflow_transitions`) as follows:
+
+| Ending | Run state | `errorCode` | `errorMessage` | Ledger row |
+|---|---|---|---|---|
+| A terminal state returns complete | `COMPLETED` | none | none | The state's own row |
+| A state returns fail | `FAILED` | the state's code | the state's reader-safe text | The state's own row |
+| A state's retries run out, no `OnPermanentFailure` | `FAILED` | `STEP_FAILED` for a plain error | `State failed after exhausting retries.` | The state's own row; `errorStep` is the state |
+| A state throws a fatal error, no `OnPermanentFailure` | `FAILED` | the fatal error's code | `State failed permanently.` | The state's own row; `errorStep` is the state |
+| A cancel | `CANCELLED` | none | none | A `SYSTEM` row, outcome `CANCELLED`, actor = who asked |
+| Past the deadline | `FAILED` | `TIMED_OUT` | `Workflow exceeded its overall deadline.` | A `SYSTEM` row, outcome `FAILED`; no `errorStep` |
+| Past the maximum transitions | `FAILED` | `MAX_TRANSITIONS_EXCEEDED` | `Workflow exceeded its maximum number of transitions.` | A `SYSTEM` row, outcome `FAILED`; no `errorStep` |
+
+A `SYSTEM` row is written at the run's current state and counts in `transitions`. With an `OnPermanentFailure` state, the failure enters that state instead and the run ends however it does. A fatal error is `workflow.Fatal(code, err)` in Go, `WorkflowExceptions.fatal(code, message)` in Java, `fatal(code, cause)` in TypeScript and `StateError::fatal(code, message)` in Rust.
+
+Every ending writes the event `{application}:workflow:run:ended` in the same transaction. Its data is `id`, `workflow`, `version`, `state`, `currentState`, `errorCode` (when set), `startedBy`, `createdAt`, `startedAt` (left out for a run that never started) and `finishedAt`: never the input, data, output or an error message.
 
 ## Wire the module into a service
 
@@ -478,6 +730,22 @@ WorkflowReceiver.mount(boot, client, receivers, wf);
 ```
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts
+const wfDecl = declaring.module(workflowModule()); // before configure()
+
+// In the build function (partitions built with tables() of @seroni/workflow):
+const built = await wfDecl.build(boot, { db, partitions });
+if (!built.ok) return built;
+const wf = built.value;
+const registered = wf.register(spec(gw));
+if (!registered.ok) return registered;
+const served = serveWorkflows(platform, wf); // @seroni/logres/workflow
+if (!served.ok) return served;
+```
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust
@@ -489,7 +757,7 @@ let definitions = serve_workflows(&receivers, "orders", &wf)?;
 </TabItem>
 </LangTabs>
 
-`ServeWorkflows` fails start-up, naming the key, when the platform's target base URL or receivers setting is missing. <LangOnly lang="Go">In Go, `workflow.WithLocalDelivery()` delivers jobs in the same process for local development; it cannot be combined with an enabled platform module.</LangOnly>
+`ServeWorkflows` fails start-up, naming the key, when the platform's target base URL or receivers setting is missing. <LangOnly lang="Go TypeScript">For local development the module can deliver its jobs in the same process (`workflow.WithLocalDelivery()` in Go, `localDelivery: true` in TypeScript's `build`); it is refused outside `APP_ENV` `local` or `test`, and cannot be combined with delivery by the platform.</LangOnly>
 
 ## How a delivery runs
 
@@ -523,7 +791,7 @@ sequenceDiagram
 
 Set these under `workflow.*` in configuration. The defaults differ by language.
 
-| Key | Go default | Java default | What it does |
+| Key | Go and TypeScript default | Java default | What it does |
 |---|---|---|---|
 | `workflow.delivery-budget` | `10s` (0 to 10m) | `15s` | Time one delivery spends advancing states |
 | `workflow.max-sleep-hop` | `7d` (1h to 30d) | `7d` | Longest single wake-up job horizon |
@@ -531,10 +799,12 @@ Set these under `workflow.*` in configuration. The defaults differ by language.
 | `workflow.repair-interval` | `5m` (0s disables) | `1h` | How often the repair loop checks for lost wake jobs |
 | `workflow.repair-grace` | `2m` | `10m` | How far past `wake_at` a run must be before repair acts |
 | `workflow.dispatch-pool-id`, `workflow.dispatch-pool-code` | unset | unset | Optional dispatch pool for workflow jobs; set at most one |
-| `workflow.progress-interval` | `1s` | not declared | Shortest gap between progress pushes for one run |
-| `workflow.webhook-public-base-url`, `workflow.webhook-signing-key` | unset | not declared | Signed webhook callback URLs (Go) |
+| `workflow.progress-interval` | `1s` | `1s` | Shortest gap between progress pushes for one run |
+| `workflow.webhook-public-base-url`, `workflow.webhook-signing-key` | unset | not declared | Signed webhook callback URLs (Go and TypeScript) |
 
-In Rust the same values are fields of `WorkflowConfig` (`delivery_budget` `15s`, `max_sleep_hop` `7d`, `max_payload_bytes`, `dispatch_pool_id`, `dispatch_pool_code`, `repair_grace` `10m`).
+In Rust the same values are fields of `WorkflowConfig` (`delivery_budget` `15s`, `max_sleep_hop` `7d`, `max_payload_bytes`, `dispatch_pool_id`, `dispatch_pool_code`, `repair_grace` `10m`, `progress_interval` `1s`).
+
+Progress pushes are written only when the module is given the service's push module: `workflow.WithPushes(pushes)` in Go, `.pushes(pushes)` on the Java builder, `pushes: pushes.forModules()` in TypeScript's `build`, and `Workflows::with_pushes(WorkflowPushes::new(&pushes))` in Rust. Each is a throttled `workflow.changed` push on `{application}:workflow:{run_id}`, a `PUSH` row written in the transition's transaction, carrying the state, current state, stage and transition count, never a payload. See [Push](/framework/web/push/).
 
 ## When to use a workflow, and when not to
 
@@ -596,7 +866,7 @@ Functions and full services write the same `fw_workflow_*` tables, so a run star
   <figcaption>Operator inspector (top) and end-user milestone stepper (bottom).</figcaption>
 </figure>
 
-The admin section serves `/api/admin/workflows`. Each action has its own permission; the Go helpers `workflowadmin.View(app)`, `InspectPayload`, `Retry`, `Cancel` and `Signal` return the strings.
+The admin section serves `/api/admin/workflows`. Each action has its own permission; the Go helpers `workflowadmin.View(app)`, `InspectPayload`, `Retry`, `Cancel` and `Signal` return the strings, as do `adminPermissions.view(app)` and its siblings in TypeScript's `@seroni/workflow`.
 
 | Permission | What it allows |
 |---|---|
@@ -606,7 +876,7 @@ The admin section serves `/api/admin/workflows`. Each action has its own permiss
 | `{app}:admin:workflows:cancel` | Cancel an active run with an audited reason. |
 | `{app}:admin:workflows:signal` | Deliver a signal by hand, only for kinds declared with `AllowOperatorSignal`. |
 
-For end users, declare `Stages` and render `kit.WorkflowProgress` (built with `fwui.NewWorkflows`). It follows the run over Datastar SSE and answers `204 No Content` once the run ends.
+For end users, declare `Stages` and render the milestone stepper: `kit.WorkflowProgress` (built with `fwui.NewWorkflows`) in Go, `WorkflowProgress` of `@seroni/kit` (built with `Workflows.create(ui, wf)` of `@seroni/ui`) in TypeScript. It follows the run while it is active and reads it as the caller, so a run the caller may not read answers `404`.
 
 ### Metrics and static checks
 
@@ -627,17 +897,33 @@ For end users, declare `Stages` and render `kit.WorkflowProgress` (built with `f
 | Bounded tables | `fw_workflow_unique_keys` and `fw_workflow_waits` delete rows on the terminal transition, so they track only active runs. |
 | Repair | The `workflows-repair` loop, lock-gated, redelivers active runs whose wake or deadline job was lost. |
 | Purge when finished | `PurgeWhenFinished` clears `input`, `data` and `output` on completion and keeps the audit metadata. |
-| Offboarding | Go and Java register export (NDJSON) and purge hooks with [client lifecycle](/framework/core/client-lifecycle/): `RegisterClientLifecycle` in Go, `registerClientLifecycle` in Java. |
+| Offboarding | Go, Java and TypeScript register export (NDJSON) and purge hooks with [client lifecycle](/framework/core/client-lifecycle/): `RegisterClientLifecycle` in Go, `registerClientLifecycle` in Java and TypeScript. Rust has no workflow lifecycle hooks yet. |
 
-<LangOnly lang="Go">
+<LangOnly lang="Go TypeScript">
 
 External systems resume waiting runs through signed `POST` webhook routes, behind a mandatory rate limiter. For example, hand a payment provider a callback URL:
+
+<LangTabs>
+<TabItem label="Go">
 
 ```go
 // Enable with workflow.WithWebhooks(limit) when you Build the module.
 u, err := wf.WebhookURL(cx, ManagerDecision.For(id).Raw(), 24*time.Hour)
 callback := u.URL() // HMAC-SHA256 signed, valid for 24 hours
 ```
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts
+// Enable with webhooks: { limit } in build, and mount wf.routes().
+const u = wf.webhookUrl(ctx, ManagerDecision.for(id).raw, 24 * HOUR);
+if (!u.ok) return u;
+const callback = u.value.url(); // HMAC-SHA256 signed, valid for 24 hours
+```
+
+</TabItem>
+</LangTabs>
 
 </LangOnly>
 
@@ -672,6 +958,21 @@ var view = wf.view(cx, runId).orElseThrow();   // RunState.WAITING
 ```
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts
+const plat = new WorkflowTestPlatform(wf, db, clock); // clock is a FakeClock
+await plat.run();                         // advances to await-manager
+
+clock.advanceMs(49 * HOUR);               // the 48h timeout fires
+await plat.run();                         // escalate, then await-manager
+
+const v = await wf.view(ctx, runId);      // v.value?.state === "WAITING"
+```
+
+`run` returns a `Result` with the number of deliveries. `plat.driveTo(ctx, runId, ["COMPLETED"], (ms) => clock.advanceMs(ms))` delivers and advances the clock until the run reaches a state.
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust
@@ -698,6 +999,5 @@ The test platform also lets you simulate a `429`: return `RetryAfter` once, adva
 | Calling `time.Now()` in a handler | A retry or repair sees a different clock | Read the run's clock (`s.Now()` in Go) |
 | Setting a `messageGroup` on workflow jobs | A sleeping run stalls every job in the group | Leave it unset; the framework does |
 | Skipping the idempotency key on an external call | A retry pays twice | Pass `IdempotencyKey()` to the gateway |
-| Forgetting `RequireActive` on a resume | A signal for a finished run vanishes silently | Add `RequireActive()` / `requireActive()` |
-
+| Forgetting `RequireActive` on a resume | A signal for a finished run vanishes silently | Add `RequireActive()` (Go), `requireActive()` (Java), `{ requireActive: true }` (TypeScript), `require_active()` (Rust) |
 For the full contract (DDL, error codes, Mermaid generation rules, dispatch job serialization, RBAC and conformance vectors) see the [Durable workflows specification](/framework/specs/workflows/).

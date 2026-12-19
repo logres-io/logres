@@ -1,6 +1,6 @@
 ---
 title: "UI overview"
-description: "The two UI options of the framework: server-rendered pages with Go templ, Java JTE, or Rust seroni-ui plus Datastar, which are the default, and the shared Nuxt UI package as the second option."
+description: "The two UI options of the framework: server-rendered pages with Go templ, Java JTE, TypeScript typed h() components or Rust seroni-ui plus Datastar, which are the default, and the shared Nuxt UI package as the second option."
 sources:
   - "fw:ui/README.md"
   - "fw:ui-kit/README.md"
@@ -13,6 +13,10 @@ sources:
   - "fw:rust/crates/seroni-ui/src/lib.rs"
   - "fw:rust/crates/seroni-ui/src/live.rs"
   - "fw:CLAUDE.md"
+  - "fw:ts/packages/ui/src/live.ts"
+  - "fw:ts/packages/ui/src/push.ts"
+  - "fw:ts/packages/admin-ui/src/adminui.ts"
+  - "fw:ts/examples/orders-demo-ui"
 ---
 
 import { TabItem } from '@astrojs/starlight/components';
@@ -64,14 +68,27 @@ routes.get("/ui/orders/live", request ->
 ```
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts
+// GET /ui/orders/live
+route({
+  method: "GET",
+  path: "/ui/orders/live",
+  auth: { context: true },
+  handler: (req, c) =>
+    ui.live(req, async (p) => {
+      p.outer(boardFragment(await loadBoard(c.ctx.client)));
+    }),
+});
+```
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust
-// GET /ui/orders/live (needs the `push` Cargo feature)
+// GET /ui/orders/live
 let resp = live_stream(
-    Some(Arc::clone(&push_hub)),
-    cx.clone(),
-    vec!["orders:board".to_owned()],
     LiveOptions::default(),
     move |patches| {
         patches.outer(&render_board(&load_board(&cx)))?;
@@ -83,9 +100,11 @@ let resp = live_stream(
 </TabItem>
 </LangTabs>
 
-The topic list is the only coupling: the code that changes an order publishes a push on `orders:board`,
-and only pages watching it re-render. The page opens the stream with a Datastar `@get` to that route
-(`<div id="board-live" data-init="@get('/ui/orders/live')"></div>`). Details are in
+The bridge renders on connect and then on a poll (every 15 seconds by default); a service holds no push
+stream to wait on. The page opens the stream with a Datastar `@get` to that route
+(`<div id="board-live" data-init="@get('/ui/orders/live')"></div>`). When the UI module is given the
+platform's push gateway, a page can instead update the moment a push arrives: the browser listens at the
+gateway and fetches the fragment again. Details are in
 [live updates from push](/framework/ui/server-rendered/#live-updates-from-push).
 
 Want to see the components in action first? Open the live
@@ -95,21 +114,21 @@ previews.
 
 | | **Nuxt UI package** (second option) | **Server-rendered pages** (default) |
 |---|---|---|
-| What you write | Vue 3 single-file components | Go templ components, Java JTE templates, or Rust `seroni-ui` render functions |
-| Build | Node 24, pnpm, Vite | None beyond the language's own build (templ generates Go; JTE compiles during Maven; `seroni-ui` compiles with Cargo) |
+| What you write | Vue 3 single-file components | Go templ components, Java JTE templates, TypeScript functions over a typed `h()`, or Rust `seroni-ui` render functions |
+| Build | Node 24, pnpm, Vite | None beyond the language's own build (templ generates Go; JTE compiles during Maven; TypeScript needs no bundler or template compiler; `seroni-ui` compiles with Cargo) |
 | Served by | The application's server as static files (the SPA) | The application's server as HTML |
 | Interactivity | Client-side Vue | Plain HTML links and forms, plus [Datastar](https://data-star.dev) for drawers, dialogs and live patches |
 | Content policy | Strict: no `'unsafe-eval'`, no inline styles | Weaker: `script-src` adds `'unsafe-eval'` because Datastar compiles expressions |
 | Typed API client | Generated from the application's OpenAPI document | Not applicable: handlers call the domain code directly |
-| Shared admin pages | Yes ([admin](/framework/web/admin/)) | No |
+| Shared admin pages | Yes ([admin](/framework/web/admin/)) | Go, Java and TypeScript have their own ([admin pages](/framework/ui/server-rendered/#the-admin-area-the-frameworks-admin-pages)); Rust has none yet |
 | Page | [The UI package](/framework/ui/ui-package/) | [Server-rendered pages](/framework/ui/server-rendered/) |
 
 To see the server-rendered components before reading further, open the
 [component gallery](/ui-kit-gallery/index.html): every component in every variant, light and dark, with
 the two steps that add the kit to an application.
 
-**Server-rendered pages are the framework's default UI.** New UI work lands there first across Go,
-Java, and Rust, and new pages are specified for the server-rendered kit first. The Nuxt UI package
+**Server-rendered pages are the framework's default UI.** New UI work lands there first in every
+language, and new pages are specified for the server-rendered kit first. The Nuxt UI package
 stays supported as the second option, together with the shared admin pages built on it. The
 [component catalogue](/framework/ui/components/) lists every component and the forms it has:
 server-rendered, web component, and Vue.
@@ -135,9 +154,9 @@ the team wants a Node toolchain, and the pages can live with the weaker script p
 without JavaScript: links, GET and POST forms, post/redirect/get. Datastar then adds the drawer, dialogs
 and live patches on top.
 
-Server-rendered pages are available in Go (`go/ui` with templ), Java (`seroni-ui` with JTE), and
-Rust (`seroni-ui`). All three render the same kit markup and pass the same conformance fixtures, so a page
-behaves the same in any of them.
+Server-rendered pages are available in Go (`go/ui` with templ), Java (`seroni-ui` with JTE), TypeScript
+(`@seroni/views` and `@seroni/kit`, with a typed `h()`) and Rust (`seroni-ui`). All render the same kit
+markup and pass the same conformance fixtures, so a page behaves the same in any of them.
 
 The same choice, question by question:
 
@@ -145,10 +164,10 @@ The same choice, question by question:
 |---|---|---|
 | Who uses the pages? | Staff and operators working through lists, forms and records | Users who need a richer client: long-lived client-side state, many controls on one screen |
 | How interactive between round trips? | Open a drawer, filter a list, submit a form: each step can be a server patch | Work that must happen in the browser without asking the server, or components the kit lacks (rich interactive charts, rich tables) |
-| What does the team know? | Go, Java, or Rust, HTML and a little Datastar; no front-end build to learn | Vue 3, TypeScript and Vite |
-| What must the build carry? | Only the language's build: templ output is committed Go, JTE compiles in Maven, `seroni-ui` compiles in Cargo, and the kit's stylesheet is committed | Node 24 and pnpm in CI, and the generated client kept in step with the OpenAPI document |
+| What does the team know? | The service's language, HTML and a little Datastar; no front-end build to learn | Vue 3, TypeScript and Vite |
+| What must the build carry? | Only the language's build: templ output is committed Go, JTE compiles in Maven, TypeScript is plain functions, `seroni-ui` compiles in Cargo, and the kit's stylesheet is committed | Node 24 and pnpm in CI, and the generated client kept in step with the OpenAPI document |
 | Whose content does a page show? | The application's own data, and Markdown, which the kit sanitises on the server | Markup or rich text written by users, where the stricter script policy matters |
-| Do you want the standard admin pages? | Not available here; you write your own | Included ([admin](/framework/web/admin/)) |
+| Do you want the standard admin pages? | Server-rendered in Go, Java and TypeScript; not yet in Rust | Included ([admin](/framework/web/admin/)) |
 
 Neither option adds a separate front-end deployment. The SPA is the router's fallback inside the
 application's own server (see [static assets and the SPA](/framework/web/static-assets-and-spa/)), and
@@ -159,12 +178,13 @@ origin.
 
 There are two ways to step outside the two options, with different costs.
 
-- **Your own look on the server-rendered plumbing (Go only).** When you only want different colours,
+- **Your own look on the server-rendered plumbing (Go and TypeScript).** When you only want different colours,
   fonts or spacing, link one more stylesheet after the kit's. When you want different component markup,
   a different shell or different flash messages, keep your own copy of the kit and render through it;
   the document, the page policy, the flash cookie and the patches stay the module's. You then merge the
-  module's kit fixes by hand, and the shared fixtures no longer describe your copy. The Java and Rust
-  modules have no such swap-the-kit option. See [pages with your own kit](/framework/ui/server-rendered/#go-pages-with-your-own-kit).
+  module's kit fixes by hand, and the shared fixtures no longer describe your copy. In TypeScript the
+  copy is a `Look` given to the UI module's `look` option. The Java and Rust modules have no such
+  swap-the-kit option. See [pages with your own kit](/framework/ui/server-rendered/#go-pages-with-your-own-kit).
 - **A different single-page application.** The framework serves one built Vite application (an
   `index.html` and its hashed files) as the router's fallback, under the strict policy by default. It does
   not have to be built on the Nuxt UI package, but then you give up the `Fw*` parts, the standard admin
@@ -189,7 +209,7 @@ flowchart LR
     V[Vue app<br/>@seroni/ui] --> C[Generated client<br/>@seroni/api-runtime]
   end
   subgraph ssr [Server-rendered route]
-    T[Browser<br/>HTML + Datastar] --> H[Page handlers<br/>templ / JTE / seroni-ui + kit]
+    T[Browser<br/>HTML + Datastar] --> H[Page handlers<br/>templ / JTE / TS functions / seroni-ui + kit]
   end
   C --> API[Typed operations<br/>JSON API]
   API --> Domain[Application server<br/>use cases & queries]
@@ -213,18 +233,18 @@ way is a fixed-interval refresh in the page: reload the list every few seconds. 
 open page per interval whether anything changed or not, and the page is still up to one interval behind.
 
 The framework's way is [push](/framework/web/push/): the code that changes the data publishes a push, and
-only the pages watching that topic refresh.
+the platform's push gateway tells the browsers listening on that topic.
 
 - **Nuxt UI package:** `useLiveList` and `useLiveRecord` keep a list or a record current from a push
   stream. See [reading pushes in a Vue app](/framework/web/push/#reading-pushes-in-a-vue-app).
-- **Server-rendered pages:** a bridge watches push topics on the server and sends Datastar patches down
-  one open stream, re-rendering only the fragment you name (Go `fwui.Live`, Java `PushLive.stream`,
-  Rust `seroni_ui::live_stream`). See
+- **Server-rendered pages:** with the platform's push gateway given to the UI module, a push listener on
+  the page listens at the gateway from the browser, and a push makes the page fetch its fragment again
+  from the service, which mints the listener's ticket after checking the declared topic rules. Without a
+  gateway, a bridge keeps one open stream and re-renders the fragment you name on a poll. See
   [live updates from push](/framework/ui/server-rendered/#live-updates-from-push).
 
-Write a fixed-interval refresh only where no push exists for the data. The server-rendered bridge falls
-back to a periodic refresh by itself (every 15 seconds by default) when push is not available, so you do
-not need to write that fallback.
+Do not write a browser polling loop beside either: the listener falls back to a refresh every 15
+seconds when the gateway cannot be used, and the bridge refreshes every 15 seconds by default.
 
 ## Branding
 
@@ -237,13 +257,13 @@ covered on the [UI kit](/framework/ui/ui-kit/#brand-and-theming) page.
   because Datastar needs it, so a page that shows other people's markup has a weaker second line of
   defence. Render user text as text and user Markdown through the kit's sanitising Markdown component, and
   choose the Nuxt UI package if users write rich content.
-- **Expecting the standard admin pages on a server-rendered application.** They are Vue pages in
-  `@seroni/ui` only.
+- **Expecting the standard admin pages on a server-rendered Rust application.** Go, Java and TypeScript
+  draw them server-rendered; Rust has only the JSON admin operations so far.
 - **Polling for live data.** Use push, as above.
-- **Expecting Java or Rust to take your own copy of the kit.** Only the Go module renders through another kit;
-  `seroni-ui` and `seroni-ui` render with their own kit implementations.
+- **Expecting Java or Rust to take your own copy of the kit.** Only Go and TypeScript render through another
+  kit; Java's and Rust's `seroni-ui` render with their own kit implementations.
 - **Writing a component the kit already has.** Check the [component catalogue](/framework/ui/components/)
-  first; a kit component is already escaped, accessible, translated and tested in Go, Java, and Rust.
+  first; a kit component is already escaped, accessible, translated and tested in every language.
 
 ## Specifications
 

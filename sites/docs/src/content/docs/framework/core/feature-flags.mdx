@@ -87,6 +87,29 @@ public final class OrderFlags {
 ```
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts title="orders/flags.ts" {1-6,11}
+const express = defineBoolFlag("checkout.express", false, {
+  description: "Enable express checkout",
+  lifecycle: Lifecycle.RELEASE,
+  governance: Governance.CLIENT_MANAGED,
+  exposeToClient: true,
+});
+if (!express.ok) throw new Error(express.error.message);
+export const ExpressCheckout = express.value;
+
+export function shippingFor(cx: Context, appFlags: Flags): string {
+  if (appFlags.enabled(cx, ExpressCheckout)) {
+    return "express";
+  }
+  return "standard";
+}
+```
+
+`defineBoolFlag` returns a `Result`: it refuses a malformed key or a description over 500 characters.
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust title="orders/flags.rs" {3-9,13}
@@ -118,8 +141,9 @@ fn shipping_for(app_flags: &Flags, cx: &Context) -> &'static str {
 The default (`false`) is what runs until the store answers, so pick the safe value.
 
 :::note[Availability]
-Released in Go (`go/v0.5.0`+), Java (`v0.4.0`+) and Rust (`rust-v0.1.0`). The `platform` driver is in Go
-(`go/flowcatalyst/v0.4.0`+) and Java (`v0.4.0`+) against Logres `v0.40.0`+. Rust syncs definitions
+Released in Go (`go/v0.5.0`+), Java (`v0.4.0`+) and Rust (`rust-v0.1.0`); TypeScript is `@seroni/flags`. The `platform` driver is in Go
+(`go/flowcatalyst/v0.4.0`+) and Java (`v0.4.0`+) against Logres `v0.40.0`+, and in TypeScript
+as `platformFlagsDriver` (`@seroni/flags`). Rust syncs definitions
 (`Category::Flags`) but has no `platform` driver yet: use `PostgresFlagStore` or `RedisFlagStore`.
 :::
 
@@ -182,6 +206,20 @@ appFlags.refresh();
 ```
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts {3,6}
+store.setBoolForClient(ExpressCheckout, acme, true);
+await appFlags.refresh();
+const r = appFlags.evalBool(evalContextFromContext(cx), ExpressCheckout);
+// r.value === true, r.reason === EvalReason.CLIENT_OVERRIDE
+
+store.kill("checkout.express", true);
+await appFlags.refresh();
+// r.value === false, r.reason === EvalReason.KILLED
+```
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust {2,5}
@@ -224,6 +262,16 @@ appFlags, err := flags.Build(ctx, b, flagsDecl,
 Flags flags = Flags.build(boot, flagsDecl, DatabaseFlagStores.store(db),
     Flags.Options.defaults()
         .withBootErrorPolicy(Flags.BootErrorPolicy.FAIL_BOOT));
+```
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts
+const built = await buildFlags(boot, handles, {
+  driver: postgresFlagsDriver(db),
+  bootError: "fail_boot",
+});
 ```
 
 </TabItem>
@@ -309,6 +357,24 @@ public static final EnumFlag<RoutingMode> ROUTING =
 
 `ofEnum` takes the function that names each constant; `EnumFlag.ofStrings` uses plain strings. A
 duplicate key throws `IllegalArgumentException`.
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts title="orders/flags.ts" {1-8}
+const routing = defineEnumFlag("routing.mode", ["standard", "fast"], "standard", {
+  description: "Route calculation engine",
+  lifecycle: Lifecycle.EXPERIMENT,
+  reviewAfter: "2027-06-01",
+  governance: Governance.OPERATORS_ONLY,
+});
+if (!routing.ok) throw new Error(routing.error.message);
+export const Routing = routing.value;
+```
+
+`defineEnumFlag(key, allowed, default, options)` takes the allowed values **before** the default, and
+the type of `Routing` narrows to `"standard" | "fast"`. `createFlagsModule` reports a duplicate key
+from `buildFlags`.
 
 </TabItem>
 <TabItem label="Rust">
@@ -402,6 +468,33 @@ Flags flags = Flags.build(boot, flagsDecl, DatabaseFlagStores.store(db));
 `Flags.Options` sets `pollInterval`, `staleThreshold` and the boot policy.
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts title="main.ts" {9}
+// Declaring, on the app:
+const handles = app.module(
+  createFlagsModule([ExpressCheckout, Routing], { registerMigrations: true }),
+);
+
+// In build(boot), after the databases are connected and migrated:
+const built = await buildFlags(boot, handles, {
+  driver: postgresFlagsDriver(db),
+});
+if (!built.ok) return built;
+const appFlags = built.value;
+
+// The Redis driver (prefix default "fw:flags:", at most 100 characters):
+//   const driver = redisFlagsDriver(redis, { prefix: "fw:flags:" }); // a Result
+// The platform driver:
+//   platformFlagsDriver({ client: serviceClient, application: "orders" })
+```
+
+`buildFlags` loads the first snapshot, adds the health check `flags` and runs the refresh loop. Its
+options are `driver` (required; `memoryFlagsDriver()` in tests), `pollIntervalMs`,
+`staleThresholdMs` and `bootError`. They can also come from settings (`flags.poll-interval`,
+`flags.stale-threshold`, `flags.boot-error`).
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust title="main.rs" {5}
@@ -470,6 +563,27 @@ var exposed = appFlags.evaluateClientExposed(evalCtx);
 `enabled` and `variant` are short forms: no roles or attributes. `EvalResult` has `value()`, `reason()`, `ruleId()`.
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts {1,6,9}
+const evalCtx = withAttr(evalContextFromContext(cx), "site", cmd.siteCode);
+
+if (appFlags.enabled(cx, ExpressCheckout)) {
+  // ...
+}
+const mode = appFlags.evalEnum(evalCtx, Routing).value;
+
+// Full trace (value, reason, ruleId) for logging or diagnostics:
+const res = appFlags.evalBool(evalCtx, ExpressCheckout);
+
+// Only exposeToClient flags, as a key -> value map for a browser or app:
+const exposed = appFlags.evaluateClientExposed(evalCtx);
+```
+
+`enabled(cx, flag)` and `variant(cx, flag)` are short forms: no roles or attributes. Add roles with
+`withRoles` and a tier with `withTier`.
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust {3,7-11}
@@ -525,6 +639,15 @@ trip.routing = appFlags.variant(ctx, OrderFlags.ROUTING);
 ```
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts
+// At start: evaluate once and keep the answer on the aggregate.
+trip.routing = appFlags.variant(cx, Routing);
+// Later steps read trip.routing, never the flag.
+```
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust
@@ -574,6 +697,32 @@ FlagsAdminService svc = flagsAdmin.mount(routes, appFlags);
 
 In an operators-only area (`Admin.declareOperatorsOnly`) use `FlagsAdmin.declareOperatorsOnly(app,
 orders)`. `FlagsAdmin.view(app)`, `manageClient(app)` and `manage(app)` give the permission names.
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts
+import { declareAdmin } from "@seroni/admin";
+import { flagsAdmin } from "@seroni/admin/flags";
+import { serveOperations } from "@seroni/openapi";
+
+const orders = ApplicationCode.of("orders");
+const flagsSection = flagsAdmin(orders);
+const admin = declareAdmin({
+  application: orders,
+  sections: [flagsSection.section],
+});
+
+// Building, once the flags are built:
+const own = admin.build(boot);
+if (!own.ok) return own;
+const bound = [...own.value, ...flagsSection.bind(appFlags, boot.logger)];
+const routes = serveOperations(admin.operations, bound);
+```
+
+`flagsAdmin(orders, { operatorsOnly: true })` makes the section operators-only. `flagsView(app)`,
+`flagsManageClient(app)` and `flagsManage(app)` give the permission names. `FlagsAdminService`
+keeps the same operations in process (`list`, `update`, client overrides, `simulate`).
 
 </TabItem>
 <TabItem label="Rust">
@@ -670,6 +819,26 @@ The fake also has `setBool` and `setEnum`. In an application test, pass `Flags.m
 `Flags.build(boot, flagsDecl, Flags.memory(fake))`.
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts {6}
+const fake = await createFakeFlags([ExpressCheckout, Routing]);
+if (!fake.ok) throw new Error(fake.error.message);
+const { flags: appFlags, store } = fake.value;
+store.setBoolForClient(ExpressCheckout, acme, true);
+store.kill("routing.mode", true);
+await appFlags.refresh();
+
+const acmeCx = createContext({ client: acme, correlation: CorrelationId.of("t1") });
+if (!appFlags.enabled(acmeCx, ExpressCheckout)) {
+  throw new Error("want express checkout on for acme");
+}
+```
+
+Also `setBool`, `setEnum`, `setEnumForClient`. In an application test pass
+`driver: memoryFlagsDriver(store)` to `buildFlags`.
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust {20}
@@ -726,7 +895,7 @@ For single-flag unit tests you can also call `app_flags.apply_snapshot(snap)` or
 </LangTabs>
 
 Shared test cases (`conformance/flags/evaluation.json`: precedence, every operator, rollout buckets,
-fallbacks) run in Go, Java and Rust, so replicas in any language agree.
+fallbacks) run in Go, Java, TypeScript and Rust, so replicas in any language agree.
 
 ## Metrics and health
 

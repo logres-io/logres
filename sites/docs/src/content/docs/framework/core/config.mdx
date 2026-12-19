@@ -152,6 +152,7 @@ interface MailHandles {
 const mailModule: Module<MailHandles> = {
   id: "mail",
   declare(d) {
+    d.claimComponent("mail");
     return {
       host: d.setting(Setting.string("mail.host", "SMTP host.").required()),
       timeout: d.setting(
@@ -172,8 +173,6 @@ const host: string = boot.read(mail.host); // "present": always defined
 const timeoutNs: bigint = boot.read(mail.timeout); // nanoseconds as a bigint
 const password: Secret | undefined = boot.read(mail.password); // "optional"
 ```
-
-There is no `claimComponent` in TypeScript yet, so a misspelt key under `mail` is not caught.
 
 </TabItem>
 <TabItem label="Rust">
@@ -280,12 +279,13 @@ Setting.string("mail.host", "SMTP host.");
 Setting.integer("mail.port", "SMTP port.");      // 32-bit number; long for 64
 Setting.boolean("mail.verify", "Verify the certificate.");
 Setting.duration("mail.timeout", "SMTP timeout."); // bigint nanoseconds
+Setting.url("mail.base-url", "Web API of the relay."); // a URI, kept as text
 Setting.stringList("mail.relays", "Fallback hosts.");
 Setting.secret("mail.password", "SMTP password.");
 Setting.enum("mail.tls", ["starttls", "tls"], "TLS mode.");
 ```
 
-There is no `Setting.url` yet: use a `string` and `new URL(...)` in `build`. `parseDurationNanos` parses duration text.
+`parseDurationNanos` parses duration text.
 
 </TabItem>
 <TabItem label="Rust">
@@ -311,7 +311,7 @@ Modifiers return a modified copy: a setting is an immutable value.
 | default | `.WithDefault(v)` | `.withDefault(v)` | `.default(v)` | `.default(v)` |
 | optional, no default | the starting point | the starting point | `.optional()` | the starting point (`Setting::new`) |
 | description | an argument | `.describedAs(text)` | an argument | an argument |
-| range check | `.Checked(...)` | `.checked(...)` | not built | in `build` |
+| range check | `.Checked(...)` | `.checked(...)` | `.checked(...)` | in `build` |
 
 For example, a range check. An out-of-range value is a problem naming the key, never corrected silently:
 
@@ -340,17 +340,12 @@ A custom check returns `null` (or an empty string) when the value is valid.
 <TabItem label="TypeScript">
 
 ```ts
-const max = boot.read(mail.poolMax);
-if (max < 1 || max > 1000) {
-  return err(startupError([{
-    module: "mail",
-    key: "mail.pool.max",
-    message: `must be 1 to 1000, was ${max}`,
-  }]));
-}
+Setting.integer("mail.pool.max", "Most connections (1 to 1000).")
+  .checked(between(1, 1000))
+  .default(10);
 ```
 
-`SettingBuilder` has no range checks yet, so check in `build` and return the `startupError`.
+`between` is from `@seroni/core`. A custom check returns `undefined` when the value is valid.
 
 </TabItem>
 <TabItem label="Rust">
@@ -558,14 +553,14 @@ Name the instance in a file; then `DATABASE_INSTANCES_MAIN_URL` or `DATABASE_INS
 
 | Key | Type | Default | Module |
 |---|---|---|---|
-| `app.shutdown.drain` | duration | `10s` (TypeScript `15s`) | core |
-| `app.health.timeout` | duration | `2s` (TypeScript `5s`) | core |
+| `app.shutdown.drain` | duration | `10s` | core |
+| `app.health.timeout` | duration | `2s` | core |
 | `app.health.critical`, `app.health.informational` | string lists | empty | core |
 | `app.metrics.driver` | `memory` or `noop` | `memory` | core |
 | `app.metrics.max-series` | integer, 1 to 100 000 | `1000` | core |
-| `app.log.level` (Go only so far) | `debug`, `info`, `warn` or `error` | `info` | core |
-| `app.log.format` (Go only so far) | `json` or `text` (`text` only when `APP_ENV` is `local` or `test`; [logging](/framework/core/tracing-and-logging/#logging-with-the-context)) | `json` | core |
-| `tracing.*` (not TypeScript) | exporter, sampling, limits ([Tracing](/framework/core/tracing-and-logging/)) | exporter `none` | core |
+| `app.log.level` (Go and TypeScript) | `debug`, `info`, `warn` or `error` | `info` | core |
+| `app.log.format` (Go and TypeScript) | `json` or `text` (`text` only when `APP_ENV` is `local` or `test`; [logging](/framework/core/tracing-and-logging/#logging-with-the-context)) | `json` | core |
+| `tracing.*` | exporter, sampling, limits ([Tracing](/framework/core/tracing-and-logging/)) | exporter `none` | core |
 | `http.*` (host, port, body size, timeouts, metrics, CORS) | | | [HTTP](/framework/web/http/) |
 | `http-client.max-connections-per-host`, `http-client.event-loops` (Java only) | integer | `50`, `2` | [HTTP client](/framework/web/http-client/) |
 | `flowcatalyst.*`, `flowcatalyst.receivers.*` | | | [Logres module](/framework/logres/module/), [Receivers](/framework/logres/receivers/) |
@@ -671,8 +666,8 @@ mail:
 
 | | Go | Java | TypeScript | Rust |
 |---|---|---|---|---|
-| Removed-key list | `config.FrameworkRemovedKeys()` | `KeyRules.frameworkRemovedKeys()` | not built | `seroni_core::config::framework_removed_keys()` |
-| Claim a component | `Declarer.ClaimComponent` | `Declarer.claimComponent` | not built | `d.claim_component` in `Module::declare` |
+| Removed-key list | `config.FrameworkRemovedKeys()` | `KeyRules.frameworkRemovedKeys()` | `FRAMEWORK_REMOVED_KEYS` | `seroni_core::config::framework_removed_keys()` |
+| Claim a component | `Declarer.ClaimComponent` | `Declarer.claimComponent` | `d.claimComponent` in `declare` | `d.claim_component` in `Module::declare` |
 
 The framework claims `app`, `http`, `http-client`, `locks`, `secrets`, `flowcatalyst`, `auth`, `object-stores`, `push`, `flags`, `tracing`, `client-lifecycle` (and `idempotency` in Java). Two claims of one component fail start-up. A component nobody claims is not checked at all, and environment variables are never checked for unknown keys.
 

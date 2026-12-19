@@ -13,7 +13,9 @@ This page mirrors the framework contract `docs/contracts/application-template.md
 Status: **approved 2026-12-04 for plan item N9 (every decision of section 15 and the three open
 questions of section 16 ruled by the owner that day). The Go service is built (2026-12-04,
 `go/fwcli`); the phone app type (section 9) is not, because what section 9.5 lists does not exist
-yet; Java is later (section 10).** The sections below were rewritten with the build where it
+yet; Java is later (section 10). The TypeScript service is built too (2026-12-17, `seroni new --lang ts`;
+the template is `go/fwcli/_template/ts-service/`, checked by `make -C go ts-template-check`), the service
+of section 4 with TypeScript names, as the Rust one of section 10a is with Rust names.** The sections below were rewritten with the build where it
 differed from the text; each such place says "As built". The owner's rulings at the top of section 15
 (decisions 5 and 11) are in the text now.
 
@@ -66,9 +68,9 @@ secret), because those are credentials and identities held once.
 
 | Thing | Name | Why |
 |---|---|---|
-| The command | `fw` (`fw new`, `fw skills update`, `fw version`) | the name `docs/go/design.md` already uses for the framework's tooling (`fw sql`); not `logres`, which is the platform's |
-| Its Go module | `github.com/logres-io/seroni/go/fwcli`, directory `go/fwcli/`, tag `go/fwcli/vX.Y.Z` | its own module so that it can embed the template and the skills, be tagged after the modules it names (section 11), and keep its code out of every application's module graph (recommended; decision 1) |
-| The program | `go/fwcli/cmd/fw` | run with `go run github.com/logres-io/seroni/go/fwcli/cmd/fw@vX.Y.Z new ...` or installed with `go install` |
+| The command | `fw` (`fw new`, `fw skills update`, `fw version`) | the name `docs/go/design.md` already uses for the framework's tooling (`fw sql`); not `fcdev`, which is the platform's |
+| Its Go module | `github.com/flowcatalyst/framework/go/fwcli`, directory `go/fwcli/`, tag `go/fwcli/vX.Y.Z` | its own module so that it can embed the template and the skills, be tagged after the modules it names (section 11), and keep its code out of every application's module graph (recommended; decision 1) |
+| The program | `go/fwcli/cmd/fw` | run with `go run github.com/flowcatalyst/framework/go/fwcli/cmd/fw@vX.Y.Z new ...` or installed with `go install` |
 | The template's files | `go/fwcli/_template/go-service/` and, for the phone app, `go/fwcli/_template/phone-app/` | As built: the leading `_` keeps the template's packages out of `go build ./...` and every other `./...` pattern in `go/fwcli` (the go command ignores such a directory), so the template is compiled only when it is generated; `//go:embed all:_template/go-service` still reaches it |
 | The record of a generation | `.fw/template.json` in the generated repository | read by `fw skills update` (section 7) |
 | The CI targets | `make -C go template-check` (part of `go-check`, and the Go workflow's `template` job), `make -C go template-release-check` | section 11 |
@@ -79,7 +81,7 @@ secret), because those are credentials and identities held once.
 Read 2026-12-04 at `261f3c08`.
 
 - **Examples, not templates.** `go/examples/orders-demo` (core module), `go/flowcatalyst/examples/tickets-trial`
-  and `orders-demo` (Logres module), `go/ui/fwui/examples/orders-demo-templ` (server-rendered,
+  and `orders-demo` (flowcatalyst module), `go/ui/fwui/examples/orders-demo-templ` (server-rendered,
   no database), `examples/*` in Java. Each shows parts of the shape of section 4; none shows all of
   it, and each carries parity scaffolding a new service must not copy.
 - **The wiring shape is fixed** (`docs/go/design.md` section 1.2): `Declare` functions at
@@ -114,8 +116,8 @@ Read 2026-12-04 at `261f3c08`.
   provisions a public login client and writes the framework's keys, the application's own database
   on fcdev's PostgreSQL included, to `config/secrets.local.yaml` (section 8.2). There are seventeen
   skills, `flowcatalyst-application-layout` among them.
-- **Phone apps**: the platform's app updates are built (`internal/platform/appupdate`, `logres
-  updates`); the field libraries are (`@logres-io/field-react-native` 0.7.0, installed from a
+- **Phone apps**: the platform's app updates are built (`internal/platform/appupdate`, `fcdev
+  updates`); the field libraries are (`@flowcatalyst/field-react-native` 0.7.0, installed from a
   git tag). The Expo config plugins, the release tooling, the offline queue, the JSON client and
   the sign-in screens are copied by hand between applications today; the owner ruled where the
   first four should live (implementation plan, "The React Native app type and the update server"),
@@ -503,7 +505,7 @@ one.
 - `app.config.ts` with the shared config plugins: the update plugin (the platform's update address
   for the application and the app key, the channel, the fingerprint runtime version, the embedded
   code-signing certificate), the Android version plugin and the vendor Maven plugin.
-- Sign-in, unlock and sign-out screens over `@logres-io/field-react-native` (worker code and PIN
+- Sign-in, unlock and sign-out screens over `@flowcatalyst/field-react-native` (worker code and PIN
   are the platform's; the app never sees a password of the service's).
 - A JSON client generated from the service's `web/openapi.json`, sending requests through the field
   client's authenticated request, and the offline queue that sends each write with an
@@ -671,7 +673,8 @@ The template must fail the framework's own build the moment it stops being right
 - More than one aggregate, a choice of aggregates, or a generator for later pieces (`fw add
   usecase`): the second aggregate is the developer's (or the agent's, with the skills).
 - Templates of an organisation's own, a registry of templates, or plug-ins to `fw`.
-- A Nuxt UI single-page application variant (decision 4), a TypeScript template.
+- A Nuxt UI single-page application variant (decision 4). (A TypeScript template was listed here; it is
+  built, `seroni new --lang ts`, see the status above.)
 - Deployment: container images, manifests, infrastructure (decision 15).
 - Registering the application on the platform, or any call to the platform's admin API.
 - CI other than GitHub Actions.

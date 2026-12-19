@@ -104,6 +104,36 @@ BigDecimal priceOrder(String channel) {
 through SLF4J's `MDC`.
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts title="orders/pricing.ts" {6-7,10,13}
+import type { Context, Logger } from "@seroni/core";
+import { attrStr, traced } from "@seroni/trace";
+
+async function priceOrder(
+  ctx: Context,
+  log: Logger,
+  channel: string,
+): Promise<number> {
+  return traced(
+    "price order",
+    async (span) => {
+      log.info("pricing order", {}, ctx);
+      try {
+        return await quote(ctx);
+      } catch (e) {
+        span.failError(e);
+        throw e;
+      }
+    },
+    { attrs: [attrStr("orders.channel", channel)] },
+  );
+}
+```
+
+`traced` makes the span beneath the active one, binds it for the body (through `AsyncLocalStorage`, so nothing is passed on) and ends it when the body returns or rejects. Outside a trace it does nothing. `log` is a `tracingLogger(...)`, which adds `trace_id` and `span_id`; the `ctx` argument adds `client` and `correlation_id`.
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust title="orders/pricing.rs" {1-5,8}
@@ -144,10 +174,12 @@ The line the Go call writes, with the fields no call site added:
 }
 ```
 
-:::note[Go, Java, and Rust]
-All three implement the same W3C `traceparent` / `tracestate` wire format, keep rules, `tracing.*`
+:::note[Go, Java, Rust, and TypeScript]
+All four implement the same W3C `traceparent` / `tracestate` wire format, keep rules, `tracing.*`
 settings and OTLP/HTTP JSON exporter. The sections use Go; see [Tracing in Java](#tracing-in-java)
-and [Tracing in Rust](#tracing-in-rust) for the differences.
+and [Tracing in Rust](#tracing-in-rust) for the differences. TypeScript (`@seroni/trace`) follows
+the active span through `AsyncLocalStorage`, so `traced` and `tracingLogger` need no `ctx` passed
+on; `buildTracing` takes an `exporter` option (a `MemoryExporter` in tests).
 :::
 
 ## When to use it, and when not to
@@ -633,7 +665,7 @@ What differs from Go:
 | Outgoing HTTP calls | Traced for clients built through `ServiceClients` |
 | Push messages | Carry no trace context |
 | A streamed response | Its span ends when the body has been written; `text/event-stream` is exempt from the slow rule |
-| `app.log.level`, `app.log.format` | Go only: a Java application's level and layout are its SLF4J backend's |
+| `app.log.level`, `app.log.format` | Go and TypeScript only: a Java application's level and layout are its SLF4J backend's |
 | Profiling endpoints, the `logctx` vet rule | Go only |
 
 </LangOnly>
@@ -801,6 +833,24 @@ Trace.call("name", span -> {
 });
 ErrorLog.add(LOG.atError(), failure).log("msg");
 AppOptions.builder().traceExporter(exp); // Flags.TRACING_CAPTURE
+```
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts
+await traced(
+  "name",
+  async (span) => {
+    span.setAttr(attrInt("n", 3));
+    span.addEvent("retry");
+    span.failError(err);         // or span.fail("fixed text")
+    log.info("msg", {}, ctx);    // trace_id, span_id, client added
+    return value;
+  },
+  { attrs: [attrStr("k", "v")] },
+);
+buildTracing(boot, handles, { exporter }); // exporter: MemoryExporter in tests
 ```
 
 </TabItem>

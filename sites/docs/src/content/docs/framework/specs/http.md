@@ -70,6 +70,10 @@ routes.add(Method.PUT, "/orders/{id}", handler, RouteOptions.requiresContext());
   answered `204` with `Allow`. There was no CORS handling (the platform has none either).
   *Amended 2026-11-07, section 13.4:* CORS is configurable, off by default, and never allows
   credentials.
+- *Added 2026-12-17 (owner ruling; `conformance/http/errors.json`).* An `OPTIONS` request to a
+  path that matches no route is `404 NOT_FOUND`, like any other method. A path with a segment that
+  is not valid percent-encoding (`/things/%zz`) is `400 VALIDATION` with the one detail
+  `path` -> `INVALID_ENCODING: ...`; it is not a `404`.
 - Route patterns are listed at start-up in the log at INFO, one line per route.
 
 ## 3. Request and response
@@ -156,7 +160,7 @@ Handlers signal errors by returning `HttpErrors.…` responses or by throwing `H
 code, message, details)`; the error-mapping middleware turns the exception into the envelope.
 `ValidationException` (section 7) is a `HttpException` with status 400.
 
-*Added 2026-12-03 (built in Go and in Java): what is logged for a request that failed.* The
+*Added 2026-12-03 (built in Go and in Java; in TypeScript too, `@seroni/http`): what is logged for a request that failed.* The
 fields are those of the tracing contract's section 9, rules 7 and 8.
 
 | The request ended with | Line |
@@ -234,6 +238,50 @@ CreateOrder body = request.json(CreateOrder.V);
 - Path and query parameters: `request.pathInt(name)`, `pathLong`, `queryInt(name, default)`,
   `queryLong`, `queryBool`, `queryEnum(name, Class, default)`, and `queryRequired(name)`; a bad
   value throws `ValidationException` naming the parameter.
+
+### 7.1 What a client sees, in every language (added 2026-12-17, owner ruling)
+
+Before this section the points below were not written down and each language had its own answer.
+The owner ruled that Go's answer is the rule. They are checked by `conformance/http/errors.json`.
+
+- **The codes of the built-in rules** are part of the contract, because a client reads them from
+  `details`. The wording after `<CODE>: ` is not.
+
+  | Rule | Code |
+  |---|---|
+  | `notNull` | `NOT_NULL` |
+  | `notBlank` | `NOT_BLANK` |
+  | `minLength` | `TOO_SHORT` |
+  | `maxLength` | `TOO_LONG` |
+  | `pattern` | `PATTERN` |
+  | `range` | `OUT_OF_RANGE` |
+  | `size` | `SIZE` |
+  | a JSON decode failure | `INVALID_JSON` |
+  | a bad path or query value | `INVALID` |
+  | a missing required parameter | `REQUIRED` |
+  | a malformed percent-escape | `INVALID_ENCODING` |
+
+  The vector checks `NOT_BLANK`, `TOO_LONG`, `OUT_OF_RANGE`, `INVALID_JSON`, `INVALID` and
+  `INVALID_ENCODING`; the other codes are Go's and are the rule until a vector says otherwise.
+- **Bounds are inclusive.** `range(1, 99)` accepts 1 and 99; `maxLength(10)` accepts ten
+  characters and refuses eleven. Length is counted in UTF-16 code units, as Java's
+  `String.length()` counts and as Go's `validate` package does, not in bytes; the two differ from a
+  count of code points only outside the Basic Multilingual Plane, which the vector does not use.
+- **The key of a decode failure.** A decode failure is one `INVALID_JSON` detail. Its key is the
+  path of the member the decoder was reading when it failed: the member of the wrong type, the
+  unknown member, or the member whose value was cut off (`{"name":` fails at `name`). When the
+  failure is not inside a member the key is `body`: text that is not JSON, no body at all, and a
+  value at the root that is not an object (`[]`).
+- **`null`.** A `null` document is read as an object with no members, and a `null` for a string
+  member as an absent member. So the rules answer (`NOT_BLANK` and so on), not the decoder.
+- **A missing number** is read as 0, and the rules run on it: with `range(1, 99)` a missing member
+  is `OUT_OF_RANGE`. A member that may be left out is declared optional in the language's own way.
+  What an explicit `null` for a number does is not decided (Java refuses it in the decoder, "fail on
+  null for primitives" above; Go reads 0).
+- **The content type** is matched by its media type, without regard to letter case or parameters:
+  `application/json; charset=utf-8` and `Application/JSON` are the JSON content type.
+- **A body over the limit is `413` first.** The length is checked before the content type is looked
+  at, so a too-large body of another content type is `413`, not `415` (section 13.3).
 
 *Amended 2026-12-03 (owner ruling): the field's name and its getter.* The name given to `field` is
 text, and nothing ties it to the getter beside it; a line copied and half edited then checks one
@@ -380,7 +428,8 @@ Found by the first Go application (example-go) and approved in `docs/example-go-
 built in both frameworks with the names below. The integration of the two (2026-11-07) settled the
 points where they first differed: CORS never allows credentials (13.4), and the Java
 `Idempotency-Key` middleware follows the Go one, table included (13.6). Differences that remain are
-named where they apply.
+named where they apply. TypeScript has them too (`@seroni/http`: `beforeDrain`, the `http.cors.*` settings,
+`sseResponse`; `@seroni/idempotency`).
 
 ### 13.1 Before the drain
 
@@ -465,12 +514,15 @@ data written one `data:` line per line. The shapes stay idiomatic:
 - Java `EventStreams` (provided by the HTTP module) with `SseEvent`: an in-process hub; the
   application publishes, each stream has a filter and subscribes before it replays (at most 1000
   events), and a stream 256 events behind is ended; the heartbeat is `http.sse.heartbeat`.
+- TypeScript `sseResponse(source, { live, replay, replayLimit, heartbeatMs, retryMs, onEnd })` in
+  `@seroni/http`: the live events are an async iterable (its end ends the stream), the replay is read in
+  pages (default 1000); `sseQueue(capacity)` is a bounded queue to feed it.
 
 ### 13.6 Idempotency-Key
 
 Route middleware for routes that resolve a context, over one table in both frameworks, the migration
 set of module `http-idempotency` (Go `go/httpfw/idempotency/migrations`, Java
-`framework-idempotency-database`, the same file byte for byte):
+`framework-idempotency-database`, TypeScript `@seroni/idempotency`, the same file byte for byte):
 
 ```sql
 CREATE TABLE fw_idempotency_keys (

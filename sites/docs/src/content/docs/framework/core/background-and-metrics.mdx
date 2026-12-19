@@ -579,36 +579,36 @@ const handleRes = await serveCluster({
 | `ctx.splitPoolSize(totalPoolMax)` | On the `ClusterWorkerContext` (also exported as `splitPoolSize(totalPoolMax, workers)`): `totalPoolMax` when `workers <= 1`, else `Math.max(2, Math.floor(totalPoolMax / workers))`, keeping total connections within budget |
 | `background(ctx)` | In multi-worker mode runs **once**, in a dedicated `SERONI_WORKER_ROLE=background` child process (`backgroundIsolation: "process"`, the default) or in the primary supervisor (`"primary"`), never in every HTTP worker |
 
-### Isolated background and outbox workers
+### Isolated background workers
 
-For example, run the outbox poller on its own thread, once per cluster:
+For example, run a nightly export on its own thread, once per cluster:
 
 ```ts
-import { IsolatedOutboxRunner } from "@seroni/runtime";
+import { BackgroundWorker } from "@seroni/runtime";
 
-const outbox = new IsolatedOutboxRunner({
-  name: "outbox-worker",
+const exportWorker = new BackgroundWorker({
+  name: "nightly-export",
   mode: "thread",
-  entry: new URL("./outbox-worker.ts", import.meta.url),
+  entry: new URL("./export-worker.ts", import.meta.url),
   dbPoolSize: 2,
   clusterPolicy: "single",
   waitForReady: true,
 });
 
-const started = await outbox.start();
-// On shutdown: await outbox.stop(10_000);
+const started = await exportWorker.start();
+// On shutdown: await exportWorker.stop(10_000);
 ```
 
 | Part | What it does |
 |---|---|
 | `runIsolatedWorker(options)` | Launches a worker on a dedicated thread (`mode: "thread"`, default, `node:worker_threads`) or child process (`mode: "process"`, `Bun.spawn` or `node:child_process`). Thread mode takes `entry` (path or `URL`) or inline `script`, `workerData`, an optional startup handshake (`waitForReady: true` waits for `{ type: "seroni:ready" }`, `ISOLATED_READY_TYPE`) and `stop(drainMs)` (sends `{ type: "seroni:shutdown" }`, `ISOLATED_SHUTDOWN_TYPE`, then terminates after `drainMs`) |
 | `runIsolatedWorkerEntry(fn)` | Inside a thread worker module: wires the ready and shutdown protocol and returns an `AbortSignal` plus a cleanup hook |
-| `IsolatedOutboxRunner` | Wraps `runIsolatedWorker` (`mode: "thread" \| "process" \| "inline"`) with a small database pool (`dbPoolSize`, default `2`: `workerData.dbPoolSize` in thread mode, `SERONI_OUTBOX_DB_POOL_SIZE` in process mode, `ctx.dbPoolSize` inline) |
+| `BackgroundWorker` | Wraps `runIsolatedWorker` (`mode: "thread" \| "process" \| "inline"`) with a small database pool (`dbPoolSize`, default `2`: `workerData.dbPoolSize` in thread mode, `SERONI_BACKGROUND_WORKER_DB_POOL_SIZE` in process mode, `ctx.dbPoolSize` inline) |
 | `clusterPolicy: "single"` (default) | Runs once: in the `SERONI_WORKER_ROLE=background` process, in single-process mode, or on HTTP worker `#1` (`runner.skipped` is `true` on workers `2..N`) |
 | `clusterPolicy: "dedicated"` | Only in a `SERONI_WORKER_ROLE=background` process or single-process mode, never in a clustered HTTP worker |
 | `clusterPolicy: "all"` | Explicit opt-in to run in every worker process |
 
-The runner checks `shouldRunBackgroundWorker(clusterPolicy)` before starting, so `N` HTTP workers never spawn `N` pollers.
+The runner checks `shouldRunBackgroundWorker(clusterPolicy)` before starting, so `N` HTTP workers never start `N` copies of the work.
 
 ### CPU offload worker pool (`createCpuPool` / `CpuWorkerPool`)
 

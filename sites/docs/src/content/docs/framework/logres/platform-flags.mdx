@@ -71,6 +71,33 @@ public static final EnumFlag<RoutingMode> ROUTING =
 ```
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts title="orders/flags.ts"
+import {
+  Governance, Lifecycle, defineBoolFlag, defineEnumFlag,
+} from "@seroni/flags";
+
+export const expressCheckout = must(
+  defineBoolFlag("checkout.express", false, {
+    description: "Enable express checkout",
+    lifecycle: Lifecycle.RELEASE,
+    governance: Governance.CLIENT_MANAGED,
+  }),
+);
+
+export const routing = must(
+  defineEnumFlag("routing.mode", ["standard", "fast"] as const, "standard", {
+    description: "Route calculation engine",
+    lifecycle: Lifecycle.EXPERIMENT,
+    governance: Governance.OPERATORS_ONLY,
+  }),
+);
+```
+
+Both `define...` functions return a `Result`; `must` here is your own unwrap that throws on `!res.ok`.
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust title="orders/flags.rs"
@@ -135,6 +162,34 @@ Flags appFlags =
 `Flags.declare(app)` contributes every declared `FlagDefinition` to `boot`, and `FlowCatalyst.builder(boot).build()` discovers them for `DefinitionSync` (`Category.FLAGS`), with no duplicate registration. `PlatformFlags.driver(fc.client())` fails start-up when `flowcatalyst.enabled` is false.
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts title="main.ts" {9-17}
+import { buildFlags, createFlagsModule, platformFlagsDriver } from "@seroni/flags";
+
+// at declaration time
+const flagsDecl = app.module(createFlagsModule([expressCheckout, routing]));
+
+// in build; platformHttp is the module's ServiceClient for the platform
+const built = await buildFlags(boot, flagsDecl, {
+  driver: platformFlagsDriver({
+    client: platformHttp,
+    application: "orders",
+    definitions: [expressCheckout, routing],
+    // the watch is a plain streaming fetch, so it needs the token itself
+    streamHeaders: async () => ({
+      Authorization: `Bearer ${await getServiceToken()}`,
+    }),
+  }),
+  pollIntervalMs: 30_000,
+});
+if (!built.ok) return built;
+const appFlags = built.value;
+```
+
+`buildFlags` sends the declared flags (`POST .../flags/sync`) before the first snapshot, adds the informational `flags` health check and starts the watch and the poll when the application has started. The flags can also travel in `DefinitionsCatalog.flags` with the rest of the [definition sync](/framework/logres/module/#syncing). `platformFlagsDriver` takes the platform's `ServiceClient`, not the `PlatformClient`. `bootError` is `"use_defaults_and_retry"` (the default) or `"fail_boot"`.
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust title="main.rs" {16-17}
@@ -167,7 +222,7 @@ The `platform` driver is **not built in `seroni-logres` yet**: use `PostgresFlag
 </LangTabs>
 
 :::note[Availability]
-Released in Go (`go/flowcatalyst/v0.4.0`+) and Java (`v0.4.0`+), against Logres `v0.40.0`+ (`/api/applications/{app}/flags/*`). Rust syncs definitions (`rust-v0.1.0`) but has no `platform` driver yet.
+Released in Go (`go/flowcatalyst/v0.4.0`+) and Java (`v0.4.0`+), against Logres `v0.40.0`+ (`/api/applications/{app}/flags/*`). TypeScript has the driver as `platformFlagsDriver` in `@seroni/flags` (`ts-v0.1.0`+). Rust syncs definitions (`rust-v0.1.0`) but has no `platform` driver yet.
 :::
 
 ## What the driver does
@@ -216,7 +271,7 @@ Use it for a service that runs next to a Logres platform. Otherwise:
 | Your situation | Use instead | Why |
 |---|---|---|
 | The service runs without a platform | The `database` or `redis` driver on the [feature flags page](/framework/core/feature-flags/#choosing-a-driver) | They keep the flags in the service's own PostgreSQL or Redis and need no control plane. |
-| Unit and integration tests | The in-memory fake (`flags.NewFake` in Go, `FakeFlags` in Java, `MemoryFlagStore` / `Flags::set_state` in Rust) | No network, and a test sets a flag directly. |
+| Unit and integration tests | The in-memory fake (`flags.NewFake` in Go, `FakeFlags` in Java, `createFakeFlags` in TypeScript, `MemoryFlagStore` / `Flags::set_state` in Rust) | No network, and a test sets a flag directly. |
 | A value that is not on or off, or one of a short fixed list | [Configuration](/framework/core/config/) or [per-client settings](/framework/core/client-settings/) | Flags are deliberately only `BOOL` and closed `ENUM`; see [where a value belongs](/framework/logres/platform-config/#where-a-value-belongs). |
 | Deciding who may do something | Permissions and roles | A flag never grants or bypasses a permission. |
 
@@ -245,6 +300,18 @@ Flags appFlags = Flags.build(boot, flagsDecl,
         .withPollInterval(Duration.ofSeconds(10))
         .withStaleThreshold(Duration.ofMinutes(2))
         .withBootErrorPolicy(Flags.BootErrorPolicy.FAIL_BOOT));
+```
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts
+const built = await buildFlags(boot, flagsDecl, {
+  driver: platformFlagsDriver({ client: platformHttp, application: "orders" }),
+  pollIntervalMs: 10_000,
+  staleThresholdMs: 120_000,
+  bootError: "fail_boot",
+});
 ```
 
 </TabItem>
@@ -308,6 +375,31 @@ flagsAdmin.mount(routes, appFlags);
 ```
 
 In an operators-only area (`Admin.declareOperatorsOnly`) use `FlagsAdmin.declareOperatorsOnly(app, orders)`.
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts
+import {
+  FlagsAdminService,
+  adminManageClientPermission,
+  adminViewPermission,
+} from "@seroni/flags";
+
+const flagsAdmin = new FlagsAdminService(appFlags, { application: "orders" });
+
+// The permission names to grant to roles:
+const view = adminViewPermission("orders");
+const manageClient = adminManageClientPermission("orders");
+
+// For the signed-in user's context (the caller checks view and manage-client):
+const res = await flagsAdmin.setClientOverride(ctx, "checkout.express", "acme", {
+  setValue: true,
+  value: true,
+});
+```
+
+`FlagsAdminService` is headless: it enforces governance, the caller's own client and operator locks, and writes through the driver, so the platform driver sends `X-On-Behalf-Of` with `ctx.principal.id`. There are no routes to mount yet.
 
 </TabItem>
 <TabItem label="Rust">
@@ -398,6 +490,23 @@ assertThat(appFlags.enabled(Context.of(new ClientId("acme")),
 ```
 
 In an application test, pass `Flags.memory(fake)` to `Flags.build(boot, flagsDecl, Flags.memory(fake))`.
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts {5}
+import { createFakeFlags } from "@seroni/flags";
+
+const made = await createFakeFlags([expressCheckout, routing]);
+if (!made.ok) throw new Error(made.error.message);
+const { flags: appFlags, store: fake } = made.value;
+fake.setBoolForClient(expressCheckout, ClientId.of("acme"), true);
+fake.kill("routing.mode", true);
+const refreshed = await appFlags.refresh();
+if (!refreshed.ok) throw new Error(refreshed.error.message);
+```
+
+In an application test, pass `memoryFlagsDriver(fake)` as the `driver` of `buildFlags`.
 
 </TabItem>
 <TabItem label="Rust">

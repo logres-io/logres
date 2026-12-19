@@ -13,7 +13,9 @@ This page mirrors the framework contract `docs/contracts/tenant-lifecycle.md` an
 Status: **approved 2026-12-03 for plan item N5 ("Tenant lifecycle"); built in Go 2026-12-04
 (`go/clientlifecycle`, the receiving half in `go/flowcatalyst`); built in Java 2026-12-04
 (`framework-client-lifecycle`, the receiving half `ClientLifecycleReceiverModule` in
-`framework-flowcatalyst`; the differences and the Java build's decisions are section 22).** The owner ruled
+`framework-flowcatalyst`; the differences and the Java build's decisions are section 22); built in TypeScript
+2026-12-17 (`@seroni/client-lifecycle`, the receiving half in `@seroni/logres`; it runs
+`conformance/client-lifecycle/`).** The owner ruled
 on every decision of section 19 the day it was written; one answer differs from what was proposed
 (the application's own floor is 30 days, not 7). The platform provides what section 18 lists
 (flowcatalyst-go, `internal/platform/clientlifecycle`, read 2026-12-04); the wire is section 18a.
@@ -307,7 +309,7 @@ alternatives.
   (`clientlifecycle.Static(clients...)`). At start-up each is written, its onboarding hooks are
   called in process, step after step, and it is `ACTIVE`. A static client is never suspended or
   offboarded by the module; removing one from the list logs a warning and changes nothing. Naming
-  static clients while the Logres module is enabled is a start-up problem: there would be two
+  static clients while the FlowCatalyst module is enabled is a start-up problem: there would be two
   sources.
 
 ## 5. States and transitions
@@ -559,6 +561,12 @@ no route outside the admin section starts one. Whoever starts it, the order is f
    (telling a third party to forget a person).
 4. **The client's key is destroyed** ([data protection](/framework/specs/data-protection/) section 8), when the
    application has protected fields. `key_destroyed_at` is written.
+   *Added 2026-12-17:* the module destroys the key with the data-protection module's protector,
+   which the application hands to it when it builds the module. An application that declared the
+   data-protection module and built the client lifecycle without the protector does not start:
+   its purge would report the client erased and leave the key. An application without the
+   data-protection module is unaffected, and so is one whose clients are named in code (section
+   4.5), which never purges.
 5. **`OnPurge` hooks**, in reverse order: the application's rows, in bounded batches by the
    `Context`'s client.
 6. **The framework's own rows for the client**: each framework module that keeps rows per client
@@ -692,14 +700,14 @@ clients.
 Start-up problems, reported together: two hooks with one name at a hook point; a malformed name; no
 export store while an `OnExport` hook is registered; a purge prefix that does not contain the
 client segment or whose store cannot list; `backup-retention` above 30 days; static clients with
-the Logres module enabled; the module built without the long-run module; with the receiving
-half, the Logres module enabled without `flowcatalyst.subscription-target-base-url`.
+the FlowCatalyst module enabled; the module built without the long-run module; with the receiving
+half, the FlowCatalyst module enabled without `flowcatalyst.subscription-target-base-url`.
 
 Feature flags are not used anywhere in this: a client's state is not a capability toggle.
 
 ## 12. The split between modules, and the Go API
 
-As for long runs, the core module does not import the Logres module:
+As for long runs, the core module does not import the FlowCatalyst module:
 
 - **`go/clientlifecycle`** (core): the migration set, the settings, the registry and its use cases,
   the hook points, the gate, the two long-run kinds, the reconcile loop, the routes and the admin
@@ -727,7 +735,7 @@ func (d *Declared) Build(ctx context.Context, b *fw.Boot, db *database.DB, runne
 func ExportStore(stores *objectstore.Stores, name string) Option
 func PurgePrefix(store string, prefix func(fw.ClientID) string) Option
 func AdoptExisting() Option
-func Static(clients ...fw.ClientID) Option // only with the Logres module disabled
+func Static(clients ...fw.ClientID) Option // only with the FlowCatalyst module disabled
 
 // Hooks, registered before the application starts.
 func OnOnboard[C any](r *Registry, name string, step StepFunc[C]) error
@@ -778,7 +786,7 @@ type Source interface {
 func (r *Registry) ConnectPlatform(source Source, application, target string) error
 ```
 
-and in the Logres module `flowcatalyst.ServeClientLifecycle(platform, registry) error`, called
+and in the FlowCatalyst module `flowcatalyst.ServeClientLifecycle(platform, registry) error`, called
 in the build function after both are built, beside `ServeLongRuns`.
 
 ## 13. Tracing, logs, metrics and the admin section
@@ -1047,7 +1055,7 @@ Carried, not for decision: the platform announces offboarding with a date (data 
     under a permission named in code, and its objects are deleted by the purge and by a cancel.
     Recommended: as written.
 21. **Without the platform the clients are named in code** and only onboarding happens, in
-    process. *Alternative:* no module at all when the Logres module is disabled.
+    process. *Alternative:* no module at all when the FlowCatalyst module is disabled.
     Recommended: the static list.
 22. **`fw.EachClient` keeps its signature**; the registry supplies the list, and narrows a list the
     application found. *Alternative:* a new signature that takes the registry. Recommended: keep
@@ -1103,7 +1111,7 @@ only; a purge run fails when the remainder exceeds what is kept with a stated ba
 1. **Construction.** `Build` takes the `*usecase.Runner` (the transitions are use cases). The
    platform is connected after `Build` with `Registry.ConnectPlatform(source, application,
    target)`, which `flowcatalyst.ServeClientLifecycle` calls, because the core module cannot import
-   the Logres module and the platform is built after it. `Source.Report` answers the
+   the FlowCatalyst module and the platform is built after it. `Source.Report` answers the
    platform's `reportedAt`, which is stored on the proof.
 2. **Extra columns** on `fw_clients`: `date_confirmed_by`, `purge_forced_by` (the operator's
    principal, copied into the proof's `forced_by`), `latest_export_run_id`, `run_transition` and

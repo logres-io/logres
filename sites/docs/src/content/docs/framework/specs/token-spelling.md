@@ -11,7 +11,8 @@ This page mirrors the framework contract `docs/contracts/token-spelling.md` and 
 :::
 
 Status: written 2026-11-19, before the code, for every implementation (Java, Go; Rust has no auth
-or push code yet and follows this text when it gets some). Owner's ruling (2026-11-19): "I would say
+or push code yet and follows this text when it gets some; TypeScript's `@seroni/auth` follows
+it and runs `conformance/auth/spelling.json`). Owner's ruling (2026-11-19): "I would say
 yes to strict decoding in the sdks and the framework. And lenient on 3rd party." The platform made
 the same change the same day (`flowcatalyst-go`, `docs/platform-bug-fixes.md`, F53, helper
 `internal/platform/auth/compactjws`).
@@ -53,7 +54,7 @@ it checks (section 4 says what the HTTP layer removes before that).
 
 An **issuer** of such a value writes every base64url part canonically: a standard unpadded
 base64url encoder does (Java `Base64.getUrlEncoder().withoutPadding()`, Go
-`base64.RawURLEncoding`, Rust `base64` `URL_SAFE_NO_PAD`, PHP `rtrim(strtr(base64_encode(..),
+`base64.RawURLEncoding`, Rust `base64` `URL_SAFE_NO_PAD`, TypeScript `encodeBase64Url` of `@seroni/auth`, PHP `rtrim(strtr(base64_encode(..),
 '+/', '-_'), '=')`). Every encoder in the framework is one of those, so every value the framework
 issued, before this rule or after it, is canonical and keeps verifying.
 
@@ -105,11 +106,11 @@ checked as it is: no implementation trims the value itself.
 - **Configuration**: `auth.cookie-keys` and `push.ticket.key` are written by an operator and parsed
   at start-up as before (surrounding spaces and padding tolerated where they were).
 - **Values read without being verified**: the claims of the application's own access token, which
-  the Logres module reads for its service principal without checking the signature
-  (Logres contract, section 4b).
+  the FlowCatalyst module reads for its service principal without checking the signature
+  (flowcatalyst contract, section 4b).
 - **Values compared as text**, which have one spelling by construction: the DPoP `ath`, a ticket's
   `cnf.jkt` against the proof key's thumbprint, PKCE challenges, session handles (stored by a hash of
-  the exact text). The delivery signature of the Logres receivers is hex (Logres contract, section
+  the exact text). The delivery signature of the FlowCatalyst receivers is hex (flowcatalyst contract, section
   4), which both implementations lowercase before comparing, so upper-case hex is a second spelling
   that verifies; it is not base64, and this contract does not change it (the ruling of 2026-11-19
   is about base64 spellings).

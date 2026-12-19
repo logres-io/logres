@@ -91,7 +91,7 @@ const cancelOrder = cancelOrderUseCase({ ids: boot.ids, events });
 
 `OUTBOX_MIGRATION_SET`, `UseCaseRunner`, `OutboxWriter`, and `Events` live in `@seroni/usecase`.
 `OUTBOX_MIGRATION_SET` contributes the `outbox` migration set (`V0001` creating `outbox_messages`,
-`V0002` widening `client_id` to `VARCHAR(100)`, and `V0003` adding partial indexes for `OutboxWorker`).
+`V0002` widening `client_id` to `VARCHAR(100)`, `V0003` adding partial indexes for the in-app worker that was removed, and `V0004` dropping them).
 `UseCaseRunner` creates `OutboxWriter` by default and registers `fw_usecase_runs_total` and
 `fw_usecase_duration_seconds` on the injected `Metrics` instance.
 
@@ -262,7 +262,8 @@ metrics record `outcome="no_change"`). Otherwise build a `Plan<E>` with the func
 - `andPlan(plan, decision)`: merge another `Plan` in order (or leave `plan` unchanged for `NoChange`).
 
 Dedicated append-only (`andAppend`) and browser push (`andPush`) plan steps are not built yet in
-TypeScript `@seroni/usecase`.
+TypeScript `@seroni/usecase`. A push is added with `pushes.andPush(plan, pushes.push(ctx, topic, type, data))`
+from `@seroni/push-server`.
 
 </TabItem>
 <TabItem label="Rust">
@@ -287,8 +288,9 @@ A `Plan::no_change()` that was given steps, dispatch jobs, or pushes is refused 
 </TabItem>
 </LangTabs>
 
-A push is a row of `fw_push_outbox` for the context's client, written in the same transaction right
-after the steps added so far, and sent only if the transaction commits. It is not an event (not
+A push is a `PUSH` row of `outbox_messages` for the context's client, written in the same transaction
+right after the steps added so far, and sent only if the transaction commits (the platform's push gateway
+delivers it). It is not an event (not
 audited, never the result). An invalid push, or data over `push.max-data-bytes`, fails the run as
 `INTERNAL` / `INVALID_PUSH` before anything is written; a failure writing it is `INTERNAL` / `PUSH`.
 A push is not an append either: a Go plan whose only steps are pushes is not refused as
@@ -434,13 +436,14 @@ import { err } from "@seroni/core";
 import { internalUseCaseError } from "@seroni/usecase";
 
 // Runner maps thrown errors or unexpected DbErrors to INTERNAL/<STEP> automatically.
-// For an explicit internal error returned from execute:
-return err(internalUseCaseError("RATES_UNAVAILABLE", "The operation could not be completed (RATES_UNAVAILABLE)."));
+// For an explicit internal error returned from execute, with what went wrong:
+return err(internalUseCaseError("RATES_UNAVAILABLE", rates.error));
 ```
 
-Structured cause chaining (`withCause`), automatic call-site `ErrorOrigin`, and `reported`
-deduplication helpers are not built yet on `UseCaseError` in TypeScript (`ServiceError` exposes
-optional `logged` and `origin` fields, while `UseCaseRunner` logs unexpected step failures directly).
+The message is fixed (`The operation could not be completed (RATES_UNAVAILABLE).`); the second
+argument is the cause, which the runner logs and no caller sees. Every constructor records its call
+site as the error's origin. `errorFields`, `isReported` and `causeFields` (`@seroni/core`) give the
+log fields and the single-report check.
 
 </TabItem>
 <TabItem label="Rust">
@@ -468,8 +471,7 @@ For structured error logging across boundaries with single-report deduplication 
 | Group | Symbol | Purpose |
 |---|---|---|
 | Declare & Build | `usecase.Declare(app)` / `usecase.NewRunner(b, outbox, db, opts...)` | Declare outbox migrations and build the transactional runner |
-| Define | `usecase.Define[C, E](runner, uc)` / `usecase.DefineLoaded[C, A, E](runner, uc)` | Register an interface-based use case (`UseCase` or `LoadedUseCase`) |
-| Define (spec) | `usecase.DefineSpec(runner, usecase.Spec[C, E]{...})` / `DefineLoadedSpec` | Register a declarative struct-based use case (`NoRecordAuth`, `ValidateWith`) |
+| Define | `usecase.Define[C, E](runner, name, uc)` / `usecase.DefineLoaded[C, A, E](runner, name, uc)` | Register an interface-based use case (`UseCase` or `LoadedUseCase`) |
 | Execute | `def.Run` / `def.RunJoined` / `usecase.Run` / `usecase.RunJoined` | Execute in its own transaction or under a savepoint (runner owns `ConflictPolicy`) |
 | Compose | `usecase.PlanOf` / `PlanAuthorizedOf` / `PlanLoadedOf` / `plan.Merge` | Plan sub-use-cases without committing and merge into one atomic transaction |
 | Authorize | `usecase.Require(cx, perm)` / `RequireService(cx)` / `Public()` | Return a `Grant` from `Authorize` |

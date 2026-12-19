@@ -41,6 +41,11 @@ sources:
   - "fw:go/logres/gate.go"
   - "fw:go/usecase/usecase.go"
   - "fw:go/usecase/dispatch.go"
+  - "fw:go/usecase/jobtype.go"
+  - "fw:go/logres/jobtypes_test.go"
+  - "fw:seroni-logres/src/main/java/io/logres/seroni/flowcatalyst/JobHandler.java"
+  - "fw:rust/crates/seroni-logres/tests/job_types.rs"
+  - "fw:ts/packages/logres/test/job-types.test.ts"
   - "fw:rust/crates/seroni-usecase/src/usecase.rs"
   - "fw:seroni-logres/src/main/java/io/logres/seroni/flowcatalyst/Definition.java"
   - "fw:ts/packages/logres/src/platform.ts"
@@ -295,6 +300,149 @@ receivers.on_dispatch(
 </TabItem>
 </LangTabs>
 
+### Declared job types
+
+A dispatch job with a fixed code and a JSON payload is sent through a
+[job type](/framework/core/events-and-outbox/#dispatch-jobs), the code bound to its payload type.
+Register its handler with the same value, so the two ends cannot disagree on the code or the
+payload's shape. For example:
+
+<LangTabs>
+<TabItem label="Go">
+
+```go {1,3}
+err := logres.OnJob(fc.Receivers(), BillingExport,
+	func(
+		ctx context.Context, cx fw.Context, d logres.Delivery[InvoiceExport],
+	) (logres.DispatchResult, error) {
+		if d.Data.InvoiceID == "" {
+			return logres.Reject{Reason: "the export names no invoice"}, nil
+		}
+		return logres.Ack{}, nil
+	})
+```
+
+`logres.OnJobNamed(fc.Receivers(), "billing", BillingExport, h)` registers it on a named endpoint.
+
+</TabItem>
+<TabItem label="Java">
+
+```java {2-3}
+receivers.onJob(
+    InvoiceExport.BILLING_EXPORT,
+    (ctx, delivery, export) -> {
+      exporter.export(export.invoiceId());
+      return DispatchResult.ack();
+    });
+receivers.onJob("billing", InvoiceExport.BILLING_EXPORT, handler);
+```
+
+`JobHandler<T>` gets the context, the `DispatchDelivery` (for `once` and the metadata) and the
+payload, never null.
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts {1,5}
+receivers.onJob(BillingExport, async (_ctx, d, _signal) => {
+  if (d.data === null) return DispatchResults.reject("no invoice");
+  return DispatchResults.ack();
+});
+receivers.onJobNamed("billing", BillingExport, handler);
+```
+
+`d.data` is decoded with the job type's schema, or `null` when the job carries no data.
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust {2-3}
+receivers.on_job(
+    &BILLING_EXPORT,
+    Arc::new(|_ctx, d: JobDelivery<InvoiceExport>| {
+        Box::pin(async move {
+            let Some(export) = d.data else {
+                return Ok(DispatchResult::Reject("no invoice".into()));
+            };
+            tracing::info!(invoice = %export.invoice_id, "exporting");
+            Ok(DispatchResult::Ack)
+        })
+    }),
+)?;
+receivers.on_job_named("billing", &BILLING_EXPORT, handler)?;
+```
+
+The payload type also derives `Deserialize` to be received.
+
+</TabItem>
+</LangTabs>
+
+| Rule | Detail |
+|---|---|
+| Exact code | The registration is an exact entry for the code: a longer code, a prefix of it, or the code on another endpoint does not reach the handler |
+| Data that does not decode | `422` reject, `the data of {code} does not decode into {payload type}`, as a typed pattern handler answers |
+| One code, one payload type | Receiving a code with another payload type than it is declared or received with elsewhere fails start-up. One job type on several endpoints is allowed |
+| Duplicates | A second handler for the code on the same endpoint, or an exact pattern of the code there, is a duplicate |
+| Not a job type | Event types, patterns and codes built at run time keep the pattern handlers above |
+
+The module lists every job type: the ones it receives, from these registrations, and the ones it
+only sends, declared in its definitions. For example:
+
+<LangTabs>
+<TabItem label="Go">
+
+```go
+d.Definitions("billing").JobTypes(BillingExport) // a job type only sent
+
+for _, jt := range fc.JobTypes() {
+	fmt.Println(jt.Code, jt.PayloadType, jt.Module, jt.Endpoints)
+}
+```
+
+</TabItem>
+<TabItem label="Java">
+
+```java
+Definitions.in(app.module("billing")).jobTypes(InvoiceExport.BILLING_EXPORT);
+
+for (JobTypeEntry jt : fc.jobTypes()) {
+  System.out.println(jt.code() + " " + jt.payloadType() + " " + jt.endpoints());
+}
+```
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts
+const catalog: DefinitionsCatalog = {
+  application: "orders",
+  jobTypes: [BillingExport], // a job type only sent
+};
+
+for (const jt of fc.jobTypes()) {
+  console.log(jt.code, jt.payloadName, jt.declared, jt.endpoints);
+}
+```
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust
+definitions.module("billing").job_type(&BILLING_EXPORT); // only sent
+receivers.declare_job_types(&catalog)?;
+
+for jt in receivers.job_types() {
+    tracing::info!(code = %jt.code, payload = %jt.payload_type, "job type");
+}
+```
+
+</TabItem>
+</LangTabs>
+
+A sent-only job type's code must start with the application's code, since the platform creates a
+job only under the code of the application that sends it. Sending does not need the declaration;
+the list is for the docs and, later, the admin pages. Nothing is synced to the platform for it.
+
 ### Independent subscribers on named endpoints
 
 The default receiver picks a handler by event type only, so `/fc/dispatch` holds one handler per type, and chaining billing and an audit notice inside it couples two unrelated consumers. Give each its own subscription and endpoint, `POST /fc/dispatch/{endpoint}`:
@@ -359,7 +507,7 @@ receivers.onDispatchNamed("audit-notice", "orders:sales:order:placed", async () 
 });
 ```
 
-`routes()` mounts `POST {prefix}/dispatch/:endpoint`; an unregistered name is `404 NOT_FOUND` before signature verification. Names match `[a-z0-9][a-z0-9_-]{0,63}` (no `.`, unlike the other languages); invalid or duplicate registrations throw.
+`routes()` mounts `POST {prefix}/dispatch/:endpoint`; an unregistered name is `404 NOT_FOUND` before signature verification. Names match `[a-z0-9][a-z0-9._-]{0,63}`; invalid or duplicate registrations throw.
 
 </TabItem>
 <TabItem label="Rust">
@@ -476,7 +624,7 @@ if err != nil {
 }
 ```
 
-With base URL `https://orders.example.com`, `target` is `https://orders.example.com/fc/dispatch/reminders`. The use case passes it to `usecase.NewDispatchJob("orders:reminders:send", target, ...)`, with `usecase.ScheduledFor` for a timer.
+With base URL `https://orders.example.com`, `target` is `https://orders.example.com/fc/dispatch/reminders`. The use case passes it to its job type, `SendReminder.Job(target, payload, ...)`, with `usecase.ScheduledFor` for a timer.
 
 </TabItem>
 <TabItem label="Java">
@@ -488,7 +636,7 @@ receivers.onDispatch(
 URI target = receivers.dispatchTarget("reminders");
 ```
 
-`dispatchTarget` returns a `java.net.URI`. The use case passes it to `DispatchJob.builder("orders:reminders:send", target)`. Durable timers are not built in Java yet, so there the address is for a job delivered at once.
+`dispatchTarget` returns a `java.net.URI`. The use case passes it to its job type, `SEND_REMINDER.builder(target, payload)`, with `.scheduledFor(due)` for a timer.
 
 </TabItem>
 <TabItem label="TypeScript">
@@ -499,7 +647,7 @@ const target = receivers.dispatchTarget("reminders");
 // target === "https://orders.example.com/fc/dispatch/reminders"
 ```
 
-`dispatchTarget(endpoint?)` returns a `string`. Pass it to `createDispatchJob({ code: "orders:reminders:send", targetUrl: target, ... })` (optional `scheduledFor` and `expiresAt` for a timer) and attach it with `andDispatch(plan, job)` from `@seroni/usecase`. No argument or `""` gives `{base}{prefix}/dispatch`.
+`dispatchTarget(endpoint?)` returns a `string`. Pass it to the job type, `SendReminder.job(target, payload, { scheduledFor })` for a timer, and attach the job with `andDispatch(plan, job)` from `@seroni/usecase`. No argument or `""` gives `{base}{prefix}/dispatch`.
 
 </TabItem>
 <TabItem label="Rust">
@@ -511,7 +659,7 @@ let target = receivers.dispatch_target("reminders")?;
 // target == "https://orders.example.com/fc/dispatch/reminders"
 ```
 
-Also `resolve_dispatch_target(base_url, prefix, endpoint)`; both return `Result<String, String>`. The use case passes `target` to `seroni_usecase::DispatchJob::builder("orders:reminders:send", &target)`, adding `.scheduled_for(due)` (and optional `.expires_at(expiry)`) for a timer.
+Also `resolve_dispatch_target(base_url, prefix, endpoint)`; both return `Result<String, String>`. The use case passes `target` to its job type, `SEND_REMINDER.job(&target, &payload)`, adding `.scheduled_for(due)` (and optional `.expires_at(expiry)`) for a timer.
 
 </TabItem>
 </LangTabs>
@@ -588,7 +736,7 @@ For example, a use case admits receiver runs by the kind of principal:
 
 ```go
 func (SendInvoice) Authorize(
-	_ context.Context, cx fw.Context, _ usecase.Valid[Send],
+	_ context.Context, cx fw.Context, _ Send,
 ) (usecase.Grant, error) {
 	return usecase.RequireService(cx)
 }
@@ -962,7 +1110,7 @@ The platform's HTTP timeout for a firing is 10 s, so the receiver answers `202 {
 <TabItem label="Go">
 
 ```go
-job := logres.NewScheduledJob("nightly-export", "Nightly export", "0 2 * * *").
+job := logres.NewScheduledJob("nightly-export", "Nightly export", "0 0 2 * * *").
 	Tracking(true)
 ```
 
@@ -971,7 +1119,7 @@ job := logres.NewScheduledJob("nightly-export", "Nightly export", "0 2 * * *").
 
 ```java
 Definition.ScheduledJob job =
-    Definition.ScheduledJob.of("nightly-export", "Nightly export", "0 2 * * *")
+    Definition.ScheduledJob.of("nightly-export", "Nightly export", "0 0 2 * * *")
         .tracking(true);
 ```
 
@@ -982,18 +1130,20 @@ Definition.ScheduledJob job =
 const job: ScheduledJobDef = {
   code: "nightly-export",
   name: "Nightly export",
-  cron: "0 2 * * *",
+  cron: "0 0 2 * * *",
+  tracksCompletion: true,
 };
 ```
 
-`ScheduledJobDef` has no tracking or concurrency member in TypeScript.
+`concurrent: true` lets runs overlap; both default to off.
 
 </TabItem>
 <TabItem label="Rust">
 
 ```rust
-let job = ScheduledJobDef::new("nightly-export", "Nightly export", "0 2 * * *");
-// job.tracks_completion is true by default; set job.concurrent for overlap
+let job = ScheduledJobDef::new("nightly-export", "Nightly export", "0 0 2 * * *")
+    .tracking(true);
+// .allowing_concurrent(true) lets runs overlap; both default to false
 ```
 
 </TabItem>

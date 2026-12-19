@@ -63,26 +63,17 @@ code has this shape, so a reviewer, a new team member or a coding agent knows wh
 <LangTabs>
 <TabItem label="Go">
 
-```go title="orders/usecases.go" {"1":18-22} {"2":30} {"3":37} {"4":39-46}
+```go title="orders/usecases.go" {"1":9-13} {"2":21} {"3":28} {"4":30-37}
 // CancelOrderUseCase cancels an open order.
 type CancelOrderUseCase struct {
+	usecase.NoValidation[CancelOrder]
 	Orders Store
 	Events *event.Factory
 }
 
-// Name returns cancel-order.
-func (CancelOrderUseCase) Name() usecase.Name {
-	return usecase.MustName("cancel-order")
-}
-
-// Validate has nothing to check.
-func (CancelOrderUseCase) Validate(context.Context, fw.Context, CancelOrder) error {
-	return nil
-}
-
 // Authorize requires a principal.
 func (CancelOrderUseCase) Authorize(
-	_ context.Context, cx fw.Context, _ usecase.Valid[CancelOrder],
+	_ context.Context, cx fw.Context, _ CancelOrder,
 ) (usecase.Grant, error) {
 	return principalRequired(cx)
 }
@@ -261,9 +252,9 @@ team spends its time on the domain.
 
 The framework shines when you are building:
 
-- **Business services — standalone or alongside Logres** — start on PostgreSQL, any standard
-  OIDC provider, and direct SMTP in [standalone mode](/framework/standalone/), and opt into the
-  Logres platform later with zero changes to domain code.
+- **Business services on the Logres platform** — the platform delivers the events and jobs, keeps the
+  audit trail, signs users in and sends mail and push; the service holds the business logic. See
+  [Seroni and the Logres platform](/framework/logres-platform/).
 - **Domain-rich multi-tenant applications** — where every write needs business validation, an audit trail,
   and events other services can react to.
 - **Teams pairing engineers with coding agents** — because every service shares the same small,
@@ -356,17 +347,17 @@ are peer implementations held to them.
 
 | Implementation | Status & notes | Language and build |
 |---|---|---|
-| **Go** | Full implementation of the framework contracts; currently has the most internal use. Standard library first, linear Declare -> Build wiring, `seronivet` guardrails. | Go 1.27, modules under `seroni.logres.io/go` (`go/v0.15.0`) |
-| **Java** | Full peer implementation of the same contracts. Linear `App.create` -> `Boot` wiring, Vert.x 5 on virtual threads, `seroni-errorprone` guardrails, zero-Docker embedded PG 18. | Java 25, 12 consolidated Maven modules + `seroni-bom` / `seroni-app-parent` (`v0.15.1`) |
-| **TypeScript** | 16 `@seroni/*` workspace packages in `ts/packages/*` (plus `examples/orders-demo`) supporting Bun (`Bun.serve` + `Bun.SQL`) and Node 24 (`uWebSockets.js` + `postgres.js`), Kysely typed SQL, ML-DSA-65/OIDC, `SKIP LOCKED` outbox, multi-core clustering, and isolated background workers. | TypeScript 5.8+, strict erasable ESM, Bun / Node 24 (`ts/packages/*`) |
-| **Rust** | Full peer implementation of the same contracts across 32 workspace crates (foundation, data, HTTP/OpenAPI, auth & field workers, platform integration, partitioned push, server-rendered UI & themes, tracing, data protection, MCP, long-running operations, client lifecycle). | Rust 1.98 (edition 2024), workspace crates `rust/crates/seroni-*` (`rust-v0.7.0`, not on crates.io) |
+| **Go** | Full implementation of the framework contracts; currently has the most internal use. Standard library first, linear Declare -> Build wiring, `seronivet` guardrails. | Go 1.27, modules under `seroni.logres.io/go` (`go/v0.19.0`) |
+| **Java** | Full peer implementation of the same contracts. Linear `App.create` -> `Boot` wiring, Vert.x 5 on virtual threads, `seroni-errorprone` guardrails, zero-Docker embedded PG 18. | Java 25, 12 consolidated Maven modules + `seroni-bom` / `seroni-app-parent` (`v0.17.1`) |
+| **TypeScript** | Full peer implementation of the same contracts across 43 `@seroni/*` packages, on Bun (`Bun.serve` + `Bun.SQL`) and Node 24 (`uWebSockets.js` + `postgres.js`): the write path, Kysely typed SQL, workflows, long-running operations, platform integration, push, server-rendered UI with typed `h()` and Datastar, multi-core clustering and isolated background workers. | TypeScript 5.8+, strict erasable ESM, Bun / Node 24 (`ts-v0.2.0`, release tarballs, not on npm) |
+| **Rust** | Full peer implementation of the same contracts across 32 workspace crates (foundation, data, HTTP/OpenAPI, auth & field workers, platform integration, push, server-rendered UI & themes, tracing, data protection, MCP, long-running operations, client lifecycle). | Rust 1.98 (edition 2024), workspace crates `rust/crates/seroni-*` (`rust-v0.9.0`, not on crates.io) |
 
 All four implementations are kept honest by the [conformance vectors](/framework/conformance/):
 shared files of inputs and expected outputs that Go, Java, TypeScript and Rust test suites compare against. A
 mismatch between any implementation and the committed vector fails CI until the implementation or the
 contract is resolved.
 
-Capability pages use synced **Go**, **Java**, **TypeScript** (where built), and **Rust** tabs. The choice
+Capability pages use synced **Go**, **Java**, **TypeScript** and **Rust** tabs. The choice
 carries over between pages, and between this section and the platform SDK pages.
 
 ## Choosing a language
@@ -380,9 +371,8 @@ Choose the language that best fits your team and service:
   zero-Docker embedded PostgreSQL 18 for tests and checked SQL.
 - **TypeScript** targets teams running on Bun or Node 24 who want strict erasable ESM, Kysely typed SQL,
   discriminated `Result<T, E>` outcomes, `SO_REUSEPORT` multi-core clustering, and conformance-tested
-  interoperability with Go, Java, and Rust services. Core, data, write path, HTTP/SPA, HTTP client,
-  rate limiting, locks, secrets, auth, and Logres receivers are built; advanced modules (workflows,
-  process managers, long-running ops, flags, MCP, push, server-rendered UI) are not built yet.
+  interoperability with Go, Java, and Rust services. Server-rendered pages are typed `h()` calls, not
+  TSX, with the same kit, themes and Datastar wire as the other languages.
 - **Rust** is a full peer for teams building on Tokio, Axum, and `sqlx`, with compile-time typestate
   guardrails (`Valid`, `Authorized`, `Committed`), `#![deny(unsafe_code)]`, strict Clippy lints, and
   all 32 workspace crates passing the shared conformance vectors.

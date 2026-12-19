@@ -31,9 +31,10 @@ const MAX_SECTION_WORDS = 80;
 const MAX_CODE_COLS = 84;
 const LANGS = ['Go', 'Java', 'TypeScript', 'Rust'];
 const DIR = join(root, 'src/content/docs/framework');
-// Reference, status and meta pages have no example to lead with.
+// Reference, status and meta pages have no example to lead with (reference/ is the generated
+// API reference: its signatures are as the source has them, whatever their width).
 // The component catalogue is a list with live previews (KitDemo), not a guide.
-const SKIP = [/^specs\//, /-reference\.mdx?$/, /^(status|coding-agents|conformance|benchmarks|principles)\.mdx?$/, /^ui\/components\.mdx?$/];
+const SKIP = [/^specs\//, /^reference\//, /-reference\.mdx?$/, /^(status|coding-agents|conformance|benchmarks|principles|logres-platform)\.mdx?$/, /^ui\/components\.mdx?$/];
 
 // Pages that introduce a whole area: they lead with code but are mostly a map of other pages.
 const OVERVIEW = [/^index\.mdx?$/, /^ui\/overview\.mdx?$/];

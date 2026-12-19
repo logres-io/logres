@@ -1,0 +1,93 @@
+---
+// The "Complete API" box at the end of a framework Guide page: the Go packages the page is
+// written from, each with its synopsis and every exported symbol as a one-line signature that
+// links to its entry in the generated reference (/framework/reference/go/).
+//
+// Nothing is written on the page for it. The packages come from the page's `sources:` front
+// matter: an entry `fw:go/usecase` names the package in that directory, and an entry for a file
+// (`fw:go/usecase/loaded.go`, a test, a .templ) counts for the package it is in. The signatures
+// come from src/data/api-go.json, which scripts/generate/api-go.mjs writes.
+//
+// It is shown to a reader of Go only, the way <LangOnly lang="Go"> is: the reference exists for
+// Go alone. Included by overrides/MarkdownContent.astro.
+import api from '../data/api-go.json';
+import Deep from './Deep.astro';
+
+type Sym = { id: string; line: string; depth?: number };
+type Pkg = { importPath: string; name: string; dir: string; synopsis: string; symbols: Sym[] };
+
+const route = Astro.locals.starlightRoute;
+const data = route.entry.data as { sources?: string[]; generated?: boolean };
+const pageId = route.id.replace(/^\/|\/$/g, '');
+const guide = pageId.startsWith('framework/') && !pageId.startsWith('framework/reference/') && !pageId.startsWith('framework/specs/') && !data.generated;
+
+const byDir = new Map(Object.entries(api.packages as Record<string, Pkg>).map(([slug, p]) => [p.dir, { slug, ...p }]));
+const found = new Map<string, Pkg & { slug: string }>();
+if (guide) {
+	for (const source of data.sources ?? []) {
+		if (!source.startsWith('fw:go/')) continue;
+		// "fw:go/database/database.go, pool.go" and "fw:go/usecase (section 2)" name one path.
+		let path = source.slice('fw:'.length).split(/[\s,(]/)[0].replace(/\/+$/, '');
+		if (/\.[A-Za-z0-9]+$/.test(path.split('/').pop() ?? '')) path = path.slice(0, path.lastIndexOf('/'));
+		const pkg = byDir.get(path);
+		if (pkg) found.set(pkg.slug, pkg);
+	}
+}
+const pkgs = [...found.values()];
+
+// A type's members (depth 1) are nested under it, as on the reference page.
+function tree(symbols: Sym[]) {
+	const out: { sym: Sym; members: Sym[] }[] = [];
+	for (const s of symbols) {
+		if (s.depth && out.length) out[out.length - 1].members.push(s);
+		else out.push({ sym: s, members: [] });
+	}
+	return out;
+}
+---
+
+{
+	pkgs.length > 0 && (
+		<div class="fc-langonly" data-langs="Go">
+			<Deep summary={`Complete API: ${pkgs.map((p) => p.slug).join(', ')}`}>
+				<p>
+					Every exported symbol of the Go {pkgs.length === 1 ? 'package' : 'packages'} this page covers. A signature links to
+					its entry in the <a href={api.base}>Go API reference</a>, which has the declaration, the doc comment and the examples.
+				</p>
+				{pkgs.map((p) => {
+					const href = `${api.base}${p.slug}/`;
+					return (
+						<>
+							<p class="fc-api-package">
+								<a href={href}>
+									<code>{p.importPath}</code>
+								</a>
+								{p.synopsis && <> {p.synopsis}</>}
+							</p>
+							<ul class="fc-api-index">
+								{tree(p.symbols).map(({ sym, members }) => (
+									<li>
+										<a href={`${href}#${sym.id}`}>
+											<code>{sym.line}</code>
+										</a>
+										{members.length > 0 && (
+											<ul>
+												{members.map((m) => (
+													<li>
+														<a href={`${href}#${m.id}`}>
+															<code>{m.line}</code>
+														</a>
+													</li>
+												))}
+											</ul>
+										)}
+									</li>
+								))}
+							</ul>
+						</>
+					);
+				})}
+			</Deep>
+		</div>
+	)
+}

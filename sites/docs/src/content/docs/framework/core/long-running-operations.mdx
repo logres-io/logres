@@ -36,6 +36,13 @@ sources:
   - "fw:rust/crates/seroni-longrun/migrations/V0001__create_long_runs.sql"
   - "fw:rust/crates/seroni-logres/src/longrun.rs"
   - "fw:rust/crates/seroni-ui/src/kit/longrun.rs"
+  - "fw:rust/crates/seroni-ui/src/longruns.rs"
+  - "fw:ts/packages/longrun/src"
+  - "fw:ts/packages/longrun/test/rig.ts"
+  - "fw:ts/packages/longrun/test/lifecycle.test.ts"
+  - "fw:ts/packages/logres/src/longrun.ts"
+  - "fw:ts/packages/ui/src/longruns.ts"
+  - "fw:ts/packages/ui/test/longruns.test.ts"
 ---
 
 import { TabItem } from '@astrojs/starlight/components';
@@ -98,6 +105,37 @@ static final Kind<ExportParams, ExportCheckpoint, ExportResult> ORDERS_EXPORT =
 ```
 
 Jackson reads the stored JSON into the three classes, and the limits are withers.
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts title="orders/export.ts"
+import { defineKind, type Kind } from "@seroni/longrun";
+
+export interface ExportParams {
+  readonly pages: number;
+}
+
+/** The next page and the rows written so far. */
+export interface ExportCheckpoint {
+  readonly page: number;
+  readonly rows: number;
+}
+
+export interface ExportResult {
+  readonly rows: number;
+}
+
+export const OrdersExport: Kind<ExportParams, ExportCheckpoint, ExportResult> =
+  defineKind("orders-export", {
+    initialCheckpoint: () => ({ page: 0, rows: 0 }),
+    maxActive: 2,
+    timeLimitMs: 30 * 60_000,
+    stepAttempts: 3,
+  });
+```
+
+`initialCheckpoint` is the checkpoint before the first step. The stored JSON is taken as the three types; give `parseParams` and `parseCheckpoint` to check it (a refusal fails the run with `PARAMS_INVALID` or `CHECKPOINT_INVALID`). `defineKind` never throws: a bad name or limit is reported by `runs.handle`.
 
 </TabItem>
 <TabItem label="Rust">
@@ -195,6 +233,30 @@ static StepOutcome<ExportCheckpoint, ExportResult> exportPage(
 Before the first step there is no checkpoint, so `s.checkpointOr(first)` says where the work starts.
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts title="orders/export.ts" {8-10,13,15}
+import { orThrow, type StepFunction } from "@seroni/longrun";
+
+type ExportStep = StepFunction<ExportParams, ExportCheckpoint, ExportResult>;
+
+/** Writes one page in the step's transaction, with its checkpoint. */
+export const exportPage: ExportStep = async (ctx, s) => {
+  const page = s.checkpoint.page;
+  const sql =
+    "INSERT INTO exported_pages (run, client_id, page) VALUES ($1, $2, $3)";
+  orThrow(await s.tx.execute(sql, [s.run, ctx.client, page]));
+  const next = { page: page + 1, rows: s.checkpoint.rows + ROWS_PER_PAGE };
+  if (next.page >= s.params.pages) {
+    return s.done({ rows: next.rows });
+  }
+  return s.continue(next, { done: next.page, total: s.params.pages });
+};
+```
+
+`orThrow` turns a failed statement into a thrown error, so the step is tried again. `s.startedBy` is a `PrincipalId` or `undefined`, and `s.signal` ends when the delivery is cut short.
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust title="src/export.rs" {9-14,24}
@@ -234,10 +296,10 @@ The highlighted lines are the write and the outcome. The SQL is the application'
 
 | The step returns | The step's transaction | The run |
 |---|---|---|
-| `s.Continue(next, progress)` / `s.continueWith` / `StepOutcome::cont` | commits, with `next` as the checkpoint | stays `RUNNING`; another step follows |
-| `s.Done(result)` or `s.DoneWithObject(result, object)` / `StepOutcome::done`, `done_with_object` | commits | `SUCCEEDED` |
-| `s.Fail(code, message)` / `StepOutcome::fail` | commits | `FAILED` for good, with your code and a message for the reader |
-| an error (a panic; in Java an exception; in Rust `Err(StepError)`) | rolls back | the step is tried again after a wait |
+| `s.Continue(next, progress)` / `s.continueWith` / `s.continue` / `StepOutcome::cont` | commits, with `next` as the checkpoint | stays `RUNNING`; another step follows |
+| `s.Done(result)` or `s.DoneWithObject(result, object)` / `s.done`, `s.doneWithObject` / `StepOutcome::done`, `done_with_object` | commits | `SUCCEEDED` |
+| `s.Fail(code, message)` / `s.fail` / `StepOutcome::fail` | commits | `FAILED` for good, with your code and a message for the reader |
+| an error (a panic; in Java an exception; in TypeScript a thrown error; in Rust `Err(StepError)`) | rolls back | the step is tried again after a wait |
 
 Three rules keep a step safe:
 
@@ -264,6 +326,13 @@ return s.Fail(
 <TabItem label="Java">
 
 ```java
+return s.fail("NOT_A_SPREADSHEET", "The uploaded file is not a spreadsheet.");
+```
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts
 return s.fail("NOT_A_SPREADSHEET", "The uploaded file is not a spreadsheet.");
 ```
 
@@ -412,6 +481,36 @@ LongRunReceiver.mount(boot, fc.client(), fc.receivers(), runs);
 `LongRuns.declare(app)` declares the read, list and cancel operations for OpenAPI, and `runs.mount(routes)` binds them. The step function is registered with `runs.handle`.
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts title="orders/app.ts" collapse={1-3}
+import { longRunModule, table } from "@seroni/longrun";
+import { serveLongRuns } from "@seroni/logres/longrun";
+import { buildPartitions, dropAfter } from "@seroni/partitions";
+
+// declaring, beside the other modules
+const runsDecl = app.module(
+  longRunModule({ readAll: EXPORTS_READ_ALL, cancelAll: EXPORTS_CANCEL_ALL }),
+);
+
+// in the build function, after the migrations
+const parts = await buildPartitions({
+  databases: db,
+  tables: [table(dropAfter(90 * 24 * 3_600_000))],
+  boot,
+});
+if (!parts.ok) return parts;
+const runs = await runsDecl.build(boot, { db, partitions: parts.value });
+if (!runs.ok) return runs;
+const handled = runs.value.handle(OrdersExport, exportPage);
+if (!handled.ok) return handled;
+const served = serveLongRuns(fc, runs.value);
+if (!served.ok) return served;
+```
+
+`fc` is the built integration module (`FlowCatalystModule`'s `build`). Pass `runs.value.routes()` with your other routes: they are plain routes, not declared operations, so they are not in an OpenAPI document. `build` also takes `pushes`, `stores`, `signedResults`, `lockGate` and `localDelivery`.
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust title="src/lib.rs"
@@ -437,7 +536,7 @@ let runs = runs_decl
     .builder()
     .db(db)
     .partitions(&parts)
-    .with_pushes(LongRunPushes::postgres("orders", push_log))
+    .with_pushes(LongRunPushes::new(&pushes))
     .with_object_stores(stores)
     .with_signed_results()
     .with_locks(locks)
@@ -482,6 +581,20 @@ if (o.locks()) {
 ```
 
 `runsBuilder` is `LongRuns.Builder`; the loop runs behind the `LockStore`.
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts
+const key = LockKey.service(REPAIR_LOCK_NAME); // "fw-long-runs-repair"
+const runs = await runsDecl.build(boot, {
+  db,
+  partitions: parts.value,
+  lockGate: lockGate(lockStore, key, 5 * 60_000),
+});
+```
+
+`lockGate` is from `@seroni/locks`, `LockKey` from `@seroni/core`; `lockStore` is your `LockStore`.
 
 </TabItem>
 <TabItem label="Rust">
@@ -547,6 +660,34 @@ UseCase.named("request-orders-export", RequestExport.class, ExportRequested.clas
 ```
 
 `Started.plan(event)` is the plan with the start step in it (`addTo(plan, event)` adds it to a plan of your own). `Refused` means the parameters exceed `longrun.max-checkpoint-bytes`. `Authorize.PUBLIC` is the test's; yours names its permission.
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts title="orders/usecases.ts" {13,17}
+const EXPORT_REQUESTED = eventTypeCode("orders:reporting:export:requested");
+
+export function requestExport(
+  runs: Runs,
+  events: Events,
+): UseCase<RequestExport, DomainEvent> {
+  return {
+    name: useCaseName("request-orders-export"),
+    authorize: (ctx) => requirePermission(ctx, EXPORTS_START),
+    auditData: auditNone(),
+    async execute(ctx, authorized) {
+      const params = { pages: command(authorized).pages };
+      const started = runs.start(ctx, OrdersExport, params);
+      if (!started.ok) return started;
+      const id = started.value.id;
+      const requested = events.of(ctx, EXPORT_REQUESTED, id, { run: id });
+      return ok(started.value.addTo(emit(requested)));
+    },
+  };
+}
+```
+
+`runs.start` returns a `Result`: `VALIDATION` / `LONG_RUN_PARAMS_TOO_LARGE` when the parameters exceed `longrun.max-checkpoint-bytes`. `started.value.addTo(plan)` adds the start step to any plan.
 
 </TabItem>
 <TabItem label="Rust">
@@ -627,6 +768,26 @@ OperationHandler<io.logres.seroni.http.NoBody, RunView> start =
       };
     };
 ```
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts title="orders/routes.ts"
+const startExport = route({
+  method: "POST",
+  path: "/api/orders/exports",
+  module: "orders",
+  auth: { context: true },
+  handler: async (_req, c) => {
+    const pages = Number(c.query["pages"] ?? "1");
+    const run = await runner.run(exportUseCase, c.ctx, { pages });
+    if (!run.ok) return run;
+    return runs.accepted(c.ctx, committed(run.value).meta.subjectId);
+  },
+});
+```
+
+`runs.accepted` answers the whole `Response`: `202`, `Location` and the view. The route is a plain route; the event's subject is the run's id.
 
 </TabItem>
 <TabItem label="Rust">
@@ -722,6 +883,15 @@ int ended = runs.repair();
 ```
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts
+const { repaired, failures } = await runs.repair();
+```
+
+`repaired` is how many overdue runs it ended; `failures` holds a message for each run it could not end, after every run was tried.
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust
@@ -761,13 +931,38 @@ pushDecl.Topic(longrun.AnyTopicPattern("orders"), push.Requires(readAll.String()
 <TabItem label="Java">
 
 ```java
-Pushes.Declared pushDecl =
-    Pushes.declare(app, new ApplicationCode("orders"))
+Pushes pushes =
+    Pushes.builder(boot, db)
+        .application(new ApplicationCode("orders"))
         .topic(LongRuns.ownTopicPattern("orders"))
-        .topic(LongRuns.anyTopicPattern("orders"), READ_ALL);
+        .topic(LongRuns.anyTopicPattern("orders"), READ_ALL)
+        .build();
 ```
 
 Then `.pushes(pushes)` on `LongRuns.Builder`. A Java service sends every push through `Pushes` (in `seroni-data`).
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts
+const rules = [
+  pushRule(ownTopicPattern("orders")),
+  pushRule(anyTopicPattern("orders"), { requires: [EXPORTS_READ_ALL] }),
+];
+// pushRule returns a Rule, or a string that says what is wrong
+const pushDecl = app.module(pushModule(rules as Rule[]));
+
+// in the build function
+const pushes = buildPushes({ boot, declared: pushDecl });
+if (!pushes.ok) return pushes;
+const runs = await runsDecl.build(boot, {
+  db,
+  partitions: parts.value,
+  pushes: pushes.value.forModules(),
+});
+```
+
+`pushRule`, `pushModule` and `buildPushes` are from `@seroni/push-server`.
 
 </TabItem>
 <TabItem label="Rust">
@@ -783,8 +978,7 @@ let rules = vec![
         &["orders:admin:long-runs:read"],
     )?,
 ];
-// On LongRunBuilder: .with_pushes(LongRunPushes::postgres("orders", push_log))
-// or LongRunPushes::hub("orders", hub) / LongRunPushes::platform("orders")
+// On LongRunBuilder: .with_pushes(LongRunPushes::new(&pushes))
 ```
 
 </TabItem>
@@ -794,7 +988,7 @@ The first lets every signed-in principal follow the runs it started. The second 
 
 ### On a page: the progress component
 
-Do not render the view yourself or poll the read route. The UI kits have a component for one run: state, a bar and count while active, the error on failure, the result link on success, and a cancel button while the reader may cancel. It stays current from the run's pushes and stops when the run ends. Build it once where the application is wired, serve its two routes, and render a run in a page handler (highlighted: the component, and `Show`); `Show` reads the run as the page's reader, so a run they may not read is the read route's `404`. These are from the framework's tests:
+Do not render the view yourself or poll the read route. The UI kits have a component for one run: state, a bar and count while active, the error on failure, the result link on success, and a cancel button while the reader may cancel. The Vue component follows the run's pushes. The server-rendered one stays current on the live bridge's poll, or, given the UI module's push listeners and a platform push gateway, the moment the run's push arrives (gateway mode, below). Both stop when the run ends. Build it once where the application is wired, serve its routes, and render a run in a page handler (highlighted: the component, and `Show`); `Show` reads the run as the page's reader, so a run they may not read is the read route's `404`. These are from the framework's tests:
 
 <LangTabs>
 <TabItem label="Go">
@@ -807,8 +1001,7 @@ r.lr, err = fwui.NewLongRuns(ui, runs, pushes,
 		}
 		return ""
 	}),
-	fwui.LongRunLive(
-		fwui.WithDebounce(20*time.Millisecond), fwui.WithFallbackPoll(0)))
+	fwui.LongRunLive(fwui.WithFallbackPoll(2*time.Second)))
 if err != nil {
 	return nil, err
 }
@@ -827,7 +1020,7 @@ handler, err := httpfw.Compile(
 	httpfw.WithResolver(headers{}))
 ```
 
-The routes are `GET /ui/long-runs/{id}/live` and `POST /ui/long-runs/{id}/cancel`; `fwui.LongRunPrefix` moves them. `lr.Component(view)` renders a view you hold, such as a start's answer. The test turns the debounce down and the fallback poll off; an application need not.
+The routes are `GET /ui/long-runs/{id}/live`, `GET /ui/long-runs/{id}/refresh` and `POST /ui/long-runs/{id}/cancel`; `fwui.LongRunPrefix` moves them, and `fwui.LongRunPush(listeners)` turns on gateway mode. `lr.Component(view)` renders a view you hold, such as a start's answer. The component refreshes on the live bridge's poll (15 seconds by default); the example shortens it to two seconds.
 
 </TabItem>
 <TabItem label="Java">
@@ -840,55 +1033,75 @@ runViews =
         .title(kind -> kind.equals("orders-export") ? "Orders export" : "")
         .live(
             PushLive.Options.defaults()
-                .withDebounce(Duration.ofMillis(20))
-                .withFallbackPoll(Duration.ZERO))
+                .withFallbackPoll(Duration.ofSeconds(2)))
         .build();
 Routes routes = app.get(Routes.class);
 runViews.routes(routes);
 ```
 
-`LongRunViews` is in `seroni-ui`, which depends on `seroni-data` as an optional dependency: declare `seroni-data` in your build. In a page handler `runViews.show(context, id)` answers an `Outcome` with the component or the read's failure; `runViews.component(view)` renders a view you hold; `prefix(...)` moves the routes.
+`LongRunViews` is in `seroni-ui`, which depends on `seroni-data` as an optional dependency: declare `seroni-data` in your build. In a page handler `runViews.show(context, id)` answers an `Outcome` with the component or the read's failure; `runViews.component(view)` renders a view you hold; `prefix(...)` moves the routes, and `push(listeners)` turns on gateway mode.
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts title="orders/ui.ts" {1-5,14}
+const lr = LongRuns.create(ui, runs, {
+  title: (_cx, kind) => (kind === OrdersExport.name ? "Orders export" : ""),
+  live: { fallbackPollMs: 2_000 },
+  push: listeners,
+});
+if (!lr.ok) return err(startupError([{ module: "orders", message: lr.error }]));
+const exportPage = route({
+  method: "GET",
+  path: "/exports/{id}",
+  module: "orders",
+  auth: { context: true },
+  params: Obj({ id: Str() }),
+  handler: async (req, c) => {
+    const panel = await lr.value.show(c.ctx, c.params.id);
+    if (!panel.ok) return panel;
+    return ok(await ui.views.page(req, "Export", panel.value, { ctx: c.ctx }));
+  },
+});
+const routes = [
+  ...ui.routes(),
+  ...runs.routes(),
+  ...lr.value.routes(),
+  exportPage,
+];
+```
+
+`LongRuns` is from `@seroni/ui`; `ui` is the built UI module and `listeners` its `PushListeners`, whose `routes()` (the ticket route) you mount too. The routes are `GET /ui/long-runs/{id}/live`, `GET .../refresh` and `POST .../cancel`; `prefix` moves them. `lr.value.component(view)` renders a view you hold.
 
 </TabItem>
 <TabItem label="Rust">
 
 ```rust title="src/ui.rs"
-use seroni_ui::kit::longrun::{LongRunProps, long_run};
+use seroni_ui::{LongRunViews, RunExtras};
 
-let error_message = view.error.as_ref().map(|e| e.message.clone());
-let object = view.result_object.as_ref();
-let html = long_run(
-    &render_ctx,
-    &LongRunProps {
-        id: format!("run-{}", view.id),
+let lr = LongRunViews::new(Arc::clone(&views))
+    .with_push(&listeners)
+    .with_extras(|view| RunExtras {
         title: "Orders export".to_owned(),
-        state: view.state.as_str().to_owned(),
-        done: view.progress.done,
-        total: view.progress.total,
-        retrying: view.step_failures.is_some(),
-        cancel_requested: view.cancel_requested,
-        error_message: error_message.unwrap_or_default(),
-        result_href: object.and_then(|o| o.href.clone()).unwrap_or_default(),
-        result_name: object.and_then(|o| o.file_name.clone()).unwrap_or_default(),
-        cancel_action: if view.can_cancel {
-            format!("/ui/long-runs/{}/cancel", view.id)
-        } else {
-            String::new()
-        },
         live: format!("/ui/long-runs/{}/live", view.id),
-        class: String::new(),
-    },
-);
+        cancel_action: format!("/ui/long-runs/{}/cancel", view.id),
+    });
+lr.register_routes(&mut router, Arc::new(runs.clone()));
+
+// In a page handler: the run as the reader (404 when they may not read it)
+let view = runs.view(&cx, &id).await?;
+let panel = lr.component(&render_ctx, &view);
 ```
 
-It renders the same HTML, Datastar attributes and `kit.long_run.*` catalog keys as Go and Java; wire the live and cancel routes with `seroni_ui::live` and `runs.view` / `runs.cancel`.
+`LongRunViews` maps the view to the kit's `long_run` component (the same HTML, Datastar attributes and `kit.long_run.*` catalog keys as the other languages) and serves the refresh route. The live stream and the cancel route stay your own: build the stream with `seroni_ui::live_stream` and cancel with `runs.cancel`.
 
 </TabItem>
 </LangTabs>
 
 | Behaviour | Detail |
 |---|---|
-| Live stream | Opens while the run is active; the server renders it on connect and after each burst of pushes on the topic, and ends it after a final state. A reopened stream gets `204`, which ends Datastar's retries |
+| Live stream | Opens while the run is active; the server renders it on connect and on the live bridge's poll, and ends it after a final state. A reopened stream gets `204`, which ends Datastar's retries |
+| Gateway mode | With push listeners whose UI module has the platform's push gateway, and a view that names a topic, the component holds a push listener instead of the stream: the browser gets a ticket from the service, listens at the gateway, and on the run's push fetches the refresh route, which answers one render. The ticket is minted under the push rules, so declare the runs' topics. Without a gateway, or for a run without a topic, the component keeps its stream |
 | Cancel button | Posts to the component's own route, which applies the cancel rule and answers the component patched (a note says the run stops after the current step). A refusal is a flash message |
 | Title | Names the run by its kind, in the reader's language; an empty string gives "Background work" from the kit's catalog. Every other word is in `kit.long_run.*`, in English and Afrikaans |
 | Result link | The view's `resultObject.href`, the result route, which applies the read rule when followed. The component never holds a signed URL |
@@ -929,6 +1142,24 @@ return s.doneWithObject(
 The module needs `objectStores()` for the result route and `signedResults()` beside it for the redirect, for example `b -> b.readAll(READ_ALL).cancelAll(CANCEL_ALL).signedResults()` with `.objectStores(stores)` on `LongRuns.Builder`. Start-up refuses `signedResults()` without `objectStores()`. The expiry is `LongRuns.RESULT_LINK_EXPIRY`; write a large result with `ObjectStoreCapabilities.write`.
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts
+const content = new TextEncoder().encode("order,total\n1,10.00\n2,12.50\n");
+const key = objectKey(ctx.client, s.run, "orders.csv");
+orThrow(await reports.putObject(key, content, "text/csv"));
+return s.doneWithObject({ lines: 2 }, {
+  store: "reports",
+  key,
+  contentType: "text/csv",
+  fileName: "orders.csv",
+  bytes: content.byteLength,
+});
+```
+
+`reports` is `stores.get("reports")`. Pass `stores` and `signedResults: true` to `build`; start-up refuses the second without the first. A signed link works for one minute. Write a large result with `writeStream` from `@seroni/objectstore`.
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust
@@ -952,15 +1183,15 @@ Pass `.with_object_stores(stores)` and `.with_signed_results()` on `LongRunBuild
 
 | Topic | Detail |
 |---|---|
-| The key | `longrun.ObjectKey` (Java `ResultObject.key`, Rust `object_key`) builds `long-runs/{client}/{run id}/{file name}`. It is deterministic per run, so a retried step overwrites the same object |
-| Purge | [Client lifecycle](/framework/core/client-lifecycle/) purges `long-runs/{client}/` (`longrun.ObjectPrefix`, Java `ResultObject.prefix`, Rust `object_prefix`), even after the run partitions are dropped. Older records without the client segment stay readable (the record stores its full key). A custom key must include the client segment under a purge prefix |
-| In the view | `resultObject` (content type, file name, size, `href`), without store or key names. With `longrun.WithObjectStores` / `.objectStores(...)` / `.with_object_stores(...)`, `GET {base}/long-runs/{id}/result` downloads the file under the read rule |
+| The key | `longrun.ObjectKey` (Java `ResultObject.key`, TypeScript `objectKey`, Rust `object_key`) builds `long-runs/{client}/{run id}/{file name}`. It is deterministic per run, so a retried step overwrites the same object |
+| Purge | [Client lifecycle](/framework/core/client-lifecycle/) purges `long-runs/{client}/` (`longrun.ObjectPrefix`, Java `ResultObject.prefix`, TypeScript `objectPrefix`, Rust `object_prefix`), even after the run partitions are dropped. Older records without the client segment stay readable (the record stores its full key). A custom key must include the client segment under a purge prefix |
+| In the view | `resultObject` (content type, file name, size, `href`), without store or key names. With `longrun.WithObjectStores` / `.objectStores(...)` / `stores` / `.with_object_stores(...)`, `GET {base}/long-runs/{id}/result` downloads the file under the read rule |
 | Large files | By default that route reads the whole object into memory. Add `longrun.WithSignedResults()`: the route checks the read rule and that the object exists, then answers `303` to a [signed read URL](/framework/core/object-stores/) for that request, good for one minute (`longrun.ResultLinkExpiry`). Write the file with `objectstore.Write`, not `Put` |
 | Signed URLs | `href` stays the result route's path. A signed URL is a credential, so it is never in a view, push or log line. A memory or folder store signs only when the application mounts the signed routes and sets `object-stores.signed-urls.public-base-url`; otherwise the route serves the bytes |
 
 ## Reacting when a run ends
 
-Something often has to happen when a run ends: mail the person, tell another system, start the next piece of work. The last step cannot do it, because a run that fails, is cancelled or times out has no last step. So the worker writes a **domain event** to the outbox in the same transaction that makes the run terminal: exactly once, and never on start, step, retry or cancel request. The type is `{application}:long-run:run:ended` (`longrun.EndedType`, Java `Ended.type`, Rust `ended_type`), and its data is small on purpose:
+Something often has to happen when a run ends: mail the person, tell another system, start the next piece of work. The last step cannot do it, because a run that fails, is cancelled or times out has no last step. So the worker writes a **domain event** to the outbox in the same transaction that makes the run terminal: exactly once, and never on start, step, retry or cancel request. The type is `{application}:long-run:run:ended` (`longrun.EndedType`, Java `Ended.type`, TypeScript `endedType`, Rust `ended_type`), and its data is small on purpose:
 
 <LangTabs>
 <TabItem label="Go">
@@ -1008,6 +1239,24 @@ public record Ended(
 The JSON is the same as Go's, so a subscriber in either language reads the other's events.
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts title="@seroni/longrun event.ts"
+export interface RunEnded {
+  readonly id: string;
+  readonly kind: string;
+  readonly state: Extract<RunState, "SUCCEEDED" | "FAILED" | "CANCELLED">;
+  readonly errorCode?: string;
+  readonly startedBy?: string;
+  readonly createdAt: string;
+  readonly startedAt?: string;
+  readonly finishedAt: string;
+}
+```
+
+The instants are RFC 3339 text; the JSON matches the other languages.
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust title="src/event.rs"
@@ -1030,9 +1279,9 @@ The JSON matches Go and Java.
 </TabItem>
 </LangTabs>
 
-`state` is `SUCCEEDED`, `FAILED` or `CANCELLED`; a run stopped at its time limit is `FAILED` with `errorCode` `TIMED_OUT`. The event **never** carries the parameters, checkpoint, result or error message: they can hold your customers' data, and an event is copied to every subscriber. A handler that needs more reads the run with `runs.Read` (`runs.read` in Rust) for the event's client.
+`state` is `SUCCEEDED`, `FAILED` or `CANCELLED`; a run stopped at its time limit is `FAILED` with `errorCode` `TIMED_OUT`. The event **never** carries the parameters, checkpoint, result or error message: they can hold your customers' data, and an event is copied to every subscriber. A handler that needs more reads the run with `runs.Read` (`runs.read` in the other languages) for the event's client.
 
-Subscribe like to any event type of your own: declare a subscription that names the type and handle it on a [named dispatch endpoint](/framework/logres/receivers/) of its own. You do not declare the event type: `logres.ServeLongRuns` (Java `LongRunReceiver`, Rust `serve_long_runs`) adds it to the definitions `sync` sends.
+Subscribe like to any event type of your own: declare a subscription that names the type and handle it on a [named dispatch endpoint](/framework/logres/receivers/) of its own. You do not declare the event type: `logres.ServeLongRuns` (Java `LongRunReceiver`, TypeScript `serveLongRuns`, Rust `serve_long_runs`) adds it to the definitions `sync` sends.
 
 <LangTabs>
 <TabItem label="Go">
@@ -1081,6 +1330,30 @@ receivers.onDispatch(
 ```
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts title="orders/ended.ts"
+// the subscription, among the definitions given to the integration module
+const subscriptions: SubscriptionDef[] = [
+  {
+    code: "export-ended",
+    name: "An export ended",
+    eventTypes: [endedType("orders")],
+    target: "/fc/dispatch/export-ended",
+  },
+];
+
+// the handler, on the named endpoint (this one records what it was given)
+fc.receivers.onDispatchNamed("export-ended", endedType("orders"), (ctx, d) => {
+  const ended = d.data as RunEnded;
+  if (ended.kind === "orders-export") seen.push({ ctx, ended });
+  return DispatchResults.ack();
+});
+```
+
+`d.data` is the event's data as JSON; read it as `RunEnded`, or decode it with a schema of your own.
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust title="src/ended.rs"
@@ -1114,7 +1387,7 @@ The event is written for every kind of the application, so a handler checks `d.D
 
 ## Running without the platform, on your own machine
 
-A developer who starts the service alone, with `flowcatalyst.enabled` false, has nothing that delivers a run's jobs, so `longrun.Start` fails. The **local driver** (`longrun.WithLocalDelivery()`, Java `localDelivery()`, Rust `.with_local_delivery()`) delivers them inside the same process, for development and for tests that want a run to finish by itself:
+A developer who starts the service alone, with `flowcatalyst.enabled` false, has nothing that delivers a run's jobs, so `longrun.Start` fails. The **local driver** (`longrun.WithLocalDelivery()`, Java `localDelivery()`, TypeScript `localDelivery: true`, Rust `.with_local_delivery()`) delivers them inside the same process, for development and for tests that want a run to finish by itself:
 
 <LangTabs>
 <TabItem label="Go">
@@ -1138,6 +1411,19 @@ if (o.local()) {
 ```
 
 Decide `o.local()` at your own start-up: `APP_ENV` is `local` or `test` and Logres is disabled. The application's code in the jobs is the name you gave `App.create(...)`.
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts
+const runs = await runsDecl.build(boot, {
+  db,
+  partitions: parts.value,
+  localDelivery: local,
+});
+```
+
+Decide `local` at your own start-up: `APP_ENV` is `local` or `test` and the Logres module is disabled. The application's code in the jobs is the name you gave `App.declare`.
 
 </TabItem>
 <TabItem label="Rust">
@@ -1237,7 +1523,7 @@ A checkpoint is a cursor, not a buffer. If yours nears the size limit, store the
 
 ## Testing
 
-`longrun/longruntest` (Java `LongRunTestPlatform`, Rust `seroni_longrun::testing::LongRunTestPlatform`) stands in for the platform: it reads the runs' dispatch jobs from the outbox and delivers them in process. A job scheduled for later (a retry, the deadline timer) is delivered once the application's clock reaches its time, so a test moves the clock instead of waiting. For example, a step that fails and is tried again:
+`longrun/longruntest` (Java `LongRunTestPlatform`, TypeScript `LongRunTestPlatform` of `@seroni/longrun`, Rust `seroni_longrun::testing::LongRunTestPlatform`) stands in for the platform: it reads the runs' dispatch jobs from the outbox and delivers them in process. A job scheduled for later (a retry, the deadline timer) is delivered once the application's clock reaches its time, so a test moves the clock instead of waiting. For example, a step that fails and is tried again:
 
 <LangTabs>
 <TabItem label="Go">
@@ -1286,6 +1572,26 @@ assertThat(run.steps()).isEqualTo(1);
 `LongRunTestPlatform` reads the module's own database and delivers as service principal `svc_longruntest`; `jobs()` and `deliver(job)` give a test the order.
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts title="longrun/test/lifecycle.test.ts"
+const platform = new LongRunTestPlatform(runs, db);
+
+await platform.run(); // the first attempt throws
+let run = await read(acmeAnn(), id);
+assert.equal(run.stepFailures, 1);
+assert.equal(run.nextAttemptAt, clock.now() + 5000);
+
+clock.advanceMs(5000);
+await platform.run(); // the second attempt throws: twice the wait
+run = await read(acmeAnn(), id);
+assert.equal(run.stepFailures, 2);
+assert.equal(run.nextAttemptAt, clock.now() + 10_000);
+```
+
+`run()` returns a `Result` with the number of deliveries; the clock is the module's (a `FakeClock`). The platform delivers as service principal `svc_longruntest`; `jobs()` and `deliver(job)` give a test the order.
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust title="tests/integration.rs"
@@ -1309,7 +1615,7 @@ It delivers as service principal `svc_longruntest`; `platform.jobs().await?` and
 </TabItem>
 </LangTabs>
 
-`Platform.Jobs` lists the jobs not yet acknowledged and `Platform.Deliver` delivers one, to deliver a job twice (a duplicate does nothing) or cancel between two deliveries. To test a run that nothing delivers, move the clock past its deadline and the grace, and call `runs.Repair` (Java `runs.repair()`, Rust `runs.repair().await`):
+`Platform.Jobs` lists the jobs not yet acknowledged and `Platform.Deliver` delivers one, to deliver a job twice (a duplicate does nothing) or cancel between two deliveries. To test a run that nothing delivers, move the clock past its deadline and the grace, and call `runs.Repair` (`runs.repair()` in the other languages):
 
 <LangTabs>
 <TabItem label="Go">
@@ -1327,6 +1633,14 @@ if n := r.repair(); n != 0 {
 ```java
 r.clock.advance(Duration.ofMinutes(35));
 assertThat(r.runs.repair()).as("a pass inside the grace").isZero();
+```
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts
+clock.advanceMs(35 * 60_000);
+assert.equal((await runs.repair()).repaired, 0, "a pass inside the grace");
 ```
 
 </TabItem>
@@ -1361,6 +1675,17 @@ Rig.eventually("the run to succeed", () -> stateOf(r, id) == State.SUCCEEDED);
 ```
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts
+const id = await startExport(acmeAnn(), 3);
+await eventually("the run to succeed", async () =>
+  (await read(acmeAnn(), id)).state === "SUCCEEDED");
+```
+
+`runs.pollLocal()` makes one poll now, for a test that would rather not wait.
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust
@@ -1377,6 +1702,7 @@ Do not use both in one test: each would redeliver the other's jobs. That is harm
 |---|---|
 | Go | `go/longrun/longrun_test.go` (a delivery that dies mid-step), `go/logres/longruns_test.go` (signed jobs to the real endpoint across a restart) |
 | Java | `LongRunTest`, `EndEventTest`, `RepairTest`, `LocalDriverTest` in `seroni-data`; `LongRunReceiverTest` in `seroni-logres` |
+| TypeScript | `ts/packages/longrun/test/`: `lifecycle.test.ts`, `extra.test.ts` (gates, repair, local driver), `http.test.ts`, `module.test.ts`; `serveLongRuns` in `ts/packages/logres/test/module-boot.test.ts`; the component in `ts/packages/ui/test/longruns.test.ts` |
 | Rust | `seroni-longrun/tests/integration.rs`: lifecycle, retries, cancels, object results, signed redirects, end events, repair, local delivery |
 
 ## Not built
@@ -1392,15 +1718,15 @@ Do not use both in one test: each would redeliver the other's jobs. That is harm
 
 ## API at a glance
 
-| Task | Go | Java | Rust |
-|---|---|---|---|
-| Define a kind | `longrun.NewKind[P, C, R](name, opts...)` | `Kind.of(name, P.class, C.class, R.class)` | `Kind::new(name)` |
-| Declare and build | `longrun.Declare`, `Declared.Build`, `logres.ServeLongRuns` | `LongRuns.declare`, `LongRuns.builder`, `LongRunReceiver.declare` / `mount` | `LongRunModule`, `runs_decl.builder()`, `seroni_logres::serve_long_runs` |
-| Register the step | `longrun.Handle(runs, kind, stepFn)` | `runs.handle(kind, stepFn)` | `runs.handle(kind, step_fn)` |
-| Start in a use case | `longrun.Start(runs, cx, kind, params)` then `started.Step()` | `runs.start(cx, kind, params)` then `Started.plan(ev)` | `runs.start(&cx, &kind, &params)` then `started.step()` |
-| Outcomes | `s.Continue`, `s.Done`, `s.DoneWithObject`, `s.Fail` | `s.continueWith`, `s.done`, `s.doneWithObject`, `s.fail` | `StepOutcome::{cont, cont_after, done, done_with_object, fail}` |
-| Answer `202`, read, cancel | `runs.Accepted`, `View`, `List`, `Cancel`, `Read` | `runs.accepted`, `view`, `list`, `cancel`, `read` | `runs.accepted`, `view`, `list`, `cancel`, `read` |
-| Progress component | `fwui.NewLongRuns(...)` | `LongRunViews.builder(views, runs)` | `seroni_ui::kit::longrun::long_run` |
-| Test | `longruntest.New(runs, db, clock)` | `LongRunTestPlatform.of(runs, clock)` | `LongRunTestPlatform::new(runs, db, clock)` |
+| Task | Go | Java | TypeScript | Rust |
+|---|---|---|---|---|
+| Define a kind | `longrun.NewKind[P, C, R](name, opts...)` | `Kind.of(name, P.class, C.class, R.class)` | `defineKind<P, C, R>(name, opts)` | `Kind::new(name)` |
+| Declare and build | `longrun.Declare`, `Declared.Build`, `logres.ServeLongRuns` | `LongRuns.declare`, `LongRuns.builder`, `LongRunReceiver.declare` / `mount` | `longRunModule(opts)`, `declared.build(boot, opts)`, `serveLongRuns` (`@seroni/logres/longrun`) | `LongRunModule`, `runs_decl.builder()`, `seroni_logres::serve_long_runs` |
+| Register the step | `longrun.Handle(runs, kind, stepFn)` | `runs.handle(kind, stepFn)` | `runs.handle(kind, stepFn)` | `runs.handle(kind, step_fn)` |
+| Start in a use case | `longrun.Start(runs, cx, kind, params)` then `started.Step()` | `runs.start(cx, kind, params)` then `Started.plan(ev)` | `runs.start(ctx, kind, params)` then `started.addTo(plan)` | `runs.start(&cx, &kind, &params)` then `started.step()` |
+| Outcomes | `s.Continue`, `s.Done`, `s.DoneWithObject`, `s.Fail` | `s.continueWith`, `s.done`, `s.doneWithObject`, `s.fail` | `s.continue`, `s.done`, `s.doneWithObject`, `s.fail` | `StepOutcome::{cont, cont_after, done, done_with_object, fail}` |
+| Answer `202`, read, cancel | `runs.Accepted`, `View`, `List`, `Cancel`, `Read` | `runs.accepted`, `view`, `list`, `cancel`, `read` | `runs.accepted`, `view`, `list`, `cancel`, `read` | `runs.accepted`, `view`, `list`, `cancel`, `read` |
+| Progress component | `fwui.NewLongRuns(...)` | `LongRunViews.builder(views, runs)` | `LongRuns.create(ui, runs, opts)` (`@seroni/ui`) | `seroni_ui::LongRunViews::new(views)` |
+| Test | `longruntest.New(runs, db, clock)` | `LongRunTestPlatform.of(runs, clock)` | `new LongRunTestPlatform(runs, db)` | `LongRunTestPlatform::new(runs, db, clock)` |
 
 The specification is `docs/contracts/long-running-operations.md` in the framework repository.

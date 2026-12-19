@@ -17,6 +17,8 @@ export default defineConfig({
 	// Legacy fcdev, fc-server, and flowcatalyst paths redirect to their logres equivalents so old bookmarks keep working.
 	redirects: {
 		'/framework/ui/gallery': '/ui-kit-gallery/index.html',
+		// Standalone mode was removed on 2026-12-18; its page became the page on the platform.
+		'/framework/standalone': '/framework/logres-platform/',
 		'/start/install-fcdev': '/start/install-logres/',
 		'/platform/fcdev': '/platform/logres/',
 		'/platform/fc-server': '/platform/logres-server/',

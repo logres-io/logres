@@ -1,7 +1,13 @@
 ---
-// Starlight's page body, plus four scripts.
+// Starlight's page body, plus the "Complete API" box of a framework Guide page and five scripts.
 //
-// A link to an id inside a closed <Deep> block opens the block (Deep.astro).
+// The box (CompleteApi.astro) lists the Go packages the page's `sources:` name, for a reader of
+// Go: it is added here, after the page's own content, so no page has to carry it.
+//
+// A link to an id inside a closed <Deep> block opens the block (Deep.astro). An entry of the API
+// reference is such a block with the id on the block itself.
+//
+// "Expand all" and "Collapse all" on an API reference page open and close every entry.
 //
 // A long name in code inside a table cell (an environment variable, a path) may wrap after "_",
 // "/", "." or ":", so it does not set the width of its column. Without the script the stylesheet
@@ -14,9 +20,10 @@
 // A code block's Copy button says "Copied!" in its label too, for a moment after a click
 // (Expressive Code changes only the icon and announces it).
 import Default from '@astrojs/starlight/components/MarkdownContent.astro';
+import CompleteApi from '../CompleteApi.astro';
 ---
 
-<Default><slot /></Default>
+<Default><slot /><CompleteApi /></Default>
 
 <script>
 	// A link to an id inside a closed <Deep> block (or several, nested) opens them, then scrolls.
@@ -35,6 +42,21 @@ import Default from '@astrojs/starlight/components/MarkdownContent.astro';
 	}
 	reveal();
 	addEventListener('hashchange', reveal);
+	// A link to the entry the address already names changes no hash: open it all the same.
+	document.addEventListener('click', (e) => {
+		const a = (e.target as Element | null)?.closest<HTMLAnchorElement>('.sl-markdown-content a[href^="#"]');
+		if (a && a.getAttribute('href') === location.hash) reveal();
+	});
+</script>
+
+<script>
+	// API reference pages: open or close every entry at once.
+	document.addEventListener('click', (e) => {
+		const button = (e.target as Element | null)?.closest<HTMLElement>('[data-fc-api-all]');
+		if (!button) return;
+		const open = button.dataset.fcApiAll === 'open';
+		for (const d of document.querySelectorAll<HTMLDetailsElement>('.sl-markdown-content details.fc-api')) d.open = open;
+	});
 </script>
 
 <script>

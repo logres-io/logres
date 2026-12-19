@@ -68,6 +68,26 @@ Secret password =
 Build `FlowCatalyst.Service fc` first; start-up fails if `flowcatalyst.enabled` is false.
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts title="orders/secrets.ts" {2,6}
+import { ClientId } from "@seroni/core";
+import { platformSecretStore } from "@seroni/logres";
+import { SecretResolver } from "@seroni/secrets";
+
+const resolver = new SecretResolver({
+  stores: { platform: platformSecretStore({ platform }) },
+  defaultStore: "platform",
+});
+
+const password = await resolver.require(ClientId.of("acme"), "sftp-password");
+// a Result: not found, refused or a store failure
+if (!password.ok) return password;
+```
+
+`platform` is the `PlatformClient` of the [module](/framework/logres/module/). `platformSecretStore` throws when the section, the cache options or the platform setting are invalid; `createPlatformSecretStore` takes the same options and returns a `Result` with a `StartupError` instead. The store keeps its own cache (`cache: { ttlMs, maxEntries, staleIfErrorMs }`), unlike Rust's.
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust title="orders/secrets.rs" {6-10,13-16,19}
@@ -100,9 +120,9 @@ let found = resolver.resolve(&acme, &SecretRef::parse("sftp-password")?).await?;
 | Fact | Detail |
 |---|---|
 | Where a secret lives | The platform property `(application, section, name)` at the client's scope. The application is the one the module is configured for (Java: `flowcatalyst.application`), so a reference cannot name another; the default section is `secrets`. |
-| `platform` secrets driver | Go, Java and Rust: built |
-| Write through the resolver (`Put`) | Go and Java: built; Rust: read only |
-| Admin section `platform-config` and its page | Java: built; Go and Rust: not built |
+| `platform` secrets driver | Go, Java, TypeScript and Rust: built |
+| Write through the resolver (`Put`) | Go, Java and TypeScript: built; Rust: read only |
+| Admin section `platform-config` and its page | Java: built; TypeScript: the section and its operations (`platformConfigAdmin` in `@seroni/admin/platform-config`), no page in `@seroni/admin-ui` yet; Go and Rust: not built |
 
 The wire is in the [specification](/framework/specs/platform-config/).
 
@@ -161,6 +181,23 @@ switch (secrets.resolve(clientId, ref)) {
   case SecretResult.Refused r -> { /* r.reason(): not a secret */ }
 }
 // resolve throws SecretStoreException when the store fails
+```
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts {2}
+const res = await resolver.resolve(clientId, "sftp-password");
+if (!res.ok) return res; // a store failure: the platform is down or refused
+switch (res.value.kind) {
+  case "found":
+    use(res.value.value.reveal());
+    break;
+  case "not-found":
+  case "refused":
+    // no such secret, or the platform says the property is not a secret
+    break;
+}
 ```
 
 </TabItem>
@@ -228,6 +265,26 @@ SecretResolver secrets =
 The section name is checked when the store is built.
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts
+const resolver = new SecretResolver({
+  stores: {
+    platform: platformSecretStore({ platform }),
+    ftp: platformSecretStore({
+      platform,
+      name: "ftp",
+      section: "ftp",
+      cache: { ttlMs: 60_000, maxEntries: 1_000 },
+    }),
+  },
+  defaultStore: "platform",
+});
+```
+
+Building throws a `RangeError` when the section is not `[a-z][a-z0-9-]{0,63}` or a cache option is out of range, and an `Error` when the platform client is disabled.
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust
@@ -272,7 +329,7 @@ without a call. There is **no fall-back** to the global value.
 | `404` with code `Config_NOT_FOUND` or `Client_NOT_FOUND` | `NotFound` (never cached) |
 | any other `404` (no code, another code, a proxy's page) | a store failure, not a missing secret |
 | `400 NOT_A_SECRET` | `Refused` |
-| `403`, a server error, a network error or an undecodable answer | a store failure (Go: `*secrets.StoreError`; Java: `SecretStoreException`; Rust: `SecretStoreError::Store`) that names the store, client and secret, and never a value or a response body |
+| `403`, a server error, a network error or an undecodable answer | a store failure (Go: `*secrets.StoreError`; Java: `SecretStoreException`; TypeScript: a `SecretStoreError`; Rust: `SecretStoreError::Store`) that names the store, client and secret, and never a value or a response body |
 
 ### Caching
 
@@ -292,6 +349,14 @@ resolver.EvictAll()
 ```java
 secrets.evict(clientId, ref);
 secrets.evictAll();
+```
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts
+resolver.evict(clientId, "sftp-password");
+resolver.evictAll();
 ```
 
 </TabItem>
@@ -351,6 +416,24 @@ client.setConfigProperty(
 
 `configProperties()` and `deleteConfigProperty(...)` also exist. `onBehalfOf` is sent as `X-On-Behalf-Of`,
 so the audit row names the person too. `Revealed` and `SetRequest` print as `value=withheld`.
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts
+const revealed = await platform.revealConfigSecret(
+  "secrets", "sftp-password", "acme",
+);
+if (revealed.ok) {
+  // revealed.value.value is a Secret; revealed.value.clientId the stored id
+}
+
+const stored = await platform.setConfigSecret(
+  "secrets", "sftp-password", "acme", Secret.of(newValue),
+);
+```
+
+Failures are a `PlatformError` with `kind` `not_found`, `rejected`, `forbidden`, `disabled` or `other`. `canonicalClient(client)` returns the stored id seen earlier. Reads and deletes exist too: `listPlatformConfig()`, `setConfigProperty(...)` and `deleteConfigProperty(...)`, and `PlatformConfigClient` wraps them with a snapshot cache that evicts the wired secret stores on a write.
 
 </TabItem>
 <TabItem label="Rust">

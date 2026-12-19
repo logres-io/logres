@@ -13,7 +13,9 @@ This page mirrors the framework contract `docs/contracts/platform-config.md` and
 Status: design 2026-10-23, Java first. Amended 2026-10-25 (section 8, "Amendments of 2026-10-25"): per-client
 confinement and `CLIENT_FORBIDDEN` restored, `X-On-Behalf-Of`, strict not-found codes, cache aliases / stale-on-error /
 single flight, one name rule for properties and secrets. Java side built 2026-10-23 (section 8); the UI (section 5) built
-2026-10-23 and brought in line with the amendments 2026-10-25 (section 8); the real-platform run (section 6) is not done. Depends on the platform's secret reveal endpoint (platform repo, commit
+2026-10-23 and brought in line with the amendments 2026-10-25 (section 8); the real-platform run (section 6) is not done. TypeScript built 2026-12-17: the driver with its cache rules and
+writing (`PlatformSecretStore`, `platformSecretStore` in `@seroni/logres`) and the admin section's operations
+(`platformConfigAdmin` in `@seroni/admin`), not a page. Depends on the platform's secret reveal endpoint (platform repo, commit
 `4d4c6c8c`, published doc `70-platform-configuration.md`) and on the SDK releases of 2026-10-23.
 
 ## 1. What it is for
@@ -134,12 +136,13 @@ used for invalidation in this version (it would need a second call per lookup). 
 **Logging.** Store name, client and secret name at most, DEBUG on success; never a value, never a
 response body. `Secret` keeps its redacted `toString`.
 
-**Writing (added 2026-12-03, Go; Java not yet).** The driver can also set a secret, for
+**Writing (added 2026-12-03, Go; TypeScript too; Java not yet).** The driver can also set a secret, for
 [data protection](/framework/specs/data-protection/) (a client's key ring, and the marker of a destroyed key): the
 set call of section 2 at the client's scope with `valueType` `SECRET` and no description, as the
 application's service account and with no `X-On-Behalf-Of` (the driver acts as the application). In
 Go it is `PlatformClient.SetConfigSecret` behind the optional `secrets.Writer` of the secrets
-contract (section 4, "Writing a secret"). Any failure (`403`, `404 Client_NOT_FOUND`, a `400`, a
+contract (section 4, "Writing a secret"); in TypeScript `PlatformSecretStore.put`, over
+`PlatformClient.setConfigSecret` (`@seroni/logres`). Any failure (`403`, `404 Client_NOT_FOUND`, a `400`, a
 `5xx`, the network) is a `SecretStoreException` / `*secrets.StoreError` naming the store, client and
 secret, never the value or a response body; a client that is neither a platform client id nor an
 identifier is refused without a call. The stored client id in the answer is learned as for a reveal.
@@ -221,7 +224,7 @@ client and the operation; never a value.
 of the `platform` secrets driver (section 3), so per-client secrets appear in this page under section
 `secrets`, scoped to a client. That is the intended way to manage them.
 
-## 5. The shared UI (`@seroni/ui`)
+## 5. The shared UI (`@flowcatalyst/ui`)
 
 A seventh standard page, id `platform-config`, route `/admin/platform-config`, `meta.permission`
 `{app}:admin:platform-config:view`, mounted by `standardAdminPages(application, ids?)` like the other
@@ -280,7 +283,8 @@ module, are shown on the value field. **Names**: the form's property rule is `Se
 4. The framework logs every reveal and write with the signed-in principal.
 5. Java only for now; Go and Rust get a hand-off after the Java side is confirmed against a real platform.
    *Go built 2026-11-07* (the driver and its cache rules, not the admin section or the UI page): see
-   the secrets contract section 4, `platform`.
+   the secrets contract section 4, `platform`. *TypeScript built 2026-12-17* (the driver, its cache rules and
+   the admin section's operations, not a page).
 
 ## 8. As built
 
@@ -307,7 +311,7 @@ Differences from the text above, and why:
    not included). The platform returns the whole list, the filter is applied here.
 5. **The driver takes a client id or a client identifier** (amended 2026-10-23, after the platform started resolving
    both): a `ClientId` that matches neither `clt_[A-Za-z0-9]{1,60}` nor a slug is `Refused` without a call; an
-   application that names its clients by code (`acme`, `acme`) passes the code through unchanged. An empty `value` in a `200` is an undecodable answer.
+   application that names its clients by code (`acme`, `globex`) passes the code through unchanged. An empty `value` in a `200` is an undecodable answer.
 6. **Core changes**: `SecretStores.cached` became public so the driver outside core can use the cache; the placeholder
    `SecretStores.platform()` still exists and fails start-up naming `PlatformSecrets.store()`.
 7. The failure cause of a driver error is dropped (a decoder's message can quote what it read); the message is the

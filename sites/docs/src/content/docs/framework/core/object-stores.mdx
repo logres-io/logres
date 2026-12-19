@@ -77,6 +77,31 @@ Optional<byte[]> back = archive.get("sets/2026-10-21/apply-1.json");
 ```
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts title="stores.ts" {6-7,13-14}
+import { ObjectStores, ObjectStoresModule, s3Store } from "@seroni/objectstore";
+
+// declare, on the app:
+const declared = app.module(ObjectStoresModule);
+
+// inside build(boot: Boot):
+const built = await ObjectStores.builder()
+  .declared(declared)
+  .store("archive", s3Store("acme-archive", { prefix: "ingest/sets" }))
+  .defaultStore("archive")
+  .build(boot);
+if (!built.ok) return built;
+const archive = built.value.requireDefault(); // or require("archive"); a Result
+if (!archive.ok) throw new Error(archive.error);
+await archive.value.put("sets/2026-10-21/apply-1.json", bytes);
+const back = await archive.value.get("sets/2026-10-21/apply-1.json");
+// back.value is a Uint8Array, or undefined when absent
+```
+
+Every operation returns a `Promise` of a `Result`, with an `ObjectStoreError` on failure.
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust title="stores.rs" {9,15-16}
@@ -125,7 +150,7 @@ The model is a map from key to whole value, held outside your database.
 | Rule | What it means |
 |---|---|
 | A put replaces the whole value | A reader sees the old value or the new one, never a mixture. With several writers on one key the store holds one value whole; which one wins is not defined, because there are no conditional puts |
-| Absent is not an error | A get of a missing key returns empty (Java `Optional`), `found == false` (Go) or `Ok(None)` (Rust); deleting a missing key succeeds |
+| Absent is not an error | A get of a missing key returns empty (Java `Optional`, TypeScript `undefined`), `found == false` (Go) or `Ok(None)` (Rust); deleting a missing key succeeds |
 | Failures are not retried | A failing disk, network or S3 is an error naming the store and key; only the AWS SDK's own retry policy applies on S3. Your code decides what to do |
 | A put is not part of your transaction | If a use case puts an object and its transaction rolls back, the object stays; if the commit succeeds and the put failed, the row points at nothing |
 
@@ -150,6 +175,16 @@ if err := photos.PutObject(ctx, key, objectstore.Object{
 ```java
 String key = "proofs/" + newId + ".jpg";
 photos.put(key, jpeg, "image/jpeg"); // throws: nothing is committed
+// now commit the row that holds key
+```
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts
+const key = `proofs/${newId}.jpg`;
+const put = await photos.putObject(key, jpeg, "image/jpeg");
+if (!put.ok) return put; // nothing is committed
 // now commit the row that holds key
 ```
 
@@ -194,6 +229,18 @@ return Response.bytes(200, photo.contentType(), photo.content());
 ```
 
 Without a type on put it reads as `StoredObject.DEFAULT_CONTENT_TYPE`. Validation is `StoredObject.checkContentType`; a bad type throws `IllegalArgumentException`.
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts
+await photos.putObject(`proofs/${jobId}.jpg`, jpeg, "image/jpeg");
+const obj = await photos.getObject(`proofs/${jobId}.jpg`);
+// obj.value?.content, obj.value?.contentType; without a type on put, the type
+// reads back as DEFAULT_CONTENT_TYPE
+```
+
+Validation is `checkContentType`; a bad type is an `invalid-argument` error.
 
 </TabItem>
 <TabItem label="Rust">
@@ -269,6 +316,24 @@ ObjectStores.builder(boot)
 The memory and folder factories take `withMaxBytes(n)` and `withMaxStreamBytes(n)` (see [Keys and limits](#keys-and-limits)). S3 options are copies from `with...` methods.
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts
+// Local and test only.
+.store("scratch", folderStore("/var/tmp/scratch"))
+.store("t", memoryStore({ maxBytes: 4096 }))
+```
+
+| Factory | Driver | Needs |
+|---|---|---|
+| `memoryStore()` | `memory` | nothing; for tests |
+| `folderStore(dir)` | `folder` | an absolute directory; `APP_ENV` `local` or `test`, else start-up fails |
+| `s3Store(bucket, opts?)` | `s3`: `fetch` with SigV4 signing | an existing bucket; `region`, `endpoint` and `credentials` as options, else the environment |
+
+`memoryStore` and `folderStore` take `maxBytes` and `maxStreamBytes`. A bad argument fails `build`
+naming the store; `build` returns an `ObjectStores` with `get(name)`, `require(name)` and `names()`.
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust
@@ -308,15 +373,15 @@ ObjectStores::builder()
 
 ### S3 options
 
-| Option | Go (`s3store.`) | Java (`with...`) | Rust (`with_...`) | Meaning |
-|---|---|---|---|---|
-| prefix | `Prefix` | `withPrefix` | `with_prefix` | Everything is stored under it, so several stores can share a bucket; it must itself be a valid key |
-| region | `Region` | `withRegion` | `with_region` | Otherwise the SDK's chain decides (`AWS_REGION`, profile, role) |
-| endpoint | `Endpoint` | `withEndpoint` | `with_endpoint` | An S3-compatible service such as LocalStack or MinIO; path-style addressing, checksums only where required |
-| max bytes | `MaxBytes` | `withMaxBytes` | `with_max_bytes` | Largest whole value (default 64 MiB) |
-| max stream bytes | `MaxStreamBytes` | `withMaxStreamBytes` | `with_max_stream_bytes` | Largest streamed, write-URL or multipart value (default 5 GiB, the most S3 takes in one `PUT`) |
-| upload clean-up | `UploadCleanup` | `withUploadCleanup` | `with_upload_cleanup` | On by default: the loop aborts this store's abandoned uploads; see [Abandoned uploads](#abandoned-uploads) |
-| verify at start-up | `VerifyAtStartup` | `withVerifyAtStartup` | `with_verify_at_startup` | On by default: start-up runs `HeadBucket`, which needs `s3:ListBucket`; turn it off if the role lacks that |
+| Option | Go (`s3store.`) | Java (`with...`) | TypeScript (`s3Store` options) | Rust (`with_...`) | Meaning |
+|---|---|---|---|---|---|
+| prefix | `Prefix` | `withPrefix` | `prefix` | `with_prefix` | Everything is stored under it, so several stores can share a bucket; it must itself be a valid key |
+| region | `Region` | `withRegion` | `region` | `with_region` | Otherwise the SDK's chain decides (`AWS_REGION`, profile, role) |
+| endpoint | `Endpoint` | `withEndpoint` | `endpoint` | `with_endpoint` | An S3-compatible service such as LocalStack or MinIO; path-style addressing, checksums only where required |
+| max bytes | `MaxBytes` | `withMaxBytes` | `maxBytes` | `with_max_bytes` | Largest whole value (default 64 MiB) |
+| max stream bytes | `MaxStreamBytes` | `withMaxStreamBytes` | `maxStreamBytes` | `with_max_stream_bytes` | Largest streamed, write-URL or multipart value (default 5 GiB, the most S3 takes in one `PUT`) |
+| upload clean-up | `UploadCleanup` | `withUploadCleanup` | `uploadCleanup` | `with_upload_cleanup` | On by default: the loop aborts this store's abandoned uploads; see [Abandoned uploads](#abandoned-uploads) |
+| verify at start-up | `VerifyAtStartup` | `withVerifyAtStartup` | `verifyAtStartup` | `with_verify_at_startup` | On by default: start-up runs `HeadBucket`, which needs `s3:ListBucket`; turn it off if the role lacks that |
 
 An unreachable bucket fails start-up naming the store. The framework never creates the bucket: create it and grant the role access first.
 
@@ -375,6 +440,27 @@ SignedUrl w = ObjectStoreCapabilities.writeUrl(s, k,
 |---|---|
 | `method()`, `url()` | `GET` or `PUT`, and where to send it |
 | `headers()`, `expiresAt()` | Send exactly these (`Content-Type` for a write); when it stops working |
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts {1-4,6-10}
+const url = await readUrl(s, k, { downloadAs: "invoice-2026-11.pdf" });
+
+const upload = await writeUrl(s, k, {
+  contentType: "image/jpeg",
+  size: jpeg.length,
+  expiresMs: 5 * 60_000,
+});
+// url.value, upload.value: a SignedUrl
+```
+
+| `SignedUrl` | |
+|---|---|
+| `method`, `url` | `GET` or `PUT`, and where to send it |
+| `headers`, `expiresAt` | Send exactly these (`Content-Type` for a write); when it stops working (an `Instant`) |
+
+`SignedUrl.toString()` and `toJSON()` do not print the URL, so a logged one does not leak.
 
 </TabItem>
 <TabItem label="Rust">
@@ -468,6 +554,16 @@ ObjectRoutes.mount(stores, http.routes());
 `ObjectRoutes` lives in `seroni-http`. The settings below are constants on `ObjectStores` (`SIGNED_URLS_KEY`, `SIGNED_URLS_PUBLIC_BASE_URL`, `SIGNED_URLS_PATH`).
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts
+const routes = [...orders.routes, ...objectStoreRoutes(stores)];
+const compiled = compileApp({ routes });
+```
+
+`objectStoreRoutes(stores)` returns the two routes as an array; pass it beside your own.
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust
@@ -557,6 +653,26 @@ if (found.isPresent()) {
 `write` takes any `InputStream` and does not close it. `open` returns an `ObjectStream` (`body()`, `size()`, `contentType()`); a missing key is an empty `Optional`.
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts {1,7}
+const written = await writeStream(s, k, csvStream, { contentType: "text/csv" });
+if (!written.ok) return written;
+
+const opened = await openStream(s, k);
+if (!opened.ok) return opened;
+if (opened.value === undefined) throw new Error("no report");
+try {
+  const got = await new Response(opened.value.body).text();
+} finally {
+  await opened.value.close();
+}
+```
+
+`writeStream` takes a `ReadableStream`, an `AsyncIterable` or a `Uint8Array`. `openStream` returns an
+`ObjectStream` (`body`, `size`, `contentType`); a missing key is `undefined`.
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust {5-11}
@@ -640,6 +756,24 @@ while (true) {
 A `Page` has `entries()` (`key()`, `size()`) and `next()`: pass it to `withAfter`; stop when it is empty.
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts {11-14}
+let after = "";
+for (;;) {
+  const page = await listObjects(s, { prefix: `${base}/`, after, limit: 2 });
+  if (!page.ok) return page;
+  for (const e of page.value.entries) {
+    use(e.key, e.size);
+  }
+  if (page.value.next === "") break;
+  after = page.value.next;
+}
+```
+
+A `ListPage` has `entries` (`key`, `size`) and `next`: pass it as `after`; stop when it is empty.
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust {16-19}
@@ -720,6 +854,23 @@ ObjectStoreCapabilities.abortUpload(s, up);
 ```
 
 `partUrl`, `writePart` and `completeUpload` answer the sealed `UploadResult<T>`: `Done(value)` or `NotFound(store, key)`; `orElseThrow()` treats a missing upload as a bug. An `Upload` (`key()`, `id()`) is plain data: keep it in your own table. `writePart(s, up, number, stream, size)` writes a part from the service; S3 holds it in memory, so at most 2 GiB.
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts {1-2,4-5,7-8}
+const up = await startUpload(s, k, { contentType: "video/mp4" });
+if (!up.ok) return up;
+const url = await partUrl(s, up.value, number, { size: partSize });
+
+const size = await completeUpload(s, up.value, [p1, p2, p3]);
+
+// If the client gives up, or you decide against it:
+await abortUpload(s, up.value);
+```
+
+An `Upload` is plain data (`key`, `id`): keep it in your own table. A `Part` is a `number` and the
+client's `etag`. `writePart(s, up, number, stream, size)` writes a part from the service itself.
 
 </TabItem>
 <TabItem label="Rust">
@@ -813,6 +964,14 @@ ObjectKeys.check("../etc/passwd"); // throws IllegalArgumentException
 ```
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts
+checkKey("clients/c1/invoices/2026-11.pdf"); // ok
+checkKey("../etc/passwd"); // { ok: false }, error.kind "invalid-argument"
+```
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust
@@ -829,7 +988,7 @@ check_key("../etc/passwd")?; // Err(ObjectStoreError::Argument)
 | Spaces, backslashes, control characters, non-ASCII letters | One portable alphabet on every driver |
 | One key as both a value and a prefix (`a` and `a/b`) | A folder cannot hold both; the folder driver reports a store failure. Choose keys that are always leaves |
 
-Go, Java and Rust check keys against one shared list of 47 accepted and refused examples (`conformance/objectstore/keys.json`).
+Go, Java, TypeScript and Rust check keys against one shared list of 47 accepted and refused examples (`conformance/objectstore/keys.json`).
 
 | Limit | Default | Over it |
 |---|---|---|
@@ -848,12 +1007,12 @@ key := fmt.Sprintf("proofs/%s.jpg", jobID) // not the uploaded file's name
 
 ## Failures and lifecycle
 
-| Outcome | Go | Java | Rust |
-|---|---|---|---|
-| The store could not be read or written (never retried by the framework) | error wrapping `ErrStore` | `ObjectStoreException` | `ObjectStoreError::Failed` |
-| A refused key or content type, or an oversized value: a bug in the caller, retrying will not help | error wrapping `ErrInvalidArgument` | `IllegalArgumentException` | `ObjectStoreError::Argument` |
-| The driver cannot do it (no capability, or no public base URL for a memory or folder URL) | `errors.Is(err, objectstore.ErrUnsupported)` | `ObjectStoreUnsupportedException` (an `UnsupportedOperationException`) | `ObjectStoreError::Unsupported` |
-| A multipart upload does not exist | `objectstore.ErrUploadNotFound` | the `NotFound` case of `UploadResult`, not an exception | `ObjectStoreError::UploadNotFound` |
+| Outcome | Go | Java | TypeScript | Rust |
+|---|---|---|---|---|
+| The store could not be read or written (never retried by the framework) | error wrapping `ErrStore` | `ObjectStoreException` | `store-failure` | `ObjectStoreError::Failed` |
+| A refused key or content type, or an oversized value: a bug in the caller, retrying will not help | error wrapping `ErrInvalidArgument` | `IllegalArgumentException` | `invalid-argument` | `ObjectStoreError::Argument` |
+| The driver cannot do it (no capability, or no public base URL for a memory or folder URL) | `errors.Is(err, objectstore.ErrUnsupported)` | `ObjectStoreUnsupportedException` (an `UnsupportedOperationException`) | `unsupported` | `ObjectStoreError::Unsupported` |
+| A multipart upload does not exist | `objectstore.ErrUploadNotFound` | the `NotFound` case of `UploadResult`, not an exception | `upload-not-found` | `ObjectStoreError::UploadNotFound` |
 
 Failures name the store and key. For example, tell them apart:
 
@@ -882,6 +1041,26 @@ try {
   // a bug in the caller
 }
 ```
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts
+const got = await photos.get(key);
+if (!got.ok) {
+  switch (got.error.kind) {
+    case "store-failure":
+      // the store failed: retry later or surface a 503
+      break;
+    case "invalid-argument":
+      // a bug in the caller
+      break;
+  }
+}
+```
+
+`ObjectStoreError` is a union on `kind`: `store-failure`, `invalid-argument`, `unsupported` and
+`upload-not-found`.
 
 </TabItem>
 <TabItem label="Rust">
@@ -964,6 +1143,71 @@ class MyStoreTest extends ObjectStoreContract {
 `ObjectStoreContract` is in `seroni-core`'s test-jar. For a driver with the four capabilities extend `ObjectStoreCapabilityContract`: its stream limit must be `REQUIRED_STREAM_LIMIT` (12 MiB), and eighteen more cases use the JDK's `HttpClient`.
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts collapse={1-3}
+import { ok, type Result } from "@seroni/core";
+import {
+  DEFAULT_CONTENT_TYPE, checkKey,
+  type ObjectStore, type ObjectStoreError, type StoreFactory, type StoredObject,
+} from "@seroni/objectstore";
+
+class MyStore implements ObjectStore {
+  readonly #values = new Map<string, StoredObject>();
+  readonly name: string;
+  constructor(name: string) {
+    this.name = name;
+  }
+
+  async put(key: string, content: Uint8Array) {
+    return this.putObject(key, content);
+  }
+  async putObject(key: string, content: Uint8Array, contentType?: string) {
+    const checked = checkKey(key);
+    if (!checked.ok) return checked;
+    const type = contentType ?? DEFAULT_CONTENT_TYPE;
+    this.#values.set(key, { content: content.slice(), contentType: type });
+    return ok(undefined);
+  }
+  async get(
+    key: string,
+  ): Promise<Result<Uint8Array | undefined, ObjectStoreError>> {
+    const got = await this.getObject(key);
+    return got.ok ? ok(got.value?.content) : got;
+  }
+  async getObject(
+    key: string,
+  ): Promise<Result<StoredObject | undefined, ObjectStoreError>> {
+    const checked = checkKey(key);
+    return checked.ok ? ok(this.#values.get(key)) : checked;
+  }
+  async delete(key: string) {
+    const checked = checkKey(key);
+    if (!checked.ok) return checked;
+    this.#values.delete(key);
+    return ok(undefined);
+  }
+}
+
+const factory: StoreFactory = (_boot, name) => ok(new MyStore(name));
+```
+
+A driver may add `asPresigner`, `asStreamer`, `asLister` and `asMultiparter` for the four capabilities.
+
+Run the shared driver suite from `@seroni/objectstore/testing` against your driver:
+
+```ts
+const cases = buildStoreContractCases({
+  createStore: () => new MyStore("test"),
+  maxBytes: 4096,
+});
+for (const c of cases) it(c.name, () => c.run());
+```
+
+Give `capabilities` (`clock`, `wait`) as well for a driver with signed URLs, streams, listings
+and multipart uploads; without it those cases are left out.
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust
@@ -1013,16 +1257,16 @@ In your own tests use the memory driver: what passes there passes on S3. For sig
 
 ## API at a glance
 
-| Operation | Go | Java | Rust |
-|---|---|---|---|
-| put | `Put(ctx, key, content)`, `PutObject(ctx, key, Object{Content, ContentType})` | `put(key, bytes)`, `put(key, bytes, contentType)` | `put(key, bytes)`, `put_object(key, bytes, content_type)` |
-| get | `Get` (`[]byte, bool, error`), `GetObject` | `get(key)` (`Optional<byte[]>`), `read(key)` (`Optional<StoredObject>`) | `get(key)` (`Option<Vec<u8>>`), `get_object(key)` (`Option<StoredObject>`) |
-| delete | `Delete(ctx, key)` | `delete(key)` | `delete(key)` |
-| signed URLs | `objectstore.ReadURL`, `WriteURL` | `ObjectStoreCapabilities.readUrl`, `writeUrl` | `read_url`, `write_url` |
-| streaming | `objectstore.Open`, `Write` | `open`, `write` | `open_stream`, `write_stream` |
-| listing | `objectstore.List` | `list` | `list` |
-| multipart uploads | `objectstore.StartUpload`, `PartURL`, `WritePart`, `CompleteUpload`, `AbortUpload` | `startUpload`, `partUrl`, `writePart`, `completeUpload`, `abortUpload` | `start_upload`, `part_url`, `write_part`, `complete_upload`, `abort_upload` |
-| signed routes | `objectroutes.New(stores)` | `ObjectRoutes.mount(stores, routes)` | `routes::mount`, `routes::router` |
+| Operation | Go | Java | TypeScript | Rust |
+|---|---|---|---|---|
+| put | `Put(ctx, key, content)`, `PutObject(ctx, key, Object{Content, ContentType})` | `put(key, bytes)`, `put(key, bytes, contentType)` | `put(key, bytes)`, `putObject(key, bytes, contentType?)` | `put(key, bytes)`, `put_object(key, bytes, content_type)` |
+| get | `Get` (`[]byte, bool, error`), `GetObject` | `get(key)` (`Optional<byte[]>`), `read(key)` (`Optional<StoredObject>`) | `get(key)` (`Uint8Array \| undefined`), `getObject(key)` (`StoredObject \| undefined`) | `get(key)` (`Option<Vec<u8>>`), `get_object(key)` (`Option<StoredObject>`) |
+| delete | `Delete(ctx, key)` | `delete(key)` | `delete(key)` | `delete(key)` |
+| signed URLs | `objectstore.ReadURL`, `WriteURL` | `ObjectStoreCapabilities.readUrl`, `writeUrl` | `readUrl`, `writeUrl` | `read_url`, `write_url` |
+| streaming | `objectstore.Open`, `Write` | `open`, `write` | `openStream`, `writeStream` | `open_stream`, `write_stream` |
+| listing | `objectstore.List` | `list` | `listObjects` | `list` |
+| multipart uploads | `objectstore.StartUpload`, `PartURL`, `WritePart`, `CompleteUpload`, `AbortUpload` | `startUpload`, `partUrl`, `writePart`, `completeUpload`, `abortUpload` | `startUpload`, `partUrl`, `writePart`, `completeUpload`, `abortUpload` | `start_upload`, `part_url`, `write_part`, `complete_upload`, `abort_upload` |
+| signed routes | `objectroutes.New(stores)` | `ObjectRoutes.mount(stores, routes)` | `objectStoreRoutes(stores)` | `routes::mount`, `routes::router` |
 
 The capabilities take the store as their first argument and are not required methods of the store interface (Rust adds optional `as_presigner`, `as_streamer`, `as_lister` and `as_multiparter` hooks), so a driver or fake without them still compiles and answers `ErrUnsupported` when asked.
 

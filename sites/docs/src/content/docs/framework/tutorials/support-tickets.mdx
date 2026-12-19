@@ -25,7 +25,7 @@ For example, this is the use case that assigns a ticket. The permission, the loa
 
 ```go title="tickets/usecases.go" {4,7}
 func (assignTicket) Authorize(
-	_ context.Context, cx fw.Context, _ usecase.Valid[AssignTicketCmd],
+	_ context.Context, cx fw.Context, _ AssignTicketCmd,
 ) (usecase.Grant, error) {
 	return requires(cx, Work)
 }
@@ -167,13 +167,13 @@ The HTTP operation, the dispatch handler and the scheduled job all run a use cas
 
 ```go title="tickets/usecases.go"
 func (assignTicket) Authorize(
-	_ context.Context, cx fw.Context, _ usecase.Valid[AssignTicketCmd],
+	_ context.Context, cx fw.Context, _ AssignTicketCmd,
 ) (usecase.Grant, error) {
 	return requires(cx, Work)
 }
 
 func (flagSLABreach) Authorize(
-	_ context.Context, cx fw.Context, _ usecase.Valid[FlagSLABreachCmd],
+	_ context.Context, cx fw.Context, _ FlagSLABreachCmd,
 ) (usecase.Grant, error) {
 	return usecase.RequireService(cx)
 }

@@ -73,8 +73,8 @@ Rust `rust-v0.7.0` across all 32 workspace crates, and TypeScript `@seroni/*` wo
 | Ingestion traces | **Built** | Platform and ingestor runtime | |
 | Ingestor runtime (Java 25, Apache Camel) | **Built** | GitHub Release `ingestor/vX.Y.Z` (runtime jar with a SHA-256 checksum) and the container image `ghcr.io/logres-io/ingestor` | v0.8.0; `logres` downloads the released jar unless it finds a locally built one |
 | Ingestor API (`ingestor-contract`, `ingestor-extension`, `function-api`: what Java functions and runtime extensions compile against) | **Built** | Git tag `ingestor-api/vX.Y.Z`; nothing is published, a build installs the API from the tag | v1.3.1; released only when the API changes, separately from the runtime |
-| Push module, app-hosted (framework, Go, Java and Rust; PostgreSQL and Redis log drivers) | **Built** | With the frameworks | |
-| Push gateway in `logres-server` | **Preview** | Part of `logres-server` (`FC_PUSH_ENABLED`) | Built: subscribing, streams, ticket verification, authentication (session, bearer, field tokens with their application's topics only, single-use device proofs), revocation, CORS, per-application limits and pause, publishing from applications (outbox `PUSH` rows with instant wake-up, `POST /api/push/batch`), rules and ticket-key sync, the console's Push pages, `PUSH` rows in the Go, TypeScript, PHP, Java and Rust SDKs, the Go framework's `push.driver=platform`. **Not built yet:** the Java framework's platform driver, portal users as subscribers, a snapshot cursor from the gateway; not yet deployed or load-tested as a separate service |
+| Push from a framework service (Go, Java, TypeScript and Rust: `PUSH` outbox rows, topic rules, tickets, the rules-and-keys sync; a service hosts no streams) | **Built** | With the frameworks | Rust workflows publish no progress push |
+| Push gateway in `logres-server` | **Preview** | Part of `logres-server` (`FC_PUSH_ENABLED`) | Built: subscribing, streams, ticket verification, authentication (session, bearer, field tokens with their application's topics only, single-use device proofs), revocation, CORS, per-application limits and pause, publishing from applications (outbox `PUSH` rows with instant wake-up, `POST /api/push/batch`), rules and ticket-key sync, the console's Push pages, `PUSH` rows in the Go, TypeScript, PHP, Java and Rust SDKs, the framework services' publishing through it. **Not built yet:** portal users as subscribers, a snapshot cursor from the gateway; not yet deployed or load-tested as a separate service |
 
 ## Platform SDKs
 
@@ -120,7 +120,7 @@ registry release is confirmed.
 | Go server-rendered UI (`go/ui`, `go/ui/fwui`) | **Built** | Go modules `seroni.logres.io/go/ui` and `seroni.logres.io/go/ui/fwui` | `go/ui/v0.13.0`; `go/ui/fwui/v0.7.0` |
 | Java server-rendered UI (`seroni-ui`, JTE) | **Built** | With the Java framework (`v0.15.0`) | `v0.15.0` |
 | `@seroni/ui`, `@seroni/api-runtime` and `@seroni/push` | **Built** | Not published; link by path from a checkout of the Seroni repository | `@seroni/push` is the push reader core (the field libraries carry copies of it); `@seroni/ui/push` keeps lists and records current over push |
-| Rust framework (32 workspace crates `rust/crates/seroni-*`, plus `cargo-seroni`) | **Built** (pre-release) | Git tags `rust-vX.Y.Z` on `https://github.com/logres-io/seroni` (not on crates.io; depend via `git = "https://github.com/logres-io/seroni", tag = "rust-v0.7.0"`) | `rust-v0.7.0` — full peer capability parity alongside Go and Java: foundation, PostgreSQL & migrations, Redis, locks, object stores, write path/outbox, HTTP/OpenAPI, auth & field workers, platform integration (13-category `sync` + `register_sync_on_boot`), partitioned push, server-rendered UI & themes, tracing, data protection, MCP, long-running operations, durable workflows, process managers, client lifecycle, metering, mail, doclinks, checked SQL in `seroni new --lang rust`, and all 17 coding-agent skills |
+| Rust framework (32 workspace crates `rust/crates/seroni-*`, plus `cargo-seroni`) | **Built** (pre-release) | Git tags `rust-vX.Y.Z` on `https://github.com/logres-io/seroni` (not on crates.io; depend via `git = "https://github.com/logres-io/seroni", tag = "rust-v0.7.0"`) | `rust-v0.7.0` — full peer capability parity alongside Go and Java: foundation, PostgreSQL & migrations, Redis, locks, object stores, write path/outbox, HTTP/OpenAPI, auth & field workers, platform integration (13-category `sync` + `register_sync_on_boot`), push, server-rendered UI & themes, tracing, data protection, MCP, long-running operations, durable workflows, process managers, client lifecycle, metering, mail, doclinks, checked SQL in `seroni new --lang rust`, and all 17 coding-agent skills |
 | TypeScript framework (`@seroni/*`) | **Preview** | 17 workspace packages in `ts/` on `https://github.com/logres-io/seroni` (not yet published to npm) | Dual-runtime Bun (`Bun.serve` + `Bun.SQL`) and Node (`uWebSockets.js` + `postgres.js`), Kysely typed SQL, ML-DSA-65/OIDC, `SKIP LOCKED` outbox |
 
 **Still planned or pending platform release** for the frameworks (everything else from the 3 December
@@ -138,8 +138,8 @@ The rule for what belongs to the platform versus the framework is on
 [What the framework is](/framework/#platform-or-framework-where-a-capability-lives).
 
 Within the frameworks, a few edges still differ by language (for example, the `platform-config`
-admin section is Java-only, while `push.driver=platform` and multi-application push hosts are
-Go-only so far; per-client secrets via the `platform` secrets driver are built in Go, Java and
+admin section is Java-only, while the push host (the gateway's log, relay and hub, and multi-application
+hosts) is Go-only, for the gateway; per-client secrets via the `platform` secrets driver are built in Go, Java and
 Rust). The framework's own [status page](/framework/status/) tracks this capability by capability.
 
 ## Known gaps worth knowing before you adopt

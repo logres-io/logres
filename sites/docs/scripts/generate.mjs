@@ -8,7 +8,7 @@
 //   repo      'platform' (default) | 'framework'  (or `repos: ['platform', 'framework']` for multi-repo)
 //   sources   paths in its source repository it reads (all must exist, else the generator is skipped);
 //             for multi-repo generators, an object `{ platform: [...], framework: [...] }`
-//   needsGo   true if it runs `go run` against the platform (skipped when no Go toolchain is on PATH)
+//   needsGo   true if it runs `go run` against its repository (skipped when no Go toolchain is on PATH)
 //   prune     optional list of repo-relative directories it owns: generated pages in them
 //             (front matter `generated: true`) that it no longer produces are deleted (or reported
 //             by --check)
@@ -56,7 +56,7 @@ const hasGo = (() => {
 	}
 })();
 
-const generators = ['env', 'openapi', 'permissions', 'events', 'fcdev', 'metrics', 'mcp', 'ui-kit', 'versions', 'specs'];
+const generators = ['env', 'openapi', 'permissions', 'events', 'fcdev', 'metrics', 'mcp', 'ui-kit', 'versions', 'specs', 'api-go'];
 const lockPath = join(root, 'sources.lock.json');
 const lock = existsSync(lockPath) ? JSON.parse(readFileSync(lockPath, 'utf8')) : {};
 

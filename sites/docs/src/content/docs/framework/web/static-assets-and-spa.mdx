@@ -109,7 +109,7 @@ The build is read **once, at start-up**: a file written later is not served.
 | Index limits | `MaxFiles`, `MaxBytes` | `maxFiles`, `maxBytes` | not implemented | `max_files`, `max_bytes` | 10 000 files, 64 MiB |
 | Content security policy | `CSP` | `contentSecurityPolicy` | `csp` | `csp` | strict, see [Security headers](#security-headers) |
 
-Outside the prefix the router's normal `404` answers. Symbolic links and names starting with `.` (Vite's `.vite/` manifest) are not indexed. In TypeScript a missing `index.html` is not a start-up failure yet; the fallback answers a JSON `404`.
+Outside the prefix the router's normal `404` answers. Symbolic links and names starting with `.` (Vite's `.vite/` manifest) are not indexed.
 
 For example, mount it under `/app` and add an API prefix:
 
@@ -238,6 +238,24 @@ routes.spa(Spa.classpath("fw-spa").prefix("/app").build());
 ```
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts
+import { compileApp, createSpaFromDirectory, json, route } from "@seroni/http";
+
+const showOrder = route({
+  method: "GET", path: "/orders/:id", // first segment: orders
+  handler: () => json(200, {}),
+});
+const spa = await createSpaFromDirectory("web/dist", { prefix: "/app" });
+if (!spa.ok) throw new Error(spa.error.problems[0]!.message);
+const served = compileApp({ routes: [showOrder], spa: spa.value });
+// /orders/7/edit -> JSON 404    /app/orders/7/edit -> index.html
+```
+
+`compileApp` returns the conflicts below as a `StartupError`.
+
+</TabItem>
 </LangTabs>
 
 Start-up fails when:
@@ -302,7 +320,9 @@ Routes routes = new Routes("test");
 <TabItem label="TypeScript">
 
 ```ts
-// no environment check yet: a missing index.html answers a JSON 404
+// HttpModule passes boot.appEnv; compiling yourself, pass it:
+const served = compileApp({ routes, spa: spa.value, appEnv: "test" });
+// no appEnv is as strict as a deployment
 ```
 
 </TabItem>

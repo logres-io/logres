@@ -10,7 +10,7 @@ generated: true
 This page mirrors the framework contract `docs/contracts/write-path.md` and is normative. Requirement wording (MUST, SHOULD, MAY) is as in the source. Java names are given where the shape matters; the rules are language-neutral.
 :::
 
-Status: M2a. Adopts the use-case envelope of the Logres SDKs (Go `pkg/fcsdk/usecaseop`):
+Status: M2a. Adopts the use-case envelope of the FlowCatalyst SDKs (Go `pkg/fcsdk/usecaseop`):
 validate, authorize, execute returning a plan, and one runner that applies the plan atomically.
 What this contract adds: optimistic locking, a declared conflict policy, client scoping, and the
 local outbox. Build-time SQL checking is M2b and has its own contract.
@@ -61,6 +61,8 @@ against the loaded aggregate using the framework's helper:
   `Aggregate.requireVersion(expected, aggregate)`.
 - Rust: `loaded.require_version(expected)`, `loaded.require_optional_version(expected)`, or
   `fw_usecase::require_version(expected, loaded.map(|l| l.version()))`.
+- TypeScript: `requireVersion(expected, found)` of `@seroni/usecase`, where an `expected` of `undefined` is no
+  check and a missing record is version `0`.
 
 A mismatch returns `CONFLICT` with code `STALE_AGGREGATE` (HTTP 409) and `expected` / `current` in
 the error details.
@@ -68,7 +70,7 @@ the error details.
 ### 2b. Why three-state `Patch<T>` is intentionally omitted
 
 The framework deliberately does **not** provide a three-state `Patch<T>` (`Absent` / `Null` / `Value`)
-type for partial resource updates. Logres targets business-domain-centric, event-driven
+type for partial resource updates. FlowCatalyst targets business-domain-centric, event-driven
 applications rather than CRUD APIs:
 
 - State changes are modelled as explicit, task-based domain commands (`CancelOrder`,
@@ -266,14 +268,16 @@ the same as the SDKs:
 | `BUSINESS_RULE` | 409 |
 | `INTERNAL` | 500 |
 
-*Added 2026-12-03 (built in Go and in Java).* An error also carries two things for the log that
+*Added 2026-12-03 (built in Go and in Java; in TypeScript too, `@seroni/usecase`).* An error also carries two things for the log that
 a caller never sees, neither part of the message, the details or the HTTP envelope:
 
 - **Where it was made**: the function, file and line that called the constructor (Go:
-  `Error.Origin()`; Java: `UseCaseError.origin()`, read with `StackWalker`). An `INTERNAL` the
+  `Error.Origin()`; Java: `UseCaseError.origin()`, read with `StackWalker`; TypeScript: the error's `origin`, set by
+  its constructor function through `@seroni/core`'s error log helpers). An `INTERNAL` the
   runner makes from a failed step has none; its code is the step.
 - **A cause** (Go: `Error.WithCause(err)`, found again with `errors.Is` and `errors.As`; Java:
-  `UseCaseError.withCause(throwable)`, read with `cause()`). An `INTERNAL` is made with its cause
+  `UseCaseError.withCause(throwable)`, read with `cause()`; TypeScript: the not enumerable `cause` of a
+  `UseCaseError`, given to `internalUseCaseError(code, cause)`). An `INTERNAL` is made with its cause
   instead of the cause being logged by hand beside it.
 
 In Java `UseCaseError` stays a record: the origin, the cause and the reported mark are components
@@ -316,7 +320,7 @@ unchanged: its plan holds its events apart from its steps.
 ## 7. The outbox
 
 Events and audit rows are written to the `outbox_messages` table in the **same transaction** as
-the aggregate. The table and the payloads are exactly those of the Logres Java SDK
+the aggregate. The table and the payloads are exactly those of the FlowCatalyst Java SDK
 (`flowcatalyst-go/clients/java-sdk`: `migrations/postgresql/001_create_outbox_messages.sql`,
 `JdbcOutboxDriver`, `CreateEventDto`, `CreateAuditLogDto`), so that in M3 the platform's outbox
 processor reads them unchanged:
@@ -332,7 +336,7 @@ processor reads them unchanged:
   first aggregate (or the event subject), operation = the use case name, principal, time,
   correlation id, client. Command data is included only when the command implements
   `AuditData`, which returns the map to record.
-- `clientCode` in both payloads is the `ClientId` value. (In Logres mode the client id is
+- `clientCode` in both payloads is the `ClientId` value. (In FlowCatalyst mode the client id is
   the platform client's identifier.) *Amended 2026-11-18:* not when the context's client is
   `ClientId.PLATFORM` (`_platform`): then neither payload has a `clientCode` member, as a
   dispatch job (7a) and a push (push contract, amendment 17.17) of that context have none. The
@@ -392,7 +396,8 @@ processor reads them unchanged:
   `APPEND_ONLY_PLAN`. At step 3 an item of an unknown type, without an id or with an id over 26
   characters, or without a payload, fails as `INTERNAL` / `INVALID_OUTBOX_ITEM`, logged as a bug; a
   failure to write it is `INTERNAL` with the step code `OUTBOX`. An application never makes one:
-  it calls the module (`metering.Meters.Record`). Java built 2026-12-04 (below); Rust not yet.
+  it calls the module (`metering.Meters.Record`). Java built 2026-12-04 (below); Rust not yet. TypeScript: a
+  `ModuleStep` of `@seroni/usecase` whose `write` has the stage `outbox`, added with `andStep`.
 - *Amended 2026-12-04 (mail contract, section 15; coordinator ruling): a function run after the
   commit, as a plan step.* A framework module that counts or logs what a run wrote adds
   `usecase.AfterCommit(fn)` (Go, `fn func(ctx context.Context)`) to the plan: a step that writes
@@ -407,7 +412,7 @@ processor reads them unchanged:
   recovered and logged at ERROR, and the run stays committed; a nil `fn` does nothing. A `NoChange`
   plan has no steps, so it carries none. It is the modules' seam (the mail module's metric and log
   line); an application's after-commit work is a receiver of the event, not this. Java built
-  2026-12-04 (below); Rust not yet.
+  2026-12-04 (below); Rust not yet. TypeScript: the `afterCommit` of a `ModuleStep` (`@seroni/usecase`).
 - *Amended 2026-12-04 (mail contract, sections 4 and 15): the item type `MAIL`, an item outside a
   run, and a group of steps.* The closed set of item types is `USAGE` and `MAIL` (Go
   `usecase.OutboxMail`, an outbound mail, delivered to `POST /api/mail/batch`); a mail row is written
@@ -455,7 +460,8 @@ processor reads them unchanged:
   application never makes one: it calls the module (`doclinks.Link.Step`, `doclinks.Links.Revoke`);
   its own rows are aggregates or appends. Java: the Java mail port settled how a Java plan carries a
   module's row, a `ModuleStep` (the Java note above), not `plan.andMail`; Java built the statement
-  step with the document links (2026-12-04, below). Rust not yet.
+  step with the document links (2026-12-04, below). Rust not yet. TypeScript: the `write` of a `ModuleStep`
+  (`@seroni/usecase`, bound to its `client`; `CROSS_CLIENT_WRITE` for another), added with `andStep`.
 - *Java (2026-12-04): the statement step.* `ModuleStep.Statement(ClientId client, ModuleStep.Write
   write)`, the fourth kind of the sealed `ModuleStep`, made with `ModuleStep.statement(Context,
   Write)` (bound to that `Context`'s client) and added with `Plan.andStep` like the others: placed
@@ -546,7 +552,7 @@ order (the batch item's). **Never written**, because the batch endpoint ignores 
   (`_platform`). The platform resolves it as the events batch does (`ResolveJobClient`: an explicit
   `clientId` wins; an unknown code is `400 CLIENT_NOT_FOUND` for an anchor caller and `403` for
   others, each refusing the whole batch) and delivers the job with `X-FlowCatalyst-Client` and the
-  envelope's `clientCode`, so the receiver's context is that client (Logres contract section 4).
+  envelope's `clientCode`, so the receiver's context is that client (flowcatalyst contract section 4).
 - **`idempotencyKey`** (`DispatchJob.Builder.idempotencyKey`): not blank, at most 100 bytes of UTF-8
   (the platform's limit, counted in bytes after trimming). The platform keeps a key 7 days
   (`JobKeysRetention`), scoped by the application (the code's first segment) and the client; a later
@@ -601,7 +607,7 @@ flowcatalyst-go `internal/platform/shared/sdk/dispatch_jobs_batch.go`, `client_c
   `403` otherwise), so a framework application's clients must exist on the platform. An explicit
   `platformClientId` wins and no `clientCode` is written. A job that names a client is delivered with
   `X-FlowCatalyst-Client: {clientId}:{clientCode}` (and `clientId`/`clientCode` in the envelope), so
-  the receiver runs its handler in that client's context (Logres contract section 4b); a
+  the receiver runs its handler in that client's context (flowcatalyst contract section 4b); a
   platform-scoped job is delivered without them and runs for `_platform`.
 - **`connectionId`** (optional, `[0-9A-Za-z_-]{1,17}`): the connection the job is delivered through.
   Pausing the connection holds the job; with no subscription, the connection's service account signs
@@ -624,7 +630,8 @@ flowcatalyst-go `internal/platform/shared/sdk/dispatch_jobs_batch.go`, `client_c
 *Amended 2026-12-03 (durable timers, owner ruling the same day; the platform takes both fields since
 flowcatalyst-go `054aeaaf`, read in `internal/platform/shared/sdk/dispatch_jobs_batch.go`,
 `jobInstant` and `jobFromItem`). Built in Go, then in Java on 2026-12-04 (`DispatchJob.Builder`,
-`OutboxWriter`):*
+`OutboxWriter`), and in TypeScript (`@seroni/usecase`, the job's `scheduledFor` and `expiresAt`; it runs
+`outbox-timers.json`):*
 
 - **`scheduledFor`** (Go `usecase.ScheduledFor(t)`; Java `DispatchJob.Builder.scheduledFor(Instant)`):
   the platform does not deliver the job before this instant. Absent: deliverable at once. This is the
@@ -651,7 +658,8 @@ flowcatalyst-go `054aeaaf`, read in `internal/platform/shared/sdk/dispatch_jobs_
   be 1 to 100 non-blank characters and cannot be set together with its corresponding id option.
 - Vectors: the scheduled and bounded jobs and the two refusals are in their own file,
   `conformance/outbox/outbox-timers.json` (same layout as `outbox.json`), written by Java's
-  `OutboxConformanceTest` and compared by Go's `TestOutboxTimersVector`. Not in `outbox.json`, as
+  `OutboxConformanceTest` and compared by Go's `TestOutboxTimersVector` (and by TypeScript's `@seroni/usecase`
+  tests). Not in `outbox.json`, as
   first planned: Rust's outbox test reads every case of that file and the Rust writer has no timers
   yet, so they move there when Rust builds them.
 - **Java** (2026-12-04): `scheduledFor(Instant)` and `expiresAt(Instant)` on `DispatchJob.Builder`,
@@ -669,6 +677,92 @@ flowcatalyst-go `054aeaaf`, read in `internal/platform/shared/sdk/dispatch_jobs_
   `retryStrategy`, and when this was read `scheduledFor`, `expiresAt`, `idempotencyKey`,
   `connectionId`, which the endpoint has taken since), and their default
   `maxRetries` is 5 against the platform's 3. Reported; the framework does not copy them.
+
+## 7b. Declared job types (amendment 2026-12-18, owner ruling)
+
+A dispatch job's code was a bare string at both ends: the sender wrote it into the job, the receiver
+wrote it again into its registration and chose the payload type on its own. A typo, or a payload type
+that differs, compiled and failed only at delivery (no handler, or a decode failure). A **job type**
+binds the code to the payload type once, and both ends use it. Built in Go on 2026-12-18 (below), and in
+TypeScript the same day (`jobType(code, schema)` and `JobType` in `@seroni/usecase`, `receivers.onJob`,
+`definitions.jobTypes` and the module's `jobTypes()` in `@seroni/logres`, rule 10); Java and Rust follow from these
+rules. Only behaviour is normative here; each language
+writes the API in its own idiom (AGENTS.md, ruling of 2026-12-17).
+
+1. **What it is.** A job type is a value of the application holding a code and a payload type,
+   declared once, where the payload type is declared (a package-level variable, a constant, a static
+   field). The payload is that type written as JSON, exactly as the builder's JSON payload writes a
+   value (Go `usecase.JSONPayload`, Java `jsonPayload`). A job whose payload is not JSON has no job
+   type: it is built with the builder of section 7a, which stays.
+2. **The code.** `^[a-z][a-z0-9-]*(:[A-Za-z0-9._-]+)+$`, at most 255 characters: the application's
+   segment (section 7a), then one or more segments of `[A-Za-z0-9._-]`. It is the meet of three rules
+   that already hold: the builder's (section 7a), an exact handler pattern's (flowcatalyst contract
+   section 4: segments `[A-Za-z0-9._-]+`, never `*`), and the `X-Event-Type` header's
+   (`[A-Za-z0-9._:-]{1,255}`). So every job type's code is one the builder accepts and one a receiver
+   can register exactly; a pattern is never a job type.
+3. **Checked where it is declared.** A refused code is refused by the declaring call, and never
+   reaches a job, a row or a registration. The error is the language's own (an error value, an
+   exception); its words need not agree across languages, but it names the code and the rule. A
+   declaration that panics or throws during initialisation is allowed only where the language makes a
+   bad literal visible before that: Go has both `usecase.NewJobType[T](code) (JobType[T], error)` and
+   `usecase.MustJobType[T](code)` for a package-level variable, which panics, and the `seronivet`
+   analyzer `mustliteral` reports a refused literal, or an argument that is not a constant, at
+   `make vet`, as it does for `event.MustType`.
+4. **Making a job.** The job type makes a job from a target URL, a payload of its type and the
+   options of section 7a (`JobOption`s in Go). Every option is checked as the builder checks it, with
+   the builder's words. Setting the payload through an option (Go `JSONPayload` or `TextPayload`) is
+   refused, because the payload is the argument. A job type that was never declared (Go: the zero
+   value) makes no job and is refused (Go `usecase.ErrZeroJobType`).
+5. **The row is identical.** The job, and so the outbox row (every column, the payload text and its
+   size), is byte for byte the one the builder writes for the same code, target, JSON payload and
+   options. Nothing about delivery changes, and the platform cannot tell the two apart. A language
+   proves it by writing the dispatch jobs of `conformance/outbox/outbox.json` and
+   `conformance/outbox/outbox-timers.json` whose payload is JSON through job types and comparing
+   the rows with the vectors (Go `TestOutboxVectorThroughJobTypes`); no vector changes.
+6. **Receiving.** The receiver registers a handler for a job type on the default endpoint or on a
+   named one (Go `logres.OnJob`, `logres.OnJobNamed`). It registers **exactly** the job type's code,
+   as an exact entry in the endpoint's table (flowcatalyst contract section 4, "Declared job
+   types"), never a family, and decodes the data into the job type's payload type. Everything else
+   is the dispatch receiver's: the signature, the context, the answers, the timeout. Data that does
+   not decode gets the answer a typed pattern handler gives (`422`, `FlowCatalyst-Outcome: reject`,
+   "the data of {type} does not decode into {payload type}"), and a second handler for the code on
+   the same endpoint is the duplicate error of a pattern.
+7. **One code, one payload type.** Within an application a code has one payload type, across the
+   job types its definitions declare and those its receivers take. A second payload type for a code
+   is refused at start-up: a declaration twice by `Build` (a problem, "duplicate job type, already
+   declared by module '{module}'"), a registration with another payload type by the registration
+   call, which fails the build function. The same job type received on several endpoints is
+   allowed. How two payload types are compared is the language's (Go compares the type's name as
+   `%T` prints it).
+8. **The list.** The application gives the module its job types; the module holds the list, and
+   nothing is found by scanning or kept in a global registry. A job type the application receives is
+   in the list through its registration and is not declared again (writing it twice would be a list
+   that can drift from the handlers). A job type the application only sends (to another application,
+   or to an address outside the platform) is declared in its definitions (Go
+   `d.Definitions(module).JobTypes(types...)`) to be listed; its code must start with the
+   application's code, because the platform creates a job only under the code of the application
+   that sends it (section 7a), and the zero job type is refused. Sending does not require a
+   declaration: the write path does not depend on the module, and a check at send time would need
+   the module in every use case or a registry. The list (Go `Platform.JobTypes()`) has one entry per
+   code: the code, the payload type's name, the declaring module (none when only received) and the
+   receiving endpoints (none when only sent), sorted by code. It is complete once the receivers are
+   sealed. It is for the docs, and later the admin pages and the definition sync; the sync sends
+   nothing for it yet.
+9. **What stays string-based.** The builder of section 7a and the pattern handlers (Go
+   `NewDispatchJob`, `OnDispatch`, `OnDispatchNamed`, `OnDispatchRaw`) stay, for a code built at run
+   time, a payload that is not JSON, and a pattern. The framework's own jobs keep their built codes
+   (`{app}:workflow:{kind}`, the long-run and client-lifecycle jobs). Event types are not job types:
+   they have their own typed value (section 6).
+10. **TypeScript.** A TypeScript job type takes a **schema** as its payload type, since a type does
+    not exist at run time: the sender's payload is the schema's type, and the receiver decodes the
+    data with the schema, answering a failure as rule 6 says.
+
+As built in Go (2026-12-18): `usecase.JobType[T]` with `Code`, `IsZero`, `PayloadType` and `Job`;
+`usecase.NewJobType`, `usecase.MustJobType`, `usecase.ErrInvalidJobType`, `usecase.ErrZeroJobType`;
+`usecase.AnyJobType`, the interface a list of job types holds (only a `JobType` implements it);
+`logres.OnJob`, `logres.OnJobNamed`, `logres.Definitions.JobTypes`, `logres.Platform.JobTypes` and
+`logres.JobTypeEntry`. The application template keeps the string form until a framework release
+has job types, because it builds against released versions.
 
 ## 8. Ids
 

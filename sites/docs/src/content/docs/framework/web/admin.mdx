@@ -25,6 +25,11 @@ sources:
   - "fw:ui/packages/ui/src/admin/standard-pages.ts"
   - "fw:ui/packages/ui/src/index.ts"
   - "fw:ui/apps/orders/src/admin/pages.ts"
+  - "fw:ts/packages/admin/src/"
+  - "fw:ts/packages/admin/test/platform.test.ts"
+  - "fw:ts/packages/admin-ui/src/index.ts"
+  - "fw:ts/packages/logres/src/platform-admin.ts"
+  - "fw:ts/examples/orders-demo-ui/src/admin.ts"
 ---
 
 import { TabItem } from '@astrojs/starlight/components';
@@ -89,6 +94,28 @@ activity.mount(routes, fc.client());
 `PlatformAdmin` sections need `FlowCatalyst` enabled (they answer `503 PLATFORM_NOT_CONFIGURED` when it is not), and its `flowcatalyst.application` must equal the code you pass. `Admin` lives in `seroni-http`, which has no database and no write path.
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts title="admin.ts" {4,6-9,13}
+const app = ApplicationCode.of("orders-demo");
+const platform = [eventTypesAdmin(app), rolesAdmin(app),
+  usersAdmin(app), activityAdmin(app)]; // @seroni/admin/platform
+const admin = declareAdmin({
+  application: app,
+  config: true,
+  sections: [...platform.map((p) => p.section), ORDERS_ADMIN],
+});
+
+// building, once:
+const own = admin.build(boot); // navigation, about, config
+if (!own.ok) return own;
+const bound = platform.map((p) => p.bind(fc.platform, boot.logger));
+// serveOperations(admin.operations, [...own.value, ...bound..., ...mine])
+```
+
+`declareAdmin` puts `about` first, then `config`, then `sections` in order. `admin.build` checks the whole registry and fails start-up naming every problem; each platform section's `bind` takes the Logres module's `PlatformClient` (`fc.platform`).
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust title="main.rs" {10-16}
@@ -120,12 +147,12 @@ registry.section(orders_admin_section);
 registry.mount(&mut router)?;
 ```
 
-When `PlatformClient::enabled()` is `false`, the platform-backed operations answer `503 PLATFORM_NOT_CONFIGURED`. Like Go, Rust has no platform-config admin section yet; Java does.
+When `PlatformClient::enabled()` is `false`, the platform-backed operations answer `503 PLATFORM_NOT_CONFIGURED`. Like Go, Rust has no platform-config admin section yet.
 
 </TabItem>
 </LangTabs>
 
-The platform-backed sections need the Logres module, because they call the platform with its credentials. Go has no platform-config admin section yet; Java has one. The shared UI pages call any of the three servers unchanged, because the wire is the specification's.
+The platform-backed sections need the Logres module, because they call the platform with its credentials. The shared UI pages call any server unchanged, because the wire is the specification's.
 
 ## What it is, and what it is not
 
@@ -165,15 +192,16 @@ A platform-backed section calls the platform as the application's own **service 
 
 ## Where the pieces live
 
-| Piece | Go | Java | Rust |
-|---|---|---|---|
-| Registry, gate, navigation, about, config | package `admin` | `Admin`, `AdminSection`, `AdminRegistry` in `seroni-http` | `AdminRegistry`, `AdminRuntime`, `AdminSection`, `AdminOperation` and `register_config_section` in `seroni-admin` |
-| Event types and roles, users and invitations, events and dispatch jobs | `platformadmin`: `Catalog`, `Users`, `Activity` | `PlatformAdmin` in `seroni-logres`: `declareEventTypesAndRoles`, `declareUsers`, `declareActivity` | `register_catalog_sections`, `register_users_section`, `register_activity_section` in `seroni-logres` |
-| Platform config section | not yet | `declareConfig` (`PlatformAdmin`) | not yet |
-| The platform calls behind the sections | `logres.PlatformClient` | `PlatformHttp` (interim) in `seroni-logres` | `PlatformClient`, `PlatformError` in `seroni-logres` |
-| Platform stand-in for tests | `logres/fakeplatform` | `FakePlatform` in `seroni-testing` | an in-process HTTP server (see [Testing](#testing)) |
+| Piece | Go | Java | TypeScript | Rust |
+|---|---|---|---|---|
+| Registry, gate, navigation, about, config | package `admin` | `Admin`, `AdminSection`, `AdminRegistry` in `seroni-http` | `declareAdmin`, `adminSection`, `visibleTo`, `pageOf` in `@seroni/admin` | `AdminRegistry`, `AdminRuntime`, `AdminSection`, `AdminOperation` and `register_config_section` in `seroni-admin` |
+| Event types and roles, users and invitations, events and dispatch jobs | `platformadmin`: `Catalog`, `Users`, `Activity` | `PlatformAdmin` in `seroni-logres`: `declareEventTypesAndRoles`, `declareUsers`, `declareActivity` | `eventTypesAdmin`, `rolesAdmin`, `usersAdmin`, `activityAdmin`, `adminDefinitions` in `@seroni/admin/platform` | `register_catalog_sections`, `register_users_section`, `register_activity_section` in `seroni-logres` |
+| Platform config section | not yet | `declareConfig` (`PlatformAdmin`) | `platformConfigAdmin` in `@seroni/admin/platform-config` | not yet |
+| The platform calls behind the sections | `logres.PlatformClient` | `PlatformHttp` (interim) in `seroni-logres` | `PlatformAdminClient` in `@seroni/logres` | `PlatformClient`, `PlatformError` in `seroni-logres` |
+| Server-rendered admin pages | `fwui/adminui` | `AdminPages` in `seroni-ui` | `AdminPages` in `@seroni/admin-ui` | not yet |
+| Platform stand-in for tests | `logres/fakeplatform` | `FakePlatform` in `seroni-testing` | an in-process HTTP server | an in-process HTTP server (see [Testing](#testing)) |
 
-The UI side is in `@seroni/ui`: `FwAdminShell`, `FwAdminAbout`, `adminRoutes`, `adminNavigation`, `useAdminNavigation`, `AdminPage` and the data pages (`standardAdminPages`, `replaceAdminPage`, `AdminDataApi`, `adminPermissions`). See [The UI](#the-ui).
+The SPA side is in `@seroni/ui`: `FwAdminShell`, `FwAdminAbout`, `adminRoutes`, `adminNavigation`, `useAdminNavigation`, `AdminPage` and the data pages (`standardAdminPages`, `replaceAdminPage`, `AdminDataApi`, `adminPermissions`). See [The UI](#the-ui).
 
 ## Permissions
 
@@ -212,6 +240,25 @@ PermissionMapper.scopes().and(PermissionMapper.byRole(Map.of(
 `Admin.consoleView(application)` is the permission that opens the area at all: `orders-demo:admin:console:view`.
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts title="server.ts"
+const roles = {
+  "orders-demo:admin": ["orders-demo:admin:*:*"],
+  "orders-demo:auditor": [
+    "orders-demo:admin:console:view",
+    "orders-demo:admin:users:view",
+    "orders-demo:admin:activity:view",
+  ],
+};
+
+auth.build(boot, { sessions,
+  permissionMapper: unionMappers(scopesMapper, byRole(roles)) });
+```
+
+`consoleView(app)` is the permission that opens the area at all.
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust
@@ -232,7 +279,7 @@ The server decides in three layers:
 | Layer | What it does |
 |---|---|
 | The operation | Checks its permission before it parses anything. A caller without it gets `403` with the standard error envelope, code `FORBIDDEN` (`this needs the permission {permission}`); an unauthenticated caller gets `401` first |
-| The navigation | `GET /api/admin/navigation` lists only the sections the caller may use (Go `admin.VisibleTo(sections, cx)`, Java `Admin.visibleTo`, Rust `seroni_admin::visible_to`) and needs `{app}:admin:console:view` itself. A caller without it gets `403`, not an empty list, so the shell can tell "not an administrator" from "an administrator with nothing to see yet" |
+| The navigation | `GET /api/admin/navigation` lists only the sections the caller may use (Go `admin.VisibleTo(sections, cx)`, Java `Admin.visibleTo`, TypeScript `visibleTo`, Rust `seroni_admin::visible_to`) and needs `{app}:admin:console:view` itself. A caller without it gets `403`, not an empty list, so the shell can tell "not an administrator" from "an administrator with nothing to see yet" |
 | The UI | The shell hides what the session cannot open and the router refuses the route. This is courtesy; the two layers above decide |
 
 ## Adding a section
@@ -279,6 +326,32 @@ static final AdminSection ORDERS_ADMIN_SECTION =
 ```
 
 `admin.section(...)` also declares the operation in the OpenAPI document. `AdminSection.description(...)` sets the description. `Admin.permissions(sections)` lists every permission the registry needs, for `Definitions.permission` and a role that grants them.
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts title="admin.ts" {9-15}
+const overviewOp = operation({
+  id: "getAdminOrdersOverview",
+  method: "GET",
+  path: "/api/admin/orders/overview",
+  tags: ["admin"],
+  auth: { context: true, permission: adminView },
+  response: OrdersOverview,
+});
+export const ORDERS_ADMIN = adminSection({
+  id: "orders",
+  title: "Orders overview",
+  path: "/admin/orders",
+  permission: adminView,
+  icon: "i-lucide-chart-no-axes-column",
+  operations: [overviewOp],
+});
+
+// build: bind(overviewOp, handleOverview) among the bound operations
+```
+
+`adminSection` refuses nothing itself: `declareAdmin` collects every broken rule in `admin.problems`, and `admin.build` reports them. `admin.permissions()` lists every permission the registry needs.
 
 </TabItem>
 <TabItem label="Rust">
@@ -366,6 +439,27 @@ static final AdminSection VAULT_SECTION =
 The check is `Context.isPlatformOperator()`. A section that serves an operation without `operatorsOnly()` fails with an `IllegalArgumentException` from the section, so it fails at declaration and in the `openapi` command.
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts {5,12}
+const vaultOp = operation({
+  id: "getAdminVault", method: "GET", path: "/api/admin/vault",
+  tags: ["admin"],
+  auth: { context: true, permission: vaultView,
+    operatorsOnly: true },
+  response: Vault,
+});
+
+const vaultSection = adminSection({
+  id: "vault", title: "Vault", path: "/admin/vault",
+  permission: vaultView,
+  operatorsOnly: true, operations: [vaultOp],
+});
+```
+
+The check is `isPlatformOperator(ctx)` of `@seroni/openapi`, run after the permission. A section marked operators-only serving an operation without `operatorsOnly: true` is a start-up problem.
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust {4,8}
@@ -416,6 +510,18 @@ FlowCatalyst.builder(boot).permissionMapping(mapping).build();
 ```
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts
+const fc = flowCatalyst.build(boot, { definitions, syncOptions: {
+  operatorsOnlyPermissions: admin.operatorsOnlyPermissions(),
+  permissionMapper: (roles) => mapping(roles),
+} });
+```
+
+`admin.operatorsOnlyConflicts(held)` answers which operators-only permissions a list of permissions grants, wildcards included.
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust
@@ -448,6 +554,16 @@ Admin.Declared admin =
 ```
 
 A section is marked with `AdminSection.operatorsOnly()`.
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts
+const admin = declareAdmin({ application: app, operatorsOnly: true,
+  sections: [vaultSection] });
+```
+
+A section is marked with `operatorsOnly: true`; `admin.operatorsOnly` reads the flag.
 
 </TabItem>
 <TabItem label="Rust">
@@ -495,6 +611,16 @@ FlowCatalyst.builder(boot).adminRoleName("platform-operator").build();
 `adminRoleDisplayName("...")` sets the display name. `withoutAdminRole()` adds the permissions and no role (give them to a role of your own; with a name it is a start-up problem).
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts
+const defs = adminDefinitions(admin, { roleName: "platform-operator" });
+// definitions: { permissions: [...defs.permissions], roles: [...defs.roles] }
+```
+
+`roleDisplayName` sets the display name. `withoutRole: true` adds the permissions and no role (with a name it is a start-up problem). Give `declared` your own permissions and roles so a role of the suggested name is kept as it is.
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust
@@ -540,7 +666,7 @@ Operations: `GET /api/admin/event-types[/{id}]` and `GET /api/admin/roles[/{name
 
 | Behaviour | Detail |
 |---|---|
-| Paging | Keyset cursor: `nextCursor` is the key of the last item; pass it as `after`; `limit` is 1 to 200 (default 50). Go `admin.PageOf(sorted, key, after, hasAfter, limit)` and Rust `seroni_admin::page_of(sorted, key, after, limit)` cut a page from a list sorted by a unique key, for sections of your own too |
+| Paging | Keyset cursor: `nextCursor` is the key of the last item; pass it as `after`; `limit` is 1 to 200 (default 50). Go `admin.PageOf(sorted, key, after, hasAfter, limit)`, TypeScript `pageOf(sorted, key, after, limit)` and Rust `seroni_admin::page_of(sorted, key, after, limit)` cut a page from a list sorted by a unique key, for sections of your own too |
 | Platform refusal, outage or error | `502 PLATFORM_ERROR`, with a message that names no host and no token (the cause is logged) |
 | A 403 from the platform | The service account lacks the platform's view permission; the page shows a missing grant instead of an empty list |
 | A platform reason (`EMAIL_EXISTS`, `ROLE_APP_FORBIDDEN`, ...) | Passed on in its own words |
@@ -589,6 +715,24 @@ try {
 ```
 
 The interim HTTP layer is `PlatformHttp` in `seroni-logres`. `PlatformException` also has `status()`.
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts
+const directory = new PlatformAdminClient(fc.platform);
+const roles = await directory.roles();
+if (!roles.ok) {
+  switch (roles.error.kind) {
+    case "forbidden": break; // the service account lacks a grant
+    case "not_found": break;
+    case "rejected": break;  // roles.error.code, .serverMessage
+    default: break;          // "disabled", "other"
+  }
+}
+```
+
+`PlatformAdminClient` (`@seroni/logres`) holds the reads and writes behind the sections. `PlatformError` also has `status`.
 
 </TabItem>
 <TabItem label="Rust">
@@ -689,7 +833,7 @@ A secret has no `value`, and `withheld` is true when it is set. `state` is `SET`
 | Secrets | **Shown as set or not set, never their value**. The same holds for a setting whose key names a credential (`secret`, `password`, `token`, `api-key`, ...) even if declared as plain text |
 | URLs | Lose their user info, query and fragment |
 | Durations | ISO-8601 (`PT30S`) |
-| Where statuses come from | Go reads them from `fw.Boot.SettingStatuses()`; Rust passes `Arc<Vec<SettingStatus>>` from configuration loading |
+| Where statuses come from | Go reads them from `fw.Boot.SettingStatuses()`, TypeScript from `boot.config.statuses()`; Rust passes `Arc<Vec<SettingStatus>>` from configuration loading |
 | Not shown | The database and Redis instance sections (they carry passwords and are not declared settings), per-client secrets, and range-check results (a value out of range fails start-up, so everything shown has passed) |
 
 To withhold every value:
@@ -706,6 +850,13 @@ adm.Config(admin.WithoutValues())
 
 ```java
 admin.configWithoutValues();
+```
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts
+declareAdmin({ application: app, config: { withoutValues: true } });
 ```
 
 </TabItem>
@@ -863,6 +1014,22 @@ assertThat(ids(nav)).containsExactly(
 ```
 
 `seroni-http`'s admin tests start an application with `Admin` and a test resolver (`AdminFixture`). The orders demo's `OrdersAdminTest` uses the real sessions, roles and mapping with two principals (an administrator and a clerk) and a fake platform built on `FakePlatform` from `seroni-testing`. Its `DemoDirectory` is a stateful fake of the user and invitation routes, events and jobs (`/control/reset` puts it back; `/control/platform-reads?value=403` makes every read refuse). `PlatformAdminTest`, `PlatformUsersAdminTest`, `PlatformActivityAdminTest` and `AdminDefinitionsTest` cover the platform sections and the sync (the dry run is `OrdersAdminTest.theAdminRoleAndItsPermissionsAreInTheDefinitionSync`); `AdminOperatorsOnlyTest` and `AdminOperatorsOnlyAreaConformanceTest` cover the operators-only rules.
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts
+const admin = declareAdmin({ application: orders, config: true });
+const own = admin.build(boot);
+assert.ok(own.ok);
+const served = serveOperations(admin.operations, own.value);
+assert.ok(served.ok);
+const app = compileApp({ routes: served.value, resolver });
+assert.ok(app.ok);
+const res = await new TestClient(app.value).get("/api/admin/navigation");
+```
+
+`ts/packages/admin/test` runs the shared cases against `@seroni/admin` with a test resolver and an in-process stand-in for the platform (a `PlatformClient` over a local HTTP server).
 
 </TabItem>
 <TabItem label="Rust">

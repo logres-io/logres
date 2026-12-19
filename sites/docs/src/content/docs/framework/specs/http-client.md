@@ -117,7 +117,7 @@ try (HttpClients clients = HttpClients.create()) {
 
 **Client credentials:** `ClientCredentials.builder(tokenUrl, clientId, Supplier<String>
 clientSecret)` with `scope`, `audience`, `method` (`POST`, the default: `client_id` and
-`client_secret` in the form body, as the Logres platform expects; or `BASIC`).
+`client_secret` in the form body, as the FlowCatalyst platform expects; or `BASIC`).
 
 - The token is fetched with the same `HttpClients` (its own connect and request timeouts: the
   service's), `grant_type=client_credentials`, and cached until `expires_in` minus a skew of

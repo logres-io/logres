@@ -40,10 +40,10 @@ Versions below are read directly from the latest release tags in the platform an
 
 | Package | Language | Channel | Install | Current |
 |---|---|---|---|---|
-| `github.com/logres-io/go-sdk` | Go | Its own public repository; one commit per release tagged `vX.Y.Z`, served by the Go module proxy | `go get github.com/logres-io/go-sdk@v0.15.1` | 0.15.1 |
-| `@logres/sdk` | TypeScript | Split repository `logres-io/typescript-sdk`, tag `vX.Y.Z` (the workflow splits `clients/typescript-sdk`, builds `dist/`, and tags the split commit) | A git dependency on the tag, for example `"@logres/sdk": "github:logres-io/typescript-sdk#v0.39.1"` | 0.39.1 |
-| `logres/laravel-sdk` | PHP (Laravel) | Split repository `logres-io/laravel-sdk`, tag `vX.Y.Z` | Add the repository as a Composer VCS source and require the tag, for example `composer require logres/laravel-sdk:^0.37` | 0.37.1 |
-| `io.logres:logres-sdk` | Java 25 | GitHub Packages (Maven), `https://maven.pkg.github.com/logres-io/logres`, deployed by a workflow on the tag `java-sdk/vX.Y.Z`, from 0.0.30. Not on Maven Central | A Maven dependency at `0.7.0` from GitHub Packages (needs a token with `read:packages`), or build the tag (`mvn install` in `clients/java-sdk`) | 0.7.0 |
+| `github.com/logres-io/go-sdk` | Go | Its own public repository; one commit per release tagged `vX.Y.Z`, served by the Go module proxy | `go get github.com/logres-io/go-sdk@v0.16.0` | 0.16.0 |
+| `@logres/sdk` | TypeScript | Split repository `logres-io/typescript-sdk`, tag `vX.Y.Z` (the workflow splits `clients/typescript-sdk`, builds `dist/`, and tags the split commit) | A git dependency on the tag, for example `"@logres/sdk": "github:logres-io/typescript-sdk#v0.40.0"` | 0.40.0 |
+| `logres/laravel-sdk` | PHP (Laravel) | Split repository `logres-io/laravel-sdk`, tag `vX.Y.Z` | Add the repository as a Composer VCS source and require the tag, for example `composer require logres/laravel-sdk:^0.38` | 0.38.3 |
+| `io.logres:logres-sdk` | Java 25 | GitHub Packages (Maven), `https://maven.pkg.github.com/logres-io/logres`, deployed by a workflow on the tag `java-sdk/vX.Y.Z`, from 0.0.30. Not on Maven Central | A Maven dependency at `0.8.0` from GitHub Packages (needs a token with `read:packages`), or build the tag (`mvn install` in `clients/java-sdk`) | 0.8.0 |
 | `logres-sdk` | Rust | Git tag `rust-sdk/vX.Y.Z` in the platform repository; `publish = false`, not on crates.io | A git dependency on the tag: `logres-sdk = { git = "https://github.com/logres-io/logres", tag = "rust-sdk/v0.3.0" }`. See [Rust SDK](/sdks/rust/) | 0.3.0 |
 | Python SDK | Python | Not released. Nothing is tagged | None yet | unreleased |
 
@@ -61,10 +61,10 @@ The embedded JavaScript engine (`clients/fn-js-engine`) is an internal artifact 
 
 | Package | Platform | Channel | Install | Current |
 |---|---|---|---|---|
-| `@logres/field-js` | Web and WebView | Its own repository `logres-io/field-js`; one commit per release, tagged `vX.Y.Z` | `"@logres/field-js": "github:logres-io/field-js#v0.8.0"` | 0.8.0 |
-| `@logres/field-react-native` | React Native | `logres-io/field-react-native`, same method | `"@logres/field-react-native": "github:logres-io/field-react-native#v0.9.0"` | 0.9.0 |
-| `FlowCatalystField` (Swift package `field-ios`) | iOS (Swift) | Its own repository `logres-io/field-ios`; one commit per release, tagged `vX.Y.Z` (`make release-field-ios BUMP=...`) | `.package(url: "https://github.com/logres-io/field-ios.git", from: "0.6.0")` | 0.6.0 |
-| `io.flowcatalyst:field-android` | Android (Kotlin) | GitHub Packages (Maven), published by a workflow on the tag `field-android/vX.Y.Z` | A Maven dependency at `0.8.1` from GitHub Packages (needs a token with `read:packages`) | 0.8.1 |
+| `@logres/field-js` | Web and WebView | Its own repository `logres-io/field-js`; one commit per release, tagged `vX.Y.Z` | `"@logres/field-js": "github:logres-io/field-js#v0.9.0"` | 0.9.0 |
+| `@logres/field-react-native` | React Native | `logres-io/field-react-native`, same method | `"@logres/field-react-native": "github:logres-io/field-react-native#v0.10.0"` | 0.10.0 |
+| `FlowCatalystField` (Swift package `field-ios`) | iOS (Swift) | Its own repository `logres-io/field-ios`; one commit per release, tagged `vX.Y.Z` (`make release-field-ios BUMP=...`) | `.package(url: "https://github.com/logres-io/field-ios.git", from: "0.7.0")` | 0.7.0 |
+| `io.flowcatalyst:field-android` | Android (Kotlin) | GitHub Packages (Maven), published by a workflow on the tag `field-android/vX.Y.Z` | A Maven dependency at `0.9.0` from GitHub Packages (needs a token with `read:packages`) | 0.9.0 |
 
 The git-installed packages are published as packed output: no `scripts` and no `devDependencies`, so installing never builds on the consumer's machine. A private repository needs the installer's own git access.
 
@@ -74,14 +74,14 @@ The Seroni framework lives in `logres-io/seroni` and has one release line per la
 
 | Package | Channel | Install | Current |
 |---|---|---|---|
-| Java modules `io.logres:seroni-*` (`seroni-bom`, optional `seroni-app-parent`, 12 modules + `seroni-testing`, `seroni-errorprone`, `seroni-sql-maven-plugin`) | GitHub Packages (Maven) at `https://maven.pkg.github.com/logres-io/seroni`. Pushing a tag `vX.Y.Z` runs the `publish` workflow: it sets that version on every module, runs the full build (embedded PostgreSQL 18, no Docker required) and deploys with sources jars | Inherit `seroni-app-parent` or import `seroni-bom` in `dependencyManagement` at `0.15.3`, then list the modules without versions; configure the GitHub Packages repository with a token. Contract: [build and publishing](/framework/specs/build/) | 0.15.3 |
-| Go core module `seroni.logres.io/go` | Go module proxy, tag `go/vX.Y.Z` (`make -C go release-go BUMP=...`) | `go get seroni.logres.io/go@v0.15.1` | 0.15.1 |
-| Go UI module `seroni.logres.io/go/ui` | Tag `go/ui/vX.Y.Z` (`make -C go release-go-ui BUMP=...`) | `go get seroni.logres.io/go/ui@v0.13.1` | 0.13.1 |
-| Go platform integration `seroni.logres.io/go/logres` | Tag `go/logres/vX.Y.Z`, released on its own | `go get seroni.logres.io/go/logres@v0.12.0` | 0.12.0 |
-| Go UI wiring `seroni.logres.io/go/ui/fwui` | Tag `go/ui/fwui/vX.Y.Z`, released on its own | `go get seroni.logres.io/go/ui/fwui@v0.7.0` | 0.7.0 |
-| `seroni` CLI `seroni.logres.io/go/fwcli` | Tag `go/fwcli/vX.Y.Z`, released on its own (scaffolds Go, Java and Rust services via `seroni new`) | `go run seroni.logres.io/go/fwcli/cmd/seroni@v0.11.0 new ...` | 0.11.0 |
+| Java modules `io.logres:seroni-*` (`seroni-bom`, optional `seroni-app-parent`, 12 modules + `seroni-testing`, `seroni-errorprone`, `seroni-sql-maven-plugin`) | GitHub Packages (Maven) at `https://maven.pkg.github.com/logres-io/seroni`. Pushing a tag `vX.Y.Z` runs the `publish` workflow: it sets that version on every module, runs the full build (embedded PostgreSQL 18, no Docker required) and deploys with sources jars | Inherit `seroni-app-parent` or import `seroni-bom` in `dependencyManagement` at `0.17.1`, then list the modules without versions; configure the GitHub Packages repository with a token. Contract: [build and publishing](/framework/specs/build/) | 0.17.1 |
+| Go core module `seroni.logres.io/go` | Go module proxy, tag `go/vX.Y.Z` (`make -C go release-go BUMP=...`) | `go get seroni.logres.io/go@v0.19.0` | 0.19.0 |
+| Go UI module `seroni.logres.io/go/ui` | Tag `go/ui/vX.Y.Z` (`make -C go release-go-ui BUMP=...`) | `go get seroni.logres.io/go/ui@v0.14.0` | 0.14.0 |
+| Go platform integration `seroni.logres.io/go/logres` | Tag `go/logres/vX.Y.Z`, released on its own | `go get seroni.logres.io/go/logres@v0.16.0` | 0.16.0 |
+| Go UI wiring `seroni.logres.io/go/ui/fwui` | Tag `go/ui/fwui/vX.Y.Z`, released on its own | `go get seroni.logres.io/go/ui/fwui@v0.11.0` | 0.11.0 |
+| `seroni` CLI `seroni.logres.io/go/fwcli` | Tag `go/fwcli/vX.Y.Z`, released on its own (scaffolds Go, Java and Rust services via `seroni new`) | `go run seroni.logres.io/go/fwcli/cmd/seroni@v0.15.0 new ...` | 0.15.0 |
 | `@seroni/*` (TypeScript framework, 16 workspace packages in `ts/packages/` plus `examples/orders-demo`) and `@seroni/ui`, `@seroni/api-runtime`, `@seroni/push` | Workspace packages of the framework (not yet published to npm) | Link from a Seroni checkout | unreleased |
-| Rust crates (`rust/crates/seroni-*`, 32 workspace crates, plus `cargo-seroni`) | Git tag `rust-vX.Y.Z` on `logres-io/seroni` (`scripts/release-rust.sh`; not on crates.io). Contract: [the Rust build](/framework/specs/rust-build/) | `seroni-core = { git = "https://github.com/logres-io/seroni", tag = "rust-v0.7.0" }` (same tag on every `seroni-*` line); `cargo install --locked --git https://github.com/logres-io/seroni --tag rust-v0.7.0 cargo-seroni` | rust-v0.7.0 |
+| Rust crates (`rust/crates/seroni-*`, 32 workspace crates, plus `cargo-seroni`) | Git tag `rust-vX.Y.Z` on `logres-io/seroni` (`scripts/release-rust.sh`; not on crates.io). Contract: [the Rust build](/framework/specs/rust-build/) | `seroni-core = { git = "https://github.com/logres-io/seroni", tag = "rust-v0.9.0" }` (same tag on every `seroni-*` line); `cargo install --locked --git https://github.com/logres-io/seroni --tag rust-v0.9.0 cargo-seroni` | rust-v0.9.0 |
 
 The Go platform integration module (`seroni.logres.io/go/logres`) depends on the released Go SDK, not on the platform.
 

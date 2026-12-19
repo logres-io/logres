@@ -12,9 +12,9 @@ A push is a small message an application sends to browsers, apps and field devic
 listening over server-sent events (SSE). This page is the byte-level contract the readers and hosts
 share. For what a push is for, and when to use it, see [Push to clients](/concepts/push/).
 
-The wire is the same wherever the push host runs: inside an application built on the framework
-(drivers `postgres` or `redis`), or on the platform's push gateway, which serves the same routes under
-`{platform}/api/push`. A reader's `baseUrl` is the host's base (for the gateway, `{platform}/api`).
+The wire is served by the platform's push gateway, under `{platform}/api/push`. An application does
+not serve it: it writes `PUSH` outbox rows and mints tickets (see [Push to clients](/framework/web/push/)).
+On this page the **host** is the gateway. A reader's `baseUrl` is `{platform}/api`.
 
 ## Guarantee
 
@@ -193,25 +193,21 @@ A draining instance ends all its streams at once and answers new subscribes and 
 clients reconnect to another instance. See [Environment variables](/reference/environment/) for the
 gateway's `FC_PUSH_*` settings (`FC_PUSH_STREAM_SECRET`, `FC_PUSH_DRIVER`, `FC_PUSH_RETENTION` and so on).
 
-## Snapshot with a cursor
+## Snapshot and the first listen
 
 A client loads its state through an ordinary read endpoint and then listens; a change committed
-between the two would be missed. So the read endpoint also returns the push cursor (a log id as a
-decimal string, `pushCursor` is the recommended field name), read **before** the state, and the
-client opens its first listen with it as `Last-Event-ID`. A cursor that lags the log is safe (more
-pushes are replayed). On the gateway there is no local cursor; the client instead re-reads its state
-once when its stream reports `subscribed`.
+between the two would be missed. The gateway owns the log and offers no cursor to read, so the client
+opens its first listen without a `Last-Event-ID` (live pushes only) and re-reads its state once when
+its stream reports `subscribed`. A push that arrives twice is harmless: it only causes one more read.
+A `Last-Event-ID` is for resuming a stream that dropped.
 
 ## Publishing
 
-How a push gets onto the log depends on the host.
-
-- **A host that hosts push itself:** an application writes the push in a transaction (a use case
-  plan step, or a publish call inside a transaction it owns). Writing inserts a row in `fw_push_outbox`
-  and notifies; one relay (gated by a lock) moves rows into the log in commit order. Log ids have no
-  gaps and never reorder.
-- **The platform gateway:** an application writes a `PUSH` row to its own `outbox_messages` in the same
-  transaction as its change, and the platform's outbox processor forwards it to `POST /api/push/batch`.
+An application writes a `PUSH` row to its own `outbox_messages` in the same transaction as its change,
+and the platform's outbox processor forwards it to `POST /api/push/batch`. The gateway writes each batch
+to its own `fw_push_outbox` table in the platform database, one relay (gated by a lock) moves the rows
+into the log (`fw_push_log`, partitioned by day) in commit order, and every gateway task fans them out.
+Log ids have no gaps and never reorder. The application holds none of these tables.
 
 ### The outbox `PUSH` row
 
@@ -247,6 +243,6 @@ holds per host.
 
 ## Not in this contract
 
-Client-to-server messages (WebSockets), presence, mobile push notifications, ordering across hosts,
+Client-to-server messages (WebSockets), presence, mobile push notifications, ordering across message groups,
 and exactly-once beyond what the ids give: a client that resumes from an older id gets those pushes
 again and drops ids it has already applied.

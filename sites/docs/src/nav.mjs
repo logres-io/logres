@@ -8,7 +8,7 @@
 // Used by astro.config.mjs (the Starlight `sidebar`), src/routeData.ts (keeps only the current
 // sidebar on each page) and src/components/overrides/Header.astro.
 
-import { existsSync, readdirSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { sections } from './site-map.mjs';
@@ -82,6 +82,13 @@ const operations = section('Operations');
 
 const elsewhere = ['platform/ingestor', 'platform/functions-runtime'];
 
+// The Go API reference of the framework is generated (scripts/generate/api-go.mjs): its pages are
+// not in the site map. The generator writes the packages and their groups to src/data/api-go.json,
+// so a new package is in the sidebar without an edit here.
+const API_GO = 'framework/reference/go';
+const apiGoFile = resolve(docsDir, '../../data/api-go.json');
+const apiGo = existsSync(apiGoFile) && pageFile(API_GO) ? JSON.parse(readFileSync(apiGoFile, 'utf8')) : null;
+
 // Every sidebar, by key. The key is also the label of its top-level group in Starlight's config.
 export const sidebars = {
 	'platform-start': [group('Overview', overview.items, true), group('Getting started', start.items, true)],
@@ -126,6 +133,16 @@ export const sidebars = {
 		group('Specifications', groupOf(framework, 'Specifications').items, true),
 		...only(framework.items, ['framework/conformance']).map((x) => item(x)),
 	],
+	...(apiGo && {
+		'frameworks-reference': [
+			{ slug: API_GO },
+			...apiGo.groups.map((g, n) => ({
+				label: g.label,
+				collapsed: n > 0,
+				items: g.packages.filter((slug) => pageFile(`${API_GO}/${slug}`)).map((slug) => ({ slug: `${API_GO}/${slug}`, label: slug })),
+			})),
+		],
+	}),
 
 	sdks: [
 		...pagesOf(sdks).map((x) => item(x)),
@@ -170,6 +187,8 @@ export const products = [
 			{ label: 'Guide', sidebar: 'frameworks-guide' },
 			{ label: 'Tutorials', href: '/framework/tutorials/orders/', match: ['framework/tutorials/'] },
 			{ label: 'UI gallery', href: GALLERY, file: true },
+			// The complete API, generated from the source. Go only today.
+			...(apiGo ? [{ label: 'Reference', sidebar: 'frameworks-reference' }] : []),
 			{ label: 'Specifications', sidebar: 'frameworks-specs' },
 			{ label: 'Status', href: '/framework/status/', match: ['framework/status'] },
 		],

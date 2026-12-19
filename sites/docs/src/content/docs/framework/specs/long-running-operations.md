@@ -13,7 +13,8 @@ This page mirrors the framework contract `docs/contracts/long-running-operations
 Status: **written and built in Go 2026-12-03** (`go/longrun`, with the receiving half in
 `go/flowcatalyst`), for plan item N8; **built in Java 2026-12-04** (`framework-longrun`, with the
 receiving half `LongRunReceiverModule` in `framework-flowcatalyst`; section 23 has the Java names and
-differences). The plan's row fixes the outline; the points this
+differences); built in TypeScript 2026-12-17 (`@seroni/longrun`, with the receiving half in `@seroni/logres`; the
+server-rendered component is `LongRun` in `@seroni/kit` and `LongRuns` in `@seroni/ui`). The plan's row fixes the outline; the points this
 contract decides beyond it are listed in section 21 (confirmed by the owner 2026-12-03), and what it leaves
 open is in section 22. The six build choices at the end of section 21 were confirmed on 2026-12-04. The progress component of
 the UI kits (section 18) was built on 2026-12-04, at the owner's request, in both server-rendered kits and
@@ -322,8 +323,8 @@ event are the code that runs in production.
   name (`fw.New`).
 - **Refused, at start-up:** in any environment but `local` and `test` (`Build` returns the
   problem, and no loop of the driver is registered); and together with the platform's receiver
-  (`flowcatalyst.ServeLongRuns` with the Logres module enabled, and `Runs.DeliverTo`): a run
-  has one deliverer. With the Logres module disabled `ServeLongRuns` registers nothing, so the
+  (`flowcatalyst.ServeLongRuns` with the FlowCatalyst module enabled, and `Runs.DeliverTo`): a run
+  has one deliverer. With the FlowCatalyst module disabled `ServeLongRuns` registers nothing, so the
   two may stand in one build function.
 
 **How it differs from production**, which a test that depends on delivery must not forget:
@@ -508,7 +509,7 @@ notice a failed run at once ([client lifecycle](/framework/specs/tenant-lifecycl
   definitions the sync sends, unless the application declared the code itself, so an application
   subscribes to it like any event type of its own: a `Subscription` naming `longrun.EndedType(app)`
   and a handler on a named dispatch endpoint of its own. *This amends the write-path contract,
-  section 7 (the module writes an event row, which only the runner did), and the Logres
+  section 7 (the module writes an event row, which only the runner did), and the FlowCatalyst
   contract, section 2 (a framework module contributes an event type).*
 - The event is for every kind of the application. A subscriber filters on `kind`.
 
@@ -638,16 +639,16 @@ Start-up problems, reported together: a kind that breaks a rule of section 4, a 
 step functions, a base path that is not literal segments, the table not registered with the partition manager
 (section 17), an invalid `longrun.dispatch-pool-id`, a repair setting out of its range, the locks
 given without a default lock instance, the local driver asked for while `APP_ENV` is not `local` or
-`test`. With the receiving half: the Logres module enabled without
+`test`. With the receiving half: the FlowCatalyst module enabled without
 `flowcatalyst.subscription-target-base-url`, or enabled beside the local driver.
 
-When the Logres module is disabled nothing delivers dispatch jobs, so a run cannot be started:
+When the FlowCatalyst module is disabled nothing delivers dispatch jobs, so a run cannot be started:
 the start fails and start-up logs a warning that says so. The one exception is the local driver of
 section 6a.
 
 ## 14. The split between modules
 
-The core Go module does not import the Logres module. The split follows dispatch jobs (written
+The core Go module does not import the FlowCatalyst module. The split follows dispatch jobs (written
 by `usecase`) and their receivers (`go/flowcatalyst`):
 
 - **`go/longrun`** (core): the migration set, the settings, kinds, the start step, the worker's
@@ -666,7 +667,7 @@ partitions, options)`, `longrun.Table(retention)`, `longrun.NewKindP, C, R`,
 `longrun.Handle(runs, kind, step)`, `longrun.Start(runs, cx, kind, params)` with `Started.ID()` and
 `Started.Step()`, `Runs.Deliver(ctx, cx, delivery)`, `Runs.DeliverTo(application, targetURL)`,
 `Runs.Routes()`, `Runs.Accepted`, `Runs.View`, `Runs.List`, `Runs.Cancel`, `Runs.Read`, and in the
-Logres module `flowcatalyst.ServeLongRuns(platform, runs)`. Added 2026-12-03: the options
+FlowCatalyst module `flowcatalyst.ServeLongRuns(platform, runs)`. Added 2026-12-03: the options
 `longrun.WithLocks(locks)` and `longrun.WithLocalDelivery()`, `Runs.Repair(ctx)` (one pass of the
 repair loop, now), `Runs.DeliversLocally()`, the event `longrun.Ended` and `longrun.EndedType(application)`. Added
 2026-12-04, in the UI module (`go/ui/fwui`, section 18): `fwui.NewLongRuns(mod, runs, pushes, options)`
@@ -751,12 +752,13 @@ the view's `canCancel` is true, and the kit shows it only while the run is activ
 
 **Server-rendered, the module** (Go `fwui.NewLongRuns`, Java `LongRunViews`) reads the run as the
 caller with `Runs.View` / `LongRuns.view` (so the read rule of section 12.2 and its `404` apply) and
-serves two routes under a prefix given in code (default `/ui`), both requiring a `Context`:
+serves these routes under a prefix given in code (default `/ui`), each requiring a `Context`:
 
 | Route | What it does |
 |---|---|
-| `GET {prefix}/long-runs/{id}/live` | A Datastar stream (`fwui.Live`, `PushLive.stream`) watching the topic the view names. It renders the component on connect and after each burst of pushes, morphing it by its id (`long-run-{run id}`). After it renders a final state it ends; a run that is already final when the stream is asked for is answered `204`, which ends the browser's retries. A view without a topic (no push module, or a principal that cannot be a topic segment) falls back to the bridge's slow interval. |
+| `GET {prefix}/long-runs/{id}/live` | A Datastar stream (`fwui.Live`, `PushLive.stream`). It renders the component on connect and again on the bridge's poll (by default every 15 seconds), morphing it by its id (`long-run-{run id}`). After it renders a final state it ends; a run that is already final when the stream is asked for is answered `204`, which ends the browser's retries. *Corrected 2026-12-18:* the stream does not watch the run's pushes. A service has no push stream to watch ([push](/framework/specs/push/) section 18), so a view with a topic and one without are served alike; a page that must show a step at once uses the refresh route below (decision 7). |
 | `POST {prefix}/long-runs/{id}/cancel` | `Runs.Cancel` / `LongRuns.cancel` (the cancel rule of section 12.2 and its `403`/`404`), then the component patched with the view it answers. A refusal is a flash message (`Module.Fail` in Go). |
+| `GET {prefix}/long-runs/{id}/refresh` (added 2026-12-18, Go) | One render of the component as a patch, then the response ends; `200` for a final run too. It is what the component's push listener fetches in gateway mode (decision 7 below). The read rule is its guard, as for the stream. |
 
 The component opens the stream itself, from an attribute (`data-init` reads the path from
 `data-live-url`, with Datastar's `retry: 'always'`, so a stream a shutting-down replica ended is
@@ -793,7 +795,20 @@ Decided in the build (2026-12-04), not ruled by the owner:
    result. A `QUEUED` run, and a run whose total is unknown, has an indeterminate bar, never a bar at 0.
 5. **Numbers are plain digits** ("300 of 1000"), so both kits render the same text in every language.
 6. **The live route answers `204` for a final run**, which is what stops Datastar's `retry: 'always'`.
-7. **The bridge starts its push watch before its first render** (`fwui.Live` and `PushLive.stream`
+7. **Superseded 2026-12-18** ([push](/framework/specs/push/) section 18): the server-rendered component's stream has no
+   push watch; it renders on connect and on its poll. Progress is still written as a push (a `PUSH`
+   row), which the SPA kit's component receives from the gateway. **What replaced the watch
+   (2026-12-18, [server-rendered UI](/framework/specs/server-rendered-ui/) section 21 and section 17 rule 5):** the
+   server-rendered component has a gateway mode. When the UI module is given the platform's push
+   gateway address and the view names a topic, the component holds a push listener for that topic: the
+   browser gets a ticket from the service, listens at the gateway, and on the run's push fetches the
+   refresh route above, which answers one render. The window the watch closed is closed there by one
+   more render when the browser's stream reports `subscribed`. The ticket is minted under the push
+   rules of section 10, so an application that wants this declares the runs' topics. Without a gateway
+   address the component keeps its stream and its poll. Built in Go and in TypeScript (`LongRuns` in
+   `@seroni/ui`, its `push` option); Java and Rust follow. The decision
+   as it stood: **the bridge
+   starts its push watch before its first render** (`fwui.Live` and `PushLive.stream`
    both, for every caller): a push written between the first render's read and the watch would
    otherwise not be shown until the next push, and for a run's last push the stream would stay open
    until the browser's next retry. The watch is opened on another goroutine or thread, and the
@@ -867,7 +882,7 @@ manager; a progress component. This contract adds:
 14. **Partitioned on the id by week**, the retention chosen by the application, and a build that
     refuses to start without the registration.
 15. **The view leaves out the parameters and the checkpoint.**
-16. **A run cannot be started while the Logres module is disabled** (the start fails), instead
+16. **A run cannot be started while the FlowCatalyst module is disabled** (the start fails), instead
     of leaving a record that nothing will ever run. (Since ruling 18: unless the local driver
     delivers.)
 
@@ -891,7 +906,7 @@ What the build decided beyond the three rulings, confirmed by the owner on 2026-
 - the grace defaults to 10 minutes and the first pass comes at most a minute after start-up;
 - the local driver is an option of `Build`, not a setting; it marks the rows it had acknowledged
   with the outbox's status `1` and writes a target that cannot be resolved;
-- `flowcatalyst.ServeLongRuns` refuses the local driver only when the Logres module is
+- `flowcatalyst.ServeLongRuns` refuses the local driver only when the FlowCatalyst module is
   enabled; with the module disabled it registers nothing, and one build function may hold both;
 - `ServeLongRuns` adds the event type to the synced definitions by itself;
 - the event's correlation id is the run's, and it has no `steps`, `client` or `deadlineAt` field.

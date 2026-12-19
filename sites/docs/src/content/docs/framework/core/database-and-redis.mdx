@@ -25,6 +25,11 @@ sources:
   - "fw:rust/crates/seroni-test/src/lib.rs"
   - "fw:ts/packages/db/src/databases.ts"
   - "fw:ts/packages/db/src/migrations.ts"
+  - "fw:ts/packages/db/src/module.ts"
+  - "fw:ts/packages/db/src/observe.ts"
+  - "fw:ts/packages/db/test/notransaction.test.ts"
+  - "fw:ts/packages/redis/src/module.ts"
+  - "fw:ts/packages/usecase/src/migrations.ts"
   - "fw:ts/packages/db/src/sql-client.ts"
   - "fw:ts/packages/redis/src/index.ts"
   - "fw:ts/packages/testing/src/index.ts"
@@ -40,7 +45,7 @@ import Why from '../../../../components/Why.astro';
 
 The framework opens PostgreSQL and Redis pools, checks their health, closes them at shutdown and
 applies your tables as plain SQL files at start-up, with one history for every language.
-Connections are **named instances in configuration**. <Why title="Why connections are configuration">The URL, credentials and pool differ between a laptop, a test run and production. Code names the instance it uses (a lock store, a rate limiter, a push log); configuration says what that instance is.</Why>
+Connections are **named instances in configuration**. <Why title="Why connections are configuration">The URL, credentials and pool differ between a laptop, a test run and production. Code names the instance it uses (a lock store, a rate limiter, an object store); configuration says what that instance is.</Why>
 
 ## Connect and migrate
 
@@ -84,39 +89,20 @@ DataSource ds = db.dataSource();
 <TabItem label="TypeScript">
 
 ```ts
-import { Databases, runMigrations, type DatabaseInstanceConfig } from "@seroni/db";
+import { DatabaseModule } from "@seroni/db";
 import { createSqlClient } from "@seroni/runtime";
 
-// in build(boot: Boot):
-const configs: readonly DatabaseInstanceConfig[] = [
-  {
-    name: "main",
-    options: {
-      url: boot.read(dbCfg.url),
-      maxConnections: 10,
-      connectTimeoutMs: 5000,
-    },
-    migrate: true,
-  },
-];
+// declare:
+const database = app.module(DatabaseModule);
 
-const dbsRes = await Databases.connect(configs, createSqlClient, { boot });
-if (!dbsRes.ok) return dbsRes;
-const dbs = dbsRes.value;
-
-if (dbs.shouldMigrateDefault()) {
-  const migRes = await runMigrations(
-    dbs.defaultDb(),
-    boot.migrationSets,
-    boot.crypto,
-  );
-  if (!migRes.ok) return migRes;
-}
-
-const db = dbs.defaultDb(); // or dbs.get("reporting")
+// build(boot: Boot):
+const databases = await database.build(boot, createSqlClient);
+if (!databases.ok) return databases;
+const db = databases.value.defaultDb(); // or databases.value.get("reporting")
 ```
 
-TypeScript builds `DatabaseInstanceConfig[]` from your settings, not from YAML.
+`database.build` is `connect`, then `migrate` (only when `migrate: true`); a failed migration
+closes the pools. Call `database.connect` and `database.migrate` to run the steps apart.
 
 </TabItem>
 <TabItem label="Rust">
@@ -155,7 +141,7 @@ Another part of the framework usually uses the connection for you:
 | Make sure only one replica does some work | [Locks](/framework/core/locks/) | The `database` lock driver uses this connection and a table the framework migrates for you |
 | Store files, archives or reports | [Object stores](/framework/core/object-stores/) | Byte values with a content type, in a folder locally and on S3 in production |
 
-Redis is optional. Only the Redis lock driver, the Redis push log and the Redis rate limiter need it.
+Redis is optional. Only the Redis lock driver and the Redis rate limiter need it.
 
 ## Database instances
 
@@ -231,7 +217,7 @@ Beyond the connect code:
 |---|---|---|---|
 | Go | pgx v5 `pgxpool` per instance; `db.Pool()`, `db.RequireTable` | `jdbc:postgresql://` (prefix stripped), `postgres://`, `postgresql://`; pgx's `key=value` form is refused so one configuration works for every language | `database.Tx` is a transaction the framework began (the use-case runner or a receiver's `once`): application code uses `tx.Conn()` inside a plan step and never begins one. `database.Filter` accumulates positional conditions for dynamic list queries; column names must be constants (see [Checked SQL](/framework/core/checked-sql/#dynamic-queries)). `database.Open(ctx, name, url)` opens one pinged pool outside an application, for tools and tests |
 | Java | `Databases` (`seroni-data`): `get(name)`, `defaultInstance()`, `names()`. A `Database` is a zero-platform-thread `VirtualConnectionPool` over PostgreSQL JDBC with O(1) `PoolStats`, staggered `maxLifetime` rotation and optional `keepalive` and `leak-detection`. It exposes `name()`, `dataSource()`, `poolStats()`, `ping()`, `tableExists(qualifiedName)`, `requireTable(qualifiedName, needer)`, `migrates()` | JDBC | |
-| TypeScript | `Databases.connect(configs, factory, opts?)` opens each pool with `createSqlClient` from `@seroni/runtime` (`Bun.SQL` on Bun, `postgres.js` on Node.js), pings every instance and, when `boot` is passed, registers the critical health check and closes all pools on `boot.onShutdown("databases", ...)`. `opts.tracer` (`StatementTracer`) observes each statement's operation name, duration and error kind | `normalizePostgresUrl` strips a leading `jdbc:` and applies explicit `username` and `password`; `jdbc:postgresql://`, `postgres://` and `postgresql://` all work. Both `$1` and `?` placeholders work, and SQLSTATE codes (`23505`, `40001`, `40P01`, connection errors) map to the `DbError` union | A `Db` has `name`, `query(sql, params?)`, `execute(sql, params?)` and `stats()`. It has no `begin()`: transactions belong to `UseCaseRunner` or `withTransaction(db, fn, mapErr)` (`READ COMMITTED`). **Not built:** YAML `database.instances.*` wiring (`DatabaseModule`), the Java-only pool keys, and `tableExists` and `requireTable`. `SqlClientOptions` takes `url`, `username`, `password`, `maxConnections` (default `16`), `minIdle` and `connectTimeoutMs` (default `5000`) |
+| TypeScript | `app.module(DatabaseModule)` reads `database.instances.*` (`url`, `username`, `password`, `pool.max`, `pool.min-idle`, `pool.connect-timeout`, `migrate`); its `connect(boot, factory, opts?)` opens each pool with `createSqlClient` from `@seroni/runtime` (`Bun.SQL` on Bun, `postgres.js` on Node.js), pings every instance, registers the critical health check and closes all pools at shutdown. `opts.tracer` (`StatementTracer`) observes each statement's operation name, duration and error kind. `Databases.connect(configs, factory, opts?)` does the same from `DatabaseInstanceConfig[]` you build yourself | `normalizePostgresUrl` strips a leading `jdbc:` and applies explicit `username` and `password`; `jdbc:postgresql://`, `postgres://` and `postgresql://` all work. Both `$1` and `?` placeholders work, and SQLSTATE codes (`23505`, `40001`, `40P01`, connection errors) map to the `DbError` union | A `Db` has `name`, `query(sql, params?)`, `execute(sql, params?)` and `stats()`. It has no `begin()`: transactions belong to `UseCaseRunner` or `withTransaction(db, fn, mapErr)` (`READ COMMITTED`). `tableExists(db, name)` and `requireTable(db, name, needer)` check a table. **Not built:** the Java-only pool keys |
 | Rust | `sqlx::PgPool` per instance; `Db` exposes `name()`, `pool()`, `migrates()`, `ping()`, `table_exists(name)`, `require_table(name, needer)` | `postgres://`, `postgresql://`, `jdbc:postgresql://` | Inside a repository or appender, `Tx::conn()` returns `&mut sqlx::PgConnection` for the runner's active transaction |
 
 ## Migrations
@@ -282,14 +268,38 @@ A second replica that starts at the same moment waits for the lock, then finds n
 
 | Rule | What happens |
 |---|---|
-| One transaction per file | The file and its `fw_schema_history` row commit together. A failing file rolls back and fails the start; files applied before it stay applied |
-| One advisory lock | The same key in every language (`0x46575F4D49475241`), so instances starting together apply each file once, and a Java and a Go replica can start against one database |
+| One transaction per file | The file and its `fw_schema_history` row commit together. A failing file rolls back and fails the start; files applied before it stay applied. A file marked `-- no-transaction` is the exception (see [below](#a-file-outside-a-transaction)) |
+| One advisory lock | The same key in every language (`0x46575F4D49475241`), so instances starting together apply each file once, and a Java and a Go replica can start against one database. A waiting runner tries `pg_try_advisory_lock` every 200 ms and never waits inside `pg_advisory_lock`, so it holds no snapshot that an index build of the holder would wait for |
 | The history row | Holds the module, version, description (`_` read as a space), the SHA-256 of the file bytes and `applied_at` |
 | Files and history disagree | A changed checksum of an applied file, an applied version whose file is gone, a file below the highest applied version, or two files with one version fails start-up. Nothing is applied and every problem is listed |
 | One shared history | Every runner writes identical `fw_schema_history` rows with the same SHA-256 checksums, and Go and Java identical error messages, so you can move a service between languages or run both side by side |
 | One set per module | Go refuses a second set from one module. Java does not check, but the history is keyed by module and version, so a second set would collide |
 | Registration order is migration order | List the module whose tables you depend on (the outbox, locks) before your own |
-| No `CREATE INDEX CONCURRENTLY` | Each file runs inside a transaction block, so a statement PostgreSQL forbids in a transaction fails the migration and stops start-up |
+| `CREATE INDEX CONCURRENTLY` only in a marked file | A file without the marker runs inside a transaction block, so a statement PostgreSQL forbids in a transaction fails the migration and stops start-up |
+
+### A file outside a transaction
+
+PostgreSQL refuses some statements inside a transaction, `CREATE INDEX CONCURRENTLY` above all,
+which is how you add an index to a table that may be large without blocking its writes. Make
+`-- no-transaction` the first line of such a file. For example, the outbox set's `V0005`:
+
+```sql title="migrations/outbox/V0005__outbox_messages_pending_age_index.sql" {1,2}
+-- no-transaction
+CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_outbox_messages_pending_age
+    ON outbox_messages (created_at, id)
+    WHERE status = 0;
+```
+
+Without that index the Logres outbox poller cannot serve a backlog oldest first.
+
+| Rule | What happens |
+|---|---|
+| The marker | Exactly `-- no-transaction` as the first line (trailing blanks and a `\r` allowed). Anywhere else it is an ordinary comment. In code: Go `database.NoTransactionMarker`, TypeScript `NO_TRANSACTION_MARKER` (`@seroni/db`), Rust `seroni_db::migrations::NO_TRANSACTION_MARKER`; it is sqlx's marker as well |
+| Three steps, each in auto-commit | The statement, a check that no INVALID index was left, then the history row |
+| One statement | The file is sent as one request, and PostgreSQL runs a request of several statements in one implicit transaction, where it refuses `CONCURRENTLY` |
+| Safe to run again | The three steps are not atomic: a process that stops between them runs the file again at its next start, so write `IF NOT EXISTS` |
+| A failing statement | Nothing is rolled back and no history row is written; start-up fails with `migration failed; it ran outside a transaction, so nothing was rolled back: <error>` |
+| An INVALID index | A failed or cancelled `CREATE INDEX CONCURRENTLY` leaves one, and `IF NOT EXISTS` passes over it. The runner lists invalid indexes of the current schema that no session is building, and when there is one it fails start-up without the history row, naming the `DROP INDEX CONCURRENTLY <name>;` to run. It never drops an index itself |
 
 ### Contributing a set
 
@@ -430,6 +440,16 @@ db.requireTable("fw_lock", "the lock store");
 ```
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts
+import { requireTable } from "@seroni/db";
+
+const table = await requireTable(db, "fw_lock", "the lock store");
+if (!table.ok) return table; // a StartupError
+```
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust
@@ -440,7 +460,7 @@ db.require_table("fw_lock", "the lock store").await?;
 </LangTabs>
 
 A missing table fails the start, naming the table and the instance, instead of failing at the first
-query. TypeScript has no `requireTable` yet.
+query.
 
 ## Redis
 
@@ -505,20 +525,15 @@ RedisClient client = redis.defaultInstance().client();
 <TabItem label="TypeScript">
 
 ```ts
-import { RedisConnections, type RedisInstanceConfig } from "@seroni/redis";
+import { RedisModule } from "@seroni/redis";
 
-// in build(boot: Boot):
-const configs: readonly RedisInstanceConfig[] = [
-  {
-    name: "default",
-    options: { url: "redis://localhost:6379/0", timeoutMs: 2000 },
-  },
-];
+// declare:
+const redisDecl = app.module(RedisModule);
 
-const redisRes = await RedisConnections.connect(configs, { boot });
-if (!redisRes.ok) return redisRes;
-const redis = redisRes.value;
-const client = redis.defaultInstance(); // or redis.get("default")
+// build(boot: Boot):
+const redis = await redisDecl.connect(boot);
+if (!redis.ok) return redis;
+const client = redis.value.defaultInstance(); // or redis.value.get("default")
 ```
 
 Every `RedisClient` call returns a `Result`: see the table below.
@@ -553,18 +568,18 @@ section out until something needs it.
 |---|---|---|
 | Go | go-redis v9 `*redis.Client` via `rc.Redis()` | |
 | Java | `RedisConnections` has `get(name)`, `defaultInstance()`, `names()`; a `RedisConnection` has `name()`, `client()`, `ping()` | |
-| TypeScript | `RedisConnections.connect(configs, opts?)` creates a pure TypeScript RESP2 client (`RespRedisClient` via `createRedisClient`) over `node:net` and `node:tls`, identical on Bun and Node.js, and registers the critical `redis:<name>` health check when `boot` is passed. `timeoutMs` defaults to `2000`. `RedisClient` returns `Result<..., RedisError>` (`"connection"`, `"timeout"` or `"command"`) from `ping()`, `get(key)`, `set(key, value, { pxMs?, nx? })`, `del(...keys)`, `scriptLoad(script)`, `evalSha(script, keys, args)` (auto-loading on `NOSCRIPT`), `command(...args)` and `close()` | YAML `redis.instances.*` wiring (`RedisModule`); pooling (`pool.max`: each client is one pipelined socket); automatic command tracing and metrics |
+| TypeScript | `app.module(RedisModule)` reads `redis.instances.*`; its `connect(boot)` (or `RedisConnections.connect(configs, opts?)` from `RedisInstanceConfig[]`) creates a pure TypeScript RESP2 client (`RespRedisClient` via `createRedisClient`) over `node:net` and `node:tls`, identical on Bun and Node.js, with a pool of at most `pool.max` connections, and registers the critical `redis:<name>` health check and the `fw_redis_command_*` metrics when `boot` is passed. `RedisClient` returns `Result<..., RedisError>` (`"connection"`, `"timeout"` or `"command"`) from `ping()`, `get(key)`, `set(key, value, { pxMs?, nx? })`, `del(...keys)`, `scriptLoad(script)`, `evalSha(script, keys, args)` (auto-loading on `NOSCRIPT`), `command(...args)` and `close()` | Command spans |
 | Rust | `RedisConnection` has `name()`, `manager()` and `ping()`; `RedisConnections::connect` pings and registers the critical health check | |
 
 ## Tracing and metrics
 
-Go and Java trace every client call without extra code:
+The framework traces client calls without extra code:
 
 | | Database | Redis |
 |---|---|---|
 | Go | client spans from `database`, with inline SQL literals scrubbed to `?` | `redisfw` hooks every command and pipeline with a `trace.Client` span (`redis {COMMAND}` or `redis PIPELINE`, carrying `server.address`, `server.port` and `db.namespace`, never keys or values; `redis.Nil` is an outcome) and the metrics `fw_redis_command_duration_seconds` and `fw_redis_command_errors_total` |
 | Java | client spans from `Databases` via `SqlScrubber`, with inline SQL literals scrubbed to `?` | `RedisConnections` via `TracingCommandExecutor`, with the `fw_redis_command_*` metrics |
-| TypeScript | `opts.tracer` (`StatementTracer`) | not built |
+| TypeScript | client spans (`db <operation>`) from every `Db` and `Tx` statement, with inline SQL literals scrubbed to `?`, and the metrics `fw_db_query_duration_seconds`, `fw_db_query_errors_total` and `fw_db_pool_connections`; `opts.tracer` (`StatementTracer`) also sees each statement | the metrics `fw_redis_command_duration_seconds` and `fw_redis_command_errors_total`; no command spans |
 
 ## Testing
 
@@ -627,7 +642,9 @@ See [Testing with a real application](/framework/testing/testing/#testing-with-a
 | Mistake | What goes wrong | Instead |
 |---|---|---|
 | Editing a migration that has already run | The checksum no longer matches and every replica refuses to start | Add a new file with a higher version |
-| A statement that cannot run in a transaction, such as `CREATE INDEX CONCURRENTLY` | Each migration file runs in a transaction block, so the migration fails and start-up stops | Write the migration with statements PostgreSQL allows in a transaction |
+| A statement that cannot run in a transaction, such as `CREATE INDEX CONCURRENTLY`, in an ordinary file | The file runs in a transaction block, so the migration fails and start-up stops | Put it alone in a file whose first line is `-- no-transaction`, with `IF NOT EXISTS` |
+| Two statements in a `-- no-transaction` file | PostgreSQL runs them as one implicit transaction and refuses `CONCURRENTLY` | One statement per marked file |
+| Restarting after a failed concurrent index build | The INVALID index it left fails start-up again | Run the `DROP INDEX CONCURRENTLY` the message names, then start |
 | Registering your module before the modules whose tables you use | Registration order is migration order, so a migration that refers to the outbox or lock table fails if your set runs first | Register the outbox and lock modules first |
 | Expecting migrations on a second instance | They run only on the default instance | Create the tables there yourself and check them with `RequireTable` or `requireTable` |
 | Writing the password into `application.yaml` or into a URL in a committed file | The secret is in version control | Give it through the environment or `secrets.local.yaml` |
@@ -644,15 +661,16 @@ non-default instance are specified but not built.
 
 | | Go | Java | TypeScript | Rust |
 |---|---|---|---|---|
-| Declare database | `database.Declare(app)` | `Databases.declare(app)` | none yet (`DatabaseModule`) | `app.module(DatabaseModule)` |
-| Open pools | `database.Connect(ctx, b, d)` | `Databases.build(boot)` | `Databases.connect(configs, createSqlClient, opts?)` | `Databases::connect(boot, &decl)` |
+| Declare database | `database.Declare(app)` | `Databases.declare(app)` | `app.module(DatabaseModule)` | `app.module(DatabaseModule)` |
+| Open pools | `database.Connect(ctx, b, d)` | `Databases.build(boot)` | `decl.connect(boot, createSqlClient)`, `decl.build(..)` | `Databases::connect(boot, &decl)` |
 | Default instance | `dbs.Default()`, `dbs.RequireDefault()` | `dbs.defaultInstance()` | `dbs.defaultDb()` | `dbs.require_default(needer)` |
 | Instance by name | `dbs.Get(name)` | `dbs.get(name)` | `dbs.get(name)` | `dbs.get(name)` |
 | Use a pool | `db.Pool()` | `db.dataSource()`, `db.poolStats()` | `Db`, `Tx`, `withTransaction` (`@seroni/db`) | `db.pool()`, `Tx` |
 | Contribute migrations | `app.Module(id).Migrations(fs)` | `MigrationSet.contribute(app.module(id), Owner.class, location)` | `d.migrations(migs)` | `d.migrations(MigrationSet::new(..))` |
-| Apply migrations | `database.Migrate(ctx, b, dbs)` | inside `Databases.build(boot)` | `runMigrations(db, sets, crypto?)`, `readSchemaHistory` | `dbs.migrate(boot)`, `seroni_db::migrations::apply` |
-| Declare Redis | `redisfw.Declare(app)` | `RedisConnections.declare(app)` | none yet (`RedisModule`) | `app.module(RedisModule)` |
-| Open Redis | `redisfw.Connect(ctx, b, d)` | `RedisConnections.build(boot)` | `RedisConnections.connect(configs, opts?)`, `createRedisClient` | `RedisConnections::connect(boot, &decl)` |
+| Apply migrations | `database.Migrate(ctx, b, dbs)` | inside `Databases.build(boot)` | `decl.migrate(boot, dbs)`, `runMigrations(db, sets, crypto?)`, `readSchemaHistory` | `dbs.migrate(boot)`, `seroni_db::migrations::apply` |
+| Check a table elsewhere | `db.RequireTable(ctx, name, needer)` | `db.requireTable(name, needer)` | `requireTable(db, name, needer)` | `db.require_table(name, needer)` |
+| Declare Redis | `redisfw.Declare(app)` | `RedisConnections.declare(app)` | `app.module(RedisModule)` | `app.module(RedisModule)` |
+| Open Redis | `redisfw.Connect(ctx, b, d)` | `RedisConnections.build(boot)` | `decl.connect(boot)`, `RedisConnections.connect(configs, opts?)` | `RedisConnections::connect(boot, &decl)` |
 | Default Redis | `reds.RequireDefault()` | `reds.defaultInstance()` | `reds.defaultInstance()` | `redis.default_connection()` |
 | Redis by name | `reds.Get(name)` | `reds.get(name)` | `reds.get(name)` | `redis.get(name)` |
 | Redis client | `r.Redis()` | `conn.client()` | `RedisClient` | `conn.manager()` |

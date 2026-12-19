@@ -27,6 +27,9 @@ sources:
   - "fw:ui/apps/orders/vite.config.ts"
   - "fw:ui/apps/orders/src/App.vue"
   - "fw:ui/apps/orders/src/main.css"
+  - "fw:ts/packages/kit/src/appshell.ts"
+  - "fw:ts/packages/kit/test/fixture.ts"
+  - "fw:ts/packages/kit/test/conformance.test.ts"
 ---
 
 import { TabItem } from '@astrojs/starlight/components';
@@ -69,6 +72,25 @@ var shell = new Props.AppShell(
 renders the Logres bolt.
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts title="shell.ts" {5-9}
+import { appShell } from "@seroni/kit";
+
+export const shell = appShell(() => ({
+  ...SHELL, // logoHref, nav, user, version, ...
+  brand: {
+    name: "Acme",
+    logoUrl: "https://cdn.example.com/acme.png",
+    logoHeight: 40,
+  },
+}));
+```
+
+`appShell` turns the props into the views' shell component. Without `brand` the shell renders the
+Logres bolt.
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust title="app.rs" {1,4-9}
@@ -94,9 +116,9 @@ markup differs, its behaviours do not.
 
 ## What is in the kit
 
-The kit lives in `ui-kit/` of the framework repository. Renderers are [templ in Go, JTE in Java and
-`seroni-ui` in Rust](/framework/ui/server-rendered/), and all three must render every fixture
-identically.
+The kit lives in `ui-kit/` of the framework repository. Renderers are [templ in Go, JTE in Java,
+`@seroni/kit` in TypeScript and `seroni-ui` in Rust](/framework/ui/server-rendered/), and all four must
+render every fixture identically.
 
 | Path | What |
 |---|---|
@@ -184,7 +206,7 @@ narrow-screen top bar. Every field is optional; with none set the markup is unch
 
 | Field | Meaning |
 |---|---|
-| `name` | The logo's accessible name: the image's `alt`, or the bolt's `aria-label`. Empty means `Logo` for an image and `FlowCatalyst` for the bolt (the bolt's label is the old product name, in Go, Java and Rust alike) |
+| `name` | The logo's accessible name: the image's `alt`, or the bolt's `aria-label`. Empty means `Logo` for an image and `FlowCatalyst` for the bolt (the bolt's label is the old product name, in every language alike) |
 | `logoUrl` | An image URL. It passes the URL check, so `data:` and script schemes are blocked |
 | `logoSvg` | SVG markup, used when `logoUrl` is empty. The kit writes it as `<img src="data:image/svg+xml;base64,...">` and **never inline**, so whatever the markup holds cannot run |
 | `logoHeight` | The header height in CSS pixels. 0 or less means 32 |
@@ -226,6 +248,21 @@ public static int height(Props.@Nullable Brand b) {
 
 `ShellBrand` holds the rules the templates apply: the logo URL passes `Markup.url`, the SVG becomes a base64
 `data:` image the kit builds, and a height of 0 is 32.
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts title="ts/packages/kit/src/appshell.ts"
+export interface Brand {
+  readonly name?: string;
+  readonly logoUrl?: string;
+  readonly logoSvg?: string;
+  readonly logoHeight?: number;
+}
+```
+
+The app shell applies the rules: the URL passes the URL check, the SVG becomes a base64 `<img>`, a height
+of 0 or less (or none) is 32, and a height that is not an integer is refused when the page renders.
 
 </TabItem>
 <TabItem label="Rust">
@@ -369,6 +406,19 @@ static final ObjectMapper MAPPER =
 ```
 
 `UI_KIT_FIXTURES` points the test at another copy of the fixtures, as in Go.
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts title="ts/packages/kit/test/conformance.test.ts"
+const f = new Fixture(jsonPath);
+const got = normalize(render(render1(f)));
+assert.deepEqual(f.leftovers(), [], `${file}: the component did not take these`);
+```
+
+`Fixture` hands the props to the component through a recording proxy: a prop the fixture gives and the
+component never reads fails the case, TypeScript's form of an unknown-field check. `UI_KIT_FIXTURES`
+points the test at another copy of the fixtures.
 
 </TabItem>
 <TabItem label="Rust">

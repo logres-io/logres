@@ -1265,6 +1265,158 @@ dialog.fc-zoom .fc-zoom-stage > pre.mermaid svg {
 	margin-top: 0.75rem;
 }
 
+/* ---- API reference: one Deep box per symbol (scripts/generate/api-go.mjs), and the "Complete
+        API" box at the end of a Guide page (CompleteApi.astro) ----------------------------- */
+
+.sl-markdown-content details.fc-api {
+	margin-block: 0.5rem;
+	scroll-margin-top: calc(var(--sl-nav-height) + 1rem);
+}
+.sl-markdown-content details.fc-api > summary {
+	padding: 0.5rem 0.875rem;
+	font-weight: 500;
+}
+/* Closed, an entry is one line: the signature is cut with an ellipsis. Open, it wraps. */
+.sl-markdown-content details.fc-api > summary > .fc-api-sig {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+.sl-markdown-content details.fc-api[open] > summary > .fc-api-sig {
+	white-space: normal;
+	overflow-wrap: anywhere;
+}
+.sl-markdown-content .fc-api-sig > code,
+.sl-markdown-content .fc-api-index code {
+	padding: 0;
+	border: 0;
+	background: none;
+	font-size: 0.8125rem;
+	color: inherit;
+}
+.sl-markdown-content details.fc-api > .fc-deep-body > .expressive-code:first-child {
+	margin-top: 0.75rem;
+}
+/* A type's constants, constructors and methods sit under it, set in from the type's own box. */
+.sl-markdown-content .fc-api-members {
+	margin-block: 0.5rem 1.5rem;
+	margin-inline-start: 0.5rem;
+	padding-inline-start: 1rem;
+	border-inline-start: 2px solid var(--sl-color-hairline);
+}
+.sl-markdown-content .fc-api-members > details.fc-api {
+	margin-block: 0.375rem;
+}
+.fc-api-tag {
+	display: inline-block;
+	margin-inline-start: 0.5rem;
+	padding: 0.0625rem 0.4375rem;
+	border-radius: 999px;
+	background: var(--fc-tint);
+	color: var(--sl-color-text-accent);
+	font-family: var(--sl-font-mono);
+	font-size: 0.625rem;
+	font-weight: 500;
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+	white-space: nowrap;
+	vertical-align: middle;
+}
+.fc-api-tag.fc-api-tag-used {
+	background: none;
+	border: 1px solid var(--sl-color-hairline);
+	color: var(--sl-color-gray-3);
+}
+.fc-api-tag.fc-api-tag-warn {
+	background: rgba(245, 158, 11, 0.14);
+	color: var(--sl-color-text);
+}
+.sl-markdown-content .fc-api-note,
+.sl-markdown-content .fc-api-src {
+	font-size: 0.8125rem;
+	color: var(--sl-color-gray-3);
+}
+.sl-markdown-content .fc-api-example {
+	margin-top: 1.5rem;
+	scroll-margin-top: calc(var(--sl-nav-height) + 1rem);
+}
+.sl-markdown-content .fc-api-example > .fc-api-src {
+	margin-inline-start: 0.5rem;
+}
+.sl-markdown-content .fc-api-used {
+	font-size: 0.875rem;
+}
+.sl-markdown-content .fc-api-controls {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.5rem;
+	font-size: 0.8125rem;
+	color: var(--sl-color-gray-3);
+}
+.sl-markdown-content .fc-api-controls > button {
+	padding: 0.25rem 0.75rem;
+	border: 1px solid var(--sl-color-hairline);
+	border-radius: 999px;
+	background: transparent;
+	color: var(--sl-color-white);
+	font: inherit;
+	font-weight: 500;
+	cursor: pointer;
+}
+.sl-markdown-content .fc-api-controls > button:hover {
+	border-color: var(--sl-color-gray-4);
+}
+.sl-markdown-content .fc-api-controls > span {
+	margin: 0;
+}
+.sl-markdown-content ul.fc-api-index,
+.sl-markdown-content ul.fc-api-index ul {
+	list-style: none;
+	padding-inline-start: 0;
+	line-height: 1.5;
+}
+.sl-markdown-content ul.fc-api-index ul {
+	margin-block: 0.125rem 0.5rem;
+	margin-inline-start: 0.5rem;
+	padding-inline-start: 1rem;
+	border-inline-start: 2px solid var(--sl-color-hairline);
+}
+.sl-markdown-content ul.fc-api-index li {
+	margin: 0;
+	padding-block: 0.125rem;
+	overflow-wrap: anywhere;
+}
+.sl-markdown-content ul.fc-api-index a {
+	text-decoration: none;
+}
+.sl-markdown-content ul.fc-api-index a:hover {
+	text-decoration: underline;
+}
+/* The package tables of the reference's index page: a package name stays on one line. */
+.sl-markdown-content table.fc-api-packages td:first-child code {
+	white-space: nowrap;
+	overflow-wrap: normal;
+	word-break: normal;
+}
+.sl-markdown-content table.fc-api-packages td:nth-child(n + 3),
+.sl-markdown-content table.fc-api-packages th:nth-child(n + 3) {
+	text-align: end;
+}
+.sl-markdown-content .fc-api-package {
+	margin-top: 1.25rem;
+}
+.sl-markdown-content .fc-api-package + ul.fc-api-index {
+	margin-top: 0.5rem;
+}
+@media print {
+	.fc-api-controls {
+		display: none;
+	}
+}
+
 /* ---- Why: a reason on pointing, gone when the pointer leaves (Why.astro) ------------------- */
 
 .fc-why {

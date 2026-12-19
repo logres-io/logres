@@ -152,14 +152,20 @@ The routes that accept dispatch deliveries and scheduled-job firings from the pl
 
 ## Push (`push.*`)
 
-The push module (server-sent events to clients; see [Push wire format](/reference/push-wire/)).
+The push module of a service (see [Push to clients](/framework/web/push/)). A service holds no push streams: it writes `PUSH` rows to its outbox and the platform's [push gateway](/platform/push-gateway/) delivers them. A service reads three keys. The other twelve are the gateway's host settings: a service that sets one is not refused, the value is ignored, and one warning names the keys that were set.
 
 | Key | Type | Default | Range | Meaning |
 |---|---|---|---|---|
-| `push.driver` | `postgres`, `redis` (and `platform` in Go) | `postgres` | | Where the push log lives: `postgres` (`fw_push_log`), `redis` (a Redis stream), or in Go `platform` (the platform's push gateway holds it; the application writes `PUSH` rows to its outbox and the module serves no routes). |
-| `push.redis-instance` | string | the default Redis instance | | The Redis instance of the redis driver. |
-| `push.retention` | duration | `24h` | 10m to 24h | How long the log keeps a push for clients that resume. |
+| `push.driver` | `platform` | `platform` | | The only value for a service. `postgres`, `redis` (and `memory` in TypeScript) stop the service at start-up with a message that says a service does not host push streams. In Go, a multi-application host (the gateway's module) still takes `postgres` or `redis`, with `postgres` as its default. |
 | `push.max-data-bytes` | integer | `16384` | 1 to 65536 | Largest push data in bytes of JSON. |
+| `push.ticket.key` | secret | none | | **Required.** Ticket signing keys `<kid>:<base64url of a 32-byte Ed25519 seed>`, comma-separated, the current key first, then the previous one. |
+
+The host settings, ignored by a service (the gateway reads its own, `FC_PUSH_*`, see [environment variables](/reference/environment/#push-gateway)):
+
+| Key | Type | Default | Range | Meaning on the gateway |
+|---|---|---|---|---|
+| `push.redis-instance` | string | the default Redis instance | | The Redis instance of the redis log. |
+| `push.retention` | duration | `24h` | 10m to 24h | How long the log keeps a push for clients that resume. |
 | `push.max-topics` | integer | `100` | 1 to 1000 | Most topics one subscribe may ask for. |
 | `push.relay.batch` | integer | `500` | 1 to 5000 | Most outbox rows one relay run moves. |
 | `push.relay.interval` | duration | `1s` | 50ms to 10s | Longest wait between relay runs. |
@@ -169,8 +175,7 @@ The push module (server-sent events to clients; see [Push wire format](/referenc
 | `push.recent` | integer | `10000` | 0 to 1 000 000 | Recent pushes each instance keeps in memory for replays. |
 | `push.max-streams` | integer | `50000` | at least 1 | Most streams open on one instance. |
 | `push.max-streams-per-principal` | integer | `20` | at least 1 | Most streams of one principal on one instance. |
-| `push.stream.secret` | secret | none | at least 32 chars | **Required** (not with `platform`). Signs stream tokens (HMAC-SHA256); the same on every instance. |
-| `push.ticket.key` | secret | none | | **Required.** Ticket signing keys `<kid>:<base64url of a 32-byte Ed25519 seed>`, comma-separated, the current key first, then the previous one. |
+| `push.stream.secret` | secret | none | at least 32 chars | Signs stream tokens (HMAC-SHA256); the same on every instance. |
 
 ## MCP tools (`mcp.*`)
 
@@ -281,6 +286,6 @@ deployment declares a setting of its own and reads it where the thing is built.
 | `http-client.max-connections-per-host` | declared (`httpclient/module`) | declared (`ServiceClients`) | not declared (uses WHATWG `fetch()`) | not declared (`seroni-httpclient` uses `reqwest`) |
 | `http-client.event-loops` | not declared (fails as unknown) | declared (`ServiceClients`) | not declared | not declared |
 | `idempotency.*` | configured in code (`httpfw/idempotency`) | declared by `seroni-data` (`DatabaseIdempotencyStore`) | configured in code (`@seroni/http`) | configured in code (`seroni-http`, `PostgresIdempotencyStore` / `MemoryIdempotencyStore`) |
-| `push.driver` | `postgres`, `redis`, `platform` | `postgres`, `redis` | not built yet | `seroni-push` (log, hub, tickets, wire; `platform` outbox rows in `seroni-usecase`) |
+| `push.driver` | `platform` for a service (a multi-application host also takes `postgres`, `redis`) | `platform` | `platform` (`memory` is refused too) | `platform` (`seroni-push`) |
 | Database `url` | `jdbc:postgresql://` or `postgres://` URL | JDBC URL | `jdbc:postgresql://` or `postgres://` URL | `jdbc:postgresql://` or `postgres://` URL |
 | Modules without settings (defined in code) | locks, secrets, named HTTP clients, object stores, client settings | same | locks, secrets, named HTTP clients (`@seroni/locks`, `@seroni/secrets`, `@seroni/httpclient`) | locks, secrets, named HTTP clients, object stores (`seroni-locks`, `seroni-secrets`, `seroni-httpclient`, `seroni-objectstore`) |

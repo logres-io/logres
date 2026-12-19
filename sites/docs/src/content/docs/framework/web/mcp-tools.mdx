@@ -42,6 +42,8 @@ sources:
   - "fw:seroni-http/src/main/java/io/logres/seroni/mcp/ResourceUris.java"
   - "fw:go/mcp/declare.go"
   - "fw:go/mcp/tool.go"
+  - "fw:ts/packages/mcp/src/"
+  - "fw:ts/packages/mcp/test/rig.ts"
 ---
 
 
@@ -139,6 +141,35 @@ Mcp.Declared mcp =
 `Mcp` lives in `seroni-http`. Call `Mcp.declare` during declaration; it registers the `mcp.*` settings and the `mcp-tools` command. The schemas come from the operations declared with `OpenApi.declare`.
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts title="orders/tools.ts"
+import { mcpModule, tool } from "@seroni/mcp";
+
+export const ordersTools = [
+  tool(listOrdersOp, "list_orders",
+    "List the client's orders as summaries, in the order they were " +
+      "placed, optionally only those with one status. When the answer " +
+      "has a nextCursor, pass it as after to read the next page."),
+  tool(getOrderOp, "get_order",
+    "Read one order with its lines and its total, by the order's id."),
+  tool(placeOrderOp, "place_order",
+    "Place a new, empty order for a customer. Returns the order; " +
+      "add its lines with add_order_line.").writing(),
+  tool(addOrderLineOp, "add_order_line",
+    "Add a line to an open order: a SKU, a quantity and a unit price " +
+      "in cents. Returns the order with its new total.").writing(),
+  tool(cancelOrderOp, "cancel_order",
+    "Cancel an open order, with a reason. A cancelled order cannot " +
+      "be opened again.").destructively(),
+];
+
+const agents = app.module(mcpModule({ tools: ordersTools }));
+```
+
+`mcpModule` claims the `mcp.*` settings and adds the `mcp-tools` command.
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust title="orders/tools.rs"
@@ -193,7 +224,7 @@ let mcp_declared = app.module(McpModule::new(orders_tools()));
 </LangTabs>
 
 :::note[Released]
-MCP tools are built in Go (`go/mcp`, `go/v0.7.0`), Java (`Mcp` in `seroni-http`, `v0.4.3`) and Rust (`seroni-mcp`).
+MCP tools are built in Go (`go/mcp`, `go/v0.7.0`), Java (`Mcp` in `seroni-http`, `v0.4.3`), TypeScript (`@seroni/mcp`, not published) and Rust (`seroni-mcp`).
 Tokens issued for the endpoint use the platform's resource indicators (built on the platform,
 shipping with the next platform release).
 :::
@@ -296,6 +327,19 @@ Mcp.builder(boot, mcp)
 The markers are `.writes()`, `.destructive()` and `.idempotent()`. Build and mount it under [Serving the endpoint](#serving-the-endpoint).
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts
+app.module(mcpModule({
+  tools: ordersTools,
+  instructions: "orders-demo holds a client's orders. ...",
+  version: "1", // default "0"
+}));
+```
+
+The markers are `.writing()`, `.destructively()` (which implies writing) and `.idempotently()`. Each returns a new tool.
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust
@@ -368,6 +412,25 @@ Mcp.builder(boot, mcp)
 ```
 
 The limit is a route middleware. For a limiter that needs the application's services, such as the Redis one, pass a provider (`.limit(lookup -> ...)`), called only when the endpoint is enabled. With `mcp.enabled` true, start-up refuses an endpoint without a limit. The tools are checked whether or not it is enabled.
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts {1-4,8}
+const limit = rateLimitMiddleware({
+  limiter: MemoryRateLimiter.create("mcp", policyFromMs(120, 60_000, 30)),
+  keyResolver: KeyResolvers.principal(),
+});
+const served = agents.build(boot, {
+  operations: bound, // the bound operations of the tools
+  resolver: signIn.value.resolver,
+  limit,
+});
+if (!served.ok) return served;
+// routes: [...api, ...served.value.routes]
+```
+
+`build` refuses to build without `limit`, and checks the tools whether or not the endpoint is enabled. `resolver` (the auth module's) checks the audience.
 
 </TabItem>
 <TabItem label="Rust">
@@ -449,6 +512,18 @@ mcp.sync(PlatformResources.sync());
 `PlatformResources.sync()` is the one implementation of `Mcp.Sync`.
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts
+const resource = agents.protectedResource(boot);
+if (!resource.ok) return err(startupError([{ module: "mcp",
+  message: resource.error }]));
+// definitions: { resources: resource.value ? [resource.value] : [] }
+```
+
+It is `undefined` when `mcp.enabled` is false.
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust
@@ -522,8 +597,8 @@ MCP requires a server to accept only tokens issued for it, so a token an agent g
 | The endpoint | Accepts a token only when its `aud` (a string, or an array containing it) is the canonical `mcp.public-url`. A token for the platform (audience the platform's issuer) or for another service is `401` |
 | Every other route | The platform's issuer stays the required audience. A token for the endpoint opens nothing else of your application, and nothing of the platform |
 | The comparison | Exact, on the platform's canonical form: scheme and host in lower case, no default port (`:443`, `:80`), no path that is only `/`, the rest of the path as written. `https://orders.example.com/mcp/` is a different resource |
-| The resolver | The auth module's resolver enforces it (Go `httpfw.ResourceResolver`, Java `ResourceResolver`, Rust `seroni_http::ResourceResolver` via `auth.install_resolvers(&mut router)`). A custom resolver that is not one stops start-up while the endpoint is enabled. One that adds its own credentials passes `ResolveResource` (Java `resolveResource`, Rust `ResourceResolver::resolve_resource`) through to the auth module's |
-| Shared vectors | All three languages and the platform are checked against `conformance/mcp/resource-uris.json` |
+| The resolver | The auth module's resolver enforces it (Go `httpfw.ResourceResolver`, Java `ResourceResolver`, TypeScript `ResourceResolver` of `@seroni/http`, the auth module's `BearerContextResolver`, Rust `seroni_http::ResourceResolver` via `auth.install_resolvers(&mut router)`). A custom resolver that is not one stops start-up while the endpoint is enabled. One that adds its own credentials passes `ResolveResource` (Java `resolveResource`, Rust `ResourceResolver::resolve_resource`) through to the auth module's |
+| Shared vectors | Every language and the platform are checked against `conformance/mcp/resource-uris.json` |
 
 For example, the canonical form of a spelling that differs only in case and port:
 
@@ -543,6 +618,14 @@ var c = ResourceUris.canonical("HTTPS://Orders.Example.com:443/mcp");
 if (c instanceof ResourceUris.Accepted ok) {
   // ok.uri() is "https://orders.example.com/mcp"
 }
+```
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts
+const u = canonicalResource("HTTPS://Orders.Example.com:443/mcp");
+// u.ok && u.value === "https://orders.example.com/mcp"
 ```
 
 </TabItem>
@@ -641,6 +724,24 @@ void theCommittedToolListIsCurrent() throws Exception {
 `McpTesting.assertCommitted` lists the tools and compares them with the file; run the test with `-Dmcp.update=true` to rewrite it. From the command line: `java -jar app.jar mcp-tools --out web/mcp-tools.json`.
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts title="test/mcp-tools.test.ts"
+test("the committed tool list is current", async () => {
+  const doc = agents.toolsDocument();
+  assert.ok(doc.ok);
+  const committed = await readFile("web/mcp-tools.json", "utf8");
+  assert.equal(doc.value, committed);
+});
+```
+
+Regenerate the file:
+
+```sh
+bun src/main.ts mcp-tools --out web/mcp-tools.json
+```
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust
@@ -660,8 +761,8 @@ The endpoint speaks MCP's Streamable HTTP transport with JSON answers. It tells 
 
 | Revision | Opens with | Checked against |
 |---|---|---|
-| 2026-07-28 | No handshake, no sessions | Go: the official MCP Go SDK client. Java: its answers pinned by tests to the Go module's. Rust: served on the same path |
-| 2025-11-25, 2025-06-18, 2025-03-26 | `initialize` | Go: the official Go SDK client. Java: the official MCP Java SDK client. Rust: served on the same path |
+| 2026-07-28 | No handshake, no sessions | Go: the official MCP Go SDK client. Java: its answers pinned by tests to the Go module's. TypeScript and Rust: served on the same path |
+| 2025-11-25, 2025-06-18, 2025-03-26 | `initialize` | Go: the official Go SDK client. Java: the official MCP Java SDK client. TypeScript and Rust: served on the same path |
 
 Only tools are served. Resources, prompts, sampling, elicitation, tasks, subscriptions, server-sent streams and the stdio transport are not: the endpoint is a network service for agents that sign in.
 
@@ -730,6 +831,21 @@ String agent =
                 "scope", "orders:order:read orders-demo:admin:mcp:call"));
 TestResponse list = rpc(client, agent,
     "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\"}");
+```
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts
+// provider: TestLoginProvider of @seroni/auth/testing
+const agent = "Bearer " + provider.accessToken({
+  sub: "prn_agent", tier: "CLIENT", clients: ["clt_demo:demo"],
+  scope: "orders:order:read orders-demo:admin:mcp:call",
+  aud: base + "/mcp",
+});
+const list = await client.post("/mcp",
+  { jsonrpc: "2.0", id: 1, method: "tools/list" },
+  { Authorization: agent });
 ```
 
 </TabItem>

@@ -568,19 +568,21 @@ WithLockResult<String> r =
 </TabItem>
 <TabItem label="TypeScript">
 
-```ts
-// Funnels are not built in @seroni/locks yet. Try N numbered keys instead:
-async function acquireSlot(store: LockStore, slots: number) {
-  for (let i = 0; i < slots; i++) {
-    const key = LockKey.service(`export:slot:${i}`);
-    const r = await store.tryAcquire(key, 30_000);
-    if (r.ok && r.value.kind === "acquired") return r.value.lease;
-  }
-  return undefined; // all slots busy
-}
+```ts {1-7}
+const r = await store.withFunnel(
+  key,
+  slots,
+  10_000, // lease
+  30_000, // maximum wait
+  async (_lease, _lost) => {
+    // at most slots of these run at once, on every replica together
+    return "ok";
+  },
+);
 ```
 
-Keep `slots` in one shared constant. Use `LockKey.client(clientId, ...)` for a per-client funnel, or a single key when strict one-at-a-time exclusion is what you need.
+`store.funnel(key, slots)` gives a `Funnel` with `tryAcquire`, `acquire`, `withSlot` and
+`release` for the steps by hand.
 
 </TabItem>
 <TabItem label="Rust">
@@ -769,6 +771,6 @@ There is no purge job for idle `fw_lock` rows (tokens come from one sequence, so
 | Run | `locks.With(ctx, lock, key, lease, wait, fn)` | `store.withLock(key, lease, wait, fn)` | `store.withLock(key, leaseMs, waitMs, fn)` | `lock.with_lock(&key, lease, wait, fn)` |
 | By hand | `TryAcquire`, `Acquire`, `Refresh`, `Release` | `tryAcquire`, `acquire`, `refresh`, `release` | `tryAcquire`, `acquire`, `refresh`, `release` | `try_acquire`, `acquire`, `refresh`, `release` |
 | Keys | `ServiceKey`, `ClientKey` (and `Must...`) | `LockKey.service`, `LockKey.client` | `LockKey.service`, `LockKey.client` | `LockKey::service`, `LockKey::client` |
-| Funnel | `locks.WithFunnel` | `store.withFunnel` | not built | `lock.with_funnel` |
+| Funnel | `locks.WithFunnel` | `store.withFunnel` | `store.withFunnel`, `store.funnel` | `lock.with_funnel` |
 
 Specification: [Locks](/framework/specs/locks/).

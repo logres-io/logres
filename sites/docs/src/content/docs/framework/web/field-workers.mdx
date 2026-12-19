@@ -74,6 +74,39 @@ Auth.builder(boot)
 
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts {9-18}
+import {
+  AuthModule, fieldPermissionsByDeviceMode, redisFieldReplayStore,
+} from "@seroni/auth";
+import { compileApp } from "@seroni/http";
+
+// declare phase
+const auth = app.module(AuthModule);
+
+// build phase, with the boot from app.configure()
+const built = auth.build(boot, {
+  sessions: { redis },
+  fieldWorkers: {
+    application: "orders", // a token's aud must equal this
+    permissionMapper: fieldPermissionsByDeviceMode(
+      ["orders:thing:create", "orders:thing:view"], // PERSONAL
+      ["orders:thing:view"], // SHARED
+    ),
+    replay: redisFieldReplayStore(redis), // shared by every replica
+  },
+});
+if (!built.ok) throw new Error(built.error.problems[0]!.message);
+const { resolver, routes, globalMiddleware } = built.value;
+const served = compileApp({
+  routes: [...routes, ...mine], resolver, globalMiddleware,
+});
+```
+
+`build` fails with a start-up error when `auth.cookie-keys` is missing or the application code is blank. `globalMiddleware` carries the `DPoP-Nonce` and `WWW-Authenticate` headers, so pass it to `compileApp`.
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust {14-17}
@@ -182,7 +215,7 @@ The framework checks the token and proof in this order, so you can read a refusa
 | 2. Proof | ES256 JWS signed by the key in its header (`jwk`, a public P-256 key), whose RFC 7638 thumbprint equals `cnf.jkt`; `htm` equals the method; `htu` equals `auth.public-base-url` plus the escaped path (no query, never the `Host` header); `ath` is the hash of the token; `jti` present; `iat` within the window |
 | 3. Nonce, replay | A valid application nonce; a `jti` not seen before for this device key |
 
-Go, Java and Rust verifiers accept both token types on purpose. A token with no `device_id` is from a device that is not enrolled (`device_mode` `UNENROLLED`). A `device_mode` that is neither `PERSONAL` nor `SHARED` is treated as `SHARED`, the lesser permission set.
+The verifiers accept both token types on purpose. A token with no `device_id` is from a device that is not enrolled (`device_mode` `UNENROLLED`). A `device_mode` that is neither `PERSONAL` nor `SHARED` is treated as `SHARED`, the lesser permission set.
 
 | Situation | Answer |
 |---|---|
@@ -230,6 +263,24 @@ FieldOptions.builder()
 ```
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts
+import {
+  FIELD_REPLAY_MIGRATION_SET, memoryFieldReplayStore, redisFieldReplayStore,
+  sqlFieldReplayStore,
+} from "@seroni/auth";
+
+// The default is memoryFieldReplayStore().
+const shared = redisFieldReplayStore(redis); // the Redis client you already have
+// or the table fw_dpop_replay, from FIELD_REPLAY_MIGRATION_SET:
+const inDb = sqlFieldReplayStore(db);
+// fieldWorkers: { application: "orders", replay: shared }
+```
+
+`FIELD_REPLAY_MIGRATION_SET` creates `fw_dpop_replay`; `inDb.purgeExpired()` deletes the rows past their time.
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust
@@ -274,6 +325,27 @@ Optional<FieldPrincipal> worker =
 ```
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts {5,10}
+import { getFieldPrincipal, requireFieldSource } from "@seroni/auth";
+import { json, route } from "@seroni/http";
+
+route({
+  method: "POST",
+  path: "/api/field/only",
+  auth: { context: true },
+  middleware: [requireFieldSource()],
+  handler: (req, c) => {
+    const worker = getFieldPrincipal(req); // FieldPrincipal | undefined
+    return json(200, { worker: worker?.workerCode, client: c.ctx.client });
+  },
+});
+```
+
+TypeScript has `requireFieldSource()` for a field-only route; `requireSource(auth.resolver, "SESSION", "BEARER")` (`@seroni/auth`) refuses field workers. The context principal's kind is `user`, so `getFieldPrincipal(req)` is how a handler tells a worker from a person.
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust {2}
@@ -302,7 +374,7 @@ let worker: &seroni_auth::FieldPrincipal =
 | `linkedPrincipalId` | The linked platform user, empty or null when not linked: **audit correlation only, grants nothing** |
 | `keyThumbprint` | The device key the token is bound to (`cnf.jkt`); a [push](/framework/web/push/) ticket bound to a key is checked against it |
 
-Names are Go and Java; Rust uses `snake_case`. A worker has no roles, applications, clients or tier.
+Names are Go, Java and TypeScript; Rust uses `snake_case`. A worker has no roles, applications, clients or tier.
 
 ### Another client is refused
 
@@ -317,12 +389,12 @@ Your client selector is consulted for field workers too, as a `FIELD_WORKER` pri
 
 Field permissions are mapped separately from sessions and bearer tokens. **The default grants none**, so a route that requires a permission refuses field workers until you map them.
 
-| You want | Go | Java | Rust |
-|---|---|---|---|
-| The same for every worker | `auth.FieldPermissionsAll(...)` | `FieldPermissions.all(...)` | `FieldPermissions::All(...)` |
-| Less on shared devices | `auth.FieldPermissionsByDeviceMode(personal, shared)` | `FieldPermissions.byDeviceMode(personal, shared)` | `FieldPermissions::ByDeviceMode { personal, shared }` |
-| Each mode on its own, unenrolled included | `auth.FieldPermissionsByDeviceModes(map[string][]string{...})` | `FieldPermissions.byDeviceMode(Map)` keyed by `FieldPrincipal.DeviceMode` | `FieldPermissions::ByDeviceModes(HashMap<String, Vec<String>>)` |
-| Per worker, from your own data | `auth.FieldPermissionsFrom(resolver)` | `permissionResolver(...)` | `FieldPermissionResolver` |
+| You want | Go | Java | TypeScript | Rust |
+|---|---|---|---|---|
+| The same for every worker | `auth.FieldPermissionsAll(...)` | `FieldPermissions.all(...)` | `fieldPermissionsAll(...)` | `FieldPermissions::All(...)` |
+| Less on shared devices | `auth.FieldPermissionsByDeviceMode(personal, shared)` | `FieldPermissions.byDeviceMode(personal, shared)` | `fieldPermissionsByDeviceMode(personal, shared)` | `FieldPermissions::ByDeviceMode { personal, shared }` |
+| Each mode on its own, unenrolled included | `auth.FieldPermissionsByDeviceModes(map[string][]string{...})` | `FieldPermissions.byDeviceMode(Map)` keyed by `FieldPrincipal.DeviceMode` | `fieldPermissionsByDeviceModes({...})` | `FieldPermissions::ByDeviceModes(HashMap<String, Vec<String>>)` |
+| Per worker, from your own data | `auth.FieldPermissionsFrom(resolver)` | `permissionResolver(...)` | `permissionResolver` option | `FieldPermissionResolver` |
 
 `UNENROLLED` gets the shared set under the two-set form. In the map form a mode with no entry gets nothing, so a new mode fails closed. The last of the mapping and resolver given wins.
 
@@ -349,6 +421,21 @@ FieldOptions.builder()
         roles.permissionsOf(worker.workerId(), worker.clientIdentifier()))
 ```
 
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts {5}
+import { ok } from "@seroni/core";
+import type { FieldPermissionResolver } from "@seroni/auth";
+
+const resolveRoles: FieldPermissionResolver = async (p) =>
+  ok(await roles.permissionsOf(p.workerId, p.clientIdentifier));
+
+// fieldWorkers: { application: "orders", permissionResolver: resolveRoles }
+```
+
+Return `err("...")` from the resolver when the store is down. For any other fixed mapping, write a `FieldPermissionMapper`, a function from the principal to the permissions.
 
 </TabItem>
 <TabItem label="Rust">
@@ -386,6 +473,7 @@ To verify a token on its own, outside the request path:
 | Language | Call | Answers |
 |---|---|---|
 | Java | `FieldTokens`, provided when field workers are on; no proof | `FieldTokenResult.Valid`, `Invalid`, `Unavailable` |
+| TypeScript | `FieldTokens.verify(token, proof, method, escapedPath)` or `verifyWithHtu`; `verifyAccessTokenOnly(token)` with no proof | `FieldVerifyOutcome` with `kind` `valid`, `invalid`, `nonce_required`, `unavailable` |
 | Rust | `FieldTokens::verify(token, proof, method, escaped_path)`, or `verify_with_htu` | `FieldResult::{Valid, Invalid, NonceRequired, Unavailable}` |
 
 ## Before a high-value action: live check
@@ -411,6 +499,24 @@ routes.post("/api/v1/gates/open", gates::open,
 ```
 
 `RequireLiveField` is in `seroni-logres` and calls `PlatformClient.introspectFieldToken`.
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts
+import { requireLiveField } from "@seroni/logres/field";
+
+route({
+  method: "POST",
+  path: "/api/gate/open",
+  auth: { context: true },
+  middleware: [requireLiveField(fc, { maxAgeMs: 30_000 })],
+  handler: open,
+});
+```
+
+`fc` is the built `flowcatalyst` module. `maxAgeMs` (default 0, ask every time) is how long an
+active answer is remembered per login family.
 
 </TabItem>
 <TabItem label="Rust">
@@ -441,7 +547,7 @@ An active answer is remembered per login family (`sid`), never past the token's 
 
 ## Revocation events
 
-The platform emits `platform:iam:field-worker:suspended`, `platform:iam:field-device:revoked` and `platform:iam:field-session:revoked` so you can clear state you hold: cached assignments, an open gate session, a push stream. They are for **application state**, not token validity: tokens expire within ten minutes.
+The platform emits `platform:iam:field-worker:suspended`, `platform:iam:field-device:revoked` and `platform:iam:field-session:revoked` so you can clear state you hold: cached assignments, an open gate session. They are for **application state**, not token validity: tokens expire within ten minutes.
 
 <LangTabs>
 <TabItem label="Go">
@@ -459,7 +565,7 @@ err := logres.OnFieldRevocation(fc.Receivers(),
 	})
 ```
 
-Declare the subscription with `Definitions.Subscription`. To end the worker's push streams: `pushes.EndStreams(ctx, logres.PushHolder(e))`.
+Declare the subscription with `Definitions.Subscription`. The gateway ends the worker's push streams itself; there is nothing to call.
 
 </TabItem>
 <TabItem label="Java">
@@ -475,7 +581,29 @@ receivers.onFieldRevocation((ctx, event) -> {
 });
 ```
 
-Subscribe with `FieldRevocation.subscription(code, "/fc/dispatch")`; end push streams with `pushes.endStreams(PushHolders.of(event))`.
+Subscribe with `FieldRevocation.subscription(code, "/fc/dispatch")`.
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts {3-4}
+import { onFieldRevocation } from "@seroni/logres/field";
+
+onFieldRevocation(receivers, async (_ctx, e) => {
+  switch (e.kind) {
+    case "worker_suspended": // e.workerId, e.clientId
+      return assignments.dropFor(e.workerId);
+    case "device_revoked": // e.deviceId, e.clientId
+      return gates.closeFor(e.deviceId);
+    case "session_revoked": // e.sessionId, e.workerId, e.deviceId, e.reason
+      return gates.closeSession(e.sessionId);
+  }
+}); // a throw is transient: the platform delivers again
+```
+
+Declare a subscription to the three event types (`FIELD_WORKER_SUSPENDED_EVENT`,
+`FIELD_DEVICE_REVOKED_EVENT`, `FIELD_SESSION_REVOKED_EVENT`) in your definitions. An event that
+names no worker, device or session is rejected.
 
 </TabItem>
 <TabItem label="Rust">
@@ -488,7 +616,7 @@ receivers.on_dispatch(
     "platform:iam:field-worker:suspended",
     Arc::new(|_ctx, delivery| {
         Box::pin(async move {
-            // drop cached state / call push_log.end_streams(&holder).await
+            // drop cached state
             let _ = delivery.data;
             DispatchResult::Ack
         })
@@ -498,7 +626,7 @@ receivers.on_dispatch("platform:iam:field-device:revoked", device_handler)?;
 receivers.on_dispatch("platform:iam:field-session:revoked", session_handler)?;
 ```
 
-End the holder's push streams with `seroni_push::PostgresPushLog::end_streams`.
+The gateway ends the worker's push streams itself.
 
 </TabItem>
 </LangTabs>
@@ -507,7 +635,7 @@ End the holder's push streams with `seroni_push::PostgresPushLog::end_streams`.
 |---|---|
 | Idempotent | The handler may run more than once for one event |
 | Errors | Data lacking what its type needs is rejected, not retried; an error from the handler is transient and the platform delivers again |
-| Push streams | Ended streams send `auth-expired`, and the client subscribes again |
+| Push streams | The platform's push gateway ends the streams of a revoked login itself; the client subscribes again |
 | `SessionRevoked` | Carries the login family (`sessionId`, the platform's `familyId`) only when one family was revoked; revoking every session of a worker or device gives the worker or device id and no session id |
 
 See [receivers](/framework/logres/receivers/).
@@ -564,6 +692,36 @@ client.get("/api/me")
 `AuthTesting.of(app).fieldRequest(worker, device, provider::signField, "POST", "/api/things")` returns both headers with a valid nonce; like all of `AuthTesting` it needs `APP_ENV` `test`. `TestFieldDevice.nonceFrom` reads the nonce from a `401`.
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts
+import { CookieKeys, FieldNonces, FieldTokens, JwksCache } from "@seroni/auth";
+import {
+  FieldTestDevice, FieldTestProvider, fieldRequest,
+} from "@seroni/auth/testing";
+
+const provider = new FieldTestProvider({ audience: "orders" });
+const device = new FieldTestDevice();
+const verifier = new FieldTokens({
+  issuer: provider.issuer, appCode: "orders",
+  publicBaseUrl: "https://app.test",
+  nonces: new FieldNonces(CookieKeys.generate("k1")),
+  jwks: JwksCache.fromStatic(provider.jwks()),
+});
+
+const headers = fieldRequest(
+  { verifier, provider, device, appEnv: "test" },
+  "POST", "/api/echo", { deviceMode: "SHARED" },
+);
+// headers carry Authorization and DPoP; unset principal fields get defaults
+```
+
+`provider.fieldToken(changes)` mints a token (RS256, ten minutes; a `null` claim removes it);
+`fieldTokenFor(device, changes)` binds it to a device. `fieldNonce(verifier)` and
+`nonceFrom(headers)` give nonces. `FieldTokens.forConformance(...)` builds a verifier with no nonce
+check, for the conformance vectors.
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust
@@ -594,6 +752,7 @@ A device's proof is valid unless you break one rule on purpose:
 |---|---|
 | Go | `Proof(method, url, nonce, token, opts...)` with `ProofHTM`, `ProofHTU`, `ProofATH`, `ProofJTI`, `ProofIssuedAt`, `ProofWithoutNonce`, `ProofWithoutJTI`, `ProofSignedBy(other)`, `ProofTamperedSignature`, `ProofHeader`, `ProofJWKMember` |
 | Java | `TestFieldDevice.proof(...)` with a `Flaw`: `OTHER_DEVICE_KEY`, `BAD_SIGNATURE`, `WRONG_METHOD`, `WRONG_URL`, `WRONG_ATH`, `STALE`, `NO_JTI`, `NO_NONCE`, `WRONG_TYP`, `WRONG_ALG`, `PRIVATE_MEMBER` |
+| TypeScript | `device.proof(method, url, nonce, token, opts)` with `ProofOptions`: `htm`, `htu`, `ath`, `jti`, `iat`, `withoutNonce`, `withoutJti`, `signedBy`, `tamperedSignature`, `header`, `jwkMembers` |
 
 | Also | Detail |
 |---|---|

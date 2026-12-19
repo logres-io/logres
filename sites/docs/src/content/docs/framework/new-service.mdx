@@ -1,12 +1,18 @@
 ---
 title: "Start a service with seroni new"
-description: "Scaffold a production-ready Go, Java, or Rust service in seconds with use cases, checked SQL, OpenAPI, tests, CI, and coding-agent skills."
+description: "Scaffold a production-ready Go, Java, TypeScript or Rust service in seconds with use cases, checked SQL, OpenAPI, tests, CI, and coding-agent skills."
 sources:
   - "fw:docs/contracts/application-template.md"
   - "fw:go/fwcli"
   - "fw:go/fwcli/_template/go-service"
   - "fw:go/fwcli/_template/java-service"
   - "fw:go/fwcli/_template/rust-service"
+  - "fw:go/fwcli/_template/ts-service"
+  - "fw:go/fwcli/_template/ts-service/package.json"
+  - "fw:go/fwcli/_template/ts-service/Makefile"
+  - "fw:go/fwcli/_template/ts-service/README.md"
+  - "fw:go/fwcli/typescript_test.go"
+  - "fw:scripts/release-ts.sh"
   - "fw:skills/flowcatalyst-application-layout/SKILL.md"
   - "fw:go/fwcli/fw.go"
   - "fw:go/fwcli/skills.go"
@@ -24,8 +30,8 @@ import LangTabs from '../../../components/LangTabs.astro';
 import Why from '../../../components/Why.astro';
 
 `seroni new` scaffolds a ready-to-run service in seconds, with one aggregate wired end to end.
-It builds, passes its tests and runs at once, and from then on the code is yours. Pass
-`--standalone` to run without the Logres platform (see [standalone mode](/framework/standalone/)).
+It builds, passes its tests and runs at once, and from then on the code is yours. The service uses
+the Logres platform (see [Seroni and the Logres platform](/framework/logres-platform/)).
 
 ## Writing a service
 
@@ -51,6 +57,17 @@ go run seroni.logres.io/go/fwcli/cmd/seroni@latest new ~/src/work-orders \
 ```
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```sh
+go run seroni.logres.io/go/fwcli/cmd/seroni@latest new ~/src/work-orders \
+  --lang ts --app work-orders \
+  --title "Work Orders" --aggregate work-order --plural work-orders
+```
+
+`--lang ts` needs `seroni` `go/fwcli/v0.14.0` or later.
+
+</TabItem>
 <TabItem label="Rust">
 
 ```sh
@@ -68,22 +85,21 @@ directory, needs no network and runs no `git` command. The next steps it prints 
 
 | Flag | Meaning |
 |---|---|
-| `--lang` | `go` (default), `java` or `rust` |
+| `--lang` | `go` (default), `java`, `ts` or `rust` |
 | `--module` | The Go module path, required for Go. Its first element is a domain |
 | `--group` | The Maven `groupId` and Java package prefix. Optional; defaults to `com.example.<app>` |
-| `--app` | The application code on the platform (`[a-z][a-z0-9-]*`); for Rust, the Cargo package |
+| `--app` | The application code on the platform (`[a-z][a-z0-9-]*`); for Rust the Cargo package, for TypeScript the package name |
 | `--title` | The name people read |
 | `--aggregate`, `--plural` | The aggregate in kebab case. The plural is asked, never guessed |
 | `--subdomain` | The event types' second segment. Defaults to the plural |
 | `--port` | The local HTTP port. Defaults to **8092**; 8080 and 15432 are refused because `logres` uses them |
-| `--standalone` | Configure the service to run without the platform |
 
-To see the framework versions the templates require, or to scaffold for standalone mode:
+To see the framework versions the templates require, or to scaffold without the questions:
 
 ```sh
 go run seroni.logres.io/go/fwcli/cmd/seroni@latest version
 go run seroni.logres.io/go/fwcli/cmd/seroni@latest new ~/src/work-orders \
-  --standalone --module example.com/acme/work-orders --app work-orders \
+  --module example.com/acme/work-orders --app work-orders \
   --title "Work Orders" --aggregate work-order --plural work-orders
 ```
 
@@ -171,6 +187,48 @@ FlowCatalyst.declare(app);
 
 `FlowCatalyst` is the platform integration; the class keeps its old name. Tests use
 `seroni-testing`: `PostgresFixture`, `TestClient`, `AuthTesting`, `OutboxTesting`.
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts title="src/main.ts"
+const args = process.argv.slice(2);
+const service = declareService();
+process.exitCode = await launch(
+  service.app,
+  args[0] === undefined ? ["serve"] : args,
+  async (boot) => {
+    const built = await service.build(boot);
+    return built.ok ? ok(built.value.http.serve) : built;
+  },
+);
+```
+
+A Bun service with **Open** and **Close** use cases and a review timer; Node 24 runs it too
+(`RUNTIME=node`), with no build step. The `@seroni/*` packages are tarballs of one framework
+release, on no registry:
+
+```json title="package.json"
+"dependencies": {
+  "@seroni/core": "<release>/seroni-core-0.1.0.tgz",
+  "@seroni/logres": "<release>/seroni-logres-0.1.0.tgz",
+  "@seroni/usecase": "<release>/seroni-usecase-0.1.0.tgz"
+}
+```
+
+`<release>` is `https://github.com/logres-io/seroni/releases/download/ts-v0.2.0` in full. To
+upgrade, change the version in every URL at once.
+
+| Path | Holds |
+|---|---|
+| `package.json` | The `@seroni/*` tarballs of one `ts-vX.Y.Z` release; Bun as `packageManager` |
+| `src/main.ts` | The commands: `serve` (the default), `sync`, `openapi`, `routes` |
+| `src/app.ts` | Declaration, the one build function, roles, definitions and the admin area |
+| `src/<plural>/` | Domain, use cases, repository, the timer's receiver, API, admin, pages |
+| `migrations/` | SQL migrations (`V0001__...`) |
+| `test/` | Service, domain, page and SQL tests against PostgreSQL 18 |
+| `config/` | `application.yaml`, `application-local.yaml`, `secrets.local.example.yaml` |
+| `web/openapi.json` | The OpenAPI document, compared in a test |
 
 </TabItem>
 <TabItem label="Rust">
@@ -263,6 +321,24 @@ with `read:packages`.
 | SQL | The checked-SQL verification |
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```sh
+make install
+git init && git add . && git commit -m "seroni new"
+make check
+```
+
+`make install` downloads the tarballs and writes `bun.lock`; commit it, since CI installs from it.
+Tests use Docker or `FW_TEST_DATABASE_URL` for PostgreSQL 18.
+
+| `make check` runs | |
+|---|---|
+| Rules | `CLAUDE.md` is a byte-identical copy of `AGENTS.md` |
+| Lint | A type check of the sources and tests, and the framework's rules (`seroni-lint`) |
+| Tests | Every test, including the OpenAPI drift check and the checked SQL |
+
+</TabItem>
 <TabItem label="Rust">
 
 ```sh
@@ -321,6 +397,16 @@ make sync
 ```
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```sh
+make run
+make sync
+```
+
+`bun src/main.ts sync --dry-run` prints what `sync` would send.
+
+</TabItem>
 <TabItem label="Rust">
 
 ```sh
@@ -363,7 +449,7 @@ Every deploy runs `<app> sync`. The full list and the setting each value fills a
 ## Keeping the skills current
 
 The skills in `.agents/skills/` and `.claude/skills/` describe the framework version in `go.mod`,
-`pom.xml` or `Cargo.toml`. After moving to a new version, run the matching release of `seroni`:
+`pom.xml`, `package.json` or `Cargo.toml`. After moving to a new version, run the matching release of `seroni`:
 
 ```sh
 go run seroni.logres.io/go/fwcli/cmd/seroni@latest skills update

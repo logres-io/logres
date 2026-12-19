@@ -39,26 +39,17 @@ For example, here is `cancel-order` from the `orders-demo` example, complete:
 <LangTabs>
 <TabItem label="Go">
 
-```go title="orders/usecases.go" {39-46}
+```go title="orders/usecases.go" {30-37}
 // CancelOrderUseCase cancels an open order.
 type CancelOrderUseCase struct {
+	usecase.NoValidation[CancelOrder]
 	Orders Store
 	Events *event.Factory
 }
 
-// Name returns cancel-order.
-func (CancelOrderUseCase) Name() usecase.Name {
-	return usecase.MustName("cancel-order")
-}
-
-// Validate has nothing to check.
-func (CancelOrderUseCase) Validate(context.Context, fw.Context, CancelOrder) error {
-	return nil
-}
-
 // Authorize requires a principal.
 func (CancelOrderUseCase) Authorize(
-	_ context.Context, cx fw.Context, _ usecase.Valid[CancelOrder],
+	_ context.Context, cx fw.Context, _ CancelOrder,
 ) (usecase.Grant, error) {
 	return principalRequired(cx)
 }
@@ -217,7 +208,7 @@ Define the use case once, at startup:
 <TabItem label="Go">
 
 ```go title="orders/usecases.go"
-cancel, err := usecase.Define(r,
+cancel, err := usecase.Define(r, usecase.MustName("cancel-order"),
 	CancelOrderUseCase{Orders: store, Events: events},
 	usecase.WithConflictPolicy(p.Cancel))
 ```
@@ -577,9 +568,8 @@ Authorize is required: a use case without it does not compile, or is refused whe
 
 ```go
 type UseCase[C any, E event.Event] interface {
-	Name() Name
 	Validate(ctx context.Context, cx fw.Context, cmd C) error
-	Authorize(ctx context.Context, cx fw.Context, cmd Valid[C]) (Grant, error)
+	Authorize(ctx context.Context, cx fw.Context, cmd C) (Grant, error)
 	Execute(
 		ctx context.Context, cx fw.Context, cmd Authorized[C], db *database.DB,
 	) (*Plan[E], error)
@@ -837,9 +827,8 @@ execute.
 
 ```go
 type LoadedUseCase[C any, E event.Event, L any] interface {
-	Name() Name
 	Validate(ctx context.Context, cx fw.Context, cmd C) error
-	Authorize(ctx context.Context, cx fw.Context, cmd Valid[C]) (Grant, error)
+	Authorize(ctx context.Context, cx fw.Context, cmd C) (Grant, error)
 	Load(
 		ctx context.Context, cx fw.Context, cmd Authorized[C], db *database.DB,
 	) (record L, found bool, err error)
@@ -1433,8 +1422,8 @@ retry, err := usecase.Retry(3, 25*time.Millisecond)
 if err != nil {
 	return err
 }
-def, err := usecase.Define(runner, AddLineUseCase{...},
-	usecase.WithConflictPolicy(retry))
+def, err := usecase.Define(runner, usecase.MustName("add-line"),
+	AddLineUseCase{...}, usecase.WithConflictPolicy(retry))
 ```
 
 </TabItem>
@@ -1561,10 +1550,7 @@ UseCaseError.internal("RATES_UNAVAILABLE").withCause(cause); // logged, never sh
 ```ts
 notFoundError("ORDER_NOT_FOUND", "There is no such order.");
 businessRuleError("ORDER_NOT_OPEN", "The order is cancelled and cannot change.");
-internalUseCaseError(
-  "RATES_UNAVAILABLE",
-  "The operation could not be completed (RATES_UNAVAILABLE).",
-);
+internalUseCaseError("RATES_UNAVAILABLE", cause); // logged, never shown
 ```
 
 </TabItem>

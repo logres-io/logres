@@ -115,20 +115,24 @@ platform configuration property `(application, section, name)` at the client's s
 reveal call as the application's service account; the section defaults to `secrets`; no fall-back to the global
 value. The design, the result table and the cache rules are in [platform-config](/framework/specs/platform-config/) section 3.
 
-Go: built 2026-11-07 as `flowcatalyst.PlatformSecrets(client)` in the Logres module (`.Section`,
+Go: built 2026-11-07 as `flowcatalyst.PlatformSecrets(client)` in the flowcatalyst module (`.Section`,
 `.WithCache`), over `PlatformClient.RevealConfigSecret`; `secrets.Platform()` is the placeholder whose
 start-up failure names it. The Go cache now has the amended behaviours of platform-config section 3
 (canonical client keys through the optional `Canonicalizer`, single flight, stale on error with
 `CachePolicy.StaleIfError`); `secrets.Cached` and `secrets.NewStoreError` are the Go counterparts of
 `SecretStores.cached` and `SecretStoreException`.
 
-### Writing a secret (amended 2026-12-03, Go; Java 2026-12-04)
+TypeScript: built 2026-12-17 as `PlatformSecretStore` (`platformSecretStore(...)`) in `@seroni/logres`, with
+the same cache rules (canonical client keys, single flight, `staleIfErrorMs`); see platform-config section 7.
+
+### Writing a secret (amended 2026-12-03, Go; Java 2026-12-04; TypeScript, the optional `put` of `SecretStore`)
 
 A store could only be read. [Data protection](/framework/specs/data-protection/) (sections 7 and 8) needs two
 writes: a client's key ring on its first protected write, and the marker that takes a destroyed
 key's place. A driver that can write has an **optional capability** for it: in Go the interface
 `secrets.Writer` (`Put(ctx, client, name, value)`, replacing whatever is there), reached through
-`Resolver.Writable(ref)` and `Resolver.Put(ctx, client, ref, value)`.
+`Resolver.Writable(ref)` and `Resolver.Put(ctx, client, ref, value)`; in TypeScript the optional `put` of a
+`SecretStore`, reached through `SecretResolver.writable(ref)` and `SecretResolver.put` (`@seroni/secrets`).
 
 - The rules of section 2 hold for a write as for a read: the client comes from the caller, never
   from the reference; the name is a secret name; the value is only ever in a `Secret` and is in no

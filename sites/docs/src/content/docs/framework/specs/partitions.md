@@ -16,6 +16,8 @@ Status: Go first, 2026-11-14 (guide: `guide/go/partitions.md`); Java 2026-11-15 
 section 13). PostgreSQL only: MySQL is not supported, because the framework's database layer is PostgreSQL only.
 Amended 2026-11-14: the `Year` interval and date keys (sections 1 to 3), the status read, the last-pass record, the
 two operator actions and the operators-only admin section (sections 10 to 13); sections 10 to 13 are built in Java.
+TypeScript 2026-12-17 for sections 1 to 13 (`@seroni/partitions`, `buildPartitions` and `Partitions`; the admin
+section is `partitionsAdmin` in `@seroni/admin`); section 13a is not built there either.
 
 A large append-mostly table (readings, telemetry, logs, history, audit) cannot be cleaned with `DELETE` at
 volume: the WAL and vacuum cost equal what is deleted. A range partition dropped whole is O(1). Without
@@ -480,7 +482,7 @@ body field is `400 VALIDATION`.
 platform operator: the principal's tier is `ANCHOR` (admin contract section 3a). A `PARTNER`, a `CLIENT` and a
 principal with no tier are refused with `403 FORBIDDEN` ("this is for platform operators only"), and the navigation
 does not list the section for them. The application must never give `{app}:admin:partitions:*` to a role that
-client administrators may assign (a client-managed role): the Logres module refuses that at start-up
+client administrators may assign (a client-managed role): the FlowCatalyst module refuses that at start-up
 (admin contract section 3a, rule 4).
 
 The vector is `conformance/admin/partitions.json` (the gate for every tier and permission, the durations, the
@@ -503,7 +505,7 @@ archives is 1 to 200 and the partitions module serves at most 200 records, so th
 ## 13a. The stock pages (written 2026-11-17, not built)
 
 Owner ruling 2026-11-17: the section also gets pages in the framework's own kit, so that a host that draws
-with it (the Logres platform's pages) can show partitions as the applications do. The section of
+with it (the FlowCatalyst platform's pages) can show partitions as the applications do. The section of
 section 13 stays as it is; this adds to it.
 
 - Go package `fwui/partitionspage` in the `go/ui/fwui` module, drawn with `go/ui/kit`. Java (JTE) follows.

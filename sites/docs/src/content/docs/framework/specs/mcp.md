@@ -17,7 +17,9 @@ contract decides beyond that approval are listed in section 13 for the owner to 
 endpoint is checked against the official MCP Go SDK's client (v1.8.0) in all four revisions
 (`go/mcp/interop`, a module of its own so that the SDK is not a dependency of the framework); the
 Java endpoint against the official MCP Java SDK's client (2.2.0) in the three revisions that client
-speaks (`framework-mcp-interop`, a test-only module of the reactor, for the same reason).
+speaks (`framework-mcp-interop`, a test-only module of the reactor, for the same reason). Built in TypeScript
+2026-12-17 (`@seroni/mcp`: `mcpModule`, `tool`, `canonicalResource`; the route rule through `@seroni/http`'s
+`forResource` and `ResourceResolver`), without a check against an official SDK's client.
 
 *Amended 2026-12-04:* the endpoint accepts only a token issued for it (RFC 8707 resource
 indicators), which the platform now issues (its MCP authorization specification,
@@ -281,7 +283,8 @@ Both languages put the rule on the route, not in the adapter: the endpoint is re
 of its resource (Go `httpfw.ForResource(httpfw.ResourceAudience{...})`, Java
 `RouteOptions.forResource(ResourceAudience)`), and the context resolver resolves it by the
 resource's audience (Go `httpfw.ResourceResolver`, Java `ResourceResolver.resolveResource`, which
-the auth module's resolver implements in both). A server with such a route and a resolver that cannot check the audience does not start, so a
+the auth module's resolver implements in both; TypeScript the route's `forResource` and
+`ResourceResolver.resolveResource` of `@seroni/http`, implemented by `@seroni/auth`'s `BearerContextResolver`). A server with such a route and a resolver that cannot check the audience does not start, so a
 resolver of the application's own never lets every token through by default. A resolver of the
 application's own that adds its credentials and delegates the rest to the auth module's delegates
 `ResolveResource` (Java `resolveResource`) to it as well.
@@ -292,13 +295,13 @@ The platform issues a token for a resource only once the resource is registered 
 (its specification, section 2.1), so the endpoint is declared with the application's other
 definitions:
 
-- While `mcp.enabled` is `true` and the Logres module is enabled, `sync` (and sync on boot)
+- While `mcp.enabled` is `true` and the flowcatalyst module is enabled, `sync` (and sync on boot)
   sends `POST /api/applications/{application}/resources/sync` with
   `{"resources":[{"uri": the canonical mcp.public-url, "name": "{application} tools"}]}`, as the
   category `RESOURCES`, **after every other category**. The platform answers the shared sync result;
   its `syncedCodes` are the canonical URIs. A dry run reports the URI and sends nothing. Go passes
   the MCP declaration to the module: `flowcatalyst.Build(..., flowcatalyst.WithMCP(agents))`; Java
-  gives the MCP module the Logres module's hook:
+  gives the MCP module the flowcatalyst module's hook:
   `McpModule.builder(...).sync(PlatformResources.sync())`.
 - **Disabled, nothing is sent.** The platform takes the payload as the set and deletes a resource
   that is not listed, so a process that does not serve the endpoint (a worker with `mcp.enabled`

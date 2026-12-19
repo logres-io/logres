@@ -36,3 +36,27 @@ export function goRun(platformDir, files, pkg, env = {}) {
 		rmSync(dir, { recursive: true, force: true });
 	}
 }
+
+/**
+ * Run a Go program that uses only the standard library, from a temporary directory: it is in no
+ * module, so it reads a checkout it is pointed at (in `args`) without being built inside it.
+ *
+ * @param {string} program the source of package main
+ * @param {string[]} args arguments of the program
+ */
+export function goRunStandalone(program, args = []) {
+	const dir = mkdtempSync(join(tmpdir(), 'fc-docs-gen-'));
+	try {
+		writeFileSync(join(dir, 'main.go'), program);
+		const clean = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(FC_|FCDEV_|DATABASE_URL|AWS_|GOFLAGS$|GOOS$|GOARCH$)/.test(k)));
+		return execFileSync('go', ['run', 'main.go', ...args], {
+			cwd: dir,
+			encoding: 'utf8',
+			maxBuffer: 512 * 1024 * 1024,
+			env: { ...clean, GOWORK: 'off' },
+			stdio: ['ignore', 'pipe', 'pipe'],
+		});
+	} finally {
+		rmSync(dir, { recursive: true, force: true });
+	}
+}

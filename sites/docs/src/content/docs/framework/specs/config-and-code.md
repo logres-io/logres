@@ -21,7 +21,7 @@ section 1) to every capability whose instances are a code fact. It amends the [c
 contract](core.md) section 2 (drivers) and the configuration sections of the [locks](/framework/specs/locks/),
 [HTTP client](/framework/specs/http-client/) and [secrets](/framework/specs/secrets/) contracts; where they disagree with this
 text, this text wins. The [database and Redis](/framework/specs/database-and-redis/), [HTTP](/framework/specs/http/),
-[background and metrics](/framework/specs/background-and-metrics/) and [Logres](/framework/specs/logres/) contracts'
+[background and metrics](/framework/specs/background-and-metrics/) and [FlowCatalyst](/framework/specs/logres/) contracts'
 configuration sections stand as written before 2026-10-14 (with section 3's notes on ranges).
 
 Implementations: Java builds this. The Go implementation (G1) followed it on 2026-10-15 (commit
@@ -36,7 +36,7 @@ resumed (the conformance vectors are unchanged by it, section 6).
 holds the settings of a **service** or of a **connection**:
 
 - the settings of a singleton service of the application: the shutdown drain, health-check timeout
-  and criticality, the metrics driver, the HTTP server's limits and timeouts, the Logres
+  and criticality, the metrics driver, the HTTP server's limits and timeouts, the FlowCatalyst
   module's switches, timeouts and receiver settings;
 - connection instances and their settings: database and Redis instances (URL, user, password, pool
   sizing, timeouts, whether migrations run), the platform's address, the application's code on
@@ -111,12 +111,12 @@ the same in every deployment.
 | `app.health.critical`, `app.health.informational` | empty | string lists; a name in both fails (problem on `app.health.informational`); a name matching no check after every `started` hook is a WARN |
 | `app.metrics.driver` | `memory` | `memory` or `noop` |
 | `app.metrics.max-series` | `1000` | 1 to 100 000 |
-| `app.log.level` (Go only so far) | `info` | `debug`, `info`, `warn`, `error` |
-| `app.log.format` (Go only so far) | `json` | `json` or `text`; `text` fails unless `APP_ENV` is `local` or `test` |
-| `object-stores.*` (Go only so far; module `object-stores`) | see the [object stores contract](/framework/specs/object-stores/) section 13.5 | `object-stores.signed-urls.key` (secret; `<kid>:<base64url of 32 to 64 bytes>`, the current key first, then the previous one; without it a random key per process), `object-stores.signed-urls.public-base-url` (default `auth.public-base-url`), `object-stores.signed-urls.path` (default `/object-stores`), `object-stores.uploads.max-age` (default `24h`), `object-stores.uploads.cleanup-interval` (default `1h`). Which stores exist, their drivers, buckets, prefixes and limits stay code |
-| `longrun.*` (Go only so far; module `longrun`) | see the [long-running operations contract](/framework/specs/long-running-operations/) section 13 | `longrun.delivery-budget` (default `10s`), `longrun.retry-backoff` (`5s`), `longrun.progress-interval` (`1s`), `longrun.max-checkpoint-bytes` (`65536`), `longrun.max-result-bytes` (`65536`), `longrun.dispatch-pool-id`, `longrun.repair-interval` (`1h`; `0s` turns the repair loop off), `longrun.repair-grace` (`10m`). The kinds with their types, limits (active runs per client, time limit, step attempts) and step functions, the routes' base path, the read-all and cancel-all permissions, the table's retention, the push rules, the locks the repair loop runs behind and whether the module delivers the runs' jobs itself (`longrun.WithLocalDelivery`, `APP_ENV` `local` or `test` only; code so that no configuration can turn it on) are code |
-| `mcp.*` (Go only so far; module `mcp`) | see the [MCP contract](/framework/specs/mcp/) section 7 | `mcp.enabled` (default `false`), `mcp.path`, `mcp.public-url`, `mcp.authorization-server`, `mcp.allowed-origins`, `mcp.max-result-bytes`. The tools, the instructions, the version and the limit are code |
-| `tracing.*` (Go and Java; the core claims `tracing` too) | see the [tracing contract](/framework/specs/tracing/) sections 6.4, 7 and 8 | `tracing.exporter` is `none`, `otlp` or `log`; `tracing.database` (default `true`) is a boolean, read by the database module in both languages (false: no statement spans; the `fw_db_*` metrics stay) |
+| `app.log.level` (Go and TypeScript) | `info` | `debug`, `info`, `warn`, `error` |
+| `app.log.format` (Go and TypeScript) | `json` | `json` or `text`; `text` fails unless `APP_ENV` is `local` or `test` |
+| `object-stores.*` (Go, Java and TypeScript; module `object-stores`) | see the [object stores contract](/framework/specs/object-stores/) section 13.5 | `object-stores.signed-urls.key` (secret; `<kid>:<base64url of 32 to 64 bytes>`, the current key first, then the previous one; without it a random key per process), `object-stores.signed-urls.public-base-url` (default `auth.public-base-url`), `object-stores.signed-urls.path` (default `/object-stores`), `object-stores.uploads.max-age` (default `24h`), `object-stores.uploads.cleanup-interval` (default `1h`). Which stores exist, their drivers, buckets, prefixes and limits stay code |
+| `longrun.*` (Go, Java and TypeScript; module `longrun`) | see the [long-running operations contract](/framework/specs/long-running-operations/) section 13 | `longrun.delivery-budget` (default `10s`), `longrun.retry-backoff` (`5s`), `longrun.progress-interval` (`1s`), `longrun.max-checkpoint-bytes` (`65536`), `longrun.max-result-bytes` (`65536`), `longrun.dispatch-pool-id`, `longrun.repair-interval` (`1h`; `0s` turns the repair loop off), `longrun.repair-grace` (`10m`). The kinds with their types, limits (active runs per client, time limit, step attempts) and step functions, the routes' base path, the read-all and cancel-all permissions, the table's retention, the push rules, the locks the repair loop runs behind and whether the module delivers the runs' jobs itself (`longrun.WithLocalDelivery`, `APP_ENV` `local` or `test` only; code so that no configuration can turn it on) are code |
+| `mcp.*` (Go, Java and TypeScript; module `mcp`) | see the [MCP contract](/framework/specs/mcp/) section 7 | `mcp.enabled` (default `false`), `mcp.path`, `mcp.public-url`, `mcp.authorization-server`, `mcp.allowed-origins`, `mcp.max-result-bytes`. The tools, the instructions, the version and the limit are code |
+| `tracing.*` (Go, Java and TypeScript; the core claims `tracing` too) | see the [tracing contract](/framework/specs/tracing/) sections 6.4, 7 and 8 | `tracing.exporter` is `none`, `otlp` or `log`; `tracing.database` (default `true`) is a boolean, read by the database module in both languages (false: no statement spans; the `fw_db_*` metrics stay) |
 
 Code: nothing is required. The metrics driver is a singleton service setting, so it is configuration.
 Optional, in Go: a logger (`fw.WithLogger`, which the two log settings then do not apply to), a trace
@@ -169,9 +169,9 @@ range-checked (as in 3.2).
 
 Code: nothing (`new JettyHttpModule()`).
 
-### 3.5 Logres (`flowcatalyst.*`, claimed)
+### 3.5 FlowCatalyst (`flowcatalyst.*`, claimed)
 
-Every key of the [Logres contract](/framework/specs/logres/) sections 1 and 4 is configuration, with
+Every key of the [FlowCatalyst contract](/framework/specs/logres/) sections 1 and 4 is configuration, with
 the defaults and checks it gives: `enabled` (`true`), `base-url`, `application`, `client-id`,
 `client-secret` (secret), `timeout` (`30s`, positive), `subscription-target-base-url`,
 `sync.on-boot` (`false`), `outbox.stale-after` (`5m`, positive), and under `receivers`: `enabled`
@@ -367,7 +367,7 @@ environment with its message.
 - `Instances.build(capability, section, lookup, InstanceFactory)`; `Drivers`, `DriverFactory`,
   `AppBuilder.drivers()` removed.
 - The reversal (section 11): `cab9acb` (core), `47e8411` (http), `e57a790` (database, Redis), then
-  the Logres module with this text's final pass. Each module declares its keys again with
+  the FlowCatalyst module with this text's final pass. Each module declares its keys again with
   the old names and defaults; `app`, `http` and `flowcatalyst` stay claimed, now with keys declared,
   so a misspelt key fails start-up listing the module's keys. The database and Redis range checks
   are start-up problems raised by the instance factory, before any connection opens, one problem
@@ -381,7 +381,7 @@ The first reading of the ruling moved **every** behavioural key to code: the cor
 policy and metrics driver (`HealthPolicy`, `MetricsOptions`, `AppBuilder.shutdownDrain`,
 `.health`, `.metrics`), the HTTP server's limits (`HttpOptions`), database and Redis pools and
 `migrate` (`DatabasePool`, `RedisPool`, `DatabaseModule.builder()`, `RedisModule.builder()`) and
-the Logres module's switches, timeouts and receiver settings (`FlowCatalystOptions`,
+the FlowCatalyst module's switches, timeouts and receiver settings (`FlowCatalystOptions`,
 `ReceiverOptions`, `PlatformClient.timeout()`), each with a `Function<Config, T>` form so a deployment could still tune them
 through an application setting. That was the tell: a service setting that every deployment may
 need to vary had become an application-declared setting passed through code, two ways to do one

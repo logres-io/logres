@@ -1082,7 +1082,7 @@ Use `seroni-httpclient` with default features (without `module`).
 
 ## Testing
 
-Go, Java and Rust provide an in-memory HTTP fake that fails any call matching no stub, instead of
+The framework provides an in-memory HTTP fake that fails any call matching no stub, instead of
 touching the network. The real retry, breaker, timeout and header stack still runs, with no sockets. For
 example, a connection failure, then a `503`, then success:
 
@@ -1118,51 +1118,23 @@ fake.assertSentCount(3);
 <TabItem label="TypeScript">
 
 ```ts
-import { err, ok } from "@seroni/core";
-import {
-  ServiceClient,
-  type HttpTransport,
-  type TransportResponse,
-} from "@seroni/httpclient";
-import { FakeClock } from "@seroni/testing";
+import { FakeHttp } from "@seroni/httpclient/testing";
 
-let attempts = 0;
-const transport: HttpTransport = {
-  async send(req, meta) {
-    attempts++;
-    if (attempts === 1) {
-      return err({
-        kind: "connect",
-        service: meta.service,
-        method: req.method,
-        pathTemplate: meta.pathTemplate,
-        message: "connection refused",
-      });
-    }
-    const status = attempts === 2 ? 503 : 200;
-    return ok<TransportResponse>({
-      status,
-      headers: new Map([["content-type", ["application/json"]]]),
-      body: new TextEncoder().encode(JSON.stringify({ rate: "18.50" })),
-    });
-  },
-};
-
-const client = new ServiceClient({
+const fake = new FakeHttp().onSequence("GET", "api.example.test/v1/rates/*",
+  { failure: "connect" },
+  { status: 503 },
+  { json: { rate: "18.50" } },
+);
+const rates = fake.client({
   name: "rates",
   baseUrl: "https://api.example.test/v1",
-  transport,
-  clock: new FakeClock(),
-  sleep: async () => true,
 });
-const res = await client.get("/rates/{pair}", {
-  pathParams: { pair: "USD-EUR" },
-});
-// attempts === 3, res.ok && res.value.status === 200
+// ... call rates ...
+fake.assertSentCount(3);
 ```
 
-TypeScript has no `FakeHttpClients` helper: inject an in-memory `HttpTransport`, a `FakeClock` and a
-no-op `sleep` so retries, breakers, auth refresh and error kinds run deterministically.
+`fake.clients()` gives a `ServiceClients` whose registered clients all use the fake. A request that
+nothing matches throws `StrayRequestError`.
 
 </TabItem>
 <TabItem label="Rust">

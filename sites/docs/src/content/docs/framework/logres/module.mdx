@@ -134,45 +134,28 @@ Use `app.launch`, not `app.start`, so the builder can claim the `sync` command (
 </TabItem>
 <TabItem label="TypeScript">
 
-```ts title="platform.ts" collapse={1-9}
-import { HealthRegistry } from "@seroni/core";
-import { runMigrations } from "@seroni/db";
-import { ServiceClient } from "@seroni/httpclient";
-import {
-  LOGRES_MIGRATION_SET,
-  PlatformClient,
-  createOutboxHealthCheck,
-} from "@seroni/logres";
+```ts title="src/app.ts" collapse={1-4} {9,15-17}
+import { App } from "@seroni/core";
+import { DatabaseModule } from "@seroni/db";
+import { FlowCatalystModule } from "@seroni/logres";
+import { createSqlClient } from "@seroni/runtime";
 
-await runMigrations(db, [LOGRES_MIGRATION_SET]);
+const app = App.declare({ name: "orders", configDir });
+const database = app.module(DatabaseModule);
+// settings, the fw_dispatch_once migrations, the component claim
+const flowcatalyst = app.module(FlowCatalystModule);
 
-const platformHttp = new ServiceClient({
-  name: "platform",
-  baseUrl: "https://platform.example.com",
-  requestTimeoutMs: 30_000,
-  auth: {
-    kind: "client-credentials",
-    options: {
-      tokenUrl: "https://platform.example.com/oauth/token",
-      clientId: "orders-service",
-      clientSecret: () => process.env["FLOWCATALYST_CLIENT_SECRET"] ?? "",
-    },
-  },
-});
-
-const platform = new PlatformClient({
-  application: "orders",
-  httpClient: platformHttp,
-  subscriptionTargetBaseUrl: "https://orders.example.com",
-  receiversPath: "/fc",
-  receiversEnabled: true,
-});
-
-const health = new HealthRegistry();
-health.add("outbox", "informational", createOutboxHealthCheck(db));
+// in build(boot):
+const databases = await database.build(boot, createSqlClient);
+if (!databases.ok) return databases;
+const db = databases.value.defaultDb();
+const platform = flowcatalyst.build(boot, { definitions, db, lockStore });
+if (!platform.ok) return platform;
+const { receivers, routes } = platform.value; // routes: the receivers
 ```
 
-There is no `flowcatalyst.*` configuration in TypeScript: you pass the options in code.
+`build` claims the `sync` command and adds the health checks. Serve `routes` with the HTTP module,
+after registering the handlers on `receivers`.
 
 </TabItem>
 <TabItem label="Rust">
@@ -226,16 +209,17 @@ What each language ships, and what it adds to the wiring:
 |---|---|---|
 | Go | `seroni.logres.io/go/logres` | A Go module of its own, so no other framework package pulls in the platform SDK. It requires `github.com/logres-io/go-sdk` v0.16.0 from the module proxy, so no platform checkout is needed. Both framework modules must be released with tags. To build against an unreleased SDK, `make -C go fc-modfile FCSDK=<path to the SDK checkout>` writes an uncommitted `go/logres/go.local.work` with a `replace` to it. |
 | Java | `seroni-logres`, package `io.logres.seroni.flowcatalyst` | The only module that imports the SDK, `io.logres:logres-sdk`. |
-| TypeScript | `@seroni/logres` | Workspace package. |
+| TypeScript | `@seroni/logres` | A tarball of the `ts-vX.Y.Z` release, like every `@seroni/*` package. `@seroni/logres/testing` has `FakePlatform` and the signed-delivery helpers. |
 | Rust | `seroni-logres` | Its own `reqwest` client. The `postgres` Cargo feature adds `seroni_logres::migration_set()` (the `fw_dispatch_once` table under `FLOWCATALYST_MODULE_ID`, `"flowcatalyst"`), `claim_once` and `purge_once_before`. |
 
 | Option | Language | Effect |
 |---|---|---|
 | `WithDatabases(dbs)` | Go | Gives the module what it uses when the application has it: the `outbox` check and the purge. Optional. |
 | `WithLocks(all)` | Go | The scheduled-job overlap lock. Optional. |
-| `WithFlags`, `WithPushes` | Go | Send the declared [feature flags](/framework/logres/platform-flags/), and the push gateway's topic rules when `push.driver` is `platform`. |
+| `WithFlags`, `WithPushes` | Go | Send the declared [feature flags](/framework/logres/platform-flags/), and the push module's topic rules and ticket keys to the push gateway ([push](/framework/web/push/#syncing-the-rules-and-keys-to-the-gateway)). |
 | `WithPermissionMapping(mapper)` | Go | Lets start-up check client-managed roles ([below](#declaring-definitions)). |
 | `.database(db)`, `.routes(routes)`, `.locks(locks)`, `.permissionMapping(mapper)` | Java | The same four, as builder methods. All optional. |
+| `definitions`, `db`, `lockStore`, `pushes`, `syncOptions` | TypeScript | The options of `build`: what the sync sends, the `outbox` check and the purge, the overlap lock, the push gateway's rules and keys, and the client-managed role check (`operatorsOnlyPermissions`, `permissionMapper`). All optional. |
 
 The settings, with the secret taken from the environment:
 
@@ -310,7 +294,7 @@ Use cases write to `outbox_messages` and the relay posts the rows; the client ca
 | Wrappers for most platform APIs (events, dispatch jobs, users) | The client wraps what the framework's own admin pages read. For everything else use the SDK client or `exchange` helper it exposes ([below](#calling-a-platform-api-yourself)). |
 | Docs sync in Java | `Definitions.docs(...)` is accepted and skipped with a warning, because the Java SDK cannot sync documentation pages yet. Go sends them. |
 | Automatic `flowcatalyst`/`outbox` health check wiring in Rust | `seroni-logres` provides `Definitions`, `Catalog`, `sync`, `SyncCommand`, and `register_sync_on_boot` across all 13 categories, plus `PlatformClient::exchange`; automatic `flowcatalyst`/`outbox` health-check registration is not built in Rust yet. |
-| Extended sync categories and admin read wrappers in TypeScript | `@seroni/logres` syncs `roles`, `eventTypes`, `dispatchPools`, `subscriptions`, and `scheduledJobs` via `PlatformClient.sync` and provides `createOutboxHealthCheck`; `connections`, `processes`, `docs`, `mailTypes`, `push`, `flags`, `meters`, and `resources` sync categories, CLI `sync` command wiring, `clientManaged` roles and platform admin read wrappers are not yet in `@seroni/logres`. |
+| Reading the admin registry in TypeScript | The module does not read the admin sections: pass their operators-only permissions in `syncOptions` ([below](#client-managed-roles)). |
 
 ## Health and readiness
 
@@ -367,15 +351,16 @@ try {
 <TabItem label="TypeScript">
 
 ```ts
-const dry = await platform.sync(catalog, { mode: "DRY_RUN" });
+const client = fc.platform; // fc is what flowcatalyst.build returned
+const token = await fc.accessToken(); // a Secret, cached; never log it
 
-await platform.complete(instanceId, {
-  status: "SUCCESS",
-  result: { exported: 42 },
-});
+const admin = new PlatformAdminClient(client);
+const roles = await admin.roles(); // Result<readonly PlatformRole[], ...>
 ```
 
-`PlatformClient` wraps a `ServiceClient`. `logJobInstance` and the admin read wrappers are not wrapped yet: call those routes through your `ServiceClient`.
+`PlatformClient` also has `complete`, `logJobInstance`, `sync` and `exchange`.
+`PlatformAdminClient` has the reads the admin pages use: event types, roles, users and
+invitations, events and dispatch jobs.
 
 </TabItem>
 <TabItem label="Rust">
@@ -491,16 +476,16 @@ How each language handles a rejected token and transient failures:
 
 ## Creating a dispatch job
 
-A [dispatch job](/concepts/dispatch-jobs/) is the platform's unit of delivery. Create one yourself when you want work done later, with the platform's retries and ordering. For example, add one to a use case's plan; it joins the outbox in the same transaction:
+A [dispatch job](/concepts/dispatch-jobs/) is the platform's unit of delivery. Create one yourself when you want work done later, with the platform's retries and ordering. For example, add one to a use case's plan through its [job type](/framework/core/events-and-outbox/#dispatch-jobs); it joins the outbox in the same transaction:
 
 <LangTabs>
 <TabItem label="Go">
 
-```go {1-6,11}
-job, err := usecase.NewDispatchJob(
-	"orders:billing:export",
-	exportURL,
-	usecase.JSONPayload(exportPayload),
+```go {1,4-8,12}
+var BillingExport = usecase.MustJobType[InvoiceExport]("orders:billing:export")
+
+// in the use case
+job, err := BillingExport.Job(exportURL, export,
 	usecase.MessageGroup("invoice:"+invoiceID),
 	usecase.IdempotencyKey("export:"+invoiceID),
 )
@@ -513,10 +498,13 @@ plan := usecase.NewPlan(ev, steps...).Dispatch(job)
 </TabItem>
 <TabItem label="Java">
 
-```java {1-5,7}
+```java {1-2,4-8,10}
+static final JobType<InvoiceExport> BILLING_EXPORT =
+    JobType.of("orders:billing:export", InvoiceExport.class);
+
 DispatchJob job =
-    DispatchJob.builder("orders:billing:export", exportUrl)
-        .messageGroup("invoice:inv_1")
+    BILLING_EXPORT.builder(exportUrl, export)
+        .messageGroup("invoice:" + invoiceId)
         .maxRetries(5)
         .build();
 
@@ -526,11 +514,10 @@ return Plan.save(order, repo, event).andDispatch(job);
 </TabItem>
 <TabItem label="TypeScript">
 
-```ts {1-6,11}
-const jobRes = createDispatchJob({
-  code: "orders:billing:export",
-  targetUrl: exportUrl,
-  jsonPayload: exportPayload,
+```ts {1,3-6,10}
+export const BillingExport = jobType("orders:billing:export", InvoiceExport);
+
+const jobRes = BillingExport.job(exportUrl, exportPayload, {
   messageGroup: `invoice:${invoiceId}`,
   idempotencyKey: `export:${invoiceId}`,
 });
@@ -543,9 +530,12 @@ return ok(andDispatch(save(order, orderRepository, event), jobRes.value));
 </TabItem>
 <TabItem label="Rust">
 
-```rust {1-3,5}
-let job = DispatchJob::builder("orders:billing:export", &export_url)
-    .json_payload(&export_payload)
+```rust {1-2,4-6,8}
+pub const BILLING_EXPORT: JobType<InvoiceExport> =
+    JobType::of("orders:billing:export");
+
+let job = BILLING_EXPORT
+    .job(&export_url, &export_payload)
     .build()?;
 
 Ok(Plan::save(order, &self.repo, event).and_dispatch(job))
@@ -554,12 +544,12 @@ Ok(Plan::save(order, &self.repo, event).and_dispatch(job))
 </TabItem>
 </LangTabs>
 
-The builder checks every rule, so a job the platform would refuse is never written. See [Events and the outbox](/framework/core/events-and-outbox/#dispatch-jobs) for the options.
+Every option is checked when the job is made, so a job the platform would refuse is never written. A code built at run time or a body that is not JSON uses the string builder instead. See [Events and the outbox](/framework/core/events-and-outbox/#dispatch-jobs) for the options.
 
 | Rule | Detail |
 |---|---|
 | Permission | The service account the relay runs with needs `platform:messaging:batch:dispatch-jobs-write`, which the platform's `application-service` role grants. |
-| Code | Must start with the application code (`{application}:...`). The platform sets `X-Event-Type` to it, so a dispatch handler registered for that code receives the job like any other ([Receivers](/framework/logres/receivers/#dispatch-jobs)). |
+| Code | Must start with the application code (`{application}:...`). The platform sets `X-Event-Type` to it, so the job type's handler receives it ([Receivers](/framework/logres/receivers/#declared-job-types)). |
 | Target | Where the platform delivers it. To have your own application do the work, target your own receiver, `/fc/dispatch` or a [named endpoint](/framework/logres/receivers/#independent-subscribers-on-named-endpoints). |
 | Outside a use case | There is no framework call. Calling the endpoint yourself works: `{"items": [...]}`, at most 1000 items, answered by `{"results": [{"id", "status", "error?"}]}` in item order. Send `metadata` as an array of `{"key", "value"}`: the platform refuses the whole batch for an object. |
 
@@ -679,10 +669,10 @@ let catalog = defs
 
 | | What it declares |
 |---|---|
-| Go `Definitions(module)` | `EventType`, `EventTypeOf` (a typed `event.Type`), `Permission`, `Role` (`NewRole`), `Connection`, `DispatchPool`, `Subscription` (`NewSubscription(...).ViaConnection(...).InPool(...)`), `ScheduledJob` (`NewScheduledJob(...).Tracking(true).Targeting(url).WithTimeout(n)`; a target is an absolute URL), `Process`, `Docs(slug, content)` |
-| Java `Definitions` | `eventType`, `permission`, `role` (a name and permission codes, or a `Definition.Role`), `subscription`, `connection`, `dispatchPool`, `scheduledJob`, `process`, `docs`; the `Definition` records have `of(...)` factories and `with...` copies (`Subscription.viaConnection`, `viaSharedConnection`, `inPool`, `withMode`, `ScheduledJob.tracking`, `inZone`) |
-| TypeScript `DefinitionsCatalog` | `roles` (`RoleDef`), `eventTypes` (`EventTypeDef`), `dispatchPools` (`DispatchPoolDef`), `subscriptions` (`SubscriptionDef`), `scheduledJobs` (`ScheduledJobDef`) |
-| Rust `ModuleDefinitions` | `event_type`, `permission`, `connection`, `dispatch_pool`, `subscription`, `role`, `process`, `scheduled_job`, `docs`, `mail_type`, `push`, `flag`, `meter`, `resource`. `ScheduledJobDef::new` defaults `tracks_completion` to `true` and `concurrent` to `false`. The long-run end event a framework module writes is not added for you: declare it with your own. |
+| Go `Definitions(module)` | `EventType`, `EventTypeOf` (a typed `event.Type`), `Permission`, `Role` (`NewRole`), `Connection`, `DispatchPool`, `Subscription` (`NewSubscription(...).ViaConnection(...).InPool(...)`), `ScheduledJob` (`NewScheduledJob(...).Tracking(true).Targeting(url).WithTimeout(n)`; a target is an absolute URL), `Process`, `Docs(slug, content)`, `JobTypes` (job types only sent) |
+| Java `Definitions` | `eventType`, `permission`, `role` (a name and permission codes, or a `Definition.Role`), `subscription`, `connection`, `dispatchPool`, `scheduledJob`, `process`, `docs`, `jobTypes`; the `Definition` records have `of(...)` factories and `with...` copies (`Subscription.viaConnection`, `viaSharedConnection`, `inPool`, `withMode`, `ScheduledJob.tracking`, `inZone`) |
+| TypeScript `DefinitionsCatalog` | `permissions`, `roles` (`RoleDef`), `eventTypes` (`EventTypeDef`), `mailTypes`, `connections`, `dispatchPools` (`DispatchPoolDef`), `subscriptions` (`SubscriptionDef`), `processes`, `scheduledJobs` (`ScheduledJobDef`), `docs`, `push`, `flags` (`FlagDef`), `meters`, `resources` and `jobTypes` |
+| Rust `ModuleDefinitions` | `event_type`, `permission`, `connection`, `dispatch_pool`, `subscription`, `role`, `process`, `scheduled_job`, `docs`, `mail_type`, `push`, `flag`, `meter`, `resource`, `job_type`. `ScheduledJobDef::new` defaults `tracks_completion` and `concurrent` to `false` (`.tracking(true)`, `.allowing_concurrent(true)`). The long-run end event a framework module writes is not added for you: declare it with your own. |
 
 The framework's validation is stricter than the platform's:
 
@@ -719,6 +709,21 @@ Role(logres.NewRole("operator", "orders:sales:order:read").
         .withDisplayName("Operator")
         .withClientManaged()
         .withDescription("Runs the day's orders."))
+```
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts
+const roles: RoleDef[] = [
+  {
+    name: "operator",
+    displayName: "Operator",
+    description: "Runs the day's orders.",
+    permissions: ["orders:sales:order:read"],
+    clientManaged: true,
+  },
+];
 ```
 
 </TabItem>
@@ -760,6 +765,24 @@ FlowCatalyst.Service fc =
 The builder reads the admin sections from `boot`. The refusal is made even when `flowcatalyst.enabled` is false, and `fc.sync().run(...)` makes it again before it sends anything (an `IllegalStateException`).
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts
+const platform = flowcatalyst.build(boot, {
+  definitions,
+  db,
+  syncOptions: {
+    operatorsOnlyPermissions: admin.operatorsOnlyPermissions(),
+    permissionMapper: (roles) => mapper(roles),
+  },
+});
+```
+
+`admin` is the registry `declareAdmin` returned (`@seroni/admin`); the Logres module does not read
+it, so you hand over the list. Start-up and `sync` both refuse, with every problem, even when the
+platform client is disabled. `checkClientManagedRoleConflicts` runs the same check on its own.
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust
@@ -779,7 +802,7 @@ let problems = check_client_managed_role_conflicts(&roles, &sections);
 
 ### The suggested admin role
 
-The [admin sections](/framework/web/admin/) add their permissions and a role `admin` to the catalog; declaring your own `admin` turns that off. Go and Java can rename or decline it:
+The [admin sections](/framework/web/admin/) add their permissions and a role `admin` to the catalog; declaring your own `admin` turns that off. You can rename or decline it:
 
 <LangTabs>
 <TabItem label="Go">
@@ -799,13 +822,33 @@ FlowCatalyst.builder(boot)
 ```
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts
+import { adminDefinitions } from "@seroni/admin/platform";
+
+const forAdmin = adminDefinitions(admin, {
+  roleName: "platform-operator",
+  roleDisplayName: "Platform operator",
+  declared: { roles: ownRoles },
+});
+const definitions = {
+  permissions: forAdmin.permissions,
+  roles: [...ownRoles, ...forAdmin.roles],
+};
+```
+
+`adminDefinitions` returns the permissions and roles to add, with `problems` and `warnings`;
+`withoutRole: true` declines the role.
+
+</TabItem>
 </LangTabs>
 
-| Call (Go / Java) | Effect |
+| Call (Go / Java / TypeScript option) | Effect |
 |---|---|
-| `AdminRoleName(name)` / `adminRoleName(name)` | Declares the role under another name. **Renaming creates a new role on the platform: people who held the old one must be given the new one.** Declaring your own role of the chosen name keeps yours and adds nothing. |
-| `AdminRoleDisplayName(text)` / `adminRoleDisplayName(text)` | The display name. Otherwise `Administrator` for `admin`, and for another name the name with hyphens as spaces and the first letter upper-case (`platform-operator` gives `Platform operator`). |
-| `WithoutAdminRole()` / `withoutAdminRole()` | Adds the permissions and no role. Using it with a name fails start-up. When no declared role grants `{app}:admin:console:view`, by its definition or through the permission mapping, start-up logs a warning, not a failure. |
+| `AdminRoleName(name)` / `adminRoleName(name)` / `roleName` | Declares the role under another name. **Renaming creates a new role on the platform: people who held the old one must be given the new one.** Declaring your own role of the chosen name keeps yours and adds nothing. |
+| `AdminRoleDisplayName(text)` / `adminRoleDisplayName(text)` / `roleDisplayName` | The display name. Otherwise `Administrator` for `admin`, and for another name the name with hyphens as spaces and the first letter upper-case (`platform-operator` gives `Platform operator`). |
+| `WithoutAdminRole()` / `withoutAdminRole()` / `withoutRole` | Adds the permissions and no role. Using it with a name fails start-up. When no declared role grants `{app}:admin:console:view`, by its definition or through the permission mapping, start-up logs a warning, not a failure. |
 | An empty or malformed name | Fails the ordinary role-name check at start-up and never falls back to `admin`. |
 
 In Rust, `defs.admin_definitions(&admin_sections)` adds the admin permissions and the role `admin`; call it after the application's own roles.
@@ -824,7 +867,7 @@ java -jar app.jar sync # a Java jar
 |---|---|
 | Exit codes | `0` success, `1` a category failed, `2` bad argument or module disabled. |
 | `--dry-run` | Never contacts the platform (neither SDK has a preview). It validates and prints `WOULD_SYNC` with the codes. |
-| Order | Roles, event types, connections, dispatch pools, subscriptions, processes, scheduled jobs, docs. Connections and pools come before the subscriptions that name them, so a first deploy works. In Go the feature flags (`FLAGS`) and, with `WithPushes` and `push.driver: platform`, the push gateway's rules (`PUSH`, before `FLAGS`) follow when declared. |
+| Order | Roles, event types, connections, dispatch pools, subscriptions, processes, scheduled jobs, docs. Connections and pools come before the subscriptions that name them, so a first deploy works. In Go the feature flags (`FLAGS`) follow when declared. The push gateway's rules and ticket keys (`PUSH`, before `FLAGS`) follow when the push module is given to the module (Go `WithPushes`, Java `.pushes(pushes)`, TypeScript `pushes`, Rust `ModuleDefinitions::pushes`). |
 | Failure | Each category is its own SDK call, so one failure does not stop the others. One line per category, for example `ROLES SYNCED sent=2 created=1 updated=1 deleted=0`. |
 | Idempotent | Running it again with unchanged definitions changes nothing. |
 | When it runs | After services are built and **before** any `boot` hook; no server starts. |
@@ -888,7 +931,7 @@ if (!applied.ok) {
 }
 ```
 
-`"DRY_RUN"` makes zero HTTP calls. `hasAnyScheduledJobHandler` lets a job without a `targetUrl` resolve to `{base}{receiversPath}/scheduled-jobs`. Each `SyncCategoryOutcome` has `category`, `status` (`"SYNCED"`, `"WOULD_SYNC"`, `"FAILED"`, `"SKIPPED"`), `codes` and `error?`. There is no CLI `sync` command or `on-boot` hook.
+`"DRY_RUN"` makes zero HTTP calls. `hasAnyScheduledJobHandler` lets a job without a `targetUrl` resolve to `{base}{receiversPath}/scheduled-jobs`. Each `SyncCategoryOutcome` has `category`, `status` (`"SYNCED"`, `"WOULD_SYNC"`, `"FAILED"`, `"SKIPPED"`), `codes` and `error?`. `FlowCatalystModule` claims the `sync [--dry-run]` command and honours `flowcatalyst.sync.on-boot`; `fc.sync(args)` runs the command in process.
 
 </TabItem>
 <TabItem label="Rust">
@@ -985,7 +1028,7 @@ The module mounts `POST /fc/dispatch` and `POST /fc/scheduled-jobs`: see [Receiv
 
 ## Testing
 
-Go and Java ship an in-process stand-in for the platform (token and sync endpoints, completion and log calls recorded). For example, answer one route:
+The framework ships an in-process stand-in for the platform (token and sync endpoints, every call recorded). For example, answer one route:
 
 <LangTabs>
 <TabItem label="Go">
@@ -1013,18 +1056,19 @@ platform.respondGet("/api/roles", 200, rolesJson);
 </TabItem>
 <TabItem label="TypeScript">
 
-```ts title="logres.test.ts"
-const transport: HttpTransport = {
-  async send(req) {
-    calledPaths.push(new URL(req.url).pathname);
-    return ok<TransportResponse>({
-      status: 200, headers: hmap(), body: new Uint8Array(),
-    });
-  },
-};
+```ts
+import { FakePlatform } from "@seroni/logres/testing";
+
+const platform = await FakePlatform.start();
+platform.respond("GET", "/api/clients/by-identifier/acme", {
+  json: { id: "clt_0ACME", identifier: "acme", name: "Acme" },
+});
+platform.acceptSyncs();
+// platform.environment("orders") feeds the FLOWCATALYST_* settings
+await platform.close();
 ```
 
-Pass the transport to `ServiceClient` (`hmap()` is the test file's empty header map). Give `Receivers` a `FakeClock` and a `servicePrincipal`, and sign with `computeSignatureHex`.
+`platform.requests(method, path)` returns what it received.
 
 </TabItem>
 <TabItem label="Rust">

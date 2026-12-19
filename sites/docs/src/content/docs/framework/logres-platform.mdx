@@ -1,0 +1,338 @@
+---
+title: "Seroni and the Logres platform"
+description: "Seroni is the application framework for the Logres platform: a service is developed and tested without the platform and needs it in production. What the platform does for a service, what runs without it, and why the framework has no delivery engine of its own."
+sources:
+  - "fw:docs/contracts/standalone.md"
+  - "fw:docs/contracts/mail.md"
+  - "fw:AGENTS.md (owner ruling 2026-12-18)"
+  - "fw:go/mail/mail.go"
+  - "fw:go/mail/module.go"
+  - "fw:go/auth/claims.go"
+  - "fw:java/seroni-data/src/main/java/io/logres/seroni/mail/MailSender.java"
+  - "fw:java/seroni-data/src/main/java/io/logres/seroni/mail/Mails.java"
+  - "fw:java/seroni-http/src/main/java/io/logres/seroni/auth/ClaimsMapper.java"
+  - "fw:rust/crates/seroni-mail/src/module.rs"
+  - "fw:rust/crates/seroni-auth/src/jwt.rs"
+  - "fw:ts/packages/mail/src/sender.ts"
+  - "fw:ts/packages/auth/src/jwt.ts"
+  - "go:internal/outbox"
+---
+
+import { TabItem } from '@astrojs/starlight/components';
+import LangTabs from '../../../components/LangTabs.astro';
+
+**Seroni is the application framework for the Logres platform.** You develop and test a service without
+the platform running. In production a service needs it.
+
+## What the platform does for a service
+
+A business service needs more than its own code and database. Its events and jobs must be delivered: in
+order, with retries, without duplicates. Its audit trail must be kept, its mail and its pushes sent, its
+users signed in, its clients onboarded and offboarded. Logres does each of these once, for every service,
+with one console to see them in.
+
+```mermaid
+flowchart LR
+  subgraph Service["Your service (Go / Java / TypeScript / Rust)"]
+    UC["Use case"] -->|one transaction| Rows[("your tables +<br/>outbox_messages")]
+    RC["Receivers"]
+  end
+  Rows -->|read by| Poller["Logres outbox poller"]
+  Poller --> Platform["Logres platform:<br/>events, jobs, audit,<br/>mail, push, usage"]
+  Platform -->|signed HTTP delivery| RC
+```
+
+The diagram shows the whole exchange. A use case commits its change and its outbox rows in one
+transaction. The Logres outbox poller reads the rows and posts them to the platform. The platform delivers
+jobs and events back to the service's receivers as signed HTTP requests.
+
+**The framework has no delivery engine.** A service writes `outbox_messages`; nothing in the service
+reads, delivers or deletes those rows.
+
+| A service writes | The platform |
+|---|---|
+| `EVENT` | stores the event and delivers it to every subscription |
+| `DISPATCH_JOB` | schedules the job, delivers it, retries it, and keeps the attempts |
+| `AUDIT_LOG` | keeps the audit trail and shows it in the console |
+| `MAIL` | sends the mail, applies limits and suppression, and reports the outcome as an event |
+| `PUSH` | holds the streams of browsers and devices and delivers the push |
+| `USAGE` | keeps the metering records |
+
+Sign-in, roles and permissions, the client lifecycle, feature flags and platform configuration also come
+from the platform, through [the Logres module](/framework/logres/module/).
+
+## Why the framework is tied to the platform
+
+An earlier version promised that every capability also ran on PostgreSQL alone, and shipped an outbox
+worker inside the service to keep that promise. Within a week it was a second message router, written once
+for each of the four languages. The four copies already disagreed on how a row is claimed and what a
+deferral costs, and the first requests had arrived for what a router needs: a view of what is waiting,
+replay, limits. That work is the platform's. A framework that repeats it does it worse, in every language
+it supports.
+
+So the rule is one production implementation for anything that crosses a process boundary, and it is the
+platform. The framework stays small: it writes a row or receives a signed delivery.
+
+What this costs you:
+
+- You cannot adopt the framework first and the platform later.
+- A service cannot run in production where the platform cannot be reached.
+
+A service still answers requests while the platform is down, because the platform is not on the request
+path. What the service has written waits in its outbox.
+
+## What runs without the platform
+
+Development and tests need no platform. Each stand-in below is refused at start-up outside `APP_ENV`
+`local` and `test`, so a deployed service cannot run on one by mistake.
+
+| Capability | Without the platform |
+|---|---|
+| Use cases, checked SQL, HTTP, OpenAPI, MCP, locks, partitions, object stores, data protection | The same code: none of it uses the platform |
+| Long-running operations | Local delivery (`WithLocalDelivery`, `localDelivery`) |
+| Workflows | Local delivery in Go and TypeScript; the test platform of the workflow module in Java and Rust |
+| Mail | `mail.driver=log` prints the mail to the log |
+| Metering | `metering.driver=log` |
+| Events, dispatch jobs, audit rows, pushes | The rows are written; a test reads them from `outbox_messages` or from the plan |
+| Sign-in, roles, flags, platform configuration | The fake platform of the test kit |
+
+When you want the real thing on your machine, the platform's development binary runs all of it in one
+process: see [Install logres](/start/install-logres/).
+
+The core packages never depend on the Logres module. That is a rule of layering: it keeps the core's tests
+fast. It is not a promise that a service is independent of the platform.
+
+## Sending mail yourself
+
+Mail is the one exception. A service may send its own mail, because the platform's mail is not always
+wanted. `mail.driver` chooses:
+
+| `mail.driver` | What happens | Durable |
+|---|---|---|
+| `platform` | A `MAIL` row is written in the use case's transaction; the platform sends it | Yes |
+| `smtp` | The framework sends over SMTP once the use case has committed. No row is written | No |
+| `custom` | The same, through a sender you give in code | No |
+| `log` | The mail is printed to the log. `APP_ENV` `local` and `test` only | No |
+
+A sender is one operation: send this mail. It receives the same document the platform would have
+received.
+
+<LangTabs>
+<TabItem label="Go">
+
+```go
+// relay sends through a provider's HTTP API. It must not log the recipients.
+type relay struct{ endpoint string }
+
+func (r relay) Send(ctx context.Context, doc mail.Document) error {
+	// post doc.To, doc.Subject, doc.Text and doc.HTML to the provider
+	return nil
+}
+
+mails, err := mailDecl.Build(ctx, b, outbox, db,
+	mail.WithTransport(relay{endpoint: "https://mail.example.org/send"}))
+```
+
+</TabItem>
+<TabItem label="Java">
+
+```java
+// void send(JsonNode item) throws IOException
+MailSender relay = item -> provider.post(item);
+
+Mails mails = Mails.build(boot, declared, database, outbox, relay);
+```
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts
+const relay: MailSender = {
+  async send(item: MailItem): Promise<Result<void, string>> {
+    // post item.to, item.subject, item.text and item.html to the provider
+    return ok(undefined);
+  },
+};
+
+const mails = mailDecl.build(boot, db, { sender: relay });
+```
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust
+struct Relay { endpoint: String }
+
+impl MailSender for Relay {
+    fn send<'a>(&'a self, item: &'a MailItem) -> SendFuture<'a> {
+        Box::pin(async move {
+            // post item.to, item.subject, item.text and item.html to the provider
+            Ok(())
+        })
+    }
+}
+
+let opts = MailBuildOptions::default().sender(Relay { endpoint });
+let mails = mail_decl.build(boot, Some(&db), opts)?;
+```
+
+</TabItem>
+</LangTabs>
+
+Set `mail.driver: custom` with a sender. `custom` without a sender, and a sender with any other driver,
+stop the service at start-up. The built-in SMTP sender needs no code:
+
+```yaml
+mail:
+  driver: smtp
+  smtp:
+    host: smtp.example.com
+    port: 587
+    from: noreply@example.com
+    tls: starttls # starttls (default) | tls | none (local and test only)
+    username: mailer
+    # the password comes from MAIL_SMTP_PASSWORD (a secret)
+```
+
+With `smtp` or `custom`:
+
+- A mail in a use case's plan is sent once the use case has committed, and the use case returns when the
+  sender has answered. A sender error cannot undo the commit: it is logged at ERROR and counted in
+  `fw_mail_send_failures_total{type}`.
+- Sending inside a transaction you own (`Send`) is refused, because the framework cannot see your commit.
+- `SendAlone` calls the sender at once and returns its error.
+- A mail whose `expiresAt` has passed is not sent.
+- Recipient addresses and SMTP credentials are never logged.
+
+:::caution
+A direct driver is not durable. A crash between the commit and the send, or an outage at the provider,
+loses the mail. For a mail that must not be lost, use `mail.driver=platform`, or write a dispatch job in
+the use case and call `SendAlone` from the job's handler. The handler returns the sender's error, so the
+job is delivered again until the mail has gone.
+:::
+
+## Standard OIDC providers (`ClaimsMapper`)
+
+By default the auth module reads Logres's claims (`clients`, `roles`, `tier`, `token_use=api`, and
+`aud == issuer`). The module does not depend on the platform, so it can also verify tokens from Auth0,
+Keycloak, Microsoft Entra ID, Amazon Cognito, Okta or any standard OIDC provider: give it a
+`ClaimsMapper`, and set the access-token `audience` and the `token_use` requirement to what that
+provider issues. Users, roles and the client list are then that provider's to manage, not the platform's.
+
+<LangTabs>
+<TabItem label="Go">
+
+```go
+// at build time; auth.Declare(app, web) stays as it is
+authMod, err := authDecl.Build(ctx, b,
+	auth.WithClaimsMapper(func(
+		raw map[string]any, withScopes bool,
+	) (auth.Principal, bool) {
+		sub, _ := raw["sub"].(string)
+		org, _ := raw["org_id"].(string)
+		if sub == "" || org == "" {
+			return auth.Principal{}, false
+		}
+		return auth.Principal{
+			ID:      sub,
+			Kind:    fw.PrincipalUser,
+			Clients: []string{org},
+			Scopes:  []string{"orders:read"},
+		}, true
+	}),
+	auth.AccessTokenAudience("https://api.myapp.example"),
+	auth.RequireTokenUse(""), // omit Logres's token_use=api check
+)
+```
+
+</TabItem>
+<TabItem label="Java">
+
+```java
+Auth auth = Auth.declare(app)
+    .claimsMapper((raw, isAccessToken) -> {
+      String sub = raw.get("sub") instanceof String s ? s : null;
+      String org = raw.get("org_id") instanceof String o ? o : null;
+      if (sub == null || org == null) {
+        return Optional.empty();
+      }
+      return Optional.of(new Principal(
+          sub, PrincipalKind.USER, "", "", "CLIENT", org,
+          List.of(org), List.of(), List.of(), List.of("orders:read")));
+    })
+    .accessTokenAudience("https://api.myapp.example")
+    .requireTokenUse(null) // omit Logres's token_use=api check
+    .register();
+```
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts
+import { JwksCache, JwtVerifier, oidcClaimsMapper } from "@seroni/auth";
+
+// Standard OIDC mapper (works with Auth0, Keycloak, Entra ID, Cognito, Okta):
+const mapper = oidcClaimsMapper({
+  subjectClaim: "sub",
+  clientClaim: "org_id",
+  permissionsClaim: "permissions",
+  rolesClaim: "roles",
+  scopeAsPermissions: true,
+});
+
+const verifier = new JwtVerifier({
+  issuer: "https://idp.example.com",
+  audience: "https://api.myapp.example",
+  jwks: new JwksCache({
+    client: idpHttpClient,
+    jwksPath: "/.well-known/jwks.json",
+  }),
+  requireTokenUse: "", // omit Logres's token_use=api check
+  claimsMapper: mapper,
+});
+```
+
+`oidcClaimsMapper` also extracts Keycloak's `realm_access.roles` automatically, or you can pass any custom
+`(claims, withScopes) => MappedPrincipal | null` function as `claimsMapper`.
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust
+let mapper: ClaimsMapper = Arc::new(|claims, _is_access_token| {
+    let sub = claims.get("sub")?.as_str()?;
+    let org = claims.get("org_id")?.as_str()?;
+    Some(Principal {
+        id: sub.to_owned(),
+        kind: PrincipalKind::User,
+        name: String::new(),
+        email: String::new(),
+        tier: "CLIENT".to_owned(),
+        home_client: org.to_owned(),
+        clients: vec![org.to_owned()],
+        applications: Vec::new(),
+        roles: Vec::new(),
+        scopes: vec!["orders:read".to_owned()],
+    })
+});
+
+let cfg = AuthConfig::new("app-client", "https://app.example.com")
+    .with_claims_mapper(mapper)
+    .with_access_token_audience("https://api.myapp.example")
+    .with_required_token_use(None);
+```
+
+</TabItem>
+</LangTabs>
+
+## Coming from standalone mode
+
+Seroni had a standalone mode from 2026-12-13 to 2026-12-18. If you used it:
+
+| You used | Now |
+|---|---|
+| `OutboxWorker` (`go/outbox`, Java `OutboxWorker`, Rust and TypeScript `OutboxWorker`) | Removed. Run the Logres outbox poller against the service's database |
+| `worker.ServeLongRuns`, `ServeWorkflows` | The Logres module's receivers: see [receivers](/framework/logres/receivers/) |
+| `worker.OnEvent`, `OnDispatch`, `OnAudit` | A subscription on the platform that delivers to a receiver |
+| `worker.ServeMail` with `mail.driver=smtp` | Nothing to wire: `smtp` now sends directly, as above |
+| `seroni new --standalone` | Removed. `seroni new` scaffolds a service that uses the platform |

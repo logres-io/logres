@@ -1,6 +1,6 @@
 ---
-title: "The Logres module, client side and receivers"
-description: "Normative contract: the Logres module, client side and receivers."
+title: "The FlowCatalyst module, client side and receivers"
+description: "Normative contract: the FlowCatalyst module, client side and receivers."
 sources:
   - "fw:docs/contracts/flowcatalyst.md"
 generated: true
@@ -25,8 +25,8 @@ configuration, as written here (it was briefly `FlowCatalystOptions` and `Receiv
 module claims the `flowcatalyst` component, so a misspelt key under it fails start-up.*
 
 Module `flowcatalyst` (artifact `framework-flowcatalyst`, depends on the Java SDK
-`io.logres:logres-sdk` and on `framework-http`, `framework-locks`,
-`framework-database`). The framework does not depend on Logres (plumbing 9a): this module
+`io.flowcatalyst:flowcatalyst-sdk` and on `framework-http`, `framework-locks`,
+`framework-database`). The framework does not depend on FlowCatalyst (plumbing 9a): this module
 is the only place that imports the SDK.
 
 | Key | Type | Default |
@@ -47,7 +47,7 @@ methods; the SDK types do not appear in framework contracts. Adds a health check
 (`flowcatalyst.base-url` without a trailing slash) and, for the platform APIs the wrapper does not
 cover, the SDK's own client over the wrapper's cached token: a call answered `401` clears the token
 and is sent once more with a fresh one. This is the one place an SDK type appears (Go
-`PlatformClient.BaseURL()` and `SDK()`, a `github.com/logres-io/go-sdk` client; Java as its guide
+`PlatformClient.BaseURL()` and `SDK()`, a `github.com/flowcatalyst/go-sdk` client; Java as its guide
 says). Both fail as disabled while `flowcatalyst.enabled` is false.
 
 Failure of the platform at start-up does not stop the application (the platform is not on the
@@ -68,6 +68,29 @@ Modules contribute definitions during `register` through `Definitions`:
 `scheduledJob(...)`, `process(...)`, `docs(slug, content)`. Codes are validated against the
 platform's patterns at `register` (event type `{app}:{domain}:{aggregate}:{action}`; the app
 segment must equal `flowcatalyst.application`); a bad one fails start-up.
+
+**What the sync sends (added 2026-12-17, owner ruling; `conformance/flowcatalyst/sync-bodies.json`).**
+The requests are the same from every language; how a definition is declared is each language's own.
+
+- One request per category that has at least one declared item, and none for a category without
+  items. An empty category is never sent as an empty list: for docs the platform reads an empty
+  list as "remove every page". An application that declares nothing, or only permissions that no
+  role grants, sends no sync request at all. A permission travels only inside the roles that grant
+  it; one that no role grants is not sent, and the sync warns.
+- Items are sent in the order they were declared, module by module in the order the modules
+  contributed. Nothing is sorted.
+- An optional member that was not declared is left out of the item. A boolean or a list whose value
+  is the platform's default (`false`, `[]`) may be sent or left out: the platform reads both the
+  same way, and the vector lists each such member under `absentEquals`.
+- A connection declares a code and a name, and may declare a description (Go
+  `Definitions.ConnectionOf(Connection{...})`). `externalId` is not offered.
+- A documentation page declares a slug and its content, and may declare a title (Go
+  `Definitions.DocsOf(Doc{...})`); without one the platform takes the first `# ` heading, then the
+  slug.
+- No framework offers a filter on a subscription's event type. The platform refuses a non-empty one
+  with `400 FILTER_NOT_SUPPORTED`, so a binding is always `{"eventTypeCode": ...}` alone.
+- A scheduled job does not track completion unless it says so (`tracksCompletion` defaults to
+  `false` in every language; Rust defaulted to `true` before 2026-12-17).
 
 - `DefinitionSync.run(mode)` pushes the set with the SDK's `DefinitionSynchronizer`
   (`/api/applications/{app}/…/sync`). Modes: `APPLY` and `DRY_RUN` (reports what would change,
@@ -132,11 +155,16 @@ segment must equal `flowcatalyst.application`); a bad one fails start-up.
   `SyncOnBoot`): runs synchronously in `started` when both `flowcatalyst.enabled` and
   `flowcatalyst.sync.on-boot` are true, logs failures at `ERROR` without stopping start-up, and
   skips cleanly when disabled. Still not built in Rust: automatic addition of a module's event
-  types (such as the long-run end event) to the catalog for the application; a conformance vector
-  for the sync bodies.
-- **Docs sync:** the platform has `POST /api/applications/{appCode}/docs/sync` but the Java SDK
-  has no docs category. Platform/SDK work: add it to the SDK; until then `docs(...)` definitions
-  are accepted and skipped with a warning.
+  types (such as the long-run end event) to the catalog for the application. *2026-12-17:* the sync
+  bodies have their vector (`conformance/flowcatalyst/sync-bodies.json`, run by Go, Java, Rust and TypeScript);
+  a connection's description and a docs page's title are declared with
+  `ModuleDefinitions::connection_described` and `docs_titled`.
+- **Docs sync:** `POST /api/applications/{appCode}/docs/sync`. *Amended 2026-12-17:* every
+  language sends it. Before, the Java SDK had no docs category and Java accepted `docs(...)`
+  definitions and skipped them with a warning; the SDK has had the category since 0.8.0, and Java
+  now sends the pages (`Definitions.docs(slug, content)` or `docs(slug, content, title)`). A
+  category with no page sends nothing, because the platform reads an empty list as "remove every
+  page".
 - **Scheduled-job targets (2026-10-19, finding G77-1).** The platform has no default target for a
   job: one synced without `targetUrl` fails every firing with `No target URL configured for job`.
   With `flowcatalyst.subscription-target-base-url` set, a job that declares no target (null or
@@ -155,8 +183,8 @@ segment must equal `flowcatalyst.application`); a bad one fails start-up.
 ## 3. Outbox delivery (ruling 2026-10-09: the platform delivers, the framework does not)
 
 The framework writes outbox rows (write-path contract section 7) and does **not** deliver them.
-Delivery is the platform's outbox processor (Go `internal/outbox`, run as `logres outbox` or inside
-`logres-server`), pointed at the application's database and configured with the application's own
+Delivery is the platform's outbox processor (Go `internal/outbox`, run as `fcdev outbox` or inside
+`fc-server`), pointed at the application's database and configured with the application's own
 service-account credentials (which is why the `application-service` role carries the batch-ingest
 permissions and the batch endpoints confine it to its own application, 2026-10-09).
 
@@ -197,6 +225,19 @@ a handler. The platform treats 401/403 as terminal for a dispatch job (fail fast
 secret surfaces immediately rather than as retries. Note (fact sheet 2, 3): when the platform
 cannot resolve credentials it sends **unsigned**; with `require-signature` true those are
 rejected, which is the intended outcome.
+
+*Added 2026-12-17: the two header families.* The platform sends every delivery with two families
+of headers that carry the same values: `X-Logres-Signature` and `X-Logres-Timestamp`, and the
+earlier `X-FlowCatalyst-Signature` and `X-FlowCatalyst-Timestamp` (its timestamp is ISO-8601 UTC
+with three fraction digits, `2026-10-09T12:00:00.000Z`). A receiver reads each value from
+`X-Logres-*` when that header is present and from `X-FlowCatalyst-*` otherwise. The fallback is
+per header, not per family: a delivery with `X-Logres-Signature` and only `X-FlowCatalyst-Timestamp`
+verifies. It follows that when both families are present only `X-Logres-*` counts: a right
+`X-Logres-*` pair with a wrong `X-FlowCatalyst-*` pair is accepted, and the reverse is refused. A
+header sent twice is refused only in the family being read. Everything above (the tolerance, the
+64-character signature, the bearer gate, `require-signature`) applies to the values so read. This
+paragraph records what the Go, Java and Rust receivers already did, identically, when it was
+written (the TypeScript receivers, `@seroni/logres`, read the headers the same way); `conformance/receivers/signature.json` has had the cases since the same day.
 
 ### Dispatch jobs: `POST {prefix}/dispatch`
 
@@ -274,6 +315,20 @@ same call with no name), and Java `ReceiverTesting.deliver(client, secret, now, 
 posts to `/fc/dispatch/{endpoint}` (the Java helper's prefix is fixed at `/fc`, as for its other
 methods; it does not read `flowcatalyst.receivers.path`). Both refuse a malformed name and take the
 empty name as the default endpoint.
+
+### Declared job types
+
+*Added 2026-12-18 (owner ruling; write-path contract section 7b).* A dispatch job whose code is
+fixed is received through its declared job type: Go `logres.OnJob(receivers, jobType, handler)` on
+the default endpoint and `logres.OnJobNamed(receivers, endpoint, jobType, handler)` on a named one.
+The rule of matching: the registration is an **exact** entry for the job type's code in that
+endpoint's pattern table, the same entry an exact pattern makes, so a delivery reaches it only when
+its `X-Event-Type` equals the code (a longer code, or one of its prefixes, does not), and an exact
+pattern registration of the same code on the same endpoint is a duplicate either way. The data is
+decoded into the job type's payload type and refused as a typed pattern handler refuses it. A code has
+one payload type in the application (section 7b rule 7), and the module lists every job type it
+receives with the endpoints (rule 8). Patterns, event types and codes built at run time keep
+`OnDispatch`.
 
 ### Scheduled-job firings: `POST {prefix}/scheduled-jobs`
 
@@ -405,7 +460,8 @@ As built in slice 4 (signature check and the dispatch receiver, 2026-10-09):
   hands it to the handler as a list in the envelope's order (Go `DeliveryMeta.ContextData` of
   `ContextEntry`, with `DeliveryMeta.ContextValue(key)`; Java `DispatchDelivery.contextData()` of
   `DispatchDelivery.ContextEntry`, with `contextValue(key)`; Rust `DeliveryMeta::context_data` of
-  `ContextEntry`, with `DeliveryMeta::context_value(key)`); the lookup answers the value of the
+  `ContextEntry`, with `DeliveryMeta::context_value(key)`; TypeScript `contextData` of
+`ContextDataEntry`, with `contextValue(key)`, on the delivery `@seroni/logres` hands the handler); the lookup answers the value of the
   first entry with that key. Absent, `null` or data-only: an empty list. Keys are not unique and
   not checked (an empty key or value is kept). Each entry must be an object with a string `key`
   and a string `value`; other members of an entry are ignored, so the platform may add some. Any
@@ -548,7 +604,7 @@ As built in slice 5 (the scheduled-job receiver, 2026-10-09):
    registered in `boot` and answer 404 themselves. Observable difference from a missing route:
    a `GET` to them is `405` with `Allow: POST`, not `404`. `enabled=false` is known in `boot`, so
    there nothing is registered and every method is `404`.
-6. **Docs.** The guide has a Receivers page (on the docs site, `/framework/logres/receivers/`) documenting all of the
+6. **Docs.** The guide has a Receivers page (on the docs site, `/framework/flowcatalyst/receivers/`) documenting all of the
    above; STATUS rows M4a and M4b are Built.
 
 ## 4b. The receiver principal (owner ruling 2026-10-12, re-confirmed 2026-10-14)

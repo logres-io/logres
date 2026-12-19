@@ -52,6 +52,32 @@ SlaMinutes sla = store.get(context.client(), TicketSettings.SLA);
 `store.get` gives the default when the client has no value.
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts title="tickets/settings.ts"
+import {
+  SettingCodecs, createClientSettingsStore, mustDefineSetting,
+} from "@seroni/client-settings";
+
+const minutes = SettingCodecs.int32();
+export const DEFAULT_SLA = { low: 2880, normal: 1440, high: 480, urgent: 60 };
+export const SLA = mustDefineSetting(
+  "tickets.sla",
+  SettingCodecs.object(
+    { low: minutes, normal: minutes, high: minutes, urgent: minutes },
+    { name: "SlaMinutes" },
+  ),
+  DEFAULT_SLA,
+);
+
+// Where you work for a client:
+const store = createClientSettingsStore(db);
+const sla = await store.get(ctx.client, SLA); // a Result, not a throw
+```
+
+`store.get` gives the default when the client has no value. Unlike Go, Java and Rust, a setting names its JSON codec explicitly: `SettingCodecs` has `string`, `boolean`, `int32`, `safeInt`, `int64` (a `bigint`), `number`, `enumValues`, `array` and `object`.
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust title="tickets/settings.rs"
@@ -113,7 +139,7 @@ The save only succeeds if nobody saved the row since you read it.
 | Two writes for one client at once | The second gets `STALE_AGGREGATE`, or `UNIQUE_VIOLATION` if both were the client's first write. See [One row per client](#one-row-per-client) |
 | A stored value no longer fits the type | Reading is an error naming the key and the client, never the default: <Why title="Why not the default">A silent default would hide a defect and could quietly change how that client is served.</Why> |
 
-| Shared by all three languages | |
+| Shared by all languages | |
 |---|---|
 | Module id | `client-settings` |
 | Table | `fw_client_settings` (`client_id`, `version`, `settings` JSONB), stored as `{"tickets.sla": {...}}` |
@@ -157,6 +183,26 @@ public static final ClientSetting<SlaMinutes> SLA =
 ```
 
 The rule returns `Optional<String>`.
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts title="tickets/settings.ts" {8-11}
+export const SLA = mustDefineSetting(
+  "tickets.sla",
+  SettingCodecs.object(
+    { low: minutes, normal: minutes, high: minutes, urgent: minutes },
+    { name: "SlaMinutes" },
+  ),
+  DEFAULT_SLA,
+  (m) =>
+    0 < m.urgent && m.urgent < m.high && m.high < m.normal && m.normal < m.low
+      ? undefined
+      : "SLA minutes must be positive and fall from low to urgent",
+);
+```
+
+A rule returns `undefined` (`null` and `""` also count) to accept. `defineSetting` returns a `Result` instead of throwing, and `setting.withRule(rule)` adds a rule to an existing setting.
 
 </TabItem>
 <TabItem label="Rust">
@@ -222,6 +268,22 @@ ClientSettingsRepository repo = new ClientSettingsRepository();
 `ClientSettingsStore` lives in `seroni-data`.
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts
+import { ClientSettingsModule } from "@seroni/client-settings";
+
+// at declaration time, after the database module
+const settings = app.module(ClientSettingsModule);
+
+// in build
+const store = settings.store(db);
+const repo = settings.repository;
+```
+
+`ClientSettingsModule` adds the migration set (module id `client-settings`) to the default database instance.
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust
@@ -269,6 +331,19 @@ int minutes = settings.forClient(database, context.client())
 A value that no longer decodes is an `IllegalStateException` naming the key and client.
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts title="tickets/usecases.ts"
+const current = await repo.forClient(db, ctx.client);
+if (!current.ok) return current;
+const sla = current.value.settings.get(SLA);
+if (!sla.ok) return err(internalUseCaseError("SLA_UNREADABLE", sla.error.message));
+const minutes = sla.value[cmd.priority];
+```
+
+A value that does not decode is a `ClientSettingsError` with `kind: "decode"`, naming the key and client. A stored JSON `null` reads as the default.
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust
@@ -313,6 +388,15 @@ t := domain.NewTicket(id, subject, description, c.Priority, requester, now, due)
 Ticket ticket = Ticket.open(
     new TicketId(ids.generate("tkt")), context.client(), subject, description,
     command.priority(), requester, now, now.plus(Duration.ofMinutes(minutes)));
+```
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts title="tickets/usecases.ts"
+const due = now + sla.value[cmd.priority] * 60_000; // an Instant is milliseconds
+const ticket = Ticket.open(id, cmd.subject, cmd.priority, requester, now, due);
+// A later SLA change never moves ticket.due.
 ```
 
 </TabItem>
@@ -375,6 +459,38 @@ UseCase.named("set-sla-policy", SetSlaPolicy.class, SlaPolicyChanged.class)
 `with` throws `IllegalArgumentException` if the rule fails, so check first in `validate`.
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts title="tickets/usecases.ts" {14-17}
+export function setSlaPolicyUseCase(
+  repo: ClientSettingsRepository,
+  events: Events,
+): UseCase<SetSlaPolicy, DomainEvent> {
+  return {
+    name: useCaseName("set-sla-policy"),
+    authorize: (ctx) => requirePermission(ctx, SLA_MANAGE),
+    auditData: auditNone(),
+    async execute(ctx, authorized, db) {
+      const cmd = command(authorized);
+      const current = await repo.forClient(db, ctx.client);
+      if (!current.ok) return current;
+
+      const saved = current.value.settings.with(SLA, cmd.minutes);
+      if (!saved.ok) {
+        return err(validationUseCaseError("SLA_INVALID", saved.error.message));
+      }
+      const event = events.of(
+        ctx, SLA_POLICY_CHANGED, ctx.client, { ...cmd.minutes },
+      );
+      return ok(repo.savePlan(ctx, current.value, saved.value, event));
+    },
+  };
+}
+```
+
+`with` returns a `rule-refused` error, message `client setting <key>: <message>`, when the rule refuses; `without` removes the value. `savePlan` inserts at version 0 and version-checks an update otherwise.
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust {3-10}
@@ -427,6 +543,18 @@ if p, bad := c.Minutes.Check(); bad {
 ```
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts title="tickets/usecases.ts"
+validate: (_ctx, cmd) => {
+  const problem = SLA.check(cmd.minutes);
+  return problem === undefined
+    ? ok(undefined)
+    : err(validationUseCaseError("SLA_INVALID", problem));
+},
+```
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust
@@ -438,13 +566,13 @@ if let Some(message) = sla_setting().check(&new_sla) {
 </TabItem>
 </LangTabs>
 
-| Detail | Go | Java | Rust |
-|---|---|---|---|
-| Remove a value | `Without(s, SLA)` | `without(SLA)` | `without(&setting)` |
-| Is a value stored | `IsSet(s, SLA)` | `isSet(SLA)` | `is_set(&setting)` |
-| Repository type | `usecase.Repository[Settings, string]` (id = client code) | `ClientSettingsRepository` | `Repository<ClientSettings>`, scoped to `ctx.client()` |
-| Another client's id | A miss | A miss | `Ok(None)` |
-| Another client's settings written | `CROSS_CLIENT_WRITE` from the runner | Same | Same |
+| Detail | Go | Java | TypeScript | Rust |
+|---|---|---|---|---|
+| Remove a value | `Without(s, SLA)` | `without(SLA)` | `without(SLA)` | `without(&setting)` |
+| Is a value stored | `IsSet(s, SLA)` | `isSet(SLA)` | `isSet(SLA)` | `is_set(&setting)` |
+| Repository type | `usecase.Repository[Settings, string]` (id = client code) | `ClientSettingsRepository` | `ClientSettingsRepository`, a `Repository<ClientSettings, string>` | `Repository<ClientSettings>`, scoped to `ctx.client()` |
+| Another client's id | A miss | A miss | `undefined` | `Ok(None)` |
+| Another client's settings written | `CROSS_CLIENT_WRITE` from the runner | Same | Same | Same |
 
 ### One row per client
 
@@ -467,6 +595,14 @@ ConflictPolicy retry = ConflictPolicy.retry(3, Duration.ofMillis(25));
 ```
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts
+const retry = retryOnConflict(3, 25); // 2 to 10 attempts, backoff in milliseconds
+await runner.run(setSlaPolicy, ctx, cmd, { conflict: retry });
+```
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust
@@ -480,15 +616,16 @@ The tickets example keeps `Fail` for the SLA policy: the person editing should s
 
 ## Language differences
 
-The three languages read and write the same rows; they differ at the edges:
+The languages read and write the same rows; they differ at the edges:
 
-| Case | Go | Java | Rust |
-|---|---|---|---|
-| Integer with a zero fraction (`12.0`) | Read as `12` | Read as `12` | Read as `12` |
-| Real fraction, or a string `"12"` for a number | Error | Truncated, or coerced | Error |
-| Unknown members of a stored record | Ignored | Ignored | Ignored; mark later fields `#[serde(default)]` if old rows omit them |
-| Stored JSON `null` | Default (`Read`, `Get`) | `ClientSettingsStore.get`: default; `ClientSettings.get` on a loaded aggregate: `null` | Default (`ClientSettingsStore::get`, `ClientSettings::get`) |
-| Key order of stored maps | Sorted | Unspecified | Sorted (`BTreeMap`) |
+| Case | Go | Java | TypeScript | Rust |
+|---|---|---|---|---|
+| Integer with a zero fraction (`12.0`) | Read as `12` | Read as `12` | Read as `12` | Read as `12` |
+| Real fraction, or a string `"12"` for a number | Error | Truncated, or coerced | Error | Error |
+| Unknown members of a stored record | Ignored | Ignored | Ignored (`ignoreUnknown: false` refuses them) | Ignored; mark later fields `#[serde(default)]` if old rows omit them |
+| A field the stored record lacks | Zero or null | Zero or null | `decode` error unless the field is `SettingCodecs.withDefault(codec, value)` | Error unless `#[serde(default)]` |
+| Stored JSON `null` | Default (`Read`, `Get`) | `ClientSettingsStore.get`: default; `ClientSettings.get` on a loaded aggregate: `null` | Default (`ClientSettingsStore.get`, `ClientSettings.get`) | Default (`ClientSettingsStore::get`, `ClientSettings::get`) |
+| Key order of stored maps | Sorted | Unspecified | Sorted | Sorted (`BTreeMap`) |
 
 Key order never changes what is stored: `jsonb` keeps neither key order nor number spelling.
 
@@ -496,10 +633,10 @@ Key order never changes what is stored: `jsonb` keeps neither key order nor numb
 
 | Mistake | What goes wrong | Instead |
 |---|---|---|
-| Calling `with` without validating first | `with` refuses (`IllegalArgumentException` in Java, an error in Go, `RuleRefused` in Rust). In Java the runner turns an exception from `execute` into `INTERNAL`, so the person sees a failure, not the reason | Run `setting.check(value)` (Go `Setting.Check`) in the validate step: a `VALIDATION` error with the rule's message |
+| Calling `with` without validating first | `with` refuses (`IllegalArgumentException` in Java, an error in Go and TypeScript, `RuleRefused` in Rust). In Java the runner turns an exception from `execute` into `INTERNAL`, so the person sees a failure, not the reason | Run `setting.check(value)` (Go `Setting.Check`) in the validate step: a `VALIDATION` error with the rule's message |
 | Defining one key in two places | Both read and write the same stored value; if the types differ, one fails to decode it | Keep each key in one place |
 | Changing a setting's type incompatibly | Every client with a stored value fails to read it, with an error, not the default | Keep the JSON shape compatible, or move the stored values forward first |
-| Adding a field and expecting the default to fill it | Stored values read it as zero or null (Rust: decoding fails without `#[serde(default)]`) | Treat zero as "not set" in the type, or update the stored values |
+| Adding a field and expecting the default to fill it | Stored values read it as zero or null (Rust: decoding fails without `#[serde(default)]`; TypeScript: without `withDefault`) | Treat zero as "not set" in the type, or update the stored values |
 | Reading on a hot path | There is no cache, so every read is a query | Read once per unit of work, or cache it yourself |
 | Relying on a stored JSON `null` (Java) | `ClientSettings.get` on a loaded aggregate returns `null` | Go through `ClientSettingsStore.get`, or handle `null` |
 | Putting a secret in a setting | Settings are plain JSON | Store a secret's reference: [per-client secrets](/framework/core/secrets/) |
@@ -545,11 +682,11 @@ the specification.
 
 ## API at a glance
 
-| Group | Go | Java | Rust |
-|---|---|---|---|
-| Declare | `clientsettings.Declare(app)` | `ClientSettingsStore.declare(app)` | `seroni_client_settings::migration_set()` |
-| Define | `MustSetting(key, default)` | `ClientSetting.of(key, Type.class, default)` | `ClientSetting::new(key, default)` |
-| Rule | `MustWithRule(fn)` | `.rule(fn)` | `.with_rule(fn)` |
-| Store | `NewStore(db)` | `ClientSettingsStore.create(db)` | `ClientSettingsStore::new(db)` |
-| Read | `Read(ctx, store, client, setting)` | `store.get(client, setting)` | `store.get(client, &setting)` |
-| Change | `With` / `Without` | `with` / `without` | `with` / `without` |
+| Group | Go | Java | TypeScript | Rust |
+|---|---|---|---|---|
+| Declare | `clientsettings.Declare(app)` | `ClientSettingsStore.declare(app)` | `app.module(ClientSettingsModule)` | `seroni_client_settings::migration_set()` |
+| Define | `MustSetting(key, default)` | `ClientSetting.of(key, Type.class, default)` | `mustDefineSetting(key, codec, default)` | `ClientSetting::new(key, default)` |
+| Rule | `MustWithRule(fn)` | `.rule(fn)` | the fourth argument, or `.mustWithRule(fn)` | `.with_rule(fn)` |
+| Store | `NewStore(db)` | `ClientSettingsStore.create(db)` | `createClientSettingsStore(db)` | `ClientSettingsStore::new(db)` |
+| Read | `Read(ctx, store, client, setting)` | `store.get(client, setting)` | `store.get(client, setting)` | `store.get(client, &setting)` |
+| Change | `With` / `Without` | `with` / `without` | `with` / `without` | `with` / `without` |

@@ -37,7 +37,7 @@ import Why from '../../../../components/Why.astro';
 
 Prices, weights and totals go wrong quietly in floating point (`0.1 + 0.2` is `0.30000000000000004`),
 and a split invoice drifts by a cent. These types keep amounts exact, tie money to a currency and
-quantities to a unit, and round only where you say so. Go, Java and Rust give the same digits,
+quantities to a unit, and round only where you say so. Every language gives the same digits,
 checked against shared vectors ([Conformance](/framework/conformance/)). The rules are in the
 [measure specification](/framework/specs/measure/).
 
@@ -101,6 +101,31 @@ final class InvoiceLines {
 ```
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts title="billing/charge.ts" {13,16} collapse={1-8}
+import {
+  Decimal, Money, Quantity, RoundingMode, Unit, UnitPrice,
+  type MeasureError,
+} from "@seroni/measure";
+import { type Result } from "@seroni/core";
+
+export function invoiceLines(): Result<readonly Money[], MeasureError> {
+  const rate = Money.mustParse("0.40", "ZAR"); // per kilogram
+  const price = UnitPrice.of(rate, Unit.KGM);
+  if (!price.ok) return price;
+  const weight = Quantity.mustParse("7.8312", "TNE");
+  const charge = price.value.times(weight, 2, RoundingMode.HALF_EVEN);
+  if (!charge.ok) return charge; // 3132.48 ZAR
+  const ratios = [Decimal.ONE, Decimal.ONE, Decimal.ONE];
+  return charge.value.allocate(ratios, RoundingMode.HALF_EVEN); // 1044.16 ZAR each
+}
+```
+
+Every operation that can fail returns a `Result`; the `mustParse` forms throw, for text you wrote
+yourself.
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust title="billing/charge.rs" {9,12} collapse={1-3}
@@ -144,6 +169,7 @@ depends on, from the moment it arrives until it leaves.
 |---|---|---|
 | Go | `seroni.logres.io/go/decimal`, `money`, `units` | Standard library only (`math/big`), plus `httpfw/openapi` for schemas |
 | Java | `io.logres.seroni.measure`, `.money`, `.units` in `seroni-core` | The typed-operation mapper in `seroni-http` puts them on the wire |
+| TypeScript | `@seroni/measure` | `bigint` for arithmetic; failures are a `Result` carrying a `MeasureError` (HTTP 400) |
 | Rust | the `seroni-measure` crate | `num-bigint` for arithmetic, `serde` for JSON; `MeasureError` implements `seroni_core::ServiceError` (HTTP 400) |
 
 ## Decimals
@@ -179,6 +205,22 @@ BigDecimal third = Decimals.divide(
 ```
 
 Java uses `BigDecimal`; `Decimals` adds the parse, format and divide rules the specification fixes.
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts
+const d = Decimal.mustParse("3132.40");
+console.log(d.toString(), d.scale); // 3132.40 2
+const bad = Decimal.parse("1e3"); // { ok: false }, error.code DECIMAL_INVALID
+
+const one = Decimal.mustParse("1");
+const q = one.divide(Decimal.mustParse("3"), 4, RoundingMode.HALF_EVEN);
+if (q.ok) console.log(q.value.toString()); // 0.3333
+```
+
+`Decimal` holds a `bigint` unscaled value and a scale. `parse` returns a `Result`; `mustParse`
+throws. `divide` returns a `Result` too, for the zero divisor.
 
 </TabItem>
 <TabItem label="Rust">
@@ -250,6 +292,18 @@ two5.setScale(0, RoundingMode.HALF_UP);   // 3
 ```
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts
+const two5 = Decimal.mustParse("2.5");
+two5.round(0, RoundingMode.HALF_EVEN).toString(); // "2"
+two5.round(0, RoundingMode.HALF_UP).toString();   // "3"
+const mode = parseRoundingMode("HALF_EVEN"); // Result; reads the Java names
+```
+
+`RoundingMode` is a string constant (`RoundingMode.HALF_EVEN` is `"HALF_EVEN"`).
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust
@@ -314,6 +368,20 @@ try {
 `MeasureException` extends `IllegalArgumentException`.
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts
+const sum = Money.mustParse("1", "ZAR").plus(Money.mustParse("1", "USD"));
+if (!sum.ok && sum.error.code === MeasureErrorCode.CURRENCY_MISMATCH) {
+  // sum.error.httpStatus === 400
+}
+```
+
+A failure is the `error` of a `Result`, a `MeasureError` with `code`, `message`, `details` and
+`httpStatus`. `MeasureErrorCode` and the `CODE_*` constants hold the codes, and
+`isMeasureError(value)` tests an unknown value.
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust
@@ -359,6 +427,18 @@ Money rounded = total.round(RoundingMode.HALF_EVEN); // 3132.48 ZAR
 
 Every code is a constant (`Currency.ZAR`). `Money.parse(amount, code)` and `Currency.of(code)` take
 external text.
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts
+const total = Money.mustParse("0.40", "ZAR").times(Decimal.mustParse("7831.2"));
+console.log(total.toString());                               // 3132.480 ZAR
+console.log(total.round(RoundingMode.HALF_EVEN).toString()); // 3132.48 ZAR
+```
+
+`Currencies.ZAR` and `Currencies.USD` are the built-in currencies. Use `Money.parse(amount, code)`
+or `Currency.of(code)` (both return a `Result`) for text from the wire or a database.
 
 </TabItem>
 <TabItem label="Rust">
@@ -413,6 +493,16 @@ List<Money> parts =
 ```
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts
+const ratios = [Decimal.ONE, Decimal.ONE, Decimal.ONE];
+const hundred = Money.mustParse("100.00", "ZAR");
+const parts = hundred.allocate(ratios, RoundingMode.HALF_EVEN);
+// parts.value: [33.34 ZAR, 33.33 ZAR, 33.33 ZAR]
+```
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust
@@ -460,6 +550,22 @@ Money converted =
     fx.convert(Money.parse("100.00", Currency.USD), RoundingMode.HALF_EVEN);
 // 1834.56 ZAR
 ```
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts
+const asOf = instantFromMillis(Date.UTC(2026, 10, 3, 12));
+const rate = Decimal.mustParse("18.3456");
+const fx = ExchangeRate.of(Currencies.USD, Currencies.ZAR, rate, asOf);
+if (fx.ok) {
+  const usd = Money.mustParse("100.00", "USD");
+  const converted = fx.value.convert(usd, RoundingMode.HALF_EVEN);
+  // converted.value: 1834.56 ZAR
+}
+```
+
+`instantFromMillis` comes from `@seroni/core`; an `Instant` is a number of milliseconds.
 
 </TabItem>
 <TabItem label="Rust">
@@ -518,6 +624,20 @@ Unit parsed = registry.parse("kilo"); // Unit.KGM
 ```
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts
+const kg = Unit.parse("kg"); // Result; kg.value is Unit.KGM
+const registry = UnitRegistry.builtin().with("KILO", Unit.KGM);
+if (registry.ok) {
+  const parsed = registry.value.parse("kilo"); // Result; parsed.value is Unit.KGM
+}
+```
+
+`Unit.of` is the same as `Unit.parse`. `Dimension` is a set of strings: `mass`, `length`, `area`,
+`volume`, `count`, `temperature` and `packaging`.
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust
@@ -557,6 +677,17 @@ Quantity weight = Quantity.parse("7831.2", Unit.KGM);
 Quantity tonnes = weight.to(Unit.TNE, 6, RoundingMode.HALF_EVEN); // 7.831200 TNE
 Quantity kg = Quantity.parse("1", Unit.LBR).toExact(Unit.KGM); // 0.45359237 KGM
 ```
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts
+const q = Quantity.mustParse("7831.2", "KGM");
+const got = q.to(Unit.TNE, 6, RoundingMode.HALF_EVEN); // got.value: 7.831200 TNE
+const inexact = q.toExact(Unit.LBR); // error.code CONVERSION_INEXACT
+```
+
+`plus`, `minus`, `times` and `compareTo` return a `Result` rather than throw.
 
 </TabItem>
 <TabItem label="Rust">
@@ -612,6 +743,21 @@ List<Quantity> parts = p.breakdown(Quantity.parse("1000", Unit.C62));
 ```
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts
+const base = Packaging.of(Unit.C62);
+const withCartons = base.ok ? base.value.level(Unit.XCT, 24) : base;
+const p = withCartons.ok ? withCartons.value.level(Unit.XPX, 40) : withCartons;
+if (p.ok) {
+  const parts = p.value.breakdown(Quantity.mustParse("1000", "C62"));
+  // parts.value: [1 XPX, 1 XCT, 16 C62]
+  const pallet = Quantity.mustParse("1", "XPX");
+  const eaches = p.value.convertExact(pallet, Unit.C62); // 960 C62
+}
+```
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust
@@ -661,6 +807,18 @@ Money rounded = price.times(tonnes, 2, RoundingMode.HALF_EVEN); // 3132.48 ZAR
 ```
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts
+const rate = Money.mustParse("0.40", "ZAR");
+const price = UnitPrice.of(rate, Unit.KGM);
+if (price.ok) {
+  const charge = price.value.timesExact(Quantity.mustParse("7.8312", "TNE"));
+  // charge.value: 3132.480 ZAR
+}
+```
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust
@@ -704,6 +862,21 @@ Quantity light = ChargeableWeight.of(
 ```
 
 `DensityFactor.divisor(6000)` is the other form.
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts
+const air = DensityFactor.kgPerCubicMetre(Decimal.fromInt(167));
+if (air.ok) {
+  const actual = Quantity.mustParse("100", "KGM");
+  const volume = Quantity.mustParse("1", "MTQ");
+  const w = chargeableWeight(actual, volume, air.value, 0, RoundingMode.HALF_EVEN);
+  // w.value: 167 KGM
+}
+```
+
+`DensityFactor.divisor(Decimal.fromInt(6000))` is the other form.
 
 </TabItem>
 <TabItem label="Rust">
@@ -760,6 +933,18 @@ Money bad = rate.times(kg.value()).round(RoundingMode.HALF_EVEN);
 
 // Right: one rounding, at the end.
 Money good = price.times(tonnes, 2, RoundingMode.HALF_EVEN);
+```
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts
+// Wrong: each step rounds, so the error can move by a minor unit.
+const kg = tonnes.to(Unit.KGM, 0, RoundingMode.HALF_EVEN);
+const bad = kg.ok && rate.times(kg.value.value).round(RoundingMode.HALF_EVEN);
+
+// Right: one rounding, at the end.
+const good = price.times(tonnes, 2, RoundingMode.HALF_EVEN);
 ```
 
 </TabItem>
@@ -828,6 +1013,7 @@ Values are plain values, so a test builds them directly.
 |---|---|
 | Go | `decimal.MustParse`, `money.MustOf`, `units.MustOf`, `units.MustParseQuantity` |
 | Java | `Money.parse`, `Quantity.parse`, the record constructors |
+| TypeScript | `Decimal.mustParse`, `Money.mustParse`, `Quantity.mustParse` |
 | Rust | `Decimal::parse`, `Money::parse`, `Quantity::parse` |
 
 The shared vectors in `conformance/measure/` (decimals, rounding, money, conversions, packaging,
@@ -852,18 +1038,18 @@ pricing, errors) are run by Go (`go/internal/conformance`), Java and Rust
 
 ## Names by language
 
-| Concept | Go | Java | Rust |
-|---|---|---|---|
-| Parse a decimal | `decimal.Parse` | `Decimals.parse` | `Decimal::parse` |
-| Round to a scale | `d.Round(scale, mode)` | `setScale(scale, mode)` | `d.round(scale, mode)` |
-| Divide | `d.Div(o, scale, mode)` | `Decimals.divide(a, b, scale, mode)` | `d.div(&o, scale, mode)` |
-| Divide exactly | `d.DivExact(o)` | none (use `BigDecimal`) | `d.div_exact(&o)` |
-| Money | `money.Of`, `MustOf`, `Parse` | `Money.parse` | `Money::new`, `parse` |
-| Round money | `m.Round(mode)`, `m.RoundTo` | `m.round(mode)`, `round(scale, mode)` | `m.round`, `m.round_to` |
-| Split | `m.Allocate(ratios, mode)` | `m.allocate(ratios, mode)` | `m.allocate(&ratios, mode)` |
-| Exchange | `money.NewExchangeRate`, `fx.Convert` | `new ExchangeRate`, `fx.convert` | `ExchangeRate::new`, `fx.convert` |
-| Convert, rounded | `q.To(unit, scale, mode)` | `q.to(unit, scale, mode)` | `q.to(unit, scale, mode)` |
-| Convert, exact | `q.ToExact(unit)` | `q.toExact(unit)` | `q.to_exact(unit)` |
-| Packaging | `units.NewPackaging`, `p.Level` | `Packaging.of`, `p.level` | `Packaging::new`, `p.level` |
-| Price per unit | `units.NewUnitPrice`, `Times`, `TimesExact` | `new UnitPrice`, `times`, `timesExact` | `UnitPrice::new`, `times`, `times_exact` |
-| Chargeable weight | `units.ChargeableWeight` | `ChargeableWeight.of` | `chargeable_weight` |
+| Concept | Go | Java | TypeScript | Rust |
+|---|---|---|---|---|
+| Parse a decimal | `decimal.Parse` | `Decimals.parse` | `Decimal.parse` | `Decimal::parse` |
+| Round to a scale | `d.Round(scale, mode)` | `setScale(scale, mode)` | `d.round(scale, mode)` | `d.round(scale, mode)` |
+| Divide | `d.Div(o, scale, mode)` | `Decimals.divide(a, b, scale, mode)` | `d.divide(o, scale, mode)` | `d.div(&o, scale, mode)` |
+| Divide exactly | `d.DivExact(o)` | none (use `BigDecimal`) | `d.divideExact(o)` | `d.div_exact(&o)` |
+| Money | `money.Of`, `MustOf`, `Parse` | `Money.parse` | `Money.of`, `parse`, `mustParse` | `Money::new`, `parse` |
+| Round money | `m.Round(mode)`, `m.RoundTo` | `m.round(mode)`, `round(scale, mode)` | `m.round(mode)`, `m.roundTo(scale, mode)` | `m.round`, `m.round_to` |
+| Split | `m.Allocate(ratios, mode)` | `m.allocate(ratios, mode)` | `m.allocate(ratios, mode)` | `m.allocate(&ratios, mode)` |
+| Exchange | `money.NewExchangeRate`, `fx.Convert` | `new ExchangeRate`, `fx.convert` | `ExchangeRate.of`, `fx.convert` | `ExchangeRate::new`, `fx.convert` |
+| Convert, rounded | `q.To(unit, scale, mode)` | `q.to(unit, scale, mode)` | `q.to(unit, scale, mode)` | `q.to(unit, scale, mode)` |
+| Convert, exact | `q.ToExact(unit)` | `q.toExact(unit)` | `q.toExact(unit)` | `q.to_exact(unit)` |
+| Packaging | `units.NewPackaging`, `p.Level` | `Packaging.of`, `p.level` | `Packaging.of`, `p.level` | `Packaging::new`, `p.level` |
+| Price per unit | `units.NewUnitPrice`, `Times`, `TimesExact` | `new UnitPrice`, `times`, `timesExact` | `UnitPrice.of`, `times`, `timesExact` | `UnitPrice::new`, `times`, `times_exact` |
+| Chargeable weight | `units.ChargeableWeight` | `ChargeableWeight.of` | `chargeableWeight` | `chargeable_weight` |

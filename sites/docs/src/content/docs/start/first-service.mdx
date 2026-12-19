@@ -147,16 +147,13 @@ event (an `EVENT` row in the outbox) and an audit row. A use case cannot write a
   <TabItem label="Go">
     ```go
     type PlaceOrderUseCase struct {
+        usecase.NoValidation[PlaceOrder]
         Orders Store
         Ids    *fw.Ids
         Events *event.Factory
     }
 
-    func (PlaceOrderUseCase) Name() usecase.Name { return usecase.MustName("place-order") }
-
-    func (PlaceOrderUseCase) Validate(context.Context, fw.Context, PlaceOrder) error { return nil }
-
-    func (PlaceOrderUseCase) Authorize(_ context.Context, cx fw.Context, _ usecase.Valid[PlaceOrder]) (usecase.Grant, error) {
+    func (PlaceOrderUseCase) Authorize(_ context.Context, cx fw.Context, _ PlaceOrder) (usecase.Grant, error) {
         return principalRequired(cx)
     }
 
@@ -168,7 +165,7 @@ event (an `EVENT` row in the outbox) and an audit row. A use case cannot write a
     }
 
     // defining and running it
-    place, err := usecase.Define(runner, PlaceOrderUseCase{Orders: store, Ids: ids, Events: events})
+    place, err := usecase.Define(runner, usecase.MustName("place-order"), PlaceOrderUseCase{Orders: store, Ids: ids, Events: events})
     done, err := place.Run(ctx, cx, PlaceOrder{Customer: customer})
     ```
     In Go the phases are typed: `Execute` can only receive a command that passed `Validate` and

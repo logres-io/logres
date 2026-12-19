@@ -306,7 +306,7 @@ boot.on_shutdown("flush-audit", move || async move {
 |---|---|
 | Idempotent | A second shutdown does nothing |
 | Order | Not ready, then loops, then serve (`onStopServing` in Java), then actions and closeables in reverse registration order |
-| Bounded | Each step gets `app.shutdown.drain` (default `10s`; `15s` in TypeScript) |
+| Bounded | Each step gets `app.shutdown.drain` (default `10s`) |
 | Overrun | A step still running after that is logged and abandoned (Go, Rust) or interrupted (Java), and shutdown moves on |
 | Failure | A failing step is logged and the rest still run |
 
@@ -490,7 +490,7 @@ boot.health().add("mail", Criticality::Informational, || async {
 |---|---|
 | Result | A check returns normally for up and fails for down (the message is the reason); it reports `Up`, `Down(reason)` or `TimedOut` |
 | Concurrency | All checks run in parallel |
-| Timeout | `app.health.timeout`, default `2s` (`5s` in TypeScript) |
+| Timeout | `app.health.timeout`, default `2s` |
 | Critical | A critical check that is not up makes the application not ready |
 | Informational | Reported, but never decides readiness |
 
@@ -591,7 +591,7 @@ impl Command for MailTest {
 | Names | Match `[a-z][a-z0-9-]*`; two claims for one name fail start-up |
 | Boot-phase | Runs after configuration and build, with no started hooks, loops or server |
 | No arguments | Starting with none (or with `serve`) starts the server |
-| Unknown name | `app snyc` prints the available commands to standard error, closes built services and exits with `2` (Go, Java); TypeScript and Rust start the server |
+| Unknown name | `app snyc` prints the available commands to standard error, closes built services and exits with `2` (Go, Java, TypeScript); Rust starts the server |
 | Declaration-phase | Needs only what was declared: no configuration file is read and nothing connects, so it works in a build without a database. `app openapi` is one |
 
 Register a declaration-phase command from your module:
@@ -603,7 +603,7 @@ d.DeclarationCommand("orders-stats",
 	})
 ```
 
-In Java it is `Declarer.declarationCommand(DeclarationCommand)`; in Rust `Declarations::declaration_command`. TypeScript has no declaration-phase commands yet.
+In Java it is `Declarer.declarationCommand(DeclarationCommand)`; in TypeScript `d.declarationCommand(name, (args, out) => ...)` in `declare`, resolving to the exit code; in Rust `Declarations::declaration_command`.
 
 ## Drivers and named instances
 
@@ -685,7 +685,7 @@ let locks = Locks::builder()
 |---|---|---|
 | Declaring late | Calling `declare` inside the build function fails immediately (panic in Go, `IllegalStateException` in Java) | Declare everything before `Launch` or `start` |
 | Migrations declared in the wrong order | A migration that refers to another capability's table (`UseCases.declare(app)`, `OutboxModule`) fails | Declare that capability first: declaration order is migration order |
-| Forgetting to migrate in Go, TypeScript or Rust | `Declare` only registers the set; no table exists | Call `database.Migrate`, `runMigrations` or `dbs.migrate(boot)` in build |
+| Forgetting to migrate in Go, TypeScript or Rust | `Declare` only registers the set; no table exists | Call `database.Migrate`, `database.build` (or `migrate`) or `dbs.migrate(boot)` in build |
 | Reusing an `App` | An `App` starts or launches once | Create a new one per run |
 | Shutdown work that does not stop | The step is logged as an overrun and left running while shutdown moves on | Honour cancellation (Go, Rust) or interruption (Java) |
 | A critical check on an optional dependency | The replica leaves rotation whenever that dependency is down | Make it informational, or list it under `app.health.informational` |

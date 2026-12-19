@@ -10,7 +10,7 @@ generated: true
 This page mirrors the framework contract `docs/contracts/admin-ui.md` and is normative. Requirement wording (MUST, SHOULD, MAY) is as in the source. Java names are given where the shape matters; the rules are language-neutral.
 :::
 
-Status: **written 2026-12-04**, before the code; **built in Go and Java 2026-12-04** (STATUS row GAU), for the owner's ruling of that day on the application
+Status: **written 2026-12-04**, before the code; **built in Go and Java 2026-12-04** (STATUS row GAU), and in TypeScript 2026-12-18 (`@seroni/admin-ui`, `AdminPages.create`; the standard sections about, config, event types, roles, users, activity and workflows), for the owner's ruling of that day on the application
 template's decision 5 (c) ([application template](/framework/specs/application-template/) section 15): the admin area of a
 server-rendered service (the shell and the framework's sections) is built in Go's `go/ui` modules and Java's
 `framework-ui`, as its own plan item, before the template, which uses it from its first version. Go first,
@@ -29,7 +29,7 @@ server-rendered UI contract gains two amendments (section 11 here).
 ## 1. What it is
 
 The admin contract's sections are typed JSON operations; until now their only pages were the Vue pages of
-`@seroni/ui` (admin contract sections 6 and 13), which need the Node build of a single-page application.
+`@flowcatalyst/ui` (admin contract sections 6 and 13), which need the Node build of a single-page application.
 A server-rendered service (the default UI, ruling 2026-11-17) had no admin pages. These are the same pages,
 rendered on the server with the kit's components and Datastar:
 
@@ -50,7 +50,7 @@ rendered in the same admin shell (section 4).
 ## 2. Where it lives
 
 - **Go:** the package `adminui` in the module `go/ui/fwui`
-  (`github.com/logres-io/seroni/go/ui/fwui/adminui`). It needs the admin registry and the in-process call,
+  (`github.com/flowcatalyst/framework/go/ui/fwui/adminui`). It needs the admin registry and the in-process call,
   both in the core module, so it cannot live in `go/ui`, which depends on no framework module (server-rendered
   UI contract section 1). Its templates are templ files beside the code; the generated files are committed.
 - **Java:** the package `io.flowcatalyst.framework.ui.admin` in `framework-ui`, with `framework-admin` as an
@@ -136,7 +136,7 @@ page, the record; the last is not a link and carries `aria-current="page"` (the 
 
 **An application's own section** (the demo's `orders`) renders its page through the pages so it gets the same
 shell and breadcrumbs: Go `pages.Page(w, r, cx, sectionID, title, content)`, Java
-`pages.page(request, sectionId, title, content)`. The viewer must be able to use the section (layer 2), else the
+`pages.page(request, sectionId, title, content)`, TypeScript `pages.page(req, ctx, sectionId, title, content)`. The viewer must be able to use the section (layer 2), else the
 answer is the refusal of rule 2 below. Go only: an application with its own shell component
 (`views.WithShellComponent`) puts `pages.Navigation(r, cx)` in its shell itself; the edit of section 11 does not
 reach such a shell.
@@ -242,7 +242,7 @@ differences are in section 8.
 ## 8. What stays the Nuxt package's, and where the two differ
 
 The Vue pages stay for services whose UI is the single-page application; nothing is removed from
-`@seroni/ui`. A service uses one or the other at `/admin`, never both (the paths are the same).
+`@flowcatalyst/ui`. A service uses one or the other at `/admin`, never both (the paths are the same).
 
 Differences, deliberate:
 
@@ -299,7 +299,7 @@ set; Java: the handler sets it on the `Response` it returns. Its section 20 ther
 
 ## 12. Not built
 
-- The `platform-config` page in Go: Go has no `platform-config` section (its operations are Java only; STATUS,
+- The `platform-config` page in Go and TypeScript (TypeScript has the section's operations, `@seroni/admin`, but no page). Go has no `platform-config` section (its operations are Java only; STATUS,
   "Per-client secrets from the platform: Java only").
 - A page for the operators-only `partitions` section, the `flags` section and the `migrations` section (they
   have no Vue page either, except as listed in their own contracts).

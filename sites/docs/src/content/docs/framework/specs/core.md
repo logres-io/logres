@@ -117,7 +117,7 @@ check is up, `criticality(name)` says which a check ran with.
   WARN, not a failure: some checks are added conditionally (the `outbox` check exists only when the
   table does), so one configuration must work for deployments with and without them.
 - Defaults: every check the framework adds is critical except `flowcatalyst` and `outbox`
-  (Logres contract section 1 and 3), which are informational because the platform is not on
+  (flowcatalyst contract section 1 and 3), which are informational because the platform is not on
   the request path. A platform outage therefore no longer takes every replica out of rotation;
   `app.health.critical: [flowcatalyst]` restores the old behaviour.
 - The HTTP side (http contract section 8) answers `/health/ready` from `isReady()`.
@@ -201,7 +201,7 @@ and `SERVICE` (a service account), the platform's `type` claim. Rules:
   kind, so a kind can never describe a different principal than the one it came with.
 - The framework's own producers always set it: the request resolver of the sessions-and-login
   contract from the token's or session's `type` (`SERVICE` is a service account, anything else a
-  user, as built in M4c), and the Logres receivers `SERVICE` (Logres contract
+  user, as built in M4c), and the FlowCatalyst receivers `SERVICE` (flowcatalyst contract
   section 4b).
 - The kind is not written to the outbox: neither the event payload nor the audit item has a field
   for it on the platform. It is for `authorize` and for logs.
@@ -223,7 +223,8 @@ the principal. Rules: the principal stays the **subject** (the worker) and the a
 **operator**; an actor is present only on a request whose field token carries `act`, and only the
 request resolver sets it. `withPrincipal` clears it (an actor acts as one principal); `forClient` and
 the other copies keep it. It is added to the log attributes. Go `fw.Context.Actor()` /
-`WithActor(fw.Actor)`, Java `Context.findActor()` / `withActor(Actor)`.
+`WithActor(fw.Actor)`, Java `Context.findActor()` / `withActor(Actor)`, TypeScript the `actor` field of
+`Context` (`@seroni/core`, set through `createContext`).
 
 *Amended 2026-11-07 (example-go fixes A3, A4):*
 
@@ -253,7 +254,8 @@ any other spelling (lower-case `anchor`) and no tier are not. Like the kind and 
 principal (refused without one) and `withPrincipal` clears it; `forClient` and the other copies keep it. It is
 not written to the outbox and not added to the log attributes. Go `cx.Tier()` / `IsPlatformOperator()` /
 `WithTier(tier)`, Java `tier()` / `findTier()` / `isPlatformOperator()` / `withTier(String)` and
-`Context.TIER_ANCHOR`; the canonical constructor gains a trailing `tier` component, the constructor without it
+`Context.TIER_ANCHOR`, TypeScript the `tier` field of `Context` (`@seroni/core`) and `isPlatformOperator(ctx)`
+(`@seroni/http`); the canonical constructor gains a trailing `tier` component, the constructor without it
 is kept.
 
 ### 3a. Work for one client after another (amendment 2026-10-18, friction F3 and F15)
@@ -360,7 +362,7 @@ differs:
 | Store | Address of `mail.smtp.host` in application `amazing-app` |
 |---|---|
 | default, files, environment | `mail.smtp.host` (env `MAIL_SMTP_HOST`) |
-| Logres platform (M5) | client (tenant-scoped settings only) / `amazing-app:mail` / `smtp.host` |
+| FlowCatalyst platform (M5) | client (tenant-scoped settings only) / `amazing-app:mail` / `smtp.host` |
 
 - The application code comes from `flowcatalyst.application` and is never written in a key. On the
   platform it is the scope of the setting (access is checked on application and client, plan

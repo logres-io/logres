@@ -12,7 +12,8 @@ This page mirrors the framework contract `docs/contracts/openapi.md` and is norm
 
 Status: written 2026-10-14, before any code, for the UI direction decided that day (Nuxt UI SPA as
 the primary UI for the Java and Go frameworks; [`../handover.md`](../handover.md), "UI direction").
-*Built in Java with MO (2026-10-14); amendments found by the build are marked (MO). Built in Go with G3 (2026-10-15, `httpfw/openapi`, `httpfw/validate`): the three vectors of section 10 pass byte for byte; Go's differences are listed in [`../go/milestones.md`](../go/milestones.md) under "G3 as built" (a pointer field needs `omitzero`; `int`, unsigned and `float32` are refused; the declaration is `Declared.Operations` and the command a `fw` declaration-phase command).* The **document rules** (sections 4 to 9) are language-neutral: the Java
+*Built in Java with MO (2026-10-14); amendments found by the build are marked (MO). Built in Go with G3 (2026-10-15, `httpfw/openapi`, `httpfw/validate`): the three vectors of section 10 pass byte for byte; Go's differences are listed in [`../go/milestones.md`](../go/milestones.md) under "G3 as built" (a pointer field needs `omitzero`; `int`, unsigned and `float32` are refused; the declaration is `Declared.Operations` and the command a `fw` declaration-phase command). Built in TypeScript 2026-12-17 (`@seroni/openapi`: `operation`,
+`bind`, `emitDocument`, `openapiCommand`): the vectors of section 10 pass byte for byte.* The **document rules** (sections 4 to 9) are language-neutral: the Java
 emitter (`framework-http`) and the Go emitter (`httpfw`, [`../go/capabilities.md`](../go/capabilities.md)
 section 5, decision 18) produce the same document for the same API, checked by a shared conformance
 vector (section 10). The **declaration API** (sections 2 and 3) is described in its Java shape; Go's
@@ -99,6 +100,9 @@ static final Operation<IngestionBody, IngestionView> CREATE =
   `default`) or `.list()` (`QueryParam<List<T>>`, empty when absent). Query names match
   `[A-Za-z][A-Za-z0-9_.-]*`. A missing required value is `REQUIRED: is required`, a bad one `INVALID:
   ...`, all parameter errors in one `400 VALIDATION`.
+  *Added 2026-12-17 (owner ruling; `conformance/http/errors.json`):* an integer parameter is an
+  optional sign and decimal digits that fit the type, so `+7` and `007` are integers and a value
+  too large for 64 bits is `INVALID`.
 - The response may also be a sealed interface (a union), not only a record.
 
 ## 3. Declaring and binding (Java)
@@ -492,7 +496,7 @@ also contributes
   "type": "http",
   "scheme": "DPoP",
   "bearerFormat": "fc-field+jwt",
-  "description": "A Logres field access token as `Authorization: DPoP <token>`, with a `DPoP` proof header (RFC 9449, ES256). The application answers `401` with a `DPoP-Nonce` header when the proof needs its nonce."
+  "description": "A FlowCatalyst field access token as `Authorization: DPoP <token>`, with a `DPoP` proof header (RFC 9449, ES256). The application answers `401` with a `DPoP-Nonce` header when the proof needs its nonce."
 }
 ```
 
@@ -519,7 +523,7 @@ scheme was contributed is a dump problem ("say how callers authenticate").
 
 - `framework-auth` declares **`GET /auth/session`** (`getAuthSession`) and **`POST /auth/logout`**
   (`logout`) as operations, with the fixed component names and shapes in the sessions contract
-  section 4.5, so `@seroni/api-runtime` calls them through a generated client (the platform's `/auth/*`
+  section 4.5, so `@flowcatalyst/api-runtime` calls them through a generated client (the platform's `/auth/*`
   surface, hand-typed and outside its spec, is the counter-example). Both are public in the
   document (no `security`): they answer without a session.
 - `/auth/login` and `/auth/callback` are browser navigations, never fetched: not in the document.
@@ -569,13 +573,13 @@ runs against the other's when the operations are the same:
   status, both security cases) described in its `README.md`, and `fixture.json`, the expected
   document. The Java tests write it (`-Dconformance.update=true`); Go's emitter must reproduce it
   **byte for byte**. `conformance/openapi/auth.json` holds the two operations of section 8 and their
-  components, which `@seroni/api-runtime` is generated from; *added (MO):*
+  components, which `@flowcatalyst/api-runtime` is generated from; *added (MO):*
   `conformance/openapi/orders-demo.json`, a sample application (the Java `examples/orders-demo`
   document, byte-equal to its committed `web/openapi.json`);
 - known modelling differences are absorbed by the rules: Java writes `@Nullable` absent, Go omits
   `omitzero` values, and both document "may be absent" (5.2); neither emits nullable types.
 
-**Out of scope:** a test that a running API (this framework's, or the Logres platform's Java
+**Out of scope:** a test that a running API (this framework's, or the FlowCatalyst platform's Java
 or Go implementation) agrees with a document it did not emit; validating requests or responses
 against the document at run time; consuming a foreign document to generate server code.
 
@@ -587,7 +591,7 @@ not types only:
 
 ```ts
 // web/openapi-ts.config.ts
-import { fwOpenApiConfig } from "@seroni/api-runtime/openapi-ts";
+import { fwOpenApiConfig } from "@flowcatalyst/api-runtime/openapi-ts";
 export default fwOpenApiConfig({ input: "openapi.json", output: "src/api" });
 ```
 
@@ -610,7 +614,7 @@ Two settings the build found necessary (MU U2, [`../ui/u2.md`](../ui/u2.md); hey
   SPA calls its own origin). Without the setting, hey-api reads a bare input such as `openapi.json`
   as a host and writes it as the client's base URL (`createConfig({ baseUrl: 'openapi.json' })`), so
   every call would go to `openapi.json/api/...` relative to the page (an input path with a slash in
-  it does not trigger this). `@seroni/api-runtime` also sets `baseUrl: ""` when it configures
+  it does not trigger this). `@flowcatalyst/api-runtime` also sets `baseUrl: ""` when it configures
   the client at run time.
 - **`int64` through the Zod plugin's number resolver.** For `format: int64` (and `uint64`) hey-api
   writes `z.coerce.bigint()` while the TypeScript type it writes is `number` (section 5's type
@@ -623,7 +627,7 @@ Two settings the build found necessary (MU U2, [`../ui/u2.md`](../ui/u2.md); hey
   hey-api's default.
 
 - **Committed:** `web/openapi.json` and `web/src/api/` (generated). The SPA imports only the
-  generated SDK for API calls; `@seroni/api-runtime` configures its `client-fetch` instance (same
+  generated SDK for API calls; `@flowcatalyst/api-runtime` configures its `client-fetch` instance (same
   origin, `credentials: "same-origin"`, the `Error` envelope as the typed error, `401` to sign-in,
   validation details onto form fields). An ESLint rule forbids other `fetch` wrappers.
 - **Zod:** the plugin's schemas (zod 4) are passed to Nuxt UI's `UForm`; they carry the section 5.4
@@ -631,10 +635,10 @@ Two settings the build found necessary (MU U2, [`../ui/u2.md`](../ui/u2.md); hey
   validation stays off, except in the end-to-end tests, where a response that does not match the
   document fails the test. Zod's output marks an optional property `?: T | undefined` while the generated
   type says `?: T`, so under `exactOptionalPropertyTypes` a parsed form value is not assignable to a request
-  type: `exactOutput(...)` from `@seroni/api-runtime` (2026-10-16) removes the undefined-valued properties
+  type: `exactOutput(...)` from `@flowcatalyst/api-runtime` (2026-10-16) removes the undefined-valued properties
   and types the result exactly, in place of an application cast.
 - **Drift check in CI:** after the Java (or Go) build has checked `openapi.json` (section 9), the web
-  build runs `openapi-ts` and runs the drift check (`fc-api-drift`, a bin of `@seroni/api-runtime`: `git status` on the
+  build runs `openapi-ts` and runs the drift check (`fc-api-drift`, a bin of `@flowcatalyst/api-runtime`: `git status` on the
   folder, so added and deleted files count, or, without git, `fc-api-drift --run "openapi-ts" src/api`, which compares the folder's file hashes before
   and after the generator); then `vite build` and
   `vue-tsc --build`, so a renamed field, a removed operation or a changed enum is a type error in
@@ -696,3 +700,99 @@ owner may reverse them.
    the dump.
 9. **Byte-identical documents across Java and Go** for the fixture API, rather than "equivalent
    after normalisation".
+
+## 14. Operation groups (amendment of 2026-12-17; owner-approved)
+
+*Built in Go (`httpfw.Group`, `go/httpfw/group.go`) and in TypeScript 2026-12-17 (`group` in `@seroni/http`,
+`ts/packages/http/src/group.ts`, used by `operation` of `@seroni/openapi`). Java and Rust: not built.*
+
+A **group** is a set of typed operations that share a path prefix and defaults: a bounded context
+(`/api/orders`) or an aggregate inside one (`/api/orders/{orderId}`). It removes the repetition of a
+prefix, a tag, a permission and the common errors from every operation of a domain, and it keeps the
+composition of an application linear and explicit.
+
+### 14.1 Rules (every language)
+
+1. **A group is a value.** It is built from a prefix and extended by methods that return a new
+   group; extending a group never changes a group already derived from it. A group nests: a child's
+   prefix is its parent's followed by its own, and it starts with every default of its parent.
+2. **What a group carries:** a prefix (literal or parameter segments, starting with `/`, not ending
+   with `/`), tags, path-parameter declarations for the parameters in its prefix, a permission,
+   operators-only, documented errors, and route options (middleware, rate limit, body limit,
+   accept-forms, open-to-held-clients).
+3. **An operation is declared at a place in a group** (`group.at(suffix)`, the suffix empty or
+   starting with `/`) where it would otherwise take a pattern. When the operation is built it takes
+   the group's defaults:
+   - its pattern is the prefix followed by the suffix;
+   - the group's tags come first, then its own (a repeated tag once);
+   - the group's path parameters are added to its own;
+   - the group's permission applies when the operation sets none of its own, to reads only:
+     a write in a group with a permission must set its own (14.4);
+   - operators-only on the group cannot be lifted by an operation;
+   - the group's errors are documented, and an operation's error with the same status and code
+     replaces the group's;
+   - the group's route options are applied when the operation is bound, before the options given
+     to the binding.
+4. **The prefix is resolved when the operation is built, never when it is bound or mounted.** An
+   operation remains one value with one path: the document, the `routes` command, MCP tools and
+   tests see the path the router serves. Prefixing a list of routes at mount time (TypeScript's
+   `scope({ prefix })`) is replaced by groups and is not added to other languages.
+5. **A group registers nothing.** Its operations reach the server only through the application's
+   declaration (`Declared.Operations` in Go) and binding (`Routes.Bind`), like any other operation.
+   No scanning, no self-registration, no global registry.
+6. **Mistakes are start-up problems**, collected with the operation's own (a malformed prefix or
+   suffix, a parameter in the prefix that is not declared); building a group or an operation never
+   throws or panics.
+7. A declared operation of a group that is not bound is reported with its group: "operation
+   cancelOrder of the group /api/orders/{orderId} is declared but not bound: is the build of the
+   module that declares it called?".
+8. **The document is unchanged by grouping.** An API declared with groups and the same API declared
+   operation by operation produce byte-identical documents (conformance: section 10's vectors are
+   re-declared with groups in each language's tests).
+
+### 14.2 The application: one Declare and one Build per domain
+
+Groups pair with a convention, not a framework type: each domain (bounded context) has a declare
+step that declares its operations (and MCP tools) and a build step that binds its handlers and adds
+its route table (`Declared.AddRoutes` in Go). The application's own declare and build call them one
+after another, so the list of domains reads top to bottom and deleting a line removes a domain's
+routes, document entries and tools together. A sub-domain is the same pair one level down, called
+from its parent's.
+
+### 14.3 Shapes
+
+Go (built):
+
+```go
+var (
+	Orders = httpfw.NewGroup("/api/orders").Tag("orders").Permission(Read).ErrorSpec(StaleOrder)
+	Order  = Orders.Group("/{orderId}").Path(orderID).ErrorSpec(OrderNotFound)
+
+	CancelOrderOp = httpfw.Post[CancelOrderBody, OrderView](Order.At("/cancel"), cancelRules).
+			ID("cancelOrder").Permission(Manage).ErrorSpec(OrderNotOpen).Build()
+)
+```
+
+`httpfw.Get`, `Post` and the others take a pattern string or a `Route` from `Group.At`; existing
+calls with a string are unchanged. `OperationInfo.Group` is the group's prefix.
+
+Java (to build): `OperationGroup ORDERS = OperationGroup.at("/api/orders").tag("orders")...;
+ORDER = ORDERS.group("/{orderId}").path(ORDER_ID)...; Operation.post(ORDER.at("/cancel"),
+CancelOrderBody.V, OrderView.class)`.
+
+Rust (to build): `let order = OperationGroup::new("/api/orders/{orderId}")...;
+order.post("/cancel", "cancelOrder")` returning the existing `OperationBuilder`.
+
+TypeScript (built): `const order = orders.group({ prefix: "/{orderId}", params: ... })` and
+`operation({ at: order.at("/cancel"), ... })` (`@seroni/openapi`) or `route({ at: order.at("/cancel"), ... })`;
+`scope({ prefix })` is deprecated by rule 4.
+
+### 14.4 Ruling: a write never takes its group's permission
+
+Owner ruling of 2026-12-17. A group's permission is the read permission of a collection or an
+aggregate. An operation whose method is POST, PUT, PATCH or DELETE, in a group that has a
+permission, must set its own; if it sets none, that is a start-up problem naming the method and the
+path, and the service does not start. It never falls back to the group's, so a write that forgot its
+permission cannot be called by everyone who may read. A GET takes the group's permission as before.
+A write in a group with no permission is checked as any other operation is. Every implementation
+reports the same problem.

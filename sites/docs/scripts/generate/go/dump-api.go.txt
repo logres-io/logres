@@ -1,0 +1,1044 @@
+// Prints the exported API of the framework's Go packages as JSON, for scripts/generate/api-go.mjs.
+//
+//	go run main.go -root <framework checkout> -base /framework/reference/go/ go go/logres go/ui go/ui/fwui
+//
+// Each argument is a module directory below -root. The program only reads: it parses the source
+// with go/parser, lets go/doc group it the way `go doc` does (a type with its constants,
+// constructors and methods; examples attached by name), prints every declaration with go/printer,
+// and turns doc comments into Markdown with go/doc/comment. Standard library only, so it runs
+// from a temporary directory and needs no module.
+//
+// It is kept as .go.txt so that no Go tool takes it for a package of the documentation site.
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"flag"
+	"fmt"
+	"go/ast"
+	"go/build"
+	"go/doc"
+	"go/doc/comment"
+	"go/parser"
+	"go/printer"
+	"go/token"
+	"os"
+	"path"
+	"path/filepath"
+	"regexp"
+	"sort"
+	"strings"
+)
+
+// ---- output ----------------------------------------------------------------------------------
+
+type Out struct {
+	Packages []*Pkg   `json:"packages"`
+	Skipped  []Skip   `json:"skipped"`
+	Warnings []string `json:"warnings"`
+}
+
+type Skip struct {
+	Dir    string `json:"dir"`
+	Reason string `json:"reason"`
+}
+
+type Pkg struct {
+	ImportPath string     `json:"importPath"`
+	Module     string     `json:"module"`
+	Slug       string     `json:"slug"`
+	Dir        string     `json:"dir"`
+	Name       string     `json:"name"`
+	Synopsis   string     `json:"synopsis"`
+	Doc        string     `json:"doc"`
+	Deprecated bool       `json:"deprecated,omitempty"`
+	Examples   []*Example `json:"examples"`
+	Orphans    []*Example `json:"orphans"`
+	Consts     []*Value   `json:"consts"`
+	Vars       []*Value   `json:"vars"`
+	Funcs      []*Func    `json:"funcs"`
+	Types      []*Type    `json:"types"`
+}
+
+// A Value is one const or var declaration: a single name, or a parenthesised group.
+type Value struct {
+	Kind       string     `json:"kind"`
+	ID         string     `json:"id"`
+	Names      []*Name    `json:"names"`
+	Decl       string     `json:"decl"`
+	Doc        string     `json:"doc"`
+	Deprecated bool       `json:"deprecated,omitempty"`
+	Examples   []*Example `json:"examples"`
+	File       string     `json:"file"`
+	Pos        string     `json:"pos"`
+}
+
+type Name struct {
+	Name       string `json:"name"`
+	Line       string `json:"line"`
+	Documented bool   `json:"documented"`
+	UsedIn     []Ref  `json:"usedIn"`
+}
+
+type Func struct {
+	Name       string     `json:"name"`
+	Recv       string     `json:"recv,omitempty"`
+	ID         string     `json:"id"`
+	Decl       string     `json:"decl"`
+	Line       string     `json:"line"`
+	Doc        string     `json:"doc"`
+	Deprecated bool       `json:"deprecated,omitempty"`
+	Promoted   string     `json:"promoted,omitempty"`
+	Examples   []*Example `json:"examples"`
+	UsedIn     []Ref      `json:"usedIn"`
+	File       string     `json:"file"`
+	Pos        string     `json:"pos"`
+}
+
+type Type struct {
+	Name       string     `json:"name"`
+	ID         string     `json:"id"`
+	Decl       string     `json:"decl"`
+	Line       string     `json:"line"`
+	Doc        string     `json:"doc"`
+	Deprecated bool       `json:"deprecated,omitempty"`
+	Examples   []*Example `json:"examples"`
+	UsedIn     []Ref      `json:"usedIn"`
+	Consts     []*Value   `json:"consts"`
+	Vars       []*Value   `json:"vars"`
+	Funcs      []*Func    `json:"funcs"`
+	Methods    []*Func    `json:"methods"`
+	File       string     `json:"file"`
+	Pos        string     `json:"pos"`
+}
+
+type Example struct {
+	ID        string `json:"id"`
+	Func      string `json:"func"`
+	Label     string `json:"label"`
+	Suffix    string `json:"suffix,omitempty"`
+	Doc       string `json:"doc"`
+	Code      string `json:"code"`
+	Output    string `json:"output"`
+	HasOutput bool   `json:"hasOutput"`
+	Unordered bool   `json:"unordered,omitempty"`
+	WholeFile bool   `json:"wholeFile,omitempty"`
+	// Owner is the symbol the example is for: a function, a type, Type.Method, or a constant
+	// or variable name; "" for the package.
+	Owner string `json:"owner"`
+	File  string `json:"file"`
+	Pos   string `json:"pos"`
+
+	uses []string // ids of the symbols of this package its code uses
+}
+
+// A Ref points at an example carried by another entry of the same page.
+type Ref struct {
+	ID    string `json:"id"`
+	Label string `json:"label"`
+}
+
+// ---- state -----------------------------------------------------------------------------------
+
+type pkgCtx struct {
+	out        *Pkg
+	doc        *doc.Package
+	importPath string
+	name       string
+	relDir     string               // below the framework root, slash-separated
+	files      map[string]*ast.File // by file name as in the file set
+	// anchors: what a doc link may name -> the id of the entry that shows it. A struct field or
+	// an interface method resolves to its type's entry.
+	anchors map[string]string
+	// top: the exported package-level names (constants, variables, functions, types).
+	top map[string]bool
+	// isType, typeOf: which top-level names are types; the type go/doc groups a constructor,
+	// constant or variable under.
+	isType map[string]bool
+	typeOf map[string]string
+	// methodTypes: an exported method name -> the types of this package that have it.
+	methodTypes map[string][]string
+	usedIn      map[string][]Ref
+	examples    []*Example
+	// valueOf: an exported constant or variable name -> the declaration that shows it.
+	valueOf map[string]*Value
+}
+
+type gen struct {
+	root     string
+	base     string
+	fset     *token.FileSet
+	pkgs     []*pkgCtx
+	byPath   map[string]*pkgCtx
+	modules  []string // module paths
+	out      Out
+	warnSeen map[string]bool
+}
+
+var skipDirs = map[string]bool{
+	"internal": true, "cmd": true, "examples": true, "testdata": true, "fwcli": true, "tools": true,
+	"vendor": true, "node_modules": true,
+}
+
+func main() {
+	root := flag.String("root", "", "framework checkout")
+	base := flag.String("base", "/framework/reference/go/", "URL of the reference's directory on the site")
+	strip := flag.String("strip", "seroni.logres.io/go/", "import path prefix left out of a page's slug")
+	flag.Parse()
+	if *root == "" || flag.NArg() == 0 {
+		fmt.Fprintln(os.Stderr, "usage: dump-api -root <dir> [-base url] <module dir>...")
+		os.Exit(2)
+	}
+	g := &gen{root: *root, base: *base, fset: token.NewFileSet(), byPath: map[string]*pkgCtx{}, warnSeen: map[string]bool{}}
+	g.out.Packages = []*Pkg{}
+	g.out.Skipped = []Skip{}
+	g.out.Warnings = []string{}
+
+	for _, modDir := range flag.Args() {
+		g.loadModule(modDir, *strip)
+	}
+	sort.Slice(g.pkgs, func(i, j int) bool { return g.pkgs[i].importPath < g.pkgs[j].importPath })
+	for _, pc := range g.pkgs {
+		g.index(pc)
+	}
+	for _, pc := range g.pkgs {
+		g.render(pc)
+		g.out.Packages = append(g.out.Packages, pc.out)
+	}
+	sort.Slice(g.out.Skipped, func(i, j int) bool { return g.out.Skipped[i].Dir < g.out.Skipped[j].Dir })
+
+	enc := json.NewEncoder(os.Stdout)
+	enc.SetEscapeHTML(false)
+	if err := enc.Encode(g.out); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+}
+
+func (g *gen) warn(format string, args ...any) {
+	w := fmt.Sprintf(format, args...)
+	if g.warnSeen[w] {
+		return
+	}
+	g.warnSeen[w] = true
+	g.out.Warnings = append(g.out.Warnings, w)
+}
+
+func (g *gen) skip(dir, reason string) {
+	g.out.Skipped = append(g.out.Skipped, Skip{Dir: filepath.ToSlash(dir), Reason: reason})
+}
+
+// ---- loading ---------------------------------------------------------------------------------
+
+var moduleLine = regexp.MustCompile(`(?m)^module\s+(\S+)`)
+
+func (g *gen) loadModule(modDir, strip string) {
+	abs := filepath.Join(g.root, filepath.FromSlash(modDir))
+	mod, err := os.ReadFile(filepath.Join(abs, "go.mod"))
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "dump-api: %s: %v\n", modDir, err)
+		os.Exit(1)
+	}
+	m := moduleLine.FindSubmatch(mod)
+	if m == nil {
+		fmt.Fprintf(os.Stderr, "dump-api: %s/go.mod has no module line\n", modDir)
+		os.Exit(1)
+	}
+	modPath := string(m[1])
+	g.modules = append(g.modules, modPath)
+
+	// The same file selection on every machine: the generated pages must not depend on where
+	// they were generated.
+	ctx := build.Default
+	ctx.GOOS, ctx.GOARCH, ctx.CgoEnabled, ctx.BuildTags = "linux", "amd64", false, nil
+
+	var walk func(dir string)
+	walk = func(dir string) {
+		entries, err := os.ReadDir(dir)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "dump-api: %v\n", err)
+			os.Exit(1)
+		}
+		rel, _ := filepath.Rel(g.root, dir)
+		rel = filepath.ToSlash(rel)
+		var names []string
+		for _, e := range entries {
+			name := e.Name()
+			if e.IsDir() {
+				sub := filepath.Join(dir, name)
+				switch {
+				case strings.HasPrefix(name, ".") || strings.HasPrefix(name, "_"):
+				case skipDirs[name]:
+					g.skip(rel+"/"+name, "not part of the public API ("+name+")")
+				case fileExists(filepath.Join(sub, "go.mod")):
+					// A module of its own: documented only when it is named on the command line.
+					if !g.isModuleArg(rel + "/" + name) {
+						g.skip(rel+"/"+name, "a module of its own, not listed")
+					}
+				default:
+					walk(sub)
+				}
+				continue
+			}
+			if !strings.HasSuffix(name, ".go") {
+				continue
+			}
+			if ok, _ := ctx.MatchFile(dir, name); ok {
+				names = append(names, name)
+			}
+		}
+		sort.Strings(names)
+		g.loadDir(dir, rel, names, modPath, modDir, strip)
+	}
+	walk(abs)
+}
+
+func (g *gen) isModuleArg(rel string) bool {
+	for _, a := range flag.Args() {
+		if path.Clean(a) == path.Clean(rel) {
+			return true
+		}
+	}
+	return false
+}
+
+func fileExists(p string) bool {
+	_, err := os.Stat(p)
+	return err == nil
+}
+
+func (g *gen) loadDir(dir, rel string, names []string, modPath, modDir, strip string) {
+	var files []*ast.File
+	byName := map[string]*ast.File{}
+	pkgName := ""
+	for _, name := range names {
+		full := filepath.Join(dir, name)
+		f, err := parser.ParseFile(g.fset, full, nil, parser.ParseComments)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "dump-api: %v\n", err)
+			os.Exit(1)
+		}
+		if !strings.HasSuffix(name, "_test.go") {
+			if pkgName != "" && pkgName != f.Name.Name {
+				g.warn("%s/%s: package %s in a directory of package %s; file left out", rel, name, f.Name.Name, pkgName)
+				continue
+			}
+			pkgName = f.Name.Name
+		}
+		files = append(files, f)
+		byName[full] = f
+	}
+	if pkgName == "" {
+		return // no Go files, or only tests
+	}
+	if pkgName == "main" {
+		g.skip(rel, "package main")
+		return
+	}
+	// Test files of another package than foo or foo_test cannot belong here.
+	kept := files[:0]
+	for _, f := range files {
+		if f.Name.Name == pkgName || f.Name.Name == pkgName+"_test" {
+			kept = append(kept, f)
+		}
+	}
+	files = kept
+
+	importPath := modPath
+	if sub := strings.TrimPrefix(strings.TrimPrefix(rel, path.Clean(modDir)), "/"); sub != "" {
+		importPath = modPath + "/" + sub
+	}
+	p, err := doc.NewFromFiles(g.fset, files, importPath)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "dump-api: %s: %v\n", rel, err)
+		os.Exit(1)
+	}
+	slug := strings.TrimPrefix(importPath, strip)
+	if slug == importPath {
+		slug = strings.ReplaceAll(importPath, ".", "-")
+	}
+	pc := &pkgCtx{
+		doc: p, importPath: importPath, name: pkgName, relDir: rel, files: byName,
+		anchors: map[string]string{}, top: map[string]bool{}, isType: map[string]bool{},
+		typeOf: map[string]string{}, methodTypes: map[string][]string{}, usedIn: map[string][]Ref{},
+		valueOf: map[string]*Value{},
+		out: &Pkg{ImportPath: importPath, Module: modPath, Slug: slug, Dir: rel, Name: pkgName},
+	}
+	g.pkgs = append(g.pkgs, pc)
+	g.byPath[importPath] = pc
+}
+
+// ---- pass 1: what each package declares ------------------------------------------------------
+
+func recvType(recv string) string {
+	r := strings.TrimPrefix(recv, "*")
+	if i := strings.IndexByte(r, '['); i >= 0 {
+		r = r[:i]
+	}
+	return r
+}
+
+func (g *gen) index(pc *pkgCtx) {
+	p := pc.doc
+	values := func(vs []*doc.Value, typ string) {
+		for _, v := range vs {
+			for _, n := range v.Names {
+				if !token.IsExported(n) {
+					continue
+				}
+				pc.anchors[n] = n
+				pc.top[n] = true
+				if typ != "" {
+					pc.typeOf[n] = typ
+				}
+			}
+		}
+	}
+	values(p.Consts, "")
+	values(p.Vars, "")
+	for _, f := range p.Funcs {
+		pc.anchors[f.Name] = f.Name
+		pc.top[f.Name] = true
+	}
+	for _, t := range p.Types {
+		pc.anchors[t.Name] = t.Name
+		pc.top[t.Name] = true
+		pc.isType[t.Name] = true
+		values(t.Consts, t.Name)
+		values(t.Vars, t.Name)
+		for _, f := range t.Funcs {
+			pc.anchors[f.Name] = f.Name
+			pc.top[f.Name] = true
+			pc.typeOf[f.Name] = t.Name
+		}
+		for _, m := range t.Methods {
+			pc.anchors[t.Name+"."+m.Name] = t.Name + "." + m.Name
+			pc.methodTypes[m.Name] = append(pc.methodTypes[m.Name], t.Name)
+		}
+		// Fields and interface methods are shown in the type's declaration.
+		for _, s := range t.Decl.Specs {
+			spec, ok := s.(*ast.TypeSpec)
+			if !ok {
+				continue
+			}
+			var list *ast.FieldList
+			switch x := spec.Type.(type) {
+			case *ast.StructType:
+				list = x.Fields
+			case *ast.InterfaceType:
+				list = x.Methods
+			}
+			if list == nil {
+				continue
+			}
+			for _, field := range list.List {
+				for _, n := range field.Names {
+					if _, taken := pc.anchors[t.Name+"."+n.Name]; !taken {
+						pc.anchors[t.Name+"."+n.Name] = t.Name
+					}
+				}
+			}
+		}
+	}
+}
+
+// ---- pass 2: text ----------------------------------------------------------------------------
+
+var printCfg = printer.Config{Mode: printer.UseSpaces | printer.TabIndent, Tabwidth: 8}
+
+func (g *gen) print(node any) string {
+	var buf bytes.Buffer
+	if err := printCfg.Fprint(&buf, g.fset, node); err != nil {
+		return "/* " + err.Error() + " */"
+	}
+	return buf.String()
+}
+
+var spaces = regexp.MustCompile(`\s+`)
+
+// oneLine folds printed source onto one line, the way `go doc` lists a package.
+func oneLine(s string) string {
+	s = strings.TrimSpace(spaces.ReplaceAllString(s, " "))
+	for _, r := range [][2]string{{"( ", "("}, {", )", ")"}, {"[ ", "["}, {", ]", "]"}, {"{ ", "{"}, {" }", "}"}} {
+		s = strings.ReplaceAll(s, r[0], r[1])
+	}
+	// go/printer's note for a literal whose unexported fields go/doc removed.
+	s = strings.ReplaceAll(s, "{/* contains filtered or unexported fields */}", "{...}")
+	return s
+}
+
+func (g *gen) relFile(pos token.Pos) (file, at string) {
+	p := g.fset.Position(pos)
+	rel, err := filepath.Rel(g.root, p.Filename)
+	if err != nil {
+		rel = p.Filename
+	}
+	rel = filepath.ToSlash(rel)
+	return rel, fmt.Sprintf("%s:%d", rel, p.Line)
+}
+
+var deprecatedRe = regexp.MustCompile(`(?m)^Deprecated:`)
+
+func isDeprecated(text string) bool { return deprecatedRe.MatchString(text) }
+
+func (g *gen) render(pc *pkgCtx) {
+	p := pc.doc
+	o := pc.out
+	o.Synopsis = p.Synopsis(p.Doc)
+	o.Doc = g.markdown(pc, p.Doc, true, pc.relDir)
+	o.Deprecated = isDeprecated(p.Doc)
+
+	o.Consts = g.values(pc, p.Consts, "const")
+	o.Vars = g.values(pc, p.Vars, "var")
+	o.Funcs = g.funcs(pc, p.Funcs, "")
+	o.Types = []*Type{}
+	for _, t := range p.Types {
+		if !token.IsExported(t.Name) {
+			continue
+		}
+		file, at := g.relFile(t.Decl.Pos())
+		ty := &Type{
+			Name: t.Name, ID: t.Name, Decl: g.print(t.Decl), Line: g.typeLine(t),
+			Doc: g.markdown(pc, t.Doc, false, at), Deprecated: isDeprecated(t.Doc),
+			File: file, Pos: at,
+		}
+		ty.Examples = g.examples(pc, t.Examples, t.Name)
+		ty.Consts = g.values(pc, t.Consts, "const")
+		ty.Vars = g.values(pc, t.Vars, "var")
+		ty.Funcs = g.funcs(pc, t.Funcs, "")
+		ty.Methods = g.funcs(pc, t.Methods, t.Name)
+		o.Types = append(o.Types, ty)
+	}
+	o.Examples = g.examples(pc, p.Examples, "")
+	o.Orphans = g.orphans(pc)
+
+	// Which examples use which symbols: an example shows the small things around its subject
+	// (options, getters, error constructors, constants) too.
+	for _, ex := range pc.examples {
+		for _, id := range ex.uses {
+			if id == ex.Owner {
+				continue
+			}
+			pc.usedIn[id] = append(pc.usedIn[id], Ref{ID: ex.ID, Label: ex.Label})
+		}
+	}
+	refs := func(id string) []Ref {
+		if r := pc.usedIn[id]; r != nil {
+			return r
+		}
+		return []Ref{}
+	}
+	valueRefs := func(vs []*Value) {
+		for _, v := range vs {
+			for _, n := range v.Names {
+				n.UsedIn = refs(n.Name)
+			}
+		}
+	}
+	funcRefs := func(fs []*Func) {
+		for _, f := range fs {
+			f.UsedIn = refs(f.ID)
+		}
+	}
+	valueRefs(o.Consts)
+	valueRefs(o.Vars)
+	funcRefs(o.Funcs)
+	for _, t := range o.Types {
+		t.UsedIn = refs(t.ID)
+		valueRefs(t.Consts)
+		valueRefs(t.Vars)
+		funcRefs(t.Funcs)
+		funcRefs(t.Methods)
+	}
+}
+
+func (g *gen) typeLine(t *doc.Type) string {
+	if len(t.Decl.Specs) != 1 {
+		return "type " + t.Name
+	}
+	spec, ok := t.Decl.Specs[0].(*ast.TypeSpec)
+	if !ok {
+		return "type " + t.Name
+	}
+	short := *spec
+	short.Doc, short.Comment = nil, nil
+	switch spec.Type.(type) {
+	case *ast.StructType:
+		short.Type = ast.NewIdent("struct")
+	case *ast.InterfaceType:
+		short.Type = ast.NewIdent("interface")
+	}
+	line := oneLine("type " + g.print(&short))
+	if len(line) > 160 {
+		line = line[:157] + "..."
+	}
+	return line
+}
+
+func (g *gen) values(pc *pkgCtx, vs []*doc.Value, kind string) []*Value {
+	out := []*Value{}
+	for _, v := range vs {
+		val := &Value{Kind: kind, Names: []*Name{}, Examples: []*Example{}}
+		groupDoc := strings.TrimSpace(v.Doc) != ""
+		for _, s := range v.Decl.Specs {
+			spec, ok := s.(*ast.ValueSpec)
+			if !ok {
+				continue
+			}
+			short := *spec
+			short.Doc, short.Comment = nil, nil
+			line := oneLine(kind + " " + g.print(&short))
+			if len(line) > 120 && len(spec.Values) > 0 {
+				short.Values = []ast.Expr{ast.NewIdent("...")}
+				line = oneLine(kind + " " + g.print(&short))
+			}
+			for _, n := range spec.Names {
+				if !token.IsExported(n.Name) {
+					continue
+				}
+				val.Names = append(val.Names, &Name{
+					Name: n.Name, Line: line,
+					Documented: groupDoc || commentText(spec.Doc) != "" || commentText(spec.Comment) != "",
+				})
+				pc.valueOf[n.Name] = val
+			}
+		}
+		if len(val.Names) == 0 {
+			continue
+		}
+		val.ID = val.Names[0].Name
+		file, at := g.relFile(v.Decl.Pos())
+		val.File, val.Pos = file, at
+		val.Decl = g.print(v.Decl)
+		val.Doc = g.markdown(pc, v.Doc, false, at)
+		val.Deprecated = isDeprecated(v.Doc)
+		out = append(out, val)
+	}
+	return out
+}
+
+func commentText(c *ast.CommentGroup) string {
+	if c == nil {
+		return ""
+	}
+	return strings.TrimSpace(c.Text())
+}
+
+func (g *gen) funcs(pc *pkgCtx, fs []*doc.Func, typ string) []*Func {
+	out := []*Func{}
+	for _, f := range fs {
+		if !token.IsExported(f.Name) {
+			continue
+		}
+		decl := *f.Decl
+		decl.Doc, decl.Body = nil, nil
+		printed := g.print(&decl)
+		file, at := g.relFile(f.Decl.Pos())
+		fn := &Func{
+			Name: f.Name, ID: f.Name, Decl: printed, Line: oneLine(printed),
+			Doc: g.markdown(pc, f.Doc, false, at), Deprecated: isDeprecated(f.Doc),
+			File: file, Pos: at,
+		}
+		if typ != "" {
+			fn.Recv = f.Recv
+			fn.ID = typ + "." + f.Name
+			// A method the type gets from an embedded type is declared on that type.
+			if f.Level > 0 || (f.Orig != "" && recvType(f.Orig) != typ) {
+				fn.Promoted = recvType(f.Orig)
+			}
+		}
+		fn.Examples = g.examples(pc, f.Examples, fn.ID)
+		out = append(out, fn)
+	}
+	return out
+}
+
+// ---- doc comments ----------------------------------------------------------------------------
+
+var goish = regexp.MustCompile(`:=|\bfunc\b|\bpackage \w|\berr != nil\b|\breturn\b|^\s*(type|var|const|import|if|for|defer|switch)\b|\bstruct\s*\{|\binterface\s*\{|^\s*//|\w\.\w+\(`)
+
+// markdown converts a doc comment. go/doc/comment's Markdown printer writes the text, the lists
+// and the links; code blocks are fenced here (the printer indents them), and a heading stays a
+// heading only in a package comment: an entry is a closed box, and the table of contents must
+// not point into one.
+func (g *gen) markdown(pc *pkgCtx, text string, headings bool, at string) string {
+	if strings.TrimSpace(text) == "" {
+		return ""
+	}
+	d := pc.doc.Parser().Parse(text)
+	pr := &comment.Printer{DocLinkURL: func(l *comment.DocLink) string { return g.linkURL(pc, l, at) }}
+	// An address on this machine (http://localhost:4566) is something to type, not a link to
+	// follow: it is set as code. The printer escapes backquotes, so it goes through as a marker.
+	var local []string
+	for _, b := range d.Content {
+		localAddresses(b, &local)
+	}
+	one := func(b comment.Block) string {
+		md := string(pr.Markdown(&comment.Doc{Content: []comment.Block{b}}))
+		for i, url := range local {
+			md = strings.ReplaceAll(md, fmt.Sprintf("\x00%d\x00", i), "`"+url+"`")
+		}
+		return md
+	}
+	var out strings.Builder
+	for i, b := range d.Content {
+		if i > 0 {
+			out.WriteString("\n")
+		}
+		switch b := b.(type) {
+		case *comment.Code:
+			lang := "text"
+			if goish.MatchString(b.Text) {
+				lang = "go"
+			}
+			out.WriteString(fenced(lang, b.Text))
+		case *comment.Heading:
+			title := strings.TrimSpace(one(&comment.Paragraph{Text: b.Text}))
+			if headings {
+				out.WriteString("### " + title + "\n")
+			} else {
+				out.WriteString("**" + title + "**\n")
+			}
+		default:
+			out.WriteString(one(b))
+		}
+	}
+	return out.String()
+}
+
+var localURL = regexp.MustCompile(`^https?://(localhost|127\.\d+\.\d+\.\d+|0\.0\.0\.0|\[::1\])([:/?#]|$)`)
+
+// localAddresses replaces, in place, each bare URL of this machine with a marker, and appends
+// the URL to *found.
+func localAddresses(b comment.Block, found *[]string) {
+	var texts func(ts []comment.Text)
+	texts = func(ts []comment.Text) {
+		for i, t := range ts {
+			l, ok := t.(*comment.Link)
+			if !ok {
+				continue
+			}
+			if l.Auto && localURL.MatchString(l.URL) && !strings.Contains(l.URL, "`") {
+				ts[i] = comment.Plain(fmt.Sprintf("\x00%d\x00", len(*found)))
+				*found = append(*found, l.URL)
+				continue
+			}
+			texts(l.Text)
+		}
+	}
+	switch b := b.(type) {
+	case *comment.Paragraph:
+		texts(b.Text)
+	case *comment.Heading:
+		texts(b.Text)
+	case *comment.List:
+		for _, item := range b.Items {
+			for _, c := range item.Content {
+				localAddresses(c, found)
+			}
+		}
+	}
+}
+
+func fenced(lang, code string) string {
+	fence := "```"
+	for strings.Contains(code, fence) {
+		fence += "`"
+	}
+	return fence + lang + "\n" + strings.TrimRight(code, "\n") + "\n" + fence + "\n"
+}
+
+// linkURL is where a doc link ([Name], [Type.Method], [pkg.Name]) goes: an entry of this
+// reference when the name is documented here, pkg.go.dev for another module, nowhere (plain
+// text) for a name this reference does not show.
+func (g *gen) linkURL(from *pkgCtx, l *comment.DocLink, at string) string {
+	target := from
+	if l.ImportPath != "" && l.ImportPath != from.importPath {
+		target = g.byPath[l.ImportPath]
+		if target == nil {
+			for _, m := range g.modules {
+				if l.ImportPath == m || strings.HasPrefix(l.ImportPath, m+"/") {
+					return "" // an internal or undocumented package of the framework
+				}
+			}
+			return l.DefaultURL("https://pkg.go.dev")
+		}
+	}
+	page := ""
+	if target != from {
+		page = g.base + target.out.Slug + "/"
+	}
+	if l.Name == "" {
+		if target == from {
+			return ""
+		}
+		return page
+	}
+	id := l.Name
+	if l.Recv != "" {
+		id = l.Recv + "." + l.Name
+	}
+	anchor, ok := target.anchors[id]
+	if !ok {
+		g.warn("%s: doc link [%s] names nothing exported by %s; left as text", at, linkText(l), target.importPath)
+		return ""
+	}
+	return page + "#" + anchor
+}
+
+func linkText(l *comment.DocLink) string {
+	var b strings.Builder
+	for _, t := range l.Text {
+		if p, ok := t.(comment.Plain); ok {
+			b.WriteString(string(p))
+		}
+	}
+	return b.String()
+}
+
+// ---- examples --------------------------------------------------------------------------------
+
+var outputRe = regexp.MustCompile(`(?i)//[[:space:]]*(unordered )?output:`)
+
+func (g *gen) examples(pc *pkgCtx, exs []*doc.Example, owner string) []*Example {
+	out := []*Example{}
+	for _, ex := range exs {
+		out = append(out, g.example(pc, ex, owner, false))
+	}
+	return out
+}
+
+func (g *gen) example(pc *pkgCtx, ex *doc.Example, owner string, orphan bool) *Example {
+	file, at := g.relFile(ex.Code.Pos())
+	e := &Example{
+		Func: "Example" + ex.Name, Suffix: ex.Suffix,
+		Doc:    g.markdown(pc, ex.Doc, false, at),
+		Output: strings.TrimRight(ex.Output, "\n"), HasOutput: ex.Output != "" || ex.EmptyOutput, Unordered: ex.Unordered,
+		File: file, Pos: at, Owner: owner,
+	}
+	switch {
+	case orphan:
+		e.Label = e.Func
+	case owner == "":
+		e.Label = "package " + pc.name
+	default:
+		e.Label = owner
+	}
+	if ex.Suffix != "" && !orphan {
+		e.Label += " (" + strings.ReplaceAll(ex.Suffix, "_", " ") + ")"
+	}
+	id := "example-" + strings.TrimPrefix(ex.Name, "_")
+	if ex.Name == "" {
+		id = "example-package"
+	} else if strings.HasPrefix(ex.Name, "_") {
+		id = "example-package_" + strings.TrimPrefix(ex.Name, "_")
+	}
+	for n, base := 2, id; pc.anchors[id] != ""; n++ {
+		id = fmt.Sprintf("%s-%d", base, n)
+	}
+	pc.anchors[id] = id
+	e.ID = id
+
+	if f, ok := ex.Code.(*ast.File); ok {
+		// The whole file is the example: it declares types or helpers the function needs, so
+		// show it as the program go/doc makes of it, imports included.
+		e.WholeFile = true
+		if ex.Play != nil {
+			e.Code = strings.TrimSpace(g.print(ex.Play))
+		} else {
+			e.Code = strings.TrimSpace(g.print(f))
+		}
+	} else {
+		code := g.print(&printer.CommentedNode{Node: ex.Code, Comments: ex.Comments})
+		if loc := outputRe.FindStringIndex(code); loc != nil {
+			code = strings.TrimRight(code[:loc[0]], " \t\n")
+		}
+		code = strings.TrimSpace(code)
+		code = strings.TrimSuffix(strings.TrimPrefix(code, "{"), "}")
+		lines := strings.Split(strings.Trim(code, "\n"), "\n")
+		for i, line := range lines {
+			lines[i] = strings.TrimPrefix(line, "\t")
+		}
+		e.Code = strings.TrimRight(strings.Join(lines, "\n"), " \t\n")
+	}
+	e.uses = g.uses(pc, ex, owner)
+	pc.examples = append(pc.examples, e)
+	return e
+}
+
+// orphans handles the Example functions go/doc drops because their name matches no function,
+// type or method. One named after a constant or a variable (ExampleErrNotFound) is shown with
+// that declaration; the rest (a renamed symbol leaves one behind) are returned, to be shown with
+// the package.
+func (g *gen) orphans(pc *pkgCtx) []*Example {
+	out := []*Example{}
+	attached := map[string]bool{}
+	for _, e := range pc.examples {
+		attached[e.Func] = true
+	}
+	var tests []*ast.File
+	var names []string
+	for name := range pc.files {
+		if strings.HasSuffix(name, "_test.go") {
+			names = append(names, name)
+		}
+	}
+	sort.Strings(names)
+	for _, name := range names {
+		tests = append(tests, pc.files[name])
+	}
+	for _, ex := range doc.Examples(tests...) {
+		if attached["Example"+ex.Name] {
+			continue
+		}
+		if name, suffix, ok := valueExample(pc, ex.Name); ok {
+			ex.Suffix = suffix
+			val := pc.valueOf[name]
+			val.Examples = append(val.Examples, g.example(pc, ex, name, false))
+			continue
+		}
+		e := g.example(pc, ex, "", true)
+		g.warn("%s: %s matches no exported symbol of %s; shown with the package", e.Pos, e.Func, pc.importPath)
+		out = append(out, e)
+	}
+	return out
+}
+
+// valueExample splits an example name the way go/doc does (the longest prefix that names
+// something, then a suffix that starts in lower case), against the constants and variables.
+func valueExample(pc *pkgCtx, name string) (value, suffix string, ok bool) {
+	for i := len(name); i > 0; i = strings.LastIndexByte(name[:i], '_') {
+		prefix, rest := name[:i], strings.TrimPrefix(name[i:], "_")
+		if rest != "" && (rest[0] < 'a' || rest[0] > 'z') {
+			continue
+		}
+		if pc.valueOf[prefix] != nil {
+			return prefix, rest, true
+		}
+	}
+	return "", "", false
+}
+
+// Method names every other type has: a call to one says nothing about which type it is on, so
+// it counts only for a type the example is otherwise about.
+var commonMethods = map[string]bool{"Error": true, "String": true, "Close": true, "Unwrap": true, "Is": true, "As": true}
+
+// uses lists the symbols of the package an example's code names. There is no type checking
+// here: a package-level name is found through the file's import of the package (or directly, in
+// a test file of the package itself), and a method through a call x.Name(...) where Name is a
+// method of a type of this package.
+func (g *gen) uses(pc *pkgCtx, ex *doc.Example, owner string) []string {
+	file := pc.files[g.fset.Position(ex.Code.Pos()).Filename]
+	if file == nil {
+		return nil
+	}
+	self := map[string]bool{}    // names the file imports this package under
+	foreign := map[string]bool{} // names of the other imports
+	bare := file.Name.Name == pc.name
+	for _, imp := range file.Imports {
+		p := strings.Trim(imp.Path.Value, "\"`")
+		name := ""
+		if imp.Name != nil {
+			name = imp.Name.Name
+		}
+		if p == pc.importPath {
+			switch name {
+			case "_":
+			case ".":
+				bare = true
+			case "":
+				self[pc.name] = true
+			default:
+				self[name] = true
+			}
+			continue
+		}
+		if name == "" {
+			name = path.Base(p)
+			if other := g.byPath[p]; other != nil {
+				name = other.name
+			}
+		}
+		foreign[name] = true
+	}
+
+	seen := map[string]bool{}
+	var found []string
+	add := func(id string) {
+		if !seen[id] {
+			seen[id] = true
+			found = append(found, id)
+		}
+	}
+	inPlay := map[string]bool{}
+	if owner != "" {
+		inPlay[strings.SplitN(owner, ".", 2)[0]] = true
+	}
+	top := func(name string) {
+		if !pc.top[name] {
+			return
+		}
+		add(name)
+		if pc.isType[name] {
+			inPlay[name] = true
+		}
+		if t := pc.typeOf[name]; t != "" {
+			inPlay[t] = true
+		}
+	}
+	var calls []string
+	var visit func(n ast.Node) bool
+	visit = func(n ast.Node) bool {
+		switch x := n.(type) {
+		case *ast.CallExpr:
+			if sel, ok := ast.Unparen(x.Fun).(*ast.SelectorExpr); ok {
+				id, isIdent := sel.X.(*ast.Ident)
+				if !isIdent || id.Obj != nil || (!self[id.Name] && !foreign[id.Name]) {
+					calls = append(calls, sel.Sel.Name)
+				}
+			}
+		case *ast.SelectorExpr:
+			if id, ok := x.X.(*ast.Ident); ok && id.Obj == nil && self[id.Name] {
+				top(x.Sel.Name)
+				return false
+			}
+			ast.Inspect(x.X, visit) // not the selected name: it is a field or a method
+			return false
+		case *ast.KeyValueExpr:
+			if _, ok := x.Key.(*ast.Ident); ok {
+				ast.Inspect(x.Value, visit) // the key of a struct literal is a field name
+				return false
+			}
+		case *ast.Ident:
+			if bare && x.Obj == nil {
+				top(x.Name)
+			}
+		}
+		return true
+	}
+	ast.Inspect(ex.Code, visit)
+
+	for _, name := range calls {
+		types := pc.methodTypes[name]
+		if len(types) == 0 {
+			continue
+		}
+		var about []string
+		for _, t := range types {
+			if inPlay[t] {
+				about = append(about, t)
+			}
+		}
+		switch {
+		case len(about) > 0:
+			types = about
+		case commonMethods[name]:
+			continue
+		}
+		for _, t := range types {
+			add(t + "." + name)
+		}
+	}
+	return found
+}

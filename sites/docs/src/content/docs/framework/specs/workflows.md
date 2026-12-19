@@ -10,11 +10,15 @@ generated: true
 This page mirrors the framework contract `docs/contracts/workflows.md` and is normative. Requirement wording (MUST, SHOULD, MAY) is as in the source. Java names are given where the shape matters; the rules are language-neutral.
 :::
 
-Status: **written and built in Go 2026-12-11** (`go/workflow`, `go/workflow/workflowadmin`, `go/workflow/workflowtest`, receiving half `flowcatalyst.ServeWorkflows` in `go/flowcatalyst`, server-rendered admin page `adminui.Workflows` and progress component `fwui.Workflows` / `kit.WorkflowProgress`, `fwvet` analyzer `workflowdet`).
+Status: **written and built in Go 2026-12-11** (`go/workflow`, `go/workflow/workflowadmin`, `go/workflow/workflowtest`, receiving half `flowcatalyst.ServeWorkflows` in `go/flowcatalyst`, server-rendered admin page `adminui.Workflows` and progress component `fwui.Workflows` / `kit.WorkflowProgress`, `fwvet` analyzer `workflowdet`). Built in TypeScript 2026-12-17 (`@seroni/workflow` with `defineKind`, its
+`workflowtest` kit and local delivery, the receiving half in `@seroni/logres`, the admin section `workflowsAdmin` in
+`@seroni/admin`, the admin pages in `@seroni/admin-ui`, the progress component `WorkflowProgress` of `@seroni/kit`
+and `Workflows` of `@seroni/ui`); it runs `conformance/workflows/mermaid.json` and `ledger.json`. The lint rule
+`clock` of `@seroni/lint` refuses reading the machine's clock and its randomness, what `workflowdet` checks in Go.
 
 A multi-day, multi-actor business process — an expense approval with escalation, client or vendor onboarding, an order fulfilment saga with compensation, KYC verification waiting on an external webhook and a manual review, or a dunning schedule — spans hours to months across sleeps, human approvals, external callbacks, deployments, and restarts.
 
-Logres already has two narrower primitives:
+FlowCatalyst already has two narrower primitives:
 - **Durable timers** (`usecase.ScheduledFor`, [write-path](/framework/specs/write-path/) section 7a): one-shot reminders and deadlines with no state table.
 - **Long-running operations** (`longrun`, [long-running-operations](/framework/specs/long-running-operations/)): bounded batch work with a progress bar and result object, lasting minutes to 24 hours.
 
@@ -124,7 +128,7 @@ A workflow is declared with `workflow.NewKind[I, D, O](name, opts...)` and defin
 
 Each state is one of three kinds:
 - **`TxState(name, handler, opts...)`**: executes inside a PostgreSQL transaction (`s.Tx()`). Handler returns `(Transition[D], error)`. Returning an error rolls back the transaction and retries according to state retry policy.
-- **`ExternalState(name, handler, opts...)`**: executes **outside** any DB transaction. Context carries `s.IdempotencyKey()` (`{run_id}:{state}:{transitions}`), `s.Attempt()`, `s.MaxAttempts()`, and deadline from `StepTimeout` (default 30s). Returning `RetryAfter(d, err)` overrides the retry backoff; returning `Fatal(code, err)` skips remaining retries. When permanent failure occurs and `OnPermanentFailure(compState)` is declared, the engine transitions into `compState` with `s.LastError()` populated; otherwise the run transitions to `FAILED`.
+- **`ExternalState(name, handler, opts...)`**: executes **outside** any DB transaction. Context carries `s.IdempotencyKey()` (`{run_id}:{state}:{transitions}`, the count as it was at the first attempt: each failed attempt adds a `RETRY` row and raises the count, so the key takes `attempt - 1` off and every attempt of one entry into the state gives the same key; corrected 2026-12-18, Go and Java gave a new key on each retry), `s.Attempt()`, `s.MaxAttempts()`, and deadline from `StepTimeout` (default 30s). Returning `RetryAfter(d, err)` overrides the retry backoff; returning `Fatal(code, err)` skips remaining retries. When permanent failure occurs and `OnPermanentFailure(compState)` is declared, the engine transitions into `compState` with `s.LastError()` populated; otherwise the run transitions to `FAILED`.
 - **`WaitState(name, specFn, opts...)`**: declares one or more wait branches (`OnSignal(token, handler)` — supporting multi-event waits and ordered inbox consumption of pre-claimed tokens!) and optional `OnTimeout(duration, nextState)` + `WaitMeta{AssigneeRole, AssigneePrincipal, Label}`.
 
 **Start-up validation (`Register` / `Build`):**
@@ -180,6 +184,11 @@ Every registered workflow generates a deterministic Mermaid `stateDiagram-v2` vi
 - **Tracing:** Receiver span `dispatch workflows {kind}` gets attributes `fw.workflow.id`, `fw.workflow.kind`, `fw.workflow.version`, `fw.workflow.state`, `fw.workflow.current_state`, `fw.workflow.start_traceparent`. Each executed state gets a child span `workflow.state {state_name}` with `fw.workflow.state_kind`, `fw.workflow.attempt`, `fw.workflow.outcome`. Payloads and customer error texts are never placed on spans or logs.
 - **Metrics:** `fw_workflow_started_total{workflow}`, `fw_workflow_finished_total{workflow,state}`, `fw_workflow_transitions_total{workflow,state,outcome}`, `fw_workflow_state_duration_seconds{workflow,state}`, `fw_workflow_wait_duration_seconds{workflow,state}`, `fw_workflow_repaired_total{workflow}`.
 - **Domain event:** `{application}:workflow:run:ended` emitted once in the terminal transition's transaction with `{id, workflow, version, state, currentState, errorCode, startedBy, createdAt, startedAt, finishedAt}` — never `input`, `data`, `output`, or `errorMessage`.
+- **The record of an ending (owner ruling 2026-12-18; vector `conformance/workflows/ledger.json`, which every language runs):**
+  - Every ending the engine decides, and not a state's own outcome, writes one `SYSTEM` ledger row at the run's current state, counted in `transitions`: `CANCELLED` for a cancel (actor = who asked), `FAILED` with the error code and the fixed message for a run past its deadline (`TIMED_OUT`) or past its maximum number of transitions (`MAX_TRANSITIONS_EXCEEDED`). `error_step` is set only when a state's own execution failed, so it is empty for these.
+  - A cancel's reason is the caller's text: it is stored in `cancel_reason` only, never in `error_message` of the run or of the ledger row, which hold reader-safe fixed texts.
+  - A state that fails with a non-retryable (`Fatal`) error and has no error target ends the run with `State failed permanently.`; `State failed after exhausting retries.` is only for a state whose retries ran out.
+  - The other engine-decided failures (an undefined state, a transition the state did not declare, a payload over the limit, a wait token in use, data that does not decode) still write no ledger row: not yet aligned to this rule.
 - **Live pushes:** Optional `WithPushes(pushes)` writes throttled `workflow.changed` pushes on `{application}:workflow:{run_id}` (state, currentState, stage, transitions — never payloads).
 
 ## 10. Admin UI, business UI, and client lifecycle
@@ -190,6 +199,7 @@ Every registered workflow generates a deterministic Mermaid `stateDiagram-v2` vi
   - `adminui.Workflows` renders `/admin/workflows` (filters: workflow, state, attribute `k=v`, overdue, cursor pager) and `/admin/workflows/{id}` (live Mermaid `kit.Diagram` highlighting visited/current/failed states, deep link to `/admin/activity?correlationId=...`, transition waterfall, gated payload reveal dialog, retry/cancel/wake forms).
 - **Business UI (`kit.WorkflowProgress`, `fwui.Workflows`):**
   - Renders localized milestone stepper from declared `Stages`, active wait/retry status, and live Datastar SSE updates via `fwui.Live` (answering `204` once terminal).
+  - *Added 2026-12-18 (Go):* with `fwui.WorkflowPush(listeners)` and a push gateway given to the UI module, the component is in gateway mode while the run is active: it holds a push listener for the run's topic, and each push fetches one render from `GET {prefix}/workflows/{id}/refresh` ([server-rendered UI](/framework/specs/server-rendered-ui/) section 21 rule 7). The ticket is minted under the declared push rules, so declare `workflow.TopicPattern`. Without a gateway the stream above is unchanged.
   - `wf.PendingWaits(ctx, cx, filter)` queries active waits for building authenticated approval/task inboxes.
 - **Client lifecycle (`wf.RegisterClientLifecycle(registry)`):**
   - Registers `OnExport` (writes client's workflow runs & transitions NDJSON) and `OnPurge` (cancels active runs, deletes client rows from all six `fw_workflow_*` tables).

@@ -141,6 +141,56 @@ void signAndVerify(Path zip, byte[] invoices, byte[] summary) throws Exception {
 Java has no key-set HTTP handler: serve the JWKS bytes from your own route.
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts title="exports/sign.ts" {13-14,29-30,33} collapse={1-5}
+import {
+  KeySet, POLICY_HYBRID, WELL_KNOWN_KEYS_PATH, createSignedZip,
+  generateEd25519Key, generateMlDsa65Key, handleKeysRequest, verifySignedZip,
+  type ByteInput,
+} from "@seroni/filesign";
+
+export async function signAndVerify(invoices: ByteInput, summary: ByteInput) {
+  const edKey = generateEd25519Key("exports-ed-2026");
+  const pqKey = generateMlDsa65Key("exports-pq-2026");
+  if (!edKey.ok) return edKey;
+  if (!pqKey.ok) return pqKey;
+
+  const zip = await createSignedZip(
+    [edKey.value, pqKey.value],
+    [
+      { path: "invoices.csv", contentType: "text/csv", data: invoices },
+      { path: "summary.json", contentType: "application/json", data: summary },
+    ],
+    {
+      issuer: "https://billing.acme.example",
+      clientId: "clt_acme",
+      purpose: "monthly-export",
+    },
+  );
+  if (!zip.ok) return zip;
+
+  const ks = KeySet.fromSigners([edKey.value, pqKey.value]);
+  if (!ks.ok) return ks;
+  // serve at WELL_KNOWN_KEYS_PATH from your router
+  const keysRoute = () => handleKeysRequest(ks.value, "GET");
+
+  return verifySignedZip(zip.value.zipBytes, ks.value, {
+    policy: POLICY_HYBRID,
+    expectedIssuer: "https://billing.acme.example",
+    expectedClientId: "clt_acme",
+    expectedPurpose: "monthly-export",
+  });
+}
+```
+
+Every call returns a `Result` (the signing calls a `Promise` of one) whose error is a
+`VerificationError`. `handleKeysRequest` returns a web `Response`, so it fits any router that
+speaks `Request` / `Response`; `WELL_KNOWN_KEYS_PATH` is the path. Generating keys here is for the
+example: load production keys with `parsePrivateKeyPem`. For a verifier that fetches a partner's keys
+from their JWKS URL, pass a `JwksFetcher` in place of the `KeySet`.
+
+</TabItem>
 </LangTabs>
 
 The verifier refuses a bundle with zip-slip paths, duplicate entries, missing listed files or extra
@@ -203,6 +253,27 @@ FileSigner.verifyFiles(keys, env, path -> openFile(path),
 bytes. The manifest header is limited to `MAX_HEADER_MANIFEST_BYTES` (12 KiB).
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts {1-3,8}
+const fd = await digestFile("invoices.csv", "text/csv", file);
+if (!fd.ok) return fd;
+const issuer = "https://billing.acme.example";
+const signed = signDigests([edKey], [fd.value], { issuer });
+if (!signed.ok) return signed;
+
+// Sidecar: write signed.value.bytes next to the file as invoices.csv.fcsig.json.
+// Header mode: a record with Content-Digest and X-FC-Signature-Manifest.
+const headers = buildDownloadHeaders(fd.value, signed.value.bytes);
+
+// Receiver of a sidecar: path "" works when the manifest lists one file.
+const verified = await verifyFile(ks, signed.value.bytes, "", file);
+```
+
+`signFile` does the hash and the signing in one call when you do not need the digest. The header
+manifest is limited to `MAX_HEADER_MANIFEST_BYTES`; larger manifests use a sidecar or a ZIP.
+
+</TabItem>
 </LangTabs>
 
 ## Choosing a policy
@@ -217,8 +288,9 @@ manifest without breaking classical-only verifiers; a receiver that requires bot
 | `PolicyPQ` / `PQ` | At least one valid `ML-DSA-65` signature | Post-quantum only |
 
 Every manifest carries SHA-256 and SHA-512 digests and exact byte sizes. The Go `VerifyOptions` also has
-`StrictAllSignatures`, `MaxAge` and `Now`. A failure is a `VerificationError`: read the reason with
-`filesign.ReasonOf(err)` in Go or `FileSignException.reason()` in Java (`policy_not_met`,
+`StrictAllSignatures`, `MaxAge` and `Now` (TypeScript: `strictAllSignatures`, `maxAgeMs` and `now`). A failure is a `VerificationError`: read the reason with
+`filesign.ReasonOf(err)` in Go, `FileSignException.reason()` in Java or `error.reason` in
+TypeScript (`policy_not_met`,
 `digest_mismatch`, `unknown_key`, `manifest_expired`, and so on).
 
 ## Verifying inbound SAP SSF / STRUST (CMS/PKCS#7)
@@ -269,6 +341,29 @@ byte[] payload = attached.payload();
 ```
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts {1-2,5-8,12-15}
+import { cms } from "@seroni/filesign";
+
+const sapCerts = cms.parseCertificatesPem(sapStrustCertPem);
+if (!sapCerts.ok) return sapCerts;
+
+// Detached .p7s / .sig: DER, PEM or bare Base64 from ABAP.
+const detached = await cms.verifyDetached(p7sBytes, payload, {
+  pinnedCerts: sapCerts.value,
+  allowedCertSha256: ["0607c1d8..."], // optional fingerprint pin
+});
+
+// Attached .p7m, including indefinite-length BER streams.
+const attached = await cms.verifyAttached(p7mBytes, {
+  pinnedCerts: sapCerts.value,
+  allowLegacySha1: false, // SHA-1 only for a partner that cannot send SHA-256
+});
+// attached.value.payload is the content
+```
+
+</TabItem>
 </LangTabs>
 
 Legacy SAP ECC systems that still emit SHA-1 are refused with `unsupported_alg`. Enable `AllowLegacySHA1`
@@ -278,7 +373,8 @@ use it only for trusted historical archives.
 ## Verifying inbound OpenPGP
 
 OpenPGP is an optional module, so services that do not need it take no third-party crypto dependency:
-`seroni.logres.io/go/filesign/pgp` in Go, `io.logres:seroni-filesign-pgp` in Java. For example, verify a
+`seroni.logres.io/go/filesign/pgp` in Go, `io.logres:seroni-filesign-pgp` in Java. In TypeScript
+it is the `pgp` namespace of `@seroni/filesign`, with no third-party dependency. For example, verify a
 detached `.asc` against a pinned key:
 
 <LangTabs>
@@ -308,6 +404,23 @@ var opts = new PgpVerifier.VerifyOptions(
 
 var verified = PgpVerifier.verifyDetached(sigBytes, payloadStream, opts);
 // Clearsigned or binary inline: PgpVerifier.verifyInline(signedBytes, opts)
+```
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts {3-6}
+import { pgp } from "@seroni/filesign";
+
+const ring = pgp.parseKeyRing(partnerPublicKey);
+if (!ring.ok) return ring;
+
+const opts = {
+  keyRing: ring.value,
+  allowedFingerprints: ["0123456789ABCDEF0123456789ABCDEF01234567"],
+};
+const verified = await pgp.verifyDetached(sigBytes, payload, opts);
+// Clearsigned or binary inline: pgp.verifyInline(signedBytes, opts)
 ```
 
 </TabItem>

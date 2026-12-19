@@ -38,6 +38,13 @@ sources:
   - "fw:examples/orders-demo-jte/src/main/java/io/logres/seroni/examples/ordersjte/OrdersUi.java"
   - "fw:ui/apps/tickets/src/pages/TicketDrawer.vue"
   - "fw:ui/apps/gallery/src/pages/DataPage.vue"
+  - "fw:ts/packages/kit/src/form.ts"
+  - "fw:ts/packages/kit/src/select.ts"
+  - "fw:ts/packages/kit/src/dateinput.ts"
+  - "fw:ts/packages/kit/src/calendar.ts"
+  - "fw:ts/packages/ui/src/failure.ts"
+  - "fw:ts/examples/orders-demo-ui/src/orders/pages.ts"
+  - "fw:ts/examples/orders-demo-ui/src/orders/ui.ts"
 ---
 
 import { TabItem } from '@astrojs/starlight/components';
@@ -50,7 +57,8 @@ Forms are where most of a business application's mistakes surface: a field the s
 that belongs to no field, a double click, an edit dialog closed with unsaved changes. Each has one
 right answer, and the rule behind all of them is that **the server validates**. <Why title="Why the server validates">The browser's `required`, `min` and `maxlength` are a first line for the user. A request written by hand skips them, so the rules that matter live in the [use cases](/framework/core/write-path/).</Why>
 
-The first half covers the server-rendered kit (templ in Go, JTE in Java, `seroni-ui` in Rust). The
+The first half covers the server-rendered kit (templ in Go, JTE in Java, `@seroni/kit` in TypeScript,
+`seroni-ui` in Rust). The
 second half covers forms built on [`@seroni/ui`](/framework/ui/ui-package/) and a generated client.
 
 ## Server-rendered forms
@@ -110,6 +118,41 @@ ${Kit.field(
 
 `Props.FormDialog` is positional: `id`, `title`, `description`, `width`, `action`, `submitLabel`,
 `signal`, `requireChange`, `open`, `error`, `hidden`.
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts title="orders/pages.ts" {7-10,15,21}
+import { Field, FormDialog, Input } from "@seroni/kit";
+import type { Html } from "@seroni/views";
+
+export function newOrderDialog(f: NewOrderForm): Html {
+  return FormDialog(
+    {
+      id: "new-order", title: "New order", width: "narrow",
+      action: "/orders", submitLabel: "Create order", signal: "newOrder",
+      description: "Place an order for a customer.",
+      open: f.open, error: f.formError,
+    },
+    Field(
+      {
+        label: "Customer", for: "new-order-customer",
+        error: fieldError(f, "customer"), required: true,
+        attrs: { id: "new-order-customer-field" },
+      },
+      Input({
+        id: "new-order-customer", name: "customer",
+        value: f.customer, required: true,
+        invalid: fieldError(f, "customer") !== "",
+      }),
+    ),
+  );
+}
+```
+
+`FormDialogProps` has `id`, `title`, `description`, `width` (`"default"`, `"narrow"` or `"wide"`),
+`action`, `submitLabel`, `signal`, `requireChange`, `open`, `error` and `hidden`. `FormDialogError`
+renders the error region on its own.
 
 </TabItem>
 <TabItem label="Rust">
@@ -241,6 +284,34 @@ private Response create(Request r) {
 ```
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts title="orders/ui.ts" {4-7,16}
+async function create(req: Request): Promise<Response> {
+  const f = validate(await formValues(req));
+  if (f.errors.size > 0) {
+    if (isDatastar(req)) {
+      return views.stream(req, (p) => p.outer(newOrderDialog(f)));
+    }
+    return listPage(req, 422, f);
+  }
+  const o = store.add(f.customer, f.status, cents(f.amount), new Date());
+  if (isDatastar(req)) {
+    return views.stream(req, (p) => {
+      p.replace("#new-order", newOrderDialog(emptyForm()));
+      p.flash("success", "Order created.", o.id);
+    });
+  }
+  const done = await views.seeOther(req, "/orders?flash=created");
+  if (!done.ok) throw new Error(done.error);
+  return done.value;
+}
+```
+
+`isDatastar` comes from `@seroni/views`; `views.seeOther` returns a `Result`, an error only for a
+path that is not local or a flash key that is not registered.
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust title="orders/ui.rs" {2-4,8}
@@ -263,9 +334,9 @@ Patch the fields, not the whole form: the form keeps its snapshot, so the dirty 
 failed submit and the caret stays where it was. Answer a Datastar request with `200`, because
 Datastar ignores the body of anything else. <Why title="Why 200">Datastar discards the body of any status but `200`. The `422` is for the native post that re-renders the page.</Why>
 
-For example, in Go `mod.Fail` turns a use-case error into the right answer for both kinds of request:
-
 <LangOnly lang="Go">
+
+For example, `mod.Fail` turns a use-case error into the right answer for both kinds of request:
 
 ```go title="orders/ui.go" {2-4,9-10}
 if err != nil {
@@ -280,6 +351,25 @@ if err != nil {
 		views.WithStatus(f.FormStatus()))
 }
 ```
+
+</LangOnly>
+
+<LangOnly lang="TypeScript">
+
+For example, `ui.fail` of `@seroni/ui` turns a use-case error into the right answer for both kinds of
+request:
+
+```ts title="orders/ui.ts" {1-2,4-6}
+const { failure, response } = await ui.fail(req, error);
+if (response !== undefined) return response;
+if (!failure.rerender()) throw error;
+return ui.views.page(req, "New order", orderForm(failure), {
+  status: failure.formStatus(),
+});
+```
+
+On a Datastar request `response` is the `200` answer with one error flash. On a native post nothing is
+written: `failure.message` and `failure.details` go into the page you render again.
 
 </LangOnly>
 
@@ -329,6 +419,27 @@ Kit.searchSelect(
 
 `Props.SearchSelect` is positional: `id`, `label`, `options`, `selected`, `href`, `placeholder`, `signal`,
 `emptyText`, `optionAttrs`, `name`, `required`, `disabled`, `invalid`, `describedBy`, `embedded`, `cls`.
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts {5,11}
+import { SearchSelect } from "@seroni/kit";
+
+const picker = SearchSelect({
+  id: "app", label: "Application", signal: "appSearch",
+  name: "app",
+  options: [
+    { value: "orders", label: "Orders" },
+    { value: "billing", label: "Billing" },
+  ],
+  selected: new URL(req.url).searchParams.get("app") ?? "",
+  optionAttrs: { "data-on:change": "el.form.requestSubmit()" },
+  placeholder: "All applications",
+});
+```
+
+In link mode `href` is a function from an option's value to its address.
 
 </TabItem>
 <TabItem label="Rust">
@@ -451,6 +562,24 @@ The records are positional. `Props.DateInput` is `id`, `name`, `value`, `min`, `
 `Props.NumberInput` adds `step` and `placeholder` after `max`.
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts
+import { DateInput, NumberInput, TimeInput } from "@seroni/kit";
+
+const due = DateInput({
+  id: "due", name: "due", value: f.due, min: f.today, required: true,
+});
+const start = TimeInput({
+  id: "start", name: "start", value: f.start,
+  min: "08:00", max: "17:00", step: "900",
+});
+const qty = NumberInput({
+  id: "qty", name: "qty", value: f.qty, min: "1", max: "99",
+});
+```
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust
@@ -546,6 +675,28 @@ valid, so check first. The components are `id`, `month`, `selected`, `today`, `m
 `navAttrs`, `dayAttrs`, `required`, `disabled` and `cls`.
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts {8,10-11}
+import { Calendar, shiftMonth } from "@seroni/kit";
+
+const link = (by: number): string => {
+  const m = shiftMonth(month, by);
+  return m === "" ? "" : `/book?month=${m}`;
+};
+const cal = Calendar({
+  id: "pickup", month, name: "pickupDate", selected: f.pickupDate,
+  min: f.today, required: true, disabledDates: fullDays,
+  prevHref: link(-1),
+  nextHref: link(1),
+  navAttrs: { "data-on:click__prevent": "@get(el.href)" },
+});
+```
+
+`validMonth` checks a `YYYY-MM` string; `shiftMonth` returns `""` if the month is invalid or the result
+is out of years `0001`-`9999`, and an empty `prevHref` or `nextHref` renders its button disabled.
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust {14,18-19}
@@ -625,6 +776,21 @@ List<String> labels = Kit.tagValues(posted);
 ```
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts
+import { TagInput, tagValues } from "@seroni/kit";
+
+const field = TagInput({
+  id: "labels", name: "labels", values: f.labels,
+  placeholder: "Add a label", max: 5, maxLength: 24,
+});
+
+// In the handler, `posted` is every value the form sent for `labels`:
+const labels: string[] = tagValues(posted);
+```
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust
@@ -684,6 +850,18 @@ The components are `id`, `name`, `title`, `hint`, `accept`, `multiple`, `require
 `invalid`, `describedBy`, `maxBytes`, `cls` and `attrs`.
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts
+import { FileUpload } from "@seroni/kit";
+
+const upload = FileUpload({
+  id: "doc", name: "doc", accept: ".pdf,application/pdf",
+  hint: "PDF, up to 10 MB", maxBytes: 10 * 1024 * 1024, required: true,
+});
+```
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust
@@ -709,7 +887,7 @@ let upload = file_upload(
 | Know before you use it | Why |
 |---|---|
 | Check everything again in the handler | `accept` is not applied to a dropped file, and both checks are skipped by a request written by hand. Check the size, the number of files and the type, treat the content type as the uploader's claim, and validate the bytes before another user is served them |
-| It is for files a form can carry | The whole file passes through your handler, within the route's body limit. In Go, stream a large one to the [object store](/framework/core/object-stores/) with `objectstore.Write` rather than holding it in memory; streaming is not built in Java, where the object store takes a whole value |
+| It is for files a form can carry | The whole file passes through your handler, within the route's body limit. Stream a large one to the [object store](/framework/core/object-stores/) (Go `objectstore.Write`, TypeScript `writeStream`) rather than holding it in memory; streaming is not built in Java, where the object store takes a whole value |
 | No direct upload to the object store | The [page policy](/framework/ui/server-rendered/#the-page-policy) lets a page send data only to the application itself, so it cannot post to a signed URL. A view that needs large or resumable uploads belongs in the Nuxt UI application |
 
 ## Optional fields: `optionalText` and `optionalNumber`

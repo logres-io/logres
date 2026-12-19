@@ -40,7 +40,7 @@ keeps its large tables bounded, and what you watch and tune.
 | `iam_login_attempts` | Sign-in history | Logins (quarterly partitions, 3 years) |
 | `ing_` | Ingestion definitions, leases, state, metrics, failures, traces | Ingestion traffic (retention sweeps) |
 | `fng_` | Functions, versions, aliases, trace logs | Functions and traces |
-| `fw_push_`, `push_` | Push outbox, log and settings | Pushes (24-hour log retention) |
+| `fw_push_`, `push_` | The push gateway's outbox, log and settings (a service holds no push tables) | Pushes (24-hour log retention) |
 | `queue_messages` | The Postgres broker's queue | In-flight dispatch pointers (deleted when acknowledged) |
 | `outbox_messages` | Outbox rows drained by the platform's own outbox processor, when used | Unsent rows (deleted when sent) |
 | `goose_db_version` | The migration ledger | Migrations |

@@ -1,8 +1,8 @@
 ---
 title: "Push from a use case and listen in the browser"
-description: "Publish a push in the same transaction as a change, declare who may listen, and subscribe from a browser or a field device. Go, Java, TypeScript, PHP and Rust, against an app-hosted stream or the platform gateway."
+description: "Publish a push in the same transaction as a change, declare who may listen, and subscribe from a browser or a field device. Go, Java, TypeScript, PHP and Rust, through the platform's push gateway."
 sources:
-  - "fw:docs/contracts/push.md (sections 2, 6, 9, 9.1, 10)"
+  - "fw:docs/contracts/push.md (sections 2, 6, 9, 18)"
   - "go:docs/push-gateway-spec.md (Build status, Step 2b)"
   - "go:docs/environment-variables.md (FC_PUSH_*)"
   - "go:pkg/fcsdk/outbox/push.go"
@@ -24,23 +24,18 @@ it. For what a push is and why it is a signal rather than state, read
 [Push to clients](/concepts/push/) first. For topic syntax, rules and tickets in detail, see
 [Topics, rules and tickets](/guides/push/topics-and-tickets/).
 
-## Choose where the streams live
+## The gateway holds the streams
 
-There are two hosts for the stream. The wire is the same, so the browser code below does not change
-between them, only its base URL.
+An application never hosts push streams. It writes a `PUSH` row to its outbox, in the transaction of
+the change, and the platform's push gateway (`logres-server` with `FC_PUSH_ENABLED=true`; logres turns
+it on by default) delivers it. Browsers and devices subscribe at the platform, `https://<platform>/api`.
 
-| | App-hosted | Platform gateway |
-|---|---|---|
-| Stream served by | your application, using the framework push module (Java or Go) | `logres-server` with `FC_PUSH_ENABLED=true` (logres turns it on by default) |
-| Your code writes | a push in the use case plan (`andPush` / `usecase.Push`) | a `PUSH` row in your outbox, via the SDK, or the framework with `push.driver=platform` |
-| Base URL for clients | your application, for example `https://app.example.com/api` | the platform, `https://<platform>/api` |
-| Rules and ticket keys | declared on your push module | synced to the platform from your code |
-| Push cursor (snapshot) | yes | no (see section 5) |
-| Suits | a framework service with its own long-running server | PHP-FPM, serverless, scripts, any SDK, devices listening to several applications |
+| Your code | How it writes the push |
+|---|---|
+| A framework service (Go, Java, TypeScript or Rust) | A plan step, or the push module's publish methods. See [Push to clients](/framework/web/push/) for the full reference |
+| Any SDK (Go, Java, TypeScript, PHP, Rust) | The SDK's outbox call, as below |
 
-If you are not on a framework service, use the gateway. It is the only option for the TypeScript,
-PHP and Rust SDKs, and for the Go and Java SDKs outside the framework. The Python SDK does not
-write pushes.
+The Python SDK does not write pushes.
 
 ## 1. Publish
 
@@ -61,7 +56,8 @@ return usecase.NewPlan(e.created(cx, t1),
 ```
 
 Pass `pushes.RunnerOption()` to `usecase.NewRunner` so the runner enforces `push.max-data-bytes`.
-Outside a use case, build the push and publish it in a transaction you own:
+Outside a use case, build the push and publish it in a transaction you own (`pushes.Publish` writes the
+same `PUSH` row):
 
 ```go
 p, err := push.New("shop:order:ord_1", "order.updated", map[string]any{"version": 7})
@@ -74,8 +70,7 @@ err = pgx.BeginTxFunc(ctx, pool, pgx.TxOptions{}, func(tx pgx.Tx) error {
 })
 ```
 
-With the plain Go SDK (no framework), write the `PUSH` outbox row with the pgx sink. This is the
-gateway path:
+With the plain Go SDK (no framework), write the `PUSH` outbox row with the pgx sink:
 
 ```go
 sink := outboxpgx.NewSink(outboxpgx.Config{ClientID: clientID, ClientCode: "acme"})
@@ -84,7 +79,7 @@ err := sink.WritePush(ctx, tx, outbox.NewPush("shop:order:ord_2", "order.updated
 ```
 </TabItem>
 <TabItem label="Java">
-In a framework use case:
+In a framework use case (`Push` is `io.logres.seroni.usecase.Push`):
 
 ```java
 Plan<Tick> plan = Plan.emit(new Tick(events.metadata(c, TICKED, new TickId(cmd.id()))));
@@ -93,9 +88,9 @@ return plan.andPush(Push.of("shop:order:" + cmd.id(), "order.updated",
 ```
 
 Outside a use case, `Pushes.publish(tx, context, push)` writes it in a transaction you own and
-`Pushes.publishAlone(context, push)` in its own.
+`Pushes.publishAlone(context, push)` in its own. Both write a `PUSH` row.
 
-With the Java SDK, write the `PUSH` outbox row for the gateway:
+With the Java SDK, write the `PUSH` outbox row:
 
 ```java
 driver.withTransaction(tx -> {
@@ -107,7 +102,7 @@ driver.withTransaction(tx -> {
 ```
 </TabItem>
 <TabItem label="TypeScript">
-Through the gateway. Inside a use case plan:
+Inside an SDK use case plan:
 
 ```typescript
 import { usecase, CreatePushDto } from "@logres/sdk";
@@ -134,7 +129,7 @@ await outbox.createPush(
 ```
 </TabItem>
 <TabItem label="PHP">
-Through the gateway:
+With the Laravel SDK:
 
 ```php
 use FlowCatalyst\Facades\Outbox;
@@ -153,7 +148,7 @@ In a use case plan, `Plan::save(...)->andPush(CreatePushDto::create(...))` write
 event, in the plan's transaction.
 </TabItem>
 <TabItem label="Rust">
-Through the gateway:
+With the Rust SDK:
 
 ```rust
 use logres_sdk::outbox::CreatePush;
@@ -174,12 +169,12 @@ manager
 A push the platform would refuse is refused when it is built, and nothing is written. The SDKs
 report the refusal with a code: `TOPIC_INVALID`, `TYPE_INVALID`, `TYPE_RESERVED` (`reset`,
 `auth-expired`, `subscribed`, anything starting `fw.`), `DATA_INVALID`, `DATA_NOT_OBJECT`,
-`DATA_TOO_LARGE`, and, for gateway rows, `PUSH_ID_INVALID` and `CLIENT_INVALID`. The data limit is
+`DATA_TOO_LARGE`, and, for the id and client options, `PUSH_ID_INVALID` and `CLIENT_INVALID`. The data limit is
 16 KiB by default and at most 64 KiB.
 
-### Gateway rows: ordering, client and wake-up
+### Ordering, client and wake-up
 
-A gateway push is a `PUSH` row in your `outbox_messages`, relayed like an event (see
+A push is a `PUSH` row in your `outbox_messages`, relayed like an event (see
 [the outbox](/concepts/outbox/)).
 
 - **Ordering.** The row's message group is the topic, so one topic's pushes reach the gateway in
@@ -218,7 +213,7 @@ topic is open by accident.
 
 <LangTabs>
 <TabItem label="Go">
-App-hosted, on the push module:
+In a framework service, on the push module:
 
 ```go
 pd := push.Declare(app)
@@ -227,23 +222,25 @@ pd.Topic("shop:user:{principal}")
 pd.PublicTopic("shop:announcements")
 ```
 
-With `push.driver=platform`, the `flowcatalyst` module sends the rules and the public ticket keys to
-the gateway, as the `PUSH` category of sync: `flowcatalyst.Build(ctx, b, fcd,
-flowcatalyst.WithPushes(p))`. The plain Go SDK does not sync rules or mint tickets; use the
-framework module for that.
+The `logres` module sends the rules and the public ticket keys to the gateway, as the `PUSH` category
+of sync: `logres.Build(ctx, b, declared, logres.WithPushes(pushes))`. The plain Go SDK does not sync
+rules or mint tickets; use the framework module for that.
 </TabItem>
 <TabItem label="Java">
-App-hosted, declared on `Pushes.declare` and built with `Pushes.builder(boot, declared)`:
+In a framework service, declare with `Pushes.declare(app)` and build with `Pushes.builder`. Give the
+result to `FlowCatalyst.builder(b).pushes(pushes)` so the sync sends it:
 
 ```java
-Pushes.Declared pushDecl =
-    Pushes.declare(app, new ApplicationCode("shop"))
+Pushes pushes =
+    Pushes.builder(boot, db)
+        .application(new ApplicationCode("shop"))
         .topic("shop:order:{id}", "shop:order:view")
         .topic("shop:user:{principal}")
-        .publicTopic("shop:announcements");
+        .publicTopic("shop:announcements")
+        .build();
 ```
 
-With the Java SDK and the gateway, declare them with the other definitions:
+With the Java SDK (no framework), declare them with the other definitions:
 
 ```java
 var minter = TicketMinter.fromConfig("shop", System.getenv("PUSH_TICKET_KEY"), List.of()); // kid:base64url-seed
@@ -323,12 +320,14 @@ a short-lived ticket; the browser then presents it when it subscribes.
 ```go
 ticket, err := pushes.Ticket(fw.ContextFor(clientID).WithPrincipal(principalID), "shop:order:{id}")
 ```
+
+Call it from a route of your own, after your own access check. The [push reference](/framework/web/push/#rules-and-tickets) has a full route.
 </TabItem>
 <TabItem label="Java">
 ```java
-// app-hosted
+// framework service
 String ticket = pushes.ticket(Context.of(client).withPrincipal(new PrincipalId("prn_9")), "shop:order:{id}");
-// gateway, with the Java SDK
+// Java SDK, no framework
 String t = minter.mint(TicketMinter.Request.of("acme", List.of("shop:orders:{id}")).withSub("prn_1"));
 ```
 </TabItem>
@@ -359,7 +358,7 @@ let ticket = minter.mint(&MintTicket::new("acme", ["shop:orders:ord_7"]).princip
 
 A ticket is an EdDSA-signed JWS. Its `exp` is at most five minutes after `iat`: that is only the
 time to subscribe with it, not the life of the stream. The minters refuse a topic outside your
-application and more than 100 topics. Tickets are signed with your private key; the host verifies
+application and more than 100 topics. Tickets are signed with your private key; the gateway verifies
 with the **public** key, which is why the gateway never holds your secret.
 
 ## 4. Listen in the browser or on a device
@@ -375,7 +374,7 @@ It is installed from its git tag; see [Choosing a field library](/guides/field/o
 import { PushStream } from "@logres-io/field-js";
 
 const stream = new PushStream({
-  baseUrl: "https://<platform>/api",          // or your application's /api when app-hosted
+  baseUrl: "https://<platform>/api",          // the platform, never your service
   topics: ["shop:user:prn_0ABC", "shop:orders:ord_7"],
   fetch: globalThis.fetch.bind(globalThis),    // cookie session; a field device passes auth.fetch
   getTickets: (topics) => fetchTicketsFromMyEndpoint(topics), // only for topics that need one
@@ -415,27 +414,53 @@ token was issued for. A user who can act for several clients names one in the su
 
 ## 5. Do not miss the change between "load" and "listen"
 
-A screen loads its state and then listens. A change committed in between would be lost. For an
-app-hosted stream, close the gap with a **push cursor**:
+A screen loads its state and then listens. A change committed in between would be lost. The gateway
+owns the log, so your application has no push cursor to hand out. The client opens its first listen
+live and reads its state once more when the stream reports `subscribed`:
 
-1. In the endpoint that returns the state, read the cursor **first**, then read the state.
-2. Return the cursor with the state (`pushCursor` by convention).
-3. Open the first listen with `lastEventId: cursor`. After a `reset`, reload and take a new cursor.
-
-```go
-cursor := a.pushes.Cursor() // before the state read
-order, err := a.orders.Find(ctx, id)
-return OrderView{Order: order, PushCursor: cursor}, err
+```typescript
+stream.addEventListener("subscribed", () => reloadState());
 ```
 
-Java has `pushes.cursor()`. A cursor that lags the log only replays a few extra signals, which is
-harmless.
+A push that arrives twice is harmless: a push is a signal to read again. In a Vue app, see
+[Reading pushes in a Vue app](/framework/web/push/#reading-pushes-in-a-vue-app).
 
-The platform gateway owns the log, so an application that publishes through it has no cursor
-(`Cursor()` returns `""`). Its client opens the first listen live and reads its state once more when
-the stream reports `subscribed`; that closes the same gap from the client side.
+## 6. Check it in a test
 
-## 6. Turn the gateway on
+There is no local stream to listen to. A framework test reads the `PUSH` rows of `outbox_messages`:
+
+<LangTabs>
+<TabItem label="Go">
+```go
+rows, err := pushtest.Written(ctx, db) // seroni.logres.io/go/push/pushtest
+// rows[0].Push.Topic, rows[0].Push.Type, rows[0].ClientID
+```
+</TabItem>
+<TabItem label="Java">
+```java
+List<OutboxTesting.OutboxPush> rows = OutboxTesting.pushes(db);
+assertThat(rows.getFirst().topic()).isEqualTo("shop:order:1");
+```
+</TabItem>
+<TabItem label="TypeScript">
+```typescript
+import { writtenPushes } from "@seroni/testing";
+
+const r = await writtenPushes(db);
+assert.equal(r.ok && r.value[0]?.push.topic, "shop:order:1");
+```
+</TabItem>
+<TabItem label="Rust">
+```rust
+let rows = seroni_test::outbox_pushes(&pool).await?;
+assert_eq!(rows[0].topic(), "shop:order:1");
+```
+</TabItem>
+</LangTabs>
+
+These helpers are the framework's. With an SDK, select the `PUSH` rows from your own outbox table.
+
+## 7. Turn the gateway on
 
 | Setting | Meaning |
 |---|---|
@@ -457,7 +482,7 @@ are anchor-only.
 | The row fails in the outbox | the processor is older than the `PUSH` type; upgrade it |
 | `TOPIC_NOT_OWNED` on ingest | the topic's first segment is not the credential's application |
 | Subscribe answers `403 NO_TOPICS` | no rule matched and no valid ticket; check the rule's permission and the ticket's `iss`, `client` and `exp` |
-| A topic is `denied` with `TOPIC_FORBIDDEN` | no rule for it on that host |
+| A topic is `denied` with `TOPIC_FORBIDDEN` | no rule for it was synced to the gateway |
 | A topic is `denied` with `TICKET_INVALID` | wrong `aud`, `kid` or `iss`, expired, topic outside `iss`, other client, or `cnf` mismatch |
 | `429 PUSH_LIMIT` | stream limit per instance, per principal or per application |
-| The client keeps getting `reset` | it was away longer than the retention, or the log driver was switched |
+| The client keeps getting `reset` | it was away longer than the gateway's retention, or the gateway's log driver was switched |

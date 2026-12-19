@@ -18,11 +18,12 @@ sources:
   - "fw:rust/crates/seroni-partitions/migrations/V0002__create_partition_passes_table.sql"
   - "fw:rust/crates/seroni-partitions/migrations/V0003__add_partition_pass_trigger.sql"
   - "fw:rust/crates/seroni-admin/src/partitions.rs"
-  - "fw:rust/crates/seroni-push/src/log.rs"
   - "fw:rust/crates/seroni-longrun/src/module.rs"
   - "fw:rust/conformance/tests/partitions.rs"
   - "fw:conformance/partitions/bounds.json"
   - "fw:conformance/admin/partitions.json"
+  - "fw:ts/packages/partitions"
+  - "fw:ts/packages/admin/src/partitions.ts"
 ---
 
 import { TabItem } from '@astrojs/starlight/components';
@@ -105,6 +106,49 @@ Partitions partitions = Partitions.builder(boot, databases)
 `build()` reports every declaration problem together in a `StartupException`, validates every table, runs one ensure pass before `started`, adds the critical health check `partitions:<table>` per table and registers the hourly `partitions` loop (`.every(Duration)` changes it, `.archiveSegmentBytes(n)` sets the archive segment size).
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts {16-22,23-29}
+import {
+  Interval, archiveThenDropAfter, buildPartitions, byColumn, byId,
+  dropAfter, partitionsModule,
+} from "@seroni/partitions";
+
+const DAY = 86_400_000; // durations are milliseconds
+
+// in main, at declaration time
+app.module(partitionsModule);
+
+// in build, after runMigrations
+const built = await buildPartitions({
+  boot,
+  databases,
+  tables: [
+    {
+      name: "readings",
+      by: byId("rdg"),
+      interval: Interval.MONTH,
+      ahead: 3, // the current month and three more are always created
+      retention: dropAfter(90 * DAY),
+    },
+    {
+      name: "telemetry",
+      by: byColumn("recorded_at"),
+      interval: Interval.WEEK,
+      ahead: 4,
+      retention: archiveThenDropAfter(180 * DAY, "archive"),
+    },
+  ],
+  objectStores: new Map([["archive", archiveStore]]), // the stores it names
+  locks, // one replica runs the loop
+});
+if (!built.ok) return built; // every declaration problem, together
+const ps = built.value;
+```
+
+`buildPartitions` validates every table, runs the first ensure pass, adds the critical health check `partitions:<table>` per table and registers the hourly `partitions` loop (`everyMs` changes it, `initialDelayMs` moves its first run, one minute after start by default, and `archiveSegmentBytes` sets the archive segment size). The health check and the loop need `boot` (or `health` and `background`). `objectStores` takes a lookup of `ArchiveObjectStore` (`putObject`, `getObject`, `deleteObject`), and `locks` takes `Locks` or a `LockStore`.
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust {7-14}
@@ -131,7 +175,6 @@ let manager = PartitionManager::new(
     vec![
         readings,
         telemetry,
-        seroni_push::log_table(), // fw_push_log (daily, 24h)
         seroni_longrun::table(SignedDuration::from_hours(90 * 24)), // weekly
     ],
     boot.clock(),
@@ -141,7 +184,7 @@ let manager = PartitionManager::new(
 manager.run_pass(PassTrigger::Loop, None).await?;
 ```
 
-Include `seroni_partitions::migration_set()` (module id `seroni_partitions::MODULE_ID`, migrations `V0001` to `V0003`) in your database migrations first. `seroni_push::log_table()` and `seroni_longrun::table(..)` are the framework's own partitioned tables.
+Include `seroni_partitions::migration_set()` (module id `seroni_partitions::MODULE_ID`, migrations `V0001` to `V0003`) in your database migrations first. `seroni_longrun::table(..)` is the framework's own partitioned table.
 
 </TabItem>
 </LangTabs>
@@ -150,22 +193,22 @@ The first pass runs before the service serves, so the first insert never finds n
 
 | What the declaration says | Where |
 |---|---|
-| Tables are code, not configuration: there is no `partitions` section, because which tables are partitioned and how long they are kept are the same in every deployment. | Go `Table`, Java `Table`, Rust `ManagedTable` |
-| `Ahead` (Rust `lookahead`) is how many partitions beyond the current one exist: 1 to 24 in Go and Java, 1 to 366 in Rust. | each table |
-| A table in a database instance other than the default says so: Go `Database: "analytics"`, Java `.database("analytics")`, Rust `.schema("analytics")` for the schema (default `"public"`). Migrations run on the default instance only, so on another instance create `fw_partition_archives` (if it archives) and `fw_partition_passes` yourself, as in the module's `V0001` to `V0003`; without `fw_partition_passes` the last pass is not recorded and start-up warns once. A table made in the shape of `V0002` alone still records and reads, but without `pass_trigger` and `actor`. | Go and Java |
-| The module contributes the migrations of `fw_partition_archives` and `fw_partition_passes` (Java module id `partitions`) on the default instance. | Go `Declare`, Java `Partitions.declare`, Rust `migration_set()` |
+| Tables are code, not configuration: there is no `partitions` section, because which tables are partitioned and how long they are kept are the same in every deployment. | Go `Table`, Java `Table`, TypeScript `TableDeclaration`, Rust `ManagedTable` |
+| `Ahead` (Rust `lookahead`) is how many partitions beyond the current one exist: 1 to 24 in Go, Java and TypeScript, 1 to 366 in Rust. | each table |
+| A table in a database instance other than the default says so: Go `Database: "analytics"`, Java `.database("analytics")`, TypeScript `database: "analytics"`, Rust `.schema("analytics")` for the schema (default `"public"`). Migrations run on the default instance only, so on another instance create `fw_partition_archives` (if it archives) and `fw_partition_passes` yourself, as in the module's `V0001` to `V0003`; without `fw_partition_passes` the last pass is not recorded and start-up warns once. A table made in the shape of `V0002` alone still records and reads, but without `pass_trigger` and `actor`. | Go, Java and TypeScript |
+| The module contributes the migrations of `fw_partition_archives` and `fw_partition_passes` (Java module id `partitions`) on the default instance. | Go `Declare`, Java `Partitions.declare`, TypeScript `partitionsModule`, Rust `migration_set()` |
 
 ## What each language has
 
-| Capability | Go | Java | Rust |
-|---|---|---|---|
-| Package | `partitions` | `Partitions`, `PartitionsAdmin` in `seroni-data` | `seroni-partitions` (`PartitionManager`, `ManagedTable`) |
-| Ensure and drop retention | yes | yes | yes |
-| Archive to an object store (`ArchiveThenDropAfter`) | yes | yes | not yet implemented |
-| Status, archives and the typed refusals | yes | yes | `list_partitions`, `PassSummary` |
-| Admin section | `partitionsadmin` | `PartitionsAdmin` | `register_partitions_section` in `seroni-admin` |
+| Capability | Go | Java | TypeScript | Rust |
+|---|---|---|---|---|
+| Package | `partitions` | `Partitions`, `PartitionsAdmin` in `seroni-data` | `@seroni/partitions` (`buildPartitions`, `Partitions`) | `seroni-partitions` (`PartitionManager`, `ManagedTable`) |
+| Ensure and drop retention | yes | yes | yes | yes |
+| Archive to an object store (`ArchiveThenDropAfter`) | yes | yes | yes | not yet implemented |
+| Status, archives and the typed refusals | yes | yes | yes | `list_partitions`, `PassSummary` |
+| Admin section | `partitionsadmin` | `PartitionsAdmin` | `partitionsAdmin` in `@seroni/admin/partitions` | `register_partitions_section` in `seroni-admin` |
 
-Partition names, bounds, advisory lock keys, DDL, migrations (`V0001` to `V0003`) and `fw_partition_passes` are identical across all three. The database layer is PostgreSQL only; MySQL is not supported.
+Partition names, bounds, advisory lock keys, DDL, migrations (`V0001` to `V0003`) and `fw_partition_passes` are identical across all of them. The database layer is PostgreSQL only; MySQL is not supported.
 
 ## When to partition, and when not
 
@@ -209,7 +252,7 @@ flowchart LR
 | Failures are loud and contained | One table's failure does not stop the others; it is logged at ERROR, counted in `fw_partition_failures_total`, and the health check goes down when the next partition is missing |
 | Only the module's own partitions are touched | Anything else attached to the table, under a name the module did not make, is left alone and logged once at WARN |
 
-Go and Java run the loop one minute after start by default, lock-gated with the service lock `seroni-partitions` on the default lock store. In Rust, schedule `manager.run_pass(PassTrigger::Loop, None)` on `boot.background()`, optionally gated with `seroni_locks::LockGate`; each table pass takes `pg_advisory_xact_lock(seroni_partitions::lock_key(&schema, &table))`. Go and Java expose these Prometheus metrics:
+Go, Java and TypeScript run the loop one minute after start by default, lock-gated with the service lock `seroni-partitions` on the default lock store. In Rust, schedule `manager.run_pass(PassTrigger::Loop, None)` on `boot.background()`, optionally gated with `seroni_locks::LockGate`; each table pass takes `pg_advisory_xact_lock(seroni_partitions::lock_key(&schema, &table))`. Go, Java and TypeScript expose these Prometheus metrics:
 
 | Metric | Meaning |
 |---|---|
@@ -244,6 +287,18 @@ Key.byDateColumn("service_day");  // date
 ```
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts
+import { byColumn, byDateColumn, byId, byIdColumn } from "@seroni/partitions";
+
+byId("rdg"); // id column "id", ids "rdg_<TSID>"
+byIdColumn("event_id", "evt");
+byColumn("recorded_at"); // timestamptz
+byDateColumn("service_day"); // date
+```
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust
@@ -258,7 +313,7 @@ PartitionKey::by_date_column("service_day"); // date
 
 | Key | Partitions on | Consequence |
 |---|---|---|
-| `ByID` | the id, `<prefix>_<TSID>` | The primary key stays `id`, the database still enforces its uniqueness, and `WHERE id = $1` prunes to one partition. Use it for rows made with the framework's ids (Go `id.New`, `Ids.prefixed`; Java `Ids.generate("rdg")`; Rust `Ids::generate`). Every id in the table must carry the prefix. |
+| `ByID` | the id, `<prefix>_<TSID>` | The primary key stays `id`, the database still enforces its uniqueness, and `WHERE id = $1` prunes to one partition. Use it for rows made with the framework's ids (Go `id.New`, `Ids.prefixed`; Java `Ids.generate("rdg")`; TypeScript `ids.next("rdg")`; Rust `Ids::generate`). Every id in the table must carry the prefix. |
 | `ByColumn` | a `timestamptz` column | PostgreSQL requires every unique constraint, the primary key included, to contain that column: the primary key becomes `(id, recorded_at)` and `id` alone is no longer unique in the database. |
 | `ByDateColumn` | a `date` column | The same, for a service day or business date. Every interval starts at UTC midnight, so the date bounds are exact; store the date itself, not midnight UTC. |
 
@@ -282,6 +337,14 @@ Retention: partitions.DropAfter(7 * 366 * 24 * time.Hour),
 ```java
 .interval(Interval.YEAR)
 .retention(Retention.dropAfter(Duration.ofDays(7 * 366)))
+```
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts
+interval: Interval.YEAR,
+retention: dropAfter(7 * 366 * DAY),
 ```
 
 </TabItem>
@@ -355,6 +418,15 @@ Retention.keepForever()
 ```
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts
+dropAfter(90 * DAY)
+archiveThenDropAfter(180 * DAY, "archive")
+keepForever()
+```
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust
@@ -378,8 +450,8 @@ How an archive is written, and what happens when it fails:
 
 | Fact | Detail |
 |---|---|
-| Format | NDJSON (`row_to_json`, one object per line), gzip'd, in objects of about 16 MiB compressed. Go `partitions.ArchiveSegmentBytes(n)` and Java `.archiveSegmentBytes(n)` change it; keep it below the store's `MaxBytes` |
-| Keys | `partitions/<schema>.<table>/<partition>.ndjson.gz`, then `.part2.ndjson.gz` and so on (Java `Partitions.archiveKey` is the first) |
+| Format | NDJSON (`row_to_json`, one object per line), gzip'd, in objects of about 16 MiB compressed. Go `partitions.ArchiveSegmentBytes(n)`, Java `.archiveSegmentBytes(n)` and TypeScript `archiveSegmentBytes: n` change it; keep it below the store's `MaxBytes` |
+| Keys | `partitions/<schema>.<table>/<partition>.ndjson.gz`, then `.part2.ndjson.gz` and so on (Java `Partitions.archiveKey` and TypeScript `archiveKey` give the first) |
 | Order | The partition is **detached first** and archived from the detached table, so a write cannot slip in between the archive and the drop: an insert into that range fails, an update through the parent finds nothing |
 | A later step fails (the put, the read-back check, the manifest) | Nothing is dropped, the table stays detached (it is not re-attached), the failure is logged and counted (`fw_partition_failures_total{step="archive"}`), and the next pass retries |
 | A pass died after the detach | The next pass finishes it: detached tables with this table's partition names that are due and carry the mark the detach sets as their table comment. A table of such a name the module did not detach is never touched |
@@ -407,6 +479,20 @@ rows, err := pool.Query(ctx, `
 Key.IdRange window = Key.idRange("rdg", from, to);
 // SELECT id, value FROM readings
 // WHERE id >= ? AND id < ? AND device_id = ?   with window.lo(), window.hi()
+```
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts
+import { idRange } from "@seroni/partitions";
+
+const { lo, hi } = idRange("rdg", from, to); // instants, in milliseconds
+const rows = await pool.query(
+  `SELECT id, value FROM readings
+   WHERE id >= $1 AND id < $2 AND device_id = $3`,
+  [lo, hi, device],
+);
 ```
 
 </TabItem>
@@ -460,6 +546,17 @@ EnsureResult res = partitions.ensure("readings", from, to);
 ```
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts
+// creates the partitions covering [from, to]; at most 400
+const res = await ps.ensure("readings", from, to);
+if (!res.ok) throw new Error(res.error.message);
+res.value.created; // partitions created
+res.value.alreadyDue; // partitions of the range retention removes at the next pass
+```
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust
@@ -484,13 +581,13 @@ Compute the bounds as above, or expose the backfill through `seroni_admin::Parti
 
 Retention removes a backfilled partition at the next pass if it is older than the retention, so import within it or declare a longer one; check `AlreadyDue` first. Refusals are typed:
 
-| Refusal | Go (`errors.Is`) | Java `PartitionRefusedException.reason()` |
-|---|---|---|
-| Range is reversed, or before 1970 | `partitions.ErrRangeInvalid` | `RANGE_INVALID` |
-| More than 400 partitions | `ErrRangeTooLarge` | `RANGE_TOO_LARGE` |
-| Table not declared | `ErrTableNotDeclared` | `TABLE_NOT_DECLARED` |
-| A detached leftover of a partition's name | `ErrDetachedLeftover` | `DETACHED_LEFTOVER` |
-| A manual pass is already running | `ErrPassRunning` | `PASS_RUNNING` |
+| Refusal | Go (`errors.Is`) | Java `PartitionRefusedException.reason()` | TypeScript `error.reason` |
+|---|---|---|---|
+| Range is reversed, or before 1970 | `partitions.ErrRangeInvalid` | `RANGE_INVALID` | `PartitionErrorReason.RANGE_INVALID` |
+| More than 400 partitions | `ErrRangeTooLarge` | `RANGE_TOO_LARGE` | `PartitionErrorReason.RANGE_TOO_LARGE` |
+| Table not declared | `ErrTableNotDeclared` | `TABLE_NOT_DECLARED` | `PartitionErrorReason.TABLE_NOT_DECLARED` |
+| A detached leftover of a partition's name | `ErrDetachedLeftover` | `DETACHED_LEFTOVER` | `PartitionErrorReason.DETACHED_LEFTOVER` |
+| A manual pass is already running | `ErrPassRunning` | `PASS_RUNNING` | `PartitionErrorReason.PASS_RUNNING` |
 
 ## Status, and the operator actions
 
@@ -529,6 +626,24 @@ EnsureResult res = partitions.ensureAs(by, "readings", from, to);
 ```
 
 Fields are accessors: `healthy()`, `lastPass()`, `position()`, `removalDue()`, `archived()`, `key()` (`kind()`, `column()`, `prefix()`, `columnType()`), `partitionsWithoutEstimate()`. `rows()` is an `OptionalLong`, empty when the table has partitions and none was analysed yet. A partition dropped while the status is read is left out.
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts
+const all = await ps.status(); // Result<readonly TableStatus[], PartitionError>
+const one = await ps.tableStatus("readings"); // Result<TableStatus | null, ...>
+if (one.ok && one.value !== null && !one.value.healthy) {
+  // one.value.lastPass?.trigger is LOOP or MANUAL; .actor is the principal id
+}
+// newest first
+const archived = await ps.archives("telemetry", { after, limit: 50 });
+
+const results = await ps.runPass(by, ""); // "" is every table
+const res = await ps.ensureAs(by, "readings", from, to);
+```
+
+Every call returns a `Result`; a refusal is `res.error.reason`, one of the `PartitionErrorReason` values (`RANGE_INVALID`, `RANGE_TOO_LARGE`, `TABLE_NOT_DECLARED`, `DETACHED_LEFTOVER`, `PASS_RUNNING`), the same names as in Java. `key` is the declared `PartitionKey`: read `kind` (`"ID"` or `"COLUMN"`), `column`, `prefix` and `columnType` (`"TIMESTAMPTZ"` or `"DATE"`). `rows` is `number | null`; `partitionsWithoutEstimate` says how many partitions have no estimate.
 
 </TabItem>
 <TabItem label="Rust">
@@ -608,6 +723,35 @@ PartitionsAdmin.manage(app); // {app}:admin:partitions:manage
 It works in an ordinary admin area and in an operators-only one (`Admin.Option.OPERATORS_ONLY`). `PartitionsAdmin.section(app)` returns the declared section without handlers, for a test of the rules. The wire types are `PartitionsAdminApi.AdminPartition...`, named as in Go's OpenAPI document.
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts
+import { declareAdmin } from "@seroni/admin";
+import {
+  partitionsAdmin,
+  partitionsManage,
+  partitionsView,
+} from "@seroni/admin/partitions";
+import { serveOperations } from "@seroni/openapi";
+
+const part = partitionsAdmin(APPLICATION);
+const admin = declareAdmin({ application: APPLICATION, sections: [part.section] });
+
+// in build, after buildPartitions:
+const own = admin.build(boot);
+if (!own.ok) return own;
+const served = serveOperations(admin.operations, [
+  ...own.value,
+  ...part.bind(partitions, boot.logger),
+]);
+
+partitionsView(app);   // {app}:admin:partitions:view
+partitionsManage(app); // {app}:admin:partitions:manage
+```
+
+`part.section` is the declared section without handlers, for a test of the rules; `bind` takes anything with the manager's `status`, `tableStatus`, `archives`, `runPass` and `ensureAs`.
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust
@@ -669,6 +813,18 @@ FlowCatalyst.builder(boot).permissionMapping(mapper)
 The suggested `admin` role is not client-managed and holds the permissions.
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts
+// the sync refuses a client-managed role holding the permissions, also
+// through the mapper, even when the platform client is disabled
+await platform.sync(catalog, {
+  operatorsOnlyPermissions: admin.operatorsOnlyPermissions(),
+  permissionMapper: mapper,
+});
+```
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust
@@ -711,7 +867,7 @@ The use case inserts into `telemetry_refs` first, so a duplicate fails there, in
 
 ## Converting an existing table
 
-Planned, not built (in Go, Java or Rust). The approach: a new partitioned parent, the old table attached as one partition with a pre-validated `CHECK` constraint (no rewrite), then the module creates the rest. See the large-table approach in the platform repository's `docs/large-table-schema-changes.md`.
+Planned, not built (in Go, Java, TypeScript or Rust). The approach: a new partitioned parent, the old table attached as one partition with a pre-validated `CHECK` constraint (no rewrite), then the module creates the rest. See the large-table approach in the platform repository's `docs/large-table-schema-changes.md`.
 
 ## Testing
 
@@ -738,6 +894,18 @@ partitions.pass();                        // one ensure-then-retention pass
 ```
 
 </TabItem>
+<TabItem label="TypeScript">
+
+```ts
+import { FakeClock } from "@seroni/testing";
+
+const clock = FakeClock.atIso("2026-11-14T10:00:00Z");
+// pass { clock } to buildPartitions; @seroni/testing gives a real PostgreSQL
+clock.advanceMs(100 * DAY);
+const res = await ps.pass(); // one ensure-then-retention pass, the loop's work
+```
+
+</TabItem>
 <TabItem label="Rust">
 
 ```rust
@@ -752,6 +920,7 @@ manager.run_pass(PassTrigger::Loop, None).await?;
 | Language | The modules' own tests to read |
 |---|---|
 | Go | `go/partitions`, and `go/partitions/partitionsadmin` (the operations, every tier and the shared vector) |
+| TypeScript | `packages/partitions/test`: `bounds.test.ts` (the conformance bounds) and `partitions.postgres.test.ts` (a real PostgreSQL: start-up validation, passes, archives, status) |
 | Java | `PartitionsLifecycleTest`, `PartitionsStatusTest`, `PassRecordTest`; `BoundsConformanceTest` runs `conformance/partitions/bounds.json`; `DdlPinTest` and `DdlGoParityTest` pin every statement against Go's |
 | Java admin (a real PostgreSQL) | `PartitionsAdminOperationsTest` (the five operations, paging, a pass and its 409, ensure and each refusal), `PartitionsAdminOperatorsTest` (every tier, the navigation, the OpenAPI marker, an operators-only area, and the gate and refusals of `conformance/admin/partitions.json`), `PartitionsAdminProjectionTest` (the vector's projection and durations, without a database) |
 | Rust | `rust/conformance/tests/partitions.rs` verifies `conformance/partitions/bounds.json`; `rust/conformance/tests/admin.rs` verifies `conformance/admin/partitions.json` |

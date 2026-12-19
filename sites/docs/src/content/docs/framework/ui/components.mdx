@@ -1,6 +1,6 @@
 ---
 title: "Component catalogue"
-description: "Every UI component of the framework in one list: what the server-rendered kit (Go templ, Java JTE, and Rust seroni-ui with Datastar) provides, which components are web components, and the matching part of the Nuxt UI package."
+description: "Every UI component of the framework in one list: what the server-rendered kit (Go templ, Java JTE, TypeScript @seroni/kit and Rust seroni-ui, with Datastar) provides, which components are web components, and the matching part of the Nuxt UI package."
 sources:
   - "fw:ui-kit/components/README.md"
   - "fw:ui-kit/components/code-editor.md"
@@ -17,13 +17,15 @@ sources:
   - "fw:docs/contracts/server-rendered-ui.md"
   - "fw:docs/ui/nuxt-native.md"
   - "fw:ui/packages/ui/src/index.ts"
+  - "fw:ts/packages/kit/src/index.ts"
+  - "fw:ts/packages/kit/test/conformance.test.ts"
 ---
 
 import KitDemo from '../../../../components/KitDemo.astro';
 
 Before you write a control of your own, check whether the framework already has it. A kit component
 arrives escaped, accessible, translated into the kit's languages, working without JavaScript where its
-spec allows, and tested in Go, Java, and Rust against the same 100 fixture directories (382 fixture
+spec allows, and tested in every language against the same 102 fixture directories (399 fixture
 cases). A hand-written one starts with none
 of that, and two applications that each write their own dialog end up with two dialogs that fail
 differently.
@@ -36,7 +38,7 @@ The framework's components exist in up to three forms:
 
 | Form | What it is | Where it is described |
 |---|---|---|
-| **Server-rendered** | A templ component in Go (`go/ui/kit`), a JTE template in Java (`seroni-ui`), and a render function in Rust (`seroni-ui::kit`). All three render the same HTML from the same [UI kit](/framework/ui/ui-kit/) spec and pass the same fixtures. Behaviour is the browser's own, or Datastar attributes | [Server-rendered pages](/framework/ui/server-rendered/) |
+| **Server-rendered** | A templ component in Go (`go/ui/kit`), a JTE template in Java (`seroni-ui`), a function returning `Html` in TypeScript (`@seroni/kit`), and a render function in Rust (`seroni-ui::kit`). All four render the same HTML from the same [UI kit](/framework/ui/ui-kit/) spec and pass the same fixtures. Behaviour is the browser's own, or Datastar attributes | [Server-rendered pages](/framework/ui/server-rendered/) |
 | **Web component** | A custom element with a script of its own, used inside a server-rendered page for the few things HTML and Datastar cannot do | [Web components](#web-components) below |
 | **Nuxt UI package** | A Vue part of `@seroni/ui` (named `Fw...`), or a Nuxt UI component used directly (named `U...`) | [The Nuxt UI package](/framework/ui/ui-package/) |
 
@@ -67,7 +69,10 @@ application then composes it from Nuxt UI, or does without.
 **Server-rendered symbol naming:** In Go (`go/ui/kit`), each component is a PascalCase templ
 function with a matching `<Name>Props` struct (for example `@kit.FormDialog(kit.FormDialogProps{...})`).
 In Java (`seroni-ui`), each component is a camelCase static method on `Kit` taking a PascalCase
-record in `Props` (for example `Kit.formDialog(new Props.FormDialog(...), body)`). In Rust
+record in `Props` (for example `Kit.formDialog(new Props.FormDialog(...), body)`). In TypeScript
+(`@seroni/kit`), each component is a PascalCase function taking a `<Name>Props` object and any children,
+and returning the `Html` of `@seroni/views` (for example `FormDialog({ id: "new-order", ... }, body)`).
+In Rust
 (`seroni_ui::kit`), each component is a snake_case function taking `&RenderCtx`, a matching
 `<Name>Props` struct, and any `&Html` slots (for example
 `overlay::form_dialog(&ctx, &FormDialogProps { .. }, &body)`).
@@ -363,7 +368,7 @@ The rules for them:
   from another site.
 - Neither element uses a shadow root. The kit's stylesheet styles them, and the page policy
   (`style-src 'self'`) does not allow a component to add a `<style>` element.
-- You use them through the kit components **Code editor** and **Diagram**, in Go, Java, and Rust. You
+- You use them through the kit components **Code editor** and **Diagram**, in every language. You
   do not write the element by hand.
 
 The Nuxt UI package has no part for either.

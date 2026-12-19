@@ -493,8 +493,9 @@ func (u AddLineUseCase) Execute(
 }
 ```
 
-A use case is a struct with `Name`, `Validate`, `Authorize` and `Execute`. `Validate` has nothing to do
-here because the command was parsed (and so validated) at the edge.
+A use case is a struct with `Validate`, `Authorize` and `Execute`; its name is given when it is defined,
+below. `Validate` has nothing to do here because the command was parsed (and so validated) at the edge, so
+the struct embeds `usecase.NoValidation`.
 
 </TabItem>
 <TabItem label="Java">
@@ -641,10 +642,10 @@ it retries; a cancellation made on a stale view is for the caller to decide agai
 <TabItem label="Go">
 
 ```go title="orders/orders.go"
-add, err := usecase.Define(r,
+add, err := usecase.Define(r, usecase.MustName("add-line"),
 	AddLineUseCase{Orders: store, Ids: ids, Events: events},
 	usecase.WithConflictPolicy(p.AddLine))
-cancel, err := usecase.Define(r,
+cancel, err := usecase.Define(r, usecase.MustName("cancel-order"),
 	CancelOrderUseCase{Orders: store, Events: events},
 	usecase.WithConflictPolicy(p.Cancel))
 ```
@@ -897,28 +898,39 @@ public static Running<Services> start(AppOptions options) {
 <TabItem label="TypeScript">
 
 ```ts title="src/server.ts"
-export async function migrateOrdersDemo(
-  db: Db,
-): Promise<Result<void, StartupError>> {
-  const res = await runMigrations(db, [OUTBOX_MIGRATION_SET, ORDERS_MIGRATION_SET]);
-  if (!res.ok) return res;
-  return ok(undefined);
-}
+export function declareOrdersDemo(
+  options: Pick<AppDeclareOptions, "env" | "clock" | "logger"> = {},
+): DeclaredOrdersDemo {
+  const app = App.declare({
+    name: "orders-demo",
+    configDir: fileURLToPath(new URL("../config", import.meta.url)),
+    ...options,
+  });
+  const database = app.module(DatabaseModule);
+  app.module(OutboxModule);
+  app.module({
+    id: ORDERS_MIGRATION_SET.module,
+    declare: (d) => d.migrations(ORDERS_MIGRATION_SET.migrations),
+  });
+  // ... the HTTP, auth and OpenAPI modules
 
-// in buildOrdersApp:
-const events = new Events(ids, clock);
-const runner = new UseCaseRunner({ db: opts.db, clock, ids, metrics, logger });
-const deps = {
-  db: opts.db,
-  runner,
-  placeOrder: placeOrderUseCase({ ids, events }),
-  addLine: addLineUseCase({ ids, events }),
-  cancelOrder: cancelOrderUseCase({ ids, events }),
-};
+  return {
+    app,
+    async build(boot) {
+      const databases = await database.build(boot, createSqlClient);
+      if (!databases.ok) return databases;
+      const db = databases.value.defaultDb();
+      const { ids, clock, metrics, logger } = boot;
+      const events = new Events(ids, clock);
+      const runner = new UseCaseRunner({ db, clock, ids, metrics, logger });
+      // ... placeOrderUseCase({ ids, events }) and the others, then routes
+    },
+  };
+}
 ```
 
-TypeScript has no declare step: you pass a `Db`, run the migration sets (the outbox set first) and
-build the runner yourself.
+`database.build` connects and applies the migration sets in registration order, the outbox
+first. `main.ts` calls `launch(demo.app, args, async (boot) => ...)`.
 
 </TabItem>
 <TabItem label="Rust">
@@ -971,7 +983,7 @@ database:
 
 Set `DATABASE_INSTANCES_MAIN_PASSWORD` rather than editing the file, or put secrets in
 `config/secrets.local.yaml` (never committed). The Java file also has `flowcatalyst.enabled: false`, so
-that example runs with no platform. The TypeScript example has no config file: you pass the `Db`.
+that example runs with no platform. The TypeScript example's file names database `orders` on `127.0.0.1`, and its `serve` reads the sign-in settings from the environment.
 
 ## Step 8: Running a scenario
 

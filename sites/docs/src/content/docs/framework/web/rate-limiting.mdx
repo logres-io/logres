@@ -782,13 +782,23 @@ ConcurrencyLimit.by(limiter)
 <TabItem label="TypeScript">
 
 ```ts
-// Not built yet: bound the database pool per worker instead.
-ctx.splitPoolSize(totalPoolMax);
+import { concurrencyLimit, createConcurrencyLimiter } from "@seroni/http";
+
+const limiter = createConcurrencyLimiter("api", {
+  maxConcurrent: 10,
+  maxQueued: 0, // no queue
+});
+if (!limiter.ok) return limiter;
+const limit = concurrencyLimit(limiter.value, { metrics: boot.metrics });
+if (!limit.ok) return limit;
+// limit.value is an HttpMiddleware: put it on the routes it guards
 ```
 
-A framework HTTP concurrency-limiter middleware (`ConcurrencyLimiter` / `PerKeyConcurrencyLimiter`) is
-**not built yet** in TypeScript. With multi-core workers via `serveCluster` (`@seroni/runtime`), use
-`ctx.splitPoolSize` (see [HTTP](/framework/web/http/#typescript-multi-core-http-workers)).
+`maxConcurrent` is 1 to 100 000 (required). `maxQueued` defaults to `maxConcurrent`; `0` means no
+queue. `maxWaitMs` defaults to 1 000 (1 to 60 000). `perKey: { keyResolver, maxPerKey }` caps what
+one key holds, with `ConcurrencyKeyResolvers.client()`, `principal()`, `clientAddress()` or
+`header(name)`. A limiter counts within one process: with workers from `serveCluster`, each worker
+has its own.
 
 </TabItem>
 <TabItem label="Rust">
