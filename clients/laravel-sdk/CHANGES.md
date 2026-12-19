@@ -1,5 +1,10 @@
 # Changes
 
+## Unreleased
+
+- Behaviour change (owner ruling 2026-12-19): `TsidGenerator::generate()` counts from the Unix epoch (1970-01-01), as the platform and the Seroni frameworks do, instead of odan/tsid's 2020-01-01. The platform reads a dispatch job's creation time from its id and treats a repeated id as the same job, so a job the outbox poller sends twice is now created once. Ids stay 13 upper-case Crockford characters, and every id made now sorts after every id made before (the time component only grows); ids you generate for your own records change scale, not format or order. Layout: 42 bits of milliseconds, a 12-bit sequence (monotonic within a process), 10 random bits.
+- Fix: `TsidGenerator::decode()`, `encode()` and `getTimestamp()` called odan/tsid methods that do not exist and threw. They now work; `getTimestamp()` reads an id made before the switch from its own 2020 epoch, so it gives the real time for both. `decode()` throws `InvalidArgumentException` for text that is not a 13-character TSID.
+
 ## 0.33.0
 
 - Behaviour change (platform, 2026-12-10): `subscriptions()->pause()` now holds the subscription: dispatch jobs are still created for its events and wait, pending, until `resume()`. What pause did before (no jobs are made) is now `subscriptions()->disable()`, and the platform migrates existing PAUSED subscriptions to DISABLED. Additive: `subscriptions()->disable()` / `enable()` (void; the platform answers 204), `connections()->disable()` / `enable()` (return the `Connection`, like `pause()` / `activate()`), and `DISABLED` in `SubscriptionStatus` and `ConnectionStatus`. A DISABLED connection's subscriptions create no jobs and a new dispatch job naming it is refused (409 `CONNECTION_DISABLED`). `resume()` refuses a DISABLED subscription (`SUBSCRIPTION_DISABLED`), `enable()` a PAUSED one (`SUBSCRIPTION_PAUSED`); likewise `activate()` / `enable()` on connections (`CONNECTION_DISABLED`, `CONNECTION_PAUSED`). Needs a platform with these routes.
