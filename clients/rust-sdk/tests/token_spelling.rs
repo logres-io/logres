@@ -16,8 +16,8 @@
 
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
-use logres_sdk::auth::{HmacTokenValidator, TokenValidator, TokenValidatorConfig};
 use jsonwebtoken::{Algorithm, EncodingKey, Header, encode};
+use logres_sdk::auth::{HmacTokenValidator, TokenValidator, TokenValidatorConfig};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
 const ALPHABET: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";

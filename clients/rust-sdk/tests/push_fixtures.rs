@@ -20,9 +20,7 @@ use std::sync::Mutex;
 
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
-use logres_sdk::outbox::{
-    CreatePush, OutboxDriver, OutboxError, OutboxManager, OutboxMessage,
-};
+use logres_sdk::outbox::{CreatePush, OutboxDriver, OutboxError, OutboxManager, OutboxMessage};
 use logres_sdk::push::{MintTicket, TicketKey, TicketMinter};
 use serde_json::Value;
 
