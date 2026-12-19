@@ -31,7 +31,8 @@ import { TabItem } from '@astrojs/starlight/components';
 import LangTabs from '../../../../components/LangTabs.astro';
 import Why from '../../../../components/Why.astro';
 
-A rate limit gives each caller a **budget**: so many requests per period, with a little room for
+A script guessing passwords, or one client's loop on an export endpoint, can use up what every caller
+shares. A rate limit gives each caller a **budget**: so many requests per period, with a little room for
 bursts. Once the budget is spent, the middleware answers `429 Too Many Requests` with `Retry-After`
 before the request reaches your handler. Limiters are built in code and passed to the middleware <Why title="Why no configuration section">A limiter is something an application can have many of, so it is code with its numbers as arguments, not a setting.</Why>.
 
@@ -117,7 +118,7 @@ router.route(
 </LangTabs>
 
 The policy says how much, the key says whose budget (here the signed-in person), and the middleware
-guards the route. The rest of this page covers each part. The normative text is the [rate-limiting
+guards the route. The full rules are in the [rate-limiting
 specification](/framework/specs/rate-limiting/).
 
 ## When to use a rate limit, and when not to
@@ -738,9 +739,9 @@ key. Behind no proxy, use the client address.
 A rate limit counts requests over time. A **concurrency limit** caps how many requests run at once, so
 requests that are within their budgets but arrive together, or each take long, cannot use up every
 thread and database connection. Requests over the cap wait in a short first-in, first-out queue; those
-that find it full, or wait too long, get `503 OVERLOADED` with `Retry-After: 1`. The rules are in the
-framework repository's resilience contract (`docs/contracts/resilience.md`, section 2), which is not
-published on this site yet. A limiter is built in code, and one limiter may guard many routes. For example:
+that find it full, or wait too long, get `503 OVERLOADED` with `Retry-After: 1`. A limiter is built in
+code, and one limiter may guard many routes. The full rules are in the framework repository's
+resilience contract (`docs/contracts/resilience.md`), not published on this site yet. For example:
 
 <LangTabs>
 <TabItem label="Go">
@@ -857,7 +858,7 @@ max_wait)` enables bounded queueing. `ConcurrencyPermit` releases its slot autom
 | IP literals | Go (`net/netip`), Rust (`std::net::IpAddr`) and TypeScript (`normalizeIpLiteral`) parse strictly and refuse leading zeros (`010.001.001.001`), short forms (`1.2.3`) and bare integers (`2130706433`), which Java's `InetAddress.ofLiteral` accepts |
 | IPv6 zones | Go drops a zone; Java, TypeScript and Rust reject named zones such as `%eth0`. An IPv4-mapped IPv6 address becomes its IPv4 key everywhere |
 | `X-Forwarded-For` | `ForwardedFor` / `forwardedFor` / `forwarded_for` split it the same way in every language |
-| Conformance | `conformance/ratelimit/gcra.json` and `http.json` are run by Go, Java, TypeScript (`ts/packages/ratelimit/test/ratelimit.test.ts`, plus a live Redis `EVALSHA` / `NOSCRIPT` reload test) and Rust (`rust/conformance/tests/ratelimit.rs`) |
+| Shared test cases | Every language runs the same cases (`conformance/ratelimit/gcra.json` and `http.json`), so the numbers, headers and Redis keys agree; TypeScript also tests a live Redis reloading its script |
 
 ## Testing
 
@@ -911,7 +912,7 @@ let api = MemoryRateLimiter::with_clock(
 )?;
 ```
 
-`rust/conformance/tests/ratelimit.rs` runs the shared conformance suite.
+`rust/conformance/tests/ratelimit.rs` runs the shared test cases.
 
 </TabItem>
 </LangTabs>

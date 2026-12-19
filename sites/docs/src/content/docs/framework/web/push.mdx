@@ -47,9 +47,11 @@ import LangTabs from '../../../../components/LangTabs.astro';
 import LangOnly from '../../../../components/LangOnly.astro';
 import Why from '../../../../components/Why.astro';
 
-A service does not hold push streams. It writes a **push** (a small message for the browsers and devices that are listening) as an outbox row, in the transaction of the change. The platform's push gateway holds the streams and delivers it. See the [specification](/framework/specs/push/), the [concept](/concepts/push/) and the [client guides](/guides/push/publish-and-subscribe/).
+An order board open in a browser goes stale as soon as someone else changes an order: it shows the old state until the user reloads. A **push** is a small message that tells the browsers and devices listening on a **topic** that something changed, so they read again at once.
 
-For example, here is a use case that announces an order change. The push is a step of the plan:
+Your service writes the push as an outbox row, in the transaction of the change. The Logres platform's push gateway holds the streams and delivers it. See the [concept](/concepts/push/) and the [client guides](/guides/push/publish-and-subscribe/).
+
+For example, a use case that announces an order change adds the push to its plan:
 
 <LangTabs>
 <TabItem label="Go">
@@ -140,25 +142,125 @@ flowchart LR
   G --> S2[Device stream]
 ```
 
-The diagram shows the whole path: the service only writes the row, and everything after the outbox is the platform's. With no platform running, the rows wait in the outbox, as events do. The gateway's side is on the [push gateway](/platform/push-gateway/) page.
+Your service only writes the row; everything after the outbox is the platform's. With no platform running, the rows wait in the outbox, as events do. The gateway's side is on the [push gateway](/platform/push-gateway/) page.
 
-| The guarantee | Detail |
-|---|---|
-| Sent only if the transaction commits | The push is a row in the use case's transaction |
-| Order | The pushes of one **message group** of one application arrive in outbox order. By default the group is the topic. Across groups there is no order |
-| No order, on request | A push with no message group is sent in concurrent batches |
-| Not kept for ever | The gateway keeps pushes for clients that resume only for its retention window |
+Because the push is a row in the use case's transaction, it is sent only if that transaction commits: a
+rolled-back change announces nothing. The pushes of one **message group** of one application arrive in
+outbox order; by default the group is the topic, and across groups there is no order. A push with no
+message group is sent in concurrent batches, in no order at all, which suits signal-only topics. The
+gateway keeps pushes for clients that reconnect only for its retention window, so a client away longer
+reloads its state ([below](#what-a-client-sees-when-it-missed-something)).
+
+## Who may listen: a rule or a ticket
+
+The gateway decides who may subscribe to a topic, and it knows only two things about your application: the **rules** you declared and synced, and the **tickets** your service signed. A rule admits a caller by who they are or which permissions they hold. A ticket is a short-lived grant your service mints after deciding, in its own code, that the caller may read.
+
+```mermaid
+sequenceDiagram
+  participant B as Browser
+  participant S as Your service
+  participant G as Push gateway
+  B->>S: POST /api/push/ticket with the topics
+  S-->>B: a signed ticket
+  B->>G: POST /api/push/subscriptions with the topics and tickets
+  G-->>B: stream token, granted and denied topics
+  B->>G: GET /api/push/stream
+```
+
+The diagram shows a browser page on your own origin. The gateway allows a call from another
+origin only without credentials, so the page cannot use a platform session there; it asks your
+service for a ticket and subscribes with that. A client that holds a platform credential (a bearer token, the platform session cookie, or
+a field worker's token) can subscribe at the gateway directly, and the gateway then applies your rules
+to it.
+
+So the question for each topic is what decides who may hear it, and whether the gateway can know that.
+
+**A permission, or who the caller is: declare a rule.** The gateway knows the caller's client,
+principal and permissions, so it can apply the rule itself. `shipping:board` requiring
+`shipping:shipment:read` lets every dispatcher of the client see the board; `shipping:driver:{principal}:jobs`
+lets each driver hear only their own jobs. A browser page gets its ticket from the
+[ready-made ticket route](#the-ready-made-ticket-route), which applies the same rules before it mints.
+
+**Data only your service has: declare no rule, and mint the ticket yourself.** Which depots a
+supervisor is assigned to, who owns a record, or what was shared with whom lives in your database, and
+the gateway cannot see it. Your own route makes the check and mints a ticket for exactly what the
+caller may hear, such as `shipping:depot:dep_7:board` for a supervisor of depot 7
+([a ticket for what a rule cannot say](#a-ticket-for-what-a-rule-cannot-say)).
+
+**Nothing: declare a public topic.** Anyone may hear `shipping:announcements`, signed in or not.
+
+For example, a shipping service declares rules for the board, the drivers' jobs and the
+announcements, and leaves the depot boards to tickets:
+
+<LangTabs>
+<TabItem label="Go">
+
+```go
+pd := push.Declare(app) // app code "shipping"
+pd.Topic("shipping:board", push.Requires("shipping:shipment:read"))
+pd.Topic("shipping:driver:{principal}:jobs")
+pd.PublicTopic("shipping:announcements")
+// shipping:depot:{id}:board has no rule: only tickets you mint grant it
+```
+
+</TabItem>
+<TabItem label="Java">
+
+```java
+Pushes pushes =
+    Pushes.builder(boot, db)
+        .application(new ApplicationCode("shipping"))
+        .topic("shipping:board", "shipping:shipment:read")
+        .topic("shipping:driver:{principal}:jobs")
+        .publicTopic("shipping:announcements")
+        // shipping:depot:{id}:board has no rule: only your tickets grant it
+        .build();
+```
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts
+const rules = [
+  pushRule("shipping:board", { requires: ["shipping:shipment:read"] }),
+  pushRule("shipping:driver:{principal}:jobs"),
+  publicPushRule("shipping:announcements"),
+  // shipping:depot:{id}:board has no rule: only your tickets grant it
+];
+```
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust
+let module = PushModule::new("shipping")
+    .topic("shipping:board", &["shipping:shipment:read"])
+    .topic("shipping:driver:{principal}:jobs", &[])
+    .public_topic("shipping:announcements");
+// shipping:depot:{id}:board has no rule: only your tickets grant it
+```
+
+</TabItem>
+</LangTabs>
+
+Three things follow from how the gateway decides. First, a rule admits on its own: the gateway does
+not ask your service again. If you also declared `shipping:depot:{id}:board` with a required
+permission, every holder of that permission could follow every depot's board, whatever your ticket
+route would have said; a topic whose readers depend on your data must match no rule. Second, a rule
+never reaches into another client, because a stream belongs to the caller's client and receives only
+that client's pushes (and the platform client's). Third, you may publish to a topic that no rule
+matches; only the tickets you mint then grant it.
 
 ## Setting up
 
-Declare the **topics** (each starts with your application's code) and who may subscribe to them. The rules are data: the sync below sends them to the gateway, which applies them.
+Declare the **topics** (each starts with your application's code) and the rules for the ones a permission or the caller's identity decides. The rules are data: the sync below sends them to the gateway, which applies them.
 
 <LangTabs>
 <TabItem label="Go">
 
 ```go
 pd := push.Declare(app)
-pd.Topic("shipping:shipment:{id}", push.Requires("shipping:shipment:read"))
+pd.Topic("shipping:board", push.Requires("shipping:shipment:read"))
 pd.Topic("shipping:driver:{principal}:jobs")
 pd.PublicTopic("shipping:announcements")
 
@@ -227,7 +329,7 @@ A rule with neither `{principal}` nor a required permission is refused at start-
 
 | Setting | Default | What it decides |
 |---|---|---|
-| `push.driver` | `platform` | The only value for a service. `postgres` or `redis` stops the service at start-up with a message that names the ruling |
+| `push.driver` | `platform` | The only value for a service. `postgres` or `redis` stops the service at start-up with a message that says the gateway hosts the streams |
 | `push.max-data-bytes` | 16384 | The largest push data, in bytes of compact JSON (1 to 65536) |
 | `push.ticket.key` | none, required | The keys that sign tickets: `<kid>:<base64url of a 32-byte Ed25519 seed>`, comma separated, the signing key first and the previous key second during a rotation |
 
@@ -443,11 +545,18 @@ Use them in `Plan::and_push(...)` or `pushes.publish(...)`.
 | Writing the row fails | `INTERNAL` / `PUSH` |
 | A bad id, client code or message group | The push is refused with a reason code (`PUSH_ID_INVALID`, `CLIENT_INVALID`) |
 
-[Long-running operations](/framework/core/long-running-operations/) and [workflows](/framework/core/workflows/) publish their progress as `PUSH` rows the same way when you give them the push module: Go `longrun.WithPushes(pushes)` and `workflow.WithPushes(pushes)`; Java `.pushes(pushes)` on the `LongRuns` and `Workflows` builders; TypeScript `pushes.forModules()`; Rust `with_pushes(LongRunPushes::new(&pushes))` on the long-run builder and `Workflows::with_pushes(WorkflowPushes::new(&pushes))`.
+[Long-running operations](/framework/core/long-running-operations/) and [workflows](/framework/core/workflows/) publish their progress as `PUSH` rows the same way when you give them the push module:
+
+| Language | Long-running operations | Workflows |
+|---|---|---|
+| Go | `longrun.WithPushes(pushes)` | `workflow.WithPushes(pushes)` |
+| Java | `.pushes(pushes)` on the `LongRuns` builder | `.pushes(pushes)` on the `Workflows` builder |
+| TypeScript | `pushes.forModules()` | `pushes.forModules()` |
+| Rust | `with_pushes(LongRunPushes::new(&pushes))` on the long-run builder | `Workflows::with_pushes(WorkflowPushes::new(&pushes))` |
 
 ## Rules and tickets
 
-A **rule** says who may follow a topic. A **ticket** is how a browser on your own origin subscribes: it names the topics, is signed with `push.ticket.key`, and is valid for two minutes. The gateway applies no rule to a subscriber that presents only a ticket, so whoever mints the ticket decides who may read.
+A **ticket** names the topics, is signed with `push.ticket.key`, and is valid for two minutes. The gateway applies no rule to a subscriber that presents only a ticket, so whoever mints the ticket decides who may read. There are two ways to mint one: the ready-made route, which applies your rules, and the plain mint, which applies none and follows your own check ([choosing between them](#who-may-listen-a-rule-or-a-ticket)).
 
 | In a rule | Matches |
 |---|---|
@@ -458,7 +567,7 @@ A **rule** says who may follow a topic. A **ticket** is how a browser on your ow
 
 ### The ready-made ticket route
 
-Mount the ticket route and write no ticket endpoint. `POST {api prefix}/push/ticket` (`/api` by default) takes `{"topics": [...]}` and mints a ticket only when every topic is a concrete topic of your application that a declared rule allows the caller, so a front end cannot ask for a topic it may not read.
+For every topic a rule covers, mount the ticket route and write no ticket endpoint. `POST {api prefix}/push/ticket` (`/api` by default) takes `{"topics": [...]}` and mints a ticket only when every topic is a concrete topic of your application that a declared rule allows the caller, so a front end cannot ask for a topic it may not read. It refuses a topic no rule matches.
 
 For example:
 
@@ -518,15 +627,15 @@ The second argument is the address a browser reaches the service at, for the cro
 | `403 TOPIC_FORBIDDEN` | One topic no declared rule allows the caller. Nothing is minted, and the message names no topic |
 | `413` | A body over 64 KiB |
 
-| Rule | Detail |
-|---|---|
-| Who may call | A `Context`, as on your other routes (a session or a bearer token); under a cookie session the cross-origin guard applies |
-| Logging | Never the ticket; a refusal with the caller and the number of topics, never the topics |
-| In the browser | `ticketsFromRoute()` (`@seroni/push`, also exported by `@seroni/ui/push`) is the reader's `getTickets` over this route |
+The route is authenticated like your other routes: the caller needs a `Context`, from a session or a
+bearer token, and under a cookie session the cross-origin guard applies. It never logs the ticket; a
+refusal is logged with the caller and the number of topics, never the topics, which may hold
+identifiers. In the browser, `ticketsFromRoute()` (`@seroni/push`, also exported by `@seroni/ui/push`)
+is the reader's `getTickets` over this route.
 
 ### A ticket for what a rule cannot say
 
-The plain mint checks nothing about who may read. Use it only after an access check of your own that a rule cannot express ("this caller may see shipment s-1"), or for a pattern, a ticket bound to a device key, or a stream expiry. For example, a route that grants one shipment:
+The plain mint checks nothing about who may read. Use it only after an access check of your own that a rule cannot express ("this caller may see shipment s-1"), or for a pattern, a ticket bound to a device key, or a stream expiry. Declare no rule for a topic you grant this way, or the rule admits every holder of its permission whatever your check says. For example, a route that grants one shipment:
 
 <LangTabs>
 <TabItem label="Go">
@@ -546,7 +655,7 @@ handler := func(w http.ResponseWriter, r *http.Request,
 	return httpfw.JSON(w, 200, map[string]string{"ticket": ticket})
 }
 rt := httpfw.NewRoutes("tickets")
-rt.HandleContext("GET /api/shipments/{id}/ticket", handler)
+rt.HandleContext("POST /api/shipments/{id}/ticket", handler)
 ```
 
 `TicketWith(cx, push.TicketOptions{ProofKey: "jkt-1"}, topics...)` binds the ticket to a device key.
@@ -982,6 +1091,7 @@ A database that ran the old `push` migrations keeps `fw_push_outbox`, `fw_push_l
 | Reading the state once and then listening | A change committed between the two is missed | Read the state again when the stream reports `subscribed` |
 | Publishing from the platform client's context by accident | A push in the `_platform` context goes to every stream on the topic, whatever the stream's client | Publish in the client's own context ([work for one client after another](/framework/core/context/#work-for-one-client-after-another)) |
 | Putting data in a push that not every subscriber may see | Everyone granted the topic gets the data | Send a signal; let the client read through your API |
+| A rule on a topic whose readers your own check decides | The rule admits every holder of its permission to every topic it matches, so your check in the ticket route protects nothing | Declare no rule for that topic; grant it only with [tickets you mint](#a-ticket-for-what-a-rule-cannot-say) |
 | A ticket endpoint of your own over the plain mint, with no access check | Every signed-in caller can follow every topic, because the gateway applies no rule to a ticket | Mount [the ticket route](#the-ready-made-ticket-route) |
 | Pointing the browser at your service's address | A service serves no push route | Use `{platform}/api` |
 | No sync after changing a rule or a key | The gateway still applies the old rules and keys | Run the `sync` command, or set `flowcatalyst.sync.on-boot` |

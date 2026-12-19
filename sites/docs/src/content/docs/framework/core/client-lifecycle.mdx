@@ -35,11 +35,16 @@ import { TabItem } from '@astrojs/starlight/components';
 import LangTabs from '../../../../components/LangTabs.astro';
 import Why from '../../../../components/Why.astro';
 
-An application serves many clients, and each one arrives, may be suspended, and leaves. The client lifecycle module keeps a **registry** of the clients you serve, a **gate** that refuses a client that is not served, **hooks** you register for each transition, and an **offboarding** that exports a leaving client's data, waits, purges it by the platform's date and records a proof.
+When the platform suspends a client, every application must stop serving it at once. When a client
+leaves, every application must hand back its data, delete it by the platform's date, and prove it.
+This module does that work. It keeps a **registry** (your clients and the state of each), a **gate**
+that refuses a client you do not serve, **hooks** where your code runs when a client arrives, is
+suspended, returns or leaves, and an **offboarding** that exports, waits, deletes and records a proof.
 
 ## Wiring the module
 
-For example, declare the module, build it, connect the platform and place the gate:
+For example, declare the module, build it with the stores that hold client data, connect the
+platform and put the gate in front of your routes:
 
 <LangTabs>
 <TabItem label="Go">
@@ -158,10 +163,6 @@ auth_service.gate_clients(Some(registry.gate()));
 
 `ServeClientLifecycle` subscribes the dispatch endpoint `client-lifecycle`, handles the module's jobs, declares its event types for the platform sync and holds deliveries for a client that is not served. The gate refuses HTTP requests, and the same registry holds dispatch deliveries. The module needs the [long-run module](/framework/core/long-running-operations/) (hooks run as steps of a run), the use-case runner and the Logres module with its receivers.
 
-:::note[Released]
-Go `go/v0.7.0` (`go/clientlifecycle`, `logres.ServeClientLifecycle`), Java `v0.4.3` (`ClientLifecycle` in `seroni-data`, `ClientLifecycleReceiver` in `seroni-logres`), Rust (`seroni-client-lifecycle`, `serve_client_lifecycle` and `serve_client_lifecycle_with_client`) and TypeScript (`@seroni/client-lifecycle`, `serveClientLifecycle` in `@seroni/logres/client-lifecycle`, not published).
-:::
-
 ## When to use it, and when not to
 
 Use it in any application that serves more than one client, or will. It decides whether a request for a client is served, and it is the only way the framework deletes a client's data.
@@ -176,7 +177,7 @@ Use it in any application that serves more than one client, or will. It decides 
 
 ## How it works
 
-The platform holds what every application must agree on: which clients exist, whether one is suspended, which applications it may use, and whether it is being offboarded, with a date. You hold what "being gone" means for your own tables and files. The **registry** is the table `fw_clients` in your database: one row per client, in one of six states.
+The platform holds what every application must agree on: which clients exist, whether one is suspended, which applications it may use, and whether it is being offboarded, with a date. You hold what "being gone" means for your own tables and files. The **registry** is the table `fw_clients` in your database: one row per client, in one of six states, which decide what happens to a request and to a delivery.
 
 | State | Requests | Deliveries | Next |
 |---|---|---|---|
@@ -187,14 +188,26 @@ The platform holds what every application must agree on: which clients exist, wh
 | `PURGING` | `403 CLIENT_CLOSED` | acknowledged and dropped | `PURGED` |
 | `PURGED` | `403 CLIENT_CLOSED` | acknowledged and dropped | `ONBOARDING` if the platform entitles the client again, as a new client |
 
-| Rule | What it means |
-|---|---|
-| The platform's read is the truth | An announcement (`platform:lifecycle:client:changed`) names only the client. The module asks the platform for the current state and applies the answer, so a forged, repeated or out-of-order announcement changes nothing. An answer whose revision is not newer is no change |
-| A lost announcement is repaired | An hourly reconcile (loop `client-lifecycle-reconcile`, on one replica) compares the registry with the platform's listing |
-| An unknown client | A request for a client with no row gets `403 CLIENT_NOT_SERVED`, and the module asks the platform about it (at most once a minute per client) |
-| Operators pass | A platform operator acting for a `SUSPENDED` or `OFFBOARDING` client is let through. `ONBOARDING`, `PURGING` and `PURGED` refuse everyone |
-| Only an announced offboarding purges | A client that is deleted, deactivated or disabled on the platform is held (`SUSPENDED`), never erased, because a mistake there must not destroy data |
-| Transitions are use cases | Each writes the row, its audit record and an event `{application}:lifecycle:client:*` (`onboarded`, `suspended`, `purged` and the others), so another subscriber can react <Why title="Why use cases">A transition is a write like any other, so it goes through the runner with its audit row and events, not around it.</Why> |
+**The platform's answer is the truth.** When a client changes, the platform sends an announcement
+(`platform:lifecycle:client:changed`) that names only the client. The module then asks the platform
+for the client's current state and applies the answer, so a forged, repeated or out-of-order
+announcement changes nothing; an answer whose revision is not newer is no change. If an announcement
+is lost, an hourly reconcile (the loop `client-lifecycle-reconcile`, on one replica) compares the
+registry with the platform's listing and repairs it.
+
+**A client you have never heard of is refused, then looked up.** A request for a client with no row
+gets `403 CLIENT_NOT_SERVED`, and the module asks the platform about that client, at most once a
+minute per client.
+
+**Operators get through a suspension.** A platform operator acting for a `SUSPENDED` or `OFFBOARDING`
+client is let through. `ONBOARDING`, `PURGING` and `PURGED` refuse everyone.
+
+**Only an announced offboarding deletes data.** A client that is deleted, deactivated or disabled on
+the platform is held (`SUSPENDED`), never erased, because a mistake there must not destroy data.
+
+**Every transition is a use case.** Each writes the row, its audit record and an event
+`{application}:lifecycle:client:*` (`onboarded`, `suspended`, `purged` and the others), so another
+subscriber can react. <Why title="Why use cases">A transition is a write like any other, so it goes through the runner with its audit row and events, not around it.</Why>
 
 ### Options
 
@@ -587,7 +600,7 @@ sequenceDiagram
 | Step | What happens |
 |---|---|
 | 1. Export | A long run of kind `client-export` calls the export hooks, which write under `clients/{client}/exports/{run}/{hook}/`, then writes `manifest.json` with each file's size and SHA-256. An application with no export hook has nothing to hand over, and the export counts as done at once |
-| 2. Wait | The purge starts at `purge_at`: the platform's date minus `client-lifecycle.purge-lead` (72 hours), so a purge of many rows is complete by the date. It is a [durable timer](/framework/core/write-path/), not an in-process one |
+| 2. Wait | The purge starts at `purge_at`: the platform's date minus `client-lifecycle.purge-lead` (72 hours), so a purge of many rows is complete by the date. It is a [durable timer](/framework/core/events-and-outbox/#durable-timers), not an in-process one |
 | 3. Your floor | `purge_at` is never earlier than the announcement plus `client-lifecycle.min-wait` (30 days). A date that would need an earlier purge records `DATE_TOO_NEAR`, and the purge waits for an operator to confirm it (`POST /api/admin/clients/{client}/confirm-date`): one mistaken account on the platform must not erase a client within the hour |
 | 4. Export must be there | If the export has not succeeded at `purge_at`, the purge does not start: the row gets `EXPORT_NOT_DONE` and counts as overdue. An operator gets the export through, or purges without it (`POST /api/admin/clients/{client}/purge-without-export`, with the client's code typed in the body as `confirm`), which the proof records |
 | 5. Claim | The module tells the platform it is about to purge. The platform accepts, and from then on refuses to cancel, or answers that the offboarding was cancelled, and nothing is deleted |
@@ -785,6 +798,12 @@ let proofs = registry.proofs(&acme).await?;
 
 A good test serves a client and asserts the onboarding hook's rows; suspends it and asserts `CLIENT_SUSPENDED`; offboards it, moves the clock past the purge, and asserts that its rows and objects are gone, another client's are not, the proof exists and the platform has the report.
 
+## Releases
+
+:::note[Released]
+Go `go/v0.7.0` (`go/clientlifecycle`, `logres.ServeClientLifecycle`), Java `v0.4.3` (`ClientLifecycle` in `seroni-data`, `ClientLifecycleReceiver` in `seroni-logres`), Rust (`seroni-client-lifecycle`, `serve_client_lifecycle` and `serve_client_lifecycle_with_client`) and TypeScript (`@seroni/client-lifecycle`, `serveClientLifecycle` in `@seroni/logres/client-lifecycle`, not published).
+:::
+
 ## Not built
 
 | Gap | Today |
@@ -792,4 +811,4 @@ A good test serves a client and asserts the onboarding hook's rows; suspends it 
 | An admin page | The operators' operations exist under `/api/admin/clients`, with no screen |
 | A run against a real platform | Not verified; the tests run against the framework's fake of the platform's calls. A local service without the platform uses `clientlifecycle.Static` (Go), `staticClients` (Java and TypeScript) or `static_clients` (Rust) |
 
-The specification is `docs/contracts/tenant-lifecycle.md` in the framework repository.
+The rules are in the [client lifecycle specification](/framework/specs/tenant-lifecycle/).

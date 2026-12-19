@@ -211,12 +211,12 @@ that passed the permission, the parameters and the body rules.
 Write one for every JSON endpoint that something else calls: your SPA, another service, a
 customer's integration.
 
-| You get | So that |
-|---|---|
-| One validator for the body | The server, the document and the browser's form check the same rules |
-| The permission check before anything is read | A caller without the permission gets `403` and learns nothing about the body rules |
-| The document and the generated client | The browser cannot call an endpoint that does not exist |
-| Start-up checks | A declared operation that is not bound, a bound one that was not declared, or a type the document cannot describe fails start-up, not a caller |
+You get one validator for the body, so the server, the document and the browser's form check the same
+rules. The permission is checked before anything is read, so a caller without it gets `403` and learns
+nothing about the body rules. The document and the generated client mean the browser cannot call an
+endpoint that does not exist. And start-up checks catch a declared operation that is not bound, a bound
+one that was not declared, or a type the document cannot describe, so the service fails to start rather
+than failing a caller.
 
 Write a plain route when the endpoint is not a JSON API. Plain routes are not in the document; see
 [HTTP](/framework/web/http/).
@@ -678,8 +678,8 @@ An operation takes `at: group.at(suffix)` in place of `path`; giving both is a s
 | Route options | `group.With(...)` (middleware, a rate limit, `MaxBody`) apply when the operation is bound, before the binding's own |
 | Mistakes | A prefix without a leading `/`, or a suffix without one, is a start-up problem like any descriptor problem |
 
-The document does not change: the orders demo declared with groups writes the same bytes as before,
-checked against the shared conformance vector. Groups are built in Go and TypeScript; Java and
+The document does not change: the orders demo declared with groups writes exactly the same document
+as before, which a shared test checks. Groups are built in Go and TypeScript; Java and
 Rust follow the same contract. <Why title="Why the prefix is fixed where the operation is written">Prefixing a list of routes when it is mounted makes an operation's path depend on the line that mounts it. Resolved when the operation is built, the path is one value that the document, the routes command, MCP tools and tests all see.</Why>
 
 ### One declare and one build per domain
@@ -1598,16 +1598,16 @@ let got = openapi_json().expect("emit orders-demo openapi");
 assert_eq!(got, want, "must match byte-for-byte");
 ```
 
-`TestClient::new(dispatcher)` invokes operations in-process. The conformance vectors run in
-`rust/conformance/tests/openapi.rs`.
+`TestClient::new(dispatcher)` invokes operations in-process; `rust/conformance/tests/openapi.rs`
+shows a full test.
 
 </TabItem>
 </LangTabs>
 
 The framework's own tests validate every emitted document against the OpenAPI 3.1 schema, and the
-JSON the typed writer produces against the emitted schemas. Every language's emitter is held
-to the same output by the shared vectors `conformance/openapi/fixture.json`, `auth.json` and
-`orders-demo.json`.
+JSON the typed writer produces against the emitted schemas. Every language runs the same shared
+test cases (`conformance/openapi/fixture.json`, `auth.json` and `orders-demo.json`), so the same
+operations give the same document whichever language serves them.
 
 ## Not provided
 
@@ -1695,7 +1695,7 @@ let doc = router.emit_openapi()?;
 | Register and emit | `router.openapi_info(...)`, `router.security_scheme(...)`, `router.operation(spec, handler, opts)`, `router.emit_openapi()` | Register routes and specs together and emit deterministic OpenAPI 3.1 JSON |
 | Validation | `seroni_http::validate::Validator<T>` with `not_blank`, `max_length`, `pattern`, `range_*`, `size`, `one_of_str`, `each_str`, `nested`, `each_valid` | Self-describing validators feeding `check(&body)` and the schema constraints |
 | Pagination | `CursorPage<T>`, `NoBody`, `Base64Bytes`, `IsoDuration` | Standard pagination and wire-format wrappers |
-| Testing | `router.emit_openapi()`, `TestClient::new(dispatcher)`, `rust/conformance/tests/openapi.rs` | Drift-test the committed documents and run the conformance vectors |
+| Testing | `router.emit_openapi()`, `TestClient::new(dispatcher)`, `rust/conformance/tests/openapi.rs` | Drift-test the committed documents and run the shared test cases |
 
 </TabItem>
 </LangTabs>

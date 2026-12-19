@@ -1,31 +1,130 @@
 ---
 title: Benchmarks
-description: Pinned-CPU Linux benchmarks for Seroni Java (JVM & GraalVM Native PGO), Seroni Go, Seroni Rust, and Seroni TypeScript (Bun AOT & Node uWebSockets.js) across 1, 2, and 4 CPUs on Google Axion ARM64 and Intel Xeon Sapphire Rapids x86_64 with Local NVMe SSD.
+description: How fast and how lean a Seroni service is in each runtime (Java on the JVM and as a native image, Go, Rust, TypeScript on Bun and on Node), measured on the same small PostgreSQL API with 1, 2 and 4 CPUs on ARM64 and x86_64 servers, and how to read the numbers.
 ---
 
 import SeroniBenchmarks from '../../../components/SeroniBenchmarks.vue';
 
-All six Seroni runtimes — **Seroni Java JVM** (Java 25, Vert.x 5 `io_uring`, virtual threads, `VirtualConnectionPool`), **Seroni Java Native PGO** (Oracle GraalVM 25 native-image with PGO + `-march=native`), **Seroni Go** (`net/http`, `pgxpool`, `GOGC=400`), **Seroni Rust** (`hyper`, `sqlx`), **Seroni TypeScript (Bun AOT)** (`bun build --compile --bytecode`, `HTTP_WORKERS=auto`, `SO_REUSEPORT`, `Bun.SQL`), and **Seroni TypeScript (Node)** (`uWebSockets.js`, `HTTP_WORKERS=auto`, `postgres.js`) — measured side by side in pinned Linux containers against the same 6-endpoint PostgreSQL 18.7 API on bare-metal Local NVMe SSD across both **ARM64 (Google Axion, default)** and **x86_64 (Intel Xeon Sapphire Rapids)**.
+These benchmarks answer two questions an evaluator asks: is the framework fast enough, and does
+the language you choose change that? Each of Seroni's runtimes serves the same small API backed by
+PostgreSQL, on the same machine, with the same CPU limit, and the charts below compare them.
+
+**The short answer.** On writes, which is what a business service mostly waits on, every compiled
+or native runtime reaches the same ceiling: about **13,000 to 15,000 committed transactions a second
+on 4 CPUs**. That ceiling is the database's disk, not the framework, so the language you choose does
+not change how many changes a service can commit. Where the runtimes do differ is memory, start-up
+time and raw HTTP speed with no database involved: Rust and Go idle at a few megabytes and start in
+well under a tenth of a second; Java on the JVM starts slowest and, with TypeScript on Node, needs
+the most memory; a Java native image closes most of that gap.
+
+## The six runtimes
+
+| Runtime | What it runs on |
+|---|---|
+| **Seroni Java JVM** | Java 25, Vert.x 5 with `io_uring`, virtual threads, `VirtualConnectionPool` |
+| **Seroni Java Native PGO** | Oracle GraalVM 25 native image, with profile-guided optimisation (PGO) and `-march=native` |
+| **Seroni Go** | `net/http`, `pgxpool`, `GOGC=400` |
+| **Seroni Rust** | `hyper`, `sqlx` |
+| **Seroni TypeScript (Bun AOT)** | `bun build --compile --bytecode`, `HTTP_WORKERS=auto`, `SO_REUSEPORT`, `Bun.SQL` |
+| **Seroni TypeScript (Node)** | `uWebSockets.js`, `HTTP_WORKERS=auto`, `postgres.js` |
+
+## The API they all serve
+
+Every runtime serves the same six endpoints against the same seeded PostgreSQL 18.7 schema (`users`,
+`posts`, `comments`). Three touch the database; three do not, and show the cost of the HTTP layer
+alone.
+
+| Endpoint | What it does |
+|---|---|
+| `GET /api/posts/{id}` | One-row PostgreSQL lookup by primary key, returned as JSON |
+| `GET /api/posts?page=N` | A page of 15 rows, each with its user and a count of its comments |
+| `POST /api/posts/{id}/comments` | A validated JSON body, a check that the post exists, then an insert of the comment and an update of the post in one ACID transaction |
+| `GET /api/json` | A small JSON payload, no database |
+| `GET /api/text` | Plain text, no database |
+| `GET /api/echo/{name}/{n}` | Path parameters with constraints, no database |
 
 <SeroniBenchmarks client:load />
 
-## Methodology & Hardware
+## How to read the numbers
 
-- **ARM64 Host (Default):** Google Cloud `c4a-standard-16-lssd` (**Google Axion ARMv9 Neoverse V2**, 16 physical cores, 64 GB RAM, Local NVMe SSD, Ubuntu 24.04 ARM64).
-- **x86_64 Host (Toggle):** Google Cloud `c3-standard-22-lssd` (**Intel Xeon Platinum 8481C Sapphire Rapids**, 22 vCPUs, 88 GB RAM, Local NVMe SSD, Ubuntu 24.04 x86_64).
-- **CPU Isolation:** On both hosts, each service container is pinned strictly to **4 CPUs (`0–3`)**, **2 CPUs (`0–1`)**, or **1 CPU (`0`)**. The load generator (`wrk -t4 -c64 -d8s --latency` after a 10 s warm-up) is pinned to **CPUs `4–7`**, **PostgreSQL 18.7** (data & WAL directly on Local NVMe SSD, `synchronous_commit=on`, `shared_buffers=1GB`) to **CPUs `8–12`**, and the `/proc` memory/CPU sampler to **CPU `13`**.
-- **Contract Verification & Zero Errors:** Every endpoint response schema, status code, validation error, and database side effect is verified before timing begins. Every reported figure had **0 non-2xx responses and 0 socket errors**.
-- **Pool Sizing & Worker Scaling:** Every runtime uses a total pool budget of `pool.max = 16` against the identical seeded PostgreSQL schema (`users`, `posts`, `comments`). On TypeScript with `HTTP_WORKERS=auto`, the runtime detects the pinned CPU count, runs inline with zero overhead on 1 CPU, and splits the 16-connection pool evenly across 2 or 4 `SO_REUSEPORT` workers (`splitPoolSize`).
+| Figure | What it means |
+|---|---|
+| req/s | Requests answered a second, all of them successful |
+| p50, p99 | The time within which half, and 99 in every 100, of the requests were answered |
+| Idle, peak memory | Resident memory with no load, and the most it reached under load |
+| Start-up | The time from starting the process to the first successful HTTP response |
+| ACID tx/s | Committed write transactions a second, from the `POST .../comments` endpoint |
 
-## Caveats & Reading These Numbers
+**Why writes hit a ceiling.** PostgreSQL runs here with `synchronous_commit=on`: a transaction is
+not reported committed until its write-ahead log (WAL) is flushed to disk. Every runtime therefore
+waits on the same NVMe disk, and once a runtime can keep the database busy, a faster runtime does not
+commit more. That is why the write figures of very different runtimes sit within a few percent of
+each other.
 
-:::caution[Observability is active by default]
-Unlike bare HTTP microbenchmarks, every Seroni measurement runs through the **full production framework pipeline**: per-request correlation IDs, W3C `traceparent` handling, Prometheus HTTP request duration/count metrics, health and graceful-drain guards, and database connection/statement instrumentation (`TracedDataSource` / `VirtualConnectionPool` scrape-time gauges in Java, `pgxpool` instrumentation in Go, `seroni-http` dispatcher metrics in Rust, `@seroni/http` metrics & correlation middleware in TypeScript). Only access-log output is set to `WARN` so synchronous container stdout does not bottleneck throughput.
+## Results by runtime
+
+**ACID write transactions.** With the WAL on local NVMe SSD, all five compiled or native
+multi-core runtimes sit at the disk's ceiling: **13.4k to 15.3k ACID tx/s on 4-CPU ARM64 Axion**
+(Seroni Java JVM `15,295`, Seroni TS Bun AOT `15,143`, Seroni Go `14,786`, Seroni Native PGO
+`13,947`, Seroni Rust `13,382`) and **12.2k to 13.4k ACID tx/s on 4-CPU x86_64 Xeon**.
+
+**Seroni Rust** (`hyper` + `sqlx`) has the fastest pure HTTP throughput at every CPU count on both
+architectures: **`282.6k req/s`** text and **`280.7k`** JSON on 4-CPU ARM64, **`311.9k`** text and
+**`309.0k`** JSON on x86_64. It wins every workload on **1-CPU ARM64** (`25.1k` one-row read, `7.5k`
+paginated, `8.5k` write tx, `77.8k` text), with the smallest footprint (`1 MB` idle, `4–6 MB` peak)
+and the fastest start-up (`48–68 ms`).
+
+**Seroni Java JVM** (Vert.x 5 `io_uring` + `VirtualConnectionPool`) leads **all three PostgreSQL
+workloads on 4-CPU ARM64 Axion**: `77.6k req/s` one-row read, `15,902 req/s` 15-row paginated read,
+`15,295 req/s` ACID write tx. Its peak memory is **2.5×** lower on ARM64 than on x86_64 (`411 MB`
+against `1,034 MB`). `VirtualConnectionPool` uses no platform threads and keeps a prepared-statement
+cache per connection.
+
+**Seroni Java Native PGO** (GraalVM 25 PGO + `-march=native`, `-Xmx64m`) starts **10×** faster than
+the JVM (`60–74 ms` against `663–757 ms`) and uses **11× to 28×** less peak memory (`8 MB` idle,
+`36 MB` peak), while serving `177.7k` to `201.5k req/s` HTTP, `62.3k` to `64.5k req/s` one-row read,
+and `13,947` (ARM64) or `12,235` (x86_64) ACID write tx/s.
+
+**Seroni Go** (`net/http` + `pgxpool`, `GOGC=400`, `GOMEMLIMIT=256MiB`) is consistent across both
+architectures: **`3 MB` idle and `34–35 MB` peak** memory, `54–76 ms` start-up, `67.5k` to
+`67.7k req/s` one-row read, `14,771` (ARM64) or `14,043` (x86_64) paginated read, and `14,786`
+(ARM64) or `12,898` (x86_64) write tx/s.
+
+**Seroni TypeScript** (Bun AOT and Node uWS) shows the largest difference between the two
+architectures. On **x86_64 Sapphire Rapids**, Bun AOT leads **every runtime** on one-row PostgreSQL
+reads (`112.7k req/s`) and reaches `288.3k req/s` HTTP (`3.98×` from 1 to 4 CPUs) in `117 MB` peak
+memory. On **ARM64 Axion**, Bun AOT still reaches **`73.3k req/s`** one-row read and **`15,143 req/s`**
+ACID writes (level with the JVM at the disk's ceiling), while pure HTTP drops by about half
+(`142.9k` against `288.3k`), because the JavaScript engines' JIT and SIMD work is better tuned for
+x86_64.
+
+## How they were measured
+
+| | |
+|---|---|
+| ARM64 host (the default view) | Google Cloud `c4a-standard-16-lssd`: **Google Axion ARMv9 Neoverse V2**, 16 physical cores, 64 GB RAM, local NVMe SSD, Ubuntu 24.04 ARM64 |
+| x86_64 host | Google Cloud `c3-standard-22-lssd`: **Intel Xeon Platinum 8481C Sapphire Rapids**, 22 vCPUs, 88 GB RAM, local NVMe SSD, Ubuntu 24.04 x86_64 |
+| CPU isolation | Each service container is pinned to **4 CPUs (`0–3`)**, **2 CPUs (`0–1`)** or **1 CPU (`0`)**. The load generator runs on CPUs `4–7`, PostgreSQL on CPUs `8–12`, the `/proc` memory and CPU sampler on CPU `13` |
+| Load | `wrk -t4 -c64 -d8s --latency` after a 10 s warm-up |
+| PostgreSQL | **18.7**, data and WAL directly on local NVMe SSD, `synchronous_commit=on`, `shared_buffers=1GB` |
+| Connection pool | Every runtime has a total budget of `pool.max = 16`. TypeScript with `HTTP_WORKERS=auto` detects the pinned CPU count, runs in one process on 1 CPU, and splits the 16 connections evenly across 2 or 4 `SO_REUSEPORT` workers (`splitPoolSize`) |
+| Correctness | Every endpoint's response schema, status code, validation error and database side effect is checked before timing begins. Every reported figure had **0 non-2xx responses and 0 socket errors** |
+
+:::caution[Observability is on, as in production]
+Unlike bare HTTP microbenchmarks, every measurement runs through the framework's full request
+pipeline: per-request correlation ids, W3C `traceparent` handling, Prometheus request duration and
+count metrics, health and graceful-drain guards, and database connection and statement
+instrumentation (`TracedDataSource` and `VirtualConnectionPool` scrape-time gauges in Java, `pgxpool`
+instrumentation in Go, `seroni-http` dispatcher metrics in Rust, `@seroni/http` metrics and
+correlation middleware in TypeScript). Only the access log is set to `WARN`, so that writing every
+request to the container's standard output does not become the bottleneck.
 :::
 
-- **ACID write transactions (`POST /api/posts/{id}/comments`):** With PostgreSQL WAL directly on Local NVMe SSD (`synchronous_commit=on`), all five compiled/native multi-core runtimes sit right at the NVMe WAL ceiling — **13.4k–15.3k ACID tx/s on 4-CPU ARM64 Axion** (**Seroni Java JVM** `15,295`, **Seroni TS Bun AOT** `15,143`, **Seroni Go** `14,786`, **Seroni Native PGO** `13,947`, **Seroni Rust** `13,382`) and **12.2k–13.4k ACID tx/s on 4-CPU x86_64 Xeon**.
-- **Seroni Rust (`hyper` + `sqlx`):** Fastest pure HTTP throughput across every CPU tier on both architectures (**`282.6k req/s`** text / **`280.7k`** JSON on 4-CPU ARM64; **`311.9k`** text / **`309.0k`** JSON on x86_64), wins every single workload on **1-CPU ARM64** (`25.1k` 1-row read, `7.5k` paginated, `8.5k` write tx, `77.8k` text), with the smallest footprint (`1 MB` idle, `4–6 MB` peak) and fastest startup (`48–68 ms`).
-- **Seroni Java JVM (Vert.x 5 `io_uring` + `VirtualConnectionPool`):** Leads **all three PostgreSQL workloads on 4-CPU ARM64 Axion** (`77.6k req/s` 1-row read, `15,902 req/s` 15-row paginated, `15,295 req/s` ACID write tx) while cutting peak memory **2.5×** on ARM64 vs x86_64 (`411 MB` vs `1,034 MB`), powered by `VirtualConnectionPool` (0 platform threads, per-connection prepared statement cache, scrape-time gauges).
-- **Seroni Java Native PGO (GraalVM 25 PGO + `-march=native`, `-Xmx64m`):** Cuts startup **10×** (`60–74 ms` vs `663–757 ms`) and peak memory **11×–28×** (`8 MB` idle, `36 MB` peak) while delivering `177.7k`–`201.5k req/s` HTTP, `62.3k`–`64.5k req/s` 1-row read, and `13,947` (ARM64) / `12,235` (x86_64) ACID write tx/s.
-- **Seroni Go (`net/http` + `pgxpool`, `GOGC=400`, `GOMEMLIMIT=256MiB`):** Consistent across both architectures in **`3 MB` idle / `34–35 MB` peak RAM** and `54–76 ms` startup — `67.5k`–`67.7k req/s` 1-row read, `14,771` (ARM64) / `14,043` (x86_64) paginated read, and `14,786` (ARM64) / `12,898` (x86_64) write tx/s.
-- **Seroni TypeScript (Bun AOT & Node uWS — ARM64 vs x86_64):** JavaScript engines show the largest architecture split. On **x86_64 Sapphire Rapids**, **Seroni TS Bun AOT** leads **every runtime** on 1-row PG reads (`112.7k req/s`) and hits `288.3k req/s` HTTP (`3.98×` 1→4 CPU scaling) in `117 MB` peak RAM. On **ARM64 Axion**, Bun AOT still hits **`73.3k req/s`** 1-row read and **`15,143 req/s`** ACID writes (matching JVM at the WAL ceiling), while pure HTTP drops roughly `2×` (`142.9k` vs `288.3k`) due to JSC/V8 x86_64 JIT and SIMD advantages.
+## What these numbers do not tell you
+
+- **Your own workload.** The API is deliberately small. A service whose transactions write more rows,
+  or whose queries are heavier, reaches the disk's ceiling at a different rate. Measure your own
+  service before you size a deployment.
+- **A reason to pick a language on speed.** On database work the runtimes are close. Choose by your
+  team and your tooling ([Choosing a language](/framework/#choosing-a-language)); the differences that
+  matter in practice are memory and start-up, for example when you run many small replicas.

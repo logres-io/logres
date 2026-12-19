@@ -37,8 +37,9 @@ import Why from '../../../../components/Why.astro';
 
 Prices, weights and totals go wrong quietly in floating point (`0.1 + 0.2` is `0.30000000000000004`),
 and a split invoice drifts by a cent. These types keep amounts exact, tie money to a currency and
-quantities to a unit, and round only where you say so. Every language gives the same digits,
-checked against shared vectors ([Conformance](/framework/conformance/)). The rules are in the
+quantities to a unit, and round only where you say so. A calculation gives the same digits in every
+language, so a Java service and a Go service agree on an invoice to the cent
+([Conformance](/framework/conformance/)). The rules are in the
 [measure specification](/framework/specs/measure/).
 
 ## Price, round once, split
@@ -243,7 +244,7 @@ assert_eq!(q.to_string(), "0.3333");
 </TabItem>
 </LangTabs>
 
-The text and scale rules are the same in all three:
+The text and scale rules are the same in every language:
 
 | Rule | Result |
 |---|---|
@@ -259,7 +260,7 @@ The text and scale rules are the same in all three:
 ## Rounding modes
 
 Seven modes, the meanings of `java.math.RoundingMode` (there is no `UNNECESSARY`). A tie is a value
-exactly half-way. These are the results of rounding to scale 0, from `conformance/measure/rounding.json`:
+exactly half-way. These are the results of rounding to scale 0, the same in every language:
 
 | Mode | Rule | 2.5 | -2.5 | 3.5 |
 |---|---|---|---|---|
@@ -398,9 +399,10 @@ assert_eq!(err.code(), seroni_measure::CODE_CURRENCY_MISMATCH);
 
 ## Money
 
-`Currency` is an ISO 4217 code with its minor units, from `conformance/measure/iso4217.json` (from
-the JDK's list, which keeps withdrawn codes; codes with no defined fraction are left out). All three
-languages embed the same file. `Money` is a decimal amount and a currency.
+A `Currency` is an ISO 4217 code with its minor units (the digits after the point: 2 for `ZAR`, 0
+for `JPY`). Every language uses the same built-in currency list, taken from the JDK's, so withdrawn
+codes are kept and codes with no defined fraction are left out. `Money` is a decimal amount and a
+currency.
 
 For example, a rate times a quantity, then rounded to minor units:
 
@@ -590,7 +592,7 @@ Converting money that is not in `from` is `CURRENCY_MISMATCH`.
 ## Units and quantities
 
 A `Unit` is identified by its UN/ECE Recommendation 20 code (`KGM`, `TNE`, `MTQ`, `LTR`, `C62`),
-which is the wire form. The table is `conformance/measure/units.json`: 42 units, every factor an
+which is the wire form. The built-in table, the same in every language, has 42 units, every factor an
 exact fraction (1 lb is exactly 0.45359237 kg). Parsing takes the code (case-sensitive) or an alias
 (case-insensitive, ASCII: `kg`, `m3`, `L`, `degC`, `PX`; `each` is `C62`). You can add your
 partners' spellings to a registry; the built-in table cannot change.
@@ -1016,9 +1018,10 @@ Values are plain values, so a test builds them directly.
 | TypeScript | `Decimal.mustParse`, `Money.mustParse`, `Quantity.mustParse` |
 | Rust | `Decimal::parse`, `Money::parse`, `Quantity::parse` |
 
-The shared vectors in `conformance/measure/` (decimals, rounding, money, conversions, packaging,
-pricing, errors) are run by Go (`go/internal/conformance`), Java and Rust
-(`rust/conformance/tests/measure.rs`). Go also checks that a value round-trips through PostgreSQL.
+You do not need to test the arithmetic itself: the framework runs one shared set of cases
+(decimals, rounding, money, conversions, packaging, pricing, errors) in each language, and Go also
+checks that a value survives a round trip through PostgreSQL. Test your own rules: which mode you
+round with, and where.
 
 ## Common mistakes
 

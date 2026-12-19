@@ -36,7 +36,7 @@ import { TabItem } from '@astrojs/starlight/components';
 import LangTabs from '../../../../components/LangTabs.astro';
 import Why from '../../../../components/Why.astro';
 
-Administrators need a place to answer ordinary questions: who has access, which roles exist, which event types the application publishes, whether a delivery failed. The platform console shows every application and is for platform operators. Every application gets the same small administration area instead, inside its own SPA and behind its own sign-in. The normative text is the [admin specification](/framework/specs/admin/).
+Administrators need a place to answer ordinary questions: who has access, which roles exist, which event types the application publishes, whether a delivery failed. The platform console shows every application and is for platform operators. Every application gets the same small administration area instead, inside its own SPA and behind its own sign-in. The full rules are in the [admin specification](/framework/specs/admin/).
 
 ## Wiring it
 
@@ -183,25 +183,12 @@ flowchart LR
   S --> C[Answer confined to the application's own records]
 ```
 
-A platform-backed section calls the platform as the application's own **service account** (its platform credential, not the signed-in person's), so a person who is refused never causes a platform call. Two consequences to know before you grant access:
-
-| Consequence | What it means |
-|---|---|
-| The pages are application-wide | They are not narrowed to the signed-in person's client: the service account reaches every client the application is enabled for, and the permission is the gate. Someone with `{app}:admin:users:view` sees the users of every client |
-| Platform records name the service account | An invitation sent from the admin area is recorded against the application's service account, not the person who clicked, and the framework does not audit admin writes itself |
-
-## Where the pieces live
-
-| Piece | Go | Java | TypeScript | Rust |
-|---|---|---|---|---|
-| Registry, gate, navigation, about, config | package `admin` | `Admin`, `AdminSection`, `AdminRegistry` in `seroni-http` | `declareAdmin`, `adminSection`, `visibleTo`, `pageOf` in `@seroni/admin` | `AdminRegistry`, `AdminRuntime`, `AdminSection`, `AdminOperation` and `register_config_section` in `seroni-admin` |
-| Event types and roles, users and invitations, events and dispatch jobs | `platformadmin`: `Catalog`, `Users`, `Activity` | `PlatformAdmin` in `seroni-logres`: `declareEventTypesAndRoles`, `declareUsers`, `declareActivity` | `eventTypesAdmin`, `rolesAdmin`, `usersAdmin`, `activityAdmin`, `adminDefinitions` in `@seroni/admin/platform` | `register_catalog_sections`, `register_users_section`, `register_activity_section` in `seroni-logres` |
-| Platform config section | not yet | `declareConfig` (`PlatformAdmin`) | `platformConfigAdmin` in `@seroni/admin/platform-config` | not yet |
-| The platform calls behind the sections | `logres.PlatformClient` | `PlatformHttp` (interim) in `seroni-logres` | `PlatformAdminClient` in `@seroni/logres` | `PlatformClient`, `PlatformError` in `seroni-logres` |
-| Server-rendered admin pages | `fwui/adminui` | `AdminPages` in `seroni-ui` | `AdminPages` in `@seroni/admin-ui` | not yet |
-| Platform stand-in for tests | `logres/fakeplatform` | `FakePlatform` in `seroni-testing` | an in-process HTTP server | an in-process HTTP server (see [Testing](#testing)) |
-
-The SPA side is in `@seroni/ui`: `FwAdminShell`, `FwAdminAbout`, `adminRoutes`, `adminNavigation`, `useAdminNavigation`, `AdminPage` and the data pages (`standardAdminPages`, `replaceAdminPage`, `AdminDataApi`, `adminPermissions`). See [The UI](#the-ui).
+A platform-backed section calls the platform as the application's own **service account** (its platform credential, not the signed-in person's), so a person who is refused never causes a platform call. Two consequences follow, and you should know them before you grant access. The pages are
+application-wide: they are not narrowed to the signed-in person's client, because the service account
+reaches every client the application is enabled for, and the permission is the only gate. Someone with
+`{app}:admin:users:view` sees the users of every client. And platform records name the service
+account: an invitation sent from the admin area is recorded against the application's service account,
+not the person who clicked, and the framework does not audit admin writes itself.
 
 ## Permissions
 
@@ -976,9 +963,22 @@ The icons the pages use are in the package's own list (`fcIcons`), so an applica
 | Renaming the suggested role on a live system | The platform gets a new role; holders of the old one lose access | Give everyone who held the old role the new one |
 | Adding the config or platform sections to an operators-only area | They are not operators-only, so start-up fails naming the section | Keep the area for client use, or leave those sections out |
 
+## Where the pieces live
+
+| Piece | Go | Java | TypeScript | Rust |
+|---|---|---|---|---|
+| Registry, gate, navigation, about, config | package `admin` | `Admin`, `AdminSection`, `AdminRegistry` in `seroni-http` | `declareAdmin`, `adminSection`, `visibleTo`, `pageOf` in `@seroni/admin` | `AdminRegistry`, `AdminRuntime`, `AdminSection`, `AdminOperation` and `register_config_section` in `seroni-admin` |
+| Event types and roles, users and invitations, events and dispatch jobs | `platformadmin`: `Catalog`, `Users`, `Activity` | `PlatformAdmin` in `seroni-logres`: `declareEventTypesAndRoles`, `declareUsers`, `declareActivity` | `eventTypesAdmin`, `rolesAdmin`, `usersAdmin`, `activityAdmin`, `adminDefinitions` in `@seroni/admin/platform` | `register_catalog_sections`, `register_users_section`, `register_activity_section` in `seroni-logres` |
+| Platform config section | not yet | `declareConfig` (`PlatformAdmin`) | `platformConfigAdmin` in `@seroni/admin/platform-config` | not yet |
+| The platform calls behind the sections | `logres.PlatformClient` | `PlatformHttp` (interim) in `seroni-logres` | `PlatformAdminClient` in `@seroni/logres` | `PlatformClient`, `PlatformError` in `seroni-logres` |
+| Server-rendered admin pages | `fwui/adminui` | `AdminPages` in `seroni-ui` | `AdminPages` in `@seroni/admin-ui` | not yet |
+| Platform stand-in for tests | `logres/fakeplatform` | `FakePlatform` in `seroni-testing` | an in-process HTTP server | an in-process HTTP server (see [Testing](#testing)) |
+
+The SPA side is in `@seroni/ui`: `FwAdminShell`, `FwAdminAbout`, `adminRoutes`, `adminNavigation`, `useAdminNavigation`, `AdminPage` and the data pages (`standardAdminPages`, `replaceAdminPage`, `AdminDataApi`, `adminPermissions`). See [The UI](#the-ui).
+
 ## Testing
 
-Every language runs the same shared test cases, which give requests and the answers they must get: `conformance/admin/navigation.json`, `config.json` (including that no secret text appears in an answer), `platform-reads.json`, `users.json`, `activity.json` and `operators-only-area.json`. For example, with a stand-in for the platform:
+Test the admin area as you test any route: give the request a `Context` with the admin permissions, and start a stand-in for the platform so the platform-backed sections have something to read. For example:
 
 <LangTabs>
 <TabItem label="Go">
@@ -997,7 +997,7 @@ env := map[string]string{
 app := fw.New("orders-admin-test", fw.WithEnvironment(env))
 ```
 
-`logres/fakeplatform` has a token endpoint, canned and routed answers (`RespondGet`, `RespondTo`, `RouteMatching`), and records every request (`Requests`). `ordersweb.Declare(app, ext)` shows three shapes: a nil `ext` has no admin area, `ordersweb.NoPlatform` has `about`, `config` and `orders`, and the Logres extension has the whole area. The orders demo's `openapi` output equals `conformance/openapi/orders-demo-admin.json`, and `make -C go e2e-orders` runs the shared browser suite against a stateful fake platform with the controls `platform-reads` and `reset`.
+`logres/fakeplatform` has a token endpoint, canned and routed answers (`RespondGet`, `RespondTo`, `RouteMatching`), and records every request (`Requests`). `ordersweb.Declare(app, ext)` in the orders demo shows three shapes: a nil `ext` has no admin area, `ordersweb.NoPlatform` has `about`, `config` and `orders`, and the Logres extension has the whole area.
 
 </TabItem>
 <TabItem label="Java">
@@ -1013,7 +1013,7 @@ assertThat(ids(nav)).containsExactly(
     "about", "event-types", "roles", "users", "activity", "config", "orders");
 ```
 
-`seroni-http`'s admin tests start an application with `Admin` and a test resolver (`AdminFixture`). The orders demo's `OrdersAdminTest` uses the real sessions, roles and mapping with two principals (an administrator and a clerk) and a fake platform built on `FakePlatform` from `seroni-testing`. Its `DemoDirectory` is a stateful fake of the user and invitation routes, events and jobs (`/control/reset` puts it back; `/control/platform-reads?value=403` makes every read refuse). `PlatformAdminTest`, `PlatformUsersAdminTest`, `PlatformActivityAdminTest` and `AdminDefinitionsTest` cover the platform sections and the sync (the dry run is `OrdersAdminTest.theAdminRoleAndItsPermissionsAreInTheDefinitionSync`); `AdminOperatorsOnlyTest` and `AdminOperatorsOnlyAreaConformanceTest` cover the operators-only rules.
+Start the application with `Admin` and a test resolver (`AdminFixture` in `seroni-http`'s tests), and stand in for the platform with `FakePlatform` from `seroni-testing`. The orders demo's `OrdersAdminTest` is a worked example: the real sessions, roles and mapping, two principals (an administrator and a clerk), and a stateful fake of the user and invitation routes, events and jobs.
 
 </TabItem>
 <TabItem label="TypeScript">
@@ -1029,7 +1029,7 @@ assert.ok(app.ok);
 const res = await new TestClient(app.value).get("/api/admin/navigation");
 ```
 
-`ts/packages/admin/test` runs the shared cases against `@seroni/admin` with a test resolver and an in-process stand-in for the platform (a `PlatformClient` over a local HTTP server).
+For the platform sections, stand in for the platform with a `PlatformClient` over a local HTTP server, as `ts/packages/admin/test` does.
 
 </TabItem>
 <TabItem label="Rust">
@@ -1043,12 +1043,17 @@ let client = TestClient::new(
 );
 ```
 
-`rust/conformance/tests/admin.rs` runs the shared cases against `seroni-admin` and `seroni-logres` with an in-process fake platform HTTP server and `seroni_http::TestClient`.
+For the platform sections, stand in for the platform with an in-process HTTP server, as `rust/conformance/tests/admin.rs` does.
 
 </TabItem>
 </LangTabs>
 
-The SPA side has unit tests (`ui/packages/ui/test/admin-pages.test.ts`), a gallery page for the shell under the strict policy and axe, and browser tests against the demo servers (`ui/apps/orders/e2e/admin*.spec.ts`, `ui/apps/tickets/e2e/admin.spec.ts`).
+| How the framework itself is tested | Detail |
+|---|---|
+| Shared cases | Every language runs the same requests and expected answers (`conformance/admin/`: navigation, config, including that no secret text appears in an answer, platform reads, users, activity and the operators-only area) |
+| The orders demo (Go) | Its OpenAPI output is compared with a committed document, and `make -C go e2e-orders` runs the browser suite against a stateful fake platform (controls `platform-reads` and `reset`) |
+| The orders demo (Java) | The fake directory's `/control/reset` puts it back; `/control/platform-reads?value=403` makes every read refuse |
+| The SPA | Unit tests, a gallery page for the shell under the strict content policy and axe, and browser tests against the demo servers |
 
 ## Not built yet
 

@@ -114,18 +114,29 @@ let props = AppShellProps {
 The kit's specs are also the behaviour checklist for the [Nuxt UI package](/framework/ui/ui-package/): its
 markup differs, its behaviours do not.
 
+## When you need this page
+
+Most of the time you use kit components without reading their specs. Come here for one of these:
+
+| You want to | Read |
+|---|---|
+| Put your own name, logo and colours on the application's shell | [Brand and theming](#brand-and-theming) |
+| See the exact HTML a component renders, or build a control the kit's way | [What is in the kit](#what-is-in-the-kit) and [Conventions](#conventions) |
+| Find which component to use for a task | The [component catalogue](/framework/ui/components/) instead |
+| Learn how to write a page, a form or a live update | [Server-rendered pages](/framework/ui/server-rendered/) and [forms](/framework/ui/forms/) instead |
+
 ## What is in the kit
 
-The kit lives in `ui-kit/` of the framework repository. Renderers are [templ in Go, JTE in Java,
-`@seroni/kit` in TypeScript and `seroni-ui` in Rust](/framework/ui/server-rendered/), and all four must
-render every fixture identically.
+The kit lives in `ui-kit/` of the framework repository. Each language has a renderer for it ([templ in
+Go, JTE in Java, `@seroni/kit` in TypeScript and `seroni-ui` in Rust](/framework/ui/server-rendered/)),
+and every renderer must produce the same HTML for every test case in `fixtures/`.
 
 | Path | What |
 |---|---|
 | `components/` | One spec per component, plus `_conventions.md` (read it first) |
 | `theme/tokens.css`, `theme/fc-components.css`, `theme/kit.css` | CSS custom properties (light and dark), the Tailwind `@theme`, and the hand-built `.fc-*` classes |
 | `icons/` | A Lucide sprite and the script that rebuilds it from a pinned release |
-| `fixtures/` | Conformance fixtures: props as JSON and golden HTML. Every implementation must render them identically after normalisation |
+| `fixtures/` | Test cases: a component's props as JSON and the HTML it must render for them. Every language must render them identically (see [how every language is held to the same HTML](#how-every-language-is-held-to-the-same-html)) |
 | `messages/` | Message catalogs `en.json` (the source) and `af.json` ([languages](/framework/ui/i18n/)) |
 | `gallery/` | Every component, variant and state in a browser, light and dark; also hosted live in the [Component gallery](/ui-kit-gallery/index.html) |
 
@@ -355,7 +366,22 @@ There are three layers:
 Under the strict policy the colour variables are emitted as a real stylesheet at build time, not as inline
 styles. See [the Nuxt UI package](/framework/ui/ui-package/#the-strict-content-policy).
 
-## Fixtures and conformance
+## Common mistakes
+
+| Mistake | What goes wrong | Instead |
+|---|---|---|
+| A Tailwind class that does nothing | The class appears only in your templates, which the stylesheet build does not scan | Add an `@source` line for your template directory to your stylesheet's input file |
+| A class that does not override the kit's | Spec classes are concatenated, not merged | Use the `[&]:` form |
+| Writing configuration text into a `<style>` | Free text in CSS; the strict CSP blocks inline styles anyway | Validate a brand colour or gradient as a colour, and serve it in your stylesheet |
+| One signal name for two components | Signals are global to the page | Give every stateful instance its own signal name |
+| Expecting the Nuxt UI package to render the kit's markup | It follows the specs' behaviours, with Nuxt UI's own markup | Treat the kit as a behaviour checklist there |
+| Changing a component's markup in an application and expecting the kit's tests to cover it | A copy of the kit (Go only) is yours to maintain; the fixtures describe the module's kit | See [pages with your own kit](/framework/ui/server-rendered/#go-pages-with-your-own-kit) |
+| Inlining an SVG logo | Markup in the page can run | Give it as `logoSvg` and the kit writes it as an image |
+
+## How every language is held to the same HTML
+
+You need this section only if you change the kit itself, or want to know why a page renders the same
+markup in every language. An application that uses the kit writes no fixtures.
 
 A **fixture** is one test case for a component: the props as JSON and the HTML it must render for them (the
 golden HTML). The golden is the gallery's browser-checked markup, or written by hand from the spec, never
@@ -446,18 +472,6 @@ the spec and the fixtures written first.
 | Class tokens | Order kept |
 | `style` | Compared without a trailing `;` (`height: 32px` equals `height: 32px;`), because a template engine may end every style value with one |
 | Text | Whitespace collapsed |
-
-## Common mistakes
-
-| Mistake | What goes wrong | Instead |
-|---|---|---|
-| A Tailwind class that does nothing | The class appears only in your templates, which the stylesheet build does not scan | Add an `@source` line for your template directory to your stylesheet's input file |
-| A class that does not override the kit's | Spec classes are concatenated, not merged | Use the `[&]:` form |
-| Writing configuration text into a `<style>` | Free text in CSS; the strict CSP blocks inline styles anyway | Validate a brand colour or gradient as a colour, and serve it in your stylesheet |
-| One signal name for two components | Signals are global to the page | Give every stateful instance its own signal name |
-| Expecting the Nuxt UI package to render the kit's markup | It follows the specs' behaviours, with Nuxt UI's own markup | Treat the kit as a behaviour checklist there |
-| Changing a component's markup in an application and expecting the fixtures to cover it | A copy of the kit (Go only) is yours to maintain; the fixtures describe the module's kit | See [pages with your own kit](/framework/ui/server-rendered/#go-pages-with-your-own-kit) |
-| Inlining an SVG logo | Markup in the page can run | Give it as `logoSvg` and the kit writes it as an image |
 
 ## Third-party notices
 

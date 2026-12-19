@@ -2,9 +2,9 @@
 title: "Browser end-to-end kit"
 description: "Testing a single-page application in a real browser against its real backend: Playwright, a test sign-in provider, the strict content security policy monitor, control endpoints and axe."
 sources:
-  - "fw:seroni-testing/src/main/java/io/logres/seroni/auth/E2eLauncher.java"
+  - "fw:java/seroni-testing/src/main/java/io/logres/seroni/auth/E2eLauncher.java"
   - "fw:ui/packages/ui/src/e2e"
-  - "fw:examples/orders-demo/src/test/java/io/logres/seroni/examples/ordersdemo/OrdersE2e.java"
+  - "fw:java/examples/orders-demo/src/test/java/io/logres/seroni/examples/ordersdemo/OrdersE2e.java"
   - "fw:go/examples/orders-demo/e2e"
   - "fw:go/examples/orders-demo/ordersweb/e2e.go"
   - "fw:go/Makefile"
@@ -19,7 +19,7 @@ Some failures only happen when a real browser talks to the real backend: the sig
 For example, this is a whole spec. Every test gets the CSP monitor as `csp`, and the page is checked with axe:
 
 ```ts title="ui/apps/orders/e2e/axe.spec.ts"
-import { axeViolations } from "@seroni/ui/e2e";
+import { axeViolations } from "@seroni/nuxt-ui/e2e";
 import { expect, freshData, openPage, test } from "./fixtures.ts";
 
 test("the list is accessible", async ({ page, csp }) => {
@@ -37,7 +37,7 @@ The kit has two halves. Nothing here touches a developer's database or port 8080
 | Half | Where | What it gives |
 |---|---|---|
 | Java | `E2eLauncher` in `seroni-testing` (test-scoped JAR) | the test OIDC provider with your client registered, the standard control endpoints, the `READY` handshake, orderly shutdown |
-| TypeScript | `@seroni/ui/e2e` (`ui/packages/ui/src/e2e`) | `defineE2eConfig`, the CSP monitor (`test`), the control client, `openPage`, `fetchJson`, `axeViolations` |
+| TypeScript | `@seroni/nuxt-ui/e2e` (`ui/packages/ui/src/e2e`) | `defineE2eConfig`, the CSP monitor (`test`), the control client, `openPage`, `fetchJson`, `axeViolations` |
 
 :::caution[SPA-focused kit]
 The TypeScript half is consumed from a framework checkout through a `link:` dependency; only the Java half is published. The steps below use a Java backend and a Nuxt UI SPA. [On the Go framework](#on-the-go-framework) shows the Go backend.
@@ -64,10 +64,11 @@ flowchart LR
 
 ### 1. The package script
 
-Add `@playwright/test` and `@axe-core/playwright` as dev dependencies (the peer dependencies of `@seroni/ui`), then this script:
+Add `@playwright/test` and `@axe-core/playwright` as dev dependencies (the peer dependencies of `@seroni/nuxt-ui`), then make this command the `e2e` script in `package.json`:
 
-```json title="package.json"
-"e2e": "vite build && node node_modules/@seroni/ui/src/e2e/cli.ts playwright test"
+```sh
+vite build && node node_modules/@seroni/nuxt-ui/src/e2e/cli.ts \
+  playwright test
 ```
 
 `vite build` writes the SPA into the module's `web/dist`, and Maven copies it into the classes, so the backend serves the build you just made. Run Playwright through the kit's `cli.ts`, not your own `playwright` binary: with the kit linked, two copies of `@playwright/test` in one process fail with `did not expect test.beforeEach() to be called here`. Every Playwright subcommand works the same way, for example `cli.ts playwright show-trace trace.zip`; in code, use `runPlaywright(args)` or `playwrightCliPath()`.
@@ -79,7 +80,7 @@ The orders and tickets applications are workspace members and use plain `vite bu
 For example, `playwright.config.ts`:
 
 ```ts title="ui/apps/orders/playwright.config.ts"
-import { defineE2eConfig } from "@seroni/ui/e2e";
+import { defineE2eConfig } from "@seroni/nuxt-ui/e2e";
 
 export default defineE2eConfig({
   port: 4392,
@@ -156,7 +157,7 @@ For example, `e2e/fixtures.ts` re-exports what the specs use and adds your roles
 ```ts title="e2e/fixtures.ts"
 import {
   control, expect, fetchJson, openPage, signInAs as signIn, test,
-} from "@seroni/ui/e2e";
+} from "@seroni/nuxt-ui/e2e";
 
 export { control, expect, fetchJson, openPage, test };
 export const CLERK = "orders-demo:clerk";
@@ -177,7 +178,7 @@ The spec at the top of this page is one. Run the suite with `pnpm e2e`, and add 
 
 ## The standard control endpoints
 
-`E2eLauncher` serves these for every application, and `@seroni/ui/e2e` has the client for each:
+`E2eLauncher` serves these for every application, and `@seroni/nuxt-ui/e2e` has the client for each:
 
 | Endpoint | Effect | TypeScript |
 |---|---|---|
@@ -199,7 +200,7 @@ const ready = await control("/control/ready", "GET"); // a read
 `test` is Playwright's `test` with an automatic `csp` fixture, installed before any page script runs. A request to another origin is a failure, except the top-level navigation to the loopback sign-in provider that the round trip needs. For an application with no backend (the gallery), `createTest()` builds the strict variant, in which no request may leave the origin:
 
 ```ts
-import { createTest } from "@seroni/ui/e2e";
+import { createTest } from "@seroni/nuxt-ui/e2e";
 
 export const test = createTest();
 ```
@@ -222,15 +223,17 @@ That builds the SPA and the launcher, then runs the shared orders suite against 
 
 See also [Testing](/framework/testing/testing/).
 
-## What is tested, and what is not
+## What the kit is tested against, and what it does not do
 
-| Covered by | What |
+The kit has tests of its own, so you can rely on its parts without testing them again:
+
+| Part | Checked by the framework's own tests |
 |---|---|
-| `E2eLauncherTest` | the endpoints over a real socket, the claims, closing order |
-| `ui/packages/ui/test/e2e-kit.test.ts` | the configuration, the control client, the monitor's classifier, the Maven and Java commands |
-| the orders and tickets suites | the integration proof, running on the kit |
+| The Java launcher | the control endpoints over a real socket, the claims of the signed-in person, the order resources close in |
+| The TypeScript half | the configuration, the control client, how the CSP monitor classifies a request, the Maven and Java commands it runs |
+| The whole kit | the orders and tickets applications' browser suites run on it |
 
-Not covered: browsers other than Chromium, a real platform, more than one worker, and npm publishing of `@seroni/ui/e2e`.
+It does not run browsers other than Chromium, a real platform, or more than one worker, and `@seroni/nuxt-ui/e2e` is not published to npm.
 
 ## Common mistakes
 

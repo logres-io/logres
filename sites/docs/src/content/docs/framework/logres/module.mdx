@@ -48,12 +48,14 @@ import LangTabs from '../../../../components/LangTabs.astro';
 import LangOnly from '../../../../components/LangOnly.astro';
 import Why from '../../../../components/Why.astro';
 
-The Logres module is an application's one connection to the platform. It holds the
+An application publishes events and dispatch jobs, receives deliveries, declares its roles and reads
+platform data, and every one of those goes through the Logres platform. The Logres module is the
+application's one connection to the platform. It holds the
 **service-account credentials**, **syncs the application's definitions** at deploy time, reports
 health, and mounts the [receivers](/framework/logres/receivers/) through which the platform
 delivers work back. No other framework module talks to the platform's APIs.
 
-The platform is not on the request path. <Why title="Why start-up survives an outage">A platform outage must not stop replicas from starting; the `flowcatalyst` health check reports it.</Why> The normative text is the [Logres specification](/framework/specs/logres/).
+The platform is not on the request path. <Why title="Why start-up survives an outage">A platform outage must not stop replicas from starting; the `flowcatalyst` health check reports it.</Why> The full rules are in the [Logres specification](/framework/specs/logres/).
 
 ## Setting it up
 
@@ -203,14 +205,7 @@ receivers.mount(&mut router); // register handlers first
 </TabItem>
 </LangTabs>
 
-What each language ships, and what it adds to the wiring:
-
-| Language | Package | Notes |
-|---|---|---|
-| Go | `seroni.logres.io/go/logres` | A Go module of its own, so no other framework package pulls in the platform SDK. It requires `github.com/logres-io/go-sdk` v0.16.0 from the module proxy, so no platform checkout is needed. Both framework modules must be released with tags. To build against an unreleased SDK, `make -C go fc-modfile FCSDK=<path to the SDK checkout>` writes an uncommitted `go/logres/go.local.work` with a `replace` to it. |
-| Java | `seroni-logres`, package `io.logres.seroni.flowcatalyst` | The only module that imports the SDK, `io.logres:logres-sdk`. |
-| TypeScript | `@seroni/logres` | A tarball of the `ts-vX.Y.Z` release, like every `@seroni/*` package. `@seroni/logres/testing` has `FakePlatform` and the signed-delivery helpers. |
-| Rust | `seroni-logres` | Its own `reqwest` client. The `postgres` Cargo feature adds `seroni_logres::migration_set()` (the `fw_dispatch_once` table under `FLOWCATALYST_MODULE_ID`, `"flowcatalyst"`), `claim_once` and `purge_once_before`. |
+The options each language adds to the wiring:
 
 | Option | Language | Effect |
 |---|---|---|
@@ -276,14 +271,19 @@ flowchart LR
   P -->|signed deliveries| RV
 ```
 
-Use cases write to `outbox_messages` and the relay posts the rows; the client calls the platform as the service account; the platform signs deliveries back to the receivers. When the platform cannot be reached:
+Use cases write to `outbox_messages` and the relay posts the rows; the client calls the platform as the service account; the platform signs deliveries back to the receivers. When the platform cannot be reached, requests to your application keep being served. Use cases do
+not call the platform: they still commit, and their outbox rows wait in your database until the relay
+can deliver them; the `outbox` health check turns down once the oldest is older than
+`flowcatalyst.outbox.stale-after`. Only what reads platform data, such as the platform-backed
+[admin](/framework/web/admin/) sections, fails while it is away.
 
-| What | Happens |
-|---|---|
-| Requests to your application | Keep being served. Use cases do not call the platform: they still commit, and their outbox rows wait in your database until the relay can deliver them. The `outbox` health check turns down once the oldest is older than `flowcatalyst.outbox.stale-after`. Only what reads platform data, such as the platform-backed [admin](/framework/web/admin/) sections, fails while it is away. |
-| Deliveries to you | Wait at the platform, which retries them when it is back ([Delivery](/concepts/delivery/)). |
-| Platform calls | Fail with the module's platform error. The token is cached and renewed about a minute before it expires (Rust: 30 seconds), so calls and the `flowcatalyst` health check can keep working briefly after the platform goes down. |
-| Receivers | Need the token too: a handler runs as the service principal named in it, so when no token can be fetched, deliveries are answered `503` and retried ([who runs the handler](/framework/logres/receivers/#who-runs-the-handler)). |
+Deliveries to you wait at the platform, which retries them when it is back
+([Delivery](/concepts/delivery/)). Your own platform calls fail with the module's platform error; the
+token is cached and renewed about a minute before it expires (Rust: 30 seconds), so calls and the
+`flowcatalyst` health check can keep working briefly after the platform goes down. Receivers need the
+token too, because a handler runs as the service principal named in it: when no token can be fetched,
+deliveries are answered `503` and retried
+([who runs the handler](/framework/logres/receivers/#who-runs-the-handler)).
 
 ## What it is not
 
@@ -978,7 +978,7 @@ The platform has **no default** `targetUrl` for a scheduled job (a job without o
 | A path (`/internal/run`) | The path resolved against the base, like a subscription's | The base is set. |
 | An absolute URL | The URL as declared | None. |
 
-`conformance/flowcatalyst/job-targets.json` fixes the target each language sends. A service written by [`seroni new`](/framework/new-service/) prints the setup list above with its own application code.
+Every language sends the same target for the same declaration (shared test cases in `conformance/flowcatalyst/job-targets.json` check it). A service written by [`seroni new`](/framework/new-service/) prints the setup list above with its own application code.
 
 ## The outbox: the platform delivers it
 
@@ -1025,6 +1025,15 @@ Every flag and environment variable is in the [logres reference](/reference/logr
 ## Receivers
 
 The module mounts `POST /fc/dispatch` and `POST /fc/scheduled-jobs`: see [Receivers](/framework/logres/receivers/). A receiver with no handler answers `404`; `flowcatalyst.receivers.enabled: false` removes both routes.
+
+## Where the pieces live
+
+| Language | Package | Notes |
+|---|---|---|
+| Go | `seroni.logres.io/go/logres` | A Go module of its own, so no other framework package pulls in the platform SDK. It requires `github.com/logres-io/go-sdk` v0.16.0 from the module proxy, so no platform checkout is needed. Both framework modules must be released with tags. To build against an unreleased SDK, `make -C go fc-modfile FCSDK=<path to the SDK checkout>` writes an uncommitted `go/logres/go.local.work` with a `replace` to it. |
+| Java | `seroni-logres`, package `io.logres.seroni.flowcatalyst` | The only module that imports the SDK, `io.logres:logres-sdk`. |
+| TypeScript | `@seroni/logres` | A tarball of the `ts-vX.Y.Z` release, like every `@seroni/*` package. `@seroni/logres/testing` has `FakePlatform` and the signed-delivery helpers. |
+| Rust | `seroni-logres` | Its own `reqwest` client. The `postgres` Cargo feature adds `seroni_logres::migration_set()` (the `fw_dispatch_once` table under `FLOWCATALYST_MODULE_ID`, `"flowcatalyst"`), `claim_once` and `purge_once_before`. |
 
 ## Testing
 

@@ -3,7 +3,7 @@ title: "Support tickets"
 description: "A second, fuller service: a status machine, per-client settings, record-level authorization, definitions synced from code, a dispatch receiver, a scheduled sweep across clients and a lock-gated loop, in Java and Go."
 sources:
   - "fw:docs/m4f-trial-service.md"
-  - "fw:examples/tickets-trial"
+  - "fw:java/examples/tickets-trial"
   - "fw:ui/apps/tickets"
   - "fw:go/logres/examples/tickets-trial"
   - "fw:docs/go/orders-showcase.md"
@@ -15,10 +15,34 @@ sources:
 import { TabItem } from '@astrojs/starlight/components';
 import LangTabs from '../../../../components/LangTabs.astro';
 import Why from '../../../../components/Why.astro';
+import LangOnly from '../../../../components/LangOnly.astro';
 
-`tickets-trial` is the framework's second real service: support tickets with a status machine, a per-client SLA, a scheduled SLA sweep and a dispatch notification. It uses only public modules, so it shows what the framework is like to build on. The [Orders tutorial](/framework/tutorials/orders/) is the smaller example (one aggregate, three use cases); read it first.
+This tutorial reads a complete support-ticket service: the kind of service a team builds for real, with
+more moving parts than the [orders tutorial](/framework/tutorials/orders/). Customers open tickets, agents
+work them, and each client (tenant) sets how quickly a ticket must be resolved, its **SLA** (service-level
+agreement). A scheduled sweep flags overdue tickets, and assigning a ticket notifies the assignee through
+another system.
 
-For example, this is the use case that assigns a ticket. The permission, the load and the business rules are one value, whoever asks:
+**What you learn:** how one service combines a status machine, a rule that needs the loaded record,
+per-client settings, roles and platform definitions declared in code, a receiver that calls another
+system with the client's own key, a scheduled job that works across clients, a loop that runs on one
+replica at a time, and a rate limit on one operation.
+
+**Before you start:** build the orders tutorial first, since this page assumes its use cases, repository
+and wiring. To run the example you need a checkout of the framework repository and PostgreSQL (see
+[Getting started](/framework/getting-started/)).
+
+<LangOnly lang="TypeScript Rust">
+
+:::note[Go and Java only]
+The tickets example exists in Go and Java, so the code on this page shows Go. The patterns carry over to
+your language: each section links to the capability page, which has your language's code.
+:::
+
+</LangOnly>
+
+The example's name in the framework repository is `tickets-trial`. For example, this is the use case
+that assigns a ticket. The permission, the load and the business rules are one value, whoever asks:
 
 <LangTabs>
 <TabItem label="Go">
@@ -83,7 +107,7 @@ UseCase.named("assign-ticket", AssignTicket.class, TicketAssigned.class)
 </TabItem>
 </LangTabs>
 
-The service has six use cases (`open-ticket`, `assign-ticket`, `change-status`, `add-comment`, `flag-sla-breach`, `set-sla-policy`) and nine typed operations. The Java service is `examples/tickets-trial`, the Go service `go/logres/examples/tickets-trial`; both give the same OpenAPI document, and `ui/apps/tickets` is a single-page application over either.
+The service has six use cases (`open-ticket`, `assign-ticket`, `change-status`, `add-comment`, `flag-sla-breach`, `set-sla-policy`) and nine typed operations. The Java service is `java/examples/tickets-trial`, the Go service `go/logres/examples/tickets-trial`; both give the same OpenAPI document, and `ui/apps/tickets` is a single-page application over either.
 
 ## Where to find each thing
 
@@ -679,8 +703,9 @@ go run ./examples/tickets-trial openapi --out web/openapi.json
 <TabItem label="Java">
 
 ```sh
-./mvnw -q verify                       # embedded PostgreSQL 18, no Docker needed
-cd ui && pnpm install && pnpm tickets:e2e
+# from the root of the seroni repository
+cd java && ./mvnw -q -pl examples/tickets-trial -am verify   # embedded PG 18
+cd ../ui && pnpm install && pnpm tickets:e2e
 ```
 
 </TabItem>
@@ -705,20 +730,23 @@ You built a service that does what most business services do. The shape follows 
 | Everything the platform needs (event types, roles, subscription, job) is declared in code | The definitions are reviewed and versioned with the code that relies on them |
 | The service keeps records with a life cycle, reacts to its own events, does periodic work for every client and tells another system | One service exercises every path |
 
-## What it did not prove
+## Common mistakes
 
-Everything platform-side ran against the framework's stand-in; nothing here is a statement about a particular platform deployment. It was not run with a second replica (the lock-gated loop and the overlap lock were tested against one process, with the lock held by the test standing in for the other replica) or in a browser other than Chromium.
+These come from building this service; several of the framework's features (the `authorizeLoaded`
+phase, per-client sweeps, client settings, the receiver test helpers) exist because of them.
 
-## What the trial changed
+| Mistake | What goes wrong | Instead |
+|---|---|---|
+| Checking "only the requester may comment" in the HTTP handler | A receiver or job that runs the same use case skips the check | Put it in the use case's after-load authorization (`AuthorizeLoaded`, `authorizeLoaded`) |
+| A table, repository, aggregate and page for a client's few settings | Much code for four integers, and every client must be seeded | Declare a [client setting](/framework/core/client-settings/) with a default and a rule |
+| Taking the client, or its key, from the event's data | One client's credential can be used for another | Use the client of the delivery's context, as the notifier does |
+| An HTTP call from a receiver without an idempotency key | A repeated delivery calls the other system twice | Send the job id as the idempotency key |
+| Writing an event type the definitions never declared | The platform drops the event. In Java nothing fails, because `Definitions.eventType` takes strings | Declare every event type your use cases write; Go's `EventTypeOf` takes the typed event type |
+| Writing a length rule in only one place | The operation's validator, the use case, the table's `CHECK` and the client schema disagree | Keep the same limit in each of them; nothing derives one from another |
 
-Building this service found friction in the framework:
+## What this example does not show
 
-| Finding | Outcome |
-|---|---|
-| The record-level rule needed the ticket | Became the `authorizeLoaded` phase |
-| A job over every client | Became `Context.forClient` with the per-client sweep helper |
-| The SLA was a table, a repository, an aggregate, an event and a page for four integers | Became client settings |
-| A use case and a handler's transaction | A use case can join a handler's transaction |
-| Receivers were hard to test | A public receiver-testing helper |
-| In Java, event types link to the sync by hand: `Definitions.eventType` takes strings, and nothing fails if a use case writes an event type the definitions never declared (the platform then drops it) | Stayed a documented pattern; Go's `EventTypeOf` takes the typed event type |
-| A length rule is written in the operation's validator, the use case, the table's `CHECK` and the generated client schema | Stayed a documented pattern |
+Everything platform-side ran against the framework's test stand-in for the platform, so nothing here
+describes a particular platform deployment. It was not run with a second replica: the lock-gated loop
+and the sweep's lock were tested in one process, with a lock held by the test standing in for the other
+replica. The browser tests run only in Chromium.

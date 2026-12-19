@@ -1,10 +1,12 @@
 ---
 title: "Process Managers"
-description: "Event-driven Process Managers, Scenarios, and per-client flow overrides — coordinating events across one application or many systems using Declarative rules, JVM Functions, or Go, Java, TypeScript or Rust services, with deterministic Mermaid diagrams."
+description: "Coordinate a process across several systems from the events they publish: when to use a Process Manager instead of a workflow, how the platform finds the instance and applies a decision, and how to define, run, test and let customers pick a flow."
 sources:
   - "go:docs/process-managers-spec.md"
   - "fw:docs/contracts/process-managers.md"
   - "go:internal/platform/processmanager"
+  - "go:internal/platform/processmanager/coordinator.go"
+  - "go:internal/platform/processmanager/decision.go"
   - "go:internal/platform/processmanager/api"
   - "go:internal/functions/abi/describe.go"
   - "fw:seroni-logres/src/main/java/io/logres/seroni/flowcatalyst/processmanager"
@@ -22,11 +24,111 @@ sources:
 import { TabItem } from '@astrojs/starlight/components';
 import LangTabs from '../../../../components/LangTabs.astro';
 
-A **Process Manager** coordinates a business process that spans several systems. It reacts to **domain events** that arrive in any order, finds the live instance each event belongs to, and returns a **decision**: the next state, plus the **`DispatchJob` commands** to emit. The platform owns state, locking and atomic dispatch. **Scenarios** let each customer pick or override a flow.
+An order passes through several systems before it is done. The order service releases it, the warehouse picks it, a QA team checks the expensive ones, and a carrier delivers it. Each system publishes an event when its part is done, and those events can arrive late, out of order or twice. Something has to remember where each order is, decide what the next event means, tell the next system what to do, and notice when picking takes longer than four hours. Without help, that logic ends up in one system's event handlers, with a status table, a cron job for the deadlines and a growing list of special cases for particular customers.
 
-## A Process Manager, top to bottom
+A **Process Manager** is that coordinator, written as a state machine. It reacts to **domain events**, finds the live **instance** each event belongs to by a **correlation key** (the order id, later a QA ticket id), and returns a **decision**: the next state, plus the **dispatch jobs** that tell other systems what to do. The Logres platform keeps the state, takes the locks and applies the decision in one transaction. **Scenarios** let each customer pick or override a flow.
 
-For example, an order flow that holds high-value orders for QA:
+This is the order flow the page builds, as the Console draws it:
+
+```mermaid
+stateDiagram-v2
+    direction LR
+    [*] --> awaiting_pick : order∶released / dispatch warehouse∶pick-order
+    awaiting_pick --> qa_hold : order∶picked (VIP) / dispatch acme∶request-qa
+    awaiting_pick --> awaiting_delivery : order∶picked / dispatch shipping∶create-label
+    awaiting_pick --> escalated : 4h SLA timeout
+    qa_hold --> awaiting_delivery : qa∶passed / dispatch shipping∶create-label
+    awaiting_delivery --> completed : parcel∶delivered / dispatch orders∶notify
+    completed --> [*]
+```
+
+An order starts at `awaiting_pick` when it is released, and the warehouse is told to pick it. When it is picked, an expensive order goes to `qa_hold` and the others go straight to `awaiting_delivery`. If picking takes more than four hours, the order is escalated.
+
+## When to use a Process Manager, and when not to
+
+Use a Process Manager when a process is driven by events that several systems publish: it starts when one event arrives, moves on as the others arrive, in whatever order, and its work is telling other applications what to do next. It suits fulfilment across a warehouse and a carrier, an integration between your product and a customer's ERP, and any flow a customer may want to replace with their own.
+
+It is not the right tool when one service does the work itself, or when there is nothing to correlate:
+
+| You want to | Use instead | Why |
+|---|---|---|
+| Loop over external APIs with retries inside one service (walk a ranked list of carrier APIs, record rejections, wait on a driver offer timer, try the next carrier) | A [durable workflow](/framework/core/workflows/) | External calls belong in a workflow's external state, with retries, local transactions and wait timers |
+| Wait for a person's decision inside your own service | A [durable workflow](/framework/core/workflows/#waiting-for-a-person-or-an-agent) | The approve use case signals the waiting run in the same transaction as its own change |
+| Let a person drive a domain aggregate (a picker claims, scans and completes a pick task) | Domain aggregates and use cases | A Process Manager orchestrates *between* aggregates and does not replace them |
+| Run one piece of work that takes minutes, such as an export | A [long-running operation](/framework/core/long-running-operations/) | One checkpointed step repeated, with progress; there are no events to correlate |
+| Do one thing later, such as a reminder in three days | A [durable timer](/framework/core/events-and-outbox/#durable-timers) | One scheduled dispatch job is enough |
+| Fan out or sweep without per-entity state (30 configuration-change events re-evaluating fleet coverage under one client lock) | A standard subscription receiver | There is no correlation lifecycle to track |
+| Coordinate events from several systems, in any order, with flows customers can pick | **A Process Manager** | Correlation, deduplication, barriers, timeouts and Scenarios are built in, and the platform keeps the state |
+
+### Process Manager or durable workflow?
+
+Both are explicit state machines with timeouts and live diagrams; the difference is what drives them and where they live. A workflow is started by a use case in your service and moved on by your own code: a signal from another use case, a timer, the result of its own external call. A Process Manager is started and moved on by events other systems publish, its state lives in the platform, and its side effects are dispatch jobs to other applications. A customer can swap a Process Manager's flow for their own; a workflow is fixed in your service's code.
+
+| Dimension | Durable workflows | Process Managers |
+|---|---|---|
+| **How a run starts** | Imperative `wf.Start(...)` from a use case | Reactive: a subscribed event matches a trigger |
+| **Instance lookup** | `run_id` or single active `WaitState` token | Multi-key correlation table (`order_id`, `shipment_ref`, ...) |
+| **Primary side effect** | Local DB transactions & external HTTP steps | Atomic `DispatchJob` commands across applications/functions |
+| **Multi-event patterns** | Named wait branches | `ANY_ACTIVE` handlers, join barriers, out-of-order `DEFER_IF_MISSING` |
+| **Customer overrides** | Fixed in service code | **Scenarios** with per-client selectable flows & draining |
+| **Console / Admin UI** | Dedicated **Workflows** section | Dedicated **Processes** section (**Definitions**, **Runs**, **Scenarios**) |
+
+## How a Process Manager works
+
+When an event arrives for a client, the platform's coordinator does the same things every time:
+
+1. It reads the trigger's correlation keys from the event (for example `$.orderId`), in order, until one finds a live instance.
+2. If none does, the trigger's missing-instance rule decides: start a new instance, defer the event so the platform delivers it again later, or ignore it.
+3. It locks the instance and skips an event it has already handled: each event id is recorded once per instance, so a redelivery changes nothing.
+4. It asks for a decision. Declarative rules are evaluated inside the platform, a JVM Function runs on the ingestor, or the platform calls your service's decision endpoint.
+5. It checks the decision against the graph (only declared next states and declared dispatch codes) and commits the new state, any new correlation keys, the dispatch jobs and the next state timeout in one transaction.
+
+An event for an instance that has already ended, or for a state with no trigger for it, is acknowledged and ignored. A state timeout is a timer the platform schedules when the instance enters the state; if the instance has moved on by the time it fires, the timer is discarded. The diagram shows where an event goes:
+
+```mermaid
+flowchart LR
+  Events["Domain Events"] --> Router["Scenario Router\n(per client_id binding)"]
+  Router --> Coord["logres-server Coordinator\npm_instances · pm_correlations\npm_transitions · pm_seen_events"]
+  Coord --> Decl["Declarative Evaluator\n(joins, guards, timers)"]
+  Coord --> JVM["JVM Function Runner\n(custom & client_code)"]
+  Coord --> Svc["Go / Java / TypeScript / Rust Service\n(heavy deployments)"]
+  Coord --> Jobs["Atomic DispatchJobs\n+ Scheduled Timeouts"]
+```
+
+### How a person's action reaches a Process Manager
+
+A Process Manager never takes a call from a person directly. The person acts in the application that owns the data: a QA inspector marks a ticket as passed, which runs a use case there, and the use case commits its change and a domain event in one transaction. The platform delivers that event to the Process Manager like any other, and the decision tells shipping to create a label:
+
+```mermaid
+sequenceDiagram
+  participant I as QA inspector
+  participant Q as QA application
+  participant L as Logres
+  participant M as Process Manager
+  I->>Q: Pass the ticket
+  Q->>Q: use case: ticket passed + event qa:passed
+  Q-->>L: outbox hands over the event
+  L->>M: decide for the instance with this qa_ticket_id
+  M-->>L: go to awaiting_delivery, dispatch shipping:create-label
+```
+
+An AI agent that calls the same operation in the QA application, through an [MCP tool](/framework/web/mcp-tools/), produces the same event. To have a person's decision continue a process inside your own service instead, use a durable workflow and its [signal](/framework/core/workflows/#waiting-for-a-person-or-an-agent).
+
+### What you get
+
+| Capability | What you get | In code |
+|---|---|---|
+| Correlation | Each event finds its instance by key (`order_id`, then `qa_ticket_id`, then `shipment_ref`); redeliveries are dropped via `pm_seen_events` | `Correlate`, `BindKey` |
+| Three execution modes | Declarative rules, JVM Functions, or a Go, Java 25, Rust or TypeScript service, under one contract | [Where to run it](#where-to-run-a-process-manager-declarative-vs-functions-vs-in-app) |
+| Scenarios | Named flows a customer can pick or override, with pinned-version draining on a switch | `Scenario`, `ClientScoped` |
+| Out-of-order events | `DEFER_IF_MISSING` uses the platform's delivery backoff | `DeferIfMissing` |
+| Join barriers | Wait for several events in any order, `all(picked, paid)` | `Barrier`, `SetFlag` |
+| State timeouts | Durable; stale firings are ignored | `StateTimeout`, `Timeout` |
+| Mermaid and Console | The graph is validated at build and publish time, synced as a Mermaid v12-safe `stateDiagram-v2` into `Processes`, with live runs linking to **Events** and **Dispatch Jobs** | `Mermaid()` |
+
+## Define a Process Manager
+
+A definition names the flow, its states and stage labels, its terminal states, the dispatch targets it may send to, and one trigger per event. For example, the order flow, with its first trigger:
 
 <LangTabs>
 <TabItem label="Go">
@@ -248,32 +350,6 @@ let spec = ProcessSpec::<OrderState>::builder("acme-int:orders:acme-qa-order")
 </TabItem>
 </LangTabs>
 
-The Console shows the graph as this diagram:
-
-```mermaid
-stateDiagram-v2
-    direction LR
-    [*] --> awaiting_pick : order∶released / dispatch warehouse∶pick-order
-    awaiting_pick --> qa_hold : order∶picked (VIP) / dispatch acme∶request-qa
-    awaiting_pick --> awaiting_delivery : order∶picked / dispatch shipping∶create-label
-    awaiting_pick --> escalated : 4h SLA timeout
-    qa_hold --> awaiting_delivery : qa∶passed / dispatch shipping∶create-label
-    awaiting_delivery --> completed : parcel∶delivered / dispatch orders∶notify
-    completed --> [*]
-```
-
-## Features and capabilities at a glance
-
-| Capability | What you get | In code |
-|---|---|---|
-| Correlation | Each event finds its instance by key (`order_id`, then `qa_ticket_id`, then `shipment_ref`); redeliveries are dropped via `pm_seen_events` | `Correlate`, `BindKey` |
-| Three execution modes | Declarative rules, JVM Functions, or a Go, Java 25, Rust or TypeScript service, under one contract | [Where to run it](#where-to-run-a-process-manager-declarative-vs-functions-vs-in-app) |
-| Scenarios | Named flows a customer can pick or override, with pinned-version draining on a switch | `Scenario`, `ClientScoped` |
-| Out-of-order events | `DEFER_IF_MISSING` uses the platform's delivery backoff | `DeferIfMissing` |
-| Join barriers | Wait for several events in any order, `all(picked, paid)` | `Barrier`, `SetFlag` |
-| State timeouts | Durable; stale firings are ignored | `StateTimeout`, `Timeout` |
-| Mermaid and Console | The graph is validated at build and publish time, synced as a Mermaid v12-safe `stateDiagram-v2` into `Processes`, with live runs linking to **Events** and **Dispatch Jobs** | `Mermaid()` |
-
 ## React to events in any order
 
 An event can arrive before the instance it belongs to exists. Set `WhenMissing` to `DeferIfMissing` and the platform redelivers it with backoff, up to `DeferMaxWait`. `StartIfMissing` begins a run; `IgnoreIfMissing` drops the event.
@@ -318,7 +394,7 @@ process.OnEvent(b, "warehouse:picking:order:picked", process.TriggerConfig{
               .transitionsTo("qa_hold", "completed")
               .emits("acme-int:request-qa")
               .handle((inst, ev) -> {
-                var st = inst.data();
+                OrderState st = inst.data();
                 if (st != null && st.totalCents() >= 100_000) {
                   String ticket = "QA-" + ev.orderId();
                   return ProcessDecision.goTo("qa_hold", st)
@@ -470,19 +546,6 @@ Decision::go_to("awaiting_both", st)
 
 The states `awaiting_both` and `ready` must exist in the graph. Without a label, the diagram shows `all(paid, picked)`.
 
-## Durable workflows vs. Process Managers
-
-Use [Durable workflows](/framework/core/workflows/) for imperative, command-started flows owned by one service. Use a Process Manager for event-driven orchestration and customer-selectable flows:
-
-| Dimension | Durable workflows | Process Managers |
-|---|---|---|
-| **How a run starts** | Imperative `wf.Start(...)` from a use case | Reactive: a subscribed event matches a trigger |
-| **Instance lookup** | `run_id` or single active `WaitState` token | Multi-key correlation table (`order_id`, `shipment_ref`, ...) |
-| **Primary side effect** | Local DB transactions & external HTTP steps | Atomic `DispatchJob` commands across applications/functions |
-| **Multi-event patterns** | Named wait branches | `ANY_ACTIVE` handlers, join barriers, out-of-order `DEFER_IF_MISSING` |
-| **Customer overrides** | Fixed in service code | **Scenarios** with per-client selectable flows & draining |
-| **Console / Admin UI** | Dedicated **Workflows** section | Dedicated **Processes** section (**Definitions**, **Runs**, **Scenarios**) |
-
 ## Where to run a Process Manager: Declarative vs. Functions vs. In-App
 
 Every Process Manager shares the same graph schema, correlation engine, Mermaid renderer and Scenario binding model, so you choose the execution tier per flow. You can even mix Declarative, Function and Service triggers inside one Process Manager:
@@ -504,27 +567,9 @@ Every Process Manager shares the same graph schema, correlation engine, Mermaid 
 | Branching logic, payload transformation, or customer rules that do not belong in the core product | A stateless JVM Function in `client_code` (or an `INTEGRATION` application), built with `ProcessManagerSpec` and promoted to the ingestor runner | The core application declares the **Scenario**; customers select their Function without a redeploy |
 | Very high event volume, direct access to in-app domain policies or aggregates while deciding, or independent scaling | An in-app service: `go/process`, Java `ProcessManagerSpec`, TypeScript `@seroni/process` or Rust `seroni-process`, serving its own decision endpoint | Still expose a **Scenario** so a customer can override the default flow with a Function later |
 
-### When not to use a Process Manager
-
-| You want to | Use instead |
-|---|---|
-| Loop over external APIs with retries inside one service (walk a ranked list of carrier APIs, record rejections, wait on a driver offer timer, try the next carrier) | A [Durable workflow](/framework/core/workflows/): external HTTP calls belong in `ExternalState`, with explicit local transactions and `WaitState` timers |
-| Let a person drive a domain aggregate (a picker claims, scans and completes a pick task) | Domain aggregates and use cases. The Process Manager orchestrates *between* aggregates and does not replace them |
-| Fan out or sweep without per-entity state (30 configuration-change events re-evaluating fleet coverage under one client lock) | A standard subscription receiver. There is no correlation lifecycle to track |
-
 ## How cross-system and per-client routing works
 
-```mermaid
-flowchart LR
-  Events["Domain Events"] --> Router["Scenario Router\n(per client_id binding)"]
-  Router --> Coord["logres-server Coordinator\npm_instances · pm_correlations\npm_transitions · pm_seen_events"]
-  Coord --> Decl["Declarative Evaluator\n(joins, guards, timers)"]
-  Coord --> JVM["JVM Function Runner\n(custom & client_code)"]
-  Coord --> Svc["Go / Java / TypeScript / Rust Service\n(heavy deployments)"]
-  Coord --> Jobs["Atomic DispatchJobs\n+ Scheduled Timeouts"]
-```
-
-When an event arrives for a client:
+When an event arrives for a client, a Scenario decides which flow handles it:
 
 1. **In-flight instances finish on their pinned flow.** If an active `pm_correlations` row matches the event's key, the event goes to the `(manager_id, manager_version)` that started it.
 2. **New starts follow the client's Scenario binding.** Only the bound flow (or the Scenario default when unbound) may create an instance on `START_IF_MISSING`, so default and custom flows never both fire.
@@ -759,5 +804,16 @@ The Rust framework has no client for these endpoints; call them directly.
 
 </TabItem>
 </LangTabs>
+
+## Common mistakes
+
+| Mistake | What goes wrong | Instead |
+|---|---|---|
+| A handler returns a next state its trigger does not list in `AllowedNextStates`, or a dispatch code it does not declare | The platform refuses the decision and rolls it back; the event is not applied | List every state and code the handler can return; the lists also draw the diagram |
+| No trigger starts an instance | `Build` refuses the definition: at least one trigger must use `StartIfMissing` | Give the first event of the flow `StartIfMissing` |
+| Leaving `WhenMissing` unset on an event that can arrive before its instance exists | The default is `IgnoreIfMissing`, so the early event is dropped | Use `DeferIfMissing` with a `DeferMaxWait` (default 5 minutes, at most 1 hour) |
+| Deferring for longer than the other system can take | After `DeferMaxWait` the delivery fails into the platform's dispatch job failure pipeline | Choose a wait that covers the real delay, or start the instance from either event |
+| Calling another system from the handler | The call is not part of the committed decision, so a retried delivery calls again | Return a dispatch job in the decision |
+| Building a person's approval as a direct call to the Process Manager | There is no such entry point; a Process Manager only reacts to events | Run a use case in the owning application that emits the event |
 
 For the complete normative contract (PostgreSQL DDL, wire schemas, the `abi.Describe` extension, RBAC rules and Mermaid hygiene rules), see the [Process Managers specification](/framework/specs/process-managers/).

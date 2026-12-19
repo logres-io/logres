@@ -204,7 +204,7 @@ For a path no route matched, the first row that applies:
 | Access log and HTTP metrics | Requests are labelled `(spa)`, never with their path |
 | Malformed percent-escape | The router's `400 VALIDATION`, before the SPA |
 | Go header name | The ETag is stored as `ETag`, where `http.Header.Get` looks for `Etag`; a client on the wire sees either |
-| Unclean path over Jetty (`..`, `%2e%2e`, `//`, `\`, `%00`) | Jetty's own URI checks answer `400 VALIDATION` first; the framework's `404` applies to what gets through. Nothing outside the index is ever read |
+| Unclean path refused in front (`..`, `%2e%2e`, `//`, `\`, `%00`) | A proxy, or the server's own request-line checks, may answer `400` before the framework sees the request; the framework's `404` applies to what gets through. Nothing outside the index is ever read |
 
 ## API prefixes
 
@@ -469,7 +469,7 @@ Vite writes `web/dist/` (`pnpm --dir web build`). The server build only **copies
 var dist embed.FS
 ```
 
-A missing `dist/index.html` behaves as in [When the build is missing](#when-the-build-is-missing). An 86-request shared test file checks that Go answers as Java does.
+A missing `dist/index.html` behaves as in [When the build is missing](#when-the-build-is-missing).
 
 </TabItem>
 <TabItem label="Java">
@@ -497,7 +497,7 @@ const spa = await createSpaFromDirectory("web/dist");
 const bundled = createSpaFromMemory(files);
 ```
 
-Ship `web/dist` beside the application. The 86-request suite `conformance/http/spa.json` runs in `ts/packages/http/test/http.test.ts`.
+Ship `web/dist` beside the application.
 
 </TabItem>
 <TabItem label="Rust">
@@ -508,7 +508,7 @@ let site = Spa::from_dir(Path::new("web/dist"), SpaOptions::default())?;
 let bundled = Spa::from_files(files, SpaOptions::default())?;
 ```
 
-Ship `web/dist` beside the binary. The 86-request suite runs in `rust/conformance/tests/spa.rs`.
+Ship `web/dist` beside the binary.
 
 </TabItem>
 </LangTabs>
@@ -620,7 +620,7 @@ const res = await client.get("/orders/7");
 // res.status === 200, Cache-Control: no-cache, ETag + security headers set
 ```
 
-`ts/packages/http/test/http.test.ts` runs all 86 shared requests.
+`createSpaFromMemory` builds the SPA from an in-memory map, so a test needs no files on disk.
 
 </TabItem>
 <TabItem label="Rust">
@@ -642,10 +642,12 @@ let resp = client.send(Request::new(Method::GET, "/")).await;
 assert_eq!(resp.status, 200);
 ```
 
-`rust/conformance/tests/spa.rs` runs all 86 shared requests.
+`Spa::from_files` builds the SPA from an in-memory map, so a test needs no files on disk.
 
 </TabItem>
 </LangTabs>
+
+The framework runs the same 86 requests (`conformance/http/spa.json`) in every language, so the SPA answers alike whichever language serves it.
 
 ## Common mistakes
 

@@ -26,7 +26,7 @@ import LangTabs from '../../../components/LangTabs.astro';
 import Why from '../../../components/Why.astro';
 
 <div class="fc-fw-hero not-content">
-<p class="fc-fw-lede"><strong>Seroni</strong> is the application framework for multi-tenant business services in <strong>Go, Java, TypeScript and Rust</strong>. Every change to business data takes the same path: it is validated, authorised, decided by your domain, and committed with its business event and its audit record in one transaction. Code reads the same in every service, behaves the same under load, and leaves a record of everything it did.</p>
+<p class="fc-fw-lede"><strong>Seroni</strong> is an application framework for the business services a company runs, such as orders, invoicing, a warehouse or field operations, where one service holds the data of many customer organisations and keeps them apart. You write the business rules; the framework gives every change to business data the same path: it is validated, authorised, decided by your domain, and committed with its business event and its audit record in one transaction. It comes in <strong>Go, Java, TypeScript and Rust</strong>, and a service reads the same in every one, behaves the same under load, and leaves a record of everything it did.</p>
 <ol class="fc-fw-flow" aria-label="The path every change takes">
 <li><span>Command</span><small>typed input</small></li>
 <li><span>Validate</span><small>shape and rules</small></li>
@@ -235,6 +235,38 @@ The HTTP endpoint, the MCP tool for agents and the background job that call this
 few lines, and none of them can bypass it. See [the write path](/framework/core/write-path/) and
 [typed operations](/framework/web/typed-operations-and-openapi/). <Why />
 
+## Who it is for
+
+You build **services**: programs with an HTTP API (and optionally server-rendered pages) that hold a
+business's records, apply its rules when those records change, and tell other systems what
+happened. A first service is typically one kind of record, such as a work order, with a few use
+cases (open it, close it), a JSON API, an admin area and tests; [`seroni new`](/framework/new-service/)
+writes exactly that in one command.
+
+It is a good fit when you are building:
+
+- **Business services on the Logres platform.** The platform delivers the events and jobs, keeps the
+  audit trail, signs users in and sends mail and push; the service holds the business logic. See
+  [Seroni and the Logres platform](/framework/logres-platform/).
+- **Domain-rich multi-tenant applications**, where every write needs business validation, an audit
+  trail, and events other services can react to.
+- **Several services built by several teams**, which should look and behave alike so people can move
+  between them.
+- **Code written by engineers together with coding agents**, because every service shares the same
+  small, predictable set of patterns.
+
+Every request carries a customer context, every change goes through a use case, and configuration
+loads once at start-up. The platform integration module is optional.
+
+It is not a good fit when:
+
+| You need | Why Seroni does not suit it |
+|---|---|
+| A database other than PostgreSQL | PostgreSQL is the only supported database system |
+| An ORM, annotations or a container that wires the application for you | Wiring is plain code you read top to bottom, by design; queries are SQL |
+| Configuration that changes while the service runs | Configuration is read and checked once, at start-up |
+| A small tool with no business records, audit or tenants | Every change goes through a use case with an event and an audit row, which such a tool does not need |
+
 ## One framework, every service
 
 A growing business rarely runs one application. It runs orders, warehousing, invoicing, field
@@ -247,23 +279,6 @@ shared UI kit.
 Instead of spending weeks rebuilding plumbing (and chasing drift between services), every new
 service starts with security, multi-tenancy, durability and observability already wired, so your
 team spends its time on the domain.
-
-### Best fit
-
-The framework shines when you are building:
-
-- **Business services on the Logres platform** — the platform delivers the events and jobs, keeps the
-  audit trail, signs users in and sends mail and push; the service holds the business logic. See
-  [Seroni and the Logres platform](/framework/logres-platform/).
-- **Domain-rich multi-tenant applications** — where every write needs business validation, an audit trail,
-  and events other services can react to.
-- **Teams pairing engineers with coding agents** — because every service shares the same small,
-  predictable set of patterns.
-
-Because the framework is purpose-built for multi-tenant business services on PostgreSQL, every request
-carries a customer context, every change goes through a use case, and configuration loads once at
-startup. Platform integration (`go/logres`, `seroni-logres`, `@seroni/logres`, `seroni-logres` in Rust) is
-strictly optional.
 
 ### Designed for clarity — for humans and coding agents alike
 
@@ -282,12 +297,13 @@ bottom](/framework/principles/#code-that-reads-top-to-bottom):
   locks return `Completed`, `NotAcquired`, or `Lost` — exhaustively checked at compile time.
 - **Fast, clear startup checks.** Every configuration or wiring problem is reported together at
   startup, naming the module, key, and fix before the service accepts traffic.
-- **Spec-first and conformance-tested.** Shared language-neutral
-  [specifications](/framework/specs/core/) and [conformance tests](/framework/conformance/) keep
-  Go, Java, TypeScript, and Rust behaving identically, with an injected clock for repeatable tests.
+- **Specified first, then tested across languages.** Written, language-neutral
+  [specifications](/framework/specs/core/) say how every part behaves, and shared test files of
+  inputs and expected outputs ([conformance tests](/framework/conformance/)) check that each
+  language does exactly that, with an injected clock for repeatable tests.
 
-Run [`seroni new`](/framework/new-service/) to scaffold a new Go, Java, or Rust service complete with
-`AGENTS.md`, `CLAUDE.md`, and the framework's [coding-agent skills](/framework/coding-agents/).
+Run [`seroni new`](/framework/new-service/) to scaffold a new service complete with `AGENTS.md`,
+`CLAUDE.md`, and the framework's [skills for coding agents](/framework/coding-agents/).
 
 ## The ideas every page builds on
 
@@ -342,8 +358,8 @@ These follow from the rules above, and you will meet them on every page:
 ## Four peer implementations of one set of contracts
 
 No language is "the reference framework". **The written [specifications](/framework/specs/core/) and
-the shared [conformance vectors](/framework/conformance/) are the authority**, and Go, Java, TypeScript and Rust
-are peer implementations held to them.
+the shared [conformance tests](/framework/conformance/) are the authority**, and each language is a
+peer implementation held to them.
 
 | Implementation | Status & notes | Language and build |
 |---|---|---|
@@ -352,10 +368,10 @@ are peer implementations held to them.
 | **TypeScript** | Full peer implementation of the same contracts across 43 `@seroni/*` packages, on Bun (`Bun.serve` + `Bun.SQL`) and Node 24 (`uWebSockets.js` + `postgres.js`): the write path, Kysely typed SQL, workflows, long-running operations, platform integration, push, server-rendered UI with typed `h()` and Datastar, multi-core clustering and isolated background workers. | TypeScript 5.8+, strict erasable ESM, Bun / Node 24 (`ts-v0.2.0`, release tarballs, not on npm) |
 | **Rust** | Full peer implementation of the same contracts across 32 workspace crates (foundation, data, HTTP/OpenAPI, auth & field workers, platform integration, push, server-rendered UI & themes, tracing, data protection, MCP, long-running operations, client lifecycle). | Rust 1.98 (edition 2024), workspace crates `rust/crates/seroni-*` (`rust-v0.9.0`, not on crates.io) |
 
-All four implementations are kept honest by the [conformance vectors](/framework/conformance/):
-shared files of inputs and expected outputs that Go, Java, TypeScript and Rust test suites compare against. A
-mismatch between any implementation and the committed vector fails CI until the implementation or the
-contract is resolved.
+The implementations are kept honest by the [conformance tests](/framework/conformance/): shared
+files of inputs and expected outputs (the framework calls them vectors) that each language's test
+suite compares against. A mismatch fails CI until the implementation or the specification is
+corrected.
 
 Capability pages use synced **Go**, **Java**, **TypeScript** and **Rust** tabs. The choice
 carries over between pages, and between this section and the platform SDK pages.
@@ -375,7 +391,7 @@ Choose the language that best fits your team and service:
   TSX, with the same kit, themes and Datastar wire as the other languages.
 - **Rust** is a full peer for teams building on Tokio, Axum, and `sqlx`, with compile-time typestate
   guardrails (`Valid`, `Authorized`, `Committed`), `#![deny(unsafe_code)]`, strict Clippy lints, and
-  all 32 workspace crates passing the shared conformance vectors.
+  the shared conformance tests in CI.
 
 See [Framework status](/framework/status/) for the capability-by-capability matrix.
 
@@ -404,12 +420,13 @@ that any Go developer can already read.
 | Tests | `testing`, against a real PostgreSQL | A test framework or a mocking library |
 
 What is left over is a short list of drivers, each confined to the package that needs it. At
-`go/v0.8.0` the core module has twelve direct requirements:
+`go/v0.19.0` the core module has thirteen direct requirements:
 
 - **`pgx`**, the PostgreSQL driver. This is the one every service uses.
 - **`go-redis`**, only in the Redis drivers (`redisfw`, `authredis`, `redislock`, `redisrl`, and
   push's Redis log).
 - **The AWS SDK**, only in the S3 object store (`s3store`).
+- **ProtonMail's `go-crypto`**, only in the OpenPGP file-signing verifier (`filesign/pgp`).
 - **A YAML parser** for configuration, **`golang.org/x/sync`** for bounded concurrency, and **go-jet** for optional dynamic list queries (static checked SQL uses `sqlc`).
 - Build and test tooling: an **embedded PostgreSQL** for tests, `lib/pq` for the SQL generator and
   `golang.org/x/tools` for the framework's static checks.
@@ -422,8 +439,8 @@ So what does the framework add? The parts the standard library has no opinion on
 lifecycle and module wiring, typed configuration, the use-case write path and the outbox, tenancy
 in `Context`, typed operations that emit OpenAPI, sessions and login against the platform, locks,
 partitioned tables and push. The standard library supplies the mechanisms. The framework supplies
-the rules, and the [conformance vectors](/framework/conformance/) hold those rules equal across
-Go, Java and Rust.
+the rules, and the [conformance tests](/framework/conformance/) hold those rules equal across the
+languages.
 
 This has three practical effects:
 
@@ -443,7 +460,7 @@ This has three practical effects:
 | Use cases | One business operation is one use case: validate, authorise, execute, then state, events and audit rows are applied in one transaction, with the events going to the transactional outbox. Checked SQL keeps queries in `.sql` files and verified at build time | [Use cases](/framework/core/write-path/), [Checked SQL](/framework/core/checked-sql/) |
 | Web | An HTTP server, typed operations that produce an OpenAPI document, sessions and login against the platform, an admin shell, rate limiting, an HTTP client, push to browsers and devices | [Web](/framework/web/http/) |
 | Platform integration | The application's own service account, sync of its definitions (event types, roles, subscriptions, scheduled jobs) and receivers for dispatch jobs and firings | [Logres module](/framework/logres/module/) |
-| UI | Server-rendered pages (templ on Go, JTE on Java, `seroni-ui` on Rust, all with Datastar) as the default, and a shared Nuxt UI package as the second option | [UI](/framework/ui/overview/) |
+| UI | Server-rendered pages (templ on Go, JTE on Java, typed `h()` calls on TypeScript, `seroni-ui` on Rust, all with Datastar) as the default, and a shared Nuxt UI package as the second option | [UI](/framework/ui/overview/) |
 
 The platform's own `/ui` console is built on the framework's `go/ui` module (`seroni.logres.io/go/ui`).
 
@@ -477,25 +494,25 @@ workflow engine.
 | Outbound mail (framework built; platform pending next release) | Providers and their credentials, sender identities, limits, repeat and loop protection, the suppression list, provider callbacks, the record of what was sent | Which mails exist, their wording and rendering, who receives one and when; a mail is an outbox row |
 | Metering (framework built; platform pending next release) | The usage ledger, shared counters, quotas, usage statements | Meters declared in code; usage recorded with the change that caused it |
 
-### Recent additions and remaining work
+### Newer capabilities and what is still open
 
-These capabilities were approved with their specifications written before code. The framework sides
-are now built across Go (`go/v0.8.0`, `go/ui/v0.10.0`), Java (`v0.6.0`–`v0.7.0`) and Rust (workspace
-crates); items that also require shared platform services note what is still pending on the platform
-side. Where a capability is still pending, do not build a private substitute for it in an application.
+Each of these was specified before it was built. Where a capability also needs a shared platform
+service, the State column says what is still pending on the platform side; until it ships, do not
+build a private substitute for it in an application. [Framework status](/framework/status/) has the
+release each one arrived in.
 
 | Capability | In short | State |
 |---|---|---|
-| Durable timers | `scheduledFor` and `expiresAt` on a dispatch job | Built in Go, Java and Rust |
-| Tracing and logging | W3C trace context through HTTP, the database, the outbox, the platform and receivers; the framework's own OTLP exporter; failed and slow work and a share of the rest kept, and everything for a client an operator switches capturing on for; a log level setting, and the trace id and the context's fields on every log line. The platform is to pass the trace context through; it does not yet | Built in Go, Java and Rust: the tracing core (ids, wire format, the keep rule, the OTLP exporter), spans across framework modules, the trace context on outbox rows, the capture switch as a feature flag, and the trace id and context fields on log lines. Go only: guarded profiling endpoints, the log level and format settings. Not built: the platform's pass-through (so a delivery starts a new trace today). See [Tracing and logging](/framework/core/tracing-and-logging/) |
-| [MCP tools for agents](/framework/web/mcp-tools/) | A typed operation named as a tool is served to an agent through the same validation, permission check, use case and audit record as an HTTP call; the agent signs in through the platform with a bearer token, as a service account of its own or for a person | Built in Go, Java and Rust. Tokens for one application's endpoint and self-registration of agent applications need platform work |
-| [Long-running operations](/framework/core/long-running-operations/) | One standard, low-resource way to run multi-minute work (exports, imports, bulk updates) outside an HTTP request as short, checkpointed steps driven by dispatch jobs — with `202` + read/list/cancel routes, live SSE progress UI, durable deadlines, and a terminal `ended` event | Built in Go (`go/v0.8.0`, `go/ui/v0.10.0`), Java (`v0.7.0`), and Rust (`seroni-longrun`, `seroni-ui`), including server-rendered and Vue progress UI components |
-| [Object stores](/framework/core/object-stores/): signed URLs and multipart uploads | Signed read and write URLs, multipart upload, streaming, listing | Built in Go, Java and Rust |
-| Metering and billing | See the table above. The platform stops at the usage statement: no prices, no invoices | Built in Go (`go/v0.8.0`), Java (`v0.7.0`), and Rust (`seroni-metering`); platform half built, pending next platform release |
-| Outbound mail | See the table above. The local driver only writes a log line, for development and tests | Built in Go (`go/v0.8.0`), Java (`v0.7.0`), and Rust (`seroni-mail`); platform half built, pending next platform release |
-| [Client lifecycle](/framework/core/client-lifecycle/) | The clients an application serves as a registry; a gate for a client that is not served; hooks for onboarding, suspension and offboarding; the export, the purge and its proof | Built in Go (`go/v0.8.0`), Java (`v0.7.0`), and Rust (`seroni-client-lifecycle`) |
-| [Data protection](/framework/core/data-protection/) | A protected field is stored as ciphertext only its client's key opens; the plaintext lives in a type that cannot be printed, logged or serialised; a keyed hash finds a row by a protected value; destroying a client's key erases its values everywhere, backups included | Built in Go (`go/v0.8.0`), Java (`v0.7.0`), and Rust (`seroni-protect`) |
-| Application template (`seroni new`) | A new Go, Java or Rust service wired the direct way, with instructions and skills for coding agents | Built for Go, Java and Rust (see [`seroni new`](/framework/new-service/)); React Native app type not started |
+| Durable timers | `scheduledFor` and `expiresAt` on a dispatch job | Built in every language |
+| Tracing and logging | W3C trace context through HTTP, the database, the outbox, the platform and receivers; the framework's own OTLP exporter; failed and slow work and a share of the rest kept, and everything for a client an operator switches capturing on for; a log level setting, and the trace id and the context's fields on every log line. The platform is to pass the trace context through; it does not yet | Built in every language: the tracing core (ids, wire format, the keep rule, the OTLP exporter), spans across framework modules, the trace context on outbox rows, the capture switch as a feature flag, and the trace id and context fields on log lines. Go only: guarded profiling endpoints, the log level and format settings. Not built: the platform's pass-through (so a delivery starts a new trace today). See [Tracing and logging](/framework/core/tracing-and-logging/) |
+| [MCP tools for agents](/framework/web/mcp-tools/) | A typed operation named as a tool is served to an agent through the same validation, permission check, use case and audit record as an HTTP call; the agent signs in through the platform with a bearer token, as a service account of its own or for a person | Built in every language. Tokens for one application's endpoint and self-registration of agent applications need platform work |
+| [Long-running operations](/framework/core/long-running-operations/) | One standard, low-resource way to run multi-minute work (exports, imports, bulk updates) outside an HTTP request as short, checkpointed steps driven by dispatch jobs — with `202` + read/list/cancel routes, live SSE progress UI, durable deadlines, and a terminal `ended` event | Built in every language, including server-rendered and Vue progress UI components |
+| [Object stores](/framework/core/object-stores/): signed URLs and multipart uploads | Signed read and write URLs, multipart upload, streaming, listing | Built in every language |
+| Metering and billing | See the table above. The platform stops at the usage statement: no prices, no invoices | Built in every language; platform half built, pending next platform release |
+| Outbound mail | See the table above. The local driver only writes a log line, for development and tests | Built in every language; platform half built, pending next platform release |
+| [Client lifecycle](/framework/core/client-lifecycle/) | The clients an application serves as a registry; a gate for a client that is not served; hooks for onboarding, suspension and offboarding; the export, the purge and its proof | Built in every language |
+| [Data protection](/framework/core/data-protection/) | A protected field is stored as ciphertext only its client's key opens; the plaintext lives in a type that cannot be printed, logged or serialised; a keyed hash finds a row by a protected value; destroying a client's key erases its values everywhere, backups included | Built in every language |
+| Application template (`seroni new`) | A new service wired the direct way, with instructions and skills for coding agents | Built for Go, Java, TypeScript and Rust (see [`seroni new`](/framework/new-service/)); React Native app type not started |
 
 Still not built: the React Native app type in `seroni new`, migration management (`migrations.md`), and
 the cache module.

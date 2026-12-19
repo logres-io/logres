@@ -33,9 +33,9 @@ import { TabItem } from '@astrojs/starlight/components';
 import LangTabs from '../../../../components/LangTabs.astro';
 import Why from '../../../../components/Why.astro';
 
-Language support shows the [server-rendered UI](/framework/ui/server-rendered/) in more than one language,
-with dates, numbers and amounts written the way the reader expects. English is the source language and the
-fallback of every message; Afrikaans ships as the showcase. See the [specification](/framework/specs/i18n/).
+Your labels, the kit's buttons, validation messages and flashes should read in the reader's language, and
+dates and amounts their way. Language support does this for the [server-rendered
+UI](/framework/ui/server-rendered/) ([specification](/framework/specs/i18n/)). English is the fallback.
 
 For example, declare the languages, load your catalogs over the kit's, and translate in a handler:
 
@@ -162,7 +162,7 @@ A message is a string, or a plural object keyed by CLDR category. <Why title="Wh
 | Plural object | `other` is required; a category a message lacks falls back to `other` |
 | Placeholder | `{name}`; a doubled brace is a literal brace; a placeholder with no argument stays as written |
 | Key | Starts with a namespace and matches `[a-z0-9]+(\.[A-Za-z0-9_-]+)+`: `kit.`, `validation.<CODE>`, `flash.<key>`, `app.` by convention |
-| Catalog file | `ui-kit/messages/<tag>.json` for the kit; `i18n/<tag>.json` for an application |
+| Catalog file | `ui-kit/messages/<tag>.json` for the kit, which ships `en` (the source language) and `af` (the showcase); `i18n/<tag>.json` for an application |
 | Lookup | Per key: the locale's tag (`af-ZA`), then its language (`af`), then `en` |
 | Missing key | Renders as itself, and the tests fail on it; add it to `en` first |
 | Layers | The kit's catalog first, your catalogs on top; within one tag the top layer wins |
@@ -291,22 +291,6 @@ views.New(a, views.WithLocales(i18n.Config{Supported: []string{"en", "af"}}))
 ```
 
 `Views.Context(r)` gives a handler the same context.
-
-## The same operations in each language
-
-| Operation | Go | Java | TypeScript | Rust |
-|---|---|---|---|---|
-| Translate | `i18n.T(ctx, key, i18n.Args{...})` | `messages.t(key, Map.of(...))` | `messages.t(key, {...})` | `ctx.t_args(key, &args([...]))` |
-| Request's messages | `ctx` from `Views.Context(r)` | `views.messages(request)` | `views.context(req).messages` | `views.render_ctx(...)` |
-| Report a missing key | `Bundle.OnMissing(fn)` | `Bundle.onMissing(fn)` | `bundle.onMissing(fn)` | `Bundle::on_missing(hook)` |
-| Kit's English bundle | `i18n.Kit()` | `Bundle.kit()` | `kitBundle()` | `kit()` |
-| Layer your catalogs | `Kit().With(layer)` | `Bundle.kit().with(map)` | `kitBundle().with(layer)` | `kit().with_layer(layer)` |
-| Read catalogs | `i18n.LoadFS(fsys, "i18n")` | `Bundle.loadClasspath(...)` | `loadCatalogs(dir)` (a `Result`) | `load_dir(path)` |
-
-Go's `i18n.T` falls back to the kit's English when the context carries no locale. Java's kit templates read
-`Messages.current()`, a scoped value `Views` binds. TypeScript's kit components read the request's
-`RenderContext` through `withContext`, which `Views` renders every page and patch with. Rust's `RenderCtx`
-carries the `Localizer` into every `seroni-ui` component.
 
 ## The kit's strings
 
@@ -495,16 +479,6 @@ The components take plain strings, so they depend on no money or units type; a v
 decimal, or a currency that is not three capital letters, is refused at render time. The plain value is also the
 element's text, so the page reads without JavaScript. See [money and units](/framework/core/money-and-units/).
 
-## Checks
-
-| Check | What it asserts |
-|---|---|
-| Catalog shape | Every key of a translated catalog exists in `en` with the same placeholders and plural shape, and plural objects have `other` |
-| Kit fixtures | Every kit fixture renders with no missing message in `en`, `af`, `af-ZA`, `zu` and an unknown language |
-| Shared cases | `conformance/i18n/cases.json` (lookup, fallback, placeholders, plurals, resolution with `Accept-Language` qualities, validation) runs in every language (Rust in `rust/conformance/tests/i18n.rs`, TypeScript in `@seroni/i18n`'s `test/conformance.test.ts`), so they agree |
-| Embedded copy | Go (`go/ui/i18n`), TypeScript (`@seroni/i18n`, `src/messages`) and Rust (`seroni-i18n`) carry a copy of `en.json` and `af.json`; conformance tests verify it matches `ui-kit/messages/` exactly |
-| Coverage report | Printed by the tests, lists the English keys each catalog lacks; not a failure, so a language can ship partly translated and fall back to English |
-
 ## Common mistakes
 
 | Mistake | What goes wrong | Instead |
@@ -515,3 +489,29 @@ element's text, so the page reads without JavaScript. See [money and units](/fra
 | Translating API error messages on the server | They stay English with their code | Map the code in the page |
 | Writing ICU syntax (`{count, plural, ...}`) | Only `{name}` and plural objects are syntax | Use a plural object keyed by category |
 | A key no catalog has | It renders as the key, and the kit's tests fail | Add the key to `en` first |
+
+## The same operations in each language
+
+| Operation | Go | Java | TypeScript | Rust |
+|---|---|---|---|---|
+| Translate | `i18n.T(ctx, key, i18n.Args{...})` | `messages.t(key, Map.of(...))` | `messages.t(key, {...})` | `ctx.t_args(key, &args([...]))` |
+| Request's messages | `ctx` from `Views.Context(r)` | `views.messages(request)` | `views.context(req).messages` | `views.render_ctx(...)` |
+| Report a missing key | `Bundle.OnMissing(fn)` | `Bundle.onMissing(fn)` | `bundle.onMissing(fn)` | `Bundle::on_missing(hook)` |
+| Kit's English bundle | `i18n.Kit()` | `Bundle.kit()` | `kitBundle()` | `kit()` |
+| Layer your catalogs | `Kit().With(layer)` | `Bundle.kit().with(map)` | `kitBundle().with(layer)` | `kit().with_layer(layer)` |
+| Read catalogs | `i18n.LoadFS(fsys, "i18n")` | `Bundle.loadClasspath(...)` | `loadCatalogs(dir)` (a `Result`) | `load_dir(path)` |
+
+Go's `i18n.T` falls back to the kit's English when the context carries no locale. Java's kit templates read
+`Messages.current()`, a scoped value `Views` binds. TypeScript's kit components read the request's
+`RenderContext` through `withContext`, which `Views` renders every page and patch with. Rust's `RenderCtx`
+carries the `Localizer` into every `seroni-ui` component.
+
+## How the framework tests catalogs
+
+| Check | What it asserts |
+|---|---|
+| Catalog shape | Every key of a translated catalog exists in `en` with the same placeholders and plural shape, and plural objects have `other` |
+| Kit fixtures | Every kit fixture renders with no missing message in `en`, `af`, `af-ZA`, `zu` and an unknown language |
+| Shared cases | `conformance/i18n/cases.json` (lookup, fallback, placeholders, plurals, resolution with `Accept-Language` qualities, validation) runs in every language (Rust in `rust/conformance/tests/i18n.rs`, TypeScript in `@seroni/i18n`'s `test/conformance.test.ts`), so they agree |
+| Embedded copy | Go (`go/ui/i18n`), TypeScript (`@seroni/i18n`, `src/messages`) and Rust (`seroni-i18n`) carry a copy of `en.json` and `af.json`; conformance tests verify it matches `ui-kit/messages/` exactly |
+| Coverage report | Printed by the tests, lists the English keys each catalog lacks; not a failure, so a language can ship partly translated and fall back to English |

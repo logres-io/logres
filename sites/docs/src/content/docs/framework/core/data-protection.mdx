@@ -993,9 +993,8 @@ A test reads what the code stored with `keys.Lookup` (Go), `keys.lookup` or `key
 erased client's record is shown as erased, not as an error; a search finds a row by a value written with
 different spacing or capitals; and no response or log line carries a value the caller may not see.
 
-The stored form is fixed by test cases shared across the languages (`conformance/protect` in the
-framework repository), so a replica in any of them opens what another sealed. See
-[Testing](/framework/testing/testing/).
+The stored form is the same in every language, so a replica in one language opens what a replica in
+another sealed. See [Testing](/framework/testing/testing/).
 
 ## Not built
 
@@ -1005,5 +1004,4 @@ framework repository), so a replica in any of them opens what another sealed. Se
 | A key service or cloud KMS driver | Also not built: a data key per record, search beyond equality, tokenisation and masking for display, protection of files in object stores, key escrow and recovery of an erased client, reading the age of a client's key |
 | Decoding a request straight into a protected value | Wrap the request's string instead (see [the value type](#the-value-type)) |
 
-Specification: the data-protection contract, `docs/contracts/data-protection.md` in the framework
-repository (not yet mirrored on this site).
+The rules are in the [data protection specification](/framework/specs/data-protection/).

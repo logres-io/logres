@@ -31,17 +31,13 @@ import LangTabs from '../../../../components/LangTabs.astro';
 import LangOnly from '../../../../components/LangOnly.astro';
 import Why from '../../../../components/Why.astro';
 
-A **service client** is one named, configured way to call one other service: its base URL, timeouts,
-retry policy, authentication and circuit breaker. It retries only when repeating is safe, renews OAuth
-tokens before they expire, forwards the correlation id, and never sends your `Authorization` header to
-another host. The normative text is the [HTTP client specification](/framework/specs/http-client/).
-
-| Language | Package | Built on |
-|---|---|---|
-| Go | `httpclient`, with `httpclient/module` as the adapter | `net/http` |
-| Java | `HttpClients` and `ServiceClients` in `seroni-http` | Vert.x 5, blocking, for virtual threads |
-| TypeScript | `@seroni/httpclient` (`ServiceClient`, `ServiceClients`) | WHATWG `fetch()`, on Bun and Node.js |
-| Rust | `seroni-httpclient` (`HttpClient`, `HttpClients`) | `reqwest` with `rustls` |
+A call to another service is one line until it goes wrong: it hangs, the token has expired, the
+service is down for everyone, or a timed-out payment may or may not have gone through. A **service
+client** is one named, configured way to call one other service that answers those questions once: its
+base URL, timeouts, retry policy, authentication and circuit breaker. It retries only when repeating is
+safe, renews OAuth tokens before they expire, forwards the correlation id, and never sends your
+`Authorization` header to another host. The full rules are in the
+[HTTP client specification](/framework/specs/http-client/).
 
 ## A service client, registered and called
 
@@ -291,11 +287,14 @@ flowchart TD
   F -- no --> H[return the response, or fail with a kind]
 ```
 
-| Rule | In practice |
-|---|---|
-| A status is an answer, not a failure | `send` returns the response for any status, `4xx` and `5xx` included. Only "no response at all" (no connection, a timeout, a broken exchange) fails, with a kind |
-| The request timeout is per attempt | With the defaults (30 s, 3 attempts, waits up to 5 s, a `Retry-After` of up to 30 s honoured) one call can take well over a minute. In Go a deadline on the context ends the whole call, and a cancelled context is never retried |
-| Unsafe requests are sent once | A `POST` or `PATCH` that times out is not repeated unless it carries an idempotency key or is marked retryable, because the client cannot know whether the other side did the work ([Retries](#retries)) |
+Three rules follow. A status is an answer, not a failure: `send` returns the response for any status,
+`4xx` and `5xx` included, and only "no response at all" (no connection, a timeout, a broken exchange)
+fails, with a kind. The request timeout is per attempt, so with the defaults (30 s, 3 attempts, waits
+up to 5 s, a `Retry-After` of up to 30 s honoured) one call can take well over a minute; in Go a
+deadline on the context ends the whole call, and a cancelled context is never retried. And an unsafe
+request is sent once: a `POST` or `PATCH` that times out is not repeated unless it carries an
+idempotency key or is marked retryable, because the client cannot know whether the other side did the
+work ([Retries](#retries)).
 
 ### Choosing timeouts and retries
 
@@ -597,9 +596,14 @@ by a user can be a path parameter or a query value and still cannot call another
 | Header injection | Values with CR, LF or NUL; `Host`, `Content-Length`, `Transfer-Encoding` and `Connection` are the client's alone |
 | A redirect | Not followed, because it would carry your `Authorization` header elsewhere; a `3xx` is returned as the response |
 
-Where it fails, always before anything is sent: Java throws `IllegalArgumentException`, Go returns an
-error wrapping `ErrInvalidRequest` from `Send`, TypeScript throws `RangeError`, and Rust's `resolve_url`
-rejects a path that does not start with `/` or contains `..` or NUL (as `ClientErrorKind::Io`).
+A refused request fails before anything is sent:
+
+| Language | A refused request |
+|---|---|
+| Go | `Send` returns an error wrapping `ErrInvalidRequest` |
+| Java | Throws `IllegalArgumentException` |
+| TypeScript | Throws `RangeError` |
+| Rust | `resolve_url` rejects a path that does not start with `/` or contains `..` or NUL (as `ClientErrorKind::Io`) |
 
 ### Failures
 
@@ -997,8 +1001,17 @@ the failure `Kind`.
 
 ## Without the framework
 
-The libraries work alone, for a tool outside a framework application. You create and close the engine
-yourself; there is no configuration, correlation id or metrics. For example:
+The libraries work alone, for a tool outside a framework application:
+
+| Language | Package | Built on |
+|---|---|---|
+| Go | `httpclient`, with `httpclient/module` as the adapter | `net/http` |
+| Java | `HttpClients` and `ServiceClients` in `seroni-http` | Vert.x 5, blocking, for virtual threads |
+| TypeScript | `@seroni/httpclient` (`ServiceClient`, `ServiceClients`) | WHATWG `fetch()`, on Bun and Node.js |
+| Rust | `seroni-httpclient` (`HttpClient`, `HttpClients`) | `reqwest` with `rustls` |
+
+You create and close the engine yourself; there is no configuration, correlation id or metrics. For
+example:
 
 <LangTabs>
 <TabItem label="Go">
@@ -1160,5 +1173,5 @@ fake.assert_sent_count(3);
 | Covered by the framework's own tests | How |
 |---|---|
 | The real transport | Local loopback servers |
-| The breaker | The shared `conformance/httpclient/circuit-breaker.json` vectors, in TypeScript (`httpclient.test.ts`) and Rust (`rust/conformance/tests/circuit_breaker.rs`, with a deterministic `MillisClock`) |
+| The breaker | One set of shared test cases (`conformance/httpclient/circuit-breaker.json`), run in TypeScript and Rust with a fake clock, so the breakers open and close at the same moments |
 | TLS | Not covered: `https` uses the runtime's TLS (Vert.x in Java, `rustls` in Rust) with host verification and the default trust store |

@@ -363,7 +363,7 @@ never went through the runner is not reported, so the HTTP layer logs it when it
 
 `(*Error).WithCause(err)` keeps the cause, and `errors.Is` and `errors.As` find it again;
 `(*Error).Origin()` gives where it was made and `(*Error).Reported()` whether the runner logged it.
-From `go/usecase/errlog_test.go`:
+For example:
 
 ```go
 cause := errors.New("dial tcp 10.0.0.7:443: connection refused")
@@ -375,10 +375,10 @@ if !errors.Is(internal, cause) {
 
 `internal.Error()` is `INTERNAL RATES_UNAVAILABLE: The operation could not be completed
 (RATES_UNAVAILABLE).`: the cause is in neither the text nor the details. Returned from `Execute`, it
-is logged once as `use case failed`; the test checks the line holds `level=ERROR`,
+is logged once as `use case failed`, and the line holds `level=ERROR`,
 `usecase=test-thing`, `step=EXECUTE`, `client=acme`, `error_kind=INTERNAL`,
 `error_code=RATES_UNAVAILABLE`, `error_type=*usecase.Error`, the cause's text,
-`error_cause_type=*errors.errorString` and an `error_origin` naming the test file and line.
+`error_cause_type=*errors.errorString` and an `error_origin` naming the file and line that made the error.
 
 To add context while returning an error, wrap it the Go way, `fmt.Errorf("pricing line %s: %w", sku,
 err)`: `usecase.AsError` still finds the kind and code, and `error_type` names the error beneath the
@@ -389,7 +389,7 @@ added context.
 
 `UseCaseError` has three more components, `origin()` (an `ErrorOrigin`, or `null` for an `INTERNAL`
 the runner made from a step that threw), `cause()` (given with `withCause(throwable)`, or `null`) and
-`reported()`. From `UseCaseErrorLogTest`:
+`reported()`. For example:
 
 ```java
 ConnectException cause = new ConnectException("dial 10.0.0.7:443: connection refused");

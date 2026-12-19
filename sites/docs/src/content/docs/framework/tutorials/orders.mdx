@@ -2,7 +2,7 @@
 title: "Orders"
 description: "A small service built end to end on the framework: one aggregate with a child collection, three use cases, events in the outbox, optimistic locking and a typed API."
 sources:
-  - "fw:examples/orders-demo"
+  - "fw:java/examples/orders-demo"
   - "fw:go/examples/orders-demo"
   - "fw:rust/examples/orders-demo"
   - "fw:ts/examples/orders-demo"
@@ -13,14 +13,20 @@ import { TabItem } from '@astrojs/starlight/components';
 import LangTabs from '../../../../components/LangTabs.astro';
 import Why from '../../../../components/Why.astro';
 
-`orders-demo` is the framework's small example service: one aggregate (an order with its lines), three
-use cases, a checked-SQL repository and a typed HTTP API. The Go, Java and Rust versions share the same
-table, use cases and events, so they write the same outbox rows. Read it first; the [support tickets
-tutorial](/framework/tutorials/support-tickets/) adds a status machine, receivers, definitions and
-per-client settings.
+This tutorial builds a small order service, step by step: each client (tenant) places orders, adds lines
+to an open order and cancels it. It is the framework's `orders-demo` example, and every snippet comes from
+its source.
 
-You build it in the order below. Every snippet comes from the example's source, and the ideas behind it are
-on [the write path](/framework/core/write-path/).
+**What you learn:** the pieces every Seroni service is made of, and how they fit. An **aggregate** (a
+business record with its own rules, here an order with its lines), the **use cases** that change it, the
+**outbox** that records an event with every change, a repository over checked SQL, optimistic locking
+when two requests change the same order, and a typed HTTP API.
+
+**Before you start:** have your toolchain and a PostgreSQL ready, as in
+[Getting started](/framework/getting-started/). Reading [the write path](/framework/core/write-path/)
+first helps, but each step says what you need. Afterwards, the
+[support tickets tutorial](/framework/tutorials/support-tickets/) adds a status machine, receivers,
+definitions and per-client settings.
 
 ## Step 1: What the service does
 
@@ -133,12 +139,12 @@ CREATE TABLE order_lines (
 );
 ```
 
-The `CHECK` constraints are the last line of defence. The same bytes live in each example:
+The `CHECK` constraints are the last line of defence. Each example has the same migration, in this file:
 
 | Language | File |
 |---|---|
 | Go | `go/examples/orders-demo/orders/migrations/V0001__create_orders.sql` |
-| Java | `examples/orders-demo/src/main/resources/db/migration/orders/V0001__create_orders.sql` |
+| Java | `java/examples/orders-demo/src/main/resources/db/migration/orders/V0001__create_orders.sql` |
 | Rust | `rust/examples/orders-demo/migrations/orders/V0001__create_orders.sql` |
 | TypeScript | `ORDERS_V0001_SQL` in `ts/examples/orders-demo/src/migrations.ts` |
 
@@ -1021,13 +1027,13 @@ and a code.
 </TabItem>
 <TabItem label="Java">
 
-```sh title="seroni"
+```sh title="seroni/java"
 ./mvnw -pl examples/orders-demo -am -Dsurefire.failIfNoSpecifiedTests=false \
   -Dtest=OrdersDemoTest test
 ```
 
 `OrdersDemoTest` runs the same scenario against an embedded PostgreSQL and asserts the lines shown for
-Go above. To run it against your own database, start `OrdersDemo.main` with `examples/orders-demo` as the
+Go above. To run it against your own database, start `OrdersDemo.main` with `java/examples/orders-demo` as the
 working directory.
 
 </TabItem>
@@ -1229,9 +1235,8 @@ quick to read.
 | Conflict policy | retry or fail, per use case | concurrency is chosen from the nature of the operation |
 | API | translate HTTP into commands | nothing else |
 
-Go, Java and Rust run against the same schema (same table, version column and outbox rows). The TypeScript
-example is shaped the same way but is not byte-compatible: it stores `status` as `open` or `cancelled`, uses
-some different error codes and has a looser quantity limit.
+The four examples run against the same schema: the same table, version column, status values and outbox
+rows. So a service in one language could take over another's database without a migration.
 
 ## Step 11: Tests
 
@@ -1260,12 +1265,12 @@ The tests are in `orders/orders_test.go` and `ordersweb/` (`TestTheJavaDemosScen
 </TabItem>
 <TabItem label="Java">
 
-```sh title="seroni"
+```sh title="seroni/java"
 ./mvnw -pl examples/orders-demo -am test
 ```
 
 The tests are `OrdersDemoTest`, `OrdersApiTest` and `OrdersOpenApiTest` in
-`examples/orders-demo/src/test/java/io/logres/seroni/examples/ordersdemo`.
+`java/examples/orders-demo/src/test/java/io/logres/seroni/examples/ordersdemo`.
 
 </TabItem>
 <TabItem label="TypeScript">

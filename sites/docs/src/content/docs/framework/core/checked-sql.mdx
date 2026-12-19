@@ -176,12 +176,14 @@ a repository's inserts and updates, an aggregate's optimistic-locking update.
 | Decide whether a change is allowed and save it | The [write path](/framework/core/write-path/) | A use case runs in a transaction the framework owns; its repository uses checked SQL |
 | Run several statements in one call, or `COPY` | Hand-written code on the connection | A checked query is exactly one statement |
 
-The normative rules are in the [checked SQL specification](/framework/specs/checked-sql/).
+The rules are in the [checked SQL specification](/framework/specs/checked-sql/).
 
 ## How it fits together
 
-Every query is checked against the schema your migration sets build, applied in registration order
-by the framework's own runner.
+Your migrations build a real PostgreSQL 18 database, the same way the application does at start-up.
+Each query is then prepared against it (PostgreSQL parses and plans the statement without running
+it), so a missing column or a wrong type fails there, before production. Separately, the compiler
+types each query's parameters and results.
 
 ```mermaid
 flowchart LR

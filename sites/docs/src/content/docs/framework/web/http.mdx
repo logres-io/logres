@@ -53,7 +53,7 @@ import Why from '../../../../components/Why.astro';
 Every service answers HTTP: its JSON API, its pages, the platform's deliveries and its health probes. The
 framework's HTTP layer does that plumbing once, so the details cannot drift between services: one router, one
 error envelope, strict decoding, body limits, correlation ids, CORS, `Idempotency-Key`, server-sent events,
-health endpoints and a graceful shutdown. The normative text is the [HTTP specification](/framework/specs/http/).
+health endpoints and a graceful shutdown. The full rules are in the [HTTP specification](/framework/specs/http/).
 
 ## Wiring it up
 
@@ -1445,7 +1445,7 @@ let config = DispatcherConfig { cors, ..DispatcherConfig::default() };
 
 Datastar is the browser library the [server-rendered UI](/framework/ui/server-rendered/) uses: the page sends
 its state (signals) and the server answers with a stream of HTML patches and signal updates, in the Datastar 1.0
-SDK wire format (HTTP specification section 10). Java has it in `io.logres.seroni.http.datastar`; Go in package
+SDK wire format (see the [HTTP specification](/framework/specs/http/)). Java has it in `io.logres.seroni.http.datastar`; Go in package
 `ds` of the [`go/ui` module](/framework/ui/server-rendered/#datastar-helpers).
 
 For example, a feed that patches an element, a list item and the signals:
@@ -1795,7 +1795,7 @@ assert_eq!(resp.text(), "pong");
 
 | Language | Test client |
 |---|---|
-| Go | `fwtest.NewClient(t, handler)` drives a compiled handler or `srv.Handler()` over `httptest.ResponseRecorder` with a cookie jar, `As(cx)`, `WithBearer`, `SameOrigin`, and assertions (`AssertOK`, `AssertError`, `AssertValidationError`, `DecodeJSON[T]`). A shared test file of 86 requests checks that the Go SPA support answers exactly as the Java one does |
+| Go | `fwtest.NewClient(t, handler)` drives a compiled handler or `srv.Handler()` over `httptest.ResponseRecorder` with a cookie jar, `As(cx)`, `WithBearer`, `SameOrigin`, and assertions (`AssertOK`, `AssertError`, `AssertValidationError`, `DecodeJSON[T]`). |
 | Java | `TestClient.of(routes, resolver)` supplies a context resolver. `TestResponse` has `status()`, `header(name)`, `body()`, `json(Class)` and `tree()` |
 | TypeScript | `.get(path, headers?)`, `.post(path, body?, headers?)` and `.send({ method, path, headers, body, json, remoteAddress })` return a Web `Response`; `remoteAddress` defaults to `"127.0.0.1"` |
 | Rust | `TestClient` also has `.get(uri)` and `.post_json(uri, &body)`; `TestResponse` exposes `status`, `headers`, `body`, `.header(name)`, `.text()` and `.json::<T>()` |

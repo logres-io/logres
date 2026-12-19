@@ -198,7 +198,7 @@ Zero rows updated means a newer holder has been there, so stop. Otherwise:
 | Writes to something that cannot check a token (an email, a third-party API without idempotency) | The lock only makes duplicates rare. Design the work so that a second run is harmless |
 | Runs for a long time | Check for cancellation in long loops (see [Taking a lock](#taking-a-lock)): an action that ignores it keeps running after the lease is lost |
 
-Go and Java share the `fw_lock` schema, SQL and Redis Lua scripts, so replicas in both exclude each other and you can move a service across one replica at a time.
+Every language uses the same `fw_lock` table, SQL and Redis scripts, so replicas written in different languages exclude each other and you can move a service to another language one replica at a time.
 
 ## Setting up
 

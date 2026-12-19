@@ -129,9 +129,11 @@ Connecting pings each pool and fails, naming the instance, if it cannot. Each in
 critical health check `database:<name>`: while it is down the replica is out of rotation (see
 [Health checks](/framework/core/modules-and-lifecycle/#health-checks)).
 
-## What this page is for, and what it is not
+## When to use the connection directly, and when not
 
-Another part of the framework usually uses the connection for you:
+Most of the time you do not touch the connection: another part of the framework uses it for you.
+Reach for it directly for a read the other parts do not cover, or in a tool or a test.
+
 
 | You want to | Use | Why |
 |---|---|---|
@@ -209,17 +211,6 @@ cannot connect to database instance '<name>': ... (limits: pool.connect-timeout 
 pool.login-timeout ...; the database is not answering, ...)
 ```
 
-### What differs by language: databases
-
-Beyond the connect code:
-
-| | Pool and calls | URL forms | Also, and not built |
-|---|---|---|---|
-| Go | pgx v5 `pgxpool` per instance; `db.Pool()`, `db.RequireTable` | `jdbc:postgresql://` (prefix stripped), `postgres://`, `postgresql://`; pgx's `key=value` form is refused so one configuration works for every language | `database.Tx` is a transaction the framework began (the use-case runner or a receiver's `once`): application code uses `tx.Conn()` inside a plan step and never begins one. `database.Filter` accumulates positional conditions for dynamic list queries; column names must be constants (see [Checked SQL](/framework/core/checked-sql/#dynamic-queries)). `database.Open(ctx, name, url)` opens one pinged pool outside an application, for tools and tests |
-| Java | `Databases` (`seroni-data`): `get(name)`, `defaultInstance()`, `names()`. A `Database` is a zero-platform-thread `VirtualConnectionPool` over PostgreSQL JDBC with O(1) `PoolStats`, staggered `maxLifetime` rotation and optional `keepalive` and `leak-detection`. It exposes `name()`, `dataSource()`, `poolStats()`, `ping()`, `tableExists(qualifiedName)`, `requireTable(qualifiedName, needer)`, `migrates()` | JDBC | |
-| TypeScript | `app.module(DatabaseModule)` reads `database.instances.*` (`url`, `username`, `password`, `pool.max`, `pool.min-idle`, `pool.connect-timeout`, `migrate`); its `connect(boot, factory, opts?)` opens each pool with `createSqlClient` from `@seroni/runtime` (`Bun.SQL` on Bun, `postgres.js` on Node.js), pings every instance, registers the critical health check and closes all pools at shutdown. `opts.tracer` (`StatementTracer`) observes each statement's operation name, duration and error kind. `Databases.connect(configs, factory, opts?)` does the same from `DatabaseInstanceConfig[]` you build yourself | `normalizePostgresUrl` strips a leading `jdbc:` and applies explicit `username` and `password`; `jdbc:postgresql://`, `postgres://` and `postgresql://` all work. Both `$1` and `?` placeholders work, and SQLSTATE codes (`23505`, `40001`, `40P01`, connection errors) map to the `DbError` union | A `Db` has `name`, `query(sql, params?)`, `execute(sql, params?)` and `stats()`. It has no `begin()`: transactions belong to `UseCaseRunner` or `withTransaction(db, fn, mapErr)` (`READ COMMITTED`). `tableExists(db, name)` and `requireTable(db, name, needer)` check a table. **Not built:** the Java-only pool keys |
-| Rust | `sqlx::PgPool` per instance; `Db` exposes `name()`, `pool()`, `migrates()`, `ping()`, `table_exists(name)`, `require_table(name, needer)` | `postgres://`, `postgresql://`, `jdbc:postgresql://` | Inside a repository or appender, `Tx::conn()` returns `&mut sqlx::PgConnection` for the runner's active transaction |
-
 ## Migrations
 
 Migrations are plain SQL files, forward only, named `V<version>__<description>.sql` with a positive
@@ -269,10 +260,10 @@ A second replica that starts at the same moment waits for the lock, then finds n
 | Rule | What happens |
 |---|---|
 | One transaction per file | The file and its `fw_schema_history` row commit together. A failing file rolls back and fails the start; files applied before it stay applied. A file marked `-- no-transaction` is the exception (see [below](#a-file-outside-a-transaction)) |
-| One advisory lock | The same key in every language (`0x46575F4D49475241`), so instances starting together apply each file once, and a Java and a Go replica can start against one database. A waiting runner tries `pg_try_advisory_lock` every 200 ms and never waits inside `pg_advisory_lock`, so it holds no snapshot that an index build of the holder would wait for |
+| One lock for every replica | Before applying anything, a runner takes a PostgreSQL advisory lock whose key is the same in every language, so replicas starting together apply each file once, even a Java and a Go replica against one database. Underneath: the key is `0x46575F4D49475241`, and a waiting runner tries `pg_try_advisory_lock` every 200 ms instead of blocking in `pg_advisory_lock`, so it holds no snapshot that the holder's index build would wait for |
 | The history row | Holds the module, version, description (`_` read as a space), the SHA-256 of the file bytes and `applied_at` |
 | Files and history disagree | A changed checksum of an applied file, an applied version whose file is gone, a file below the highest applied version, or two files with one version fails start-up. Nothing is applied and every problem is listed |
-| One shared history | Every runner writes identical `fw_schema_history` rows with the same SHA-256 checksums, and Go and Java identical error messages, so you can move a service between languages or run both side by side |
+| One shared history | Every language writes the same `fw_schema_history` rows with the same checksums (and Go and Java the same error messages), so you can move a service between languages or run both side by side |
 | One set per module | Go refuses a second set from one module. Java does not check, but the history is keyed by module and version, so a second set would collide |
 | Registration order is migration order | List the module whose tables you depend on (the outbox, locks) before your own |
 | `CREATE INDEX CONCURRENTLY` only in a marked file | A file without the marker runs inside a transaction block, so a statement PostgreSQL forbids in a transaction fails the migration and stops start-up |
@@ -562,15 +553,6 @@ Clone the `manager()` per use: clones share the multiplexed connection.
 An unused instance still takes the replica out of rotation when Redis is down, so leave the `redis`
 section out until something needs it.
 
-### What differs by language: Redis
-
-| | Client | Not built |
-|---|---|---|
-| Go | go-redis v9 `*redis.Client` via `rc.Redis()` | |
-| Java | `RedisConnections` has `get(name)`, `defaultInstance()`, `names()`; a `RedisConnection` has `name()`, `client()`, `ping()` | |
-| TypeScript | `app.module(RedisModule)` reads `redis.instances.*`; its `connect(boot)` (or `RedisConnections.connect(configs, opts?)` from `RedisInstanceConfig[]`) creates a pure TypeScript RESP2 client (`RespRedisClient` via `createRedisClient`) over `node:net` and `node:tls`, identical on Bun and Node.js, with a pool of at most `pool.max` connections, and registers the critical `redis:<name>` health check and the `fw_redis_command_*` metrics when `boot` is passed. `RedisClient` returns `Result<..., RedisError>` (`"connection"`, `"timeout"` or `"command"`) from `ping()`, `get(key)`, `set(key, value, { pxMs?, nx? })`, `del(...keys)`, `scriptLoad(script)`, `evalSha(script, keys, args)` (auto-loading on `NOSCRIPT`), `command(...args)` and `close()` | Command spans |
-| Rust | `RedisConnection` has `name()`, `manager()` and `ping()`; `RedisConnections::connect` pings and registers the critical health check | |
-
 ## Tracing and metrics
 
 The framework traces client calls without extra code:
@@ -651,6 +633,30 @@ See [Testing with a real application](/framework/testing/testing/#testing-with-a
 | Using pgx's `key=value` connection string in Go | It is refused at start-up | Write a URL that every language reads |
 | Pointing an instance at a Redis Cluster or Sentinel endpoint | Only standalone servers are supported | Use a standalone Redis or Valkey server |
 | Setting `pool.login-timeout` for a Go service | Only Java declares it; Go rejects it at start-up as an unknown database instance key | Leave it out of Go services |
+
+## What differs by language
+
+The configuration and the behaviour above are the same in every language. The clients and their extra calls differ.
+
+### Databases
+
+Beyond the connect code:
+
+| | Pool and calls | URL forms | Also, and not built |
+|---|---|---|---|
+| Go | pgx v5 `pgxpool` per instance; `db.Pool()`, `db.RequireTable` | `jdbc:postgresql://` (prefix stripped), `postgres://`, `postgresql://`; pgx's `key=value` form is refused so one configuration works for every language | `database.Tx` is a transaction the framework began (the use-case runner or a receiver's `once`): application code uses `tx.Conn()` inside a plan step and never begins one. `database.Filter` accumulates positional conditions for dynamic list queries; column names must be constants (see [Checked SQL](/framework/core/checked-sql/#dynamic-queries)). `database.Open(ctx, name, url)` opens one pinged pool outside an application, for tools and tests |
+| Java | `Databases` (`seroni-data`): `get(name)`, `defaultInstance()`, `names()`. A `Database` is a zero-platform-thread `VirtualConnectionPool` over PostgreSQL JDBC with O(1) `PoolStats`, staggered `maxLifetime` rotation and optional `keepalive` and `leak-detection`. It exposes `name()`, `dataSource()`, `poolStats()`, `ping()`, `tableExists(qualifiedName)`, `requireTable(qualifiedName, needer)`, `migrates()` | JDBC | |
+| TypeScript | `app.module(DatabaseModule)` reads `database.instances.*` (`url`, `username`, `password`, `pool.max`, `pool.min-idle`, `pool.connect-timeout`, `migrate`); its `connect(boot, factory, opts?)` opens each pool with `createSqlClient` from `@seroni/runtime` (`Bun.SQL` on Bun, `postgres.js` on Node.js), pings every instance, registers the critical health check and closes all pools at shutdown. `opts.tracer` (`StatementTracer`) observes each statement's operation name, duration and error kind. `Databases.connect(configs, factory, opts?)` does the same from `DatabaseInstanceConfig[]` you build yourself | `normalizePostgresUrl` strips a leading `jdbc:` and applies explicit `username` and `password`; `jdbc:postgresql://`, `postgres://` and `postgresql://` all work. Both `$1` and `?` placeholders work, and SQLSTATE codes (`23505`, `40001`, `40P01`, connection errors) map to the `DbError` union | A `Db` has `name`, `query(sql, params?)`, `execute(sql, params?)` and `stats()`. It has no `begin()`: transactions belong to `UseCaseRunner` or `withTransaction(db, fn, mapErr)` (`READ COMMITTED`). `tableExists(db, name)` and `requireTable(db, name, needer)` check a table. **Not built:** the Java-only pool keys |
+| Rust | `sqlx::PgPool` per instance; `Db` exposes `name()`, `pool()`, `migrates()`, `ping()`, `table_exists(name)`, `require_table(name, needer)` | `postgres://`, `postgresql://`, `jdbc:postgresql://` | Inside a repository or appender, `Tx::conn()` returns `&mut sqlx::PgConnection` for the runner's active transaction |
+
+### Redis
+
+| | Client | Not built |
+|---|---|---|
+| Go | go-redis v9 `*redis.Client` via `rc.Redis()` | |
+| Java | `RedisConnections` has `get(name)`, `defaultInstance()`, `names()`; a `RedisConnection` has `name()`, `client()`, `ping()` | |
+| TypeScript | `app.module(RedisModule)` reads `redis.instances.*`; its `connect(boot)` (or `RedisConnections.connect(configs, opts?)` from `RedisInstanceConfig[]`) creates a pure TypeScript RESP2 client (`RespRedisClient` via `createRedisClient`) over `node:net` and `node:tls`, identical on Bun and Node.js, with a pool of at most `pool.max` connections, and registers the critical `redis:<name>` health check and the `fw_redis_command_*` metrics when `boot` is passed. `RedisClient` returns `Result<..., RedisError>` (`"connection"`, `"timeout"` or `"command"`) from `ping()`, `get(key)`, `set(key, value, { pxMs?, nx? })`, `del(...keys)`, `scriptLoad(script)`, `evalSha(script, keys, args)` (auto-loading on `NOSCRIPT`), `command(...args)` and `close()` | Command spans |
+| Rust | `RedisConnection` has `name()`, `manager()` and `ping()`; `RedisConnections::connect` pings and registers the critical health check | |
 
 ## Not built
 

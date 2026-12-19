@@ -117,16 +117,18 @@ goes on a `-reference` page beside the guide, linked from the section it belongs
 **The check.** `pnpm check` runs `scripts/check-shape.mjs` on framework pages outside `specs/`
 (reference and meta pages excepted):
 
-- the first code block comes within 40 lines of text;
+- the first code block comes within 70 lines of text, which leaves room for the plain-words
+  opening and a short "when to use it";
 - every `<LangTabs>` tab opens with code;
 - no line of code is wider than 84 columns (a tab counts four), so code fits the column without
   a sideways scroll and clear of the Copy button: break long signatures and calls the way the
   language's formatter allows, and put a long comment on the line above;
-- for a reader of each language, code is at least 30% of the page (overview pages excepted).
-  Table rows do not count against it: keep facts in tables rather than cut them. A ```text or
+- for a reader of each language, code is at least 20% of the page (overview pages excepted).
+  Table rows do not count against it. Do not move an explanation into a table to pass the check:
+  a table is for lookups, and reasoning belongs in sentences. A ```text or
   unlabelled fence counts as text, so a list put in a code box does not help; a diagram is
   neither;
-- no section has more than 80 words of text without a code block or a table (overview pages
+- no section has more than 160 words of text without a code block or a table (overview pages
   excepted).
 
 Pages not converted yet are listed in `scripts/shape-baseline.json`. Take a page off the list when

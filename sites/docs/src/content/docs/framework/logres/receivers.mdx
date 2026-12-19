@@ -830,10 +830,11 @@ Durations are `30s`, `10m` and so on.
 | TypeScript `Receivers` options | `dispatchTimeoutMs` 30 000, `jobTimeoutMs` 10 min, `jobLockLeaseMs` 10 min, `completionRetryDelayMs` 1 000 |
 | Rust `ReceiverConfig` fields | No defaults: you set every field. The field comments suggest `dispatch_timeout` 25 s, `job_default_timeout` 5 min, `job_lock_lease` 30 s, `completion_retry_delay` 100 ms |
 
-| Why `dispatch-timeout` is below the platform's | |
-|---|---|
-| The risk | The platform gives each attempt the subscription's timeout (30 s unless set); a handler still running when it gives up overlaps the retry. |
-| The fix | Ending a little earlier makes the receiver answer `503` itself, and the retry starts after the first run is cancelled. Raising a subscription's `timeoutSeconds` means raising `dispatch-timeout` with it, kept below. |
+`dispatch-timeout` is kept below the platform's timeout on purpose. The platform gives each attempt the
+subscription's timeout (30 s unless set), and a handler still running when the platform gives up would
+overlap the retry. Ending a little earlier makes the receiver answer `503` itself, so the retry starts
+after the first run is cancelled. If you raise a subscription's `timeoutSeconds`, raise
+`dispatch-timeout` with it, and keep it below.
 
 ### Why there can be two secrets
 
@@ -889,12 +890,13 @@ A handler returns one of three results:
 
 ### Context data
 
-An event can carry **context data**: `{key, value}` strings beside its payload, such as an id another system gave it. The platform copies it onto each job it makes (a job created directly carries the metadata its creator gave it) and sends it in the envelope's `contextData`, in order. Released in Go (`go/flowcatalyst/v0.8.0`+), Java (`v0.10.1`+) and Rust (`rust-v0.3.0`+).
+An event can carry **context data**: `{key, value}` strings beside its payload, such as an id another system gave it. The platform copies it onto each job it makes (a job created directly carries the metadata its creator gave it) and sends it in the envelope's `contextData`, in order.
 
 | | Go | Java | TypeScript | Rust |
 |---|---|---|---|---|
 | Every entry, in order | `d.Meta.ContextData` (`[]ContextEntry`) | `d.contextData()` (`List<ContextEntry>`) | `d.contextData` (`readonly ContextDataEntry[]`) | `d.meta.context_data` (`Vec<ContextEntry>`) |
 | The first value of a key | `d.Meta.ContextValue(key)` (`string, bool`) | `d.contextValue(key)` (`Optional<String>`) | `d.contextValue(key)` (`string \| undefined`) | `d.meta.context_value(key)` (`Option<&str>`) |
+| Released in | `go/flowcatalyst/v0.8.0` | `v0.10.1` | | `rust-v0.3.0` |
 
 From the framework's tests (`logres/deliver_test.go`; Java `ReceiverTestingTest`; Rust `receivers.rs`), where a job carries `sourceEventId` twice and `channel` once:
 

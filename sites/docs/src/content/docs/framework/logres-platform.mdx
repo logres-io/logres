@@ -63,12 +63,12 @@ from the platform, through [the Logres module](/framework/logres/module/).
 
 ## Why the framework is tied to the platform
 
-An earlier version promised that every capability also ran on PostgreSQL alone, and shipped an outbox
-worker inside the service to keep that promise. Within a week it was a second message router, written once
-for each of the four languages. The four copies already disagreed on how a row is claimed and what a
-deferral costs, and the first requests had arrived for what a router needs: a view of what is waiting,
-replay, limits. That work is the platform's. A framework that repeats it does it worse, in every language
-it supports.
+An earlier version of the framework promised that every capability also ran on PostgreSQL alone, and
+shipped an outbox worker inside the service to keep that promise. The worker quickly became a second
+message router, written once for each language. The copies soon disagreed on how a row is claimed and what
+a deferral costs, and users began asking for what a router needs: a view of what is waiting, replay,
+limits. That work is the platform's. A framework that repeats it does it worse, in every language it
+supports.
 
 So the rule is one production implementation for anything that crosses a process boundary, and it is the
 platform. The framework stays small: it writes a row or receives a signed delivery.
@@ -327,7 +327,10 @@ let cfg = AuthConfig::new("app-client", "https://app.example.com")
 
 ## Coming from standalone mode
 
-Seroni had a standalone mode from 2026-12-13 to 2026-12-18. If you used it:
+Earlier releases had a **standalone mode**: an outbox worker inside the service read `outbox_messages`
+and delivered the rows itself, without the platform. It has been removed, for the reasons in
+[Why the framework is tied to the platform](#why-the-framework-is-tied-to-the-platform). If your service
+used it, replace each piece as follows:
 
 | You used | Now |
 |---|---|

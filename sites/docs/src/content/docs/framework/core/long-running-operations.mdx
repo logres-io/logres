@@ -49,7 +49,68 @@ import { TabItem } from '@astrojs/starlight/components';
 import LangTabs from '../../../../components/LangTabs.astro';
 import Why from '../../../../components/Why.astro';
 
-A **run** is the framework's one way to do work that takes longer than an HTTP request should: an export, a file import, a bulk update, a report. A use case starts a durable run record, and Logres drives it in short, checkpointed **steps** over dispatch jobs. <Why title="Why it is called a run">"Operation" already means a typed HTTP operation, and "job" means a dispatch or scheduled job.</Why>
+Some requests ask for work that takes minutes: export a year of orders, import a spreadsheet of ten thousand rows, change prices across a catalogue. Done inside the request, the work times out, holds a database connection all the while, and is lost when the replica restarts. Done in the background by hand, each service invents its own status table, poller, retry loop and progress endpoint.
+
+A **run** is the framework's one way to do that work. A use case starts a durable run record and answers at once, and Logres drives the work in short, checkpointed **steps** over dispatch jobs, so a crash loses at most one step, and the caller can watch the progress, read the result and cancel. <Why title="Why it is called a run">"Operation" already means a typed HTTP operation, and "job" means a dispatch or scheduled job.</Why>
+
+## When to use a run, and when not to
+
+Use a run when a person or a client system asks for work that takes more than a few seconds, wants to see its progress and outcome, and may want to stop it. A run is one step function repeated over a checkpoint until the work is done; it never waits for anyone and never branches into other states. That makes it more machinery than most background work needs, and less than a process that waits:
+
+| You want to | Use instead | Why |
+|---|---|---|
+| Do one thing later: a reminder in an hour | A [durable timer](/framework/core/events-and-outbox/#durable-timers): a dispatch job with `usecase.ScheduledFor` | There is no progress to show and nothing to resume |
+| Do something on a schedule: a nightly clean-up | A [scheduled job](/framework/logres/receivers/#scheduled-jobs) | Nobody asked for it. If the work is long, the scheduled job starts a run |
+| React to an event: send a notification, update another system | A plain dispatch job or a subscription on its own named endpoint | One short piece of work; the platform's retry is enough |
+| Wait for a person's decision, a callback or a deadline, then branch | A [durable workflow](/framework/core/workflows/) | A workflow parks between states and continues when a signal or a timeout arrives; a run only repeats its step |
+| Coordinate events that several systems publish | A [Process Manager](/framework/core/process-managers/) | Events drive it, correlation keys find each instance, and the platform keeps its state |
+| Do several things at once inside one request | An `errgroup` with a limit | Concurrency inside one piece of work does not outlive the request |
+| Work that takes two seconds | Do it in the request | A record, two outbox rows and a delivery are a poor trade |
+
+A run needs the Logres platform to deliver its jobs. With `flowcatalyst.enabled` false it cannot start, except [on your own machine](#running-without-the-platform-on-your-own-machine) when `APP_ENV` is `local` or `test`.
+
+## How a run executes
+
+One run: the request starts it and gets an answer at once, and the platform delivers the work in one or more deliveries.
+
+```mermaid
+sequenceDiagram
+  participant C as Caller
+  participant A as Service
+  participant D as Database
+  participant P as Platform
+  C->>A: POST /api/orders/exports
+  A->>D: one transaction: the use case's change, the run (QUEUED), two dispatch jobs
+  A-->>C: 202, Location: /api/long-runs/{id}
+  D-->>P: outbox: work job, deadline timer
+  P->>A: POST /fc/dispatch/long-runs (work job 1)
+  loop until the delivery's budget is spent
+    A->>D: one transaction: one step, its checkpoint
+  end
+  A->>D: with the last step: follow-up job 2
+  A-->>P: ack
+  P->>A: POST /fc/dispatch/long-runs (job 2)
+  A->>D: steps, then the result (SUCCEEDED)
+  A-->>P: ack
+  C->>A: GET /api/long-runs/{id}
+```
+
+| Stage | What happens |
+|---|---|
+| Starting | One plan step in a use case: it inserts the `QUEUED` run and writes the **work job** and a **deadline timer** in that transaction. If the use case fails, no run and no jobs exist |
+| Running | The platform delivers the work job to `POST {flowcatalyst.receivers.path}/dispatch/long-runs`. The handler locks the run, loads its checkpoint, and runs steps, each in one transaction with its checkpoint. When the budget (`longrun.delivery-budget`, `10s`) is spent, the last step also queues a **follow-up job** and the delivery is acknowledged |
+| States | `QUEUED`, `RUNNING`, then one terminal state (`SUCCEEDED`, `FAILED` or `CANCELLED`) that never changes. Only the worker moves state: cancels and deadlines also run through a delivery |
+| Atomic steps | Writes made through `s.Tx` commit with the checkpoint or roll back |
+| Crash-safe resume | A crashed replica loses only the step in flight; the unacknowledged job is redelivered and resumes from the last checkpoint |
+| No duplicate work | Each job carries a sequence number (stale duplicates are ignored), and an in-flight lock defers a second delivery for 2 s |
+| Bounded ending | Every run ends by completion, failure, cancel, the deadline timer or the [repair loop](#when-the-platform-loses-a-runs-jobs), with one [end event](#reacting-when-a-run-ends) in that transaction |
+| Side effects outside `s.Tx` | Calls to other services or object stores can repeat when a step retries: make them idempotent |
+
+### Why one standard way
+
+Every run uses the same table, JSON shape, `202` answer, read, list and cancel routes, progress component and `ended` event, so no service invents its own status table, poller or retry loop. You write one typed step function; starting, locking, checkpoints, retries, cancel, deadlines, pushes and end events are built in.
+
+A run holds CPU and a database connection only during its short steps (a second or two each). There are no idle worker pools, pinned threads, polling loops or held connections between them. Because each step commits its writes and its checkpoint together, a crash or a deploy loses at most one short step, and the kind's `MaxActive`, dispatch pools and the durable deadline bound the load a burst of runs can put on the service.
 
 ## Writing the work
 
@@ -356,67 +417,6 @@ The error's text is logged and never shown: a reader sees `STEP_FAILED` and a fi
 | The wait before the retry | `longrun.retry-backoff` (5 s), doubled per failure in a row, at most 5 minutes |
 | Failures in a row that fail the run | the kind's `StepAttempts` (5 by default); the code is `STEP_FAILED` |
 | A step that then commits | sets the count back to zero |
-
-## How a run executes
-
-One run: the request starts it and gets an answer at once, and the platform delivers the work in one or more deliveries.
-
-```mermaid
-sequenceDiagram
-  participant C as Caller
-  participant A as Service
-  participant D as Database
-  participant P as Platform
-  C->>A: POST /api/orders/exports
-  A->>D: one transaction: the use case's change, the run (QUEUED), two dispatch jobs
-  A-->>C: 202, Location: /api/long-runs/{id}
-  D-->>P: outbox: work job, deadline timer
-  P->>A: POST /fc/dispatch/long-runs (work job 1)
-  loop until the delivery's budget is spent
-    A->>D: one transaction: one step, its checkpoint
-  end
-  A->>D: with the last step: follow-up job 2
-  A-->>P: ack
-  P->>A: POST /fc/dispatch/long-runs (job 2)
-  A->>D: steps, then the result (SUCCEEDED)
-  A-->>P: ack
-  C->>A: GET /api/long-runs/{id}
-```
-
-| Stage | What happens |
-|---|---|
-| Starting | One plan step in a use case: it inserts the `QUEUED` run and writes the **work job** and a **deadline timer** in that transaction. If the use case fails, no run and no jobs exist |
-| Running | The platform delivers the work job to `POST {flowcatalyst.receivers.path}/dispatch/long-runs`. The handler locks the run, loads its checkpoint, and runs steps, each in one transaction with its checkpoint. When the budget (`longrun.delivery-budget`, `10s`) is spent, the last step also queues a **follow-up job** and the delivery is acknowledged |
-| States | `QUEUED`, `RUNNING`, then one terminal state (`SUCCEEDED`, `FAILED` or `CANCELLED`) that never changes. Only the worker moves state: cancels and deadlines also run through a delivery |
-| Atomic steps | Writes made through `s.Tx` commit with the checkpoint or roll back |
-| Crash-safe resume | A crashed replica loses only the step in flight; the unacknowledged job is redelivered and resumes from the last checkpoint |
-| No duplicate work | Each job carries a sequence number (stale duplicates are ignored), and an in-flight lock defers a second delivery for 2 s |
-| Bounded ending | Every run ends by completion, failure, cancel, the deadline timer or the [repair loop](#when-the-platform-loses-a-runs-jobs), with one [end event](#reacting-when-a-run-ends) in that transaction |
-| Side effects outside `s.Tx` | Calls to other services or object stores can repeat when a step retries: make them idempotent |
-
-### Why one standard way
-
-| You get | Because |
-|---|---|
-| One table, JSON shape, `202` plus read, list and cancel routes, progress component and `ended` event | No service invents its own status table, poller or retry loop |
-| No idle worker pools, pinned threads, polling loops or held connections | Work holds CPU and database connections only during short (1–2 s) steps |
-| One typed step function | Start, locking, checkpoints, retries, cancel, deadlines, pushes and end events are built in |
-| A crash or deploy loses at most one short step | Each step commits its writes and checkpoint together; `MaxActive`, dispatch pools and durable deadlines bound the load |
-
-### When to use a run, and when not to
-
-Use a run when a person or a client system asks for work that takes more than a few seconds, wants to see its progress and outcome, and may want to stop it. A run is more machinery than most background work needs:
-
-| You want to | Use instead | Why |
-|---|---|---|
-| Do one thing later: a reminder in an hour, an approval timeout | A durable timer: a dispatch job with `usecase.ScheduledFor` ([write path](/framework/core/write-path/)) | There is no progress to show and nothing to resume |
-| Do something on a schedule: a nightly clean-up | A scheduled job ([receivers](/framework/logres/receivers/)) | Nobody asked for it. If the work is long, the scheduled job starts a run |
-| React to an event: send a notification, update another system | A plain dispatch job or a subscription on its own named endpoint | One short piece of work; the platform's retry is enough |
-| Wait for outside events or approvals | [Durable workflows](/framework/core/workflows/) | A run is one function over a checkpoint; a workflow models states, signals and timeouts |
-| Do several things at once inside one request | An `errgroup` with a limit | Concurrency inside one piece of work does not outlive the request |
-| Work that takes two seconds | Do it in the request | A record, two outbox rows and a delivery are a poor trade |
-
-A run needs the Logres platform to deliver its jobs. With `flowcatalyst.enabled` false it cannot start, except [on your own machine](#running-without-the-platform-on-your-own-machine) when `APP_ENV` is `local` or `test`.
 
 ## Wiring it
 

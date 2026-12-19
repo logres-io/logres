@@ -117,14 +117,10 @@ let found = resolver.resolve(&acme, &SecretRef::parse("sftp-password")?).await?;
 </TabItem>
 </LangTabs>
 
-| Fact | Detail |
-|---|---|
-| Where a secret lives | The platform property `(application, section, name)` at the client's scope. The application is the one the module is configured for (Java: `flowcatalyst.application`), so a reference cannot name another; the default section is `secrets`. |
-| `platform` secrets driver | Go, Java, TypeScript and Rust: built |
-| Write through the resolver (`Put`) | Go, Java and TypeScript: built; Rust: read only |
-| Admin section `platform-config` and its page | Java: built; TypeScript: the section and its operations (`platformConfigAdmin` in `@seroni/admin/platform-config`), no page in `@seroni/admin-ui` yet; Go and Rust: not built |
-
-The wire is in the [specification](/framework/specs/platform-config/).
+A secret lives in the platform property `(application, section, name)` at the client's scope. The
+application is the one the module is configured for (Java: `flowcatalyst.application`), so a
+reference cannot name another; the default section is `secrets`. The wire is in the
+[specification](/framework/specs/platform-config/).
 
 ## Where a value belongs
 
@@ -559,5 +555,11 @@ standard page; pass the four `*AdminPlatformConfig` operations in `admin.api`). 
 
 ## Status
 
+| Part | Built |
+|---|---|
+| `platform` secrets driver | Go, Java, TypeScript and Rust: built |
+| Write through the resolver (`Put`) | Go, Java and TypeScript: built; Rust: read only |
+| Admin section `platform-config` and its page | Java: built; TypeScript: the section and its operations (`platformConfigAdmin` in `@seroni/admin/platform-config`), no page in `@seroni/admin-ui` yet; Go and Rust: not built |
+
 Java is built and tested against the framework's platform stand-in; no run against a real platform
-(set in the page, resolve, rotate, evict, resolve) is recorded in the contract.
+(set in the page, resolve, rotate, evict, resolve) has been recorded yet.

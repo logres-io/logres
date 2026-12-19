@@ -401,7 +401,7 @@ gain the fields below. **A line logged with the request's context carries the ac
 `trace_id` and `span_id` and the `Context`'s fields** (`client`, `correlation_id`, and the principal,
 application, causation and execution ids when present), without the call site adding them. The
 framework places them wherever it makes a `Context`; in your own code, `fw.WithLogContext(ctx, cx)`
-does. From `go/fw/tracing_test.go`:
+does. For example:
 
 ```go
 cx := fw.ContextFor(fw.MustClientID("acme"))
@@ -454,7 +454,7 @@ checks (`ValidatorFieldName`, `NoSink`, `WriteBoundary`, `OperationParamDeclared
 Wherever the framework logs a failure (the use-case runner, the HTTP error mapping, a dispatch or
 scheduled-job handler, a loop run, a turn of `EachClient`) the line carries the same fields, so
 failures can be grouped by cause. Package `errlog` writes them; use it for your own lines too. From
-`go/errlog/example_test.go` (`Args` is `Attrs` for the methods that take `...any`):
+For example (`Args` is `Attrs` for the methods that take `...any`):
 
 ```go
 err := fmt.Errorf("reading rates.csv: %w", errors.New("unexpected end of file"))
@@ -471,7 +471,7 @@ log.ErrorContext(ctx, "import failed", errlog.Args(err)...)
 | `error_origin` | where the error was made: the function, file and line that called `usecase.NotFound`, `httpfw.NewError` and the rest |
 | `error_cause`, `error_cause_type` | a cause the error carries outside its own text ([`WithCause`](/framework/core/write-path-reference/#what-an-error-carries-for-the-log)) |
 
-From `go/usecase/errlog_test.go`, the fields of an `INTERNAL` with a cause, wrapped on its way up:
+For example, the fields of an `INTERNAL` with a cause, wrapped on its way up:
 
 ```go
 got := logFields(fmt.Errorf("pricing the line: %w", internal))
@@ -620,8 +620,8 @@ App app = App.create("orders", options);
 ```
 
 A span of your own is one call that makes the span, binds it for the body and ends it. Outside a
-trace the body runs with a span that does nothing, so library code may call it unconditionally. From
-`TraceTest.java`:
+trace the body runs with a span that does nothing, so library code may call it unconditionally. For
+example:
 
 ```java
 String out =
@@ -723,8 +723,7 @@ tokio::spawn(async move {
 | The keep header | `apply_trace_keep(&span, &headers, &cx, Some("orders"))` checks `X-Trace-Keep: 1` against `capture_permission("orders")` |
 
 In tests, use `seroni_trace::MemoryExporter` (aliased `Recorder`), via `BuildOptions.exporter` or
-directly. `rust/conformance/tests/trace.rs` verifies the shared W3C, keep-rule, SQL-naming and OTLP
-rules.
+directly:
 
 ```rust
 let recorder = Recorder::new();
@@ -763,8 +762,8 @@ What differs from Go and Java:
 
 Pass an exporter that keeps what it is given, and set the share so the test is deterministic:
 `TRACING_SAMPLE_RATIO=1` keeps every part, `0` keeps only what failed, was slow or was captured. Kept
-spans are sent in batches, and the rest at shutdown, so read them after `Shutdown`. The exporter from
-`go/fw/tracing_test.go`:
+spans are sent in batches, and the rest at shutdown, so read them after `Shutdown`. For example, an
+exporter that keeps spans in memory:
 
 ```go
 type fakeExporter struct {
@@ -781,7 +780,7 @@ func (f *fakeExporter) Export(_ context.Context, spans []trace.SpanData) error {
 }
 ```
 
-and an application started with it, as `go/database/tracer_test.go` does:
+and an application started with it:
 
 ```go
 app := fw.New("db-demo",
@@ -870,5 +869,4 @@ traced_with("name", SpanKind::Internal, [attr_str("k", "v")], |span| {
 </TabItem>
 </LangTabs>
 
-Specification: the tracing contract, `docs/contracts/tracing.md` in the framework repository (not yet
-mirrored on this site).
+The rules are in the [tracing specification](/framework/specs/tracing/).

@@ -143,7 +143,7 @@ The save only succeeds if nobody saved the row since you read it.
 |---|---|
 | Module id | `client-settings` |
 | Table | `fw_client_settings` (`client_id`, `version`, `settings` JSONB), stored as `{"tickets.sla": {...}}` |
-| Migration | One shared file, checked byte for byte, so a service in any language can take over another's database |
+| Migration | One file, identical in every language, so a service in any language can take over another's database |
 
 ## Define a setting
 
@@ -652,7 +652,7 @@ got, err := clientsettings.Read(ctx, store, acme, SLA)
 // got == DefaultSLA until acme writes its own value
 ```
 
-The framework's own tests show what is worth covering:
+These are the cases worth covering for your own settings and the use cases that write them:
 
 | Cover | Why |
 |---|---|
@@ -663,8 +663,6 @@ The framework's own tests show what is worth covering:
 | The version check, two first writes | `STALE_AGGREGATE` and `UNIQUE_VIOLATION` |
 | Another client's settings, one transaction and rollback | `CROSS_CLIENT_WRITE`; nothing half written |
 
-Java's `ClientSettingsTest` has 14 tests on PostgreSQL, and Go and Rust cover the same ground against
-the shared test cases. Removing the `client_id` filter or the version check makes tests fail.
 
 ## What it does not do
 

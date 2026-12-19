@@ -23,9 +23,16 @@ import { TabItem } from '@astrojs/starlight/components';
 import LangTabs from '../../../../components/LangTabs.astro';
 
 Every business service needs the same screens: filterable tables, validated forms, record drawers,
-confirmation dialogs and live status panels. The framework ships two UI routes backed by one set of
-component specifications, so every application looks and behaves the same. Server-rendered pages are the
-default; the Nuxt UI package is the second option.
+confirmation dialogs and live status panels. The framework gives you two ways to build them, both drawing
+the same components, so every application looks and behaves the same:
+
+- **Server-rendered pages** (the default). Your service renders HTML in its own language and sends it; a
+  small script, Datastar, adds drawers, dialogs and in-place updates. There is no front-end build.
+- **The Nuxt UI package** (the second option). A Vue single-page application, built with Node and Vite,
+  that calls your service's JSON API through a generated client.
+
+If your screens are mostly lists, forms and record pages for staff, start with server-rendered pages.
+[Which to choose](#which-to-choose) says when the Nuxt UI package is the better fit.
 
 ## A live board, server-rendered
 
@@ -123,10 +130,6 @@ previews.
 | Shared admin pages | Yes ([admin](/framework/web/admin/)) | Go, Java and TypeScript have their own ([admin pages](/framework/ui/server-rendered/#the-admin-area-the-frameworks-admin-pages)); Rust has none yet |
 | Page | [The UI package](/framework/ui/ui-package/) | [Server-rendered pages](/framework/ui/server-rendered/) |
 
-To see the server-rendered components before reading further, open the
-[component gallery](/ui-kit-gallery/index.html): every component in every variant, light and dark, with
-the two steps that add the kit to an application.
-
 **Server-rendered pages are the framework's default UI.** New UI work lands there first in every
 language, and new pages are specified for the server-rendered kit first. The Nuxt UI package
 stays supported as the second option, together with the shared admin pages built on it. The
@@ -156,7 +159,7 @@ and live patches on top.
 
 Server-rendered pages are available in Go (`go/ui` with templ), Java (`seroni-ui` with JTE), TypeScript
 (`@seroni/views` and `@seroni/kit`, with a typed `h()`) and Rust (`seroni-ui`). All render the same kit
-markup and pass the same conformance fixtures, so a page behaves the same in any of them.
+markup, checked against one shared set of example renderings, so a page behaves the same in any of them.
 
 The same choice, question by question:
 
@@ -182,7 +185,7 @@ There are two ways to step outside the two options, with different costs.
   fonts or spacing, link one more stylesheet after the kit's. When you want different component markup,
   a different shell or different flash messages, keep your own copy of the kit and render through it;
   the document, the page policy, the flash cookie and the patches stay the module's. You then merge the
-  module's kit fixes by hand, and the shared fixtures no longer describe your copy. In TypeScript the
+  module's kit fixes by hand, and the framework's tests of the kit no longer cover your copy. In TypeScript the
   copy is a `Look` given to the UI module's `look` option. The Java and Rust modules have no such
   swap-the-kit option. See [pages with your own kit](/framework/ui/server-rendered/#go-pages-with-your-own-kit).
 - **A different single-page application.** The framework serves one built Vite application (an
@@ -267,6 +270,6 @@ covered on the [UI kit](/framework/ui/ui-kit/#brand-and-theming) page.
 
 ## Specifications
 
-The normative texts are [Server-rendered UI](/framework/specs/server-rendered-ui/),
+The complete rules each language implements are in the specifications [Server-rendered UI](/framework/specs/server-rendered-ui/),
 [Static assets and the SPA](/framework/specs/static-assets-and-spa/) and
 [Languages and locale formatting](/framework/specs/i18n/).

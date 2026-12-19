@@ -23,10 +23,14 @@ import LangTabs from '../../../../components/LangTabs.astro';
 import LangOnly from '../../../../components/LangOnly.astro';
 import Why from '../../../../components/Why.astro';
 
-TLS protects a file only while it travels. Once an export lands in S3, on an SFTP dropbox or in a
-Downloads folder, nothing proves who produced it or that it is unchanged. File signing (`fc-file-sig/v1`)
-attaches a signed manifest of every file's SHA-256 and SHA-512 digest and size, and verifies the
-same from SAP SSF/STRUST (CMS/PKCS#7) and OpenPGP partners.
+TLS protects a file only while it travels. Once an export lands in S3, on an SFTP drop or in a
+user's Downloads folder, nobody can tell who produced it, whether it is still the file you sent, or
+which client it was meant for. File signing answers those three questions. You sign a short
+**manifest** that lists each file's digests and size with the issuer, the client and the purpose; the
+receiver checks the signature against your published public keys and hashes the files again.
+
+The same module checks files that partners sign for you: CMS signatures from SAP systems and OpenPGP
+signatures.
 
 <LangOnly lang="Rust">
 
@@ -100,10 +104,11 @@ is for the example: load production keys with `filesign.ParsePrivateKeyPEM`.
 </TabItem>
 <TabItem label="Java">
 
-```java title="ExportSigner.java" {14-15,29-30,33} collapse={1-8}
+```java title="ExportSigner.java" {15-16,30-31,34} collapse={1-9}
 import io.logres.seroni.filesign.FileSignKeys;
 import io.logres.seroni.filesign.FileSigner;
 import java.io.ByteArrayInputStream;
+import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
@@ -111,10 +116,10 @@ import java.util.List;
 import java.util.Map;
 
 void signAndVerify(Path zip, byte[] invoices, byte[] summary) throws Exception {
-  var edKey = FileSignKeys.generateEd25519("exports-ed-2026");
-  var pqKey = FileSignKeys.generateMlDsa65("exports-pq-2026");
+  FileSignKeys.SigningKey edKey = FileSignKeys.generateEd25519("exports-ed-2026");
+  FileSignKeys.SigningKey pqKey = FileSignKeys.generateMlDsa65("exports-pq-2026");
 
-  try (var out = Files.newOutputStream(zip)) {
+  try (OutputStream out = Files.newOutputStream(zip)) {
     FileSigner.writeSignedZip(
         out,
         List.of(edKey, pqKey),
@@ -129,7 +134,7 @@ void signAndVerify(Path zip, byte[] invoices, byte[] summary) throws Exception {
             "clt_acme", "monthly-export", Map.of()));
   }
 
-  var keys = FileSignKeys.KeySet.fromSigners(edKey, pqKey);
+  FileSignKeys.KeySet keys = FileSignKeys.KeySet.fromSigners(edKey, pqKey);
   byte[] jwks = keys.toJwksJson(); // serve at /.well-known/file-signing-keys.json
 
   FileSigner.verifySignedZip(keys, zip,
@@ -193,9 +198,46 @@ from their JWKS URL, pass a `JwksFetcher` in place of the `KeySet`.
 </TabItem>
 </LangTabs>
 
-The verifier refuses a bundle with zip-slip paths, duplicate entries, missing listed files or extra
-unsigned entries. The verifier's policy decides which signatures must hold: see [Choosing a policy](#choosing-a-policy).
-Every manifest is domain-separated with `fc-file-sig/v1\x00`, <Why title="Why a domain prefix">A file signature can never be replayed as a JWT or a webhook signature.</Why> and the wire format is in the [specification](/framework/specs/file-signing/).
+The verifier refuses a bundle with zip-slip paths (an entry name such as `../x` that would write
+outside the target folder), duplicate entries, missing listed files or extra unsigned entries. The
+verifier's policy decides which signatures must hold: see [Choosing a policy](#choosing-a-policy).
+
+## When to sign a file, and when not to
+
+Sign a file when someone must be able to trust it after it has left your service: an export a client
+downloads, a nightly extract you drop on a partner's SFTP server, an archive an auditor opens in a
+year. Verify when a partner sends you signed files.
+
+| You want to | Use instead | Why |
+|---|---|---|
+| Keep the file's contents secret | Encryption in storage (for example S3 server-side encryption), or [data protection](/framework/core/data-protection/) for fields | A signature proves origin and integrity; anyone can still read the file |
+| Let a browser download one private file for a few minutes | A [signed URL](/framework/core/object-stores/#signed-urls-a-client-reads-or-writes-one-value-directly) | A signed URL grants access; it proves nothing about the file once downloaded |
+| Prove an HTTP call or webhook came from you | The platform's webhook signatures, or an access token | File signatures are bound to files and cannot stand in for a request signature |
+
+## How signing and verification work
+
+Signing reads each file once, as a stream, and records its path, SHA-256 and SHA-512 digests, size
+and content type in a manifest, with the issuer, the time, and an optional client and purpose. One or
+more keys sign the manifest, each named by a key id (`kid`). Receivers get your public keys from
+`/.well-known/file-signing-keys.json` (a JWKS document) or keep a pinned copy.
+
+```mermaid
+flowchart LR
+  F[Files] --> H[Hash each file]
+  H --> M["Manifest: digests, sizes, issuer, client, purpose"]
+  M --> S[Sign with your keys]
+  S --> C["ZIP, sidecar or headers"]
+  C --> V["Receiver: check signatures, hash files again, compare"]
+  K["Your public keys (JWKS)"] --> V
+```
+
+The diagram shows the path a file takes: hashed, listed in the manifest, signed, delivered with the
+manifest, and checked by the receiver against your public keys. Verification passes only when the
+signatures the receiver's policy requires are valid, every file hashes to the listed digests and
+size, and the issuer, client and purpose match what the receiver expects. Any failure is a
+`VerificationError` with a reason.
+
+Every manifest is signed with the prefix `fc-file-sig/v1\x00` in front of it, <Why title="Why a domain prefix">A file signature can never be replayed as a JWT or a webhook signature.</Why> and the wire format is in the [specification](/framework/specs/file-signing/).
 
 ## Packaging formats
 
@@ -235,7 +277,8 @@ header manifest is limited to `MaxHeaderManifestBytes`; larger manifests use a s
 <TabItem label="Java">
 
 ```java {1-4,7-8}
-var fd = FileSigner.digestStream("invoices.csv", "text/csv", in);
+FileSigner.FileDigest fd =
+    FileSigner.digestStream("invoices.csv", "text/csv", in);
 byte[] env = FileSigner.signDigests(List.of(edKey), List.of(fd),
     new FileSigner.SignOptions("https://billing.acme.example", Instant.now(),
         null, null, Map.of()));
@@ -278,8 +321,10 @@ manifest is limited to `MAX_HEADER_MANIFEST_BYTES`; larger manifests use a sidec
 
 ## Choosing a policy
 
-Classical signing (`EdDSA` or `RS256`) is the default. Add an `ML-DSA-65` (FIPS 204) key to co-sign the
-manifest without breaking classical-only verifiers; a receiver that requires both sets the hybrid policy.
+Classical signing (`EdDSA` or `RS256`) is the default. `ML-DSA-65` (FIPS 204) is a post-quantum
+algorithm, built to resist forgery by a future quantum computer, which matters for files kept for
+years. Add an `ML-DSA-65` key to co-sign the manifest without breaking classical-only verifiers; a
+receiver that requires both sets the hybrid policy.
 
 | Policy | Accepts a manifest when | Use it when |
 |---|---|---|
@@ -295,9 +340,10 @@ TypeScript (`policy_not_met`,
 
 ## Verifying inbound SAP SSF / STRUST (CMS/PKCS#7)
 
-SAP S/4HANA and ECC sign exports with `SSF_KRN_SIGN` using certificates from `STRUST`, often
-self-signed. Trust is always explicit: OS root certificates are never consulted. For example, pin the
-exported STRUST certificate and verify a detached `.p7s` and an attached `.p7m`:
+SAP S/4HANA and ECC sign exports in the CMS format (PKCS#7) with `SSF_KRN_SIGN`, using certificates
+from the `STRUST` transaction, often self-signed. A **detached** signature (`.p7s`) arrives beside the
+file; an **attached** one (`.p7m`) wraps the file. Trust is always explicit: OS root certificates are
+never consulted. For example, pin the exported STRUST certificate and verify both forms:
 
 <LangTabs>
 <TabItem label="Go">
@@ -324,7 +370,7 @@ verified, content, err := cms.VerifyAttached(p7mBytes, cms.VerifyOptions{
 <TabItem label="Java">
 
 ```java {2-9,13}
-var sapCerts = CmsVerifier.parseCertificatesPem(sapStrustCertPem);
+List<X509Certificate> sapCerts = CmsVerifier.parseCertificatesPem(sapStrustCertPem);
 var opts = new CmsVerifier.VerifyOptions(
     sapCerts,
     List.of(),               // pinned CA roots, if the partner has them
@@ -334,9 +380,10 @@ var opts = new CmsVerifier.VerifyOptions(
     false,                   // allowLegacySha1
     0);                      // maxAttachedBytes: 0 is the default (64 MiB)
 
-var verified = CmsVerifier.verifyDetached(p7sBytes, payloadStream, opts);
+CmsVerifier.Verified verified =
+    CmsVerifier.verifyDetached(p7sBytes, payloadStream, opts);
 
-var attached = CmsVerifier.verifyAttached(p7mBytes, opts);
+CmsVerifier.AttachedResult attached = CmsVerifier.verifyAttached(p7mBytes, opts);
 byte[] payload = attached.payload();
 ```
 
@@ -396,13 +443,14 @@ verified, err := pgp.VerifyDetached(sigBytes, payloadReader, pgp.VerifyOptions{
 <TabItem label="Java">
 
 ```java {4-5}
-var ring = PgpVerifier.parseKeyRing(partnerPublicKey);
+PGPPublicKeyRingCollection ring = PgpVerifier.parseKeyRing(partnerPublicKey);
 
 var opts = new PgpVerifier.VerifyOptions(
     ring, List.of("0123456789ABCDEF0123456789ABCDEF01234567"),
     false, 0); // allowLegacySha1, maxInlineBytes (0 is the default)
 
-var verified = PgpVerifier.verifyDetached(sigBytes, payloadStream, opts);
+PgpVerifier.Verified verified =
+    PgpVerifier.verifyDetached(sigBytes, payloadStream, opts);
 // Clearsigned or binary inline: PgpVerifier.verifyInline(signedBytes, opts)
 ```
 
@@ -430,13 +478,14 @@ Detached ASCII-armoured (`.asc`) and binary (`.sig`) signatures, and inline clea
 messages, verify against explicit pinned keys only. The verifier refuses MD5, SHA-1 (unless you opt in)
 and unsigned trailing text after a clearsigned block.
 
-## Why XMLDSig is omitted
+## XML files: sign the bytes, not the XML
 
-XMLDSig needs XML canonicalisation (`C14N`) and DTD/XPath machinery with a long history of signature
-wrapping (XSW) and XXE attacks. To exchange XML such as SAP IDocs or UBL invoices, sign the raw UTF-8
-bytes as an opaque payload with CMS (`.p7s`/`.p7m`), OpenPGP (`.asc`/`.sig`) or `fc-file-sig/v1`.
+There is no XMLDSig (XML Signature) support, on purpose. XMLDSig needs XML canonicalisation (`C14N`)
+and DTD/XPath machinery with a long history of signature wrapping (XSW) and XXE attacks. To exchange
+XML such as SAP IDocs or UBL invoices, sign the raw UTF-8 bytes as an opaque payload with CMS
+(`.p7s`/`.p7m`), OpenPGP (`.asc`/`.sig`) or `fc-file-sig/v1`.
 
-## Platform integration and CLI
+## Signing from the command line and on the platform
 
 On Logres, signing is configuration and the CLI covers the rest. For example, generate a hybrid key pair
 and sign and verify files from the command line:
@@ -472,3 +521,5 @@ logres filesign verify --zip out.zip --policy hybrid \
 | Enabling SHA-1 globally | Weak digests accepted from every signer | Enable `AllowLegacySHA1` per partner only |
 | Serving ZIP entries without verifying | Extra or swapped entries slip through | Verify the whole bundle before reading entries |
 | Signing XML with XMLDSig | Wrapping and XXE attacks | Sign the raw bytes with CMS, OpenPGP or `fc-file-sig/v1` |
+| Signing files with the key that signs your JWTs | One leaked key forges both tokens and files | Give file signing its own keys |
+| Dropping an old public key from the JWKS after a rotation | Archived files signed with it no longer verify | Keep old public keys published (or pinned beside the archive) for as long as archives must verify |

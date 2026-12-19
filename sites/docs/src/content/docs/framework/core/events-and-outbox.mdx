@@ -1,6 +1,6 @@
 ---
 title: "Events, outbox, and dispatch jobs"
-description: "How domain events, audit rows, dispatch jobs, and durable timers are written in the same transaction as your aggregate via the transactional outbox."
+description: "Tell other systems what happened, or ask one of them to do something now or later, with domain events, dispatch jobs and durable timers written in the same transaction as your change through the transactional outbox."
 sources:
   - "fw:docs/contracts/write-path.md"
   - "fw:go/usecase"
@@ -37,10 +37,35 @@ import LangTabs from '../../../../components/LangTabs.astro';
 import LangOnly from '../../../../components/LangOnly.astro';
 import Why from '../../../../components/Why.astro';
 
-Other services react to what a use case commits: billing, a partner webhook, a reminder in three
-days. The runner writes your events, dispatch jobs, timers and an
-audit row to `outbox_messages` in the **same PostgreSQL transaction** as the aggregate change; the
-platform's processor delivers them afterwards. <Why title="Why an outbox">Saving, then publishing, are two writes and the process can crash between them. One transaction commits all of it or none.</Why>
+When a use case commits, other parts of the system often need to know or to act: billing reacts to a placed order, a partner receives an invoice export, a customer gets a payment reminder in three days. If the service saves the order and then publishes a message, a crash between the two leaves an order nobody heard about, or a message about an order that was never saved.
+
+The runner avoids that gap. It writes your events, dispatch jobs, timers and an audit row to the `outbox_messages` table in the **same PostgreSQL transaction** as the aggregate change, and the platform's processor delivers them afterwards. <Why title="Why an outbox">Saving, then publishing, are two writes and the process can crash between them. One transaction commits all of it or none.</Why>
+
+```mermaid
+flowchart LR
+  U[Use case] -->|one transaction| T[(Your table + outbox_messages)]
+  T --> P[Logres processor]
+  P -->|events| S[Subscribers]
+  P -->|dispatch jobs| E[The endpoint each job names]
+  P -->|timers, held until due| E
+```
+
+The diagram shows the path: the use case's one transaction writes your own table and the outbox rows; the Logres processor reads the outbox, sends events to whoever subscribes to them, and delivers each dispatch job to the endpoint it names, holding a timer until it is due. Delivery is at least once, so whatever receives a message must cope with seeing it twice.
+
+## Event, dispatch job or timer?
+
+The outbox carries three kinds of message, and they answer different questions. A **domain event** says *this happened* (an order was placed) without knowing who listens: subscribers in this application or in others decide what to do with it, and adding one does not change the sender. A **dispatch job** says *do this* to one endpoint you name (export this invoice to the partner); the platform delivers it, retries it and records each attempt. A **durable timer** is a dispatch job the platform holds until a time you choose (remind the customer in three days).
+
+For work bigger than one delivery, the framework has modules built on dispatch jobs:
+
+| You want to | Use | Why |
+|---|---|---|
+| Tell other systems that something happened | A [domain event](#domain-events) | The sender does not know or care who listens |
+| Ask one endpoint to do one thing, now | A [dispatch job](#dispatch-jobs) | One delivery with retries, to the endpoint you name |
+| Do one thing later | A [durable timer](#durable-timers) | A dispatch job held until it is due; it cannot be cancelled, so the receiver checks whether it still applies |
+| Run work that takes minutes, with progress and a cancel button | A [long-running operation](/framework/core/long-running-operations/) | It repeats one checkpointed step until the work is done |
+| Wait for a person or a callback, escalate, retry, inside one service | A [durable workflow](/framework/core/workflows/) | It parks between states and continues when a signal or a timeout arrives |
+| Coordinate events that several systems publish | A [Process Manager](/framework/core/process-managers/) | Events drive it, correlation keys find each instance, and the platform keeps its state |
 
 ## Domain events
 
@@ -152,7 +177,7 @@ return usecase.NewPlan(ev, usecase.Insert(fresh, u.Orders)), nil
 
 ```java {2-4}
 // events comes from Events.create(boot)
-var meta = events.metadata(context, OrderEvents.PLACED, order.id());
+EventMetadata meta = events.metadata(context, OrderEvents.PLACED, order.id());
 var placed = new OrderPlaced(meta, order.id().value(), order.customer());
 return Plan.save(order, repository, placed);
 ```
@@ -303,34 +328,6 @@ Override `UseCase::audit_data`; the default records none.
 </TabItem>
 </LangTabs>
 
-### The outbox's migrations
-
-The framework's `outbox` migration set has five files, the same in every language:
-
-| File | What it does |
-|---|---|
-| `V0001` | Creates `outbox_messages` |
-| `V0002` | Widens `client_id` to `VARCHAR(100)` |
-| `V0003`, `V0004` | Add, then drop, the indexes of the removed in-service worker |
-| `V0005` | Builds `idx_outbox_messages_pending_age`, which lets the Logres outbox poller claim the oldest rows first |
-
-The poller serves a backlog oldest first only with the `V0005` index; without it, it serves
-message groups in name order and logs a warning. For example, here is the file:
-
-```sql title="V0005__outbox_messages_pending_age_index.sql"
--- no-transaction
-CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_outbox_messages_pending_age
-    ON outbox_messages (created_at, id)
-    WHERE status = 0;
-```
-
-The index is built `CONCURRENTLY`, so the service keeps writing while a large table is indexed.
-That cannot run in a transaction: the `-- no-transaction` first line makes the migration runner
-apply the file outside one, and a failed build that leaves an `INVALID` index stops the next start
-until you drop it ([A file outside a transaction](/framework/core/database-and-redis/#a-file-outside-a-transaction)).
-
-If you already manage the SDK's `outbox_messages` migrations, do not also register the
-framework's. The SDK's migrations create the same index under the same name.
 
 :::caution[The framework writes the outbox; it does not deliver it]
 Delivery is the platform's processor ([The Logres module](/framework/logres/module/)). Without one,
@@ -801,5 +798,49 @@ load the aggregate and return
 [no change](/framework/core/write-path/#plans-and-no-change-outcomes) plus `Ack` when the deadline no
 longer applies. Set an idempotency key (`"remind:" + orderID`) so conflict retries create one timer.
 :::
+
+
+## The outbox's migrations
+
+The framework's `outbox` migration set has five files, the same in every language:
+
+| File | What it does |
+|---|---|
+| `V0001` | Creates `outbox_messages` |
+| `V0002` | Widens `client_id` to `VARCHAR(100)` |
+| `V0003`, `V0004` | Add, then drop, the indexes of the removed in-service worker |
+| `V0005` | Builds `idx_outbox_messages_pending_age`, which lets the Logres outbox poller claim the oldest rows first |
+
+The poller serves a backlog oldest first only with the `V0005` index; without it, it serves
+message groups in name order and logs a warning. For example, here is the file:
+
+```sql title="V0005__outbox_messages_pending_age_index.sql"
+-- no-transaction
+CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_outbox_messages_pending_age
+    ON outbox_messages (created_at, id)
+    WHERE status = 0;
+```
+
+The index is built `CONCURRENTLY`, so the service keeps writing while a large table is indexed.
+That cannot run in a transaction: the `-- no-transaction` first line makes the migration runner
+apply the file outside one, and a failed build that leaves an `INVALID` index stops the next start
+until you drop it ([A file outside a transaction](/framework/core/database-and-redis/#a-file-outside-a-transaction)).
+
+If you already manage the SDK's `outbox_messages` migrations, do not also register the
+framework's. The SDK's migrations create the same index under the same name.
+
+## Common mistakes
+
+| Mistake | What goes wrong | Instead |
+|---|---|---|
+| Publishing a message yourself after the use case commits | A crash between the commit and the publish loses the message | Return the event or job in the use case's plan |
+| A receiver that is not idempotent | Delivery is at least once, so a repeated job does the work twice | Dedupe on the job id or an idempotency key, or make the work safe to repeat |
+| Expecting to cancel a durable timer | There is no cancel API: the timer fires even if the invoice was paid | The receiver loads the aggregate and returns no change, plus `Ack` |
+| A timer without an idempotency key | A conflict retry of the use case creates a second timer | Set one, such as `"remind:" + orderID` |
+| Reading the machine's clock for a timer's time | A test cannot move the time forward | Use the injected clock |
+| Independent consumers on one dispatch endpoint | One failing consumer stalls the others | Give each its own named endpoint |
+| Putting a secret into a command's audit data | The secret is stored in the audit row | Leave the field out of the audit data, or tag it omitted |
+| Registering both the SDK's and the framework's outbox migrations | Two migration sets manage one table and create the same index under the same name | Register one of them |
+| Running without the platform's processor | Rows pile up until the `outbox` health check reports down | Enable the [Logres module](/framework/logres/module/) |
 
 Specification: [Write path](/framework/specs/write-path/).

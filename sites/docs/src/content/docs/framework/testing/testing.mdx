@@ -2,15 +2,15 @@
 title: "Testing"
 description: "Testing a framework service against real PostgreSQL and Redis: test fixtures, whole-application tests, use cases, HTTP handlers, the fake platform, locks and replacing services."
 sources:
-  - "fw:seroni-testing/src/main/java/io/logres/seroni/database/PostgresFixture.java"
-  - "fw:seroni-testing/src/main/java/io/logres/seroni/redis/RedisFixture.java"
-  - "fw:seroni-testing/src/main/java/io/logres/seroni/flowcatalyst/FakePlatform.java"
-  - "fw:seroni-testing/src/main/java/io/logres/seroni/auth/TestOidcProvider.java"
+  - "fw:java/seroni-testing/src/main/java/io/logres/seroni/database/PostgresFixture.java"
+  - "fw:java/seroni-testing/src/main/java/io/logres/seroni/redis/RedisFixture.java"
+  - "fw:java/seroni-testing/src/main/java/io/logres/seroni/flowcatalyst/FakePlatform.java"
+  - "fw:java/seroni-testing/src/main/java/io/logres/seroni/auth/TestOidcProvider.java"
   - "fw:docs/contracts/write-path.md"
   - "fw:go/fwtest"
   - "fw:go/internal/pgembed/pgembed.go"
-  - "fw:seroni-http/src/main/java/io/logres/seroni/auth/AuthTesting.java"
-  - "fw:seroni-data/src/main/java/io/logres/seroni/usecase/OutboxTesting.java"
+  - "fw:java/seroni-http/src/main/java/io/logres/seroni/auth/AuthTesting.java"
+  - "fw:java/seroni-data/src/main/java/io/logres/seroni/usecase/OutboxTesting.java"
   - "fw:go/usecase/usecasetest"
   - "fw:go/logres/fakeplatform"
   - "fw:go/fwcli/_template/go-service/sampleitem/usecases_test.go"
@@ -19,7 +19,7 @@ sources:
   - "fw:go/fwtest/client_test.go"
   - "fw:go/examples/orders-demo/ordersweb/demo_test.go"
   - "fw:go/locks/memory_test.go"
-  - "fw:examples/orders-demo/src/test/java/io/logres/seroni/examples/ordersdemo/OrdersDemoTest.java"
+  - "fw:java/examples/orders-demo/src/test/java/io/logres/seroni/examples/ordersdemo/OrdersDemoTest.java"
   - "fw:rust/examples/orders-demo/tests/orders.rs"
   - "fw:ts/packages/usecase/test/usecase.test.ts"
   - "fw:ts/packages/locks/test/locks.test.ts"
@@ -31,7 +31,7 @@ sources:
   - "fw:ts/packages/locks/src/contract-suite.ts"
   - "fw:ts/examples/orders-demo/test/orders-demo.test.ts"
   - "fw:ts/package.json"
-  - "fw:examples/orders-demo"
+  - "fw:java/examples/orders-demo"
   - "fw:go/examples/orders-demo"
 ---
 
@@ -176,7 +176,7 @@ For example, most of your tests are use-case tests, and each higher level tests 
 | HTTP handlers and typed operations | Routing, request validation, errors mapped to status codes, the permission on each route, in process, with a real session cookie when a user is needed; not the business rules | [Testing HTTP handlers](#testing-http-handlers) |
 | Receivers and the platform's part | Signed deliveries built from your outbox rows, and what the definition sync sends | [The fake platform](#the-fake-platform) |
 | The single-page application | A few browser tests against the real backend, with the strict Content Security Policy on | [Browser end-to-end kit](/framework/testing/e2e-kit/) |
-| Locks | Your own code uses a memory store; only a lock driver needs the contract suite | [Testing locks](#testing-locks) |
+| Locks | Your own code uses a memory store; only a new lock driver needs the contract suite (the framework's ready-made tests every driver must pass) | [Testing locks](#testing-locks) |
 
 ## The helpers in each language
 
@@ -407,7 +407,7 @@ Add an `"APP_ENV"` entry to that map (for example `"test"`) so the configuration
 | `running.services()` | The typed record your build function returned (`db()`, `useCases()`, `orders()`), with no service-locator lookups |
 | `pg.reset()` | Drops and recreates the `public` schema; migrations re-run on `start()` |
 | `pg.jdbcUrl(database)`, `execute(sql)`, `createDatabase(name)`, `query(sql)` | Assert on rows directly, for instance on `outbox_messages`; `query` returns a single value |
-| `RedisFixture.start()`, `redis.url()`, `redis.close()` | As `examples/locks-demo`'s `LocksDemoTest` does |
+| `RedisFixture.start()`, `redis.url()`, `redis.close()` | As `java/examples/locks-demo`'s `LocksDemoTest` does |
 
 </TabItem>
 <TabItem label="TypeScript">

@@ -804,7 +804,7 @@ let results = each_client(&base, clients, &stop, |cx: Context| async move {
 ## Several things at once (Go)
 
 For independent work at the same time, write an `errgroup` where you need it. The framework has
-**no helper** for this. <Why title="Why there is no helper">The lines a helper would hide (the limit, the recover, the slot per item) are the decisions a reader needs to see.</Why> From `go/fw/concurrent_example_test.go`:
+**no helper** for this. <Why title="Why there is no helper">The lines a helper would hide (the limit, the recover, the slot per item) are the decisions a reader needs to see.</Why> For example, price several items at once:
 
 ```go {2,5,8-14}
 func priceAll(ctx context.Context, skus []string) ([]int, error) {

@@ -180,15 +180,6 @@ auth.install_resolvers(&mut router);
 </TabItem>
 </LangTabs>
 
-Which code ships where:
-
-| Language | Where it lives |
-|---|---|
-| Go | Package `auth` (module, relying party, token verifier, stores). `auth/authdb`, `auth/authredis`, `auth/authtest` (a real test identity provider), `auth/storetest` (a store contract suite). `httpfw/sessionapi` holds the two session operations |
-| Java | `Auth` (`/auth/*` routes, `AuthContextResolver`, `Sessions`, `PlatformTokens`, `AuthTesting`), `MemorySessionStore`, `CookieSessionStore`: `seroni-http`, which depends on `seroni-core` only and uses the JDK HTTP client. `DatabaseSessionStore` (default store, `fw_session`) and `RedisSessionStore`: `seroni-data`. `TestOidcProvider`: `seroni-testing` (plain JAR, `scope=test`) |
-| TypeScript | All in `@seroni/auth`: `AuthModule` (settings, the `fw_session` migration, the purge loop `auth-session-purge`), `JwtVerifier` (`RS256`, `ML-DSA-65`, `ES256`, `EdDSA`), `JwksCache`, `OidcClient` (PKCE `S256`), `CookieKeys`, `memorySessionStore`, `cookieSessionStore`, `databaseSessionStore`, `redisSessionStore`, the `*ContextResolver`s. It mounts `/auth/login`, `/auth/callback`, `/auth/session` and `/auth/logout` with the `getAuthSession` / `logout` operations (`sessionOperations`, `authSecurity`). `@seroni/auth/testing` holds `testSessionCookie` and `TestLoginProvider` |
-| Rust | Crate `seroni-auth`: `AuthService`, `AuthConfig`, `PlatformJwks`, `PlatformTokens`, `CookieKeys`, `MemorySessionStore`, `CookieSessionStore`, `FieldTokens`. `PostgresSessionStore` and `migration_set()` need the `postgres` feature, `RedisSessionStore` the `redis` feature. It mounts `/auth/login`, `/auth/callback`, `/auth/session`, `/auth/logout` with the `getAuthSession` / `logout` operations and the `session`, `bearer` (and `dpop`) security schemes |
-
 ### Configuration: connections and secrets only
 
 Configuration holds only what differs between deployments; behaviour is code (see [config and
@@ -238,11 +229,11 @@ POST /api/applications/{id}/provision-login-client
 
 ## Why a server-side session and not a token in the browser
 
-| Property | Why |
-|---|---|
-| Nothing to steal from JavaScript | The cookie is `HttpOnly`, so script on the page (injected script too) cannot read it. No token sits in local storage |
-| Logout means logout | Signing out deletes the session record, so a copy of the cookie stops working at once. A token in the browser stays valid until it expires |
-| Nothing to refresh | The session keeps no platform token and asks for no refresh token: no refresh to run, no rotation to coordinate between replicas |
+There is nothing to steal from JavaScript: the cookie is `HttpOnly`, so script on the page, injected
+script included, cannot read it, and no token sits in local storage. Logout means logout: signing out
+deletes the session record, so a copy of the cookie stops working at once, where a token in the browser
+stays valid until it expires. And there is nothing to refresh: the session keeps no platform token and
+asks for no refresh token, so there is no refresh to run and no rotation to coordinate between replicas.
 
 The cost: authority is fixed at sign-in, so a platform role change arrives at the next sign-in (see [timeouts](#sessions-stores-and-timeouts)).
 
@@ -356,7 +347,7 @@ cfg.post_logout_url = Some("https://orders.example.com/bye".to_owned());
 The same handler answers a sign-in that cannot start, **for a browser navigation only** (a `GET` or `HEAD`
 with no `Authorization` and `Sec-Fetch-Mode: navigate`, or, without it, `Accept` containing `text/html`):
 `?error=RATE_LIMITED` or `?error=PLATFORM_UNAVAILABLE`. An SPA's `fetch` and any API client still get the
-JSON envelope. The UI package's `FwSignInFailedPage` has a sentence for each code. The checks run in a fixed order, listed in section 4.2 of the
+JSON envelope. The UI package's `FwSignInFailedPage` has a sentence for each code. The checks run in a fixed order, listed in the
 [specification](/framework/specs/sessions-and-login/).
 
 | Failure code | Meaning |
@@ -1329,7 +1320,7 @@ let platform = PlatformJwks::new(
 |---|---|
 | Go: session end | Like the platform, it sends the browser on to `post_logout_redirect_uri` when the client is registered and the address is on the origin of the client's redirect URI; any other call gets `{"message":"Session ended"}` |
 | Go provider knobs | `IDTokenSigning` (`SigningNone`, `SigningHS256WithPublicKey`, `SigningOtherKey`, `SigningTamperedSignature`, `SigningTamperedPayload`), `IDTokenChanges`, `IDTokenHeaderChanges`, `DiscoveryChanges`, `AuthorizeError`, `TokenStatus`, `RotateKey`, `Down`. Share the application's clock (`fwtest.Clock` in tests) |
-| Shared cases | `conformance/auth/login-failure.json` (20 cases, run through the real request path with the rate limiter and a provider that is down) holds Go, Java and Rust to the same callback and failure answers |
+| Shared cases | Go, Java and Rust run the same 20 sign-in failure cases (`conformance/auth/login-failure.json`) through the real request path, with the rate limiter and a provider that is down, so they give the same callback and failure answers |
 | Go package tests | Every id_token rule with its `details.reason`, the authorize URL's parameter order, the RFC 7636 challenge, the 60-second allowance exactly, key rotation and the once-a-minute read limit under 32 concurrent callers |
 | TypeScript | `ts/packages/auth/test/auth.test.ts` runs the shared suites `conformance/auth/spelling.json`, `issued-before.json`, `mldsa-token.json` and `login-failure.json`, plus PostgreSQL (`fw_session`) and Redis store tests. `buildSessionStoreContractCases` (`@seroni/auth/testing`) is a contract suite for a store of your own |
 | Browser | The orders demo runs the same Playwright suite against the Java and Go applications, with the test provider as the platform. Go-only specs check the cookie attributes, the CSRF refusal, that a copied cookie is dead after sign-out, and the next sign-in's person |
@@ -1357,6 +1348,15 @@ auth.RequireTokenUse(""), // omit the token_use=api check
 
 See [Standard OIDC providers](/framework/logres-platform/#standard-oidc-providers-claimsmapper) for complete
 examples.
+
+## Where the pieces live
+
+| Language | Where it lives |
+|---|---|
+| Go | Package `auth` (module, relying party, token verifier, stores). `auth/authdb`, `auth/authredis`, `auth/authtest` (a real test identity provider), `auth/storetest` (a store contract suite). `httpfw/sessionapi` holds the two session operations |
+| Java | `Auth` (`/auth/*` routes, `AuthContextResolver`, `Sessions`, `PlatformTokens`, `AuthTesting`), `MemorySessionStore`, `CookieSessionStore`: `seroni-http`, which depends on `seroni-core` only and uses the JDK HTTP client. `DatabaseSessionStore` (default store, `fw_session`) and `RedisSessionStore`: `seroni-data`. `TestOidcProvider`: `seroni-testing` (plain JAR, `scope=test`) |
+| TypeScript | All in `@seroni/auth`: `AuthModule` (settings, the `fw_session` migration, the purge loop `auth-session-purge`), `JwtVerifier` (`RS256`, `ML-DSA-65`, `ES256`, `EdDSA`), `JwksCache`, `OidcClient` (PKCE `S256`), `CookieKeys`, `memorySessionStore`, `cookieSessionStore`, `databaseSessionStore`, `redisSessionStore`, the `*ContextResolver`s. It mounts `/auth/login`, `/auth/callback`, `/auth/session` and `/auth/logout` with the `getAuthSession` / `logout` operations (`sessionOperations`, `authSecurity`). `@seroni/auth/testing` holds `testSessionCookie` and `TestLoginProvider` |
+| Rust | Crate `seroni-auth`: `AuthService`, `AuthConfig`, `PlatformJwks`, `PlatformTokens`, `CookieKeys`, `MemorySessionStore`, `CookieSessionStore`, `FieldTokens`. `PostgresSessionStore` and `migration_set()` need the `postgres` feature, `RedisSessionStore` the `redis` feature. It mounts `/auth/login`, `/auth/callback`, `/auth/session`, `/auth/logout` with the `getAuthSession` / `logout` operations and the `session`, `bearer` (and `dpop`) security schemes |
 
 ## Limits
 

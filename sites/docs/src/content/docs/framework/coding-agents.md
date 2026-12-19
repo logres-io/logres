@@ -1,38 +1,50 @@
 ---
 title: "Skills for coding agents"
-description: "Seventeen short instruction files that tell a coding agent how to do each common task in an application built on the framework, what they cover, and how to add them to an application's repository."
+description: "Eighteen short instruction files, kept in your application's repository, that tell a coding agent (such as Claude Code) the framework's rules for each common task: what they cover, how to add them, and how to keep them current."
 sources:
   - "fw:skills/README.md"
   - "fw:skills"
   - "fw:go/internal/skillscheck/skills_test.go"
+  - "fw:go/internal/skillscheck/rust_test.go"
+  - "fw:go/fwcli/skills.go"
 ---
 
-A coding agent that works in your application's repository reads your code. It can see that a use
-case exists and copy its shape. What it cannot see is the judgement the framework expects: that a
-deadline is a durable timer and not a timer in the process, that a file for a browser goes by a
-signed URL and that the URL must never be logged, that a repeated delivery is "no change" and not an
-error. Those rules are written on this site, where an agent only finds them if it goes looking, and
-at the moment it writes the code it usually does not.
+This page is for the developers who look after an application's repository. It explains a set of
+files the framework gives you for **coding agents**: AI tools such as Claude Code that read and write
+code in your repository. You do not need them to use the framework, and a person never has to read
+them. If no agent works in your repository, you can skip this page.
 
-A **skill** closes that gap. It is a short file, kept in the application's repository, that an agent
-loads by itself when the task in front of it matches.
+## The problem they solve
+
+A coding agent reads your code. It can see that a use case exists and copy its shape. What it cannot
+see is the judgement the framework expects of the person writing the code: that a deadline is a
+durable timer and not a timer inside the process, that a file for a browser goes by a signed URL and
+the URL must never be logged, that a repeated delivery is "no change" and not an error. Those rules
+are written on this site. An agent only finds them if it goes looking, and at the moment it writes
+the code it usually does not, so it writes code that compiles and looks right but breaks a rule.
+
+A **skill** closes that gap. It is a short file, kept in your application's repository, that the
+agent loads by itself when the task in front of it matches. In effect it is the relevant part of
+this site, cut down to the decisions and rules, and put where the agent will see it.
 
 ## What a skill is
 
-A skill is a folder holding one file, `SKILL.md`. The file starts with a name and a description
-that says when to use it ("Use when adding or changing anything that writes business data"). The
-rest is the instruction: what to do first, the choices as a table, the rules with the reason for
-each, and what "done" means.
+A skill is a folder holding one file, `SKILL.md`. The file starts with a name and a one-line
+description that says when to use it ("Use when adding or changing anything that writes business
+data"). The rest is the instruction: what to do first, the choices as a table, the rules with the
+reason for each, and what "done" means. A person can read one in a couple of minutes; they are
+ordinary Markdown.
 
 An agent reads only the descriptions when it starts. It loads a skill's body when the task matches
-the description, so seventeen skills cost almost nothing until one is needed. This is different from a
-rules file such as `AGENTS.md`, which is read in full on every task and therefore has to stay short.
+the description, so eighteen skills cost almost nothing until one is needed. This is different from a
+rules file such as `AGENTS.md`, which the agent reads in full on every task and which therefore has
+to stay short.
 
 ## The skills
 
-Each skill is about one task a developer does, not about one package. All seventeen skills cover
-**Go, Java, and Rust** (each noting the real crate, package, or module APIs for all three peer
-implementations).
+Each skill is about one task a developer does, not about one package. The skills give the APIs of
+each language the framework supports, so an agent writing in your service's language finds its own
+spelling of each call.
 
 | Skill | The agent loads it when the task is |
 |---|---|
@@ -53,6 +65,7 @@ implementations).
 | `flowcatalyst-document-link` | a link in a mail that gives a document without a sign-in (pending platform release) |
 | `flowcatalyst-application-layout` | where a change goes in a service made by [`seroni new`](/framework/new-service/); a second aggregate |
 | `flowcatalyst-admin-pages` | the admin area of a server-rendered application: mounting the framework's admin pages, adding the application's own section |
+| `flowcatalyst-ingestion` | bringing external data into the platform as dispatch jobs or platform events: defining an ingestion, choosing its source kind, binding its settings and secrets |
 
 A skill does not repeat the page for its capability. It gives the decision and the rules, and links
 to the page for the detail.
@@ -67,24 +80,28 @@ agents look:
 
 In another repository, run `seroni skills install` once and commit the folders.
 
+## Keeping them current
+
 A skill describes the framework at the version it was released with, so skills from a newer version
 can name an API your version does not have. After moving to a new framework version, run that
-version's `seroni skills update`. It replaces the `flowcatalyst-*` folders, removes the ones the version
-no longer has, and refuses when your `go.mod` requires another framework version than its own.
+version's `seroni skills update`. It replaces the `flowcatalyst-*` folders, removes the ones the
+version no longer has, and refuses when your `go.mod` requires another framework version than its
+own. See [Keeping the skills current](/framework/new-service/#keeping-the-skills-current) for the
+command.
 
 ## Your own rules
 
-Do not edit the copied skills: the next copy overwrites them. Rules that belong to your application
-(its naming, its domain, how it is deployed) go in your own `AGENTS.md` or in a skill of your own
-with another name. The prefix `flowcatalyst-` is the framework's.
+Do not edit the copied skills: the next update overwrites them. Rules that belong to your
+application (its naming, its domain, how it is deployed) go in your own `AGENTS.md`, or in a skill of
+your own with another name. The prefix `flowcatalyst-` is the framework's.
 
 ## How the skills are kept correct
 
-A document that tells an agent to call a function that does not exist does more harm than no
-document. A test in the framework's repository therefore reads every skill and fails when one:
+An instruction that tells an agent to call a function that does not exist does more harm than no
+instruction at all. A test in the framework's repository therefore reads every skill and fails when
+one:
 
-- names a function, a type or a method of a framework package that the Go code does not have, or a
-  member of a Java class that the class does not have;
+- names a function, a type or a method that the framework's Go, Java or Rust code does not have;
 - refers to another skill that does not exist;
 - links to a page of this site that does not exist;
 - has a description an agent's tooling could not read, or is longer than about 150 lines.

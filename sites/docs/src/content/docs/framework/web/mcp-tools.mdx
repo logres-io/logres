@@ -51,8 +51,9 @@ import { TabItem } from '@astrojs/starlight/components';
 import LangTabs from '../../../../components/LangTabs.astro';
 import Why from '../../../../components/Why.astro';
 
-The **Model Context Protocol** (MCP) is how an agent (a model that can call tools) asks a server
-which tools it has and calls them. The MCP module serves **some of your typed operations as tools**. You
+An agent (a model that can call tools) can find or cancel an order for someone only if your application
+lets it in, and it must meet the same checks as a person's request. The **Model Context Protocol** (MCP)
+is how an agent asks a server which tools it has and calls them. The MCP module serves **some of your typed operations as tools**. You
 name them; a tool call runs the operation itself, with its permission check, validation, use case and
 audit record, so there is no second, "internal" way into the data. <Why title="Why a tool is an operation">A separate handler for agents is a second path that skips the checks the API has. A tool that is only a name on an operation cannot.</Why>
 
@@ -224,7 +225,13 @@ let mcp_declared = app.module(McpModule::new(orders_tools()));
 </LangTabs>
 
 :::note[Released]
-MCP tools are built in Go (`go/mcp`, `go/v0.7.0`), Java (`Mcp` in `seroni-http`, `v0.4.3`), TypeScript (`@seroni/mcp`, not published) and Rust (`seroni-mcp`).
+| Language | Package | Since |
+|---|---|---|
+| Go | `go/mcp` | `go/v0.7.0` |
+| Java | `Mcp` in `seroni-http` | `v0.4.3` |
+| TypeScript | `@seroni/mcp` | not published |
+| Rust | `seroni-mcp` | |
+
 Tokens issued for the endpoint use the platform's resource indicators (built on the platform,
 shipping with the next platform release).
 :::
@@ -262,12 +269,12 @@ sequenceDiagram
   MCP-->>Agent: tool result
 ```
 
-| You get | Because |
-|---|---|
-| One path to the data | The handler cannot tell an HTTP call from a tool call. The [`Context`](/framework/core/context/) is the caller's, the correlation id is the MCP request's, and the trace continues |
-| One validator | The module builds the request and the route validates it as always, so a tool and its operation never disagree about what is valid |
-| One description | A tool's input and output schemas are copied from the OpenAPI document, so a changed request field changes the tool |
-| No state | No session, no stream: any replica answers any request |
+So there is one path to the data: the handler cannot tell an HTTP call from a tool call, the
+[`Context`](/framework/core/context/) is the caller's, the correlation id is the MCP request's, and the
+trace continues. There is one validator, because the module builds the request and the route validates
+it as always, so a tool and its operation never disagree about what is valid. There is one description:
+a tool's input and output schemas are copied from the OpenAPI document, so a changed request field
+changes the tool. And there is no state, no session and no stream, so any replica answers any request.
 
 Global middleware (already run for the MCP request), CORS and a second access-log line are not repeated for the inner call.
 
@@ -598,7 +605,7 @@ MCP requires a server to accept only tokens issued for it, so a token an agent g
 | Every other route | The platform's issuer stays the required audience. A token for the endpoint opens nothing else of your application, and nothing of the platform |
 | The comparison | Exact, on the platform's canonical form: scheme and host in lower case, no default port (`:443`, `:80`), no path that is only `/`, the rest of the path as written. `https://orders.example.com/mcp/` is a different resource |
 | The resolver | The auth module's resolver enforces it (Go `httpfw.ResourceResolver`, Java `ResourceResolver`, TypeScript `ResourceResolver` of `@seroni/http`, the auth module's `BearerContextResolver`, Rust `seroni_http::ResourceResolver` via `auth.install_resolvers(&mut router)`). A custom resolver that is not one stops start-up while the endpoint is enabled. One that adds its own credentials passes `ResolveResource` (Java `resolveResource`, Rust `ResourceResolver::resolve_resource`) through to the auth module's |
-| Shared vectors | Every language and the platform are checked against `conformance/mcp/resource-uris.json` |
+| Shared test cases | Every language and the platform run the same URL cases (`conformance/mcp/resource-uris.json`), so they canonicalise a URL the same way |
 
 For example, the canonical form of a spelling that differs only in case and port:
 

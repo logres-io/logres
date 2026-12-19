@@ -42,7 +42,7 @@ import Why from '../../../../components/Why.astro';
 A **loop** is work the framework runs again and again for as long as the service runs: a sweeper, a
 retry pass, a cache refresh. It gets health, metrics, an orderly start and stop, and an optional lock so
 one replica does each run. **Metrics** are the counters, gauges and timers your operators graph, with
-naming rules and a hard bound on series. The normative rules are in the [specification](/framework/specs/background-and-metrics/).
+naming rules and a hard bound on series. The rules are in the [specification](/framework/specs/background-and-metrics/).
 
 ## A gated loop that feeds a gauge
 
@@ -540,11 +540,22 @@ A loop that works per client does the fan-out inside its tick: see [Context](/fr
 
 ## TypeScript isolated background workers and CPU offload pool
 
-Each TypeScript HTTP worker runs on one JavaScript event loop. `@seroni/runtime` gives you primitives to spread across cores and to keep bursty polling or CPU-heavy work (PDF or CSV generation, compression, crypto, large JSON transforms) off it.
+A Node or Bun process runs your code on one JavaScript event loop, so it uses one core, and a long
+computation (a PDF, a large CSV, compression) stalls every request that process serves while it
+runs. `@seroni/runtime` gives you three tools for this:
+
+| You want to | Use |
+|---|---|
+| Serve HTTP on every core of the container | [`serveCluster`](#multi-core-http-clustering-and-pool-sizing-servecluster--runcluster): one process per core |
+| Run a loop or a job once per cluster, away from the request processes | A [`BackgroundWorker`](#isolated-background-workers) |
+| Move one heavy computation off the event loop while a request waits for it | The [CPU pool](#cpu-offload-worker-pool-createcpupool--cpuworkerpool) |
 
 ### Multi-core HTTP clustering and pool sizing (`serveCluster` / `runCluster`)
 
-For example, `workers` of `"auto"` sizes the cluster to the container, each worker gets a share of the database pool, and `background` runs once:
+With several processes, two things need care: the database connections must be shared out so the
+processes together stay within the pool you planned, and background work must run once, not once
+per process. For example, `workers` of `"auto"` sizes the cluster to the container, each worker gets
+a share of the database pool, and `background` runs once:
 
 ```ts
 import { createSqlClient, parseWorkerSpec, serveCluster } from "@seroni/runtime";
@@ -581,7 +592,9 @@ const handleRes = await serveCluster({
 
 ### Isolated background workers
 
-For example, run a nightly export on its own thread, once per cluster:
+A background worker runs long-lived work on its own thread or process, with its own small database
+pool, so it neither blocks requests nor runs once per HTTP worker. For example, run a nightly export
+on its own thread, once per cluster:
 
 ```ts
 import { BackgroundWorker } from "@seroni/runtime";
@@ -612,7 +625,10 @@ The runner checks `shouldRunBackgroundWorker(clusterPolicy)` before starting, so
 
 ### CPU offload worker pool (`createCpuPool` / `CpuWorkerPool`)
 
-For example, move a synchronous byte transform onto a fixed-size `node:worker_threads` pool:
+A CPU pool is a fixed set of threads that run one named task each and hand back the result, so a
+request can wait for heavy work without stopping the event loop for other requests. When every
+thread is busy and the queue is full, a call fails at once, so you can shed load. For example, move
+a synchronous byte transform onto a fixed-size `node:worker_threads` pool:
 
 ```ts
 import { createCpuPool } from "@seroni/runtime";
@@ -829,7 +845,7 @@ With a token, scrapes need `Authorization: Bearer <token>` (constant-time compar
 fw_http_server_requests_total{method="GET",route="/ping",status="200"} 1
 ```
 
-Go, Java, TypeScript and Rust write the same text (Java's numbers in `Double.toString` form) and a shared conformance test checks it, so dashboards survive a move between languages. Without the HTTP module, serve it yourself (see also [HTTP](/framework/web/http/)):
+Every language writes the same text (Java's numbers in `Double.toString` form), so dashboards keep working when a service moves from one language to another. Without the HTTP module, serve it yourself (see also [HTTP](/framework/web/http/)):
 
 | Language | Serve the text |
 |---|---|

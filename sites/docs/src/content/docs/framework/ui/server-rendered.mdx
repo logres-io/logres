@@ -105,15 +105,21 @@ import LangTabs from '../../../../components/LangTabs.astro';
 import LangOnly from '../../../../components/LangOnly.astro';
 import Why from '../../../../components/Why.astro';
 
-Server-rendered pages keep a screen's state on the server. A handler loads the data, renders HTML from
-the kit's components and sends it. The page works without script, and [Datastar](https://data-star.dev)
-1.0.5, a small script the module serves, adds the drawer, the dialogs and in-place updates by morphing a
-fresh piece of HTML into the page.
+Server-rendered pages are the framework's **default way to give a service its screens**: the lists,
+forms, record drawers and dialogs that staff and operators work in. Your handler loads the data, renders
+HTML from the kit's components in the service's own language, and sends it. The screen's state stays on
+the server. There is no front-end build and no separate API for the pages.
 
-They are the framework's **default UI**; the [Nuxt UI package](/framework/ui/ui-package/) is the second
-option (see the [UI overview](/framework/ui/overview/)). The kit's markup passes the same fixtures in
-every language. The normative text is the [server-rendered UI
-specification](/framework/specs/server-rendered-ui/).
+A page works without script: links, forms and redirects. [Datastar](https://data-star.dev) 1.0.5, a
+small script the module serves, adds the drawer, the dialogs and in-place updates. It sends the user's
+action to your handler and morphs the fresh piece of HTML that comes back into the page, so the same
+handler serves a link, a form post and an in-place update.
+
+Choose them for back-office screens that are mostly forms, lists and record pages. Choose the [Nuxt UI
+package](/framework/ui/ui-package/), a Vue application, when users write rich content, when a screen
+keeps a lot of state in the browser, or when you need a component the kit lacks; the [UI
+overview](/framework/ui/overview/#which-to-choose) compares the two. Every language renders the same kit
+markup, so a page looks and behaves the same whichever language serves it.
 
 For example, the orders demo's create handler. The same route answers a Datastar request with patches and
 a plain form post with a redirect:
@@ -244,7 +250,7 @@ views.see_other(&req.headers, "/orders?flash=created", Some("created"), true)
 ```
 
 Rust has no orders demo for the server-rendered kit yet. This sample follows the `Views` API in
-`views.rs` and the conformance tests.
+`views.rs` and its tests.
 
 </TabItem>
 </LangTabs>
@@ -266,6 +272,31 @@ JavaScript build, and the same handler code serves a link, a form post and a liv
 | Offer a JSON API to other programs | [Typed operations](/framework/web/typed-operations-and-openapi/) | Page routes answer HTML and patches; they are not an API |
 | Keep a screen current by reloading it every few seconds | [Instant updates](#instant-updates-through-the-push-gateway) | A push makes the page fetch its fragment again; without a gateway, one open stream re-rendered on a poll |
 
+## What is on this page
+
+The page is long because it is also the reference. Read the first four sections to build a page; come
+back to the rest when you need it.
+
+| Section | What it answers |
+|---|---|
+| [Packages](#packages) | What to add to your build, and how the kit's files are served |
+| [Components](#components) and [what the kit refuses](#what-the-kit-refuses) | How to render a kit component, and the escaping rules that keep user data out of scripts |
+| [Pages: one template, a full page or a patch](#pages-one-template-a-full-page-or-a-patch) | How one template answers a navigation, a Datastar request and a failure |
+| [Native form posts, `303` and the flash cookie](#native-form-posts-303-and-the-flash-cookie) | Forms that work without script, the redirect after a post, and the one-time message |
+| [The page policy](#the-page-policy) | Which scripts, styles and images a page may load, and why Datastar needs `'unsafe-eval'` |
+| [Datastar helpers](#datastar-helpers) | Writing Datastar events yourself, below the views |
+| [The app shell's navigation](#the-app-shells-navigation) | The sidebar: pages, and sections that open and close |
+| [Theme, icons and the stylesheet](#theme-icons-and-the-stylesheet), [design tokens](#your-own-look-design-tokens) | Dark mode, icons, your application's colours and fonts, a client's own colours and logo |
+| [Pages with your own kit](#go-pages-with-your-own-kit), [what templ does](#what-templ-does-to-attribute-values-go) | Your own component markup (Go and TypeScript), and templ's attribute rules (Go) |
+| [Go wiring](#go-the-framework-wiring), [TypeScript wiring](#typescript-the-framework-wiring) | Plugging the views into the module lifecycle |
+| [The admin area](#the-admin-area-the-frameworks-admin-pages) | The framework's ready-made admin pages, and your own admin section |
+| [Live updates from push](#live-updates-from-push) | A screen that changes when the data changes, without a reload |
+| [Compression](#compression) | Brotli and gzip for pages, streams and static files |
+| [Testing and demos](#testing-and-demos), [common mistakes](#common-mistakes), [API at a glance](#api-at-a-glance) | The demos to copy from, what goes wrong, and every call in one table |
+
+The complete rules each language implements are in the [server-rendered UI
+specification](/framework/specs/server-rendered-ui/).
+
 ## Packages
 
 Every language provides the same parts. Add the package once per application.
@@ -274,8 +305,8 @@ Every language provides the same parts. Add the package once per application.
 <TabItem label="Go">
 
 ```sh
-go get seroni.logres.io/go/ui@v0.13.1
-go get seroni.logres.io/go/ui/fwui@v0.8.0   # the framework wiring (a second module)
+go get seroni.logres.io/go/ui@v0.14.0
+go get seroni.logres.io/go/ui/fwui@v0.11.0  # the framework wiring (a second module)
 ```
 
 `go/ui` is its own Go module, so templ, goldmark, bluemonday and brotli stay out of the core module. It
@@ -422,9 +453,9 @@ option](/framework/ui/ui-package/); they are different packages in different wor
 
 ```toml
 [dependencies]
-seroni-ui = { git = "https://github.com/logres-io/seroni", tag = "rust-v0.8.0" }
+seroni-ui = { git = "https://github.com/logres-io/seroni", tag = "rust-v0.9.0" }
 # for message catalogs and locale negotiation:
-seroni-i18n = { git = "https://github.com/logres-io/seroni", tag = "rust-v0.8.0" }
+seroni-i18n = { git = "https://github.com/logres-io/seroni", tag = "rust-v0.9.0" }
 ```
 
 One workspace crate, `seroni-ui`. It has `seroni_ui::live::live_stream`, which takes no push hub.
@@ -470,8 +501,9 @@ notices.
 
 The kit has one component per spec in the [UI kit](/framework/ui/ui-kit/); the [component
 catalogue](/framework/ui/components/) lists them all, and the [component gallery](/ui-kit-gallery/index.html)
-shows each one live. Every fixture of the kit renders identically in every language after normalisation
-(attribute order and whitespace do not count).
+shows each one live. The kit also has **fixtures**: sample props for each component with the HTML they
+must produce. Every language renders every fixture to the same HTML (attribute order and whitespace do
+not count), so a component looks and behaves the same whichever language draws it.
 
 For example, one table row with a link. The order's id travels in a plain `data-id` attribute, and the
 click handler is a constant expression:
@@ -571,7 +603,7 @@ The pattern the next section enforces: user data goes in a `data-*` attribute an
 ### What the kit refuses
 
 A Datastar attribute is JavaScript, so a value written into one is code, and a careless template can turn
-a customer name into a script. The kit checks what it renders (specification section 3). A refusal throws
+a customer name into a script. So the kit checks every value it renders and refuses the unsafe ones. A refusal throws
 (Java; `RenderRefused` in TypeScript) or panics (Go and Rust), so a request that reaches a bad value fails
 with a `500` before anything is written.
 
@@ -1461,7 +1493,7 @@ the UI module's `routes()`) gives the routes and `assets.hasIcon(name)` checks t
 
 The kit's look is a list of CSS custom properties, the **design tokens**: `ui-kit/theme/tokens.json` gives
 each one's name, kind (colour, background, shadow, length, number, font) and group, and
-`ui-kit/theme/tokens.css` holds the defaults for light and dark. That list is a stable contract. The kit's
+`ui-kit/theme/tokens.css` holds the defaults for light and dark. The token names will not change. The kit's
 class names and the Tailwind utilities in its templates are not: they move to semantic `fc-*` classes
 before 1.0, so a theme that targets classes would break, and one that sets tokens will not.
 
@@ -1688,7 +1720,7 @@ views.register_routes(&mut router);
 | What it does | Why it is safe and cheap |
 |---|---|
 | A page of a route that resolves a client links `/fw-ui/client/theme.css?v=<12 hex>` last | The route finds the client from the request's own session or token, never from the URL, so one client cannot load another's |
-| The browser keeps each version for a year (`private`) | A changed value is a new URL. Without these options the document is unchanged, byte for byte |
+| The browser keeps each version for a year (`private`) | A changed value is a new URL. Without the client-theme options above, nothing is linked and the page is exactly what it was |
 | Values pass a strict grammar per kind: hex or functional colours, linear gradients, shadows, lengths, numbers, font names | `var()`, `url()` and `calc()` are refused, and one bad value refuses the whole override |
 | A refused override or a failing source is logged without its values | The page shows the application's theme. The stylesheet route answers `503` while the source fails |
 | The brand fills the shell when the shell's props have none | A logo on another host needs that host in the page policy (Go `views.WithImageSources`, Java `imageSource`, TypeScript `pagePolicy.imageSources`) |
@@ -1749,7 +1781,7 @@ v, err := views.New(a,
 
 | What a copy costs, and what stays | Detail |
 |---|---|
-| Costs | The module's kit fixes and new components no longer reach it (you merge them by hand), and the kit's conformance fixtures describe the module's kit, not your copy |
+| Costs | The module's kit fixes and new components no longer reach it (you merge them by hand), and the kit's shared fixtures test the module's kit, not your copy |
 | Stays a dependency | The document skeleton (doctype, `<html lang>`, the head, Datastar and the island scripts, the session-expired listener), the page policy and the document headers, the flash cookie with `SetFlash` and `SeeOther`, the `fw-page` wrapper and the patches, and the packages `ds`, `assets`, `md`, `i18n`, `compress` and `fwui` |
 | Tested | The framework's own check copies the kit into a throwaway module, changes the stylesheet and the bare wrapper's class, and asserts that the document links the new stylesheet and not `kit.css`, that flash messages from the cookie and from `Patches.Flash` render through the copy, that the page sits inside the shell component, and that nothing imports the module's `kit` |
 | Notices | A copy keeps the third-party notices: the kit's components come from the Topcoat UI components and the icons from Lucide, so copy `ui-kit/THIRD-PARTY-NOTICES.md` and the licence files under `ui-kit/icons` with it |
@@ -2399,9 +2431,9 @@ router.use_middleware(seroni_http::compress::middleware());
 
 ## Testing and demos
 
-Every language runs the kit's shared fixtures against its renderers (all 102 fixture directories, 399
-cases today; in Rust via `rust/conformance/tests/ui_kit.rs` and `ui_theme.rs`, in TypeScript
-`ts/packages/kit/test/conformance.test.ts`) and carries an XSS sweep. Go, Java and TypeScript each also
+Every language renders all of the kit's shared [fixtures](#components) and compares the HTML, and
+runs the XSS sweep (in Rust, `rust/conformance/tests/ui_kit.rs` and `ui_theme.rs`; in TypeScript,
+`ts/packages/kit/test/conformance.test.ts`). Go, Java and TypeScript each also
 ship an orders demo with the same in-memory orders (23 seeded), pages, URLs, element ids and signals, so
 one browser check runs against all of them: `go/ui/fwui/examples/orders-demo-templ`,
 `examples/orders-demo-jte` and `ts/examples/orders-demo-ui`. The demos are the best worked examples of
@@ -2466,8 +2498,8 @@ customer name.
 The platform's own `/ui` console is built on this module (`go/ui`), including its brand theming.
 
 One known accessibility finding comes from the kit's spec, not from either module: axe reports an
-`aria-label` on the disabled paginator's `<span>` elements. The browser check pins it as a ratchet: a new
-rule broken, or more elements breaking one, fails the check. The colour-contrast findings of the earlier
+`aria-label` on the disabled paginator's `<span>` elements. The browser check allows exactly that finding
+and no more: a new rule broken, or more elements breaking one, fails the check. The colour-contrast findings of the earlier
 default look (white on the primary colour at 3.35:1, the status badges, the page subtitle, the outline
 Filters button) are gone with the kit's own look: the check allows none.
 

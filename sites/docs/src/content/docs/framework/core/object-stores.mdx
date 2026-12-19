@@ -988,7 +988,7 @@ check_key("../etc/passwd")?; // Err(ObjectStoreError::Argument)
 | Spaces, backslashes, control characters, non-ASCII letters | One portable alphabet on every driver |
 | One key as both a value and a prefix (`a` and `a/b`) | A folder cannot hold both; the folder driver reports a store failure. Choose keys that are always leaves |
 
-Go, Java, TypeScript and Rust check keys against one shared list of 47 accepted and refused examples (`conformance/objectstore/keys.json`).
+Every language accepts and refuses exactly the same keys, so a key one service writes, another service in another language can read.
 
 | Limit | Default | Over it |
 |---|---|---|
@@ -1239,7 +1239,7 @@ Enable the `testing` feature, or call `seroni_objectstore::testing::run_all(&har
 
 In your own tests use the memory driver: what passes there passes on S3. For signed URLs, set `OBJECT_STORES_SIGNED_URLS_PUBLIC_BASE_URL` to your test server's address and mount the signed routes.
 
-| The framework's own S3 tests | Detail |
+| Testing against S3 | Detail |
 |---|---|
 | In-process S3 | Go uses a fake on `net/http/httptest`, Java one on the JDK's `HttpServer`, both with the real SDK over HTTP; no Docker. Both verify each signed URL with the SDK's own signer, so a URL whose key, method, length or content type changed is refused as S3 refuses it |
 | LocalStack or another S3-compatible service | Set `FW_S3_ENDPOINT` (for example `http://localhost:4566`): the same contract runs against it, in a bucket of its own with a unique name that is removed afterwards |

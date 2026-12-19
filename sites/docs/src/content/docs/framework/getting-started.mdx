@@ -44,13 +44,17 @@ import LangTabs from '../../../components/LangTabs.astro';
 import LangOnly from '../../../components/LangOnly.astro';
 import Why from '../../../components/Why.astro';
 
-This page takes you from an empty directory to a service that connects to PostgreSQL, runs its
-migrations and checks its own configuration on start-up. You check your tools, add the dependency,
-run the smallest application, and read what the start-up diagnostics tell you. Each step ends with
-what to look for.
+This page builds the smallest Seroni application by hand, so you see what start-up does before
+anything else is added: the application connects to PostgreSQL, runs its migrations and checks its
+own configuration before it does any work. You check your tools, add the dependency, run the
+program, and read what the start-up checks tell you. Each step ends with what to look for.
 
-For the big picture, read [What the framework is](/framework/) first, or
-[Principles and design patterns](/framework/principles/). Pick a language in
+:::tip[Starting real work?]
+[`seroni new`](/framework/new-service/) writes a whole service in one command: an aggregate with use
+cases, an API, tests and CI. Use it for a real service, and come back here to understand what it wired.
+:::
+
+For the big picture, read [What the framework is](/framework/) first. Pick a language in
 [Choosing a language](/framework/#choosing-a-language).
 
 ## Prerequisites
@@ -126,7 +130,7 @@ Rust depends on git tags. For example, make your build resolve it:
 <TabItem label="Go">
 
 ```sh
-go get seroni.logres.io/go@v0.17.0
+go get seroni.logres.io/go@v0.19.0
 ```
 
 The Go framework is five modules under `go/` of the framework repository. A version is a tag with
@@ -134,11 +138,11 @@ the directory as prefix, resolved by the Go module proxy:
 
 | Module | Tag | Released | What it is |
 |---|---|---|---|
-| `seroni.logres.io/go` | `go/vX.Y.Z` | **v0.17.0** | The core: `fw`, `config`, `database`, `usecase`, `httpfw`, `locks`, `push`, `auth`, `admin`, `flags`, `protect`, `longrun`, `mcp`, and the rest |
-| `seroni.logres.io/go/ui` | `go/ui/vX.Y.Z` | **v0.13.1** | The optional server-rendered UI (templ, Datastar, design tokens and themes, i18n) |
-| `seroni.logres.io/go/logres` | `go/logres/vX.Y.Z` | **v0.14.0** | The platform integration (client, definition sync, receivers). The only module that imports the platform SDK (`github.com/logres-io/go-sdk`) |
-| `seroni.logres.io/go/ui/fwui` | `go/ui/fwui/vX.Y.Z` | **v0.9.0** | Wiring between `go/ui`, `httpfw`, `push` and `longrun` (live views, admin pages, long-run progress) |
-| `seroni.logres.io/go/fwcli` | `go/fwcli/vX.Y.Z` | **v0.13.0** | `seroni`, the scaffolding and skills CLI (`seroni new`, `seroni skills update`) |
+| `seroni.logres.io/go` | `go/vX.Y.Z` | **v0.19.0** | The core: `fw`, `config`, `database`, `usecase`, `httpfw`, `locks`, `push`, `auth`, `admin`, `flags`, `protect`, `longrun`, `mcp`, and the rest |
+| `seroni.logres.io/go/ui` | `go/ui/vX.Y.Z` | **v0.14.0** | The optional server-rendered UI (templ, Datastar, design tokens and themes, i18n) |
+| `seroni.logres.io/go/logres` | `go/logres/vX.Y.Z` | **v0.16.0** | The platform integration (client, definition sync, receivers). The only module that imports the platform SDK (`github.com/logres-io/go-sdk`) |
+| `seroni.logres.io/go/ui/fwui` | `go/ui/fwui/vX.Y.Z` | **v0.11.0** | Wiring between `go/ui`, `httpfw`, `push` and `longrun` (live views, admin pages, long-run progress) |
+| `seroni.logres.io/go/fwcli` | `go/fwcli/vX.Y.Z` | **v0.15.0** | `seroni`, the scaffolding and skills CLI (`seroni new`, `seroni skills update`) |
 
 There is no BOM, build tag or feature flag: a driver is a package (`locks/redislock`) compiled only
 when you import it. The core module requires directly:
@@ -153,17 +157,28 @@ when you import it. The core module requires directly:
 | embedded-postgres, `lib/pq`, `golang.org/x/tools` | test and build tooling |
 
 See [In Go, the standard library is most of the framework](/framework/#in-go-the-standard-library-is-most-of-the-framework).
-The platform integration is `go get seroni.logres.io/go/logres@v0.14.0`
-([Framework status](/framework/status/)). For tests, one line starts an embedded PostgreSQL 18 per
-test binary, and `fwtest.NewDatabase(t)` clones a database per test
-([Testing](/framework/testing/testing/)):
+Add the platform integration when you use the platform:
+
+```sh
+go get seroni.logres.io/go/logres@v0.16.0
+```
+
+For tests, one line starts an embedded PostgreSQL 18 per test binary, and `fwtest.NewDatabase(t)`
+clones a database per test ([Testing](/framework/testing/testing/)):
 
 ```go title="main_test.go"
 func TestMain(m *testing.M) { fwtest.Main(m) }
 ```
 
-**It worked when** `go get` finishes and `go build ./...` compiles a file that imports
-`seroni.logres.io/go/fw`.
+**It worked when** `go get` finishes and this compiles with `go build ./...`:
+
+```go title="main.go"
+package main
+
+import "seroni.logres.io/go/fw"
+
+func main() { _ = fw.New("hello") }
+```
 
 </TabItem>
 <TabItem label="Java">
@@ -182,7 +197,7 @@ func TestMain(m *testing.M) { fwtest.Main(m) }
 
 The framework is published to **GitHub Packages** (`https://maven.pkg.github.com/logres-io/seroni`)
 whenever a tag `v<major>.<minor>.<patch>` is pushed; the tag sets the version of every module. The
-latest tag is **0.17.0**. GitHub Packages wants a token with `read:packages` even for a public
+latest tag is **0.17.1**. GitHub Packages wants a token with `read:packages` even for a public
 package, so keep it in `~/.m2/settings.xml`, never in the project. Then add the repository to your
 `pom.xml`, for dependencies and for the checked-SQL plugin:
 
@@ -213,7 +228,7 @@ configures Java 25, imports `seroni-bom`, enables Error Prone, NullAway and the 
 <parent>
   <groupId>io.logres</groupId>
   <artifactId>seroni-app-parent</artifactId>
-  <version>0.17.0</version>
+  <version>0.17.1</version>
   <relativePath/>
 </parent>
 
@@ -246,7 +261,7 @@ Zonky):
 
 ```xml title="pom.xml"
 <properties>
-  <seroni.version>0.17.0</seroni.version>
+  <seroni.version>0.17.1</seroni.version>
   <maven.compiler.release>25</maven.compiler.release>
   <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 </properties>
@@ -293,20 +308,21 @@ leave Redis tests out or run a `redis-server`):
 
 ```sh
 git clone https://github.com/logres-io/seroni.git
-cd seroni
+cd seroni/java
 ./mvnw install -DskipTests
 ```
 
+The Java modules, the Maven wrapper and the examples are under `java/` in the framework repository.
 Every commit and every release tag carries `0.1.0-SNAPSHOT` in its poms: the publish workflow sets
 the release version only while it runs. So the install above gives `0.1.0-SNAPSHOT`. To install a
-release under its own version, do what the workflow does:
+release under its own version, do what the workflow does, from `java/`:
 
 ```sh
-git checkout v0.17.0
+git checkout v0.17.1
 V=org.codehaus.mojo:versions-maven-plugin:2.19.1
 ./mvnw -B $V:set-property -f seroni-app-parent/pom.xml \
-  -Dproperty=seroni.version -DnewVersion=0.17.0 -DgenerateBackupPoms=false
-./mvnw -B $V:set -DnewVersion=0.17.0 -DprocessAllModules=true \
+  -Dproperty=framework.version -DnewVersion=0.17.1 -DgenerateBackupPoms=false
+./mvnw -B $V:set -DnewVersion=0.17.1 -DprocessAllModules=true \
   -DgenerateBackupPoms=false
 ./mvnw install -DskipTests
 git checkout -- .          # put the poms back
@@ -328,15 +344,15 @@ error. If it cannot, the token or the `github` server entry is the usual cause; 
 {
   "type": "module",
   "dependencies": {
-    "@seroni/core": "<release>/seroni-core-0.1.0.tgz",
-    "@seroni/schema": "<release>/seroni-schema-0.1.0.tgz",
-    "@seroni/db": "<release>/seroni-db-0.1.0.tgz",
-    "@seroni/usecase": "<release>/seroni-usecase-0.1.0.tgz",
-    "@seroni/http": "<release>/seroni-http-0.1.0.tgz",
-    "@seroni/runtime": "<release>/seroni-runtime-0.1.0.tgz"
+    "@seroni/core": "<release>/seroni-core-0.2.0.tgz",
+    "@seroni/schema": "<release>/seroni-schema-0.2.0.tgz",
+    "@seroni/db": "<release>/seroni-db-0.2.0.tgz",
+    "@seroni/usecase": "<release>/seroni-usecase-0.2.0.tgz",
+    "@seroni/http": "<release>/seroni-http-0.2.0.tgz",
+    "@seroni/runtime": "<release>/seroni-runtime-0.2.0.tgz"
   },
   "devDependencies": {
-    "@seroni/testing": "<release>/seroni-testing-0.1.0.tgz"
+    "@seroni/testing": "<release>/seroni-testing-0.2.0.tgz"
   }
 }
 ```
@@ -388,22 +404,22 @@ packages (`@seroni/views`, `@seroni/kit`, `@seroni/i18n`, `@seroni/theme`, `@ser
 
 ```toml title="Cargo.toml"
 [dependencies]
-seroni-core = { git = "https://github.com/logres-io/seroni", tag = "rust-v0.8.0" }
-seroni-db = { git = "https://github.com/logres-io/seroni", tag = "rust-v0.8.0" }
-seroni-redis = { git = "https://github.com/logres-io/seroni", tag = "rust-v0.8.0" }
+seroni-core = { git = "https://github.com/logres-io/seroni", tag = "rust-v0.9.0" }
+seroni-db = { git = "https://github.com/logres-io/seroni", tag = "rust-v0.9.0" }
+seroni-redis = { git = "https://github.com/logres-io/seroni", tag = "rust-v0.9.0" }
 # the same line for each crate you use: seroni-usecase, seroni-http, ...
 
 [dependencies.seroni-locks]
 git = "https://github.com/logres-io/seroni"
-tag = "rust-v0.8.0"
+tag = "rust-v0.9.0"
 features = ["postgres", "redis"]
 
 [dev-dependencies]
-seroni-test = { git = "https://github.com/logres-io/seroni", tag = "rust-v0.8.0" }
+seroni-test = { git = "https://github.com/logres-io/seroni", tag = "rust-v0.9.0" }
 ```
 
 The Rust framework lives in `rust/crates/` (edition 2024, Rust 1.98, pinned by
-`rust/rust-toolchain.toml`) and is released by git tag (**`rust-v0.8.0`**), not crates.io: every
+`rust/rust-toolchain.toml`) and is released by git tag (**`rust-v0.9.0`**), not crates.io: every
 crate keeps `publish = false` by design ([the Rust build contract](/framework/specs/rust-build/)).
 Pin every `seroni-*` line to the same tag. To develop against a local checkout, add an uncommitted
 `[patch."https://github.com/logres-io/seroni"]` table mapping each crate to its path. Install the
@@ -411,7 +427,7 @@ checked-SQL helper from the same tag:
 
 ```sh
 cargo install --locked --git https://github.com/logres-io/seroni \
-  --tag rust-v0.8.0 cargo-seroni
+  --tag rust-v0.9.0 cargo-seroni
 ```
 
 It ships as 32 workspace crates:
@@ -814,7 +830,7 @@ go run .
 
 ```sh
 git clone https://github.com/logres-io/seroni.git ../seroni
-cd ../seroni
+cd ../seroni/java
 ./mvnw -q -pl examples/locks-demo -am install -DskipTests
 cd examples/locks-demo
 ../../mvnw -q exec:java \
@@ -886,7 +902,7 @@ Problems outside start-up:
 | Problem | Cause | Instead |
 |---|---|---|
 | Maven cannot download `io.logres:seroni-*` | GitHub Packages needs a `read:packages` token, even for a public package | A `github` server entry in `~/.m2/settings.xml`, the repository in `pom.xml`, and not `0.1.0` |
-| Maven cannot resolve `io.logres:logres-sdk` | `seroni-logres` needs the platform's Java SDK (`io.logres:logres-sdk`, published to Maven Central) | Verify Maven Central access or leave `seroni-logres` out until you need the platform |
+| Maven cannot resolve `io.logres:logres-sdk` | `seroni-logres` needs the platform's Java SDK (`io.logres:logres-sdk`), which the platform publishes to GitHub Packages (`https://maven.pkg.github.com/logres-io/logres`), not Maven Central | Check that your token can read that package (see [Packages and versions](/reference/packages/)), or leave `seroni-logres` out until you need the platform |
 | Go Redis tests fail instead of skipping | Deliberate: a Redis test never skips | Install `redis-server` or `valkey-server`, or set `FW_TEST_REDIS_URL` |
 
 <LangOnly lang="Java">
@@ -945,7 +961,7 @@ Go's `seronivet` and `nilaway` are wired into `make check` by `seroni new`.
 
 | Next | What it gives you |
 |---|---|
-| [`seroni new`](/framework/new-service/) | A service in Go, Java or Rust with an aggregate, an API, the platform, tests, CI and the agent skills, ready to run |
+| [`seroni new`](/framework/new-service/) | A whole service with an aggregate, an API, the platform, tests, CI and the agent skills, ready to run |
 | [Modules and lifecycle](/framework/core/modules-and-lifecycle/), [Configuration](/framework/core/config/) | What you just wrote, explained |
-| `examples/locks-demo` and `examples/orders-demo` | Complete services to read: `locks-demo` has the three lock stores and a `config/application.yaml`; `orders-demo` has an aggregate with lines, three use cases, optimistic locking, checked SQL and a test against PostgreSQL. Go counterparts are under `go/examples/` or `go/logres/examples/`, TypeScript at `ts/examples/orders-demo`, Rust under `rust/examples/` |
+| `examples/locks-demo` and `examples/orders-demo` | Complete services to read: `locks-demo` has the three lock stores and a `config/application.yaml`; `orders-demo` has an aggregate with lines, three use cases, optimistic locking, checked SQL and a test against PostgreSQL. In the framework repository: Java under `java/examples/`, Go under `go/examples/` or `go/logres/examples/`, TypeScript at `ts/examples/orders-demo`, Rust under `rust/examples/` |
 | [Your first service on the framework](/start/first-service/), [orders tutorial](/framework/tutorials/orders/) | A use case, a typed operation and a receiver, then the whole path |

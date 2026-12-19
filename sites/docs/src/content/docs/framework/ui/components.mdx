@@ -23,22 +23,26 @@ sources:
 
 import KitDemo from '../../../../components/KitDemo.astro';
 
-Before you write a control of your own, check whether the framework already has it. A kit component
-arrives escaped, accessible, translated into the kit's languages, working without JavaScript where its
-spec allows, and tested in every language against the same 102 fixture directories (399 fixture
-cases). A hand-written one starts with none
-of that, and two applications that each write their own dialog end up with two dialogs that fail
-differently.
+This page is the list to check before you write a control of your own: if the framework already has
+it, use it. A kit component arrives escaped, accessible, translated into the kit's languages and
+working without JavaScript wherever its design allows, and every language renders the same HTML for
+it, checked by the same tests. A hand-written one starts with none of that, and two applications that
+each write their own dialog end up with two dialogs that fail differently.
+
+Use the page as a lookup: find the control you need in the tables, see whether the server-rendered kit
+and the Nuxt UI package have it, then follow the link to the page that shows how to use it. When two
+components look alike, [Choosing between similar components](#choosing-between-similar-components)
+says which one fits.
 
 To browse every variant, colour token, and full-page shell in one place, open the live
-[Component gallery](/ui-kit-gallery/index.html). The sections below also include inline previews rendered
-directly from the kit's conformance fixtures.
+[Component gallery](/ui-kit-gallery/index.html). The previews on this page are rendered from the kit's
+own test cases (its **fixtures**), so they show the exact markup every language produces.
 
 The framework's components exist in up to three forms:
 
 | Form | What it is | Where it is described |
 |---|---|---|
-| **Server-rendered** | A templ component in Go (`go/ui/kit`), a JTE template in Java (`seroni-ui`), a function returning `Html` in TypeScript (`@seroni/kit`), and a render function in Rust (`seroni-ui::kit`). All four render the same HTML from the same [UI kit](/framework/ui/ui-kit/) spec and pass the same fixtures. Behaviour is the browser's own, or Datastar attributes | [Server-rendered pages](/framework/ui/server-rendered/) |
+| **Server-rendered** | A component your server renders to HTML (see [the names in each language](#the-name-of-a-component-in-your-language) below). Every language renders the same HTML from the same [UI kit](/framework/ui/ui-kit/) spec. Behaviour is the browser's own, or Datastar attributes | [Server-rendered pages](/framework/ui/server-rendered/) |
 | **Web component** | A custom element with a script of its own, used inside a server-rendered page for the few things HTML and Datastar cannot do | [Web components](#web-components) below |
 | **Nuxt UI package** | A Vue part of `@seroni/ui` (named `Fw...`), or a Nuxt UI component used directly (named `U...`) | [The Nuxt UI package](/framework/ui/ui-package/) |
 
@@ -66,16 +70,17 @@ form).
 In the **Nuxt UI package** column, a dash means the package has no named part for it. A Vue
 application then composes it from Nuxt UI, or does without.
 
-**Server-rendered symbol naming:** In Go (`go/ui/kit`), each component is a PascalCase templ
-function with a matching `<Name>Props` struct (for example `@kit.FormDialog(kit.FormDialogProps{...})`).
-In Java (`seroni-ui`), each component is a camelCase static method on `Kit` taking a PascalCase
-record in `Props` (for example `Kit.formDialog(new Props.FormDialog(...), body)`). In TypeScript
-(`@seroni/kit`), each component is a PascalCase function taking a `<Name>Props` object and any children,
-and returning the `Html` of `@seroni/views` (for example `FormDialog({ id: "new-order", ... }, body)`).
-In Rust
-(`seroni_ui::kit`), each component is a snake_case function taking `&RenderCtx`, a matching
-`<Name>Props` struct, and any `&Html` slots (for example
-`overlay::form_dialog(&ctx, &FormDialogProps { .. }, &body)`).
+### The name of a component in your language
+
+The tables name components in words ("Form dialog"). In code, the same component has the spelling
+your language's renderer uses:
+
+| Language | Package | A component is | Example |
+|---|---|---|---|
+| Go | `go/ui/kit` | A PascalCase templ function with a matching `<Name>Props` struct | `@kit.FormDialog(kit.FormDialogProps{...})` |
+| Java | `seroni-ui` | A camelCase static method on `Kit` taking a record in `Props` | `Kit.formDialog(new Props.FormDialog(...), body)` |
+| TypeScript | `@seroni/kit` | A PascalCase function taking a `<Name>Props` object and any children, returning the `Html` of `@seroni/views` | `FormDialog({ id: "new-order", ... }, body)` |
+| Rust | `seroni_ui::kit` | A snake_case function taking `&RenderCtx`, a `<Name>Props` struct and any `&Html` slots | `overlay::form_dialog(&ctx, &FormDialogProps { .. }, &body)` |
 
 ## Form controls
 
@@ -146,7 +151,7 @@ In Rust
 | Spinner | Yes | Native | The `loading` prop of a component |
 | Skeleton | Yes | Native | `USkeleton` |
 | Progress | Yes | Native | `UProgress` |
-| [Long run](/framework/core/long-running-operations/#on-a-page-the-progress-component) (a run's progress, state, error, cancel and result link; added 2026-12-04) | Yes | Server patch: a push redraws it | `FwLongRun` with `useLongRun` |
+| [Long run](/framework/core/long-running-operations/#on-a-page-the-progress-component) (a run's progress, state, error, cancel and result link) | Yes | Server patch: a push redraws it | `FwLongRun` with `useLongRun` |
 | Empty state | Yes | Native | `UEmpty` |
 
 <KitDemo
@@ -251,8 +256,8 @@ In Rust
 | Standalone page, signed-out, sign-in failed and unavailable pages | No | | `FwStandalonePage`, `FwSignedOutPage`, `FwSignInFailedPage`, `FwUnavailablePage` |
 | Admin shell and the standard admin pages | No | | `FwAdminShell`, `standardAdminPages` |
 
-The kit also holds a spec for a second sidebar (`sidebar`). It has no fixture, so no
-implementation is required to render it; use the app shell.
+The kit also holds a spec for a second sidebar (`sidebar`). It has no test case, so no language
+is required to render it and you cannot rely on it; use the app shell.
 
 ## Choosing between similar components
 
@@ -418,7 +423,7 @@ browser's own control, keep user data out of Datastar expressions, and give it a
 - **Trusting what the file upload checked.** `accept` and the size limit run in the browser and can be
   skipped. The handler checks the size, the count and the type again, and treats the bytes as untrusted.
 - **A chart for one number, or with a series per record.** Write the number; aggregate before you chart.
-- **Using the spec-only `sidebar`.** It has no fixture and no guaranteed renderer; use the app shell.
+- **Using the spec-only `sidebar`.** No language is required to render it; use the app shell.
 
 ## See also
 

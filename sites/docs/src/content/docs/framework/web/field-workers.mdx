@@ -719,7 +719,7 @@ const headers = fieldRequest(
 `provider.fieldToken(changes)` mints a token (RS256, ten minutes; a `null` claim removes it);
 `fieldTokenFor(device, changes)` binds it to a device. `fieldNonce(verifier)` and
 `nonceFrom(headers)` give nonces. `FieldTokens.forConformance(...)` builds a verifier with no nonce
-check, for the conformance vectors.
+check, for the shared test cases the platform generates (below).
 
 </TabItem>
 <TabItem label="Rust">
@@ -741,7 +741,7 @@ let result: FieldResult =
     field_tokens.verify(&token, &proof, "POST", "/api/me").await;
 ```
 
-`FieldTokens::for_conformance(...)` builds a verifier with no nonce check, for the conformance vectors.
+`FieldTokens::for_conformance(...)` builds a verifier with no nonce check, for the shared test cases the platform generates (below).
 
 </TabItem>
 </LangTabs>
@@ -757,7 +757,7 @@ A device's proof is valid unless you break one rule on purpose:
 | Also | Detail |
 |---|---|
 | Not released yet (checked 2026-12-03) | On the development line verification accepts `ML-DSA-65` as well as RS256, where the checks above say RS256 only. The platform signs field tokens with RS256 always. In tests, `provider.signWithMlDsa(true)` (Java) or `SignWithMLDSA(true)` (Go, after `EnableMLDSA()`) signs them with the ML-DSA-65 key |
-| Conformance vectors | The platform generates tokens and proofs with the answer each must get (`conformance/field/`). Go `TestFieldConformance`, Java `FieldConformanceTest` and Rust `field_worker_dpop_conformance_vectors` (`rust/conformance/tests/auth.rs`, nonce check off, five-minute window) run every case |
+| Shared test cases | The platform generates tokens and proofs with the answer each must get (`conformance/field/`), and Go, Java and Rust run every case (with the nonce check off and a five-minute window), so every language answers a given token and proof the same way |
 | Nonces | Have their own tests |
 
 ## Limits

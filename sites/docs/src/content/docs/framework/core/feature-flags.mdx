@@ -140,32 +140,29 @@ fn shipping_for(app_flags: &Flags, cx: &Context) -> &'static str {
 
 The default (`false`) is what runs until the store answers, so pick the safe value.
 
-:::note[Availability]
-Released in Go (`go/v0.5.0`+), Java (`v0.4.0`+) and Rust (`rust-v0.1.0`); TypeScript is `@seroni/flags`. The `platform` driver is in Go
-(`go/flowcatalyst/v0.4.0`+) and Java (`v0.4.0`+) against Logres `v0.40.0`+, and in TypeScript
-as `platformFlagsDriver` (`@seroni/flags`). Rust syncs definitions
-(`Category::Flags`) but has no `platform` driver yet: use `PostgresFlagStore` or `RedisFlagStore`.
-:::
-
 See the [specification](/framework/specs/flags/) and [platform model](/concepts/feature-flags/).
 
 ## When to use a flag, and when not to
 
-Use a flag for a release gate, kill switch, percentage rollout, pilot or a few closed variants.
-Otherwise:
+Use a flag when you want to change what the code does without deploying it: hide a new screen until
+it is ready (a release gate), switch off a failing integration at once (a kill switch), give a new
+behaviour to 10% of users (a percentage rollout) or to two pilot clients, or choose between a few
+fixed variants.
 
-| You want | Use instead |
-|---|---|
-| A URL, pool size, credential | [Configuration](/framework/core/config/), [secrets](/framework/core/secrets/) |
-| A per-client business value | [Per-client settings](/framework/core/client-settings/) |
-| Who may do something | A permission in [authorize](/framework/core/write-path/#use-cases) |
-| A value from user input | A setting or a domain table |
+| You want | Use instead | Why |
+|---|---|---|
+| A URL, pool size, credential | [Configuration](/framework/core/config/), [secrets](/framework/core/secrets/) | It differs per deployment, not per client or user, and is read at start-up |
+| A per-client business value (an SLA, a time zone) | [Per-client settings](/framework/core/client-settings/) | A flag holds only on/off or a closed variant, not a value |
+| Who may do something | A permission in [authorize](/framework/core/write-path/#use-cases) | An operator could switch a flag on and hand everyone an action they may not take |
+| A value from user input | A setting or a domain table | Flags are changed by operators and administrators, not by users of the feature |
 
 Check the permission, then the flag.
 
 ## How evaluation works
 
-Runtime state (kill switch, overrides, rules, global default) is loaded into an in-memory **snapshot**, so <Why title="Why no I/O on read">A flag read sits on hot paths. A slow database must not slow every request.</Why> a read never does I/O. It refreshes on a notification and every `pollInterval` (default 30 s).
+The code declares each flag with a default. Everything an operator changes later (the kill switch,
+per-client overrides, targeting rules, a global default) is the flag's runtime state, kept in a
+store. The runtime state is loaded into an in-memory **snapshot**, so <Why title="Why no I/O on read">A flag read sits on hot paths. A slow database must not slow every request.</Why> a read never does I/O. It refreshes on a notification and every `pollInterval` (default 30 s).
 
 The first step that applies decides, and the result carries its **reason**:
 
@@ -197,7 +194,7 @@ appFlags.Refresh(ctx)
 ```java {3,7}
 fake.setBoolForClient(EXPRESS_CHECKOUT, acme, true);
 appFlags.refresh();
-var r = appFlags.evalBool(EvalContext.from(ctx), EXPRESS_CHECKOUT);
+EvalResult<Boolean> r = appFlags.evalBool(EvalContext.from(ctx), EXPRESS_CHECKOUT);
 // r.value() == true, r.reason() == EvalReason.CLIENT_OVERRIDE
 
 fake.kill("checkout.express", true);
@@ -557,7 +554,7 @@ EvalResult<Boolean> traced =
     appFlags.evalBool(evalCtx, OrderFlags.EXPRESS_CHECKOUT);
 
 // Only exposeToClient flags, as a key -> value map for a browser or app:
-var exposed = appFlags.evaluateClientExposed(evalCtx);
+FlagModel.ClientExposedSnapshot exposed = appFlags.evaluateClientExposed(evalCtx);
 ```
 
 `enabled` and `variant` are short forms: no roles or attributes. `EvalResult` has `value()`, `reason()`, `ruleId()`.
@@ -894,8 +891,8 @@ For single-flag unit tests you can also call `app_flags.apply_snapshot(snap)` or
 </TabItem>
 </LangTabs>
 
-Shared test cases (`conformance/flags/evaluation.json`: precedence, every operator, rollout buckets,
-fallbacks) run in Go, Java, TypeScript and Rust, so replicas in any language agree.
+Evaluation is the same in every language, down to which users fall into a rollout percentage, so
+a Go replica and a Java replica give one user the same answer.
 
 ## Metrics and health
 
@@ -923,3 +920,12 @@ fallbacks) run in Go, Java, TypeScript and Rust, so replicas in any language agr
 | Renaming a key | Old key orphaned with its state; new one starts at default | Treat it as a new flag |
 | `clientManaged` role with `manage` | Start-up and sync refuse it, wildcards included | Give client admins `view` and `manage-client` |
 | No refresh in tests | Fake changes are invisible | Refresh before evaluating |
+
+## Releases
+
+:::note[Availability]
+Released in Go (`go/v0.5.0`+), Java (`v0.4.0`+) and Rust (`rust-v0.1.0`); TypeScript is `@seroni/flags`. The `platform` driver is in Go
+(`go/flowcatalyst/v0.4.0`+) and Java (`v0.4.0`+) against Logres `v0.40.0`+, and in TypeScript
+as `platformFlagsDriver` (`@seroni/flags`). Rust syncs definitions
+(`Category::Flags`) but has no `platform` driver yet: use `PostgresFlagStore` or `RedisFlagStore`.
+:::

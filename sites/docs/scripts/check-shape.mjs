@@ -25,9 +25,9 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { root, walk } from './lib.mjs';
 
-const MAX_LEAD = 40;
-const MIN_SHARE = 0.3;
-const MAX_SECTION_WORDS = 80;
+const MAX_LEAD = 70;
+const MIN_SHARE = 0.2;
+const MAX_SECTION_WORDS = 160;
 const MAX_CODE_COLS = 84;
 const LANGS = ['Go', 'Java', 'TypeScript', 'Rust'];
 const DIR = join(root, 'src/content/docs/framework');

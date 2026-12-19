@@ -59,8 +59,8 @@ Five rules shape almost every API in the framework:
   checked SQL. Wiring is explicit in code. There is no ORM and no second persistence style, and a
   query builder only builds a statement whose shape depends on the input, so every service has the
   same shape to learn and review.
-- **Explicit over ambient.** Services are constructed in a single startup function (Go) or module
-  builder (Java) with no classpath scanning or DI container. Tenant and caller identity travel in an
+- **Explicit over ambient.** Services are constructed in one startup function, with no classpath
+  scanning or DI container. Tenant and caller identity travel in an
   explicit [`Context`](/framework/core/context/) parameter, never a thread-local or global.
 - **Expected outcomes are values.** Validation errors, missing records, stale versions, busy locks,
   and rate-limit refusals are returned as typed values (sealed types), not exceptions or panics.
@@ -228,7 +228,10 @@ Do **not** coordinate these flows with distributed transactions or long synchron
 inside a use case. If step 3 fails or times out, step 1 and step 2 are already committed, and a
 process crash mid-request leaves the flow stranded with no record of where it stopped.
 
-Instead, use the **process manager pattern**:
+Instead, use the **process manager pattern**. The steps below are the pattern itself; the
+framework's [Process managers](/framework/core/process-managers/) module implements it for event-driven
+flows, and [Durable workflows](/framework/core/workflows/) covers a flow that one service drives step by
+step, waiting for people or other systems between steps.
 
 1. **Model the flow's state as its own small aggregate** (for example, `OrderFulfilment`) in the
    coordinating service, keyed by the workflow's id (such as `orderId`).

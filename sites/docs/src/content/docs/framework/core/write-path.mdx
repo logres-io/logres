@@ -1268,7 +1268,8 @@ static final String INSERT_ACTIVITY =
 
 static final Appender<ActivityEntry> ACTIVITY =
     (tx, e) -> {
-      try (var st = tx.connection().prepareStatement(INSERT_ACTIVITY)) {
+      try (PreparedStatement st =
+          tx.connection().prepareStatement(INSERT_ACTIVITY)) {
         st.setString(1, e.client().value());
         st.setString(2, e.order().value());
         st.setString(3, e.note());
