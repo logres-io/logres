@@ -230,32 +230,66 @@ A callback carries no person's identity, so never use one for a person's approva
 
 ### When the signal comes early, twice, late or never
 
-A signal does not always arrive while the run waits. What happens depends on whether a live run **owns** the token. A run owns a token from the moment it first waits on it, or from its start if the start claimed it, and loses it when the run ends.
+A signal does not always arrive while the run waits. What happens depends on whether a live run **owns** the token. A run owns a token from the moment it waits on it, or from its start if the start claimed it. By default it gives the token up when that wait ends, whether a signal was taken or the timeout fired, and every other signal already stored for the token is discarded. A decision answers one question: once the question is closed, a late or repeated answer must not count for the next one.
 
 | The signal arrives | What happens |
 |---|---|
 | While the run waits on the token | It is stored, a wake-up job is queued in the same transaction, and the handler runs with its data |
 | Before the run reaches the wait, with the token claimed at start | It is stored, and the wait takes it the moment the run enters it |
 | Before the run reaches the wait, without a claim | No run owns the token yet: `Resume` does nothing, or refuses under `RequireActive` |
-| A second time, or after the run has left the wait | It never runs the handler twice. Whether it is stored depends on the language: see the note below |
+| Twice while the run waits | The wait takes the first; the second is discarded when the wait ends |
+| After the wait has ended (a signal taken or the timeout fired) | The token was released: `Resume` does nothing, or refuses under `RequireActive`. A wait that keeps its tokens stores it instead (see below) |
 | After the run has ended | No run owns the token: `Resume` does nothing, or refuses under `RequireActive` |
 | Never | The timeout edge fires (see the next section) |
 
-<LangOnly lang="Go TypeScript">
+Why discard rather than keep: picture a review that can be sent back with "request changes". The manager clicks Approve twice in the first round. If the second approval were kept, the run would take it the moment it waited for the second round, and the changed expense would be approved without anyone looking at it. Releasing the token makes that second click fail visibly instead, and the page can tell the manager the decision did not land.
 
-After a wait is over, the token stays with the run until the run ends. A signal sent then is stored, `RequireActive` accepts it, and the run takes it only if it waits on the same token again. In the example that does happen: after a timeout the run escalates and returns to `await-manager`, and a manager's decision that came in meanwhile is taken at once.
+#### Keeping the tokens for a question that comes back
 
-</LangOnly>
+Sometimes the run leaves a wait and returns to it with the same question still open. In the expense example, the 48-hour timeout ends the manager's wait, the run escalates, and comes straight back to `await-manager` with the director now able to decide too. A manager who clicks Approve during that moment should not be refused. Declare that the wait **keeps its tokens**: they then stay with the run until the run ends, a signal sent between visits is stored (and accepted under `RequireActive`), and the run takes it the next time it waits on the token. For example, the expense's manager wait:
 
-<LangOnly lang="Java Rust">
+<LangTabs>
+<TabItem label="Go">
 
-A token is released when its wait is over, so a signal sent then finds no owner: `Resume` does nothing, or refuses under `RequireActive`. When the run waits on the token again, it owns it again. A signal stored earlier and not yet taken (two that arrived together, say) stays with the run and is taken if it waits on the same token again.
+```go
+return w.WithTimeout(48*time.Hour, "escalate", escalated).
+	KeepTokens() // the same question comes back after escalation
+```
 
-</LangOnly>
+</TabItem>
+<TabItem label="Java">
+
+```java
+.withTimeout(Duration.ofHours(48), "escalate", ExpenseApproval::escalated)
+.keepTokens() // the same question comes back after escalation
+```
+
+</TabItem>
+<TabItem label="TypeScript">
+
+```ts
+.timeout(48 * HOUR, "escalate", escalated)
+.keepTokens() // the same question comes back after escalation
+```
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust
+.with_timeout(SignedDuration::from_hours(48), "escalate", escalated)
+.keep_tokens() // the same question comes back after escalation
+```
+
+</TabItem>
+</LangTabs>
+
+Keeping is safe here because once a decision is taken the run goes on to payment and never returns to that wait, so a repeated click is never taken. The option covers every signal of the wait. When the question changes instead (a second review after changes), do not keep the token: give the new question a new token, keyed by the round as well as the expense (`ManagerDecision.For(expenseID + ":2")`), so an answer to round one can never be read as an answer to round two.
+
+Releasing a wait's tokens when it ends, and keeping them on request, arrived in go/v0.20.0, Java 0.18.0, ts-v0.3.0 and rust-v0.10.0. Earlier releases held every token until the run ended in Go and TypeScript, and in Java and Rust never released a token claimed at start.
 
 `RequireActive` refuses with `NOT_FOUND` / `WORKFLOW_WAIT_NOT_FOUND`, which an HTTP route answers as `404`. Without it, a signal no run owns is dropped without an error, so a caller never learns that its decision went nowhere.
 
-`RequireActive` only asks whether a live run owns the token, not whether this decision is still wanted. A run that timed out and escalated may still own it, so have the approve use case check its own record first (the expense is still pending) and refuse otherwise.
+`RequireActive` only asks whether a live run owns the token, not whether this decision is still wanted. A wait that keeps its tokens owns them until the run ends, so have the approve use case check its own record first (the expense is still pending) and refuse otherwise.
 
 There is a short gap after a start: the start commits, and the run reaches its first wait only when the first wake-up job has been delivered. A signal sent in that gap finds no owner. If a signal can come that early (a callback from a fast partner, say), claim the token at start.
 
@@ -539,7 +573,7 @@ func awaitManager(meta workflow.RunMeta, d Data) workflow.WaitSpec[Data] {
 	return w.WithTimeout(48*time.Hour, "escalate", func(d Data) Data {
 		d.Escalated = true
 		return d
-	})
+	}).KeepTokens() // the question comes back after escalation
 }
 
 type external = *workflow.ExternalContext[Data]
@@ -585,7 +619,9 @@ func disburse(gw PayoutGateway) func(external) (Next, error) {
                                                 "finance-manager", "Approve"))
                                 .withTimeout(Duration.ofHours(48), "escalate",
                                         d -> new Data(
-                                                d.input(), true, d.approvedBy())),
+                                                d.input(), true, d.approvedBy()))
+                                // the question comes back after escalation
+                                .keepTokens(),
                         StateOptions.builder()
                                 .label("Await manager").stage("review")
                                 .transitionsTo("disburse")
@@ -643,7 +679,8 @@ export function spec(gw: PayoutGateway) {
               s.goto("disburse", { ...s.data, approvedBy: s.resumedBy ?? "" }),
             { assigneeRole: "finance-manager", label: "Approve" },
           )
-          .timeout(48 * HOUR, "escalate", (d) => ({ ...d, escalated: true })),
+          .timeout(48 * HOUR, "escalate", (d) => ({ ...d, escalated: true }))
+          .keepTokens(), // the question comes back after escalation
     )
     .txState(
       "escalate",
@@ -721,6 +758,7 @@ pub fn spec(manager_tok: Token<Decision>, gw: Arc<dyn PayoutGateway>)
                     d.escalated = true;
                     d
                 })
+                .keep_tokens() // the question comes back after escalation
         },
     )
     .tx_state(

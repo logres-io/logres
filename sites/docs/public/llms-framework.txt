@@ -1264,9 +1264,20 @@ An application declares what it uses, then starts. Declare each capability on th
 your services in one function that receives a `Boot`. Nothing is found by scanning and there is no
 container: a capability that is not declared and built here is not in the application. <Why />
 
-For example, the framework's own `locks-demo` connects to PostgreSQL, runs a migration (the
-`fw_lock` table), builds one lock store per driver (database, Redis, memory) and takes a lock on
-each.
+Start-up has two phases:
+
+1. **Declare.** Each capability's declare call tells the application that it is used, and registers
+   what it brings: its settings, its database migrations and its commands. Nothing connects and no
+   configuration is read yet. Because everything is declared first, the application can refuse a
+   setting no capability declared, and list its commands or pending migrations without a database.
+2. **Build.** The configuration is read and checked, and your build function constructs the services
+   in order: it connects to the databases, runs every migration that was declared, and builds what
+   uses them.
+
+For example, the framework's own `locks-demo` connects to PostgreSQL, runs one migration (it creates
+the lock table, `fw_lock`), builds one lock store per driver (database, Redis, memory) and takes a
+lock on each. Declaring the database lock store is what adds that migration, so the table exists
+before the store is built.
 
 #### Go
 
@@ -1292,7 +1303,7 @@ func main() {
 	dbDecl := database.Declare(app)
 	redisDecl := redisfw.Declare(app)
 	locksDecl := locks.Declare(app)
-	dblock.Declare(app) // the fw_lock migration
+	dblock.Declare(app) // adds the migration that creates the lock table
 
 	build := func(ctx context.Context, b *fw.Boot) (fw.Serve, error) {
 		dbs, err := database.Connect(ctx, b, dbDecl)
@@ -1336,9 +1347,7 @@ func main() {
 }
 ```
 
-Start-up has two phases. In **declare**, each capability's `Declare` registers its settings,
-migrations and commands on the `App`; declaring after `Launch` began panics. In **build**, your
-function constructs the services in order, and the `Serve` it returns runs until shutdown.
+Declaring after `Launch` began panics. The build function's `Serve` runs until shutdown.
 `app.Launch` returns the exit code, `0` after a clean shutdown and `1` when start-up failed (the
 problems go to standard error first), so `main` passes it to `os.Exit`. In a test, start without
 blocking instead:
@@ -1356,7 +1365,7 @@ App app = App.create("locks-demo", AppOptions.builder().shutdownHook(true).build
 Databases.declare(app);
 RedisConnections.declare(app);
 Locks.declare(app);
-DatabaseLockStores.declare(app);   // the fw_lock migration
+DatabaseLockStores.declare(app);   // adds the migration that creates the lock table
 
 try (Running<Locks> running =
     app.start(
@@ -2509,14 +2518,14 @@ capabilities are built in each peer implementation, and the current known limits
 
 | Artifact | Latest release | Where it is published |
 |---|---|---|
-| Java framework (12 consolidated Maven modules, `seroni-bom`, optional `seroni-app-parent`, `seroni-testing`, `seroni-errorprone`, checked-SQL Maven plugin) | **v0.17.1** | GitHub Packages (`https://maven.pkg.github.com/logres-io/seroni`, group `io.logres`) |
-| Go core module (`seroni.logres.io/go`) | **go/v0.19.0** | Go module proxy |
+| Java framework (12 consolidated Maven modules, `seroni-bom`, optional `seroni-app-parent`, `seroni-testing`, `seroni-errorprone`, checked-SQL Maven plugin) | **v0.18.0** | GitHub Packages (`https://maven.pkg.github.com/logres-io/seroni`, group `io.logres`) |
+| Go core module (`seroni.logres.io/go`) | **go/v0.20.0** | Go module proxy |
 | Go server-rendered UI (`seroni.logres.io/go/ui`) | **go/ui/v0.14.0** | Go module proxy |
 | Go platform integration (`seroni.logres.io/go/logres`) | **go/logres/v0.16.0** | Go module proxy |
 | Go server-rendered UI wiring (`seroni.logres.io/go/ui/fwui`) | **go/ui/fwui/v0.11.0** | Go module proxy |
-| `seroni`, the application template and skills CLI (`seroni.logres.io/go/fwcli`) | **go/fwcli/v0.15.0** | Go module proxy (`go run seroni.logres.io/go/fwcli/cmd/seroni@latest new [--lang go\|java\|rust\|ts]`) |
-| Rust framework crates (32 workspace crates `rust/crates/seroni-*`, plus `cargo-seroni`) | **rust-v0.9.0** | Git tags `rust-vX.Y.Z` on `https://github.com/logres-io/seroni` (not on crates.io) |
-| TypeScript framework (43 `@seroni/*` packages, one version for all) | **ts-v0.2.0** | One tarball per package on the GitHub release of the tag `ts-vX.Y.Z` (on no npm registry) |
+| `seroni`, the application template and skills CLI (`seroni.logres.io/go/fwcli`) | **go/fwcli/v0.15.3** | Go module proxy (`go run seroni.logres.io/go/fwcli/cmd/seroni@latest new [--lang go\|java\|rust\|ts]`) |
+| Rust framework crates (32 workspace crates `rust/crates/seroni-*`, plus `cargo-seroni`) | **rust-v0.10.0** | Git tags `rust-vX.Y.Z` on `https://github.com/logres-io/seroni` (not on crates.io) |
+| TypeScript framework (43 `@seroni/*` packages, one version for all) | **ts-v0.3.0** | One tarball per package on the GitHub release of the tag `ts-vX.Y.Z` (on no npm registry) |
 
 Use Java `v0.1.1` or later (**do not use `v0.1.0`**: its upload is incomplete). From `v0.4.0`, Java
 uses 12 consolidated Maven modules, Vert.x 5 on virtual threads (Jetty removed), the linear
@@ -2529,9 +2538,9 @@ PostgreSQL 18 (zero Docker required). Java and Go are tagged separately and are 
 
 - The Nuxt UI packages (`@seroni/ui`, `@seroni/api-runtime`, `@seroni/push`): link
   by path from a checkout of the framework repository.
-- Rust framework crates (`rust/crates/seroni-*`): released by git tag (**`rust-v0.9.0`**) on
+- Rust framework crates (`rust/crates/seroni-*`): released by git tag (**`rust-v0.10.0`**) on
   `https://github.com/logres-io/seroni` rather than crates.io (`publish = false` stays on
-  every crate by design; depend via `git = "https://github.com/logres-io/seroni", tag = "rust-v0.9.0"`,
+  every crate by design; depend via `git = "https://github.com/logres-io/seroni", tag = "rust-v0.10.0"`,
   or use `[patch."https://github.com/logres-io/seroni"]` for a local checkout). See
   [the Rust build contract](/framework/specs/rust-build/).
 - TypeScript (`@seroni/*`): released by git tag (**`ts-v0.1.0`**) as one tarball per package on the
@@ -2555,7 +2564,7 @@ and the server-rendered `examples/orders-demo-ui`) and runs on both Bun (`Bun.se
 `runCluster`), isolated background workers (`runIsolatedWorker` / `BackgroundWorker`) and a bounded
 `CpuWorkerPool` (`createCpuPool`) for CPU-bound offload.
 
-| Area | Go (`go/v0.19.0`) | Java (`v0.17.1`) | TypeScript (`ts-v0.2.0`) | Rust (`rust-v0.9.0`, 32 crates) |
+| Area | Go (`go/v0.20.0`) | Java (`v0.18.0`) | TypeScript (`ts-v0.3.0`) | Rust (`rust-v0.10.0`, 32 crates) |
 |---|---|---|---|---|
 | Linear Declare -> Build lifecycle, configuration, secrets, `Context`, health, background loops, metrics | Built (`go/fw`, `go/config`, `go/secrets`) | Built (`seroni-core`) | Built (`@seroni/core`, `@seroni/secrets`, `@seroni/runtime` workers/clustering) | Built (`seroni-core`, `seroni-secrets`) |
 | Compile-time guardrails | Built (`seronivet`: 9 `go vet` analyzers incl. `auditdata` & `versioncheck` + NilAway) | Built (`seroni-errorprone`: 6 Error Prone checkers incl. `AuditDataCheck` + `@CheckReturnValue` + NullAway via `seroni-app-parent`) | Strict erasable ESM TS (`strict`, `exactOptionalPropertyTypes`, branded types, sealed `Valid`/`Authorized`/`Committed`/`AuditSpec` tokens) | Built (`deny(unsafe_code)` + strict Clippy lints + typestate `Valid`/`Authorized`/`Committed`) |
@@ -2604,12 +2613,12 @@ See [Framework UI](/framework/ui/overview/).
   the gateway. Long-running operations and workflows publish their progress pushes the same way in every
   language. See [Push](/framework/web/push/).
 - **Rust distribution and remaining parity items.** All 32 Rust crates (`rust/crates/seroni-*`) and
-  `cargo-seroni` are released by git tag (`rust-v0.9.0`, consumed via
-  `git = "https://github.com/logres-io/seroni", tag = "rust-v0.9.0"`, not crates.io).
+  `cargo-seroni` are released by git tag (`rust-v0.10.0`, consumed via
+  `git = "https://github.com/logres-io/seroni", tag = "rust-v0.10.0"`, not crates.io).
   Remaining Rust differences: pre-built server-rendered admin page builders (`adminui`) and the
   `PlatformFlags` driver remains Go/Java-only for now.
 - **TypeScript distribution.** The `@seroni/*` packages are tested in CI on both Bun and Node 24 against
-  PostgreSQL 18, Redis and the shared conformance vectors. `ts-v0.2.0` has 43 packages, the server-rendered
+  PostgreSQL 18, Redis and the shared conformance vectors. `ts-v0.3.0` has 43 packages, the server-rendered
   UI packages among them. The one TypeScript difference left
   is the `platform-config` admin page (the operations are built).
 - **Per-client secrets from the platform** have not been run against a real platform. The admin section for them is Java only.
@@ -5942,7 +5951,7 @@ Lock stores are named **in code**, each with the driver its factory chooses; the
 
 ```go title="locks-demo/demo.go" {5-11}
 d := declared{locks: locks.Declare(app)}
-dblock.Declare(app) // the fw_lock migration
+dblock.Declare(app) // adds the migration that creates fw_lock
 
 // in the build function:
 all, err := locks.Build(ctx, b, d.locks,
@@ -5961,7 +5970,7 @@ all, err := locks.Build(ctx, b, d.locks,
 Databases.declare(app);
 RedisConnections.declare(app);
 Locks.declare(app);
-DatabaseLockStores.declare(app); // the fw_lock migration
+DatabaseLockStores.declare(app); // adds the migration that creates fw_lock
 
 // build(Boot boot):
 Databases dbs = Databases.build(boot);
@@ -13000,32 +13009,59 @@ A callback carries no person's identity, so never use one for a person's approva
 
 ### When the signal comes early, twice, late or never
 
-A signal does not always arrive while the run waits. What happens depends on whether a live run **owns** the token. A run owns a token from the moment it first waits on it, or from its start if the start claimed it, and loses it when the run ends.
+A signal does not always arrive while the run waits. What happens depends on whether a live run **owns** the token. A run owns a token from the moment it waits on it, or from its start if the start claimed it. By default it gives the token up when that wait ends, whether a signal was taken or the timeout fired, and every other signal already stored for the token is discarded. A decision answers one question: once the question is closed, a late or repeated answer must not count for the next one.
 
 | The signal arrives | What happens |
 |---|---|
 | While the run waits on the token | It is stored, a wake-up job is queued in the same transaction, and the handler runs with its data |
 | Before the run reaches the wait, with the token claimed at start | It is stored, and the wait takes it the moment the run enters it |
 | Before the run reaches the wait, without a claim | No run owns the token yet: `Resume` does nothing, or refuses under `RequireActive` |
-| A second time, or after the run has left the wait | It never runs the handler twice. Whether it is stored depends on the language: see the note below |
+| Twice while the run waits | The wait takes the first; the second is discarded when the wait ends |
+| After the wait has ended (a signal taken or the timeout fired) | The token was released: `Resume` does nothing, or refuses under `RequireActive`. A wait that keeps its tokens stores it instead (see below) |
 | After the run has ended | No run owns the token: `Resume` does nothing, or refuses under `RequireActive` |
 | Never | The timeout edge fires (see the next section) |
 
-<LangOnly lang="Go TypeScript">
+Why discard rather than keep: picture a review that can be sent back with "request changes". The manager clicks Approve twice in the first round. If the second approval were kept, the run would take it the moment it waited for the second round, and the changed expense would be approved without anyone looking at it. Releasing the token makes that second click fail visibly instead, and the page can tell the manager the decision did not land.
 
-After a wait is over, the token stays with the run until the run ends. A signal sent then is stored, `RequireActive` accepts it, and the run takes it only if it waits on the same token again. In the example that does happen: after a timeout the run escalates and returns to `await-manager`, and a manager's decision that came in meanwhile is taken at once.
+#### Keeping the tokens for a question that comes back
 
-</LangOnly>
+Sometimes the run leaves a wait and returns to it with the same question still open. In the expense example, the 48-hour timeout ends the manager's wait, the run escalates, and comes straight back to `await-manager` with the director now able to decide too. A manager who clicks Approve during that moment should not be refused. Declare that the wait **keeps its tokens**: they then stay with the run until the run ends, a signal sent between visits is stored (and accepted under `RequireActive`), and the run takes it the next time it waits on the token. For example, the expense's manager wait:
 
-<LangOnly lang="Java Rust">
+#### Go
 
-A token is released when its wait is over, so a signal sent then finds no owner: `Resume` does nothing, or refuses under `RequireActive`. When the run waits on the token again, it owns it again. A signal stored earlier and not yet taken (two that arrived together, say) stays with the run and is taken if it waits on the same token again.
+```go
+return w.WithTimeout(48*time.Hour, "escalate", escalated).
+	KeepTokens() // the same question comes back after escalation
+```
 
-</LangOnly>
+#### Java
+
+```java
+.withTimeout(Duration.ofHours(48), "escalate", ExpenseApproval::escalated)
+.keepTokens() // the same question comes back after escalation
+```
+
+#### TypeScript
+
+```ts
+.timeout(48 * HOUR, "escalate", escalated)
+.keepTokens() // the same question comes back after escalation
+```
+
+#### Rust
+
+```rust
+.with_timeout(SignedDuration::from_hours(48), "escalate", escalated)
+.keep_tokens() // the same question comes back after escalation
+```
+
+Keeping is safe here because once a decision is taken the run goes on to payment and never returns to that wait, so a repeated click is never taken. The option covers every signal of the wait. When the question changes instead (a second review after changes), do not keep the token: give the new question a new token, keyed by the round as well as the expense (`ManagerDecision.For(expenseID + ":2")`), so an answer to round one can never be read as an answer to round two.
+
+Releasing a wait's tokens when it ends, and keeping them on request, arrived in go/v0.20.0, Java 0.18.0, ts-v0.3.0 and rust-v0.10.0. Earlier releases held every token until the run ended in Go and TypeScript, and in Java and Rust never released a token claimed at start.
 
 `RequireActive` refuses with `NOT_FOUND` / `WORKFLOW_WAIT_NOT_FOUND`, which an HTTP route answers as `404`. Without it, a signal no run owns is dropped without an error, so a caller never learns that its decision went nowhere.
 
-`RequireActive` only asks whether a live run owns the token, not whether this decision is still wanted. A run that timed out and escalated may still own it, so have the approve use case check its own record first (the expense is still pending) and refuse otherwise.
+`RequireActive` only asks whether a live run owns the token, not whether this decision is still wanted. A wait that keeps its tokens owns them until the run ends, so have the approve use case check its own record first (the expense is still pending) and refuse otherwise.
 
 There is a short gap after a start: the start commits, and the run reaches its first wait only when the first wake-up job has been delivered. A signal sent in that gap finds no owner. If a signal can come that early (a callback from a fast partner, say), claim the token at start.
 
@@ -13289,7 +13325,7 @@ func awaitManager(meta workflow.RunMeta, d Data) workflow.WaitSpec[Data] {
 	return w.WithTimeout(48*time.Hour, "escalate", func(d Data) Data {
 		d.Escalated = true
 		return d
-	})
+	}).KeepTokens() // the question comes back after escalation
 }
 
 type external = *workflow.ExternalContext[Data]
@@ -13334,7 +13370,8 @@ func disburse(gw PayoutGateway) func(external) (Next, error) {
                                                 "finance-manager", "Approve"))
                                 .withTimeout(Duration.ofHours(48), "escalate",
                                         d -> new Data(
-                                                d.input(), true, d.approvedBy())),
+                                                d.input(), true, d.approvedBy()))
+                                .keepTokens(), // the question comes back after escalation
                         StateOptions.builder()
                                 .label("Await manager").stage("review")
                                 .transitionsTo("disburse")
@@ -13391,7 +13428,8 @@ export function spec(gw: PayoutGateway) {
               s.goto("disburse", { ...s.data, approvedBy: s.resumedBy ?? "" }),
             { assigneeRole: "finance-manager", label: "Approve" },
           )
-          .timeout(48 * HOUR, "escalate", (d) => ({ ...d, escalated: true })),
+          .timeout(48 * HOUR, "escalate", (d) => ({ ...d, escalated: true }))
+          .keepTokens(), // the question comes back after escalation
     )
     .txState(
       "escalate",
@@ -13468,6 +13506,7 @@ pub fn spec(manager_tok: Token<Decision>, gw: Arc<dyn PayoutGateway>)
                     d.escalated = true;
                     d
                 })
+                .keep_tokens() // the question comes back after escalation
         },
     )
     .tx_state(
