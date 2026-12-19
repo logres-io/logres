@@ -110,7 +110,7 @@ may occasionally be repeated.
 |---|---|
 | An event exists if and only if the business change committed | The outbox row is written in the producer's own transaction ([the outbox](/concepts/outbox/)) |
 | No event is lost between the producer and the platform | The relay deletes a row only after the platform's per-item result says it was accepted; a row claimed by a relay that died returns to pending after 5 minutes |
-| A relay that sends a batch twice does not create two events | The platform drops an event whose `deduplicationId` it already holds (every SDK sets one by default, the outbox row id) |
+| A relay that sends a batch twice does not create two events | The relay sends the outbox row id as the event's id; a TSID id fixes the event's `createdAt`, so the resend meets the stored event and creates nothing ([duplicates](/concepts/events/#duplicates)) |
 | Every matching subscription gets a job | The fan-out inserts the jobs and marks the event fanned out in one transaction |
 | A job whose queue message is lost is still delivered | Stale recovery returns a job left `QUEUED` for 15 minutes to `PENDING`, and one left `PROCESSING` with no outcome for 75 minutes |
 | A delivery cut short by a crash is retried | The callback's claim has a lease (the job's timeout plus 30 seconds); a later copy of the message takes over a claim whose lease has run out |

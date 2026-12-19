@@ -26,8 +26,7 @@ import (
 	"github.com/logres-io/logres/internal/tsid"
 )
 
-// wireEvent is a Go SDK domain event with a fresh id per test run (the batch
-// endpoint drops an event whose deduplicationId is already stored).
+// wireEvent is a Go SDK domain event with a fresh id per test run.
 type wireEvent struct{ id string }
 
 func (e wireEvent) EventID() string     { return e.id }
@@ -70,8 +69,9 @@ func outboxPayloads(t *testing.T, pool *pgxpool.Pool, typ string) []string {
 //     value itself, deduplication_id "<type>-<id>", context_data with
 //     aggregateType (read through the endpoint's snake_case aliases);
 //   - rows of the current outboxpgx Sink and outboxsql Writer: the batch
-//     item's camelCase members, data as the value itself, deduplicationId the
-//     event id, clientCode resolved to the client;
+//     item's camelCase members, data as the value itself, no deduplicationId
+//     (the outbox processor sends the row id, the event id, as the item's
+//     id), clientCode resolved to the client;
 //   - the application framework's conformance rows (data encoded as a string,
 //     unwrapped at ingest, F13) and the Go SDK's pinned bytes for them.
 func TestBatchIngest_GoSDKOutboxShapes(t *testing.T) {
@@ -98,9 +98,9 @@ func TestBatchIngest_GoSDKOutboxShapes(t *testing.T) {
 		return out.Body.Results[0]
 	}
 	var dataType string
-	stored := func(id string) (eventRow, string, string) {
+	stored := func(id string) (eventRow, string, *string) {
 		t.Helper()
-		var dedup string
+		var dedup *string
 		require.NoError(t, pool.QueryRow(context.Background(),
 			`SELECT jsonb_typeof(data), deduplication_id FROM msg_events WHERE id = $1`, id).Scan(&dataType, &dedup))
 		return fetchEventRow(t, context.Background(), pool, id), dataType, dedup
@@ -123,7 +123,8 @@ func TestBatchIngest_GoSDKOutboxShapes(t *testing.T) {
 	assert.JSONEq(t, `{"orderId":"ord_1","lines":[{"sku":"A","qty":2}]}`, row.Data)
 	assert.Equal(t, "gosdkw:sales:order:placed", row.Type)
 	assert.Equal(t, "gosdkw:sales", row.Source)
-	assert.Equal(t, "gosdkw:sales:order:placed-"+legacyID, dedup)
+	require.NotNil(t, dedup)
+	assert.Equal(t, "gosdkw:sales:order:placed-"+legacyID, *dedup, "a legacy deduplication id is stored as sent")
 	require.NotNil(t, row.CorrelationID)
 	assert.Equal(t, "corr-w", *row.CorrelationID)
 	require.NotNil(t, row.MessageGroup)
@@ -161,11 +162,20 @@ func TestBatchIngest_GoSDKOutboxShapes(t *testing.T) {
 		}
 		assert.Equal(t, byte('{'), members["data"][0], "data is the value itself, never an encoded string")
 
-		res := ingest(raw)
+		// The outbox processor adds the row id (the event id) as the item's
+		// id, since the payload names none.
+		_, hasID := members["id"]
+		assert.False(t, hasID, "the SDK writes no event id; the processor adds the row id")
+		members["id"], err = json.Marshal(ev.id)
+		require.NoError(t, err)
+		withID, err := json.Marshal(members)
+		require.NoError(t, err)
+		res := ingest(string(withID))
+		assert.Equal(t, ev.id, res.ID, "the event is stored under its id")
 		row, typ, dedup := stored(res.ID)
 		assert.Equal(t, "object", typ)
 		assert.JSONEq(t, `{"orderId":"ord_1","lines":[{"sku":"A","qty":2}]}`, row.Data)
-		assert.Equal(t, ev.id, dedup, "the deduplicationId is the event id")
+		assert.Nil(t, dedup, "no deduplicationId: the id is enough")
 		require.NotNil(t, row.ClientID, "clientCode resolved")
 		assert.Equal(t, clientID, *row.ClientID)
 		assert.Contains(t, row.ContextData, "executionId")

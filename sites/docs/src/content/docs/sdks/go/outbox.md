@@ -49,14 +49,37 @@ Points that are particular to the Go SDK:
 - `data` and `operationData` are written as the **JSON value itself**, never as a string holding
   encoded JSON. The Java, TypeScript, PHP and Rust SDKs write the encoded string; the platform unwraps
   both forms at ingest, so the stored result is the same.
-- The event row's id is the event id, and that id is also the `deduplicationId`. A relay that sends a
-  batch twice does not create a second event.
+- The event row's id is the event id, a TSID. The relay sends it as the event's `id`, so a batch it
+  sends twice does not create a second event (see [duplicates](#duplicates)). No `deduplicationId` is
+  written unless the event provides one.
 - An event with no `source` is written without one, and the platform stores it as `unknown`.
 - `contextData` carries `principalId` and `executionId` when the event has them. The event time is
   not sent; the platform stamps it at ingest.
 - The audit row requires a `principalId`, and an application-scoped credential requires
   `applicationCode`; the platform refuses the row otherwise. The audit `source` and `correlationId` are
   written for parity but the endpoint ignores them.
+
+## Duplicates
+
+You do not need a deduplication id to make retries safe. The event id is the event: the platform takes
+the event's `createdAt` from the TSID, so a row the relay sends again meets the stored event and creates
+nothing. This needs a platform and a `logres outbox` from the same release or later; an older relay does
+not send the row id, and its resend is a second event.
+
+A **deduplication id** is for a different case: the same business fact produced twice under two event
+ids, for example a webhook delivered twice, an import run again, or two instances reacting to one
+trigger. To opt in, implement `outbox.DeduplicationIDProvider` on the event and name the fact:
+
+```go
+// OrderShipped implements usecase.DomainEvent as usual. This method makes a
+// second "order shipped" for the same order a duplicate, whatever its event id.
+func (e OrderShipped) DeduplicationID() string { return "order-shipped:" + e.OrderID }
+```
+
+The platform drops a second event whose deduplication id was stored in the last **7 days** for the same
+client and the same application (the event type's first segment), and answers it as accepted; after 7
+days the same key is stored again. A blank value means none. See
+[duplicates](/concepts/events/#duplicates).
 
 ## Configuration
 

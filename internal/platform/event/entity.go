@@ -10,6 +10,7 @@ package event
 
 import (
 	"encoding/json"
+	"strings"
 	"time"
 
 	"github.com/logres-io/logres/internal/platform/shared/payloadstore"
@@ -80,22 +81,73 @@ type Event struct {
 	DataUnavailable bool `json:"-"`
 }
 
-// New constructs an Event with a fresh untyped TSID. Used by the
-// batch-ingest endpoint when callers don't supply an ID.
+// New constructs an Event with a fresh untyped TSID and no deduplication id
+// (the id is enough: ValueDeduplicationID). Used by the ingest endpoints when
+// callers don't supply an ID. CreatedAt is the arrival time;
+// Repository.StampCreatedAt replaces it with the id's time.
 func New(eventType, source, subject string, data json.RawMessage) *Event {
 	now := time.Now().UTC()
 	return &Event{
-		ID:              tsid.GenerateUntyped(),
-		SpecVersion:     "1.0",
-		Type:            eventType,
-		Source:          source,
-		Subject:         subject,
-		Time:            now,
-		Data:            data,
-		Context:         []ContextEntry{},
-		DeduplicationID: eventType + "-" + tsid.GenerateUntyped(),
-		CreatedAt:       now,
+		ID:          tsid.GenerateUntyped(),
+		SpecVersion: "1.0",
+		Type:        eventType,
+		Source:      source,
+		Subject:     subject,
+		Time:        now,
+		Data:        data,
+		Context:     []ContextEntry{},
+		CreatedAt:   now,
 	}
+}
+
+// ValueDeduplicationID is the deduplication id the insert checks for this
+// event, or "" when it checks none (owner ruling 2026-12-19). An event's id is
+// the event: a resend under the same id is caught by the primary key
+// (Repository.StampCreatedAt). A deduplication id is opt-in value or context
+// deduplication, for the same business fact produced twice under different
+// ids. So none is checked for an empty deduplication id, nor for one that only
+// restates the id: the event's own id (what the Seroni frameworks and the Go
+// SDK sent) or the legacy SDK form {type}-{id} (the TypeScript and Laravel
+// unit of work, the platform's own events). Either is still stored.
+func (e *Event) ValueDeduplicationID() string {
+	d := e.DeduplicationID
+	if strings.TrimSpace(d) == "" || d == e.ID || d == e.Type+"-"+e.ID {
+		return ""
+	}
+	return d
+}
+
+// DeduplicationKey is a checked deduplication id in the scope it is checked
+// in: the event's application (the first segment of its type) and its client
+// ("" for none), the scope a dispatch job's idempotency key has
+// (dispatchjob.KeyScope). The same deduplication id from another client, or
+// from another application of the same client, is another key: one tenant's
+// deduplication ids never suppress another's events.
+type DeduplicationKey struct {
+	Application string
+	ClientID    string
+	ID          string
+}
+
+// DeduplicationKey is the event's checked deduplication id under its scope,
+// and false when its deduplication id is not checked (ValueDeduplicationID).
+func (e *Event) DeduplicationKey() (DeduplicationKey, bool) {
+	d := e.ValueDeduplicationID()
+	if d == "" {
+		return DeduplicationKey{}, false
+	}
+	app, _, _ := strings.Cut(e.Type, ":")
+	k := DeduplicationKey{Application: app, ID: d}
+	if e.ClientID != nil {
+		k.ClientID = *e.ClientID
+	}
+	return k, true
+}
+
+// String is the key as one string, its parts separated by NUL (which none of
+// them holds): a map key, and what an advisory lock hashes.
+func (k DeduplicationKey) String() string {
+	return k.Application + "\x00" + k.ClientID + "\x00" + k.ID
 }
 
 // PrincipalID extracts the principal ID from the context array, if set.

@@ -26,8 +26,9 @@ func eventDedupID(ingestionID, externalID string) string {
 // an EVENT. The events are stored through the repository POST /api/events/batch
 // inserts through (event.Repository.InsertBatch), so the stream fans them out
 // to subscriptions as it does any event. A record with an externalId has the
-// deduplication id ing:{ingestionId}:{externalId}: sending it again stores
-// nothing and answers the event it made first (existing: true).
+// deduplication id ing:{ingestionId}:{externalId}: sending it again within
+// event.DeduplicationWindow (7 days) stores nothing and answers the event it
+// made first (existing: true).
 //
 // Unlike the jobs of a DISPATCH_JOB target, events are not claimed under the
 // ingestion's job keys; the deduplication id is the idempotency. The lease (a
@@ -70,6 +71,9 @@ func (s *State) createEvents(ctx context.Context, in *createJobsInput, i *ingest
 		}
 	}
 
+	// created_at from each (minted) id, as on POST /api/events/batch: one rule
+	// for every event.
+	s.Events.StampCreatedAt(ctx, events)
 	prepared, err := s.Events.PrepareIngest(ctx, events)
 	if err != nil {
 		return nil, usecase.Internal("REPO", "insert events failed", err)
@@ -84,6 +88,12 @@ func (s *State) createEvents(ctx context.Context, in *createJobsInput, i *ingest
 		if usecase.AsError(err) != nil {
 			return nil, err // LEASE_NOT_HELD, CLIENT_NOT_ACTIVE
 		}
+		return nil, usecase.Internal("REPO", "insert events failed", err)
+	}
+	// An event whose freshly minted id met another event's (id, created_at)
+	// is created at its arrival time, after the lease transaction committed
+	// (never expected: the ids are minted here).
+	if res, err = prepared.CreateCollided(ctx, res); err != nil {
 		return nil, usecase.Internal("REPO", "insert events failed", err)
 	}
 	created := 0
@@ -103,14 +113,15 @@ func (s *State) createEvents(ctx context.Context, in *createJobsInput, i *ingest
 			kept, keptAt = append(kept, events[k]), append(keptAt, at[k])
 		}
 		events, at = kept, keptAt
-		// InsertBatch drops a repeat silently, so the row that exists may be an
-		// earlier request's, or an earlier record's of this one: read the ids
-		// back and answer the stored one.
+		// The insert drops a repeated deduplication id silently, so the row
+		// that exists may be an earlier request's, or an earlier record's of
+		// this one: read the ids back (within the deduplication window, which
+		// is the check's) and answer the stored one.
 		keyed := func(k int) bool { return in.Body.Records[at[k]].ExternalID != nil }
-		var dedup []string
-		for k, ev := range events {
-			if keyed(k) {
-				dedup = append(dedup, ev.DeduplicationID)
+		var dedup []event.DeduplicationKey
+		for k := range events {
+			if dk, checked := events[k].DeduplicationKey(); checked && keyed(k) {
+				dedup = append(dedup, dk)
 			}
 		}
 		stored, err := s.Events.IDsByDeduplicationID(ctx, dedup)
@@ -120,8 +131,8 @@ func (s *State) createEvents(ctx context.Context, in *createJobsInput, i *ingest
 		for k, ev := range events {
 			r := &results[at[k]]
 			r.ID = ev.ID
-			if keyed(k) {
-				if id, ok := stored[ev.DeduplicationID]; ok && id != ev.ID {
+			if dk, checked := ev.DeduplicationKey(); checked && keyed(k) {
+				if id, ok := stored[dk]; ok && id != ev.ID {
 					r.ID, r.Existing = id, true
 					continue
 				}

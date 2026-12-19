@@ -129,9 +129,9 @@ func TestSendBatch_DispatchJobGetsTheRowIDWhenItHasNone(t *testing.T) {
 	}
 }
 
-func TestRowIDIsJobID(t *testing.T) {
-	assert.True(t, rowIDIsJobID(tsid.GenerateUntyped()))
+func TestRowIDIsTSID(t *testing.T) {
+	assert.True(t, rowIDIsTSID(tsid.GenerateUntyped()))
 	for _, id := range []string{"", "ob1", "0abcdefghjkmn", "8000000000000", "000000000000I", "0000000000001", "djb_" + tsid.GenerateUntyped()} {
-		assert.False(t, rowIDIsJobID(id), id)
+		assert.False(t, rowIDIsTSID(id), id)
 	}
 }

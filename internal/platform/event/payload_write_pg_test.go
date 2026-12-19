@@ -228,10 +228,12 @@ func TestIngest_RefusalsArePerEvent(t *testing.T) {
 	assert.ErrorIs(t, err, payloadstore.ErrTooLarge)
 }
 
-// A dropped duplicate leaves no payload row: one dropped by the
-// deduplication lookup is never prepared, and one dropped by the insert's ON
-// CONFLICT (here a repeated id under the same created_at) does not insert the
-// payload row its statement carries.
+// A dropped duplicate leaves no payload row: the payload row is inserted by
+// the event's own statement, only when the event row is. That holds for one
+// dropped by its deduplication id and for one that meets its own (id,
+// created_at) (the same event sent again). A different event under the same
+// (id, created_at) is not dropped: it is created at its arrival time, with a
+// payload row of its own.
 func TestIngest_DuplicateLeavesNoPayloadRow(t *testing.T) {
 	ctx := context.Background()
 	pool := testpg.Pool(t)
@@ -249,20 +251,33 @@ func TestIngest_DuplicateLeavesNoPayloadRow(t *testing.T) {
 	res, err := repo.Ingest(ctx, []event.Event{again})
 	require.NoError(t, err)
 	assert.Zero(t, res.Inserted)
-	assert.Zero(t, payloadRowsAt(t, pool, again.CreatedAt), "a deduplicated event is not prepared")
+	assert.Zero(t, payloadRowsAt(t, pool, again.CreatedAt), "a deduplicated event leaves no payload row")
 
-	// The same id and created_at, a different deduplication id: the lookup
-	// passes it and the event insert's ON CONFLICT drops it.
-	clash := first
-	clash.DeduplicationID = "other-" + first.ID
-	clash.Data = json.RawMessage(`{"n":3}`)
-	res, err = repo.Ingest(ctx, []event.Event{clash})
+	// The same event sent again (same id, created_at, type, client, data)
+	// under a deduplication id that is not checked: its own primary key drops
+	// it.
+	resent := first
+	resent.DeduplicationID = ""
+	res, err = repo.Ingest(ctx, []event.Event{resent})
 	require.NoError(t, err)
 	assert.Zero(t, res.Inserted)
 	assert.Equal(t, 1, payloadRowsAt(t, pool, first.CreatedAt), "no payload row without its event row")
 	r := readEventRow(t, pool, first.ID)
 	require.NotNil(t, r.pData)
 	assert.Equal(t, `{"n":1}`, *r.pData)
+
+	// Another event under the same id and created_at: created at its arrival
+	// time, never lost.
+	clash := first
+	clash.DeduplicationID = ""
+	clash.Data = json.RawMessage(`{"n":3}`)
+	res, err = repo.Ingest(ctx, []event.Event{clash})
+	require.NoError(t, err)
+	assert.Equal(t, 1, res.Inserted)
+	assert.Equal(t, 1, payloadRowsAt(t, pool, first.CreatedAt), "the first event's payload row is untouched")
+	var rows int
+	require.NoError(t, pool.QueryRow(ctx, `SELECT count(*) FROM msg_events WHERE id = $1`, first.ID).Scan(&rows))
+	assert.Equal(t, 2, rows)
 }
 
 // payloadRowsAt counts the payload rows stored under createdAt (an event's).

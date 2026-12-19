@@ -96,19 +96,30 @@ func (s *State) emit(ctx context.Context, in *apicommon.In[fncontrol.EmitRequest
 		ev.MessageGroup = &v
 	}
 
-	if _, err := s.Events.InsertBatch(ctx, []event.Event{*ev}); err != nil {
+	evs := []event.Event{*ev}
+	s.Events.StampCreatedAt(ctx, evs) // one rule for every event
+	*ev = evs[0]
+	if _, err := s.Events.InsertBatch(ctx, evs); err != nil {
 		// The payload table refused the data (FC_PAYLOAD_TABLE_WRITES).
 		if pe := sdk.PayloadError(err); pe != nil {
 			return nil, pe
 		}
 		return nil, usecase.Internal("REPO", "insert_batch failed", err)
 	}
+	// Without a checked deduplication id the check does not run (the id was
+	// minted here, so this emit made a new event): answer its id.
+	key, checked := ev.DeduplicationKey()
+	if !checked {
+		return &apicommon.Out[fncontrol.EmitResponse]{Body: fncontrol.EmitResponse{EventID: ev.ID}}, nil
+	}
 	// Read back by dedup id rather than trusting ev.ID: InsertBatch drops a
 	// duplicate silently (idempotent-on-dedupId, matching POST /api/events),
 	// so the row that actually exists may be an earlier request's, not this
 	// one's — this is what makes retried emits with the same dedupId
-	// idempotent at the response level too.
-	stored, err := s.Events.FindByDeduplicationID(ctx, ev.DeduplicationID)
+	// idempotent at the response level too (within
+	// event.DeduplicationWindow, among the events of the same client and
+	// application).
+	stored, err := s.Events.FindByDeduplicationID(ctx, key)
 	if err != nil {
 		return nil, usecase.Internal("REPO", "find_by_deduplication_id failed", err)
 	}

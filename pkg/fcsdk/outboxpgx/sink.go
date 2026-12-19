@@ -77,7 +77,7 @@ func (s *Sink) rowConfig() outbox.Config {
 }
 
 // WriteEvent inserts an EVENT row into outbox_messages. The row id is the
-// event id (also the payload's deduplicationId).
+// event id (the outbox processor sends it as the event's id).
 func (s *Sink) WriteEvent(ctx context.Context, tx *usecasepgx.DbTx, event usecase.DomainEvent) error {
 	row, err := outbox.EventRow(s.rowConfig(), event)
 	if err != nil {

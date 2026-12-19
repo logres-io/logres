@@ -148,6 +148,14 @@ public final class CreateEventDto {
                 deduplicationId, messageGroup, clientCode, contextData, headers);
     }
 
+    /**
+     * Opt in to value deduplication. The event's id already makes a resend the same event; set a
+     * deduplication id only when the same business fact may be produced twice under different ids
+     * (a webhook delivered twice, an import run again), for example
+     * {@code "order-shipped:" + orderId}. The platform drops a second event with the same
+     * deduplication id stored for the same client and application (the event type's first
+     * segment) in the last 7 days. {@code null}, empty or blank means none.
+     */
     public CreateEventDto withDeduplicationId(String deduplicationId) {
         return new CreateEventDto(type, data, source, subject, correlationId, causationId,
                 deduplicationId, messageGroup, clientCode, contextData, headers);
@@ -198,9 +206,10 @@ public final class CreateEventDto {
      * conformance vectors do the same; the platform stores the value it holds, F13);
      * a scalar or null is embedded as the value itself. A blank
      * {@code source} is left out (the platform defaults it to the type's
-     * {@code application:subdomain}), and without a {@code deduplicationId} the
-     * row id is used, so a batch the outbox processor sends again after a lost
-     * response does not create a second event.
+     * {@code application:subdomain}). {@code deduplicationId} is written only
+     * when it was set to a non-blank value: retry safety needs none, because the
+     * outbox processor sends the row id as the event's id, so a batch sent again
+     * after a lost response is the same event. {@code rowId} no longer feeds it.
      */
     Map<String, Object> toPayload(tools.jackson.databind.ObjectMapper mapper, String rowId) {
         Map<String, Object> payload = new LinkedHashMap<>();
@@ -218,7 +227,7 @@ public final class CreateEventDto {
         putIfNotNull(payload, "correlationId", correlationId);
         putIfNotNull(payload, "causationId", causationId);
         putIfNotNull(payload, "deduplicationId",
-                deduplicationId == null || deduplicationId.isBlank() ? rowId : deduplicationId);
+                deduplicationId == null || deduplicationId.isBlank() ? null : deduplicationId);
         putIfNotNull(payload, "messageGroup", messageGroup);
         // The platform's own context names no client (write-path contract section 7):
         // "_platform" is no client's identifier, so it is left out.

@@ -114,10 +114,16 @@ requires the partition key in every unique index. Two consequences:
 
 - A job or event is addressed by `(id, created_at)`. The lifecycle's statements carry both, so each
   touches one partition.
-- Event deduplication cannot rely on the unique index alone (a retry has a new `created_at`). Ingest
-  looks up the `deduplication_id` across the table first and drops repeats; the index is the last
-  line of defence. The window between the lookup and the insert is accepted, because the retries
-  deduplication exists for (an outbox resending a batch) are sequential.
+- A resent event or job is caught by its primary key: when its id is a TSID, `created_at` is the
+  id's time, not the arrival time, so the resend carries the same `(id, created_at)` and the insert
+  creates nothing. An id that is not a TSID, or whose time no partition holds, gets the arrival time,
+  and its resend is a new row. See [duplicates](/concepts/events/#duplicates).
+- A `deduplication_id` (opt-in, for the same business fact under two ids) cannot rely on the unique
+  index, because two such events have different `created_at`. Ingest looks it up among the events of
+  the same client and application across the last 7 days of partitions and drops a repeat, under a
+  transaction-scoped advisory lock per deduplication id in that scope, so two concurrent requests with
+  the same one store it once. The index is not scoped: an event it drops for another scope's event at
+  the same instant is created at its arrival time instead.
 
 Everything else is removed by **bounded, idempotent sweeps** that run on every platform replica (no
 leader needed):

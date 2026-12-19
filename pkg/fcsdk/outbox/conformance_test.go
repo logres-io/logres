@@ -14,10 +14,16 @@ import (
 	"time"
 )
 
-// The outbox conformance vectors of the application framework
+// The outbox conformance vectors, first copied from the application framework
 // (flowcatalyst-framework conformance/outbox/outbox.json and
-// conformance/sql/outbox/insert.sql), copied into testdata/conformance. The
-// Go writers are held to them under the vectors' comparison rule: payloads
+// conformance/sql/outbox/insert.sql) into testdata/conformance. The copies
+// here are authoritative for the SDKs (the other SDKs read or pin them): since
+// the owner ruling of 2026-12-19 their EVENT rows carry no deduplicationId
+// (the outbox processor sends the row id as the event's id, so a resend is the
+// same event; a deduplication id is opt-in), so outbox.json and
+// outbox-push.json differ from the framework's copies, which still carry one.
+// insert.sql is still the framework's. The Go writers are held to them under
+// the vectors' comparison rule: payloads
 // compare as parsed JSON values, and a JSON document carried inside a string
 // (an event's data, an audit row's operationData) compares as its parsed
 // value. Go writes those as the value itself (never encoded), so its payload
@@ -40,43 +46,38 @@ func frameworkConformanceDir() string {
 	return filepath.Join(root, "conformance")
 }
 
-func TestConformanceVectorsAreTheFrameworkCopy(t *testing.T) {
+// outbox.json and outbox-push.json are not compared with the framework's
+// copies: they no longer carry the deduplicationId the framework's still do.
+func TestConformanceInsertSQLIsTheFrameworkCopy(t *testing.T) {
 	src := frameworkConformanceDir()
 	if _, err := os.Stat(src); err != nil {
 		t.Skipf("framework checkout not found at %s (set FC_FRAMEWORK_DIR to compare the copy)", src)
 	}
-	for ours, theirs := range map[string]string{
-		"outbox.json": filepath.Join(src, "outbox", "outbox.json"),
-		"insert.sql":  filepath.Join(src, "sql", "outbox", "insert.sql"),
-	} {
-		a, err := os.ReadFile(filepath.Join(vectorDir, ours))
-		if err != nil {
-			t.Fatal(err)
-		}
-		b, err := os.ReadFile(theirs)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if !bytes.Equal(a, b) {
-			t.Errorf("testdata/conformance/%s differs from %s: copy the framework's file again and re-run", ours, theirs)
-		}
-	}
-}
-
-// outbox-push.json is the SDK's own until the framework adopts it (push.driver=platform): compared
-// with the framework's copy only when the framework has one.
-func TestConformancePushVectorIsTheFrameworkCopyWhenItHasOne(t *testing.T) {
-	theirs := filepath.Join(frameworkConformanceDir(), "outbox", "outbox-push.json")
-	b, err := os.ReadFile(theirs)
+	theirs := filepath.Join(src, "sql", "outbox", "insert.sql")
+	a, err := os.ReadFile(filepath.Join(vectorDir, "insert.sql"))
 	if err != nil {
-		t.Skipf("the framework has no %s yet; outbox-push.json is the SDK's own", theirs)
+		t.Fatal(err)
 	}
-	a, err := os.ReadFile(filepath.Join(vectorDir, "outbox-push.json"))
+	b, err := os.ReadFile(theirs)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !bytes.Equal(a, b) {
-		t.Errorf("testdata/conformance/outbox-push.json differs from %s: copy the framework's file again and re-run", theirs)
+		t.Errorf("testdata/conformance/insert.sql differs from %s: copy the framework's file again and re-run", theirs)
+	}
+}
+
+// The EVENT rows carry no deduplicationId: the SDKs write one only when the
+// application sets it.
+func TestConformanceEventRowsCarryNoDeduplicationID(t *testing.T) {
+	for _, name := range []string{"outbox.json", "outbox-push.json", "go-payloads.json"} {
+		raw, err := os.ReadFile(filepath.Join(vectorDir, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if bytes.Contains(raw, []byte("deduplicationId")) {
+			t.Errorf("testdata/conformance/%s carries a deduplicationId", name)
+		}
 	}
 }
 

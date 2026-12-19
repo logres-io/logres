@@ -8,6 +8,8 @@ sources:
   - "go:clients/laravel-sdk/src/Outbox/Drivers/DatabaseDriver.php"
   - "go:clients/laravel-sdk/src/Outbox/Drivers/MongoDriver.php"
   - "go:clients/laravel-sdk/src/Outbox/QualifiedCode.php"
+  - "go:clients/laravel-sdk/src/UseCase/HasDeduplicationId.php"
+  - "go:clients/laravel-sdk/src/UseCase/OutboxUnitOfWork.php"
   - "go:clients/laravel-sdk/src/FlowCatalystServiceProvider.php (registerOutbox)"
   - "go:clients/laravel-sdk/config/flowcatalyst.php"
   - "go:clients/laravel-sdk/database/migrations/2024_01_01_000000_create_outbox_messages_table.php"
@@ -89,8 +91,9 @@ one insert and returns the ids in order.
 
 The builder methods on `CreateEventDto` are `withCorrelationId`, `withCausationId`,
 `withDeduplicationId`, `withSource`, `withSubject`, `withMessageGroup`, `withClientCode`,
-`withHeaders` and `withContextData`. Each returns a new instance. If you set no deduplication id, the
-row id is used, so a batch the relay sends twice after a lost response does not create two events.
+`withHeaders` and `withContextData`. Each returns a new instance. You do not need a deduplication id
+for retries: the row id is a TSID, the relay sends it as the event's id, and a batch it sends twice
+after a lost response does not create two events (see [duplicates](#duplicates) below).
 `withHeaders` values go in the row's `headers` column; the rest go in the payload. `data` may be an
 array or a JSON string, which is sent as it is (a string that is not valid JSON throws
 `InvalidArgumentException`). `withTime` sets the event's `time` (RFC 3339 UTC with milliseconds);
@@ -98,6 +101,50 @@ without it the platform stamps the time when it accepts the event.
 
 `withMessageGroup` sets the row's `message_group`. Rows of one group reach the platform in order; see
 [Ordering](/concepts/ordering/). `withClientCode` names the Logres client the event belongs to.
+
+### Duplicates
+
+The event's id is the event. The platform takes its `createdAt` from the TSID, so a row the relay sends
+again meets the stored event and creates nothing. This needs a platform and a `logres outbox` from the
+same release or later, and row ids that count from the Unix epoch (`TsidGenerator` does since the
+release after 0.33.0). Through an older relay, a resend is a second event.
+
+Set a deduplication id only when the same business fact can be produced twice under different event ids:
+a webhook delivered twice, an import run again, two queue workers reacting to one trigger. Name the fact:
+
+```php
+Outbox::createEvent(
+    CreateEventDto::create(
+        type: 'shop:orders:order:shipped',
+        data: ['orderId' => $order->id],
+    )->withDeduplicationId("order-shipped:{$order->id}")
+);
+```
+
+The platform drops a second event whose deduplication id was stored in the last **7 days** for the same
+client and the same application (the event type's first segment), and answers it as accepted; after 7
+days the same key is stored again. `withDeduplicationId('')` means none. Before this release the SDK
+filled in the row id, and the unit of work `{eventType}-{eventId}`; it now writes no deduplication id
+unless you set one. See [duplicates](/concepts/events/#duplicates).
+
+With the use-case `OutboxUnitOfWork`, have the domain event implement
+`Logres\UseCase\HasDeduplicationId`. A non-blank value is written as the event's deduplication id; an
+empty value, or an event without the interface, writes nothing:
+
+```php
+use Logres\UseCase\BaseDomainEvent;
+use Logres\UseCase\HasDeduplicationId;
+
+final class OrderShipped extends BaseDomainEvent implements HasDeduplicationId
+{
+    // ...constructor as usual
+
+    public function deduplicationId(): string
+    {
+        return "order-shipped:{$this->data['orderId']}";
+    }
+}
+```
 
 ## Dispatch jobs
 

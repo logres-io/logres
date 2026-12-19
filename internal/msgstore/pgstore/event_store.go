@@ -41,12 +41,12 @@ func (s *EventStore) FindRawByIDScoped(ctx context.Context, id string, accessibl
 	return s.repo.FindRawByIDScoped(ctx, id, accessibleClientIDs)
 }
 
-func (s *EventStore) FindByDeduplicationID(ctx context.Context, deduplicationID string) (*event.Event, error) {
-	return s.repo.FindByDeduplicationID(ctx, deduplicationID)
+func (s *EventStore) FindByDeduplicationID(ctx context.Context, key event.DeduplicationKey) (*event.Event, error) {
+	return s.repo.FindByDeduplicationID(ctx, key)
 }
 
-func (s *EventStore) IDsByDeduplicationID(ctx context.Context, deduplicationIDs []string) (map[string]string, error) {
-	return s.repo.IDsByDeduplicationID(ctx, deduplicationIDs)
+func (s *EventStore) IDsByDeduplicationID(ctx context.Context, keys []event.DeduplicationKey) (map[event.DeduplicationKey]string, error) {
+	return s.repo.IDsByDeduplicationID(ctx, keys)
 }
 
 // ScanRange streams write-side events in ascending (created_at, id) order

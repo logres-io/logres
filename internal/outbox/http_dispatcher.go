@@ -288,8 +288,13 @@ func encodeItems(items []Item) ([]part, map[string]DispatchOutcome) {
 			continue
 		}
 		payload := it.Payload
-		if it.ItemType == common.OutboxItemDispatchJob {
+		switch it.ItemType {
+		case common.OutboxItemDispatchJob:
 			payload = withRowID(normalizeDispatchJobPayload(payload), it.ID)
+		case common.OutboxItemEvent:
+			payload = withRowID(payload, it.ID)
+		case common.OutboxItemAuditLog, common.OutboxItemPush, common.OutboxItemUsage, common.OutboxItemMail:
+			// forwarded as written: their ids are not the row's
 		}
 		b, err := json.Marshal(payload)
 		if err != nil {
@@ -657,17 +662,19 @@ func (d *HTTPDispatcher) Send(ctx context.Context, item Item) DispatchOutcome {
 	return DispatchOutcome{Status: common.OutboxInternalError, Message: "no outcome for item"}
 }
 
-// withRowID gives a DISPATCH_JOB payload that names no job id the row's own id,
-// when that is a Unix-epoch TSID (rowIDIsJobID). The platform reads a job's
-// creation time from a TSID id and answers a repeated id with the job it
-// already made, so a batch this processor sends again (an answer that never
-// came back) makes no second job. The Laravel SDK and the TypeScript SDK's
+// withRowID gives a DISPATCH_JOB or EVENT payload that names no id the row's
+// own id, when that is a Unix-epoch TSID (rowIDIsTSID). The platform reads a
+// job's or an event's creation time from a TSID id and answers a repeated id
+// with the job or event it already made, so a batch this processor sends again
+// (an answer that never came back) makes no second one (owner rulings
+// 2026-12-19). For jobs, the Laravel SDK and the TypeScript SDK's
 // CreateDispatchJobDto.create entry write no id in the payload; the Go and
-// Java SDKs and the TypeScript `of` entry write the row id themselves. A
-// payload that carries an id (even an empty one) keeps it; one that does not
-// parse as a JSON object is returned verbatim.
+// Java SDKs and the TypeScript `of` entry write the row id themselves. No SDK
+// writes an event's id: the row id is the event's (the Go SDK's row id is the
+// domain event's id). A payload that carries an id (even an empty one) keeps
+// it; one that does not parse as a JSON object is returned verbatim.
 func withRowID(raw json.RawMessage, rowID string) json.RawMessage {
-	if !rowIDIsJobID(rowID) {
+	if !rowIDIsTSID(rowID) {
 		return raw
 	}
 	var fields map[string]json.RawMessage
@@ -695,11 +702,11 @@ func withRowID(raw json.RawMessage, rowID string) json.RawMessage {
 // the 1970s: they are not the platform's TSIDs and are left out of the payload.
 const tsidEpochFloor = 1_577_836_800_000
 
-// rowIDIsJobID reports whether an outbox row id can be sent as its dispatch
-// job's id: a canonical TSID (13 upper-case Crockford base-32 characters, the
-// first at most 7, as every SDK's generator writes them) whose time is on the
-// Unix epoch.
-func rowIDIsJobID(id string) bool {
+// rowIDIsTSID reports whether an outbox row id can be sent as its dispatch
+// job's or event's id: a canonical TSID (13 upper-case Crockford base-32
+// characters, the first at most 7, as every SDK's generator writes them) whose
+// time is on the Unix epoch.
+func rowIDIsTSID(id string) bool {
 	if len(id) != 13 || id[0] < '0' || id[0] > '7' {
 		return false
 	}

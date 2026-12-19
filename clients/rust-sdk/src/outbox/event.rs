@@ -124,10 +124,14 @@ impl CreateEventDto {
         self
     }
 
-    /// The platform drops a second event with the same deduplication id.
-    /// Without one, [`OutboxManager`](super::OutboxManager) writes the outbox
-    /// row's id, so a batch the outbox processor sends again after a lost
-    /// response does not create a second event; a value set here wins.
+    /// Opt in to value deduplication. The event's id already makes a resend
+    /// the same event (the outbox processor sends the outbox row's id as the
+    /// event's id), so most events need none. Set one only when the same
+    /// business fact may be produced twice under different ids (a webhook
+    /// delivered twice, an import run again), e.g. `format!("order-shipped:{order_id}")`:
+    /// the platform drops a second event with the same deduplication id
+    /// stored for the same client and application (the event type's first
+    /// segment) in the last 7 days. An empty or blank id means none.
     pub fn deduplication_id(mut self, id: impl Into<String>) -> Self {
         self.deduplication_id = Some(id.into());
         self
@@ -176,26 +180,26 @@ impl CreateEventDto {
         &self.headers
     }
 
-    /// The payload JSON as built, without a default `deduplicationId`: it is
-    /// present only when [`deduplication_id`](Self::deduplication_id) was set.
-    /// The outbox manager writes [`to_payload_for_row`](Self::to_payload_for_row).
+    /// The payload JSON. `deduplicationId` is present only when
+    /// [`deduplication_id`](Self::deduplication_id) was set to a non-blank
+    /// value.
     pub fn to_payload(&self) -> Result<String, OutboxError> {
-        self.payload(None)
+        self.payload()
     }
 
-    /// The payload JSON written to the outbox row `row_id`: the
-    /// `deduplicationId` is the one set on the event, else `row_id` (which is
-    /// stable across a resend of the row).
-    pub fn to_payload_for_row(&self, row_id: &str) -> Result<String, OutboxError> {
-        self.payload(Some(row_id))
+    /// The payload JSON written to the outbox row `row_id`: the same as
+    /// [`to_payload`](Self::to_payload). The row id no longer becomes the
+    /// `deduplicationId`: the outbox processor sends it as the event's id,
+    /// which already makes a resend of the row the same event.
+    pub fn to_payload_for_row(&self, _row_id: &str) -> Result<String, OutboxError> {
+        self.payload()
     }
 
-    fn payload(&self, row_id: Option<&str>) -> Result<String, OutboxError> {
+    fn payload(&self) -> Result<String, OutboxError> {
         let dedup = self
             .deduplication_id
             .as_deref()
-            .filter(|d| !d.trim().is_empty())
-            .or(row_id);
+            .filter(|d| !d.trim().is_empty());
         Ok(serde_json::to_string(&EventPayload {
             spec_version: "1.0",
             event_type: &self.event_type,
@@ -287,7 +291,7 @@ mod tests {
     }
 
     #[test]
-    fn the_row_id_is_the_default_deduplication_id_and_an_explicit_one_wins() {
+    fn no_deduplication_id_by_default_an_explicit_one_as_given_and_blank_means_none() {
         let base = CreateEventDto::new("a:b:c:d", &json!({})).unwrap();
         let dedup = |e: &CreateEventDto, row: &str| -> Option<String> {
             let v: serde_json::Value =
@@ -295,19 +299,15 @@ mod tests {
             v.get("deduplicationId")
                 .map(|d| d.as_str().unwrap().to_owned())
         };
-        assert_eq!(dedup(&base, "row_1").as_deref(), Some("row_1"));
-        // The same row written again (a resend) carries the same id.
-        assert_eq!(dedup(&base, "row_1"), dedup(&base, "row_1"));
-        assert_eq!(
-            dedup(&base.clone().deduplication_id("mine"), "row_1").as_deref(),
-            Some("mine")
-        );
-        assert_eq!(
-            dedup(&base.clone().deduplication_id("  "), "row_1").as_deref(),
-            Some("row_1")
-        );
-        // `to_payload` alone has no row to take it from.
+        // The row id does not become one.
+        assert_eq!(dedup(&base, "row_1"), None);
         assert!(!base.to_payload().unwrap().contains("deduplicationId"));
+        assert_eq!(
+            dedup(&base.clone().deduplication_id("order-shipped:o1"), "row_1").as_deref(),
+            Some("order-shipped:o1")
+        );
+        assert_eq!(dedup(&base.clone().deduplication_id(""), "row_1"), None);
+        assert_eq!(dedup(&base.clone().deduplication_id("  "), "row_1"), None);
     }
 
     #[test]

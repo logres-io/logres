@@ -256,9 +256,11 @@ would interleave a group's rows. On MongoDB a second relay could also claim the 
 
 On failover the new leader prepares (rebuilding blocked groups from the table) and starts claiming.
 Rows the old leader had claimed and not finished stay `IN_PROGRESS` until crash recovery returns them
-after 5 minutes. Rows sent by the old leader whose answer was lost are sent again: events are
-deduplicated by their `deduplicationId` (the SDKs default it to the row id) and dispatch jobs by their
-`idempotencyKey` when they have one.
+after 5 minutes. Rows sent by the old leader whose answer was lost are sent again, and the platform
+recognises them by id: the processor sends an `EVENT` or `DISPATCH_JOB` row's own id as the event's or
+job's `id` when the payload has none and the row id is a TSID (as every SDK writes), and a repeated TSID
+id is the same event or job ([duplicates](/concepts/events/#duplicates)). A job's `idempotencyKey`, and an
+event's `deduplicationId` when the application sets one, catch repeats too.
 
 :::note[Ordering across a crash]
 The claim skips a message group that still has a row `IN_PROGRESS` (status 9). After a relay dies

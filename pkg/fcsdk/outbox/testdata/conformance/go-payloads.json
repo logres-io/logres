@@ -3,8 +3,8 @@
     "case": "one event and its audit row, every context field",
     "row": 0,
     "type": "EVENT",
-    "payloadSize": 556,
-    "payloadText": "{\"specVersion\":\"1.0\",\"type\":\"shop:sales:order:placed\",\"source\":\"shop:sales\",\"subject\":\"sales.order.ord_0ABCDEFGHJKMN\",\"data\":{\"orderId\":\"ord_0ABCDEFGHJKMN\",\"customer\":\"Acme \\\"Ltd\\\" / ünïcode\",\"lines\":[{\"sku\":\"A-1\",\"quantity\":2},{\"sku\":\"B-2\",\"quantity\":1}],\"totalCents\":4250,\"placedAt\":\"2026-10-08T10:15:30.123Z\"},\"correlationId\":\"corr-1\",\"causationId\":\"evt-0\",\"deduplicationId\":\"0ABCDEFGHJKMN\",\"messageGroup\":\"sales:order:ord_0ABCDEFGHJKMN\",\"clientCode\":\"acme\",\"contextData\":[{\"key\":\"principalId\",\"value\":\"user-1\"},{\"key\":\"executionId\",\"value\":\"run-7\"}]}"
+    "payloadSize": 522,
+    "payloadText": "{\"specVersion\":\"1.0\",\"type\":\"shop:sales:order:placed\",\"source\":\"shop:sales\",\"subject\":\"sales.order.ord_0ABCDEFGHJKMN\",\"data\":{\"orderId\":\"ord_0ABCDEFGHJKMN\",\"customer\":\"Acme \\\"Ltd\\\" / ünïcode\",\"lines\":[{\"sku\":\"A-1\",\"quantity\":2},{\"sku\":\"B-2\",\"quantity\":1}],\"totalCents\":4250,\"placedAt\":\"2026-10-08T10:15:30.123Z\"},\"correlationId\":\"corr-1\",\"causationId\":\"evt-0\",\"messageGroup\":\"sales:order:ord_0ABCDEFGHJKMN\",\"clientCode\":\"acme\",\"contextData\":[{\"key\":\"principalId\",\"value\":\"user-1\"},{\"key\":\"executionId\",\"value\":\"run-7\"}]}"
   },
   {
     "case": "one event and its audit row, every context field",
@@ -17,15 +17,15 @@
     "case": "the smallest context, two events in step order, a message group override, no audit data",
     "row": 0,
     "type": "EVENT",
-    "payloadSize": 360,
-    "payloadText": "{\"specVersion\":\"1.0\",\"type\":\"shop:sales:order:placed\",\"source\":\"shop:sales\",\"subject\":\"sales.order.ord_1\",\"data\":{\"orderId\":\"ord_1\",\"customer\":\"Beta\",\"lines\":[],\"totalCents\":0,\"note\":\"rush\",\"placedAt\":\"2026-10-08T10:15:30.000123Z\"},\"correlationId\":\"corr-2\",\"deduplicationId\":\"0ABCDEFGHJKMP\",\"messageGroup\":\"sales:order:ord_1\",\"clientCode\":\"client.with-dots_1\"}"
+    "payloadSize": 326,
+    "payloadText": "{\"specVersion\":\"1.0\",\"type\":\"shop:sales:order:placed\",\"source\":\"shop:sales\",\"subject\":\"sales.order.ord_1\",\"data\":{\"orderId\":\"ord_1\",\"customer\":\"Beta\",\"lines\":[],\"totalCents\":0,\"note\":\"rush\",\"placedAt\":\"2026-10-08T10:15:30.000123Z\"},\"correlationId\":\"corr-2\",\"messageGroup\":\"sales:order:ord_1\",\"clientCode\":\"client.with-dots_1\"}"
   },
   {
     "case": "the smallest context, two events in step order, a message group override, no audit data",
     "row": 1,
     "type": "EVENT",
-    "payloadSize": 281,
-    "payloadText": "{\"specVersion\":\"1.0\",\"type\":\"shop:sales:order:cancelled\",\"source\":\"shop:sales\",\"subject\":\"sales.order.ord_1\",\"data\":{\"orderId\":\"ord_1\",\"reason\":\"changed mind\"},\"correlationId\":\"corr-2\",\"deduplicationId\":\"0ABCDEFGHJKMQ\",\"messageGroup\":\"orders:all\",\"clientCode\":\"client.with-dots_1\"}"
+    "payloadSize": 247,
+    "payloadText": "{\"specVersion\":\"1.0\",\"type\":\"shop:sales:order:cancelled\",\"source\":\"shop:sales\",\"subject\":\"sales.order.ord_1\",\"data\":{\"orderId\":\"ord_1\",\"reason\":\"changed mind\"},\"correlationId\":\"corr-2\",\"messageGroup\":\"orders:all\",\"clientCode\":\"client.with-dots_1\"}"
   },
   {
     "case": "the smallest context, two events in step order, a message group override, no audit data",
@@ -38,8 +38,8 @@
     "case": "dispatch jobs: defaults, then every optional field",
     "row": 0,
     "type": "EVENT",
-    "payloadSize": 340,
-    "payloadText": "{\"specVersion\":\"1.0\",\"type\":\"shop:billing:invoice:cancelled\",\"source\":\"shop:billing\",\"subject\":\"billing.invoice.inv_9\",\"data\":{\"orderId\":\"ord_9\",\"reason\":\"duplicate\"},\"correlationId\":\"corr-3\",\"deduplicationId\":\"0ABCDEFGHJKMR\",\"messageGroup\":\"billing:invoice:inv_9\",\"clientCode\":\"acme\",\"contextData\":[{\"key\":\"principalId\",\"value\":\"user-1\"}]}"
+    "payloadSize": 306,
+    "payloadText": "{\"specVersion\":\"1.0\",\"type\":\"shop:billing:invoice:cancelled\",\"source\":\"shop:billing\",\"subject\":\"billing.invoice.inv_9\",\"data\":{\"orderId\":\"ord_9\",\"reason\":\"duplicate\"},\"correlationId\":\"corr-3\",\"messageGroup\":\"billing:invoice:inv_9\",\"clientCode\":\"acme\",\"contextData\":[{\"key\":\"principalId\",\"value\":\"user-1\"}]}"
   },
   {
     "case": "dispatch jobs: defaults, then every optional field",
@@ -73,8 +73,8 @@
     "case": "dispatch jobs in the platform's context: no clientCode",
     "row": 0,
     "type": "EVENT",
-    "payloadSize": 318,
-    "payloadText": "{\"specVersion\":\"1.0\",\"type\":\"shop:billing:invoice:cancelled\",\"source\":\"shop:billing\",\"subject\":\"billing.invoice.inv_10\",\"data\":{\"orderId\":\"ord_10\",\"reason\":\"sweep\"},\"correlationId\":\"corr-4\",\"deduplicationId\":\"0ABCDEFGHJKMS\",\"messageGroup\":\"billing:invoice:inv_10\",\"contextData\":[{\"key\":\"principalId\",\"value\":\"svc-1\"}]}"
+    "payloadSize": 284,
+    "payloadText": "{\"specVersion\":\"1.0\",\"type\":\"shop:billing:invoice:cancelled\",\"source\":\"shop:billing\",\"subject\":\"billing.invoice.inv_10\",\"data\":{\"orderId\":\"ord_10\",\"reason\":\"sweep\"},\"correlationId\":\"corr-4\",\"messageGroup\":\"billing:invoice:inv_10\",\"contextData\":[{\"key\":\"principalId\",\"value\":\"svc-1\"}]}"
   },
   {
     "case": "dispatch jobs in the platform's context: no clientCode",
@@ -94,8 +94,8 @@
     "case": "pushes: grouped by topic, an explicit client, ungrouped, a group override, after the event and before the audit row",
     "row": 0,
     "type": "EVENT",
-    "payloadSize": 271,
-    "payloadText": "{\"specVersion\":\"1.0\",\"type\":\"shop:sales:order:cancelled\",\"source\":\"shop:sales\",\"subject\":\"sales.order.ord_2\",\"data\":{\"orderId\":\"ord_2\",\"reason\":\"duplicate\"},\"correlationId\":\"corr-5\",\"deduplicationId\":\"0ABCDEFGHJKMT\",\"messageGroup\":\"sales:order:ord_2\",\"clientCode\":\"acme\"}"
+    "payloadSize": 237,
+    "payloadText": "{\"specVersion\":\"1.0\",\"type\":\"shop:sales:order:cancelled\",\"source\":\"shop:sales\",\"subject\":\"sales.order.ord_2\",\"data\":{\"orderId\":\"ord_2\",\"reason\":\"duplicate\"},\"correlationId\":\"corr-5\",\"messageGroup\":\"sales:order:ord_2\",\"clientCode\":\"acme\"}"
   },
   {
     "case": "pushes: grouped by topic, an explicit client, ungrouped, a group override, after the event and before the audit row",
@@ -129,8 +129,8 @@
     "case": "pushes in the platform's context: no clientCode",
     "row": 0,
     "type": "EVENT",
-    "payloadSize": 247,
-    "payloadText": "{\"specVersion\":\"1.0\",\"type\":\"shop:sales:order:cancelled\",\"source\":\"shop:sales\",\"subject\":\"sales.order.ord_3\",\"data\":{\"orderId\":\"ord_3\",\"reason\":\"sweep\"},\"correlationId\":\"corr-6\",\"deduplicationId\":\"0ABCDEFGHJKMV\",\"messageGroup\":\"sales:order:ord_3\"}"
+    "payloadSize": 213,
+    "payloadText": "{\"specVersion\":\"1.0\",\"type\":\"shop:sales:order:cancelled\",\"source\":\"shop:sales\",\"subject\":\"sales.order.ord_3\",\"data\":{\"orderId\":\"ord_3\",\"reason\":\"sweep\"},\"correlationId\":\"corr-6\",\"messageGroup\":\"sales:order:ord_3\"}"
   },
   {
     "case": "pushes in the platform's context: no clientCode",

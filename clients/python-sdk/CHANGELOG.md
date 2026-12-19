@@ -4,6 +4,23 @@ Notable changes to the `flowcatalyst` Python SDK.
 
 ## Unreleased
 
+### Outbox: deduplication id is opt-in (behaviour change, owner ruling 2026-12-19)
+- An event no longer carries a `deduplicationId` unless you set one: `CreateEventDto.to_payload()`
+  no longer falls back to the outbox row id (`row_id` is still accepted and ignored). The event's
+  id now makes a resend the same event: the outbox poller sends the row id as the event's id.
+  `with_deduplication_id()` is opt-in value deduplication, for the same business fact produced
+  twice under different ids (e.g. `f"order-shipped:{order_id}"`); the platform drops a second
+  event with the same value stored in the last 7 days. `""` or a blank string means none.
+  Release order: needs a platform and outbox poller from this release; an older poller does not send the row id as the event's id, so a resend through it is not deduplicated.
+
+### Outbox: a dispatch job's id must be a TSID (behaviour change, owner ruling 2026-12-19)
+- `CreateDispatchJobDto.validate()` (and so `OutboxManager.create_dispatch_job`) accepts only a
+  canonical TSID as the job id: 13 upper-case Crockford base-32 characters, the first at most 7,
+  as `logres.outbox.tsid.generate()` makes them. The platform reads the job's creation time from
+  the id and treats a repeated id as the same job. Any other id raises `ValueError` with the
+  shared outbox vector's text ("id must be a TSID (13 upper-case Crockford base-32 characters,
+  ..."), as the Go, Java and TypeScript SDKs do. Before, any `[0-9A-Za-z_-]{1,17}` id passed.
+
 Additive: new parameters are keyword-only with defaults, so existing calls are unchanged.
 
 ### Webhooks (`flowcatalyst.webhook`)

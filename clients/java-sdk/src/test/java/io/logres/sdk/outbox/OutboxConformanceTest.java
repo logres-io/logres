@@ -39,12 +39,15 @@ import tools.jackson.databind.node.ObjectNode;
  * dispatch-job builder's refusals with the vector's messages.
  *
  * <p>One allowed difference: an event row's {@code id}. The framework stores the event id as the
- * row id; the SDK's row id is its own generated TSID, and the event id travels as
- * {@code deduplicationId} (exactly as the vector's payload carries it). Every dispatch-job row
- * id is the job id, as in the vector.
+ * row id; the SDK's row id is its own generated TSID, which the outbox processor sends as the
+ * event's id. Every dispatch-job row id is the job id, as in the vector.
  *
- * <p>When the framework checkout is beside this repository (or {@code FC_FRAMEWORK_DIR} names
- * it), the copies are checked against it, so a vector change there fails here until copied.
+ * <p>{@code outbox.json} is the Go SDK's copy ({@code pkg/fcsdk/outbox/testdata/conformance}),
+ * byte for byte: that copy is authoritative for the SDKs. It no longer carries a
+ * {@code deduplicationId} on EVENT rows (owner ruling 2026-12-19: the event's id makes a resend
+ * the same event; a deduplication id is opt-in), so it differs from the framework's copy, which
+ * still does. When the framework checkout is beside this repository (or {@code FC_FRAMEWORK_DIR}
+ * names it), {@code insert.sql} is checked against it, so a change there fails here until copied.
  */
 class OutboxConformanceTest {
 
@@ -60,7 +63,7 @@ class OutboxConformanceTest {
         return JSON.readTree(Files.readString(vector("outbox.json")));
     }
 
-    // ── the copies are the framework's files ───────────────────────────
+    // ── the copies are the framework's and the Go SDK's files ──────────
 
     private static Path frameworkConformanceDir() {
         String env = System.getenv("FC_FRAMEWORK_DIR");
@@ -79,16 +82,21 @@ class OutboxConformanceTest {
     }
 
     @Test
-    void theVectorsAreTheFrameworksCopy() throws IOException {
+    void theInsertStatementIsTheFrameworksCopy() throws IOException {
         Path src = frameworkConformanceDir();
         Assumptions.assumeTrue(src != null,
                 "framework checkout not found (set FC_FRAMEWORK_DIR to compare the copy)");
-        assertArrayEquals(Files.readAllBytes(src.resolve("outbox").resolve("outbox.json")),
-                Files.readAllBytes(vector("outbox.json")),
-                "src/test/resources/conformance/outbox.json differs from the framework's: copy it again");
         assertArrayEquals(Files.readAllBytes(src.resolve("sql").resolve("outbox").resolve("insert.sql")),
                 Files.readAllBytes(vector("insert.sql")),
                 "src/test/resources/conformance/insert.sql differs from the framework's: copy it again");
+    }
+
+    @Test
+    void theVectorIsTheGoSdksCopy() throws IOException {
+        Path go = Path.of("..", "..", "pkg", "fcsdk", "outbox", "testdata", "conformance", "outbox.json");
+        Assumptions.assumeTrue(Files.exists(go), "the Go SDK's copy is not beside this SDK");
+        assertArrayEquals(Files.readAllBytes(go), Files.readAllBytes(vector("outbox.json")),
+                "src/test/resources/conformance/outbox.json differs from the Go SDK's: copy it again");
     }
 
     @Test
@@ -200,7 +208,6 @@ class OutboxConformanceTest {
                 .withSource(seg[0] + ":" + seg[1])
                 .withSubject(seg[1] + "." + seg[2] + "." + subjectId)
                 .withCorrelationId(text(ctx, "correlation"))
-                .withDeduplicationId(ev.get("eventId").asString())
                 .withMessageGroup(group)
                 .withClientCode(text(ctx, "client"));
         if (text(ctx, "causation") != null) {

@@ -156,7 +156,7 @@ def check_rows(c: Any, ids: dict[str, str]) -> None:
     assert by_id[ids["audit"]]["type"] == "AUDIT_LOG"
     assert json.loads(by_id[ids["audit"]]["payload"])["operationData"] == '{"x":1}'
     for key in ("dict", "str", "batch1", "batch2"):
-        assert payload(key)["deduplicationId"] == ids[key]
+        assert "deduplicationId" not in payload(key)
 
 
 def test_sync_rollback_removes_the_rows_and_commit_keeps_them(conn: Any, dsn: str) -> None:

@@ -155,10 +155,25 @@ driver.withTransaction(tx -> {
 Event `type`s must be fully qualified `application:subdomain:aggregate:action`
 strings — the SDK rejects bare codes. An event without a `source` (or with a
 blank one) leaves it out and the platform uses the type's
-`application:subdomain`; an event without a `deduplicationId` carries its row
-id, so a batch the outbox processor sends again does not create a second event.
-Audit `operationData` is written as one encoded JSON string, as the
-framework's writer does; the platform stores the value it holds.
+`application:subdomain`. Audit `operationData` is written as one encoded JSON
+string, as the framework's writer does; the platform stores the value it holds.
+
+**Resends and deduplication.** An event's id makes a resend the same event for
+free: the outbox processor sends the row id as the event's id, so a batch it
+sends again after a lost answer creates nothing new. You do not need a
+deduplication id for that, and the SDK sets none. Set one only when the same
+business fact may be produced twice under *different* ids (a webhook delivered
+twice, an import run again, two instances reacting to the same trigger). The
+platform checks it against the events of the same client and application (the
+event type's first segment) stored in the last 7 days and drops a second event
+with the same value (answered as success). `null`, `""` or a blank
+string means none.
+
+```java
+outbox.createEvent(CreateEventDto
+        .create("orders:sales:order:shipped", Map.of("orderId", orderId))
+        .withDeduplicationId("order-shipped:" + orderId), tx);
+```
 
 Event `data` may be any JSON value: `CreateEventDto.create(type, data)` takes a
 `Map`, `List`, record or other POJO, a Jackson `JsonNode`, a `String`, a number,

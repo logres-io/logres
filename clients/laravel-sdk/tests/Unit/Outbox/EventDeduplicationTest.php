@@ -11,9 +11,11 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
- * An event's deduplicationId defaults to the outbox row's id, so a batch the outbox processor
- * sends again does not create a second event; an explicit value wins. The EVENT rows of the
- * shared vector (the Go SDK's outbox.json, read in place) carry it: the event's id.
+ * An event carries no deduplicationId unless the application sets one: the outbox processor
+ * sends the row id as the event's id, so a batch sent again is the same event without one. An
+ * explicit non-blank value is written as given; an empty or blank one means none. The EVENT rows
+ * of the shared vector (the Go SDK's outbox.json, read in place; authoritative for the SDKs) carry
+ * none.
  *
  * Payload bytes are compared after a decode: PHP's json_encode escapes "/" and non-ASCII by
  * default, which the platform reads as the same value.
@@ -81,19 +83,19 @@ final class EventDeduplicationTest extends TestCase
         $want = array_values(array_filter($case->rows, static fn($r) => $r->type === 'EVENT'));
         $this->assertCount(count($case->events), $want);
         foreach ($case->events as $i => $ev) {
-            // The vector pins the row id as the event id; the default dedup id is that row id.
+            // The vector pins the row id as the event id; the row id does not become a dedup id.
             $got = self::build($ev, $case->context)->toPayload($ev->eventId);
-            $this->assertSame($ev->eventId, $got['deduplicationId']);
+            $this->assertArrayNotHasKey('deduplicationId', $got);
             $this->assertSame(self::normalised($want[$i]->payloadText), self::normalised(json_encode($got)));
             // Member order is the vector's.
             $this->assertSame(array_keys((array) $want[$i]->payload), array_keys($got));
 
-            $explicit = self::build($ev, $case->context)->withDeduplicationId($ev->eventId)->toPayload('another-row');
-            $this->assertSame($got, $explicit);
+            $blank = self::build($ev, $case->context)->withDeduplicationId('')->toPayload('another-row');
+            $this->assertSame($got, $blank);
         }
     }
 
-    public function test_the_deduplication_id_is_the_row_id_and_stable_across_a_resend(): void
+    public function test_no_deduplication_id_is_written_by_default(): void
     {
         $driver = new DedupRecordingDriver();
         $outbox = new OutboxManager($driver, 'cli_1');
@@ -105,20 +107,21 @@ final class EventDeduplicationTest extends TestCase
         $this->assertCount(3, array_unique($ids), 'identical events are separate rows');
         foreach ($driver->rows as $i => $row) {
             $this->assertSame($ids[$i], $row['id']);
-            // The stored payload is what a resend reads: the same deduplicationId every time.
-            $this->assertSame($row['id'], json_decode($row['payload'])->deduplicationId);
+            $this->assertObjectNotHasProperty('deduplicationId', json_decode($row['payload']));
         }
     }
 
-    public function test_an_explicit_deduplication_id_wins_and_a_blank_one_does_not(): void
+    public function test_an_explicit_deduplication_id_is_written_as_given_and_a_blank_one_means_none(): void
     {
         $driver = new DedupRecordingDriver();
         $outbox = new OutboxManager($driver, 'cli_1');
-        $base = CreateEventDto::create('shop:sales:order:placed', []);
-        $outbox->createEvent($base->withDeduplicationId('mine'));
+        $base = CreateEventDto::create('shop:sales:order:shipped', []);
+        $outbox->createEvent($base->withDeduplicationId('order-shipped:o1'));
+        $outbox->createEvent($base->withDeduplicationId(''));
         $outbox->createEvent($base->withDeduplicationId('  '));
-        $this->assertSame('mine', json_decode($driver->rows[0]['payload'])->deduplicationId);
-        $this->assertSame($driver->rows[1]['id'], json_decode($driver->rows[1]['payload'])->deduplicationId);
+        $this->assertSame('order-shipped:o1', json_decode($driver->rows[0]['payload'])->deduplicationId);
+        $this->assertObjectNotHasProperty('deduplicationId', json_decode($driver->rows[1]['payload']));
+        $this->assertObjectNotHasProperty('deduplicationId', json_decode($driver->rows[2]['payload']));
     }
 }
 

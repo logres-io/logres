@@ -304,10 +304,13 @@ func TestInsertBatch_DedupLooksBackOnlyTheWindow(t *testing.T) {
 	assert.Equal(t, []string{"evtwin1", "evtwin2", "evtwin4", "evtwin5", "evtwin6"}, ids)
 
 	// The reads that answer "which event is this record" keep to the window too.
-	stored, err := repo.IDsByDeduplicationID(ctx, []string{"win-inside", "win-before", "win-slack", "win-absent"})
+	key := func(d string) event.DeduplicationKey {
+		return event.DeduplicationKey{Application: "dedup.window.event", ID: d}
+	}
+	stored, err := repo.IDsByDeduplicationID(ctx, []event.DeduplicationKey{key("win-inside"), key("win-before"), key("win-slack"), key("win-absent")})
 	require.NoError(t, err)
-	assert.Equal(t, map[string]string{"win-inside": "evtwin1", "win-before": "evtwin4", "win-slack": "evtwin6"}, stored)
-	found, err := repo.FindByDeduplicationID(ctx, "win-inside")
+	assert.Equal(t, map[event.DeduplicationKey]string{key("win-inside"): "evtwin1", key("win-before"): "evtwin4", key("win-slack"): "evtwin6"}, stored)
+	found, err := repo.FindByDeduplicationID(ctx, key("win-inside"))
 	require.NoError(t, err)
 	require.NotNil(t, found)
 	assert.Equal(t, "evtwin1", found.ID)

@@ -345,6 +345,16 @@ processor reads them unchanged:
   The row carries the event id as `deduplicationId`, and the principal and execution id as
   `contextData` entries (`principalId`, `executionId`) when present; the event time is not sent
   (the platform stamps it on ingest; `created_at` of the row is the write time).
+- *Note 2026-12-19 (platform ruling; the framework's rows are unchanged):* the platform treats a
+  `deduplicationId` equal to the event id as none. The event id is the event: the row id is the
+  event id, the outbox processor sends it as the event's `id` when the payload has none, and the
+  platform reads the event's `created_at` from that TSID, so a resent row meets the event it
+  already made and creates nothing. A `deduplicationId` is checked only when it says something the
+  id does not (a business key such as `order-shipped:{orderId}`), and then only against events of
+  the same client and application stored in the last 7 days. So the framework's
+  `deduplicationId` = event id costs nothing and protects nothing beyond the id; it stays for the
+  vectors' sake. The platform also reads the event's `created_at` from the id, so it is the time the
+  event was written, not its arrival.
 - The SDK's table has `client_id VARCHAR(26)`, but a `ClientId` (a platform client identifier,
   `VARCHAR(100)` in the platform) may be up to 100 characters. The outbox module's second
   migration, `V0002__widen_outbox_client_id.sql`, widens the column to `VARCHAR(100)`; the first

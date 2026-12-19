@@ -105,7 +105,14 @@ class CreateEventDto
     }
 
     /**
-     * Add a deduplication ID.
+     * Opt in to value deduplication.
+     *
+     * The event's id already makes a resend the same event. Set a deduplication id
+     * only when the same business fact may be produced twice under different ids (a
+     * webhook delivered twice, an import run again), e.g. "order-shipped:{$orderId}":
+     * the platform drops a second event with the same deduplication id for the same
+     * client and the same application (the event type's first segment) stored in the
+     * last 7 days. An empty or blank string means none.
      */
     public function withDeduplicationId(string $deduplicationId): self
     {
@@ -165,9 +172,10 @@ class CreateEventDto
     /**
      * Build the event payload for the outbox.
      *
-     * Without an explicit deduplicationId the outbox row's id ($rowId) is used, so a
-     * batch the outbox processor sends again after a lost response does not create a
-     * second event.
+     * deduplicationId is written only when it was set to a non-blank value. Retry
+     * safety needs none: the outbox processor sends the outbox row's id as the event's
+     * id, so a batch sent again after a lost response is the same event. $rowId is
+     * kept for callers that pass it and no longer feeds deduplicationId.
      */
     public function toPayload(?string $rowId = null): array
     {
@@ -185,7 +193,7 @@ class CreateEventDto
             'correlationId' => $this->correlationId,
             'causationId' => $this->causationId,
             'deduplicationId' => $this->deduplicationId === null || trim($this->deduplicationId) === ''
-                ? $rowId
+                ? null
                 : $this->deduplicationId,
             'messageGroup' => $this->messageGroup,
             // The platform's own context names no client (write-path contract section 7).

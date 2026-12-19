@@ -102,7 +102,7 @@ String eventId = outbox.createEvent(event, tx);
 |---|---|
 | `withSource`, `withSubject` | Source and subject. A blank source is left out and the platform stores it as `unknown`. |
 | `withCorrelationId`, `withCausationId` | Tracing ids. |
-| `withDeduplicationId` | Your own dedup key. **Unset, the row id is used**, so a batch the relay sends twice does not create a second event. |
+| `withDeduplicationId` | An optional business key for value deduplication (below). Unset, empty or blank: none. Not needed for retries. |
 | `withMessageGroup` | The ordering key. |
 | `withClientCode` | The client, by identifier slug. The platform resolves it at ingest. |
 | `withContextData(List<ContextEntry>)` | Key and value pairs carried with the event. |
@@ -114,6 +114,27 @@ String eventId = outbox.createEvent(event, tx);
 - `data` is written as **one encoded JSON string**, as the framework's writer does. The platform unwraps
   it at ingest, so subscribers get the object.
 - `createEvents(List<CreateEventDto>, tx)` writes a batch in one statement and returns the ids.
+
+### Duplicates
+
+Retries are safe without a deduplication id. The row id is a TSID, the relay sends it as the event's
+id, and the platform takes the event's `createdAt` from it, so a batch the relay sends twice meets the
+stored event and creates nothing. This needs a platform and a `logres outbox` from the same release or
+later; through an older relay a resend is a second event.
+
+Set a deduplication id only when the same business fact can be produced twice under different event ids:
+a webhook delivered twice, an import run again, two instances reacting to one trigger. Name the fact:
+
+```java
+outbox.createEvent(CreateEventDto
+        .create("orders:sales:order:shipped", Map.of("orderId", orderId))
+        .withDeduplicationId("order-shipped:" + orderId), tx);
+```
+
+The platform drops a second event whose deduplication id was stored in the last **7 days** for the same
+client and the same application (the event type's first segment), and answers it as accepted; after 7
+days the same key is stored again. `withDeduplicationId("")` means none. Before this release the SDK fell
+back to the row id; it now writes no deduplication id unless you set one. See [duplicates](/concepts/events/#duplicates).
 
 ## Dispatch jobs
 

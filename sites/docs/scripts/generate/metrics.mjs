@@ -18,6 +18,7 @@ const SUBSYSTEMS = [
 	{ name: 'Router', file: 'internal/router/api/prometheus.go', where: 'the router API, at `<router prefix>/metrics` on the API port' },
 	{ name: 'Dispatch scheduler', file: 'internal/platform/scheduler/metrics.go', where: 'the platform metrics listener, when the dispatch scheduler runs in the process' },
 	{ name: 'Dispatch job lifecycle', file: ['internal/platform/dispatchjob/lifecycle_metrics.go', 'internal/platform/dispatchjob/created_at.go'], where: 'the platform metrics listener' },
+	{ name: 'Events', file: 'internal/platform/event/created_at.go', where: 'the platform metrics listener' },
 	{ name: 'Ingestion', file: ['internal/platform/ingestion/secretfetch.go', 'internal/platform/ingestion/unheld.go'], where: 'the platform metrics listener' },
 	{ name: 'Secret references', file: 'internal/secretref/metrics.go', where: 'the platform metrics listener' },
 	{ name: 'Function runner', file: 'internal/functions/runner/metrics.go', where: "the function runner's private listener, at `/metrics`" },

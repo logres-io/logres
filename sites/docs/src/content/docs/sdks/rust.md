@@ -104,10 +104,15 @@ operation, principal_id)`) and creates the table with `init_postgres_schema`.
   I/O. `driver.insert_in(&mut tx, &rows)` writes them on **your** transaction as one multi-row
   statement. `create_event` and the other `create_*` methods write through the driver on their own, which
   is not atomic with your data.
-- **Events.** The type must have four non-empty segments, and `data` must be a JSON object. A
-  `deduplicationId` defaults to the outbox row id unless `deduplication_id` sets one, so a re-sent batch
-  does not create a duplicate. Other setters: `source`, `subject`, `correlation_id`, `causation_id`,
-  `message_group`, `client_code`, `context`, `header`.
+- **Events.** The type must have four non-empty segments, and `data` must be a JSON object. A re-sent
+  batch does not create a duplicate: the outbox row id is a TSID that the relay (from this release) sends
+  as the event's id, and the platform treats a repeated id as the same event. No `deduplicationId` is
+  written unless you set one. Set one only when the same business fact can be produced under two event
+  ids, naming the fact: `.deduplication_id(format!("order-shipped:{order_id}"))`. The platform then drops
+  a second event with that key stored for the same client and application in the last 7 days; an
+  empty value means none (see
+  [duplicates](/concepts/events/#duplicates)). Other setters: `source`, `subject`, `correlation_id`,
+  `causation_id`, `message_group`, `client_code`, `context`, `header`.
 - **Dispatch jobs.** `DispatchJob::builder(code, url)...build()?` refuses what the platform would refuse
   terminally: the code shape, the target URL scheme, host and user info, id and column lengths, enums and
   metadata keys. Defaults: kind `TASK`, `dataOnly` false, payload `{}`, the id a 13-character TSID, and

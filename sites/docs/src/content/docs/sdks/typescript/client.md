@@ -264,8 +264,8 @@ DTOs are immutable: each `with*` returns a new object.
 
 **`CreateEventDto.create(type, data)`** requires a four-segment `type`. Builders: `withSource`,
 `withSubject`, `withCorrelationId`, `withCausationId`, `withDeduplicationId`, `withMessageGroup`,
-`withClientCode`, `withHeaders`, `withContextData`. If you set no `deduplicationId`, the outbox row's
-own id is used, so a batch the relay resends after a lost response never produces a second event.
+`withClientCode`, `withHeaders`, `withContextData`. No `deduplicationId` is written unless you set one;
+retries do not need it (below).
 
 **`CreateDispatchJobDto.create(source, code, targetUrl, payload, dispatchPoolId)`** requires a
 four-segment `code`; `payload` is a string or an object (which is JSON-stringified). Builders include
@@ -285,6 +285,43 @@ Laravel SDK does). See
 `withClientCode`, `withMetadata`, `withHeaders`.
 
 **`CreatePushDto`** is covered under [Push](#push-to-clients).
+
+### Duplicates
+
+The event's id is the event. The outbox row id is a TSID, the relay sends it as the event's id, and the
+platform takes the event's `createdAt` from it, so a batch the relay resends after a lost response meets
+the stored event and creates nothing. This needs a platform and a `logres outbox` from the same release
+or later; through an older relay, a resend is a second event.
+
+Set a deduplication id only when the same business fact can be produced twice under different event ids:
+a webhook delivered twice, an import run again, two instances reacting to one trigger. Name the fact:
+
+```typescript
+await outbox.createEvent(
+  CreateEventDto.create('orders:sales:order:shipped', { orderId })
+    .withDeduplicationId(`order-shipped:${orderId}`),
+  tx,
+);
+```
+
+The platform drops a second event whose deduplication id was stored in the last **7 days** for the same
+client and the same application (the event type's first segment), and answers it as accepted; after 7
+days the same key is stored again. `withDeduplicationId('')` (or a blank string) means none. Before this
+release `toPayload` fell back to the row id and the unit of work wrote `{eventType}-{eventId}`; neither
+sets one now. See [duplicates](/concepts/events/#duplicates).
+
+With the use-case `OutboxUnitOfWork` (plain or Effect), give the domain event a `deduplicationId`
+property or getter. A non-blank value is written as the event's deduplication id; an empty value, or
+none, writes nothing:
+
+```typescript
+class OrderShipped extends BaseDomainEvent<{ orderId: string }> {
+  // ...constructor as usual
+  get deduplicationId(): string {
+    return `order-shipped:${this.getData().orderId}`;
+  }
+}
+```
 
 ### Push to clients
 

@@ -55,8 +55,10 @@ a separate relay delivers them.**
   it. The block is persisted in the row, so a restart cannot move the group past the refused row.
 - The batch endpoints answer **one result per item, by position**, so one bad item does not reject a
   batch of 100.
-- Delivery is at-least-once. Events carry a deduplication id, which every SDK sets to the outbox row id
-  by default, so a resend is not a second event. Dispatch jobs use an optional idempotency key.
+- Delivery is at-least-once. The relay sends the outbox row id as the event's id, and the platform
+  treats a repeated id as the same event, so a resend is not a second event. (Until 2026-12-19 every
+  SDK set the deduplication id to the row id instead; it is now an optional business key.) Dispatch
+  jobs are deduplicated by their id too, and take an optional idempotency key.
 - Ordering is per message group, kept inside one relay process, so there is one relay per outbox
   table.
 - The platform's own use cases write the same event and audit rows directly in their transaction;
@@ -76,7 +78,7 @@ a separate relay delivers them.**
 **Bad**
 
 - Another moving part per producer: a table, a relay process and its credentials.
-- At-least-once delivery means duplicates are possible on the wire, handled by deduplication ids.
+- At-least-once delivery means duplicates are possible on the wire, handled by the event and job ids.
 - Latency is the poll interval (one second by default) plus the batch round trip.
 - A refused row blocks its group until an operator unblocks or skips it. This is deliberate (skipping
   silently would reorder or lose events) but needs monitoring: a stuck group does not recover by

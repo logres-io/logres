@@ -390,8 +390,10 @@ function-emitted events and function-created dispatch jobs
 **Go SDK outbox rows.** Since 2026-10-13 the Go SDK (`pkg/fcsdk/outbox`, used
 by `outboxpgx` and `outboxsql`) writes the batch endpoints' camelCase items,
 held to the framework's outbox conformance vector (copied in
-`pkg/fcsdk/outbox/testdata/conformance`): the row id and `deduplicationId`
-are the event id, `clientCode` comes from the writer's configuration (or the
+`pkg/fcsdk/outbox/testdata/conformance`): the row id is the event id (sent by
+the outbox processor as the event's `id`, see "Event ids" below), a
+`deduplicationId` only when the event sets one (before 2026-12-19 it was the
+event id too), `clientCode` comes from the writer's configuration (or the
 event), `source` is left out when the event has none, `contextData` carries
 `principalId` and `executionId`, and `data`/`operationData` are the value
 itself (never encoded). It also writes `DISPATCH_JOB` rows (`clientCode`
@@ -526,8 +528,10 @@ item twice is one job. The Logres outbox processor sends a `DISPATCH_JOB` row's
 own id as the job's `id` when the payload carries none and the row id is a
 canonical Unix-epoch TSID (`internal/outbox` `withRowID`), so rows of the
 Laravel SDK and the TypeScript SDK's `create` entry, which write no id, are
-covered too. (The Laravel SDK's row ids count from 2020-01-01, odan/tsid, so
-they are not sent and its jobs keep the arrival-time fallback.) The Go, Java and
+covered too. (Laravel SDK row ids count from the Unix epoch since the release
+after 0.33.0. Older ones count from 2020-01-01 (odan/tsid) and decode to the
+1970s, so the processor does not send them and those jobs keep the
+arrival-time fallback.) The Go, Java and
 TypeScript SDKs accept only a canonical TSID as a job id they are given. A job
 whose `id` is minted by the platform (none sent, and always on the singular
 `POST /api/dispatch-jobs`, which takes no `id`) also gets its id's time.
@@ -581,12 +585,98 @@ key-sorted list, non-string values as their JSON text.
 **Event time** (`POST /api/events/batch`, since 2026-11-09). A batch item may carry
 `time`, the instant the event occurred as the producer recorded it (RFC 3339, e.g.
 `2026-11-09T10:15:02.481Z`); it is stored as the event's `time`. Absent, `null` or blank:
-the ingest time, as before. `createdAt` is always the ingest time (it partitions the
-table and clocks every ordering, delay and expiry). A `time` that does not parse, or lies
+the ingest time, as before. `time` does not set `createdAt`, which partitions the
+table and clocks every ordering, delay and expiry: `createdAt` is the event id's TSID
+time when the id is a TSID a partition holds, else the ingest time (2026-12-19, "Event
+ids" below; before then it was always the ingest time). A `time` that does not parse, or lies
 more than 5 minutes after the platform's clock, is that item's `BAD_REQUEST` result; the
 rest of the batch lands. No SDK sends `time` yet: the Go, TypeScript, Laravel, Java and
 Rust outbox payloads carry no time member (the Go SDK's comment says "the platform
 stamps it at ingest"); the Python SDK has no outbox.
+
+**Event ids** (`POST /api/events/batch`, `/bff/events/batch`, and the optional
+`id` of `POST /api/events`; owner ruling 2026-12-19, as for dispatch-job ids
+above). An event's `id` names it: an item
+whose `id` is a TSID (13 Crockford base-32 characters; a typed `{prefix}_` is
+read by its last 13) is created with `created_at` = the TSID's millisecond (its
+top 42 bits, Unix-epoch ms), not the arrival time, when the partitions of every
+table the event's `created_at` is written to hold that time (`msg_events`,
+`msg_payloads`, `msg_events_read`, `msg_event_search_keys`, and the fanned-out
+jobs' `msg_dispatch_jobs`, `msg_dispatch_jobs_read`,
+`msg_dispatch_job_search_keys`; `event.Repository.StampCreatedAt`). The same item sent again (an
+outbox resending a batch whose answer it never saw) therefore has the same
+`(id, created_at)` primary key as the event it already made, and the insert
+creates nothing: no second event, payload or fan-out. It answers status
+`SUCCESS` in its `results[]` slot, as any duplicate does (`POST /api/events`
+answers 201 with the event and `isDuplicate: true`). "The same event" means
+the same type, client and data; an item that differs (two producers minted one
+TSID in the same millisecond) is a collision and is never lost: it is created at
+its arrival time, logged as an error and counted in
+`fc_event_id_collision_total`. Within one batch the same item twice is one
+event. The Logres outbox processor sends an `EVENT` row's own id as the event's
+`id` when the payload carries none and the row id is a canonical Unix-epoch
+TSID (`internal/outbox` `withRowID`, as for dispatch jobs); the Go, Java,
+TypeScript, Laravel and Rust SDKs write no `id` in an event payload and their
+row ids are such TSIDs, so every SDK event is covered through a processor from
+this release. An older processor does not send the row id, and a resend through
+it is a second event unless a deduplication id catches it. An event whose `id`
+the platform mints (none sent, and always on the singular `POST /api/events`)
+gets its id's time, which is its arrival. Fallback: an `id` that is not a TSID,
+or a TSID whose time no partition holds (older than the oldest kept partition,
+or past the newest premade one), is created at its arrival time; a warning is logged and
+`fc_event_id_time_fallback_total{reason}` counts it (`not_tsid`,
+`outside_partitions`, `partitions_unknown`). **Only on that fallback is a
+resend a second event**, unless a deduplication id catches it.
+
+So `createdAt` of an event sent with a TSID id is the producer's time (when the
+id was minted), not its arrival: an event that waited in an application's outbox
+arrives with an older `createdAt`. Lists ordered by `createdAt`, the `since` /
+`until` filters, a subscription's delay and max age (counted from the event's
+`createdAt`, "Dispatch delivery: groups, delay, age, pools, retries" below) and partition retention all
+use that time. `time` is unchanged (above).
+
+**Event deduplication ids** (`deduplicationId` on a batch item and on
+`POST /api/events`; owner ruling 2026-12-19; `event.DeduplicationWindow`). The
+id already makes a resend the same event, so a deduplication id is opt-in
+deduplication by value or context: two events under different ids that state
+the same business fact (a webhook delivered twice, an import run again, two
+instances reacting to one trigger; e.g. `order-shipped:{orderId}`). Rules:
+
+- Absent, `null`, empty or blank: no check.
+- Equal to the event's own `id`, or of the legacy SDK form `{type}-{id}` for
+  that event: treated as empty (stored and shown, never checked). The Go SDK
+  wrote the event id, and the TypeScript and Laravel units of work wrote
+  `{eventType}-{eventId}`, before 2026-12-19; rows still pending in outbox
+  tables carry them.
+- Any other value is checked against the events of the same client (none
+  matching none) and the same application (the event type's first segment,
+  the scope a dispatch job's `idempotencyKey` has) stored in the last 7 days:
+  an event whose deduplication id is already stored in its scope with a
+  `createdAt` inside the window is dropped and answered `SUCCESS` like any
+  duplicate (the singular route answers 201 with the stored event and
+  `isDuplicate: true`); one stored before the window does not count, so the
+  event is stored again. The same deduplication id from another client, or
+  from another application of the same client, is another event. The check
+  takes a transaction-scoped advisory lock per deduplication id in its scope,
+  so two concurrent requests with the same one store it once; within one batch
+  the earlier item wins.
+
+Why 7 days and not minutes: the platform's own producers retry later than
+that. A polled ingestion re-reads a payload whose commit failed on every poll
+(backing off up to 5 minutes, indefinitely); an HTTP ingest sender may resend an
+`Idempotency-Key` request days later (an ingestion's job keys are kept 7 days
+too); and a function that emits from an event a subscription replay redelivers
+(up to `FC_SUBSCRIPTION_REPLAY_MAX_DAYS`, default 7) relies on its
+deduplication id to emit once. The ingestion `EVENT` target's
+`ing:{ingestionId}:{externalId}` and a function's `dedupId` are such value keys.
+
+The SDKs no longer set a deduplication id themselves (2026-12-19; before, the
+TypeScript and Laravel units of work wrote `{eventType}-{eventId}`, the
+TypeScript, Java, Laravel and Rust `toPayload` fell back to the outbox row id,
+and the Go SDK wrote the event id). An application sets one only for value
+deduplication; an empty or blank value is none. They need a platform and
+outbox processor from this release: through an older processor, an event's
+resend is not deduplicated.
 
 **Event context data** (`POST /api/events`, `POST /api/events/batch`,
 `/bff/events/batch`; owner ruling 2026-12-10). An event's `contextData` holds
@@ -1153,7 +1243,8 @@ the scheduler and `POST /api/dispatch/process`. Router side: `docs/router-archit
   `messageGroup` in the dispatch-job API (and its `messageGroup` filter, exact match).
 - **`delaySeconds` and `maxAgeSeconds`** (subscription fields, stored but ignored until
   now) are copied onto each job at fan-out, made absolute against the event's
-  `createdAt`: `not_before = createdAt + delaySeconds` (column added by migration 109; not
+  `createdAt` (for an event sent with a TSID id, its id's time: "Event ids"
+  above, so time spent in the producer's outbox counts): `not_before = createdAt + delaySeconds` (column added by migration 109; not
   on the API), `expiresAt = createdAt + maxAgeSeconds`. Zero means none. A later edit of
   the subscription does not move jobs already raised. The callback answers a job reached
   before `not_before` with `200 {"ack": false, "notBefore", "delaySeconds"}` (at most 5
@@ -1537,7 +1628,8 @@ existing?}` or `{index, error}`; for `EVENT`, `id` is an event's id. An event is
 stored through the `POST /api/events/batch` insert path with source
 `ingestion:<application>:<code>`, the ingestion's client and, when the record has an
 `externalId`, the deduplication id `ing:{ingestionId}:{externalId}`; a repeat
-answers the stored event's id with `existing: true`. As for jobs, a polled
+within 7 days ("Event deduplication ids") answers the stored event's id with
+`existing: true`, and one after that is a new event. As for jobs, a polled
 ingestion's lease (`409 LEASE_NOT_HELD`) and the client (`409 CLIENT_NOT_ACTIVE`) are
 checked in the transaction that inserts the events (2026-11-22): a request that lost
 its lease stores no event. Event data is the record when

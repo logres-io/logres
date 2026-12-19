@@ -33,6 +33,22 @@ DispatchKind = Literal["EVENT", "TASK"]
 
 _CODE = re.compile(r"[a-z][a-z0-9-]*:.+", re.DOTALL)
 _PLATFORM_ID = re.compile(r"[0-9A-Za-z_-]{1,17}")
+_TSID_ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
+
+#: The error for a dispatch job id that is not a canonical TSID; the framework's text
+#: (the shared outbox vector).
+_JOB_ID_NOT_TSID = (
+    "id must be a TSID (13 upper-case Crockford base-32 characters, as the framework's TSID "
+    "generator makes them): the platform reads the job's creation time from it and treats a "
+    "repeated id as the same job"
+)
+
+
+def _canonical_tsid(s: str) -> bool:
+    """13 upper-case Crockford base-32 characters, the first at most 7 (a 64-bit value), so it
+    decodes and encodes back to itself."""
+    return len(s) == 13 and "0" <= s[0] <= "7" and all(c in _TSID_ALPHABET for c in s)
+
 
 #: The client code of the platform's own context. It is no client's identifier, so an event or
 #: audit payload leaves it out and the credential decides (write-path contract section 7).
@@ -156,6 +172,14 @@ class CreateEventDto:
         return replace(self, causation_id=causation_id)
 
     def with_deduplication_id(self, deduplication_id: str) -> CreateEventDto:
+        """Opt in to value deduplication.
+
+        The event's id already makes a resend the same event. Set a deduplication id only when
+        the same business fact may be produced twice under different ids (a webhook delivered
+        twice, an import run again), e.g. ``f"order-shipped:{order_id}"``: the platform drops a
+        second event with the same deduplication id stored for the same client and application
+        (the event type's first segment) in the last 7 days. An empty or blank string means none.
+        """
         return replace(self, deduplication_id=deduplication_id)
 
     def with_message_group(self, message_group: str) -> CreateEventDto:
@@ -178,12 +202,14 @@ class CreateEventDto:
     def to_payload(self, row_id: str | None = None) -> dict[str, Any]:
         """The batch item. ``None`` members are left out, except an explicit ``data=None``.
 
-        Without an explicit (non-blank) ``deduplication_id``, ``row_id`` (the outbox row's id)
-        is used, so a batch the outbox processor sends again after a lost response does not
-        create a second event.
+        ``deduplicationId`` is written only when ``deduplication_id`` was set to a non-blank
+        value. Retry safety needs none: the outbox processor sends the outbox row's id as the
+        event's id, so a batch sent again after a lost response is the same event. ``row_id`` is
+        kept for callers that pass it and no longer feeds ``deduplicationId``.
         """
+        del row_id
         dedup = (
-            row_id
+            None
             if self.deduplication_id is None or not self.deduplication_id.strip()
             else self.deduplication_id
         )
@@ -414,9 +440,11 @@ class CreateDispatchJobDto:
         return dict(self.metadata_pairs)
 
     def with_id(self, id: str) -> CreateDispatchJobDto:
-        """The job id, ``[0-9A-Za-z_-]{1,17}``. In the outbox the row id is the job id; when
-        unset the outbox generates a 13-character TSID for both, so a batch the poller sends
-        again creates a job with the same id."""
+        """The job id: a canonical TSID (13 upper-case Crockford base-32 characters, as
+        :func:`logres.outbox.tsid.generate` makes them). In the outbox the row id is the job id;
+        when unset the outbox generates a TSID for both. The platform reads the job's creation
+        time from it and answers a repeated id with the job it already made, so a batch the
+        poller sends again creates nothing."""
         return replace(self, id=id)
 
     def with_kind(self, kind: DispatchKind) -> CreateDispatchJobDto:
@@ -556,8 +584,8 @@ class CreateDispatchJobDto:
                 "dispatch job targetUrl must be an absolute http(s) URL with a host and no "
                 "user info"
             )
-        if self.id is not None and _PLATFORM_ID.fullmatch(self.id) is None:
-            raise ValueError("id must match [0-9A-Za-z_-]{1,17}")
+        if self.id is not None and not _canonical_tsid(self.id):
+            raise ValueError(_JOB_ID_NOT_TSID)
         for name, value in (
             ("eventId", self.event_id),
             ("platformClientId", self.platform_client_id),

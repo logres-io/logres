@@ -1013,6 +1013,45 @@ Outbox::createEvent(
 );
 ```
 
+### Resends and deduplication
+
+An event's id makes a resend the same event for free: the outbox processor sends the outbox
+row's id as the event's id, so a batch it sends again after a lost answer creates nothing new.
+You do not need a deduplication id for that, and the SDK sets none (the use-case
+`OutboxUnitOfWork` included).
+
+Set one only when the same business fact may be produced twice under *different* ids: a webhook
+delivered twice, an import run again, two app instances reacting to the same trigger. The
+platform checks it against events of the same client and the same application (the event
+type's first segment) stored in the last 7 days, and drops a second event with the same value
+(answered as success). An empty or blank string means none.
+
+```php
+Outbox::createEvent(
+    CreateEventDto::create('shop:orders:order:shipped', ['orderId' => $orderId])
+        ->withDeduplicationId("order-shipped:{$orderId}")
+);
+```
+
+Through the use-case `OutboxUnitOfWork`, have the domain event implement
+`Logres\UseCase\HasDeduplicationId`. A non-blank value is written as the event's deduplication
+id; an empty one, or an event without the interface, writes nothing:
+
+```php
+use Logres\UseCase\BaseDomainEvent;
+use Logres\UseCase\HasDeduplicationId;
+
+final class OrderShipped extends BaseDomainEvent implements HasDeduplicationId
+{
+    // ...constructor as usual
+
+    public function deduplicationId(): string
+    {
+        return "order-shipped:{$this->data['orderId']}";
+    }
+}
+```
+
 ### Client-centric linkage
 
 FlowCatalyst is client-centric. Name the application and client your emitted

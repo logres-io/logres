@@ -36,6 +36,13 @@ type clientCodedEvent struct{ stubEvent }
 
 func (clientCodedEvent) ClientCode() string { return "tenant-b" }
 
+type dedupEvent struct {
+	stubEvent
+	dedup string
+}
+
+func (e dedupEvent) DeduplicationID() string { return e.dedup }
+
 func base() stubEvent {
 	return stubEvent{id: "0ABCDEFGHJKMN", typ: "shop:sales:order:placed", source: "shop:sales", subject: "sales.order.ord_1", data: `{"a":1}`}
 }
@@ -83,7 +90,7 @@ func TestEventPayloadMembers(t *testing.T) {
 	raw, err := EventPayload(e, " acme ")
 	require.NoError(t, err)
 	assert.JSONEq(t, `{"specVersion":"1.0","type":"shop:sales:order:placed","source":"shop:sales","subject":"sales.order.ord_1",
-		"data":{"a":1},"deduplicationId":"0ABCDEFGHJKMN","messageGroup":"sales:order:ord_1","clientCode":"acme",
+		"data":{"a":1},"messageGroup":"sales:order:ord_1","clientCode":"acme",
 		"contextData":[{"key":"principalId","value":"prn_1"},{"key":"executionId","value":"run-1"}]}`, string(raw))
 	for k := range members(t, raw) {
 		assert.NotContains(t, k, "_", "camelCase members only")
@@ -121,6 +128,26 @@ func TestEventPayloadMembers(t *testing.T) {
 	require.ErrorContains(t, err, "event id")
 	_, err = EventPayload(stubEvent{id: "x"}, "")
 	require.ErrorContains(t, err, "event type")
+}
+
+func TestEventPayloadDeduplicationID(t *testing.T) {
+	// None by default: the event id is the event's id, so a resend is the
+	// same event without one.
+	raw, err := EventPayload(base(), "")
+	require.NoError(t, err)
+	assert.NotContains(t, members(t, raw), "deduplicationId")
+
+	// An explicit one is written as given.
+	raw, err = EventPayload(dedupEvent{base(), "order-shipped:ord_1"}, "")
+	require.NoError(t, err)
+	assert.JSONEq(t, `"order-shipped:ord_1"`, string(members(t, raw)["deduplicationId"]))
+
+	// Empty and blank mean none.
+	for _, blank := range []string{"", "   "} {
+		raw, err = EventPayload(dedupEvent{base(), blank}, "")
+		require.NoError(t, err)
+		assert.NotContains(t, members(t, raw), "deduplicationId", "%q", blank)
+	}
 }
 
 type plainCommand struct {

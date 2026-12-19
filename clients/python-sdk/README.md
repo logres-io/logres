@@ -232,8 +232,13 @@ all. (PUSH rows are not supported.)
 * `OutboxManager(driver, client_id)` / `AsyncOutboxManager`: `create_event(s)`,
   `create_dispatch_job(s)`, `create_audit_log(s)`; each returns the row id(s) (TSIDs, time-sorted).
 * DTOs are immutable with `with_*` builders. Event types and dispatch-job codes must be fully
-  qualified `application:subdomain:aggregate:action`. An event's `deduplicationId` defaults to the
-  row id, so a batch the poller sends again does not create a second event. An audit entry needs a
+  qualified `application:subdomain:aggregate:action`. An event's id makes a resend the same event
+  for free (the poller sends the row id as the event's id), so the SDK sets no `deduplicationId`.
+  Set one only when the same business fact may be produced twice under different ids (a webhook
+  delivered twice, an import run again): the platform checks it against the events of the same
+  client and application (the event type's first segment) stored in the last 7 days and drops a second event with the same value. `""` or a blank string means none:
+  `CreateEventDto.create("shop:sales:order:shipped", {"orderId": oid}).with_deduplication_id(f"order-shipped:{oid}")`.
+  An audit entry needs a
   `principal_id` (the platform refuses one without) and, for an application-scoped credential,
   an `application_code`.
 * Dispatch jobs have two entry points. `CreateDispatchJobDto.of(code, target_url)` is the

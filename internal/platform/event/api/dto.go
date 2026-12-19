@@ -195,6 +195,7 @@ func rawFromEntity(e *event.Event) RawEventResponse {
 // Laravel SDK's Model\CreateEventRequest: required eventType/data, the
 // rest optional (source defaulted, F14).
 type CreateEventRequest struct {
+	ID              string            `json:"id,omitempty" doc:"The event's id. A TSID id also gives the event its createdAt, so a request sent again with the same id is the same event: it is not stored twice and is answered with isDuplicate true. Absent: minted by the platform."`
 	EventType       string            `json:"eventType" doc:"Event type code (e.g., \"orders:fulfillment:shipment:shipped\")"`
 	Source          string            `json:"source,omitempty" doc:"Event source URI: who produced the event. When absent or blank, stored as unknown"`
 	Subject         string            `json:"subject,omitempty" doc:"Event subject (optional context)"`
@@ -202,7 +203,7 @@ type CreateEventRequest struct {
 	MessageGroup    *string           `json:"messageGroup,omitempty" doc:"Message group for FIFO ordering"`
 	CorrelationID   *string           `json:"correlationId,omitempty" doc:"Correlation ID for request tracing"`
 	CausationID     *string           `json:"causationId,omitempty" doc:"Causation ID - the event that caused this event"`
-	DeduplicationID string            `json:"deduplicationId,omitempty" doc:"Deduplication ID for exactly-once delivery"`
+	DeduplicationID string            `json:"deduplicationId,omitempty" doc:"Optional value deduplication: an event whose deduplicationId is already stored on an event of the same client and application (the event type's first segment) in the last 7 days is not stored again; the response is then that event, with isDuplicate true. Empty means none. Set it only when the same business fact may be produced under different event ids."`
 	ClientID        *string           `json:"clientId,omitempty" doc:"Client ID (optional, defaults to caller's client)"`
 	ContextData     []ContextEntryDTO `json:"contextData,omitempty" doc:"Context data for filtering/searching"`
 }
@@ -236,7 +237,7 @@ type CreatedEvent struct {
 type CreateEventResponse struct {
 	Event            CreatedEvent `json:"event"`
 	DispatchJobCount int          `json:"dispatchJobCount" doc:"Number of dispatch jobs created for matching subscriptions"`
-	IsDuplicate      bool         `json:"isDuplicate" doc:"True if this was a deduplicated request (event already existed)"`
+	IsDuplicate      bool         `json:"isDuplicate" doc:"True when nothing was stored: the same event (its id) was already stored, or an event with its deduplicationId, which is the event answered"`
 }
 
 func createdFromEntity(e *event.Event) CreatedEvent {
@@ -270,13 +271,15 @@ func createdFromEntity(e *event.Event) CreatedEvent {
 // SPA fan-out) and the snake_case SDK-outbox payload form (event_type,
 // correlation_id, …); the alias coalescing happens in UnmarshalJSON.
 type BatchEventItem struct {
-	ID              string          `json:"id,omitempty"`
+	// ID names the event: an item sent again with the same TSID id is the
+	// same event and is not stored twice (event.Repository.StampCreatedAt).
+	ID              string          `json:"id,omitempty" doc:"The event's id. A TSID id also gives the event its createdAt, so an item sent again with the same id is the same event and is not stored twice. Absent: minted by the platform."`
 	SpecVersion     string          `json:"specVersion,omitempty"`
 	Type            string          `json:"type,omitempty"`
 	Source          string          `json:"source,omitempty" doc:"Event source: who produced the event. When absent or blank, stored as unknown"`
 	Subject         string          `json:"subject,omitempty"`
 	Data            json.RawMessage `json:"data,omitempty"`
-	DeduplicationID string          `json:"deduplicationId,omitempty"`
+	DeduplicationID string          `json:"deduplicationId,omitempty" doc:"Optional value deduplication: an item whose deduplicationId is already stored on an event of the same client and application (the event type's first segment) in the last 7 days is not stored again. Empty, or equal to the id (or to {type}-{id}), means none: the id is enough."`
 	ClientID        *string         `json:"clientId,omitempty"`
 	// ClientCode resolves to a client_id at ingest (client-centric linkage). The
 	// SDK outbox sends this; an explicit ClientID still takes precedence.
@@ -289,8 +292,9 @@ type BatchEventItem struct {
 	// entity's context array (stored in context_data).
 	Context []ContextEntryDTO `json:"contextData,omitempty"`
 	// Time is when the event happened, as the producer recorded it (RFC 3339).
-	// Absent: the ingest time, as before. createdAt is always the ingest time.
-	Time *string `json:"time,omitempty" doc:"When the event occurred, RFC 3339 (e.g. 2026-11-09T10:15:02.481Z). Optional; absent means the ingest time. At most 5 minutes ahead of the platform's clock. createdAt is always the ingest time."`
+	// Absent: the ingest time, as before. It never moves createdAt (the id's
+	// time for a TSID id, else the ingest time).
+	Time *string `json:"time,omitempty" doc:"When the event occurred, RFC 3339 (e.g. 2026-11-09T10:15:02.481Z). Optional; absent means the ingest time. At most 5 minutes ahead of the platform's clock. It does not set createdAt, which is the id's time for a TSID id and the ingest time otherwise."`
 }
 
 // UnmarshalJSON accepts both the camelCase API keys and the snake_case SDK

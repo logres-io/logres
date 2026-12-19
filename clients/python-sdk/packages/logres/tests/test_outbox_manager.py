@@ -281,7 +281,7 @@ def test_create_event_row(ids: list[str]) -> None:
     assert row.created_at == row.updated_at == NOW
     assert row.headers == {"h": "v"}
     assert row.payload_size == len(row.payload.encode("utf-8"))
-    assert '"deduplicationId":"' + row_id + '"' in row.payload
+    assert "deduplicationId" not in row.payload
 
 
 def test_payload_size_is_utf8_bytes() -> None:
@@ -294,19 +294,21 @@ def test_payload_size_is_utf8_bytes() -> None:
     )
 
 
-def test_two_identical_events_are_two_rows_with_their_own_dedup_ids(ids: list[str]) -> None:
+def test_two_identical_events_are_two_rows_without_dedup_ids(ids: list[str]) -> None:
     mgr, rec = make()
     out = mgr.create_events([CreateEventDto.create(TYPE, {}), CreateEventDto.create(TYPE, {})])
     assert out == ids == [r.id for r in rec.rows]
     assert len({r.id for r in rec.rows}) == 2
     for r in rec.rows:
-        assert f'"deduplicationId":"{r.id}"' in r.payload
+        assert "deduplicationId" not in r.payload
 
 
-def test_explicit_dedup_id_is_kept() -> None:
+def test_explicit_dedup_id_is_kept_and_a_blank_one_means_none() -> None:
     mgr, rec = make()
-    mgr.create_event(CreateEventDto.create(TYPE, {}).with_deduplication_id("mine"))
-    assert '"deduplicationId":"mine"' in rec.rows[0].payload
+    mgr.create_event(CreateEventDto.create(TYPE, {}).with_deduplication_id("order-shipped:o1"))
+    mgr.create_event(CreateEventDto.create(TYPE, {}).with_deduplication_id(""))
+    assert '"deduplicationId":"order-shipped:o1"' in rec.rows[0].payload
+    assert "deduplicationId" not in rec.rows[1].payload
 
 
 def test_dispatch_job_row() -> None:
@@ -363,7 +365,7 @@ def test_manager_over_the_dbapi_driver_end_to_end() -> None:
     [(op, (_, rows)), _] = conn.log
     assert op == "executemany"
     assert len(rows) == 2
-    assert rows[1][3].endswith('"data":5,"deduplicationId":"' + rows[1][0] + '"}')
+    assert rows[1][3].endswith('"data":5}')
     assert "commit" not in {o for o, _ in conn.log}
 
 

@@ -54,7 +54,7 @@ causes the following PostgreSQL work:
 
 | Stage | Code | Write / Read work on PostgreSQL |
 |---|---|---|
-| Event ingest | `internal/platform/event/repository.go` | Dedup lookup + `INSERT msg_payloads` + `INSERT msg_events` (PK + `deduplication_id` unique + `unprojected` + `unfanned` + `client_id` + `created_at` indexes) |
+| Event ingest | `internal/platform/event/repository.go` | One statement per event: advisory locks per checked deduplication key, the scoped deduplication check, `INSERT msg_events` + `INSERT msg_payloads` (PK + `deduplication_id` unique + `unprojected` + `unfanned` + `client_id` + `created_at` indexes) |
 | Event projection | `internal/stream/events.go` | `FOR UPDATE SKIP LOCKED` on `msg_events` → `INSERT msg_events_read` (+ `msg_event_types_seen`, `msg_event_search_keys`) → **non-HOT `UPDATE msg_events SET projected_at = NOW()`** |
 | Fan-out | `internal/stream/fan_out.go` | `FOR UPDATE SKIP LOCKED` on `msg_events` → **non-HOT `UPDATE msg_events SET fanned_out_at = NOW()`** → `INSERT msg_dispatch_jobs` (PK + `idx_dispatch_jobs_status_group` + `idx_msg_dispatch_jobs_dirty_v2` + secondary indexes) |
 | Scheduler claim | `internal/platform/scheduler/poller.go`, `dispatchjob/claim.go`, `dispatchjob/group_hold.go` | Merge Append across partitions on `idx_dispatch_jobs_status_group` + `GroupHoldersSQL` LATERAL probes → publish to broker → **`UPDATE msg_dispatch_jobs SET status = 'QUEUED'`** |
@@ -200,8 +200,10 @@ internal/msgstore/
 
 ```go
 type EventStore interface {
-    // Ingest stores a batch of events, deduplicating by deduplication_id
-    // within the retention/dedup window. Returns per-event refusals matching
+    // Ingest stores a batch of events, dropping the same event sent again
+    // (its (id, created_at)) and an event whose checked deduplication id is
+    // stored in its scope (client + application) within the dedup window.
+    // Returns per-event refusals matching
     // event.IngestResult semantics.
     Ingest(ctx context.Context, events []event.Event) (event.IngestResult, error)
 
@@ -486,14 +488,26 @@ Every invariant in `internal/platform/dispatchjob/lifecycle.go` is preserved ide
 
 ### 7.1 Event deduplication
 
-Today `event.Repository.Ingest` runs a lookup query against `msg_events` before inserting. In the
-custom engine:
-- An in-memory **rolling dedup index** maps `xxh3_128(deduplication_id) → created_at_unix_sec` (24
+The rules (owner ruling 2026-12-19, `docs/wire-contract.md` "Event ids" and "Event deduplication
+ids") are the same in both stores:
+- An event's id is the event. The caller stamps `created_at` from a TSID id
+  (`event.Repository.StampCreatedAt`), so a resend has the same `(id, created_at)` and is dropped:
+  `msg_events`' primary key on Postgres, `byID` in the engine.
+- A deduplication id is opt-in value deduplication. Empty, the event's own id or `{type}-{id}` is
+  not checked (`event.Event.ValueDeduplicationID`). Any other is checked in its scope, the event's
+  client and application (`event.DeduplicationKey`): the same value from another client or
+  application is another event.
+
+On Postgres, `event.Repository.Ingest` checks inside each event's insert statement (no lookup
+before it), under a transaction-scoped advisory lock per key. In the custom engine (as built, the
+index is keyed by `event.DeduplicationKey.String()`, newest event per key; the design below is the
+target):
+- An in-memory **rolling dedup index** maps `xxh3_128(deduplication key) → created_at_unix_sec` (24
   bytes/entry; **10M distinct events in the dedup window ≈ ~240 MB RAM**, sharded into hourly buckets
   so expired hours drop in O(1) without scanning!).
-- Configurable window (`FC_MSG_STORE_DEDUP_WINDOW`, default `24h` or `72h` — consumer outbox retries
-  complete within minutes to hours; optional Bloom/disk lookup extends to full 90-day retention if
-  strictly required).
+- Configurable window (`FC_MSG_STORE_DEDUP_WINDOW`, default `168h`, matching
+  `event.DeduplicationWindow`: ingestion re-reads, HTTP ingest resends and replayed function emits
+  come later than hours; outbox resends no longer need it, the id covers them).
 - Checkpointed periodically to `events/dedup.snap` and rebuilt by replaying event segments newer
   than the snapshot on startup.
 
@@ -654,7 +668,7 @@ existing behaviour when `FC_MSG_STORE=postgres`:
 | # | Question | Status | Decision |
 |---|---|---|---|
 | D1 | **Payload storage when `FC_MSG_STORE=file://`** | Decided | Reuse `payloadstore`'s `file://` segments (`internal/platform/shared/payloadstore`), keeping `LiveJob` payload-free in RAM. |
-| D2 | **Event deduplication window on custom store** | Decided | Bounded rolling in-memory hash index (`FC_MSG_STORE_DEDUP_WINDOW`, default `72h`), sharded by hour and checkpointed to `dedup.snap`. |
+| D2 | **Event deduplication window on custom store** | Decided | Bounded rolling in-memory index of checked deduplication keys (client + application + id; `FC_MSG_STORE_DEDUP_WINDOW`, default `168h`, as `event.DeduplicationWindow`), sharded by hour and checkpointed to `dedup.snap`. |
 | D3 | **Operator action crash window** (Section 8) | Decided | Write the guarded job transition **and** an `OperatorAuditIntent` (deterministic `audit_id` + `event_id`) in **one atomic WAL frame**; do a synchronous best-effort write to `aud_logs` / `EventStore` for immediate UI visibility, with `pgsink` replaying the intent idempotently (`ON CONFLICT DO NOTHING` / dedup) on crash recovery. Zero lost audit rows or domain events, no 2PC. |
 | D4 | **Default attempt recording on custom store** | Decided | `FC_MSG_STORE_RECORD_SUCCESS_ATTEMPTS=true` by default for full console parity, with opt-out flag (`false`) for 1B+/mo deployments. |
 | D5 | **Slice 5 vs Slice 6 priority** | Decided | Build Slices 1–4 (`file://` local engine + benchmarks) first, then pick Slice 5 (`wal/objstore`) vs. Slice 6 (`wal/raft` / direct router pull) from measured results. |

@@ -208,16 +208,39 @@ func testEventIngestDeduplication(t *testing.T, newStore Factory) {
 	require.NoError(t, err)
 	assert.Equal(t, 0, res2.Inserted)
 
-	found, err := st.Events.FindByDeduplicationID(ctx, dupKey)
+	// The check is scoped to the event's client and application: the same
+	// deduplication id from another client, or from another application, is
+	// another event.
+	otherClient := "clt_" + tsid.GenerateUntyped()
+	fromClient := retry
+	fromClient.ID = tsid.GenerateUntyped()
+	fromClient.ClientID = &otherClient
+	fromApp := retry
+	fromApp.ID = tsid.GenerateUntyped()
+	fromApp.Type = "confother:dedup:item:created"
+	res3, err := st.Events.Ingest(ctx, []event.Event{fromClient, fromApp})
+	require.NoError(t, err)
+	assert.Equal(t, 2, res3.Inserted, "another client or application: another event")
+
+	dupScope, _ := first.DeduplicationKey()
+	uniqScope, _ := second.DeduplicationKey()
+	clientScope, _ := fromClient.DeduplicationKey()
+	found, err := st.Events.FindByDeduplicationID(ctx, dupScope)
 	require.NoError(t, err)
 	require.NotNil(t, found)
 	assert.Equal(t, first.ID, found.ID)
-
-	idMap, err := st.Events.IDsByDeduplicationID(ctx, []string{dupKey, uniqKey, "nonexistent-" + tsid.GenerateUntyped()})
+	found, err = st.Events.FindByDeduplicationID(ctx, clientScope)
 	require.NoError(t, err)
-	assert.Equal(t, map[string]string{
-		dupKey:  first.ID,
-		uniqKey: second.ID,
+	require.NotNil(t, found)
+	assert.Equal(t, fromClient.ID, found.ID)
+
+	missing := event.DeduplicationKey{Application: "conf", ID: "nonexistent-" + tsid.GenerateUntyped()}
+	idMap, err := st.Events.IDsByDeduplicationID(ctx, []event.DeduplicationKey{dupScope, uniqScope, clientScope, missing})
+	require.NoError(t, err)
+	assert.Equal(t, map[event.DeduplicationKey]string{
+		dupScope:    first.ID,
+		uniqScope:   second.ID,
+		clientScope: fromClient.ID,
 	}, idMap)
 }
 

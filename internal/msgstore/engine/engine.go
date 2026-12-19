@@ -588,8 +588,8 @@ func (a *eventStoreAdapter) Ingest(ctx context.Context, events []event.Event) (e
 	}
 	dedups := make([]string, 0, len(events))
 	for i := range events {
-		if events[i].DeduplicationID != "" {
-			dedups = append(dedups, events[i].DeduplicationID)
+		if key, checked := events[i].DeduplicationKey(); checked {
+			dedups = append(dedups, key.String())
 		}
 	}
 	val, err := a.e.submit(ctx, submitKeys{dedupIDs: dedups}, func(now time.Time) ([]msgstore.Frame, func(uint64, *msgstore.ProjectionBatch) any, error) {
@@ -628,16 +628,16 @@ func (a *eventStoreAdapter) FindRawByIDScoped(_ context.Context, id string, acce
 	return a.e.events.findByIDScoped(id, accessibleClientIDs), nil
 }
 
-func (a *eventStoreAdapter) FindByDeduplicationID(_ context.Context, deduplicationID string) (*event.Event, error) {
+func (a *eventStoreAdapter) FindByDeduplicationID(_ context.Context, key event.DeduplicationKey) (*event.Event, error) {
 	a.e.mu.RLock()
 	defer a.e.mu.RUnlock()
-	return a.e.events.findByDedup(deduplicationID, a.e.now()), nil
+	return a.e.events.findByDedup(key, a.e.now()), nil
 }
 
-func (a *eventStoreAdapter) IDsByDeduplicationID(_ context.Context, deduplicationIDs []string) (map[string]string, error) {
+func (a *eventStoreAdapter) IDsByDeduplicationID(_ context.Context, keys []event.DeduplicationKey) (map[event.DeduplicationKey]string, error) {
 	a.e.mu.RLock()
 	defer a.e.mu.RUnlock()
-	return a.e.events.idsByDedup(deduplicationIDs, a.e.now()), nil
+	return a.e.events.idsByDedup(keys, a.e.now()), nil
 }
 
 func (a *eventStoreAdapter) ScanRange(ctx context.Context, filter msgstore.ScanFilter, fn func(event.Event) error) error {

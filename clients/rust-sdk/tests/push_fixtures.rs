@@ -1,8 +1,10 @@
-//! The shared push vectors (pinned copies of the framework's
-//! `conformance/outbox/outbox-push.json` and `conformance/push/tickets.json`,
-//! which the Go, TypeScript and Laravel SDKs pin as well): the PUSH rows the
-//! writer produces, the refusals of the builder, and tickets the helper
-//! reproduces byte for byte.
+//! The shared push vectors (pinned copies of the Go SDK's `outbox-push.json`,
+//! which is authoritative for the SDKs, and of the framework's
+//! `conformance/push/tickets.json`; the TypeScript and Laravel SDKs pin them as
+//! well): the PUSH rows the writer produces, the refusals of the builder, and
+//! tickets the helper reproduces byte for byte. `outbox-push.json` no longer
+//! carries a `deduplicationId` on EVENT rows, so it differs from the
+//! framework's copy, which still does.
 
 #![cfg(all(feature = "outbox", feature = "push-tickets"))]
 #![allow(
@@ -161,7 +163,20 @@ async fn the_builder_refuses_the_vectors_invalid_pushes() {
 }
 
 #[test]
-fn the_pinned_vectors_are_the_framework_copies() {
+fn the_pinned_outbox_push_vector_is_the_go_sdks_copy() {
+    let go = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../pkg/fcsdk/outbox/testdata/conformance/outbox-push.json");
+    if go.is_file() {
+        assert_eq!(
+            fs::read(&go).unwrap(),
+            read("outbox-push.json").into_bytes(),
+            "tests/fixtures/push/outbox-push.json differs from the Go SDK's: copy it again"
+        );
+    }
+}
+
+#[test]
+fn the_pinned_tickets_vector_is_the_framework_copy() {
     // Compared when the framework checkout is beside this repository (or
     // FC_FRAMEWORK_DIR names it), so a vector change there fails here.
     let root = std::env::var("FC_FRAMEWORK_DIR").unwrap_or_else(|_| {
@@ -170,19 +185,13 @@ fn the_pinned_vectors_are_the_framework_copies() {
             env!("CARGO_MANIFEST_DIR")
         )
     });
-    let conf = Path::new(&root).join("conformance");
-    for (rel, name) in [
-        ("outbox/outbox-push.json", "outbox-push.json"),
-        ("push/tickets.json", "tickets.json"),
-    ] {
-        let f = conf.join(rel);
-        if f.is_file() {
-            assert_eq!(
-                fs::read(&f).unwrap(),
-                read(name).into_bytes(),
-                "tests/fixtures/push/{name} differs from the framework's: copy it again"
-            );
-        }
+    let f = Path::new(&root).join("conformance/push/tickets.json");
+    if f.is_file() {
+        assert_eq!(
+            fs::read(&f).unwrap(),
+            read("tickets.json").into_bytes(),
+            "tests/fixtures/push/tickets.json differs from the framework's: copy it again"
+        );
     }
 }
 

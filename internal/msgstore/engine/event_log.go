@@ -22,7 +22,9 @@ type dedupEntry struct {
 type eventState struct {
 	dedupWindow time.Duration
 	byID        map[string]*event.Event
-	byDedup     map[string]dedupEntry
+	// byDedup holds the newest event of each checked deduplication id in its
+	// scope, by event.DeduplicationKey.String().
+	byDedup map[string]dedupEntry
 	// ordered keeps events sorted ascending by (created_at, id) so ScanRange
 	// can binary-search directly to [From, To] in O(log N + K).
 	ordered []*event.Event
@@ -91,8 +93,13 @@ func cloneEvent(e *event.Event) event.Event {
 }
 
 // filterNew deduplicates incoming events against the rolling dedup window and
-// within the batch itself (first occurrence wins). Returns the normalized
-// events to persist.
+// within the batch itself (first occurrence wins), and drops an event whose
+// (id, created_at) is already held (the same event sent again, with created_at
+// from its TSID id: event.Repository.StampCreatedAt). Only a deduplication id
+// that does not restate the event id is checked
+// (event.Event.ValueDeduplicationID), in its scope (event.DeduplicationKey:
+// the client and application), as event.Repository.Ingest does. Returns
+// the normalized events to persist.
 func (s *eventState) filterNew(events []event.Event, now time.Time) []event.Event {
 	cutoff := now.Add(-s.dedupWindow)
 	batchSeen := make(map[string]struct{}, len(events))
@@ -119,14 +126,15 @@ func (s *eventState) filterNew(events []event.Event, now time.Time) []event.Even
 		if e.DataSize == 0 && len(e.Data) > 0 {
 			e.DataSize = len(e.Data)
 		}
-		if e.DeduplicationID != "" {
-			if _, dup := batchSeen[e.DeduplicationID]; dup {
+		if dk, checked := e.DeduplicationKey(); checked {
+			key := dk.String()
+			if _, dup := batchSeen[key]; dup {
 				continue
 			}
-			if prev, exists := s.byDedup[e.DeduplicationID]; exists && !prev.createdAt.Before(cutoff) {
+			if prev, exists := s.byDedup[key]; exists && !prev.createdAt.Before(cutoff) {
 				continue
 			}
-			batchSeen[e.DeduplicationID] = struct{}{}
+			batchSeen[key] = struct{}{}
 		}
 		if existing, exists := s.byID[e.ID]; exists && existing.CreatedAt.Equal(e.CreatedAt) {
 			continue
@@ -146,10 +154,11 @@ func (s *eventState) applyBatch(events []event.Event) {
 		}
 		ptr := &ev
 		s.byID[ev.ID] = ptr
-		if ev.DeduplicationID != "" {
-			prev, ok := s.byDedup[ev.DeduplicationID]
+		if dk, checked := ev.DeduplicationKey(); checked {
+			key := dk.String()
+			prev, ok := s.byDedup[key]
 			if !ok || !ev.CreatedAt.Before(prev.createdAt) {
-				s.byDedup[ev.DeduplicationID] = dedupEntry{eventID: ev.ID, createdAt: ev.CreatedAt}
+				s.byDedup[key] = dedupEntry{eventID: ev.ID, createdAt: ev.CreatedAt}
 			}
 		}
 		// Fast path: append when strictly >= last element (normal monotonic ingest).
@@ -188,11 +197,11 @@ func eventVisibleToScope(ev *event.Event, accessibleClientIDs *[]string) bool {
 	return app != "platform"
 }
 
-func (s *eventState) findByDedup(dedupID string, now time.Time) *event.Event {
-	if dedupID == "" {
+func (s *eventState) findByDedup(key event.DeduplicationKey, now time.Time) *event.Event {
+	if key.ID == "" {
 		return nil
 	}
-	entry, ok := s.byDedup[dedupID]
+	entry, ok := s.byDedup[key.String()]
 	if !ok {
 		return nil
 	}
@@ -208,15 +217,15 @@ func (s *eventState) findByDedup(dedupID string, now time.Time) *event.Event {
 	return &cp
 }
 
-func (s *eventState) idsByDedup(dedupIDs []string, now time.Time) map[string]string {
-	out := make(map[string]string, len(dedupIDs))
+func (s *eventState) idsByDedup(keys []event.DeduplicationKey, now time.Time) map[event.DeduplicationKey]string {
+	out := make(map[event.DeduplicationKey]string, len(keys))
 	cutoff := now.Add(-s.dedupWindow - time.Hour)
-	for _, id := range dedupIDs {
-		if id == "" {
+	for _, k := range keys {
+		if k.ID == "" {
 			continue
 		}
-		if entry, ok := s.byDedup[id]; ok && !entry.createdAt.Before(cutoff) {
-			out[id] = entry.eventID
+		if entry, ok := s.byDedup[k.String()]; ok && !entry.createdAt.Before(cutoff) {
+			out[k] = entry.eventID
 		}
 	}
 	return out

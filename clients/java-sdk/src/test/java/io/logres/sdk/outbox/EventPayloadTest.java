@@ -13,9 +13,9 @@ import tools.jackson.databind.ObjectMapper;
 
 /**
  * EVENT and AUDIT_LOG rows against the platform's ingest (docs/platform-bug-fixes.md F13, F14):
- * a missing source is left out so the platform defaults it, every event carries a
- * deduplication id so a batch the outbox processor sends again does not create a second event,
- * and an injected clock dates the row and the audit entry.
+ * a missing source is left out so the platform defaults it, a deduplication id is written only
+ * when the application sets one (the row id, sent as the event's id, already makes a resend the
+ * same event), and an injected clock dates the row and the audit entry.
  */
 class EventPayloadTest {
 
@@ -33,15 +33,30 @@ class EventPayloadTest {
     }
 
     @Test
-    void theDeduplicationIdDefaultsToTheRowId() {
+    void noDeduplicationIdIsWrittenByDefault() {
         OutboxManagerTest.CapturingDriver driver = new OutboxManagerTest.CapturingDriver();
         OutboxManager outbox = new OutboxManager(driver, "clt_1");
-        String id = outbox.createEvent(CreateEventDto.create("orders:sales:order:created", Map.of()));
-        assertEquals(id, MAPPER.readTree(driver.inserted.getFirst().payload()).get("deduplicationId").asString());
+        outbox.createEvent(CreateEventDto.create("orders:sales:order:created", Map.of()));
+        outbox.createEvents(java.util.List.of(CreateEventDto.create("orders:sales:order:created", Map.of())));
+        for (OutboxMessage row : driver.inserted) {
+            assertFalse(MAPPER.readTree(row.payload()).has("deduplicationId"), row.payload());
+        }
+    }
 
-        outbox.createEvent(CreateEventDto.create("orders:sales:order:created", Map.of())
-                .withDeduplicationId("mine"));
-        assertEquals("mine", MAPPER.readTree(driver.inserted.get(1).payload()).get("deduplicationId").asString());
+    @Test
+    void anExplicitDeduplicationIdIsWrittenAsGivenAndABlankOneMeansNone() {
+        OutboxManagerTest.CapturingDriver driver = new OutboxManagerTest.CapturingDriver();
+        OutboxManager outbox = new OutboxManager(driver, "clt_1");
+        CreateEventDto base = CreateEventDto.create("orders:sales:order:shipped", Map.of());
+        outbox.createEvent(base.withDeduplicationId("order-shipped:o1"));
+        outbox.createEvent(base.withDeduplicationId(""));
+        outbox.createEvent(base.withDeduplicationId("   "));
+        outbox.createEvent(base.withDeduplicationId(null));
+        assertEquals("order-shipped:o1",
+                MAPPER.readTree(driver.inserted.getFirst().payload()).get("deduplicationId").asString());
+        for (OutboxMessage row : driver.inserted.subList(1, 4)) {
+            assertFalse(MAPPER.readTree(row.payload()).has("deduplicationId"), row.payload());
+        }
     }
 
     @Test

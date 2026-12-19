@@ -14,10 +14,11 @@ use Illuminate\Support\Facades\DB;
  * UnitOfWork that dispatches events through the existing `OutboxManager`.
  *
  * On `commit()`, the `DomainEvent` is mapped into a `CreateEventDto`
- * (source / subject / correlationId / messageGroup / deduplicationId plus
- * principalId / executionId / aggregateType as contextData) and inserted
- * into the outbox table. The outbox poller forwards it to the
- * platform.
+ * (source / subject / correlationId / messageGroup plus
+ * principalId / executionId / aggregateType as contextData, and a
+ * deduplicationId only when the event implements {@link HasDeduplicationId}
+ * with a non-blank value) and inserted into the outbox table. The outbox
+ * poller forwards it to the platform.
  *
  * Authoring goes through the use-case envelope ({@link Operation} +
  * {@link Runner::run()}): `run` calls {@link transaction()} to open one
@@ -143,7 +144,6 @@ final class OutboxUnitOfWork implements PushesUnitOfWork
             ->withSubject($event->subject())
             ->withCorrelationId($event->correlationId())
             ->withMessageGroup($event->messageGroup())
-            ->withDeduplicationId("{$event->eventType()}-{$event->eventId()}")
             ->withContextData([
                 ['key' => 'principalId',   'value' => $event->principalId()],
                 ['key' => 'executionId',   'value' => $event->executionId()],
@@ -152,6 +152,11 @@ final class OutboxUnitOfWork implements PushesUnitOfWork
 
         if ($event->causationId() !== null) {
             $dto = $dto->withCausationId($event->causationId());
+        }
+
+        // Value deduplication is opt-in: only a non-blank value is written.
+        if ($event instanceof HasDeduplicationId && trim($event->deduplicationId()) !== '') {
+            $dto = $dto->withDeduplicationId($event->deduplicationId());
         }
 
         // Client linkage (platform resolves the code → client_id at ingest).

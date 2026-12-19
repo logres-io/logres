@@ -1,6 +1,8 @@
-//! The EVENT rows of the shared outbox vector (the Go SDK's `outbox.json`, read in place;
-//! the framework's `conformance/outbox/outbox.json` is the same file) carry the event's id as
-//! `deduplicationId`. The Rust SDK writes the row id there unless the event sets one.
+//! The EVENT rows of the shared outbox vector (the Go SDK's `outbox.json`, read in place; that
+//! copy is authoritative for the SDKs) carry no `deduplicationId`: the outbox processor sends the
+//! row id as the event's id, so a resend is the same event without one. It differs from the
+//! framework's `conformance/outbox/outbox.json`, which still carries one. The Rust SDK writes a
+//! deduplication id only when the event sets a non-blank one.
 //!
 //! `serde_json::Value` sorts object keys here, so the `data` text is compared decoded; the
 //! outer members' order is checked on the emitted text.
@@ -118,14 +120,24 @@ fn the_vectors_event_rows_are_reproduced() {
                 i
             };
             assert_eq!(rank(&a), rank(&b));
-            assert!(got.contains(&format!("\"deduplicationId\":\"{id}\"")));
+            assert!(!got.contains("\"deduplicationId\""));
+
+            // An empty deduplication id means none.
+            let blank = build(ev, &case["context"])
+                .deduplication_id("")
+                .to_payload_for_row("another-row")
+                .unwrap();
+            assert_eq!(blank, got);
 
             // An explicit value is written as given.
             let explicit = build(ev, &case["context"])
-                .deduplication_id(id)
-                .to_payload_for_row("another-row")
+                .deduplication_id("order-shipped:x")
+                .to_payload_for_row(id)
                 .unwrap();
-            assert_eq!(explicit, got);
+            assert_eq!(
+                decoded(&explicit)["deduplicationId"],
+                Value::from("order-shipped:x")
+            );
             checked += 1;
         }
     }

@@ -160,14 +160,15 @@ def test_event_payloads_match_the_vector_exactly(case: dict[str, Any]) -> None:
     assert len(want) == len(case["events"])
     for ev, row in zip(case["events"], want, strict=True):
         dto = build_event(ev, case["context"])
-        # The row id the vector pins is the event id; the default dedup id is that row id.
+        # The row id the vector pins is the event id; it does not become a dedup id.
         payload = dto.to_payload(ev["eventId"])
+        assert "deduplicationId" not in payload
         assert compact(payload) == row["payloadText"]
         assert canonical(payload) == canonical(row["payload"])
         assert len(row["payloadText"].encode("utf-8")) == row["payload_size"]
-        # An explicit value is written as given.
-        explicit = dto.with_deduplication_id(ev["eventId"]).to_payload("another-row")
-        assert compact(explicit) == row["payloadText"]
+        # An empty deduplication id means none.
+        blank = dto.with_deduplication_id("").to_payload("another-row")
+        assert compact(blank) == row["payloadText"]
 
 
 @pytest.mark.parametrize("case", CASES, ids=[c["name"][:60] for c in CASES])

@@ -165,7 +165,7 @@ row and is not sent with the event.
 | `source` | `withSource` | Defaults to `application:subdomain` of the type. |
 | `subject` | `withSubject` | What the event is about, for example `sales.order.<id>`. |
 | `correlationId`, `causationId` | `withCorrelationId`, `withCausationId` | Tie the event to the request or event that caused it. |
-| `deduplicationId` | `withDeduplicationId` | Defaults to the row id, so a batch the relay sends twice stores one event. Set your own when the key should be a business identifier. |
+| `deduplicationId` | `withDeduplicationId` / `deduplication_id`; Go: the event's `DeduplicationID()` | Optional, and not needed for retries: the relay sends the row id as the event's id, so a batch it sends twice stores one event. Set one only when the same business fact can be produced twice under different ids (a webhook delivered twice, an import run again), naming the fact: `order-shipped:{orderId}`. The platform drops a second event with that key stored in the last 7 days. Empty means none. See [duplicates](/concepts/events/#duplicates). |
 | `contextData` | `withContextData` (Java, TypeScript, PHP), `context` (Rust) | Extra key/value pairs carried to subscribers' jobs as metadata. |
 
 ## 3. Queue a dispatch job (optional)
@@ -237,9 +237,10 @@ this endpoint with this payload, reliably". It goes into the same table and the 
   </TabItem>
 </LangTabs>
 
-- **Idempotency.** Dispatch jobs are not deduplicated by id. An `idempotencyKey` (at most 100
-  characters) makes the create idempotent within the job's application and client: a repeat creates
-  nothing and answers the first job's id. Keys are kept for 7 days.
+- **Idempotency.** A job whose id is a TSID (the SDKs' default) is deduplicated by its id: a batch the
+  relay sends twice creates it once. An `idempotencyKey` (at most 100 characters) covers a job without
+  a stable id, within the job's application and client: a repeat creates nothing and answers the first
+  job's id. Keys are kept for 7 days.
 - **Who signs it.** Name a connection (`withConnectionId`) to have that connection's service account
   sign the delivery and to let pausing the connection hold the job; otherwise the application's
   service account signs. See [who signs a delivery](/concepts/subscriptions-and-connections/#who-signs-a-delivery).

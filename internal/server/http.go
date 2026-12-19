@@ -14,6 +14,7 @@ import (
 	"github.com/logres-io/logres/internal/msgstore"
 	"github.com/logres-io/logres/internal/platform/credentialpublish"
 	"github.com/logres-io/logres/internal/platform/dispatchjob"
+	"github.com/logres-io/logres/internal/platform/event"
 	"github.com/logres-io/logres/internal/platform/ingestion"
 	schedulerpkg "github.com/logres-io/logres/internal/platform/scheduler"
 	"github.com/logres-io/logres/internal/platform/shared/payloadstore"
@@ -155,8 +156,9 @@ func runtimeMetricsHandler(scheduler bool, extra ...prometheus.Gatherer) http.Ha
 	// The secret reference resolver's counters (function settings, config
 	// secrets and ingestion secrets that point at AWS).
 	// The payload store's series (docs/payload-offload-design.md, section 13).
+	// The event write path's id-time fallback and id collision counters.
 	gatherers := prometheus.Gatherers{
-		reg, dispatchjob.MetricsRegistry, ingestion.MetricsRegistry, secretref.MetricsRegistry,
+		reg, dispatchjob.MetricsRegistry, event.MetricsRegistry, ingestion.MetricsRegistry, secretref.MetricsRegistry,
 		payloadstore.MetricsRegistry, msgstore.MetricsRegistry, credentialpublish.MetricsRegistry, mail.MetricsRegistry,
 	}
 	if scheduler {

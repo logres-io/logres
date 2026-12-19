@@ -136,6 +136,7 @@ def test_event_payload_members_and_order() -> None:
         .with_subject("sales.order.o1")
         .with_correlation_id("c1")
         .with_causation_id("k1")
+        .with_deduplication_id("order-placed:o1")
         .with_message_group("g")
         .with_client_code("acme")
         .with_context_data([("principalId", "u1")])
@@ -164,18 +165,20 @@ def test_event_payload_members_and_order() -> None:
 
 def test_none_members_are_left_out() -> None:
     p = CreateEventDto.create(TYPE, {}).to_payload()
-    assert list(p) == ["specVersion", "type", "data"]  # no deduplicationId without a row id
+    assert list(p) == ["specVersion", "type", "data"]
 
 
-def test_deduplication_id_defaults_to_the_row_id() -> None:
+def test_no_deduplication_id_by_default_and_the_row_id_does_not_become_one() -> None:
     event = CreateEventDto.create(TYPE, {"a": 1})
-    assert event.to_payload("row-1")["deduplicationId"] == "row-1"
+    assert "deduplicationId" not in event.to_payload("row-1")
 
 
-def test_explicit_deduplication_id_wins_and_a_blank_one_does_not() -> None:
+def test_explicit_deduplication_id_is_written_as_given_and_a_blank_one_means_none() -> None:
     event = CreateEventDto.create(TYPE, {})
-    assert event.with_deduplication_id("mine").to_payload("row-1")["deduplicationId"] == "mine"
-    assert event.with_deduplication_id("  ").to_payload("row-1")["deduplicationId"] == "row-1"
+    explicit = event.with_deduplication_id("order-shipped:o1").to_payload("row-1")
+    assert explicit["deduplicationId"] == "order-shipped:o1"
+    assert "deduplicationId" not in event.with_deduplication_id("").to_payload("row-1")
+    assert "deduplicationId" not in event.with_deduplication_id("  ").to_payload("row-1")
 
 
 @pytest.mark.parametrize("code", ["order", "a:b", "a:b:c", "a:b:c:d:e", "a::c:d", "a:b:c: ", ""])

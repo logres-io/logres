@@ -104,12 +104,12 @@ func registerBFF(api huma.API, s *State, base, opPrefix, tag string) {
 // (InsertBatch with one item — event ingest bypasses the UoW per
 // docs/conventions.md §3).
 //
-// Known divergence from the historical contract: the event repository
-// deliberately has no find_by_deduplication_id, so the idempotent dedup-hit path (200 +
-// isDuplicate=true returning the existing event) is not implemented —
-// every accepted request inserts and responds 201 with isDuplicate=false.
-// The Laravel SDK decodes CreateEventResponse on both 200 and 201, so the
-// contract holds either way. dispatchJobCount is always 0
+// A request that stores nothing answers isDuplicate=true (owner ruling
+// 2026-12-19): the same event sent again (its id, whose TSID time is its
+// created_at), or an event whose checked deduplication id is already stored
+// in its scope, which is then the event answered. The status stays 201
+// either way (the historical contract answered a duplicate 200; the Laravel
+// SDK decodes CreateEventResponse on both). dispatchJobCount is always 0
 // (jobs are fanned out by the stream processor, not inline).
 func (s *State) create(ctx context.Context, in *apicommon.In[CreateEventRequest]) (*apicommon.Out[CreateEventResponse], error) {
 	ac := auth.FromContext(ctx)
@@ -151,6 +151,9 @@ func (s *State) create(ctx context.Context, in *apicommon.In[CreateEventRequest]
 	}
 
 	ev := event.New(req.EventType, req.Source, req.Subject, req.Data)
+	if req.ID != "" {
+		ev.ID = req.ID
+	}
 	if req.DeduplicationID != "" {
 		ev.DeduplicationID = req.DeduplicationID
 	}
@@ -167,6 +170,11 @@ func (s *State) create(ctx context.Context, in *apicommon.In[CreateEventRequest]
 	if err := s.Repo.Payloads().CheckSize(len(ev.Data)); err != nil {
 		return nil, sdk.PayloadError(err)
 	}
+	// created_at from the (minted) id, as on the batch: one rule for every
+	// event.
+	evs := []event.Event{*ev}
+	s.Repo.StampCreatedAt(ctx, evs)
+	*ev = evs[0]
 	if s.Stream != nil {
 		isStream, err := s.Stream.IsStreamEvent(ctx, ev.Type)
 		if err != nil {
@@ -189,13 +197,32 @@ func (s *State) create(ctx context.Context, in *apicommon.In[CreateEventRequest]
 			}
 		}
 	}
-	if _, err := s.Repo.InsertBatch(ctx, []event.Event{*ev}); err != nil {
+	inserted, err := s.Repo.InsertBatch(ctx, []event.Event{*ev})
+	if err != nil {
 		// The payload table refused the data (FC_PAYLOAD_TABLE_WRITES): 400
 		// PAYLOAD_TOO_LARGE / PAYLOAD_NOT_TEXT, 503 PAYLOAD_STORE_UNAVAILABLE.
 		if pe := sdk.PayloadError(err); pe != nil {
 			return nil, pe
 		}
 		return nil, usecase.Internal("REPO", "insert failed", err)
+	}
+	if inserted == 0 {
+		// Nothing stored: the same event was (this one, as sent), or an
+		// event with its deduplication id was (that one).
+		answer := ev
+		if key, checked := ev.DeduplicationKey(); checked {
+			stored, err := s.Repo.FindByDeduplicationID(ctx, key)
+			if err != nil {
+				return nil, usecase.Internal("REPO", "find by deduplication id failed", err)
+			}
+			if stored != nil {
+				answer = stored
+			}
+		}
+		return &apicommon.Out[CreateEventResponse]{Body: CreateEventResponse{
+			Event:       createdFromEntity(answer),
+			IsDuplicate: true,
+		}}, nil
 	}
 	return &apicommon.Out[CreateEventResponse]{Body: CreateEventResponse{
 		Event:            createdFromEntity(ev),
@@ -245,8 +272,9 @@ func (s *State) batchIngest(ctx context.Context, in *apicommon.In[BatchRequest])
 		// encoded object; store the object (F13, sdk.UnwrapEncodedJSON for
 		// the exact rule). The singular POST /api/events is not changed.
 		ev := event.New(it.Type, it.Source, it.Subject, sdk.UnwrapEncodedJSON(it.Data))
-		// The producer's own time, when it sent one; createdAt (ingest
-		// time, the partition key and every ordering's clock) is not moved.
+		// The producer's own time, when it sent one; createdAt (the
+		// partition key and every ordering's clock: the id's time for a
+		// TSID id, else the ingest time) is not moved by it.
 		occurred, msg := batchItemTime(it.Time, now)
 		if msg != "" {
 			results[i] = BatchResultItem{ID: it.ID, Status: "BAD_REQUEST", Error: msg}
@@ -292,6 +320,10 @@ func (s *State) batchIngest(ctx context.Context, in *apicommon.In[BatchRequest])
 		events = append(events, *ev)
 		eventSlot = append(eventSlot, i)
 	}
+	// Each event's created_at from its id, before anything is stored under
+	// it: an event sent again then meets itself in the insert and creates
+	// nothing (event.Repository.Ingest).
+	s.Repo.StampCreatedAt(ctx, events)
 	durableEvents := events
 	durableSlots := eventSlot
 	if s.Stream != nil && len(events) > 0 {
@@ -351,8 +383,9 @@ func (s *State) batchIngest(ctx context.Context, in *apicommon.In[BatchRequest])
 		refused = res.Refused
 	}
 	// Insert is all-or-nothing for the valid items, so each reports SUCCESS —
-	// including one dropped as a deduplication repeat, which is the
-	// idempotent outcome the sender wants acknowledged — except one whose
+	// including one sent again under its id, or dropped for a deduplication
+	// id already stored, which is the idempotent outcome the sender wants
+	// acknowledged — except one whose
 	// data the payload table refused (FC_PAYLOAD_TABLE_WRITES,
 	// docs/payload-offload-design.md, sections 7 and 8): BAD_REQUEST
 	// PAYLOAD_TOO_LARGE or PAYLOAD_NOT_TEXT for good, INTERNAL_ERROR

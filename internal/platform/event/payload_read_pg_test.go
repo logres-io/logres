@@ -119,7 +119,7 @@ func TestEventReads_LegacyRowReadsAsBefore(t *testing.T) {
 	require.NotNil(t, got)
 	assert.JSONEq(t, rawText, string(got.Data))
 
-	byDedup, err := repo.FindByDeduplicationID(ctx, id)
+	byDedup, err := repo.FindByDeduplicationID(ctx, storedDedupKey(t, id))
 	require.NoError(t, err)
 	require.NotNil(t, byDedup)
 	assert.Equal(t, id, byDedup.ID)
@@ -202,7 +202,7 @@ func TestEventReads_NewShapeOffloaded(t *testing.T) {
 		assert.True(t, got.DataOffloaded)
 		assert.Equal(t, len(data), got.DataSize)
 	}
-	byDedup, err := repo.FindByDeduplicationID(ctx, ids[0])
+	byDedup, err := repo.FindByDeduplicationID(ctx, storedDedupKey(t, ids[0]))
 	require.NoError(t, err)
 	require.NotNil(t, byDedup)
 	assert.True(t, byDedup.DataOffloaded, "the dedup lookup answers an id; it leaves the data out")

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"hash/fnv"
 	"log/slog"
 	"slices"
 	"strings"
@@ -14,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/logres-io/logres/internal/platform/searchkey"
+	"github.com/logres-io/logres/internal/platform/shared/idtime"
 	"github.com/logres-io/logres/internal/platform/shared/payloadstore"
 	"github.com/logres-io/logres/internal/platform/shared/repocommon"
 )
@@ -24,8 +26,8 @@ import (
 type WriteStore interface {
 	Ingest(ctx context.Context, events []Event) (IngestResult, error)
 	FindRawByID(ctx context.Context, id string) (*Event, error)
-	FindByDeduplicationID(ctx context.Context, dedupID string) (*Event, error)
-	IDsByDeduplicationID(ctx context.Context, dedupIDs []string) (map[string]string, error)
+	FindByDeduplicationID(ctx context.Context, key DeduplicationKey) (*Event, error)
+	IDsByDeduplicationID(ctx context.Context, keys []DeduplicationKey) (map[DeduplicationKey]string, error)
 }
 
 // Repository owns the msg_events (write) + msg_events_read (read)
@@ -42,10 +44,15 @@ type Repository struct {
 	// store, when non-nil, handles write-side event ingestion and raw/dedup
 	// lookups (FC_MSG_STORE != postgres). Read-table queries still hit PG.
 	store WriteStore
+	// window caches the partition bounds StampCreatedAt checks an event id's
+	// time against (created_at.go).
+	window *idtime.Window
 }
 
 // NewRepository wires a repo.
-func NewRepository(pool *pgxpool.Pool) *Repository { return &Repository{pool: pool} }
+func NewRepository(pool *pgxpool.Pool) *Repository {
+	return &Repository{pool: pool, window: idtime.NewWindow(createdAtTables...)}
+}
 
 // UseWriteStore attaches a pluggable write-side EventStore. Called once at
 // startup before serving traffic; nil leaves PostgreSQL as the write backend.
@@ -155,11 +162,9 @@ func (r *Repository) resolveData(ctx context.Context, e *Event) {
 	e.Data = json.RawMessage(b)
 }
 
-// InsertBatch writes a batch of events to msg_events. Used by the
-// POST /api/events/batch endpoint that consumer apps' outbox processors
-// send to. Idempotent via deduplication_id: an event whose deduplication_id
-// is already stored, or repeats one earlier in the same batch, is dropped
-// and not counted.
+// InsertBatch writes a batch of events to msg_events. Used by the callers of
+// one event (POST /api/events, the function control plane's emit). See Ingest
+// for the deduplication.
 //
 // It is Ingest for a caller that does not report per event: the events that
 // can be stored are, and the first event refused (see Ingest) is returned as
@@ -193,55 +198,100 @@ type IngestResult struct {
 	Refused []error
 }
 
-// Ingest writes a batch of events to msg_events, reporting per event. See
-// InsertBatch for the deduplication.
+// Ingest writes a batch of events to msg_events, reporting per event.
 //
-// The unique index on msg_events is (deduplication_id, created_at) because
-// the table is partitioned by created_at and Postgres requires the partition
-// key in every unique index. ON CONFLICT therefore only catches a repeat
-// that carries the identical created_at — which a retry of the same batch
-// never does, since created_at is stamped per request. So the real dedup
-// is the lookup below; ON CONFLICT DO NOTHING stays as the last line of
-// defence. There is a window between the lookup and the insert in which two
-// concurrent requests with the same deduplication_id both land; the outbox
-// retry that dedup exists for is sequential, so that window is accepted.
+// Deduplication (owner ruling 2026-12-19), two rules:
+//
+//   - An event's id is the event. The caller stamps created_at from a TSID id
+//     first (StampCreatedAt), so an event sent again meets its own primary
+//     key (id, created_at) and the bare ON CONFLICT DO NOTHING makes nothing.
+//     A different event under the same (id, created_at) is not lost: it is
+//     created at its arrival time (CreateCollided).
+//   - A deduplication id is opt-in value deduplication. One that is empty or
+//     only restates the id (Event.ValueDeduplicationID) is not checked. Any
+//     other is checked in the statement that inserts the event, in its scope
+//     (DeduplicationKey: the event's client and application): the row is
+//     inserted only when no event of the same client and application with
+//     that deduplication id was stored with created_at in the last
+//     DeduplicationWindow, so Postgres opens only those partitions. Before
+//     the checks the transaction takes a pg_advisory_xact_lock per checked
+//     key (hashed, in sorted order, so two batches sharing keys wait on each
+//     other rather than deadlock): a concurrent request with the same key
+//     waits for this one to commit and then sees its row. Within one batch the
+//     statements run in order, so the earlier event with a deduplication id
+//     wins.
+//
+// A dropped duplicate is not counted in Inserted and is not refused: the
+// sender is answered as for a stored event. The unique index on
+// (deduplication_id, created_at) is not scoped: an empty deduplication id is
+// stored as NULL, which it never matches, and an event it drops for another
+// scope's row (the same deduplication id at the same instant) is created at
+// its arrival time (CreateCollided).
 //
 // The shape written (docs/payload-offload-design.md, section 10) follows the
 // payload service's switch (payloadstore.Service.TableWrites):
 //
 //   - off (or no payload service): the data in msg_events.data, as JSONB,
 //     exactly as before.
-//   - on: the data of each event that survives the duplicate check is
-//     prepared by the payload service (payloadstore.Service.Prepare: the
-//     bytes as received, offloaded above the threshold, the store written
-//     before anything is inserted and never inside a transaction), and the
-//     event row is written with payload_id and a NULL data in the same
-//     statement as its payload row, which is inserted only when the event
-//     row was (so a dropped conflict leaves no payload row). An event the
-//     payload service refuses is reported in Refused and the rest are
-//     stored. An event with no data is given the data "{}", as the legacy
-//     shape stores it, so what its subscribers receive does not change.
+//   - on: the data of each event is prepared by the payload service
+//     (payloadstore.Service.Prepare: the bytes as received, offloaded above
+//     the threshold, the store written before anything is inserted and never
+//     inside a transaction), and the event row is written with payload_id and
+//     a NULL data in the same statement as its payload row, which is inserted
+//     only when the event row was (so a dropped duplicate leaves no payload
+//     row; an offloaded object of a duplicate is left to the store's
+//     expiry). An event the payload service refuses is reported in Refused
+//     and the rest are stored. An event with no data is given the data "{}",
+//     as the legacy shape stores it, so what its subscribers receive does not
+//     change.
 func (r *Repository) Ingest(ctx context.Context, events []Event) (IngestResult, error) {
 	p, err := r.PrepareIngest(ctx, events)
 	if err != nil {
 		return IngestResult{Refused: make([]error, len(events))}, err
 	}
-	return p.Insert(ctx, r.pool)
+	res, err := p.Insert(ctx, r.pool)
+	if err != nil {
+		return res, err
+	}
+	return p.CreateCollided(ctx, res)
 }
 
 // PreparedIngest is a batch of events PrepareIngest has checked and prepared:
-// the statements that insert them, not yet sent. Insert sends them, once.
+// the statements that insert them, not yet sent. Insert sends them, once;
+// CreateCollided then stores what an id collision displaced.
 type PreparedIngest struct {
 	res   IngestResult
 	batch *pgx.Batch
-	// newShape says, per queued statement, whether it is the payload
-	// table's (it answers a row count).
-	newShape []bool
+	// locked: the batch begins with the statement that takes the advisory
+	// locks of its checked deduplication ids.
+	locked bool
+	// stmts holds, per queued insert statement, the position of its event.
+	stmts []int
+	// events are the events given (created_at set), in their order; outcome
+	// is, per event, what its insert did.
+	events  []Event
+	outcome []outcome
+	repo    *Repository
 	// store + storeEvents are used when Repository.store != nil.
 	store       WriteStore
 	storeEvents []Event
 	storeIdx    []int
 }
+
+// outcome is what an event's insert did.
+type outcome uint8
+
+const (
+	// outcomeInserted: the row was inserted. (The zero value: not sent,
+	// because refused or Insert has not run.)
+	outcomeInserted outcome = iota + 1
+	// outcomeValueDuplicate: an event with its deduplication id was stored
+	// within DeduplicationWindow (or earlier in the batch); nothing inserted.
+	outcomeValueDuplicate
+	// outcomeMet: the insert met an existing row on (id, created_at) or
+	// (deduplication_id, created_at); CreateCollided tells which.
+	outcomeMet
+)
 
 // BatchSender is what Insert sends the statements through: the pool, or a
 // transaction of the caller's.
@@ -249,13 +299,20 @@ type BatchSender interface {
 	SendBatch(ctx context.Context, b *pgx.Batch) pgx.BatchResults
 }
 
-// PrepareIngest is Ingest up to the insert: the duplicate lookup, the
-// payloads' preparation (the payload store written, outside any transaction)
-// and the statements. Insert then stores the events, in a transaction of the
-// caller's when it needs them stored with something it checks there (the
-// ingestion runtime API holds the ingestion's lease row while it inserts).
+// txBeginner is a BatchSender that can open a transaction (the pool).
+type txBeginner interface {
+	Begin(ctx context.Context) (pgx.Tx, error)
+}
+
+// PrepareIngest is Ingest up to the insert: the payloads' preparation (the
+// payload store written, outside any transaction) and the statements. Insert
+// then stores the events, in a transaction of the caller's when it needs them
+// stored with something it checks there (the ingestion runtime API holds the
+// ingestion's lease row while it inserts). The events' created_at is used as
+// given (StampCreatedAt sets it); an event with none is given the current
+// time.
 func (r *Repository) PrepareIngest(ctx context.Context, events []Event) (*PreparedIngest, error) {
-	p := &PreparedIngest{res: IngestResult{Refused: make([]error, len(events))}, batch: &pgx.Batch{}}
+	p := &PreparedIngest{res: IngestResult{Refused: make([]error, len(events))}, batch: &pgx.Batch{}, repo: r}
 	if len(events) == 0 {
 		return p, nil
 	}
@@ -300,26 +357,32 @@ func (r *Repository) PrepareIngest(ctx context.Context, events []Event) (*Prepar
 		p.storeIdx = storeIdx
 		return p, nil
 	}
-	kept, err := r.dropDuplicates(ctx, events)
-	if err != nil {
-		return nil, err
-	}
-	if len(kept) == 0 {
-		return p, nil
+	now := time.Now().UTC()
+	p.events = slices.Clone(events)
+	p.outcome = make([]outcome, len(events))
+	for i := range p.events {
+		if p.events[i].CreatedAt.IsZero() {
+			p.events[i].CreatedAt = now
+		}
 	}
 	var prepared []payloadstore.Prepared
 	if r.payloads.TableWrites() {
-		items := make([]payloadstore.Item, len(kept))
-		for k, i := range kept {
-			e := &events[i]
-			items[k] = payloadstore.Item{ClientID: deref(e.ClientID), CreatedAt: e.CreatedAt, Data: []byte(eventData(e.Data))}
+		items := make([]payloadstore.Item, len(p.events))
+		for i := range p.events {
+			e := &p.events[i]
+			items[i] = payloadstore.Item{ClientID: deref(e.ClientID), CreatedAt: e.CreatedAt, Data: []byte(eventData(e.Data))}
 		}
 		// The store is written here, before the insert and outside any
 		// transaction.
 		prepared = r.payloads.Prepare(ctx, items)
 	}
-	for k, i := range kept {
-		e := &events[i]
+	if keys := lockKeys(p.events); len(keys) > 0 {
+		p.batch.Queue(lockDeduplicationIDsSQL, keys)
+		p.locked = true
+	}
+	since := deduplicationSince(0)
+	for i := range p.events {
+		e := &p.events[i]
 		ctxJSON, err := json.Marshal(e.Context)
 		if err != nil {
 			return nil, fmt.Errorf("marshal context: %w", err)
@@ -328,45 +391,37 @@ func (r *Repository) PrepareIngest(ctx context.Context, events []Event) (*Prepar
 		if t.IsZero() {
 			t = e.CreatedAt
 		}
-		if prepared != nil {
-			pp := prepared[k]
+		args := []any{
+			e.ID, e.SpecVersion, e.Type, e.Source, e.Subject, t,
+			e.CorrelationID, e.CausationID, nullIfBlank(e.DeduplicationID), e.MessageGroup,
+			e.ClientID, ctxJSON, e.CreatedAt,
+		}
+		newShape := prepared != nil
+		if newShape {
+			pp := prepared[i]
 			if pp.Err != nil {
 				p.res.Refused[i] = fmt.Errorf("event %s: %w", e.ID, pp.Err)
 				continue
 			}
-			args := append([]any{
-				e.ID, e.SpecVersion, e.Type, e.Source, e.Subject, t,
-				e.CorrelationID, e.CausationID, e.DeduplicationID, e.MessageGroup,
-				e.ClientID, ctxJSON, e.CreatedAt,
-			}, pp.Row.InsertArgs()...)
-			p.batch.Queue(insertEventWithPayloadSQL, args...)
-			p.newShape = append(p.newShape, true)
-			continue
+			args = append(args, pp.Row.InsertArgs()...)
+		} else {
+			args = append(args, rawJSON(e.Data))
 		}
-		// Column set matches the corrected platformsink.Sink shape.
-		// Bare ON CONFLICT DO NOTHING (no conflict target, so no index
-		// inference needed across migration profiles): a dedup collision
-		// drops just that row instead of aborting the whole pipelined
-		// batch, and retried batches are cheap no-ops.
-		p.batch.Queue(
-			`INSERT INTO msg_events
-			     (id, spec_version, type, source, subject, time, data,
-			      correlation_id, causation_id, deduplication_id, message_group,
-			      client_id, context_data, created_at)
-			 VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9, $10, $11, $12, $13::jsonb, $14)
-			 ON CONFLICT DO NOTHING`,
-			e.ID, e.SpecVersion, e.Type, e.Source, e.Subject,
-			t, rawJSON(e.Data),
-			e.CorrelationID, e.CausationID, e.DeduplicationID, e.MessageGroup,
-			e.ClientID, ctxJSON, e.CreatedAt)
-		p.newShape = append(p.newShape, false)
+		checked := e.ValueDeduplicationID() != ""
+		if checked {
+			args = append(args, since)
+		}
+		p.batch.Queue(insertEventSQL[shapeOf(newShape, checked)], args...)
+		p.stmts = append(p.stmts, i)
 	}
 	return p, nil
 }
 
 // Insert sends the prepared statements through db (the pool, or the caller's
 // transaction) and answers what Ingest answers: the events stored, and those
-// the payload service refused.
+// the payload service refused. When the batch checks deduplication ids and db
+// is the pool, it opens a transaction of its own for the advisory locks; a
+// caller's transaction holds them until it ends.
 func (p *PreparedIngest) Insert(ctx context.Context, db BatchSender) (IngestResult, error) {
 	res := p.res
 	if p.store != nil {
@@ -382,52 +437,167 @@ func (p *PreparedIngest) Insert(ctx context.Context, db BatchSender) (IngestResu
 		}
 		return res, err
 	}
-	if len(p.newShape) == 0 {
+	if len(p.stmts) == 0 {
 		return res, nil
 	}
+	if _, inTx := db.(pgx.Tx); p.locked && !inTx {
+		if b, ok := db.(txBeginner); ok {
+			var out IngestResult
+			err := pgx.BeginFunc(ctx, b, func(tx pgx.Tx) error {
+				var err error
+				out, err = p.send(ctx, tx, res)
+				return err
+			})
+			return out, err
+		}
+	}
+	return p.send(ctx, db, res)
+}
+
+// send sends the batch through db and reads each statement's answer into res
+// and the events' outcomes.
+func (p *PreparedIngest) send(ctx context.Context, db BatchSender, res IngestResult) (IngestResult, error) {
 	br := db.SendBatch(ctx, p.batch)
 	defer br.Close()
-	for _, newShape := range p.newShape {
-		if newShape {
-			var n int
-			if err := br.QueryRow().Scan(&n); err != nil {
-				return res, err
-			}
-			res.Inserted += n
-			continue
+	if p.locked {
+		if _, err := br.Exec(); err != nil {
+			return res, fmt.Errorf("lock deduplication ids: %w", err)
 		}
-		tag, err := br.Exec()
-		if err != nil {
+	}
+	for _, i := range p.stmts {
+		var (
+			n   int
+			dup bool
+		)
+		if err := br.QueryRow().Scan(&n, &dup); err != nil {
 			return res, err
 		}
-		if tag.RowsAffected() > 0 {
-			res.Inserted++
+		switch {
+		case n > 0:
+			res.Inserted += n
+			p.outcome[i] = outcomeInserted
+		case dup:
+			p.outcome[i] = outcomeValueDuplicate
+		default:
+			p.outcome[i] = outcomeMet
 		}
 	}
 	return res, nil
 }
 
-// insertEventWithPayloadSQL inserts an event of the new shape and its payload
-// row in one statement: the event row with payload_id and no data, and the
-// payload row only when the event row was inserted (the bare ON CONFLICT DO
-// NOTHING may drop it), so a dropped event leaves no payload row behind. It
-// answers the number of event rows inserted (0 or 1). $1 to $13 are the
-// event's columns, $14 to $18 payloadstore.Row.InsertArgs (id, created_at,
-// data, ref, size), prepared under the event's created_at ($13 and $15 are
-// the same instant).
-const insertEventWithPayloadSQL = `WITH e AS (
-	INSERT INTO msg_events
-	     (id, spec_version, type, source, subject, time,
-	      correlation_id, causation_id, deduplication_id, message_group,
-	      client_id, context_data, created_at, payload_id)
-	 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::jsonb, $13, $14)
-	 ON CONFLICT DO NOTHING
-	 RETURNING 1
-), p AS (
-	INSERT INTO msg_payloads (id, created_at, data, ref, size)
-	SELECT $14::varchar, $15::timestamptz, $16::text, $17::text, $18::integer FROM e
+// lockDeduplicationIDsSQL takes, in the order given, a transaction-scoped
+// advisory lock per key ($1: lockKeys' sorted hashes).
+const lockDeduplicationIDsSQL = `SELECT pg_advisory_xact_lock(t.k)
+  FROM unnest($1::bigint[]) WITH ORDINALITY AS t(k, n) ORDER BY t.n`
+
+// lockKeys are the advisory lock keys of the events' checked deduplication
+// ids: each a 64-bit FNV-1a hash of the id in its scope (DeduplicationKey)
+// under a namespace of its own, distinct and sorted. Two keys sharing a hash
+// share a lock, which costs a wait, never a wrong answer.
+func lockKeys(events []Event) []int64 {
+	seen := map[int64]struct{}{}
+	var keys []int64
+	for i := range events {
+		dk, checked := events[i].DeduplicationKey()
+		if !checked {
+			continue
+		}
+		h := fnv.New64a()
+		_, _ = h.Write([]byte("logres:msg_events:deduplication_id:"))
+		_, _ = h.Write([]byte(dk.String()))
+		k := int64(h.Sum64()) //nolint:gosec // G115: a lock key, any 64 bits do
+		if _, dup := seen[k]; dup {
+			continue
+		}
+		seen[k] = struct{}{}
+		keys = append(keys, k)
+	}
+	slices.Sort(keys)
+	return keys
+}
+
+// The insert statements, by shape (legacy data column or payload row) and by
+// whether the deduplication id is checked: shapeOf's index. Each answers the
+// rows inserted (0 or 1) and whether a stored event already has the
+// deduplication id. The event's columns are $1 to $13 (eventInsertCols); the
+// legacy shape's data is $14, the new shape's payloadstore.Row.InsertArgs $14
+// to $18 (id, created_at, data, ref, size: the payload row is inserted only
+// when the event row was, under the event's created_at, $13 and $15 being the
+// same instant). A checked statement's last parameter is the lower created_at
+// bound of the check (DeduplicationWindow), so Postgres opens only the
+// partitions it spans. Every value in the SELECT list is cast: an INSERT ...
+// SELECT does not take its parameters' types from the target columns.
+var insertEventSQL = func() (out [4]string) {
+	for _, newShape := range []bool{false, true} {
+		for _, checked := range []bool{false, true} {
+			out[shapeOf(newShape, checked)] = buildInsertEventSQL(newShape, checked)
+		}
+	}
+	return out
+}()
+
+func shapeOf(newShape, checked bool) int {
+	i := 0
+	if newShape {
+		i += 2
+	}
+	if checked {
+		i++
+	}
+	return i
+}
+
+const (
+	eventInsertCols = `id, spec_version, type, source, subject, time,
+		      correlation_id, causation_id, deduplication_id, message_group,
+		      client_id, context_data, created_at`
+	eventInsertVals = `$1::varchar, $2::varchar, $3::varchar, $4::varchar, $5::varchar, $6::timestamptz,
+		       $7::varchar, $8::varchar, $9::varchar, $10::varchar,
+		       $11::varchar, $12::jsonb, $13::timestamptz`
 )
-SELECT count(*)::int FROM e`
+
+func buildInsertEventSQL(newShape, checked bool) string {
+	cols, vals, sinceArg := eventInsertCols+`, data`, eventInsertVals+`, $14::jsonb`, 15
+	if newShape {
+		cols, vals, sinceArg = eventInsertCols+`, payload_id`, eventInsertVals+`, $14::varchar`, 19
+	}
+	dup := `false`
+	if checked {
+		dup = fmt.Sprintf(`EXISTS (SELECT 1 FROM msg_events x
+		                WHERE x.deduplication_id = $9::varchar AND x.created_at >= $%d::timestamptz
+		                  AND `+deduplicationScope+`)`, sinceArg)
+	}
+	q := `WITH d AS (SELECT ` + dup + ` AS dup),
+	e AS (
+		INSERT INTO msg_events (` + cols + `)
+		SELECT ` + vals + ` FROM d WHERE NOT d.dup
+		ON CONFLICT DO NOTHING
+		RETURNING 1)`
+	if newShape {
+		q += `,
+	p AS (
+		INSERT INTO msg_payloads (id, created_at, data, ref, size)
+		SELECT $14::varchar, $15::timestamptz, $16::text, $17::text, $18::integer FROM e)`
+	}
+	return q + `
+	SELECT (SELECT count(*)::int FROM e), (SELECT dup FROM d)`
+}
+
+// deduplicationScope restricts a check to the event's scope (DeduplicationKey):
+// the stored event x has the inserted event's client ($11, none matching
+// none) and application (the first segment of its type, $3).
+const deduplicationScope = `COALESCE(x.client_id, '') = COALESCE($11::varchar, '')
+		                  AND split_part(x.type, ':', 1) = split_part($3::varchar, ':', 1)`
+
+// nullIfBlank is s, or nil (NULL) when it is blank: an event without a
+// deduplication id stores none, so the unique (deduplication_id, created_at)
+// index never sets two of them against each other.
+func nullIfBlank(s string) any {
+	if strings.TrimSpace(s) == "" {
+		return nil
+	}
+	return s
+}
 
 // eventData is the data an event is stored with: its own, or "{}" when it has
 // none (as rawJSON stores the legacy shape).
@@ -445,19 +615,23 @@ func deref(s *string) string {
 	return *s
 }
 
-// DeduplicationWindow is how far back a repeated deduplication_id is
-// recognised: an event is a duplicate of one stored within this window, and a
-// new event of one stored before it. Deduplication exists for a sender's
-// retry, which comes within minutes or hours, and msg_events is partitioned by
-// created_at: without a bound the lookup probes every partition in the
-// retention on every ingest request; with it, only the partitions of the last
-// week.
+// DeduplicationWindow is how far back a deduplication id is checked (only one
+// that is not empty and does not restate the event id:
+// Event.ValueDeduplicationID): an event is a duplicate of one stored within
+// this window, and a new event of one stored before it. msg_events is
+// partitioned by created_at, so the check, and the reads that answer which
+// event a duplicate is, open only the partitions of the window.
 //
-// A week, not less, because of replay: a subscription replay redelivers events
-// up to seven days old by default (FC_SUBSCRIPTION_REPLAY_MAX_DAYS), and a
-// function that emits from a redelivered event relies on its deduplication id
-// to emit once. A deployment that raises the replay limit past this window
-// gets a second emit for the events beyond it.
+// Seven days, not minutes, because the platform's own value keys are resent
+// later than that: an ingestion's polled source reads a payload whose commit
+// failed again on every poll (backing off up to five minutes, without end),
+// an HTTP ingest sender may resend an Idempotency-Key request days later, and
+// the ingestion's job keys answer for seven days (ingestion.JobKeysRetention);
+// and a function that emits from an event a subscription replay redelivers
+// (up to seven days old by default, FC_SUBSCRIPTION_REPLAY_MAX_DAYS) relies on
+// its deduplication id to emit once. A deployment that raises the replay limit
+// past this window gets a second emit for the events beyond it. Retries of an
+// application's outbox need no window: they carry the event's id.
 const DeduplicationWindow = 7 * 24 * time.Hour
 
 // deduplicationLookupSlack widens the window for the reads that find the
@@ -466,58 +640,10 @@ const DeduplicationWindow = 7 * 24 * time.Hour
 // an event that was at the window's edge then.
 const deduplicationLookupSlack = time.Hour
 
-// deduplicationSince is the lower created_at bound of a deduplication read.
+// deduplicationSince is the lower created_at bound of a deduplication check or
+// read.
 func deduplicationSince(slack time.Duration) time.Time {
 	return time.Now().UTC().Add(-DeduplicationWindow - slack)
-}
-
-// dropDuplicates returns the positions of the events to insert: all but
-// those whose deduplication_id is already stored within DeduplicationWindow or
-// repeats one earlier in the batch (first occurrence wins). Events with no
-// deduplication_id are always kept.
-func (r *Repository) dropDuplicates(ctx context.Context, events []Event) ([]int, error) {
-	all := make([]int, len(events))
-	for i := range events {
-		all[i] = i
-	}
-	var ids []string
-	for _, e := range events {
-		if e.DeduplicationID != "" {
-			ids = append(ids, e.DeduplicationID)
-		}
-	}
-	if len(ids) == 0 {
-		return all, nil
-	}
-	seen := make(map[string]struct{}, len(ids))
-	rows, err := r.pool.Query(ctx,
-		`SELECT DISTINCT deduplication_id FROM msg_events
-		  WHERE deduplication_id = ANY($1) AND created_at >= $2`, ids, deduplicationSince(0))
-	if err != nil {
-		return nil, fmt.Errorf("dedup lookup: %w", err)
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var id string
-		if err := rows.Scan(&id); err != nil {
-			return nil, fmt.Errorf("dedup lookup scan: %w", err)
-		}
-		seen[id] = struct{}{}
-	}
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("dedup lookup: %w", err)
-	}
-	kept := make([]int, 0, len(events))
-	for i, e := range events {
-		if e.DeduplicationID != "" {
-			if _, dup := seen[e.DeduplicationID]; dup {
-				continue
-			}
-			seen[e.DeduplicationID] = struct{}{}
-		}
-		kept = append(kept, i)
-	}
-	return kept, nil
 }
 
 // FindByID loads an event from the read table. `context` isn't denormalised
@@ -899,57 +1025,71 @@ func (r *Repository) ContextByID(ctx context.Context, id string) ([]ContextEntry
 }
 
 // FindByDeduplicationID returns the most recently stored msg_events row
-// carrying deduplicationID, or nil if none exists. Used by callers that
-// need to report back an idempotent write's existing id — the function
-// control plane's emit endpoint (docs/function-runner-plan.md §8.3)
-// ingests through InsertBatch, this repository's own dedup path, and then
-// looks the row back up here to answer with the id either way, so a retried
-// emit with the same dedupId is idempotent the same way POST /api/events is.
+// carrying the deduplication id in its scope (key: the client and
+// application), or nil if none exists. Used by callers that need to report
+// back an idempotent write's existing id — the function control plane's emit
+// endpoint (docs/function-runner-plan.md §8.3) ingests through InsertBatch,
+// this repository's own dedup path, and then looks the row back up here to
+// answer with the id either way, so a retried emit with the same dedupId is
+// idempotent the same way POST /api/events is.
 //
 // Its caller needs the id only, so offloaded data is not resolved (the
 // payload store is never called; DataOffloaded says it was left out).
-func (r *Repository) FindByDeduplicationID(ctx context.Context, deduplicationID string) (*Event, error) {
-	if deduplicationID == "" {
+func (r *Repository) FindByDeduplicationID(ctx context.Context, key DeduplicationKey) (*Event, error) {
+	if key.ID == "" {
 		return nil, nil
 	}
 	if r.store != nil {
-		return r.store.FindByDeduplicationID(ctx, deduplicationID)
+		return r.store.FindByDeduplicationID(ctx, key)
 	}
 	return r.fetchOneRaw(ctx, withPayload(`SELECT `+rawCols+` FROM msg_events
 		  WHERE deduplication_id = $1 AND created_at >= $2
-		  ORDER BY created_at DESC LIMIT 1`, ""), deduplicationID, deduplicationSince(deduplicationLookupSlack))
+		    AND COALESCE(client_id, '') = $3 AND split_part(type, ':', 1) = $4
+		  ORDER BY created_at DESC LIMIT 1`, ""), key.ID, deduplicationSince(deduplicationLookupSlack), key.ClientID, key.Application)
 }
 
-// IDsByDeduplicationID maps each of deduplicationIDs that has a msg_events row
-// stored within DeduplicationWindow to the id of the newest such row. An id with no row is
-// absent from the map. One query, for a caller that must answer, after
-// InsertBatch, which event each of a batch's records is (its own, or one an
-// earlier request stored). Ordering DESC matches FindByDeduplicationID and
-// ensures an event stored just outside DeduplicationWindow (inside
-// deduplicationLookupSlack) cannot shadow a freshly inserted event.
-func (r *Repository) IDsByDeduplicationID(ctx context.Context, deduplicationIDs []string) (map[string]string, error) {
-	out := make(map[string]string, len(deduplicationIDs))
-	if len(deduplicationIDs) == 0 {
+// IDsByDeduplicationID maps each of keys that has a msg_events row in its
+// scope stored within DeduplicationWindow to the id of the newest such row. A
+// key with no row is absent from the map. One query, for a caller that must
+// answer, after InsertBatch, which event each of a batch's records is (its
+// own, or one an earlier request stored). Ordering DESC matches
+// FindByDeduplicationID and ensures an event stored just outside
+// DeduplicationWindow (inside deduplicationLookupSlack) cannot shadow a
+// freshly inserted event.
+func (r *Repository) IDsByDeduplicationID(ctx context.Context, keys []DeduplicationKey) (map[DeduplicationKey]string, error) {
+	out := make(map[DeduplicationKey]string, len(keys))
+	if len(keys) == 0 {
 		return out, nil
 	}
 	if r.store != nil {
-		return r.store.IDsByDeduplicationID(ctx, deduplicationIDs)
+		return r.store.IDsByDeduplicationID(ctx, keys)
+	}
+	apps, clients, dedups := make([]string, len(keys)), make([]string, len(keys)), make([]string, len(keys))
+	for i, k := range keys {
+		apps[i], clients[i], dedups[i] = k.Application, k.ClientID, k.ID
 	}
 	rows, err := r.pool.Query(ctx,
-		`SELECT DISTINCT ON (deduplication_id) deduplication_id, id
-		   FROM msg_events
-		  WHERE deduplication_id = ANY($1) AND created_at >= $2
-		  ORDER BY deduplication_id, created_at DESC`, deduplicationIDs, deduplicationSince(deduplicationLookupSlack))
+		`SELECT t.n, e.id
+		   FROM unnest($1::text[], $2::text[], $3::text[]) WITH ORDINALITY AS t(a, c, d, n)
+		  CROSS JOIN LATERAL (
+		        SELECT x.id FROM msg_events x
+		         WHERE x.deduplication_id = t.d AND x.created_at >= $4
+		           AND COALESCE(x.client_id, '') = t.c AND split_part(x.type, ':', 1) = t.a
+		         ORDER BY x.created_at DESC LIMIT 1) e`,
+		apps, clients, dedups, deduplicationSince(deduplicationLookupSlack))
 	if err != nil {
 		return nil, fmt.Errorf("event repo: %w", err)
 	}
 	defer rows.Close()
 	for rows.Next() {
-		var dedup, id string
-		if err := rows.Scan(&dedup, &id); err != nil {
+		var (
+			n  int64
+			id string
+		)
+		if err := rows.Scan(&n, &id); err != nil {
 			return nil, fmt.Errorf("event repo: %w", err)
 		}
-		out[dedup] = id
+		out[keys[n-1]] = id
 	}
 	return out, rows.Err()
 }

@@ -30,9 +30,9 @@ import tools.jackson.databind.json.JsonMapper;
  * section 6.1), copied into {@code src/test/resources/conformance}. The SDK's writer is held to it:
  * every column of a PUSH row, the payload text byte for byte, and the builder's refusal codes.
  *
- * <p>When the framework checkout is beside this repository (or {@code FC_FRAMEWORK_DIR} names it),
- * the copy is checked against it, and against the Go SDK's pinned copy while it sits in this
- * repository, so a vector change there fails here until copied.
+ * <p>The copy is checked against the Go SDK's pinned copy while it sits in this repository: that
+ * copy is authoritative for the SDKs. Its EVENT rows no longer carry a {@code deduplicationId}
+ * (owner ruling 2026-12-19), so it differs from the framework's copy, which still does.
  */
 class PushOutboxConformanceTest {
 
@@ -47,19 +47,11 @@ class PushOutboxConformanceTest {
     }
 
     @Test
-    void theVectorIsTheFrameworksAndTheGoSdksCopy() throws IOException {
-        Path framework = frameworkRoot();
-        Assumptions.assumeTrue(framework != null,
-                "framework checkout not found (set FC_FRAMEWORK_DIR to compare the copy)");
-        assertArrayEquals(
-                Files.readAllBytes(framework.resolve("conformance").resolve("outbox").resolve("outbox-push.json")),
-                Files.readAllBytes(VECTOR),
-                "src/test/resources/conformance/outbox-push.json differs from the framework's: copy it again");
+    void theVectorIsTheGoSdksCopy() throws IOException {
         Path go = Path.of("..", "..", "pkg", "fcsdk", "outbox", "testdata", "conformance", "outbox-push.json");
-        if (Files.exists(go)) {
-            assertArrayEquals(Files.readAllBytes(go), Files.readAllBytes(VECTOR),
-                    "differs from the Go SDK's pinned copy");
-        }
+        Assumptions.assumeTrue(Files.exists(go), "the Go SDK's copy is not beside this SDK");
+        assertArrayEquals(Files.readAllBytes(go), Files.readAllBytes(VECTOR),
+                "src/test/resources/conformance/outbox-push.json differs from the Go SDK's pinned copy: copy it again");
     }
 
     static Path frameworkRoot() {

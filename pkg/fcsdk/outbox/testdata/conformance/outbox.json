@@ -49,7 +49,7 @@
       "status" : 0,
       "retry_count" : 0,
       "client_id" : "acme",
-      "payload_size" : 590,
+      "payload_size" : 556,
       "headers" : null,
       "error_message" : null,
       "created_at" : "2026-10-08T10:15:30.123000Z",
@@ -74,7 +74,6 @@
         },
         "correlationId" : "corr-1",
         "causationId" : "evt-0",
-        "deduplicationId" : "0ABCDEFGHJKMN",
         "messageGroup" : "sales:order:ord_0ABCDEFGHJKMN",
         "clientCode" : "acme",
         "contextData" : [ {
@@ -85,7 +84,7 @@
           "value" : "run-7"
         } ]
       },
-      "payloadText" : "{\"specVersion\":\"1.0\",\"type\":\"shop:sales:order:placed\",\"source\":\"shop:sales\",\"subject\":\"sales.order.ord_0ABCDEFGHJKMN\",\"data\":\"{\\\"orderId\\\":\\\"ord_0ABCDEFGHJKMN\\\",\\\"customer\\\":\\\"Acme \\\\\\\"Ltd\\\\\\\" / ünïcode\\\",\\\"lines\\\":[{\\\"sku\\\":\\\"A-1\\\",\\\"quantity\\\":2},{\\\"sku\\\":\\\"B-2\\\",\\\"quantity\\\":1}],\\\"totalCents\\\":4250,\\\"placedAt\\\":\\\"2026-10-08T10:15:30.123Z\\\"}\",\"correlationId\":\"corr-1\",\"causationId\":\"evt-0\",\"deduplicationId\":\"0ABCDEFGHJKMN\",\"messageGroup\":\"sales:order:ord_0ABCDEFGHJKMN\",\"clientCode\":\"acme\",\"contextData\":[{\"key\":\"principalId\",\"value\":\"user-1\"},{\"key\":\"executionId\",\"value\":\"run-7\"}]}"
+      "payloadText" : "{\"specVersion\":\"1.0\",\"type\":\"shop:sales:order:placed\",\"source\":\"shop:sales\",\"subject\":\"sales.order.ord_0ABCDEFGHJKMN\",\"data\":\"{\\\"orderId\\\":\\\"ord_0ABCDEFGHJKMN\\\",\\\"customer\\\":\\\"Acme \\\\\\\"Ltd\\\\\\\" / ünïcode\\\",\\\"lines\\\":[{\\\"sku\\\":\\\"A-1\\\",\\\"quantity\\\":2},{\\\"sku\\\":\\\"B-2\\\",\\\"quantity\\\":1}],\\\"totalCents\\\":4250,\\\"placedAt\\\":\\\"2026-10-08T10:15:30.123Z\\\"}\",\"correlationId\":\"corr-1\",\"causationId\":\"evt-0\",\"messageGroup\":\"sales:order:ord_0ABCDEFGHJKMN\",\"clientCode\":\"acme\",\"contextData\":[{\"key\":\"principalId\",\"value\":\"user-1\"},{\"key\":\"executionId\",\"value\":\"run-7\"}]}"
     }, {
       "id" : "<tsid>",
       "type" : "AUDIT_LOG",
@@ -160,7 +159,7 @@
       "status" : 0,
       "retry_count" : 0,
       "client_id" : "client.with-dots_1",
-      "payload_size" : 382,
+      "payload_size" : 348,
       "headers" : null,
       "error_message" : null,
       "created_at" : "2026-10-08T10:15:30.000000Z",
@@ -179,11 +178,10 @@
           "placedAt" : "2026-10-08T10:15:30.000123Z"
         },
         "correlationId" : "corr-2",
-        "deduplicationId" : "0ABCDEFGHJKMP",
         "messageGroup" : "sales:order:ord_1",
         "clientCode" : "client.with-dots_1"
       },
-      "payloadText" : "{\"specVersion\":\"1.0\",\"type\":\"shop:sales:order:placed\",\"source\":\"shop:sales\",\"subject\":\"sales.order.ord_1\",\"data\":\"{\\\"orderId\\\":\\\"ord_1\\\",\\\"customer\\\":\\\"Beta\\\",\\\"lines\\\":[],\\\"totalCents\\\":0,\\\"note\\\":\\\"rush\\\",\\\"placedAt\\\":\\\"2026-10-08T10:15:30.000123Z\\\"}\",\"correlationId\":\"corr-2\",\"deduplicationId\":\"0ABCDEFGHJKMP\",\"messageGroup\":\"sales:order:ord_1\",\"clientCode\":\"client.with-dots_1\"}"
+      "payloadText" : "{\"specVersion\":\"1.0\",\"type\":\"shop:sales:order:placed\",\"source\":\"shop:sales\",\"subject\":\"sales.order.ord_1\",\"data\":\"{\\\"orderId\\\":\\\"ord_1\\\",\\\"customer\\\":\\\"Beta\\\",\\\"lines\\\":[],\\\"totalCents\\\":0,\\\"note\\\":\\\"rush\\\",\\\"placedAt\\\":\\\"2026-10-08T10:15:30.000123Z\\\"}\",\"correlationId\":\"corr-2\",\"messageGroup\":\"sales:order:ord_1\",\"clientCode\":\"client.with-dots_1\"}"
     }, {
       "id" : "0ABCDEFGHJKMQ",
       "type" : "EVENT",
@@ -191,7 +189,7 @@
       "status" : 0,
       "retry_count" : 0,
       "client_id" : "client.with-dots_1",
-      "payload_size" : 291,
+      "payload_size" : 257,
       "headers" : null,
       "error_message" : null,
       "created_at" : "2026-10-08T10:15:30.000000Z",
@@ -206,11 +204,10 @@
           "reason" : "changed mind"
         },
         "correlationId" : "corr-2",
-        "deduplicationId" : "0ABCDEFGHJKMQ",
         "messageGroup" : "orders:all",
         "clientCode" : "client.with-dots_1"
       },
-      "payloadText" : "{\"specVersion\":\"1.0\",\"type\":\"shop:sales:order:cancelled\",\"source\":\"shop:sales\",\"subject\":\"sales.order.ord_1\",\"data\":\"{\\\"orderId\\\":\\\"ord_1\\\",\\\"reason\\\":\\\"changed mind\\\"}\",\"correlationId\":\"corr-2\",\"deduplicationId\":\"0ABCDEFGHJKMQ\",\"messageGroup\":\"orders:all\",\"clientCode\":\"client.with-dots_1\"}"
+      "payloadText" : "{\"specVersion\":\"1.0\",\"type\":\"shop:sales:order:cancelled\",\"source\":\"shop:sales\",\"subject\":\"sales.order.ord_1\",\"data\":\"{\\\"orderId\\\":\\\"ord_1\\\",\\\"reason\\\":\\\"changed mind\\\"}\",\"correlationId\":\"corr-2\",\"messageGroup\":\"orders:all\",\"clientCode\":\"client.with-dots_1\"}"
     }, {
       "id" : "<tsid>",
       "type" : "AUDIT_LOG",
@@ -304,7 +301,7 @@
       "status" : 0,
       "retry_count" : 0,
       "client_id" : "acme",
-      "payload_size" : 350,
+      "payload_size" : 316,
       "headers" : null,
       "error_message" : null,
       "created_at" : "2026-10-08T10:15:31.500000Z",
@@ -319,7 +316,6 @@
           "reason" : "duplicate"
         },
         "correlationId" : "corr-3",
-        "deduplicationId" : "0ABCDEFGHJKMR",
         "messageGroup" : "billing:invoice:inv_9",
         "clientCode" : "acme",
         "contextData" : [ {
@@ -327,7 +323,7 @@
           "value" : "user-1"
         } ]
       },
-      "payloadText" : "{\"specVersion\":\"1.0\",\"type\":\"shop:billing:invoice:cancelled\",\"source\":\"shop:billing\",\"subject\":\"billing.invoice.inv_9\",\"data\":\"{\\\"orderId\\\":\\\"ord_9\\\",\\\"reason\\\":\\\"duplicate\\\"}\",\"correlationId\":\"corr-3\",\"deduplicationId\":\"0ABCDEFGHJKMR\",\"messageGroup\":\"billing:invoice:inv_9\",\"clientCode\":\"acme\",\"contextData\":[{\"key\":\"principalId\",\"value\":\"user-1\"}]}"
+      "payloadText" : "{\"specVersion\":\"1.0\",\"type\":\"shop:billing:invoice:cancelled\",\"source\":\"shop:billing\",\"subject\":\"billing.invoice.inv_9\",\"data\":\"{\\\"orderId\\\":\\\"ord_9\\\",\\\"reason\\\":\\\"duplicate\\\"}\",\"correlationId\":\"corr-3\",\"messageGroup\":\"billing:invoice:inv_9\",\"clientCode\":\"acme\",\"contextData\":[{\"key\":\"principalId\",\"value\":\"user-1\"}]}"
     }, {
       "id" : "0DJ0000000001",
       "type" : "DISPATCH_JOB",
@@ -486,7 +482,7 @@
       "status" : 0,
       "retry_count" : 0,
       "client_id" : "_platform",
-      "payload_size" : 328,
+      "payload_size" : 294,
       "headers" : null,
       "error_message" : null,
       "created_at" : "2026-10-08T10:15:32.000000Z",
@@ -501,14 +497,13 @@
           "reason" : "sweep"
         },
         "correlationId" : "corr-4",
-        "deduplicationId" : "0ABCDEFGHJKMS",
         "messageGroup" : "billing:invoice:inv_10",
         "contextData" : [ {
           "key" : "principalId",
           "value" : "svc-1"
         } ]
       },
-      "payloadText" : "{\"specVersion\":\"1.0\",\"type\":\"shop:billing:invoice:cancelled\",\"source\":\"shop:billing\",\"subject\":\"billing.invoice.inv_10\",\"data\":\"{\\\"orderId\\\":\\\"ord_10\\\",\\\"reason\\\":\\\"sweep\\\"}\",\"correlationId\":\"corr-4\",\"deduplicationId\":\"0ABCDEFGHJKMS\",\"messageGroup\":\"billing:invoice:inv_10\",\"contextData\":[{\"key\":\"principalId\",\"value\":\"svc-1\"}]}"
+      "payloadText" : "{\"specVersion\":\"1.0\",\"type\":\"shop:billing:invoice:cancelled\",\"source\":\"shop:billing\",\"subject\":\"billing.invoice.inv_10\",\"data\":\"{\\\"orderId\\\":\\\"ord_10\\\",\\\"reason\\\":\\\"sweep\\\"}\",\"correlationId\":\"corr-4\",\"messageGroup\":\"billing:invoice:inv_10\",\"contextData\":[{\"key\":\"principalId\",\"value\":\"svc-1\"}]}"
     }, {
       "id" : "0DJ0000000004",
       "type" : "DISPATCH_JOB",

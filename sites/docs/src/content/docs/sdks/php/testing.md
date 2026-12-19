@@ -96,7 +96,8 @@ $outbox = new OutboxManager($driver, 'cli_1');   // the second argument is the r
 $id = $outbox->createEvent(CreateEventDto::create('shop:sales:order:placed', ['a' => 1]));
 
 $payload = json_decode($driver->rows[0]['payload']);
-// $driver->rows[0]['type'] === 'EVENT'; $payload->deduplicationId === $id
+// $driver->rows[0]['type'] === 'EVENT'; $driver->rows[0]['id'] === $id
+// ! isset($payload->deduplicationId): none unless you set one with withDeduplicationId
 ```
 
 Rows hold `id`, `type`, `message_group`, `payload` (a JSON string), `status` (0), the timestamps,

@@ -62,6 +62,19 @@ driver.insert_in(&mut tx, &[outbox.prepare_event(&event)?, outbox.prepare_dispat
 tx.commit().await?;
 ```
 
+An event's id makes a resend the same event for free: the outbox processor
+sends the outbox row's id as the event's id, so a batch it sends again after a
+lost answer creates nothing new, and the SDK sets no deduplication id. Set one
+only when the same business fact may be produced twice under *different* ids
+(a webhook delivered twice, an import run again, two instances reacting to the
+same trigger). The platform checks it against the events of the same client and
+application (the event type's first segment) stored in the last 7 days and drops a second event with the same value; an empty or blank id means none:
+
+```rust
+let shipped = CreateEventDto::new("shop:orders:order:shipped", &order_shipped)?
+    .deduplication_id(format!("order-shipped:{id}"));
+```
+
 ```rust
 use logres_sdk::client::{ClientCredentials, LogresClient};
 

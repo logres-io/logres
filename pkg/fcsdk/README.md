@@ -128,7 +128,19 @@ processor sends each row's payload unchanged:
 
 - `data` and `operationData` are the JSON value itself, never a string of
   encoded JSON (the other SDKs encode them; the platform unwraps those).
-- The event row's id and `deduplicationId` are the event id.
+- The event row's id is the event id, and the outbox processor sends it as
+  the event's id: a resend is the same event for free, so no
+  `deduplicationId` is written by default. Implement
+  `outbox.DeduplicationIDProvider` on an event only when the same business
+  fact may be produced twice under different ids (a webhook delivered twice,
+  an import run again, two instances reacting to the same trigger). The
+  platform checks the value against the events of the same client and
+  application (the event type's first segment) stored in the last 7 days and
+  drops a second event with the same one; a blank value means none:
+
+  ```go
+  func (e OrderShipped) DeduplicationID() string { return "order-shipped:" + e.OrderID }
+  ```
 - `clientCode` (the client's identifier slug) comes from the writer's
   configuration or from an event implementing `outbox.ClientCoded`. Leave it
   empty to let the platform scope by the credential: an anchor writes
@@ -148,9 +160,11 @@ is a whole number from 1 to 10^12; the record always names a client (the
 writer's `ClientCode` or `WithClientCode`, never `_platform`). Its vectors are
 `outbox/testdata/conformance/outbox-usage.json`.
 
-The rows, the `INSERT` statement and the dispatch-job rules are the
-application framework's outbox conformance vector, pinned by
-`outbox/conformance_test.go` (`outbox/testdata/conformance`).
+The rows, the `INSERT` statement and the dispatch-job rules are the outbox
+conformance vector, first copied from the application framework and pinned by
+`outbox/conformance_test.go` (`outbox/testdata/conformance`). That copy is
+authoritative for the SDKs (the others read or pin it); its EVENT rows carry
+no `deduplicationId`, so it now differs from the framework's.
 
 ### Dispatch jobs
 

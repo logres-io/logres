@@ -104,8 +104,9 @@ database. See [The transactional outbox](/concepts/outbox/).
 - **Qualified codes.** Event types and dispatch-job codes written to the outbox must be
   `application:subdomain:aggregate:action` with four non-empty segments. The SDK throws if they are
   not (`assertQualifiedCode`, `src/outbox/qualified-code.ts`). See [Events](/concepts/events/).
-- **Dedup ids.** An event written without a `deduplicationId` is given the outbox row's id as one, so
-  a batch the relay sends again does not create a second event.
+- **Retries need no dedup id.** The outbox row's id is a TSID that the relay sends as the event's id,
+  so a batch it sends again does not create a second event. Set a `deduplicationId` only for the same
+  business fact produced under two ids; see [duplicates](/sdks/typescript/client/#duplicates).
 - **Ids are TSIDs.** `generateTsid()` and `isValidTsid()` are exported. See [Identifiers](/concepts/identifiers/).
 - **The code is the wire authority.** Wire types are generated from the platform's OpenAPI document and
   re-exported from the package root, for example `EventTypeResponse`.

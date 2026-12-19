@@ -2328,9 +2328,11 @@
           },
           "data": {},
           "deduplicationId": {
+            "description": "Optional value deduplication: an item whose deduplicationId is already stored on an event of the same client and application (the event type's first segment) in the last 7 days is not stored again. Empty, or equal to the id (or to {type}-{id}), means none: the id is enough.",
             "type": "string"
           },
           "id": {
+            "description": "The event's id. A TSID id also gives the event its createdAt, so an item sent again with the same id is the same event and is not stored twice. Absent: minted by the platform.",
             "type": "string"
           },
           "messageGroup": {
@@ -2347,7 +2349,7 @@
             "type": "string"
           },
           "time": {
-            "description": "When the event occurred, RFC 3339 (e.g. 2026-11-09T10:15:02.481Z). Optional; absent means the ingest time. At most 5 minutes ahead of the platform's clock. createdAt is always the ingest time.",
+            "description": "When the event occurred, RFC 3339 (e.g. 2026-11-09T10:15:02.481Z). Optional; absent means the ingest time. At most 5 minutes ahead of the platform's clock. It does not set createdAt, which is the id's time for a TSID id and the ingest time otherwise.",
             "type": "string"
           },
           "type": {
@@ -4388,11 +4390,15 @@
             "description": "Event payload data"
           },
           "deduplicationId": {
-            "description": "Deduplication ID for exactly-once delivery",
+            "description": "Optional value deduplication: an event whose deduplicationId is already stored on an event of the same client and application (the event type's first segment) in the last 7 days is not stored again; the response is then that event, with isDuplicate true. Empty means none. Set it only when the same business fact may be produced under different event ids.",
             "type": "string"
           },
           "eventType": {
             "description": "Event type code (e.g., \"orders:fulfillment:shipment:shipped\")",
+            "type": "string"
+          },
+          "id": {
+            "description": "The event's id. A TSID id also gives the event its createdAt, so a request sent again with the same id is the same event: it is not stored twice and is answered with isDuplicate true. Absent: minted by the platform.",
             "type": "string"
           },
           "messageGroup": {
@@ -4435,7 +4441,7 @@
             "$ref": "#/components/schemas/CreatedEvent"
           },
           "isDuplicate": {
-            "description": "True if this was a deduplicated request (event already existed)",
+            "description": "True when nothing was stored: the same event (its id) was already stored, or an event with its deduplicationId, which is the event answered",
             "type": "boolean"
           }
         },

@@ -272,13 +272,19 @@ dispatch jobs, 100 audit entries).
 The relay is at-least-once: if the platform stores a batch but the answer is lost, the relay sends
 it again.
 
-- **Events** are deduplicated on `deduplicationId`: a resent event whose key is already stored is
-  reported as `SUCCESS` without a second copy. Every SDK (Go, Java, TypeScript, PHP and Rust) sets the key to the
-  outbox row id by default, so a resent row is never a second event. Set your own
-  (`withDeduplicationId`, `deduplication_id`) when the key should be a business identifier.
-- **Dispatch jobs** are not deduplicated by their id. Give a job an `idempotencyKey` (at most 100
-  characters) when a repeat would matter: a later job with the same key, in the same application and
-  client, creates nothing and answers the first job's id. Keys are kept for 7 days.
+- **Events** are deduplicated by their id. The relay sends each row's id as the event's id, and every
+  SDK's row id is a TSID: the platform takes the event's `createdAt` from it, so a resent row meets the
+  stored event and is reported as `SUCCESS` without a second copy. You need to do nothing.
+- An event's **`deduplicationId`** is for something else: the same business fact produced twice under
+  two ids (a webhook delivered twice, an import run again). Set one only then, naming the fact, for
+  example `order-shipped:{orderId}` (`withDeduplicationId`, `deduplication_id`). The platform drops a
+  second event with that key stored for the same client and application (the event type's first
+  segment) in the last 7 days. Empty means none, and no SDK sets one for you.
+  See [duplicates](/concepts/events/#duplicates).
+- **Dispatch jobs** are deduplicated by their id the same way when it is a TSID. Give a job an
+  `idempotencyKey` (at most 100 characters) when it has no stable id: a later job with the same key, in
+  the same application and client, creates nothing and answers the first job's id. Keys are kept for
+  7 days.
 
 ## Which relay drains which database
 

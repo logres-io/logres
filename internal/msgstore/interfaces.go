@@ -145,13 +145,14 @@ type EventStore interface {
 	// (nil = unscoped anchor). Out-of-scope events return (nil, nil).
 	FindRawByIDScoped(ctx context.Context, id string, accessibleClientIDs *[]string) (*event.Event, error)
 
-	// FindByDeduplicationID returns the newest stored event matching
-	// deduplicationID within the dedup window, or (nil, nil) when absent.
-	FindByDeduplicationID(ctx context.Context, deduplicationID string) (*event.Event, error)
+	// FindByDeduplicationID returns the newest stored event matching the
+	// checked deduplication id in its scope (the client and application)
+	// within the dedup window, or (nil, nil) when absent.
+	FindByDeduplicationID(ctx context.Context, key event.DeduplicationKey) (*event.Event, error)
 
-	// IDsByDeduplicationID maps each deduplicationID stored within the dedup
-	// window to the ID of the newest matching event.
-	IDsByDeduplicationID(ctx context.Context, deduplicationIDs []string) (map[string]string, error)
+	// IDsByDeduplicationID maps each key stored within the dedup window to
+	// the ID of the newest matching event.
+	IDsByDeduplicationID(ctx context.Context, keys []event.DeduplicationKey) (map[event.DeduplicationKey]string, error)
 
 	// ScanRange streams events in (created_at, id) order matching filter.
 	// Returning a non-nil error from fn stops the scan and returns that error.

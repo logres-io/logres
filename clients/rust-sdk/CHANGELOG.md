@@ -3,6 +3,10 @@
 All notable changes to `flowcatalyst-sdk` (Rust). Versions are tagged
 `rust-sdk/vX.Y.Z` in the platform repository.
 
+## Unreleased
+
+- Behaviour change (outbox, owner ruling 2026-12-19): an event no longer carries a `deduplicationId` unless `CreateEventDto::deduplication_id` sets a non-blank one. `to_payload_for_row(row_id)` is now the same as `to_payload()` (the row id no longer becomes the deduplication id). The event's id now makes a resend the same event: the outbox poller sends the row id as the event's id. `deduplication_id` is opt-in value deduplication, for the same business fact produced twice under different ids (e.g. `format!("order-shipped:{order_id}")`); the platform drops a second event with the same value stored in the last 7 days. An empty or blank id means none. Release order: needs a platform and outbox poller from this release; an older poller does not send the row id as the event's id, so a resend through it is not deduplicated.
+
 ## 0.3.0
 
 - Subscription and connection states (platform, 2026-12-10): `subscriptions().pause` now holds the subscription: dispatch jobs are still created for its events and wait, pending, until `resume`. What pause did before (no jobs are made) is now `subscriptions().disable`, and the platform migrates existing `PAUSED` subscriptions to `DISABLED`. New `subscriptions().disable` / `enable` (`Result<(), ClientError>`, the platform answers 204) and `connections().disable` / `enable` (return the `ConnectionResponse`, like `pause` / `activate`): a `DISABLED` connection's subscriptions create no jobs and a new dispatch job naming it is refused with 409 `CONNECTION_DISABLED`. `resume` refuses a `DISABLED` subscription (`SUBSCRIPTION_DISABLED`) and `enable` a `PAUSED` one (`SUBSCRIPTION_PAUSED`); likewise `activate` / `enable` on connections (`CONNECTION_DISABLED`, `CONNECTION_PAUSED`). `UpdateConnectionRequest.status` may be `DISABLED`. Needs a platform with these routes.

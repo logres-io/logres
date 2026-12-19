@@ -18,6 +18,7 @@ import (
 	"github.com/logres-io/logres/internal/common"
 	"github.com/logres-io/logres/internal/ids"
 	"github.com/logres-io/logres/internal/platform/searchkey"
+	"github.com/logres-io/logres/internal/platform/shared/idtime"
 	"github.com/logres-io/logres/internal/platform/shared/payloadstore"
 	"github.com/logres-io/logres/internal/platform/shared/repocommon"
 	"github.com/logres-io/logres/internal/sqlc/dbq"
@@ -56,12 +57,12 @@ type Repository struct {
 	// window caches the partition bounds StampCreatedAt checks a job id's
 	// time against (created_at.go). Shared by the views RecordingAttempt
 	// returns.
-	window *createdAtWindow
+	window *idtime.Window
 }
 
 // NewRepository wires a repo.
 func NewRepository(pool *pgxpool.Pool) *Repository {
-	return &Repository{pool: pool, q: dbq.New(pool), lc: NewLifecycle(pool), window: &createdAtWindow{}}
+	return &Repository{pool: pool, q: dbq.New(pool), lc: NewLifecycle(pool), window: idtime.NewWindow(createdAtTables...)}
 }
 
 // UseWriteStore attaches a pluggable write-side DispatchStore. Called once at

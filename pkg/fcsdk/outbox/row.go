@@ -124,8 +124,8 @@ func (c Config) now() time.Time {
 }
 
 // EventRow builds the EVENT row of a domain event: the row id is the event id
-// (also the payload's deduplicationId), message_group the event's message
-// group.
+// (the outbox processor sends it as the event's id), message_group the
+// event's message group.
 func EventRow(cfg Config, event usecase.DomainEvent) (Row, error) {
 	payload, err := EventPayload(event, cfg.ClientCode)
 	if err != nil {

@@ -8,12 +8,13 @@
 // sends each row's payload text unchanged, as one element of
 // {"items":[...]}, to POST /api/events/batch, /api/audit-logs/batch or
 // /api/dispatch-jobs/batch. The payloads use the batch endpoints' camelCase
-// members and match the application framework's conformance vector
-// (flowcatalyst-framework conformance/outbox/outbox.json; a copy is pinned in
-// testdata/) under that vector's comparison rule, with one deliberate
-// difference: an event's data and an audit row's operationData are written
-// as the JSON value itself, never as a string holding encoded JSON (the
-// other SDKs encode them; the platform unwraps those at ingest).
+// members and match the outbox conformance vector (testdata/conformance/
+// outbox.json, first copied from the application framework; the copy here is
+// authoritative for the SDKs and its EVENT rows carry no deduplicationId)
+// under that vector's comparison rule, with one deliberate difference: an
+// event's data and an audit row's operationData are written as the JSON value
+// itself, never as a string holding encoded JSON (the other SDKs encode them;
+// the platform unwraps those at ingest).
 package outbox
 
 import (
@@ -41,6 +42,20 @@ const (
 // configured client code for that event's rows.
 type ClientCoded interface {
 	ClientCode() string
+}
+
+// DeduplicationIDProvider is implemented by a domain event that opts in to
+// the platform's value deduplication. The event id already makes a resend
+// the same event (the outbox processor sends the row id, which is the event
+// id, as the event's id), so most events need no deduplication id. Implement
+// it only when the same business fact may be produced twice under different
+// ids (a webhook delivered twice, an import run again, two instances reacting
+// to the same trigger), for example "order-shipped:" + orderID: the platform
+// drops a second event with the same deduplication id stored for the same
+// client and application (the event type's first segment) in the last 7
+// days. A blank value means none.
+type DeduplicationIDProvider interface {
+	DeduplicationID() string
 }
 
 // AuditOperationNamer is implemented by a command whose audit row names the
@@ -82,17 +97,20 @@ type eventPayload struct {
 // EventPayload serialises a domain event as POST /api/events/batch's item:
 // specVersion, type, source (left out when empty: the platform then defaults
 // it to the type's {application}:{subdomain}), subject, data (the event's
-// ToDataJSON value itself), correlationId, causationId, deduplicationId (the
-// event id), messageGroup, clientCode (the event's own when it implements
-// ClientCoded, else clientCode; left out when empty), and contextData
-// (principalId and executionId, each when present). The event time is not
-// sent: the platform stamps it at ingest.
+// ToDataJSON value itself), correlationId, causationId, deduplicationId
+// (only when the event implements DeduplicationIDProvider with a non-blank
+// value; the event id is not repeated there, because the outbox processor
+// sends the row id, which is the event id, as the event's id), messageGroup,
+// clientCode (the event's own when it implements ClientCoded, else
+// clientCode; left out when empty), and contextData (principalId and
+// executionId, each when present). The event time is not sent: the platform
+// stamps it at ingest.
 func EventPayload(event usecase.DomainEvent, clientCode string) ([]byte, error) {
 	if strings.TrimSpace(event.EventType()) == "" {
 		return nil, errors.New("outbox: event type is required")
 	}
 	if strings.TrimSpace(event.EventID()) == "" {
-		return nil, errors.New("outbox: event id is required (it is the row id and the deduplicationId)")
+		return nil, errors.New("outbox: event id is required (it is the row id and the event's id)")
 	}
 	raw, err := event.ToDataJSON()
 	if err != nil {
@@ -114,7 +132,7 @@ func EventPayload(event usecase.DomainEvent, clientCode string) ([]byte, error) 
 		Data:            data,
 		CorrelationID:   event.CorrelationID(),
 		CausationID:     event.CausationID(),
-		DeduplicationID: event.EventID(),
+		DeduplicationID: eventDeduplicationID(event),
 		MessageGroup:    event.MessageGroup(),
 		ClientCode:      eventClientCode(event, clientCode),
 	}
@@ -223,6 +241,17 @@ func auditOperationData(command any) (json.RawMessage, error) {
 		return nil, nil
 	}
 	return compact(red)
+}
+
+// eventDeduplicationID is the event's own deduplication id when it
+// implements DeduplicationIDProvider, else empty (left out). Blank is empty.
+func eventDeduplicationID(event usecase.DomainEvent) string {
+	if d, ok := event.(DeduplicationIDProvider); ok {
+		if id := d.DeduplicationID(); strings.TrimSpace(id) != "" {
+			return id
+		}
+	}
+	return ""
 }
 
 // eventClientCode is the clientCode of an event or audit payload: the

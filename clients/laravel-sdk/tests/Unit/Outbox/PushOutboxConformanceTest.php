@@ -12,8 +12,9 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
- * The shared vector `outbox-push.json` (a pinned copy of the framework's
- * conformance/outbox/outbox-push.json, which the Go SDK pins as well): each case
+ * The shared vector `outbox-push.json` (a pinned copy of the Go SDK's, which is
+ * authoritative for the SDKs; its EVENT rows no longer carry a deduplicationId, so
+ * it differs from the framework's conformance/outbox/outbox-push.json): each case
  * is the writer's context, the pushes and the rows read back; `invalidPushes`
  * are builder inputs and the refusal code.
  *

@@ -194,8 +194,10 @@ meta.MessageGroup = usecase.BuildMessageGroup("sales", "order", order.ID) // sal
   derived from the second part, capitalised, and its `entityId` from the third.
 - **The message group is the ordering key.** Events with the same group reach subscribers in order.
   See [ordering](/concepts/ordering/).
-- The event id is also the outbox row id and the `deduplicationId`, so a batch the relay sends twice
-  does not create a second event.
+- The event id is also the outbox row id, which the relay sends as the event's id, so a batch it
+  sends twice does not create a second event. Implement `outbox.DeduplicationIDProvider`
+  (`DeduplicationID() string`) only when the same business fact can be produced under two ids; see
+  [duplicates](/sdks/go/outbox/#duplicates).
 - `ToDataJSON` should return a JSON object. It is written as the JSON value itself, not as a string
   holding encoded JSON.
 - An event may implement `outbox.ClientCoded` (`ClientCode() string`) to name the client it belongs to,
