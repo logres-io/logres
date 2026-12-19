@@ -209,7 +209,7 @@ Lock stores are named **in code**, each with the driver its factory chooses; the
 
 ```go title="locks-demo/demo.go" {5-11}
 d := declared{locks: locks.Declare(app)}
-dblock.Declare(app) // the fw_lock migration
+dblock.Declare(app) // adds the migration that creates fw_lock
 
 // in the build function:
 all, err := locks.Build(ctx, b, d.locks,
@@ -229,7 +229,7 @@ all, err := locks.Build(ctx, b, d.locks,
 Databases.declare(app);
 RedisConnections.declare(app);
 Locks.declare(app);
-DatabaseLockStores.declare(app); // the fw_lock migration
+DatabaseLockStores.declare(app); // adds the migration that creates fw_lock
 
 // build(Boot boot):
 Databases dbs = Databases.build(boot);
