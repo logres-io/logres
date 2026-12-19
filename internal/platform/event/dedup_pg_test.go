@@ -21,7 +21,7 @@ import (
 
 // A deduplication id is opt-in value deduplication (owner ruling 2026-12-19):
 // one that says more than the id is checked against the events stored in the
-// last event.DeduplicationWindow, inside the insert's transaction and under an
+// last event.DefaultDeduplicationWindow, inside the insert's transaction and under an
 // advisory lock per id; one that is empty or restates the id is not checked.
 
 func dedupType() string {
@@ -73,7 +73,7 @@ func TestValueDedup_Window(t *testing.T) {
 	assert.Equal(t, 1, countDedup(t, inside))
 
 	after := "order-shipped:" + tsid.GenerateUntyped()
-	res, err = repo.Ingest(ctx, []event.Event{dedupEvent(typ, after, now.Add(-event.DeduplicationWindow-time.Hour))})
+	res, err = repo.Ingest(ctx, []event.Event{dedupEvent(typ, after, now.Add(-event.DefaultDeduplicationWindow-time.Hour))})
 	require.NoError(t, err)
 	require.Equal(t, 1, res.Inserted)
 	res, err = repo.Ingest(ctx, []event.Event{dedupEvent(typ, after, now)})
@@ -319,4 +319,41 @@ func TestValueDedup_SameInstantAnotherScopeIsCreated(t *testing.T) {
 	require.NoError(t, testpg.Pool(t).QueryRow(ctx, `SELECT created_at FROM msg_events WHERE id = $1`, b.ID).Scan(&bAt))
 	assert.True(t, bAt.After(at), "at its arrival time")
 	assert.Equal(t, 2, countDedup(t, key))
+}
+
+// The window is the deployment's (LOGRES_EVENT_DEDUPLICATION_WINDOW, given to
+// the repository at start): with two minutes, a repeat inside it is dropped,
+// and one whose stored event is older is stored again; the lookups keep to it
+// too (plus their hour of slack).
+func TestValueDedup_ConfiguredWindow(t *testing.T) {
+	ctx := context.Background()
+	repo := event.NewRepository(testpg.Pool(t)).UseDeduplicationWindow(2 * time.Minute)
+	require.Equal(t, 2*time.Minute, repo.DeduplicationWindow())
+	typ := dedupType()
+	now := time.Now().UTC()
+
+	inside := "import:" + tsid.GenerateUntyped()
+	_, err := repo.Ingest(ctx, []event.Event{dedupEvent(typ, inside, now.Add(-time.Minute))})
+	require.NoError(t, err)
+	res, err := repo.Ingest(ctx, []event.Event{dedupEvent(typ, inside, now)})
+	require.NoError(t, err)
+	assert.Zero(t, res.Inserted, "a repeat inside two minutes is dropped")
+
+	older := "import:" + tsid.GenerateUntyped()
+	_, err = repo.Ingest(ctx, []event.Event{dedupEvent(typ, older, now.Add(-5*time.Minute))})
+	require.NoError(t, err)
+	res, err = repo.Ingest(ctx, []event.Event{dedupEvent(typ, older, now)})
+	require.NoError(t, err)
+	assert.Equal(t, 1, res.Inserted, "the stored one is older than two minutes: stored again")
+	assert.Equal(t, 2, countDedup(t, older))
+
+	// The default window would have dropped it.
+	again := "import:" + tsid.GenerateUntyped()
+	def := event.NewRepository(testpg.Pool(t))
+	assert.Equal(t, event.DefaultDeduplicationWindow, def.DeduplicationWindow())
+	_, err = def.Ingest(ctx, []event.Event{dedupEvent(typ, again, now.Add(-5*time.Minute))})
+	require.NoError(t, err)
+	res, err = def.Ingest(ctx, []event.Event{dedupEvent(typ, again, now)})
+	require.NoError(t, err)
+	assert.Zero(t, res.Inserted)
 }

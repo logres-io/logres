@@ -253,7 +253,7 @@ func TestInsertBatch_DedupAcrossRequests(t *testing.T) {
 	assert.Equal(t, "evtxreq3", kept, "first occurrence wins")
 }
 
-// A deduplication id is recognised only within event.DeduplicationWindow: a
+// A deduplication id is recognised only within event.DefaultDeduplicationWindow: a
 // repeat of an event stored inside it is dropped, a repeat of one stored
 // before it is a new event. The bound is what lets the lookup open only the
 // last few days' partitions.
@@ -270,12 +270,12 @@ func TestInsertBatch_DedupLooksBackOnlyTheWindow(t *testing.T) {
 		}
 	}
 	now := time.Now().UTC()
-	inside := now.Add(-event.DeduplicationWindow + time.Hour)
-	before := now.Add(-event.DeduplicationWindow - 3*time.Hour)
+	inside := now.Add(-event.DefaultDeduplicationWindow + time.Hour)
+	before := now.Add(-event.DefaultDeduplicationWindow - 3*time.Hour)
 	// Just outside DeduplicationWindow, yet inside deduplicationLookupSlack (1h):
 	// InsertBatch must treat a repeat as new AND IDsByDeduplicationID must return
 	// the newly inserted event rather than the older row inside the slack margin.
-	inSlack := now.Add(-event.DeduplicationWindow - 30*time.Minute)
+	inSlack := now.Add(-event.DefaultDeduplicationWindow - 30*time.Minute)
 	inserted, err := repo.InsertBatch(ctx, []event.Event{
 		mk("evtwin1", "win-inside", inside),
 		mk("evtwin2", "win-before", before),

@@ -194,13 +194,15 @@ func TestGoSDKOutboxRowsAgainstThePlatform(t *testing.T) {
 	endpoint := map[string]string{
 		"EVENT": "/api/events/batch", "AUDIT_LOG": "/api/audit-logs/batch", "DISPATCH_JOB": "/api/dispatch-jobs/batch",
 	}
-	rows, err := pool.Query(ctx, `SELECT type, payload FROM outbox_messages`)
+	rows, err := pool.Query(ctx, `SELECT id, type, payload FROM outbox_messages`)
 	require.NoError(t, err)
 	type pending struct{ typ, payload string }
 	var all []pending
 	for rows.Next() {
+		var id string
 		var p pending
-		require.NoError(t, rows.Scan(&p.typ, &p.payload))
+		require.NoError(t, rows.Scan(&id, &p.typ, &p.payload))
+		p.payload = asTheProcessorSends(t, p.typ, id, p.payload)
 		all = append(all, p)
 	}
 	rows.Close()
@@ -226,7 +228,7 @@ func TestGoSDKOutboxRowsAgainstThePlatform(t *testing.T) {
 	}
 
 	var data, evClient string
-	require.NoError(t, pool.QueryRow(ctx, `SELECT data::text, client_id FROM msg_events WHERE deduplication_id = $1`, ev.id).Scan(&data, &evClient))
+	require.NoError(t, pool.QueryRow(ctx, `SELECT data::text, client_id FROM msg_events WHERE id = $1`, ev.id).Scan(&data, &evClient))
 	assert.JSONEq(t, `{"orderId":"ord_1"}`, data)
 	assert.Equal(t, clientID, evClient)
 	var opJSON string
@@ -282,7 +284,7 @@ func TestGoSDKPlanDispatchJobsAgainstThePlatform(t *testing.T) {
 	for rows.Next() {
 		var id, typ, payload string
 		require.NoError(t, rows.Scan(&id, &typ, &payload))
-		byType[typ] = append(byType[typ], payload)
+		byType[typ] = append(byType[typ], asTheProcessorSends(t, typ, id, payload))
 		if typ == "DISPATCH_JOB" {
 			jobIDs = append(jobIDs, id)
 		}
@@ -345,8 +347,29 @@ func TestGoSDKPlanDispatchJobsAgainstThePlatform(t *testing.T) {
 	assert.Equal(t, clientID, *u.clientID)
 
 	var evClient string
-	require.NoError(t, pool.QueryRow(ctx, `SELECT client_id FROM msg_events WHERE deduplication_id = $1`, ev.id).Scan(&evClient))
+	require.NoError(t, pool.QueryRow(ctx, `SELECT client_id FROM msg_events WHERE id = $1`, ev.id).Scan(&evClient))
 	assert.Equal(t, clientID, evClient)
+}
+
+// asTheProcessorSends is an outbox row's payload as the outbox processor
+// posts it: an EVENT payload naming no id gets the row id (the event id) as
+// its id, as internal/outbox's withRowID does; anything else unchanged.
+func asTheProcessorSends(t *testing.T, typ, rowID, payload string) string {
+	t.Helper()
+	if typ != "EVENT" {
+		return payload
+	}
+	var members map[string]json.RawMessage
+	require.NoError(t, json.Unmarshal([]byte(payload), &members))
+	if _, ok := members["id"]; ok {
+		return payload
+	}
+	id, err := json.Marshal(rowID)
+	require.NoError(t, err)
+	members["id"] = id
+	out, err := json.Marshal(members)
+	require.NoError(t, err)
+	return string(out)
 }
 
 type e2ePlanEvent struct{ id, corr string }

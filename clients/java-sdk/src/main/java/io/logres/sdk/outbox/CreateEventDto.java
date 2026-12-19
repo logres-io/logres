@@ -154,7 +154,7 @@ public final class CreateEventDto {
      * (a webhook delivered twice, an import run again), for example
      * {@code "order-shipped:" + orderId}. The platform drops a second event with the same
      * deduplication id stored for the same client and application (the event type's first
-     * segment) in the last 7 days. {@code null}, empty or blank means none.
+     * segment) in the last 24 hours by default (LOGRES_EVENT_DEDUPLICATION_WINDOW). {@code null}, empty or blank means none.
      */
     public CreateEventDto withDeduplicationId(String deduplicationId) {
         return new CreateEventDto(type, data, source, subject, correlationId, causationId,

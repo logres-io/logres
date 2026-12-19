@@ -37,7 +37,7 @@ const (
 	DefaultLocalSyncInterval     = time.Duration(0)
 	DefaultObjStoreSyncInterval  = 25 * time.Millisecond
 	DefaultSnapshotInterval      = 60 * time.Second
-	DefaultDedupWindow           = event.DeduplicationWindow // 7 days, matching replay max window
+	DefaultDedupWindow           = event.DefaultDeduplicationWindow // the event check's default; the server passes the deployment's
 	DefaultRetentionDays         = 90
 	DefaultMaxLiveJobs           = 2_000_000
 	DefaultProjectionFlushWindow = 200 * time.Millisecond

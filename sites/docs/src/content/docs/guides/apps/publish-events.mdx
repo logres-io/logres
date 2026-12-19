@@ -165,7 +165,7 @@ row and is not sent with the event.
 | `source` | `withSource` | Defaults to `application:subdomain` of the type. |
 | `subject` | `withSubject` | What the event is about, for example `sales.order.<id>`. |
 | `correlationId`, `causationId` | `withCorrelationId`, `withCausationId` | Tie the event to the request or event that caused it. |
-| `deduplicationId` | `withDeduplicationId` / `deduplication_id`; Go: the event's `DeduplicationID()` | Optional, and not needed for retries: the relay sends the row id as the event's id, so a batch it sends twice stores one event. Set one only when the same business fact can be produced twice under different ids (a webhook delivered twice, an import run again), naming the fact: `order-shipped:{orderId}`. The platform drops a second event with that key stored in the last 7 days. Empty means none. See [duplicates](/concepts/events/#duplicates). |
+| `deduplicationId` | `withDeduplicationId` / `deduplication_id`; Go: the event's `DeduplicationID()` | Optional, and not needed for retries: the relay sends the row id as the event's id, so a batch it sends twice stores one event. Set one only when the same business fact can be produced twice under different ids (a webhook delivered twice, an import run again), naming the fact: `order-shipped:{orderId}`. The platform drops a second event with that key stored in the last 24 hours by default (`LOGRES_EVENT_DEDUPLICATION_WINDOW`). Empty means none. See [duplicates](/concepts/events/#duplicates). |
 | `contextData` | `withContextData` (Java, TypeScript, PHP), `context` (Rust) | Extra key/value pairs carried to subscribers' jobs as metadata. |
 
 ## 3. Queue a dispatch job (optional)

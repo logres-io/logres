@@ -351,7 +351,7 @@ processor reads them unchanged:
   platform reads the event's `created_at` from that TSID, so a resent row meets the event it
   already made and creates nothing. A `deduplicationId` is checked only when it says something the
   id does not (a business key such as `order-shipped:{orderId}`), and then only against events of
-  the same client and application stored in the last 7 days. So the framework's
+  the same client and application stored in the last 24 hours by default (`LOGRES_EVENT_DEDUPLICATION_WINDOW`). So the framework's
   `deduplicationId` = event id costs nothing and protects nothing beyond the id; it stays for the
   vectors' sake. The platform also reads the event's `created_at` from the id, so it is the time the
   event was written, not its arrival.

@@ -505,9 +505,9 @@ target):
 - An in-memory **rolling dedup index** maps `xxh3_128(deduplication key) → created_at_unix_sec` (24
   bytes/entry; **10M distinct events in the dedup window ≈ ~240 MB RAM**, sharded into hourly buckets
   so expired hours drop in O(1) without scanning!).
-- Configurable window (`FC_MSG_STORE_DEDUP_WINDOW`, default `168h`, matching
-  `event.DeduplicationWindow`: ingestion re-reads, HTTP ingest resends and replayed function emits
-  come later than hours; outbox resends no longer need it, the id covers them).
+- Configurable window (`FC_MSG_STORE_DEDUP_WINDOW`; unset, the event window,
+  `LOGRES_EVENT_DEDUPLICATION_WINDOW`, 24 hours by default; outbox resends do not need it, the id
+  covers them).
 - Checkpointed periodically to `events/dedup.snap` and rebuilt by replaying event segments newer
   than the snapshot on startup.
 
@@ -581,7 +581,7 @@ Every non-obvious coupling found in the codebase has an explicit, safe design:
 | `FC_MSG_STORE_WAL` | empty | Optional separate low-latency WAL store URL (e.g., an S3 Express One Zone directory bucket) when `FC_MSG_STORE` is a Standard S3/GCS/Azure bucket. |
 | `FC_MSG_STORE_SYNC_INTERVAL_MS` | `0` (`file://`/`raft://`), `25` (`s3://`) | Group-commit batching window in milliseconds (`0` = adaptive group commit with zero idle sleep). |
 | `FC_MSG_STORE_SNAPSHOT_INTERVAL` | `60s` | Periodic job-FSM checkpoint interval. |
-| `FC_MSG_STORE_DEDUP_WINDOW` | `168h` (7 days) | Rolling in-memory event `deduplication_id` retention window (matches `event.DeduplicationWindow`). |
+| `FC_MSG_STORE_DEDUP_WINDOW` | the event window (`LOGRES_EVENT_DEDUPLICATION_WINDOW`, `24h` by default) | Rolling in-memory window of checked event deduplication ids. |
 | `FC_MSG_STORE_RETENTION_DAYS` | `90` | How many days of immutable event segments to retain before deletion / lifecycle expiry. |
 | `FC_MSG_STORE_MAX_LIVE_JOBS` | `2000000` | Memory safety cap on concurrently live + holding jobs in RAM (`503` above cap). |
 | `FC_MSG_STORE_PROJECTION_FLUSH_MS` | `200` | Coalescing window for bulk projections into PostgreSQL `msg_*_read`. |
@@ -668,7 +668,7 @@ existing behaviour when `FC_MSG_STORE=postgres`:
 | # | Question | Status | Decision |
 |---|---|---|---|
 | D1 | **Payload storage when `FC_MSG_STORE=file://`** | Decided | Reuse `payloadstore`'s `file://` segments (`internal/platform/shared/payloadstore`), keeping `LiveJob` payload-free in RAM. |
-| D2 | **Event deduplication window on custom store** | Decided | Bounded rolling in-memory index of checked deduplication keys (client + application + id; `FC_MSG_STORE_DEDUP_WINDOW`, default `168h`, as `event.DeduplicationWindow`), sharded by hour and checkpointed to `dedup.snap`. |
+| D2 | **Event deduplication window on custom store** | Decided | Bounded rolling in-memory index of checked deduplication keys (client + application + id; `FC_MSG_STORE_DEDUP_WINDOW`, unset: the event window, `24h` by default), sharded by hour and checkpointed to `dedup.snap`. |
 | D3 | **Operator action crash window** (Section 8) | Decided | Write the guarded job transition **and** an `OperatorAuditIntent` (deterministic `audit_id` + `event_id`) in **one atomic WAL frame**; do a synchronous best-effort write to `aud_logs` / `EventStore` for immediate UI visibility, with `pgsink` replaying the intent idempotently (`ON CONFLICT DO NOTHING` / dedup) on crash recovery. Zero lost audit rows or domain events, no 2PC. |
 | D4 | **Default attempt recording on custom store** | Decided | `FC_MSG_STORE_RECORD_SUCCESS_ATTEMPTS=true` by default for full console parity, with opt-out flag (`false`) for 1B+/mo deployments. |
 | D5 | **Slice 5 vs Slice 6 priority** | Decided | Build Slices 1–4 (`file://` local engine + benchmarks) first, then pick Slice 5 (`wal/objstore`) vs. Slice 6 (`wal/raft` / direct router pull) from measured results. |

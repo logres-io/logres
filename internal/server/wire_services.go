@@ -433,9 +433,17 @@ func buildServices(cfg EnvCfg, pool *pgxpool.Pool, repos *repoSet) (*serviceSet,
 	// The readers and writers of event data and job payloads (section 10):
 	// the repositories are built before the services, so they are given the
 	// service here, before anything serves.
+	// The event deduplication window (LOGRES_EVENT_DEDUPLICATION_WINDOW):
+	// one outside its bounds stops the server.
+	if cfg.eventDedupWindowErr != nil {
+		return nil, fmt.Errorf("event deduplication window: %w", cfg.eventDedupWindowErr)
+	}
+	if w := cfg.EventDeduplicationWindow; w > 0 && w != event.DefaultDeduplicationWindow {
+		slog.Info("event deduplication window set", "window", w, "default", event.DefaultDeduplicationWindow)
+	}
 	if repos != nil {
 		if repos.eventRepo != nil {
-			repos.eventRepo.UsePayloads(svcs.payloads)
+			repos.eventRepo.UsePayloads(svcs.payloads).UseDeduplicationWindow(cfg.EventDeduplicationWindow)
 		}
 		if repos.dispatchJobRepo != nil {
 			repos.dispatchJobRepo.UsePayloads(svcs.payloads)

@@ -127,3 +127,16 @@ func TestStampCreatedAt_NoDatabaseFallsBack(t *testing.T) {
 	var nilRepo *Repository
 	nilRepo.StampCreatedAt(context.Background(), events)
 }
+
+func TestValidateDeduplicationWindow(t *testing.T) {
+	for _, d := range []time.Duration{time.Minute, DefaultDeduplicationWindow, 30 * 24 * time.Hour} {
+		assert.NoError(t, ValidateDeduplicationWindow(d), d)
+	}
+	for _, d := range []time.Duration{0, -time.Hour, 59 * time.Second, 30*24*time.Hour + time.Second} {
+		assert.Error(t, ValidateDeduplicationWindow(d), d)
+	}
+	var r *Repository
+	assert.Equal(t, DefaultDeduplicationWindow, r.DeduplicationWindow())
+	assert.Equal(t, 24*time.Hour, NewRepository(nil).DeduplicationWindow())
+	assert.Equal(t, time.Hour, NewRepository(nil).UseDeduplicationWindow(time.Hour).DeduplicationWindow())
+}

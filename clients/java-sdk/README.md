@@ -165,7 +165,7 @@ deduplication id for that, and the SDK sets none. Set one only when the same
 business fact may be produced twice under *different* ids (a webhook delivered
 twice, an import run again, two instances reacting to the same trigger). The
 platform checks it against the events of the same client and application (the
-event type's first segment) stored in the last 7 days and drops a second event
+event type's first segment) stored in the last 24 hours by default (`LOGRES_EVENT_DEDUPLICATION_WINDOW`) and drops a second event
 with the same value (answered as success). `null`, `""` or a blank
 string means none.
 

@@ -117,8 +117,8 @@ func (s *State) emit(ctx context.Context, in *apicommon.In[fncontrol.EmitRequest
 	// so the row that actually exists may be an earlier request's, not this
 	// one's — this is what makes retried emits with the same dedupId
 	// idempotent at the response level too (within
-	// event.DeduplicationWindow, among the events of the same client and
-	// application).
+	// the repository's deduplication window, 24 hours by default, among the
+	// events of the same client and application).
 	stored, err := s.Events.FindByDeduplicationID(ctx, key)
 	if err != nil {
 		return nil, usecase.Internal("REPO", "find_by_deduplication_id failed", err)

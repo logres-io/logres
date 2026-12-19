@@ -109,7 +109,7 @@ operation, principal_id)`) and creates the table with `init_postgres_schema`.
   as the event's id, and the platform treats a repeated id as the same event. No `deduplicationId` is
   written unless you set one. Set one only when the same business fact can be produced under two event
   ids, naming the fact: `.deduplication_id(format!("order-shipped:{order_id}"))`. The platform then drops
-  a second event with that key stored for the same client and application in the last 7 days; an
+  a second event with that key stored for the same client and application in the last 24 hours by default (`LOGRES_EVENT_DEDUPLICATION_WINDOW`); an
   empty value means none (see
   [duplicates](/concepts/events/#duplicates)). Other setters: `source`, `subject`, `correlation_id`,
   `causation_id`, `message_group`, `client_code`, `context`, `header`.

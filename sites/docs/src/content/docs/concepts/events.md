@@ -78,15 +78,18 @@ one trigger. Name the fact, for example `order-shipped:{orderId}`.
 - Empty or absent means no check. An id equal to the event's own id, or of the old SDK form
   `{type}-{id}`, is treated as empty.
 - Any other value is checked against the events of the **same client and the same application** (the
-  event type's first segment) stored in the last **7 days**. If one is stored with the same
-  deduplication id, the new event is dropped and answered `SUCCESS`. A match older than 7 days does not
-  count, and the event is stored again.
+  event type's first segment) stored in the last **24 hours** by default (`LOGRES_EVENT_DEDUPLICATION_WINDOW`). If one is stored with the same
+  deduplication id, the new event is dropped and answered `SUCCESS`. A match older than the window does
+  not count, and the event is stored again.
 - Another client's events, or another application's, never count: the same deduplication id from them
   is another event. Two requests with the same deduplication id at the same moment store it once;
   within one batch the earlier item wins.
-- Seven days because some producers retry late: an ingestion re-reads a payload until its commit
-  succeeds, an HTTP sender may resend a request days later, and a function that emits from a
-  [replayed](/concepts/subscriptions-and-connections/) event relies on its deduplication id to emit once.
+- Each event that sets its own deduplication id checks the partitions the window covers, so a longer
+  window costs more per such event. Raise it only if resends really arrive that late, and watch insert
+  latency if many events set one.
+- Not covered by default: an HTTP-ingest resend later than 24 hours, and an event a function emits from
+  a [replayed](/concepts/subscriptions-and-connections/) event older than the window. Both are stored
+  as new events unless the window is raised.
 
 ### Context data
 
@@ -223,9 +226,8 @@ present.
 
 Events live in a table partitioned by month. Partitions older than the retention window are dropped
 (90 days by default, `FC_STREAM_PARTITION_RETENTION_DAYS`), counted from each event's `createdAt`. A
-`deduplicationId` is recognised for **seven days** after the first event of the same client and
-application was stored (matching the default subscription replay limit); a repeat after seven days is
-stored as a new event.
+`deduplicationId` is recognised for **24 hours** by default (`LOGRES_EVENT_DEDUPLICATION_WINDOW`) after
+the first event of the same client and application was stored; a later repeat is stored as a new event.
 
 ## Read next
 

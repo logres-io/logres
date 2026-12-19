@@ -304,7 +304,7 @@ await outbox.createEvent(
 );
 ```
 
-The platform drops a second event whose deduplication id was stored in the last **7 days** for the same
+The platform drops a second event whose deduplication id was stored in the last **24 hours** by default (`LOGRES_EVENT_DEDUPLICATION_WINDOW`) for the same
 client and the same application (the event type's first segment), and answers it as accepted; after 7
 days the same key is stored again. `withDeduplicationId('')` (or a blank string) means none. Before this
 release `toPayload` fell back to the row id and the unit of work wrote `{eventType}-{eventId}`; neither

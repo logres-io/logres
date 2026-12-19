@@ -131,7 +131,7 @@ outbox.createEvent(CreateEventDto
         .withDeduplicationId("order-shipped:" + orderId), tx);
 ```
 
-The platform drops a second event whose deduplication id was stored in the last **7 days** for the same
+The platform drops a second event whose deduplication id was stored in the last **24 hours** by default (`LOGRES_EVENT_DEDUPLICATION_WINDOW`) for the same
 client and the same application (the event type's first segment), and answers it as accepted; after 7
 days the same key is stored again. `withDeduplicationId("")` means none. Before this release the SDK fell
 back to the row id; it now writes no deduplication id unless you set one. See [duplicates](/concepts/events/#duplicates).

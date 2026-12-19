@@ -131,7 +131,7 @@ impl CreateEventDto {
     /// delivered twice, an import run again), e.g. `format!("order-shipped:{order_id}")`:
     /// the platform drops a second event with the same deduplication id
     /// stored for the same client and application (the event type's first
-    /// segment) in the last 7 days. An empty or blank id means none.
+    /// segment) in the last 24 hours by default (LOGRES_EVENT_DEDUPLICATION_WINDOW). An empty or blank id means none.
     pub fn deduplication_id(mut self, id: impl Into<String>) -> Self {
         self.deduplication_id = Some(id.into());
         self

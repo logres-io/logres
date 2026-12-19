@@ -135,7 +135,7 @@ processor sends each row's payload unchanged:
   fact may be produced twice under different ids (a webhook delivered twice,
   an import run again, two instances reacting to the same trigger). The
   platform checks the value against the events of the same client and
-  application (the event type's first segment) stored in the last 7 days and
+  application (the event type's first segment) stored in the last 24 hours by default (`LOGRES_EVENT_DEDUPLICATION_WINDOW`) and
   drops a second event with the same one; a blank value means none:
 
   ```go

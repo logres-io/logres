@@ -10,7 +10,7 @@ Notable changes to the `flowcatalyst` Python SDK.
   id now makes a resend the same event: the outbox poller sends the row id as the event's id.
   `with_deduplication_id()` is opt-in value deduplication, for the same business fact produced
   twice under different ids (e.g. `f"order-shipped:{order_id}"`); the platform drops a second
-  event with the same value stored in the last 7 days. `""` or a blank string means none.
+  event with the same value stored in the last 24 hours by default (`LOGRES_EVENT_DEDUPLICATION_WINDOW`). `""` or a blank string means none.
   Release order: needs a platform and outbox poller from this release; an older poller does not send the row id as the event's id, so a resend through it is not deduplicated.
 
 ### Outbox: a dispatch job's id must be a TSID (behaviour change, owner ruling 2026-12-19)

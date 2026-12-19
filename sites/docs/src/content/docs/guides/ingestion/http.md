@@ -146,8 +146,10 @@ a JSON record that parses is the data as it is; any other record is wrapped as
 is required at save unless the records are known to be JSON (a `json` split, or split `none` with
 `accept.body` of `JSON` or `JSON_OBJECT`). It is never implicit.
 
-An event is deduplicated per ingestion when its request carried an `Idempotency-Key`: a resend within 7 days
-answers the first event's id, as a job target's resend does. After 7 days the resend makes a new event.
+An event is deduplicated per ingestion when its request carried an `Idempotency-Key`: a resend within 24
+hours by default (`LOGRES_EVENT_DEDUPLICATION_WINDOW`) answers the first event's id, as a job target's
+resend does. A later resend makes a new event, unless the window is raised (a job target keeps its keys 7
+days).
 
 ## Example: XML from a partner, delivered raw to a processor
 

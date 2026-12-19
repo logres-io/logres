@@ -47,6 +47,9 @@ type Repository struct {
 	// window caches the partition bounds StampCreatedAt checks an event id's
 	// time against (created_at.go).
 	window *idtime.Window
+	// dedupWindow is how far back a deduplication id is checked
+	// (UseDeduplicationWindow); zero: DefaultDeduplicationWindow.
+	dedupWindow time.Duration
 }
 
 // NewRepository wires a repo.
@@ -213,7 +216,7 @@ type IngestResult struct {
 //     (DeduplicationKey: the event's client and application): the row is
 //     inserted only when no event of the same client and application with
 //     that deduplication id was stored with created_at in the last
-//     DeduplicationWindow, so Postgres opens only those partitions. Before
+//     DeduplicationWindow(), so Postgres opens only those partitions. Before
 //     the checks the transaction takes a pg_advisory_xact_lock per checked
 //     key (hashed, in sorted order, so two batches sharing keys wait on each
 //     other rather than deadlock): a concurrent request with the same key
@@ -286,7 +289,7 @@ const (
 	// because refused or Insert has not run.)
 	outcomeInserted outcome = iota + 1
 	// outcomeValueDuplicate: an event with its deduplication id was stored
-	// within DeduplicationWindow (or earlier in the batch); nothing inserted.
+	// within the deduplication window (or earlier in the batch); nothing inserted.
 	outcomeValueDuplicate
 	// outcomeMet: the insert met an existing row on (id, created_at) or
 	// (deduplication_id, created_at); CreateCollided tells which.
@@ -380,7 +383,7 @@ func (r *Repository) PrepareIngest(ctx context.Context, events []Event) (*Prepar
 		p.batch.Queue(lockDeduplicationIDsSQL, keys)
 		p.locked = true
 	}
-	since := deduplicationSince(0)
+	since := r.deduplicationSince(0)
 	for i := range p.events {
 		e := &p.events[i]
 		ctxJSON, err := json.Marshal(e.Context)
@@ -524,7 +527,7 @@ func lockKeys(events []Event) []int64 {
 // to $18 (id, created_at, data, ref, size: the payload row is inserted only
 // when the event row was, under the event's created_at, $13 and $15 being the
 // same instant). A checked statement's last parameter is the lower created_at
-// bound of the check (DeduplicationWindow), so Postgres opens only the
+// bound of the check (Repository.DeduplicationWindow), so Postgres opens only the
 // partitions it spans. Every value in the SELECT list is cast: an INSERT ...
 // SELECT does not take its parameters' types from the target columns.
 var insertEventSQL = func() (out [4]string) {
@@ -615,24 +618,61 @@ func deref(s *string) string {
 	return *s
 }
 
-// DeduplicationWindow is how far back a deduplication id is checked (only one
-// that is not empty and does not restate the event id:
-// Event.ValueDeduplicationID): an event is a duplicate of one stored within
-// this window, and a new event of one stored before it. msg_events is
-// partitioned by created_at, so the check, and the reads that answer which
-// event a duplicate is, open only the partitions of the window.
+// DefaultDeduplicationWindow is how far back a deduplication id is checked
+// unless the deployment sets another (LOGRES_EVENT_DEDUPLICATION_WINDOW,
+// UseDeduplicationWindow). Only a deduplication id that is not empty and does
+// not restate the event id is checked (Event.ValueDeduplicationID): an event
+// is a duplicate of one of its scope stored within the window, and a new
+// event of one stored before it. msg_events is partitioned by created_at, so
+// the check, and the reads that answer which event a duplicate is, open only
+// the partitions of the window: a longer window costs more for each event
+// that sets a deduplication id.
 //
-// Seven days, not minutes, because the platform's own value keys are resent
-// later than that: an ingestion's polled source reads a payload whose commit
-// failed again on every poll (backing off up to five minutes, without end),
-// an HTTP ingest sender may resend an Idempotency-Key request days later, and
-// the ingestion's job keys answer for seven days (ingestion.JobKeysRetention);
-// and a function that emits from an event a subscription replay redelivers
-// (up to seven days old by default, FC_SUBSCRIPTION_REPLAY_MAX_DAYS) relies on
-// its deduplication id to emit once. A deployment that raises the replay limit
-// past this window gets a second emit for the events beyond it. Retries of an
-// application's outbox need no window: they carry the event's id.
-const DeduplicationWindow = 7 * 24 * time.Hour
+// 24 hours (owner ruling 2026-12-19). Retries of an application's outbox need
+// no window: they carry the event's id. A polled ingestion's re-read of a
+// payload whose commit failed is caught while it keeps failing for less than
+// a day. Not covered by default: an HTTP ingest resend under the same
+// Idempotency-Key later than the window (the ingestion's job keys are kept 7
+// days, ingestion.JobKeysRetention), and a function's emit from an event a
+// subscription replay redelivers from further back than the window
+// (FC_SUBSCRIPTION_REPLAY_MAX_DAYS, default 7): both are stored as new events
+// unless the window is raised.
+const DefaultDeduplicationWindow = 24 * time.Hour
+
+// The bounds of a deployment's deduplication window: a window outside them
+// refuses to start (ValidateDeduplicationWindow).
+const (
+	MinDeduplicationWindow = time.Minute
+	MaxDeduplicationWindow = 30 * 24 * time.Hour
+)
+
+// ValidateDeduplicationWindow refuses a window outside
+// [MinDeduplicationWindow, MaxDeduplicationWindow].
+func ValidateDeduplicationWindow(d time.Duration) error {
+	if d < MinDeduplicationWindow || d > MaxDeduplicationWindow {
+		return fmt.Errorf("the event deduplication window must be between %s and %s, not %s",
+			MinDeduplicationWindow, MaxDeduplicationWindow, d)
+	}
+	return nil
+}
+
+// UseDeduplicationWindow sets how far back the repository checks a
+// deduplication id (the deployment's LOGRES_EVENT_DEDUPLICATION_WINDOW,
+// already validated). Called once at startup, before the repository serves
+// anything; zero keeps DefaultDeduplicationWindow. Returns r.
+func (r *Repository) UseDeduplicationWindow(d time.Duration) *Repository {
+	r.dedupWindow = d
+	return r
+}
+
+// DeduplicationWindow is how far back the repository checks a deduplication
+// id.
+func (r *Repository) DeduplicationWindow() time.Duration {
+	if r == nil || r.dedupWindow <= 0 {
+		return DefaultDeduplicationWindow
+	}
+	return r.dedupWindow
+}
 
 // deduplicationLookupSlack widens the window for the reads that find the
 // stored event of a duplicate (FindByDeduplicationID, IDsByDeduplicationID):
@@ -642,8 +682,8 @@ const deduplicationLookupSlack = time.Hour
 
 // deduplicationSince is the lower created_at bound of a deduplication check or
 // read.
-func deduplicationSince(slack time.Duration) time.Time {
-	return time.Now().UTC().Add(-DeduplicationWindow - slack)
+func (r *Repository) deduplicationSince(slack time.Duration) time.Time {
+	return time.Now().UTC().Add(-r.DeduplicationWindow() - slack)
 }
 
 // FindByID loads an event from the read table. `context` isn't denormalised
@@ -1045,16 +1085,16 @@ func (r *Repository) FindByDeduplicationID(ctx context.Context, key Deduplicatio
 	return r.fetchOneRaw(ctx, withPayload(`SELECT `+rawCols+` FROM msg_events
 		  WHERE deduplication_id = $1 AND created_at >= $2
 		    AND COALESCE(client_id, '') = $3 AND split_part(type, ':', 1) = $4
-		  ORDER BY created_at DESC LIMIT 1`, ""), key.ID, deduplicationSince(deduplicationLookupSlack), key.ClientID, key.Application)
+		  ORDER BY created_at DESC LIMIT 1`, ""), key.ID, r.deduplicationSince(deduplicationLookupSlack), key.ClientID, key.Application)
 }
 
 // IDsByDeduplicationID maps each of keys that has a msg_events row in its
-// scope stored within DeduplicationWindow to the id of the newest such row. A
+// scope stored within the deduplication window to the id of the newest such row. A
 // key with no row is absent from the map. One query, for a caller that must
 // answer, after InsertBatch, which event each of a batch's records is (its
 // own, or one an earlier request stored). Ordering DESC matches
 // FindByDeduplicationID and ensures an event stored just outside
-// DeduplicationWindow (inside deduplicationLookupSlack) cannot shadow a
+// the window (inside deduplicationLookupSlack) cannot shadow a
 // freshly inserted event.
 func (r *Repository) IDsByDeduplicationID(ctx context.Context, keys []DeduplicationKey) (map[DeduplicationKey]string, error) {
 	out := make(map[DeduplicationKey]string, len(keys))
@@ -1076,7 +1116,7 @@ func (r *Repository) IDsByDeduplicationID(ctx context.Context, keys []Deduplicat
 		         WHERE x.deduplication_id = t.d AND x.created_at >= $4
 		           AND COALESCE(x.client_id, '') = t.c AND split_part(x.type, ':', 1) = t.a
 		         ORDER BY x.created_at DESC LIMIT 1) e`,
-		apps, clients, dedups, deduplicationSince(deduplicationLookupSlack))
+		apps, clients, dedups, r.deduplicationSince(deduplicationLookupSlack))
 	if err != nil {
 		return nil, fmt.Errorf("event repo: %w", err)
 	}

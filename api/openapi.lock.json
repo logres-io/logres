@@ -2328,7 +2328,7 @@
           },
           "data": {},
           "deduplicationId": {
-            "description": "Optional value deduplication: an item whose deduplicationId is already stored on an event of the same client and application (the event type's first segment) in the last 7 days is not stored again. Empty, or equal to the id (or to {type}-{id}), means none: the id is enough.",
+            "description": "Optional value deduplication: an item whose deduplicationId is already stored on an event of the same client and application (the event type's first segment) in the last 24 hours by default (LOGRES_EVENT_DEDUPLICATION_WINDOW) is not stored again. Empty, or equal to the id (or to {type}-{id}), means none: the id is enough.",
             "type": "string"
           },
           "id": {
@@ -4390,7 +4390,7 @@
             "description": "Event payload data"
           },
           "deduplicationId": {
-            "description": "Optional value deduplication: an event whose deduplicationId is already stored on an event of the same client and application (the event type's first segment) in the last 7 days is not stored again; the response is then that event, with isDuplicate true. Empty means none. Set it only when the same business fact may be produced under different event ids.",
+            "description": "Optional value deduplication: an event whose deduplicationId is already stored on an event of the same client and application (the event type's first segment) in the last 24 hours by default (LOGRES_EVENT_DEDUPLICATION_WINDOW) is not stored again; the response is then that event, with isDuplicate true. Empty means none. Set it only when the same business fact may be produced under different event ids.",
             "type": "string"
           },
           "eventType": {

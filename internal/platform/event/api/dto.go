@@ -203,7 +203,7 @@ type CreateEventRequest struct {
 	MessageGroup    *string           `json:"messageGroup,omitempty" doc:"Message group for FIFO ordering"`
 	CorrelationID   *string           `json:"correlationId,omitempty" doc:"Correlation ID for request tracing"`
 	CausationID     *string           `json:"causationId,omitempty" doc:"Causation ID - the event that caused this event"`
-	DeduplicationID string            `json:"deduplicationId,omitempty" doc:"Optional value deduplication: an event whose deduplicationId is already stored on an event of the same client and application (the event type's first segment) in the last 7 days is not stored again; the response is then that event, with isDuplicate true. Empty means none. Set it only when the same business fact may be produced under different event ids."`
+	DeduplicationID string            `json:"deduplicationId,omitempty" doc:"Optional value deduplication: an event whose deduplicationId is already stored on an event of the same client and application (the event type's first segment) in the last 24 hours by default (LOGRES_EVENT_DEDUPLICATION_WINDOW) is not stored again; the response is then that event, with isDuplicate true. Empty means none. Set it only when the same business fact may be produced under different event ids."`
 	ClientID        *string           `json:"clientId,omitempty" doc:"Client ID (optional, defaults to caller's client)"`
 	ContextData     []ContextEntryDTO `json:"contextData,omitempty" doc:"Context data for filtering/searching"`
 }
@@ -279,7 +279,7 @@ type BatchEventItem struct {
 	Source          string          `json:"source,omitempty" doc:"Event source: who produced the event. When absent or blank, stored as unknown"`
 	Subject         string          `json:"subject,omitempty"`
 	Data            json.RawMessage `json:"data,omitempty"`
-	DeduplicationID string          `json:"deduplicationId,omitempty" doc:"Optional value deduplication: an item whose deduplicationId is already stored on an event of the same client and application (the event type's first segment) in the last 7 days is not stored again. Empty, or equal to the id (or to {type}-{id}), means none: the id is enough."`
+	DeduplicationID string          `json:"deduplicationId,omitempty" doc:"Optional value deduplication: an item whose deduplicationId is already stored on an event of the same client and application (the event type's first segment) in the last 24 hours by default (LOGRES_EVENT_DEDUPLICATION_WINDOW) is not stored again. Empty, or equal to the id (or to {type}-{id}), means none: the id is enough."`
 	ClientID        *string         `json:"clientId,omitempty"`
 	// ClientCode resolves to a client_id at ingest (client-centric linkage). The
 	// SDK outbox sends this; an explicit ClientID still takes precedence.

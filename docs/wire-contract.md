@@ -636,7 +636,7 @@ arrives with an older `createdAt`. Lists ordered by `createdAt`, the `since` /
 use that time. `time` is unchanged (above).
 
 **Event deduplication ids** (`deduplicationId` on a batch item and on
-`POST /api/events`; owner ruling 2026-12-19; `event.DeduplicationWindow`). The
+`POST /api/events`; owner ruling 2026-12-19; `LOGRES_EVENT_DEDUPLICATION_WINDOW`). The
 id already makes a resend the same event, so a deduplication id is opt-in
 deduplication by value or context: two events under different ids that state
 the same business fact (a webhook delivered twice, an import run again, two
@@ -650,7 +650,7 @@ instances reacting to one trigger; e.g. `order-shipped:{orderId}`). Rules:
   tables carry them.
 - Any other value is checked against the events of the same client (none
   matching none) and the same application (the event type's first segment,
-  the scope a dispatch job's `idempotencyKey` has) stored in the last 7 days:
+  the scope a dispatch job's `idempotencyKey` has) stored in the last 24 hours by default (`LOGRES_EVENT_DEDUPLICATION_WINDOW`):
   an event whose deduplication id is already stored in its scope with a
   `createdAt` inside the window is dropped and answered `SUCCESS` like any
   duplicate (the singular route answers 201 with the stored event and
@@ -661,13 +661,20 @@ instances reacting to one trigger; e.g. `order-shipped:{orderId}`). Rules:
   so two concurrent requests with the same one store it once; within one batch
   the earlier item wins.
 
-Why 7 days and not minutes: the platform's own producers retry later than
-that. A polled ingestion re-reads a payload whose commit failed on every poll
-(backing off up to 5 minutes, indefinitely); an HTTP ingest sender may resend an
-`Idempotency-Key` request days later (an ingestion's job keys are kept 7 days
-too); and a function that emits from an event a subscription replay redelivers
-(up to `FC_SUBSCRIPTION_REPLAY_MAX_DAYS`, default 7) relies on its
-deduplication id to emit once. The ingestion `EVENT` target's
+The window is 24 hours by default (owner ruling 2026-12-19), set by
+`LOGRES_EVENT_DEDUPLICATION_WINDOW` (legacy `FC_EVENT_DEDUPLICATION_WINDOW`; a
+Go duration from `1m` to `720h`, anything else stops the server). Each event
+that sets its own deduplication id checks the partitions the window covers, so
+a longer window costs more per such event: raise it only if resends really
+arrive that late, and watch insert latency if many events set one. Retries of
+an application's outbox need no window, they carry the event's id; a polled
+ingestion that re-reads a payload whose commit failed is caught while it keeps
+failing for less than the window. Not covered by default: an HTTP-ingest resend
+under the same `Idempotency-Key` later than 24 hours (an ingestion's job keys
+are kept 7 days, so a job target still catches it), and a function emit
+replayed by a subscription replay from further back than the window
+(`FC_SUBSCRIPTION_REPLAY_MAX_DAYS`, default 7): both are stored as new events
+unless the window is raised. The ingestion `EVENT` target's
 `ing:{ingestionId}:{externalId}` and a function's `dedupId` are such value keys.
 
 The SDKs no longer set a deduplication id themselves (2026-12-19; before, the
@@ -1628,8 +1635,9 @@ existing?}` or `{index, error}`; for `EVENT`, `id` is an event's id. An event is
 stored through the `POST /api/events/batch` insert path with source
 `ingestion:<application>:<code>`, the ingestion's client and, when the record has an
 `externalId`, the deduplication id `ing:{ingestionId}:{externalId}`; a repeat
-within 7 days ("Event deduplication ids") answers the stored event's id with
-`existing: true`, and one after that is a new event. As for jobs, a polled
+within the deduplication window (24 hours by default,
+`LOGRES_EVENT_DEDUPLICATION_WINDOW`; "Event deduplication ids") answers the
+stored event's id with `existing: true`, and one after that is a new event. As for jobs, a polled
 ingestion's lease (`409 LEASE_NOT_HELD`) and the client (`409 CLIENT_NOT_ACTIVE`) are
 checked in the transaction that inserts the events (2026-11-22): a request that lost
 its lease stores no event. Event data is the record when

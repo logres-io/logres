@@ -178,7 +178,7 @@ class CreateEventDto:
         the same business fact may be produced twice under different ids (a webhook delivered
         twice, an import run again), e.g. ``f"order-shipped:{order_id}"``: the platform drops a
         second event with the same deduplication id stored for the same client and application
-        (the event type's first segment) in the last 7 days. An empty or blank string means none.
+        (the event type's first segment) in the last 24 hours by default (LOGRES_EVENT_DEDUPLICATION_WINDOW). An empty or blank string means none.
         """
         return replace(self, deduplication_id=deduplication_id)
 

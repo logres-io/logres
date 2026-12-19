@@ -22,6 +22,7 @@ import (
 	platformauth "github.com/logres-io/logres/internal/platform/auth"
 	"github.com/logres-io/logres/internal/platform/credentialpublish"
 	"github.com/logres-io/logres/internal/platform/dispatchjob"
+	"github.com/logres-io/logres/internal/platform/event"
 	"github.com/logres-io/logres/internal/platform/function"
 	"github.com/logres-io/logres/internal/platform/imageproc"
 	"github.com/logres-io/logres/internal/platform/ingestion"
@@ -473,6 +474,16 @@ type EnvCfg struct {
 	MsgStore    msgstore.Config
 	msgStoreErr error
 
+	// EventDeduplicationWindow is how far back an event's deduplication id
+	// is checked (LOGRES_EVENT_DEDUPLICATION_WINDOW, legacy
+	// FC_EVENT_DEDUPLICATION_WINDOW; a Go duration, default
+	// event.DefaultDeduplicationWindow, 24h). It is also the message store's
+	// window unless FC_MSG_STORE_DEDUP_WINDOW sets one. eventDedupWindowErr
+	// is set by LoadEnv when the value does not parse or is outside
+	// [1m, 30 days]; buildServices refuses to start on it.
+	EventDeduplicationWindow time.Duration
+	eventDedupWindowErr      error
+
 	// CredentialPublish is the credential publishing setting
 	// (FC_CREDENTIAL_PUBLISH*, docs/credential-publishing.md); zero when
 	// publishing is not configured. credentialPublishErr is set by LoadEnv
@@ -781,7 +792,8 @@ func LoadEnv() EnvCfg {
 	}
 	c.HTTPTrustedProxyHops, c.httpTrustedProxyHopsErr = parseTrustedProxyHops(envutil.Get("FC_HTTP_TRUSTED_PROXY_HOPS"))
 	c.Payload, c.payloadErr = parsePayloadConfig(envutil.Get)
-	c.MsgStore, c.msgStoreErr = parseMsgStoreConfig(envutil.Get)
+	c.EventDeduplicationWindow, c.eventDedupWindowErr = parseEventDeduplicationWindow(envutil.Get)
+	c.MsgStore, c.msgStoreErr = parseMsgStoreConfig(envutil.Get, c.EventDeduplicationWindow)
 	c.CredentialPublish, c.credentialPublishErr = credentialpublish.ConfigFromEnv()
 	return c
 }
@@ -911,8 +923,13 @@ func parsePayloadConfig(getenv func(string) string) (payloadstore.Config, error)
 // parseMsgStoreConfig reads FC_MSG_STORE* over msgstore.DefaultConfig. Like
 // parsePayloadConfig, malformed numeric/duration/boolean values are returned
 // as startup errors rather than silently falling back to defaults.
-func parseMsgStoreConfig(getenv func(string) string) (msgstore.Config, error) {
+// The message store's dedup window defaults to eventWindow (the event check's,
+// parseEventDeduplicationWindow) when FC_MSG_STORE_DEDUP_WINDOW is unset.
+func parseMsgStoreConfig(getenv func(string) string, eventWindow time.Duration) (msgstore.Config, error) {
 	c := msgstore.DefaultConfig()
+	if eventWindow > 0 {
+		c.DedupWindow = eventWindow
+	}
 	if v := strings.TrimSpace(getenv("FC_MSG_STORE")); v != "" {
 		c.Store = v
 	}
@@ -986,6 +1003,27 @@ func parseMsgStoreConfig(getenv func(string) string) (msgstore.Config, error) {
 		}
 	}
 	return c, errors.Join(errs...)
+}
+
+// parseEventDeduplicationWindow reads FC_EVENT_DEDUPLICATION_WINDOW (canonical
+// LOGRES_EVENT_DEDUPLICATION_WINDOW), a Go duration: how far back an event's
+// deduplication id is checked. Unset: event.DefaultDeduplicationWindow. A value
+// that does not parse, or is outside event.ValidateDeduplicationWindow's
+// bounds, is an error (the server refuses to start) and the default is
+// returned with it.
+func parseEventDeduplicationWindow(getenv func(string) string) (time.Duration, error) {
+	v := strings.TrimSpace(getenv("FC_EVENT_DEDUPLICATION_WINDOW"))
+	if v == "" {
+		return event.DefaultDeduplicationWindow, nil
+	}
+	d, err := time.ParseDuration(v)
+	if err != nil {
+		return event.DefaultDeduplicationWindow, fmt.Errorf("LOGRES_EVENT_DEDUPLICATION_WINDOW=%q is not a duration (for example 24h or 90m)", v)
+	}
+	if err := event.ValidateDeduplicationWindow(d); err != nil {
+		return event.DefaultDeduplicationWindow, fmt.Errorf("LOGRES_EVENT_DEDUPLICATION_WINDOW=%q: %w", v, err)
+	}
+	return d, nil
 }
 
 // parseTrustedProxyHops reads FC_HTTP_TRUSTED_PROXY_HOPS: empty is the default,

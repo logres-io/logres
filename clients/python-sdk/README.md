@@ -236,7 +236,7 @@ all. (PUSH rows are not supported.)
   for free (the poller sends the row id as the event's id), so the SDK sets no `deduplicationId`.
   Set one only when the same business fact may be produced twice under different ids (a webhook
   delivered twice, an import run again): the platform checks it against the events of the same
-  client and application (the event type's first segment) stored in the last 7 days and drops a second event with the same value. `""` or a blank string means none:
+  client and application (the event type's first segment) stored in the last 24 hours by default (`LOGRES_EVENT_DEDUPLICATION_WINDOW`) and drops a second event with the same value. `""` or a blank string means none:
   `CreateEventDto.create("shop:sales:order:shipped", {"orderId": oid}).with_deduplication_id(f"order-shipped:{oid}")`.
   An audit entry needs a
   `principal_id` (the platform refuses one without) and, for an application-scoped credential,

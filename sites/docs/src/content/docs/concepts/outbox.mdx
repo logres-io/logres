@@ -279,7 +279,7 @@ it again.
   two ids (a webhook delivered twice, an import run again). Set one only then, naming the fact, for
   example `order-shipped:{orderId}` (`withDeduplicationId`, `deduplication_id`). The platform drops a
   second event with that key stored for the same client and application (the event type's first
-  segment) in the last 7 days. Empty means none, and no SDK sets one for you.
+  segment) in the last 24 hours by default (`LOGRES_EVENT_DEDUPLICATION_WINDOW`). Empty means none, and no SDK sets one for you.
   See [duplicates](/concepts/events/#duplicates).
 - **Dispatch jobs** are deduplicated by their id the same way when it is a TSID. Give a job an
   `idempotencyKey` (at most 100 characters) when it has no stable id: a later job with the same key, in

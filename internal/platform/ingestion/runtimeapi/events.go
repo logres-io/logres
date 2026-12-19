@@ -27,8 +27,9 @@ func eventDedupID(ingestionID, externalID string) string {
 // inserts through (event.Repository.InsertBatch), so the stream fans them out
 // to subscriptions as it does any event. A record with an externalId has the
 // deduplication id ing:{ingestionId}:{externalId}: sending it again within
-// event.DeduplicationWindow (7 days) stores nothing and answers the event it
-// made first (existing: true).
+// the deduplication window (event.Repository.DeduplicationWindow: 24 hours by
+// default, LOGRES_EVENT_DEDUPLICATION_WINDOW) stores nothing and answers the
+// event it made first (existing: true); a later resend makes a new event.
 //
 // Unlike the jobs of a DISPATCH_JOB target, events are not claimed under the
 // ingestion's job keys; the deduplication id is the idempotency. The lease (a

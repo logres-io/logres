@@ -205,7 +205,7 @@ func (s *eventState) findByDedup(key event.DeduplicationKey, now time.Time) *eve
 	if !ok {
 		return nil
 	}
-	// Match event/repository.go: DeduplicationWindow + 1h lookup slack.
+	// Match event/repository.go: the deduplication window + 1h lookup slack.
 	if entry.createdAt.Before(now.Add(-s.dedupWindow - time.Hour)) {
 		return nil
 	}

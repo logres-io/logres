@@ -76,7 +76,7 @@ trigger. To opt in, implement `outbox.DeduplicationIDProvider` on the event and 
 func (e OrderShipped) DeduplicationID() string { return "order-shipped:" + e.OrderID }
 ```
 
-The platform drops a second event whose deduplication id was stored in the last **7 days** for the same
+The platform drops a second event whose deduplication id was stored in the last **24 hours** by default (`LOGRES_EVENT_DEDUPLICATION_WINDOW`) for the same
 client and the same application (the event type's first segment), and answers it as accepted; after 7
 days the same key is stored again. A blank value means none. See
 [duplicates](/concepts/events/#duplicates).

@@ -120,7 +120,8 @@ requires the partition key in every unique index. Two consequences:
   and its resend is a new row. See [duplicates](/concepts/events/#duplicates).
 - A `deduplication_id` (opt-in, for the same business fact under two ids) cannot rely on the unique
   index, because two such events have different `created_at`. Ingest looks it up among the events of
-  the same client and application across the last 7 days of partitions and drops a repeat, under a
+  the same client and application across the partitions of the deduplication window (24 hours by
+  default, `LOGRES_EVENT_DEDUPLICATION_WINDOW`) and drops a repeat, under a
   transaction-scoped advisory lock per deduplication id in that scope, so two concurrent requests with
   the same one store it once. The index is not scoped: an event it drops for another scope's event at
   the same instant is created at its arrival time instead.

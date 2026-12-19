@@ -52,8 +52,8 @@ type ClientCoded interface {
 // ids (a webhook delivered twice, an import run again, two instances reacting
 // to the same trigger), for example "order-shipped:" + orderID: the platform
 // drops a second event with the same deduplication id stored for the same
-// client and application (the event type's first segment) in the last 7
-// days. A blank value means none.
+// client and application (the event type's first segment) in the last 24 hours by default
+// (LOGRES_EVENT_DEDUPLICATION_WINDOW). A blank value means none.
 type DeduplicationIDProvider interface {
 	DeduplicationID() string
 }

@@ -207,7 +207,7 @@ Response:
 - `externalId` is the record's idempotency key within the ingestion (kept 7 days): sending it again answers the
   job it made first (`existing: true`), also within one request, where the earlier record wins. For an `EVENT`
   target the same holds through the event's deduplication id, which the platform checks against the events of
-  the same client and application stored in the last 7 days.
+  the same client and application stored in the last 24 hours by default (`LOGRES_EVENT_DEDUPLICATION_WINDOW`).
 - Event data is the record when its content type is JSON and it parses; else `{"contentType","body"}` when the
   target has `wrapNonJson`, else that record's result is an error.
 
