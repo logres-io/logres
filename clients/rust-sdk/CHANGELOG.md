@@ -1,11 +1,11 @@
 # Changelog
 
-All notable changes to `flowcatalyst-sdk` (Rust). Versions are tagged
+All notable changes to `logres-sdk` (Rust). Versions are tagged
 `rust-sdk/vX.Y.Z` in the platform repository.
 
-## Unreleased
+## 0.4.0
 
-- Behaviour change (outbox, owner ruling 2026-12-19): an event no longer carries a `deduplicationId` unless `CreateEventDto::deduplication_id` sets a non-blank one. `to_payload_for_row(row_id)` is now the same as `to_payload()` (the row id no longer becomes the deduplication id). The event's id now makes a resend the same event: the outbox poller sends the row id as the event's id. `deduplication_id` is opt-in value deduplication, for the same business fact produced twice under different ids (e.g. `format!("order-shipped:{order_id}")`); the platform drops a second event with the same value stored in the last 7 days. An empty or blank id means none. Release order: needs a platform and outbox poller from this release; an older poller does not send the row id as the event's id, so a resend through it is not deduplicated.
+- Behaviour change (outbox, owner ruling 2026-12-19): an event no longer carries a `deduplicationId` unless `CreateEventDto::deduplication_id` sets a non-blank one. `to_payload_for_row(row_id)` is now the same as `to_payload()` (the row id no longer becomes the deduplication id). The event's id now makes a resend the same event: the outbox poller sends the row id as the event's id. `deduplication_id` is opt-in value deduplication, for the same business fact produced twice under different ids (e.g. `format!("order-shipped:{order_id}")`); the platform drops a second event with the same value stored within its deduplication window (24 hours by default, `LOGRES_EVENT_DEDUPLICATION_WINDOW`). An empty or blank id means none. Release order: needs a platform with this change and an outbox poller from logres v0.53.0 or later; an older poller does not send the row id as the event's id, so a resend through it is not deduplicated.
 
 ## 0.3.0
 
