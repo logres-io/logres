@@ -10,8 +10,6 @@ import (
 
 	"github.com/a-h/templ"
 
-	"seroni.logres.io/go/ui/ds"
-	"seroni.logres.io/go/ui/kit"
 	"github.com/logres-io/go-sdk/usecase"
 	"github.com/logres-io/logres/internal/ids"
 	"github.com/logres-io/logres/internal/platform/ingestion"
@@ -19,6 +17,8 @@ import (
 	"github.com/logres-io/logres/internal/platform/platformconfig/operations"
 	"github.com/logres-io/logres/internal/platform/shared/auth"
 	"github.com/logres-io/logres/internal/platform/shared/httperror"
+	"seroni.logres.io/go/ui/ds"
+	"seroni.logres.io/go/ui/kit"
 )
 
 const (

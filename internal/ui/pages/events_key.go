@@ -3,9 +3,9 @@ package pages
 import (
 	"context"
 
-	"seroni.logres.io/go/ui/kit"
 	"github.com/logres-io/logres/internal/platform/event"
 	"github.com/logres-io/logres/internal/platform/shared/auth"
+	"seroni.logres.io/go/ui/kit"
 )
 
 // Key/value lookup on the main Events page: see keysearch.go.

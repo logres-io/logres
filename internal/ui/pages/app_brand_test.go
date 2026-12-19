@@ -12,9 +12,9 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"seroni.logres.io/go/ui/kit"
 	"github.com/logres-io/logres/internal/platform/mfa"
 	"github.com/logres-io/logres/internal/ui/shell"
+	"seroni.logres.io/go/ui/kit"
 )
 
 // brandUpstream serves the two public endpoints the shell's branding reads.

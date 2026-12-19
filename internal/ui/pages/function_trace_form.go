@@ -8,12 +8,12 @@ import (
 
 	"github.com/a-h/templ"
 
-	"seroni.logres.io/go/ui/ds"
-	"seroni.logres.io/go/ui/kit"
 	"github.com/logres-io/logres/internal/platform/function"
 	"github.com/logres-io/logres/internal/platform/function/operations"
 	"github.com/logres-io/logres/internal/platform/shared/auth"
 	"github.com/logres-io/logres/internal/platform/shared/httperror"
+	"seroni.logres.io/go/ui/ds"
+	"seroni.logres.io/go/ui/kit"
 )
 
 // The enable dialog (the SPA's "Enable tracing" dialog of

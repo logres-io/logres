@@ -15,7 +15,6 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"seroni.logres.io/go/ui/ds"
 	"github.com/logres-io/go-sdk/usecase"
 	"github.com/logres-io/logres/internal/platform/audit"
 	"github.com/logres-io/logres/internal/platform/client"
@@ -24,6 +23,7 @@ import (
 	"github.com/logres-io/logres/internal/platform/role"
 	"github.com/logres-io/logres/internal/platform/shared/auth"
 	"github.com/logres-io/logres/internal/platform/shared/jsontime"
+	"seroni.logres.io/go/ui/ds"
 )
 
 // ── fakes ──────────────────────────────────────────────────────────────
@@ -1298,12 +1298,18 @@ func (h *usrHarness) postFile(t *testing.T, ac *auth.AuthContext, target string,
 func TestUserDrawerAuditSection(t *testing.T) {
 	h := newUsrHarness()
 	byAdmin, admin, bob := "Ada Admin", "prn_9", "prn_2"
-	changed := audit.Log{ID: "aud_u1", EntityType: "Principal", EntityID: bob, Operation: "AssignRoles",
-		PrincipalID: &admin, PrincipalName: &byAdmin, PerformedAt: auditBase}
-	acted := audit.Log{ID: "aud_u2", EntityType: "Role", EntityID: "rol_1", Operation: "CreateRole",
-		PrincipalID: &bob, PerformedAt: auditBase.Add(-time.Minute)}
-	other := audit.Log{ID: "aud_u3", EntityType: "Role", EntityID: "rol_2", Operation: "DeleteRole",
-		PrincipalID: &admin, PerformedAt: auditBase.Add(-2 * time.Minute)}
+	changed := audit.Log{
+		ID: "aud_u1", EntityType: "Principal", EntityID: bob, Operation: "AssignRoles",
+		PrincipalID: &admin, PrincipalName: &byAdmin, PerformedAt: auditBase,
+	}
+	acted := audit.Log{
+		ID: "aud_u2", EntityType: "Role", EntityID: "rol_1", Operation: "CreateRole",
+		PrincipalID: &bob, PerformedAt: auditBase.Add(-time.Minute),
+	}
+	other := audit.Log{
+		ID: "aud_u3", EntityType: "Role", EntityID: "rol_2", Operation: "DeleteRole",
+		PrincipalID: &admin, PerformedAt: auditBase.Add(-2 * time.Minute),
+	}
 	store := &fakeAuditStore{logs: []audit.Log{changed, acted, other}}
 	page := h.page()
 	page.Audit = store

@@ -17,8 +17,6 @@ import (
 	"github.com/a-h/templ"
 	"github.com/go-chi/chi/v5"
 
-	"seroni.logres.io/go/ui/ds"
-	"seroni.logres.io/go/ui/kit"
 	"github.com/logres-io/go-sdk/usecase"
 	"github.com/logres-io/logres/internal/platform/client"
 	"github.com/logres-io/logres/internal/platform/scheduledjob"
@@ -26,6 +24,8 @@ import (
 	"github.com/logres-io/logres/internal/platform/shared/httperror"
 	"github.com/logres-io/logres/internal/schemacodegen"
 	"github.com/logres-io/logres/internal/ui/shell"
+	"seroni.logres.io/go/ui/ds"
+	"seroni.logres.io/go/ui/kit"
 )
 
 // ScheduledJobStore is the slice of the scheduled-job repository the page

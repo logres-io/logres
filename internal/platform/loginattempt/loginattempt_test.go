@@ -111,7 +111,7 @@ func TestSetRequestedIdentifier(t *testing.T) {
 		name, raw string
 		want      *string
 	}{
-		{"different email is kept, normalised", "  Maurico@Value.Example ", strPtr("maurico@value.example")},
+		{"different email is kept, normalised", "  Maurico@Value.Example ", new("maurico@value.example")},
 		{"same email (case-insensitive) is dropped", "FundiswaM@value.example", nil},
 		{"empty is dropped", "  ", nil},
 		{"control characters are dropped", "a\x00b@value.example", nil},
@@ -142,8 +142,6 @@ func TestRowToLoginAttemptCarriesRequestedIdentifier(t *testing.T) {
 	require.NotNil(t, got.RequestedIdentifier)
 	assert.Equal(t, req, *got.RequestedIdentifier)
 }
-
-func strPtr(s string) *string { return &s }
 
 func TestSetIdPClaimsKeepsOnlyIdentityClaims(t *testing.T) {
 	a := New(AttemptUserLogin, OutcomeFailure)

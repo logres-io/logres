@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"io/fs"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -253,7 +254,9 @@ func TestOutboxNoInitSchemaWaitsForTheApplicationsTable(t *testing.T) {
 	var history int
 	require.NoError(t, conn.QueryRow(t.Context(),
 		`SELECT count(*) FROM fw_schema_history WHERE module = $1`, usecase.OutboxModuleID).Scan(&history))
-	assert.Equal(t, 2, history, "V0001 and V0002 recorded")
+	migrations, err := fs.Glob(usecase.OutboxMigrations(), "V*.sql")
+	require.NoError(t, err)
+	assert.Equal(t, len(migrations), history, "every framework outbox migration recorded")
 
 	// A row written as the framework writes one (type EVENT, the event as the payload).
 	_, err = conn.Exec(t.Context(), `INSERT INTO outbox_messages (id, type, message_group, payload, client_id)

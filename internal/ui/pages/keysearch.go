@@ -8,11 +8,11 @@ import (
 	"strings"
 
 	"github.com/a-h/templ"
-	"seroni.logres.io/go/ui/kit"
 	"github.com/logres-io/go-sdk/usecase"
 	"github.com/logres-io/logres/internal/platform/client"
 	"github.com/logres-io/logres/internal/platform/searchkey"
 	"github.com/logres-io/logres/internal/platform/shared/auth"
+	"seroni.logres.io/go/ui/kit"
 )
 
 // Key/value search integrated into the Events and Dispatch Jobs pages: a record

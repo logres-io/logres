@@ -7,10 +7,10 @@ import (
 	"testing"
 	"time"
 
-	"seroni.logres.io/go/ui/ds"
 	"github.com/logres-io/go-sdk/usecase"
 	"github.com/logres-io/logres/internal/platform/portalidentity"
 	"github.com/logres-io/logres/internal/platform/shared/auth"
+	"seroni.logres.io/go/ui/ds"
 )
 
 func TestPortalUsersList(t *testing.T) {

@@ -15,9 +15,6 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"seroni.logres.io/go/ui/compress"
-	"seroni.logres.io/go/ui/ds"
-	"seroni.logres.io/go/ui/kit"
 	platformauth "github.com/logres-io/logres/internal/platform/auth"
 	"github.com/logres-io/logres/internal/platform/ingestion"
 	"github.com/logres-io/logres/internal/platform/processmanager"
@@ -27,6 +24,9 @@ import (
 	"github.com/logres-io/logres/internal/ui/pages"
 	"github.com/logres-io/logres/internal/ui/shell"
 	"github.com/logres-io/logres/internal/ui/uiassets"
+	"seroni.logres.io/go/ui/compress"
+	"seroni.logres.io/go/ui/ds"
+	"seroni.logres.io/go/ui/kit"
 )
 
 // Config is what the UI needs from the platform wiring.

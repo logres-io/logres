@@ -771,19 +771,20 @@ func (e *LoginEndpoint) handleCallback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if p == nil {
-		if providerDirect {
+		switch {
+		case providerDirect:
 			// Portal JIT provisioning: an INERT identity (null-client, no
 			// roles, no app access — see CreatePortalUser). What this user may
 			// do is entirely the consuming portal app's membership data; the
 			// platform only records that the person authenticated.
 			p, err = e.autoProvisionPortal(r.Context(), email)
-		} else if mapping == nil || !mapping.AutoCreateUsers {
+		case mapping == nil || !mapping.AutoCreateUsers:
 			// The domain does not create accounts (auto_create_users, off by
 			// default): only people an administrator created or invited may
 			// sign in.
 			e.refuseNoAccount(w, r, loginState, idp, oidcClient, email, isPortal)
 			return
-		} else {
+		default:
 			p, err = e.autoProvision(r.Context(), email, loginState.EmailDomainMappingID)
 		}
 		if err != nil {

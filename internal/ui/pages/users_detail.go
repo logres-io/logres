@@ -11,13 +11,13 @@ import (
 	"strings"
 	"time"
 
-	"seroni.logres.io/go/ui/ds"
-	"seroni.logres.io/go/ui/kit"
 	"github.com/logres-io/logres/internal/platform/audit"
 	principalapi "github.com/logres-io/logres/internal/platform/principal/api"
 	"github.com/logres-io/logres/internal/platform/role"
 	"github.com/logres-io/logres/internal/platform/shared/auth"
 	"github.com/logres-io/logres/internal/platform/shared/httperror"
+	"seroni.logres.io/go/ui/ds"
+	"seroni.logres.io/go/ui/kit"
 )
 
 // The record drawer (the SPA's UserDetailDrawer and UserDetailBody): the

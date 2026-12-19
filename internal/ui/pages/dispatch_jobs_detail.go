@@ -17,8 +17,6 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"seroni.logres.io/go/ui/ds"
-	"seroni.logres.io/go/ui/kit"
 	"github.com/logres-io/go-sdk/usecase"
 	"github.com/logres-io/logres/internal/common"
 	"github.com/logres-io/logres/internal/ids"
@@ -28,6 +26,8 @@ import (
 	"github.com/logres-io/logres/internal/platform/shared/auth"
 	"github.com/logres-io/logres/internal/platform/shared/httperror"
 	"github.com/logres-io/logres/internal/schemacodegen"
+	"seroni.logres.io/go/ui/ds"
+	"seroni.logres.io/go/ui/kit"
 )
 
 // ── drawer ─────────────────────────────────────────────────────────────

@@ -13,11 +13,11 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"seroni.logres.io/go/ui/ds"
 	"github.com/logres-io/go-sdk/usecase"
 	"github.com/logres-io/logres/internal/platform/function"
 	"github.com/logres-io/logres/internal/platform/function/operations"
 	"github.com/logres-io/logres/internal/platform/shared/auth"
+	"seroni.logres.io/go/ui/ds"
 )
 
 const (

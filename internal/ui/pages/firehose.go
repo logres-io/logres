@@ -9,10 +9,10 @@ import (
 	"sync"
 	"time"
 
-	"seroni.logres.io/go/ui/kit"
 	"github.com/logres-io/go-sdk/usecase"
 	"github.com/logres-io/logres/internal/platform/client"
 	"github.com/logres-io/logres/internal/platform/shared/auth"
+	"seroni.logres.io/go/ui/kit"
 )
 
 // Helpers shared by the firehose lists (dispatch jobs, events): "most recent

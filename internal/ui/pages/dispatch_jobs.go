@@ -6,7 +6,6 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"seroni.logres.io/go/ui/kit"
 	"github.com/logres-io/logres/internal/platform/application"
 	"github.com/logres-io/logres/internal/platform/audit"
 	"github.com/logres-io/logres/internal/platform/dispatchjob"
@@ -14,6 +13,7 @@ import (
 	"github.com/logres-io/logres/internal/platform/dispatchjobdescriptor"
 	"github.com/logres-io/logres/internal/platform/shared/auth"
 	"github.com/logres-io/logres/internal/ui/shell"
+	"seroni.logres.io/go/ui/kit"
 )
 
 // DispatchJobStore is the slice of the dispatch-job repository the page

@@ -6,8 +6,8 @@ import (
 	"sync"
 	"time"
 
-	"seroni.logres.io/go/ui/kit"
 	"github.com/logres-io/logres/internal/ui/shell"
+	"seroni.logres.io/go/ui/kit"
 )
 
 // appBrandTTL is how long AppBrand keeps what it read. A save on the Theme or

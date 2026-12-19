@@ -4,11 +4,11 @@ import (
 	"context"
 	"slices"
 
-	"seroni.logres.io/go/ui/kit"
 	"github.com/logres-io/logres/internal/common"
 	"github.com/logres-io/logres/internal/platform/dispatchjob"
 	djops "github.com/logres-io/logres/internal/platform/dispatchjob/operations"
 	"github.com/logres-io/logres/internal/platform/shared/auth"
+	"seroni.logres.io/go/ui/kit"
 )
 
 // Key/value lookup on the main Dispatch Jobs page: see keysearch.go. A key

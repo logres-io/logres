@@ -14,7 +14,6 @@ import (
 
 	"github.com/a-h/templ"
 
-	"seroni.logres.io/go/ui/kit"
 	"github.com/logres-io/go-sdk/usecase"
 	"github.com/logres-io/go-sdk/usecaseop"
 	"github.com/logres-io/go-sdk/usecasepgx"
@@ -25,6 +24,7 @@ import (
 	"github.com/logres-io/logres/internal/platform/principal"
 	"github.com/logres-io/logres/internal/platform/serviceaccount"
 	"github.com/logres-io/logres/internal/platform/shared/auth"
+	"seroni.logres.io/go/ui/kit"
 )
 
 // Publishing credentials to Parameter Store in the console

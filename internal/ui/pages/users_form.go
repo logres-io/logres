@@ -13,12 +13,12 @@ import (
 
 	"github.com/a-h/templ"
 
-	"seroni.logres.io/go/ui/ds"
-	"seroni.logres.io/go/ui/kit"
 	"github.com/logres-io/logres/internal/platform/client"
 	principalapi "github.com/logres-io/logres/internal/platform/principal/api"
 	"github.com/logres-io/logres/internal/platform/shared/auth"
 	"github.com/logres-io/logres/internal/ui/shell"
+	"seroni.logres.io/go/ui/ds"
+	"seroni.logres.io/go/ui/kit"
 )
 
 // The user dialogs (kit form-dialog.md): create, edit and the shared plumbing

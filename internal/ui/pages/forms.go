@@ -14,10 +14,10 @@ import (
 
 	"github.com/a-h/templ"
 
-	"seroni.logres.io/go/ui/ds"
-	"seroni.logres.io/go/ui/kit"
 	"github.com/logres-io/go-sdk/usecase"
 	"github.com/logres-io/logres/internal/ui/shell"
+	"seroni.logres.io/go/ui/ds"
+	"seroni.logres.io/go/ui/kit"
 )
 
 // Shared plumbing for the form dialogs (kit form-dialog.md): reading a

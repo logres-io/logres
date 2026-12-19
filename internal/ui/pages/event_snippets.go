@@ -22,9 +22,9 @@ import (
 
 	"github.com/a-h/templ"
 
-	"seroni.logres.io/go/ui/kit"
 	"github.com/logres-io/logres/internal/platform/eventtype"
 	"github.com/logres-io/logres/internal/schemacodegen"
+	"seroni.logres.io/go/ui/kit"
 )
 
 // Event type samples: an event type's schema, a sample payload and generated

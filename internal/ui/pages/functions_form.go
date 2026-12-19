@@ -11,12 +11,12 @@ import (
 
 	"github.com/a-h/templ"
 
-	"seroni.logres.io/go/ui/ds"
-	"seroni.logres.io/go/ui/kit"
 	"github.com/logres-io/go-sdk/usecase"
 	"github.com/logres-io/logres/internal/platform/function"
 	fnops "github.com/logres-io/logres/internal/platform/function/operations"
 	"github.com/logres-io/logres/internal/platform/shared/auth"
+	"seroni.logres.io/go/ui/ds"
+	"seroni.logres.io/go/ui/kit"
 )
 
 // The function's own dialogs (kit form-dialog.md): create, edit, and the

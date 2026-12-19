@@ -16,9 +16,9 @@ import (
 
 	"github.com/a-h/templ"
 
+	"github.com/logres-io/logres/internal/platform/shared/auth"
 	"seroni.logres.io/go/ui/ds"
 	"seroni.logres.io/go/ui/kit"
-	"github.com/logres-io/logres/internal/platform/shared/auth"
 )
 
 // Definition export and import (docs/ui/definition-export-import.md): the

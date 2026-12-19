@@ -13,8 +13,8 @@ import (
 	"net/url"
 	"strings"
 
-	"seroni.logres.io/go/ui/ds"
 	"github.com/logres-io/logres/internal/platform/shared/auth"
+	"seroni.logres.io/go/ui/ds"
 )
 
 // Denier renders a refusal (an HTML page for navigations, a bare status for

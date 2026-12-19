@@ -8,10 +8,10 @@ import (
 	"strconv"
 	"time"
 
-	"seroni.logres.io/go/ui/kit"
 	"github.com/logres-io/go-sdk/usecase"
 	"github.com/logres-io/logres/internal/platform/dispatchjob"
 	"github.com/logres-io/logres/internal/platform/shared/timewindow"
+	"seroni.logres.io/go/ui/kit"
 )
 
 // The created_at range control of the firehose lists (dispatch jobs, events):

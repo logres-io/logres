@@ -6,8 +6,8 @@ import (
 	"slices"
 	"strconv"
 
-	"seroni.logres.io/go/ui/kit"
 	"github.com/logres-io/logres/internal/platform/shared/auth"
+	"seroni.logres.io/go/ui/kit"
 )
 
 // Definition export and import for subscriptions (definitions.go).

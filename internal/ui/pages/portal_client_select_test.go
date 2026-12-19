@@ -3,8 +3,8 @@ package pages
 import (
 	"testing"
 
-	"seroni.logres.io/go/ui/kit"
 	"github.com/stretchr/testify/require"
+	"seroni.logres.io/go/ui/kit"
 )
 
 func TestClientSearchSelect(t *testing.T) {

@@ -16,8 +16,8 @@ import (
 	"time"
 
 	"github.com/a-h/templ"
-	"seroni.logres.io/go/ui/kit"
 	"github.com/go-chi/chi/v5"
+	"seroni.logres.io/go/ui/kit"
 
 	"github.com/logres-io/logres/internal/platform/auth/bridge"
 	"github.com/logres-io/logres/internal/platform/shared/auth"

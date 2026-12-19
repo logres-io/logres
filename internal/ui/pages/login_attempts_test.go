@@ -207,7 +207,7 @@ func TestLoginAttemptDrawerShowsRequestedIdentifierAndIdPClaims(t *testing.T) {
 		">email<", "michaelc@value.example", ">preferred_username<", "michael.c@value.example", "Michael &lt;C&gt;")
 	mustNotContain(t, body, "Michael <C>")
 	// Claims appear in their fixed order: email before preferred_username before name.
-	if i, j, k := strings.Index(body, ">email<"), strings.Index(body, ">preferred_username<"), strings.Index(body, ">name<"); !(i < j && j < k) {
+	if i, j, k := strings.Index(body, ">email<"), strings.Index(body, ">preferred_username<"), strings.Index(body, ">name<"); i >= j || j >= k {
 		t.Errorf("claim order %d %d %d", i, j, k)
 	}
 	// An attempt without claims has no section.

@@ -66,8 +66,10 @@ func TestFindWithCursor_EntityPrincipalAndInvolving(t *testing.T) {
 	base := time.Now().UTC().Add(-time.Hour)
 	user, admin := "prn_involvtest01", "prn_involvtest02"
 	mk := func(id, entityID string, principal *string, minutes int) *audit.Log {
-		return &audit.Log{ID: id, EntityType: "InvolvingTest", EntityID: entityID, Operation: "Op",
-			PrincipalID: principal, PerformedAt: base.Add(time.Duration(minutes) * time.Minute)}
+		return &audit.Log{
+			ID: id, EntityType: "InvolvingTest", EntityID: entityID, Operation: "Op",
+			PrincipalID: principal, PerformedAt: base.Add(time.Duration(minutes) * time.Minute),
+		}
 	}
 	require.NoError(t, repo.InsertBatch(ctx, []*audit.Log{
 		mk("audinvolvtest0001", user, &admin, 1),             // admin changed the user

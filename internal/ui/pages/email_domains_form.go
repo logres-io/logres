@@ -10,14 +10,14 @@ import (
 
 	"github.com/a-h/templ"
 
-	"seroni.logres.io/go/ui/ds"
-	"seroni.logres.io/go/ui/kit"
 	"github.com/logres-io/logres/internal/ids"
 	"github.com/logres-io/logres/internal/platform/emaildomainmapping"
 	edmops "github.com/logres-io/logres/internal/platform/emaildomainmapping/operations"
 	"github.com/logres-io/logres/internal/platform/identityprovider"
 	"github.com/logres-io/logres/internal/platform/shared/auth"
 	"github.com/logres-io/logres/internal/ui/shell"
+	"seroni.logres.io/go/ui/ds"
+	"seroni.logres.io/go/ui/kit"
 )
 
 // The create and edit dialogs (the SPA's EmailDomainMappingCreateDrawer and

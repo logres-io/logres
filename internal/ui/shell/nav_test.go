@@ -4,8 +4,8 @@ import (
 	"slices"
 	"testing"
 
-	"seroni.logres.io/go/ui/kit"
 	"github.com/logres-io/logres/internal/platform/shared/auth"
+	"seroni.logres.io/go/ui/kit"
 )
 
 func labels(groups []kit.NavGroup) []string {

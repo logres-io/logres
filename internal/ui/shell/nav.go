@@ -4,8 +4,8 @@ import (
 	"slices"
 	"strings"
 
-	"seroni.logres.io/go/ui/kit"
 	"github.com/logres-io/logres/internal/platform/shared/auth"
+	"seroni.logres.io/go/ui/kit"
 )
 
 // The sidebar is two levels (the kit's app shell, app-shell.md "Navigation"):

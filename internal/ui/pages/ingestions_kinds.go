@@ -12,9 +12,9 @@ import (
 	"strings"
 	"time"
 
-	"seroni.logres.io/go/ui/kit"
 	"github.com/logres-io/logres/internal/platform/ingestion"
 	"github.com/logres-io/logres/internal/platform/shared/auth"
+	"seroni.logres.io/go/ui/kit"
 )
 
 // The ingestion form is drawn from data: each source kind is a list of

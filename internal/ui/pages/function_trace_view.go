@@ -9,8 +9,8 @@ import (
 	"strings"
 	"time"
 
-	"seroni.logres.io/go/ui/kit"
 	"github.com/logres-io/logres/internal/platform/function"
+	"seroni.logres.io/go/ui/kit"
 )
 
 // The trace log's filters live in the URL (/ui/functions/{id}/traces?kind=http
