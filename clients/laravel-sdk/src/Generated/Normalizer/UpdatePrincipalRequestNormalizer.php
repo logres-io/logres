@@ -40,6 +40,9 @@ class UpdatePrincipalRequestNormalizer implements DenormalizerInterface, Normali
         if (\array_key_exists('active', $data) && \is_int($data['active'])) {
             $data['active'] = (bool) $data['active'];
         }
+        if (\array_key_exists('sharedAccount', $data) && \is_int($data['sharedAccount'])) {
+            $data['sharedAccount'] = (bool) $data['sharedAccount'];
+        }
         if (\array_key_exists('$schema', $data) && $data['$schema'] !== null) {
             $object->setDollarSchema($data['$schema']);
             unset($data['$schema']);
@@ -72,6 +75,14 @@ class UpdatePrincipalRequestNormalizer implements DenormalizerInterface, Normali
             $object->setName(null);
             unset($data['name']);
         }
+        if (\array_key_exists('sharedAccount', $data) && $data['sharedAccount'] !== null) {
+            $object->setSharedAccount($data['sharedAccount']);
+            unset($data['sharedAccount']);
+        }
+        elseif (\array_key_exists('sharedAccount', $data) && $data['sharedAccount'] === null) {
+            $object->setSharedAccount(null);
+            unset($data['sharedAccount']);
+        }
         foreach ($data as $key => $value) {
             if (preg_match('/.*/', (string) $key)) {
                 $object[$key] = $value;
@@ -90,6 +101,9 @@ class UpdatePrincipalRequestNormalizer implements DenormalizerInterface, Normali
         }
         if ($data->isInitialized('name') && null !== $data->getName()) {
             $dataArray['name'] = $data->getName();
+        }
+        if ($data->isInitialized('sharedAccount') && null !== $data->getSharedAccount()) {
+            $dataArray['sharedAccount'] = $data->getSharedAccount();
         }
         foreach ($data->additionalPropertyEntries() as $key => $value) {
             if (preg_match('/.*/', (string) $key)) {

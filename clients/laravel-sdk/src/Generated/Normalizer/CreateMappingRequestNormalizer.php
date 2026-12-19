@@ -37,6 +37,15 @@ class CreateMappingRequestNormalizer implements DenormalizerInterface, Normalize
         if (isset($data['$recursiveRef'])) {
             return new Reference($data['$recursiveRef'], $context['document-origin']);
         }
+        if (\array_key_exists('autoCreateUsers', $data) && \is_int($data['autoCreateUsers'])) {
+            $data['autoCreateUsers'] = (bool) $data['autoCreateUsers'];
+        }
+        if (\array_key_exists('forceIdpLogin', $data) && \is_int($data['forceIdpLogin'])) {
+            $data['forceIdpLogin'] = (bool) $data['forceIdpLogin'];
+        }
+        if (\array_key_exists('matchRequestedEmail', $data) && \is_int($data['matchRequestedEmail'])) {
+            $data['matchRequestedEmail'] = (bool) $data['matchRequestedEmail'];
+        }
         if (\array_key_exists('rememberDeviceEnabled', $data) && \is_int($data['rememberDeviceEnabled'])) {
             $data['rememberDeviceEnabled'] = (bool) $data['rememberDeviceEnabled'];
         }
@@ -75,6 +84,14 @@ class CreateMappingRequestNormalizer implements DenormalizerInterface, Normalize
             $object->setAllowed2faMethods(null);
             unset($data['allowed2faMethods']);
         }
+        if (\array_key_exists('autoCreateUsers', $data) && $data['autoCreateUsers'] !== null) {
+            $object->setAutoCreateUsers($data['autoCreateUsers']);
+            unset($data['autoCreateUsers']);
+        }
+        elseif (\array_key_exists('autoCreateUsers', $data) && $data['autoCreateUsers'] === null) {
+            $object->setAutoCreateUsers(null);
+            unset($data['autoCreateUsers']);
+        }
         if (\array_key_exists('emailDomain', $data) && $data['emailDomain'] !== null) {
             $object->setEmailDomain($data['emailDomain']);
             unset($data['emailDomain']);
@@ -82,6 +99,14 @@ class CreateMappingRequestNormalizer implements DenormalizerInterface, Normalize
         elseif (\array_key_exists('emailDomain', $data) && $data['emailDomain'] === null) {
             $object->setEmailDomain(null);
             unset($data['emailDomain']);
+        }
+        if (\array_key_exists('forceIdpLogin', $data) && $data['forceIdpLogin'] !== null) {
+            $object->setForceIdpLogin($data['forceIdpLogin']);
+            unset($data['forceIdpLogin']);
+        }
+        elseif (\array_key_exists('forceIdpLogin', $data) && $data['forceIdpLogin'] === null) {
+            $object->setForceIdpLogin(null);
+            unset($data['forceIdpLogin']);
         }
         if (\array_key_exists('grantedClientIds', $data) && $data['grantedClientIds'] !== null) {
             $values_2 = [];
@@ -102,6 +127,14 @@ class CreateMappingRequestNormalizer implements DenormalizerInterface, Normalize
         elseif (\array_key_exists('identityProviderId', $data) && $data['identityProviderId'] === null) {
             $object->setIdentityProviderId(null);
             unset($data['identityProviderId']);
+        }
+        if (\array_key_exists('matchRequestedEmail', $data) && $data['matchRequestedEmail'] !== null) {
+            $object->setMatchRequestedEmail($data['matchRequestedEmail']);
+            unset($data['matchRequestedEmail']);
+        }
+        elseif (\array_key_exists('matchRequestedEmail', $data) && $data['matchRequestedEmail'] === null) {
+            $object->setMatchRequestedEmail(null);
+            unset($data['matchRequestedEmail']);
         }
         if (\array_key_exists('primaryClientId', $data) && $data['primaryClientId'] !== null) {
             $object->setPrimaryClientId($data['primaryClientId']);
@@ -175,7 +208,13 @@ class CreateMappingRequestNormalizer implements DenormalizerInterface, Normalize
             }
             $dataArray['allowed2faMethods'] = $values_1;
         }
+        if ($data->isInitialized('autoCreateUsers') && null !== $data->getAutoCreateUsers()) {
+            $dataArray['autoCreateUsers'] = $data->getAutoCreateUsers();
+        }
         $dataArray['emailDomain'] = $data->getEmailDomain();
+        if ($data->isInitialized('forceIdpLogin') && null !== $data->getForceIdpLogin()) {
+            $dataArray['forceIdpLogin'] = $data->getForceIdpLogin();
+        }
         if ($data->isInitialized('grantedClientIds') && null !== $data->getGrantedClientIds()) {
             $values_2 = [];
             foreach ($data->getGrantedClientIds() as $value_2) {
@@ -184,6 +223,9 @@ class CreateMappingRequestNormalizer implements DenormalizerInterface, Normalize
             $dataArray['grantedClientIds'] = $values_2;
         }
         $dataArray['identityProviderId'] = $data->getIdentityProviderId();
+        if ($data->isInitialized('matchRequestedEmail') && null !== $data->getMatchRequestedEmail()) {
+            $dataArray['matchRequestedEmail'] = $data->getMatchRequestedEmail();
+        }
         if ($data->isInitialized('primaryClientId') && null !== $data->getPrimaryClientId()) {
             $dataArray['primaryClientId'] = $data->getPrimaryClientId();
         }

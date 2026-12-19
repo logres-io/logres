@@ -36,6 +36,12 @@ class UpdatePrincipalRequest implements AdditionalPropertiesInterface
      */
     protected $name;
     /**
+     * A user several people sign in as. Every SSO sign-in to it asks the identity provider for fresh credentials (prompt=login). Absent leaves it unchanged.
+     *
+     * @var bool|null
+     */
+    protected $sharedAccount;
+    /**
      * A URL to the JSON Schema for this object.
      *
      * @return string|null
@@ -115,8 +121,30 @@ class UpdatePrincipalRequest implements AdditionalPropertiesInterface
         $this->name = $name;
         return $this;
     }
+    /**
+     * A user several people sign in as. Every SSO sign-in to it asks the identity provider for fresh credentials (prompt=login). Absent leaves it unchanged.
+     *
+     * @return bool|null
+     */
+    public function getSharedAccount(): ?bool
+    {
+        return $this->sharedAccount;
+    }
+    /**
+     * A user several people sign in as. Every SSO sign-in to it asks the identity provider for fresh credentials (prompt=login). Absent leaves it unchanged.
+     *
+     * @param bool|null $sharedAccount
+     *
+     * @return self
+     */
+    public function setSharedAccount(?bool $sharedAccount): self
+    {
+        $this->initialized['sharedAccount'] = true;
+        $this->sharedAccount = $sharedAccount;
+        return $this;
+    }
     public function definedProperties(): array
     {
-        return ['dollarSchema' => ['$schema', 'getDollarSchema', 'setDollarSchema'], 'active' => ['active', 'getActive', 'setActive'], 'email' => ['email', 'getEmail', 'setEmail'], 'name' => ['name', 'getName', 'setName']];
+        return ['dollarSchema' => ['$schema', 'getDollarSchema', 'setDollarSchema'], 'active' => ['active', 'getActive', 'setActive'], 'email' => ['email', 'getEmail', 'setEmail'], 'name' => ['name', 'getName', 'setName'], 'sharedAccount' => ['sharedAccount', 'getSharedAccount', 'setSharedAccount']];
     }
 }

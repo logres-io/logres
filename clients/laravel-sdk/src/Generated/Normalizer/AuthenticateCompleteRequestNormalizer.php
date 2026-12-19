@@ -53,6 +53,22 @@ class AuthenticateCompleteRequestNormalizer implements DenormalizerInterface, No
             $object->setCredential(null);
             unset($data['credential']);
         }
+        if (\array_key_exists('oauthClientId', $data) && $data['oauthClientId'] !== null) {
+            $object->setOauthClientId($data['oauthClientId']);
+            unset($data['oauthClientId']);
+        }
+        elseif (\array_key_exists('oauthClientId', $data) && $data['oauthClientId'] === null) {
+            $object->setOauthClientId(null);
+            unset($data['oauthClientId']);
+        }
+        if (\array_key_exists('redirectUri', $data) && $data['redirectUri'] !== null) {
+            $object->setRedirectUri($data['redirectUri']);
+            unset($data['redirectUri']);
+        }
+        elseif (\array_key_exists('redirectUri', $data) && $data['redirectUri'] === null) {
+            $object->setRedirectUri(null);
+            unset($data['redirectUri']);
+        }
         if (\array_key_exists('stateId', $data) && $data['stateId'] !== null) {
             $object->setStateId($data['stateId']);
             unset($data['stateId']);
@@ -72,6 +88,12 @@ class AuthenticateCompleteRequestNormalizer implements DenormalizerInterface, No
     {
         $dataArray = [];
         $dataArray['credential'] = $data->getCredential();
+        if ($data->isInitialized('oauthClientId') && null !== $data->getOauthClientId()) {
+            $dataArray['oauthClientId'] = $data->getOauthClientId();
+        }
+        if ($data->isInitialized('redirectUri') && null !== $data->getRedirectUri()) {
+            $dataArray['redirectUri'] = $data->getRedirectUri();
+        }
         $dataArray['stateId'] = $data->getStateId();
         foreach ($data->additionalPropertyEntries() as $key => $value) {
             if (preg_match('/.*/', (string) $key)) {

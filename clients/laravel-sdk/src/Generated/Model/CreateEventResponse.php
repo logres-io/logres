@@ -29,7 +29,7 @@ class CreateEventResponse
      */
     protected $event;
     /**
-     * True if this was a deduplicated request (event already existed)
+     * True when nothing was stored: the same event (its id) was already stored, or an event with its deduplicationId, which is the event answered
      *
      * @var bool|null
      */
@@ -97,7 +97,7 @@ class CreateEventResponse
         return $this;
     }
     /**
-     * True if this was a deduplicated request (event already existed)
+     * True when nothing was stored: the same event (its id) was already stored, or an event with its deduplicationId, which is the event answered
      *
      * @return bool|null
      */
@@ -106,7 +106,7 @@ class CreateEventResponse
         return $this->isDuplicate;
     }
     /**
-     * True if this was a deduplicated request (event already existed)
+     * True when nothing was stored: the same event (its id) was already stored, or an event with its deduplicationId, which is the event answered
      *
      * @param bool|null $isDuplicate
      *

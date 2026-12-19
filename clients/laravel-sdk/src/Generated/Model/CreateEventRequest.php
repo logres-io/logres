@@ -52,7 +52,7 @@ class CreateEventRequest implements AdditionalPropertiesInterface
      */
     protected $data;
     /**
-     * Deduplication ID for exactly-once delivery
+     * Optional value deduplication: an event whose deduplicationId is already stored on an event of the same client and application (the event type's first segment) in the last 24 hours by default (LOGRES_EVENT_DEDUPLICATION_WINDOW) is not stored again; the response is then that event, with isDuplicate true. Empty means none. Set it only when the same business fact may be produced under different event ids.
      *
      * @var string|null
      */
@@ -64,13 +64,19 @@ class CreateEventRequest implements AdditionalPropertiesInterface
      */
     protected $eventType;
     /**
+     * The event's id. A TSID id also gives the event its createdAt, so a request sent again with the same id is the same event: it is not stored twice and is answered with isDuplicate true. Absent: minted by the platform.
+     *
+     * @var string|null
+     */
+    protected $id;
+    /**
      * Message group for FIFO ordering
      *
      * @var string|null
      */
     protected $messageGroup;
     /**
-     * Event source URI. When absent or blank, the type's {application}:{subdomain} (its first two segments)
+     * Event source URI: who produced the event. When absent or blank, stored as unknown
      *
      * @var string|null
      */
@@ -214,7 +220,7 @@ class CreateEventRequest implements AdditionalPropertiesInterface
         return $this;
     }
     /**
-     * Deduplication ID for exactly-once delivery
+     * Optional value deduplication: an event whose deduplicationId is already stored on an event of the same client and application (the event type's first segment) in the last 24 hours by default (LOGRES_EVENT_DEDUPLICATION_WINDOW) is not stored again; the response is then that event, with isDuplicate true. Empty means none. Set it only when the same business fact may be produced under different event ids.
      *
      * @return string|null
      */
@@ -223,7 +229,7 @@ class CreateEventRequest implements AdditionalPropertiesInterface
         return $this->deduplicationId;
     }
     /**
-     * Deduplication ID for exactly-once delivery
+     * Optional value deduplication: an event whose deduplicationId is already stored on an event of the same client and application (the event type's first segment) in the last 24 hours by default (LOGRES_EVENT_DEDUPLICATION_WINDOW) is not stored again; the response is then that event, with isDuplicate true. Empty means none. Set it only when the same business fact may be produced under different event ids.
      *
      * @param string|null $deduplicationId
      *
@@ -258,6 +264,28 @@ class CreateEventRequest implements AdditionalPropertiesInterface
         return $this;
     }
     /**
+     * The event's id. A TSID id also gives the event its createdAt, so a request sent again with the same id is the same event: it is not stored twice and is answered with isDuplicate true. Absent: minted by the platform.
+     *
+     * @return string|null
+     */
+    public function getId(): ?string
+    {
+        return $this->id;
+    }
+    /**
+     * The event's id. A TSID id also gives the event its createdAt, so a request sent again with the same id is the same event: it is not stored twice and is answered with isDuplicate true. Absent: minted by the platform.
+     *
+     * @param string|null $id
+     *
+     * @return self
+     */
+    public function setId(?string $id): self
+    {
+        $this->initialized['id'] = true;
+        $this->id = $id;
+        return $this;
+    }
+    /**
      * Message group for FIFO ordering
      *
      * @return string|null
@@ -280,7 +308,7 @@ class CreateEventRequest implements AdditionalPropertiesInterface
         return $this;
     }
     /**
-     * Event source URI. When absent or blank, the type's {application}:{subdomain} (its first two segments)
+     * Event source URI: who produced the event. When absent or blank, stored as unknown
      *
      * @return string|null
      */
@@ -289,7 +317,7 @@ class CreateEventRequest implements AdditionalPropertiesInterface
         return $this->source;
     }
     /**
-     * Event source URI. When absent or blank, the type's {application}:{subdomain} (its first two segments)
+     * Event source URI: who produced the event. When absent or blank, stored as unknown
      *
      * @param string|null $source
      *
@@ -325,6 +353,6 @@ class CreateEventRequest implements AdditionalPropertiesInterface
     }
     public function definedProperties(): array
     {
-        return ['dollarSchema' => ['$schema', 'getDollarSchema', 'setDollarSchema'], 'causationId' => ['causationId', 'getCausationId', 'setCausationId'], 'clientId' => ['clientId', 'getClientId', 'setClientId'], 'contextData' => ['contextData', 'getContextData', 'setContextData'], 'correlationId' => ['correlationId', 'getCorrelationId', 'setCorrelationId'], 'data' => ['data', 'getData', 'setData'], 'deduplicationId' => ['deduplicationId', 'getDeduplicationId', 'setDeduplicationId'], 'eventType' => ['eventType', 'getEventType', 'setEventType'], 'messageGroup' => ['messageGroup', 'getMessageGroup', 'setMessageGroup'], 'source' => ['source', 'getSource', 'setSource'], 'subject' => ['subject', 'getSubject', 'setSubject']];
+        return ['dollarSchema' => ['$schema', 'getDollarSchema', 'setDollarSchema'], 'causationId' => ['causationId', 'getCausationId', 'setCausationId'], 'clientId' => ['clientId', 'getClientId', 'setClientId'], 'contextData' => ['contextData', 'getContextData', 'setContextData'], 'correlationId' => ['correlationId', 'getCorrelationId', 'setCorrelationId'], 'data' => ['data', 'getData', 'setData'], 'deduplicationId' => ['deduplicationId', 'getDeduplicationId', 'setDeduplicationId'], 'eventType' => ['eventType', 'getEventType', 'setEventType'], 'id' => ['id', 'getId', 'setId'], 'messageGroup' => ['messageGroup', 'getMessageGroup', 'setMessageGroup'], 'source' => ['source', 'getSource', 'setSource'], 'subject' => ['subject', 'getSubject', 'setSubject']];
     }
 }

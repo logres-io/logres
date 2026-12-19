@@ -105,6 +105,14 @@ class CreateEventRequestNormalizer implements DenormalizerInterface, NormalizerI
             $object->setEventType(null);
             unset($data['eventType']);
         }
+        if (\array_key_exists('id', $data) && $data['id'] !== null) {
+            $object->setId($data['id']);
+            unset($data['id']);
+        }
+        elseif (\array_key_exists('id', $data) && $data['id'] === null) {
+            $object->setId(null);
+            unset($data['id']);
+        }
         if (\array_key_exists('messageGroup', $data) && $data['messageGroup'] !== null) {
             $object->setMessageGroup($data['messageGroup']);
             unset($data['messageGroup']);
@@ -160,6 +168,9 @@ class CreateEventRequestNormalizer implements DenormalizerInterface, NormalizerI
             $dataArray['deduplicationId'] = $data->getDeduplicationId();
         }
         $dataArray['eventType'] = $data->getEventType();
+        if ($data->isInitialized('id') && null !== $data->getId()) {
+            $dataArray['id'] = $data->getId();
+        }
         if ($data->isInitialized('messageGroup') && null !== $data->getMessageGroup()) {
             $dataArray['messageGroup'] = $data->getMessageGroup();
         }

@@ -89,6 +89,10 @@ class PrincipalResponse
     /**
      * @var bool|null
      */
+    protected $sharedAccount;
+    /**
+     * @var bool|null
+     */
     protected $synthetic;
     /**
      * @var list<string>|null
@@ -428,6 +432,24 @@ class PrincipalResponse
     {
         $this->initialized['serviceAccountId'] = true;
         $this->serviceAccountId = $serviceAccountId;
+        return $this;
+    }
+    /**
+     * @return bool|null
+     */
+    public function getSharedAccount(): ?bool
+    {
+        return $this->sharedAccount;
+    }
+    /**
+     * @param bool|null $sharedAccount
+     *
+     * @return self
+     */
+    public function setSharedAccount(?bool $sharedAccount): self
+    {
+        $this->initialized['sharedAccount'] = true;
+        $this->sharedAccount = $sharedAccount;
         return $this;
     }
     /**

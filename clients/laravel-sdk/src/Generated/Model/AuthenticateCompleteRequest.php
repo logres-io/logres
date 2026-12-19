@@ -28,6 +28,14 @@ class AuthenticateCompleteRequest implements AdditionalPropertiesInterface
     /**
      * @var string|null
      */
+    protected $oauthClientId;
+    /**
+     * @var string|null
+     */
+    protected $redirectUri;
+    /**
+     * @var string|null
+     */
     protected $stateId;
     /**
      * A URL to the JSON Schema for this object.
@@ -72,6 +80,42 @@ class AuthenticateCompleteRequest implements AdditionalPropertiesInterface
     /**
      * @return string|null
      */
+    public function getOauthClientId(): ?string
+    {
+        return $this->oauthClientId;
+    }
+    /**
+     * @param string|null $oauthClientId
+     *
+     * @return self
+     */
+    public function setOauthClientId(?string $oauthClientId): self
+    {
+        $this->initialized['oauthClientId'] = true;
+        $this->oauthClientId = $oauthClientId;
+        return $this;
+    }
+    /**
+     * @return string|null
+     */
+    public function getRedirectUri(): ?string
+    {
+        return $this->redirectUri;
+    }
+    /**
+     * @param string|null $redirectUri
+     *
+     * @return self
+     */
+    public function setRedirectUri(?string $redirectUri): self
+    {
+        $this->initialized['redirectUri'] = true;
+        $this->redirectUri = $redirectUri;
+        return $this;
+    }
+    /**
+     * @return string|null
+     */
     public function getStateId(): ?string
     {
         return $this->stateId;
@@ -89,6 +133,6 @@ class AuthenticateCompleteRequest implements AdditionalPropertiesInterface
     }
     public function definedProperties(): array
     {
-        return ['dollarSchema' => ['$schema', 'getDollarSchema', 'setDollarSchema'], 'credential' => ['credential', 'getCredential', 'setCredential'], 'stateId' => ['stateId', 'getStateId', 'setStateId']];
+        return ['dollarSchema' => ['$schema', 'getDollarSchema', 'setDollarSchema'], 'credential' => ['credential', 'getCredential', 'setCredential'], 'oauthClientId' => ['oauthClientId', 'getOauthClientId', 'setOauthClientId'], 'redirectUri' => ['redirectUri', 'getRedirectUri', 'setRedirectUri'], 'stateId' => ['stateId', 'getStateId', 'setStateId']];
     }
 }

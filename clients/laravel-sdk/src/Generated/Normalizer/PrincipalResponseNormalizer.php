@@ -49,6 +49,9 @@ class PrincipalResponseNormalizer implements DenormalizerInterface, NormalizerIn
         if (\array_key_exists('passwordChangeRequired', $data) && \is_int($data['passwordChangeRequired'])) {
             $data['passwordChangeRequired'] = (bool) $data['passwordChangeRequired'];
         }
+        if (\array_key_exists('sharedAccount', $data) && \is_int($data['sharedAccount'])) {
+            $data['sharedAccount'] = (bool) $data['sharedAccount'];
+        }
         if (\array_key_exists('synthetic', $data) && \is_int($data['synthetic'])) {
             $data['synthetic'] = (bool) $data['synthetic'];
         }
@@ -192,6 +195,12 @@ class PrincipalResponseNormalizer implements DenormalizerInterface, NormalizerIn
         elseif (\array_key_exists('serviceAccountId', $data) && $data['serviceAccountId'] === null) {
             $object->setServiceAccountId(null);
         }
+        if (\array_key_exists('sharedAccount', $data) && $data['sharedAccount'] !== null) {
+            $object->setSharedAccount($data['sharedAccount']);
+        }
+        elseif (\array_key_exists('sharedAccount', $data) && $data['sharedAccount'] === null) {
+            $object->setSharedAccount(null);
+        }
         if (\array_key_exists('synthetic', $data) && $data['synthetic'] !== null) {
             $object->setSynthetic($data['synthetic']);
         }
@@ -278,6 +287,7 @@ class PrincipalResponseNormalizer implements DenormalizerInterface, NormalizerIn
         if ($data->isInitialized('serviceAccountId') && null !== $data->getServiceAccountId()) {
             $dataArray['serviceAccountId'] = $data->getServiceAccountId();
         }
+        $dataArray['sharedAccount'] = $data->getSharedAccount();
         $dataArray['synthetic'] = $data->getSynthetic();
         if ($data->isInitialized('twoFactorMethods') && null !== $data->getTwoFactorMethods()) {
             $values_2 = [];

@@ -10,6 +10,7 @@ class ListLoginAttempts extends \Logres\Generated\Runtime\Client\BaseEndpoint im
      *    "outcome"?: string,
      *    "identifier"?: string,
      *    "principalId"?: string,
+     *    "oauthClientId"?: string,
      *    "dateFrom"?: string,
      *    "dateTo"?: string,
      *    "after"?: string,
@@ -40,13 +41,14 @@ class ListLoginAttempts extends \Logres\Generated\Runtime\Client\BaseEndpoint im
     protected function getQueryOptionsResolver(): \Symfony\Component\OptionsResolver\OptionsResolver
     {
         $optionsResolver = parent::getQueryOptionsResolver();
-        $optionsResolver->setDefined(['attemptType', 'outcome', 'identifier', 'principalId', 'dateFrom', 'dateTo', 'after', 'pageSize']);
+        $optionsResolver->setDefined(['attemptType', 'outcome', 'identifier', 'principalId', 'oauthClientId', 'dateFrom', 'dateTo', 'after', 'pageSize']);
         $optionsResolver->setRequired([]);
         $optionsResolver->setDefaults([]);
         $optionsResolver->addAllowedTypes('attemptType', ['string']);
         $optionsResolver->addAllowedTypes('outcome', ['string']);
         $optionsResolver->addAllowedTypes('identifier', ['string']);
         $optionsResolver->addAllowedTypes('principalId', ['string']);
+        $optionsResolver->addAllowedTypes('oauthClientId', ['string']);
         $optionsResolver->addAllowedTypes('dateFrom', ['string']);
         $optionsResolver->addAllowedTypes('dateTo', ['string']);
         $optionsResolver->addAllowedTypes('after', ['string']);
@@ -55,7 +57,7 @@ class ListLoginAttempts extends \Logres\Generated\Runtime\Client\BaseEndpoint im
     }
     protected function getQueryStyles(): array
     {
-        return ['attemptType' => ['style' => 'form', 'explode' => false], 'outcome' => ['style' => 'form', 'explode' => false], 'identifier' => ['style' => 'form', 'explode' => false], 'principalId' => ['style' => 'form', 'explode' => false], 'dateFrom' => ['style' => 'form', 'explode' => false], 'dateTo' => ['style' => 'form', 'explode' => false], 'after' => ['style' => 'form', 'explode' => false], 'pageSize' => ['style' => 'form', 'explode' => false]];
+        return ['attemptType' => ['style' => 'form', 'explode' => false], 'outcome' => ['style' => 'form', 'explode' => false], 'identifier' => ['style' => 'form', 'explode' => false], 'principalId' => ['style' => 'form', 'explode' => false], 'oauthClientId' => ['style' => 'form', 'explode' => false], 'dateFrom' => ['style' => 'form', 'explode' => false], 'dateTo' => ['style' => 'form', 'explode' => false], 'after' => ['style' => 'form', 'explode' => false], 'pageSize' => ['style' => 'form', 'explode' => false]];
     }
     /**
      * {@inheritdoc}

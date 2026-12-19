@@ -13,7 +13,7 @@ class ListDispatchJobsRaw extends \Logres\Generated\Runtime\Client\BaseEndpoint 
      *    "code"?: string,
      *    "since"?: string, //RFC3339 timestamp
      *    "until"?: string, //RFC3339 timestamp
-     *    "messageGroup"?: string, //Message group, exact; a trailing * makes it a prefix. When combined with a subscription or connection filter, a bare event group also matches its subscription-prefixed fan-out form (<subscriptionId>:<group>).
+     *    "messageGroup"?: string, //Message group, exact; a trailing * makes it a prefix. A bare exact event group also matches its per-subscription fan-out form (<group>:<subscriptionId>) across subscriptions.
      *    "clientIds"?: string, //CSV of client ids
      *    "statuses"?: string, //CSV of statuses
      *    "applications"?: string, //CSV of application codes

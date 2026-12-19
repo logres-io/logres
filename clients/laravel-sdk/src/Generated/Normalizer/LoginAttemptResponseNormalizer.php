@@ -79,11 +79,27 @@ class LoginAttemptResponseNormalizer implements DenormalizerInterface, Normalize
         elseif (\array_key_exists('identifier', $data) && $data['identifier'] === null) {
             $object->setIdentifier(null);
         }
+        if (\array_key_exists('idpClaims', $data) && $data['idpClaims'] !== null) {
+            $values = new \Logres\Generated\Runtime\JsonObject();
+            foreach ($data['idpClaims'] as $key => $value) {
+                $values[$key] = $value;
+            }
+            $object->setIdpClaims($values);
+        }
+        elseif (\array_key_exists('idpClaims', $data) && $data['idpClaims'] === null) {
+            $object->setIdpClaims(null);
+        }
         if (\array_key_exists('ipAddress', $data) && $data['ipAddress'] !== null) {
             $object->setIpAddress($data['ipAddress']);
         }
         elseif (\array_key_exists('ipAddress', $data) && $data['ipAddress'] === null) {
             $object->setIpAddress(null);
+        }
+        if (\array_key_exists('oauthClientId', $data) && $data['oauthClientId'] !== null) {
+            $object->setOauthClientId($data['oauthClientId']);
+        }
+        elseif (\array_key_exists('oauthClientId', $data) && $data['oauthClientId'] === null) {
+            $object->setOauthClientId(null);
         }
         if (\array_key_exists('outcome', $data) && $data['outcome'] !== null) {
             $object->setOutcome($data['outcome']);
@@ -96,6 +112,18 @@ class LoginAttemptResponseNormalizer implements DenormalizerInterface, Normalize
         }
         elseif (\array_key_exists('principalId', $data) && $data['principalId'] === null) {
             $object->setPrincipalId(null);
+        }
+        if (\array_key_exists('redirectUri', $data) && $data['redirectUri'] !== null) {
+            $object->setRedirectUri($data['redirectUri']);
+        }
+        elseif (\array_key_exists('redirectUri', $data) && $data['redirectUri'] === null) {
+            $object->setRedirectUri(null);
+        }
+        if (\array_key_exists('requestedIdentifier', $data) && $data['requestedIdentifier'] !== null) {
+            $object->setRequestedIdentifier($data['requestedIdentifier']);
+        }
+        elseif (\array_key_exists('requestedIdentifier', $data) && $data['requestedIdentifier'] === null) {
+            $object->setRequestedIdentifier(null);
         }
         if (\array_key_exists('userAgent', $data) && $data['userAgent'] !== null) {
             $object->setUserAgent($data['userAgent']);
@@ -113,9 +141,25 @@ class LoginAttemptResponseNormalizer implements DenormalizerInterface, Normalize
         $dataArray['failureReason'] = $data->getFailureReason();
         $dataArray['id'] = $data->getId();
         $dataArray['identifier'] = $data->getIdentifier();
+        if ($data->isInitialized('idpClaims') && null !== $data->getIdpClaims()) {
+            $values = new \Logres\Generated\Runtime\JsonObject();
+            foreach ($data->getIdpClaims() as $key => $value) {
+                $values[$key] = $value;
+            }
+            $dataArray['idpClaims'] = $values;
+        }
         $dataArray['ipAddress'] = $data->getIpAddress();
+        if ($data->isInitialized('oauthClientId') && null !== $data->getOauthClientId()) {
+            $dataArray['oauthClientId'] = $data->getOauthClientId();
+        }
         $dataArray['outcome'] = $data->getOutcome();
         $dataArray['principalId'] = $data->getPrincipalId();
+        if ($data->isInitialized('redirectUri') && null !== $data->getRedirectUri()) {
+            $dataArray['redirectUri'] = $data->getRedirectUri();
+        }
+        if ($data->isInitialized('requestedIdentifier') && null !== $data->getRequestedIdentifier()) {
+            $dataArray['requestedIdentifier'] = $data->getRequestedIdentifier();
+        }
         $dataArray['userAgent'] = $data->getUserAgent();
         return $dataArray;
     }

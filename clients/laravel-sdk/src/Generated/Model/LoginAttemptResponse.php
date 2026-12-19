@@ -33,9 +33,17 @@ class LoginAttemptResponse
      */
     protected $identifier;
     /**
+     * @var array<string, string>|null
+     */
+    protected $idpClaims;
+    /**
      * @var string|null
      */
     protected $ipAddress;
+    /**
+     * @var string|null
+     */
+    protected $oauthClientId;
     /**
      * @var string|null
      */
@@ -44,6 +52,14 @@ class LoginAttemptResponse
      * @var string|null
      */
     protected $principalId;
+    /**
+     * @var string|null
+     */
+    protected $redirectUri;
+    /**
+     * @var string|null
+     */
+    protected $requestedIdentifier;
     /**
      * @var string|null
      */
@@ -139,6 +155,24 @@ class LoginAttemptResponse
         return $this;
     }
     /**
+     * @return array<string, string>|null
+     */
+    public function getIdpClaims(): ?iterable
+    {
+        return $this->idpClaims;
+    }
+    /**
+     * @param array<string, string>|null $idpClaims
+     *
+     * @return self
+     */
+    public function setIdpClaims(?iterable $idpClaims): self
+    {
+        $this->initialized['idpClaims'] = true;
+        $this->idpClaims = $idpClaims;
+        return $this;
+    }
+    /**
      * @return string|null
      */
     public function getIpAddress(): ?string
@@ -154,6 +188,24 @@ class LoginAttemptResponse
     {
         $this->initialized['ipAddress'] = true;
         $this->ipAddress = $ipAddress;
+        return $this;
+    }
+    /**
+     * @return string|null
+     */
+    public function getOauthClientId(): ?string
+    {
+        return $this->oauthClientId;
+    }
+    /**
+     * @param string|null $oauthClientId
+     *
+     * @return self
+     */
+    public function setOauthClientId(?string $oauthClientId): self
+    {
+        $this->initialized['oauthClientId'] = true;
+        $this->oauthClientId = $oauthClientId;
         return $this;
     }
     /**
@@ -190,6 +242,42 @@ class LoginAttemptResponse
     {
         $this->initialized['principalId'] = true;
         $this->principalId = $principalId;
+        return $this;
+    }
+    /**
+     * @return string|null
+     */
+    public function getRedirectUri(): ?string
+    {
+        return $this->redirectUri;
+    }
+    /**
+     * @param string|null $redirectUri
+     *
+     * @return self
+     */
+    public function setRedirectUri(?string $redirectUri): self
+    {
+        $this->initialized['redirectUri'] = true;
+        $this->redirectUri = $redirectUri;
+        return $this;
+    }
+    /**
+     * @return string|null
+     */
+    public function getRequestedIdentifier(): ?string
+    {
+        return $this->requestedIdentifier;
+    }
+    /**
+     * @param string|null $requestedIdentifier
+     *
+     * @return self
+     */
+    public function setRequestedIdentifier(?string $requestedIdentifier): self
+    {
+        $this->initialized['requestedIdentifier'] = true;
+        $this->requestedIdentifier = $requestedIdentifier;
         return $this;
     }
     /**

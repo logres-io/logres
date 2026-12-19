@@ -37,10 +37,14 @@ class BatchEventItem
      */
     protected $data;
     /**
+     * Optional value deduplication: an item whose deduplicationId is already stored on an event of the same client and application (the event type's first segment) in the last 24 hours by default (LOGRES_EVENT_DEDUPLICATION_WINDOW) is not stored again. Empty, or equal to the id (or to {type}-{id}), means none: the id is enough.
+     *
      * @var string|null
      */
     protected $deduplicationId;
     /**
+     * The event's id. A TSID id also gives the event its createdAt, so an item sent again with the same id is the same event and is not stored twice. Absent: minted by the platform.
+     *
      * @var string|null
      */
     protected $id;
@@ -49,7 +53,7 @@ class BatchEventItem
      */
     protected $messageGroup;
     /**
-     * Event source. When absent or blank, the type's {application}:{subdomain} (its first two segments)
+     * Event source: who produced the event. When absent or blank, stored as unknown
      *
      * @var string|null
      */
@@ -63,7 +67,7 @@ class BatchEventItem
      */
     protected $subject;
     /**
-     * When the event occurred, RFC 3339 (e.g. 2026-11-09T10:15:02.481Z). Optional; absent means the ingest time. At most 5 minutes ahead of the platform's clock. createdAt is always the ingest time.
+     * When the event occurred, RFC 3339 (e.g. 2026-11-09T10:15:02.481Z). Optional; absent means the ingest time. At most 5 minutes ahead of the platform's clock. It does not set createdAt, which is the id's time for a TSID id and the ingest time otherwise.
      *
      * @var string|null
      */
@@ -181,6 +185,8 @@ class BatchEventItem
         return $this;
     }
     /**
+     * Optional value deduplication: an item whose deduplicationId is already stored on an event of the same client and application (the event type's first segment) in the last 24 hours by default (LOGRES_EVENT_DEDUPLICATION_WINDOW) is not stored again. Empty, or equal to the id (or to {type}-{id}), means none: the id is enough.
+     *
      * @return string|null
      */
     public function getDeduplicationId(): ?string
@@ -188,6 +194,8 @@ class BatchEventItem
         return $this->deduplicationId;
     }
     /**
+     * Optional value deduplication: an item whose deduplicationId is already stored on an event of the same client and application (the event type's first segment) in the last 24 hours by default (LOGRES_EVENT_DEDUPLICATION_WINDOW) is not stored again. Empty, or equal to the id (or to {type}-{id}), means none: the id is enough.
+     *
      * @param string|null $deduplicationId
      *
      * @return self
@@ -199,6 +207,8 @@ class BatchEventItem
         return $this;
     }
     /**
+     * The event's id. A TSID id also gives the event its createdAt, so an item sent again with the same id is the same event and is not stored twice. Absent: minted by the platform.
+     *
      * @return string|null
      */
     public function getId(): ?string
@@ -206,6 +216,8 @@ class BatchEventItem
         return $this->id;
     }
     /**
+     * The event's id. A TSID id also gives the event its createdAt, so an item sent again with the same id is the same event and is not stored twice. Absent: minted by the platform.
+     *
      * @param string|null $id
      *
      * @return self
@@ -235,7 +247,7 @@ class BatchEventItem
         return $this;
     }
     /**
-     * Event source. When absent or blank, the type's {application}:{subdomain} (its first two segments)
+     * Event source: who produced the event. When absent or blank, stored as unknown
      *
      * @return string|null
      */
@@ -244,7 +256,7 @@ class BatchEventItem
         return $this->source;
     }
     /**
-     * Event source. When absent or blank, the type's {application}:{subdomain} (its first two segments)
+     * Event source: who produced the event. When absent or blank, stored as unknown
      *
      * @param string|null $source
      *
@@ -293,7 +305,7 @@ class BatchEventItem
         return $this;
     }
     /**
-     * When the event occurred, RFC 3339 (e.g. 2026-11-09T10:15:02.481Z). Optional; absent means the ingest time. At most 5 minutes ahead of the platform's clock. createdAt is always the ingest time.
+     * When the event occurred, RFC 3339 (e.g. 2026-11-09T10:15:02.481Z). Optional; absent means the ingest time. At most 5 minutes ahead of the platform's clock. It does not set createdAt, which is the id's time for a TSID id and the ingest time otherwise.
      *
      * @return string|null
      */
@@ -302,7 +314,7 @@ class BatchEventItem
         return $this->time;
     }
     /**
-     * When the event occurred, RFC 3339 (e.g. 2026-11-09T10:15:02.481Z). Optional; absent means the ingest time. At most 5 minutes ahead of the platform's clock. createdAt is always the ingest time.
+     * When the event occurred, RFC 3339 (e.g. 2026-11-09T10:15:02.481Z). Optional; absent means the ingest time. At most 5 minutes ahead of the platform's clock. It does not set createdAt, which is the id's time for a TSID id and the ingest time otherwise.
      *
      * @param string|null $time
      *

@@ -27,6 +27,10 @@ class MappingResponse
      */
     protected $allowed2faMethods;
     /**
+     * @var bool|null
+     */
+    protected $autoCreateUsers;
+    /**
      * @var \DateTime|null
      */
     protected $createdAt;
@@ -34,6 +38,10 @@ class MappingResponse
      * @var string|null
      */
     protected $emailDomain;
+    /**
+     * @var bool|null
+     */
+    protected $forceIdpLogin;
     /**
      * @var list<string>|null
      */
@@ -50,6 +58,10 @@ class MappingResponse
      * @var string|null
      */
     protected $identityProviderName;
+    /**
+     * @var bool|null
+     */
+    protected $matchRequestedEmail;
     /**
      * @var string|null
      */
@@ -137,6 +149,24 @@ class MappingResponse
         return $this;
     }
     /**
+     * @return bool|null
+     */
+    public function getAutoCreateUsers(): ?bool
+    {
+        return $this->autoCreateUsers;
+    }
+    /**
+     * @param bool|null $autoCreateUsers
+     *
+     * @return self
+     */
+    public function setAutoCreateUsers(?bool $autoCreateUsers): self
+    {
+        $this->initialized['autoCreateUsers'] = true;
+        $this->autoCreateUsers = $autoCreateUsers;
+        return $this;
+    }
+    /**
      * @return \DateTime|null
      */
     public function getCreatedAt(): ?\DateTime
@@ -170,6 +200,24 @@ class MappingResponse
     {
         $this->initialized['emailDomain'] = true;
         $this->emailDomain = $emailDomain;
+        return $this;
+    }
+    /**
+     * @return bool|null
+     */
+    public function getForceIdpLogin(): ?bool
+    {
+        return $this->forceIdpLogin;
+    }
+    /**
+     * @param bool|null $forceIdpLogin
+     *
+     * @return self
+     */
+    public function setForceIdpLogin(?bool $forceIdpLogin): self
+    {
+        $this->initialized['forceIdpLogin'] = true;
+        $this->forceIdpLogin = $forceIdpLogin;
         return $this;
     }
     /**
@@ -242,6 +290,24 @@ class MappingResponse
     {
         $this->initialized['identityProviderName'] = true;
         $this->identityProviderName = $identityProviderName;
+        return $this;
+    }
+    /**
+     * @return bool|null
+     */
+    public function getMatchRequestedEmail(): ?bool
+    {
+        return $this->matchRequestedEmail;
+    }
+    /**
+     * @param bool|null $matchRequestedEmail
+     *
+     * @return self
+     */
+    public function setMatchRequestedEmail(?bool $matchRequestedEmail): self
+    {
+        $this->initialized['matchRequestedEmail'] = true;
+        $this->matchRequestedEmail = $matchRequestedEmail;
         return $this;
     }
     /**

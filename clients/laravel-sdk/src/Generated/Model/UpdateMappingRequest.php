@@ -30,9 +30,27 @@ class UpdateMappingRequest implements AdditionalPropertiesInterface
      */
     protected $allowed2faMethods;
     /**
+     * Create a user on first SSO sign-in when the person has no account. Absent leaves it unchanged.
+     *
+     * @var bool|null
+     */
+    protected $autoCreateUsers;
+    /**
+     * Send OIDC prompt=login to the identity provider. Absent leaves it unchanged.
+     *
+     * @var bool|null
+     */
+    protected $forceIdpLogin;
+    /**
      * @var list<string>|null
      */
     protected $grantedClientIds;
+    /**
+     * Refuse an SSO login when the identity provider returns a user other than the requested email. Absent leaves it unchanged.
+     *
+     * @var bool|null
+     */
+    protected $matchRequestedEmail;
     /**
      * @var string|null
      */
@@ -112,6 +130,50 @@ class UpdateMappingRequest implements AdditionalPropertiesInterface
         return $this;
     }
     /**
+     * Create a user on first SSO sign-in when the person has no account. Absent leaves it unchanged.
+     *
+     * @return bool|null
+     */
+    public function getAutoCreateUsers(): ?bool
+    {
+        return $this->autoCreateUsers;
+    }
+    /**
+     * Create a user on first SSO sign-in when the person has no account. Absent leaves it unchanged.
+     *
+     * @param bool|null $autoCreateUsers
+     *
+     * @return self
+     */
+    public function setAutoCreateUsers(?bool $autoCreateUsers): self
+    {
+        $this->initialized['autoCreateUsers'] = true;
+        $this->autoCreateUsers = $autoCreateUsers;
+        return $this;
+    }
+    /**
+     * Send OIDC prompt=login to the identity provider. Absent leaves it unchanged.
+     *
+     * @return bool|null
+     */
+    public function getForceIdpLogin(): ?bool
+    {
+        return $this->forceIdpLogin;
+    }
+    /**
+     * Send OIDC prompt=login to the identity provider. Absent leaves it unchanged.
+     *
+     * @param bool|null $forceIdpLogin
+     *
+     * @return self
+     */
+    public function setForceIdpLogin(?bool $forceIdpLogin): self
+    {
+        $this->initialized['forceIdpLogin'] = true;
+        $this->forceIdpLogin = $forceIdpLogin;
+        return $this;
+    }
+    /**
      * @return list<string>|null
      */
     public function getGrantedClientIds(): ?array
@@ -127,6 +189,28 @@ class UpdateMappingRequest implements AdditionalPropertiesInterface
     {
         $this->initialized['grantedClientIds'] = true;
         $this->grantedClientIds = $grantedClientIds;
+        return $this;
+    }
+    /**
+     * Refuse an SSO login when the identity provider returns a user other than the requested email. Absent leaves it unchanged.
+     *
+     * @return bool|null
+     */
+    public function getMatchRequestedEmail(): ?bool
+    {
+        return $this->matchRequestedEmail;
+    }
+    /**
+     * Refuse an SSO login when the identity provider returns a user other than the requested email. Absent leaves it unchanged.
+     *
+     * @param bool|null $matchRequestedEmail
+     *
+     * @return self
+     */
+    public function setMatchRequestedEmail(?bool $matchRequestedEmail): self
+    {
+        $this->initialized['matchRequestedEmail'] = true;
+        $this->matchRequestedEmail = $matchRequestedEmail;
         return $this;
     }
     /**
@@ -221,6 +305,6 @@ class UpdateMappingRequest implements AdditionalPropertiesInterface
     }
     public function definedProperties(): array
     {
-        return ['dollarSchema' => ['$schema', 'getDollarSchema', 'setDollarSchema'], 'additionalClientIds' => ['additionalClientIds', 'getAdditionalClientIds', 'setAdditionalClientIds'], 'allowed2faMethods' => ['allowed2faMethods', 'getAllowed2faMethods', 'setAllowed2faMethods'], 'grantedClientIds' => ['grantedClientIds', 'getGrantedClientIds', 'setGrantedClientIds'], 'primaryClientId' => ['primaryClientId', 'getPrimaryClientId', 'setPrimaryClientId'], 'rememberDeviceDays' => ['rememberDeviceDays', 'getRememberDeviceDays', 'setRememberDeviceDays'], 'rememberDeviceEnabled' => ['rememberDeviceEnabled', 'getRememberDeviceEnabled', 'setRememberDeviceEnabled'], 'require2fa' => ['require2fa', 'getRequire2fa', 'setRequire2fa'], 'requiredOidcTenantId' => ['requiredOidcTenantId', 'getRequiredOidcTenantId', 'setRequiredOidcTenantId']];
+        return ['dollarSchema' => ['$schema', 'getDollarSchema', 'setDollarSchema'], 'additionalClientIds' => ['additionalClientIds', 'getAdditionalClientIds', 'setAdditionalClientIds'], 'allowed2faMethods' => ['allowed2faMethods', 'getAllowed2faMethods', 'setAllowed2faMethods'], 'autoCreateUsers' => ['autoCreateUsers', 'getAutoCreateUsers', 'setAutoCreateUsers'], 'forceIdpLogin' => ['forceIdpLogin', 'getForceIdpLogin', 'setForceIdpLogin'], 'grantedClientIds' => ['grantedClientIds', 'getGrantedClientIds', 'setGrantedClientIds'], 'matchRequestedEmail' => ['matchRequestedEmail', 'getMatchRequestedEmail', 'setMatchRequestedEmail'], 'primaryClientId' => ['primaryClientId', 'getPrimaryClientId', 'setPrimaryClientId'], 'rememberDeviceDays' => ['rememberDeviceDays', 'getRememberDeviceDays', 'setRememberDeviceDays'], 'rememberDeviceEnabled' => ['rememberDeviceEnabled', 'getRememberDeviceEnabled', 'setRememberDeviceEnabled'], 'require2fa' => ['require2fa', 'getRequire2fa', 'setRequire2fa'], 'requiredOidcTenantId' => ['requiredOidcTenantId', 'getRequiredOidcTenantId', 'setRequiredOidcTenantId']];
     }
 }
