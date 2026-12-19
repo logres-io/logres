@@ -57,8 +57,8 @@ require (
 	golang.org/x/time v0.16.0
 	golang.org/x/tools v0.52.0
 	modernc.org/sqlite v1.62.0
-	seroni.logres.io/go v0.18.0
-	seroni.logres.io/go/ui v0.13.1
+	seroni.logres.io/go v0.19.0
+	seroni.logres.io/go/ui v0.14.0
 )
 
 require (

@@ -87,7 +87,7 @@ func TestDocsPage(t *testing.T) {
 		}
 	})
 	t.Run("markdown is rendered and sanitised", func(t *testing.T) {
-		mustContain(t, body, `<h1 id="overview">Overview</h1>`, "After.")
+		mustContain(t, body, `<h1 id="user-content-overview">Overview</h1>`, "After.")
 		mustNotContain(t, body, "alert('raw')", "javascript:", "onerror", "src=x", `<script>`)
 	})
 	t.Run("text that looks like a link is not rewritten", func(t *testing.T) {
