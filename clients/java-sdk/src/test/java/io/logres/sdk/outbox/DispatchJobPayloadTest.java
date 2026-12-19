@@ -118,9 +118,9 @@ class DispatchJobPayloadTest {
     void aGivenIdIsTheRowIdAndThePayloadId() {
         OutboxManagerTest.CapturingDriver driver = new OutboxManagerTest.CapturingDriver();
         String id = new OutboxManager(driver, "clt_1")
-                .createDispatchJob(CreateDispatchJobDto.of("orders:export", "https://e.com/x").withId("job_1"));
-        assertEquals("job_1", id);
-        assertEquals("job_1", driver.inserted.getFirst().id());
+                .createDispatchJob(CreateDispatchJobDto.of("orders:export", "https://e.com/x").withId("0DJ0000000010"));
+        assertEquals("0DJ0000000010", id);
+        assertEquals("0DJ0000000010", driver.inserted.getFirst().id());
     }
 
     @Test
@@ -170,7 +170,7 @@ class DispatchJobPayloadTest {
         Map<String, Object> item = CreateDispatchJobDto.of("a:b", "https://e.com").toBatchItem();
         assertFalse(item.containsKey("id"), "without an id the platform mints one");
         assertEquals("TASK", item.get("kind"));
-        assertEquals("j1", CreateDispatchJobDto.of("a:b", "https://e.com").withId("j1").toBatchItem().get("id"));
+        assertEquals("0DJ0000000011", CreateDispatchJobDto.of("a:b", "https://e.com").withId("0DJ0000000011").toBatchItem().get("id"));
         assertThrows(IllegalArgumentException.class,
                 () -> CreateDispatchJobDto.of("A:b", "https://e.com").toBatchItem());
     }
@@ -180,7 +180,7 @@ class DispatchJobPayloadTest {
     private static final String KEY_ERROR = "idempotencyKey must not be blank and at most 100 bytes (UTF-8)";
 
     private static CreateDispatchJobDto job() {
-        return CreateDispatchJobDto.of("shop:x", "https://example.com/hook").withId("j");
+        return CreateDispatchJobDto.of("shop:x", "https://example.com/hook").withId("0DJ000000000J");
     }
 
     private static JsonNode writtenBy(String clientCode, CreateDispatchJobDto job) {

@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/logres-io/logres/internal/common"
+	"github.com/logres-io/logres/internal/tsid"
 )
 
 // batchResponse / itemResult mirror the platform batch-ingest response
@@ -288,7 +289,7 @@ func encodeItems(items []Item) ([]part, map[string]DispatchOutcome) {
 		}
 		payload := it.Payload
 		if it.ItemType == common.OutboxItemDispatchJob {
-			payload = normalizeDispatchJobPayload(payload)
+			payload = withRowID(normalizeDispatchJobPayload(payload), it.ID)
 		}
 		b, err := json.Marshal(payload)
 		if err != nil {
@@ -654,6 +655,59 @@ func (d *HTTPDispatcher) Send(ctx context.Context, item Item) DispatchOutcome {
 	// Unreachable in practice (SendBatch always keys every item), but never
 	// return a zero-value SUCCESS by accident — treat as retryable.
 	return DispatchOutcome{Status: common.OutboxInternalError, Message: "no outcome for item"}
+}
+
+// withRowID gives a DISPATCH_JOB payload that names no job id the row's own id,
+// when that is a Unix-epoch TSID (rowIDIsJobID). The platform reads a job's
+// creation time from a TSID id and answers a repeated id with the job it
+// already made, so a batch this processor sends again (an answer that never
+// came back) makes no second job. The Laravel SDK and the TypeScript SDK's
+// CreateDispatchJobDto.create entry write no id in the payload; the Go and
+// Java SDKs and the TypeScript `of` entry write the row id themselves. A
+// payload that carries an id (even an empty one) keeps it; one that does not
+// parse as a JSON object is returned verbatim.
+func withRowID(raw json.RawMessage, rowID string) json.RawMessage {
+	if !rowIDIsJobID(rowID) {
+		return raw
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &fields); err != nil || fields == nil {
+		return raw
+	}
+	if _, has := fields["id"]; has {
+		return raw
+	}
+	id, err := json.Marshal(rowID)
+	if err != nil {
+		return raw
+	}
+	fields["id"] = id
+	out, err := json.Marshal(fields)
+	if err != nil {
+		return raw
+	}
+	return out
+}
+
+// tsidEpochFloor is 2020-01-01T00:00:00Z in Unix milliseconds. A TSID minted
+// on the Unix epoch since then decodes to a time after it. The Laravel SDK's
+// generator (odan/tsid) counts from 2020-01-01 instead, so its ids decode to
+// the 1970s: they are not the platform's TSIDs and are left out of the payload.
+const tsidEpochFloor = 1_577_836_800_000
+
+// rowIDIsJobID reports whether an outbox row id can be sent as its dispatch
+// job's id: a canonical TSID (13 upper-case Crockford base-32 characters, the
+// first at most 7, as every SDK's generator writes them) whose time is on the
+// Unix epoch.
+func rowIDIsJobID(id string) bool {
+	if len(id) != 13 || id[0] < '0' || id[0] > '7' {
+		return false
+	}
+	v, ok := tsid.ToLong(id)
+	if !ok || tsid.FromLong(v) != id {
+		return false
+	}
+	return uint64(v)>>22 >= tsidEpochFloor
 }
 
 // normalizeDispatchJobPayload puts a DISPATCH_JOB row's payload into the shape

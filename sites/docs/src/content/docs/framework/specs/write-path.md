@@ -519,8 +519,11 @@ Facts this section is built on (platform Go source, read 2026-10-10):
 - `clientId` is stored as given (a platform client **id**, at most 17 characters). *(2026-11-07: the
   batch endpoint now also accepts `clientCode`, `connectionId` and `idempotencyKey`; see the
   amendment below the payload.)*
-- The insert is `ON CONFLICT (id, created_at) DO NOTHING` with `created_at` set at ingest, so a
-  redelivered batch can create a second job row; the receiver's at-least-once rule covers it.
+- The insert is `ON CONFLICT (id, created_at) DO NOTHING`. *(2026-12-19: `created_at` is the job
+  id's TSID time when the id is a TSID, so a redelivered batch meets the jobs it already made and
+  creates nothing; each item answers `SUCCESS` with its id. An id that is not a TSID, or one whose
+  time no partition holds, is created at ingest time as before, and only then can a redelivered
+  batch create a second job row; the receiver's at-least-once rule covers it.)*
 
 The row:
 

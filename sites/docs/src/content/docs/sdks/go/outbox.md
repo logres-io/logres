@@ -149,7 +149,6 @@ safe to share.
 
 ```go
 job, err := outbox.NewDispatchJob("ingest:orders:record", "https://api.example.com/records").
-	WithID(recordID).
 	WithClientCode("acme").
 	WithMessageGroup(fileID).
 	WithSequence(lineNumber).
@@ -159,7 +158,7 @@ job, err := outbox.NewDispatchJob("ingest:orders:record", "https://api.example.c
 
 | Method | Sets |
 |---|---|
-| `WithID` | The job id and the row id; at most 17 characters of `[0-9A-Za-z_-]`. Generated (a 13-character TSID) when empty. It is in the payload, so a batch the relay re-sends creates a job with the same id. |
+| `WithID` | The job id and the row id: a canonical TSID (13 upper-case Crockford base-32 characters, as `tsid.GenerateRaw` makes them). Generated when empty. It is in the payload, and the platform reads the job's creation time from it and answers a repeated id with the job it already made, so a batch the relay re-sends creates nothing. |
 | `WithKind` | `EVENT` or `TASK`. Default `TASK`. |
 | `WithSource`, `WithSubject` | Source (default: the code's application segment) and subject. |
 | `WithPayload(text, contentType)`, `WithJSONPayload(v)` | The body delivered to the target. Default `{}` as `application/json`. |
@@ -186,7 +185,8 @@ stored. `job.Validate()` applies the rules and returns the first one broken:
 
 - the code is `{application}:{rest}`, the application matching `[a-z][a-z0-9-]*`, at most 255 characters;
 - the target is an absolute `http` or `https` URL with a host and no user info;
-- ids (`id`, `eventId`, `platformClientId`, `subscriptionId`, `serviceAccountId`, `dispatchPoolId`,
+- `id` is a canonical TSID (13 upper-case Crockford base-32 characters, the first at most 7);
+- the other ids (`eventId`, `platformClientId`, `subscriptionId`, `serviceAccountId`, `dispatchPoolId`,
   `connectionId`) match `[0-9A-Za-z_-]{1,17}`;
 - `platformClientId` and `clientCode` are not both set; `clientCode` is 1 to 100 characters;
 - `sequence`, `timeoutSeconds` and `maxRetries` are at least 1 (the platform turns 0 into its default,

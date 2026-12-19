@@ -116,7 +116,7 @@ func newSchedulerMetrics(reg prometheus.Registerer) *schedulerMetrics {
 		}),
 		queueOldestAge: prometheus.NewGauge(prometheus.GaugeOpts{
 			Name: "fc_scheduler_pending_oldest_age_seconds",
-			Help: "Age (by created_at) of the first due PENDING job in claim order; 0 when there is none.",
+			Help: "Age (by created_at) of the first due PENDING job in claim order; 0 when there is none. For a job sent with a TSID id created_at is the id's time, so the age includes time spent in the producer's outbox.",
 		}),
 	}
 	for _, st := range []string{"QUEUED", "PROCESSING"} {

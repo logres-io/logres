@@ -81,6 +81,20 @@ public final class CreateDispatchJobDto {
 
     private static final Pattern CODE = Pattern.compile("^[a-z][a-z0-9-]*:.+$", Pattern.DOTALL);
     private static final Pattern PLATFORM_ID = Pattern.compile("^[0-9A-Za-z_-]{1,17}$");
+
+    /** The error for a job id that is not a canonical TSID; the framework's text. */
+    static final String JOB_ID_NOT_TSID = "id must be a TSID (13 upper-case Crockford base-32 characters, as the"
+            + " framework's TSID generator makes them): the platform reads the job's creation time from it and"
+            + " treats a repeated id as the same job";
+
+    /** 13 upper-case Crockford base-32 characters, the first at most 7: decodes and encodes back to itself. */
+    private static boolean canonicalTsid(String s) {
+        if (s.length() != 13 || s.charAt(0) < '0' || s.charAt(0) > '7') {
+            return false;
+        }
+        java.util.OptionalLong v = io.logres.sdk.tsid.Tsid.toLong(s);
+        return v.isPresent() && io.logres.sdk.tsid.Tsid.fromLong(v.getAsLong()).equals(s);
+    }
     private static final ObjectMapper MAPPER = Json.newMapper();
 
     private String id;
@@ -199,10 +213,11 @@ public final class CreateDispatchJobDto {
     }
 
     /**
-     * The job id, {@code [0-9A-Za-z_-]{1,17}}. In the outbox the row id is the job id; when
-     * unset the outbox generates a 13-character TSID for both. Because the id is in the payload,
-     * a batch the outbox processor sends again creates a job with the same id, so a receiver
-     * that runs a job once per id runs it once.
+     * The job id: a canonical TSID (13 upper-case Crockford base-32 characters, as
+     * {@link io.logres.sdk.tsid.Tsid#generate()} makes them). In the outbox the row id is the job
+     * id; when unset the outbox generates a TSID for both. The platform reads the job's creation
+     * time from it and answers a repeated id with the job it already made, so a batch the outbox
+     * processor sends again creates nothing.
      */
     public CreateDispatchJobDto withId(String id) {
         CreateDispatchJobDto c = copy();
@@ -419,7 +434,8 @@ public final class CreateDispatchJobDto {
      * Makes the create idempotent: the first job with a key, within its application (the code's
      * first segment) and client, wins it; a repeat answers that job's id and creates nothing.
      * Written exactly as given; when set, not blank and at most 100 bytes of UTF-8. Kept 7 days.
-     * An id given with {@link #withId} is not an idempotency key.
+     * A resend of the same row needs no key (its id already names the job); set one when two
+     * separate writes of the same work must make one job.
      */
     public CreateDispatchJobDto withIdempotencyKey(String idempotencyKey) {
         CreateDispatchJobDto c = copy();
@@ -489,8 +505,8 @@ public final class CreateDispatchJobDto {
             throw new IllegalArgumentException(
                     "dispatch job targetUrl must be an absolute http(s) URL with a host and no user info");
         }
-        if (id != null && !PLATFORM_ID.matcher(id).matches()) {
-            throw new IllegalArgumentException("id must match [0-9A-Za-z_-]{1,17}");
+        if (id != null && !canonicalTsid(id)) {
+            throw new IllegalArgumentException(JOB_ID_NOT_TSID);
         }
         Map<String, String> ids = new LinkedHashMap<>();
         ids.put("eventId", eventId);

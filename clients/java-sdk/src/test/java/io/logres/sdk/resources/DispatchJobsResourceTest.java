@@ -46,22 +46,22 @@ class DispatchJobsResourceTest {
     @Test
     void sendsTheItemsAndReadsThePositionalResults() {
         server.on("POST", "/api/dispatch-jobs/batch", 201,
-                "{\"results\":[{\"id\":\"j1\",\"status\":\"SUCCESS\"},{\"id\":\"0ABC\",\"status\":\"SUCCESS\"}]}");
+                "{\"results\":[{\"id\":\"0DJ0000000011\",\"status\":\"SUCCESS\"},{\"id\":\"0ABC\",\"status\":\"SUCCESS\"}]}");
 
         List<DispatchJobsResource.BatchResult> results = client().dispatchJobs().createBatch(List.of(
                 CreateDispatchJobDto.of("ingest:orders:record", "https://t.example.com/r")
-                        .withId("j1").withClientCode("acme").withMetadata("source", "sftp")
+                        .withId("0DJ0000000011").withClientCode("acme").withMetadata("source", "sftp")
                         .withConnectionId("con_1").withIdempotencyKey("order-42")
                         .withPayload("a,b", "text/csv").withDataOnly(true),
                 CreateDispatchJobDto.of("ingest:orders:record", "https://t.example.com/r")));
 
         assertEquals(2, results.size());
-        assertEquals("j1", results.get(0).id());
+        assertEquals("0DJ0000000011", results.get(0).id());
         assertTrue(results.get(0).succeeded());
 
         JsonNode body = MAPPER.readTree(server.requests.getLast().body());
         JsonNode first = body.get("items").get(0);
-        assertEquals("j1", first.get("id").asString());
+        assertEquals("0DJ0000000011", first.get("id").asString());
         assertEquals("acme", first.get("clientCode").asString());
         assertEquals("[{\"key\":\"source\",\"value\":\"sftp\"}]", first.get("metadata").toString());
         assertEquals("text/csv", first.get("payloadContentType").asString());

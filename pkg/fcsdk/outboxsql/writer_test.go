@@ -51,7 +51,7 @@ func TestWriterWritesTheSharedRows(t *testing.T) {
 		ctx := context.Background()
 		require.NoError(t, w.WriteEvent(ctx, rec, evt{}))
 		require.NoError(t, w.WriteAudit(ctx, rec, evt{}, nil))
-		require.NoError(t, w.WriteDispatchJob(ctx, rec, outbox.NewDispatchJob("shop:x", "https://a.example.com").WithID("job-1")))
+		require.NoError(t, w.WriteDispatchJob(ctx, rec, outbox.NewDispatchJob("shop:x", "https://a.example.com").WithID("0DJ0000000010")))
 		require.Error(t, w.WriteDispatchJob(ctx, rec, outbox.NewDispatchJob("shop:x", "ftp://a.example.com")))
 		require.Len(t, rec.queries, 3, "an invalid job is not written")
 		for _, q := range rec.queries {
@@ -63,7 +63,7 @@ func TestWriterWritesTheSharedRows(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, want.Args(), rec.args[0], "the same row outboxpgx writes")
 		assert.Equal(t, "AUDIT_LOG", rec.args[1][1])
-		assert.Equal(t, "job-1", rec.args[2][0])
+		assert.Equal(t, "0DJ0000000010", rec.args[2][0])
 		assert.Equal(t, "DISPATCH_JOB", rec.args[2][1])
 	}
 	_, err := NewWriter(DialectPostgres, WriterConfig{TableName: "bad name"})

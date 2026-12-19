@@ -973,7 +973,7 @@ func (c *Coordinator) applyDecisionTx(
 }
 
 func buildEmittedJob(g Graph, inst *Instance, j DecisionJobOutput, seq, idx int, causationID, traceparent string) EmittedJob {
-	jobID := tsid.Generate(tsid.DispatchJob)
+	jobID := tsid.GenerateUntyped()
 	suffix := j.IdempotencyKeySuffix
 	if suffix == "" {
 		suffix = fmt.Sprintf("%d:%s", idx, j.Code)

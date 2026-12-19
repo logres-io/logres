@@ -503,9 +503,50 @@ the key (`msg_dispatch_job_keys`, written in the job's transaction); a later
 item with the same key in the same scope creates nothing and answers the
 holding job's id: in its `results[]` slot with status `SUCCESS` on the batch,
 as `{id}` with 201 on the singular route. Within one batch the earlier item
-wins. Keys are kept 7 days (`dispatchjob.JobKeysRetention`). An SDK-supplied
-`id` is not an idempotency key: `msg_dispatch_jobs` is partitioned by
-`created_at`, so a repeated id is a second row.
+wins. Keys are kept 7 days (`dispatchjob.JobKeysRetention`). An item whose key
+an earlier request holds creates nothing even when it carries the holder's own
+`id`.
+
+**Dispatch-job ids** (owner ruling 2026-12-19; `dispatchjob.StampCreatedAt`,
+`dispatchjob.IDTime`). A job's `id` names it: an item whose `id` is a TSID (13
+Crockford base-32 characters; a typed `{prefix}_` is read by its last 13) is
+created with `created_at` = the TSID's millisecond (its top 42 bits, Unix-epoch
+ms), not the arrival time. The same item sent again (an outbox resending a batch
+whose answer it never saw) therefore has the same `(id, created_at)` primary key
+as the job it already made, and the insert (`ON CONFLICT (id, created_at) DO
+NOTHING`) creates nothing: no second job row, payload row or key row. It answers
+the existing job's id exactly as a key repeat does: status `SUCCESS` in its
+`results[]` slot. "The same job" means the same code, client and payload
+(compared by digest, only when the insert met an existing row); an item that
+differs (two producers minted one TSID in the same millisecond, or one batch
+carried two different jobs under one id) is a collision and is never lost: it is
+created at its arrival time, answered `SUCCESS` with its id, logged as an error
+and counted in `fc_dispatch_job_id_collision_total`. Within one batch the same
+item twice is one job. The Logres outbox processor sends a `DISPATCH_JOB` row's
+own id as the job's `id` when the payload carries none and the row id is a
+canonical Unix-epoch TSID (`internal/outbox` `withRowID`), so rows of the
+Laravel SDK and the TypeScript SDK's `create` entry, which write no id, are
+covered too. (The Laravel SDK's row ids count from 2020-01-01, odan/tsid, so
+they are not sent and its jobs keep the arrival-time fallback.) The Go, Java and
+TypeScript SDKs accept only a canonical TSID as a job id they are given. A job
+whose `id` is minted by the platform (none sent, and always on the singular
+`POST /api/dispatch-jobs`, which takes no `id`) also gets its id's time.
+Fallback, as before: an `id` that is not a TSID, or a TSID whose time no
+partition of `msg_dispatch_jobs`, `msg_payloads`, `msg_dispatch_jobs_read` or
+`msg_dispatch_job_search_keys` holds (older than the oldest kept month, or past
+the newest premade one), is created at its arrival time; a warning is logged and
+`fc_dispatch_job_id_time_fallback_total{reason}` counts it (`not_tsid`,
+`outside_partitions`, `partitions_unknown`). **Only on that fallback is a resend
+a second job.** `idempotencyKey` stays for producers without a stable id, and
+covers the fallback.
+
+So `created_at` is the producer's time for such a job, not its arrival: a job
+that waited in an application's outbox arrives with an older `created_at`, sorts
+by it in its group's claim order (`sequence, created_at, id`) and in lists, is
+filtered by it (`since`/`until`), is kept and dropped with that month's
+partition, is sent as the envelope's `time`, and counts the outbox wait in
+`fc_scheduler_pending_oldest_age_seconds`. Stale and stuck detection read
+`updated_at` and are unaffected.
 
 **Dispatch-job schedule and expiry** (`scheduledFor`, `expiresAt` on a batch item and on
 `POST /api/dispatch-jobs`, 2026-12-01). Optional RFC 3339 instants (a zone offset is

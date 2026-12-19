@@ -189,10 +189,10 @@ func TestFormatInstant(t *testing.T) {
 
 // F14: a dispatch job may name its client by code; the platform resolves it.
 func TestDispatchJobClientCode(t *testing.T) {
-	j := NewDispatchJob("shop:billing:export", "https://billing.example.com/x").WithClientCode("acme").WithID("job-1")
+	j := NewDispatchJob("shop:billing:export", "https://billing.example.com/x").WithClientCode("acme").WithID("0DJ0000000010")
 	_, raw, err := DispatchJobPayload(j)
 	require.NoError(t, err)
-	assert.JSONEq(t, `{"id":"job-1","kind":"TASK","code":"shop:billing:export","source":"shop","targetUrl":"https://billing.example.com/x",
+	assert.JSONEq(t, `{"id":"0DJ0000000010","kind":"TASK","code":"shop:billing:export","source":"shop","targetUrl":"https://billing.example.com/x",
 		"payload":"{}","payloadContentType":"application/json","dataOnly":false,"clientCode":"acme"}`, string(raw))
 
 	err = j.WithPlatformClientID("0CLIENT0000001").Validate()
@@ -205,7 +205,7 @@ func TestDispatchJobClientCode(t *testing.T) {
 }
 
 func TestDispatchJobMetadataIsTheKeyValueArray(t *testing.T) {
-	_, raw, err := DispatchJobPayload(NewDispatchJob("shop:x", "https://a.example.com").WithID("j").
+	_, raw, err := DispatchJobPayload(NewDispatchJob("shop:x", "https://a.example.com").WithID("0DJ000000000J").
 		WithMetadata("b", "2").WithMetadata("a", "1"))
 	require.NoError(t, err)
 	assert.JSONEq(t, `[{"key":"b","value":"2"},{"key":"a","value":"1"}]`, string(members(t, raw)["metadata"]))
@@ -214,7 +214,7 @@ func TestDispatchJobMetadataIsTheKeyValueArray(t *testing.T) {
 // The platform honours connectionId and idempotencyKey on a batch item; both are
 // written when set (key exactly as given) and left out when not.
 func TestDispatchJobConnectionAndIdempotencyKey(t *testing.T) {
-	base := NewDispatchJob("shop:x", "https://a.example.com").WithID("j")
+	base := NewDispatchJob("shop:x", "https://a.example.com").WithID("0DJ000000000J")
 	_, raw, err := DispatchJobPayload(base)
 	require.NoError(t, err)
 	m := members(t, raw)
@@ -238,7 +238,7 @@ const idempotencyKeyErr = "idempotencyKey must not be blank and at most 100 byte
 
 // The limit is bytes, not characters: 50 two-byte runes fit, 51 do not.
 func TestDispatchJobIdempotencyKeyByteLimit(t *testing.T) {
-	base := NewDispatchJob("shop:x", "https://a.example.com").WithID("j")
+	base := NewDispatchJob("shop:x", "https://a.example.com").WithID("0DJ000000000J")
 	require.NoError(t, base.WithIdempotencyKey(strings.Repeat("é", 50)).Validate())
 	require.EqualError(t, base.WithIdempotencyKey(strings.Repeat("é", 51)).Validate(), idempotencyKeyErr)
 	require.NoError(t, base.WithIdempotencyKey(strings.Repeat("k", 100)).Validate())
@@ -247,7 +247,7 @@ func TestDispatchJobIdempotencyKeyByteLimit(t *testing.T) {
 
 // A job naming no client gets the writer's client code, except the platform's.
 func TestDispatchJobRowClientCodeDefault(t *testing.T) {
-	job := NewDispatchJob("shop:x", "https://a.example.com").WithID("j")
+	job := NewDispatchJob("shop:x", "https://a.example.com").WithID("0DJ000000000J")
 	code := func(cfg Config, j DispatchJob) (string, bool) {
 		row, err := DispatchJobRow(cfg, j)
 		require.NoError(t, err)
@@ -303,9 +303,9 @@ func TestRows(t *testing.T) {
 	assert.Nil(t, row.Args()[2], "audit rows carry no message group")
 	assert.Len(t, row.ID, 13)
 
-	row, err = DispatchJobRow(Config{}, NewDispatchJob("shop:x", "https://a.example.com").WithMessageGroup("g").WithID("job-9"))
+	row, err = DispatchJobRow(Config{}, NewDispatchJob("shop:x", "https://a.example.com").WithMessageGroup("g").WithID("0DJ0000000011"))
 	require.NoError(t, err)
-	assert.Equal(t, "job-9", row.ID)
+	assert.Equal(t, "0DJ0000000011", row.ID)
 	assert.Equal(t, "g", row.Args()[2])
 	assert.Nil(t, row.Args()[7], "empty client id is NULL")
 

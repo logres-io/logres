@@ -125,7 +125,9 @@ const PendingBacklogCap = 100_000
 const PendingBacklogSQL = `SELECT count(*) FROM (SELECT 1 FROM msg_dispatch_jobs WHERE status = 'PENDING' LIMIT 100001) s`
 
 // OldestWaitingSQL is the first DUE PENDING job in claim order: its created_at is the
-// "oldest waiting" the gauge reports.
+// "oldest waiting" the gauge reports. A job sent with a TSID id has its id's time as
+// created_at (StampCreatedAt), so the age counts the time it spent in the producer's
+// outbox too, not only on the platform.
 const OldestWaitingSQL = `SELECT created_at FROM msg_dispatch_jobs
  WHERE status = 'PENDING' AND (scheduled_for IS NULL OR scheduled_for <= NOW())
  ORDER BY message_group NULLS LAST, sequence, created_at, id
@@ -150,7 +152,9 @@ func (l *Lifecycle) PendingBacklog(ctx context.Context) (count int64, oldest tim
 		return 0, 0, err
 	}
 	if len(created) > 0 {
-		oldest = time.Since(created[0])
+		// Never negative: a producer whose clock runs ahead mints ids, and so
+		// created_at, a little in the future.
+		oldest = max(time.Since(created[0]), 0)
 	}
 	return count, oldest, nil
 }

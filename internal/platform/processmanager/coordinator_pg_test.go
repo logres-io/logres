@@ -5,14 +5,17 @@ package processmanager_test
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/logres-io/logres/internal/platform/dispatchjob"
 	pm "github.com/logres-io/logres/internal/platform/processmanager"
 	"github.com/logres-io/logres/internal/testpg"
 )
@@ -256,6 +259,7 @@ func TestCoordinatorEndToEnd_ScenariosOverridesDrainingAndDynamicKeys(t *testing
 	assert.Equal(t, "awaiting_pick", inst.CurrentState)
 	require.Len(t, sink.jobs, 1)
 	assert.Equal(t, "warehouse:pick-order", sink.jobs[0].Code)
+	assertJobsInsert(t, pool, sink.jobs[0])
 
 	// 8. Duplicate delivery of evn_0H8REL0000001 -> deduplicated!
 	dupRes, err := coord.HandleEvent(ctx, pm.IncomingEvent{
@@ -474,4 +478,35 @@ func TestCoordinator_JoinBarrierAndTimeout(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, pm.InstanceFailed, inst2.Status)
 	assert.Equal(t, "escalated", inst2.CurrentState)
+}
+
+// assertJobsInsert writes a job the coordinator emitted, and a state timeout,
+// through the platform sink: both are msg_dispatch_jobs rows, so their ids
+// must be 13-character TSIDs (the column is VARCHAR(13); a typed djb_ id was
+// refused there).
+func assertJobsInsert(t *testing.T, pool *pgxpool.Pool, job pm.EmittedJob) {
+	t.Helper()
+	ctx := context.Background()
+	_, ok := dispatchjob.IDTime(job.JobID)
+	require.True(t, ok, "emitted job id %q is a TSID", job.JobID)
+	require.Len(t, job.JobID, 13)
+	platform := &pm.PlatformDispatchSink{
+		Repo:            dispatchjob.NewRepository(pool),
+		TimeoutEndpoint: "https://platform.test/api/internal/process-managers/timeout",
+		DefaultTargetFn: func(context.Context, pm.EmittedJob) (string, *string, *string, *string, error) {
+			return "https://target.test/pm", nil, nil, nil, nil
+		},
+	}
+	timeout := &pm.ScheduledTimeout{
+		InstanceID: job.InstanceID, ClientID: job.ClientID, ManagerCode: job.ManagerCode,
+		ExpectedState: "awaiting_pick", ExpectedVersion: 1, FireAt: time.Now().Add(time.Hour).UTC(),
+	}
+	require.NoError(t, platform.Emit(ctx, nil, []pm.EmittedJob{job}, nil, timeout))
+	var n int
+	require.NoError(t, pool.QueryRow(ctx, `SELECT count(*) FROM msg_dispatch_jobs WHERE id = $1`, job.JobID).Scan(&n))
+	assert.Equal(t, 1, n, "the emitted job is stored")
+	require.NoError(t, pool.QueryRow(ctx,
+		`SELECT count(*) FROM msg_dispatch_jobs WHERE code = 'platform:process-manager:timeout' AND idempotency_key = $1`,
+		fmt.Sprintf("pm-timeout:%s:%s:%d", job.InstanceID, "awaiting_pick", 1)).Scan(&n))
+	assert.Equal(t, 1, n, "the timeout job is stored")
 }

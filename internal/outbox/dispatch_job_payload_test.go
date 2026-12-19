@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -15,6 +16,7 @@ import (
 	"github.com/logres-io/logres/internal/common"
 	"github.com/logres-io/logres/internal/platform/dispatchjob"
 	"github.com/logres-io/logres/internal/platform/shared/sdk"
+	"github.com/logres-io/logres/internal/tsid"
 )
 
 // forwardOnce sends items through the dispatcher to a capturing server and
@@ -98,5 +100,38 @@ func TestSendBatch_EventPayloadIsVerbatim(t *testing.T) {
 func TestNormalizeDispatchJobPayload_LeavesWhatItCannotRead(t *testing.T) {
 	for _, in := range []string{`not json`, `[1,2]`, `{"metadata":null}`, `{"metadata":"x"}`, `{"code":"a"}`} {
 		assert.Equal(t, in, string(normalizeDispatchJobPayload(json.RawMessage(in))), in)
+	}
+}
+
+// A DISPATCH_JOB payload with no id (the Laravel SDK, the TypeScript SDK's
+// create entry) is sent with the row's id when that is a Unix-epoch TSID, so a
+// batch sent again is answered with the jobs already made. A payload with an
+// id keeps it; a row id that is not such a TSID adds nothing.
+func TestSendBatch_DispatchJobGetsTheRowIDWhenItHasNone(t *testing.T) {
+	rowID := tsid.GenerateUntyped()
+	laravelEpoch := tsid.FromLong(int64(uint64(time.Now().UnixMilli()-tsidEpochFloor) << 22)) // odan/tsid: 2020 epoch
+	body := `{"code":"shop:x:y","targetUrl":"https://shop.test/hook","payload":"{}"}`
+	items := []Item{
+		{ID: rowID, ItemType: common.OutboxItemDispatchJob, Payload: json.RawMessage(body)},
+		{ID: tsid.GenerateUntyped(), ItemType: common.OutboxItemDispatchJob, Payload: json.RawMessage(`{"id":"0DJ0000000001","code":"shop:x:y","targetUrl":"https://shop.test/hook"}`)},
+		{ID: "ob-3", ItemType: common.OutboxItemDispatchJob, Payload: json.RawMessage(body)},
+		{ID: laravelEpoch, ItemType: common.OutboxItemDispatchJob, Payload: json.RawMessage(body)},
+		{ID: strings.ToLower(tsid.GenerateUntyped()), ItemType: common.OutboxItemDispatchJob, Payload: json.RawMessage(body)},
+	}
+	br, raw := forwardOnce(t, items...)
+	require.Len(t, br.Items, len(items), raw)
+	require.NotNil(t, br.Items[0].ID, raw)
+	assert.Equal(t, rowID, *br.Items[0].ID, "the row id names the job")
+	require.NotNil(t, br.Items[1].ID)
+	assert.Equal(t, "0DJ0000000001", *br.Items[1].ID, "a payload's own id is kept")
+	for _, i := range []int{2, 3, 4} {
+		assert.Nil(t, br.Items[i].ID, "item %d: a row id that is not a Unix-epoch canonical TSID is not sent", i)
+	}
+}
+
+func TestRowIDIsJobID(t *testing.T) {
+	assert.True(t, rowIDIsJobID(tsid.GenerateUntyped()))
+	for _, id := range []string{"", "ob1", "0abcdefghjkmn", "8000000000000", "000000000000I", "0000000000001", "djb_" + tsid.GenerateUntyped()} {
+		assert.False(t, rowIDIsJobID(id), id)
 	}
 }

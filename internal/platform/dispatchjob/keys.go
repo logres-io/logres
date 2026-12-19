@@ -2,12 +2,15 @@ package dispatchjob
 
 import (
 	"context"
+	"crypto/sha256"
 	"fmt"
 	"log/slog"
 	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
+
+	"github.com/logres-io/logres/internal/platform/shared/payloadstore"
 )
 
 // Idempotency keys of SDK-created jobs (msg_dispatch_job_keys, migration 099).
@@ -64,16 +67,20 @@ type keyHolder struct {
 
 // InsertBatchKeyed creates jobs as PENDING, as InsertBatch does, honouring
 // each job's IdempotencyKey. It returns, in the order of jobs, the id each one
-// resolved to: its own when it was created, or the id of the job that already
-// holds its key (an earlier request's, or an earlier item's of this batch),
-// in which case it was not created. A batch without keys is a plain
-// InsertBatch.
+// resolved to: its own when it was created or already existed (a job sent
+// again, with created_at from its id: StampCreatedAt), or the id of the job
+// that already holds its key (an earlier request's, or an earlier item's of
+// this batch), in which case it was not created. A batch without keys is a
+// plain InsertBatch.
 //
 // Keys and jobs are written in one transaction: if creating the jobs fails no
 // key is kept, so a retry is never told about a job that was never made. Keys
 // are claimed in scope order in one statement, so two batches sharing keys
 // wait on each other rather than deadlock; of two items of one batch with the
-// same key, the earlier one wins.
+// same key, the earlier one wins. Only an item whose key this call claimed is
+// created: an item naming a key an earlier request holds creates nothing,
+// even when it carries that holder's id (the same job sent again, which on
+// the arrival-time fallback would otherwise be a second row).
 func (r *Repository) InsertBatchKeyed(ctx context.Context, jobs []DispatchJob) ([]string, error) {
 	out := make([]string, len(jobs))
 	var keyed []int
@@ -84,7 +91,11 @@ func (r *Repository) InsertBatchKeyed(ctx context.Context, jobs []DispatchJob) (
 		}
 	}
 	if len(keyed) == 0 {
-		return out, r.InsertBatch(ctx, jobs)
+		made, err := r.CreateBatch(ctx, jobs)
+		if err != nil {
+			return nil, err
+		}
+		return out, r.createCollided(ctx, jobs, made)
 	}
 	n := len(keyed)
 	apps, clients, keys, jobIDs, ords := make([]string, n), make([]string, n), make([]string, n), make([]string, n), make([]int32, n)
@@ -92,20 +103,34 @@ func (r *Repository) InsertBatchKeyed(ctx context.Context, jobs []DispatchJob) (
 		apps[p], clients[p] = KeyScope(&jobs[i])
 		keys[p], jobIDs[p], ords[p] = idemKey(&jobs[i]), jobs[i].ID, int32(p)
 	}
+	var create []DispatchJob
+	var made []JobRow
 	err := pgx.BeginFunc(ctx, r.pool, func(tx pgx.Tx) error {
 		// ORDER BY the key (then the item's position) so the rows are
 		// inserted, and their locks taken, in one global order, and the
-		// earlier of two items sharing a key is the one that lands.
-		if _, err := tx.Exec(ctx, `
+		// earlier of two items sharing a key is the one that lands. RETURNING
+		// names the keys this statement claimed: a key an earlier request
+		// holds is not among them.
+		rows, err := tx.Query(ctx, `
 			INSERT INTO msg_dispatch_job_keys (application_code, client_id, idempotency_key, job_id)
 			SELECT t.a, t.c, t.k, t.j
 			  FROM unnest($1::text[], $2::text[], $3::text[], $4::text[], $5::int[]) AS t(a, c, k, j, n)
 			 ORDER BY t.a, t.c, t.k, t.n
-			ON CONFLICT (application_code, client_id, idempotency_key) DO NOTHING`,
-			apps, clients, keys, jobIDs, ords); err != nil {
+			ON CONFLICT (application_code, client_id, idempotency_key) DO NOTHING
+			RETURNING application_code, client_id, idempotency_key`,
+			apps, clients, keys, jobIDs, ords)
+		if err != nil {
 			return fmt.Errorf("claim idempotency keys: %w", err)
 		}
-		rows, err := tx.Query(ctx, `
+		claimed := map[[3]string]bool{}
+		var a, c, k string
+		if _, err := pgx.ForEachRow(rows, []any{&a, &c, &k}, func() error {
+			claimed[[3]string{a, c, k}] = true
+			return nil
+		}); err != nil {
+			return fmt.Errorf("claim idempotency keys: %w", err)
+		}
+		rows, err = tx.Query(ctx, `
 			SELECT t.n, k.job_id
 			  FROM unnest($1::text[], $2::text[], $3::text[], $4::int[]) AS t(a, c, k, n)
 			  JOIN msg_dispatch_job_keys k
@@ -128,23 +153,186 @@ func (r *Repository) InsertBatchKeyed(ctx context.Context, jobs []DispatchJob) (
 		for _, h := range holders {
 			out[keyed[h.n]] = h.job
 		}
-		create := make([]DispatchJob, 0, len(jobs))
+		create = make([]DispatchJob, 0, len(jobs))
+		won := map[[3]string]bool{}
 		for i := range jobs {
-			if out[i] == jobs[i].ID {
-				create = append(create, jobs[i])
+			if key := idemKey(&jobs[i]); key != "" {
+				app, client := KeyScope(&jobs[i])
+				sk := [3]string{app, client, key}
+				if !claimed[sk] || won[sk] || out[i] != jobs[i].ID {
+					continue
+				}
+				won[sk] = true
 			}
+			create = append(create, jobs[i])
 		}
 		if r.store != nil {
-			_, err = r.store.CreateBatch(ctx, create)
+			made, err = r.store.CreateBatch(ctx, create)
 			return err
 		}
-		_, err = r.lc.In(tx).CreateBatch(ctx, create)
+		made, err = r.lc.In(tx).CreateBatch(ctx, create)
 		return err
 	})
 	if err != nil {
 		return nil, err
 	}
+	if err := r.createCollided(ctx, create, made); err != nil {
+		return nil, err
+	}
 	return out, nil
+}
+
+// createCollided makes sure no job of a create was lost to an id collision.
+// made is what the create returned; each attempted job that made no row met an
+// existing row under its (id, created_at). That is the same job sent again
+// when the existing row has the same code, client and payload, and nothing
+// more is done. Anything else is a collision (two producers minted the same
+// TSID in the same millisecond, or one batch carried two different jobs under
+// one id): the job is created again at its arrival time, the fallback that a
+// resend is not deduplicated on, so it is never lost and keeps its id. A
+// collision is logged as an error and counted in
+// fc_dispatch_job_id_collision_total.
+//
+// It only runs when a create made fewer rows than it tried, so a create
+// without repeats costs nothing. An error (the existing rows or their
+// payloads could not be read, or the new copies not written) is returned: the
+// caller answers it as a failure and the producer sends again, which the jobs
+// already made answer as themselves. Skipped with a write store (the rows are
+// not in PostgreSQL).
+func (r *Repository) createCollided(ctx context.Context, attempted []DispatchJob, made []JobRow) error {
+	if len(made) >= len(attempted) || r.store != nil || r.pool == nil {
+		return nil
+	}
+	madeAt := make(map[string]time.Time, len(made))
+	for _, m := range made {
+		madeAt[m.ID] = m.CreatedAt
+	}
+	// The candidates: every attempted job but the one that made each row. Of
+	// several items with one id, the earliest made it (the create runs them
+	// in order). A job without a created_at was stamped by the create with its
+	// own time, which is the made row's.
+	type candidate struct {
+		job *DispatchJob
+		at  time.Time
+	}
+	var cands []candidate
+	maker := map[string]bool{}
+	for i := range attempted {
+		j := &attempted[i]
+		mat, wasMade := madeAt[j.ID]
+		if wasMade && !maker[j.ID] && (j.CreatedAt.IsZero() || j.CreatedAt.Equal(mat)) {
+			maker[j.ID] = true
+			continue
+		}
+		at := j.CreatedAt
+		if at.IsZero() {
+			if !wasMade {
+				continue // cannot happen: a stamped job only meets its own batch
+			}
+			at = mat
+		}
+		cands = append(cands, candidate{job: j, at: at})
+	}
+	if len(cands) == 0 {
+		return nil
+	}
+	ids, ats := make([]string, len(cands)), make([]time.Time, len(cands))
+	for k, c := range cands {
+		ids[k], ats[k] = c.job.ID, c.at
+	}
+	rows, err := r.pool.Query(ctx, `
+		SELECT j.id, j.created_at, j.code, j.client_id, j.payload, j.payload_id, p.data, p.ref, p.size
+		  FROM unnest($1::text[], $2::timestamptz[]) AS t(id, ca)
+		  JOIN msg_dispatch_jobs j ON j.id = t.id AND j.created_at = t.ca
+		  LEFT JOIN msg_payloads p ON p.id = j.payload_id AND p.created_at = j.created_at`, ids, ats)
+	if err != nil {
+		return fmt.Errorf("read the jobs a create met: %w", err)
+	}
+	type existing struct {
+		code            string
+		client, payload *string
+		payloadID       *string
+		data, ref       *string
+		size            *int32
+	}
+	found := map[jobKey]existing{}
+	var (
+		id string
+		at time.Time
+		e  existing
+	)
+	if _, err := pgx.ForEachRow(rows, []any{&id, &at, &e.code, &e.client, &e.payload, &e.payloadID, &e.data, &e.ref, &e.size}, func() error {
+		found[jobKey{id: id, createdAt: at.UTC()}] = e
+		return nil
+	}); err != nil {
+		return fmt.Errorf("read the jobs a create met: %w", err)
+	}
+	var again []DispatchJob
+	for _, c := range cands {
+		ex, ok := found[jobKey{id: c.job.ID, createdAt: c.at.UTC()}]
+		same := ok && ex.code == c.job.Code && deref(ex.client) == deref(c.job.ClientID)
+		if same {
+			stored, err := r.existingPayload(ctx, c.job.ID, ex.payload, ex.payloadID, ex.data, ex.ref, ex.size)
+			if err != nil {
+				return err
+			}
+			same = samePayload(stored, c.job.Payload)
+		}
+		if same {
+			continue
+		}
+		idCollisions.Inc()
+		slog.Error("dispatch job id already names another job; this one is created at its arrival time instead",
+			"id", c.job.ID, "created_at", c.at, "code", c.job.Code)
+		j := *c.job
+		j.CreatedAt = time.Time{}
+		again = append(again, j)
+	}
+	if len(again) == 0 {
+		return nil
+	}
+	now := time.Now().UTC()
+	for i := range again {
+		again[i].CreatedAt = now
+	}
+	if _, err := r.CreateBatch(ctx, again); err != nil {
+		return fmt.Errorf("create the jobs an id collision displaced: %w", err)
+	}
+	return nil
+}
+
+// existingPayload is the stored payload of an existing job: its payload column
+// (the legacy shape) or its msg_payloads row, resolved through the payload
+// store when offloaded. Nil when the job has none.
+func (r *Repository) existingPayload(ctx context.Context, jobID string, inline, payloadID, data, ref *string, size *int32) (*string, error) {
+	if inline != nil || payloadID == nil {
+		return inline, nil
+	}
+	st := payloadstore.Stored{ID: *payloadID, Data: data, Ref: ref}
+	if size != nil {
+		st.Size = int(*size)
+	}
+	b, err := payloadstore.ResolveWith(ctx, r.payloads, st)
+	if err != nil {
+		return nil, fmt.Errorf("dispatch job %s: read the payload of the job a create met: %w", jobID, err)
+	}
+	s := string(b)
+	return &s, nil
+}
+
+// samePayload compares two payloads by digest; nil and nil are the same.
+func samePayload(a, b *string) bool {
+	if a == nil || b == nil {
+		return a == nil && b == nil
+	}
+	return sha256.Sum256([]byte(*a)) == sha256.Sum256([]byte(*b))
+}
+
+func deref(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
 }
 
 // PruneJobKeys deletes up to one chunk of idempotency keys created before

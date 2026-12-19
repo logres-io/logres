@@ -141,7 +141,12 @@ func (s *DispatchJobsBatchState) checkJobApplication(ctx context.Context, ac *au
 
 // BatchItem is one row in the inbound batch.
 type BatchItem struct {
-	ID                 *string `json:"id,omitempty"` // SDK may supply; otherwise minted server-side. Not an idempotency key (the table is partitioned by created_at): use IdempotencyKey
+	// ID names the job: SDK may supply one; otherwise minted server-side. A
+	// TSID id also gives the job its created_at (dispatchjob.StampCreatedAt),
+	// so an item sent again with the same id is the same job and creates
+	// nothing; an id that is not a TSID is created at arrival, and a resend is
+	// a second job (use IdempotencyKey there).
+	ID                 *string `json:"id,omitempty"`
 	ExternalID         *string `json:"externalId,omitempty"`
 	Kind               string  `json:"kind" required:"false"`
 	Code               string  `json:"code"`
@@ -449,6 +454,10 @@ func (s *DispatchJobsBatchState) batchIngest(w http.ResponseWriter, r *http.Requ
 		jobs, jobAt = append(jobs, j), append(jobAt, idx)
 	}
 
+	// Each job's created_at from its id, before anything is stored under it:
+	// a job sent again then meets itself in the insert and creates nothing.
+	s.Repo.StampCreatedAt(r.Context(), jobs)
+
 	// The payloads (docs/payload-offload-design.md, sections 7 and 8). The
 	// largest payload holds whether or not the payload table is written: the
 	// batch cap lets a request carry many payloads, never one larger than the
@@ -487,8 +496,8 @@ func (s *DispatchJobsBatchState) batchIngest(w http.ResponseWriter, r *http.Requ
 	}
 	// Per-item result list — 1:1 with the outbox/SDK contract. Insert is
 	// all-or-nothing here, so every item inserted reports SUCCESS: with its
-	// new job's id, or, for an idempotencyKey already held, the id of the job
-	// holding it.
+	// job's id (new, or already made by an earlier send of the same id), or,
+	// for an idempotencyKey already held, the id of the job holding it.
 	for k, i := range at {
 		results[i] = BatchResultItem{ID: ids[k], Status: "SUCCESS"}
 	}

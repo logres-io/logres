@@ -153,7 +153,7 @@ func TestPlanDispatchCommitWritesTheJobRow(t *testing.T) {
 	ec.CausationID = "evt_cause"
 
 	job := outbox.NewDispatchJob("shop:billing:export", "https://billing.example.com/x").
-		WithID("job-commit").WithMessageGroup("billing:export").WithClientCode("acme")
+		WithID("0DJ0000000013").WithMessageGroup("billing:export").WithClientCode("acme")
 	ev, err := usecaseop.Run(ctx, usecasepgx.New(pool, sink), saveOp(thingRepo{}, job), saveThing{Name: "a"}, ec)
 	require.NoError(t, err)
 
@@ -163,7 +163,7 @@ func TestPlanDispatchCommitWritesTheJobRow(t *testing.T) {
 	assert.Equal(t, ev.EventID(), rows[0].ID)
 
 	j := rows[1]
-	assert.Equal(t, "job-commit", j.ID)
+	assert.Equal(t, "0DJ0000000013", j.ID)
 	require.NotNil(t, j.MessageGroup)
 	assert.Equal(t, "billing:export", *j.MessageGroup)
 	assert.Equal(t, 0, j.Status)
@@ -171,7 +171,7 @@ func TestPlanDispatchCommitWritesTheJobRow(t *testing.T) {
 	assert.Equal(t, len(j.Payload), *j.PayloadSize)
 	assert.Nil(t, j.Headers)
 	assert.JSONEq(t, `{
-		"id": "job-commit", "kind": "TASK", "code": "shop:billing:export", "source": "shop",
+		"id": "0DJ0000000013", "kind": "TASK", "code": "shop:billing:export", "source": "shop",
 		"targetUrl": "https://billing.example.com/x", "payload": "{}", "payloadContentType": "application/json",
 		"dataOnly": false, "correlationId": "`+ec.CorrelationID+`", "clientCode": "acme", "messageGroup": "billing:export"
 	}`, j.Payload, "correlation from the plan's event; causation never written")
@@ -250,7 +250,7 @@ func TestPlanDispatchTwoJobsAndEventOrdering(t *testing.T) {
 	ctx := context.Background()
 	ec := usecase.NewExecutionContext("prn_1")
 	first := outbox.NewDispatchJob("shop:a", "https://a.example.com/1").WithCorrelationID("corr-own")
-	second, err := outbox.NewDispatchJob("shop:b", "https://b.example.com/2").WithID("job-b").
+	second, err := outbox.NewDispatchJob("shop:b", "https://b.example.com/2").WithID("0DJ0000000012").
 		WithJSONPayload(map[string]int{"n": 2})
 	require.NoError(t, err)
 
@@ -264,7 +264,7 @@ func TestPlanDispatchTwoJobsAndEventOrdering(t *testing.T) {
 	assert.Equal(t, rows[1].ID, a["id"], "the row id is the job id")
 	assert.Equal(t, "corr-own", a["correlationId"], "an explicit correlation id is kept")
 	assert.Equal(t, "shop:b", b["code"])
-	assert.Equal(t, "job-b", rows[2].ID)
+	assert.Equal(t, "0DJ0000000012", rows[2].ID)
 	assert.Equal(t, ec.CorrelationID, b["correlationId"])
 	assert.Equal(t, `{"n":2}`, b["payload"])
 	assert.False(t, rows[0].CreatedAt.After(rows[1].CreatedAt))
@@ -284,7 +284,7 @@ func TestPlanDispatchSyncOrdering(t *testing.T) {
 		Execute: func(_ context.Context, _ saveThing, ec usecase.ExecutionContext) (usecaseop.Plan[thingSaved], error) {
 			return usecaseop.Sync(thingRepo{}, []usecasepgx.SyncSaveItem[thing]{
 				{Aggregate: a, Event: savedEvent(ec, a.ID)}, {Aggregate: b, Event: savedEvent(ec, b.ID)},
-			}, nil, savedEvent(ec, "all")).Dispatch(outbox.NewDispatchJob("shop:sync", "https://a.example.com/s").WithID("job-sync")), nil
+			}, nil, savedEvent(ec, "all")).Dispatch(outbox.NewDispatchJob("shop:sync", "https://a.example.com/s").WithID("0DJ0000000021")), nil
 		},
 	}
 	rollup, err := usecaseop.Run(ctx, usecasepgx.New(pool, sink), op, saveThing{}, ec)
@@ -292,7 +292,7 @@ func TestPlanDispatchSyncOrdering(t *testing.T) {
 	rows := pgtest.OutboxRows(t, pool)
 	require.Equal(t, []string{"EVENT", "AUDIT_LOG", "EVENT", "AUDIT_LOG", "EVENT", "DISPATCH_JOB", "AUDIT_LOG"}, types(rows))
 	assert.Equal(t, rollup.EventID(), rows[4].ID)
-	assert.Equal(t, "job-sync", rows[5].ID)
+	assert.Equal(t, "0DJ0000000021", rows[5].ID)
 	assert.Equal(t, 2, countThings(t, pool))
 }
 
@@ -309,11 +309,11 @@ func TestPlanDispatchEveryConstructor(t *testing.T) {
 	saved := &thing{ID: "thg_del", Name: "d"}
 	plans := []usecaseop.Plan[thingSaved]{
 		usecaseop.Emit(savedEvent(ec, "e0")),
-		usecaseop.Emit(savedEvent(ec, "e1")).Dispatch(job("job-emit-1")),
-		usecaseop.Emit(savedEvent(ec, "e2")).Dispatch(job("job-emit-2a")).Dispatch(job("job-emit-2b")),
-		usecaseop.Save(saved, thingRepo{}, savedEvent(ec, saved.ID)).Dispatch(job("job-save")),
-		usecaseop.SaveAll([]thing{{ID: "thg_all", Name: "x"}}, thingRepo{}, savedEvent(ec, "all")).Dispatch(job("job-saveall")),
-		usecaseop.Delete(saved, thingRepo{}, savedEvent(ec, saved.ID)).Dispatch(job("job-delete")),
+		usecaseop.Emit(savedEvent(ec, "e1")).Dispatch(job("0DJ0000000015")),
+		usecaseop.Emit(savedEvent(ec, "e2")).Dispatch(job("0DJ0000000016")).Dispatch(job("0DJ0000000017")),
+		usecaseop.Save(saved, thingRepo{}, savedEvent(ec, saved.ID)).Dispatch(job("0DJ0000000018")),
+		usecaseop.SaveAll([]thing{{ID: "thg_all", Name: "x"}}, thingRepo{}, savedEvent(ec, "all")).Dispatch(job("0DJ0000000019")),
+		usecaseop.Delete(saved, thingRepo{}, savedEvent(ec, saved.ID)).Dispatch(job("0DJ0000000014")),
 	}
 	for i, p := range plans {
 		op := usecaseop.Operation[saveThing, thingSaved]{
@@ -331,7 +331,7 @@ func TestPlanDispatchEveryConstructor(t *testing.T) {
 			jobIDs = append(jobIDs, r.ID)
 		}
 	}
-	assert.Equal(t, []string{"job-emit-1", "job-emit-2a", "job-emit-2b", "job-save", "job-saveall", "job-delete"}, jobIDs)
+	assert.Equal(t, []string{"0DJ0000000015", "0DJ0000000016", "0DJ0000000017", "0DJ0000000018", "0DJ0000000019", "0DJ0000000014"}, jobIDs)
 	assert.Equal(t, 1, countThings(t, pool), "save, then delete; save-all's row stays")
 }
 
@@ -364,7 +364,7 @@ func TestScopedCommitWithDispatchJobs(t *testing.T) {
 	err := usecasepgx.RunErr(ctx, usecasepgx.New(pool, sink), func(s *usecasepgx.TxScopedUnitOfWork) error {
 		t1 := &thing{ID: "thg_s1", Name: "s"}
 		_, err := usecase.Into(usecasepgx.CommitScoped(ctx, s, t1, thingRepo{}, savedEvent(ec, t1.ID), saveThing{},
-			usecasepgx.WithDispatchJobs(outbox.NewDispatchJob("shop:x", "https://a.example.com").WithID("job-scoped"))))
+			usecasepgx.WithDispatchJobs(outbox.NewDispatchJob("shop:x", "https://a.example.com").WithID("0DJ0000000020"))))
 		return err
 	})
 	require.NoError(t, err)

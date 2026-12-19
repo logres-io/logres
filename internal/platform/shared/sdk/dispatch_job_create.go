@@ -209,6 +209,8 @@ func (s *DispatchJobsBatchState) createOne(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	jobs := []dispatchjob.DispatchJob{j}
+	// created_at from the (minted) id, as on the batch: one rule for every job.
+	s.Repo.StampCreatedAt(r.Context(), jobs)
 	if err := s.Repo.PreparePayloads(r.Context(), jobs)[0]; err != nil {
 		if !writePayloadError(w, err) {
 			httperror.Write(w, usecase.Internal("REPO", "insert failed", err))

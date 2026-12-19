@@ -176,6 +176,7 @@ func (s *PlatformDispatchSink) Emit(ctx context.Context, _ pgx.Tx, jobs []Emitte
 			Mode:               common.DispatchImmediate,
 			Status:             common.DispatchPending,
 			MaxRetries:         5,
+			RetryStrategy:      dispatchjob.RetryExponentialBackoff,
 			TimeoutSeconds:     30,
 			ScheduledFor:       ej.ScheduledFor,
 			CreatedAt:          now,
@@ -200,7 +201,7 @@ func (s *PlatformDispatchSink) Emit(ctx context.Context, _ pgx.Tx, jobs []Emitte
 		idem := fmt.Sprintf("pm-timeout:%s:%s:%d", timeout.InstanceID, timeout.ExpectedState, timeout.ExpectedVersion)
 		fireAt := timeout.FireAt
 		batch = append(batch, dispatchjob.DispatchJob{
-			ID:                 tsid.Generate(tsid.DispatchJob),
+			ID:                 tsid.GenerateUntyped(),
 			Kind:               dispatchjob.KindTask,
 			Code:               "platform:process-manager:timeout",
 			Source:             &src,
@@ -213,6 +214,7 @@ func (s *PlatformDispatchSink) Emit(ctx context.Context, _ pgx.Tx, jobs []Emitte
 			Mode:               common.DispatchImmediate,
 			Status:             common.DispatchPending,
 			MaxRetries:         5,
+			RetryStrategy:      dispatchjob.RetryExponentialBackoff,
 			TimeoutSeconds:     30,
 			ScheduledFor:       &fireAt,
 			CreatedAt:          now,

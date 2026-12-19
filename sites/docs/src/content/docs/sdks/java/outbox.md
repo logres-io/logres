@@ -135,13 +135,16 @@ outbox.createDispatchJob(CreateDispatchJobDto
 
 - Every job is checked by `validate()` before it is written or sent, so a job the platform would refuse
   is never stored. The rules are the same as in the [Go SDK](/sdks/go/outbox/#validation): a
-  `{application}:{rest}` code, an absolute http(s) target with no user info, ids matching
-  `[0-9A-Za-z_-]{1,17}`, positive sequence, timeout and retries, at most 100 metadata entries.
+  `{application}:{rest}` code, an absolute http(s) target with no user info, a job id that is a
+  canonical TSID (13 upper-case Crockford base-32 characters, as `Tsid.generate()` makes them), other
+  ids matching `[0-9A-Za-z_-]{1,17}`, positive sequence, timeout and retries, at most 100 metadata
+  entries.
   `createDispatchJobs(list, tx)` validates every job before writing any row.
 - `metadata` is written as the platform's `[{"key","value"}]` array.
-- `connectionId` and `idempotencyKey` are written when set. `idempotencyKey` is never defaulted: set one
-  when a re-sent batch must not create a second job (within the job's application and client, kept 7
-  days; at most 100 bytes).
+- `connectionId` and `idempotencyKey` are written when set. A re-sent batch does not create a second job:
+  the job id is a TSID (the generated row id), and the platform answers a repeat with the job it already
+  made. `idempotencyKey` is never defaulted: set one when two separate writes of the same work must make
+  one job (within the job's application and client, kept 7 days; at most 100 bytes).
 - An unknown `clientCode` refuses the whole batch (400 for an anchor, 403 otherwise).
 - `headers` and `retryStrategy` are not written: the batch endpoint ignores them. `scheduledFor` and
   `expiresAt` are not written either, although the platform now accepts both on a dispatch job: this SDK

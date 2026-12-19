@@ -40,9 +40,11 @@ type MetadataEntry struct {
 // before writing, so a row the platform would refuse terminally is never
 // stored). Zero values mean "not set" and are left out of the payload.
 type DispatchJob struct {
-	// ID is the job id, [0-9A-Za-z_-]{1,17}; generated (a 13-character TSID)
-	// when empty. It is in the payload, so a batch the processor sends again
-	// creates a job with the same id.
+	// ID is the job id: a canonical TSID (13 upper-case Crockford base-32
+	// characters, as tsid.GenerateRaw makes them), generated when empty. It is
+	// in the payload, and the platform reads the job's creation time from it
+	// and answers a repeated id with the job it already made, so a batch the
+	// processor sends again creates nothing.
 	ID        string
 	Kind      string // EVENT or TASK; default TASK
 	Code      string // {application}:{rest}, at most 255 characters
@@ -92,7 +94,8 @@ type DispatchJob struct {
 	// within its application (the code's first segment) and client, wins it; a
 	// repeat answers that job's id and creates nothing. Written exactly as
 	// given; when set, not blank and at most 100 bytes of UTF-8; kept 7 days.
-	// An ID is not an idempotency key.
+	// A resend of the same row needs no key (its ID already names the job);
+	// set one when two separate writes of the same work must make one job.
 	IdempotencyKey string
 
 	payloadSet bool
@@ -159,8 +162,8 @@ func (j DispatchJob) Validate() error {
 	if !validTargetURL(j.TargetURL) {
 		return errors.New("dispatch job targetUrl must be an absolute http(s) URL with a host and no user info")
 	}
-	if j.ID != "" && !platformIDPattern.MatchString(j.ID) {
-		return errors.New("id must match [0-9A-Za-z_-]{1,17}")
+	if j.ID != "" && !canonicalTSID(j.ID) {
+		return errors.New(errJobIDNotTSID)
 	}
 	if j.Kind != "" && j.Kind != DispatchKindEvent && j.Kind != DispatchKindTask {
 		return errors.New("kind must be EVENT or TASK")

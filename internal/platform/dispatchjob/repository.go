@@ -53,11 +53,15 @@ type Repository struct {
 	// pendingAttempt is carried on views returned by RecordingAttempt when
 	// store != nil so Complete/Fail/Retry/Defer persist it in one WAL frame.
 	pendingAttempt *Attempt
+	// window caches the partition bounds StampCreatedAt checks a job id's
+	// time against (created_at.go). Shared by the views RecordingAttempt
+	// returns.
+	window *createdAtWindow
 }
 
 // NewRepository wires a repo.
 func NewRepository(pool *pgxpool.Pool) *Repository {
-	return &Repository{pool: pool, q: dbq.New(pool), lc: NewLifecycle(pool)}
+	return &Repository{pool: pool, q: dbq.New(pool), lc: NewLifecycle(pool), window: &createdAtWindow{}}
 }
 
 // UseWriteStore attaches a pluggable write-side DispatchStore. Called once at
@@ -842,7 +846,8 @@ func (r *Repository) CreateBatch(ctx context.Context, jobs []DispatchJob) ([]Job
 }
 
 // InsertBatch creates jobs as PENDING (API ingest). A job whose (id,
-// created_at) already exists is skipped. A job given a NewPayload by
+// created_at) already exists is skipped: with created_at from the id
+// (StampCreatedAt), that is a job sent again. A job given a NewPayload by
 // PreparePayloads is written in the new shape, with its payload row.
 func (r *Repository) InsertBatch(ctx context.Context, jobs []DispatchJob) error {
 	_, err := r.CreateBatch(ctx, jobs)
