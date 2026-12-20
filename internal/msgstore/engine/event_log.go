@@ -22,6 +22,7 @@ type dedupEntry struct {
 type eventState struct {
 	dedupWindow time.Duration
 	byID        map[string]*event.Event
+	lsnByID     map[string]uint64
 	// byDedup holds the newest event of each checked deduplication id in its
 	// scope, by event.DeduplicationKey.String().
 	byDedup map[string]dedupEntry
@@ -37,6 +38,7 @@ func newEventState(dedupWindow time.Duration) *eventState {
 	return &eventState{
 		dedupWindow: dedupWindow,
 		byID:        make(map[string]*event.Event),
+		lsnByID:     make(map[string]uint64),
 		byDedup:     make(map[string]dedupEntry),
 	}
 }
@@ -146,7 +148,7 @@ func (s *eventState) filterNew(events []event.Event, now time.Time) []event.Even
 
 // applyBatch inserts pre-validated events into the in-memory index (used both
 // after WAL commit and during deterministic WAL replay).
-func (s *eventState) applyBatch(events []event.Event) {
+func (s *eventState) applyBatch(events []event.Event, lsn uint64) {
 	for i := range events {
 		ev := cloneEvent(&events[i])
 		if existing, exists := s.byID[ev.ID]; exists && existing.CreatedAt.Equal(ev.CreatedAt) {
@@ -154,6 +156,7 @@ func (s *eventState) applyBatch(events []event.Event) {
 		}
 		ptr := &ev
 		s.byID[ev.ID] = ptr
+		s.lsnByID[ev.ID] = lsn
 		if dk, checked := ev.DeduplicationKey(); checked {
 			key := dk.String()
 			prev, ok := s.byDedup[key]
@@ -282,4 +285,38 @@ func (s *eventState) pruneExpiredDedup(now time.Time) {
 		}
 	}
 	msgstore.DedupEntriesGauge.Set(float64(len(s.byDedup)))
+}
+
+// evictExpired removes events strictly older than retentionDays whose committed
+// LSN is <= maxEvictLSN (meaning all registered downstream cursors such as
+// Projector and FanOut have already processed them).
+func (s *eventState) evictExpired(now time.Time, retentionDays int, maxEvictLSN uint64) int {
+	if retentionDays <= 0 || maxEvictLSN == 0 || len(s.ordered) == 0 {
+		return 0
+	}
+	cutoff := normTime(now).Add(-time.Duration(retentionDays) * 24 * time.Hour)
+	if !s.ordered[0].CreatedAt.Before(cutoff) {
+		return 0
+	}
+	kept := s.ordered[:0]
+	evicted := 0
+	for _, ev := range s.ordered {
+		if ev.CreatedAt.Before(cutoff) && s.lsnByID[ev.ID] <= maxEvictLSN {
+			delete(s.byID, ev.ID)
+			delete(s.lsnByID, ev.ID)
+			if dk, checked := ev.DeduplicationKey(); checked {
+				key := dk.String()
+				if cur, ok := s.byDedup[key]; ok && cur.eventID == ev.ID {
+					delete(s.byDedup, key)
+				}
+			}
+			evicted++
+			continue
+		}
+		kept = append(kept, ev)
+	}
+	clear(s.ordered[len(kept):])
+	s.ordered = kept
+	msgstore.DedupEntriesGauge.Set(float64(len(s.byDedup)))
+	return evicted
 }

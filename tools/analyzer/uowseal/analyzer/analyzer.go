@@ -42,7 +42,7 @@ func run(pass *analysis.Pass) (any, error) {
 		if !isOperationLiteral(pass, lit) {
 			return
 		}
-		if !setsAuthorize(lit) {
+		if !setsAuthorize(pass, lit) {
 			pass.Reportf(lit.Pos(),
 				"usecaseop.Operation literal must set Authorize (a real resource check, or usecaseop.Public to declare it intentionally open)")
 		}
@@ -59,6 +59,10 @@ func isOperationLiteral(pass *analysis.Pass, lit *ast.CompositeLit) bool {
 	if t == nil {
 		return false
 	}
+	t = types.Unalias(t)
+	if ptr, ok := t.(*types.Pointer); ok {
+		t = types.Unalias(ptr.Elem())
+	}
 	named, ok := t.(*types.Named)
 	if !ok {
 		return false
@@ -73,11 +77,11 @@ func isOperationLiteral(pass *analysis.Pass, lit *ast.CompositeLit) bool {
 	return obj.Pkg().Path() == operationPkgPath
 }
 
-// setsAuthorize reports whether the literal assigns the Authorize field. Keyed
-// literals (the only form used in practice for a cross-package struct) must
-// carry an `Authorize:` key; a positional literal sets fields in declaration
-// order, where Authorize is the third field (index 2).
-func setsAuthorize(lit *ast.CompositeLit) bool {
+// setsAuthorize reports whether the literal assigns a non-nil Authorize field.
+// Keyed literals (the only form used in practice for a cross-package struct)
+// must carry an `Authorize:` key with a non-nil value; a positional literal
+// sets fields in declaration order, where Authorize is the third field (index 2).
+func setsAuthorize(pass *analysis.Pass, lit *ast.CompositeLit) bool {
 	if len(lit.Elts) == 0 {
 		return false
 	}
@@ -88,11 +92,27 @@ func setsAuthorize(lit *ast.CompositeLit) bool {
 				continue
 			}
 			if id, ok := kv.Key.(*ast.Ident); ok && id.Name == "Authorize" {
-				return true
+				return !isNilExpr(pass, kv.Value)
 			}
 		}
 		return false
 	}
-	// Positional: Name, Validate, Authorize, Execute → index 2 must be present.
-	return len(lit.Elts) >= 3
+	// Positional: Name, Validate, Authorize, Execute -> index 2 must be present and non-nil.
+	if len(lit.Elts) < 3 {
+		return false
+	}
+	return !isNilExpr(pass, lit.Elts[2])
+}
+
+func isNilExpr(pass *analysis.Pass, expr ast.Expr) bool {
+	expr = ast.Unparen(expr)
+	if tv, ok := pass.TypesInfo.Types[expr]; ok && tv.IsNil() {
+		return true
+	}
+	if call, ok := expr.(*ast.CallExpr); ok && len(call.Args) == 1 {
+		if tv, ok := pass.TypesInfo.Types[call.Fun]; ok && tv.IsType() {
+			return isNilExpr(pass, call.Args[0])
+		}
+	}
+	return false
 }

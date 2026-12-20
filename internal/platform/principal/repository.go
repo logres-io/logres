@@ -55,6 +55,14 @@ type Repository struct {
 	VersionCache versioncache.Store
 }
 
+// Pool returns the underlying database pool, or nil when constructed without one.
+func (r *Repository) Pool() *pgxpool.Pool {
+	if r == nil {
+		return nil
+	}
+	return r.pool
+}
+
 // NewRepository wires a repo.
 func NewRepository(pool *pgxpool.Pool) *Repository {
 	return &Repository{q: dbq.New(pool), pool: pool}
@@ -619,6 +627,11 @@ func (r *Repository) Persist(ctx context.Context, p *Principal, tx *usecasepgx.D
 		if _, err := r.q.WithTx(tx.Inner()).AccessTokenDeleteByPrincipal(ctx, p.ID); err != nil {
 			return fmt.Errorf("end access tokens: %w", err)
 		}
+		if _, err := tx.Inner().Exec(ctx,
+			`DELETE FROM oauth_oidc_payloads WHERE type = 'RefreshToken' AND payload->>'accountId' = $1`,
+			string(p.ID)); err != nil {
+			return fmt.Errorf("end refresh tokens: %w", err)
+		}
 		p.SessionsValidAfter = &stamp
 		p.InvalidateSessions = false
 	}
@@ -652,6 +665,11 @@ func (r *Repository) InvalidateSessions(ctx context.Context, principalID ids.Pri
 	}
 	if _, err := q.AccessTokenDeleteByPrincipal(ctx, principalID); err != nil {
 		return time.Time{}, fmt.Errorf("end access tokens: %w", err)
+	}
+	if _, err := tx.Exec(ctx,
+		`DELETE FROM oauth_oidc_payloads WHERE type = 'RefreshToken' AND payload->>'accountId' = $1`,
+		string(principalID)); err != nil {
+		return time.Time{}, fmt.Errorf("end refresh tokens: %w", err)
 	}
 	if err := authcache.NotifyPrincipal(ctx, tx, string(principalID)); err != nil {
 		return time.Time{}, fmt.Errorf("notify auth cache: %w", err)
@@ -733,6 +751,10 @@ func (r *Repository) grantAppAccessTx(ctx context.Context, p *Principal, tx *use
 type ClientAssociationPersister struct {
 	*Repository
 	Grants *ClientAccessGrantRepo
+	// ClearExistingGrants removes all existing iam_client_access_grants rows
+	// for the principal before applying GrantClientIDs (used when leaving
+	// PARTNER scope via CHANGE_CLIENT or promotion to ANCHOR — SEC-13).
+	ClearExistingGrants bool
 	// GrantClientIDs is the set of client ids to grant the principal.
 	GrantClientIDs []string
 	// GrantedBy is the acting principal recorded on each new grant row.
@@ -742,8 +764,8 @@ type ClientAssociationPersister struct {
 	ReplaceAppAccess bool
 }
 
-// Persist upserts the principal row, then inserts any missing client-access
-// grants for it within the same transaction.
+// Persist upserts the principal row, then reconciles client-access grants for
+// it within the same transaction.
 func (cp ClientAssociationPersister) Persist(ctx context.Context, p *Principal, tx *usecasepgx.DbTx) error {
 	// Explicit selector on Persist avoids recursing into this method.
 	if err := cp.Repository.Persist(ctx, p, tx); err != nil {
@@ -754,10 +776,16 @@ func (cp ClientAssociationPersister) Persist(ctx context.Context, p *Principal, 
 			return err
 		}
 	}
+	q := tx.Inner()
+	if cp.ClearExistingGrants {
+		if _, err := q.Exec(ctx,
+			`DELETE FROM iam_client_access_grants WHERE principal_id = $1`, p.ID); err != nil {
+			return fmt.Errorf("clear client access grants: %w", err)
+		}
+	}
 	if cp.Grants == nil {
 		return nil
 	}
-	q := tx.Inner()
 	now := time.Now().UTC()
 	for _, cid := range cp.GrantClientIDs {
 		// Idempotent: a grant for (principal, client) already present is left
@@ -916,6 +944,11 @@ func (r *Repository) ChangePasswordHash(ctx context.Context, principalID ids.Pri
 	if _, err := r.q.WithTx(tx).AccessTokenDeleteByPrincipal(ctx, principalID); err != nil {
 		return time.Time{}, err
 	}
+	if _, err := tx.Exec(ctx,
+		`DELETE FROM oauth_oidc_payloads WHERE type = 'RefreshToken' AND payload->>'accountId' = $1`,
+		string(principalID)); err != nil {
+		return time.Time{}, err
+	}
 	if err := authcache.NotifyPrincipal(ctx, tx, string(principalID)); err != nil {
 		return time.Time{}, err
 	}
@@ -924,6 +957,54 @@ func (r *Repository) ChangePasswordHash(ctx context.Context, principalID ids.Pri
 	}
 	r.bumpVersion(ctx, principalID, now)
 	return stamp, nil
+}
+
+// ChangeRequiredPasswordHash atomically consumes a pending forced password
+// change (WHERE id = $4 AND password_change_required = TRUE), updates
+// password_hash, clears password_change_required, and invalidates earlier
+// sessions/tokens (SEC-14). Returns ok=false when password_change_required was
+// already cleared by a concurrent request so PasswordChangeToken is single-use.
+func (r *Repository) ChangeRequiredPasswordHash(ctx context.Context, principalID ids.PrincipalID, hash string) (time.Time, bool, error) {
+	now := time.Now().UTC()
+	stamp := SessionStamp(now)
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return time.Time{}, false, err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	tag, err := tx.Exec(ctx,
+		`UPDATE iam_principals
+		    SET password_hash = $1,
+		        password_change_required = FALSE,
+		        updated_at = $2,
+		        sessions_valid_after = GREATEST(COALESCE(sessions_valid_after, $3), $3)
+		  WHERE id = $4 AND password_change_required = TRUE`,
+		hash, now, stamp, principalID)
+	if err != nil {
+		return time.Time{}, false, err
+	}
+	if tag.RowsAffected() != 1 {
+		return time.Time{}, false, nil
+	}
+	if _, err := r.q.WithTx(tx).SessionDeleteByPrincipal(ctx, principalID); err != nil {
+		return time.Time{}, false, err
+	}
+	if _, err := r.q.WithTx(tx).AccessTokenDeleteByPrincipal(ctx, principalID); err != nil {
+		return time.Time{}, false, err
+	}
+	if _, err := tx.Exec(ctx,
+		`DELETE FROM oauth_oidc_payloads WHERE type = 'RefreshToken' AND payload->>'accountId' = $1`,
+		string(principalID)); err != nil {
+		return time.Time{}, false, err
+	}
+	if err := authcache.NotifyPrincipal(ctx, tx, string(principalID)); err != nil {
+		return time.Time{}, false, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return time.Time{}, false, err
+	}
+	r.bumpVersion(ctx, principalID, now)
+	return stamp, true, nil
 }
 
 // LowercaseEmail normalises a principal's stored email (and the derived
@@ -985,6 +1066,11 @@ func (r *Repository) Delete(ctx context.Context, p *Principal, tx *usecasepgx.Db
 		return err
 	}
 	if _, err := q.AccessTokenDeleteByPrincipal(ctx, p.ID); err != nil {
+		return err
+	}
+	if _, err := tx.Inner().Exec(ctx,
+		`DELETE FROM oauth_oidc_payloads WHERE type = 'RefreshToken' AND payload->>'accountId' = $1`,
+		string(p.ID)); err != nil {
 		return err
 	}
 	if err := q.PrincipalDelete(ctx, p.ID); err != nil {

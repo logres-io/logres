@@ -67,3 +67,21 @@ func TestWriteGatesCheckTheOperationsPermission(t *testing.T) {
 		}
 	}
 }
+
+func TestListRejectsPlatformAndForeignClientForNonAnchor(t *testing.T) {
+	s := &State{}
+	ctx := auth.WithContext(context.Background(), &auth.AuthContext{
+		PrincipalID: "prn_client_viewer",
+		Scope:       auth.ScopeClient,
+		Clients:     []string{"clt_own"},
+		Permissions: []string{"platform:messaging:scheduled-job:view"},
+	})
+
+	for _, cid := range []string{"platform", "clt_foreign"} {
+		_, err := s.list(ctx, &listInput{ClientID: cid})
+		ue := usecase.AsError(err)
+		if ue == nil || ue.Kind != usecase.KindAuthorization {
+			t.Fatalf("list(clientId=%q) for non-anchor: got %v, want KindAuthorization", cid, err)
+		}
+	}
+}

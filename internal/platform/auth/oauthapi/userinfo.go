@@ -9,6 +9,7 @@ import (
 	"github.com/logres-io/logres/internal/ids"
 	"github.com/logres-io/logres/internal/platform/auth"
 	"github.com/logres-io/logres/internal/platform/auth/authservice"
+	"github.com/logres-io/logres/internal/platform/portalidentity"
 	"github.com/logres-io/logres/internal/platform/principal"
 )
 
@@ -57,6 +58,8 @@ type UserInfoResponse struct {
 // or when the token carries no azp (a session token, or client_credentials,
 // where the client is the principal and there is nothing to confine to).
 func (s *State) Userinfo(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("Pragma", "no-cache")
 	claims, errResp := s.validateBearer(r)
 	if errResp != nil {
 		errResp.write(w)
@@ -66,7 +69,24 @@ func (s *State) Userinfo(w http.ResponseWriter, r *http.Request) {
 	roles, apps, clients := nonNil(claims.Roles), nonNil(claims.Applications), nonNil(claims.Clients)
 	scope := claims.Scope
 
-	if p := s.userinfoPrincipal(r, claims.Subject); p != nil {
+	if strings.HasPrefix(claims.Subject, portalSubjectPrefix) {
+		if s.PortalIdentities != nil {
+			ident, err := s.PortalIdentities.FindByID(r.Context(), claims.Subject)
+			if err != nil {
+				writeOAuthError(w, http.StatusInternalServerError, "server_error", "")
+				return
+			}
+			if ident == nil || ident.Status != portalidentity.StatusActive {
+				writeOAuthError(w, http.StatusUnauthorized, "invalid_token", "Token is invalid or expired")
+				return
+			}
+		}
+	} else if s.hasPrincipals() {
+		p, oerr := s.userinfoPrincipal(r, claims.Subject)
+		if oerr != nil {
+			oerr.write(w)
+			return
+		}
 		roles, apps, clients = roleNamesOf(p), authservice.ApplicationsClaim(p), authservice.ClientsClaim(p)
 		if client := s.userinfoClient(r, claims.AZP); client != nil && len(client.ApplicationIDs) > 0 {
 			scoped, narrowed, err := s.confineToClient(r.Context(), p, client)
@@ -93,18 +113,21 @@ func (s *State) Userinfo(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// userinfoPrincipal loads the token subject, returning nil (rather than an
-// error) when it cannot — userinfo then answers from the token alone rather
-// than failing a request that has a perfectly valid credential.
-func (s *State) userinfoPrincipal(r *http.Request, subject string) *principal.Principal {
-	if s.Principals == nil || subject == "" {
-		return nil
+// userinfoPrincipal loads the live principal for subject when a principal store
+// is configured, refusing missing or deactivated principals with 401
+// invalid_token (SEC-35) rather than serving stale JWT claims.
+func (s *State) userinfoPrincipal(r *http.Request, subject string) (*principal.Principal, *oauthError) {
+	if subject == "" {
+		return nil, newOAuthError(http.StatusUnauthorized, "invalid_token", "Token is invalid or expired")
 	}
-	p, err := s.Principals.FindByID(r.Context(), ids.PrincipalID(subject))
-	if err != nil || p == nil || !p.Active {
-		return nil
+	p, err := s.findPrincipal(r.Context(), ids.PrincipalID(subject))
+	if err != nil {
+		return nil, newOAuthError(http.StatusInternalServerError, "server_error", "")
 	}
-	return p
+	if p == nil || !p.Active {
+		return nil, newOAuthError(http.StatusUnauthorized, "invalid_token", "Token is invalid or expired")
+	}
+	return p, nil
 }
 
 // userinfoClient resolves the token's azp to its OAuth client, or nil when the

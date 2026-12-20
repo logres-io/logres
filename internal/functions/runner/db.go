@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"net"
 	"slices"
 	"strconv"
 	"strings"
@@ -21,6 +22,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/logres-io/logres/internal/functions/abi"
+	"github.com/logres-io/logres/internal/netguard"
 )
 
 // Query result caps (plan §6.3).
@@ -41,6 +43,7 @@ type dbPools struct {
 	pools    map[string]*dbPool
 	maxPools int
 	maxConns int32
+	policy   *netguard.Policy
 }
 
 type dbPool struct {
@@ -48,31 +51,43 @@ type dbPool struct {
 	lastUsed time.Time
 }
 
-func newDBPools(maxPools int, maxConns int32) *dbPools {
-	return &dbPools{pools: map[string]*dbPool{}, maxPools: maxPools, maxConns: maxConns}
+func newDBPools(maxPools int, maxConns int32, policy *netguard.Policy) *dbPools {
+	if policy == nil {
+		policy = netguard.Default
+	}
+	return &dbPools{pools: map[string]*dbPool{}, maxPools: maxPools, maxConns: maxConns, policy: policy}
 }
 
 func (d *dbPools) Pool(ctx context.Context, dsn string) (*pgxpool.Pool, error) {
 	d.mu.Lock()
-	defer d.mu.Unlock()
 	if p, ok := d.pools[dsn]; ok {
-		p.lastUsed = time.Now()
-		return p.pool, nil
+		p.lastUsed = time.Now().UTC()
+		pool := p.pool
+		d.mu.Unlock()
+		return pool, nil
 	}
-	if len(d.pools) >= d.maxPools {
-		// Close the least recently used pool to make room.
-		var oldest string
-		for k, p := range d.pools {
-			if oldest == "" || p.lastUsed.Before(d.pools[oldest].lastUsed) {
-				oldest = k
-			}
-		}
-		d.pools[oldest].pool.Close()
-		delete(d.pools, oldest)
+	d.mu.Unlock()
+
+	if err := netguard.ValidatePostgresDSN(dsn); err != nil {
+		return nil, errors.New("the database binding's DSN is not valid") // never echo the DSN
 	}
 	cfg, err := pgxpool.ParseConfig(dsn)
 	if err != nil {
 		return nil, errors.New("the database binding's DSN is not valid") // never echo the DSN
+	}
+	if cfg.ConnConfig == nil || cfg.ConnConfig.Host == "" || strings.HasPrefix(cfg.ConnConfig.Host, "/") {
+		return nil, errors.New("the database binding's DSN is not valid")
+	}
+	policy := d.policy
+	if policy == nil {
+		policy = netguard.Default
+	}
+	dialer := &net.Dialer{Timeout: 10 * time.Second, KeepAlive: 30 * time.Second}
+	cfg.ConnConfig.DialFunc = policy.DialContext(dialer)
+	for _, fb := range cfg.ConnConfig.Fallbacks {
+		if strings.HasPrefix(fb.Host, "/") {
+			return nil, errors.New("the database binding's DSN is not valid")
+		}
 	}
 	cfg.MaxConns = d.maxConns
 	cfg.MaxConnIdleTime = 5 * time.Minute
@@ -80,28 +95,66 @@ func (d *dbPools) Pool(ctx context.Context, dsn string) (*pgxpool.Pool, error) {
 	if err != nil {
 		return nil, errors.New("the database could not be reached")
 	}
-	d.pools[dsn] = &dbPool{pool: p, lastUsed: time.Now()}
+
+	var evicted *pgxpool.Pool
+	d.mu.Lock()
+	if existing, ok := d.pools[dsn]; ok {
+		existing.lastUsed = time.Now().UTC()
+		winner := existing.pool
+		d.mu.Unlock()
+		p.Close()
+		return winner, nil
+	}
+	if d.maxPools > 0 && len(d.pools) >= d.maxPools {
+		// Evict the least recently used pool; close it outside d.mu so an
+		// in-flight query or transaction cannot deadlock d.mu (G-15).
+		var oldest string
+		for k, ep := range d.pools {
+			if oldest == "" || ep.lastUsed.Before(d.pools[oldest].lastUsed) {
+				oldest = k
+			}
+		}
+		if oldest != "" {
+			evicted = d.pools[oldest].pool
+			delete(d.pools, oldest)
+		}
+	}
+	d.pools[dsn] = &dbPool{pool: p, lastUsed: time.Now().UTC()}
+	d.mu.Unlock()
+
+	if evicted != nil {
+		evicted.Close()
+	}
 	return p, nil
 }
 
-// closeIdle closes pools unused for longer than ttl.
+// closeIdle closes pools unused for longer than ttl without holding d.mu across
+// pgxpool.Close.
 func (d *dbPools) closeIdle(ttl time.Duration) {
+	var toClose []*pgxpool.Pool
 	d.mu.Lock()
-	defer d.mu.Unlock()
 	for k, p := range d.pools {
 		if time.Since(p.lastUsed) > ttl {
-			p.pool.Close()
+			toClose = append(toClose, p.pool)
 			delete(d.pools, k)
 		}
+	}
+	d.mu.Unlock()
+	for _, p := range toClose {
+		p.Close()
 	}
 }
 
 func (d *dbPools) closeAll() {
 	d.mu.Lock()
-	defer d.mu.Unlock()
+	toClose := make([]*pgxpool.Pool, 0, len(d.pools))
 	for k, p := range d.pools {
-		p.pool.Close()
+		toClose = append(toClose, p.pool)
 		delete(d.pools, k)
+	}
+	d.mu.Unlock()
+	for _, p := range toClose {
+		p.Close()
 	}
 }
 

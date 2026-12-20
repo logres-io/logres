@@ -57,6 +57,7 @@ func newSNSFixture(t *testing.T) *snsFixture {
 	f.verifier = &SNSVerifier{
 		AllowedTopics: []string{"arn:aws:sns:eu-west-1:000000000000:other", testTopic},
 		HTTP:          f.srv.Client(),
+		RootCAs:       f.cert.pool,
 		certHostAllowed: func(u *url.URL) bool {
 			return u.Scheme == "https" && u.Host == srvURL.Host
 		},
@@ -282,6 +283,57 @@ func TestSNSProductionHostRule(t *testing.T) {
 	_, err := v.Verify(context.Background(), f.signed(t, notification("2")))
 	require.Error(t, err)
 	assert.Equal(t, int32(0), f.certFetch.Load())
+}
+
+func TestSNSSigningCertHardening(t *testing.T) {
+	t.Parallel()
+	f := newSNSFixture(t)
+
+	// Query parameters, fragments, and non-SNS PEM paths must be rejected before fetching.
+	for _, badURL := range []string{
+		f.srv.URL + "/SimpleNotificationService-test.pem?x=1",
+		f.srv.URL + "/SimpleNotificationService-test.pem#frag",
+		f.srv.URL + "/other-path.pem",
+		f.srv.URL + "/../SimpleNotificationService-test.pem",
+	} {
+		n := notification("2")
+		n["SigningCertURL"] = badURL
+		_, err := f.verifier.Verify(context.Background(), f.signed(t, n))
+		require.Error(t, err, "expected %s to be rejected", badURL)
+	}
+	assert.Equal(t, int32(0), f.certFetch.Load())
+
+	// Untrusted X.509 certificate (empty root pool) must be rejected.
+	untrusted := &SNSVerifier{
+		AllowedTopics:   []string{testTopic},
+		HTTP:            f.srv.Client(),
+		RootCAs:         newTestCert(t).pool, // different CA
+		certHostAllowed: f.verifier.certHostAllowed,
+	}
+	_, err := untrusted.Verify(context.Background(), f.signed(t, notification("2")))
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "not trusted")
+
+	// Redirects on SigningCertURL must not be followed.
+	redirSrv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, f.certURL(), http.StatusFound)
+	}))
+	t.Cleanup(redirSrv.Close)
+	redirURL, err := url.Parse(redirSrv.URL)
+	require.NoError(t, err)
+	redirVerifier := &SNSVerifier{
+		AllowedTopics: []string{testTopic},
+		HTTP:          redirSrv.Client(),
+		RootCAs:       f.cert.pool,
+		certHostAllowed: func(u *url.URL) bool {
+			return u.Scheme == "https" && (u.Host == redirURL.Host || f.verifier.certHostAllowed(u))
+		},
+	}
+	n := notification("2")
+	n["SigningCertURL"] = redirSrv.URL + "/SimpleNotificationService-redir.pem"
+	_, err = redirVerifier.Verify(context.Background(), f.signed(t, n))
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "status 302")
 }
 
 func TestParseSESEvent(t *testing.T) {

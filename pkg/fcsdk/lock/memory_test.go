@@ -3,6 +3,7 @@ package lock_test
 import (
 	"context"
 	"errors"
+	"sync"
 	"testing"
 	"time"
 
@@ -79,4 +80,24 @@ func TestMemoryReleaseDoesntStompReclaimedLock(t *testing.T) {
 	h3, err := p.Acquire(context.Background(), "k", 30*time.Second)
 	require.NoError(t, err)
 	assert.Nil(t, h3, "h2 should still hold the key")
+}
+
+func TestMemoryConcurrentReleaseIsRaceFree(t *testing.T) {
+	p := lock.NewMemory()
+	h, err := p.Acquire(context.Background(), "k", time.Minute)
+	require.NoError(t, err)
+	require.NotNil(t, h)
+
+	var wg sync.WaitGroup
+	for range 16 {
+		wg.Go(func() {
+			assert.NoError(t, h.Release(context.Background()))
+		})
+	}
+	wg.Wait()
+
+	h2, err := p.Acquire(context.Background(), "k", time.Minute)
+	require.NoError(t, err)
+	require.NotNil(t, h2)
+	require.NoError(t, h2.Release(context.Background()))
 }

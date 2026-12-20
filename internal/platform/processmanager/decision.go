@@ -10,11 +10,15 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
+
+	"github.com/logres-io/logres/internal/netguard"
 )
 
 // DecisionProtocolVersion is the wire contract version for DecisionRequest/DecisionResponse.
@@ -213,7 +217,11 @@ func (e *HTTPDecisionExecutor) Execute(ctx context.Context, mgr Manager, ver Ver
 	}
 	client := e.Client
 	if client == nil {
-		client = &http.Client{Timeout: 30 * time.Second}
+		if mgr.ExecutorKind == ExecutorFunction {
+			client = defaultInternalDecisionClient()
+		} else {
+			client = defaultExternalDecisionClient()
+		}
 	}
 	httpResp, err := client.Do(httpReq)
 	if err != nil {
@@ -234,4 +242,41 @@ func (e *HTTPDecisionExecutor) Execute(ctx context.Context, mgr Manager, ver Ver
 		return zero, fmt.Errorf("decode decision response from %s: %w", mgr.Code, err)
 	}
 	return out, nil
+}
+
+var (
+	defaultInternalDecisionClient = sync.OnceValue(func() *http.Client {
+		return newGuardedDecisionClient(netguard.Internal)
+	})
+	defaultExternalDecisionClient = sync.OnceValue(func() *http.Client {
+		return newGuardedDecisionClient(netguard.Default)
+	})
+)
+
+func newGuardedDecisionClient(policy *netguard.Policy) *http.Client {
+	base, _ := http.DefaultTransport.(*http.Transport)
+	var tr *http.Transport
+	if base != nil {
+		tr = base.Clone()
+	} else {
+		tr = &http.Transport{}
+	}
+	tr.Proxy = nil
+	tr.DialContext = policy.DialContext(&net.Dialer{
+		Timeout:   10 * time.Second,
+		KeepAlive: 30 * time.Second,
+	})
+	return &http.Client{
+		Timeout:   30 * time.Second,
+		Transport: tr,
+		CheckRedirect: func(req *http.Request, via []*http.Request) error {
+			if len(via) >= 10 {
+				return errors.New("stopped after 10 redirects")
+			}
+			if len(via) > 0 && strings.EqualFold(via[len(via)-1].URL.Scheme, "https") && !strings.EqualFold(req.URL.Scheme, "https") {
+				return errors.New("refusing https to http redirect downgrade")
+			}
+			return nil
+		},
+	}
 }

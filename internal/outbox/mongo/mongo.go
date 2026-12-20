@@ -38,7 +38,10 @@ import (
 	"github.com/logres-io/logres/internal/outbox"
 )
 
-const collectionName = "outbox_messages"
+const (
+	collectionName  = "outbox_messages"
+	isoMillisFormat = "2006-01-02T15:04:05.000Z"
+)
 
 // Repository is the MongoDB outbox repository.
 type Repository struct {
@@ -83,8 +86,8 @@ type doc struct {
 }
 
 func (d doc) toItem() outbox.Item {
-	created, _ := time.Parse(time.RFC3339, d.CreatedAt)
-	updated, _ := time.Parse(time.RFC3339, d.UpdatedAt)
+	created := parseISO(d.CreatedAt)
+	updated := parseISO(d.UpdatedAt)
 	item := outbox.Item{
 		ID:           d.ID,
 		ItemType:     common.OutboxItemType(d.Type),
@@ -389,7 +392,7 @@ func markerPattern(markers ...string) bson.Regex {
 }
 
 func (r *Repository) RecoverStuck(ctx context.Context, olderThan time.Duration) (int, error) {
-	cutoff := time.Now().UTC().Add(-olderThan).Format(time.RFC3339)
+	cutoff := formatISOMillis(time.Now().Add(-olderThan))
 	res, err := r.coll.UpdateMany(ctx,
 		bson.M{"status": int(common.OutboxInProgress), "updated_at": bson.M{"$lt": cutoff}},
 		bson.M{"$set": bson.M{"status": int(common.OutboxPending), "updated_at": nowISO()}})
@@ -406,8 +409,21 @@ func (r *Repository) Healthy(ctx context.Context) bool {
 	return r.client.Ping(c, nil) == nil
 }
 
-// nowISO is the RFC3339 string form the SDKs write for created_at /
-// updated_at, kept consistent so cross-runtime reads parse cleanly.
-func nowISO() string { return time.Now().UTC().Format(time.RFC3339) }
+func formatISOMillis(t time.Time) string {
+	return t.UTC().Format(isoMillisFormat)
+}
+
+func parseISO(s string) time.Time {
+	if t, err := time.Parse(time.RFC3339Nano, s); err == nil {
+		return t
+	}
+	t, _ := time.Parse(time.RFC3339, s)
+	return t
+}
+
+// nowISO is the fixed millisecond UTC ISO-8601 string form
+// ("2006-01-02T15:04:05.000Z") the SDKs write for created_at / updated_at,
+// keeping lexical ordering monotonic across millisecond writes.
+func nowISO() string { return formatISOMillis(time.Now()) }
 
 var _ outbox.Repository = (*Repository)(nil)

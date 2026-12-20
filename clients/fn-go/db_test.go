@@ -5,8 +5,10 @@ package fn
 import (
 	"context"
 	"database/sql"
+	"database/sql/driver"
 	"encoding/json"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 )
@@ -167,6 +169,7 @@ func TestDBTransactionCommit(t *testing.T) {
 	var seenTx string
 	fake := &FakeHost{Handler: func(op int32, meta, body []byte) ([]byte, []byte, *Error, error) {
 		ops = append(ops, op)
+		//exhaustive:ignore
 		switch opCode(op) {
 		case opDBBegin:
 			rm, _ := json.Marshal(struct {
@@ -221,6 +224,7 @@ func TestDBTransactionCommit(t *testing.T) {
 func TestDBTransactionRollback(t *testing.T) {
 	rolledBack := false
 	fake := &FakeHost{Handler: func(op int32, meta, body []byte) ([]byte, []byte, *Error, error) {
+		//exhaustive:ignore
 		switch opCode(op) {
 		case opDBBegin:
 			rm, _ := json.Marshal(struct {
@@ -245,6 +249,75 @@ func TestDBTransactionRollback(t *testing.T) {
 	}
 	if !rolledBack {
 		t.Fatal("rollback op was not called")
+	}
+}
+
+func TestDBConnCloseRollsBackLeakedTx(t *testing.T) {
+	var rolledBackTxs []string
+	fake := &FakeHost{Handler: func(op int32, meta, _ []byte) ([]byte, []byte, *Error, error) {
+		//exhaustive:ignore
+		switch opCode(op) {
+		case opDBBegin:
+			rm, _ := json.Marshal(struct {
+				Tx string `json:"tx"`
+			}{Tx: "tx_leaked"})
+			return rm, nil, nil, nil
+		case opDBRollback:
+			var m dbTxMeta
+			_ = json.Unmarshal(meta, &m)
+			rolledBackTxs = append(rolledBackTxs, m.Tx)
+			return nil, nil, nil, nil
+		}
+		return nil, nil, nil, nil
+	}}
+	defer SetHost(fake)()
+
+	rawConn, err := (fcDriver{}).Open("main")
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	conn := rawConn.(*fcConn)
+	if _, err := conn.BeginTx(context.Background(), driver.TxOptions{}); err != nil {
+		t.Fatalf("BeginTx: %v", err)
+	}
+	if conn.tx != "tx_leaked" {
+		t.Fatalf("conn.tx = %q, want tx_leaked", conn.tx)
+	}
+	if err := conn.Close(); err != nil {
+		t.Fatalf("Close: %v", err)
+	}
+	if conn.tx != "" {
+		t.Fatalf("conn.tx after Close = %q, want empty", conn.tx)
+	}
+	if len(rolledBackTxs) != 1 || rolledBackTxs[0] != "tx_leaked" {
+		t.Fatalf("rolledBackTxs = %v, want [tx_leaked]", rolledBackTxs)
+	}
+	// Second Close must be a no-op with no extra rollback.
+	if err := conn.Close(); err != nil {
+		t.Fatalf("second Close: %v", err)
+	}
+	if len(rolledBackTxs) != 1 {
+		t.Fatalf("second Close emitted extra rollback: %v", rolledBackTxs)
+	}
+}
+
+func TestDBBeginTxRejectsNonDefaultOptions(t *testing.T) {
+	fake := &FakeHost{}
+	defer SetHost(fake)()
+
+	db := DB("main").SQL()
+	if _, err := db.BeginTx(context.Background(), &sql.TxOptions{ReadOnly: true}); err == nil {
+		t.Fatal("BeginTx(ReadOnly: true): want error, got nil")
+	} else if !strings.Contains(err.Error(), "read-only") {
+		t.Fatalf("BeginTx(ReadOnly: true) err = %v, want mention of read-only", err)
+	}
+	if _, err := db.BeginTx(context.Background(), &sql.TxOptions{Isolation: sql.LevelSerializable}); err == nil {
+		t.Fatal("BeginTx(Isolation: Serializable): want error, got nil")
+	} else if !strings.Contains(err.Error(), "isolation") {
+		t.Fatalf("BeginTx(Isolation: Serializable) err = %v, want mention of isolation", err)
+	}
+	if len(fake.Calls) != 0 {
+		t.Fatalf("rejected BeginTx must not call host, got %d calls", len(fake.Calls))
 	}
 }
 

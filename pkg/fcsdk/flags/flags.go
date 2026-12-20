@@ -25,9 +25,15 @@ import (
 // keepalive interval.
 const DefaultWatchIdleTimeout = 65 * time.Second
 
+const maxSSEEventDataBytes = 16 << 20
+
 // ErrWatchIdleTimeout is returned by Watch when no SSE frame or keepalive line
 // arrives within IdleTimeout.
 var ErrWatchIdleTimeout = errors.New("flags watch stream idle timeout")
+
+// ErrSSEEventTooLarge is returned by Watch when a single SSE event accumulates
+// more than 16 MiB of data lines without a terminating blank line.
+var ErrSSEEventTooLarge = errors.New("flags watch SSE event exceeds maximum size")
 
 // ValueType is the constrained value kind of a feature flag (BOOL or ENUM).
 type ValueType string
@@ -251,7 +257,6 @@ func (f *Client) Watch(ctx context.Context, appCode string, onRevision func(revi
 	timer := time.AfterFunc(idleTimeout, func() {
 		timedOut.Store(true)
 		cancelWatch()
-		_ = resp.Body.Close()
 	})
 	defer timer.Stop()
 
@@ -309,10 +314,12 @@ func parseSSEStream(ctx context.Context, r io.Reader, onRevision func(string), o
 
 	var eventName string
 	var dataLines []string
+	var dataBytes int
 
 	flushEvent := func() {
 		if len(dataLines) == 0 {
 			eventName = ""
+			dataBytes = 0
 			return
 		}
 		if eventName == "" || eventName == "rev" {
@@ -328,6 +335,7 @@ func parseSSEStream(ctx context.Context, r io.Reader, onRevision func(string), o
 		}
 		eventName = ""
 		dataLines = dataLines[:0]
+		dataBytes = 0
 	}
 
 	for scanner.Scan() {
@@ -351,10 +359,17 @@ func parseSSEStream(ctx context.Context, r io.Reader, onRevision func(string), o
 		case "event":
 			eventName = val
 		case "data":
+			added := len(val)
+			if len(dataLines) > 0 {
+				added++ // newline join separator
+			}
+			if dataBytes+added > maxSSEEventDataBytes {
+				return fmt.Errorf("read flags watch stream: %w", ErrSSEEventTooLarge)
+			}
+			dataBytes += added
 			dataLines = append(dataLines, val)
 		}
 	}
-	flushEvent()
 	if err := scanner.Err(); err != nil {
 		if ctx.Err() != nil || errors.Is(err, context.Canceled) {
 			return nil

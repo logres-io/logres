@@ -4,6 +4,8 @@ package fn
 
 import (
 	"encoding/json"
+	"runtime"
+	"sync"
 	"unsafe"
 )
 
@@ -18,6 +20,10 @@ func fcImportCall(op int32, ptr int32, ln int32) int64
 //go:wasmimport fc take
 func fcImportTake(dst int32)
 
+// hostCallMu serializes the two-step fc.call -> fc.take sequence so concurrent
+// guest goroutines cannot interleave host calls and corrupt guest heap memory.
+var hostCallMu sync.Mutex
+
 // wasipHost implements host over the real `fc` module imports.
 type wasipHost struct{}
 
@@ -27,11 +33,16 @@ func init() {
 
 func (wasipHost) call(op opCode, meta, body []byte) (respMeta, respBody []byte, hostErr *Error, err error) {
 	frame := encodeFrame(meta, body)
+
+	hostCallMu.Lock()
+	defer hostCallMu.Unlock()
+
 	var ptr int32
 	if len(frame) > 0 {
 		ptr = int32(uintptr(unsafe.Pointer(&frame[0])))
 	}
 	packed := fcImportCall(int32(op), ptr, int32(len(frame)))
+	runtime.KeepAlive(frame)
 	code := int32(uint64(packed) >> 32)
 	resultLen := uint32(uint64(packed))
 
@@ -44,6 +55,7 @@ func (wasipHost) call(op opCode, meta, body []byte) (respMeta, respBody []byte, 
 
 	result := make([]byte, resultLen)
 	fcImportTake(int32(uintptr(unsafe.Pointer(&result[0]))))
+	runtime.KeepAlive(result)
 
 	rm, rb, derr := decodeFrame(result)
 	if derr != nil {
@@ -73,10 +85,11 @@ func fcAbiV1Export() {}
 
 //go:wasmexport fc_alloc
 func fcAllocExport(size int32) int32 {
-	guestAllocBuf = make([]byte, size)
-	if size == 0 {
+	if size <= 0 {
+		guestAllocBuf = nil
 		return 0
 	}
+	guestAllocBuf = make([]byte, size)
 	return int32(uintptr(unsafe.Pointer(&guestAllocBuf[0])))
 }
 
@@ -84,7 +97,7 @@ func fcAllocExport(size int32) int32 {
 func fcHandleExport(ptr int32, ln int32) int64 {
 	var req []byte
 	if ln > 0 {
-		req = unsafe.Slice((*byte)(unsafe.Pointer(uintptr(ptr))), ln)
+		req = unsafe.Slice((*byte)(unsafe.Pointer(uintptr(uint32(ptr)))), int(uint32(ln)))
 	}
 	guestOutBuf = handleRequestFrame(req)
 	return packPtrLen(guestOutBuf)
@@ -100,5 +113,5 @@ func packPtrLen(b []byte) int64 {
 	if len(b) == 0 {
 		return 0
 	}
-	return int64(uintptr(unsafe.Pointer(&b[0])))<<32 | int64(uint32(len(b)))
+	return int64(uint64(uint32(uintptr(unsafe.Pointer(&b[0]))))<<32 | uint64(uint32(len(b))))
 }

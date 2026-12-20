@@ -515,6 +515,7 @@ func (s *State) requestReset(w http.ResponseWriter, r *http.Request) {
 		// anything else is dropped silently and the reset behaves as before.
 		RedirectURI *string `json:"redirectUri"`
 	}
+	r.Body = http.MaxBytesReader(w, r.Body, 64<<10)
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		httperror.Write(w, usecase.Validation("INVALID_BODY", "malformed request body"))
 		return
@@ -621,6 +622,7 @@ func (s *State) requestPasswordSetup(w http.ResponseWriter, r *http.Request) {
 		Email       string  `json:"email"`
 		RedirectURI *string `json:"redirectUri"`
 	}
+	r.Body = http.MaxBytesReader(w, r.Body, 64<<10)
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		httperror.Write(w, usecase.Validation("INVALID_BODY", "malformed request body"))
 		return
@@ -865,6 +867,7 @@ func (s *State) confirmReset(w http.ResponseWriter, r *http.Request) {
 		PasskeyStateID    string          `json:"passkeyStateId"`
 		PasskeyCredential json.RawMessage `json:"passkeyCredential"`
 	}
+	r.Body = http.MaxBytesReader(w, r.Body, 64<<10)
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		httperror.Write(w, usecase.Validation("INVALID_BODY", "malformed request body"))
 		return

@@ -64,11 +64,19 @@ func ResetPassword(repo *principal.Repository) usecaseop.Operation[ResetPassword
 					return usecase.Validation("PASSWORD_TOO_SHORT",
 						"newPassword must be at least 2 characters")
 				}
+				if len(cmd.NewPassword) > 256 {
+					return usecase.Validation("PASSWORD_TOO_LONG",
+						"newPassword must be at most 256 characters")
+				}
 				return nil
 			}
 			if len(cmd.NewPassword) < passwordpolicy.MinLength {
 				return usecase.Validation("PASSWORD_TOO_SHORT",
 					fmt.Sprintf("newPassword must be at least %d characters", passwordpolicy.MinLength))
+			}
+			if len(cmd.NewPassword) > 256 {
+				return usecase.Validation("PASSWORD_TOO_LONG",
+					"newPassword must be at most 256 characters")
 			}
 			return nil
 		},
@@ -84,11 +92,11 @@ func ResetPassword(repo *principal.Repository) usecaseop.Operation[ResetPassword
 			if p.Type != principal.TypeUser {
 				return nil, usecase.Conflict("NOT_A_USER", "Password reset only applies to USER principals")
 			}
+			if p.ExternalIdentity != nil || (p.UserIdentity != nil && p.UserIdentity.Provider != nil && *p.UserIdentity.Provider == "OIDC") {
+				return nil, usecase.BusinessRule("OIDC_USER", "Cannot reset password for OIDC-federated users")
+			}
 			passwordToHash := cmd.NewPassword
 			if cmd.GeneratePassword {
-				if p.ExternalIdentity != nil || (p.UserIdentity != nil && p.UserIdentity.Provider != nil && *p.UserIdentity.Provider == "OIDC") {
-					return nil, usecase.BusinessRule("OIDC_USER", "Cannot generate a password for OIDC-federated users")
-				}
 				generated, gerr := GenerateStrongPassword()
 				if gerr != nil {
 					return nil, usecase.Internal("PASSWORD_GEN", "generate password failed", gerr)
@@ -112,7 +120,7 @@ func ResetPassword(repo *principal.Repository) usecaseop.Operation[ResetPassword
 			p.SetPasswordHash(hash)
 			p.UserIdentity.PasswordChangeRequired = cmd.RequirePasswordChange && !p.Synthetic
 			if cmd.GeneratePassword {
-				stashGeneratedPassword(string(p.ID), passwordToHash)
+				stashGeneratedPassword(ec.ExecutionID, string(p.ID), passwordToHash)
 			}
 			// A reset must cut off whoever held the old credential, sessions included.
 			p.InvalidateSessions = true

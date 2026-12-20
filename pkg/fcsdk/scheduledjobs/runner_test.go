@@ -379,3 +379,66 @@ func TestProcessSignedVerifiesSignature(t *testing.T) {
 	r.Wait()
 	assert.True(t, ran.Load())
 }
+
+type contextCheckingLock struct {
+	releaseCalled atomic.Bool
+	releaseCtxErr atomic.Pointer[error]
+}
+
+func (l *contextCheckingLock) Acquire(context.Context, string, time.Duration) (lock.Handle, error) {
+	return &contextCheckingHandle{parent: l}, nil
+}
+
+type contextCheckingHandle struct {
+	parent *contextCheckingLock
+}
+
+func (h *contextCheckingHandle) Release(ctx context.Context) error {
+	err := ctx.Err()
+	h.parent.releaseCtxErr.Store(&err)
+	h.parent.releaseCalled.Store(true)
+	return nil
+}
+
+func TestTimedOutHandlerStillReleasesLockAndReportsCompletionFailure(t *testing.T) {
+	srv, pm := newPlatform(t)
+	api := client.New(srv.URL)
+	lp := &contextCheckingLock{}
+
+	timeoutSec := uint32(1)
+	raw, err := json.Marshal(scheduledjobs.Envelope{
+		JobID:            "sjb_timeout",
+		JobCode:          "slow-job",
+		InstanceID:       "ins_timeout",
+		FiredAt:          "2026-01-01T00:00:00Z",
+		TriggerKind:      scheduledjobs.TriggerCron,
+		TracksCompletion: true,
+		TimeoutSeconds:   &timeoutSec,
+	})
+	require.NoError(t, err)
+
+	r := scheduledjobs.NewBuilder(api, lp).
+		Handler("slow-job", func(ctx context.Context, _ *scheduledjobs.HandlerContext) (json.RawMessage, error) {
+			<-ctx.Done()
+			return nil, ctx.Err()
+		}).
+		Build()
+
+	res := r.Process(raw)
+	require.Equal(t, scheduledjobs.ResultAccepted, res.Kind)
+	r.Wait()
+
+	// Lock release MUST receive a live cleanup context (not the expired handler context).
+	require.True(t, lp.releaseCalled.Load(), "lock Release must be called")
+	gotCtxErr := lp.releaseCtxErr.Load()
+	require.NotNil(t, gotCtxErr)
+	assert.NoError(t, *gotCtxErr, "Release context must not be cancelled/expired when handler times out")
+
+	// Platform completion callback MUST succeed with CompletionStatusFailure.
+	pm.mu.Lock()
+	defer pm.mu.Unlock()
+	require.NotNil(t, pm.complete, "CompleteInstance must succeed despite handler timeout")
+	assert.Equal(t, "ins_timeout", pm.complete.InstanceID)
+	assert.Equal(t, client.CompletionStatusFailure, pm.complete.Body.Status)
+	assert.Contains(t, string(pm.complete.Body.Result), context.DeadlineExceeded.Error())
+}

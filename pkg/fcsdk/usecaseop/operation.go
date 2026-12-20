@@ -97,13 +97,18 @@ func Run[C any, E usecase.DomainEvent](
 // transaction, returning the sealed [Plan] so an authorized composite command
 // can inspect it ([Plan.Event]), merge it with other plans ([Plan.Merge]), and
 // commit everything atomically in one transaction. The outer command owns
-// coarse authorization; use [PlanAuthorizedOf] to also run op's Authorize phase.
+// coarse authorization (though op.Authorize must still be non-nil to satisfy
+// the seal); use [PlanAuthorizedOf] to also invoke op's Authorize phase.
 func PlanOf[C any, E usecase.DomainEvent](
 	ctx context.Context,
 	op Operation[C, E],
 	cmd C,
 	ec usecase.ExecutionContext,
 ) (Plan[E], error) {
+	if op.Authorize == nil {
+		return nil, usecase.Internal("USECASE_MISCONFIGURED",
+			"operation "+op.Name+" has no Authorize phase (set it, or use usecaseop.Public)", nil)
+	}
 	if op.Execute == nil {
 		return nil, usecase.Internal("USECASE_MISCONFIGURED",
 			"operation "+op.Name+" has no Execute phase", nil)

@@ -660,6 +660,9 @@ func (s *State) listApps(ctx context.Context, in *listAppsInput) (*apicommon.Out
 		if !ac.IsAnchor() {
 			return nil, usecase.Validation("CLIENT_ID_REQUIRED", "clientId query param is required")
 		}
+		if err := auth.CanReadPortalUsers(ac, ""); err != nil {
+			return nil, err
+		}
 	} else if err := auth.CanReadPortalUsers(ac, clientID); err != nil {
 		return nil, err
 	}

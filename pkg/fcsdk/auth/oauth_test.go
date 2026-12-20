@@ -193,3 +193,24 @@ func TestOAuthExchangeCodePropagatesHTTPError(t *testing.T) {
 	assert.Contains(t, err.Error(), "400")
 	assert.Contains(t, err.Error(), "invalid_grant")
 }
+
+func TestOAuthAndClientCredentialsBoundOversizedErrorBodies(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusBadGateway)
+		// Write 256 KiB error payload; SDK must cap error body read to 64 KiB.
+		_, _ = w.Write([]byte(strings.Repeat("E", 256*1024)))
+	}))
+	defer srv.Close()
+
+	oc := auth.NewOAuthClient(auth.OAuthConfig{IssuerURL: srv.URL, ClientID: "app"})
+	_, err := oc.ExchangeCode(context.Background(), "code", "verifier")
+	require.Error(t, err)
+	assert.Less(t, len(err.Error()), 70*1024)
+
+	cc := auth.NewClientCredentialsProvider(auth.ClientCredentialsConfig{
+		IssuerURL: srv.URL, ClientID: "svc", ClientSecret: "sec",
+	})
+	_, err = cc.Token(context.Background())
+	require.Error(t, err)
+	assert.Less(t, len(err.Error()), 70*1024)
+}

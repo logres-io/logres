@@ -120,10 +120,11 @@ func UpdateServiceAccount(
 			grantClientIDs := applyClientReach(p, sa.ClientIDs)
 			if err := s.WithTx(ctx, func(tx pgx.Tx) error {
 				return principal.ClientAssociationPersister{
-					Repository:     principals,
-					Grants:         grants,
-					GrantClientIDs: grantClientIDs,
-					GrantedBy:      ec.PrincipalID,
+					Repository:          principals,
+					Grants:              grants,
+					ClearExistingGrants: true,
+					GrantClientIDs:      grantClientIDs,
+					GrantedBy:           ec.PrincipalID,
 				}.Persist(ctx, p, usecasepgx.WrapTxForBootstrap(tx))
 			}); err != nil {
 				return zero, usecase.Internal("PERSIST", "service principal reach persist failed", err)

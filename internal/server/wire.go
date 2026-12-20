@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"net/http"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -14,6 +15,7 @@ import (
 	"github.com/logres-io/logres/internal/platform/featureflag"
 	"github.com/logres-io/logres/internal/platform/fieldidentity/attestation"
 	functioncontrol "github.com/logres-io/logres/internal/platform/function/control"
+	"github.com/logres-io/logres/internal/platform/processmanager"
 	"github.com/logres-io/logres/internal/platform/shared/httpcompat"
 	platformmw "github.com/logres-io/logres/internal/platform/shared/middleware"
 	"github.com/logres-io/logres/internal/platform/shared/payloadstore"
@@ -78,6 +80,9 @@ type PlatformHandles struct {
 	// SigningKeys keeps the JWT keyring current (reload, and rotation on this
 	// API process); nil with configuration-held keys. Run starts it.
 	SigningKeys func(context.Context)
+	// ProcessManagerTimeouts sweeps due state timeouts on active pm_instances
+	// (served by idx_pm_instances_wake). Run starts it when PlatformEnabled.
+	ProcessManagerTimeouts func(context.Context)
 }
 
 func WirePlatform(r chi.Router, pool *pgxpool.Pool, cfg EnvCfg, dispatchSettings dispatch.Settings) (PlatformHandles, error) {
@@ -101,6 +106,16 @@ func WirePlatform(r chi.Router, pool *pgxpool.Pool, cfg EnvCfg, dispatchSettings
 	if svcs.msgStore != nil && svcs.msgStore.Kind != msgstore.KindPostgres {
 		sink.UseOutboxWriter(platformOutboxWriter)
 	}
+	var pmTimeouts func(context.Context)
+	if svcs.processManagerCoord != nil {
+		if pmSink, ok := svcs.processManagerCoord.Sink.(*processmanager.PlatformDispatchSink); ok && pmSink != nil {
+			pmSink.EventWriter = newPMEventWriter(sink)
+		}
+		coord := svcs.processManagerCoord
+		pmTimeouts = func(bgCtx context.Context) {
+			coord.RunTimeouts(bgCtx, 2*time.Second, newLeaderGate(bgCtx, cfg, "process_manager"))
+		}
+	}
 	svcs.mail = mailState(context.Background(), cfg, pool, uow, repos, sink)
 
 	registerPublicRoutes(r, cfg, pool, uow, repos, svcs)
@@ -120,5 +135,6 @@ func WirePlatform(r chi.Router, pool *pgxpool.Pool, cfg EnvCfg, dispatchSettings
 		DispatchJobRepo:         repos.dispatchJobRepo,
 		FieldAttestationSweep:   fieldAttestationSweep(repos, uow),
 		SigningKeys:             svcs.signingKeysBackground,
+		ProcessManagerTimeouts:  pmTimeouts,
 	}, nil
 }

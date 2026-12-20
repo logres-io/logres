@@ -323,8 +323,17 @@ func trustedDeviceCookieName(secure bool) string {
 
 // ── small pure helpers ─────────────────────────────────────────────────────
 
+const maxAuthJSONBodyBytes = 64 << 10
+
 func emailOf(p *principal.Principal) string {
-	if p.UserIdentity != nil {
+	if p == nil || p.Synthetic || p.UserIdentity == nil {
+		return ""
+	}
+	return p.UserIdentity.Email
+}
+
+func identityEmailOf(p *principal.Principal) string {
+	if p != nil && p.UserIdentity != nil {
 		return p.UserIdentity.Email
 	}
 	return ""
@@ -359,9 +368,10 @@ func userAgentLabel(r *http.Request) *string {
 	return &ua
 }
 
-// decodeJSON decodes the request body into v, writing a 400 (returning false)
-// on malformed input.
+// decodeJSON decodes the request body into v (bounded by http.MaxBytesReader),
+// writing a 400 (returning false) on malformed or oversized input.
 func decodeJSON(w http.ResponseWriter, r *http.Request, v any) bool {
+	r.Body = http.MaxBytesReader(w, r.Body, maxAuthJSONBodyBytes)
 	if err := json.NewDecoder(r.Body).Decode(v); err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]any{"code": "INVALID_JSON", "message": "malformed request body"})
 		return false

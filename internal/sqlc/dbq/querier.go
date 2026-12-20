@@ -223,6 +223,7 @@ type Querier interface {
 	EventTypeUpsertByID(ctx context.Context, arg EventTypeUpsertByIDParams) error
 	FeatureFlagClientStatusGet(ctx context.Context, id ids.ClientID) (string, error)
 	FeatureFlagDelete(ctx context.Context, id ids.FeatureFlagID) error
+	FeatureFlagDeleteByApp(ctx context.Context, applicationID ids.ApplicationID) error
 	FeatureFlagFindByAppAndKey(ctx context.Context, arg FeatureFlagFindByAppAndKeyParams) (FfgFlag, error)
 	FeatureFlagFindByID(ctx context.Context, id ids.FeatureFlagID) (FfgFlag, error)
 	FeatureFlagListAll(ctx context.Context) ([]FfgFlag, error)
@@ -232,20 +233,25 @@ type Querier interface {
 	FeatureFlagOverrideCountsAll(ctx context.Context) ([]FeatureFlagOverrideCountsAllRow, error)
 	FeatureFlagOverrideCountsByApp(ctx context.Context, applicationID ids.ApplicationID) ([]FeatureFlagOverrideCountsByAppRow, error)
 	FeatureFlagOverrideDelete(ctx context.Context, id ids.FeatureFlagOverrideID) error
+	FeatureFlagOverrideDeleteByApp(ctx context.Context, applicationID ids.ApplicationID) error
+	FeatureFlagOverrideDeleteByClient(ctx context.Context, clientID ids.ClientID) error
 	FeatureFlagOverrideDeleteByFlag(ctx context.Context, flagID ids.FeatureFlagID) error
 	FeatureFlagOverrideDeleteUnlocked(ctx context.Context, id ids.FeatureFlagOverrideID) (int64, error)
+	FeatureFlagOverrideExistsForAppAndClient(ctx context.Context, arg FeatureFlagOverrideExistsForAppAndClientParams) (bool, error)
 	FeatureFlagOverrideFindByFlagAndClient(ctx context.Context, arg FeatureFlagOverrideFindByFlagAndClientParams) (FfgClientOverride, error)
 	FeatureFlagOverrideFindByID(ctx context.Context, id ids.FeatureFlagOverrideID) (FfgClientOverride, error)
 	FeatureFlagOverrideListByApp(ctx context.Context, applicationID ids.ApplicationID) ([]FfgClientOverride, error)
 	FeatureFlagOverrideListByClient(ctx context.Context, clientID ids.ClientID) ([]FfgClientOverride, error)
 	FeatureFlagOverrideListByFlag(ctx context.Context, flagID ids.FeatureFlagID) ([]FfgClientOverride, error)
 	FeatureFlagOverrideListByFlagWithClient(ctx context.Context, flagID ids.FeatureFlagID) ([]FeatureFlagOverrideListByFlagWithClientRow, error)
+	FeatureFlagOverrideListDistinctAppsByClient(ctx context.Context, clientID ids.ClientID) ([]ids.ApplicationID, error)
 	FeatureFlagOverrideListEnabledByFlag(ctx context.Context, flagID ids.FeatureFlagID) ([]FeatureFlagOverrideListEnabledByFlagRow, error)
 	FeatureFlagOverrideListEnabledForAppSnapshot(ctx context.Context, applicationID ids.ApplicationID) ([]FeatureFlagOverrideListEnabledForAppSnapshotRow, error)
 	FeatureFlagOverrideUpdateOptimistic(ctx context.Context, arg FeatureFlagOverrideUpdateOptimisticParams) (int64, error)
 	FeatureFlagOverrideUpsert(ctx context.Context, arg FeatureFlagOverrideUpsertParams) error
 	FeatureFlagOverrideUpsertUnlocked(ctx context.Context, arg FeatureFlagOverrideUpsertUnlockedParams) (int64, error)
 	FeatureFlagRevisionBump(ctx context.Context, arg FeatureFlagRevisionBumpParams) (int64, error)
+	FeatureFlagRevisionDeleteByApp(ctx context.Context, applicationID ids.ApplicationID) error
 	FeatureFlagRevisionGet(ctx context.Context, applicationID ids.ApplicationID) (int64, error)
 	FeatureFlagSyncUpsert(ctx context.Context, arg FeatureFlagSyncUpsertParams) (int64, error)
 	FeatureFlagUpdateRuntime(ctx context.Context, arg FeatureFlagUpdateRuntimeParams) (int64, error)

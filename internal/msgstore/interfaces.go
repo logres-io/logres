@@ -109,6 +109,8 @@ type ScanFilter struct {
 // intent is ignored.
 type OperatorAuditIntent struct {
 	AuditID       string
+	EntityID      string
+	JobID         string
 	EventID       string
 	EventType     string
 	Operation     string
@@ -338,4 +340,31 @@ type JobAttempt struct {
 type ProjectionSink interface {
 	Apply(ctx context.Context, batch ProjectionBatch) error
 	LastProjectedLSN(ctx context.Context) (uint64, error)
+}
+
+// ReplicationApplier is implemented by storage engines (such as engine.Engine)
+// that maintain in-memory state and want to apply committed WAL frames and
+// snapshots replicated onto consensus followers so standby nodes stay hot for
+// immediate failover.
+type ReplicationApplier interface {
+	ApplyReplicatedFrames(firstLSN uint64, frames []Frame) error
+	ApplyReplicatedSnapshot(snapLSN uint64, snap []byte) error
+}
+
+// ReplicatedWAL is optionally implemented by consensus WAL backends (such as
+// raft.WAL). engine.Open detects and registers itself automatically so follower
+// engines stay synchronized in real time and newly elected leaders catch up any
+// prior-term committed entries before preparing writes.
+type ReplicatedWAL interface {
+	WALBackend
+	SetReplicationApplier(afterLSN uint64, applier ReplicationApplier)
+	SyncCommitted(ctx context.Context) error
+}
+
+// LiveJobsExporter is optionally implemented by DispatchStore backends (such as
+// engine.Engine) so ExportLiveToPostgres can export future-scheduled PENDING,
+// reset QUEUED/PROCESSING, and group-holding FAILED jobs in addition to due
+// PENDING jobs.
+type LiveJobsExporter interface {
+	LiveAndHoldingJobs(ctx context.Context) ([]dispatchjob.DispatchJob, error)
 }

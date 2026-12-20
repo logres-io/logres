@@ -3,6 +3,7 @@
 package local
 
 import (
+	"errors"
 	"fmt"
 	"os"
 
@@ -10,10 +11,16 @@ import (
 )
 
 func lockFile(f *os.File) error {
-	if err := unix.Flock(int(f.Fd()), unix.LOCK_EX|unix.LOCK_NB); err != nil {
-		return fmt.Errorf("wal/local: directory already locked by another process: %w", err)
+	for {
+		err := unix.Flock(int(f.Fd()), unix.LOCK_EX|unix.LOCK_NB)
+		if errors.Is(err, unix.EINTR) {
+			continue
+		}
+		if err != nil {
+			return fmt.Errorf("wal/local: directory already locked by another process: %w", err)
+		}
+		return nil
 	}
-	return nil
 }
 
 func unlockFile(f *os.File) {

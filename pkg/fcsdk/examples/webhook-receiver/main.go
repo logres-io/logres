@@ -24,25 +24,32 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"time"
 
 	"github.com/logres-io/go-sdk/webhook"
 )
 
+const maxWebhookBodyBytes = 1 << 20 // 1 MiB
+
 func main() {
-	v, err := webhook.ValidatorFromEnv() // reads FLOWCATALYST_SIGNING_SECRET
+	v, err := webhook.ValidatorFromEnv() // reads LOGRES_SIGNING_SECRET or FLOWCATALYST_SIGNING_SECRET
 	if err != nil {
 		log.Fatalf("webhook validator: %v", err)
 	}
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /webhook", func(w http.ResponseWriter, r *http.Request) {
+		r.Body = http.MaxBytesReader(w, r.Body, maxWebhookBodyBytes)
 		body, err := io.ReadAll(r.Body)
 		if err != nil {
+			if _, tooLarge := errors.AsType[*http.MaxBytesError](err); tooLarge {
+				http.Error(w, "request body too large", http.StatusRequestEntityTooLarge)
+				return
+			}
 			http.Error(w, "read body", http.StatusBadRequest)
 			return
 		}
-		sig := r.Header.Get(webhook.ValidatorSignatureHeader)
-		ts := r.Header.Get(webhook.ValidatorTimestampHeader)
+		sig, ts := webhook.ExtractHeaders(r.Header)
 
 		if err := v.Validate(sig, ts, body); err != nil {
 			// errors.Is is the convention — every webhook error is a
@@ -68,8 +75,16 @@ func main() {
 		_, _ = w.Write([]byte("ok\n"))
 	})
 
+	srv := &http.Server{
+		Addr:              ":8081",
+		Handler:           mux,
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       10 * time.Second,
+		WriteTimeout:      10 * time.Second,
+		IdleTimeout:       60 * time.Second,
+	}
 	log.Println("webhook receiver listening on :8081")
-	if err := http.ListenAndServe(":8081", mux); err != nil {
+	if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		log.Fatal(err)
 	}
 }

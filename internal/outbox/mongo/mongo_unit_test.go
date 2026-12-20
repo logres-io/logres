@@ -2,6 +2,7 @@ package mongo
 
 import (
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -84,4 +85,34 @@ func TestFilterEncodesCodesAsInt32(t *testing.T) {
 	raw, err = bson.Marshal(bson.M{"e": markerPattern(outbox.BlockingMarker, outbox.SkippedMarker)})
 	require.NoError(t, err)
 	assert.Equal(t, bson.TypeRegex, bson.Raw(raw).Lookup("e").Type)
+}
+
+func TestFixedMillisecondTimestampsLexicalOrderAndParsing(t *testing.T) {
+	t0 := time.Date(2026, 12, 20, 15, 4, 5, 0, time.UTC) // exact second boundary (.000Z)
+	t1 := t0.Add(7 * time.Millisecond)                   // .007Z
+	t2 := t0.Add(999 * time.Millisecond)                 // .999Z
+	t3 := t0.Add(time.Second)                            // next second (.000Z)
+
+	s0 := formatISOMillis(t0)
+	s1 := formatISOMillis(t1)
+	s2 := formatISOMillis(t2)
+	s3 := formatISOMillis(t3)
+
+	assert.Equal(t, "2026-12-20T15:04:05.000Z", s0)
+	assert.Equal(t, "2026-12-20T15:04:05.007Z", s1)
+	assert.Equal(t, "2026-12-20T15:04:05.999Z", s2)
+	assert.Equal(t, "2026-12-20T15:04:06.000Z", s3)
+	assert.Len(t, nowISO(), 24)
+
+	// Fixed 24-char .000Z format avoids the RFC3339 bug where ".999Z" < "Z" lexically!
+	assert.True(t, s0 < s1 && s1 < s2 && s2 < s3, "lexical order must match chronological order across .000Z boundaries")
+
+	// doc.toItem() parses both millisecond timestamps and legacy 1s RFC3339 timestamps.
+	itMillis := (doc{ID: "m1", CreatedAt: s1, UpdatedAt: s2}).toItem()
+	assert.True(t, itMillis.CreatedAt.Equal(t1))
+	assert.True(t, itMillis.UpdatedAt.Equal(t2))
+
+	itLegacy := (doc{ID: "m2", CreatedAt: "2026-12-20T15:04:05Z", UpdatedAt: "2026-12-20T15:04:06Z"}).toItem()
+	assert.True(t, itLegacy.CreatedAt.Equal(t0))
+	assert.True(t, itLegacy.UpdatedAt.Equal(t3))
 }

@@ -202,3 +202,45 @@ func TestMarkDelivered_DoesNotRegressCompletedStatus(t *testing.T) {
 	require.NotNil(t, inst2)
 	assert.Equal(t, scheduledjob.InstanceStatusDelivered, inst2.Status)
 }
+
+func TestMarkInFlightAndFailureGuardsPreventDoubleClaimAndCompletedClobber(t *testing.T) {
+	ctx := context.Background()
+	pool := testpg.Pool(t)
+	jobs := scheduledjob.NewRepository(pool)
+	instances := scheduledjob.NewInstanceRepository(pool)
+	uow := testpg.NewUoW(t)
+	ec := testpg.TestEC()
+
+	created, err := usecaseop.Run(testpg.AnchorCtx(), uow, operations.CreateScheduledJob(jobs), operations.CreateCommand{
+		Code:             "sjinst-atomic-claim",
+		Name:             "SJ Atomic Claim",
+		Crons:            []string{"0 0 * * * *"},
+		TracksCompletion: true,
+	}, ec)
+	require.NoError(t, err)
+
+	fired, err := usecaseop.Run(testpg.AnchorCtx(), uow, operations.FireNow(jobs, instances),
+		operations.FireNowCommand{ID: created.ScheduledJobID}, ec)
+	require.NoError(t, err)
+
+	// 1) First MarkInFlight succeeds; concurrent second MarkInFlight returns ErrInstanceNotQueued
+	//    without bumping delivery_attempts to 2.
+	require.NoError(t, instances.MarkInFlight(ctx, fired.InstanceID))
+	err = instances.MarkInFlight(ctx, fired.InstanceID)
+	require.ErrorIs(t, err, scheduledjob.ErrInstanceNotQueued)
+
+	inst, err := instances.FindByID(ctx, fired.InstanceID)
+	require.NoError(t, err)
+	assert.Equal(t, 1, inst.DeliveryAttempts)
+
+	// 2) If synchronous MarkComplete lands before a network error/429 hits MarkDeliveryFailed
+	//    or DeferDelivery, the COMPLETED status must not be clobbered back to QUEUED/DELIVERY_FAILED.
+	okStr := "SUCCESS"
+	require.NoError(t, instances.MarkComplete(ctx, fired.InstanceID, scheduledjob.InstanceStatusCompleted, &okStr, nil))
+	require.NoError(t, instances.MarkDeliveryFailed(ctx, fired.InstanceID, "connection reset after response", false))
+	require.NoError(t, instances.DeferDelivery(ctx, fired.InstanceID, time.Now().UTC().Add(time.Minute), "429"))
+
+	instAfter, err := instances.FindByID(ctx, fired.InstanceID)
+	require.NoError(t, err)
+	assert.Equal(t, scheduledjob.InstanceStatusCompleted, instAfter.Status)
+}

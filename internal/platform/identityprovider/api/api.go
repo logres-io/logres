@@ -17,6 +17,7 @@ import (
 	"github.com/logres-io/logres/internal/platform/identityprovider"
 	"github.com/logres-io/logres/internal/platform/identityprovider/operations"
 	"github.com/logres-io/logres/internal/platform/principal"
+	"github.com/logres-io/logres/internal/platform/role"
 	"github.com/logres-io/logres/internal/platform/shared/apicommon"
 	"github.com/logres-io/logres/internal/platform/shared/apiroute"
 	"github.com/logres-io/logres/internal/platform/shared/auth"
@@ -33,6 +34,7 @@ type State struct {
 	// still-mapped domains.
 	Mappings   *emaildomainmapping.Repository
 	Principals *principal.Repository
+	Roles      *role.Repository
 	UoW        *usecasepgx.UnitOfWork
 	// Enc encrypts the OIDC client secret before it is persisted. Without
 	// it, a plaintext secret would be stored verbatim (and then fail to
@@ -71,7 +73,8 @@ const tag = "identity-providers"
 // deps assembles the orchestration dependency bundle.
 func (s *State) deps() operations.Deps {
 	return operations.Deps{
-		Repo: s.Repo,
+		Repo:  s.Repo,
+		Roles: s.Roles,
 		MoveDeps: edmops.MoveDeps{
 			Mappings:   s.Mappings,
 			IDPs:       s.Repo,

@@ -15,8 +15,9 @@ import (
 	"log/slog"
 	"net"
 	"net/smtp"
-	"os"
 	"strings"
+
+	"github.com/logres-io/logres/internal/envutil"
 )
 
 // Message is a single HTML email.
@@ -142,7 +143,7 @@ func buildMIME(from, to, subject, htmlBody string) []byte {
 
 func envFirst(keys ...string) string {
 	for _, k := range keys {
-		if v := strings.TrimSpace(os.Getenv(k)); v != "" {
+		if v := strings.TrimSpace(envutil.Get(k)); v != "" {
 			return v
 		}
 	}

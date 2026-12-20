@@ -177,12 +177,18 @@ type entry struct {
 	receiveCount int
 }
 
+type groupSlot struct {
+	group string
+	gen   uint64
+}
+
 type fifoQueue struct {
 	name        string
 	mu          sync.Mutex
 	groups      map[string][]*entry
-	groupOrder  []string
-	inOrder     map[string]struct{}
+	groupOrder  []groupSlot
+	inOrder     map[string]uint64
+	orderSeq    uint64
 	byReceipt   map[string]*entry
 	byBrokerID  map[string]*entry
 	receiptSeq  uint64
@@ -195,7 +201,7 @@ func newFIFOQueue(name string) *fifoQueue {
 	return &fifoQueue{
 		name:       name,
 		groups:     make(map[string][]*entry),
-		inOrder:    make(map[string]struct{}),
+		inOrder:    make(map[string]uint64),
 		byReceipt:  make(map[string]*entry),
 		byBrokerID: make(map[string]*entry),
 		notifyCh:   make(chan struct{}, 1),
@@ -231,11 +237,23 @@ func (q *fifoQueue) enqueueLocked(e *entry) {
 	}
 	q.byBrokerID[e.brokerID] = e
 	if _, ok := q.inOrder[e.group]; !ok {
-		q.inOrder[e.group] = struct{}{}
-		q.groupOrder = append(q.groupOrder, e.group)
+		q.orderSeq++
+		q.inOrder[e.group] = q.orderSeq
+		q.groupOrder = append(q.groupOrder, groupSlot{group: e.group, gen: q.orderSeq})
 	}
 	q.groups[e.group] = append(q.groups[e.group], e)
 	q.totalCount++
+}
+
+func (q *fifoQueue) compactGroupOrderLocked() {
+	kept := q.groupOrder[:0]
+	for _, s := range q.groupOrder {
+		if gen, ok := q.inOrder[s.group]; ok && gen == s.gen {
+			kept = append(kept, s)
+		}
+	}
+	clear(q.groupOrder[len(kept):])
+	q.groupOrder = kept
 }
 
 func (q *fifoQueue) claim(now time.Time, visTimeout time.Duration, maxMessages uint32) []common.QueuedMessage {
@@ -245,9 +263,19 @@ func (q *fifoQueue) claim(now time.Time, visTimeout time.Duration, maxMessages u
 		return nil
 	}
 	var out []common.QueuedMessage
-	nextOrder := q.groupOrder[:0]
-	var claimedGroups []string
-	for _, g := range q.groupOrder {
+	nextOrder := make([]groupSlot, 0, len(q.groupOrder))
+	var claimedGroups []groupSlot
+	for i, slot := range q.groupOrder {
+		if uint32(len(out)) >= maxMessages {
+			// Preserve remaining unvisited groups at the front for fair round-robin
+			// without prematurely expiring their visibility leases.
+			nextOrder = append(nextOrder, q.groupOrder[i:]...)
+			break
+		}
+		g := slot.group
+		if gen, ok := q.inOrder[g]; !ok || gen != slot.gen {
+			continue
+		}
 		items := q.groups[g]
 		if len(items) == 0 {
 			delete(q.groups, g)
@@ -262,7 +290,7 @@ func (q *fifoQueue) claim(now time.Time, visTimeout time.Duration, maxMessages u
 			head.receipt = ""
 			q.inFlightCnt--
 		}
-		if uint32(len(out)) < maxMessages && !head.inFlight && !head.visibleAt.After(now) {
+		if !head.inFlight && !head.visibleAt.After(now) {
 			q.receiptSeq++
 			rcpt := fmt.Sprintf("ms-%d-%s", q.receiptSeq, head.brokerID)
 			head.inFlight = true
@@ -278,20 +306,27 @@ func (q *fifoQueue) claim(now time.Time, visTimeout time.Duration, maxMessages u
 				QueueIdentifier: q.name,
 			})
 			// Rotate claimed groups to the back for round-robin fairness.
-			claimedGroups = append(claimedGroups, g)
+			claimedGroups = append(claimedGroups, slot)
 			continue
 		}
-		nextOrder = append(nextOrder, g)
+		nextOrder = append(nextOrder, slot)
 	}
 	nextOrder = append(nextOrder, claimedGroups...)
 	q.groupOrder = nextOrder
+	if len(q.groupOrder) > max(64, 2*len(q.inOrder)) {
+		q.compactGroupOrderLocked()
+	}
 	return out
 }
 
 func (q *fifoQueue) ack(receipt, brokerID string) bool {
 	q.mu.Lock()
-	e := q.byReceipt[receipt]
-	if e == nil && brokerID != "" {
+	var e *entry
+	if receipt != "" {
+		// Never fall back to brokerID when a non-empty receipt was supplied:
+		// an expired receipt must not delete a redelivered or newly redriven entry.
+		e = q.byReceipt[receipt]
+	} else if brokerID != "" {
 		e = q.byBrokerID[brokerID]
 	}
 	if e == nil {
@@ -314,10 +349,17 @@ func (q *fifoQueue) ack(receipt, brokerID string) bool {
 	}
 	if len(items) == 0 {
 		delete(q.groups, e.group)
+		delete(q.inOrder, e.group)
 	} else {
 		q.groups[e.group] = items
 	}
 	q.totalCount--
+	if q.totalCount == 0 {
+		clear(q.inOrder)
+		q.groupOrder = nil
+	} else if len(q.groupOrder) > max(64, 2*len(q.inOrder)) {
+		q.compactGroupOrderLocked()
+	}
 	hasMore := len(items) > 0
 	q.mu.Unlock()
 	if hasMore {

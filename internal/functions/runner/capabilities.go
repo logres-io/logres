@@ -200,6 +200,9 @@ func newHTTPClientWith(policy *netguard.Policy) *http.Client {
 			if len(via) >= 10 {
 				return errors.New("too many redirects")
 			}
+			if len(via) > 0 && strings.EqualFold(via[len(via)-1].URL.Scheme, "https") && !strings.EqualFold(req.URL.Scheme, "https") {
+				return fmt.Errorf("%w: redirect from https to %s is not allowed", netguard.ErrBlocked, req.URL.Scheme)
+			}
 			allow, _ := req.Context().Value(allowKey{}).([]string)
 			if !hostAllowed(allow, req.URL) {
 				return fmt.Errorf("redirect to %s is not in httpAllow", req.URL.Host)

@@ -11,6 +11,7 @@ import (
 
 	"github.com/logres-io/logres/internal/functions/abi"
 	"github.com/logres-io/logres/internal/functions/control"
+	"github.com/logres-io/logres/internal/netguard"
 	"github.com/logres-io/logres/internal/testpg"
 )
 
@@ -31,7 +32,9 @@ func dbFunction(t *testing.T) control.Function {
 }
 
 func TestDBCapability(t *testing.T) {
-	h := start(t, dbFunction(t))
+	h := startCfg(t, func(c *Config) {
+		c.DBNetPolicy = &netguard.Policy{AllowLoopback: true}
+	}, dbFunction(t))
 	table := fmt.Sprintf("fn_db_test_%d", time.Now().UnixNano())
 	stmt := func(sql string, params ...any) abi.DBStatement {
 		return abi.DBStatement{DB: "main", SQL: sql, Params: params}

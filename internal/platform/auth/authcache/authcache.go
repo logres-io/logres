@@ -80,6 +80,7 @@ type Authority struct {
 	PrincipalID        string
 	PrincipalType      string
 	Active             bool
+	Synthetic          bool
 	Scope              string
 	Clients            []string
 	ClientClaims       []string // OAuth wire form ("*" or "id:identifier")
@@ -91,6 +92,10 @@ type Authority struct {
 	Name               string
 	SessionsValidAfter *time.Time
 }
+
+// PrincipalSnapshot aliases Authority for callers referring to the cached
+// principal state by snapshot terminology.
+type PrincipalSnapshot = Authority
 
 func (a *Authority) clone() *Authority {
 	if a == nil {

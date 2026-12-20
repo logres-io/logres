@@ -67,7 +67,12 @@ type WAL struct {
 	lastLSN    uint64
 	segments   []walSegMeta
 	scratch    []byte
+	fenced     bool
 	closed     bool
+
+	// syncHook optionally overrides syncData in whitebox tests to simulate
+	// transient or fatal fsync errors.
+	syncHook func(f *os.File, mode SyncMode) error
 }
 
 var _ msgstore.WALBackend = (*WAL)(nil)
@@ -316,6 +321,37 @@ func (w *WAL) ensureActiveLocked() error {
 	return nil
 }
 
+// Fenced reports whether the WAL self-fenced after an unrecoverable rollback
+// failure during AppendBatch.
+func (w *WAL) Fenced() bool {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.fenced
+}
+
+func (w *WAL) syncFileLocked(f *os.File) error {
+	if w.syncHook != nil {
+		return w.syncHook(f, w.opts.SyncMode)
+	}
+	return syncData(f, w.opts.SyncMode)
+}
+
+func (w *WAL) rollbackWriteLocked() {
+	if w.activeFile == nil {
+		w.fenced = true
+		return
+	}
+	if terr := w.activeFile.Truncate(w.activeSize); terr != nil {
+		w.fenced = true
+		return
+	}
+	if !w.opts.NoSync {
+		if serr := w.syncFileLocked(w.activeFile); serr != nil {
+			w.fenced = true
+		}
+	}
+}
+
 // AppendBatch durably commits frames in one contiguous write + fsync and
 // returns the monotonic LSN assigned to the last frame.
 func (w *WAL) AppendBatch(ctx context.Context, frames []msgstore.Frame) (uint64, error) {
@@ -324,8 +360,12 @@ func (w *WAL) AppendBatch(ctx context.Context, frames []msgstore.Frame) (uint64,
 	}
 	if len(frames) == 0 {
 		w.mu.Lock()
+		closedOrFenced := w.closed || w.fenced
 		lsn := w.lastLSN
 		w.mu.Unlock()
+		if closedOrFenced {
+			return 0, msgstore.ErrStoreUnavailable
+		}
 		return lsn, nil
 	}
 
@@ -333,7 +373,7 @@ func (w *WAL) AppendBatch(ctx context.Context, frames []msgstore.Frame) (uint64,
 	w.mu.Lock()
 	defer w.mu.Unlock()
 
-	if w.closed {
+	if w.closed || w.fenced {
 		return 0, msgstore.ErrStoreUnavailable
 	}
 	if err := w.ensureActiveLocked(); err != nil {
@@ -353,12 +393,16 @@ func (w *WAL) AppendBatch(ctx context.Context, frames []msgstore.Frame) (uint64,
 
 	n, err := w.activeFile.Write(w.scratch)
 	if err != nil {
-		// Truncate any partial write so the segment stays cleanly aligned.
-		_ = w.activeFile.Truncate(w.activeSize)
+		// Truncate any partial write back to activeSize so duplicate LSNs can
+		// never persist; fence if rollback fails.
+		w.rollbackWriteLocked()
 		return 0, fmt.Errorf("%w: write wal: %w", msgstore.ErrStoreUnavailable, err)
 	}
 	if !w.opts.NoSync {
-		if err := syncData(w.activeFile, w.opts.SyncMode); err != nil {
+		if err := w.syncFileLocked(w.activeFile); err != nil {
+			// Roll back the unsynced bytes so a subsequent retry never writes
+			// duplicate LSNs into the segment; fence if truncate/sync fails.
+			w.rollbackWriteLocked()
 			return 0, fmt.Errorf("%w: sync wal: %w", msgstore.ErrStoreUnavailable, err)
 		}
 	}
@@ -380,6 +424,12 @@ func (w *WAL) AppendBatch(ctx context.Context, frames []msgstore.Frame) (uint64,
 func (w *WAL) WriteSnapshot(ctx context.Context, snapLSN uint64, r io.Reader) error {
 	if err := ctx.Err(); err != nil {
 		return err
+	}
+	w.mu.Lock()
+	closedOrFenced := w.closed || w.fenced
+	w.mu.Unlock()
+	if closedOrFenced {
+		return msgstore.ErrStoreUnavailable
 	}
 	start := time.Now()
 

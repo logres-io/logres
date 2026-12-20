@@ -41,6 +41,7 @@ import (
 	"github.com/logres-io/logres/internal/platform/oauthresource"
 	"github.com/logres-io/logres/internal/platform/portalidentity"
 	"github.com/logres-io/logres/internal/platform/principal"
+	"github.com/logres-io/logres/internal/platform/serviceaccount"
 	sharedauth "github.com/logres-io/logres/internal/platform/shared/auth"
 	"github.com/logres-io/logres/internal/platform/shared/encryption"
 	"github.com/logres-io/logres/internal/platform/shared/ratelimit"
@@ -73,6 +74,18 @@ type OAuthClientSecretRewriter interface {
 	RewritePreviousSecretRef(ctx context.Context, id, newRef string) error
 }
 
+// PrincipalFinder resolves a principal by ID; satisfied by *principal.Repository
+// and by in-memory stubs in unit tests.
+type PrincipalFinder interface {
+	FindByID(ctx context.Context, id ids.PrincipalID) (*principal.Principal, error)
+}
+
+// ServiceAccountFinder resolves a service account by ID so client_credentials
+// can verify the linked SERVICE principal's backing service account is active.
+type ServiceAccountFinder interface {
+	FindByID(ctx context.Context, id string) (*serviceaccount.ServiceAccount, error)
+}
+
 // State bundles the dependencies the OAuth endpoints need.
 type State struct {
 	OAuthClients OAuthClientFinder
@@ -83,8 +96,10 @@ type State struct {
 	// SecretRewrites persists the lazy migration of a verified client secret
 	// (current or previous) to the hashed form. Optional — see
 	// OAuthClientSecretRewriter.
-	SecretRewrites OAuthClientSecretRewriter
-	Principals     *principal.Repository
+	SecretRewrites  OAuthClientSecretRewriter
+	Principals      *principal.Repository
+	PrincipalLookup PrincipalFinder
+	ServiceAccounts ServiceAccountFinder
 	// RevokeAnyClient restores the legacy /oauth/revoke behaviour where any
 	// authenticated client may revoke any refresh token it can name. The zero
 	// value enforces RFC 7009 §2.1 (a client revokes only its own tokens).
@@ -704,7 +719,7 @@ func (s *State) handleClientCredentialsGrant(w http.ResponseWriter, r *http.Requ
 		writeOAuthError(w, http.StatusBadRequest, "unauthorized_client", "Client is not configured for this grant")
 		return
 	}
-	p, err := s.Principals.FindByID(r.Context(), ids.PrincipalID(*client.PrincipalID))
+	p, err := s.findPrincipal(r.Context(), ids.PrincipalID(*client.PrincipalID))
 	if err != nil {
 		writeOAuthError(w, http.StatusInternalServerError, "server_error", "")
 		return
@@ -718,9 +733,28 @@ func (s *State) handleClientCredentialsGrant(w http.ResponseWriter, r *http.Requ
 		writeOAuthError(w, http.StatusBadRequest, "unauthorized_client", "Client is not configured for this grant")
 		return
 	}
+	if p.Type != principal.TypeService {
+		reason := "Client not properly configured (linked principal is not SERVICE)"
+		s.recordAttempt(r, loginattempt.AttemptServiceAccountToken, loginattempt.OutcomeFailure, req.ClientID, nil, &reason)
+		writeOAuthError(w, http.StatusBadRequest, "unauthorized_client", "Client is not configured for this grant")
+		return
+	}
 	if !p.Active {
 		writeOAuthError(w, http.StatusUnauthorized, "invalid_client", "Service account is not active")
 		return
+	}
+	if p.ServiceAccountID != nil {
+		if saFinder := s.serviceAccountFinder(); saFinder != nil {
+			sa, saErr := saFinder.FindByID(r.Context(), *p.ServiceAccountID)
+			if saErr != nil {
+				writeOAuthError(w, http.StatusInternalServerError, "server_error", "")
+				return
+			}
+			if sa == nil || !sa.Active {
+				writeOAuthError(w, http.StatusUnauthorized, "invalid_client", "Service account is not active")
+				return
+			}
+		}
 	}
 
 	s.mintClientCredentialsToken(w, r, p, req, client, loginattempt.AttemptServiceAccountToken,
@@ -1145,7 +1179,7 @@ func (s *State) handleRefreshTokenGrant(w http.ResponseWriter, r *http.Request, 
 	}
 	stored := res.Stored
 
-	p, err := s.Principals.FindByID(r.Context(), ids.PrincipalID(stored.PrincipalID))
+	p, err := s.findPrincipal(r.Context(), ids.PrincipalID(stored.PrincipalID))
 	if err != nil {
 		writeOAuthError(w, http.StatusInternalServerError, "server_error", "")
 		return
@@ -1156,6 +1190,13 @@ func (s *State) handleRefreshTokenGrant(w http.ResponseWriter, r *http.Request, 
 	}
 	if !p.Active {
 		writeOAuthError(w, http.StatusBadRequest, "invalid_grant", "Account is not active")
+		return
+	}
+	if p.SessionsValidAfter != nil && stored.CreatedAt.Before(*p.SessionsValidAfter) {
+		if s.RefreshTokens != nil && res.New != nil {
+			_, _ = s.RefreshTokens.RevokeByHash(r.Context(), res.New.TokenHash)
+		}
+		writeOAuthError(w, http.StatusBadRequest, "invalid_grant", "Session has been invalidated")
 		return
 	}
 
@@ -1585,4 +1626,28 @@ func derefOr(s *string, def string) string {
 		return def
 	}
 	return *s
+}
+
+func (s *State) hasPrincipals() bool {
+	return s.PrincipalLookup != nil || s.Principals != nil
+}
+
+func (s *State) findPrincipal(ctx context.Context, id ids.PrincipalID) (*principal.Principal, error) {
+	if s.PrincipalLookup != nil {
+		return s.PrincipalLookup.FindByID(ctx, id)
+	}
+	if s.Principals != nil {
+		return s.Principals.FindByID(ctx, id)
+	}
+	return nil, nil
+}
+
+func (s *State) serviceAccountFinder() ServiceAccountFinder {
+	if s.ServiceAccounts != nil {
+		return s.ServiceAccounts
+	}
+	if s.Principals != nil && s.Principals.Pool() != nil {
+		return serviceaccount.NewRepository(s.Principals.Pool())
+	}
+	return nil
 }

@@ -19,6 +19,7 @@ import (
 	"github.com/logres-io/logres/internal/msgstore/wal/local"
 	"github.com/logres-io/logres/internal/platform/dispatchjob"
 	"github.com/logres-io/logres/internal/platform/event"
+	"github.com/logres-io/logres/internal/platform/shared/payloadstore"
 	"github.com/logres-io/logres/internal/testpg"
 	"github.com/logres-io/logres/internal/tsid"
 )
@@ -363,4 +364,180 @@ func TestPgSinkCopyModeIdempotentAndUpserts(t *testing.T) {
 	lsn, err := sink.LastProjectedLSN(ctx)
 	require.NoError(t, err)
 	assert.Equal(t, uint64(20), lsn)
+}
+
+func TestPGSinkPayloadsAuditEntityIDAndFullCutoverRoundTrip(t *testing.T) {
+	ctx := context.Background()
+	pool := testpg.Pool(t)
+	now := time.Now().UTC().Truncate(time.Microsecond)
+
+	// 1. Verify pgsink (both batch and COPY modes) inserts msg_payloads rows for
+	//    StoredData / StoredPayload and writes EntityID into aud_logs.entity_id.
+	for _, useCopy := range []bool{false, true} {
+		sink := pgsink.New(pool, pgsink.Options{
+			CursorName:            "payloads-" + tsid.GenerateUntyped(),
+			RecordSuccessAttempts: true,
+			UseCopy:               useCopy,
+		})
+		count := 1
+		if useCopy {
+			count = 18 // exceed copyThreshold=16
+		}
+		evts := make([]event.Event, count)
+		jobs := make([]dispatchjob.DispatchJob, count)
+		for i := range count {
+			evID := tsid.GenerateUntyped()
+			pID := tsid.GenerateUntyped()
+			evPayload := `{"storedEvent":true}`
+			evts[i] = event.Event{
+				ID: evID, SpecVersion: "1.0", Type: "orders:payload:created",
+				Source: "test", Subject: "s", Time: now, DeduplicationID: "p-" + evID,
+				CreatedAt:  now,
+				StoredData: &payloadstore.Stored{ID: pID, Data: &evPayload, Size: len(evPayload)},
+			}
+			jID := tsid.GenerateUntyped()
+			jpID := tsid.GenerateUntyped()
+			jPayload := `{"storedJob":true}`
+			jobs[i] = dispatchjob.DispatchJob{
+				ID: jID, Kind: dispatchjob.KindTask, Code: "orders:payload:job",
+				TargetURL: "https://example.invalid", Protocol: dispatchjob.ProtocolHTTPWebhook,
+				Mode: common.DispatchImmediate, Status: common.DispatchPending,
+				MaxRetries: 3, RetryStrategy: dispatchjob.RetryExponentialBackoff,
+				CreatedAt: now, UpdatedAt: now,
+				StoredPayload: &payloadstore.Stored{ID: jpID, Data: &jPayload, Size: len(jPayload)},
+			}
+		}
+		auditID := "aud_" + tsid.GenerateUntyped()
+		targetJobID := jobs[0].ID
+		domainEventID := tsid.GenerateUntyped()
+		require.NoError(t, sink.Apply(ctx, msgstore.ProjectionBatch{
+			LSN:    1,
+			Events: evts,
+			Jobs:   jobs,
+			AuditIntents: []msgstore.OperatorAuditIntent{{
+				AuditID:     auditID,
+				EntityID:    targetJobID,
+				EventID:     domainEventID,
+				EventType:   "platform:dispatch-job:cancelled",
+				Operation:   "CancelDispatchJob",
+				PrincipalID: "prn_admin",
+				OccurredAt:  now,
+			}},
+		}))
+
+		// No dangling payload_id on msg_events_read: event.Repository.FindByID joins msg_payloads!
+		evRepo := event.NewRepository(pool)
+		gotEv, err := evRepo.FindByID(ctx, evts[0].ID)
+		require.NoError(t, err)
+		require.NotNil(t, gotEv)
+		assert.JSONEq(t, `{"storedEvent":true}`, string(gotEv.Data))
+
+		var jobPayloadData string
+		require.NoError(t, pool.QueryRow(ctx,
+			`SELECT data FROM msg_payloads WHERE id = $1 AND created_at = $2`,
+			jobs[0].StoredPayload.ID, now).Scan(&jobPayloadData))
+		assert.JSONEq(t, `{"storedJob":true}`, jobPayloadData)
+
+		var entityID string
+		require.NoError(t, pool.QueryRow(ctx,
+			`SELECT entity_id FROM aud_logs WHERE id = $1`, auditID).Scan(&entityID))
+		assert.Equal(t, targetJobID, entityID, "aud_logs.entity_id must store EntityID, not EventID")
+	}
+
+	// 2. Full cutover round-trip:
+	//    Import from Postgres with msg_payloads -> Engine, then create FAILED,
+	//    future PENDING, QUEUED, PROCESSING, and StoredPayload jobs in Engine
+	//    and ExportLiveToPostgres into a clean check via dispatchjob.Repository!
+	pgRepo := dispatchjob.NewRepository(pool)
+	impPayloadID := tsid.GenerateUntyped()
+	impJobID := tsid.GenerateUntyped()
+	impData := []byte(`{"fromPostgresPayloadTable":1}`)
+	_, err := pgRepo.Lifecycle().CreateBatch(ctx, []dispatchjob.DispatchJob{{
+		ID: impJobID, Kind: dispatchjob.KindTask, Code: "cutover:payload:import",
+		TargetURL: "https://example.invalid", Protocol: dispatchjob.ProtocolHTTPWebhook,
+		Mode: common.DispatchImmediate, MaxRetries: 3, RetryStrategy: dispatchjob.RetryExponentialBackoff,
+		CreatedAt:  now,
+		NewPayload: &payloadstore.Row{ID: impPayloadID, CreatedAt: now, Data: impData, Size: len(impData)},
+	}})
+	require.NoError(t, err)
+
+	dir := t.TempDir()
+	w, err := local.Open(dir, local.Options{})
+	require.NoError(t, err)
+	cfg := msgstore.DefaultConfig()
+	cfg.Store = "file://" + dir
+	cfg.SyncInterval = 0
+	eng, err := engine.Open(ctx, cfg, w)
+	require.NoError(t, err)
+	defer func() { _ = eng.Close() }()
+	st := eng.Store()
+
+	_, err = msgstore.ImportLiveFromPostgres(ctx, pool, st.Jobs)
+	require.NoError(t, err)
+	importedJob, err := st.Jobs.FindByID(ctx, impJobID)
+	require.NoError(t, err)
+	require.NotNil(t, importedJob)
+	require.NotNil(t, importedJob.StoredPayload, "ImportLiveFromPostgres must LEFT JOIN msg_payloads")
+	assert.Equal(t, impPayloadID, importedJob.StoredPayload.ID)
+
+	// Add future PENDING, QUEUED, PROCESSING, FAILED, and NewPayload jobs directly in Engine (not yet in PG).
+	futureAt := now.Add(10 * time.Minute)
+	grp := "export-grp-" + tsid.GenerateUntyped()
+	expPayloadID := tsid.GenerateUntyped()
+	expPayloadBytes := []byte(`{"exportedStoredPayload":true}`)
+	jFuture := dispatchjob.DispatchJob{
+		ID: tsid.GenerateUntyped(), Kind: dispatchjob.KindTask, Code: "cutover:future",
+		TargetURL: "https://example.invalid", Protocol: dispatchjob.ProtocolHTTPWebhook,
+		Mode: common.DispatchImmediate, ScheduledFor: &futureAt, CreatedAt: now,
+		NewPayload: &payloadstore.Row{ID: expPayloadID, CreatedAt: now, Data: expPayloadBytes, Size: len(expPayloadBytes)},
+	}
+	jQueued := dispatchjob.DispatchJob{
+		ID: tsid.GenerateUntyped(), Kind: dispatchjob.KindTask, Code: "cutover:queued",
+		TargetURL: "https://example.invalid", Protocol: dispatchjob.ProtocolHTTPWebhook,
+		Mode: common.DispatchImmediate, CreatedAt: now,
+	}
+	jProc := dispatchjob.DispatchJob{
+		ID: tsid.GenerateUntyped(), Kind: dispatchjob.KindTask, Code: "cutover:proc",
+		TargetURL: "https://example.invalid", Protocol: dispatchjob.ProtocolHTTPWebhook,
+		Mode: common.DispatchImmediate, CreatedAt: now,
+	}
+	jFailed := dispatchjob.DispatchJob{
+		ID: tsid.GenerateUntyped(), Kind: dispatchjob.KindEvent, Code: "cutover:failed",
+		TargetURL: "https://example.invalid", Protocol: dispatchjob.ProtocolHTTPWebhook,
+		Mode: common.DispatchBlockOnError, MessageGroup: &grp, Sequence: 10, CreatedAt: now,
+	}
+	cRows, err := st.Jobs.CreateBatch(ctx, []dispatchjob.DispatchJob{jFuture, jQueued, jProc, jFailed})
+	require.NoError(t, err)
+	_, err = st.Jobs.MarkQueued(ctx, []msgstore.ClaimVersion{{ID: jQueued.ID, CreatedAt: cRows[1].CreatedAt, UpdatedAt: cRows[1].UpdatedAt}})
+	require.NoError(t, err)
+	_, err = st.Jobs.ClaimForDelivery(ctx, jProc.ID, cRows[2].CreatedAt)
+	require.NoError(t, err)
+	failReason := "cutover-hold"
+	_, err = st.Jobs.Fail(ctx, jFailed.ID, cRows[3].CreatedAt, &failReason, 8, nil)
+	require.NoError(t, err)
+
+	exported, err := msgstore.ExportLiveToPostgres(ctx, st.Jobs, pgRepo)
+	require.NoError(t, err)
+	assert.GreaterOrEqual(t, exported, 4)
+
+	gotFuture, err := pgRepo.FindByID(ctx, jFuture.ID)
+	require.NoError(t, err)
+	require.NotNil(t, gotFuture)
+	assert.Equal(t, common.DispatchPending, gotFuture.Status)
+	require.NotNil(t, gotFuture.ScheduledFor)
+	assert.True(t, gotFuture.ScheduledFor.Equal(futureAt))
+	require.NotNil(t, gotFuture.Payload)
+	assert.JSONEq(t, `{"exportedStoredPayload":true}`, *gotFuture.Payload)
+
+	for _, resetID := range []string{jQueued.ID, jProc.ID} {
+		got, ferr := pgRepo.FindByID(ctx, resetID)
+		require.NoError(t, ferr)
+		require.NotNil(t, got)
+		assert.Equal(t, common.DispatchPending, got.Status, "exported QUEUED/PROCESSING job must reset to PENDING")
+	}
+
+	gotFailed, err := pgRepo.FindByID(ctx, jFailed.ID)
+	require.NoError(t, err)
+	require.NotNil(t, gotFailed)
+	assert.Equal(t, common.DispatchFailed, gotFailed.Status, "exported FAILED job must retain FAILED status in Postgres")
 }

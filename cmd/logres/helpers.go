@@ -13,7 +13,7 @@ import (
 )
 
 func envStrDefault(key, def string) string {
-	if v := os.Getenv(key); v != "" {
+	if v := envutil.Get(key); v != "" {
 		return v
 	}
 	return def
@@ -24,7 +24,7 @@ func envStrDefault(key, def string) string {
 // (e.g. the legacy/SDK aliases for the outbox DB type and URL).
 func envFirst(def string, keys ...string) string {
 	for _, k := range keys {
-		if v := os.Getenv(k); v != "" {
+		if v := envutil.Get(k); v != "" {
 			return v
 		}
 	}
@@ -32,7 +32,7 @@ func envFirst(def string, keys ...string) string {
 }
 
 func envIntDefault(key string, def int) int {
-	if v := os.Getenv(key); v != "" {
+	if v := envutil.Get(key); v != "" {
 		if n, err := strconv.Atoi(v); err == nil {
 			return n
 		}
@@ -44,13 +44,13 @@ func envIntDefault(key string, def int) int {
 // Used to seed dev defaults (bootstrap admin email/password) without
 // trampling an explicit operator override.
 func setEnvDefault(key, value string) {
-	if os.Getenv(key) == "" {
+	if envutil.Get(key) == "" {
 		_ = os.Setenv(key, value)
 	}
 }
 
 func envBoolDefault(key string, def bool) bool {
-	v := os.Getenv(key)
+	v := envutil.Get(key)
 	if v == "" {
 		return def
 	}
@@ -117,7 +117,7 @@ func resolveEnvFlag(cmd *cobra.Command, flag, env string) string {
 		v, _ := cmd.Flags().GetString(flag)
 		return v
 	}
-	if v := os.Getenv(env); v != "" {
+	if v := envutil.Get(env); v != "" {
 		return v
 	}
 	v, _ := cmd.Flags().GetString(flag)
@@ -150,7 +150,7 @@ func resolveEnvFlagInt(cmd *cobra.Command, flag, env string) int {
 		v, _ := cmd.Flags().GetInt(flag)
 		return v
 	}
-	if s := os.Getenv(env); s != "" {
+	if s := envutil.Get(env); s != "" {
 		if n, err := strconv.Atoi(s); err == nil {
 			return n
 		}
@@ -168,7 +168,7 @@ func resolveEnvFlagBool(cmd *cobra.Command, flag, env string) (bool, error) {
 		v, _ := cmd.Flags().GetBool(flag)
 		return v, nil
 	}
-	if s := os.Getenv(env); s != "" {
+	if s := envutil.Get(env); s != "" {
 		switch strings.ToLower(strings.TrimSpace(s)) {
 		case "1", "true", "yes", "on":
 			return true, nil

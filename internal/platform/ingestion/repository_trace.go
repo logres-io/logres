@@ -175,13 +175,21 @@ func insertTraceRecords(ctx context.Context, db execer, recs []TraceLogRecord) e
 	_, err := db.Exec(ctx, `
 		INSERT INTO ing_trace_log (id, ingestion_id, version, window_id, capture_id, runtime_id,
 		                           kind, level, message, data, at, created_at)
-		SELECT t.id, t.ingestion_id, t.version, t.window_id, t.capture_id, t.runtime_id,
+		SELECT DISTINCT ON (t.id)
+		       t.id, t.ingestion_id, t.version, t.window_id, t.capture_id, t.runtime_id,
 		       t.kind, t.level, t.message, t.data::jsonb, t.at, t.created_at
 		  FROM unnest($1::text[], $2::text[], $3::int[], $4::text[], $5::text[], $6::text[],
 		              $7::text[], $8::text[], $9::text[], $10::text[], $11::timestamptz[], $12::timestamptz[])
 		       AS t(id, ingestion_id, version, window_id, capture_id, runtime_id,
 		            kind, level, message, data, at, created_at)
-		ON CONFLICT (id) DO NOTHING`,
+		 WHERE NOT EXISTS (
+		     SELECT 1 FROM ing_trace_log x
+		     WHERE x.id = t.id
+		       AND x.created_at >= t.created_at - INTERVAL '24 hours'
+		       AND x.created_at <= t.created_at + INTERVAL '24 hours'
+		 )
+		 ORDER BY t.id
+		ON CONFLICT (id, created_at) DO NOTHING`,
 		ids, ings, versions, wins, caps, rts, kinds, levels, msgs, data, ats, created)
 	if err != nil {
 		return fmt.Errorf("ingestion repo: insert trace records: %w", err)

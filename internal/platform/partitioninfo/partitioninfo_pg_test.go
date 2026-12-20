@@ -63,7 +63,7 @@ func TestTables_ListsEveryParentThePlatformShips(t *testing.T) {
 	for _, tb := range tables {
 		got = append(got, tb.Name)
 	}
-	want := append([]string{"iam_login_attempts", "fw_push_log"}, stream.PartitionedTables...)
+	want := append([]string{"aud_logs", "iam_login_attempts", "fw_push_log"}, stream.PartitionedTables...)
 	slices.Sort(want)
 	assert.Equal(t, want, got, "the partitioned parents of a migrated schema, sorted by name")
 }
@@ -83,6 +83,15 @@ func TestTables_Granularity(t *testing.T) {
 	login := detail(t, r, "iam_login_attempts")
 	assert.Equal(t, GranularityQuarter, login.Granularity)
 	assert.True(t, login.HasDefault, "the login attempts table keeps a DEFAULT partition")
+	aud := detail(t, r, "aud_logs")
+	assert.Equal(t, GranularityYear, aud.Granularity)
+	assert.True(t, aud.HasDefault, "aud_logs keeps a DEFAULT partition")
+	fngTrace := detail(t, r, "fng_trace_log")
+	assert.Equal(t, GranularityMonth, fngTrace.Granularity)
+	assert.False(t, fngTrace.HasDefault)
+	ingTrace := detail(t, r, "ing_trace_log")
+	assert.Equal(t, GranularityMonth, ingTrace.Granularity)
+	assert.False(t, ingTrace.HasDefault)
 	assert.False(t, detail(t, r, "msg_events").HasDefault)
 }
 

@@ -43,6 +43,7 @@ const (
 )
 
 var (
+	oidData            = asn1.ObjectIdentifier{1, 2, 840, 113549, 1, 7, 1}
 	oidSignedData      = asn1.ObjectIdentifier{1, 2, 840, 113549, 1, 7, 2}
 	oidContentType     = asn1.ObjectIdentifier{1, 2, 840, 113549, 1, 9, 3}
 	oidMessageDigest   = asn1.ObjectIdentifier{1, 2, 840, 113549, 1, 9, 4}
@@ -420,11 +421,26 @@ func verifySignedData(sd *signedData, payload io.Reader, attached bool, opts Ver
 		digests[alg] = h.Sum(nil)
 	}
 
-	// Candidate signer certificates: embedded certs + caller's pinned certs (SAP detached .p7s
-	// occasionally omits the signer cert when it is pre-exchanged via STRUST).
-	candidates := make([]*x509.Certificate, 0, len(embeddedCerts)+len(opts.PinnedCerts))
-	candidates = append(candidates, embeddedCerts...)
-	candidates = append(candidates, opts.PinnedCerts...)
+	// Candidate signer certificates: caller's pinned certs first (preferred over
+	// untrusted embedded certs when SIDs collide), followed by embedded certs.
+	candidates := make([]*x509.Certificate, 0, len(opts.PinnedCerts)+len(embeddedCerts))
+	for _, c := range opts.PinnedCerts {
+		if c != nil {
+			candidates = append(candidates, c)
+		}
+	}
+	for _, c := range embeddedCerts {
+		dup := false
+		for _, existing := range candidates {
+			if existing.Equal(c) {
+				dup = true
+				break
+			}
+		}
+		if !dup {
+			candidates = append(candidates, c)
+		}
+	}
 
 	var firstVerified *Verified
 	for _, si := range sd.SignerInfos {
@@ -451,13 +467,70 @@ func verifySignerInfo(
 	if err != nil {
 		return nil, err
 	}
+	// RFC 5652 §5.3: signedAttrs MUST be present when eContentType is not id-data.
+	if len(si.SignedAttrs.FullBytes) == 0 && !sd.EncapContentInfo.EContentType.Equal(oidData) {
+		return nil, refuse(ReasonMalformed, "signedAttrs required when eContentType is %s (not id-data)", sd.EncapContentInfo.EContentType)
+	}
 	payloadDigest := digests[hashAlg]
 
-	signerCert, err := matchSignerCert(si.SID, candidates)
+	matchedCerts, err := matchSignerCert(si.SID, candidates)
 	if err != nil {
 		return nil, err
 	}
 
+	// Determine the digest to verify cryptographically:
+	// If signedAttrs is present, validate content-type + message-digest and hash DER SET(signedAttrs).
+	var signingTime *time.Time
+	sigDigest := payloadDigest
+	if len(si.SignedAttrs.FullBytes) > 0 {
+		signingTime, err = verifySignedAttrs(si.SignedAttrs, sd.EncapContentInfo.EContentType, payloadDigest)
+		if err != nil {
+			return nil, err
+		}
+		// RFC 5652 §5.4: replace implicit [0] tag (0xA0) with EXPLICIT SET OF tag (0x31).
+		setBytes := make([]byte, len(si.SignedAttrs.FullBytes))
+		copy(setBytes, si.SignedAttrs.FullBytes)
+		setBytes[0] = 0x31
+		h := hashAlg.New()
+		h.Write(setBytes)
+		sigDigest = h.Sum(nil)
+	}
+
+	verifyTime := opts.VerifyTime
+	if verifyTime.IsZero() {
+		if opts.UseSigningTime && signingTime != nil {
+			verifyTime = *signingTime
+		} else {
+			verifyTime = time.Now().UTC()
+		}
+	}
+
+	var firstErr error
+	for _, signerCert := range matchedCerts {
+		v, cerr := verifyWithCandidateCert(sd, si, signerCert, embeddedCerts, hashAlg, hashName, sigDigest, signingTime, verifyTime, attached, opts)
+		if cerr == nil {
+			return v, nil
+		}
+		if firstErr == nil {
+			firstErr = cerr
+		}
+	}
+	return nil, firstErr
+}
+
+func verifyWithCandidateCert(
+	sd *signedData,
+	si signerInfo,
+	signerCert *x509.Certificate,
+	embeddedCerts []*x509.Certificate,
+	hashAlg crypto.Hash,
+	hashName string,
+	sigDigest []byte,
+	signingTime *time.Time,
+	verifyTime time.Time,
+	attached bool,
+	opts VerifyOptions,
+) (*Verified, error) {
 	// Enforce minimum signer key strengths before verification.
 	switch pub := signerCert.PublicKey.(type) {
 	case *rsa.PublicKey:
@@ -476,38 +549,9 @@ func verifySignerInfo(
 		}
 	}
 
-	// Determine the digest to verify cryptographically:
-	// If signedAttrs is present, validate content-type + message-digest and hash DER SET(signedAttrs).
-	var signingTime *time.Time
-	sigDigest := payloadDigest
-	if len(si.SignedAttrs.FullBytes) > 0 {
-		var err error
-		signingTime, err = verifySignedAttrs(si.SignedAttrs, sd.EncapContentInfo.EContentType, payloadDigest)
-		if err != nil {
-			return nil, err
-		}
-		// RFC 5652 §5.4: replace implicit [0] tag (0xA0) with EXPLICIT SET OF tag (0x31).
-		setBytes := make([]byte, len(si.SignedAttrs.FullBytes))
-		copy(setBytes, si.SignedAttrs.FullBytes)
-		setBytes[0] = 0x31
-		h := hashAlg.New()
-		h.Write(setBytes)
-		sigDigest = h.Sum(nil)
-	}
-
 	sigAlgName, err := verifyCryptoSignature(signerCert.PublicKey, si.SignatureAlgorithm, hashAlg, sigDigest, si.Signature, opts.AllowLegacySHA1)
 	if err != nil {
 		return nil, err
-	}
-
-	// Verify trust anchor and certificate validity window.
-	verifyTime := opts.VerifyTime
-	if verifyTime.IsZero() {
-		if opts.UseSigningTime && signingTime != nil {
-			verifyTime = *signingTime
-		} else {
-			verifyTime = time.Now().UTC()
-		}
 	}
 
 	if err := verifyCertTrust(signerCert, embeddedCerts, verifyTime, opts); err != nil {
@@ -540,15 +584,19 @@ func verifySignerInfo(
 	}, nil
 }
 
-func matchSignerCert(sid asn1.RawValue, candidates []*x509.Certificate) (*x509.Certificate, error) {
+func matchSignerCert(sid asn1.RawValue, candidates []*x509.Certificate) ([]*x509.Certificate, error) {
 	// Version 3: [0] IMPLICIT SubjectKeyIdentifier (OCTET STRING)
 	if sid.Class == asn1.ClassContextSpecific && sid.Tag == 0 {
+		var matches []*x509.Certificate
 		for _, c := range candidates {
 			if len(c.SubjectKeyId) > 0 && bytes.Equal(c.SubjectKeyId, sid.Bytes) {
-				return c, nil
+				matches = append(matches, c)
 			}
 		}
-		return nil, refuse(ReasonSignerNotFound, "no certificate matches SignerIdentifier SKI")
+		if len(matches) == 0 {
+			return nil, refuse(ReasonSignerNotFound, "no certificate matches SignerIdentifier SKI")
+		}
+		return matches, nil
 	}
 	// Version 1: IssuerAndSerialNumber (SEQUENCE)
 	var ias issuerAndSerial
@@ -558,12 +606,16 @@ func matchSignerCert(sid asn1.RawValue, candidates []*x509.Certificate) (*x509.C
 	if ias.SerialNumber == nil {
 		return nil, refuse(ReasonMalformed, "IssuerAndSerialNumber missing serial number")
 	}
+	var matches []*x509.Certificate
 	for _, c := range candidates {
 		if c.SerialNumber.Cmp(ias.SerialNumber) == 0 && bytes.Equal(c.RawIssuer, ias.Issuer.FullBytes) {
-			return c, nil
+			matches = append(matches, c)
 		}
 	}
-	return nil, refuse(ReasonSignerNotFound, "no certificate matches SignerIdentifier IssuerAndSerialNumber")
+	if len(matches) == 0 {
+		return nil, refuse(ReasonSignerNotFound, "no certificate matches SignerIdentifier IssuerAndSerialNumber")
+	}
+	return matches, nil
 }
 
 func verifySignedAttrs(raw asn1.RawValue, expectedContentType asn1.ObjectIdentifier, payloadDigest []byte) (*time.Time, error) {

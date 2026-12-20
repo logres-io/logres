@@ -99,11 +99,17 @@ func WithRouterBaseURL(u string) Option {
 	return func(c *LogresClient) { c.routerBaseURL = strings.TrimRight(u, "/") }
 }
 
+const (
+	maxClientResponseBytes = 4 << 20
+	maxClientErrorBytes    = 64 << 10
+	clientDrainBytes       = 4096
+)
+
 // New builds a LogresClient.
 func New(baseURL string, opts ...Option) *LogresClient {
 	c := &LogresClient{
 		baseURL:       strings.TrimRight(baseURL, "/"),
-		http:          http.DefaultClient,
+		http:          &http.Client{},
 		timeout:       30 * time.Second,
 		retryAttempts: 3,
 		retryDelay:    100 * time.Millisecond,
@@ -175,7 +181,7 @@ func (c *LogresClient) OpenStream(ctx context.Context, path, accept string) (*ht
 		return nil, fmt.Errorf("http stream: %w", err)
 	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		body, _ := io.ReadAll(resp.Body)
+		body, _ := io.ReadAll(io.LimitReader(resp.Body, maxClientErrorBytes))
 		_ = resp.Body.Close()
 		return nil, &APIError{
 			StatusCode: resp.StatusCode,
@@ -334,32 +340,36 @@ func handleResponse(resp *http.Response, out any) error {
 	if cr, ok := out.(*conditionalJSONResponse); ok {
 		switch {
 		case resp.StatusCode == http.StatusNotModified:
-			_, _ = io.Copy(io.Discard, resp.Body)
+			_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, clientDrainBytes))
 			cr.notModified, cr.etag = true, resp.Header.Get("ETag")
 			return nil
 		case resp.StatusCode >= 200 && resp.StatusCode < 300:
 			cr.etag = resp.Header.Get("ETag")
 			if cr.target == nil || resp.StatusCode == http.StatusNoContent {
-				_, _ = io.Copy(io.Discard, resp.Body)
+				_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, clientDrainBytes))
 				return nil
 			}
-			dec := json.NewDecoder(resp.Body)
+			dec := json.NewDecoder(io.LimitReader(resp.Body, maxClientResponseBytes))
 			if err := dec.Decode(cr.target); err != nil && !errors.Is(err, io.EOF) {
 				return fmt.Errorf("decode response: %w", err)
 			}
+			_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, clientDrainBytes))
 			return nil
 		}
 	}
 	if raw, ok := out.(*rawResponse); ok {
 		switch {
 		case resp.StatusCode == http.StatusNotModified:
-			_, _ = io.Copy(io.Discard, resp.Body)
+			_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, clientDrainBytes))
 			raw.notModified, raw.etag = true, resp.Header.Get("ETag")
 			return nil
 		case resp.StatusCode >= 200 && resp.StatusCode < 300:
-			b, err := io.ReadAll(resp.Body)
+			b, err := io.ReadAll(io.LimitReader(resp.Body, maxClientResponseBytes+1))
 			if err != nil {
 				return fmt.Errorf("read response: %w", err)
+			}
+			if len(b) > maxClientResponseBytes {
+				return fmt.Errorf("read response: body exceeds %d bytes", maxClientResponseBytes)
 			}
 			raw.bytes, raw.contentType, raw.etag = b, resp.Header.Get("Content-Type"), resp.Header.Get("ETag")
 			return nil
@@ -367,21 +377,29 @@ func handleResponse(resp *http.Response, out any) error {
 	}
 	if resp.StatusCode >= 200 && resp.StatusCode < 300 {
 		if out == nil || resp.StatusCode == http.StatusNoContent {
-			_, _ = io.Copy(io.Discard, resp.Body)
+			_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, clientDrainBytes))
 			return nil
 		}
 		if y, ok := out.(*yamlBody); ok {
-			b, err := io.ReadAll(resp.Body)
+			b, err := io.ReadAll(io.LimitReader(resp.Body, maxClientResponseBytes+1))
+			if err != nil {
+				return err
+			}
+			if len(b) > maxClientResponseBytes {
+				return fmt.Errorf("read response: body exceeds %d bytes", maxClientResponseBytes)
+			}
 			*y = yamlBody(b)
-			return err
+			return nil
 		}
-		dec := json.NewDecoder(resp.Body)
+		dec := json.NewDecoder(io.LimitReader(resp.Body, maxClientResponseBytes))
 		if err := dec.Decode(out); err != nil && !errors.Is(err, io.EOF) {
 			return fmt.Errorf("decode response: %w", err)
 		}
+		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, clientDrainBytes))
 		return nil
 	}
-	body, _ := io.ReadAll(resp.Body)
+	body, _ := io.ReadAll(io.LimitReader(resp.Body, maxClientErrorBytes))
+	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, clientDrainBytes))
 	return &APIError{
 		StatusCode: resp.StatusCode,
 		Body:       string(body),

@@ -830,7 +830,7 @@ func (m *HTTPMediator) mediateOnce(ctx context.Context, msg *common.Message, tar
 	}
 	hdrCap := 2
 	if msg.SigningSecret != nil {
-		hdrCap += 2
+		hdrCap += 4
 	}
 	if msg.AuthToken != nil {
 		hdrCap++

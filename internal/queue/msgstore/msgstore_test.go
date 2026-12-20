@@ -188,3 +188,107 @@ func TestConcurrentPublishPollAckThroughput(t *testing.T) {
 	t.Logf("msgstore direct queue: %d msgs published+polled+acked across 100 FIFO groups in %v (%.0f msg/s)",
 		total, elapsed.Round(time.Microsecond), float64(total)/elapsed.Seconds())
 }
+
+func TestExpiredReceiptAckDoesNotDeleteRedeliveredOrRedrivenMessage(t *testing.T) {
+	ctx := context.Background()
+	broker := NewBroker()
+	now := time.Date(2026, 12, 20, 10, 0, 0, 0, time.UTC)
+	broker.now = func() time.Time { return now }
+
+	pub := NewPublisher(broker, "q-stale-ack")
+	cons := NewConsumer(broker, common.QueueConfig{Name: "q-stale-ack", VisibilityTimeout: 5})
+
+	_, err := pub.Publish(ctx, common.Message{ID: "job-1", MessageGroupID: new("G1")})
+	require.NoError(t, err)
+
+	first, err := cons.Poll(ctx, 1)
+	require.NoError(t, err)
+	require.Len(t, first, 1)
+	rcpt1 := first[0].ReceiptHandle
+
+	// Let visibility expire so a second poll claims job-1 under rcpt2.
+	now = now.Add(6 * time.Second)
+	second, err := cons.Poll(ctx, 1)
+	require.NoError(t, err)
+	require.Len(t, second, 1)
+	rcpt2 := second[0].ReceiptHandle
+	require.NotEqual(t, rcpt1, rcpt2)
+
+	// Stale worker attempts Ack with expired rcpt1 + valid BrokerMessageID:
+	// MUST NOT delete the live delivery owned by rcpt2!
+	require.NoError(t, cons.Ack(ctx, rcpt1, "job-1"))
+	m, err := cons.Metrics(ctx)
+	require.NoError(t, err)
+	assert.Equal(t, uint64(0), m.TotalAcked)
+	assert.Equal(t, uint64(1), m.InFlightMessages)
+
+	// Live worker Acks with rcpt2 -> succeeds.
+	require.NoError(t, cons.Ack(ctx, rcpt2, "job-1"))
+	m, err = cons.Metrics(ctx)
+	require.NoError(t, err)
+	assert.Equal(t, uint64(1), m.TotalAcked)
+	assert.Equal(t, uint64(0), m.InFlightMessages)
+
+	// Operator redrives job-1 back onto the queue. A late duplicate Ack carrying
+	// old rcpt2 MUST NOT delete the newly redriven message!
+	_, err = pub.Publish(ctx, common.Message{ID: "job-1", MessageGroupID: new("G1")})
+	require.NoError(t, err)
+	require.NoError(t, cons.Ack(ctx, rcpt2, "job-1"))
+
+	redriven, err := cons.Poll(ctx, 1)
+	require.NoError(t, err)
+	require.Len(t, redriven, 1)
+	assert.Equal(t, "job-1", redriven[0].Message.ID)
+
+	// Administrative force-ack with empty receipt still works via brokerID.
+	require.NoError(t, cons.Ack(ctx, "", "job-1"))
+	m, err = cons.Metrics(ctx)
+	require.NoError(t, err)
+	assert.Equal(t, uint64(2), m.TotalAcked)
+	assert.Equal(t, uint64(0), m.PendingMessages)
+	assert.Equal(t, uint64(0), m.InFlightMessages)
+}
+
+func TestEarlyClaimBreakPreservesGroupOrderAndAckCleansEmptyMaps(t *testing.T) {
+	ctx := context.Background()
+	broker := NewBroker()
+	pub := NewPublisher(broker, "q-rr")
+	cons := NewConsumer(broker, common.QueueConfig{Name: "q-rr", VisibilityTimeout: 30})
+
+	for i := 1; i <= 5; i++ {
+		g := fmt.Sprintf("G%d", i)
+		_, err := pub.Publish(ctx, common.Message{ID: fmt.Sprintf("m%d", i), MessageGroupID: &g})
+		require.NoError(t, err)
+	}
+
+	// Poll maxMessages=2: claims G1, G2 and leaves G3, G4, G5 at the front.
+	b1, err := cons.Poll(ctx, 2)
+	require.NoError(t, err)
+	require.Len(t, b1, 2)
+	assert.Equal(t, []string{"m1", "m2"}, []string{b1[0].Message.ID, b1[1].Message.ID})
+
+	// Next Poll maxMessages=2: must claim G3, G4 in order!
+	b2, err := cons.Poll(ctx, 2)
+	require.NoError(t, err)
+	require.Len(t, b2, 2)
+	assert.Equal(t, []string{"m3", "m4"}, []string{b2[0].Message.ID, b2[1].Message.ID})
+
+	// Next Poll maxMessages=2: claims G5.
+	b3, err := cons.Poll(ctx, 2)
+	require.NoError(t, err)
+	require.Len(t, b3, 1)
+	assert.Equal(t, "m5", b3[0].Message.ID)
+
+	// Ack all 5 and verify internal maps/slices have zero empty remnants.
+	for _, m := range append(append(b1, b2...), b3...) {
+		require.NoError(t, cons.Ack(ctx, m.ReceiptHandle, m.BrokerMessageID))
+	}
+	fq := broker.queue("q-rr")
+	fq.mu.Lock()
+	assert.Empty(t, fq.groups)
+	assert.Empty(t, fq.inOrder)
+	assert.Empty(t, fq.groupOrder)
+	assert.Empty(t, fq.byReceipt)
+	assert.Empty(t, fq.byBrokerID)
+	fq.mu.Unlock()
+}

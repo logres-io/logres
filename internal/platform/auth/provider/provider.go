@@ -98,6 +98,7 @@ type Claims struct {
 	// AllApplications grants access to every application (present and future);
 	// when true Applications is not a restriction.
 	AllApplications bool
+	Synthetic       bool
 	Permissions     []string // de-duplicated, flattened from Roles
 	Email           string
 	Name            string // user display name (OIDC "name" claim)
@@ -162,7 +163,10 @@ func claimsFor(ctx context.Context, cfg Config, roles *role.Repository, p *princ
 	for _, ra := range p.Roles {
 		roleNames = append(roleNames, ra.Role.String())
 	}
-	clients := append([]string(nil), ids.Strings(p.AssignedClients)...)
+	var clients []string
+	if p.Scope == principal.ScopePartner {
+		clients = append(clients, ids.Strings(p.AssignedClients)...)
+	}
 	if p.ClientID != nil && *p.ClientID != "" {
 		clients = append(clients, string(*p.ClientID))
 	}
@@ -185,6 +189,7 @@ func claimsFor(ctx context.Context, cfg Config, roles *role.Repository, p *princ
 		Roles:           roleNames,
 		Applications:    apps,
 		AllApplications: p.AllApplications,
+		Synthetic:       p.Synthetic,
 		Permissions:     perms,
 		Email:           email,
 		Name:            p.Name,
@@ -407,7 +412,10 @@ func (p *Provider) resolveAuthority(ctx context.Context, principalID string) (*a
 	for _, ra := range pr.Roles {
 		roleNames = append(roleNames, ra.Role.String())
 	}
-	clients := append([]string(nil), ids.Strings(pr.AssignedClients)...)
+	var clients []string
+	if pr.Scope == principal.ScopePartner {
+		clients = append(clients, ids.Strings(pr.AssignedClients)...)
+	}
 	if pr.ClientID != nil && *pr.ClientID != "" {
 		clients = append(clients, string(*pr.ClientID))
 	}
@@ -423,6 +431,7 @@ func (p *Provider) resolveAuthority(ctx context.Context, principalID string) (*a
 		PrincipalID:        string(pr.ID),
 		PrincipalType:      string(pr.Type),
 		Active:             true,
+		Synthetic:          pr.Synthetic,
 		Scope:              string(pr.Scope),
 		Clients:            clients,
 		ClientClaims:       authservice.ClientsClaim(pr),
@@ -447,6 +456,7 @@ func (p *Provider) authorityToClaims(a *authcache.Authority, perms []string) *Cl
 		Roles:           a.Roles,
 		Applications:    a.Applications,
 		AllApplications: a.AllApplications,
+		Synthetic:       a.Synthetic,
 		Permissions:     perms,
 		Email:           a.Email,
 		Name:            a.Name,

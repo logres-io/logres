@@ -14,8 +14,9 @@ import (
 )
 
 const (
-	snapshotMagic   = "FCS1"
-	snapshotVersion = uint8(1)
+	snapshotMagic     = "FCS1"
+	snapshotVersionV1 = uint8(1)
+	snapshotVersion   = uint8(2)
 )
 
 // encodeSnapshot serializes the full deterministic engine state (events +
@@ -91,7 +92,7 @@ func encodeSnapshot(ev *eventState, jb *jobState) ([]byte, error) {
 
 // decodeSnapshot restores eventState and jobState from a zstd-compressed
 // snapshot written by encodeSnapshot.
-func decodeSnapshot(rc io.Reader, ev *eventState, jb *jobState) error {
+func decodeSnapshot(rc io.Reader, snapLSN uint64, ev *eventState, jb *jobState) error {
 	dec, err := zstd.NewReader(rc)
 	if err != nil {
 		return fmt.Errorf("engine: zstd decoder: %w", err)
@@ -105,8 +106,9 @@ func decodeSnapshot(rc io.Reader, ev *eventState, jb *jobState) error {
 	if len(raw) < 5 || string(raw[:4]) != snapshotMagic {
 		return fmt.Errorf("engine: invalid snapshot magic")
 	}
-	if raw[4] != snapshotVersion {
-		return fmt.Errorf("engine: unsupported snapshot version %d", raw[4])
+	ver := raw[4]
+	if ver != snapshotVersionV1 && ver != snapshotVersion {
+		return fmt.Errorf("engine: unsupported snapshot version %d", ver)
 	}
 
 	r := msgstore.NewBinReader(raw[5:])
@@ -118,7 +120,15 @@ func decodeSnapshot(rc io.Reader, ev *eventState, jb *jobState) error {
 	}
 	evBatch := make([]event.Event, 0, evN)
 	for range evN {
-		e, err := decodeEvent(r)
+		var (
+			e   event.Event
+			err error
+		)
+		if ver >= snapshotVersion {
+			e, err = decodeEvent(r)
+		} else {
+			e, err = decodeEventV1(r)
+		}
 		if err != nil {
 			return err
 		}
@@ -128,6 +138,7 @@ func decodeSnapshot(rc io.Reader, ev *eventState, jb *jobState) error {
 		e := evBatch[i]
 		ptr := &e
 		ev.byID[ptr.ID] = ptr
+		ev.lsnByID[ptr.ID] = snapLSN
 		ev.ordered = append(ev.ordered, ptr)
 	}
 	slices.SortFunc(ev.ordered, compareEvents)
@@ -159,6 +170,7 @@ func decodeSnapshot(rc io.Reader, ev *eventState, jb *jobState) error {
 		}
 		ptr := &j
 		jb.jobs[ptr.ID] = ptr
+		jb.lsnByID[ptr.ID] = snapLSN
 		jb.indexAdd(ptr)
 	}
 

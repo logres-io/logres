@@ -11,6 +11,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/logres-io/logres/internal/envutil"
 )
 
 // LoadSigningKeyOrEphemeral returns the PEM-encoded RSA private key for
@@ -37,7 +39,7 @@ func LoadSigningKeyOrEphemeral(path string) []byte {
 	// keypair (and stops the silent ephemeral-key fallback that mints tokens
 	// no other replica can verify).
 	for _, env := range []string{"FLOWCATALYST_JWT_PRIVATE_KEY", "FC_JWT_SIGNING_KEY_PEM"} {
-		if pemStr := os.Getenv(env); pemStr != "" {
+		if pemStr := envutil.Get(env); pemStr != "" {
 			return []byte(NormalizePEM(pemStr))
 		}
 	}
@@ -54,7 +56,7 @@ func SigningKeyConfigured(path string) bool {
 		}
 	}
 	for _, env := range []string{"FLOWCATALYST_JWT_PRIVATE_KEY", "FC_JWT_SIGNING_KEY_PEM"} {
-		if os.Getenv(env) != "" {
+		if envutil.Get(env) != "" {
 			return true
 		}
 	}
@@ -143,7 +145,7 @@ func LoadMLDSAKey(path string) string {
 		slog.Warn("FC_JWT_MLDSA_KEY_PATH unreadable, trying inline env", "err", err)
 	}
 	for _, env := range []string{"FLOWCATALYST_JWT_MLDSA_PRIVATE_KEY", "FC_JWT_MLDSA_KEY_PEM"} {
-		if pemStr := os.Getenv(env); pemStr != "" {
+		if pemStr := envutil.Get(env); pemStr != "" {
 			return NormalizePEM(pemStr)
 		}
 	}

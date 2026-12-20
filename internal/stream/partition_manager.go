@@ -95,6 +95,10 @@ type PartitionManagerConfig struct {
 	// MailRetentionDays applies to the mail record (mail_messages, mail_deliveries;
 	// docs/mail-spec.md section 12, FC_MAIL_RETENTION_DAYS) instead of RetentionDays.
 	MailRetentionDays int
+	// TraceRetentionDays applies to the function and ingestion trace logs
+	// (fng_trace_log, ing_trace_log; migration 204, FC_STREAM_PARTITION_RETENTION_DAYS_TRACES)
+	// instead of RetentionDays (default 90 days / 3 months).
+	TraceRetentionDays int
 }
 
 // DefaultPartitionManagerConfig returns the standard defaults (including the
@@ -107,6 +111,7 @@ func DefaultPartitionManagerConfig() PartitionManagerConfig {
 		ScheduledJobRetentionDays: 30,
 		UsageRetentionDays:        400,
 		MailRetentionDays:         400,
+		TraceRetentionDays:        90,
 	}
 }
 
@@ -136,6 +141,8 @@ var PartitionedTables = []string{
 	"pm_instances",
 	"pm_transitions",
 	"pm_seen_events",
+	"fng_trace_log",
+	"ing_trace_log",
 }
 
 // scheduledJobHistoryTables get ScheduledJobRetentionDays instead of the
@@ -157,6 +164,12 @@ var mailTables = map[string]bool{
 	"mail_deliveries": true,
 }
 
+// traceTables get TraceRetentionDays (see PartitionManagerConfig).
+var traceTables = map[string]bool{
+	"fng_trace_log": true,
+	"ing_trace_log": true,
+}
+
 // retentionFor picks the retention window for parent.
 func (c PartitionManagerConfig) retentionFor(parent string) int {
 	if scheduledJobHistoryTables[parent] {
@@ -167,6 +180,9 @@ func (c PartitionManagerConfig) retentionFor(parent string) int {
 	}
 	if mailTables[parent] {
 		return c.MailRetentionDays
+	}
+	if traceTables[parent] {
+		return c.TraceRetentionDays
 	}
 	return c.RetentionDays
 }
@@ -196,6 +212,9 @@ func (m *PartitionManager) cfg() PartitionManagerConfig {
 	}
 	if c.MailRetentionDays <= 0 {
 		c.MailRetentionDays = d.MailRetentionDays
+	}
+	if c.TraceRetentionDays <= 0 {
+		c.TraceRetentionDays = d.TraceRetentionDays
 	}
 	return c
 }

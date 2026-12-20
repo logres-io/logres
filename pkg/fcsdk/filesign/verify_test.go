@@ -224,4 +224,26 @@ func TestVerifyEnvelope_MaxAge(t *testing.T) {
 		MaxAge: 5 * time.Minute,
 	})
 	require.NoError(t, err)
+
+	// Far-future IssuedAt (> DefaultMaxClockSkew = 5m ahead of Now) is rejected,
+	// both when MaxAge > 0 (preventing future-dated bypass) and when MaxAge == 0.
+	_, err = VerifyEnvelope(t.Context(), ks, envBytes, VerifyOptions{
+		MaxAge: time.Hour,
+		Now:    issuedAt.Add(-6 * time.Minute),
+	})
+	require.Error(t, err)
+	assert.Equal(t, ReasonManifestExpired, ReasonOf(err))
+
+	_, err = VerifyEnvelope(t.Context(), ks, envBytes, VerifyOptions{
+		Now: issuedAt.Add(-6 * time.Minute),
+	})
+	require.Error(t, err)
+	assert.Equal(t, ReasonManifestExpired, ReasonOf(err))
+
+	// Slight clock drift within DefaultMaxClockSkew (e.g. 4 minutes ahead) is accepted.
+	_, err = VerifyEnvelope(t.Context(), ks, envBytes, VerifyOptions{
+		MaxAge: time.Hour,
+		Now:    issuedAt.Add(-4 * time.Minute),
+	})
+	require.NoError(t, err)
 }

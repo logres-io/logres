@@ -233,6 +233,7 @@ func (e *Endpoint) handleCheckDomain(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Email string `json:"email"`
 	}
+	r.Body = http.MaxBytesReader(w, r.Body, maxAuthJSONBodyBytes)
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		httperror.Write(w, httperror.BadRequest("INVALID_JSON", err.Error()))
 		return
@@ -403,6 +404,7 @@ var errOAuthBoundToken = errors.New("token is bound to an OAuth client")
 // /oauth/token refresh grant).
 func (e *Endpoint) handleRefresh(w http.ResponseWriter, r *http.Request) {
 	var req refreshRequest
+	r.Body = http.MaxBytesReader(w, r.Body, maxAuthJSONBodyBytes)
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		httperror.Write(w, httperror.BadRequest("INVALID_JSON", err.Error()))
 		return
@@ -443,6 +445,13 @@ func (e *Endpoint) handleRefresh(w http.ResponseWriter, r *http.Request) {
 	}
 	if !p.Active {
 		writeUnauthorized(w, "Account is not active")
+		return
+	}
+	if p.SessionsValidAfter != nil && res.Stored.CreatedAt.Before(*p.SessionsValidAfter) {
+		if e.cfg.RefreshTokens != nil && res.New != nil {
+			_, _ = e.cfg.RefreshTokens.RevokeByHash(r.Context(), res.New.TokenHash)
+		}
+		writeUnauthorized(w, "Invalid or expired refresh token")
 		return
 	}
 
@@ -526,6 +535,7 @@ func permissionList(perms []string) []string {
 
 func (e *Endpoint) handleLogin(w http.ResponseWriter, r *http.Request) {
 	var req loginRequest
+	r.Body = http.MaxBytesReader(w, r.Body, maxAuthJSONBodyBytes)
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		httperror.Write(w, httperror.BadRequest("INVALID_JSON", err.Error()))
 		return
@@ -689,7 +699,7 @@ func (e *Endpoint) completeLogin(w http.ResponseWriter, r *http.Request, p *prin
 // already set. recoveryCodes is non-nil only on the enroll-and-complete path
 // (the one time a freshly-generated backup-code set is surfaced).
 func (e *Endpoint) writeLoginOK(w http.ResponseWriter, r *http.Request, p *principal.Principal, recoveryCodes []string) {
-	email := emailOf(p)
+	email := identityEmailOf(p)
 	claims, err := e.cfg.Provider.ResolveClaims(r.Context(), string(p.ID))
 	if err != nil {
 		// Auth succeeded but we couldn't load roles/permissions — log

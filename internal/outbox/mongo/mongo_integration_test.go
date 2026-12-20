@@ -54,7 +54,7 @@ func insert(t *testing.T, coll *mongodrv.Collection, id, typ, group string, crea
 		"id": id, "type": typ,
 		"payload": fmt.Sprintf(`{"topic":"shop:a","type":"x","data":{},"pushId":%q}`, id),
 		"status":  status, "retry_count": retries,
-		"created_at": created.UTC().Format(time.RFC3339), "updated_at": created.UTC().Format(time.RFC3339),
+		"created_at": created.UTC().Format("2006-01-02T15:04:05.000Z"), "updated_at": created.UTC().Format("2006-01-02T15:04:05.000Z"),
 	}
 	switch group {
 	case "":

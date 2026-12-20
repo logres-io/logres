@@ -47,6 +47,27 @@ func RegisterRoutes(r chi.Router, s *State) {
 	r.Delete("/api/clients/{clientId}/process-scenarios/{code}", s.clearScenarioBinding)
 }
 
+const maxProcessManagerJSONBytes = 1 << 20
+
+func decodeProcessJSON(w http.ResponseWriter, r *http.Request, dst any) error {
+	r.Body = http.MaxBytesReader(w, r.Body, maxProcessManagerJSONBytes)
+	return json.NewDecoder(r.Body).Decode(dst)
+}
+
+func (s *State) requireApplicationAccess(r *http.Request, ac *auth.AuthContext, appID, appCode string) (string, string, bool) {
+	if appID == "" && s.Apps != nil && appCode != "" {
+		if app, err := s.Apps.FindByCode(r.Context(), appCode); err == nil && app != nil {
+			appID = string(app.ID)
+		}
+	}
+	if ac.IsApplicationScoped() {
+		if appID == "" || !ac.CanAccessApplication(appID) {
+			return "", "", false
+		}
+	}
+	return appID, appCode, true
+}
+
 func writeJSON(w http.ResponseWriter, status int, v any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
@@ -92,7 +113,7 @@ func (s *State) upsertScenario(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req upsertScenarioReq
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+	if err := decodeProcessJSON(w, r, &req); err != nil {
 		writeErr(w, http.StatusBadRequest, "INVALID_JSON", err.Error())
 		return
 	}
@@ -101,10 +122,11 @@ func (s *State) upsertScenario(w http.ResponseWriter, r *http.Request) {
 	if appCode == "" {
 		appCode = strings.SplitN(req.Code, ":", 2)[0]
 	}
-	if appID == "" && s.Apps != nil {
-		if app, err := s.Apps.FindByCode(r.Context(), appCode); err == nil && app != nil {
-			appID = string(app.ID)
-		}
+	var allowed bool
+	appID, appCode, allowed = s.requireApplicationAccess(r, ac, appID, appCode)
+	if !allowed {
+		writeErr(w, http.StatusForbidden, "FORBIDDEN", "no access to application "+appCode)
+		return
 	}
 	sc, err := processmanager.NewScenario(req.Code, appID, appCode, req.Name)
 	if err != nil {
@@ -133,15 +155,14 @@ func (s *State) syncAppScenarios(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Scenarios []upsertScenarioReq `json:"scenarios"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+	if err := decodeProcessJSON(w, r, &body); err != nil {
 		writeErr(w, http.StatusBadRequest, "INVALID_JSON", err.Error())
 		return
 	}
-	var appID string
-	if s.Apps != nil {
-		if app, err := s.Apps.FindByCode(r.Context(), appCode); err == nil && app != nil {
-			appID = string(app.ID)
-		}
+	appID, _, allowed := s.requireApplicationAccess(r, ac, "", appCode)
+	if !allowed {
+		writeErr(w, http.StatusForbidden, "FORBIDDEN", "no access to application "+appCode)
+		return
 	}
 	synced := make([]processmanager.Scenario, 0, len(body.Scenarios))
 	for _, item := range body.Scenarios {
@@ -273,7 +294,7 @@ func (s *State) registerManager(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req registerManagerReq
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+	if err := decodeProcessJSON(w, r, &req); err != nil {
 		writeErr(w, http.StatusBadRequest, "INVALID_JSON", err.Error())
 		return
 	}
@@ -294,6 +315,20 @@ func (s *State) registerManager(w http.ResponseWriter, r *http.Request) {
 			if appType == "" {
 				appType = string(app.Type)
 			}
+		}
+	}
+	if ac.IsApplicationScoped() && (appID == "" || !ac.CanAccessApplication(appID)) {
+		writeErr(w, http.StatusForbidden, "FORBIDDEN", "no access to application "+appCode)
+		return
+	}
+	if req.Graph.Availability == processmanager.AvailabilityGlobal && !ac.IsAnchor() {
+		writeErr(w, http.StatusForbidden, "FORBIDDEN", "GLOBAL availability requires anchor access")
+		return
+	}
+	for _, cid := range req.ScopedClientIDs {
+		if !ac.CanAccessClient(cid) {
+			writeErr(w, http.StatusForbidden, "FORBIDDEN", "no access to client "+cid)
+			return
 		}
 	}
 	if appType == "" {
@@ -527,8 +562,21 @@ func (s *State) fireTimeout(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var trig processmanager.TimeoutTrigger
-	if err := json.NewDecoder(r.Body).Decode(&trig); err != nil {
+	if err := decodeProcessJSON(w, r, &trig); err != nil {
 		writeErr(w, http.StatusBadRequest, "INVALID_JSON", err.Error())
+		return
+	}
+	inst, err := s.Repo.FindInstanceByID(r.Context(), trig.InstanceID)
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, "INTERNAL", err.Error())
+		return
+	}
+	if inst == nil {
+		writeErr(w, http.StatusNotFound, "INSTANCE_NOT_FOUND", "process instance not found")
+		return
+	}
+	if !ac.CanAccessClient(inst.ClientID) {
+		writeErr(w, http.StatusForbidden, "FORBIDDEN", "no access to client")
 		return
 	}
 	fired, err := s.Coordinator.HandleTimeout(r.Context(), trig)

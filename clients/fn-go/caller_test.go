@@ -69,6 +69,18 @@ func TestPrincipalCanAccessClient(t *testing.T) {
 	if !anchor.CanAccessClient("any-client") {
 		t.Error("anchor principal must access any client")
 	}
+	if anchor.CanAccessClient("") || anchor.CanAccessClient("*") {
+		t.Error("anchor principal must reject empty and wildcard client args")
+	}
+
+	wildcard := &Principal{Tier: "PARTNER", Clients: []string{"*"}}
+	if !wildcard.CanAccessClient("clt_any") {
+		t.Error("principal with '*' in Clients must access any client")
+	}
+	if wildcard.CanAccessClient("") || wildcard.CanAccessClient("*") {
+		t.Error("wildcard Clients principal must reject empty and '*' args")
+	}
+
 	scoped := &Principal{Tier: "CLIENT", Clients: []string{"clt_a", "clt_b"}}
 	if !scoped.CanAccessClient("clt_a") {
 		t.Error("scoped principal should access clt_a")
@@ -76,18 +88,45 @@ func TestPrincipalCanAccessClient(t *testing.T) {
 	if scoped.CanAccessClient("clt_z") {
 		t.Error("scoped principal should not access clt_z")
 	}
+	if scoped.CanAccessClient("") || scoped.CanAccessClient("*") {
+		t.Error("scoped principal must reject empty and '*' args")
+	}
 }
 
 func TestPrincipalCanAccessClientCode(t *testing.T) {
-	if !(&Principal{Tier: "ANCHOR"}).CanAccessClientCode("bevco") {
+	anchor := &Principal{Tier: "ANCHOR"}
+	if !anchor.CanAccessClientCode("bevco") {
 		t.Error("anchor principal must access any client code")
 	}
+	if anchor.CanAccessClientCode("") || anchor.CanAccessClientCode("*") {
+		t.Error("anchor principal must reject empty and '*' client code args")
+	}
+
+	wildcardCodes := &Principal{Tier: "PARTNER", ClientCodes: []string{"*"}}
+	if !wildcardCodes.CanAccessClientCode("bevco") {
+		t.Error("principal with '*' in ClientCodes must access any client code")
+	}
+	if wildcardCodes.CanAccessClientCode("") || wildcardCodes.CanAccessClientCode("*") {
+		t.Error("wildcard ClientCodes principal must reject empty and '*' args")
+	}
+
+	wildcardClients := &Principal{Tier: "PARTNER", Clients: []string{"*"}}
+	if !wildcardClients.CanAccessClientCode("bevco") {
+		t.Error("principal with '*' in Clients must access any client code")
+	}
+	if wildcardClients.CanAccessClientCode("") || wildcardClients.CanAccessClientCode("*") {
+		t.Error("wildcard Clients principal must reject empty and '*' client code args")
+	}
+
 	scoped := &Principal{Tier: "CLIENT", ClientCodes: []string{"bevco"}}
 	if !scoped.CanAccessClientCode("bevco") {
 		t.Error("scoped principal should access bevco")
 	}
 	if scoped.CanAccessClientCode("bev") || scoped.CanAccessClientCode("other") {
 		t.Error("scoped principal must match the exact code only")
+	}
+	if scoped.CanAccessClientCode("") || scoped.CanAccessClientCode("*") {
+		t.Error("scoped principal must reject empty and '*' args")
 	}
 	var nilP *Principal
 	if nilP.CanAccessClientCode("bevco") {
@@ -100,12 +139,18 @@ func TestPrincipalCanAccessApplication(t *testing.T) {
 	if !all.CanAccessApplication("app_1") {
 		t.Error("AllApplications principal must access any application")
 	}
+	if all.CanAccessApplication("") || all.CanAccessApplication("*") {
+		t.Error("AllApplications principal must reject empty and '*' args")
+	}
 	scoped := &Principal{Applications: []string{"app_1"}}
 	if !scoped.CanAccessApplication("app_1") {
 		t.Error("scoped principal should access app_1")
 	}
 	if scoped.CanAccessApplication("app_2") {
 		t.Error("scoped principal should not access app_2")
+	}
+	if scoped.CanAccessApplication("") || scoped.CanAccessApplication("*") {
+		t.Error("scoped principal must reject empty and '*' args")
 	}
 }
 
@@ -138,8 +183,11 @@ func TestPrincipalCanAccessApplicationIDCode(t *testing.T) {
 		{"first colon only", app("app_1:co:de"), "app_1", true},
 		{"first colon only, partial", app("app_1:co:de"), "app_1:co", false},
 		{"star", app("*"), "anything", true},
+		{"star rejects empty arg", app("*"), "", false},
+		{"star rejects star arg", app("*"), "*", false},
 		{"empty", app(), "app_1", false},
 		{"empty id half", app(":code"), "", false},
+		{"empty id half non-empty query", app(":code"), "code", false},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -151,21 +199,39 @@ func TestPrincipalCanAccessApplicationIDCode(t *testing.T) {
 }
 
 func TestPrincipalCanAccessApplicationCode(t *testing.T) {
-	p := &Principal{Applications: []string{"app_1:bevco-integration", "orders"}}
+	p := &Principal{Applications: []string{"app_1:bevco-integration", "orders", ":foo", "app_2:", "app_3:co:de"}}
 	for code, want := range map[string]bool{
 		"bevco-integration":    true,
 		"orders":               true,
+		"co:de":                true,
 		"app_1":                false,
+		"app_2":                false,
+		"app_3":                false,
+		"foo":                  false,
+		"":                     false,
+		"*":                    false,
 		"merensky-integration": false,
 	} {
 		if got := p.CanAccessApplicationCode(code); got != want {
-			t.Errorf("%s: got %v want %v", code, got, want)
+			t.Errorf("%q: got %v want %v", code, got, want)
 		}
 	}
-	if !(&Principal{Applications: []string{"*"}}).CanAccessApplicationCode("x") {
+	starP := &Principal{Applications: []string{"*"}}
+	if !starP.CanAccessApplicationCode("x") {
 		t.Error("star must match")
 	}
-	if !(&Principal{AllApplications: true}).CanAccessApplicationCode("x") {
+	if starP.CanAccessApplicationCode("") || starP.CanAccessApplicationCode("*") {
+		t.Error("star must reject empty and '*' args")
+	}
+	allP := &Principal{AllApplications: true}
+	if !allP.CanAccessApplicationCode("x") {
 		t.Error("allApplications must match")
+	}
+	if allP.CanAccessApplicationCode("") || allP.CanAccessApplicationCode("*") {
+		t.Error("allApplications must reject empty and '*' args")
+	}
+	var nilP *Principal
+	if nilP.CanAccessApplicationCode("orders") {
+		t.Error("nil principal must not access")
 	}
 }

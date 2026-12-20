@@ -334,3 +334,46 @@ func TestFieldNonCanonicalFixtures(t *testing.T) {
 		})
 	}
 }
+
+func TestFieldVerifierMultiAudienceAndDiscoveryRecovery(t *testing.T) {
+	r := newFieldRig(t)
+	now := time.Now()
+
+	// Multi-audience array containing rigApp is accepted and sets Principal.AppCode to rigApp.
+	multiTok := r.iss.mint(t, "fc-field+jwt", map[string]any{
+		jwt.SubjectKey: "fwu_multi", jwt.IssuerKey: r.iss.url,
+		jwt.AudienceKey:   []string{"other-app", rigApp},
+		jwt.ExpirationKey: now.Add(10 * time.Minute), jwt.IssuedAtKey: now.Add(-time.Minute),
+		jwt.JwtIDKey: "jti-multi", "token_use": "field",
+		"cnf": map[string]string{"jkt": r.jkt}, "device_mode": "PERSONAL", "amr": []string{"pin"},
+	})
+	p, err := r.v.Verify(context.Background(), "DPoP "+multiTok, r.proof(t, multiTok), "POST", rigURL)
+	require.NoError(t, err)
+	assert.Equal(t, rigApp, p.AppCode)
+	assert.Equal(t, "fwu_multi", p.WorkerID)
+
+	// Multi-audience array NOT containing rigApp is rejected with FieldReasonWrongAud.
+	wrongAudTok := r.iss.mint(t, "fc-field+jwt", map[string]any{
+		jwt.SubjectKey: "fwu_multi", jwt.IssuerKey: r.iss.url,
+		jwt.AudienceKey:   []string{"other-1", "other-2"},
+		jwt.ExpirationKey: now.Add(10 * time.Minute), jwt.IssuedAtKey: now.Add(-time.Minute),
+		jwt.JwtIDKey: "jti-wrong", "token_use": "field",
+		"cnf": map[string]string{"jkt": r.jkt}, "device_mode": "PERSONAL", "amr": []string{"pin"},
+	})
+	_, err = r.v.Verify(context.Background(), "DPoP "+wrongAudTok, r.proof(t, wrongAudTok), "POST", rigURL)
+	var fe *auth.FieldError
+	require.ErrorAs(t, err, &fe)
+	assert.Equal(t, auth.FieldReasonWrongAud, fe.Reason)
+
+	// Pre-cancelled context on first Verify does not permanently wedge FieldTokenVerifier.
+	freshV := auth.NewFieldTokenVerifier(auth.FieldTokenVerifierConfig{Issuer: r.iss.url, AppCode: rigApp})
+	canceledCtx, cancel := context.WithCancel(context.Background())
+	cancel()
+	_, err = freshV.Verify(canceledCtx, "DPoP "+multiTok, r.proof(t, multiTok), "POST", rigURL)
+	require.Error(t, err)
+	assert.ErrorIs(t, err, auth.ErrDiscovery)
+
+	p2, err := freshV.Verify(context.Background(), "DPoP "+multiTok, r.proof(t, multiTok), "POST", rigURL)
+	require.NoError(t, err)
+	assert.Equal(t, "fwu_multi", p2.WorkerID)
+}

@@ -10,7 +10,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/logres-io/logres/internal/testpg"
+	"github.com/logres-io/logres/internal/migrate"
 )
 
 // statements splits a migration section into its statements (092 runs
@@ -39,7 +39,11 @@ func statements(section string) []string {
 // twice is a no-op; the Down puts the grants and indexes back.
 func TestMigration092_FunctionTraceRemedies(t *testing.T) {
 	ctx := context.Background()
-	pool := testpg.ScratchDB(t, "mig092")
+	// Test migration 092 on the schema as of migration 092 (before migration
+	// 204 range-partitions fng_trace_log, since CREATE/DROP INDEX CONCURRENTLY
+	// targets the historical unpartitioned table).
+	pool := emptyDB(t, "mig092")
+	require.NoError(t, migrate.UpTo(ctx, pool, 92))
 	count := func(q string, args ...any) int {
 		t.Helper()
 		var n int

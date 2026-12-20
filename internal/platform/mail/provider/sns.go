@@ -52,7 +52,8 @@ type SNSMessage struct {
 // from an SNS host over https and cached by URL.
 type SNSVerifier struct {
 	AllowedTopics []string
-	HTTP          *http.Client // nil: a client with a 10s timeout
+	HTTP          *http.Client   // nil: a client with a 10s timeout
+	RootCAs       *x509.CertPool // nil: system root store
 
 	// certHostAllowed decides which certificate and subscribe URLs are
 	// fetched; nil is snsHostAllowed. Tests in this package set it.
@@ -62,8 +63,13 @@ type SNSVerifier struct {
 	certs map[string]*x509.Certificate
 }
 
+const maxCachedSNSCerts = 64
+
 // snsHost is the production rule for SNS certificate and subscribe hosts.
 var snsHost = regexp.MustCompile(`^sns\.[a-z0-9-]+\.amazonaws\.com(\.cn)?$`)
+
+// snsCertPath restricts SigningCertURL paths to standard SNS PEM objects.
+var snsCertPath = regexp.MustCompile(`^/SimpleNotificationService-[A-Za-z0-9_-]+\.pem$`)
 
 // snsHostAllowed admits https URLs on sns.{region}.amazonaws.com(.cn), with
 // no port, user or other host.
@@ -86,11 +92,23 @@ func (v *SNSVerifier) hostAllowed(raw string) (*url.URL, error) {
 	return u, nil
 }
 
+func noSNSRedirects(*http.Request, []*http.Request) error {
+	return http.ErrUseLastResponse
+}
+
 func (v *SNSVerifier) client() *http.Client {
 	if v.HTTP != nil {
-		return v.HTTP
+		c := *v.HTTP
+		c.CheckRedirect = noSNSRedirects
+		if c.Timeout == 0 {
+			c.Timeout = 10 * time.Second
+		}
+		return &c
 	}
-	return &http.Client{Timeout: 10 * time.Second}
+	return &http.Client{
+		Timeout:       10 * time.Second,
+		CheckRedirect: noSNSRedirects,
+	}
 }
 
 // Verify parses an SNS delivery and authenticates it: its type is one this
@@ -187,12 +205,17 @@ func (v *SNSVerifier) cert(ctx context.Context, rawURL string) (*x509.Certificat
 	if err != nil {
 		return nil, err
 	}
+	if u.RawQuery != "" || u.Fragment != "" || !snsCertPath.MatchString(u.Path) {
+		return nil, errors.New("sns: the signing certificate URL path or query is not allowed")
+	}
 	key := u.String()
 	v.mu.Lock()
 	c := v.certs[key]
 	v.mu.Unlock()
 	if c != nil {
-		return c, nil
+		if now := time.Now().UTC(); !now.Before(c.NotBefore) && !now.After(c.NotAfter) {
+			return c, nil
+		}
 	}
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, key, nil)
@@ -207,9 +230,13 @@ func (v *SNSVerifier) cert(ctx context.Context, rawURL string) (*x509.Certificat
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("sns: fetching the certificate: status %d", resp.StatusCode)
 	}
-	data, err := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
+	const maxCertBytes = 64 << 10
+	data, err := io.ReadAll(io.LimitReader(resp.Body, maxCertBytes+1))
 	if err != nil {
 		return nil, fmt.Errorf("sns: reading the certificate: %w", err)
+	}
+	if len(data) > maxCertBytes {
+		return nil, errors.New("sns: the signing certificate exceeds 64 KiB")
 	}
 	block, _ := pem.Decode(data)
 	if block == nil || block.Type != "CERTIFICATE" {
@@ -219,11 +246,19 @@ func (v *SNSVerifier) cert(ctx context.Context, rawURL string) (*x509.Certificat
 	if err != nil {
 		return nil, fmt.Errorf("sns: parsing the certificate: %w", err)
 	}
-	if now := time.Now().UTC(); now.Before(c.NotBefore) || now.After(c.NotAfter) {
+	now := time.Now().UTC()
+	if now.Before(c.NotBefore) || now.After(c.NotAfter) {
 		return nil, errors.New("sns: the signing certificate is not valid now")
 	}
+	if _, err := c.Verify(x509.VerifyOptions{
+		Roots:       v.RootCAs,
+		CurrentTime: now,
+		KeyUsages:   []x509.ExtKeyUsage{x509.ExtKeyUsageAny},
+	}); err != nil {
+		return nil, fmt.Errorf("sns: the signing certificate is not trusted: %w", err)
+	}
 	v.mu.Lock()
-	if v.certs == nil {
+	if v.certs == nil || len(v.certs) >= maxCachedSNSCerts {
 		v.certs = make(map[string]*x509.Certificate)
 	}
 	v.certs[key] = c
@@ -240,6 +275,9 @@ func (v *SNSVerifier) Confirm(ctx context.Context, m *SNSMessage) error {
 	u, err := v.hostAllowed(m.SubscribeURL)
 	if err != nil {
 		return err
+	}
+	if u.Fragment != "" {
+		return errors.New("sns: the subscribe URL must not carry a fragment")
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
 	if err != nil {

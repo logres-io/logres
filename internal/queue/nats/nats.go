@@ -521,7 +521,9 @@ func (q *Queue) resubscribeUntilHealthy() bool {
 		}
 		newIt, err := q.resubscribe()
 		if err == nil {
-			q.setIterator(newIt)
+			if !q.setIterator(newIt) {
+				return false
+			}
 			q.healthy.Store(true)
 			slog.Info("nats: resubscribed; subscription healthy again", "queue", q.identifier)
 			return true
@@ -544,10 +546,22 @@ func (q *Queue) currentIterator() messagesIterator {
 	return q.msgsCtx
 }
 
-func (q *Queue) setIterator(it messagesIterator) {
+func (q *Queue) setIterator(newIt messagesIterator) bool {
 	q.msgsCtxMu.Lock()
-	q.msgsCtx = it
+	if !q.running.Load() {
+		q.msgsCtxMu.Unlock()
+		if newIt != nil {
+			newIt.Stop()
+		}
+		return false
+	}
+	old := q.msgsCtx
+	q.msgsCtx = newIt
 	q.msgsCtxMu.Unlock()
+	if old != nil && old != newIt {
+		old.Stop()
+	}
+	return true
 }
 
 // lenientUnmarshalOpts matches encoding/json v1's decoding leniency so legacy
@@ -862,9 +876,14 @@ func (q *Queue) Healthy() bool {
 // Poll bounded regardless of how long the subscription takes to tear down.
 func (q *Queue) Stop() {
 	q.stopOnce.Do(func() {
+		q.msgsCtxMu.Lock()
 		q.running.Store(false)
+		it := q.msgsCtx
+		q.msgsCtxMu.Unlock()
 		close(q.stopCh)
-		q.currentIterator().Stop()
+		if it != nil {
+			it.Stop()
+		}
 	})
 	q.pendingMu.Lock()
 	q.pending = make(map[string]jetstream.Msg)

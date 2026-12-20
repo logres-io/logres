@@ -32,12 +32,14 @@ func (f HostFunc) Call(ctx context.Context, op abi.Op, meta, body []byte) ([]byt
 type callState struct {
 	host    Host
 	pending []byte
+	trapErr error
 }
 
 type callStateKey struct{}
 
-func withState(ctx context.Context, host Host) context.Context {
-	return context.WithValue(ctx, callStateKey{}, &callState{host: host})
+func withState(ctx context.Context, host Host) (context.Context, *callState) {
+	st := &callState{host: host}
+	return context.WithValue(ctx, callStateKey{}, st), st
 }
 
 // Result codes in the high half of fc.call's return.
@@ -68,10 +70,18 @@ func (e *Engine) hostCall(ctx context.Context, mod api.Module, stack []uint64) {
 	op, ptr, n := abi.Op(api.DecodeU32(stack[0])), api.DecodeU32(stack[1]), api.DecodeU32(stack[2])
 	st, _ := ctx.Value(callStateKey{}).(*callState)
 	if st == nil {
-		// Not inside a call this engine started; nothing to answer through.
-		panic("fc.call outside an invocation")
+		e.log.Error("function host call invoked outside an engine call", "op", op.String())
+		stack[0] = abi.Pack(callError, 0)
+		if mod != nil {
+			_ = mod.CloseWithExitCode(ctx, 1)
+		}
+		return
 	}
 	st.pending = nil
+	if mod == nil || mod.Memory() == nil {
+		stack[0] = e.fail(st, abi.Errorf(abi.CodeBadRequest, "module has no linear memory"))
+		return
+	}
 	in, ok := mod.Memory().Read(ptr, n)
 	if !ok {
 		stack[0] = e.fail(st, abi.Errorf(abi.CodeBadRequest, fmt.Sprintf("frame [%d, +%d) is outside memory", ptr, n)))
@@ -117,14 +127,34 @@ func (e *Engine) fail(st *callState, cerr *abi.Error) uint64 {
 }
 
 // hostTake implements fc.take(dst): copy the pending result into guest memory.
+// Misuse by a guest (calling fc.take with no pending result or an out-of-bounds
+// destination) records a guest trap and halts the instance cleanly without an
+// unrecovered Go panic (SEC-04).
 func (e *Engine) hostTake(ctx context.Context, mod api.Module, stack []uint64) {
 	dst := api.DecodeU32(stack[0])
 	st, _ := ctx.Value(callStateKey{}).(*callState)
-	if st == nil || st.pending == nil {
-		panic("fc.take with no pending result")
+	if st == nil {
+		e.log.Error("fc.take invoked outside an engine call")
+		if mod != nil {
+			_ = mod.CloseWithExitCode(ctx, 1)
+		}
+		return
 	}
-	if !mod.Memory().Write(dst, st.pending) {
-		panic(fmt.Sprintf("fc.take destination [%d, +%d) is outside memory", dst, len(st.pending)))
+	if st.pending == nil {
+		st.trapErr = fmt.Errorf("%w: fc.take with no pending result", ErrTrap)
+		if mod != nil {
+			_ = mod.CloseWithExitCode(ctx, 1)
+		}
+		return
+	}
+	if mod == nil || mod.Memory() == nil || !mod.Memory().Write(dst, st.pending) {
+		n := len(st.pending)
+		st.pending = nil
+		st.trapErr = fmt.Errorf("%w: fc.take destination [%d, +%d) is outside memory", ErrTrap, dst, n)
+		if mod != nil {
+			_ = mod.CloseWithExitCode(ctx, 1)
+		}
+		return
 	}
 	st.pending = nil
 }

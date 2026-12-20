@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -279,4 +280,40 @@ func TestForwardResubscribesAndRecovers(t *testing.T) {
 	assert.Equal(t, "42", msgs[0].BrokerMessageID)
 	assert.True(t, q.healthy.Load(), "healthy must be restored once resubscribe succeeds")
 	assert.Equal(t, 1, resubCalls)
+}
+
+type stopCountingIterator struct {
+	stops atomic.Int32
+}
+
+func (it *stopCountingIterator) Next(...jetstream.NextOpt) (jetstream.Msg, error) {
+	return nil, jetstream.ErrMsgIteratorClosed
+}
+
+func (it *stopCountingIterator) Stop() {
+	it.stops.Add(1)
+}
+
+func TestSetIteratorStopsOldAndRejectsAfterQueueStop(t *testing.T) {
+	q := newBareQueue(4)
+	it1 := &stopCountingIterator{}
+	it2 := &stopCountingIterator{}
+	it3 := &stopCountingIterator{}
+
+	q.msgsCtx = it1
+
+	// Live replacement stops old iterator and installs new iterator.
+	require.True(t, q.setIterator(it2))
+	assert.Equal(t, int32(1), it1.stops.Load(), "replaced iterator must be stopped")
+	assert.Equal(t, int32(0), it2.stops.Load())
+	assert.Same(t, it2, q.currentIterator())
+
+	// Queue Stop() stops active iterator it2.
+	q.Stop()
+	assert.Equal(t, int32(1), it2.stops.Load())
+
+	// Late setIterator racing after Stop() immediately stops it3 and refuses installation.
+	require.False(t, q.setIterator(it3))
+	assert.Equal(t, int32(1), it3.stops.Load(), "iterator arriving after Stop must be stopped immediately")
+	assert.Same(t, it2, q.currentIterator())
 }

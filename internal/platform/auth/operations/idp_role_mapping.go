@@ -8,6 +8,7 @@ import (
 	"github.com/logres-io/go-sdk/usecaseop"
 	"github.com/logres-io/logres/internal/platform/auth"
 	"github.com/logres-io/logres/internal/platform/role"
+	sharedauth "github.com/logres-io/logres/internal/platform/shared/auth"
 	"github.com/logres-io/logres/internal/platform/shared/httperror"
 )
 
@@ -46,6 +47,11 @@ func CreateIdpRoleMapping(repo *auth.IdpRoleMappingRepo, roles *role.Repository)
 			if _, err := role.ResolveName(ctx, roles, cmd.PlatformRoleName); err != nil {
 				return nil, err
 			}
+			if ac := sharedauth.FromContext(ctx); ac != nil && roles != nil {
+				if err := role.RequireRolesWithinCaller(ctx, ac, []string{cmd.PlatformRoleName}, role.PermissionsFrom(roles)); err != nil {
+					return nil, err
+				}
+			}
 			// An IdP role name maps to one platform role (the table's unique
 			// index is on idp_role_name). A duplicate used to reach that index
 			// and answer 500; it is a conflict (owner decision #38).
@@ -77,8 +83,14 @@ type DeleteIdpRoleMappingCommand struct {
 }
 
 // DeleteIdpRoleMapping removes the mapping and emits [IdpRoleMappingDeleted].
-// Platform-level config (Authorize: Public); the controller gates on anchor.
-func DeleteIdpRoleMapping(repo *auth.IdpRoleMappingRepo) usecaseop.Operation[DeleteIdpRoleMappingCommand, IdpRoleMappingDeleted] {
+// Platform-level config (Authorize: Public); the controller gates on anchor
+// and passes the role repository so the caller's role ceiling applies to the
+// removed mapping too (SEC-02).
+func DeleteIdpRoleMapping(repo *auth.IdpRoleMappingRepo, roles ...*role.Repository) usecaseop.Operation[DeleteIdpRoleMappingCommand, IdpRoleMappingDeleted] {
+	var roleRepo *role.Repository
+	if len(roles) > 0 {
+		roleRepo = roles[0]
+	}
 	return usecaseop.Operation[DeleteIdpRoleMappingCommand, IdpRoleMappingDeleted]{
 		Name: "DeleteIdpRoleMapping",
 		Validate: func(_ context.Context, cmd DeleteIdpRoleMappingCommand) error {
@@ -95,6 +107,11 @@ func DeleteIdpRoleMapping(repo *auth.IdpRoleMappingRepo) usecaseop.Operation[Del
 			}
 			if m == nil {
 				return nil, httperror.NotFound("IdpRoleMapping", cmd.ID)
+			}
+			if ac := sharedauth.FromContext(ctx); ac != nil && roleRepo != nil {
+				if err := role.RequireRolesWithinCaller(ctx, ac, []string{m.PlatformRoleName}, role.PermissionsFrom(roleRepo)); err != nil {
+					return nil, err
+				}
 			}
 			event := IdpRoleMappingDeleted{
 				Metadata:    usecase.NewEventMetadata(ec, IdpRoleMappingDeletedType, Source, mappingSubject(m.ID)),

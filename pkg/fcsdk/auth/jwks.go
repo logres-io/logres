@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"strings"
 	"sync"
@@ -23,6 +24,10 @@ type TokenValidatorConfig struct {
 	IssuerURL string
 	// Audience is your application's expected aud claim. Defaults to "flowcatalyst".
 	Audience string
+	// RequireAPIToken restricts accepted tokens to those explicitly carrying
+	// token_use == "api", rejecting "identity" tokens (minted when apiAccess is
+	// disabled) and legacy marker-less tokens (""). Defaults to false.
+	RequireAPIToken bool
 	// JWKSRefreshInterval is how often jwx checks for key rotation.
 	// Defaults to 1 hour.
 	JWKSRefreshInterval time.Duration
@@ -42,11 +47,12 @@ type TokenValidatorConfig struct {
 // be on that list, so HS*, ES*, PS* and "none" are refused whatever the key set
 // holds.
 type TokenValidator struct {
-	cfg     TokenValidatorConfig
-	cache   *JwksCache
-	jwksURL string
-	once    sync.Once
-	initErr error
+	cfg   TokenValidatorConfig
+	cache *JwksCache
+
+	mu         sync.Mutex
+	jwksURL    string
+	registered bool
 }
 
 // NewTokenValidator builds a TokenValidator. The first call to Validate
@@ -85,10 +91,11 @@ func (v *TokenValidator) Validate(ctx context.Context, token string) (*AuthConte
 	if aerr != nil {
 		return nil, aerr
 	}
-	if err := v.ensureRegistered(ctx); err != nil {
+	jwksURL, err := v.ensureRegistered(ctx)
+	if err != nil {
 		return nil, err
 	}
-	set, err := v.cache.Get(ctx, v.jwksURL)
+	set, err := v.cache.Get(ctx, jwksURL)
 	if err != nil {
 		return nil, newErr(KindDiscovery, "fetch JWKS: "+err.Error())
 	}
@@ -111,11 +118,8 @@ func (v *TokenValidator) Validate(ctx context.Context, token string) (*AuthConte
 	if derr != nil {
 		return nil, derr
 	}
-	// Only an API credential is an authority for an application backend: an
-	// ALLOWLIST ("api", "identity", or no marker on older tokens). Field and
-	// any future token class are refused rather than treated as empty-authority.
-	if claims.TokenUse != "" && claims.TokenUse != "api" && claims.TokenUse != "identity" {
-		return nil, newErr(KindInvalidToken, "token_use "+claims.TokenUse+" is not an API credential")
+	if err := validateAccessTokenUse(claims, v.cfg.RequireAPIToken); err != nil {
+		return nil, err
 	}
 	return NewAuthContext(claims, token), nil
 }
@@ -132,36 +136,50 @@ func (v *TokenValidator) ValidateBearer(ctx context.Context, authHeader string) 
 // RefreshJWKS forces an immediate re-fetch of the JWKS, useful after a
 // known key rotation. Subsequent Validate calls will see the new keys.
 func (v *TokenValidator) RefreshJWKS(ctx context.Context) error {
-	if v.jwksURL == "" {
-		if err := v.ensureRegistered(ctx); err != nil {
-			return err
-		}
+	jwksURL, err := v.ensureRegistered(ctx)
+	if err != nil {
+		return err
 	}
-	return v.cache.Refresh(ctx, v.jwksURL)
+	return v.cache.Refresh(ctx, jwksURL)
 }
 
-func (v *TokenValidator) ensureRegistered(ctx context.Context) error {
-	v.once.Do(func() {
-		url, err := discoverJWKSURL(ctx, v.cfg.HTTPClient, v.cfg.IssuerURL)
-		if err != nil {
-			v.initErr = err
-			return
-		}
-		v.jwksURL = url
-		if err := v.cache.Register(url); err != nil {
-			v.initErr = newErr(KindDiscovery, "register JWKS URL: "+err.Error())
-		}
-	})
-	return v.initErr
+func (v *TokenValidator) ensureRegistered(ctx context.Context) (string, error) {
+	if err := ctx.Err(); err != nil {
+		return "", newErr(KindDiscovery, err.Error())
+	}
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	if v.registered {
+		return v.jwksURL, nil
+	}
+	if err := ctx.Err(); err != nil {
+		return "", newErr(KindDiscovery, err.Error())
+	}
+	discCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 15*time.Second)
+	defer cancel()
+	url, err := discoverJWKSURL(discCtx, v.cfg.HTTPClient, v.cfg.IssuerURL)
+	if err != nil {
+		return "", err
+	}
+	if err := v.cache.Register(url); err != nil {
+		return "", newErr(KindDiscovery, "register JWKS URL: "+err.Error())
+	}
+	v.jwksURL = url
+	v.registered = true
+	if err := ctx.Err(); err != nil {
+		return "", newErr(KindDiscovery, err.Error())
+	}
+	return v.jwksURL, nil
 }
 
 // JwksCache wraps jwx's jwkfetch.Cache so callers don't have to deal with
 // the underlying lifetime context.
 type JwksCache struct {
-	once    sync.Once
-	inner   *jwkfetch.Cache
-	initErr error
-	rwInt   time.Duration
+	once       sync.Once
+	inner      *jwkfetch.Cache
+	initErr    error
+	rwInt      time.Duration
+	httpClient *http.Client
 
 	mu        sync.Mutex
 	attempted map[string]bool // URLs whose first fetch has been tried
@@ -173,14 +191,24 @@ func NewJwksCache(httpClient *http.Client, refreshInterval time.Duration) *JwksC
 	// context.Background so the cache lives for the process lifetime.
 	// Callers that need finer control can build the underlying cache
 	// themselves and wrap it.
-	_ = httpClient // not used: the cache fetches with jwx's default client
-	return &JwksCache{rwInt: refreshInterval}
+	if httpClient == nil {
+		httpClient = defaultHTTPClient()
+	}
+	return &JwksCache{rwInt: refreshInterval, httpClient: httpClient}
 }
 
 // init starts the underlying cache on first use (NewJwksCache has no error return).
 func (c *JwksCache) init() error {
 	c.once.Do(func() {
-		c.inner, c.initErr = jwkfetch.NewCache(context.Background(), httprc.NewClient())
+		hc := c.httpClient
+		if hc == nil {
+			hc = defaultHTTPClient()
+		}
+		c.inner, c.initErr = jwkfetch.NewCache(
+			context.Background(),
+			httprc.NewClient(httprc.WithHTTPClient(hc)),
+			jwkfetch.WithHTTPClient(hc),
+		)
 	})
 	return c.initErr
 }
@@ -254,12 +282,14 @@ func discoverJWKSURL(ctx context.Context, httpClient *http.Client, issuerURL str
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
 		return "", newErr(KindDiscovery, fmt.Sprintf("GET %s: HTTP %d", url, resp.StatusCode))
 	}
 	var doc discoveryDoc
-	if err := json.NewDecoder(resp.Body).Decode(&doc); err != nil {
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&doc); err != nil {
 		return "", newErr(KindDiscovery, "parse discovery doc: "+err.Error())
 	}
+	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
 	if doc.JwksURI == "" {
 		return "", newErr(KindDiscovery, "discovery doc missing jwks_uri")
 	}

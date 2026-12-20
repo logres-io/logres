@@ -20,6 +20,9 @@ type jobState struct {
 
 	// jobs holds all active, holding, and recently-settled jobs keyed by ID.
 	jobs map[string]*dispatchjob.DispatchJob
+	// lsnByID tracks the latest WAL LSN that created or mutated each job so
+	// terminal jobs are evicted only after downstream retention floors pass them.
+	lsnByID map[string]uint64
 	// attempts holds recorded delivery attempts per job ID (oldest first).
 	attempts map[string][]dispatchjob.Attempt
 	// groups holds per-message_group ordered indices for non-nil groups.
@@ -41,6 +44,7 @@ func newJobState(maxLiveJobs int) *jobState {
 	return &jobState{
 		maxLiveJobs:  maxLiveJobs,
 		jobs:         make(map[string]*dispatchjob.DispatchJob),
+		lsnByID:      make(map[string]uint64),
 		attempts:     make(map[string][]dispatchjob.Attempt),
 		groups:       make(map[string]*groupIndex),
 		queued:       make(map[string]*dispatchjob.DispatchJob),
@@ -386,7 +390,7 @@ func (s *jobState) normalizeFanOut(jobs []dispatchjob.FanOutJob, now time.Time) 
 	return s.normalizeCreateBatch(converted, now)
 }
 
-func (s *jobState) applyCreateBatch(jobs []dispatchjob.DispatchJob) []dispatchjob.JobRow {
+func (s *jobState) applyCreateBatch(jobs []dispatchjob.DispatchJob, lsn uint64) []dispatchjob.JobRow {
 	rows := make([]dispatchjob.JobRow, 0, len(jobs))
 	for i := range jobs {
 		j := cloneJob(&jobs[i])
@@ -395,6 +399,7 @@ func (s *jobState) applyCreateBatch(jobs []dispatchjob.DispatchJob) []dispatchjo
 		}
 		ptr := &j
 		s.jobs[ptr.ID] = ptr
+		s.lsnByID[ptr.ID] = lsn
 		s.indexAdd(ptr)
 		rows = append(rows, toJobRow(ptr))
 	}
@@ -413,7 +418,7 @@ func resetJobForRetry(j *dispatchjob.DispatchJob) {
 	j.ExpiresAt = nil
 }
 
-func (s *jobState) applyTransition(rec *transitionRecord) []string {
+func (s *jobState) applyTransition(rec *transitionRecord, lsn uint64) []string {
 	var moved []string
 	at := normTime(rec.At)
 
@@ -520,6 +525,7 @@ func (s *jobState) applyTransition(rec *transitionRecord) []string {
 		}
 
 		s.indexAdd(j)
+		s.lsnByID[id] = lsn
 		if rec.Attempt != nil {
 			s.attempts[id] = append(s.attempts[id], cloneAttempt(*rec.Attempt))
 		}
@@ -544,7 +550,7 @@ func rowToStored(row payloadstore.Row) *payloadstore.Stored {
 	return st
 }
 
-func (s *jobState) applyEditPayload(rec *editPayloadRecord) bool {
+func (s *jobState) applyEditPayload(rec *editPayloadRecord, lsn uint64) bool {
 	j, ok := s.jobs[rec.ID]
 	if !ok {
 		return false
@@ -566,7 +572,68 @@ func (s *jobState) applyEditPayload(rec *editPayloadRecord) bool {
 		j.PayloadContentType = *rec.Edit.ContentType
 	}
 	j.UpdatedAt = s.bumpTimestamp(j.UpdatedAt, rec.At)
+	s.lsnByID[rec.ID] = lsn
 	return true
+}
+
+func isEvictableTerminalStatus(st common.DispatchStatus) bool {
+	switch st {
+	case common.DispatchCompleted, common.DispatchCancelled, common.DispatchExpired:
+		return true
+	case common.DispatchPending, common.DispatchQueued, common.DispatchProcessing, common.DispatchFailed:
+		return false
+	default:
+		return false
+	}
+}
+
+// evictTerminal removes non-holding terminal jobs (COMPLETED, CANCELLED,
+// EXPIRED — never FAILED/ERROR which hold BLOCK_ON_ERROR groups) and their
+// attempts once their last mutation LSN is <= maxEvictLSN.
+func (s *jobState) evictTerminal(maxEvictLSN uint64) int {
+	if maxEvictLSN == 0 {
+		return 0
+	}
+	evicted := 0
+	for id, j := range s.jobs {
+		if !isEvictableTerminalStatus(j.Status) {
+			continue
+		}
+		if s.lsnByID[id] > maxEvictLSN {
+			continue
+		}
+		s.indexRemove(j)
+		delete(s.jobs, id)
+		delete(s.attempts, id)
+		delete(s.lsnByID, id)
+		evicted++
+	}
+	if evicted > 0 {
+		s.updateMetrics()
+	}
+	return evicted
+}
+
+// liveAndHoldingJobs snapshots all live (PENDING due + future, QUEUED,
+// PROCESSING, IN_PROGRESS) and group-holding (FAILED, ERROR) jobs ordered by
+// (created_at, id) ascending for clean cutover export back to PostgreSQL.
+func (s *jobState) liveAndHoldingJobs() []dispatchjob.DispatchJob {
+	out := make([]dispatchjob.DispatchJob, 0, len(s.jobs))
+	for _, j := range s.jobs {
+		if isLiveStatus(j.Status) || isTerminalFailureHoldingStatus(j.Status) {
+			out = append(out, cloneJob(j))
+		}
+	}
+	slices.SortFunc(out, func(a, b dispatchjob.DispatchJob) int {
+		if !a.CreatedAt.Equal(b.CreatedAt) {
+			if a.CreatedAt.Before(b.CreatedAt) {
+				return -1
+			}
+			return 1
+		}
+		return strings.Compare(a.ID, b.ID)
+	})
+	return out
 }
 
 // ── Guard evaluation (returns the exact matching IDs to persist to WAL) ──

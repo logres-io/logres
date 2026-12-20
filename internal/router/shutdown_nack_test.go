@@ -2,6 +2,7 @@ package router
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"runtime"
@@ -176,4 +177,102 @@ func TestNotifierCriticalBurstIsFlushedWithoutAGoroutineEach(t *testing.T) {
 	require.Eventually(t, func() bool { return posts.Load() >= 1 }, 2*time.Second, 5*time.Millisecond,
 		"a CRITICAL warning still flushes promptly")
 	assert.LessOrEqual(t, posts.Load(), int64(2), "the burst is sent as one batch, not one request per warning")
+}
+
+// ctxCheckingConsumer rejects Nack calls whose context is already cancelled,
+// matching real network broker clients (SQS, Postgres, NATS).
+type ctxCheckingConsumer struct {
+	grConsumer
+	liveNacks atomic.Int64
+	deadNacks atomic.Int64
+}
+
+func (c *ctxCheckingConsumer) Nack(ctx context.Context, receipt string, delay *uint32) error {
+	if ctx.Err() != nil {
+		c.deadNacks.Add(1)
+		return ctx.Err()
+	}
+	c.liveNacks.Add(1)
+	return c.grConsumer.Nack(ctx, receipt, delay)
+}
+
+func TestNackMsgReplacesCancelledContextWithLiveTimeout(t *testing.T) {
+	c := &ctxCheckingConsumer{}
+	c.id = "q-ctx"
+	tracker := NewInFlightTracker()
+	p := NewPool(common.PoolConfig{Code: "P", Concurrency: 1}, &grMediator{outcome: common.Success(200)}, tracker,
+		func(string) queue.Consumer { return c })
+
+	qm := grMsg("m-cancel", "http://127.0.0.1:1/x")
+	tracker.Register(common.NewInFlightMessage(&qm.Message, qm.BrokerMessageID, qm.QueueIdentifier, "", qm.ReceiptHandle))
+
+	cancelled, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	p.nackMsg(cancelled, qm, new(uint32(10)), "consumer cancelled")
+	assert.Equal(t, int64(1), c.liveNacks.Load(), "nackMsg must supply a live bounded context when caller ctx is cancelled")
+	assert.Equal(t, int64(0), c.deadNacks.Load())
+	assert.Equal(t, 0, tracker.Count())
+}
+
+func TestPoolStopDrainsAndNacksBufferedImmediateMessages(t *testing.T) {
+	med := &holdingMediator{release: make(chan struct{})}
+	defer close(med.release)
+	c := &ctxCheckingConsumer{}
+	c.id = "q-imm"
+	tracker := NewInFlightTracker()
+	p := NewPool(common.PoolConfig{Code: "IMM", Concurrency: 1}, med, tracker,
+		func(string) queue.Consumer { return c })
+
+	// First message holds the sole concurrency slot.
+	first := grMsg("imm-0", "http://127.0.0.1:1/x")
+	tracker.Register(common.NewInFlightMessage(&first.Message, first.BrokerMessageID, first.QueueIdentifier, "", first.ReceiptHandle))
+	p.submit(context.Background(), first)
+	require.Eventually(t, func() bool { return med.started.Load() == 1 }, 2*time.Second, 5*time.Millisecond)
+
+	// Submit 10 more immediate messages: 1 parks on sem.acquireOrStop in
+	// startImmediate, and 9 buffer in p.immQ.
+	const queued = 10
+	for i := 1; i <= queued; i++ {
+		qm := grMsg(fmt.Sprintf("imm-%d", i), "http://127.0.0.1:1/x")
+		tracker.Register(common.NewInFlightMessage(&qm.Message, qm.BrokerMessageID, qm.QueueIdentifier, "", qm.ReceiptHandle))
+		p.submit(context.Background(), qm)
+	}
+	require.Equal(t, uint32(queued), p.QueueSize())
+
+	// Stop the pool while consumer context is still live and med is still holding imm-0.
+	p.Stop()
+
+	require.Eventually(t, func() bool { return c.liveNacks.Load() == queued }, 2*time.Second, 5*time.Millisecond,
+		"all waiting immediate messages (both in immQ and parked on sem) must be NACKed promptly on Stop")
+	assert.Equal(t, uint32(0), p.QueueSize())
+	// Only imm-0 (still actively mediating) remains tracked.
+	assert.Equal(t, 1, tracker.Count())
+}
+
+func TestRunImmediateRetryBackoffInterruptedByContextNacksMessage(t *testing.T) {
+	// On a consumer that does not honour delayed returns (e.g. NATS), RateLimited(5)
+	// triggers in-pipeline BrokerRetry backoff sleep (5s).
+	med := &grMediator{outcome: common.RateLimited(5)}
+	c := &ctxCheckingConsumer{}
+	c.id = "q-retry"
+	c.neverHonoursDelayedReturn.Store(true)
+	tracker := NewInFlightTracker()
+	p := NewPool(common.PoolConfig{Code: "RETRY", Concurrency: 1}, med, tracker,
+		func(string) queue.Consumer { return c })
+
+	ctx, cancel := context.WithCancel(context.Background())
+	qm := grMsg("retry-1", "http://127.0.0.1:1/x")
+	tracker.Register(common.NewInFlightMessage(&qm.Message, qm.BrokerMessageID, qm.QueueIdentifier, "", qm.ReceiptHandle))
+	p.submit(ctx, qm)
+
+	// Wait until the first attempt fails and re-queues into backoff sleep (QueueSize == 1).
+	require.Eventually(t, func() bool { return med.called.Load() && p.QueueSize() == 1 }, 2*time.Second, 5*time.Millisecond)
+
+	// Interrupt retry backoff via context cancellation: must NACK with a live context!
+	cancel()
+	require.Eventually(t, func() bool { return c.liveNacks.Load() == 1 }, 2*time.Second, 5*time.Millisecond)
+	assert.Equal(t, int64(0), c.deadNacks.Load())
+	assert.Equal(t, uint32(0), p.QueueSize())
+	assert.Equal(t, 0, tracker.Count())
 }

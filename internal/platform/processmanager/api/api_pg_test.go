@@ -24,8 +24,9 @@ func TestMain(m *testing.M) { testpg.RunMain(m) }
 
 func anchorCtx(req *http.Request) *http.Request {
 	ac := &auth.AuthContext{
-		PrincipalID: "prn_0H8ADMIN00001",
-		Scope:       auth.ScopeAnchor,
+		PrincipalID:     "prn_0H8ADMIN00001",
+		Scope:           auth.ScopeAnchor,
+		AllApplications: true,
 		Permissions: []string{
 			"platform:messaging:process:view",
 			"platform:messaging:process:create",
@@ -55,7 +56,19 @@ func TestProcessManagerAPI_ScenarioRegisterBindDeliverAndInspect(t *testing.T) {
 		return rec
 	}
 
-	// 1. Sync a Scenario for app "orders".
+	// 1. Sync a Scenario for app "orders" (and verify app-confined caller without access gets 403).
+	confinedReq := httptest.NewRequest(http.MethodPost, "/api/applications/orders/process-scenarios/sync", bytes.NewBufferString(`{"scenarios":[]}`))
+	confinedReq = confinedReq.WithContext(auth.WithContext(confinedReq.Context(), &auth.AuthContext{
+		PrincipalID:     "prn_0H8OTHERAPP01",
+		Scope:           auth.ScopeAnchor,
+		AllApplications: false,
+		Applications:    []string{"app_other"},
+		Permissions:     []string{"platform:messaging:process:sync"},
+	}))
+	confinedRec := httptest.NewRecorder()
+	r.ServeHTTP(confinedRec, confinedReq)
+	require.Equal(t, http.StatusForbidden, confinedRec.Code)
+
 	rec := do(http.MethodPost, "/api/applications/orders/process-scenarios/sync", map[string]any{
 		"scenarios": []map[string]any{{
 			"code":                 "orders:sales:order-to-cash",

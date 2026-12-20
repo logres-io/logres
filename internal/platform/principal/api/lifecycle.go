@@ -178,20 +178,26 @@ func (s *State) resetPassword(ctx context.Context, in *resetPasswordInput) (*api
 	if in.Body.RequirePasswordChange != nil {
 		requireChange = *in.Body.RequirePasswordChange
 	}
+	genPw := boolOrFalse(in.Body.GeneratePassword)
 	ec := auth.NewExecutionContext(ctx)
 	if _, err := usecaseop.Run(ctx, s.UoW, operations.ResetPassword(s.Repo),
 		operations.ResetPasswordCommand{
 			ID:                        in.ID,
 			NewPassword:               in.Body.NewPassword,
-			GeneratePassword:          boolOrFalse(in.Body.GeneratePassword),
+			GeneratePassword:          genPw,
 			EnforcePasswordComplexity: in.Body.EnforcePasswordComplexity,
 			RequirePasswordChange:     requireChange,
 		}, ec); err != nil {
+		if genPw {
+			operations.DiscardGeneratedPasswordForExecution(ec.ExecutionID, string(in.ID))
+		}
 		return nil, err
 	}
 	resp := ResetPasswordResponse{Message: "Password reset successfully"}
-	if pw, ok := operations.PopGeneratedPassword(string(in.ID)); ok {
-		resp.GeneratedPassword = &pw
+	if genPw {
+		if pw, ok := operations.PopGeneratedPasswordForExecution(ec.ExecutionID, string(in.ID)); ok {
+			resp.GeneratedPassword = &pw
+		}
 	}
 	return &apicommon.Out[ResetPasswordResponse]{Body: resp}, nil
 }
@@ -312,7 +318,7 @@ func (s *State) resetTwoFactor(ctx context.Context, in *apicommon.IDInput) (*api
 	if _, err := s.Repo.InvalidateSessions(ctx, p.ID); err != nil {
 		return nil, usecase.Internal("SESSIONS", "invalidate sessions failed", err)
 	}
-	if p.UserIdentity != nil {
+	if p.UserIdentity != nil && !p.Synthetic {
 		s.Notifier.TwoFactorReset(ctx, p.UserIdentity.Email)
 	}
 	if s.Audit != nil {

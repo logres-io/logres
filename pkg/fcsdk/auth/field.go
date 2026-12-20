@@ -12,6 +12,7 @@ import (
 	"math/big"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -160,11 +161,12 @@ type FieldActor struct {
 
 // FieldTokenVerifier verifies field access tokens and their DPoP proofs.
 type FieldTokenVerifier struct {
-	cfg     FieldTokenVerifierConfig
-	cache   *JwksCache
-	jwksURL string
-	once    sync.Once
-	initErr error
+	cfg   FieldTokenVerifierConfig
+	cache *JwksCache
+
+	mu         sync.Mutex
+	jwksURL    string
+	registered bool
 }
 
 // NewFieldTokenVerifier builds a verifier.
@@ -188,47 +190,82 @@ func NewFieldTokenVerifier(cfg FieldTokenVerifierConfig) *FieldTokenVerifier {
 	return &FieldTokenVerifier{cfg: cfg, cache: NewJwksCache(cfg.HTTPClient, cfg.JWKSRefreshInterval)}
 }
 
-func (v *FieldTokenVerifier) keys(ctx context.Context) (jwk.Set, error) {
-	v.once.Do(func() {
-		u := v.cfg.JWKSURL
-		if u == "" {
-			var err error
-			if u, err = discoverJWKSURL(ctx, v.cfg.HTTPClient, v.cfg.Issuer); err != nil {
-				v.initErr = err
-				return
-			}
-		}
-		v.jwksURL = u
-		if err := v.cache.Register(u); err != nil {
-			v.initErr = newErr(KindDiscovery, "register JWKS URL: "+err.Error())
-		}
-	})
-	if v.initErr != nil {
-		return nil, v.initErr
+func (v *FieldTokenVerifier) ensureRegistered(ctx context.Context) (string, error) {
+	if err := ctx.Err(); err != nil {
+		return "", newErr(KindDiscovery, err.Error())
 	}
-	set, err := v.cache.Get(ctx, v.jwksURL)
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	if v.registered {
+		return v.jwksURL, nil
+	}
+	if err := ctx.Err(); err != nil {
+		return "", newErr(KindDiscovery, err.Error())
+	}
+	u := v.cfg.JWKSURL
+	if u == "" {
+		discCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 15*time.Second)
+		defer cancel()
+		var err error
+		if u, err = discoverJWKSURL(discCtx, v.cfg.HTTPClient, v.cfg.Issuer); err != nil {
+			return "", err
+		}
+	}
+	if err := v.cache.Register(u); err != nil {
+		return "", newErr(KindDiscovery, "register JWKS URL: "+err.Error())
+	}
+	v.jwksURL = u
+	v.registered = true
+	if err := ctx.Err(); err != nil {
+		return "", newErr(KindDiscovery, err.Error())
+	}
+	return v.jwksURL, nil
+}
+
+func (v *FieldTokenVerifier) keys(ctx context.Context) (jwk.Set, error) {
+	jwksURL, err := v.ensureRegistered(ctx)
+	if err != nil {
+		return nil, err
+	}
+	set, err := v.cache.Get(ctx, jwksURL)
 	if err != nil {
 		return nil, newErr(KindDiscovery, "fetch JWKS: "+err.Error())
 	}
 	return set, nil
 }
 
+type fieldAudience []string
+
+func (a *fieldAudience) UnmarshalJSON(b []byte) error {
+	var s string
+	if err := json.Unmarshal(b, &s); err == nil {
+		*a = fieldAudience{s}
+		return nil
+	}
+	var arr []string
+	if err := json.Unmarshal(b, &arr); err == nil {
+		*a = fieldAudience(arr)
+		return nil
+	}
+	return fmt.Errorf("aud claim must be a string or array of strings, got %s", b)
+}
+
 type fieldClaims struct {
-	Iss              string   `json:"iss"`
-	Sub              string   `json:"sub"`
-	Aud              Audience `json:"aud"`
-	Exp              int64    `json:"exp"`
-	Jti              string   `json:"jti"`
-	TokenUse         string   `json:"token_use"`
-	ClientID         string   `json:"client_id"`
-	ClientIdentifier string   `json:"client_identifier"`
-	WorkerCode       string   `json:"worker_code"`
-	Name             string   `json:"name"`
-	DeviceID         string   `json:"device_id"`
-	DeviceMode       string   `json:"device_mode"`
-	SID              string   `json:"sid"`
-	AMR              []string `json:"amr"`
-	AuthTime         int64    `json:"auth_time"`
+	Iss              string        `json:"iss"`
+	Sub              string        `json:"sub"`
+	Aud              fieldAudience `json:"aud"`
+	Exp              int64         `json:"exp"`
+	Jti              string        `json:"jti"`
+	TokenUse         string        `json:"token_use"`
+	ClientID         string        `json:"client_id"`
+	ClientIdentifier string        `json:"client_identifier"`
+	WorkerCode       string        `json:"worker_code"`
+	Name             string        `json:"name"`
+	DeviceID         string        `json:"device_id"`
+	DeviceMode       string        `json:"device_mode"`
+	SID              string        `json:"sid"`
+	AMR              []string      `json:"amr"`
+	AuthTime         int64         `json:"auth_time"`
 	Cnf              struct {
 		JKT string `json:"jkt"`
 	} `json:"cnf"`
@@ -306,8 +343,8 @@ func (v *FieldTokenVerifier) Verify(ctx context.Context, authorizationHeader, dp
 	if c.TokenUse != "field" {
 		return nil, fieldErr(FieldReasonWrongTokenUse, "token_use is "+c.TokenUse)
 	}
-	if string(c.Aud) != v.cfg.AppCode {
-		return nil, fieldErr(FieldReasonWrongAud, "aud is "+string(c.Aud))
+	if !slices.Contains(c.Aud, v.cfg.AppCode) {
+		return nil, fieldErr(FieldReasonWrongAud, "aud is "+strings.Join(c.Aud, ","))
 	}
 	if c.PCR {
 		return nil, fieldErr(FieldReasonPCR, "the token may only change the PIN")
@@ -340,7 +377,7 @@ func (v *FieldTokenVerifier) Verify(ctx context.Context, authorizationHeader, dp
 	}
 	p := &FieldPrincipal{
 		WorkerID: c.Sub, ClientID: c.ClientID, ClientIdentifier: c.ClientIdentifier, WorkerCode: c.WorkerCode,
-		Name: c.Name, AppCode: string(c.Aud), DeviceID: c.DeviceID, DeviceMode: c.DeviceMode, SessionID: c.SID,
+		Name: c.Name, AppCode: v.cfg.AppCode, DeviceID: c.DeviceID, DeviceMode: c.DeviceMode, SessionID: c.SID,
 		AMR: c.AMR, AuthTime: time.Unix(c.AuthTime, 0).UTC(), ExpiresAt: time.Unix(c.Exp, 0).UTC(),
 		JKT: proof.jkt, TokenID: c.Jti, Test: c.Test, Shared: c.Shared, LinkedPrincipalID: c.LinkedPrincipalID,
 	}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/logres-io/logres/internal/platform/shared/email"
@@ -353,9 +354,6 @@ func (s *Service) VerifyRecoveryCode(ctx context.Context, principalID, code stri
 // GenerateRecoveryCodes replaces the user's recovery-code set with a fresh
 // batch and returns the plaintext codes (shown to the user exactly once).
 func (s *Service) GenerateRecoveryCodes(ctx context.Context, principalID string) ([]string, error) {
-	if err := s.repo.DeleteRecoveryCodes(ctx, principalID); err != nil {
-		return nil, err
-	}
 	plain := make([]string, 0, s.cfg.RecoveryCodeCount)
 	rows := make([]*RecoveryCode, 0, s.cfg.RecoveryCodeCount)
 	for i := 0; i < s.cfg.RecoveryCodeCount; i++ {
@@ -366,7 +364,7 @@ func (s *Service) GenerateRecoveryCodes(ctx context.Context, principalID string)
 		plain = append(plain, code)
 		rows = append(rows, NewRecoveryCode(principalID, sha256Hex(normalizeRecoveryCode(code))))
 	}
-	if err := s.repo.InsertRecoveryCodes(ctx, rows); err != nil {
+	if err := s.repo.ReplaceRecoveryCodes(ctx, principalID, rows); err != nil {
 		return nil, err
 	}
 	return plain, nil
@@ -458,7 +456,18 @@ func (s *Service) RevokeAllTrustedDevices(ctx context.Context, principalID strin
 
 // issueEmailPin clears outstanding PINs of the purpose, mints + stores a fresh
 // one, and emails it. Email delivery errors propagate (the user needs the PIN).
+// Outbound email is suppressed for synthetic principals (G-07).
 func (s *Service) issueEmailPin(ctx context.Context, principalID, emailAddr string, purpose EmailPinPurpose) error {
+	if strings.TrimSpace(emailAddr) == "" {
+		return errors.New("mfa: email address is required")
+	}
+	synthetic, err := s.repo.IsSyntheticPrincipal(ctx, principalID)
+	if err != nil {
+		return err
+	}
+	if synthetic {
+		return nil
+	}
 	if err := s.repo.DeleteEmailPinsByPrincipal(ctx, principalID, purpose); err != nil {
 		return err
 	}
@@ -477,30 +486,13 @@ func (s *Service) issueEmailPin(ctx context.Context, principalID, emailAddr stri
 	})
 }
 
-// verifyEmailPin checks code against the latest PIN of the purpose. A correct
-// code burns the PIN; a wrong code increments attempts and burns the PIN once
-// the ceiling is hit. Expired/absent/exhausted all return (false, nil).
+// verifyEmailPin checks code against the latest PIN of the purpose under a
+// transactional row lock (SEC-14). A correct code burns the PIN once; a wrong
+// code increments attempts and burns the PIN once the ceiling is hit.
+// Expired/absent/exhausted all return (false, nil).
 func (s *Service) verifyEmailPin(ctx context.Context, principalID, code string, purpose EmailPinPurpose) (bool, error) {
-	row, err := s.repo.FindLatestEmailPin(ctx, principalID, purpose)
-	if err != nil || row == nil {
-		return false, err
-	}
-	if row.IsExpired() || row.Attempts >= s.cfg.EmailPinMaxAttempts {
-		_ = s.repo.DeleteEmailPin(ctx, row.ID) // best-effort cleanup
-		return false, nil
-	}
-	if constantTimeEqual(row.PinHash, sha256Hex(trimPin(code))) {
-		if err := s.repo.DeleteEmailPin(ctx, row.ID); err != nil {
-			return false, err
-		}
-		return true, nil
-	}
-	n, err := s.repo.IncrementEmailPinAttempts(ctx, row.ID)
-	if err != nil {
-		return false, err
-	}
-	if n >= s.cfg.EmailPinMaxAttempts {
-		_ = s.repo.DeleteEmailPin(ctx, row.ID)
-	}
-	return false, nil
+	candidateHash := sha256Hex(trimPin(code))
+	return s.repo.VerifyAndConsumeEmailPin(ctx, principalID, purpose, func(storedHash string) bool {
+		return constantTimeEqual(storedHash, candidateHash)
+	}, s.cfg.EmailPinMaxAttempts)
 }

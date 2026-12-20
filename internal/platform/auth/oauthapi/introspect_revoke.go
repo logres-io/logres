@@ -6,6 +6,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"strings"
 
 	"github.com/go-chi/chi/v5"
 
@@ -13,6 +14,7 @@ import (
 	"github.com/logres-io/logres/internal/platform/auth/accesstokenstore"
 	"github.com/logres-io/logres/internal/platform/auth/authservice"
 	"github.com/logres-io/logres/internal/platform/auth/grantstore"
+	sharedauth "github.com/logres-io/logres/internal/platform/shared/auth"
 )
 
 // validateAccessToken validates either an opaque "fc_at_..." platform bearer
@@ -40,27 +42,28 @@ func (s *State) RegisterRevokeRoutes(r chi.Router) {
 // authenticateClientOrBearer authorizes a call to a protected OAuth
 // endpoint (introspect/revoke) via either a valid Bearer access token or
 // client credentials (Basic header / body). It returns the authenticated OAuth
-// client, or nil when the caller authenticated with a Bearer token (a bearer
-// carries no OAuth client identity), plus the error (nil = authorized).
+// client, or the validated Bearer claims when the caller authenticated with a
+// Bearer token, plus the error (nil = authorized).
 // bearerAllowed=false refuses the Bearer path (client credentials only).
-func (s *State) authenticateClientOrBearer(r *http.Request, clientIDBody, clientSecretBody string, bearerAllowed bool) (*auth.OAuthClient, *oauthError) {
+func (s *State) authenticateClientOrBearer(r *http.Request, clientIDBody, clientSecretBody string, bearerAllowed bool) (*auth.OAuthClient, *authservice.AccessTokenClaims, *oauthError) {
 	if authHeader := r.Header.Get("Authorization"); authHeader != "" {
 		if token := authservice.ExtractBearerToken(authHeader); token != "" {
 			if !bearerAllowed {
-				return nil, newOAuthError(http.StatusUnauthorized, "invalid_client", "Client authentication required")
+				return nil, nil, newOAuthError(http.StatusUnauthorized, "invalid_client", "Client authentication required")
 			}
-			if _, err := s.validateAccessToken(r.Context(), token); err != nil {
-				return nil, newOAuthError(http.StatusUnauthorized, "invalid_token", "Token is invalid or expired")
+			claims, err := s.validateAccessToken(r.Context(), token)
+			if err != nil {
+				return nil, nil, newOAuthError(http.StatusUnauthorized, "invalid_token", "Token is invalid or expired")
 			}
-			return nil, nil
+			return nil, claims, nil
 		}
 		// A non-Bearer scheme (Basic ...) falls through to client auth.
 	}
 	client, errResp := s.authenticateClient(r, clientIDBody, clientSecretBody)
 	if errResp != nil {
-		return nil, errResp
+		return nil, nil, errResp
 	}
-	return client, nil
+	return client, nil, nil
 }
 
 // IntrospectResponse is the RFC 7662 result. Every field except `active`
@@ -85,12 +88,19 @@ type IntrospectResponse struct {
 // caller, then echoes the token's claims when valid or {active:false}
 // otherwise — always 200.
 func (s *State) Introspect(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("Pragma", "no-cache")
 	if err := r.ParseForm(); err != nil {
 		writeOAuthError(w, http.StatusBadRequest, "invalid_request", "Malformed form body")
 		return
 	}
-	if _, errResp := s.authenticateClientOrBearer(r, r.PostFormValue("client_id"), r.PostFormValue("client_secret"), !s.IntrospectClientAuthOnly); errResp != nil {
+	client, _, errResp := s.authenticateClientOrBearer(r, r.PostFormValue("client_id"), r.PostFormValue("client_secret"), !s.IntrospectClientAuthOnly)
+	if errResp != nil {
 		errResp.write(w)
+		return
+	}
+	if client != nil && client.SecretRef == nil {
+		writeOAuthError(w, http.StatusUnauthorized, "invalid_client", "Public clients cannot authenticate to the introspection endpoint")
 		return
 	}
 
@@ -137,20 +147,44 @@ func (s *State) Revoke(w http.ResponseWriter, r *http.Request) {
 		writeOAuthError(w, http.StatusBadRequest, "invalid_request", "Malformed form body")
 		return
 	}
-	client, errResp := s.authenticateClientOrBearer(r, r.PostFormValue("client_id"), r.PostFormValue("client_secret"), true)
+	client, bearerClaims, errResp := s.authenticateClientOrBearer(r, r.PostFormValue("client_id"), r.PostFormValue("client_secret"), true)
 	if errResp != nil {
 		errResp.write(w)
 		return
+	}
+	var bearerIsAdmin bool
+	if client == nil {
+		if bearerClaims == nil ||
+			strings.HasPrefix(bearerClaims.Subject, portalSubjectPrefix) ||
+			(bearerClaims.TokenUse != "" && bearerClaims.TokenUse != authservice.TokenUseAPI) {
+			writeOAuthError(w, http.StatusUnauthorized, "invalid_token", "Token is not permitted to revoke platform tokens")
+			return
+		}
+		bearerIsAdmin = s.isBearerAnchorIAMAdmin(r.Context(), bearerClaims)
 	}
 
 	rawToken := r.PostFormValue("token")
 	if accesstokenstore.IsOpaqueToken(rawToken) {
 		if s.AccessTokens != nil {
+			tok, lookupErr := s.AccessTokens.Lookup(r.Context(), rawToken)
 			if client != nil && !s.RevokeAnyClient {
-				if tok, err := s.AccessTokens.Lookup(r.Context(), rawToken); err == nil &&
-					tok != nil && tok.OAuthClientID != "" && tok.OAuthClientID != client.ClientID {
+				if client.SecretRef == nil {
+					if lookupErr != nil || tok == nil || tok.OAuthClientID == "" || tok.OAuthClientID != client.ClientID {
+						if tok != nil && tok.OAuthClientID != client.ClientID {
+							slog.Warn("oauth revoke: public client rejected for unbound or foreign opaque access token",
+								"caller_client", client.ClientID, "token_client", tok.OAuthClientID)
+						}
+						w.WriteHeader(http.StatusOK)
+						return
+					}
+				} else if lookupErr == nil && tok != nil && tok.OAuthClientID != "" && tok.OAuthClientID != client.ClientID {
 					slog.Warn("oauth revoke: opaque access token belongs to another client; not revoked",
 						"caller_client", client.ClientID, "token_client", tok.OAuthClientID)
+					w.WriteHeader(http.StatusOK)
+					return
+				}
+			} else if client == nil && !bearerIsAdmin {
+				if lookupErr != nil || tok == nil || tok.PrincipalID != bearerClaims.Subject {
 					w.WriteHeader(http.StatusOK)
 					return
 				}
@@ -161,19 +195,36 @@ func (s *State) Revoke(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if s.RefreshTokens == nil {
+		w.WriteHeader(http.StatusOK)
+		return
+	}
+
 	// Refresh-token path (matched by hash). Best-effort; RFC 7009 mandates
 	// 200 even when the token is unknown.
 	tokenHash := grantstore.HashToken(rawToken)
 	stored, findErr := s.RefreshTokens.FindByHash(r.Context(), tokenHash)
-	// RFC 7009 §2.1: a client may only revoke tokens issued to it. A token
-	// bound to another client is left alone (still 200, so the response
-	// reveals nothing about the token). A Bearer caller has no client
-	// identity and is not checked; tokens with no client binding (session /
-	// legacy) are not checked.
 	if client != nil && !s.RevokeAnyClient {
-		if findErr == nil && stored != nil && stored.OAuthClientID != nil && *stored.OAuthClientID != client.ClientID {
+		if client.SecretRef == nil {
+			// Public clients have no secret, so they may only revoke refresh
+			// tokens explicitly bound to their client_id (never unbound session
+			// tokens or another client's tokens).
+			if findErr != nil || stored == nil || stored.OAuthClientID == nil || *stored.OAuthClientID == "" || *stored.OAuthClientID != client.ClientID {
+				if findErr == nil && stored != nil && (stored.OAuthClientID == nil || *stored.OAuthClientID != client.ClientID) {
+					slog.Warn("oauth revoke: public client rejected for unbound or foreign refresh token",
+						"caller_client", client.ClientID)
+				}
+				w.WriteHeader(http.StatusOK)
+				return
+			}
+		} else if findErr == nil && stored != nil && stored.OAuthClientID != nil && *stored.OAuthClientID != client.ClientID {
 			slog.Warn("oauth revoke: token belongs to another client; not revoked",
 				"caller_client", client.ClientID, "token_client", *stored.OAuthClientID)
+			w.WriteHeader(http.StatusOK)
+			return
+		}
+	} else if client == nil && !bearerIsAdmin {
+		if findErr != nil || stored == nil || stored.PrincipalID != bearerClaims.Subject {
 			w.WriteHeader(http.StatusOK)
 			return
 		}
@@ -183,6 +234,21 @@ func (s *State) Revoke(w http.ResponseWriter, r *http.Request) {
 		_, _ = s.AccessTokens.RevokeByFamily(r.Context(), *stored.TokenFamily)
 	}
 	w.WriteHeader(http.StatusOK)
+}
+
+func (s *State) isBearerAnchorIAMAdmin(ctx context.Context, claims *authservice.AccessTokenClaims) bool {
+	if claims == nil || claims.Tier != "ANCHOR" {
+		return false
+	}
+	var perms []string
+	if claims.Scope != "" {
+		perms = strings.Fields(claims.Scope)
+	} else if s.FlattenPermissions != nil && len(claims.Roles) > 0 {
+		if flattened, err := s.FlattenPermissions(ctx, claims.Roles); err == nil {
+			perms = flattened
+		}
+	}
+	return sharedauth.Grants(perms, "platform:iam:user:update")
 }
 
 // writeJSON renders v with the given status and Content-Type, without the

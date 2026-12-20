@@ -401,10 +401,10 @@ func nonNil(s []string) []string {
 }
 
 func (r *Repository) RecoverStuck(ctx context.Context, olderThan time.Duration) (int, error) {
-	cutoff := time.Now().Add(-olderThan)
 	tag, err := r.pool.Exec(ctx,
-		`UPDATE outbox_messages SET status = 0, updated_at = NOW()
-		  WHERE status = 9 AND updated_at < $1`, cutoff)
+		`UPDATE outbox_messages SET status = $1, updated_at = NOW()
+		  WHERE status = $2 AND updated_at < NOW() - ($3::bigint * INTERVAL '1 millisecond')`,
+		int(common.OutboxPending), int(common.OutboxInProgress), olderThan.Milliseconds())
 	if err != nil {
 		return 0, err
 	}

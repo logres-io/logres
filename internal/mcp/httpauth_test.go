@@ -113,3 +113,15 @@ func TestCheckHTTPBind(t *testing.T) {
 		}
 	}
 }
+
+func TestAuthTokenFromEnvDualPrefix(t *testing.T) {
+	t.Setenv("FC_MCP_AUTH_TOKEN", "legacy-tok")
+	t.Setenv("LOGRES_MCP_AUTH_TOKEN", "")
+	if got := AuthTokenFromEnv(); got != "legacy-tok" {
+		t.Fatalf("FC_ fallback: got %q, want legacy-tok", got)
+	}
+	t.Setenv("LOGRES_MCP_AUTH_TOKEN", "canonical-tok")
+	if got := AuthTokenFromEnv(); got != "canonical-tok" {
+		t.Fatalf("LOGRES_ precedence: got %q, want canonical-tok", got)
+	}
+}

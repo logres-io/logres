@@ -7,6 +7,7 @@ import (
 
 	"github.com/logres-io/go-sdk/outbox"
 	"github.com/logres-io/go-sdk/usecase"
+	"github.com/logres-io/go-sdk/usecasepgx"
 )
 
 type testEvent struct{}
@@ -26,7 +27,7 @@ func (testEvent) ToDataJSON() ([]byte, error) { return []byte(`{}`), nil }
 
 func jobIDs(p Plan[testEvent]) []string {
 	var out []string
-	for _, j := range p.(plan[testEvent]).jobs {
+	for _, j := range p.(plan[testEvent]).allJobs() {
 		out = append(out, j.ID)
 	}
 	return out
@@ -91,12 +92,29 @@ func TestPlanMergeAndPlanOf(t *testing.T) {
 	if len(mp.steps) != 2 {
 		t.Fatalf("merged steps = %d, want 2", len(mp.steps))
 	}
+	if len(mp.steps[0].jobs) != 1 || mp.steps[0].jobs[0].ID != "j1" {
+		t.Fatalf("step 0 jobs = %v, want [j1]", mp.steps[0].jobs)
+	}
+	if len(mp.steps[1].jobs) != 1 || mp.steps[1].jobs[0].ID != "j2" {
+		t.Fatalf("step 1 jobs = %v, want [j2]", mp.steps[1].jobs)
+	}
 	if got := jobIDs(merged); len(got) != 2 || got[0] != "j1" || got[1] != "j2" {
 		t.Fatalf("merged jobs = %v, want [j1 j2]", got)
 	}
-	// Original plans are untouched
+	// Original plans are untouched, even after calling Dispatch on merged
+	mergedPlus := merged.Dispatch(job("j3"))
+	mpPlus := mergedPlus.(plan[testEvent])
+	if len(mpPlus.steps[1].jobs) != 2 || mpPlus.steps[1].jobs[1].ID != "j3" {
+		t.Fatalf("merged.Dispatch(j3) step 1 jobs = %v, want [j2 j3]", mpPlus.steps[1].jobs)
+	}
+	if len(mp.steps[1].jobs) != 1 {
+		t.Fatalf("merged was mutated by Dispatch: %v", mp.steps[1].jobs)
+	}
 	if len(p1.(plan[testEvent]).steps) != 1 || len(jobIDs(p1)) != 1 {
 		t.Fatalf("p1 was mutated: steps=%d jobs=%v", len(p1.(plan[testEvent]).steps), jobIDs(p1))
+	}
+	if len(p2.(plan[secondTestEvent]).steps[0].jobs) != 1 {
+		t.Fatalf("p2 was mutated: jobs=%v", p2.(plan[secondTestEvent]).steps[0].jobs)
 	}
 
 	// PlanOf runs Validate + Execute (skips standalone Authorize for least-privilege composite ops)
@@ -131,5 +149,73 @@ func TestPlanMergeAndPlanOf(t *testing.T) {
 	// PlanAuthorizedOf enforces standalone Authorize
 	if _, err := PlanAuthorizedOf(t.Context(), op, "ok-id", usecase.ExecutionContext{}); err == nil {
 		t.Fatalf("expected authorization error from PlanAuthorizedOf")
+	}
+
+	// PlanOf fails closed when Authorize is nil (USECASE_MISCONFIGURED)
+	misconfigured := Operation[string, secondTestEvent]{
+		Name: "missing-authz",
+		Execute: func(_ context.Context, cmd string, _ usecase.ExecutionContext) (Plan[secondTestEvent], error) {
+			t.Fatal("Execute must not run when Authorize is nil in PlanOf")
+			return Emit(secondTestEvent{id: cmd}), nil
+		},
+	}
+	_, err = PlanOf(t.Context(), misconfigured, "ok-id", usecase.ExecutionContext{})
+	if ue := usecase.AsError(err); ue == nil || ue.Code != "USECASE_MISCONFIGURED" {
+		t.Fatalf("PlanOf with nil Authorize: got %v, want USECASE_MISCONFIGURED", err)
+	}
+}
+
+type stubEventOnlySink struct{}
+
+func (stubEventOnlySink) WriteEvent(context.Context, *usecasepgx.DbTx, usecase.DomainEvent) error {
+	return nil
+}
+
+func (stubEventOnlySink) WriteAudit(context.Context, *usecasepgx.DbTx, usecase.DomainEvent, any) error {
+	return nil
+}
+
+type stubDispatchSink struct{ stubEventOnlySink }
+
+func (stubDispatchSink) WriteDispatchJobs(context.Context, *usecasepgx.DbTx, []outbox.DispatchJob) error {
+	return nil
+}
+
+// TestPlanApplyPreValidatesJobsBeforeOpeningTransaction passes a UnitOfWork with
+// a nil pgxpool.Pool: if apply attempted to open a DB transaction before
+// validating jobs or sink support, uow.Pool().Begin would panic with a nil
+// pointer dereference.
+func TestPlanApplyPreValidatesJobsBeforeOpeningTransaction(t *testing.T) {
+	goodJob := outbox.NewDispatchJob("shop:ok", "https://a.example.com")
+	badJob := outbox.NewDispatchJob("Shop:bad", "https://a.example.com")
+
+	// 1. Invalid job on merged second step fails before pool.Begin, reporting index=1.
+	opInvalid := Operation[string, testEvent]{
+		Name:      "invalid-job",
+		Authorize: Public[string],
+		Execute: func(context.Context, string, usecase.ExecutionContext) (Plan[testEvent], error) {
+			p1 := Emit(testEvent{}).Dispatch(goodJob)
+			p2 := Emit(secondTestEvent{id: "2"}).Dispatch(badJob)
+			return p1.Merge(p2), nil
+		},
+	}
+	_, err := Run(t.Context(), usecasepgx.New(nil, stubDispatchSink{}), opInvalid, "cmd", usecase.ExecutionContext{})
+	ue := usecase.AsError(err)
+	if ue == nil || ue.Code != "DISPATCH_JOB_INVALID" || ue.Details["index"] != 1 {
+		t.Fatalf("got %v (details=%v), want DISPATCH_JOB_INVALID with index=1", err, ue)
+	}
+
+	// 2. Sink without DispatchJobSink fails before pool.Begin with DISPATCH_JOB_UNSUPPORTED.
+	opUnsupported := Operation[string, testEvent]{
+		Name:      "unsupported-sink",
+		Authorize: Public[string],
+		Execute: func(context.Context, string, usecase.ExecutionContext) (Plan[testEvent], error) {
+			return Emit(testEvent{}).Dispatch(goodJob), nil
+		},
+	}
+	_, err = Run(t.Context(), usecasepgx.New(nil, stubEventOnlySink{}), opUnsupported, "cmd", usecase.ExecutionContext{})
+	ue = usecase.AsError(err)
+	if ue == nil || ue.Code != "DISPATCH_JOB_UNSUPPORTED" {
+		t.Fatalf("got %v, want DISPATCH_JOB_UNSUPPORTED", err)
 	}
 }

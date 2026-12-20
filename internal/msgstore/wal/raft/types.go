@@ -8,24 +8,65 @@ package raft
 
 import (
 	"bytes"
+	"crypto/hkdf"
+	"crypto/sha256"
+	"crypto/tls"
 	"encoding/binary"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"net/url"
 	"strings"
 	"time"
 
+	"github.com/logres-io/logres/internal/envutil"
 	"github.com/logres-io/logres/internal/msgstore"
 	"github.com/logres-io/logres/internal/msgstore/wal/local"
+)
+
+const (
+	// RaftRPCAuthHKDFInfo is the domain-separated HKDF-SHA256 info string used
+	// when deriving a Raft RPC bearer token from LOGRES_APP_KEY.
+	RaftRPCAuthHKDFInfo = "logres/msgstore/raft-rpc/v1"
+
+	// DefaultQuorumTimeout bounds how long AppendBatch waits for a majority of
+	// peers to acknowledge an entry when the caller's context has no deadline.
+	DefaultQuorumTimeout = 10 * time.Second
 )
 
 var (
 	// ErrNotLeader is returned by AppendBatch when this node is not the active
 	// Raft leader (or loses leadership before a quorum acknowledges the entry).
 	ErrNotLeader = errors.New("raft wal: node is not leader")
+	// ErrQuorumTimeout is returned when a majority fails to acknowledge an entry
+	// before QuorumTimeout elapses.
+	ErrQuorumTimeout = errors.New("raft wal: timed out waiting for quorum")
 	// ErrClosed is returned after Close has been called.
 	ErrClosed = errors.New("raft wal: closed")
 )
+
+// DeriveAuthTokenFromAppKey derives a 32-byte (64-hex-char) Raft RPC bearer
+// token from appKey using HKDF-SHA256 with info "logres/msgstore/raft-rpc/v1".
+func DeriveAuthTokenFromAppKey(appKey []byte) string {
+	if len(appKey) == 0 {
+		return ""
+	}
+	derived, err := hkdf.Key(sha256.New, appKey, nil, RaftRPCAuthHKDFInfo, 32)
+	if err != nil {
+		return ""
+	}
+	return hex.EncodeToString(derived)
+}
+
+func resolveAuthTokenFromEnv() string {
+	if s := strings.TrimSpace(envutil.Get("FC_MSG_STORE_RAFT_SECRET")); s != "" {
+		return s
+	}
+	if appKey := strings.TrimSpace(envutil.Get("FLOWCATALYST_APP_KEY")); appKey != "" {
+		return DeriveAuthTokenFromAppKey([]byte(appKey))
+	}
+	return ""
+}
 
 // Peer identifies one voting member of the Raft cluster.
 type Peer struct {
@@ -52,6 +93,18 @@ type Config struct {
 	ElectionTimeoutMax time.Duration
 	// HeartbeatInterval controls leader heartbeat cadence.
 	HeartbeatInterval time.Duration
+	// QuorumTimeout bounds how long AppendBatch waits for quorum when the
+	// caller's context carries no deadline (default DefaultQuorumTimeout = 10s).
+	QuorumTimeout time.Duration
+	// AuthToken authenticates Raft peer RPCs via Authorization: Bearer <token>.
+	// Required whenever BindAddr is non-loopback. When empty, Open and
+	// ParseRaftURI check FC_MSG_STORE_RAFT_SECRET (or LOGRES_MSG_STORE_RAFT_SECRET)
+	// and fall back to DeriveAuthTokenFromAppKey(LOGRES_APP_KEY / FLOWCATALYST_APP_KEY).
+	AuthToken string
+	// TLSConfig optionally enables server-side TLS on the inbound HTTPTransport listener.
+	TLSConfig *tls.Config
+	// ClientTLSConfig optionally configures outbound client TLS on HTTPTransport.
+	ClientTLSConfig *tls.Config
 	// Transport optionally overrides the default HTTP/TCP transport (used by
 	// deterministic in-memory partition/failover tests).
 	Transport Transport
@@ -67,6 +120,9 @@ func (c Config) withDefaults() Config {
 	if c.HeartbeatInterval <= 0 {
 		c.HeartbeatInterval = max(c.ElectionTimeoutMin/3, 10*time.Millisecond)
 	}
+	if c.QuorumTimeout <= 0 {
+		c.QuorumTimeout = DefaultQuorumTimeout
+	}
 	if c.BindAddr == "" {
 		for _, p := range c.Peers {
 			if p.ID == c.NodeID {
@@ -74,6 +130,9 @@ func (c Config) withDefaults() Config {
 				break
 			}
 		}
+	}
+	if c.AuthToken == "" {
+		c.AuthToken = resolveAuthTokenFromEnv()
 	}
 	return c
 }
@@ -124,10 +183,11 @@ func ParseRaftURI(raw string) (Config, error) {
 		return Config{}, fmt.Errorf("raft wal: peers list must include self id %q", nodeID)
 	}
 	return Config{
-		NodeID:   nodeID,
-		BindAddr: bind,
-		Dir:      dir,
-		Peers:    peers,
+		NodeID:    nodeID,
+		BindAddr:  bind,
+		Dir:       dir,
+		Peers:     peers,
+		AuthToken: resolveAuthTokenFromEnv(),
 	}, nil
 }
 
@@ -139,6 +199,10 @@ type LogEntry struct {
 	Term     uint64           `json:"term"`
 	FirstLSN uint64           `json:"first_lsn"`
 	Frames   []msgstore.Frame `json:"frames,omitempty"`
+
+	// localLSN records the node-local wal/local LSN assigned when this entry
+	// was persisted to local disk, keeping PruneBefore in local WAL coordinates.
+	localLSN uint64
 }
 
 // LastLSN returns the highest message-store LSN carried by this entry.

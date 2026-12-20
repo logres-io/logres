@@ -12,6 +12,7 @@ import (
 	"github.com/logres-io/go-sdk/usecase"
 	"github.com/logres-io/go-sdk/usecasepgx"
 	"github.com/logres-io/logres/internal/ids"
+	"github.com/logres-io/logres/internal/platform/auth/authcache"
 	"github.com/logres-io/logres/internal/platform/credentialpublish"
 	"github.com/logres-io/logres/internal/platform/shared/encryption"
 	"github.com/logres-io/logres/internal/platform/shared/repocommon"
@@ -347,6 +348,48 @@ func (r *Repository) Persist(ctx context.Context, sa *ServiceAccount, tx *usecas
 		ServiceAccountID: &sa.ID, Name: sa.Name,
 	}); err != nil {
 		return err
+	}
+	if !sa.Active {
+		now := time.Now().UTC()
+		stamp := now.Truncate(time.Second)
+		rows, err := tx.Inner().Query(ctx,
+			`UPDATE iam_principals
+			    SET active = FALSE,
+			        updated_at = $2,
+			        sessions_valid_after = GREATEST(COALESCE(sessions_valid_after, $3), $3)
+			  WHERE service_account_id = $1
+			  RETURNING id`,
+			sa.ID, now, stamp)
+		if err != nil {
+			return fmt.Errorf("deactivate service account principal: %w", err)
+		}
+		var pids []string
+		for rows.Next() {
+			var pid string
+			if err := rows.Scan(&pid); err != nil {
+				rows.Close()
+				return fmt.Errorf("scan service account principal: %w", err)
+			}
+			pids = append(pids, pid)
+		}
+		rows.Close()
+		if err := rows.Err(); err != nil {
+			return fmt.Errorf("deactivate service account principal rows: %w", err)
+		}
+		for _, pid := range pids {
+			if _, err := tx.Inner().Exec(ctx,
+				`DELETE FROM iam_access_tokens WHERE principal_id = $1`, pid); err != nil {
+				return fmt.Errorf("delete service principal access tokens: %w", err)
+			}
+			if _, err := tx.Inner().Exec(ctx,
+				`UPDATE oauth_clients SET active = FALSE, updated_at = $2 WHERE service_account_principal_id = $1`,
+				pid, now); err != nil {
+				return fmt.Errorf("deactivate service account oauth clients: %w", err)
+			}
+			if err := authcache.NotifyPrincipal(ctx, tx.Inner(), pid); err != nil {
+				return fmt.Errorf("notify service principal auth cache: %w", err)
+			}
+		}
 	}
 	// The publish the operation asked for lands in this transaction, so a
 	// credential is never changed without its copy being queued.

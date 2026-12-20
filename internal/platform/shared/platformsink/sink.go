@@ -18,6 +18,7 @@ import (
 	"log/slog"
 	"reflect"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -83,6 +84,7 @@ type OutboxEvent struct {
 	MessageGroup    *string
 	CorrelationID   *string
 	CausationID     *string
+	Audience        *string
 	CreatedAt       time.Time
 }
 
@@ -238,9 +240,12 @@ func (s *Sink) writeEvent(ctx context.Context, tx pgx.Tx, event usecase.DomainEv
 	now := time.Now().UTC()
 	switch {
 	case s.outbox != nil:
-		var cidPtr, grpPtr, corrPtr, causPtr *string
+		var cidPtr, grpPtr, corrPtr, causPtr, audPtr *string
 		if v, ok := clientID.(string); ok && v != "" {
 			cidPtr = &v
+		}
+		if v, ok := audience.(string); ok && v != "" {
+			audPtr = &v
 		}
 		if v := event.MessageGroup(); v != "" {
 			grpPtr = &v
@@ -265,6 +270,7 @@ func (s *Sink) writeEvent(ctx context.Context, tx pgx.Tx, event usecase.DomainEv
 			MessageGroup:    grpPtr,
 			CorrelationID:   corrPtr,
 			CausationID:     causPtr,
+			Audience:        audPtr,
 			CreatedAt:       now,
 		})
 	case s.payloads.TableWrites():
@@ -370,7 +376,7 @@ func (*Sink) WriteAudit(ctx context.Context, tx *usecasepgx.DbTx, event usecase.
 		      operation_json, principal_id, application_id,
 		      client_id, performed_at)
 		 VALUES ($1, $2, $3, $4, $5::jsonb, $6, $7, $8, $9)`,
-		newAuditID(),
+		TakeTxAuditID(tx),
 		usecase.ExtractAggregateType(event.Subject()),
 		usecase.ExtractEntityID(event.Subject()),
 		cmdName,
@@ -400,4 +406,55 @@ func eventTime(e usecase.DomainEvent) time.Time {
 // is "aud" → "aud_<13>".
 func newAuditID() string {
 	return tsid.Generate(tsid.AuditLog)
+}
+
+type txAuditEntry struct {
+	id string
+	at time.Time
+}
+
+var (
+	txAuditMu  sync.Mutex
+	txAuditIDs = make(map[*usecasepgx.DbTx]txAuditEntry)
+)
+
+// ClaimTxAuditID reserves and returns the audit row ID that WriteAudit will use
+// for tx on the first call for tx, and returns "" on subsequent calls within
+// the same multi-row CommitAll transaction. Pluggable message-store persisters
+// record this ID in their WAL OperatorAuditIntent so normal execution
+// deduplicates on aud_logs(id) while a crash between WAL commit and Postgres
+// commit recovers the exact audit row on projection replay.
+func ClaimTxAuditID(tx *usecasepgx.DbTx) string {
+	if tx == nil {
+		return newAuditID()
+	}
+	now := time.Now().UTC()
+	txAuditMu.Lock()
+	defer txAuditMu.Unlock()
+	for k, v := range txAuditIDs {
+		if now.Sub(v.at) > 2*time.Minute {
+			delete(txAuditIDs, k)
+		}
+	}
+	if _, exists := txAuditIDs[tx]; exists {
+		return ""
+	}
+	id := newAuditID()
+	txAuditIDs[tx] = txAuditEntry{id: id, at: now}
+	return id
+}
+
+// TakeTxAuditID consumes a previously claimed audit ID for tx, or generates a
+// fresh one when none was claimed.
+func TakeTxAuditID(tx *usecasepgx.DbTx) string {
+	if tx == nil {
+		return newAuditID()
+	}
+	txAuditMu.Lock()
+	defer txAuditMu.Unlock()
+	if entry, ok := txAuditIDs[tx]; ok {
+		delete(txAuditIDs, tx)
+		return entry.id
+	}
+	return newAuditID()
 }

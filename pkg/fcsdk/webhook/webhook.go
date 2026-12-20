@@ -43,19 +43,29 @@ func ExtractHeaders(h http.Header) (signature, timestamp string) {
 	return signature, timestamp
 }
 
-// Verifier validates inbound webhook signatures.
+// DefaultMaxClockSkew is the default freshness window set by [NewVerifier].
+const DefaultMaxClockSkew = 5 * time.Minute
+
+// Verifier validates inbound webhook signatures. Always construct with
+// [NewVerifier] so [Verifier.MaxClockSkew] is initialised to
+// [DefaultMaxClockSkew].
 type Verifier struct {
 	secret []byte
 	// MaxClockSkew is how far the inbound timestamp may differ from now.
-	// Defaults to 5 minutes to allow for clock drift between sender and receiver.
+	// [NewVerifier] sets this to [DefaultMaxClockSkew] (5 minutes) to allow for
+	// clock drift between sender and receiver while blocking replay of old
+	// deliveries. Setting MaxClockSkew to 0 (or negative) disables timestamp
+	// freshness checks and should only be used in deterministic historical
+	// vector tests.
 	MaxClockSkew time.Duration
 }
 
-// NewVerifier wires a verifier with the supplied signing secret. An empty
-// secret does not panic here, but every [Verifier.Verify] call then fails
-// with [ErrMissingSecret]: a verifier is never usable with the empty key.
+// NewVerifier wires a verifier with the supplied signing secret and
+// [DefaultMaxClockSkew]. An empty secret does not panic here, but every
+// [Verifier.Verify] call then fails with [ErrMissingSecret]: a verifier is
+// never usable with the empty key.
 func NewVerifier(secret string) *Verifier {
-	return &Verifier{secret: []byte(secret), MaxClockSkew: 5 * time.Minute}
+	return &Verifier{secret: []byte(secret), MaxClockSkew: DefaultMaxClockSkew}
 }
 
 // Verify validates the signature header against the supplied body.

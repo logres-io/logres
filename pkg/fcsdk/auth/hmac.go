@@ -27,6 +27,9 @@ func NewHmacTokenValidator(secret, issuer, audience string) *HmacTokenValidator 
 // Validate verifies the HS256 signature, issuer, audience, and exp/nbf. The
 // token must be spelled exactly as issued, as for [TokenValidator.Validate].
 func (v *HmacTokenValidator) Validate(token string) (*AuthContext, error) {
+	if len(v.secret) == 0 {
+		return nil, newErr(KindConfig, "HMAC signing secret must not be empty")
+	}
 	if err := checkSpelling(token); err != nil {
 		return nil, err
 	}
@@ -42,6 +45,9 @@ func (v *HmacTokenValidator) Validate(token string) (*AuthContext, error) {
 	claims, derr := decodeAccessTokenClaims(token)
 	if derr != nil {
 		return nil, derr
+	}
+	if err := validateAccessTokenUse(claims, false); err != nil {
+		return nil, err
 	}
 	return NewAuthContext(claims, token), nil
 }

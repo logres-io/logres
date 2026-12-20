@@ -18,12 +18,6 @@ import (
 	"github.com/logres-io/logres/internal/platform/auth/sessiontoken"
 )
 
-// Webhook signature headers (the platform's delivery signing).
-const (
-	headerSignature = webhook.ValidatorSignatureHeader
-	headerTimestamp = webhook.ValidatorTimestampHeader
-)
-
 // PermVersionInvoke lets a caller invoke an explicit version (/fn/{a}@vN/…).
 const PermVersionInvoke = "platform:function:version:invoke"
 
@@ -168,12 +162,14 @@ func clientCodes(in []string) []string {
 	return out
 }
 
-// verifyWebhook checks the platform's delivery signature over the raw body.
+// verifyWebhook checks the platform's delivery signature over the raw body,
+// accepting both canonical X-Logres-* and legacy X-FlowCatalyst-* headers.
 func verifyWebhook(secret string, r *http.Request, body []byte) bool {
 	if secret == "" {
 		return false
 	}
-	return webhook.NewValidator(secret).Validate(r.Header.Get(headerSignature), r.Header.Get(headerTimestamp), body) == nil
+	sig, ts := webhook.ExtractHeaders(r.Header)
+	return webhook.NewValidator(secret).Validate(sig, ts, body) == nil
 }
 
 // hasPermission is the platform's rule: exact, or segment-wise with `*`

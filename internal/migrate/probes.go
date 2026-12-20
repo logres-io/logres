@@ -121,6 +121,8 @@ var effectProbes = map[int64]string{
 	84:  colExists("fng_functions", "service_account_id"),
 	86:  idxExists("idx_msg_dispatch_jobs_read_connection_created"),
 	87:  tblExists("fng_trace_log"),
+	92:  both(colExists("fng_trace_contexts", "indefinite"), both(idxExists("idx_fng_trace_log_created_at"), idxExists("idx_fng_trace_log_function_created_at"))),
+	94:  both(tblExists("ing_trace_log"), colExists("ing_exchange_metrics", "polls")),
 	95:  tblExists("field_identities"),
 	101: tblExists("field_badges"),
 	102: colExists("field_identities", "linked_principal_id"),
@@ -159,6 +161,9 @@ var effectProbes = map[int64]string{
 	170: tblExists("oauth_resources"),
 	172: colExists("oauth_oidc_login_states", "oauth_resource"),
 	192: both(tblExists("field_shared_worker_apps"), colExists("field_identities", "is_shared")),
+	199: both(idxExists("idx_aud_logs_entity_id_performed"), idxExists("idx_aud_logs_principal_performed")),
+	203: colExists("msg_platform_event_outbox", "audience_application_code"),
+	204: both(partitioned("aud_logs"), both(partitioned("fng_trace_log"), partitioned("ing_trace_log"))),
 }
 
 // impliedBy: a migration with no effect of its own (it only alters columns of

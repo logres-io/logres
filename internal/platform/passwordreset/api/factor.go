@@ -229,6 +229,7 @@ func (s *State) passkeyBegin(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Token string `json:"token"`
 	}
+	r.Body = http.MaxBytesReader(w, r.Body, 64<<10)
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		httperror.Write(w, usecase.Validation("INVALID_BODY", "malformed request body"))
 		return

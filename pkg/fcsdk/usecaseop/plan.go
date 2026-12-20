@@ -12,14 +12,14 @@ import (
 // AnyPlan is any [Plan] regardless of its result event type, so [Plan.Merge] can combine plans
 // from multiple operations into one atomic transaction. Only this package implements it.
 type AnyPlan interface {
-	planParts() planParts
+	planSteps() []planStep
 }
 
 type scopedStep func(ctx context.Context, s *usecasepgx.TxScopedUnitOfWork, command any, opts ...usecasepgx.CommitOption) error
 
-type planParts struct {
-	steps []scopedStep
-	jobs  []outbox.DispatchJob
+type planStep struct {
+	run  scopedStep
+	jobs []outbox.DispatchJob
 }
 
 // Plan describes pending changes and the domain events they produce, built
@@ -78,42 +78,77 @@ type Plan[E usecase.DomainEvent] interface {
 	applyScoped(ctx context.Context, s *usecasepgx.TxScopedUnitOfWork, command any) (E, error)
 }
 
-// plan is the only Plan implementation: primary event, ordered scoped steps,
-// and dispatch jobs to write in the same transaction.
+// plan is the only Plan implementation: primary event and ordered scoped steps,
+// each carrying the dispatch jobs bound to that step's event.
 type plan[E usecase.DomainEvent] struct {
 	event E
-	steps []scopedStep
-	jobs  []outbox.DispatchJob
+	steps []planStep
 }
 
 func (p plan[E]) Event() E { return p.event }
 
-func (p plan[E]) planParts() planParts {
-	return planParts{steps: p.steps, jobs: p.jobs}
+func (p plan[E]) planSteps() []planStep { return p.steps }
+
+func (p plan[E]) allJobs() []outbox.DispatchJob {
+	var out []outbox.DispatchJob
+	for _, st := range p.steps {
+		out = append(out, st.jobs...)
+	}
+	return out
 }
 
 func (p plan[E]) Dispatch(jobs ...outbox.DispatchJob) Plan[E] {
+	if len(jobs) == 0 || len(p.steps) == 0 {
+		return p
+	}
+	steps := slices.Clone(p.steps)
+	last := len(steps) - 1
 	// Clip so that two Dispatch calls on one plan never share a backing array.
-	p.jobs = append(slices.Clip(p.jobs), jobs...)
+	steps[last].jobs = append(slices.Clip(steps[last].jobs), jobs...)
+	p.steps = steps
 	return p
 }
 
 func (p plan[E]) Merge(others ...AnyPlan) Plan[E] {
 	steps := slices.Clip(p.steps)
-	jobs := slices.Clip(p.jobs)
 	for _, o := range others {
 		if o == nil {
 			continue
 		}
-		parts := o.planParts()
-		steps = append(steps, parts.steps...)
-		jobs = append(jobs, parts.jobs...)
+		steps = append(steps, o.planSteps()...)
 	}
-	return plan[E]{event: p.event, steps: steps, jobs: jobs}
+	return plan[E]{event: p.event, steps: steps}
+}
+
+func (p plan[E]) validateJobs(sink usecasepgx.Sink) error {
+	idx := 0
+	for _, st := range p.steps {
+		for _, j := range st.jobs {
+			if err := j.Validate(); err != nil {
+				return usecase.Internal("DISPATCH_JOB_INVALID", err.Error(), nil).
+					WithDetails(map[string]any{"index": idx})
+			}
+			idx++
+		}
+	}
+	if idx > 0 {
+		if _, ok := sink.(usecasepgx.DispatchJobSink); !ok {
+			return usecase.Internal("DISPATCH_JOB_UNSUPPORTED",
+				"the configured sink cannot write dispatch jobs (it does not implement usecasepgx.DispatchJobSink)", nil)
+		}
+	}
+	return nil
 }
 
 func (p plan[E]) apply(ctx context.Context, uow *usecasepgx.UnitOfWork, command any) (E, error) {
 	var zero E
+	var sink usecasepgx.Sink
+	if uow != nil {
+		sink = uow.Sink()
+	}
+	if err := p.validateJobs(sink); err != nil {
+		return zero, err
+	}
 	err := usecasepgx.RunErr(ctx, uow, func(s *usecasepgx.TxScopedUnitOfWork) error {
 		_, err := p.applyScoped(ctx, s, command)
 		return err
@@ -126,16 +161,19 @@ func (p plan[E]) apply(ctx context.Context, uow *usecasepgx.UnitOfWork, command 
 
 func (p plan[E]) applyScoped(ctx context.Context, s *usecasepgx.TxScopedUnitOfWork, command any) (E, error) {
 	var zero E
-	var opts []usecasepgx.CommitOption
-	if len(p.jobs) > 0 {
-		opts = []usecasepgx.CommitOption{usecasepgx.WithDispatchJobs(p.jobs...)}
+	var sink usecasepgx.Sink
+	if s != nil {
+		sink = s.Sink()
 	}
-	for i, step := range p.steps {
+	if err := p.validateJobs(sink); err != nil {
+		return zero, err
+	}
+	for _, step := range p.steps {
 		var stepOpts []usecasepgx.CommitOption
-		if i == 0 {
-			stepOpts = opts
+		if len(step.jobs) > 0 {
+			stepOpts = []usecasepgx.CommitOption{usecasepgx.WithDispatchJobs(step.jobs...)}
 		}
-		if err := step(ctx, s, command, stepOpts...); err != nil {
+		if err := step.run(ctx, s, command, stepOpts...); err != nil {
 			return zero, err
 		}
 	}
@@ -151,10 +189,10 @@ func Save[A usecase.HasID, E usecase.DomainEvent](
 ) Plan[E] {
 	return plan[E]{
 		event: event,
-		steps: []scopedStep{func(ctx context.Context, s *usecasepgx.TxScopedUnitOfWork, command any, opts ...usecasepgx.CommitOption) error {
+		steps: []planStep{{run: func(ctx context.Context, s *usecasepgx.TxScopedUnitOfWork, command any, opts ...usecasepgx.CommitOption) error {
 			_, err := usecase.Into(usecasepgx.CommitScoped(ctx, s, agg, repo, event, command, opts...))
 			return err
-		}},
+		}}},
 	}
 }
 
@@ -166,10 +204,10 @@ func Delete[A usecase.HasID, E usecase.DomainEvent](
 ) Plan[E] {
 	return plan[E]{
 		event: event,
-		steps: []scopedStep{func(ctx context.Context, s *usecasepgx.TxScopedUnitOfWork, command any, opts ...usecasepgx.CommitOption) error {
+		steps: []planStep{{run: func(ctx context.Context, s *usecasepgx.TxScopedUnitOfWork, command any, opts ...usecasepgx.CommitOption) error {
 			_, err := usecase.Into(usecasepgx.CommitDeleteScoped(ctx, s, agg, repo, event, command, opts...))
 			return err
-		}},
+		}}},
 	}
 }
 
@@ -177,10 +215,10 @@ func Delete[A usecase.HasID, E usecase.DomainEvent](
 func Emit[E usecase.DomainEvent](event E) Plan[E] {
 	return plan[E]{
 		event: event,
-		steps: []scopedStep{func(ctx context.Context, s *usecasepgx.TxScopedUnitOfWork, command any, opts ...usecasepgx.CommitOption) error {
+		steps: []planStep{{run: func(ctx context.Context, s *usecasepgx.TxScopedUnitOfWork, command any, opts ...usecasepgx.CommitOption) error {
 			_, err := usecase.Into(usecasepgx.EmitEventScoped(ctx, s, event, command, opts...))
 			return err
-		}},
+		}}},
 	}
 }
 
@@ -193,10 +231,10 @@ func SaveAll[A usecase.HasID, E usecase.DomainEvent](
 ) Plan[E] {
 	return plan[E]{
 		event: event,
-		steps: []scopedStep{func(ctx context.Context, s *usecasepgx.TxScopedUnitOfWork, command any, opts ...usecasepgx.CommitOption) error {
+		steps: []planStep{{run: func(ctx context.Context, s *usecasepgx.TxScopedUnitOfWork, command any, opts ...usecasepgx.CommitOption) error {
 			_, err := usecase.Into(usecasepgx.CommitAllScoped(ctx, s, aggs, repo, event, command, opts...))
 			return err
-		}},
+		}}},
 	}
 }
 
@@ -212,9 +250,9 @@ func Sync[A usecase.HasID, RE usecase.DomainEvent](
 ) Plan[RE] {
 	return plan[RE]{
 		event: rollup,
-		steps: []scopedStep{func(ctx context.Context, s *usecasepgx.TxScopedUnitOfWork, command any, opts ...usecasepgx.CommitOption) error {
+		steps: []planStep{{run: func(ctx context.Context, s *usecasepgx.TxScopedUnitOfWork, command any, opts ...usecasepgx.CommitOption) error {
 			_, err := usecase.Into(usecasepgx.CommitSyncScoped(ctx, s, repo, saves, deletes, rollup, command, opts...))
 			return err
-		}},
+		}}},
 	}
 }

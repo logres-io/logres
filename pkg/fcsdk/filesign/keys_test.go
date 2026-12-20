@@ -6,6 +6,8 @@ import (
 	"math/big"
 	"net/http"
 	"net/http/httptest"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -127,4 +129,36 @@ func TestParseJWK_RSAExponentValidation(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestJWKSFetcher_DoubleCheckedLockingCoalescesConcurrentRefreshes(t *testing.T) {
+	t.Parallel()
+
+	sk, err := GenerateEd25519Key("ed-1")
+	require.NoError(t, err)
+	ks, err := KeySetFromSigners(sk)
+	require.NoError(t, err)
+	jwksBytes, err := ks.MarshalJWKS()
+	require.NoError(t, err)
+
+	var fetches atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		fetches.Add(1)
+		time.Sleep(25 * time.Millisecond) // widen race window so concurrent callers queue on fetchMu
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write(jwksBytes)
+	}))
+	defer srv.Close()
+
+	f := NewJWKSFetcher(srv.URL, srv.Client())
+	var wg sync.WaitGroup
+	for range 16 {
+		wg.Go(func() {
+			pub, err := f.Key(t.Context(), "ed-1")
+			assert.NoError(t, err)
+			assert.NotNil(t, pub)
+		})
+	}
+	wg.Wait()
+	assert.Equal(t, int32(1), fetches.Load(), "16 concurrent cold-cache Key lookups must coalesce into 1 HTTP fetch")
 }

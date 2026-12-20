@@ -12,6 +12,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -57,13 +59,40 @@ func (r *Repository) Insert(ctx context.Context, l *Log) error {
 	return r.InsertBatch(ctx, []*Log{l})
 }
 
-// InsertBatch writes audit rows as one pipelined pgx batch — a single round
-// trip and implicit transaction, so a 100-item ingest batch is all-or-nothing
-// instead of 100 sequential auto-committed inserts.
+// InsertBatch writes audit rows as one pipelined pgx batch inside a single
+// transaction, so a 100-item ingest batch is all-or-nothing instead of 100
+// sequential auto-committed inserts. Because aud_logs is range-partitioned by
+// performed_at (PRIMARY KEY (id, performed_at)), InsertBatch also checks id
+// uniqueness across all partitions using the leading column of aud_logs_pkey.
 func (r *Repository) InsertBatch(ctx context.Context, logs []*Log) error {
 	if len(logs) == 0 {
 		return nil
 	}
+	ids := make([]string, len(logs))
+	seen := make(map[string]struct{}, len(logs))
+	for i, l := range logs {
+		if _, dup := seen[l.ID]; dup {
+			return fmt.Errorf("insert aud_logs: duplicate id %q in batch", l.ID)
+		}
+		seen[l.ID] = struct{}{}
+		ids[i] = l.ID
+	}
+
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("insert aud_logs: begin: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	var existingID string
+	err = tx.QueryRow(ctx, `SELECT id FROM aud_logs WHERE id = ANY($1) LIMIT 1`, ids).Scan(&existingID)
+	if err == nil {
+		return fmt.Errorf("insert aud_logs: duplicate id %q", existingID)
+	}
+	if !errors.Is(err, pgx.ErrNoRows) {
+		return fmt.Errorf("insert aud_logs: check existing ids: %w", err)
+	}
+
 	batch := &pgx.Batch{}
 	for _, l := range logs {
 		var opJSON any
@@ -79,12 +108,18 @@ func (r *Repository) InsertBatch(ctx context.Context, logs []*Log) error {
 			l.ID, l.EntityType, l.EntityID, l.Operation,
 			opJSON, l.PrincipalID, l.ApplicationID, l.ClientID, l.PerformedAt)
 	}
-	br := r.pool.SendBatch(ctx, batch)
-	defer br.Close()
+	br := tx.SendBatch(ctx, batch)
 	for range logs {
-		if _, err := br.Exec(); err != nil {
-			return fmt.Errorf("insert aud_logs: %w", err)
+		if _, execErr := br.Exec(); execErr != nil {
+			_ = br.Close()
+			return fmt.Errorf("insert aud_logs: %w", execErr)
 		}
+	}
+	if closeErr := br.Close(); closeErr != nil {
+		return fmt.Errorf("insert aud_logs: %w", closeErr)
+	}
+	if commitErr := tx.Commit(ctx); commitErr != nil {
+		return fmt.Errorf("insert aud_logs: commit: %w", commitErr)
 	}
 	return nil
 }
@@ -352,4 +387,146 @@ func AccessibleClients(ac *auth.AuthContext) *[]string {
 // CanSee reports whether ac may read the audit row l under AccessibleClients.
 func CanSee(ac *auth.AuthContext, l *Log) bool {
 	return ac.IsAnchor() || (l.ClientID != nil && ac.CanAccessClient(*l.ClientID))
+}
+
+// ─── Yearly partition maintenance (migration 204) ───────────────────────────
+//
+// aud_logs is range-partitioned by year on performed_at (aud_logs_YYYY +
+// aud_logs_default). Audit logs are retained indefinitely by default (configured
+// retention <= 0 never drops partitions), and any positive configured retention
+// is clamped to at least MinAuditRetentionYears (7 years).
+
+// MinAuditRetentionYears is the minimum allowed retention window when automatic
+// audit partition dropping is enabled.
+const MinAuditRetentionYears = 7
+
+const auditPartitionPrefix = "aud_logs_"
+
+// EffectiveRetentionYears returns 0 (never drop) when configured <= 0, and
+// clamps positive values to at least MinAuditRetentionYears.
+func EffectiveRetentionYears(configured int) int {
+	if configured <= 0 {
+		return 0
+	}
+	return max(configured, MinAuditRetentionYears)
+}
+
+// EffectiveCutoff computes the exclusive upper-bound cutoff for dropping old
+// yearly audit partitions as of now. Returns ok=false when configuredYears <= 0
+// (keep audit partitions indefinitely).
+func EffectiveCutoff(now time.Time, configuredYears int) (time.Time, bool) {
+	years := EffectiveRetentionYears(configuredYears)
+	if years <= 0 {
+		return time.Time{}, false
+	}
+	return now.UTC().AddDate(-years, 0, 0), true
+}
+
+func (r *Repository) isPartitioned(ctx context.Context) (bool, error) {
+	var relkind string
+	err := r.pool.QueryRow(ctx,
+		`SELECT relkind::text FROM pg_class WHERE relname = 'aud_logs' AND relnamespace = current_schema()::regnamespace`).Scan(&relkind)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return false, nil
+		}
+		return false, fmt.Errorf("audit is_partitioned: %w", err)
+	}
+	return relkind == "p", nil
+}
+
+// EnsureYearlyPartition creates the aud_logs_YYYY partition covering at's UTC
+// calendar year if aud_logs is partitioned and the partition does not yet exist.
+func (r *Repository) EnsureYearlyPartition(ctx context.Context, at time.Time) error {
+	partitioned, err := r.isPartitioned(ctx)
+	if err != nil {
+		return err
+	}
+	if !partitioned {
+		return nil
+	}
+	start := yearStart(at)
+	end := start.AddDate(1, 0, 0)
+	name := fmt.Sprintf("%s%04d", auditPartitionPrefix, start.Year())
+	_, err = r.pool.Exec(ctx, fmt.Sprintf(
+		`CREATE TABLE IF NOT EXISTS %s PARTITION OF aud_logs FOR VALUES FROM ('%s') TO ('%s')`,
+		pgQuoteIdent(name), start.Format("2006-01-02"), end.Format("2006-01-02")))
+	if err != nil {
+		return fmt.Errorf("ensure_yearly_partition %s: %w", name, err)
+	}
+	return nil
+}
+
+// DropPartitionsOlderThan drops aud_logs_YYYY yearly partitions whose entire
+// range ends on or before cutoff. The DEFAULT partition and any child not
+// matching aud_logs_YYYY are never touched.
+func (r *Repository) DropPartitionsOlderThan(ctx context.Context, cutoff time.Time) ([]string, error) {
+	partitioned, err := r.isPartitioned(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if !partitioned {
+		return nil, nil
+	}
+	cutoff = cutoff.UTC()
+	rows, err := r.pool.Query(ctx, `
+		SELECT child.relname
+		  FROM pg_inherits i
+		  JOIN pg_class parent ON i.inhparent = parent.oid
+		  JOIN pg_class child  ON i.inhrelid  = child.oid
+		 WHERE parent.relname = 'aud_logs'
+		   AND parent.relnamespace = current_schema()::regnamespace`)
+	if err != nil {
+		return nil, fmt.Errorf("audit list_partitions: %w", err)
+	}
+	var names []string
+	for rows.Next() {
+		var n string
+		if err := rows.Scan(&n); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		names = append(names, n)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	var dropped []string
+	for _, name := range names {
+		end, ok := yearlyPartitionEnd(name)
+		if !ok {
+			continue
+		}
+		if !end.After(cutoff) {
+			if _, err := r.pool.Exec(ctx, fmt.Sprintf(`DROP TABLE IF EXISTS %s`, pgQuoteIdent(name))); err != nil {
+				return dropped, fmt.Errorf("drop audit partition %s: %w", name, err)
+			}
+			dropped = append(dropped, name)
+		}
+	}
+	return dropped, nil
+}
+
+func yearStart(t time.Time) time.Time {
+	t = t.UTC()
+	return time.Date(t.Year(), 1, 1, 0, 0, 0, 0, time.UTC)
+}
+
+func yearlyPartitionEnd(name string) (time.Time, bool) {
+	suffix := strings.TrimPrefix(name, auditPartitionPrefix)
+	if suffix == name || len(suffix) != 4 {
+		return time.Time{}, false
+	}
+	year, err := strconv.Atoi(suffix)
+	if err != nil || year < 1970 || year > 9999 {
+		return time.Time{}, false
+	}
+	start := time.Date(year, 1, 1, 0, 0, 0, 0, time.UTC)
+	return start.AddDate(1, 0, 0), true
+}
+
+func pgQuoteIdent(ident string) string {
+	return `"` + strings.ReplaceAll(ident, `"`, `""`) + `"`
 }

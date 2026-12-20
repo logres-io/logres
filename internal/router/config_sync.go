@@ -308,9 +308,13 @@ func (cs *ConfigSource) fetchOnce(ctx context.Context, url string) (*common.Rout
 		}
 		return nil, errors.New(msg)
 	}
-	body, err := io.ReadAll(resp.Body)
+	const maxConfigResponseBytes = 32 << 20
+	body, err := io.ReadAll(io.LimitReader(resp.Body, maxConfigResponseBytes+1))
 	if err != nil {
 		return nil, err
+	}
+	if int64(len(body)) > maxConfigResponseBytes {
+		return nil, fmt.Errorf("config fetch: response body exceeds %d bytes", maxConfigResponseBytes)
 	}
 	var cfg common.RouterConfig
 	if err := json.Unmarshal(body, &cfg); err != nil {

@@ -5,12 +5,12 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"os"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
 
 	"github.com/logres-io/go-sdk/usecasepgx"
+	"github.com/logres-io/logres/internal/envutil"
 	"github.com/logres-io/logres/internal/platform/auth/passwordhash"
 	"github.com/logres-io/logres/internal/platform/emaildomainmapping"
 	"github.com/logres-io/logres/internal/platform/identityprovider"
@@ -51,8 +51,8 @@ func (s *Seeder) seedBootstrapAdmin(ctx context.Context) error {
 		return nil
 	}
 
-	email := strings.TrimSpace(os.Getenv(EnvBootstrapEmail))
-	password := os.Getenv(EnvBootstrapPassword)
+	email := strings.TrimSpace(envutil.Get(EnvBootstrapEmail))
+	password := envutil.Get(EnvBootstrapPassword)
 	if email == "" || password == "" {
 		slog.Warn("no bootstrap admin configured — set "+EnvBootstrapEmail+" + "+EnvBootstrapPassword+" to create one",
 			"email_set", email != "", "password_set", password != "")
@@ -63,7 +63,7 @@ func (s *Seeder) seedBootstrapAdmin(ctx context.Context) error {
 		slog.Warn("invalid bootstrap email format; skipping", "email", email)
 		return nil
 	}
-	name := os.Getenv(EnvBootstrapName)
+	name := envutil.Get(EnvBootstrapName)
 	if name == "" {
 		name = bootstrapDefaultName
 	}

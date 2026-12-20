@@ -41,12 +41,18 @@ func TestSyncUsers_NeverReplacesAnExistingPasswordHashAndSaysSo(t *testing.T) {
 		return out.Body
 	}
 
-	const keep, fresh = "hashkeep-f13@example.test", "hashnew-f13@example.test"
-	sync(`{"principals":[{"email":"` + keep + `","name":"Keep","passwordHash":"$2y$10$originalhashvalue"}]}`)
+	const (
+		keep           = "hashkeep-f13@example.test"
+		fresh          = "hashnew-f13@example.test"
+		originalHash   = "$2y$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy"
+		replacementVal = "$2y$10$wS6x0fB8u/oY7zK9vP1nMe3qR4sT5uV6wX7yZ8aB9cD0eF1gH2iJ."
+		migratedHash   = "$2y$10$R9h/cIPz0gi.URNNX3kh2OPST9/PgBkqquzi.Ss7KIUgO2t0jWMUW"
+	)
+	sync(`{"principals":[{"email":"` + keep + `","name":"Keep","passwordHash":"` + originalHash + `"}]}`)
 
 	got := sync(`{"principals":[` +
-		`{"email":"HashKeep-F13@Example.test","name":"Kept","passwordHash":"$2y$10$replacementhashvalue"},` +
-		`{"email":"` + fresh + `","name":"New","passwordHash":"$2y$10$migratedhashvalue"}]}`)
+		`{"email":"HashKeep-F13@Example.test","name":"Kept","passwordHash":"` + replacementVal + `"},` +
+		`{"email":"` + fresh + `","name":"New","passwordHash":"` + migratedHash + `"}]}`)
 	assert.Equal(t, []string{keep}, got.PasswordHashIgnored)
 	assert.Equal(t, uint32(1), got.Created)
 	assert.Equal(t, uint32(1), got.Updated)
@@ -54,12 +60,12 @@ func TestSyncUsers_NeverReplacesAnExistingPasswordHashAndSaysSo(t *testing.T) {
 	kept, err := s.Repo.FindByEmail(ctx, keep)
 	require.NoError(t, err)
 	require.NotNil(t, kept.UserIdentity.PasswordHash)
-	assert.Equal(t, "$2y$10$originalhashvalue", *kept.UserIdentity.PasswordHash)
+	assert.Equal(t, originalHash, *kept.UserIdentity.PasswordHash)
 	assert.Equal(t, "Kept", kept.Name, "the rest of the entry applies")
 	created, err := s.Repo.FindByEmail(ctx, fresh)
 	require.NoError(t, err)
 	require.NotNil(t, created.UserIdentity.PasswordHash)
-	assert.Equal(t, "$2y$10$migratedhashvalue", *created.UserIdentity.PasswordHash)
+	assert.Equal(t, migratedHash, *created.UserIdentity.PasswordHash)
 
 	noHash := sync(`{"principals":[{"email":"` + keep + `","name":"K"}]}`)
 	raw, err := json.Marshal(noHash)

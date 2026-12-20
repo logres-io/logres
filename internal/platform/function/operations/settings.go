@@ -16,6 +16,7 @@ import (
 	"github.com/logres-io/go-sdk/usecase"
 	"github.com/logres-io/go-sdk/usecaseop"
 	"github.com/logres-io/go-sdk/usecasepgx"
+	"github.com/logres-io/logres/internal/netguard"
 	"github.com/logres-io/logres/internal/platform/function"
 	"github.com/logres-io/logres/internal/platform/shared/auth"
 	"github.com/logres-io/logres/internal/platform/shared/encryption"
@@ -89,7 +90,15 @@ func PutSetting(repo *function.Repository) usecaseop.TxOperation[PutSettingComma
 				// the refusal is the caller's to see. Only what no owner could
 				// be admitted for is refused now; the owner-exact allow-list
 				// check runs in Execute, once the function is loaded.
-				return secretref.PrecheckWrite(cmd.Value)
+				if err := secretref.PrecheckWrite(cmd.Value); err != nil {
+					return err
+				}
+				if cmd.Kind == function.SettingDB && !secretref.IsReference(strings.TrimSpace(cmd.Value)) {
+					dsn := strings.TrimPrefix(strings.TrimSpace(cmd.Value), "literal:")
+					if err := netguard.ValidatePostgresDSN(dsn); err != nil {
+						return usecase.Validation("INVALID_DB_DSN", err.Error())
+					}
+				}
 			}
 			return nil
 		},

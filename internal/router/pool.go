@@ -339,6 +339,11 @@ func (p *Pool) nackMsg(ctx context.Context, qm common.QueuedMessage, delay *uint
 		p.logger(qm).Warn("nack: no consumer for queue", "reason", reason)
 		return
 	}
+	if ctx == nil || ctx.Err() != nil {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(context.Background(), stopNackTimeout) //nolint:gosec // G118: caller ctx is cancelled; fresh bounded ctx delivers the broker NACK
+		defer cancel()
+	}
 	if err := c.Nack(ctx, receipt, delay); err != nil {
 		p.logger(qm).Warn("nack failed", "reason", reason, "err", err)
 	}
@@ -444,7 +449,7 @@ func (p *Pool) Stop() {
 	p.stopped.Store(true)
 	p.stopOnce.Do(func() {
 		if p.stopCh != nil {
-			close(p.stopCh) // idle IMMEDIATE workers exit now
+			close(p.stopCh) // idle IMMEDIATE workers and waiters exit now
 		}
 	})
 	type flushedGroup struct {
@@ -462,7 +467,15 @@ func (p *Pool) Stop() {
 	p.groupQs = make(map[string]*groupQueue)
 	p.mu.Unlock()
 
-	if len(groups) == 0 {
+	p.immMu.Lock()
+	var immItems []immediateItem
+	if p.immHead < len(p.immQ) {
+		immItems = append([]immediateItem(nil), p.immQ[p.immHead:]...)
+	}
+	p.immQ, p.immHead = nil, 0
+	p.immMu.Unlock()
+
+	if len(groups) == 0 && len(immItems) == 0 {
 		return
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), stopNackTimeout)
@@ -477,6 +490,14 @@ func (p *Pool) Stop() {
 		for i := range g.msgs {
 			p.queueDec()
 			p.nackSafely(ctx, g.msgs[i], delay, "pool stopped")
+			flushed++
+		}
+	}
+	if len(immItems) > 0 {
+		p.events.reject(RejectStopped, len(immItems))
+		for i := range immItems {
+			p.queueDec()
+			p.nackSafely(ctx, immItems[i].m, nil, "pool stopped")
 			flushed++
 		}
 	}

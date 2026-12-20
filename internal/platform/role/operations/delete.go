@@ -48,6 +48,14 @@ func DeleteRole(repo *role.Repository) usecaseop.Operation[DeleteCommand, RoleDe
 			if err := role.RequirePermissionsWithinCaller(auth.FromContext(ctx), r.Permissions); err != nil {
 				return nil, err
 			}
+			count, err := repo.CountAssignments(ctx, r.Name)
+			if err != nil {
+				return nil, usecase.Internal("REPO", "count_assignments failed", err)
+			}
+			if count > 0 {
+				return nil, usecase.BusinessRule("ROLE_HAS_ASSIGNMENTS",
+					"Role '"+r.Name+"' cannot be deleted while assigned to principals")
+			}
 			event := RoleDeleted{
 				Metadata: usecase.NewEventMetadata(ec, RoleDeletedType, Source, subjectFor(r.ID)),
 				RoleID:   r.ID,

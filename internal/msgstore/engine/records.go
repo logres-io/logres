@@ -107,9 +107,22 @@ func encodeEvent(w *msgstore.BinWriter, e *event.Event) {
 	encodeStoredPayload(w, e.StoredData)
 	w.Int32(int32(e.DataSize))
 	w.Bool(e.DataOffloaded)
+	var aud *string
+	if e.Audience != nil && *e.Audience != "" {
+		aud = e.Audience
+	}
+	w.StringPtr(aud)
 }
 
 func decodeEvent(r *msgstore.BinReader) (event.Event, error) {
+	return decodeEventVersioned(r, true)
+}
+
+func decodeEventV1(r *msgstore.BinReader) (event.Event, error) {
+	return decodeEventVersioned(r, false)
+}
+
+func decodeEventVersioned(r *msgstore.BinReader, hasAudience bool) (event.Event, error) {
 	var e event.Event
 	e.ID = r.String()
 	e.SpecVersion = r.String()
@@ -134,6 +147,11 @@ func decodeEvent(r *msgstore.BinReader) (event.Event, error) {
 	e.StoredData = decodeStoredPayload(r)
 	e.DataSize = int(r.Int32())
 	e.DataOffloaded = r.Bool()
+	if hasAudience {
+		if aud := r.StringPtr(); aud != nil && *aud != "" {
+			e.Audience = aud
+		}
+	}
 	return e, r.Err()
 }
 
@@ -146,7 +164,8 @@ func encodeEventBatch(events []event.Event) []byte {
 	return w.Buf
 }
 
-func decodeEventBatch(b []byte) ([]event.Event, error) {
+func decodeEventBatchWithFlags(b []byte, flags uint16) ([]event.Event, error) {
+	hasAudience := flags&msgstore.FlagEventBatchV2 != 0
 	r := msgstore.NewBinReader(b)
 	n := r.Uint32()
 	if r.Err() != nil {
@@ -154,7 +173,7 @@ func decodeEventBatch(b []byte) ([]event.Event, error) {
 	}
 	out := make([]event.Event, n)
 	for i := range n {
-		ev, err := decodeEvent(r)
+		ev, err := decodeEventVersioned(r, hasAudience)
 		if err != nil {
 			return nil, err
 		}
@@ -384,6 +403,8 @@ func encodeAuditIntent(w *msgstore.BinWriter, in *msgstore.OperatorAuditIntent) 
 	}
 	w.Bool(true)
 	w.String(in.AuditID)
+	w.String(in.EntityID)
+	w.String(in.JobID)
 	w.String(in.EventID)
 	w.String(in.EventType)
 	w.String(in.Operation)
@@ -402,6 +423,8 @@ func decodeAuditIntent(r *msgstore.BinReader) *msgstore.OperatorAuditIntent {
 	}
 	return &msgstore.OperatorAuditIntent{
 		AuditID:       r.String(),
+		EntityID:      r.String(),
+		JobID:         r.String(),
 		EventID:       r.String(),
 		EventType:     r.String(),
 		Operation:     r.String(),

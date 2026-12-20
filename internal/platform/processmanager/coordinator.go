@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"maps"
 	"slices"
 	"strings"
@@ -125,7 +126,7 @@ func (c *Coordinator) now() time.Time {
 func (c *Coordinator) HandleEvent(ctx context.Context, ev IncomingEvent) (HandleResult, error) {
 	var res HandleResult
 	if strings.TrimSpace(ev.EventID) == "" {
-		ev.EventID = tsid.Generate(tsid.Event)
+		ev.EventID = tsid.GenerateUntyped()
 	}
 	if strings.TrimSpace(ev.EventType) == "" {
 		return res, errors.New("eventType is required")
@@ -214,7 +215,7 @@ func (c *Coordinator) handleEventForManager(
 	// Extract all correlation keys declared by triggers for this EventType on liveVer.
 	// First try matching any existing active correlation row for this manager (which might
 	// belong to an earlier pinned version draining in flight!).
-	type keyPair struct{ k, v string }
+	type keyPair = corrKeyPair
 	var extracted []keyPair
 	seenPair := make(map[string]bool)
 	var candidateTriggers []TriggerSpec
@@ -239,6 +240,17 @@ func (c *Coordinator) handleEventForManager(
 	if len(extracted) == 0 {
 		res.IgnoredCount++
 		return nil
+	}
+
+	hasExternalTrigger := false
+	for i := range candidateTriggers {
+		if candidateTriggers[i].Mode == TriggerModeFunction || candidateTriggers[i].Mode == TriggerModeRemoteHTTP {
+			hasExternalTrigger = true
+			break
+		}
+	}
+	if hasExternalTrigger {
+		return c.handleEventExternalForManager(ctx, mgr, liveVer, ev, evObj, canStart, candidateTriggers, extracted, res)
 	}
 
 	tx, err := c.Repo.Pool().Begin(ctx)
@@ -822,7 +834,7 @@ func (c *Coordinator) applyDecisionTx(
 	}
 	var issuedEventIDs []string
 	for _, evOut := range dec.Events {
-		eid := tsid.Generate(tsid.Event)
+		eid := tsid.GenerateUntyped()
 		emittedEvents = append(emittedEvents, EmittedEvent{
 			EventID:       eid,
 			ClientID:      inst.ClientID,
@@ -1148,5 +1160,506 @@ func deferBackoff(attempt int) time.Duration {
 		return 30 * time.Second
 	default:
 		return 60 * time.Second
+	}
+}
+
+type corrKeyPair struct{ k, v string }
+
+const maxOptimisticDecisionAttempts = 3
+
+func (c *Coordinator) buildNewInstance(liveVer Version, mgr Manager, ev IncomingEvent, now time.Time) *Instance {
+	corrID := ev.CorrelationID
+	if corrID == "" {
+		corrID = tsid.GenerateWithPrefix("cor")
+	}
+	var tpPtr *string
+	if ev.Traceparent != "" {
+		tp := ev.Traceparent
+		tpPtr = &tp
+	}
+	var stagePtr *string
+	if initSpec := liveVer.Graph.States[liveVer.Graph.InitialState]; initSpec.Stage != "" {
+		st := initSpec.Stage
+		stagePtr = &st
+	}
+	var deadlinePtr *time.Time
+	if liveVer.Graph.Limits.DefaultTimeout != "" {
+		if d, err := time.ParseDuration(liveVer.Graph.Limits.DefaultTimeout); err == nil && d > 0 {
+			dl := now.Add(d)
+			deadlinePtr = &dl
+		}
+	}
+	return &Instance{
+		ID:                tsid.Generate(tsid.ProcessManagerInstance),
+		CreatedAt:         now,
+		ClientID:          ev.ClientID,
+		ManagerID:         mgr.ID,
+		ManagerCode:       mgr.Code,
+		ManagerVersion:    liveVer.Version,
+		ScenarioCode:      mgr.ScenarioCode,
+		Status:            InstanceActive,
+		CurrentState:      liveVer.Graph.InitialState,
+		Stage:             stagePtr,
+		StateVersion:      1,
+		Transitions:       0,
+		CorrelationID:     corrID,
+		StartTraceparent:  tpPtr,
+		Flags:             []string{},
+		Data:              json.RawMessage(`{}`),
+		Attributes:        json.RawMessage(`{}`),
+		DeadlineAt:        deadlinePtr,
+		PurgeWhenFinished: liveVer.Graph.PurgeWhenFinished,
+		UpdatedAt:         now,
+	}
+}
+
+// handleEventExternalForManager evaluates FUNCTION and REMOTE_HTTP triggers
+// without holding an open PostgreSQL transaction or advisory lock across
+// outbound network I/O, then verifies optimistic state under LockTx on commit.
+func (c *Coordinator) handleEventExternalForManager(
+	ctx context.Context,
+	mgr Manager,
+	liveVer Version,
+	ev IncomingEvent,
+	evObj any,
+	canStart bool,
+	candidateTriggers []TriggerSpec,
+	extracted []corrKeyPair,
+	res *HandleResult,
+) error {
+	pool := c.Repo.Pool()
+
+	for attempt := range maxOptimisticDecisionAttempts {
+		var corr *Correlation
+		for _, kp := range extracted {
+			found, err := c.Repo.FindCorrelation(ctx, ev.ClientID, mgr.ID, kp.k, kp.v)
+			if err != nil {
+				return err
+			}
+			if found != nil {
+				corr = found
+				break
+			}
+		}
+
+		var (
+			inst      *Instance
+			activeVer *Version
+			keysMap   map[string]string
+			isNew     bool
+		)
+
+		if corr != nil {
+			var err error
+			inst, err = scanInstance(pool.QueryRow(ctx,
+				`SELECT `+instanceCols+` FROM pm_instances WHERE id = $1 AND created_at = $2`,
+				corr.InstanceID, corr.InstanceCreatedAt))
+			if err != nil {
+				return err
+			}
+			if inst == nil || inst.Status.IsTerminal() {
+				res.IgnoredCount++
+				return nil
+			}
+			if inst.ManagerVersion == liveVer.Version {
+				activeVer = &liveVer
+			} else {
+				activeVer, err = c.Repo.GetVersion(ctx, mgr.ID, inst.ManagerVersion)
+				if err != nil || activeVer == nil {
+					return fmt.Errorf("pinned version %d not found for manager %s", inst.ManagerVersion, mgr.Code)
+				}
+			}
+			var seenExists bool
+			if err := pool.QueryRow(ctx,
+				`SELECT EXISTS (SELECT 1 FROM pm_seen_events WHERE instance_id = $1 AND event_id = $2)`,
+				inst.ID, ev.EventID).Scan(&seenExists); err != nil {
+				return err
+			}
+			if seenExists {
+				res.DuplicateCount++
+				return nil
+			}
+			corrRows, err := c.Repo.ListCorrelationsForInstance(ctx, inst.ID)
+			if err != nil {
+				return err
+			}
+			keysMap = make(map[string]string, len(corrRows))
+			for _, cr := range corrRows {
+				keysMap[cr.KeyName] = cr.KeyValue
+			}
+		} else {
+			var starter *TriggerSpec
+			var deferTrig *TriggerSpec
+			for i := range candidateTriggers {
+				tr := &candidateTriggers[i]
+				if tr.WhenMissing == WhenMissingStart && canStart {
+					starter = tr
+					break
+				}
+				if tr.WhenMissing == WhenMissingDefer && deferTrig == nil {
+					deferTrig = tr
+				}
+			}
+			if starter == nil {
+				if deferTrig != nil && canStart {
+					delay := deferBackoff(ev.Attempt)
+					if res.DeferDelay == 0 || delay < res.DeferDelay {
+						res.DeferDelay = delay
+						res.DeferReason = fmt.Sprintf("waiting for starting event on %s (%s=%s)", mgr.Code, extracted[0].k, extracted[0].v)
+					}
+				} else {
+					res.IgnoredCount++
+				}
+				return nil
+			}
+			inst = c.buildNewInstance(liveVer, mgr, ev, c.now())
+			activeVer = &liveVer
+			isNew = true
+			keysMap = make(map[string]string, len(extracted))
+			for _, kp := range extracted {
+				keysMap[kp.k] = kp.v
+			}
+		}
+
+		var dataObj any = map[string]any{}
+		if len(inst.Data) > 0 {
+			_ = json.Unmarshal(inst.Data, &dataObj)
+		}
+		keysAny := make(map[string]any, len(keysMap))
+		for k, v := range keysMap {
+			keysAny[k] = v
+		}
+		evalRoot := map[string]any{"event": evObj, "data": dataObj, "keys": keysAny}
+
+		matchedTrig := selectTrigger(activeVer.Graph, ev.EventType, inst.CurrentState, isNew, evalRoot)
+		if matchedTrig == nil {
+			for _, tr := range activeVer.Graph.Triggers {
+				if tr.EventType != ev.EventType {
+					continue
+				}
+				switch tr.WhenUnhandled {
+				case UnhandledDefer:
+					delay := deferBackoff(ev.Attempt)
+					if res.DeferDelay == 0 || delay < res.DeferDelay {
+						res.DeferDelay = delay
+						res.DeferReason = fmt.Sprintf("state %q does not yet handle %s", inst.CurrentState, ev.EventType)
+					}
+					return nil
+				case UnhandledFail:
+					return fmt.Errorf("process %s instance %s in state %q cannot handle %s", mgr.Code, inst.ID, inst.CurrentState, ev.EventType)
+				case UnhandledIgnore:
+				}
+			}
+			res.IgnoredCount++
+			return nil
+		}
+
+		maxTrans := activeVer.Graph.Limits.MaxTransitions
+		if maxTrans <= 0 {
+			maxTrans = DefaultMaxTransitions
+		}
+		if inst.Transitions >= maxTrans {
+			return fmt.Errorf("instance %s reached maxTransitions limit (%d)", inst.ID, maxTrans)
+		}
+
+		expectedState := inst.CurrentState
+		expectedVersion := inst.StateVersion
+		startedAt := c.now()
+		var (
+			decision DecisionResponse
+			err      error
+		)
+		switch matchedTrig.Mode {
+		case TriggerModeDeclarative:
+			decision, err = evalDeclarative(*matchedTrig, evalRoot, evObj)
+			if err != nil {
+				return err
+			}
+		case TriggerModeFunction, TriggerModeRemoteHTTP:
+			if c.Executor == nil {
+				return fmt.Errorf("process manager %s requires a DecisionExecutor for mode %s", mgr.Code, matchedTrig.Mode)
+			}
+			scCode := ""
+			if inst.ScenarioCode != nil {
+				scCode = *inst.ScenarioCode
+			}
+			req := DecisionRequest{
+				ProtocolVersion: DecisionProtocolVersion,
+				ProcessCode:     mgr.Code,
+				ProcessVersion:  activeVer.Version,
+				ScenarioCode:    scCode,
+				Instance: DecisionInstanceRef{
+					ID:            inst.ID,
+					ClientID:      inst.ClientID,
+					ClientCode:    ev.ClientCode,
+					IsNew:         isNew,
+					State:         inst.CurrentState,
+					Version:       inst.StateVersion,
+					CorrelationID: inst.CorrelationID,
+					Keys:          maps.Clone(keysMap),
+					Flags:         slices.Clone(inst.Flags),
+					Data:          inst.Data,
+					CreatedAt:     inst.CreatedAt,
+				},
+				Trigger: DecisionTriggerRef{
+					Kind:       TriggerEvent,
+					EventID:    ev.EventID,
+					EventType:  ev.EventType,
+					OccurredAt: ev.OccurredAt,
+					Data:       ev.Data,
+				},
+			}
+			// Outbound HTTP / Function execution runs completely outside any DB transaction or lock!
+			decision, err = c.Executor.Execute(ctx, mgr, *activeVer, req)
+			if err != nil {
+				return err
+			}
+			if err := ValidateDecision(activeVer.Graph, *matchedTrig, expectedState, decision); err != nil {
+				return fmt.Errorf("invalid decision from %s: %w", mgr.Code, err)
+			}
+		default:
+			return fmt.Errorf("unsupported trigger mode %q", matchedTrig.Mode)
+		}
+
+		if decision.Outcome == OutcomeDefer {
+			delay := time.Duration(decision.DelaySeconds) * time.Second
+			if delay <= 0 {
+				delay = deferBackoff(ev.Attempt)
+			}
+			if res.DeferDelay == 0 || delay < res.DeferDelay {
+				res.DeferDelay = delay
+				res.DeferReason = decision.Reason
+			}
+			return nil
+		}
+
+		// Commit phase: acquire advisory locks inside a short DB transaction and
+		// verify optimistic concurrency before applying the state transition.
+		conflict, err := c.commitExternalDecision(ctx, mgr, *activeVer, ev, extracted, inst, keysMap, isNew, expectedState, expectedVersion, decision, startedAt, res)
+		if err != nil {
+			return err
+		}
+		if !conflict {
+			return nil
+		}
+		if attempt == maxOptimisticDecisionAttempts-1 {
+			return fmt.Errorf("process manager %s concurrent state conflict after %d retries", mgr.Code, maxOptimisticDecisionAttempts)
+		}
+	}
+	return nil
+}
+
+func (c *Coordinator) commitExternalDecision(
+	ctx context.Context,
+	mgr Manager,
+	activeVer Version,
+	ev IncomingEvent,
+	extracted []corrKeyPair,
+	inst *Instance,
+	keysMap map[string]string,
+	isNew bool,
+	expectedState string,
+	expectedVersion int,
+	decision DecisionResponse,
+	startedAt time.Time,
+	res *HandleResult,
+) (conflict bool, err error) {
+	tx, err := c.Repo.Pool().Begin(ctx)
+	if err != nil {
+		return false, err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	if err := LockTx(ctx, tx, "pm-corr", ev.ClientID, mgr.ID, extracted[0].k, extracted[0].v); err != nil {
+		return false, err
+	}
+
+	var curCorr *Correlation
+	for _, kp := range extracted {
+		found, ferr := c.Repo.FindCorrelationTx(ctx, tx, ev.ClientID, mgr.ID, kp.k, kp.v)
+		if ferr != nil {
+			return false, ferr
+		}
+		if found != nil {
+			curCorr = found
+			break
+		}
+	}
+
+	now := c.now()
+	if isNew {
+		if curCorr != nil {
+			// Another event concurrently created the instance while Executor ran.
+			return true, nil
+		}
+		if err := LockTx(ctx, tx, "pm-inst", inst.ID); err != nil {
+			return false, err
+		}
+		if _, err := tx.Exec(ctx, `
+			INSERT INTO pm_instances (
+				id, created_at, client_id, manager_id, manager_code, manager_version,
+				scenario_code, status, current_state, stage, state_version, transitions,
+				correlation_id, start_traceparent, flags, data, attributes,
+				wake_at, deadline_at, purge_when_finished, updated_at
+			) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21)`,
+			inst.ID, inst.CreatedAt, inst.ClientID, inst.ManagerID, inst.ManagerCode, inst.ManagerVersion,
+			inst.ScenarioCode, string(inst.Status), inst.CurrentState, inst.Stage, inst.StateVersion, inst.Transitions,
+			inst.CorrelationID, inst.StartTraceparent, inst.Flags, inst.Data, inst.Attributes,
+			inst.WakeAt, inst.DeadlineAt, inst.PurgeWhenFinished, inst.UpdatedAt,
+		); err != nil {
+			return false, err
+		}
+		for _, kp := range extracted {
+			if _, err := tx.Exec(ctx, `
+				INSERT INTO pm_correlations (client_id, manager_id, key_name, key_value, instance_id, instance_created_at, created_at)
+				VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT DO NOTHING`,
+				ev.ClientID, mgr.ID, kp.k, kp.v, inst.ID, inst.CreatedAt, now,
+			); err != nil {
+				return false, err
+			}
+		}
+	} else {
+		if err := LockTx(ctx, tx, "pm-inst", inst.ID); err != nil {
+			return false, err
+		}
+		curInst, serr := scanInstance(tx.QueryRow(ctx,
+			`SELECT `+instanceCols+` FROM pm_instances WHERE id = $1 AND created_at = $2`,
+			inst.ID, inst.CreatedAt))
+		if serr != nil {
+			return false, serr
+		}
+		if curInst == nil || curInst.Status.IsTerminal() {
+			res.IgnoredCount++
+			return false, nil
+		}
+		var seenExists bool
+		if err := tx.QueryRow(ctx,
+			`SELECT EXISTS (SELECT 1 FROM pm_seen_events WHERE instance_id = $1 AND event_id = $2)`,
+			inst.ID, ev.EventID).Scan(&seenExists); err != nil {
+			return false, err
+		}
+		if seenExists {
+			res.DuplicateCount++
+			return false, nil
+		}
+		if curInst.StateVersion != expectedVersion || curInst.CurrentState != expectedState {
+			// Concurrent transition advanced the instance while Executor ran.
+			return true, nil
+		}
+	}
+
+	if _, err := tx.Exec(ctx, `
+		INSERT INTO pm_seen_events (instance_id, event_id, created_at, client_id)
+		VALUES ($1,$2,$3,$4) ON CONFLICT DO NOTHING`,
+		inst.ID, ev.EventID, inst.CreatedAt, inst.ClientID,
+	); err != nil {
+		return false, err
+	}
+
+	trigKind := TriggerEvent
+	if ev.ActorID != "" {
+		trigKind = TriggerOperator
+	}
+	emittedJobIDs, err := c.applyDecisionTx(ctx, tx, mgr, activeVer, inst, keysMap, trigKind, &ev.EventID, &ev.EventType, ev.Traceparent, ev.ActorID, decision, startedAt, now)
+	if err != nil {
+		return false, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return false, err
+	}
+	res.InstancesAffected = append(res.InstancesAffected, inst.ID)
+	res.JobsIssued = append(res.JobsIssued, emittedJobIDs...)
+	return false, nil
+}
+
+// SweepDueTimeouts finds up to limit active instances whose wake_at timer has
+// elapsed (served by idx_pm_instances_wake) and fires HandleTimeout on each.
+func (c *Coordinator) SweepDueTimeouts(ctx context.Context, limit int) (int, error) {
+	if c == nil || c.Repo == nil || c.Repo.Pool() == nil {
+		return 0, nil
+	}
+	if limit <= 0 {
+		limit = 50
+	}
+	now := c.now()
+	rows, err := c.Repo.Pool().Query(ctx, `
+		SELECT id, current_state, state_version, wake_at
+		  FROM pm_instances
+		 WHERE status = 'ACTIVE'
+		   AND wake_at IS NOT NULL
+		   AND wake_at <= $1
+		 ORDER BY wake_at ASC
+		 LIMIT $2`, now, limit)
+	if err != nil {
+		return 0, err
+	}
+	type dueRow struct {
+		id      string
+		state   string
+		version int
+		wakeAt  time.Time
+	}
+	var due []dueRow
+	for rows.Next() {
+		var r dueRow
+		if err := rows.Scan(&r.id, &r.state, &r.version, &r.wakeAt); err != nil {
+			rows.Close()
+			return 0, err
+		}
+		due = append(due, r)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return 0, err
+	}
+	firedCount := 0
+	for _, d := range due {
+		fired, err := c.HandleTimeout(ctx, TimeoutTrigger{
+			InstanceID:      d.id,
+			ExpectedState:   d.state,
+			ExpectedVersion: d.version,
+			FiredAt:         d.wakeAt,
+		})
+		if err != nil {
+			if ctx.Err() != nil {
+				return firedCount, ctx.Err()
+			}
+			slog.Warn("processmanager: state timeout sweep failed for instance",
+				"instance_id", d.id, "state", d.state, "err", err)
+			continue
+		}
+		if fired {
+			firedCount++
+		}
+	}
+	return firedCount, nil
+}
+
+// RunTimeouts periodically sweeps due state timeouts on active instances until
+// ctx is cancelled. When isLeader is non-nil, only the leader replica sweeps.
+func (c *Coordinator) RunTimeouts(ctx context.Context, interval time.Duration, isLeader func() bool) {
+	if c == nil || c.Repo == nil || c.Repo.Pool() == nil {
+		return
+	}
+	if interval <= 0 {
+		interval = 2 * time.Second
+	}
+	ticker := time.NewTicker(interval)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			if isLeader != nil && !isLeader() {
+				continue
+			}
+			for ctx.Err() == nil {
+				n, err := c.SweepDueTimeouts(ctx, 50)
+				if err != nil || n < 50 {
+					break
+				}
+			}
+		}
 	}
 }

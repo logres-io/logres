@@ -182,7 +182,7 @@ func buildJobQuery(base string, f ListFilters, withPagination bool) (string, []a
 	}
 	if f.AccessibleClientIDs != nil {
 		args = append(args, *f.AccessibleClientIDs)
-		conds = append(conds, fmt.Sprintf("(client_id IS NULL OR client_id = ANY($%d))", len(args)))
+		conds = append(conds, fmt.Sprintf("client_id = ANY($%d)", len(args)))
 	}
 	if len(conds) > 0 {
 		q += " WHERE " + strings.Join(conds, " AND ")

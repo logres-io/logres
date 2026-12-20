@@ -93,7 +93,7 @@ func LoadFunctionRunnerEnv(cfg EnvCfg) FunctionRunnerConfig {
 		c.TrustedProxies = append(c.TrustedProxies, prefix)
 	}
 	c.SetMemoryLimit = !cfg.PlatformEnabled && !cfg.RouterEnabled && !cfg.SchedulerEnabled &&
-		!cfg.ScheduledJobEnabled && !cfg.StreamEnabled && !cfg.OutboxEnabled && !cfg.MCPEnabled
+		!cfg.ScheduledJobEnabled && !cfg.StreamEnabled && !cfg.OutboxEnabled && !cfg.MCPEnabled && !cfg.PushEnabled
 	return c
 }
 
@@ -172,12 +172,21 @@ func StartFunctionRunner(ctx context.Context, c FunctionRunnerConfig) {
 	if c.PublicPort > 0 {
 		servers = append(servers, newRunnerServer(net.JoinHostPort(c.Bind, fmt.Sprint(c.PublicPort)), r.PublicHandler()))
 	}
+	var started []*http.Server
 	for _, s := range servers {
 		ln, err := net.Listen("tcp", s.Addr)
 		if err != nil {
 			log.Error("function runner listener failed", "addr", s.Addr, "err", err)
+			for _, prev := range started {
+				_ = prev.Close()
+			}
+			r.Drain()
+			runCtx, stopRun := context.WithCancel(context.Background())
+			stopRun()
+			_ = r.Run(runCtx)
 			return
 		}
+		started = append(started, s)
 		go func() {
 			if err := s.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
 				log.Error("function runner listener stopped", "addr", s.Addr, "err", err)

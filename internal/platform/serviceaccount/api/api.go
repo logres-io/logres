@@ -297,7 +297,7 @@ func (s *State) listRoles(ctx context.Context, in *apicommon.IDInput) (*apicommo
 	if err != nil {
 		return nil, usecase.Internal("REPO", "find_by_id failed", err)
 	}
-	if sa == nil {
+	if sa == nil || !serviceaccount.CanView(ac, sa) {
 		return nil, httperror.NotFound("ServiceAccount", in.ID)
 	}
 	// Roles live on the linked SERVICE principal (iam_principal_roles), not

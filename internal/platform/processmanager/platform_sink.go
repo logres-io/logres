@@ -3,6 +3,7 @@ package processmanager
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -115,20 +116,32 @@ func (r *Repository) ReconcileFunctionProcessManagersTx(
 	return count, nil
 }
 
-// PlatformDispatchSink creates real FlowCatalyst DispatchJobs for emitted Process Manager
-// jobs and scheduled state timeouts via dispatchjob.Lifecycle.
+// PlatformDispatchSink creates real FlowCatalyst DispatchJobs and domain events
+// for emitted Process Manager transitions inside the caller's PostgreSQL
+// transaction so state transitions, emitted events, and dispatch jobs commit or
+// roll back atomically.
 type PlatformDispatchSink struct {
 	Lifecycle       *dispatchjob.Lifecycle
 	Repo            *dispatchjob.Repository
-	TimeoutEndpoint string // e.g. "http://127.0.0.1:8080/api/internal/process-managers/timeout"
+	TimeoutEndpoint string // optional webhook timeout endpoint; Coordinator.RunTimeouts also polls pm_instances.wake_at directly
 	DefaultTargetFn func(ctx context.Context, job EmittedJob) (targetURL string, connID, poolID, saID *string, err error)
+	// EventWriter persists one EmittedEvent inside tx (wired to platformsink.Sink.WriteEventTx
+	// in production so FC_PAYLOAD_TABLE_WRITES and FC_MSG_STORE outbox routing apply).
+	EventWriter func(ctx context.Context, tx pgx.Tx, ev EmittedEvent) error
 }
 
-func (s *PlatformDispatchSink) Emit(ctx context.Context, _ pgx.Tx, jobs []EmittedJob, _ []EmittedEvent, timeout *ScheduledTimeout) error {
+func (s *PlatformDispatchSink) Emit(ctx context.Context, tx pgx.Tx, jobs []EmittedJob, events []EmittedEvent, timeout *ScheduledTimeout) error {
+	now := time.Now().UTC()
+
+	for _, ev := range events {
+		if err := s.emitEvent(ctx, tx, ev, now); err != nil {
+			return err
+		}
+	}
+
 	if s.Repo == nil && s.Lifecycle == nil {
 		return nil
 	}
-	now := time.Now().UTC()
 	batch := make([]dispatchjob.DispatchJob, 0, len(jobs)+1)
 
 	for _, ej := range jobs {
@@ -144,8 +157,8 @@ func (s *PlatformDispatchSink) Emit(ctx context.Context, _ pgx.Tx, jobs []Emitte
 			}
 			connID, poolID, saID = c, p, sa
 		}
-		if targetURL == "" {
-			continue
+		if strings.TrimSpace(targetURL) == "" {
+			return fmt.Errorf("processmanager: dispatch job %q for manager %s has no resolved target URL", ej.Code, ej.ManagerCode)
 		}
 		cid := ej.ClientID
 		corr := ej.CorrelationID
@@ -226,9 +239,64 @@ func (s *PlatformDispatchSink) Emit(ctx context.Context, _ pgx.Tx, jobs []Emitte
 		return nil
 	}
 	if s.Repo != nil {
-		_, err := s.Repo.CreateBatch(ctx, batch)
+		if s.Repo.WritesPayloadTable() {
+			for _, err := range s.Repo.PreparePayloads(ctx, batch) {
+				if err != nil {
+					return fmt.Errorf("processmanager: prepare dispatch payload: %w", err)
+				}
+			}
+		}
+		_, err := s.Repo.InTx(tx).CreateBatch(ctx, batch)
 		return err
 	}
-	_, err := s.Lifecycle.CreateBatch(ctx, batch)
+	lc := s.Lifecycle
+	if tx != nil {
+		lc = lc.In(tx)
+	}
+	_, err := lc.CreateBatch(ctx, batch)
+	return err
+}
+
+func (s *PlatformDispatchSink) emitEvent(ctx context.Context, tx pgx.Tx, ev EmittedEvent, now time.Time) error {
+	if s.EventWriter != nil {
+		return s.EventWriter(ctx, tx, ev)
+	}
+	if tx == nil {
+		return errors.New("processmanager: emitting domain events requires a transaction or EventWriter")
+	}
+	evID := strings.TrimSpace(ev.EventID)
+	if evID == "" || len(evID) > 13 {
+		evID = tsid.GenerateUntyped()
+	}
+	data := ev.Data
+	if len(data) == 0 {
+		data = json.RawMessage(`{}`)
+	}
+	var subj, corr, caus, cid *string
+	if ev.Subject != "" {
+		v := ev.Subject
+		subj = &v
+	}
+	if ev.CorrelationID != "" {
+		v := ev.CorrelationID
+		corr = &v
+	}
+	if ev.CausationID != "" {
+		v := ev.CausationID
+		caus = &v
+	}
+	if ev.ClientID != "" {
+		v := ev.ClientID
+		cid = &v
+	}
+	dedup := ev.EventType + "-" + evID
+	_, err := tx.Exec(ctx,
+		`INSERT INTO msg_events
+		     (id, spec_version, type, source, subject, time, data,
+		      correlation_id, causation_id, deduplication_id, client_id,
+		      context_data, created_at)
+		 VALUES ($1, '1.0', $2, 'process-manager', $3, $4, $5::jsonb, $6, $7, $8, $9, '[]'::jsonb, $4)`,
+		evID, ev.EventType, subj, now, data, corr, caus, dedup, cid,
+	)
 	return err
 }

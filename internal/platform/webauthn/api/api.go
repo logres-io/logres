@@ -245,7 +245,7 @@ func (s *State) registerComplete(ctx context.Context, in *registerCompleteInput)
 	if err != nil {
 		return nil, err
 	}
-	if p.UserIdentity != nil {
+	if p.UserIdentity != nil && !p.Synthetic {
 		s.Notifier.NewPasskey(ctx, p.UserIdentity.Email)
 	}
 	return &registerCompleteOutput{Body: RegisterCompleteResponse{CredentialID: event.CredentialID}}, nil

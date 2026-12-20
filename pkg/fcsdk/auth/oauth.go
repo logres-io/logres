@@ -11,6 +11,12 @@ import (
 	"time"
 )
 
+const (
+	maxOAuthResponseBytes = 4 << 20
+	maxOAuthErrorBytes    = 64 << 10
+	oauthDrainBytes       = 4096
+)
+
 // OAuthConfig configures an OAuthClient for the authorization-code flow.
 type OAuthConfig struct {
 	// IssuerURL is the FlowCatalyst OIDC server base URL.
@@ -127,10 +133,10 @@ func (c *OAuthClient) RevokeToken(ctx context.Context, token string) error {
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		body, _ := io.ReadAll(resp.Body)
+		body, _ := io.ReadAll(io.LimitReader(resp.Body, maxOAuthErrorBytes))
 		return newErr(KindTokenExchange, fmt.Sprintf("revoke failed (%d): %s", resp.StatusCode, body))
 	}
-	_, _ = io.Copy(io.Discard, resp.Body)
+	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, maxOAuthResponseBytes))
 	return nil
 }
 
@@ -160,13 +166,14 @@ func (c *OAuthClient) IntrospectToken(ctx context.Context, token string) (*Intro
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		body, _ := io.ReadAll(resp.Body)
+		body, _ := io.ReadAll(io.LimitReader(resp.Body, maxOAuthErrorBytes))
 		return nil, newErr(KindTokenExchange, fmt.Sprintf("introspect failed (%d): %s", resp.StatusCode, body))
 	}
 	var out IntrospectionResponse
-	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
+	if err := json.NewDecoder(io.LimitReader(resp.Body, maxOAuthResponseBytes)).Decode(&out); err != nil {
 		return nil, newErr(KindTokenExchange, "parse introspect response: "+err.Error())
 	}
+	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, oauthDrainBytes))
 	return &out, nil
 }
 
@@ -233,13 +240,14 @@ func (c *OAuthClient) UserInfo(ctx context.Context, accessToken string) (*UserIn
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		body, _ := io.ReadAll(resp.Body)
+		body, _ := io.ReadAll(io.LimitReader(resp.Body, maxOAuthErrorBytes))
 		return nil, newErr(KindTokenExchange, fmt.Sprintf("userinfo failed (%d): %s", resp.StatusCode, body))
 	}
 	var out UserInfoResponse
-	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
+	if err := json.NewDecoder(io.LimitReader(resp.Body, maxOAuthResponseBytes)).Decode(&out); err != nil {
 		return nil, newErr(KindTokenExchange, "parse userinfo response: "+err.Error())
 	}
+	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, oauthDrainBytes))
 	return &out, nil
 }
 
@@ -276,13 +284,14 @@ func (c *OAuthClient) postToken(ctx context.Context, form url.Values) (*TokenRes
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		body, _ := io.ReadAll(resp.Body)
+		body, _ := io.ReadAll(io.LimitReader(resp.Body, maxOAuthErrorBytes))
 		return nil, newErr(KindTokenExchange, fmt.Sprintf("token exchange failed (%d): %s", resp.StatusCode, body))
 	}
 	var out TokenResponse
-	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
+	if err := json.NewDecoder(io.LimitReader(resp.Body, maxOAuthResponseBytes)).Decode(&out); err != nil {
 		return nil, newErr(KindTokenExchange, "parse token response: "+err.Error())
 	}
+	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, oauthDrainBytes))
 	return &out, nil
 }
 

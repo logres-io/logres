@@ -510,3 +510,129 @@ func assertJobsInsert(t *testing.T, pool *pgxpool.Pool, job pm.EmittedJob) {
 		fmt.Sprintf("pm-timeout:%s:%s:%d", job.InstanceID, "awaiting_pick", 1)).Scan(&n))
 	assert.Equal(t, 1, n, "the timeout job is stored")
 }
+
+func TestCoordinatorExternalExecutorAtomicityEventsAndTimeoutSweep(t *testing.T) {
+	ctx := context.Background()
+	pool := testpg.Pool(t)
+	repo := pm.NewRepository(pool)
+	djRepo := dispatchjob.NewRepository(pool)
+
+	g := pm.Graph{
+		SchemaVersion: 1,
+		Code:          "ext:orders:approval-flow",
+		Name:          "External Approval Flow",
+		Availability:  pm.AvailabilityGlobal,
+		InitialState:  "awaiting_approval",
+		States: map[string]pm.StateSpec{
+			"awaiting_approval": {Timeout: &pm.StateTimeoutRef{After: "1s", To: "timed_out"}},
+			"approved":          {Terminal: true, Outcome: pm.InstanceCompleted},
+			"timed_out":         {Terminal: true, Outcome: pm.InstanceFailed},
+		},
+		Triggers: []pm.TriggerSpec{
+			{
+				EventType:          "ext:orders:order:submitted",
+				From:               []string{pm.FromStart},
+				WhenMissing:        pm.WhenMissingStart,
+				Correlate:          []pm.CorrelationExtractor{{Key: "order_id", Path: "$.orderId"}},
+				Mode:               pm.TriggerModeFunction,
+				AllowedNextStates:  []string{"awaiting_approval", "approved"},
+				EmitsDispatchCodes: []string{"ext:notify-reviewer"},
+			},
+		},
+		DispatchTargets: []pm.DispatchTargetSpec{
+			{Code: "ext:notify-reviewer", Connection: "reviewer-conn"},
+		},
+	}
+	require.NoError(t, g.Validate())
+
+	mgr := &pm.Manager{
+		Code:            g.Code,
+		ApplicationID:   "app_0H8EXTF000001",
+		ApplicationCode: "ext",
+		ApplicationType: "APPLICATION",
+		Availability:    pm.AvailabilityGlobal,
+		ExecutorKind:    pm.ExecutorFunction,
+		Name:            g.Name,
+	}
+	_, err := repo.RegisterManagerVersion(ctx, mgr, g, nil)
+	require.NoError(t, err)
+
+	var instanceRowsDuringExec int
+	exec := fakeFuncExecutor{
+		fn: func(ctx context.Context, _ pm.Manager, _ pm.Version, req pm.DecisionRequest) (pm.DecisionResponse, error) {
+			// Verify no uncommitted/locked pm_instances row exists while Executor runs!
+			if qerr := pool.QueryRow(ctx, `SELECT count(*) FROM pm_instances WHERE id = $1`, req.Instance.ID).Scan(&instanceRowsDuringExec); qerr != nil {
+				return pm.DecisionResponse{}, qerr
+			}
+			return pm.DecisionResponse{
+				Outcome:   pm.OutcomeTransition,
+				NextState: "awaiting_approval",
+				DispatchJobs: []pm.DecisionJobOutput{{
+					Code:    "ext:notify-reviewer",
+					Payload: json.RawMessage(`{"review":true}`),
+				}},
+				Events: []pm.DecisionEventOut{{
+					EventType: "ext:orders:review:requested",
+					Subject:   "ext.order.O-900",
+					Data:      json.RawMessage(`{"orderId":"O-900"}`),
+				}},
+			}, nil
+		},
+	}
+
+	// 1) Unresolvable target in PlatformDispatchSink rolls back the entire transition (pm_instances + msg_events)!
+	unwiredCoord := &pm.Coordinator{
+		Repo:     repo,
+		Executor: exec,
+		Sink:     &pm.PlatformDispatchSink{Repo: djRepo}, // no DefaultTargetFn and no TargetURL on DispatchTargetSpec
+	}
+	_, err = unwiredCoord.HandleEvent(ctx, pm.IncomingEvent{
+		EventID: "0HZXPMEXT0001", EventType: "ext:orders:order:submitted",
+		ClientID: "clt_0H8EXTC000001", ManagerCode: g.Code, Data: json.RawMessage(`{"orderId":"O-900"}`),
+	})
+	require.Error(t, err)
+	var corrCount int
+	require.NoError(t, pool.QueryRow(ctx, `SELECT count(*) FROM pm_correlations WHERE client_id = 'clt_0H8EXTC000001' AND key_value = 'O-900'`).Scan(&corrCount))
+	assert.Zero(t, corrCount, "failed sink emit must atomically roll back pm_instances and pm_correlations")
+
+	// 2) Wired DefaultTargetFn commits pm_instances, dispatch job, and emitted domain event atomically,
+	//    and SweepDueTimeouts fires the due wake_at timeout!
+	now := time.Now().UTC()
+	clock := now
+	wiredCoord := &pm.Coordinator{
+		Repo:     repo,
+		Executor: exec,
+		Now:      func() time.Time { return clock },
+		Sink: &pm.PlatformDispatchSink{
+			Repo: djRepo,
+			DefaultTargetFn: func(context.Context, pm.EmittedJob) (string, *string, *string, *string, error) {
+				return "https://reviewer.example.com/hook", nil, nil, nil, nil
+			},
+		},
+	}
+	res, err := wiredCoord.HandleEvent(ctx, pm.IncomingEvent{
+		EventID: "0HZXPMEXT0002", EventType: "ext:orders:order:submitted",
+		ClientID: "clt_0H8EXTC000001", ManagerCode: g.Code, Data: json.RawMessage(`{"orderId":"O-900"}`),
+	})
+	require.NoError(t, err)
+	assert.Zero(t, instanceRowsDuringExec, "external executor ran outside the DB transaction before insert")
+	require.Len(t, res.InstancesAffected, 1)
+	require.Len(t, res.JobsIssued, 1)
+
+	var djCount, evCount int
+	require.NoError(t, pool.QueryRow(ctx, `SELECT count(*) FROM msg_dispatch_jobs WHERE id = $1`, res.JobsIssued[0]).Scan(&djCount))
+	require.NoError(t, pool.QueryRow(ctx, `SELECT count(*) FROM msg_events WHERE type = 'ext:orders:review:requested' AND client_id = 'clt_0H8EXTC000001'`).Scan(&evCount))
+	assert.Equal(t, 1, djCount)
+	assert.Equal(t, 1, evCount)
+
+	// Advance clock past 1s state timeout and sweep due timeouts via idx_pm_instances_wake.
+	clock = now.Add(2 * time.Second)
+	swept, err := wiredCoord.SweepDueTimeouts(ctx, 10)
+	require.NoError(t, err)
+	assert.Equal(t, 1, swept)
+
+	instAfter, err := repo.FindInstanceByID(ctx, res.InstancesAffected[0])
+	require.NoError(t, err)
+	assert.Equal(t, pm.InstanceFailed, instAfter.Status)
+	assert.Equal(t, "timed_out", instAfter.CurrentState)
+}

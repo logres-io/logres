@@ -24,6 +24,13 @@ type immediateItem struct {
 // there is nothing to stop.
 func (p *Pool) enqueueImmediate(ctx context.Context, m common.QueuedMessage) {
 	p.immMu.Lock()
+	if p.stopped.Load() {
+		p.immMu.Unlock()
+		p.queueDec()
+		p.events.reject(RejectStopped, 1)
+		p.nackSafely(ctx, m, new(uint32(10)), "pool stopped")
+		return
+	}
 	p.immQ = append(p.immQ, immediateItem{ctx: ctx, m: m})
 	start := !p.immRunning
 	if start {
@@ -97,32 +104,46 @@ func (p *Pool) startImmediate(it immediateItem) {
 	}()
 	// Each flag is cleared BEFORE the call that settles it, so a panic inside
 	// that call (queueDec runs the capacity callback) cannot undo it twice.
-	if it.ctx.Err() != nil {
+	if stopped := p.stopped.Load(); stopped || it.ctx.Err() != nil {
 		queued = false
 		p.queueDec()
-		p.nackMsg(it.ctx, it.m, new(uint32(10)), "shutdown before dispatch")
+		if stopped {
+			p.events.reject(RejectStopped, 1)
+			p.nackMsg(it.ctx, it.m, new(uint32(10)), "pool stopped")
+		} else {
+			p.nackMsg(it.ctx, it.m, new(uint32(10)), "shutdown before dispatch")
+		}
 		return
 	}
-	if err := p.sem.acquire(it.ctx); err != nil {
-		// Shutdown before we could start. nackMsg releases the route-time
-		// tracker entry so the broker's redelivery (NACK is a no-op on SQS;
-		// the message reappears after the visibility timeout) re-enters the
+	if err := p.sem.acquireOrStop(it.ctx, p.stopCh); err != nil {
+		// Shutdown or pool stop before we could start. nackMsg releases the
+		// route-time tracker entry so the broker's redelivery re-enters the
 		// pipeline as a fresh copy instead of being dropped as a duplicate.
 		queued = false
 		p.queueDec()
-		p.nackMsg(it.ctx, it.m, new(uint32(10)), "shutdown before dispatch")
+		if p.stopped.Load() {
+			p.events.reject(RejectStopped, 1)
+			p.nackMsg(it.ctx, it.m, new(uint32(10)), "pool stopped")
+		} else {
+			p.nackMsg(it.ctx, it.m, new(uint32(10)), "shutdown before dispatch")
+		}
 		return
 	}
 	held = true
 	// The slot can be granted in the same instant the consumer's context is
-	// cancelled (the wait's select may pick either). A message whose consumer is
-	// gone must be handed back, not run under a dead context, so check again.
-	if it.ctx.Err() != nil {
+	// cancelled or the pool stops (the wait's select may pick either). A message
+	// whose consumer or pool is gone must be handed back, so check again.
+	if stopped := p.stopped.Load(); stopped || it.ctx.Err() != nil {
 		held = false
 		p.sem.release()
 		queued = false
 		p.queueDec()
-		p.nackMsg(it.ctx, it.m, new(uint32(10)), "shutdown before dispatch")
+		if stopped {
+			p.events.reject(RejectStopped, 1)
+			p.nackMsg(it.ctx, it.m, new(uint32(10)), "pool stopped")
+		} else {
+			p.nackMsg(it.ctx, it.m, new(uint32(10)), "shutdown before dispatch")
+		}
 		return
 	}
 	queued = false
@@ -182,19 +203,22 @@ func (p *Pool) runImmediate(ctx context.Context, m common.QueuedMessage) {
 	retry.Attempts++
 	p.queueInc() // re-queued (pre-dispatch) for the duration of the backoff
 	go func() {
+		timer := time.NewTimer(d.RetryAfter)
+		defer timer.Stop()
 		select {
-		case <-ctx.Done():
-			// Shutdown/consumer-restart mid-backoff: the message leaves the
-			// pipeline (IMMEDIATE mode has no buffer to park in), so release
-			// its tracker entry — otherwise every future redelivery would be
-			// dropped as a duplicate of a copy that no longer exists, and the
-			// message would cycle on the broker untouchable until retention.
+		case <-ctx.Done(): // shutdown / consumer restart mid-backoff
 			p.queueDec()
-			if p.tracker != nil {
-				p.tracker.Remove(retry.Message.ID, retry.BrokerMessageID)
+			if p.stopped.Load() {
+				p.events.reject(RejectStopped, 1)
 			}
+			p.nackSafely(ctx, retry, nackDelay(d.RetryAfter), "shutdown during retry backoff")
 			return
-		case <-time.After(d.RetryAfter):
+		case <-p.stopCh: // pool stopped mid-backoff
+			p.queueDec()
+			p.events.reject(RejectStopped, 1)
+			p.nackSafely(ctx, retry, nackDelay(d.RetryAfter), "pool stopped during retry backoff")
+			return
+		case <-timer.C: // backoff elapsed
 		}
 		p.enqueueImmediate(ctx, retry)
 	}()

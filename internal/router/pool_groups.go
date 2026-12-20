@@ -431,13 +431,19 @@ func (p *Pool) drainGroup(ctx context.Context, group string) {
 				return
 			}
 			inHand = nil // back in the buffer
+			timer := time.NewTimer(d.RetryAfter)
 			select {
-			case <-ctx.Done():
-				// Cancelled mid-backoff. The message is already re-fronted;
-				// clear working so the group resumes under a fresh drainer.
+			case <-ctx.Done(): // cancelled mid-backoff
+				timer.Stop()
+				// The message is already re-fronted; clear working so the group
+				// resumes under a fresh drainer.
 				p.clearWorking(group)
 				return
-			case <-time.After(d.RetryAfter):
+			case <-p.stopCh: // pool stopped mid-backoff
+				timer.Stop()
+				p.clearWorking(group)
+				return
+			case <-timer.C: // backoff elapsed
 			}
 		}
 	}

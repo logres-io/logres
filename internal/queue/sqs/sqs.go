@@ -507,7 +507,10 @@ func (q *Queue) Publish(ctx context.Context, m common.Message) (string, error) {
 
 // PublishBatch sends in batches of 10 (SQS hard limit).
 func (q *Queue) PublishBatch(ctx context.Context, msgs []common.Message) ([]string, error) {
-	ids := make([]string, 0, len(msgs))
+	if len(msgs) == 0 {
+		return nil, nil
+	}
+	ids := make([]string, len(msgs))
 	for start := 0; start < len(msgs); start += 10 {
 		end := min(start+10, len(msgs))
 		entries := make([]sqstypes.SendMessageBatchRequestEntry, 0, end-start)
@@ -533,9 +536,14 @@ func (q *Queue) PublishBatch(ctx context.Context, msgs []common.Message) ([]stri
 			return ids, fmt.Errorf("sqs SendMessageBatch: %w", err)
 		}
 		for _, r := range out.Successful {
-			if r.MessageId != nil {
-				ids = append(ids, *r.MessageId)
+			if r.Id == nil || r.MessageId == nil {
+				continue
 			}
+			idx, parseErr := strconv.Atoi(*r.Id)
+			if parseErr != nil || idx < start || idx >= end {
+				continue
+			}
+			ids[idx] = *r.MessageId
 		}
 		if len(out.Failed) > 0 {
 			return ids, fmt.Errorf("sqs SendMessageBatch: %d failures", len(out.Failed))

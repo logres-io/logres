@@ -31,6 +31,7 @@ import (
 	"errors"
 	"fmt"
 	"runtime"
+	"strconv"
 	"strings"
 	"sync"
 
@@ -169,6 +170,9 @@ func VerifyContext(ctx context.Context, plaintext, encoded string) error {
 	// first 72 bytes; truncate to match PHP's password_verify so long passwords
 	// compare identically.
 	if isBcrypt(encoded) {
+		if err := validateBcrypt(encoded); err != nil {
+			return err
+		}
 		pw := []byte(plaintext)
 		if len(pw) > 72 {
 			pw = pw[:72]
@@ -250,8 +254,42 @@ func encode(p Params, salt, hash []byte) string {
 		base64.RawStdEncoding.EncodeToString(hash))
 }
 
+// ValidateHash verifies that encoded is either a valid bounded Argon2id/Argon2i
+// PHC string or a valid bcrypt ($2a$/$2b$/$2y$) hash with cost in [4, 16] and
+// length 59..60. Returns ErrInvalidHash otherwise.
+func ValidateHash(encoded string) error {
+	if isBcrypt(encoded) {
+		return validateBcrypt(encoded)
+	}
+	_, _, _, _, err := decode(encoded)
+	return err
+}
+
+func validateBcrypt(s string) error {
+	if !isBcrypt(s) || (len(s) != 59 && len(s) != 60) {
+		return ErrInvalidHash
+	}
+	if s[6] != '$' {
+		return ErrInvalidHash
+	}
+	cost, err := bcrypt.Cost([]byte(s))
+	if err != nil || cost < 4 || cost > 16 {
+		return ErrInvalidHash
+	}
+	for i := 7; i < len(s); i++ {
+		switch c := s[i]; {
+		case c >= 'A' && c <= 'Z', c >= 'a' && c <= 'z', c >= '0' && c <= '9', c == '.', c == '/':
+		default:
+			return ErrInvalidHash
+		}
+	}
+	return nil
+}
+
 // decode parses a PHC argon2 envelope and returns the variant ("argon2id" or
-// "argon2i") alongside its params/salt/hash.
+// "argon2i") alongside its params/salt/hash. Bounds every parameter (SEC-08) so
+// attacker-controlled PHC strings cannot panic x/crypto/argon2 (p=0, t=0,
+// m < 8*p) or allocate multi-GiB slices.
 func decode(s string) (string, Params, []byte, []byte, error) {
 	// Expected: $argon2id$v=19$m=…,t=…,p=…$<salt>$<hash>  (or $argon2i$…)
 	parts := strings.Split(s, "$")
@@ -263,24 +301,41 @@ func decode(s string) (string, Params, []byte, []byte, error) {
 	if variant != "argon2id" && variant != "argon2i" {
 		return "", Params{}, nil, nil, ErrInvalidHash
 	}
-	var version int
-	if _, err := fmt.Sscanf(parts[2], "v=%d", &version); err != nil {
+	vStr, ok := strings.CutPrefix(parts[2], "v=")
+	if !ok {
 		return "", Params{}, nil, nil, ErrInvalidHash
 	}
-	if version != argon2.Version {
+	version, err := strconv.Atoi(vStr)
+	if err != nil || version != argon2.Version {
 		return "", Params{}, nil, nil, ErrInvalidHash
 	}
-	var m, t uint32
-	var par uint8
-	if _, err := fmt.Sscanf(parts[3], "m=%d,t=%d,p=%d", &m, &t, &par); err != nil {
+	kv := strings.Split(parts[3], ",")
+	if len(kv) != 3 {
 		return "", Params{}, nil, nil, ErrInvalidHash
 	}
+	mStr, okM := strings.CutPrefix(kv[0], "m=")
+	tStr, okT := strings.CutPrefix(kv[1], "t=")
+	pStr, okP := strings.CutPrefix(kv[2], "p=")
+	if !okM || !okT || !okP {
+		return "", Params{}, nil, nil, ErrInvalidHash
+	}
+	m64, errM := strconv.ParseUint(mStr, 10, 32)
+	t64, errT := strconv.ParseUint(tStr, 10, 32)
+	p64, errP := strconv.ParseUint(pStr, 10, 32)
+	if errM != nil || errT != nil || errP != nil {
+		return "", Params{}, nil, nil, ErrInvalidHash
+	}
+	m, t, par32 := uint32(m64), uint32(t64), uint32(p64)
+	if par32 < 1 || par32 > 16 || t < 1 || t > 32 || m < 8*par32 || m > 262144 {
+		return "", Params{}, nil, nil, ErrInvalidHash
+	}
+	par := uint8(par32)
 	salt, err := base64.RawStdEncoding.DecodeString(parts[4])
-	if err != nil {
+	if err != nil || len(salt) < 8 || len(salt) > 128 {
 		return "", Params{}, nil, nil, ErrInvalidHash
 	}
 	hash, err := base64.RawStdEncoding.DecodeString(parts[5])
-	if err != nil {
+	if err != nil || len(hash) < 16 || len(hash) > 128 {
 		return "", Params{}, nil, nil, ErrInvalidHash
 	}
 	p := Params{

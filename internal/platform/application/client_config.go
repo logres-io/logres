@@ -123,14 +123,18 @@ func (r *ClientConfigRepo) Persist(ctx context.Context, c *ClientConfig, tx *use
 					"; it stays enabled until the application reports")
 		}
 	}
+	now := time.Now().UTC()
 	if err := q.ClientConfigUpsert(ctx, dbq.ClientConfigUpsertParams{
 		ID:            c.ID,
 		ApplicationID: c.ApplicationID,
 		ClientID:      c.ClientID,
 		Enabled:       c.Enabled,
 		CreatedAt:     c.CreatedAt,
-		UpdatedAt:     time.Now().UTC(),
+		UpdatedAt:     now,
 	}); err != nil {
+		return err
+	}
+	if err := bumpFeatureFlagRevisionIfOverridden(ctx, q, c.ApplicationID, c.ClientID, now); err != nil {
 		return err
 	}
 	if c.Enabled {
@@ -166,7 +170,27 @@ func (r *ClientConfigRepo) Delete(ctx context.Context, c *ClientConfig, tx *usec
 	}); err != nil {
 		return err
 	}
-	return q.ClientConfigDelete(ctx, c.ID)
+	if err := q.ClientConfigDelete(ctx, c.ID); err != nil {
+		return err
+	}
+	return bumpFeatureFlagRevisionIfOverridden(ctx, q, c.ApplicationID, c.ClientID, time.Now().UTC())
+}
+
+func bumpFeatureFlagRevisionIfOverridden(ctx context.Context, q *dbq.Queries, appID ids.ApplicationID, clientID ids.ClientID, now time.Time) error {
+	hasOverrides, err := q.FeatureFlagOverrideExistsForAppAndClient(ctx, dbq.FeatureFlagOverrideExistsForAppAndClientParams{
+		ApplicationID: appID,
+		ClientID:      clientID,
+	})
+	if err != nil || !hasOverrides {
+		return err
+	}
+	if _, err := q.FeatureFlagRevisionBump(ctx, dbq.FeatureFlagRevisionBumpParams{
+		ApplicationID: appID,
+		UpdatedAt:     now,
+	}); err != nil {
+		return err
+	}
+	return q.FeatureFlagNotifyChanged(ctx, string(appID))
 }
 
 func rowToClientConfig(row dbq.AppClientConfig) *ClientConfig {

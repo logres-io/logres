@@ -3,15 +3,68 @@ package raft
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"crypto/subtle"
+	"crypto/tls"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"net"
 	"net/http"
+	"net/netip"
+	"strings"
 	"sync"
 	"time"
 )
+
+const (
+	maxVoteBodyBytes     int64 = 64 << 10  // 64 KiB
+	maxAppendBodyBytes   int64 = 64 << 20  // 64 MiB
+	maxSnapshotBodyBytes int64 = 512 << 20 // 512 MiB
+	maxReplyBodyBytes    int64 = 1 << 20   // 1 MiB
+)
+
+// CheckListenAddr enforces that non-loopback Raft RPC listeners configure a
+// non-empty authentication token. Loopback addresses (127.0.0.0/8, ::1,
+// localhost) are permitted with an empty token so local single-machine tests
+// work without extra ceremony.
+func CheckListenAddr(addr, token string) error {
+	trimmed := strings.TrimSpace(addr)
+	host, _, err := net.SplitHostPort(trimmed)
+	if err != nil {
+		return fmt.Errorf("raft wal: invalid listen address %q: %w", addr, err)
+	}
+	if strings.TrimSpace(token) != "" {
+		return nil
+	}
+	if isLoopbackHost(host) {
+		return nil
+	}
+	return fmt.Errorf("raft wal: non-loopback listen address %q requires AuthToken (set LOGRES_MSG_STORE_RAFT_SECRET or LOGRES_APP_KEY)", addr)
+}
+
+func isLoopbackHost(host string) bool {
+	if strings.EqualFold(host, "localhost") {
+		return true
+	}
+	ip, err := netip.ParseAddr(host)
+	return err == nil && ip.IsLoopback()
+}
+
+func verifyBearerToken(headerVal, expectedToken string) bool {
+	if expectedToken == "" {
+		return true
+	}
+	const prefix = "Bearer "
+	if len(headerVal) < len(prefix) || !strings.EqualFold(headerVal[:len(prefix)], prefix) {
+		return false
+	}
+	provided := headerVal[len(prefix):]
+	gotHash := sha256.Sum256([]byte(provided))
+	wantHash := sha256.Sum256([]byte(expectedToken))
+	return subtle.ConstantTimeCompare(gotHash[:], wantHash[:]) == 1
+}
 
 // RPCHandler is implemented by a Raft node to serve inbound peer RPCs.
 type RPCHandler interface {
@@ -34,27 +87,49 @@ type Transport interface {
 // HTTPTransport serves Raft RPCs over persistent HTTP/1.1 keep-alive TCP
 // connections using stdlib net/http (zero external dependencies, CGO_ENABLED=0).
 type HTTPTransport struct {
+	// AuthToken, when non-empty, requires inbound Authorization: Bearer <token>
+	// (verified in constant time via SHA-256) and attaches it to outbound RPCs.
+	AuthToken string
+	// TLSConfig optionally enables server TLS on the inbound listener.
+	TLSConfig *tls.Config
+	// ClientTLSConfig optionally configures TLS for outbound peer RPCs.
+	ClientTLSConfig *tls.Config
+
 	bindAddr string
 	client   *http.Client
+	httpTr   *http.Transport
 
-	mu     sync.Mutex
-	ln     net.Listener
-	srv    *http.Server
-	closed bool
+	mu         sync.Mutex
+	ln         net.Listener
+	srv        *http.Server
+	tlsApplied bool
+	closed     bool
 }
 
 // NewHTTPTransport creates a TCP/HTTP Raft transport bound to bindAddr.
 func NewHTTPTransport(bindAddr string) *HTTPTransport {
+	tr := &http.Transport{
+		MaxIdleConnsPerHost: 16,
+		IdleConnTimeout:     60 * time.Second,
+	}
 	return &HTTPTransport{
 		bindAddr: bindAddr,
+		httpTr:   tr,
 		client: &http.Client{
-			Timeout: 5 * time.Second,
-			Transport: &http.Transport{
-				MaxIdleConnsPerHost: 16,
-				IdleConnTimeout:     60 * time.Second,
-			},
+			Timeout:   30 * time.Second,
+			Transport: tr,
 		},
 	}
+}
+
+func (t *HTTPTransport) outboundClient() *http.Client {
+	t.mu.Lock()
+	if !t.tlsApplied && t.ClientTLSConfig != nil {
+		t.httpTr.TLSClientConfig = t.ClientTLSConfig.Clone()
+		t.tlsApplied = true
+	}
+	t.mu.Unlock()
+	return t.client
 }
 
 // Addr returns the bound listener address (useful when bindAddr uses port 0).
@@ -67,16 +142,51 @@ func (t *HTTPTransport) Addr() string {
 	return t.bindAddr
 }
 
+func (t *HTTPTransport) checkRequest(w http.ResponseWriter, r *http.Request) bool {
+	if r.Method != http.MethodPost {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return false
+	}
+	if !verifyBearerToken(r.Header.Get("Authorization"), t.AuthToken) {
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
+		return false
+	}
+	return true
+}
+
+func decodeLimitedJSON(w http.ResponseWriter, r *http.Request, maxBytes int64, dst any) bool {
+	r.Body = http.MaxBytesReader(w, r.Body, maxBytes)
+	if err := json.NewDecoder(r.Body).Decode(dst); err != nil {
+		if _, ok := errors.AsType[*http.MaxBytesError](err); ok {
+			http.Error(w, "request body too large", http.StatusRequestEntityTooLarge)
+			return false
+		}
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return false
+	}
+	return true
+}
+
 func (t *HTTPTransport) Start(handler RPCHandler) error {
+	if err := CheckListenAddr(t.bindAddr, t.AuthToken); err != nil {
+		return err
+	}
 	ln, err := (&net.ListenConfig{}).Listen(context.Background(), "tcp", t.bindAddr)
 	if err != nil {
 		return fmt.Errorf("raft http transport listen %s: %w", t.bindAddr, err)
 	}
+	if t.TLSConfig != nil {
+		ln = tls.NewListener(ln, t.TLSConfig.Clone())
+	}
+	_ = t.outboundClient()
+
 	mux := http.NewServeMux()
 	mux.HandleFunc("/raft/vote", func(w http.ResponseWriter, r *http.Request) {
+		if !t.checkRequest(w, r) {
+			return
+		}
 		var args RequestVoteArgs
-		if err := json.NewDecoder(r.Body).Decode(&args); err != nil {
-			http.Error(w, err.Error(), http.StatusBadRequest)
+		if !decodeLimitedJSON(w, r, maxVoteBodyBytes, &args) {
 			return
 		}
 		reply := handler.HandleRequestVote(r.Context(), args)
@@ -84,9 +194,11 @@ func (t *HTTPTransport) Start(handler RPCHandler) error {
 		_ = json.NewEncoder(w).Encode(reply)
 	})
 	mux.HandleFunc("/raft/append", func(w http.ResponseWriter, r *http.Request) {
+		if !t.checkRequest(w, r) {
+			return
+		}
 		var args AppendEntriesArgs
-		if err := json.NewDecoder(r.Body).Decode(&args); err != nil {
-			http.Error(w, err.Error(), http.StatusBadRequest)
+		if !decodeLimitedJSON(w, r, maxAppendBodyBytes, &args) {
 			return
 		}
 		reply := handler.HandleAppendEntries(r.Context(), args)
@@ -94,9 +206,11 @@ func (t *HTTPTransport) Start(handler RPCHandler) error {
 		_ = json.NewEncoder(w).Encode(reply)
 	})
 	mux.HandleFunc("/raft/snapshot", func(w http.ResponseWriter, r *http.Request) {
+		if !t.checkRequest(w, r) {
+			return
+		}
 		var args InstallSnapshotArgs
-		if err := json.NewDecoder(r.Body).Decode(&args); err != nil {
-			http.Error(w, err.Error(), http.StatusBadRequest)
+		if !decodeLimitedJSON(w, r, maxSnapshotBodyBytes, &args) {
 			return
 		}
 		reply := handler.HandleInstallSnapshot(r.Context(), args)
@@ -106,6 +220,9 @@ func (t *HTTPTransport) Start(handler RPCHandler) error {
 	srv := &http.Server{
 		Handler:           mux,
 		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       30 * time.Second,
+		WriteTimeout:      30 * time.Second,
+		IdleTimeout:       60 * time.Second,
 	}
 	t.mu.Lock()
 	t.ln = ln
@@ -122,12 +239,19 @@ func (t *HTTPTransport) postJSON(ctx context.Context, addr, path string, reqBody
 	if err != nil {
 		return err
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, "http://"+addr+path, bytes.NewReader(raw))
+	scheme := "http"
+	if t.ClientTLSConfig != nil || t.TLSConfig != nil {
+		scheme = "https"
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, scheme+"://"+addr+path, bytes.NewReader(raw))
 	if err != nil {
 		return err
 	}
 	req.Header.Set("Content-Type", "application/json")
-	resp, err := t.client.Do(req)
+	if t.AuthToken != "" {
+		req.Header.Set("Authorization", "Bearer "+t.AuthToken)
+	}
+	resp, err := t.outboundClient().Do(req)
 	if err != nil {
 		return err
 	}
@@ -138,7 +262,7 @@ func (t *HTTPTransport) postJSON(ctx context.Context, addr, path string, reqBody
 	if resp.StatusCode != http.StatusOK {
 		return fmt.Errorf("raft rpc %s%s: status %d", addr, path, resp.StatusCode)
 	}
-	return json.NewDecoder(resp.Body).Decode(respBody)
+	return json.NewDecoder(io.LimitReader(resp.Body, maxReplyBodyBytes)).Decode(respBody)
 }
 
 func (t *HTTPTransport) RequestVote(ctx context.Context, peer Peer, args RequestVoteArgs) (RequestVoteReply, error) {

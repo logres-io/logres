@@ -68,6 +68,14 @@ type OAuthClientRepo struct {
 	enc *encryption.Service
 }
 
+// Pool returns the underlying database pool, or nil when constructed without one.
+func (r *OAuthClientRepo) Pool() *pgxpool.Pool {
+	if r == nil {
+		return nil
+	}
+	return r.pool
+}
+
 // TouchPreviousSecretUsed stamps when a client last authenticated with its
 // superseded secret, skipping the write unless the stored value is older than
 // staleBefore. The coalescing matters: a fleet mid-rollout may authenticate

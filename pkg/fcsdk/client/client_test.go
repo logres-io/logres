@@ -91,3 +91,41 @@ func TestAPIErrorRetryableForStatuses(t *testing.T) {
 		assert.False(t, e.Retryable(), "status %d should NOT be retryable", s)
 	}
 }
+
+func TestClientDoesNotUseGlobalDefaultClientAndCapsErrorBodies(t *testing.T) {
+	origTransport := http.DefaultClient.Transport
+	defer func() { http.DefaultClient.Transport = origTransport }()
+
+	// Poison global http.DefaultClient.Transport to prove client.New does not share http.DefaultClient.
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/err" {
+			w.WriteHeader(http.StatusBadRequest)
+			chunk := make([]byte, 128*1024)
+			for i := range chunk {
+				chunk[i] = 'X'
+			}
+			_, _ = w.Write(chunk)
+			return
+		}
+		_ = json.NewEncoder(w).Encode(map[string]string{"ok": "isolated"})
+	}))
+	defer srv.Close()
+
+	c := client.New(srv.URL)
+	http.DefaultClient.Transport = roundTripperFunc(func(*http.Request) (*http.Response, error) {
+		return nil, errors.New("poisoned global DefaultClient")
+	})
+
+	var out map[string]string
+	require.NoError(t, c.Get(context.Background(), "/ok", &out))
+	assert.Equal(t, "isolated", out["ok"])
+
+	err := c.Get(context.Background(), "/err", &out)
+	var apiErr *client.APIError
+	require.ErrorAs(t, err, &apiErr)
+	assert.Equal(t, 64<<10, len(apiErr.Body), "error body must be capped at 64 KiB")
+}
+
+type roundTripperFunc func(*http.Request) (*http.Response, error)
+
+func (f roundTripperFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }

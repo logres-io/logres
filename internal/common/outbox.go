@@ -1,5 +1,7 @@
 package common
 
+import "strings"
+
 // OutboxStatus stores the integer-coded status used by the historical
 // outbox schema. Wire string is SCREAMING_SNAKE_CASE.
 type OutboxStatus int
@@ -120,7 +122,7 @@ func (t OutboxItemType) APIPath() string {
 // ParseOutboxItemType accepts case-insensitive plus hyphenated forms.
 // Returns ok=false on unknown input.
 func ParseOutboxItemType(s string) (OutboxItemType, bool) {
-	switch s {
+	switch strings.ToUpper(strings.TrimSpace(s)) {
 	case "EVENT":
 		return OutboxItemEvent, true
 	case "DISPATCH_JOB", "DISPATCHJOB", "DISPATCH-JOB":

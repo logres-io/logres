@@ -434,3 +434,62 @@ func TestS3BucketConditionalWritesAndPagination(t *testing.T) {
 	defer func() { _ = w.Close() }()
 	assert.Equal(t, uint64(3), w.Epoch())
 }
+
+// retrySimBucket simulates an object-store SDK retry where PutIfAbsent writes
+// the object on the first network attempt (whose 200 OK was lost) and then
+// returns ErrPreconditionFailed to the caller.
+type retrySimBucket struct {
+	objstore.Bucket
+	simulateDuplicateRetry bool
+}
+
+func (r *retrySimBucket) PutIfAbsent(ctx context.Context, key string, data []byte) (string, error) {
+	etag, err := r.Bucket.PutIfAbsent(ctx, key, data)
+	if err != nil {
+		return "", err
+	}
+	if r.simulateDuplicateRetry {
+		return "", objstore.ErrPreconditionFailed
+	}
+	return etag, nil
+}
+
+func TestWALIdempotentSameEpochRetryAndFencedSnapshotSkip(t *testing.T) {
+	ctx := context.Background()
+	hotMem := objstore.NewMemBucket()
+	coldMem := objstore.NewMemBucket()
+	hot := &retrySimBucket{Bucket: hotMem}
+
+	w1, err := objstore.Open(ctx, hot, coldMem, objstore.Options{WriterID: "w1"})
+	require.NoError(t, err)
+	defer func() { _ = w1.Close() }()
+
+	// Simulate SDK retry returning ErrPreconditionFailed after our own block landed:
+	// same epoch + matching SHA-256 payload digest must succeed without self-fencing!
+	hot.simulateDuplicateRetry = true
+	lsn, err := w1.AppendBatch(ctx, []msgstore.Frame{
+		{Type: msgstore.FrameEventBatch, Body: []byte("idempotent-1")},
+		{Type: msgstore.FrameEventBatch, Body: []byte("idempotent-2")},
+	})
+	require.NoError(t, err)
+	assert.Equal(t, uint64(2), lsn)
+	assert.False(t, w1.Fenced())
+	hot.simulateDuplicateRetry = false
+
+	// Now let Writer 2 take over epoch 2 so w1 becomes genuinely fenced.
+	w2, err := objstore.Open(ctx, hotMem, coldMem, objstore.Options{WriterID: "w2"})
+	require.NoError(t, err)
+	defer func() { _ = w2.Close() }()
+
+	_, err = w1.AppendBatch(ctx, []msgstore.Frame{{Type: msgstore.FrameEventBatch, Body: []byte("zombie")}})
+	require.ErrorIs(t, err, objstore.ErrFenced)
+	assert.True(t, w1.Fenced())
+
+	// Once fenced, w1.WriteSnapshot must return ErrFenced immediately WITHOUT
+	// uploading any zombie snapshot object into coldBucket!
+	err = w1.WriteSnapshot(ctx, 2, bytes.NewReader([]byte("zombie-cold-snapshot")))
+	require.ErrorIs(t, err, objstore.ErrFenced)
+	snaps, err := coldMem.List(ctx, "snapshots/")
+	require.NoError(t, err)
+	assert.Empty(t, snaps, "fenced writer must not upload snapshot objects to cold bucket")
+}

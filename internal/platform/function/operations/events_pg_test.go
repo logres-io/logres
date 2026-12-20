@@ -172,8 +172,12 @@ func TestFunctionEvents_SettingsStoreSecretConfigAndDB(t *testing.T) {
 	f := newTestFunctionFixture(t, "app_optevtset0001", "optevtsetapp", "set-fn")
 	put := func(kind function.SettingKind, key string) {
 		t.Helper()
+		val := "sentinel-value"
+		if kind == function.SettingDB {
+			val = "postgres://u:sentinel-value@db.example.com:5432/app"
+		}
 		_, err := usecaseop.RunTx(operatorCtx(), f.uow, operations.PutSetting(f.repo),
-			operations.PutSettingCommand{FunctionID: f.fn.ID, Kind: kind, Key: key, Value: "sentinel-value"}, testpg.TestEC())
+			operations.PutSettingCommand{FunctionID: f.fn.ID, Kind: kind, Key: key, Value: val}, testpg.TestEC())
 		require.NoError(t, err)
 	}
 	del := func(kind function.SettingKind, key string) {

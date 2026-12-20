@@ -12,6 +12,7 @@ import (
 	"github.com/logres-io/logres/internal/platform/identityprovider"
 	idpops "github.com/logres-io/logres/internal/platform/identityprovider/operations"
 	"github.com/logres-io/logres/internal/platform/principal"
+	"github.com/logres-io/logres/internal/platform/role"
 	"github.com/logres-io/logres/internal/platform/shared/auth"
 	"github.com/logres-io/logres/internal/platform/shared/encryption"
 )
@@ -55,6 +56,7 @@ type IdpOps struct {
 	Repo       *identityprovider.Repository
 	Mappings   *emaildomainmapping.Repository
 	Principals *principal.Repository
+	Roles      *role.Repository
 	// Enc may be nil (FLOWCATALYST_APP_KEY unset): saving a plaintext secret
 	// is then refused, never stored as given.
 	Enc *encryption.Service
@@ -62,7 +64,7 @@ type IdpOps struct {
 }
 
 func (o IdpOps) deps() idpops.Deps {
-	return idpops.Deps{Repo: o.Repo, MoveDeps: edmops.MoveDeps{Mappings: o.Mappings, IDPs: o.Repo, Principals: o.Principals}, Enc: o.Enc}
+	return idpops.Deps{Repo: o.Repo, Roles: o.Roles, MoveDeps: edmops.MoveDeps{Mappings: o.Mappings, IDPs: o.Repo, Principals: o.Principals}, Enc: o.Enc}
 }
 
 // encryptSecretRef is the API handler's mapping of the encryption errors to

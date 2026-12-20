@@ -241,15 +241,32 @@ func (r *InstanceRepository) InsertCronTick(ctx context.Context, inst *Scheduled
 	return true, nil
 }
 
-// PruneTicks deletes tick claims created before the cutoff. A tick can only be
-// re-claimed while its slot is inside the poller's (last_fired_at, now] window,
-// so old claims are dead weight.
+const tickPruneBatchSize = 5000
+
+// PruneTicks deletes tick claims created before the cutoff in bounded batches.
+// A tick can only be re-claimed while its slot is inside the poller's
+// (last_fired_at, now] window, so old claims are dead weight.
 func (r *InstanceRepository) PruneTicks(ctx context.Context, before time.Time) (int64, error) {
-	tag, err := r.pool.Exec(ctx, `DELETE FROM msg_scheduled_job_ticks WHERE created_at < $1`, before)
-	if err != nil {
-		return 0, fmt.Errorf("scheduled_job_tick prune: %w", err)
+	var total int64
+	for ctx.Err() == nil {
+		tag, err := r.pool.Exec(ctx,
+			`DELETE FROM msg_scheduled_job_ticks
+			  WHERE ctid = ANY(ARRAY(
+			        SELECT ctid FROM msg_scheduled_job_ticks
+			         WHERE created_at < $1
+			         LIMIT $2
+			  ))`,
+			before, tickPruneBatchSize)
+		if err != nil {
+			return total, fmt.Errorf("scheduled_job_tick prune: %w", err)
+		}
+		n := tag.RowsAffected()
+		total += n
+		if n < tickPruneBatchSize {
+			break
+		}
 	}
-	return tag.RowsAffected(), nil
+	return total, ctx.Err()
 }
 
 func insertInstance(ctx context.Context, db execer, inst *ScheduledJobInstance) error {
@@ -312,16 +329,26 @@ func (r *InstanceRepository) AbandonStuckInFlight(ctx context.Context, olderThan
 	return out, rows.Err()
 }
 
-// MarkInFlight flips a QUEUED instance to IN_FLIGHT and bumps
-// delivery_attempts, just before the dispatcher POSTs.
+// ErrInstanceNotQueued indicates MarkInFlight lost a claim race because the
+// instance was already claimed, delivered, completed, or failed.
+var ErrInstanceNotQueued = errors.New("scheduled_job_instance: instance is not QUEUED")
+
+// MarkInFlight atomically flips a QUEUED instance to IN_FLIGHT and bumps
+// delivery_attempts, just before the dispatcher POSTs. Returns
+// ErrInstanceNotQueued when the row is no longer QUEUED so overlapping
+// dispatchers never double-fire the same instance.
 func (r *InstanceRepository) MarkInFlight(ctx context.Context, instanceID string) error {
-	_, err := r.pool.Exec(ctx, `
+	tag, err := r.pool.Exec(ctx, `
 		UPDATE msg_scheduled_job_instances
 		   SET status = 'IN_FLIGHT', delivery_attempts = delivery_attempts + 1,
 		       in_flight_at = NOW()
-		 WHERE id = $1`, instanceID)
+		 WHERE id = $1
+		   AND status = 'QUEUED'`, instanceID)
 	if err != nil {
 		return fmt.Errorf("scheduled_job_instance mark_in_flight: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrInstanceNotQueued
 	}
 	return nil
 }
@@ -359,7 +386,9 @@ func (r *InstanceRepository) MarkDeliveryFailed(ctx context.Context, instanceID,
 	_, err := r.pool.Exec(ctx, `
 		UPDATE msg_scheduled_job_instances
 		   SET status = $2, delivery_error = $3
-		 WHERE id = $1`, instanceID, status, errMsg)
+		 WHERE id = $1
+		   AND status IN ('QUEUED', 'IN_FLIGHT')
+		   AND completed_at IS NULL`, instanceID, status, errMsg)
 	if err != nil {
 		return fmt.Errorf("scheduled_job_instance mark_delivery_failed: %w", err)
 	}
@@ -377,7 +406,9 @@ func (r *InstanceRepository) DeferDelivery(ctx context.Context, instanceID strin
 		       not_before = $2,
 		       delivery_error = $3,
 		       delivery_attempts = GREATEST(delivery_attempts - 1, 0)
-		 WHERE id = $1`, instanceID, until, reason)
+		 WHERE id = $1
+		   AND status = 'IN_FLIGHT'
+		   AND completed_at IS NULL`, instanceID, until, reason)
 	if err != nil {
 		return fmt.Errorf("scheduled_job_instance defer_delivery: %w", err)
 	}

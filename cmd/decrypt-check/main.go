@@ -15,6 +15,7 @@ import (
 	"fmt"
 	"os"
 
+	"github.com/logres-io/logres/internal/envutil"
 	"github.com/logres-io/logres/internal/platform/shared/encryption"
 )
 
@@ -28,7 +29,7 @@ func main() {
 	}
 	ciphertext := flag.Arg(0)
 
-	raw := os.Getenv("FLOWCATALYST_APP_KEY")
+	raw := envutil.Get("FLOWCATALYST_APP_KEY")
 	fmt.Printf("key: %d chars (raw), %d chars (trimmed)\n", len(raw), len(trimmed(raw)))
 	if raw != trimmed(raw) {
 		fmt.Println("WARNING: key has leading/trailing whitespace — FromEnv does NOT trim it")

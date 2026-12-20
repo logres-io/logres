@@ -89,6 +89,11 @@ type Config struct {
 	// (FC_INGEST_BATCH_MAX_BYTES, 16 MiB), so a request this size is accepted
 	// with room to spare.
 	MaxRequestBytes int
+	// AdminAuthToken, when non-empty, requires callers of AdminHandler() to
+	// authenticate with "Authorization: Bearer <AdminAuthToken>"
+	// (FC_OUTBOX_ADMIN_AUTH_TOKEN). Mandatory on non-loopback admin binds
+	// (see CheckAdminBind).
+	AdminAuthToken string
 }
 
 // DefaultConfig returns the standard outbox defaults.

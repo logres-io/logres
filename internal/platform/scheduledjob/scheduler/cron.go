@@ -151,6 +151,7 @@ func (s *Service) Run(ctx context.Context) {
 // names. A 3xx answer is a non-2xx failure like any other.
 func newDeliveryClient(policy *netguard.Policy) *http.Client {
 	transport := http.DefaultTransport.(*http.Transport).Clone()
+	transport.Proxy = nil
 	transport.DialContext = policy.DialContext(&net.Dialer{Timeout: 30 * time.Second, KeepAlive: 30 * time.Second})
 	return &http.Client{
 		Transport:     transport,

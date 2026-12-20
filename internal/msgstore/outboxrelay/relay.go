@@ -58,14 +58,19 @@ func WriteTx(ctx context.Context, tx pgx.Tx, ev event.Event) error {
 	if dedup == "" {
 		dedup = ev.ID
 	}
+	var aud *string
+	if ev.Audience != nil && *ev.Audience != "" {
+		aud = ev.Audience
+	}
 	_, err := tx.Exec(ctx,
 		`INSERT INTO msg_platform_event_outbox
 		     (id, spec_version, type, source, subject, time, data, context_data,
-		      deduplication_id, client_id, message_group, correlation_id, causation_id, created_at)
-		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9, $10, $11, $12, $13, $14)
+		      deduplication_id, client_id, message_group, correlation_id, causation_id,
+		      audience_application_code, created_at)
+		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9, $10, $11, $12, $13, $14, $15)
 		 ON CONFLICT (id) DO NOTHING`,
 		ev.ID, spec, ev.Type, ev.Source, ev.Subject, t.UTC(), data, ctxJSON,
-		dedup, ev.ClientID, ev.MessageGroup, ev.CorrelationID, ev.CausationID, ca.UTC(),
+		dedup, ev.ClientID, ev.MessageGroup, ev.CorrelationID, ev.CausationID, aud, ca.UTC(),
 	)
 	if err != nil {
 		return fmt.Errorf("outboxrelay: insert outbox event %s: %w", ev.ID, err)
@@ -103,7 +108,8 @@ func (r *Relay) Step(ctx context.Context) (int, error) {
 
 	rows, err := tx.Query(ctx,
 		`SELECT id, spec_version, type, source, subject, time, data, context_data,
-		        deduplication_id, client_id, message_group, correlation_id, causation_id, created_at
+		        deduplication_id, client_id, message_group, correlation_id, causation_id,
+		        audience_application_code, created_at
 		   FROM msg_platform_event_outbox
 		  ORDER BY created_at ASC, id ASC
 		  LIMIT $1
@@ -124,7 +130,7 @@ func (r *Relay) Step(ctx context.Context) (int, error) {
 		if err := rows.Scan(
 			&ev.ID, &ev.SpecVersion, &ev.Type, &ev.Source, &subject, &ev.Time,
 			&data, &ctxBytes, &ev.DeduplicationID, &ev.ClientID, &ev.MessageGroup,
-			&ev.CorrelationID, &ev.CausationID, &ev.CreatedAt,
+			&ev.CorrelationID, &ev.CausationID, &ev.Audience, &ev.CreatedAt,
 		); err != nil {
 			rows.Close()
 			return 0, fmt.Errorf("outboxrelay: scan: %w", err)

@@ -8,17 +8,9 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
-	"os"
 	"strings"
 	"sync"
 	"time"
-
-	"github.com/logres-io/logres/internal/platform/auth/bridge"
-	"github.com/logres-io/logres/internal/platform/shared/encryption"
-	platformmw "github.com/logres-io/logres/internal/platform/shared/middleware"
-	"github.com/logres-io/logres/internal/secretref"
-
-	platformsink "github.com/logres-io/logres/internal/platform/shared/platformsink"
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/danielgtaylor/huma/v2/adapters/humachi"
@@ -26,13 +18,19 @@ import (
 	"github.com/go-chi/chi/v5/middleware"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/logres-io/logres/internal/envutil"
 	"github.com/logres-io/logres/internal/oauthtoken"
+	"github.com/logres-io/logres/internal/platform/auth/bridge"
 	"github.com/logres-io/logres/internal/platform/dispatch"
 	"github.com/logres-io/logres/internal/platform/dispatchjob"
 	"github.com/logres-io/logres/internal/platform/function"
 	"github.com/logres-io/logres/internal/platform/ingestion"
+	"github.com/logres-io/logres/internal/platform/shared/encryption"
+	platformmw "github.com/logres-io/logres/internal/platform/shared/middleware"
+	platformsink "github.com/logres-io/logres/internal/platform/shared/platformsink"
 	"github.com/logres-io/logres/internal/router"
 	routerapi "github.com/logres-io/logres/internal/router/api"
+	"github.com/logres-io/logres/internal/secretref"
 	"github.com/logres-io/logres/internal/stream"
 )
 
@@ -182,7 +180,7 @@ func Run(ctx context.Context, pool *pgxpool.Pool, cfg EnvCfg, opts RunOptions) e
 		if prefix == "" {
 			prefix = "/router"
 		}
-		routerState = MountRouterHTTP(r, prefix, routerSrv, streamHealth, cfg, debugGate)
+		routerState = mountRouterHTTPWithPlatformAuth(r, prefix, routerSrv, streamHealth, cfg, debugGate, platformAuth)
 		slog.Info("router HTTP mounted", "prefix", prefix)
 		if debugGate != nil {
 			slog.Info("debug endpoints mounted (authenticated)", "path", prefix+"/debug/")
@@ -236,12 +234,17 @@ func Run(ctx context.Context, pool *pgxpool.Pool, cfg EnvCfg, opts RunOptions) e
 		Addr:              listenAddrs(cfg.APIBind, cfg.APIPort)[0],
 		Handler:           r,
 		ReadHeaderTimeout: 10 * time.Second,
+		IdleTimeout:       120 * time.Second,
+		MaxHeaderBytes:    1 << 20,
 		Protocols:         cleartextHTTP2Protocols(),
 	}
 	metricsSrv := &http.Server{
 		Addr:              listenAddrs(cfg.APIBind, cfg.MetricsPort)[0],
 		Handler:           metricsRouter(cfg, pushGatherers(pushGW)...),
 		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       10 * time.Second,
+		WriteTimeout:      30 * time.Second,
+		IdleTimeout:       60 * time.Second,
 	}
 	if cfg.AuthAllowTestHeaders && cfg.APIBind != BindLoopback {
 		slog.Warn("test-header authentication is enabled and the API is not bound to loopback only: "+
@@ -269,11 +272,12 @@ func Run(ctx context.Context, pool *pgxpool.Pool, cfg EnvCfg, opts RunOptions) e
 		if platformHandles.SigningKeys != nil {
 			platformHandles.SigningKeys(ctx)
 		}
-		go StartPurger(ctx, pool)
+		housekeepingLeader := newLeaderGate(ctx, cfg, "housekeeping")
+		wg.Go(func() { StartPurgerWithLeader(ctx, pool, housekeepingLeader) })
 		// The attestation key status list for unlock keys under REQUIRED,
 		// fetched in the background (no request waits on it); off unless
 		// attestation roots are configured.
-		go runFieldAttestationStatus(ctx, platformHandles.FieldAttestationSweep)
+		wg.Go(func() { runFieldAttestationStatus(ctx, platformHandles.FieldAttestationSweep) })
 
 		// A-01 backstop. The router→platform settled hook
 		// (POST /api/dispatch/settled) is the fast path for marking the
@@ -292,13 +296,16 @@ func Run(ctx context.Context, pool *pgxpool.Pool, cfg EnvCfg, opts RunOptions) e
 		if reaperRepo == nil {
 			reaperRepo = dispatchjob.NewRepository(pool)
 		}
-		go dispatchjob.RunReaper(ctx, reaperRepo,
-			dispatchjob.DefaultReaperInterval, dispatchjob.DefaultProcessingLiveAfter)
+		wg.Go(func() {
+			dispatchjob.RunReaper(ctx, reaperRepo,
+				dispatchjob.DefaultReaperInterval, dispatchjob.DefaultProcessingLiveAfter)
+		})
 
 		// Idempotency keys of SDK-created dispatch jobs past
 		// dispatchjob.JobKeysRetention (migration 099). Not leader-gated:
 		// bounded, idempotent deletes, as the reaper above.
-		go dispatchjob.RunJobKeyRetention(ctx, dispatchjob.NewRepository(pool), 10*time.Minute)
+		jobKeyRepo := dispatchjob.NewRepository(pool)
+		wg.Go(func() { dispatchjob.RunJobKeyRetention(ctx, jobKeyRepo, 10*time.Minute) })
 
 		// Function trace-log retention (docs/function-trace-design.md section
 		// 1, decision 8): a sweep of records past
@@ -307,8 +314,11 @@ func Run(ctx context.Context, pool *pgxpool.Pool, cfg EnvCfg, opts RunOptions) e
 		// a live window every 10 minutes. Not leader-gated: bounded DELETEs of
 		// rows that are past retention, idempotent under concurrent replicas
 		// (the same posture as the reaper above).
-		go function.RunTraceRetention(ctx, function.NewRepository(pool), cfg.FunctionsTrace,
-			function.DefaultTracePruneDelay, cfg.FunctionsTrace.PruneInterval)
+		traceRepo := function.NewRepository(pool)
+		wg.Go(func() {
+			function.RunTraceRetention(ctx, traceRepo, cfg.FunctionsTrace,
+				function.DefaultTracePruneDelay, cfg.FunctionsTrace.PruneInterval)
+		})
 
 		// Ingestion runtime records past retention (metrics and failures 30
 		// days, test requests a day, expired leases, runtimes unseen for 7
@@ -316,12 +326,18 @@ func Run(ctx context.Context, pool *pgxpool.Pool, cfg EnvCfg, opts RunOptions) e
 		// not leader-gated: bounded idempotent deletes, as the trace-log
 		// retention above.
 		if cfg.IngestionEnabled {
-			go ingestion.RunRetention(ctx, ingestion.NewRepository(pool),
-				ingestion.DefaultRetentionDelay, ingestion.DefaultRetentionInterval)
+			ingRetentionRepo := ingestion.NewRepository(pool)
+			wg.Go(func() {
+				ingestion.RunRetention(ctx, ingRetentionRepo,
+					ingestion.DefaultRetentionDelay, ingestion.DefaultRetentionInterval)
+			})
 			// fc_ingestion_unheld: the live polled ingestions no runtime has
 			// held for a lease and two minutes, recounted every minute. A
 			// read on every replica, not leader-gated.
-			go ingestion.RunUnheldGauge(ctx, ingestion.NewRepository(pool), cfg.IngestionLease, ingestion.UnheldInterval)
+			ingUnheldRepo := ingestion.NewRepository(pool)
+			wg.Go(func() {
+				ingestion.RunUnheldGauge(ctx, ingUnheldRepo, cfg.IngestionLease, ingestion.UnheldInterval)
+			})
 		}
 
 		// Function control plane's NOTIFY fng_desired fan-out
@@ -330,13 +346,16 @@ func Run(ctx context.Context, pool *pgxpool.Pool, cfg EnvCfg, opts RunOptions) e
 		// waiters only, so running it on every replica is correct, not
 		// just harmless.
 		if platformHandles.FunctionControlListener != nil {
-			go platformHandles.FunctionControlListener.Run(ctx)
+			wg.Go(func() { platformHandles.FunctionControlListener.Run(ctx) })
 		}
 		if platformHandles.FeatureFlagWatcher != nil {
-			go platformHandles.FeatureFlagWatcher.Run(ctx)
+			wg.Go(func() { platformHandles.FeatureFlagWatcher.Run(ctx) })
 		}
 		if platformHandles.MsgStoreBackground != nil {
 			wg.Go(func() { platformHandles.MsgStoreBackground(ctx) })
+		}
+		if platformHandles.ProcessManagerTimeouts != nil {
+			wg.Go(func() { platformHandles.ProcessManagerTimeouts(ctx) })
 		}
 	}
 	if startSchedulerIfEnabled(ctx, &wg, pool, cfg, dispatchSettings, platformHandles.MsgStore) {
@@ -349,6 +368,10 @@ func Run(ctx context.Context, pool *pgxpool.Pool, cfg EnvCfg, opts RunOptions) e
 	if cfg.PlatformEnabled && cfg.CredentialPublish.Enabled() {
 		publisher, err := newCredentialPublisher(ctx, pool, cfg)
 		if err != nil {
+			closeAll(apiLns)
+			closeAll(metricsLns)
+			cancel()
+			wg.Wait()
 			return fmt.Errorf("credential publishing: %w", err)
 		}
 		wg.Go(func() { publisher.Run(ctx) })
@@ -356,9 +379,14 @@ func Run(ctx context.Context, pool *pgxpool.Pool, cfg EnvCfg, opts RunOptions) e
 	}
 	if cfg.StreamEnabled {
 		wg.Go(func() {
-			StartStreamProcessorWithHealth(ctx, pool, cfg, streamHealth)
+			StartStreamProcessorWithStore(ctx, pool, cfg, streamHealth, platformHandles.MsgStore)
 		})
 		slog.Info("stream processor started")
+	} else if cfg.StreamPartitionsEnabled && pool != nil && (cfg.PlatformEnabled || cfg.ScheduledJobEnabled) {
+		wg.Go(func() {
+			StartPartitionManager(ctx, pool, cfg, streamHealth)
+		})
+		slog.Info("standalone partition manager started")
 	}
 	if cfg.OutboxEnabled {
 		wg.Go(func() { StartOutboxProcessor(ctx, pool, cfg) })
@@ -430,13 +458,22 @@ func Run(ctx context.Context, pool *pgxpool.Pool, cfg EnvCfg, opts RunOptions) e
 // router dump) at <prefix>/debug behind it; see newDebugGate. Returns the
 // router API state, which the SIGQUIT dump reads.
 func MountRouterHTTP(r chi.Router, prefix string, srv *router.Server, streamHealth *stream.HealthService, cfg EnvCfg, debugGate func(http.Handler) http.Handler) *routerapi.State {
+	return mountRouterHTTPWithPlatformAuth(r, prefix, srv, streamHealth, cfg, debugGate, nil)
+}
+
+func mountRouterHTTPWithPlatformAuth(r chi.Router, prefix string, srv *router.Server, streamHealth *stream.HealthService, cfg EnvCfg, debugGate func(http.Handler) http.Handler, platformAuth func(http.Handler) http.Handler) *routerapi.State {
 	state := routerapi.FromServer(srv)
+	state.DevMode = state.DevMode || cfg.RouterDevMode
 	if streamHealth != nil {
 		state.StreamHealth = streamHealthBridge{svc: streamHealth}
 	}
+	authModeNone := isRouterAuthModeNone()
+	if authModeNone && cfg.APIBind != BindLoopback {
+		slog.Warn("AUTH_MODE=NONE disables /router authentication on a non-loopback API bind",
+			"bind", cmp.Or(cfg.APIBind, "all interfaces"), "prefix", prefix)
+	}
 	r.Route(prefix, func(sub chi.Router) {
-		// BasicAuth on the router prefix. Disabled when no creds set.
-		sub.Use(routerapi.BasicAuthMiddleware(resolveRouterAuth()))
+		sub.Use(newRouterGate(resolveRouterAuth(), authModeNone, platformAuth))
 		humaCfg := huma.DefaultConfig("FlowCatalyst Router API", routerapi.Version)
 		// Nest the spec under the prefix so external tooling can grab
 		// the OpenAPI doc at <prefix>/openapi.json.
@@ -454,15 +491,17 @@ func MountRouterHTTP(r chi.Router, prefix string, srv *router.Server, streamHeal
 	return state
 }
 
+func isRouterAuthModeNone() bool {
+	return strings.EqualFold(strings.TrimSpace(envutil.Get("AUTH_MODE")), "NONE")
+}
+
 // resolveRouterAuth reads the router HTTP BasicAuth config, accepting the legacy
 // AUTH_BASIC_USERNAME / AUTH_BASIC_PASSWORD names as aliases for
 // FC_ROUTER_AUTH_USER / FC_ROUTER_AUTH_PASS. AUTH_MODE=NONE (case-insensitive)
 // forces auth off regardless of creds; any other value (incl. BASIC or unset)
-// uses the resolved creds — an empty username disables auth.
-// (The router HTTP surface supports basic/none
-// only; OIDC modes are not honoured here.)
+// uses the resolved creds.
 func resolveRouterAuth() routerapi.BasicAuthConfig {
-	if strings.EqualFold(strings.TrimSpace(os.Getenv("AUTH_MODE")), "NONE") {
+	if isRouterAuthModeNone() {
 		return routerapi.BasicAuthConfig{}
 	}
 	return routerapi.BasicAuthConfig{

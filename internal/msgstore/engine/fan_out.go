@@ -26,7 +26,7 @@ import (
 const (
 	defaultFanOutCursorName      = "fanout"
 	defaultFanOutSubscriptionTTL = 5 * time.Second
-	fanOutQueueCapacity          = 1024
+	fanOutMaxBufferedEvents      = 16384
 	tsidEpochMillis              = 1577836800000 // 2020-01-01T00:00:00Z
 )
 
@@ -76,8 +76,18 @@ type FanOut struct {
 	pool            *pgxpool.Pool
 	subscriptionTTL time.Duration
 	cursorName      string
-	inCh            chan fanOutBatch
-	fannedLSN       atomic.Uint64
+	// Signalled non-blockingly by Observer; never closed.
+	wakeCh       chan struct{}
+	committedLSN atomic.Uint64
+	fannedLSN    atomic.Uint64
+	caughtUp     atomic.Bool
+
+	mu            sync.Mutex
+	pending       []fanOutBatch
+	pendingEvents int
+	overflowed    bool
+	lastEventLSN  uint64
+	tailCleanLSN  uint64
 
 	cacheMu       sync.Mutex
 	subs          []fanOutSub
@@ -113,23 +123,59 @@ func NewFanOut(eng *Engine, pool *pgxpool.Pool, cfg FanOutConfig) *FanOut {
 	if cursor == "" {
 		cursor = defaultFanOutCursorName
 	}
-	return &FanOut{
+	f := &FanOut{
 		eng:             eng,
 		pool:            pool,
 		subscriptionTTL: ttl,
 		cursorName:      cursor,
-		inCh:            make(chan fanOutBatch, fanOutQueueCapacity),
+		wakeCh:          make(chan struct{}, 1),
+	}
+	if eng != nil {
+		eng.RegisterRetentionFloor(f.FannedLSN)
+	}
+	return f
+}
+
+// Observer returns a non-blocking CommitObserver that records newly committed
+// event batches and signals FanOut.Run without ever blocking Engine.runLoop.
+func (f *FanOut) Observer() CommitObserver {
+	return func(batch msgstore.ProjectionBatch) {
+		advanceAtomicMax(&f.committedLSN, batch.LSN)
+
+		f.mu.Lock()
+		if len(batch.Events) == 0 {
+			if batch.LSN > f.tailCleanLSN {
+				f.tailCleanLSN = batch.LSN
+			}
+			if f.caughtUp.Load() && len(f.pending) == 0 && !f.overflowed {
+				advanceAtomicMax(&f.fannedLSN, batch.LSN)
+			}
+			f.mu.Unlock()
+			return
+		}
+		if batch.LSN > f.lastEventLSN {
+			f.lastEventLSN = batch.LSN
+		}
+		if f.overflowed || f.pendingEvents+len(batch.Events) > fanOutMaxBufferedEvents {
+			f.overflowed = true
+			f.pending = nil
+			f.pendingEvents = 0
+		} else {
+			cp := make([]event.Event, len(batch.Events))
+			copy(cp, batch.Events)
+			f.pending = append(f.pending, fanOutBatch{lsn: batch.LSN, events: cp})
+			f.pendingEvents += len(cp)
+		}
+		f.mu.Unlock()
+
+		f.signalWake()
 	}
 }
 
-// Observer returns a CommitObserver that feeds newly committed event batches
-// into FanOut without blocking on non-event commits.
-func (f *FanOut) Observer() CommitObserver {
-	return func(batch msgstore.ProjectionBatch) {
-		if len(batch.Events) == 0 {
-			return
-		}
-		f.inCh <- fanOutBatch{lsn: batch.LSN, events: batch.Events}
+func (f *FanOut) signalWake() {
+	select {
+	case f.wakeCh <- struct{}{}:
+	default:
 	}
 }
 
@@ -145,33 +191,44 @@ func (f *FanOut) CatchUp(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	f.fannedLSN.Store(lastLSN)
+	advanceAtomicMax(&f.fannedLSN, lastLSN)
+	if err := f.replayFrom(ctx, f.fannedLSN.Load()); err != nil {
+		return err
+	}
+	f.caughtUp.Store(true)
+	return nil
+}
 
+func (f *FanOut) replayFrom(ctx context.Context, afterLSN uint64) error {
 	var (
-		pending []event.Event
-		maxLSN  uint64
+		pending    []event.Event
+		maxEvLSN   uint64
+		visitedLSN = afterLSN
 	)
 	flush := func() error {
 		if len(pending) == 0 {
 			return nil
 		}
-		if err := f.processBatch(ctx, maxLSN, pending); err != nil {
+		if err := f.processBatch(ctx, maxEvLSN, pending); err != nil {
 			return err
 		}
 		pending = pending[:0]
 		return nil
 	}
 
-	err = f.eng.wal.Replay(ctx, lastLSN, func(lsn uint64, frame msgstore.Frame) error {
+	err := f.eng.wal.Replay(ctx, afterLSN, func(lsn uint64, frame msgstore.Frame) error {
+		if lsn > visitedLSN {
+			visitedLSN = lsn
+		}
 		if frame.Type != msgstore.FrameEventBatch {
 			return nil
 		}
-		evts, derr := decodeEventBatch(frame.Body)
+		evts, derr := decodeEventBatchWithFlags(frame.Body, frame.Flags)
 		if derr != nil {
 			return derr
 		}
-		if lsn > maxLSN {
-			maxLSN = lsn
+		if lsn > maxEvLSN {
+			maxEvLSN = lsn
 		}
 		pending = append(pending, evts...)
 		if len(pending) >= 500 {
@@ -182,20 +239,63 @@ func (f *FanOut) CatchUp(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	return flush()
+	if err := flush(); err != nil {
+		return err
+	}
+	advanceAtomicMax(&f.fannedLSN, visitedLSN)
+
+	f.mu.Lock()
+	fanned := f.fannedLSN.Load()
+	if len(f.pending) > 0 {
+		kept := f.pending[:0]
+		keptEvents := 0
+		for _, b := range f.pending {
+			if b.lsn > fanned {
+				kept = append(kept, b)
+				keptEvents += len(b.events)
+			}
+		}
+		clear(f.pending[len(kept):])
+		f.pending = kept
+		f.pendingEvents = keptEvents
+	}
+	needMore := false
+	if f.overflowed {
+		if f.committedLSN.Load() <= fanned {
+			f.overflowed = false
+		} else {
+			needMore = true
+		}
+	}
+	if len(f.pending) > 0 {
+		needMore = true
+	}
+	f.mu.Unlock()
+
+	if needMore {
+		f.signalWake()
+	}
+	return nil
 }
 
 // Run catches up from the WAL and then fans out live committed event batches
 // until ctx is cancelled.
 func (f *FanOut) Run(ctx context.Context) {
+	backoff := 250 * time.Millisecond
 	for ctx.Err() == nil {
 		if err := f.CatchUp(ctx); err != nil {
-			slog.Warn("msgstore fanout catch-up failed; retrying", "err", err)
-			select {
-			case <-ctx.Done():
+			if ctx.Err() != nil {
 				return
-			case <-time.After(time.Second):
 			}
+			slog.Warn("msgstore fanout catch-up failed; retrying", "err", err, "backoff", backoff)
+			timer := time.NewTimer(backoff)
+			select {
+			case <-ctx.Done(): // shutdown
+				timer.Stop()
+				return
+			case <-timer.C: // retry backoff elapsed
+			}
+			backoff = min(backoff*2, 5*time.Second)
 			continue
 		}
 		break
@@ -203,39 +303,83 @@ func (f *FanOut) Run(ctx context.Context) {
 
 	for {
 		select {
-		case <-ctx.Done():
+		case <-ctx.Done(): // shutdown
 			return
-		case first := <-f.inCh:
-			maxLSN := first.lsn
-			merged := append([]event.Event(nil), first.events...)
-			// Coalesce any other queued event batches before invoking CreateFanOut.
-		drain:
-			for len(merged) < 1000 {
+		case <-f.wakeCh: // new committed events or overflow replay pending
+			f.drainLive(ctx)
+		}
+	}
+}
+
+func (f *FanOut) drainLive(ctx context.Context) {
+	for ctx.Err() == nil {
+		f.mu.Lock()
+		if f.overflowed {
+			f.mu.Unlock()
+			if err := f.replayFrom(ctx, f.fannedLSN.Load()); err != nil {
+				if ctx.Err() != nil {
+					return
+				}
+				slog.Warn("msgstore fanout overflow replay failed; retrying", "err", err)
+				timer := time.NewTimer(500 * time.Millisecond)
 				select {
-				case next := <-f.inCh:
-					if next.lsn > maxLSN {
-						maxLSN = next.lsn
-					}
-					merged = append(merged, next.events...)
-				default:
-					break drain
+				case <-ctx.Done(): // shutdown
+					timer.Stop()
+					return
+				case <-timer.C: // retry backoff elapsed
 				}
 			}
-			if maxLSN <= f.fannedLSN.Load() {
+			continue
+		}
+		if len(f.pending) == 0 {
+			f.mu.Unlock()
+			return
+		}
+		var (
+			maxLSN  uint64
+			merged  []event.Event
+			taken   int
+			evTaken int
+		)
+		for taken < len(f.pending) && (len(merged) == 0 || len(merged)+len(f.pending[taken].events) <= 1000) {
+			b := f.pending[taken]
+			if b.lsn > maxLSN {
+				maxLSN = b.lsn
+			}
+			merged = append(merged, b.events...)
+			evTaken += len(b.events)
+			taken++
+		}
+		rem := copy(f.pending, f.pending[taken:])
+		clear(f.pending[rem:])
+		f.pending = f.pending[:rem]
+		f.pendingEvents = max(f.pendingEvents-evTaken, 0)
+		f.mu.Unlock()
+
+		if maxLSN <= f.fannedLSN.Load() {
+			continue
+		}
+		for ctx.Err() == nil {
+			if err := f.processBatch(ctx, maxLSN, merged); err != nil {
+				if ctx.Err() != nil {
+					return
+				}
+				slog.Warn("msgstore fanout batch failed; retrying", "lsn", maxLSN, "events", len(merged), "err", err)
+				timer := time.NewTimer(500 * time.Millisecond)
+				select {
+				case <-ctx.Done(): // shutdown
+					timer.Stop()
+					return
+				case <-timer.C: // retry backoff elapsed
+				}
 				continue
 			}
-			for ctx.Err() == nil {
-				if err := f.processBatch(ctx, maxLSN, merged); err != nil {
-					slog.Warn("msgstore fanout batch failed; retrying", "lsn", maxLSN, "events", len(merged), "err", err)
-					select {
-					case <-ctx.Done():
-						return
-					case <-time.After(500 * time.Millisecond):
-					}
-					continue
-				}
-				break
+			f.mu.Lock()
+			if len(f.pending) == 0 && !f.overflowed && f.lastEventLSN <= maxLSN && f.tailCleanLSN > maxLSN {
+				advanceAtomicMax(&f.fannedLSN, f.tailCleanLSN)
 			}
+			f.mu.Unlock()
+			break
 		}
 	}
 }
@@ -256,7 +400,7 @@ func (f *FanOut) processBatch(ctx context.Context, lsn uint64, events []event.Ev
 	if err := f.saveCursor(ctx, lsn); err != nil {
 		return err
 	}
-	f.fannedLSN.Store(lsn)
+	advanceAtomicMax(&f.fannedLSN, lsn)
 	return nil
 }
 
@@ -396,6 +540,13 @@ func (s *fanOutSub) matchesClient(eventClient *string) bool {
 	return *s.ClientID == *eventClient
 }
 
+func (s *fanOutSub) matchesAudience(audience *string) bool {
+	if audience == nil || *audience == "" {
+		return true
+	}
+	return s.ApplicationCode != nil && *s.ApplicationCode == *audience
+}
+
 func buildFanOutJobs(events []event.Event, subs []fanOutSub) []dispatchjob.FanOutJob {
 	var jobs []dispatchjob.FanOutJob
 	for i := range events {
@@ -426,6 +577,11 @@ func buildFanOutJobs(events []event.Event, subs []fanOutSub) []dispatchjob.FanOu
 			payload = ""
 		}
 
+		var audience *string
+		if e.Audience != nil && *e.Audience != "" {
+			audience = e.Audience
+		}
+
 		for j := range subs {
 			s := &subs[j]
 			if !s.matchesEventType(e.Type) {
@@ -434,7 +590,10 @@ func buildFanOutJobs(events []event.Event, subs []fanOutSub) []dispatchjob.FanOu
 			if !s.matchesClient(e.ClientID) {
 				continue
 			}
-			if !platformevents.ApplicationMayReceive(s.ApplicationCode, e.Type, nil) {
+			if !s.matchesAudience(audience) {
+				continue
+			}
+			if !platformevents.ApplicationMayReceive(s.ApplicationCode, e.Type, audience) {
 				continue
 			}
 			jobs = append(jobs, dispatchjob.FanOutJob{

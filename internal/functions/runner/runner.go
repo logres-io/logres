@@ -24,6 +24,7 @@ import (
 	"github.com/logres-io/logres/internal/functions/control"
 	"github.com/logres-io/logres/internal/functions/engine"
 	"github.com/logres-io/logres/internal/functions/runtimes"
+	"github.com/logres-io/logres/internal/netguard"
 	"github.com/logres-io/logres/internal/tsid"
 )
 
@@ -56,6 +57,9 @@ type Config struct {
 	DrainGrace time.Duration
 	// MaxDBPools bounds the database pools shared across functions.
 	MaxDBPools int
+	// DBNetPolicy overrides the netguard dial policy for function database
+	// connections (nil = netguard.Default).
+	DBNetPolicy *netguard.Policy
 	// IssuerFallback verifies platform tokens when Desired carries no issuer.
 	IssuerFallback string
 	// TrustedProxies may set X-Forwarded-For on the public entry.
@@ -148,7 +152,7 @@ func New(ctx context.Context, cfg Config) (*Runner, error) {
 		loader:     runtimes.NewLoader(eng),
 		budget:     cfg.Budget,
 		artifacts:  arts,
-		db:         newDBPools(cfg.MaxDBPools, 4),
+		db:         newDBPools(cfg.MaxDBPools, 4, cfg.DBNetPolicy),
 		httpClient: newHTTPClient(),
 		metrics:    newMetrics(),
 		log:        log,

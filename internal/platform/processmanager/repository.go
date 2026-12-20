@@ -641,6 +641,7 @@ func (r *Repository) ListScenarioCandidates(ctx context.Context, scenarioCode, c
 // InstanceFilter filters ListInstances queries.
 type InstanceFilter struct {
 	ClientID       string
+	ClientIDs      []string
 	ManagerCode    string
 	ScenarioCode   string
 	Status         InstanceStatus
@@ -689,6 +690,12 @@ func (r *Repository) ListInstances(ctx context.Context, f InstanceFilter) ([]Ins
 	if f.ClientID != "" {
 		args = append(args, f.ClientID)
 		conds = append(conds, fmt.Sprintf("i.client_id = $%d", len(args)))
+	} else if f.ClientIDs != nil {
+		if len(f.ClientIDs) == 0 {
+			return []Instance{}, 0, nil
+		}
+		args = append(args, f.ClientIDs)
+		conds = append(conds, fmt.Sprintf("i.client_id = ANY($%d)", len(args)))
 	}
 	if f.ManagerCode != "" {
 		args = append(args, f.ManagerCode)
@@ -812,9 +819,18 @@ func (r *Repository) listCorrelationsQ(ctx context.Context, q queryer, instanceI
 }
 
 // FindCorrelation looks up an active instance by (clientID, managerID, keyName, keyValue).
+func (r *Repository) FindCorrelation(ctx context.Context, clientID, managerID, keyName, keyValue string) (*Correlation, error) {
+	return r.findCorrelationQ(ctx, r.pool, clientID, managerID, keyName, keyValue)
+}
+
+// FindCorrelationTx looks up an active instance inside tx by (clientID, managerID, keyName, keyValue).
 func (r *Repository) FindCorrelationTx(ctx context.Context, tx pgx.Tx, clientID, managerID, keyName, keyValue string) (*Correlation, error) {
+	return r.findCorrelationQ(ctx, tx, clientID, managerID, keyName, keyValue)
+}
+
+func (r *Repository) findCorrelationQ(ctx context.Context, q queryRower, clientID, managerID, keyName, keyValue string) (*Correlation, error) {
 	var c Correlation
-	err := tx.QueryRow(ctx, `
+	err := q.QueryRow(ctx, `
 		SELECT client_id, manager_id, key_name, key_value, instance_id, instance_created_at, created_at
 		FROM pm_correlations
 		WHERE client_id = $1 AND manager_id = $2 AND key_name = $3 AND key_value = $4`,

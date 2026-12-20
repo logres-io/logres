@@ -179,6 +179,7 @@ func setupAPI(t *testing.T) (humatest.TestAPI, *chi.Mux, *stubBreakerSnapshotPro
 		PoolUpdater: updater,
 		Publisher:   stubPublisherProvider{pub: pub},
 		Leader:      stubLeader{leader: true, standby: false, instanceID: "test"},
+		DevMode:     true,
 		Mocks:       routerapi.NewMockState(),
 	}
 
@@ -497,6 +498,24 @@ func TestSeedMessages(t *testing.T) {
 	decodeBody(t, resp.Body.Bytes(), &body)
 	if body.Published != 3 {
 		t.Errorf("Published=%d want 3", body.Published)
+	}
+}
+
+func TestSeedMessages_ForbiddenOutsideDevMode(t *testing.T) {
+	ws := router.NewWarningService(router.WarningServiceConfig{})
+	hs := router.NewHealthService(router.DefaultHealthServiceConfig(), ws)
+	pub := &stubPublisher{identifier: "q-demo://test", brokerID: "br-pub-1"}
+	_, api := humatest.New(t)
+	routerapi.Register(api, &routerapi.State{
+		Warnings:  ws,
+		Health:    hs,
+		Publisher: stubPublisherProvider{pub: pub},
+		DevMode:   false,
+		Mocks:     routerapi.NewMockState(),
+	})
+	resp := api.Post("/api/seed/messages", map[string]any{"pool_code": "demo", "count": 3})
+	if resp.Code != http.StatusForbidden {
+		t.Fatalf("status=%d want 403 body=%s", resp.Code, resp.Body.String())
 	}
 }
 

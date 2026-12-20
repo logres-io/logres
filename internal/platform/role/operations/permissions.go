@@ -55,6 +55,9 @@ func GrantPermission(repo *role.Repository) usecaseop.Operation[GrantPermissionC
 			if r == nil {
 				return nil, httperror.NotFound("Role", cmd.RoleName)
 			}
+			if r.Source == role.SourceCode {
+				return nil, usecase.Conflict("CODE_ROLE_IMMUTABLE", "Roles with source=CODE cannot be modified")
+			}
 			before := slices.Clone(r.Permissions)
 			r.GrantPermission(cmd.Permission)
 			if err := role.RequirePermissionsInApplication(r.OwningApplicationCode(),
@@ -110,6 +113,9 @@ func RevokePermission(repo *role.Repository) usecaseop.Operation[RevokePermissio
 			}
 			if r == nil {
 				return nil, httperror.NotFound("Role", cmd.RoleName)
+			}
+			if r.Source == role.SourceCode {
+				return nil, usecase.Conflict("CODE_ROLE_IMMUTABLE", "Roles with source=CODE cannot be modified")
 			}
 			before := slices.Clone(r.Permissions)
 			r.RevokePermission(cmd.Permission)

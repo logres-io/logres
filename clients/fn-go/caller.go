@@ -47,36 +47,39 @@ func (p *Principal) HasRole(role string) bool {
 }
 
 // CanAccessClient reports whether the principal may act on the given
-// client: true for anchor principals, or when clientID is in Clients.
+// client: true for anchor principals, or when Clients contains "*" or
+// clientID. Empty or "*" arguments never match.
 func (p *Principal) CanAccessClient(clientID string) bool {
-	if p == nil {
+	if p == nil || clientID == "" || clientID == "*" {
 		return false
 	}
 	if p.IsAnchor() {
 		return true
 	}
-	return slices.Contains(p.Clients, clientID)
+	return slices.Contains(p.Clients, "*") || slices.Contains(p.Clients, clientID)
 }
 
 // CanAccessClientCode is CanAccessClient by client identifier (code): true
-// for anchor principals, or when code is in ClientCodes.
+// for anchor principals, or when ClientCodes (or Clients) contains "*", or
+// when code is in ClientCodes. Empty or "*" arguments never match.
 func (p *Principal) CanAccessClientCode(code string) bool {
-	if p == nil {
+	if p == nil || code == "" || code == "*" {
 		return false
 	}
 	if p.IsAnchor() {
 		return true
 	}
-	return slices.Contains(p.ClientCodes, code)
+	return slices.Contains(p.ClientCodes, "*") || slices.Contains(p.Clients, "*") || slices.Contains(p.ClientCodes, code)
 }
 
 // CanAccessApplication reports whether the principal may act on the given
 // application: true when it holds all-applications access, or an
 // Applications entry is "*", equals applicationID, or is an "id:code" pair
 // whose id (before the first ":") equals applicationID. The code half never
-// matches here; see CanAccessApplicationCode.
+// matches here; see CanAccessApplicationCode. Empty or "*" arguments never
+// match.
 func (p *Principal) CanAccessApplication(applicationID string) bool {
-	if p == nil {
+	if p == nil || applicationID == "" || applicationID == "*" {
 		return false
 	}
 	if p.AllApplications {
@@ -96,9 +99,10 @@ func (p *Principal) CanAccessApplication(applicationID string) bool {
 // CanAccessApplicationCode reports whether the principal may act on the
 // application with the given code (e.g. "bevco-integration"): true when it
 // holds all-applications access, or an Applications entry is "*", equals
-// code, or is an "id:code" pair whose code (after the first ":") equals code.
+// code, or is an "id:code" pair whose non-empty id and code halves (split on
+// the first ":") match code. Empty or "*" arguments never match.
 func (p *Principal) CanAccessApplicationCode(code string) bool {
-	if p == nil {
+	if p == nil || code == "" || code == "*" {
 		return false
 	}
 	if p.AllApplications {
@@ -108,7 +112,7 @@ func (p *Principal) CanAccessApplicationCode(code string) bool {
 		if entry == "*" || entry == code {
 			return true
 		}
-		if i := strings.IndexByte(entry, ':'); i >= 0 && entry[i+1:] == code {
+		if i := strings.IndexByte(entry, ':'); i > 0 && entry[i+1:] == code {
 			return true
 		}
 	}

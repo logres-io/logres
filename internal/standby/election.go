@@ -1,10 +1,13 @@
 // Package standby implements Redis-backed leader election.
 //
-// One process acquires the lock via SET NX EX; while it holds the
-// lock, it periodically refreshes the TTL. If the leader crashes or
-// is partitioned, the lock expires and another instance acquires it.
+// One process acquires or renews the lock via an atomic Lua script; while it
+// holds the lock, it periodically refreshes the TTL and tracks a conservative
+// monotonic local lease deadline. If the leader crashes, stalls, or is
+// partitioned, its local lease expires before the Redis TTL elapses and
+// another instance acquires the lock without dual-leader overlap.
 //
-// Consumers query IsLeader() (atomic, lock-free) or subscribe to a
+// Consumers query IsLeader() (atomic, lock-free), Term() (monotonic leadership
+// epoch incremented on each false -> true transition), or subscribe to a
 // channel of LeadershipChange events.
 package standby
 
@@ -24,6 +27,7 @@ import (
 // LeadershipChange is emitted on transitions.
 type LeadershipChange struct {
 	IsLeader bool
+	Term     uint64
 	At       time.Time
 }
 
@@ -31,11 +35,16 @@ type LeadershipChange struct {
 type Election struct {
 	cfg    common.LeaderElectionConfig
 	client *redis.Client
+	now    func() time.Time
 
-	isLeader atomic.Bool
+	stateMu    sync.Mutex
+	isLeader   atomic.Bool
+	leaseUntil atomic.Pointer[time.Time]
+	term       atomic.Uint64
+
 	stopOnce sync.Once
-	stopCh   chan struct{}
-	doneCh   chan struct{}
+	stopCh   chan struct{} // closed by Stop via stopOnce to signal loop exit
+	doneCh   chan struct{} // closed by loop on exit (or Start when disabled)
 
 	subsMu sync.RWMutex
 	subs   []chan LeadershipChange
@@ -48,17 +57,58 @@ func New(cfg common.LeaderElectionConfig) (*Election, error) {
 	if err != nil {
 		return nil, fmt.Errorf("parse redis url: %w", err)
 	}
+	opts.ContextTimeoutEnabled = true
 	return &Election{
 		cfg:    cfg,
 		client: redis.NewClient(opts),
+		now:    time.Now,
 		stopCh: make(chan struct{}),
 		doneCh: make(chan struct{}),
 	}, nil
 }
 
-// IsLeader reports whether this instance currently holds the lock.
-// Safe to call from any goroutine.
-func (e *Election) IsLeader() bool { return e.isLeader.Load() }
+func (e *Election) clock() time.Time {
+	if e.now != nil {
+		return e.now()
+	}
+	return time.Now()
+}
+
+func (e *Election) lockTTL() time.Duration {
+	if e.cfg.LockTTLSeconds == 0 {
+		return 30 * time.Second
+	}
+	return time.Duration(e.cfg.LockTTLSeconds) * time.Second
+}
+
+func leaseSafetyMargin(ttl time.Duration) time.Duration {
+	return min(2*time.Second, ttl/10)
+}
+
+func (e *Election) rpcContext(parent context.Context) (context.Context, context.CancelFunc) {
+	ttl := e.lockTTL()
+	return context.WithTimeout(parent, max(time.Second, ttl/3))
+}
+
+// IsLeader reports whether this instance currently holds a valid leadership
+// lease. Safe to call lock-free from any goroutine.
+func (e *Election) IsLeader() bool {
+	if !e.isLeader.Load() {
+		return false
+	}
+	if !e.cfg.Enabled {
+		return true
+	}
+	deadline := e.leaseUntil.Load()
+	if deadline == nil {
+		return false
+	}
+	return e.clock().Before(*deadline)
+}
+
+// Term returns the current leadership epoch, incremented by 1 on every
+// false -> true leadership transition. Safe to call from any goroutine.
+func (e *Election) Term() uint64 { return e.term.Load() }
 
 // Subscribe returns a channel that receives LeadershipChange events.
 // Buffer size 1; older events are dropped if the receiver lags.
@@ -79,24 +129,32 @@ func (e *Election) Start(ctx context.Context) error {
 		close(e.doneCh)
 		return nil
 	}
-	if err := e.client.Ping(ctx).Err(); err != nil {
+	rpcCtx, cancel := e.rpcContext(ctx)
+	err := e.client.Ping(rpcCtx).Err()
+	cancel()
+	if err != nil {
 		return fmt.Errorf("redis ping: %w", err)
 	}
 	go e.loop(ctx)
 	return nil
 }
 
-// Stop releases the lock (if held) and signals the loop to exit.
-// Blocks until the loop returns or ctx is cancelled.
+// Stop demotes local leadership, releases the Redis lock (if held), and closes
+// the Redis client. Blocks until the loop returns or ctx is cancelled.
 func (e *Election) Stop(ctx context.Context) error {
 	e.stopOnce.Do(func() { close(e.stopCh) })
 	select {
-	case <-e.doneCh:
-	case <-ctx.Done():
+	case <-e.doneCh: // loop exited cleanly
+	case <-ctx.Done(): // caller deadline expired waiting for loop exit
+		e.setLeader(false)
 		return ctx.Err()
 	}
-	if e.IsLeader() {
-		_ = e.releaseUnsafe(ctx)
+	wasLeader := e.isLeader.Load()
+	// Demote local state BEFORE releasing the Redis key so consumers stop
+	// acting as leader before another node can acquire the key.
+	e.setLeader(false)
+	if wasLeader && e.cfg.Enabled {
+		_ = e.release(ctx)
 	}
 	return e.client.Close()
 }
@@ -114,48 +172,62 @@ func (e *Election) loop(ctx context.Context) {
 
 	for {
 		select {
-		case <-ctx.Done():
+		case <-ctx.Done(): // parent context cancelled
+			e.setLeader(false)
 			return
-		case <-e.stopCh:
+		case <-e.stopCh: // Stop called
 			return
-		case <-ticker.C:
+		case <-ticker.C: // periodic heartbeat / acquisition attempt
 			e.tryAcquire(ctx)
 		}
 	}
 }
 
-// tryAcquire attempts to take or refresh the lock. The acquisition
-// strategy is uniform: SET key id EX ttl NX (acquire) or, if we
-// already hold it, SET key id EX ttl XX (refresh). We use a Lua
-// script for safe extend-if-mine.
+// tryAcquire atomically acquires or refreshes the lock via Lua and computes
+// the local monotonic lease deadline from a timestamp captured BEFORE the RPC.
 func (e *Election) tryAcquire(ctx context.Context) {
-	ttl := time.Duration(e.cfg.LockTTLSeconds) * time.Second
-	if ttl <= 0 {
-		ttl = 30 * time.Second
-	}
-	// Try acquire (NX). On success: we are the leader.
-	ok, err := e.client.SetNX(ctx, e.cfg.LockKey, e.cfg.InstanceID, ttl).Result()
-	if err != nil {
-		// Network blip; demote to safe.
+	ttl := e.lockTTL()
+	safetyMargin := leaseSafetyMargin(ttl)
+	before := e.clock()
+
+	if prev := e.leaseUntil.Load(); prev != nil && !before.Before(*prev) {
+		// Previous local lease already elapsed before this renewal started;
+		// demote first so subscribers observe the gap and re-acquisition bumps Term.
 		e.setLeader(false)
-		return
 	}
-	if ok {
-		e.setLeader(true)
-		return
-	}
-	// SetNX failed — somebody owns the lock. Try refresh-if-mine.
-	res, err := refreshIfMine.Run(ctx, e.client,
-		[]string{e.cfg.LockKey}, e.cfg.InstanceID, int(ttl.Seconds())).Int()
+
+	rpcCtx, cancel := e.rpcContext(ctx)
+	res, err := acquireOrRenew.Run(
+		rpcCtx,
+		e.client,
+		[]string{e.cfg.LockKey},
+		e.cfg.InstanceID,
+		ttl.Milliseconds(),
+	).Int()
+	cancel()
 	if err != nil && !errors.Is(err, redis.Nil) {
 		e.setLeader(false)
 		return
 	}
-	e.setLeader(res == 1)
+	if res != 1 {
+		e.setLeader(false)
+		return
+	}
+
+	deadline := before.Add(ttl - safetyMargin)
+	if !e.clock().Before(deadline) {
+		// The RPC took longer than the effective local lease window.
+		e.setLeader(false)
+		return
+	}
+	e.leaseUntil.Store(&deadline)
+	e.setLeader(true)
 }
 
-func (e *Election) releaseUnsafe(ctx context.Context) error {
-	_, err := releaseIfMine.Run(ctx, e.client,
+func (e *Election) release(ctx context.Context) error {
+	rpcCtx, cancel := e.rpcContext(ctx)
+	defer cancel()
+	_, err := releaseIfMine.Run(rpcCtx, e.client,
 		[]string{e.cfg.LockKey}, e.cfg.InstanceID).Result()
 	if errors.Is(err, redis.Nil) {
 		return nil
@@ -164,11 +236,24 @@ func (e *Election) releaseUnsafe(ctx context.Context) error {
 }
 
 func (e *Election) setLeader(now bool) {
-	prev := e.isLeader.Swap(now)
+	e.stateMu.Lock()
+	prev := e.isLeader.Load()
 	if prev == now {
+		e.stateMu.Unlock()
 		return
 	}
-	change := LeadershipChange{IsLeader: now, At: time.Now()}
+	var term uint64
+	if now {
+		term = e.term.Add(1)
+		e.isLeader.Store(true)
+	} else {
+		e.isLeader.Store(false)
+		e.leaseUntil.Store(nil)
+		term = e.term.Load()
+	}
+	e.stateMu.Unlock()
+
+	change := LeadershipChange{IsLeader: now, Term: term, At: e.clock()}
 	e.subsMu.RLock()
 	for _, ch := range e.subs {
 		select {
@@ -180,9 +265,14 @@ func (e *Election) setLeader(now bool) {
 	e.subsMu.RUnlock()
 }
 
-var refreshIfMine = redis.NewScript(`
-if redis.call("GET", KEYS[1]) == ARGV[1] then
-  return redis.call("EXPIRE", KEYS[1], ARGV[2])
+var acquireOrRenew = redis.NewScript(`
+local cur = redis.call("GET", KEYS[1])
+if not cur then
+  redis.call("SET", KEYS[1], ARGV[1], "PX", ARGV[2])
+  return 1
+end
+if cur == ARGV[1] then
+  return redis.call("PEXPIRE", KEYS[1], ARGV[2])
 end
 return 0
 `)

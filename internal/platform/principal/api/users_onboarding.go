@@ -63,11 +63,14 @@ func (s *State) create(ctx context.Context, in *apicommon.In[CreatePrincipalRequ
 	ec := auth.NewExecutionContext(ctx)
 	event, err := usecaseop.Run(ctx, s.UoW, operations.CreateUser(s.Repo), cmd, ec)
 	if err != nil {
+		operations.DiscardGeneratedPasswordForExecution(ec.ExecutionID, "")
 		return nil, err
 	}
 	resp := CreatePrincipalResponse{ID: string(event.UserID)}
-	if pw, ok := operations.PopGeneratedPassword(string(event.UserID)); ok {
-		resp.GeneratedPassword = &pw
+	if cmd.GeneratePassword || (cmd.Synthetic && (cmd.Password == nil || *cmd.Password == "")) {
+		if pw, ok := operations.PopGeneratedPasswordForExecution(ec.ExecutionID, string(event.UserID)); ok {
+			resp.GeneratedPassword = &pw
+		}
 	}
 	if created, ferr := s.Repo.FindByID(ctx, event.UserID); ferr == nil && created != nil {
 		sendInvite := boolDefaultTrue(in.Body.SendInvitation) && resp.GeneratedPassword == nil
@@ -295,6 +298,8 @@ func (s *State) createUser(ctx context.Context, in *apicommon.In[CreateUserReque
 		}
 	}
 
+	genPw := boolOrFalse(in.Body.GeneratePassword)
+	synth := boolOrFalse(in.Body.Synthetic)
 	name := in.Body.Name
 	event, err := usecaseop.Run(ctx, s.UoW, operations.CreateUser(s.Repo), operations.CreateCommand{
 		Email:            email,
@@ -303,10 +308,11 @@ func (s *State) createUser(ctx context.Context, in *apicommon.In[CreateUserReque
 		ClientID:         clientID,
 		Password:         in.Body.Password,
 		IDPType:          &idpType,
-		Synthetic:        boolOrFalse(in.Body.Synthetic),
-		GeneratePassword: boolOrFalse(in.Body.GeneratePassword),
+		Synthetic:        synth,
+		GeneratePassword: genPw,
 	}, ec)
 	if err != nil {
+		operations.DiscardGeneratedPasswordForExecution(ec.ExecutionID, "")
 		return nil, err
 	}
 
@@ -314,17 +320,21 @@ func (s *State) createUser(ctx context.Context, in *apicommon.In[CreateUserReque
 	if scope == "PARTNER" && clientID != nil {
 		if _, gerr := usecaseop.Run(ctx, s.UoW, operations.GrantClientAccess(s.Repo, s.Clients, s.GrantRepo),
 			operations.GrantClientAccessCommand{UserID: event.UserID, ClientID: *clientID}, ec); gerr != nil {
+			operations.DiscardGeneratedPasswordForExecution(ec.ExecutionID, string(event.UserID))
 			return nil, gerr
 		}
 	}
 
 	created, err := s.Repo.FindByID(ctx, event.UserID)
 	if err != nil || created == nil {
+		operations.DiscardGeneratedPasswordForExecution(ec.ExecutionID, string(event.UserID))
 		return nil, httperror.NotFound("Principal", string(event.UserID))
 	}
 	resp := fromEntity(created)
-	if pw, ok := operations.PopGeneratedPassword(string(event.UserID)); ok {
-		resp.GeneratedPassword = &pw
+	if genPw || (synth && (in.Body.Password == nil || *in.Body.Password == "")) {
+		if pw, ok := operations.PopGeneratedPasswordForExecution(ec.ExecutionID, string(event.UserID)); ok {
+			resp.GeneratedPassword = &pw
+		}
 	}
 	sendInvite := boolDefaultTrue(in.Body.SendInvitation) && resp.GeneratedPassword == nil
 	resp.InviteLink = s.notifyNewUser(ctx, created, in.Body.Password,
@@ -604,7 +614,7 @@ func (s *State) checkEmailDomain(ctx context.Context, in *checkEmailDomainInput)
 		if err != nil {
 			return nil, usecase.Internal("REPO", "find_by_email failed", err)
 		}
-		emailExists = existing != nil
+		emailExists = existing != nil && PrincipalVisible(ac, existing)
 	}
 
 	// Resolve the domain → scope the domain setup suggests: an anchor domain

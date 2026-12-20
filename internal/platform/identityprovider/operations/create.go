@@ -11,6 +11,8 @@ import (
 	"github.com/logres-io/logres/internal/platform/emaildomainmapping"
 	edmops "github.com/logres-io/logres/internal/platform/emaildomainmapping/operations"
 	"github.com/logres-io/logres/internal/platform/identityprovider"
+	"github.com/logres-io/logres/internal/platform/role"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
 	"github.com/logres-io/logres/internal/platform/shared/encryption"
 )
 
@@ -58,10 +60,63 @@ type CreateResult struct {
 // Deps bundles the repositories the identity-provider orchestration ops need.
 type Deps struct {
 	Repo     *identityprovider.Repository
+	Roles    *role.Repository
 	MoveDeps edmops.MoveDeps
 	// Enc seals the private key of a generated client certificate. May be nil
 	// (FLOWCATALYST_APP_KEY unset): generating a certificate is then refused.
 	Enc *encryption.Service
+}
+
+func (d Deps) roleRepo() *role.Repository {
+	if d.Roles != nil {
+		return d.Roles
+	}
+	if d.Repo != nil && d.Repo.Pool() != nil {
+		return role.NewRepository(d.Repo.Pool())
+	}
+	return nil
+}
+
+// requireRoleIDsWithinCaller enforces the role ceiling (SEC-02) on a set of
+// added or removed allowedRoleIds (which hold role TSIDs on IdentityProvider).
+func requireRoleIDsWithinCaller(ctx context.Context, ac *auth.AuthContext, deps Deps, roleIDs []string) error {
+	if ac == nil || len(roleIDs) == 0 || ac.IsSuperAdmin() {
+		return nil
+	}
+	rr := deps.roleRepo()
+	if rr == nil {
+		return nil
+	}
+	names := make([]string, 0, len(roleIDs))
+	permsByKey := make(map[string][]string, len(roleIDs))
+	for _, id := range roleIDs {
+		trimmed := strings.TrimSpace(id)
+		if trimmed == "" {
+			continue
+		}
+		r, err := rr.FindByID(ctx, trimmed)
+		if err != nil {
+			return usecase.Internal("REPO", "role lookup failed", err)
+		}
+		if r == nil {
+			r, err = rr.FindByName(ctx, trimmed)
+			if err != nil {
+				return usecase.Internal("REPO", "role lookup failed", err)
+			}
+		}
+		if r == nil {
+			continue
+		}
+		key := r.CanonicalName().String()
+		names = append(names, key)
+		permsByKey[key] = r.Permissions
+	}
+	if len(names) == 0 {
+		return nil
+	}
+	return role.RequireRolesWithinCaller(ctx, ac, names, func(_ context.Context, roleName string) ([]string, error) {
+		return permsByKey[roleName], nil
+	})
 }
 
 // validateClientAuthMethod checks an optional oidcClientAuthMethod: a known
@@ -377,6 +432,18 @@ func CreateIdentityProvider(deps Deps) usecaseop.TxOperation[CreateCommand, Crea
 				}
 				if nonAnchor {
 					return zero, identityprovider.ErrRoleAllowListRequired()
+				}
+			}
+
+			if ac := auth.FromContext(ctx); ac != nil {
+				if cmd.SyncRolesFromIDP && len(cmd.AllowedRoleIDs) == 0 && !ac.IsSuperAdmin() {
+					return zero, usecase.Authorization("SUPER_ADMIN_REQUIRED",
+						"Only a super-admin may enable unrestricted IdP role sync without an allowedRoleIds allow-list")
+				}
+				if len(cmd.AllowedRoleIDs) > 0 {
+					if err := requireRoleIDsWithinCaller(ctx, ac, deps, cmd.AllowedRoleIDs); err != nil {
+						return zero, err
+					}
 				}
 			}
 

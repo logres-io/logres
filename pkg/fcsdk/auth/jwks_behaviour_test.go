@@ -335,3 +335,179 @@ func TestJwksCacheDirect(t *testing.T) {
 	_, err = c.Get(context.Background(), idp.issuer+"/other")
 	require.Error(t, err)
 }
+
+func TestTokenValidatorDiscoveryRecoveryAndContextIsolation(t *testing.T) {
+	priv, pub := newKeyPair(t, "k1")
+	set := jwk.NewSet()
+	require.NoError(t, set.AddKey(pub))
+
+	var discoFails atomic.Bool
+	var discoHits atomic.Int32
+	var cancelInFlight func()
+	var issuer string
+
+	mux := http.NewServeMux()
+	mux.HandleFunc("/.well-known/openid-configuration", func(w http.ResponseWriter, _ *http.Request) {
+		discoHits.Add(1)
+		if cancelInFlight != nil {
+			fn := cancelInFlight
+			cancelInFlight = nil
+			fn()
+		}
+		if discoFails.Load() {
+			http.Error(w, "transient outage", http.StatusServiceUnavailable)
+			return
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"issuer": issuer, "jwks_uri": issuer + "/jwks"})
+	})
+	mux.HandleFunc("/jwks", func(w http.ResponseWriter, _ *http.Request) {
+		raw, _ := json.Marshal(set)
+		_, _ = w.Write(raw)
+	})
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+	issuer = srv.URL
+
+	mint := func() string {
+		tok := jwt.New()
+		require.NoError(t, tok.Set(jwt.SubjectKey, "prn_1"))
+		require.NoError(t, tok.Set(jwt.IssuerKey, issuer))
+		require.NoError(t, tok.Set(jwt.AudienceKey, "my-app"))
+		require.NoError(t, tok.Set(jwt.ExpirationKey, time.Now().Add(time.Hour)))
+		signed, err := jwt.Sign(tok, jwt.WithKey(jwa.RS256(), priv))
+		require.NoError(t, err)
+		return string(signed)
+	}
+	token := mint()
+
+	// 1. Pre-cancelled caller context fails immediately and does NOT permanently poison the validator.
+	v := auth.NewTokenValidator(auth.TokenValidatorConfig{IssuerURL: issuer, Audience: "my-app"})
+	preCanceled, preCancel := context.WithCancel(context.Background())
+	preCancel()
+	_, err := v.Validate(preCanceled, token)
+	require.Error(t, err)
+	assert.ErrorIs(t, err, auth.ErrDiscovery)
+
+	// 2. Transient discovery failure (503) is NOT latched permanently.
+	discoFails.Store(true)
+	_, err = v.Validate(context.Background(), token)
+	require.Error(t, err)
+	assert.ErrorIs(t, err, auth.ErrDiscovery)
+
+	// 3. Mid-flight caller cancellation does not abort discovery or poison JwksCache.
+	discoFails.Store(false)
+	reqCtx, reqCancel := context.WithCancel(context.Background())
+	cancelInFlight = reqCancel
+	_, err = v.Validate(reqCtx, token)
+	require.Error(t, err)
+	assert.ErrorIs(t, err, auth.ErrDiscovery)
+
+	// 4. Subsequent request succeeds using the recovered discovery registration.
+	hitsBefore := discoHits.Load()
+	ac, err := v.Validate(context.Background(), token)
+	require.NoError(t, err)
+	assert.Equal(t, "prn_1", ac.PrincipalID())
+	assert.Equal(t, hitsBefore, discoHits.Load(), "discovery was already registered despite mid-flight caller cancel")
+}
+
+type countingRoundTripper struct {
+	inner     http.RoundTripper
+	discoHits atomic.Int32
+	jwksHits  atomic.Int32
+}
+
+func (rt *countingRoundTripper) RoundTrip(req *http.Request) (*http.Response, error) {
+	switch req.URL.Path {
+	case "/.well-known/openid-configuration":
+		rt.discoHits.Add(1)
+	case "/jwks":
+		rt.jwksHits.Add(1)
+	}
+	return rt.inner.RoundTrip(req)
+}
+
+func TestJwksCacheUsesConfiguredHTTPClientAndCapsDiscoveryBody(t *testing.T) {
+	priv, pub := newKeyPair(t, "k1")
+	idp := newRotatingIDP(t, pub)
+
+	rt := &countingRoundTripper{inner: http.DefaultTransport}
+	hc := &http.Client{Transport: rt, Timeout: 5 * time.Second}
+	v := auth.NewTokenValidator(auth.TokenValidatorConfig{
+		IssuerURL:  idp.issuer,
+		Audience:   "my-app",
+		HTTPClient: hc,
+	})
+	_, err := v.Validate(context.Background(), idp.mint(t, priv, nil))
+	require.NoError(t, err)
+	assert.Equal(t, int32(1), rt.discoHits.Load())
+	assert.GreaterOrEqual(t, rt.jwksHits.Load(), int32(1), "JwksCache must fetch via configured HTTPClient")
+
+	// Oversized (>1 MiB) discovery response is rejected cleanly via LimitReader.
+	hugeSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{"issuer":"x","pad":"`))
+		chunk := make([]byte, 64*1024)
+		for i := range chunk {
+			chunk[i] = 'a'
+		}
+		for range 20 { // > 1.25 MiB
+			_, _ = w.Write(chunk)
+		}
+		_, _ = w.Write([]byte(`","jwks_uri":"https://example.test/jwks"}`))
+	}))
+	t.Cleanup(hugeSrv.Close)
+
+	vHuge := auth.NewTokenValidator(auth.TokenValidatorConfig{IssuerURL: hugeSrv.URL, Audience: "my-app"})
+	_, err = vHuge.Validate(context.Background(), idp.mint(t, priv, nil))
+	require.Error(t, err)
+	assert.ErrorIs(t, err, auth.ErrDiscovery)
+}
+
+func TestTokenValidatorRequireAPITokenAndIDTokenReplayGuard(t *testing.T) {
+	priv, pub := newKeyPair(t, "k1")
+	idp := newRotatingIDP(t, pub)
+	ctx := context.Background()
+
+	// RequireAPIToken: true accepts only token_use == "api".
+	strict := auth.NewTokenValidator(auth.TokenValidatorConfig{
+		IssuerURL:       idp.issuer,
+		Audience:        "my-app",
+		RequireAPIToken: true,
+	})
+	_, err := strict.Validate(ctx, idp.mint(t, priv, func(tok jwt.Token) {
+		_ = tok.Set("token_use", "api")
+	}))
+	require.NoError(t, err)
+
+	for _, badUse := range []string{"identity", ""} {
+		tok := idp.mint(t, priv, func(tok jwt.Token) {
+			if badUse != "" {
+				_ = tok.Set("token_use", badUse)
+			}
+		})
+		_, err := strict.Validate(ctx, tok)
+		require.Error(t, err, "token_use=%q must fail when RequireAPIToken is true", badUse)
+		assert.ErrorIs(t, err, auth.ErrInvalidToken)
+	}
+
+	// Default validator rejects marker-less OIDC ID tokens carrying nonce, at_hash, or auth_time.
+	def := auth.NewTokenValidator(auth.TokenValidatorConfig{
+		IssuerURL: idp.issuer,
+		Audience:  "my-app",
+	})
+	for _, claim := range []struct {
+		key string
+		val any
+	}{
+		{"nonce", "n-123"},
+		{"at_hash", "hash-abc"},
+		{"auth_time", int64(1700000000)},
+	} {
+		idTok := idp.mint(t, priv, func(tok jwt.Token) {
+			_ = tok.Set(claim.key, claim.val)
+		})
+		_, err := def.Validate(ctx, idTok)
+		require.Error(t, err, "ID token claim %s must be refused", claim.key)
+		assert.ErrorIs(t, err, auth.ErrInvalidToken)
+		assert.Contains(t, err.Error(), "ID token cannot be used as an access token")
+	}
+}

@@ -172,6 +172,9 @@ func decodeCrockford(s string) (uint64, bool) {
 		default:
 			return 0, false
 		}
+		if i == 0 && d > 15 {
+			return 0, false
+		}
 		v = (v << 5) | d
 	}
 	return v, true

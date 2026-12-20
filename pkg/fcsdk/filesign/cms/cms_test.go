@@ -19,8 +19,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-var oidData = asn1.ObjectIdentifier{1, 2, 840, 113549, 1, 7, 1}
-
 func newTestCA(t *testing.T, now time.Time) (*x509.Certificate, *ecdsa.PrivateKey, *x509.CertPool) {
 	t.Helper()
 	caKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
@@ -333,7 +331,8 @@ func TestMatchSignerCert_RejectsTrailingBytes(t *testing.T) {
 	// Valid SID succeeds.
 	got, err := matchSignerCert(asn1.RawValue{FullBytes: iasDER}, []*x509.Certificate{cert})
 	require.NoError(t, err)
-	assert.True(t, got.Equal(cert))
+	require.Len(t, got, 1)
+	assert.True(t, got[0].Equal(cert))
 
 	// Appending trailing bytes inside FullBytes must be rejected with ReasonMalformed.
 	corrupted := append(append([]byte(nil), iasDER...), 0x05, 0x00)
@@ -351,4 +350,154 @@ func TestDecodeEnvelopeBytes_PreservesTrailingWhitespaceInRawDER(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, rawDER, got)
 	}
+}
+
+func TestVerifyDetached_RFC5652RequiresSignedAttrsForNonDataContentType(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	require.NoError(t, err)
+	cert := issueLeafCert(t, nil, key, &key.PublicKey, "rfc5652-signer", 501, x509.KeyUsageDigitalSignature, now)
+
+	payload := []byte("non-id-data content")
+	sum := sha256.Sum256(payload)
+	sig, err := ecdsa.SignASN1(rand.Reader, key, sum[:])
+	require.NoError(t, err)
+
+	iasDER, err := asn1.Marshal(issuerAndSerial{
+		Issuer:       asn1.RawValue{FullBytes: cert.RawIssuer},
+		SerialNumber: cert.SerialNumber,
+	})
+	require.NoError(t, err)
+
+	// Custom eContentType (not id-data) WITHOUT signedAttrs violates RFC 5652 §5.3.
+	oidCustomContent := asn1.ObjectIdentifier{1, 2, 840, 113549, 1, 9, 16, 1, 4}
+	sd := signedData{
+		Version:          1,
+		DigestAlgorithms: []pkix.AlgorithmIdentifier{{Algorithm: oidSHA256}},
+		EncapContentInfo: encapContentInfo{EContentType: oidCustomContent},
+		Certificates: asn1.RawValue{
+			Class:      asn1.ClassContextSpecific,
+			Tag:        0,
+			IsCompound: true,
+			Bytes:      cert.Raw,
+		},
+		SignerInfos: []signerInfo{
+			{
+				Version:            1,
+				SID:                asn1.RawValue{FullBytes: iasDER},
+				DigestAlgorithm:    pkix.AlgorithmIdentifier{Algorithm: oidSHA256},
+				SignatureAlgorithm: pkix.AlgorithmIdentifier{Algorithm: oidECDSAWithSHA256},
+				Signature:          sig,
+			},
+		},
+	}
+	sdDER, err := asn1.Marshal(sd)
+	require.NoError(t, err)
+	ciDER, err := asn1.Marshal(contentInfo{
+		ContentType: oidSignedData,
+		Content:     asn1.RawValue{Class: asn1.ClassContextSpecific, Tag: 0, IsCompound: true, Bytes: sdDER},
+	})
+	require.NoError(t, err)
+
+	_, err = VerifyDetached(ciDER, bytes.NewReader(payload), VerifyOptions{
+		PinnedCerts: []*x509.Certificate{cert},
+		VerifyTime:  now,
+	})
+	require.Error(t, err)
+	assert.Equal(t, ReasonMalformed, ReasonOf(err))
+}
+
+func TestVerifyDetached_TriesAllMatchingCandidatesAndPrefersPinnedCerts(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)
+	caCert, caKey, roots := newTestCA(t, now)
+
+	// Legitimate signer key & cert.
+	realKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	require.NoError(t, err)
+	realCert := issueLeafCert(t, caCert, caKey, &realKey.PublicKey, "shared-cn", 777, x509.KeyUsageDigitalSignature, now)
+
+	// Spoofed/decoy self-signed cert with the EXACT SAME Issuer DN and SerialNumber (777)!
+	decoyKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	require.NoError(t, err)
+	decoyTmpl := &x509.Certificate{
+		SerialNumber: big.NewInt(777),
+		Subject:      caCert.Subject,
+		NotBefore:    now.Add(-time.Hour),
+		NotAfter:     now.Add(24 * time.Hour),
+		KeyUsage:     x509.KeyUsageDigitalSignature,
+	}
+	decoyDER, err := x509.CreateCertificate(rand.Reader, decoyTmpl, decoyTmpl, &decoyKey.PublicKey, decoyKey)
+	require.NoError(t, err)
+	decoyCert, err := x509.ParseCertificate(decoyDER)
+	require.NoError(t, err)
+	require.Equal(t, realCert.RawIssuer, decoyCert.RawIssuer)
+
+	payload := []byte("collision payload")
+	sum := sha256.Sum256(payload)
+	sig, err := ecdsa.SignASN1(rand.Reader, realKey, sum[:])
+	require.NoError(t, err)
+
+	iasDER, err := asn1.Marshal(issuerAndSerial{
+		Issuer:       asn1.RawValue{FullBytes: realCert.RawIssuer},
+		SerialNumber: realCert.SerialNumber,
+	})
+	require.NoError(t, err)
+
+	// Put decoyCert FIRST in embedded certificates, followed by realCert.
+	certBag := append(append([]byte(nil), decoyCert.Raw...), realCert.Raw...)
+	sd := signedData{
+		Version:          1,
+		DigestAlgorithms: []pkix.AlgorithmIdentifier{{Algorithm: oidSHA256}},
+		EncapContentInfo: encapContentInfo{EContentType: oidData},
+		Certificates: asn1.RawValue{
+			Class:      asn1.ClassContextSpecific,
+			Tag:        0,
+			IsCompound: true,
+			Bytes:      certBag,
+		},
+		SignerInfos: []signerInfo{
+			{
+				Version:            1,
+				SID:                asn1.RawValue{FullBytes: iasDER},
+				DigestAlgorithm:    pkix.AlgorithmIdentifier{Algorithm: oidSHA256},
+				SignatureAlgorithm: pkix.AlgorithmIdentifier{Algorithm: oidECDSAWithSHA256},
+				Signature:          sig,
+			},
+		},
+	}
+	sdDER, err := asn1.Marshal(sd)
+	require.NoError(t, err)
+	ciDER, err := asn1.Marshal(contentInfo{
+		ContentType: oidSignedData,
+		Content:     asn1.RawValue{Class: asn1.ClassContextSpecific, Tag: 0, IsCompound: true, Bytes: sdDER},
+	})
+	require.NoError(t, err)
+
+	// 1. Under CA trust (Roots), decoyCert fails verification and loop continues to realCert.
+	v, err := VerifyDetached(ciDER, bytes.NewReader(payload), VerifyOptions{
+		Roots:      roots,
+		VerifyTime: now,
+	})
+	require.NoError(t, err)
+	assert.True(t, v.Signer.Equal(realCert))
+
+	// 2. Under PinnedCerts (even when only decoyCert is embedded!), PinnedCerts comes first and succeeds.
+	sdOnlyDecoy := sd
+	sdOnlyDecoy.Certificates.Bytes = decoyCert.Raw
+	sdOnlyDecoyDER, err := asn1.Marshal(sdOnlyDecoy)
+	require.NoError(t, err)
+	ciOnlyDecoyDER, err := asn1.Marshal(contentInfo{
+		ContentType: oidSignedData,
+		Content:     asn1.RawValue{Class: asn1.ClassContextSpecific, Tag: 0, IsCompound: true, Bytes: sdOnlyDecoyDER},
+	})
+	require.NoError(t, err)
+
+	v2, err := VerifyDetached(ciOnlyDecoyDER, bytes.NewReader(payload), VerifyOptions{
+		PinnedCerts: []*x509.Certificate{realCert},
+		VerifyTime:  now,
+	})
+	require.NoError(t, err)
+	assert.True(t, v2.Signer.Equal(realCert))
 }

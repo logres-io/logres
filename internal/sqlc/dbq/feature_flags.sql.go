@@ -37,6 +37,16 @@ func (q *Queries) FeatureFlagDelete(ctx context.Context, id ids.FeatureFlagID) e
 	return err
 }
 
+const featureFlagDeleteByApp = `-- name: FeatureFlagDeleteByApp :exec
+DELETE FROM ffg_flags
+WHERE application_id = $1
+`
+
+func (q *Queries) FeatureFlagDeleteByApp(ctx context.Context, applicationID ids.ApplicationID) error {
+	_, err := q.db.Exec(ctx, featureFlagDeleteByApp, applicationID)
+	return err
+}
+
 const featureFlagFindByAppAndKey = `-- name: FeatureFlagFindByAppAndKey :one
 SELECT id, application_id, key, value_type, allowed_values, code_default, description,
        lifecycle, governance, expose_to_client, review_after, in_code, killed,
@@ -340,6 +350,26 @@ func (q *Queries) FeatureFlagOverrideDelete(ctx context.Context, id ids.FeatureF
 	return err
 }
 
+const featureFlagOverrideDeleteByApp = `-- name: FeatureFlagOverrideDeleteByApp :exec
+DELETE FROM ffg_client_overrides
+WHERE application_id = $1
+`
+
+func (q *Queries) FeatureFlagOverrideDeleteByApp(ctx context.Context, applicationID ids.ApplicationID) error {
+	_, err := q.db.Exec(ctx, featureFlagOverrideDeleteByApp, applicationID)
+	return err
+}
+
+const featureFlagOverrideDeleteByClient = `-- name: FeatureFlagOverrideDeleteByClient :exec
+DELETE FROM ffg_client_overrides
+WHERE client_id = $1
+`
+
+func (q *Queries) FeatureFlagOverrideDeleteByClient(ctx context.Context, clientID ids.ClientID) error {
+	_, err := q.db.Exec(ctx, featureFlagOverrideDeleteByClient, clientID)
+	return err
+}
+
 const featureFlagOverrideDeleteByFlag = `-- name: FeatureFlagOverrideDeleteByFlag :exec
 DELETE FROM ffg_client_overrides
 WHERE flag_id = $1
@@ -361,6 +391,26 @@ func (q *Queries) FeatureFlagOverrideDeleteUnlocked(ctx context.Context, id ids.
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const featureFlagOverrideExistsForAppAndClient = `-- name: FeatureFlagOverrideExistsForAppAndClient :one
+SELECT EXISTS (
+    SELECT 1
+    FROM ffg_client_overrides
+    WHERE application_id = $1 AND client_id = $2
+)
+`
+
+type FeatureFlagOverrideExistsForAppAndClientParams struct {
+	ApplicationID ids.ApplicationID `db:"application_id"`
+	ClientID      ids.ClientID      `db:"client_id"`
+}
+
+func (q *Queries) FeatureFlagOverrideExistsForAppAndClient(ctx context.Context, arg FeatureFlagOverrideExistsForAppAndClientParams) (bool, error) {
+	row := q.db.QueryRow(ctx, featureFlagOverrideExistsForAppAndClient, arg.ApplicationID, arg.ClientID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
 }
 
 const featureFlagOverrideFindByFlagAndClient = `-- name: FeatureFlagOverrideFindByFlagAndClient :one
@@ -582,6 +632,33 @@ func (q *Queries) FeatureFlagOverrideListByFlagWithClient(ctx context.Context, f
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const featureFlagOverrideListDistinctAppsByClient = `-- name: FeatureFlagOverrideListDistinctAppsByClient :many
+SELECT DISTINCT application_id
+FROM ffg_client_overrides
+WHERE client_id = $1
+ORDER BY application_id ASC
+`
+
+func (q *Queries) FeatureFlagOverrideListDistinctAppsByClient(ctx context.Context, clientID ids.ClientID) ([]ids.ApplicationID, error) {
+	rows, err := q.db.Query(ctx, featureFlagOverrideListDistinctAppsByClient, clientID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ids.ApplicationID{}
+	for rows.Next() {
+		var application_id ids.ApplicationID
+		if err := rows.Scan(&application_id); err != nil {
+			return nil, err
+		}
+		items = append(items, application_id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -857,6 +934,16 @@ func (q *Queries) FeatureFlagRevisionBump(ctx context.Context, arg FeatureFlagRe
 	var revision int64
 	err := row.Scan(&revision)
 	return revision, err
+}
+
+const featureFlagRevisionDeleteByApp = `-- name: FeatureFlagRevisionDeleteByApp :exec
+DELETE FROM ffg_app_revisions
+WHERE application_id = $1
+`
+
+func (q *Queries) FeatureFlagRevisionDeleteByApp(ctx context.Context, applicationID ids.ApplicationID) error {
+	_, err := q.db.Exec(ctx, featureFlagRevisionDeleteByApp, applicationID)
+	return err
 }
 
 const featureFlagRevisionGet = `-- name: FeatureFlagRevisionGet :one

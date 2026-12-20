@@ -98,7 +98,7 @@ func SetDeveloperCredential(repo *principal.Repository, roles *role.Repository) 
 				return nil, usecase.Internal("SECRET", "generate developer client secret failed", err)
 			}
 			p.SetDevClientSecretRef(ref)
-			stashDevSecret(string(p.ID), plaintext)
+			stashDevSecret(ec.ExecutionID, string(p.ID), plaintext)
 
 			event := DeveloperCredentialSet{
 				Metadata: usecase.NewEventMetadata(ec, DeveloperCredentialSetType, Source, subjectFor(p.ID)),
@@ -176,10 +176,15 @@ func generateDevClientSecret() (plaintext, ref string, err error) {
 	return plaintext, enc.Hash(plaintext), nil
 }
 
-// devSecretStash is a process-local one-shot stash keyed by principal id —
-// mirrors serviceaccount/operations' stash (duplicated: that one is
-// package-private and this is a different aggregate root).
+// devSecretStash is a process-local one-shot stash keyed by
+// (executionID, principalID) so concurrent rotations or rolled-back commits
+// never cross-disclose secrets across callers.
 var devSecretStash sync.Map
+
+type devStashKey struct {
+	executionID string
+	principalID string
+}
 
 type devStashEntry struct {
 	plaintext string
@@ -190,28 +195,61 @@ type devStashEntry struct {
 // memory — mirrors serviceaccount/operations.stashTTL.
 const devStashTTL = 2 * time.Minute
 
-func stashDevSecret(principalID, value string) {
-	now := time.Now()
+func stashDevSecret(executionID, principalID, value string) {
+	now := time.Now().UTC()
 	devSecretStash.Range(func(k, v any) bool {
 		if e, ok := v.(devStashEntry); ok && now.Sub(e.storedAt) >= devStashTTL {
 			devSecretStash.Delete(k)
 		}
 		return true
 	})
-	devSecretStash.Store(principalID, devStashEntry{plaintext: value, storedAt: now})
+	devSecretStash.Store(devStashKey{executionID: executionID, principalID: principalID},
+		devStashEntry{plaintext: value, storedAt: now})
 }
 
-// PopDevClientSecret retrieves and removes a stashed plaintext developer
-// secret. Used by the HTTP handler to return the newly-set/rotated secret in
-// the response exactly once.
-func PopDevClientSecret(principalID string) (string, bool) {
-	v, ok := devSecretStash.LoadAndDelete(principalID)
+// PopDevClientSecretForExecution retrieves and removes a stashed plaintext
+// developer secret scoped to (executionID, principalID).
+func PopDevClientSecretForExecution(executionID, principalID string) (string, bool) {
+	v, ok := devSecretStash.LoadAndDelete(devStashKey{executionID: executionID, principalID: principalID})
 	if !ok {
 		return "", false
 	}
-	e := v.(devStashEntry)
-	if time.Since(e.storedAt) >= devStashTTL {
+	e, ok := v.(devStashEntry)
+	if !ok || time.Now().UTC().Sub(e.storedAt) >= devStashTTL {
 		return "", false
 	}
 	return e.plaintext, true
+}
+
+// DiscardDevClientSecretForExecution clears any stashed developer secret for
+// (executionID, principalID) when a commit fails after Execute ran.
+func DiscardDevClientSecretForExecution(executionID, principalID string) {
+	devSecretStash.Delete(devStashKey{executionID: executionID, principalID: principalID})
+}
+
+// PopDevClientSecret retrieves and removes a stashed plaintext developer
+// secret matching principalID.
+func PopDevClientSecret(principalID string) (string, bool) {
+	if secret, ok := PopDevClientSecretForExecution("", principalID); ok {
+		return secret, true
+	}
+	var found string
+	var matched bool
+	now := time.Now().UTC()
+	devSecretStash.Range(func(k, v any) bool {
+		dk, ok := k.(devStashKey)
+		if !ok || dk.principalID != principalID {
+			return true
+		}
+		if _, loaded := devSecretStash.LoadAndDelete(k); !loaded {
+			return true
+		}
+		if e, eok := v.(devStashEntry); eok && now.Sub(e.storedAt) < devStashTTL {
+			found = e.plaintext
+			matched = true
+			return false
+		}
+		return true
+	})
+	return found, matched
 }

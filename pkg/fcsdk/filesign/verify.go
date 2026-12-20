@@ -165,16 +165,21 @@ func VerifyEnvelope(ctx context.Context, keys KeySource, envelopeBytes []byte, o
 	if payload.Issuer == "" || payload.IssuedAt.IsZero() || len(payload.Files) == 0 {
 		return nil, refuse(ReasonMalformed, "payload missing required issuer, issuedAt, or files")
 	}
-	if opts.MaxAge > 0 {
-		now := opts.Now
-		if now.IsZero() {
-			now = time.Now().UTC()
-		} else {
-			now = now.UTC()
-		}
-		if now.Sub(payload.IssuedAt) > opts.MaxAge {
-			return nil, refuse(ReasonManifestExpired, "manifest issuedAt %s exceeds max age %s", payload.IssuedAt.UTC().Format(time.RFC3339), opts.MaxAge)
-		}
+	now := opts.Now
+	if now.IsZero() {
+		now = time.Now().UTC()
+	} else {
+		now = now.UTC()
+	}
+	maxSkew := opts.MaxClockSkew
+	if maxSkew <= 0 {
+		maxSkew = DefaultMaxClockSkew
+	}
+	if payload.IssuedAt.Sub(now) > maxSkew {
+		return nil, refuse(ReasonManifestExpired, "manifest issuedAt %s is in the future (skew exceeds %s)", payload.IssuedAt.UTC().Format(time.RFC3339), maxSkew)
+	}
+	if opts.MaxAge > 0 && now.Sub(payload.IssuedAt) > opts.MaxAge {
+		return nil, refuse(ReasonManifestExpired, "manifest issuedAt %s exceeds max age %s", payload.IssuedAt.UTC().Format(time.RFC3339), opts.MaxAge)
 	}
 
 	seen := make(map[string]struct{}, len(payload.Files))

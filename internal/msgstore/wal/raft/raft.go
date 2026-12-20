@@ -12,6 +12,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"sync"
 	"time"
@@ -29,10 +30,11 @@ const (
 )
 
 const (
-	metaFileName  = "raft_meta.json"
-	logFrameType  = msgstore.FrameType(250) // internal Raft log entry carrier inside local WAL
-	rpcTimeout    = 2 * time.Second
-	maxBatchApply = 256
+	metaFileName       = "raft_meta.json"
+	logFrameType       = msgstore.FrameType(250) // internal Raft log entry carrier inside local WAL
+	rpcTimeout         = 2 * time.Second
+	snapshotRPCTimeout = 30 * time.Second
+	maxBatchApply      = 256
 )
 
 type persistedMeta struct {
@@ -56,31 +58,52 @@ type WAL struct {
 	localWAL  *local.WAL
 	transport Transport
 
-	mu            sync.Mutex
-	role          role
-	currentTerm   uint64
-	votedFor      string
-	leaderID      string
-	snapshotIndex uint64
-	snapshotTerm  uint64
-	snapshotLSN   uint64
+	mu               sync.Mutex
+	role             role
+	currentTerm      uint64
+	votedFor         string
+	leaderID         string
+	snapshotIndex    uint64
+	snapshotTerm     uint64
+	snapshotLSN      uint64
+	snapshotLocalLSN uint64
+	// retained holds already-snapshotted entries (Index <= snapshotIndex) not
+	// yet pruned via PruneBefore so Replay and PruneBefore preserve exact
+	// message-store LSN -> local WAL LSN coordinates.
+	retained []LogEntry
 	// entries holds replicated entries with Index > snapshotIndex in strictly
 	// ascending index order (entries[i].Index == snapshotIndex + 1 + i).
-	entries     []LogEntry
-	commitIndex uint64
-	nextIndex   map[string]uint64
-	matchIndex  map[string]uint64
-	waiters     []commitWaiter
-	lastContact time.Time
-	closed      bool
+	entries          []LogEntry
+	commitIndex      uint64
+	leaderBarrierIdx uint64
+	leaderHandled    map[uint64]struct{}
+	nextIndex        map[string]uint64
+	matchIndex       map[string]uint64
+	waiters          []commitWaiter
+	lastContact      time.Time
+	closed           bool
 
+	applier    msgstore.ReplicationApplier
+	appliedLSN uint64
+	applyMu    sync.Mutex
+
+	// Sent non-blockingly by writers/RPC handlers; never closed.
 	replicateCh chan struct{}
-	stopCh      chan struct{}
-	doneCh      chan struct{}
+	// Sent non-blockingly when commitIndex or snapshotLSN advances; never closed.
+	applyCh chan struct{}
+	// Closed by Close(); receivers must not close.
+	stopCh chan struct{}
+	// Closed by runLoop on exit; receivers must not close.
+	doneCh chan struct{}
+	// Closed by applyLoop on exit; receivers must not close.
+	applyDoneCh chan struct{}
 	closeOnce   sync.Once
 }
 
-var _ msgstore.WALBackend = (*WAL)(nil)
+var (
+	_ msgstore.WALBackend    = (*WAL)(nil)
+	_ msgstore.ReplicatedWAL = (*WAL)(nil)
+)
 
 // Open initializes persistent Raft state in cfg.Dir, starts the RPC transport
 // and consensus loop, and returns a WALBackend ready for engine.Open.
@@ -95,6 +118,11 @@ func Open(ctx context.Context, cfg Config) (*WAL, error) {
 	if len(cfg.Peers) == 0 {
 		return nil, errors.New("raft wal: at least one peer is required")
 	}
+	if cfg.Transport == nil {
+		if err := CheckListenAddr(cfg.BindAddr, cfg.AuthToken); err != nil {
+			return nil, err
+		}
+	}
 
 	lw, err := local.Open(cfg.Dir, local.Options{SyncMode: cfg.SyncMode})
 	if err != nil {
@@ -107,9 +135,14 @@ func Open(ctx context.Context, cfg Config) (*WAL, error) {
 		return nil, err
 	}
 
-	// Recover persisted Raft log entries from local WAL.
-	var entries []LogEntry
-	if err := lw.Replay(ctx, 0, func(_ uint64, f msgstore.Frame) error {
+	// Recover persisted Raft log entries from local WAL, recording each entry's
+	// node-local WAL LSN so PruneBefore maps message-store LSNs accurately.
+	var (
+		retained         []LogEntry
+		entries          []LogEntry
+		snapshotLocalLSN uint64
+	)
+	if err := lw.Replay(ctx, 0, func(localLSN uint64, f msgstore.Frame) error {
 		if f.Type != logFrameType {
 			return nil
 		}
@@ -117,7 +150,15 @@ func Open(ctx context.Context, cfg Config) (*WAL, error) {
 		if derr != nil {
 			return derr
 		}
+		e.localLSN = localLSN
 		if e.Index <= meta.SnapshotIndex {
+			if localLSN > snapshotLocalLSN {
+				snapshotLocalLSN = localLSN
+			}
+			for len(retained) > 0 && retained[len(retained)-1].Index >= e.Index {
+				retained = retained[:len(retained)-1]
+			}
+			retained = append(retained, e)
 			return nil
 		}
 		// If a follower previously truncated a conflicting suffix and rewrote
@@ -140,27 +181,37 @@ func Open(ctx context.Context, cfg Config) (*WAL, error) {
 
 	tr := cfg.Transport
 	if tr == nil {
-		tr = NewHTTPTransport(cfg.BindAddr)
+		ht := NewHTTPTransport(cfg.BindAddr)
+		ht.AuthToken = cfg.AuthToken
+		ht.TLSConfig = cfg.TLSConfig
+		ht.ClientTLSConfig = cfg.ClientTLSConfig
+		tr = ht
 	}
 
 	w := &WAL{
-		cfg:           cfg,
-		localWAL:      lw,
-		transport:     tr,
-		role:          roleFollower,
-		currentTerm:   meta.CurrentTerm,
-		votedFor:      meta.VotedFor,
-		snapshotIndex: meta.SnapshotIndex,
-		snapshotTerm:  meta.SnapshotTerm,
-		snapshotLSN:   meta.SnapshotLSN,
-		entries:       entries,
-		commitIndex:   meta.SnapshotIndex,
-		nextIndex:     make(map[string]uint64),
-		matchIndex:    make(map[string]uint64),
-		lastContact:   time.Now(),
-		replicateCh:   make(chan struct{}, 1),
-		stopCh:        make(chan struct{}),
-		doneCh:        make(chan struct{}),
+		cfg:              cfg,
+		localWAL:         lw,
+		transport:        tr,
+		role:             roleFollower,
+		currentTerm:      meta.CurrentTerm,
+		votedFor:         meta.VotedFor,
+		snapshotIndex:    meta.SnapshotIndex,
+		snapshotTerm:     meta.SnapshotTerm,
+		snapshotLSN:      meta.SnapshotLSN,
+		snapshotLocalLSN: snapshotLocalLSN,
+		retained:         retained,
+		entries:          entries,
+		commitIndex:      meta.SnapshotIndex,
+		leaderHandled:    make(map[uint64]struct{}),
+		nextIndex:        make(map[string]uint64),
+		matchIndex:       make(map[string]uint64),
+		lastContact:      time.Now(),
+		appliedLSN:       meta.SnapshotLSN,
+		replicateCh:      make(chan struct{}, 1),
+		applyCh:          make(chan struct{}, 1),
+		stopCh:           make(chan struct{}),
+		doneCh:           make(chan struct{}),
+		applyDoneCh:      make(chan struct{}),
 	}
 
 	if err := tr.Start(w); err != nil {
@@ -168,6 +219,7 @@ func Open(ctx context.Context, cfg Config) (*WAL, error) {
 		return nil, err
 	}
 	go w.runLoop()
+	go w.applyLoop()
 	return w, nil
 }
 
@@ -230,7 +282,7 @@ func (w *WAL) AppendBatch(ctx context.Context, frames []msgstore.Frame) (uint64,
 		FirstLSN: firstLSN,
 		Frames:   frames,
 	}
-	if err := w.persistEntryLocked(ctx, entry); err != nil {
+	if err := w.persistEntryLocked(ctx, &entry); err != nil {
 		w.mu.Unlock()
 		return 0, err
 	}
@@ -242,25 +294,52 @@ func (w *WAL) AppendBatch(ctx context.Context, frames []msgstore.Frame) (uint64,
 	// Single-node cluster commits immediately after local WAL sync.
 	if w.quorumSize() == 1 {
 		w.commitIndex = nextIdx
+		w.leaderHandled[nextIdx] = struct{}{}
 		w.mu.Unlock()
+		w.triggerApply()
 		return lastLSN, nil
 	}
 
 	waitCh := make(chan error, 1)
 	w.waiters = append(w.waiters, commitWaiter{index: nextIdx, term: entry.Term, ch: waitCh})
+	quorumTimeout := w.cfg.QuorumTimeout
 	w.mu.Unlock()
 
 	w.triggerReplicate()
 
+	waitCtx := ctx
+	usedQuorumDeadline := false
+	if _, hasDeadline := ctx.Deadline(); !hasDeadline && quorumTimeout > 0 {
+		var cancel context.CancelFunc
+		waitCtx, cancel = context.WithTimeout(ctx, quorumTimeout)
+		defer cancel()
+		usedQuorumDeadline = true
+	}
+
 	select {
-	case err := <-waitCh:
+	case err := <-waitCh: // quorum commit or step-down
 		if err != nil {
 			return 0, err
 		}
 		return lastLSN, nil
-	case <-ctx.Done():
-		return 0, ctx.Err()
-	case <-w.stopCh:
+	case <-waitCtx.Done(): // caller cancellation or quorum wait timeout
+		w.mu.Lock()
+		select {
+		case err := <-waitCh: // committed in the same instant as cancellation
+			w.mu.Unlock()
+			if err != nil {
+				return 0, err
+			}
+			return lastLSN, nil
+		default:
+			w.removeWaiterLocked(waitCh)
+			w.mu.Unlock()
+		}
+		if usedQuorumDeadline && ctx.Err() == nil {
+			return 0, fmt.Errorf("%w: %w", ErrQuorumTimeout, waitCtx.Err())
+		}
+		return 0, waitCtx.Err()
+	case <-w.stopCh: // shutdown
 		return 0, ErrClosed
 	}
 }
@@ -269,11 +348,17 @@ func (w *WAL) AppendBatch(ctx context.Context, frames []msgstore.Frame) (uint64,
 func (w *WAL) Replay(_ context.Context, afterLSN uint64, fn func(lsn uint64, f msgstore.Frame) error) error {
 	w.mu.Lock()
 	var committed []LogEntry
+	for _, e := range w.retained {
+		if len(e.Frames) == 0 || e.LastLSN() <= afterLSN {
+			continue
+		}
+		committed = append(committed, e)
+	}
 	for _, e := range w.entries {
 		if e.Index > w.commitIndex {
 			break
 		}
-		if e.LastLSN() <= afterLSN {
+		if len(e.Frames) == 0 || e.LastLSN() <= afterLSN {
 			continue
 		}
 		committed = append(committed, e)
@@ -311,15 +396,31 @@ func (w *WAL) WriteSnapshot(ctx context.Context, snapLSN uint64, r io.Reader) er
 	}
 	if snapIdx > w.snapshotIndex {
 		cut := int(snapIdx - w.snapshotIndex)
-		w.entries = append([]LogEntry(nil), w.entries[cut:]...)
+		prevIdx, prevTerm, prevLSN, prevLocal := w.snapshotIndex, w.snapshotTerm, w.snapshotLSN, w.snapshotLocalLSN
+		compacted := w.entries[:cut]
+		for _, e := range compacted {
+			if e.localLSN > w.snapshotLocalLSN {
+				w.snapshotLocalLSN = e.localLSN
+			}
+		}
 		w.snapshotIndex = snapIdx
 		w.snapshotTerm = snapTerm
 		w.snapshotLSN = snapLSN
-		return w.saveMetaLocked()
+		if err := w.saveMetaLocked(); err != nil {
+			w.snapshotIndex, w.snapshotTerm, w.snapshotLSN, w.snapshotLocalLSN = prevIdx, prevTerm, prevLSN, prevLocal
+			return err
+		}
+		w.retained = append(w.retained, compacted...)
+		w.entries = append([]LogEntry(nil), w.entries[cut:]...)
+		return nil
 	}
 	if snapLSN > w.snapshotLSN {
+		prevLSN := w.snapshotLSN
 		w.snapshotLSN = snapLSN
-		return w.saveMetaLocked()
+		if err := w.saveMetaLocked(); err != nil {
+			w.snapshotLSN = prevLSN
+			return err
+		}
 	}
 	return nil
 }
@@ -329,9 +430,265 @@ func (w *WAL) LatestSnapshot(ctx context.Context) (uint64, io.ReadCloser, error)
 	return w.localWAL.LatestSnapshot(ctx)
 }
 
-// PruneBefore delegates local WAL segment pruning strictly below keepLSN.
+// PruneBefore maps message-store keepLSN onto the underlying local WAL LSN of
+// the earliest retained or unsnapshotted Raft entry so unsnapshotted Raft log
+// segments are never deleted.
 func (w *WAL) PruneBefore(ctx context.Context, keepLSN uint64) error {
-	return w.localWAL.PruneBefore(ctx, keepLSN)
+	if keepLSN == 0 {
+		return nil
+	}
+	w.mu.Lock()
+	// Retire already-snapshotted retained entries whose frames are strictly
+	// below keepLSN.
+	keptRetained := w.retained[:0]
+	for _, e := range w.retained {
+		if len(e.Frames) == 0 || e.LastLSN() < keepLSN {
+			if e.localLSN > w.snapshotLocalLSN {
+				w.snapshotLocalLSN = e.localLSN
+			}
+			delete(w.leaderHandled, e.Index)
+			continue
+		}
+		keptRetained = append(keptRetained, e)
+	}
+	w.retained = keptRetained
+
+	var localKeepLSN uint64
+	for _, e := range w.retained {
+		if e.localLSN > 0 && (localKeepLSN == 0 || e.localLSN < localKeepLSN) {
+			localKeepLSN = e.localLSN
+		}
+	}
+	for _, e := range w.entries {
+		if e.localLSN > 0 && (localKeepLSN == 0 || e.localLSN < localKeepLSN) {
+			localKeepLSN = e.localLSN
+		}
+	}
+	if localKeepLSN == 0 && w.snapshotLocalLSN > 0 {
+		localKeepLSN = w.snapshotLocalLSN + 1
+	}
+	w.mu.Unlock()
+
+	if localKeepLSN <= 1 {
+		return nil
+	}
+	return w.localWAL.PruneBefore(ctx, localKeepLSN)
+}
+
+// SetReplicationApplier registers an in-memory Engine to receive committed
+// frames and snapshots replicated onto this Raft node strictly after afterLSN.
+func (w *WAL) SetReplicationApplier(afterLSN uint64, applier msgstore.ReplicationApplier) {
+	w.mu.Lock()
+	w.applier = applier
+	if afterLSN > w.appliedLSN {
+		w.appliedLSN = afterLSN
+	}
+	w.mu.Unlock()
+	w.triggerApply()
+}
+
+// SyncCommitted ensures this node currently holds Raft leadership, waits for
+// the leader's current-term barrier entry to commit (Raft §5.4.2), and drains
+// any unapplied committed entries/snapshots into the registered Engine before a
+// new write batch prepares against RAM.
+func (w *WAL) SyncCommitted(ctx context.Context) error {
+	w.mu.Lock()
+	if w.closed {
+		w.mu.Unlock()
+		return ErrClosed
+	}
+	if w.role != roleLeader {
+		lid := w.leaderID
+		w.mu.Unlock()
+		_ = w.drainCommitted()
+		return fmt.Errorf("%w (leader=%q)", ErrNotLeader, lid)
+	}
+	var (
+		waitCh        chan error
+		quorumTimeout = w.cfg.QuorumTimeout
+	)
+	if w.leaderBarrierIdx > w.commitIndex && w.quorumSize() > 1 {
+		waitCh = make(chan error, 1)
+		w.waiters = append(w.waiters, commitWaiter{
+			index: w.leaderBarrierIdx,
+			term:  w.currentTerm,
+			ch:    waitCh,
+		})
+	}
+	w.mu.Unlock()
+
+	if waitCh != nil {
+		w.triggerReplicate()
+		waitCtx := ctx
+		usedQuorumDeadline := false
+		if _, hasDeadline := ctx.Deadline(); !hasDeadline && quorumTimeout > 0 {
+			var cancel context.CancelFunc
+			waitCtx, cancel = context.WithTimeout(ctx, quorumTimeout)
+			defer cancel()
+			usedQuorumDeadline = true
+		}
+		select {
+		case err := <-waitCh: // barrier committed or stepped down
+			if err != nil {
+				return err
+			}
+		case <-waitCtx.Done(): // timeout or caller cancelled
+			w.mu.Lock()
+			select {
+			case err := <-waitCh: // raced with commit
+				w.mu.Unlock()
+				if err != nil {
+					return err
+				}
+			default:
+				w.removeWaiterLocked(waitCh)
+				w.mu.Unlock()
+				if usedQuorumDeadline && ctx.Err() == nil {
+					return fmt.Errorf("%w: %w", ErrQuorumTimeout, waitCtx.Err())
+				}
+				return waitCtx.Err()
+			}
+		case <-w.stopCh: // shutdown
+			return ErrClosed
+		}
+	}
+	return w.drainCommitted()
+}
+
+func (w *WAL) triggerApply() {
+	select {
+	case w.applyCh <- struct{}{}: // wake applyLoop
+	default: // already signalled
+	}
+}
+
+func (w *WAL) applyLoop() {
+	defer close(w.applyDoneCh)
+	for {
+		select {
+		case <-w.stopCh: // shutdown
+			return
+		case <-w.applyCh: // committed index or installed snapshot advanced
+			if err := w.drainCommitted(); err != nil {
+				slog.Error("raft wal: apply replicated state failed", "node", w.cfg.NodeID, "err", err)
+			}
+		}
+	}
+}
+
+func (w *WAL) drainCommitted() error {
+	w.applyMu.Lock()
+	defer w.applyMu.Unlock()
+
+	for {
+		w.mu.Lock()
+		if w.closed || w.applier == nil {
+			w.mu.Unlock()
+			return nil
+		}
+		applier := w.applier
+		appliedLSN := w.appliedLSN
+		snapLSN := w.snapshotLSN
+		commitIdx := w.commitIndex
+
+		needSnap := false
+		if snapLSN > appliedLSN {
+			var firstAvailLSN uint64
+			for _, e := range w.retained {
+				if len(e.Frames) > 0 {
+					firstAvailLSN = e.FirstLSN
+					break
+				}
+			}
+			if firstAvailLSN == 0 {
+				for _, e := range w.entries {
+					if len(e.Frames) > 0 {
+						firstAvailLSN = e.FirstLSN
+						break
+					}
+				}
+			}
+			if firstAvailLSN == 0 || firstAvailLSN > appliedLSN+1 {
+				needSnap = true
+			}
+		}
+		if needSnap {
+			w.mu.Unlock()
+			diskLSN, rc, err := w.localWAL.LatestSnapshot(context.Background())
+			if err != nil {
+				return err
+			}
+			if rc != nil {
+				data, rerr := io.ReadAll(rc)
+				_ = rc.Close()
+				if rerr != nil {
+					return rerr
+				}
+				if diskLSN > appliedLSN {
+					if err := applier.ApplyReplicatedSnapshot(diskLSN, data); err != nil {
+						return err
+					}
+					w.mu.Lock()
+					if diskLSN > w.appliedLSN {
+						w.appliedLSN = diskLSN
+					}
+					w.mu.Unlock()
+					continue
+				}
+			}
+			w.mu.Lock()
+		}
+
+		var toApply []LogEntry
+		maxHandledLSN := w.appliedLSN
+		collect := func(list []LogEntry) {
+			for _, e := range list {
+				if e.Index > commitIdx {
+					break
+				}
+				if len(e.Frames) == 0 {
+					delete(w.leaderHandled, e.Index)
+					continue
+				}
+				if e.LastLSN() <= maxHandledLSN {
+					delete(w.leaderHandled, e.Index)
+					continue
+				}
+				if _, handled := w.leaderHandled[e.Index]; handled {
+					delete(w.leaderHandled, e.Index)
+					maxHandledLSN = e.LastLSN()
+					continue
+				}
+				toApply = append(toApply, e)
+				if len(toApply) >= 64 {
+					return
+				}
+			}
+		}
+		collect(w.retained)
+		if len(toApply) < 64 {
+			collect(w.entries)
+		}
+		if maxHandledLSN > w.appliedLSN {
+			w.appliedLSN = maxHandledLSN
+		}
+		if len(toApply) == 0 {
+			w.mu.Unlock()
+			return nil
+		}
+		w.mu.Unlock()
+
+		for _, e := range toApply {
+			if err := applier.ApplyReplicatedFrames(e.FirstLSN, e.Frames); err != nil {
+				return err
+			}
+			w.mu.Lock()
+			if e.LastLSN() > w.appliedLSN {
+				w.appliedLSN = e.LastLSN()
+			}
+			w.mu.Unlock()
+		}
+	}
 }
 
 // Close shuts down consensus goroutines, RPC transport, and local WAL.
@@ -344,6 +701,7 @@ func (w *WAL) Close() error {
 		w.mu.Unlock()
 		close(w.stopCh)
 		<-w.doneCh
+		<-w.applyDoneCh
 		if err := w.transport.Close(); err != nil && firstErr == nil {
 			firstErr = err
 		}
@@ -410,14 +768,25 @@ func (w *WAL) startElection() {
 		w.mu.Unlock()
 		return
 	}
+	prevRole := w.role
+	prevTerm := w.currentTerm
+	prevVotedFor := w.votedFor
+	prevLeader := w.leaderID
+
 	w.role = roleCandidate
 	w.currentTerm++
 	w.votedFor = w.cfg.NodeID
 	w.leaderID = ""
-	w.lastContact = time.Now()
 	if err := w.saveMetaLocked(); err != nil {
-		slog.Warn("raft wal: save meta on election failed", "node", w.cfg.NodeID, "err", err)
+		w.role = prevRole
+		w.currentTerm = prevTerm
+		w.votedFor = prevVotedFor
+		w.leaderID = prevLeader
+		w.mu.Unlock()
+		slog.Error("raft wal: save meta on election failed; aborting election", "node", w.cfg.NodeID, "err", err)
+		return
 	}
+	w.lastContact = time.Now()
 	term := w.currentTerm
 	lastIdx := w.lastLogIndexLocked()
 	lastTerm := w.lastLogTermLocked()
@@ -452,7 +821,7 @@ func (w *WAL) startElection() {
 			}
 			w.mu.Lock()
 			if reply.Term > w.currentTerm {
-				w.stepDownLocked(reply.Term, "")
+				_ = w.stepDownLocked(reply.Term, "")
 				w.mu.Unlock()
 				return
 			}
@@ -497,15 +866,22 @@ func (w *WAL) becomeLeader(term uint64) {
 		Term:     term,
 		FirstLSN: w.lastLogLSNLocked(),
 	}
-	if err := w.persistEntryLocked(context.Background(), barrier); err == nil {
+	if err := w.persistEntryLocked(context.Background(), &barrier); err == nil {
 		w.entries = append(w.entries, barrier)
 		w.matchIndex[w.cfg.NodeID] = barrier.Index
 		w.nextIndex[w.cfg.NodeID] = barrier.Index + 1
+		w.leaderBarrierIdx = barrier.Index
+	} else {
+		w.leaderBarrierIdx = w.lastLogIndexLocked()
 	}
-	if w.quorumSize() == 1 {
+	singleNode := w.quorumSize() == 1
+	if singleNode {
 		w.commitIndex = w.lastLogIndexLocked()
 	}
 	w.mu.Unlock()
+	if singleNode {
+		w.triggerApply()
+	}
 	w.broadcastAppendEntries()
 }
 
@@ -541,7 +917,7 @@ func (w *WAL) replicateToPeer(peer Peer, term uint64) {
 		snapLSN := w.snapshotLSN
 		w.mu.Unlock()
 
-		ctx, cancel := context.WithTimeout(context.Background(), rpcTimeout)
+		ctx, cancel := context.WithTimeout(context.Background(), snapshotRPCTimeout)
 		defer cancel()
 		_, rc, err := w.localWAL.LatestSnapshot(ctx)
 		if err != nil || rc == nil {
@@ -566,7 +942,7 @@ func (w *WAL) replicateToPeer(peer Peer, term uint64) {
 		w.mu.Lock()
 		defer w.mu.Unlock()
 		if reply.Term > w.currentTerm {
-			w.stepDownLocked(reply.Term, "")
+			_ = w.stepDownLocked(reply.Term, "")
 			return
 		}
 		if w.role == roleLeader && w.currentTerm == term {
@@ -606,12 +982,13 @@ func (w *WAL) replicateToPeer(peer Peer, term uint64) {
 	}
 
 	w.mu.Lock()
-	defer w.mu.Unlock()
 	if reply.Term > w.currentTerm {
-		w.stepDownLocked(reply.Term, "")
+		_ = w.stepDownLocked(reply.Term, "")
+		w.mu.Unlock()
 		return
 	}
 	if w.role != roleLeader || w.currentTerm != term {
+		w.mu.Unlock()
 		return
 	}
 	if reply.Success {
@@ -622,7 +999,11 @@ func (w *WAL) replicateToPeer(peer Peer, term uint64) {
 		if matched+1 > w.nextIndex[peer.ID] {
 			w.nextIndex[peer.ID] = matched + 1
 		}
-		w.advanceCommitIndexLocked()
+		committed := w.advanceCommitIndexLocked()
+		w.mu.Unlock()
+		if committed {
+			w.triggerApply()
+		}
 		return
 	}
 	// Roll back nextIndex cleanly using follower conflict hint.
@@ -631,6 +1012,7 @@ func (w *WAL) replicateToPeer(peer Peer, term uint64) {
 	} else if w.nextIndex[peer.ID] > 1 {
 		w.nextIndex[peer.ID]--
 	}
+	w.mu.Unlock()
 }
 
 // ── Inbound RPC handlers ─────────────────────────────────────────────────
@@ -644,34 +1026,62 @@ func (w *WAL) HandleRequestVote(_ context.Context, args RequestVoteArgs) Request
 	if args.Term < w.currentTerm {
 		return RequestVoteReply{Term: w.currentTerm, VoteGranted: false}
 	}
+
+	nextTerm := w.currentTerm
+	nextVotedFor := w.votedFor
 	if args.Term > w.currentTerm {
-		w.stepDownLocked(args.Term, "")
+		w.role = roleFollower
+		w.leaderID = ""
+		w.failWaitersLocked(ErrNotLeader)
+		nextTerm = args.Term
+		nextVotedFor = ""
 	}
-	canVote := w.votedFor == "" || w.votedFor == args.CandidateID
+
+	canVote := nextVotedFor == "" || nextVotedFor == args.CandidateID
 	myLastTerm := w.lastLogTermLocked()
 	myLastIdx := w.lastLogIndexLocked()
 	upToDate := args.LastLogTerm > myLastTerm || (args.LastLogTerm == myLastTerm && args.LastLogIndex >= myLastIdx)
-
-	if canVote && upToDate {
-		w.votedFor = args.CandidateID
-		w.lastContact = time.Now()
-		_ = w.saveMetaLocked()
-		return RequestVoteReply{Term: w.currentTerm, VoteGranted: true}
+	grant := canVote && upToDate
+	if grant {
+		nextVotedFor = args.CandidateID
 	}
-	return RequestVoteReply{Term: w.currentTerm, VoteGranted: false}
+
+	if nextTerm != w.currentTerm || nextVotedFor != w.votedFor {
+		prevTerm, prevVoted := w.currentTerm, w.votedFor
+		w.currentTerm = nextTerm
+		w.votedFor = nextVotedFor
+		if err := w.saveMetaLocked(); err != nil {
+			w.currentTerm = prevTerm
+			w.votedFor = prevVoted
+			slog.Error("raft wal: save meta on request vote failed; denying vote",
+				"node", w.cfg.NodeID, "candidate", args.CandidateID, "term", args.Term, "err", err)
+			return RequestVoteReply{Term: w.currentTerm, VoteGranted: false}
+		}
+	}
+	if grant {
+		w.lastContact = time.Now()
+	}
+	return RequestVoteReply{Term: w.currentTerm, VoteGranted: grant}
 }
 
 func (w *WAL) HandleAppendEntries(ctx context.Context, args AppendEntriesArgs) AppendEntriesReply {
 	w.mu.Lock()
-	defer w.mu.Unlock()
 	if w.closed {
-		return AppendEntriesReply{Term: w.currentTerm, Success: false}
+		term := w.currentTerm
+		w.mu.Unlock()
+		return AppendEntriesReply{Term: term, Success: false}
 	}
 	if args.Term < w.currentTerm {
-		return AppendEntriesReply{Term: w.currentTerm, Success: false}
+		term := w.currentTerm
+		w.mu.Unlock()
+		return AppendEntriesReply{Term: term, Success: false}
 	}
 	if args.Term > w.currentTerm || w.role != roleFollower {
-		w.stepDownLocked(args.Term, args.LeaderID)
+		if err := w.stepDownLocked(args.Term, args.LeaderID); err != nil {
+			term := w.currentTerm
+			w.mu.Unlock()
+			return AppendEntriesReply{Term: term, Success: false}
+		}
 	} else {
 		w.leaderID = args.LeaderID
 	}
@@ -679,11 +1089,15 @@ func (w *WAL) HandleAppendEntries(ctx context.Context, args AppendEntriesArgs) A
 
 	// Consistency check on PrevLogIndex / PrevLogTerm.
 	if args.PrevLogIndex < w.snapshotIndex {
-		return AppendEntriesReply{Term: w.currentTerm, Success: false, ConflictIndex: w.snapshotIndex + 1}
+		reply := AppendEntriesReply{Term: w.currentTerm, Success: false, ConflictIndex: w.snapshotIndex + 1}
+		w.mu.Unlock()
+		return reply
 	}
 	lastIdx := w.lastLogIndexLocked()
 	if args.PrevLogIndex > lastIdx {
-		return AppendEntriesReply{Term: w.currentTerm, Success: false, ConflictIndex: lastIdx + 1}
+		reply := AppendEntriesReply{Term: w.currentTerm, Success: false, ConflictIndex: lastIdx + 1}
+		w.mu.Unlock()
+		return reply
 	}
 	if args.PrevLogIndex > 0 && w.termAtLocked(args.PrevLogIndex) != args.PrevLogTerm {
 		conflictTerm := w.termAtLocked(args.PrevLogIndex)
@@ -691,16 +1105,19 @@ func (w *WAL) HandleAppendEntries(ctx context.Context, args AppendEntriesArgs) A
 		for ci > w.snapshotIndex+1 && w.termAtLocked(ci-1) == conflictTerm {
 			ci--
 		}
-		return AppendEntriesReply{
+		reply := AppendEntriesReply{
 			Term:          w.currentTerm,
 			Success:       false,
 			ConflictIndex: ci,
 			ConflictTerm:  conflictTerm,
 		}
+		w.mu.Unlock()
+		return reply
 	}
 
 	// Append / reconcile new entries durably.
-	for _, e := range args.Entries {
+	for i := range args.Entries {
+		e := args.Entries[i]
 		if e.Index <= w.snapshotIndex {
 			continue
 		}
@@ -710,60 +1127,108 @@ func (w *WAL) HandleAppendEntries(ctx context.Context, args AppendEntriesArgs) A
 				continue
 			}
 			// Truncate conflicting uncommitted suffix.
+			for _, dropped := range w.entries[pos:] {
+				delete(w.leaderHandled, dropped.Index)
+			}
 			w.entries = w.entries[:pos]
 		}
-		if err := w.persistEntryLocked(ctx, e); err != nil {
+		if err := w.persistEntryLocked(ctx, &e); err != nil {
 			slog.Error("raft wal: follower persist entry failed", "node", w.cfg.NodeID, "index", e.Index, "err", err)
-			return AppendEntriesReply{Term: w.currentTerm, Success: false}
+			term := w.currentTerm
+			w.mu.Unlock()
+			return AppendEntriesReply{Term: term, Success: false}
 		}
 		w.entries = append(w.entries, e)
 	}
 
+	advanced := false
 	if args.LeaderCommit > w.commitIndex {
 		newCommit := min(args.LeaderCommit, w.lastLogIndexLocked())
 		if newCommit > w.commitIndex {
 			w.commitIndex = newCommit
+			advanced = true
 		}
 	}
-	return AppendEntriesReply{Term: w.currentTerm, Success: true}
+	term := w.currentTerm
+	w.mu.Unlock()
+	if advanced {
+		w.triggerApply()
+	}
+	return AppendEntriesReply{Term: term, Success: true}
 }
 
 func (w *WAL) HandleInstallSnapshot(ctx context.Context, args InstallSnapshotArgs) InstallSnapshotReply {
 	w.mu.Lock()
-	defer w.mu.Unlock()
 	if w.closed || args.Term < w.currentTerm {
-		return InstallSnapshotReply{Term: w.currentTerm}
+		term := w.currentTerm
+		w.mu.Unlock()
+		return InstallSnapshotReply{Term: term}
 	}
 	if args.Term > w.currentTerm || w.role != roleFollower {
-		w.stepDownLocked(args.Term, args.LeaderID)
+		if err := w.stepDownLocked(args.Term, args.LeaderID); err != nil {
+			term := w.currentTerm
+			w.mu.Unlock()
+			return InstallSnapshotReply{Term: term}
+		}
 	} else {
 		w.leaderID = args.LeaderID
 	}
 	w.lastContact = time.Now()
 
 	if args.LastIncludedIndex <= w.snapshotIndex {
-		return InstallSnapshotReply{Term: w.currentTerm}
+		term := w.currentTerm
+		w.mu.Unlock()
+		return InstallSnapshotReply{Term: term}
 	}
 	if err := w.localWAL.WriteSnapshot(ctx, args.LastIncludedLSN, bytes.NewReader(args.Data)); err != nil {
 		slog.Error("raft wal: install snapshot write failed", "node", w.cfg.NodeID, "err", err)
-		return InstallSnapshotReply{Term: w.currentTerm}
+		term := w.currentTerm
+		w.mu.Unlock()
+		return InstallSnapshotReply{Term: term}
 	}
+
+	prevIdx, prevTerm, prevLSN := w.snapshotIndex, w.snapshotTerm, w.snapshotLSN
+	w.snapshotIndex = args.LastIncludedIndex
+	w.snapshotTerm = args.LastIncludedTerm
+	w.snapshotLSN = args.LastIncludedLSN
+	if err := w.saveMetaLocked(); err != nil {
+		w.snapshotIndex, w.snapshotTerm, w.snapshotLSN = prevIdx, prevTerm, prevLSN
+		slog.Error("raft wal: save meta on install snapshot failed", "node", w.cfg.NodeID, "err", err)
+		term := w.currentTerm
+		w.mu.Unlock()
+		return InstallSnapshotReply{Term: term}
+	}
+
 	// Trim any entries covered by the installed snapshot.
+	var maxCompactedLocal uint64
+	for _, e := range w.retained {
+		if e.localLSN > maxCompactedLocal {
+			maxCompactedLocal = e.localLSN
+		}
+	}
+	w.retained = nil
 	var kept []LogEntry
 	for _, e := range w.entries {
 		if e.Index > args.LastIncludedIndex {
 			kept = append(kept, e)
+		} else {
+			if e.localLSN > maxCompactedLocal {
+				maxCompactedLocal = e.localLSN
+			}
+			delete(w.leaderHandled, e.Index)
 		}
 	}
+	if maxCompactedLocal > w.snapshotLocalLSN {
+		w.snapshotLocalLSN = maxCompactedLocal
+	}
 	w.entries = kept
-	w.snapshotIndex = args.LastIncludedIndex
-	w.snapshotTerm = args.LastIncludedTerm
-	w.snapshotLSN = args.LastIncludedLSN
 	if args.LastIncludedIndex > w.commitIndex {
 		w.commitIndex = args.LastIncludedIndex
 	}
-	_ = w.saveMetaLocked()
-	return InstallSnapshotReply{Term: w.currentTerm}
+	term := w.currentTerm
+	w.mu.Unlock()
+	w.triggerApply()
+	return InstallSnapshotReply{Term: term}
 }
 
 // ── Internal state helpers (caller holds w.mu) ───────────────────────────
@@ -823,19 +1288,31 @@ func (w *WAL) termAtLocked(index uint64) uint64 {
 	return w.entries[pos].Term
 }
 
-func (w *WAL) stepDownLocked(newTerm uint64, leaderID string) {
+func (w *WAL) stepDownLocked(newTerm uint64, leaderID string) error {
 	w.role = roleFollower
-	if newTerm > w.currentTerm {
-		w.currentTerm = newTerm
-		w.votedFor = ""
-	}
-	w.leaderID = leaderID
 	w.lastContact = time.Now()
 	w.failWaitersLocked(ErrNotLeader)
-	_ = w.saveMetaLocked()
+	if newTerm > w.currentTerm {
+		prevTerm := w.currentTerm
+		prevVoted := w.votedFor
+		prevLeader := w.leaderID
+		w.currentTerm = newTerm
+		w.votedFor = ""
+		w.leaderID = leaderID
+		if err := w.saveMetaLocked(); err != nil {
+			w.currentTerm = prevTerm
+			w.votedFor = prevVoted
+			w.leaderID = prevLeader
+			slog.Error("raft wal: save meta on step down failed", "node", w.cfg.NodeID, "term", newTerm, "err", err)
+			return err
+		}
+		return nil
+	}
+	w.leaderID = leaderID
+	return nil
 }
 
-func (w *WAL) advanceCommitIndexLocked() {
+func (w *WAL) advanceCommitIndexLocked() bool {
 	matches := make([]uint64, 0, len(w.cfg.Peers))
 	for _, p := range w.cfg.Peers {
 		matches = append(matches, w.matchIndex[p.ID])
@@ -849,6 +1326,7 @@ func (w *WAL) advanceCommitIndexLocked() {
 		for _, wt := range w.waiters {
 			if wt.index <= w.commitIndex {
 				if wt.term == w.termAtLocked(wt.index) {
+					w.leaderHandled[wt.index] = struct{}{}
 					wt.ch <- nil
 				} else {
 					wt.ch <- ErrNotLeader
@@ -858,6 +1336,17 @@ func (w *WAL) advanceCommitIndexLocked() {
 			rem = append(rem, wt)
 		}
 		w.waiters = rem
+		return true
+	}
+	return false
+}
+
+func (w *WAL) removeWaiterLocked(ch chan error) {
+	for i := range w.waiters {
+		if w.waiters[i].ch == ch {
+			w.waiters = slices.Delete(w.waiters, i, i+1)
+			return
+		}
 	}
 }
 
@@ -868,16 +1357,20 @@ func (w *WAL) failWaitersLocked(err error) {
 	w.waiters = nil
 }
 
-func (w *WAL) persistEntryLocked(ctx context.Context, e LogEntry) error {
-	body, err := encodeEntry(e)
+func (w *WAL) persistEntryLocked(ctx context.Context, e *LogEntry) error {
+	body, err := encodeEntry(*e)
 	if err != nil {
 		return err
 	}
-	_, err = w.localWAL.AppendBatch(ctx, []msgstore.Frame{{
+	localLSN, err := w.localWAL.AppendBatch(ctx, []msgstore.Frame{{
 		Type: logFrameType,
 		Body: body,
 	}})
-	return err
+	if err != nil {
+		return err
+	}
+	e.localLSN = localLSN
+	return nil
 }
 
 func (w *WAL) saveMetaLocked() error {
@@ -949,5 +1442,24 @@ func saveMeta(dir string, m persistedMeta) error {
 	if err := f.Close(); err != nil {
 		return err
 	}
-	return os.Rename(tmp, dst) //nolint:gosec // controlled local WAL directory
+	if err := os.Rename(tmp, dst); err != nil { //nolint:gosec // controlled local WAL directory
+		return err
+	}
+	return syncDir(dir)
+}
+
+func syncDir(dir string) error {
+	if runtime.GOOS == "windows" {
+		return nil
+	}
+	d, err := os.Open(dir) //nolint:gosec // controlled local WAL directory
+	if err != nil {
+		return err
+	}
+	syncErr := d.Sync()
+	closeErr := d.Close()
+	if syncErr != nil {
+		return syncErr
+	}
+	return closeErr
 }

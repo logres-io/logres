@@ -74,6 +74,12 @@ func SetClientAssociation(repo *principal.Repository, clients *client.Repository
 
 			// Grants to add after the principal change (TO_PARTNER only).
 			var grantClientIDs []string
+			var clearExistingGrants bool
+			prevScope := p.Scope
+			prevClient := ""
+			if p.ClientID != nil {
+				prevClient = string(*p.ClientID)
+			}
 
 			switch {
 			case clientID == AnchorClientWildcard:
@@ -83,12 +89,16 @@ func SetClientAssociation(repo *principal.Repository, clients *client.Repository
 				}
 				p.Scope = principal.ScopeAnchor
 				p.ClientID = nil
+				p.AssignedClients = []ids.ClientID{}
+				clearExistingGrants = true
 			case cmd.Mode == ModeChangeClient:
 				if err := requireClientExists(ctx, clients, clientID); err != nil {
 					return nil, err
 				}
 				p.Scope = principal.ScopeClient
 				p.ClientID = ids.PtrOf[ids.ClientID](&clientID)
+				p.AssignedClients = []ids.ClientID{}
+				clearExistingGrants = true
 			case cmd.Mode == ModeToPartner:
 				if err := requireClientExists(ctx, clients, clientID); err != nil {
 					return nil, err
@@ -105,19 +115,28 @@ func SetClientAssociation(repo *principal.Repository, clients *client.Repository
 					"mode must be CHANGE_CLIENT or TO_PARTNER for a specific clientId (use \"*\" for anchor)")
 			}
 
+			newClient := ""
+			if p.ClientID != nil {
+				newClient = string(*p.ClientID)
+			}
+			if p.Scope != prevScope || newClient != prevClient || clearExistingGrants {
+				p.InvalidateSessions = true
+			}
+
 			event := UserUpdated{
 				Metadata: usecase.NewEventMetadata(ec, UserUpdatedType, Source, subjectFor(p.ID)),
 				UserID:   p.ID,
 				Name:     p.Name,
 			}
-			// ClientAssociationPersister writes the principal row AND the partner
-			// grants (idempotently) in the same tx as the event. With no grants
-			// (anchor / change-client) it degrades to a plain principal upsert.
+			// ClientAssociationPersister writes the principal row AND reconciles
+			// partner grants (clearing stale grants on demotion/change, or
+			// inserting TO_PARTNER grants idempotently) in the same tx as the event.
 			persister := principal.ClientAssociationPersister{
-				Repository:     repo,
-				Grants:         grants,
-				GrantClientIDs: grantClientIDs,
-				GrantedBy:      ec.PrincipalID,
+				Repository:          repo,
+				Grants:              grants,
+				ClearExistingGrants: clearExistingGrants,
+				GrantClientIDs:      grantClientIDs,
+				GrantedBy:           ec.PrincipalID,
 			}
 			return usecaseop.Save(p, persister, event), nil
 		},

@@ -6,6 +6,7 @@
 package pgsink
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -20,6 +21,7 @@ import (
 	"github.com/logres-io/logres/internal/msgstore"
 	"github.com/logres-io/logres/internal/platform/dispatchjob"
 	"github.com/logres-io/logres/internal/platform/event"
+	"github.com/logres-io/logres/internal/platform/shared/payloadstore"
 	"github.com/logres-io/logres/internal/tsid"
 )
 
@@ -195,6 +197,19 @@ func splitCodeParts(code string) (app string, subdomain, aggregate *string) {
 	return app, subdomain, aggregate
 }
 
+func hasStoredPayloadRow(st *payloadstore.Stored) bool {
+	return st != nil && st.ID != "" && ((st.Data != nil) != (st.Ref != nil))
+}
+
+func queuePayloadUpsert(b *pgx.Batch, st *payloadstore.Stored, createdAt time.Time) {
+	b.Queue(
+		`INSERT INTO msg_payloads (id, created_at, data, ref, size)
+		 VALUES ($1, $2, $3, $4, $5)
+		 ON CONFLICT (id, created_at) DO NOTHING`,
+		st.ID, createdAt, st.Data, st.Ref, int32(st.Size),
+	)
+}
+
 func projectEvents(ctx context.Context, tx pgx.Tx, events []event.Event, projectedAt time.Time) error {
 	b := &pgx.Batch{}
 	type seenKey struct {
@@ -218,6 +233,9 @@ func projectEvents(ctx context.Context, tx pgx.Tx, events []event.Event, project
 		ca := e.CreatedAt.UTC()
 		if ca.IsZero() {
 			ca = projectedAt
+		}
+		if hasStoredPayloadRow(e.StoredData) {
+			queuePayloadUpsert(b, e.StoredData, ca)
 		}
 		evTime := e.Time.UTC()
 		if evTime.IsZero() {
@@ -308,6 +326,9 @@ func projectJobs(ctx context.Context, tx pgx.Tx, jobs []dispatchjob.DispatchJob,
 		if ua.IsZero() {
 			ua = projectedAt
 		}
+		if hasStoredPayloadRow(j.StoredPayload) {
+			queuePayloadUpsert(b, j.StoredPayload, ca)
+		}
 
 		b.Queue(
 			`INSERT INTO msg_dispatch_jobs_read (
@@ -347,7 +368,7 @@ func projectJobs(ctx context.Context, tx pgx.Tx, jobs []dispatchjob.DispatchJob,
 			j.ID, j.ExternalID, j.Source, string(j.Kind), j.Code, j.Subject, j.EventID, j.CorrelationID,
 			j.TargetURL, string(j.Protocol), j.ServiceAccountID, j.ClientID, j.SubscriptionID,
 			string(j.Mode), j.DispatchPoolID, j.MessageGroup, j.Sequence, int32(j.TimeoutSeconds),
-			string(j.Status), int32(j.MaxRetries), string(j.RetryStrategy), j.ScheduledFor, j.ExpiresAt,
+			string(j.Status), int32(j.MaxRetries), cmp.Or(string(j.RetryStrategy), string(dispatchjob.RetryExponentialBackoff)), j.ScheduledFor, j.ExpiresAt,
 			j.AttemptCount, j.LastAttemptAt, j.CompletedAt, j.DurationMillis, j.LastError,
 			j.IdempotencyKey, isCompleted, isTerminal,
 			app, sub, agg,
@@ -469,12 +490,19 @@ func projectAuditIntents(ctx context.Context, tx pgx.Tx, intents []msgstore.Oper
 		if performedAt.IsZero() {
 			performedAt = time.Now().UTC()
 		}
+		entityID := cmp.Or(in.EntityID, in.JobID, in.EventID)
 		b.Queue(
 			`INSERT INTO aud_logs
 			     (id, entity_type, entity_id, operation, operation_json, principal_id, client_id, performed_at)
-			 VALUES ($1, $2, $3, $4, $5::jsonb, $6, $7, $8)
-			 ON CONFLICT (id) DO NOTHING`,
-			in.AuditID, "DispatchJob", in.EventID, in.Operation, opJSON, in.PrincipalID, in.ClientID, performedAt,
+			 SELECT $1::varchar, $2::varchar, $3::varchar, $4::varchar, $5::jsonb, $6::varchar, $7::varchar, $8::timestamptz
+			 WHERE NOT EXISTS (
+			     SELECT 1 FROM aud_logs x
+			     WHERE x.id = $1::varchar
+			       AND x.performed_at >= $8::timestamptz - INTERVAL '24 hours'
+			       AND x.performed_at <= $8::timestamptz + INTERVAL '24 hours'
+			 )
+			 ON CONFLICT (id, performed_at) DO NOTHING`,
+			in.AuditID, "DispatchJob", entityID, in.Operation, opJSON, in.PrincipalID, in.ClientID, performedAt,
 		)
 	}
 	if b.Len() == 0 {

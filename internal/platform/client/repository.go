@@ -3,10 +3,12 @@ package client
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/logres-io/go-sdk/usecase"
@@ -76,7 +78,13 @@ func (r *Repository) Persist(ctx context.Context, c *Client, tx *usecasepgx.DbTx
 	if err != nil {
 		return fmt.Errorf("marshal notes: %w", err)
 	}
-	return r.q.WithTx(tx.Inner()).ClientUpsert(ctx, dbq.ClientUpsertParams{
+	q := r.q.WithTx(tx.Inner())
+	prev, prevErr := q.ClientFindByID(ctx, c.ID)
+	if prevErr != nil && !errors.Is(prevErr, pgx.ErrNoRows) {
+		return prevErr
+	}
+	now := time.Now().UTC()
+	if err := q.ClientUpsert(ctx, dbq.ClientUpsertParams{
 		ID:              c.ID,
 		Name:            c.Name,
 		Identifier:      c.Identifier,
@@ -85,8 +93,19 @@ func (r *Repository) Persist(ctx context.Context, c *Client, tx *usecasepgx.DbTx
 		StatusChangedAt: c.StatusChangedAt,
 		Notes:           notesJSON,
 		CreatedAt:       c.CreatedAt,
-		UpdatedAt:       time.Now().UTC(),
-	})
+		UpdatedAt:       now,
+	}); err != nil {
+		return err
+	}
+	// Feature-flag snapshots filter overrides on tnt_clients.status = 'ACTIVE'
+	// and key entries by tnt_clients.identifier; bump revisions and notify
+	// watchers whenever an existing client's status or identifier changes.
+	if prevErr == nil && (prev.Status != string(c.Status) || prev.Identifier != c.Identifier) {
+		if err := notifyClientFlagOverridesChanged(ctx, q, c.ID, now); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // Delete removes the row.
@@ -108,7 +127,45 @@ func (r *Repository) Delete(ctx context.Context, c *Client, tx *usecasepgx.DbTx)
 		return usecase.Conflict("CLIENT_OFFBOARDING_OPEN",
 			"client "+string(c.ID)+" has an offboarding that is open or claimed; it cannot be deleted until every application has reported")
 	}
+	affectedApps, err := q.FeatureFlagOverrideListDistinctAppsByClient(ctx, c.ID)
+	if err != nil {
+		return err
+	}
+	if err := q.FeatureFlagOverrideDeleteByClient(ctx, c.ID); err != nil {
+		return err
+	}
+	now := time.Now().UTC()
+	for _, appID := range affectedApps {
+		if _, err := q.FeatureFlagRevisionBump(ctx, dbq.FeatureFlagRevisionBumpParams{
+			ApplicationID: appID,
+			UpdatedAt:     now,
+		}); err != nil {
+			return err
+		}
+		if err := q.FeatureFlagNotifyChanged(ctx, string(appID)); err != nil {
+			return err
+		}
+	}
 	return q.ClientDelete(ctx, c.ID)
+}
+
+func notifyClientFlagOverridesChanged(ctx context.Context, q *dbq.Queries, clientID ids.ClientID, now time.Time) error {
+	apps, err := q.FeatureFlagOverrideListDistinctAppsByClient(ctx, clientID)
+	if err != nil {
+		return err
+	}
+	for _, appID := range apps {
+		if _, err := q.FeatureFlagRevisionBump(ctx, dbq.FeatureFlagRevisionBumpParams{
+			ApplicationID: appID,
+			UpdatedAt:     now,
+		}); err != nil {
+			return err
+		}
+		if err := q.FeatureFlagNotifyChanged(ctx, string(appID)); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // rowToClient projects a sqlc-generated row onto the aggregate's Client. A

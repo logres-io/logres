@@ -223,7 +223,10 @@ const (
 	ingPermIdentity = "platform:ingestion:ingestion:runtime-identity"
 )
 
-var ingAllPerms = []string{ingPermView, ingPermCreate, ingPermUpdate, ingPermDelete, ingPermPromote, ingPermRoute}
+var (
+	ingAllPerms = []string{ingPermView, ingPermCreate, ingPermUpdate, ingPermDelete, ingPermPromote, ingPermRoute}
+	_, _        = ingPermSecrets, ingPermIdentity
+)
 
 func ingDef(name string, src ingestion.Source, split ingestion.Split) ingestion.Definition {
 	return ingestion.Definition{

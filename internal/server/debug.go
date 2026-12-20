@@ -1,6 +1,7 @@
 package server
 
 import (
+	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/json"
 	"net/http"
@@ -39,12 +40,16 @@ import (
 func newDebugGate(basic routerapi.BasicAuthConfig, platformAuth func(http.Handler) http.Handler) func(http.Handler) http.Handler {
 	switch {
 	case basic.Username != "":
-		user, pass := []byte(basic.Username), []byte(basic.Password)
+		wantUser := sha256.Sum256([]byte(basic.Username))
+		wantPass := sha256.Sum256([]byte(basic.Password))
 		return func(next http.Handler) http.Handler {
 			return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				u, p, ok := r.BasicAuth()
-				if !ok || subtle.ConstantTimeCompare([]byte(u), user) != 1 ||
-					subtle.ConstantTimeCompare([]byte(p), pass) != 1 {
+				gotUser := sha256.Sum256([]byte(u))
+				gotPass := sha256.Sum256([]byte(p))
+				uMatch := subtle.ConstantTimeCompare(gotUser[:], wantUser[:])
+				pMatch := subtle.ConstantTimeCompare(gotPass[:], wantPass[:])
+				if !ok || (uMatch&pMatch) != 1 {
 					w.Header().Set("WWW-Authenticate", `Basic realm="FlowCatalyst Router", charset="UTF-8"`)
 					debugDenied(w, http.StatusUnauthorized, "UNAUTHORIZED", "router credentials required")
 					return
@@ -105,4 +110,46 @@ func debugDenied(w http.ResponseWriter, status int, code, msg string) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(map[string]string{"error": code, "message": msg})
+}
+
+// newRouterGate builds the middleware guarding the mounted /router/* surface.
+// Public probe/metrics/OpenAPI paths (routerapi.IsPublicRequest) remain open for
+// load balancers and scrapers. Every operational/message-publishing route
+// requires credentials unless AUTH_MODE=NONE was explicitly opted into:
+//   - When router BasicAuth is configured (LOGRES_ROUTER_AUTH_USER / FC_ROUTER_AUTH_USER),
+//     BasicAuthMiddleware enforces it.
+//   - Otherwise, when platformAuth is available, the caller must present an
+//     anchor platform bearer token or same-origin anchor session.
+//   - With neither configured (e.g. router-only mode without Basic creds and
+//     without AUTH_MODE=NONE), non-public routes fail closed with 401.
+func newRouterGate(basic routerapi.BasicAuthConfig, authModeNone bool, platformAuth func(http.Handler) http.Handler) func(http.Handler) http.Handler {
+	if authModeNone {
+		return func(next http.Handler) http.Handler { return next }
+	}
+	if basic.Username != "" {
+		return routerapi.BasicAuthMiddleware(basic)
+	}
+	if platformAuth != nil {
+		anchorGate := newDebugGate(routerapi.BasicAuthConfig{}, platformAuth)
+		return func(next http.Handler) http.Handler {
+			guarded := anchorGate(next)
+			return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if routerapi.IsPublicRequest(r) {
+					next.ServeHTTP(w, r)
+					return
+				}
+				guarded.ServeHTTP(w, r)
+			})
+		}
+	}
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if routerapi.IsPublicRequest(r) {
+				next.ServeHTTP(w, r)
+				return
+			}
+			w.Header().Set("WWW-Authenticate", `Basic realm="FlowCatalyst Router", charset="UTF-8"`)
+			debugDenied(w, http.StatusUnauthorized, "UNAUTHORIZED", "router credentials required")
+		})
+	}
 }

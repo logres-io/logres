@@ -71,6 +71,18 @@ func SyncIdpRoles(principals *principal.Repository, roles *role.Repository) usec
 			if err != nil {
 				return nil, err
 			}
+			if p.Synthetic && roles != nil {
+				for _, name := range resolved {
+					r, ferr := roles.FindByName(ctx, name.String())
+					if ferr != nil {
+						return nil, usecase.Internal("REPO", "find_role failed", ferr)
+					}
+					if r != nil && (r.IsPlatform() || roleHasPlatformPermission(r)) {
+						return nil, usecase.BusinessRule("SYNTHETIC_PLATFORM_ROLE_FORBIDDEN",
+							"Synthetic users cannot be assigned platform roles: "+name.String())
+					}
+				}
+			}
 
 			// Snapshot the prior set for the event payload.
 			previous := make([]string, 0, len(p.Roles))

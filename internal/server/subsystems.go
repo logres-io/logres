@@ -26,6 +26,7 @@ import (
 	outboxmysql "github.com/logres-io/logres/internal/outbox/mysql"
 	outboxpg "github.com/logres-io/logres/internal/outbox/postgres"
 	outboxsqlite "github.com/logres-io/logres/internal/outbox/sqlite"
+	"github.com/logres-io/logres/internal/platform/audit"
 	platformauth "github.com/logres-io/logres/internal/platform/auth"
 	"github.com/logres-io/logres/internal/platform/auth/accesstokenstore"
 	"github.com/logres-io/logres/internal/platform/auth/bridge"
@@ -301,8 +302,13 @@ func StartScheduledJobScheduler(ctx context.Context, pool *pgxpool.Pool, cfg Env
 // election (sharing the router's exact key with a different instance id would
 // starve this gate). The election is stopped when ctx is cancelled.
 func newLeaderGate(ctx context.Context, cfg EnvCfg, subsystem string) func() bool {
+	isLeader, _ := newLeaderGateWithTerm(ctx, cfg, subsystem)
+	return isLeader
+}
+
+func newLeaderGateWithTerm(ctx context.Context, cfg EnvCfg, subsystem string) (func() bool, func() uint64) {
 	if !cfg.StandbyEnabled {
-		return func() bool { return true }
+		return func() bool { return true }, nil
 	}
 	ecfg := common.NewLeaderElectionConfig(cfg.StandbyRedisURL)
 	ecfg.Enabled = true
@@ -315,11 +321,11 @@ func newLeaderGate(ctx context.Context, cfg EnvCfg, subsystem string) func() boo
 	el, err := standby.New(ecfg)
 	if err != nil {
 		slog.Error("leader election init failed; failing closed (never leader)", "subsystem", subsystem, "err", err)
-		return func() bool { return false }
+		return func() bool { return false }, nil
 	}
 	if err := el.Start(ctx); err != nil {
 		slog.Error("leader election start failed; failing closed (never leader)", "subsystem", subsystem, "err", err)
-		return func() bool { return false }
+		return func() bool { return false }, nil
 	}
 	go func() { //nolint:gosec // G118: shutdown drain: parent ctx is already done, so a fresh Background context is required
 		<-ctx.Done()
@@ -327,7 +333,7 @@ func newLeaderGate(ctx context.Context, cfg EnvCfg, subsystem string) func() boo
 		defer cancel()
 		_ = el.Stop(shutCtx)
 	}()
-	return el.IsLeader
+	return el.IsLeader, el.Term
 }
 
 // StartStreamProcessor runs the CQRS projections (events + dispatch
@@ -344,6 +350,13 @@ func StartStreamProcessor(ctx context.Context, pool *pgxpool.Pool, cfg EnvCfg) {
 // the service before starting. Callers (fc-server) can hand the same
 // service to the router so /monitoring/stream-health reflects live state.
 func StartStreamProcessorWithHealth(ctx context.Context, pool *pgxpool.Pool, cfg EnvCfg, healths *stream.HealthService) {
+	StartStreamProcessorWithStore(ctx, pool, cfg, healths, nil)
+}
+
+// StartStreamProcessorWithStore runs the stream processor, attaching msgStore
+// to ReplayWorker when a pluggable message store (FC_MSG_STORE != postgres) is
+// active.
+func StartStreamProcessorWithStore(ctx context.Context, pool *pgxpool.Pool, cfg EnvCfg, healths *stream.HealthService, msgStore *msgstore.Store) {
 	pcfg := stream.DefaultProjectorConfig()
 
 	// One leader gate for the whole stream processor (projections + fan-out +
@@ -435,6 +448,7 @@ func StartStreamProcessorWithHealth(ctx context.Context, pool *pgxpool.Pool, cfg
 		// fan-out would have raised for older events, so it runs wherever
 		// fan-out does and on the same election.
 		rw := stream.NewReplayWorker(pool)
+		rw.MsgStore = msgStore
 		rw.IsLeader = streamLeader
 		if healths != nil {
 			h := stream.NewHealth("subscription_replay")
@@ -447,35 +461,7 @@ func StartStreamProcessorWithHealth(ctx context.Context, pool *pgxpool.Pool, cfg
 		slog.Info("stream processor: event/job projections and fan-out delegated to active message store", "kind", msgKind)
 	}
 	if cfg.StreamPartitionsEnabled {
-		// The whole stream processor is leader-gated on one election
-		// (streamLeader): the fan-out
-		// must be single-active for message-group ordering, and the partition
-		// manager does DDL (CREATE/DROP) that only the leader should run.
-		pm := stream.NewPartitionManager(pool)
-		pm.Config = stream.PartitionManagerConfig{
-			MonthsForward:             cfg.StreamPartitionMonthsForward,
-			RetentionDays:             cfg.StreamPartitionRetentionDays,
-			ScheduledJobRetentionDays: cfg.StreamPartitionScheduledJobRetentionDays,
-			UsageRetentionDays:        cfg.Usage.WithDefaults().RetentionDays,
-			MailRetentionDays:         cfg.Mail.WithDefaults().RetentionDays,
-			TickInterval:              time.Duration(cfg.StreamPartitionTickHours) * time.Hour,
-		}
-		pm.IsLeader = streamLeader
-		// A file payload store is cleaned here, on the same cutoff plus the
-		// slack of docs/payload-offload-design.md, section 7; the S3 store
-		// is not (its bucket's lifecycle rule expires it), and OpenExpirer
-		// builds no S3 client. This process must see the directory the
-		// writers use.
-		if exp, err := payloadstore.OpenExpirer(ctx, cfg.Payload.Store); err != nil {
-			slog.Warn("partition manager: the payload store will not be cleaned", "err", err)
-		} else if exp != nil {
-			pm.PayloadStore = exp
-		}
-		if healths != nil {
-			h := stream.NewHealth("partition_manager")
-			pm.Health = h
-			healths.Register(h)
-		}
+		pm := newConfiguredPartitionManager(ctx, pool, cfg, healths, streamLeader)
 		launch("partition_manager", pm.Run)
 	}
 	// The usage statement close job (docs/metering-spec.md section 6), on the same election.
@@ -489,6 +475,54 @@ func StartStreamProcessorWithHealth(ctx context.Context, pool *pgxpool.Pool, cfg
 
 	wg.Wait()
 	slog.Info("stream processor stopped")
+}
+
+func newConfiguredPartitionManager(
+	ctx context.Context,
+	pool *pgxpool.Pool,
+	cfg EnvCfg,
+	healths *stream.HealthService,
+	isLeader func() bool,
+) *stream.PartitionManager {
+	pm := stream.NewPartitionManager(pool)
+	pm.Config = stream.PartitionManagerConfig{
+		MonthsForward:             cfg.StreamPartitionMonthsForward,
+		RetentionDays:             cfg.StreamPartitionRetentionDays,
+		ScheduledJobRetentionDays: cfg.StreamPartitionScheduledJobRetentionDays,
+		TraceRetentionDays:        cfg.StreamPartitionTraceRetentionDays,
+		UsageRetentionDays:        cfg.Usage.WithDefaults().RetentionDays,
+		MailRetentionDays:         cfg.Mail.WithDefaults().RetentionDays,
+		TickInterval:              time.Duration(cfg.StreamPartitionTickHours) * time.Hour,
+	}
+	pm.IsLeader = isLeader
+	// A file payload store is cleaned here, on the same cutoff plus the
+	// slack of docs/payload-offload-design.md, section 7; the S3 store
+	// is not (its bucket's lifecycle rule expires it), and OpenExpirer
+	// builds no S3 client. This process must see the directory the
+	// writers use.
+	if exp, err := payloadstore.OpenExpirer(ctx, cfg.Payload.Store); err != nil {
+		slog.Warn("partition manager: the payload store will not be cleaned", "err", err)
+	} else if exp != nil {
+		pm.PayloadStore = exp
+	}
+	if healths != nil {
+		h := stream.NewHealth("partition_manager")
+		pm.Health = h
+		healths.Register(h)
+	}
+	return pm
+}
+
+// StartPartitionManager runs the monthly partition manager standalone (used
+// when FC_STREAM_PROCESSOR_ENABLED=false while Platform or ScheduledJob runs
+// against partitioned PostgreSQL tables).
+func StartPartitionManager(ctx context.Context, pool *pgxpool.Pool, cfg EnvCfg, healths *stream.HealthService) {
+	if pool == nil || !cfg.StreamPartitionsEnabled {
+		return
+	}
+	leader := newLeaderGate(ctx, cfg, "partition_manager")
+	pm := newConfiguredPartitionManager(ctx, pool, cfg, healths, leader)
+	pm.Run(ctx)
 }
 
 // StartOutboxProcessor runs the consumer-app SDK outbox poller. The backend
@@ -538,31 +572,45 @@ func StartOutboxProcessor(ctx context.Context, pool *pgxpool.Pool, cfg EnvCfg) {
 		pcfg.MaxConcurrentGroups = cfg.OutboxMaxConcurrentGroups
 	}
 	pcfg.BlockOnError = cfg.OutboxBlockOnError
+	pcfg.AdminAuthToken = outbox.AdminAuthTokenFromEnv()
 
 	p := outbox.NewProcessor(pcfg, repo)
-	p.IsLeader = newLeaderGate(ctx, cfg, "outbox")
+	p.IsLeader, p.Term = newLeaderGateWithTerm(ctx, cfg, "outbox")
 
 	// Operational state-machine admin API (pause/resume/unblock/skip groups),
 	// localhost-only, when FC_OUTBOX_ADMIN_PORT is set.
+	var adminWG sync.WaitGroup
 	if cfg.OutboxAdminPort > 0 {
 		addr := fmt.Sprintf("127.0.0.1:%d", cfg.OutboxAdminPort)
-		adminSrv := &http.Server{Addr: addr, Handler: p.AdminHandler(), ReadHeaderTimeout: 5 * time.Second}
-		go func() {
+		if err := outbox.CheckAdminBind(addr, pcfg.AdminAuthToken); err != nil {
+			slog.Error("outbox admin API not started", "err", err)
+			return
+		}
+		adminSrv := &http.Server{
+			Addr:              addr,
+			Handler:           p.AdminHandler(),
+			ReadHeaderTimeout: 5 * time.Second,
+			ReadTimeout:       10 * time.Second,
+			WriteTimeout:      30 * time.Second,
+			IdleTimeout:       60 * time.Second,
+		}
+		adminWG.Go(func() {
 			slog.Info("outbox admin API listening", "addr", addr)
 			if err := adminSrv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 				slog.Error("outbox admin listener exited", "err", err)
 			}
-		}()
-		go func() { //nolint:gosec // G118: shutdown drain: parent ctx is already done, so a fresh Background context is required
+		})
+		adminWG.Go(func() { //nolint:gosec // G118: shutdown drain: parent ctx is already done, so a fresh Background context is required
 			<-ctx.Done()
 			shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 			defer cancel()
 			_ = adminSrv.Shutdown(shutdownCtx)
-		}()
+		})
 	}
 
 	slog.Info("outbox processor started", "platform_url", cfg.OutboxPlatformURL, "backend", cfg.OutboxBackend)
 	p.Run(ctx)
+	adminWG.Wait()
 	slog.Info("outbox processor stopped")
 }
 
@@ -655,7 +703,13 @@ func StartMCP(ctx context.Context, cfg EnvCfg) {
 	})
 
 	addr := fmt.Sprintf("%s:%d", cfg.MCPBind, cfg.MCPPort)
-	httpSrv := &http.Server{Addr: addr, Handler: r, ReadHeaderTimeout: 5 * time.Second}
+	httpSrv := &http.Server{
+		Addr:              addr,
+		Handler:           r,
+		ReadHeaderTimeout: 5 * time.Second,
+		IdleTimeout:       120 * time.Second,
+		MaxHeaderBytes:    1 << 20,
+	}
 	errCh := make(chan error, 1)
 	go func() {
 		slog.Info("mcp listening", "addr", addr, "platform_url", platformURL)
@@ -740,6 +794,13 @@ const loginAttemptsRetentionYears = 3
 // lookups, not a separate cadence. Failures are logged and the loop keeps
 // going.
 func StartPurger(ctx context.Context, pool *pgxpool.Pool) {
+	StartPurgerWithLeader(ctx, pool, nil)
+}
+
+// StartPurgerWithLeader runs StartPurger gated on isLeader when non-nil so
+// multi-replica standby clusters do not run duplicate auth sweeps and
+// quarterly partition DDL simultaneously on every replica.
+func StartPurgerWithLeader(ctx context.Context, pool *pgxpool.Pool, isLeader func() bool) {
 	payloadRepo := payload.NewRepository(pool)
 	loginStateRepo := bridge.NewLoginStateRepo(pool)
 	ceremonyRepo := webauthn.NewCeremonyRepository(pool)
@@ -748,6 +809,10 @@ func StartPurger(ctx context.Context, pool *pgxpool.Pool) {
 	resetTokenRepo := passwordreset.NewRepository(pool)
 	resetApprovalRepo := resetapproval.NewRepository(pool)
 	loginAttemptRepo := loginattempt.NewRepository(pool)
+	auditRepo := audit.NewRepository(pool)
+	// Audit log yearly partition retention: <= 0 (default) keeps audit partitions
+	// indefinitely; any positive setting is clamped to >= 7 years.
+	auditRetentionYears := envutil.Int("FC_AUDIT_RETENTION_YEARS", 0)
 	fieldRepos := fieldidentity.NewRepos(pool)
 	fieldSessions, fieldUnlockKeys := fieldRepos.Sessions, fieldRepos.UnlockKeys
 	// Sign-in history retention for field workers; <= 0 keeps it forever.
@@ -784,6 +849,9 @@ func StartPurger(ctx context.Context, pool *pgxpool.Pool) {
 			slog.Info("auth purger stopped")
 			return
 		case <-tick.C:
+			if isLeader != nil && !isLeader() {
+				continue
+			}
 			if n, err := payloadRepo.PurgeExpired(ctx); err != nil {
 				slog.Warn("oauth payload purge failed", "err", err)
 			} else if n > 0 {
@@ -876,6 +944,19 @@ func StartPurger(ctx context.Context, pool *pgxpool.Pool) {
 				slog.Warn("login-attempts partition drop failed", "err", err)
 			} else if len(names) > 0 {
 				slog.Debug("login-attempts old partitions dropped", "partitions", names)
+			}
+			if err := auditRepo.EnsureYearlyPartition(ctx, now); err != nil {
+				slog.Warn("audit-logs partition ensure failed", "err", err)
+			}
+			if err := auditRepo.EnsureYearlyPartition(ctx, now.AddDate(1, 0, 0)); err != nil {
+				slog.Warn("audit-logs partition ensure failed", "err", err)
+			}
+			if cutoff, ok := audit.EffectiveCutoff(now, auditRetentionYears); ok {
+				if names, err := auditRepo.DropPartitionsOlderThan(ctx, cutoff); err != nil {
+					slog.Warn("audit-logs partition drop failed", "err", err)
+				} else if len(names) > 0 {
+					slog.Info("audit-logs old partitions dropped", "partitions", names, "cutoff", cutoff.Format(time.DateOnly))
+				}
 			}
 		}
 	}

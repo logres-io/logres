@@ -2,13 +2,13 @@
 # Fast pre-push gate: `make pre-push`. No Docker or Postgres.
 #
 # Runs, in order, stopping at the first failure and saying which step failed:
-#   1 tidy      go mod tidy -diff for the root, pkg/fcsdk and pkg/fcsdk/tests modules
-#   2 build     go build ./... (root + both SDK modules)
-#   3 vet       go vet ./... (all three modules)
-#   4 lint      the PINNED golangci-lint (make lint: root, SDK, SDK tests module)
+#   1 tidy      go mod tidy -diff for the root, pkg/fcsdk, pkg/fcsdk/tests and clients/fn-go modules
+#   2 build     go build ./... (root, pkg/fcsdk, clients/fn-go native + wasip1/wasm)
+#   3 vet       go vet ./... (all four modules)
+#   4 lint      the PINNED golangci-lint (make lint: root, SDK, SDK tests, fn-go modules)
 #   5 templ     make ui-verify (generated *_templ.go are current)
 #   6 analyze   make analyze (UoW seal + id-conversion analyzers)
-#   7 sdk       Go SDK module tests (includes pkg/fcsdk/client OpenAPI lock conformance)
+#   7 sdk       Go SDK and fn-go module tests (includes pkg/fcsdk/client OpenAPI lock conformance)
 #   8 spec      tools/dump-spec tests + api-diff (committed lock == live spec)
 #   9 sqlc      make sqlc-verify (pinned sqlc output is current)
 #  10 tests     go test -short for packages changed vs origin/main (all if the base is unknown)
@@ -49,12 +49,12 @@ run() { # run <name> <fix/rerun hint> <cmd...>
 }
 
 run tidy    "make tidy-verify  (fix: go mod tidy in the failing module)" $MAKE tidy-verify
-run build   "go build ./... && go -C pkg/fcsdk build ./..." bash -c "$GO build ./... && $GO -C pkg/fcsdk build ./..."
+run build   "go build ./... && go -C pkg/fcsdk build ./... && go -C clients/fn-go build ./... && GOOS=wasip1 GOARCH=wasm go -C clients/fn-go build ./..." bash -c "$GO build ./... && $GO -C pkg/fcsdk build ./... && $GO -C clients/fn-go build ./... && GOOS=wasip1 GOARCH=wasm $GO -C clients/fn-go build ./..."
 run vet     "make vet" $MAKE vet
 run lint    "make lint  (autofix some: make lint-fix)" $MAKE lint
 run templ   "make ui-verify  (fix: make ui-generate)" $MAKE ui-verify
 run analyze "make analyze" $MAKE analyze
-run sdk     "make test-go-sdk" $GO -C pkg/fcsdk test -short ./...
+run sdk     "make test-go-sdk && go -C clients/fn-go test -short ./..." bash -c "$GO -C pkg/fcsdk test -short ./... && $GO -C clients/fn-go test -short ./..."
 run spec    "go test ./tools/dump-spec/... && make api-diff  (fix: make api-bump)" bash -c "$GO test ./tools/dump-spec/... && $MAKE api-diff"
 run sqlc    "make sqlc-verify  (fix: make sqlc)" $MAKE sqlc-verify
 

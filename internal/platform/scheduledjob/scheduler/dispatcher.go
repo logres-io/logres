@@ -7,6 +7,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -226,6 +227,10 @@ func (d *dispatcher) tick(ctx context.Context) error {
 // (see the widened-from-202 note on the dispatcher type above).
 func (d *dispatcher) dispatchOne(ctx context.Context, job *scheduledjob.ScheduledJob, inst *scheduledjob.ScheduledJobInstance) {
 	if err := d.instances.MarkInFlight(ctx, inst.ID); err != nil {
+		if errors.Is(err, scheduledjob.ErrInstanceNotQueued) {
+			slog.Debug("scheduled-job dispatcher: instance already claimed; skipping", "instance_id", inst.ID)
+			return
+		}
 		slog.Warn("scheduled-job dispatcher: mark_in_flight failed", "instance_id", inst.ID, "err", err)
 		return
 	}

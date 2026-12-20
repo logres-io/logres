@@ -123,7 +123,7 @@ func CreateUser(repo *principal.Repository) usecaseop.Operation[CreateCommand, U
 					return nil, usecase.Internal("HASH", "password hash failed", herr)
 				}
 				p.SetPasswordHash(hash)
-				stashGeneratedPassword(string(p.ID), plaintext)
+				stashGeneratedPassword(ec.ExecutionID, string(p.ID), plaintext)
 			case cmd.Password != nil && *cmd.Password != "":
 				hash, err := passwordhash.Hash(*cmd.Password)
 				if err != nil {

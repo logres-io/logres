@@ -17,16 +17,17 @@ import (
 //	[0..4)   Magic     "FCW1" (0x46435731, big-endian ASCII)
 //	[4..5)   Version   1
 //	[5..6)   FrameType uint8
-//	[6..8)   Flags     uint16 LE (bit 0 = zstd compressed)
+//	[6..8)   Flags     uint16 LE (bit 0 = zstd compressed, bit 1 = event batch v2 with Audience)
 //	[8..16)  LSN       uint64 LE (strictly monotonic)
 //	[16..20) BodyLen   uint32 LE (<= MaxFrameBodyLen)
 //	[20..24) CRC32C    uint32 LE (Castagnoli over header[4:20] || body)
 //	[24..24+BodyLen)   Body
 const (
-	FrameHeaderSize        = 24
-	FrameVersion    uint8  = 1
-	MaxFrameBodyLen        = 16 << 20 // 16 MiB
-	FlagCompressed  uint16 = 1 << 0
+	FrameHeaderSize         = 24
+	FrameVersion     uint8  = 1
+	MaxFrameBodyLen         = 16 << 20 // 16 MiB
+	FlagCompressed   uint16 = 1 << 0
+	FlagEventBatchV2 uint16 = 1 << 1
 )
 
 var (

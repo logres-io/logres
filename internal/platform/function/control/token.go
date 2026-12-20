@@ -61,6 +61,10 @@ func (s *State) token(ctx context.Context, in *apicommon.In[FunctionTokenRequest
 	if fn == nil {
 		return nil, httperror.NotFound("Function", req.FunctionID)
 	}
+	if fn.ClientID != nil {
+		return nil, usecase.Authorization("PLATFORM_TOKEN_CLIENT_SCOPED_FORBIDDEN",
+			"client-scoped functions cannot mint an application platform token")
+	}
 	ver, err := s.Repo.GetVersionByNumber(ctx, fn.ID, int32(req.Version))
 	if err != nil {
 		return nil, usecase.Internal("REPO", "get_version_by_number failed", err)

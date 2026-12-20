@@ -1,6 +1,7 @@
 package pgsink
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -60,6 +61,7 @@ func projectEventsCopy(ctx context.Context, tx pgx.Tx, events []event.Event, pro
 	}
 	seen := make(map[seenKey]time.Time)
 	rows := make([][]any, 0, len(events))
+	payloadBatch := &pgx.Batch{}
 
 	for i := range events {
 		e := &events[i]
@@ -76,6 +78,9 @@ func projectEventsCopy(ctx context.Context, tx pgx.Tx, events []event.Event, pro
 		ca := e.CreatedAt.UTC()
 		if ca.IsZero() {
 			ca = projectedAt
+		}
+		if hasStoredPayloadRow(e.StoredData) {
+			queuePayloadUpsert(payloadBatch, e.StoredData, ca)
 		}
 		evTime := e.Time.UTC()
 		if evTime.IsZero() {
@@ -99,6 +104,18 @@ func projectEventsCopy(ctx context.Context, tx pgx.Tx, events []event.Event, pro
 		}
 	}
 
+	if payloadBatch.Len() > 0 {
+		br := tx.SendBatch(ctx, payloadBatch)
+		for range payloadBatch.Len() {
+			if _, err := br.Exec(); err != nil {
+				_ = br.Close()
+				return fmt.Errorf("pgsink copy: event payloads: %w", err)
+			}
+		}
+		if err := br.Close(); err != nil {
+			return fmt.Errorf("pgsink copy: close event payloads: %w", err)
+		}
+	}
 	if _, err := tx.CopyFrom(ctx, pgx.Identifier{"_fc_stage_events"}, eventCopyCols, pgx.CopyFromRows(rows)); err != nil {
 		return fmt.Errorf("pgsink copy: stream events: %w", err)
 	}
@@ -162,6 +179,7 @@ func projectJobsCopy(ctx context.Context, tx pgx.Tx, jobs []dispatchjob.Dispatch
 	}
 	seen := make(map[valKey]time.Time)
 	rows := make([][]any, 0, len(jobs))
+	payloadBatch := &pgx.Batch{}
 
 	for i := range jobs {
 		j := &jobs[i]
@@ -186,12 +204,15 @@ func projectJobsCopy(ctx context.Context, tx pgx.Tx, jobs []dispatchjob.Dispatch
 		if ua.IsZero() {
 			ua = projectedAt
 		}
+		if hasStoredPayloadRow(j.StoredPayload) {
+			queuePayloadUpsert(payloadBatch, j.StoredPayload, ca)
+		}
 
 		rows = append(rows, []any{
 			j.ID, j.ExternalID, j.Source, string(j.Kind), j.Code, j.Subject, j.EventID, j.CorrelationID,
 			j.TargetURL, string(j.Protocol), j.ServiceAccountID, j.ClientID, j.SubscriptionID,
 			string(j.Mode), j.DispatchPoolID, j.MessageGroup, j.Sequence, int32(j.TimeoutSeconds),
-			string(j.Status), int32(j.MaxRetries), string(j.RetryStrategy), j.ScheduledFor, j.ExpiresAt,
+			string(j.Status), int32(j.MaxRetries), cmp.Or(string(j.RetryStrategy), string(dispatchjob.RetryExponentialBackoff)), j.ScheduledFor, j.ExpiresAt,
 			j.AttemptCount, j.LastAttemptAt, j.CompletedAt, j.DurationMillis, j.LastError,
 			j.IdempotencyKey, isCompleted, isTerminal,
 			app, sub, agg,
@@ -212,6 +233,18 @@ func projectJobsCopy(ctx context.Context, tx pgx.Tx, jobs []dispatchjob.Dispatch
 		}
 	}
 
+	if payloadBatch.Len() > 0 {
+		br := tx.SendBatch(ctx, payloadBatch)
+		for range payloadBatch.Len() {
+			if _, err := br.Exec(); err != nil {
+				_ = br.Close()
+				return fmt.Errorf("pgsink copy: job payloads: %w", err)
+			}
+		}
+		if err := br.Close(); err != nil {
+			return fmt.Errorf("pgsink copy: close job payloads: %w", err)
+		}
+	}
 	if _, err := tx.CopyFrom(ctx, pgx.Identifier{"_fc_stage_jobs"}, jobCopyCols, pgx.CopyFromRows(rows)); err != nil {
 		return fmt.Errorf("pgsink copy: stream jobs: %w", err)
 	}

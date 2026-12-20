@@ -59,13 +59,28 @@ func (c *fcConn) Prepare(query string) (driver.Stmt, error) {
 	return &fcStmt{conn: c, query: query}, nil
 }
 
-func (c *fcConn) Close() error { return nil }
+func (c *fcConn) Close() error {
+	if c.tx != "" {
+		tx := c.tx
+		c.tx = ""
+		if mb, err := json.Marshal(dbTxMeta{Tx: tx}); err == nil {
+			_, _, _, _ = currentHost.call(opDBRollback, mb, nil)
+		}
+	}
+	return nil
+}
 
 func (c *fcConn) Begin() (driver.Tx, error) {
 	return c.BeginTx(context.Background(), driver.TxOptions{})
 }
 
-func (c *fcConn) BeginTx(ctx context.Context, _ driver.TxOptions) (driver.Tx, error) {
+func (c *fcConn) BeginTx(_ context.Context, opts driver.TxOptions) (driver.Tx, error) {
+	if opts.ReadOnly {
+		return nil, errors.New("fn: db: read-only transactions are not supported by the fc driver")
+	}
+	if level := sql.IsolationLevel(opts.Isolation); level != sql.LevelDefault {
+		return nil, fmt.Errorf("fn: db: transaction isolation level %s is not supported by the fc driver", level)
+	}
 	mb, err := json.Marshal(dbBeginMeta{DB: c.db})
 	if err != nil {
 		return nil, err

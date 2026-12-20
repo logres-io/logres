@@ -120,11 +120,24 @@ func hostPortOf(u *url.URL) string {
 // said no" from a network failure.
 var ErrBlocked = errors.New("destination not allowed")
 
-// metadataV6 is the AWS IPv6 instance-metadata address; it sits inside
-// fc00::/7, so allowing private ranges must not let it through.
-var metadataV6 = netip.MustParseAddr("fd00:ec2::254")
+// metadataV6, metadataAzure and metadataAlibaba are cloud instance-metadata
+// endpoints outside 169.254.0.0/16 (AWS IPv6 sits inside fc00::/7; Alibaba sits
+// inside 100.64.0.0/10); allowing private ranges must never let them through.
+var (
+	metadataV6      = netip.MustParseAddr("fd00:ec2::254")
+	metadataAzure   = netip.MustParseAddr("168.63.129.16")
+	metadataAlibaba = netip.MustParseAddr("100.100.100.200")
+)
 
-var cgnat = netip.MustParsePrefix("100.64.0.0/10")
+var (
+	cgnat          = netip.MustParsePrefix("100.64.0.0/10")
+	thisNetV4      = netip.MustParsePrefix("0.0.0.0/8")
+	futureV4       = netip.MustParsePrefix("240.0.0.0/4")
+	nat64WellKnown = netip.MustParsePrefix("64:ff9b::/96")
+	nat64Local     = netip.MustParsePrefix("64:ff9b:1::/48")
+	v4CompatV6     = netip.MustParsePrefix("::/96")
+	sixToFour      = netip.MustParsePrefix("2002::/16")
+)
 
 // CheckIP reports why ip may not be dialled, or nil.
 //
@@ -163,13 +176,16 @@ func (p *Policy) checkBare(ip, shown netip.Addr) error {
 	case ip.IsLinkLocalUnicast():
 		// 169.254.0.0/16 — includes the cloud metadata service — and fe80::/10.
 		return fmt.Errorf("%w: %s is a link-local address", ErrBlocked, shown)
-	case ip == metadataV6:
+	case ip == metadataV6 || ip == metadataAzure || ip == metadataAlibaba:
 		return fmt.Errorf("%w: %s is the cloud metadata address", ErrBlocked, shown)
-	case ip.IsLoopback():
+	case ip.IsLoopback() || thisNetV4.Contains(ip):
 		if !p.AllowLoopback {
 			return fmt.Errorf("%w: %s is a loopback address", ErrBlocked, shown)
 		}
 		return nil
+	case nat64WellKnown.Contains(ip) || nat64Local.Contains(ip) ||
+		v4CompatV6.Contains(ip) || sixToFour.Contains(ip) || futureV4.Contains(ip):
+		return fmt.Errorf("%w: %s is a reserved or transition address", ErrBlocked, shown)
 	case ip.IsPrivate() || cgnat.Contains(ip) || !ip.IsGlobalUnicast():
 		if !p.AllowPrivate {
 			return fmt.Errorf("%w: %s is a private or reserved address", ErrBlocked, shown)

@@ -6,8 +6,9 @@ import (
 	"fmt"
 	"net"
 	"net/http"
-	"os"
 	"strings"
+
+	"github.com/logres-io/logres/internal/envutil"
 )
 
 // EnvAuthToken names the environment variable holding the bearer token the
@@ -16,7 +17,7 @@ import (
 const EnvAuthToken = "FC_MCP_AUTH_TOKEN"
 
 // AuthTokenFromEnv returns the configured bearer token, or "".
-func AuthTokenFromEnv() string { return os.Getenv(EnvAuthToken) }
+func AuthTokenFromEnv() string { return envutil.Get(EnvAuthToken) }
 
 // RequireBearerToken wraps next so every request must carry
 // "Authorization: Bearer <token>". The comparison is constant-time. An empty

@@ -211,7 +211,7 @@ func (p *Pool) admissionDelay(now time.Time, brokerOrders, ordered bool) time.Du
 	// A rate counts only once the pool has finished at least as many
 	// deliveries as it has workers: fewer is the first wave, or a lone
 	// completion that would read as one per second whatever the pool does.
-	if n, span := p.metrics.CompletionSample(deferralRateWindow); n >= int(max(p.cfg.Concurrency, 1)) {
+	if n, span := p.metrics.CompletionSample(deferralRateWindow); n >= int(max(p.Concurrency(), 1)) {
 		rate := float64(n) / span.Seconds()
 		wait = time.Duration(queued / rate * float64(time.Second))
 		slot = time.Duration(float64(time.Second) / rate)

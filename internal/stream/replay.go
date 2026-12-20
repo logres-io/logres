@@ -2,6 +2,9 @@ package stream
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/binary"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -10,6 +13,9 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/logres-io/logres/internal/msgstore"
+	"github.com/logres-io/logres/internal/tsid"
 )
 
 // Replay statuses as stored in msg_subscription_replays.status
@@ -60,6 +66,11 @@ const (
 // progress.
 type ReplayWorker struct {
 	Pool *pgxpool.Pool
+	// MsgStore, when non-nil and non-Postgres, lets ReplayWorker read live
+	// events/jobs and emit replay jobs through the pluggable message store
+	// instead of joining the empty PostgreSQL msg_events / msg_dispatch_jobs
+	// write tables.
+	MsgStore *msgstore.Store
 	// IsLeader gates each tick; nil means always-leader (single instance).
 	IsLeader func() bool
 	Health   *Health
@@ -87,6 +98,10 @@ type ReplayWorker struct {
 // NewReplayWorker wires the worker with its defaults.
 func NewReplayWorker(pool *pgxpool.Pool) *ReplayWorker {
 	return &ReplayWorker{Pool: pool}
+}
+
+func (w *ReplayWorker) hasCustomMsgStore() bool {
+	return w.MsgStore != nil && w.MsgStore.Kind != "" && w.MsgStore.Kind != msgstore.KindPostgres
 }
 
 func (w *ReplayWorker) now() time.Time {
@@ -257,19 +272,33 @@ func (w *ReplayWorker) start(ctx context.Context, id string) (bool, error) {
 	if now.Before(rep.toAt.Add(w.settle())) {
 		return false, nil
 	}
-	var unfanned, unprojected *time.Time
-	if err := w.Pool.QueryRow(ctx,
-		`SELECT (SELECT min(created_at) FROM msg_events WHERE fanned_out_at IS NULL),
-		        (SELECT min(created_at) FROM msg_events WHERE projected_at IS NULL)`).
-		Scan(&unfanned, &unprojected); err != nil {
-		return false, fmt.Errorf("start gate: %w", err)
-	}
-	if (unfanned != nil && unfanned.Before(rep.toAt)) || (unprojected != nil && unprojected.Before(rep.toAt)) {
-		if now.After(rep.toAt.Add(maxReplayStartWait)) {
-			return true, w.finish(ctx, id, replayFailed,
-				"events older than the replay were still waiting to be fanned out or projected after 10 minutes; check the stream processor and request the replay again")
+	if w.hasCustomMsgStore() {
+		h := w.MsgStore.Jobs.Health(ctx)
+		if h.Status == msgstore.HealthDown {
+			return false, fmt.Errorf("start gate: msgstore down: %s", h.Error)
 		}
-		return false, nil
+		if h.ProjectedLSN < h.LSN {
+			if now.After(rep.toAt.Add(maxReplayStartWait)) {
+				return true, w.finish(ctx, id, replayFailed,
+					"events in the message store were still waiting to be projected after 10 minutes; check the message store projector and request the replay again")
+			}
+			return false, nil
+		}
+	} else {
+		var unfanned, unprojected *time.Time
+		if err := w.Pool.QueryRow(ctx,
+			`SELECT (SELECT min(created_at) FROM msg_events WHERE fanned_out_at IS NULL),
+			        (SELECT min(created_at) FROM msg_events WHERE projected_at IS NULL)`).
+			Scan(&unfanned, &unprojected); err != nil {
+			return false, fmt.Errorf("start gate: %w", err)
+		}
+		if (unfanned != nil && unfanned.Before(rep.toAt)) || (unprojected != nil && unprojected.Before(rep.toAt)) {
+			if now.After(rep.toAt.Add(maxReplayStartWait)) {
+				return true, w.finish(ctx, id, replayFailed,
+					"events older than the replay were still waiting to be fanned out or projected after 10 minutes; check the stream processor and request the replay again")
+			}
+			return false, nil
+		}
 	}
 
 	sub, err := loadMatchingSubscription(ctx, w.Pool, rep.subscriptionID)
@@ -386,7 +415,11 @@ func (w *ReplayWorker) batch(ctx context.Context, id string) (bool, error) {
 	}
 	var events []claimedEvent
 	for ; typeIdx < len(rep.eventTypes); typeIdx++ {
-		events, err = readReplayEvents(ctx, tx, rep.eventTypes[typeIdx], lower, rep.toAt, sub.ClientID, afterAt, afterID, size)
+		if w.hasCustomMsgStore() {
+			events, err = w.readReplayEventsMsgStore(ctx, tx, rep.eventTypes[typeIdx], lower, rep.toAt, sub.ClientID, afterAt, afterID, size)
+		} else {
+			events, err = readReplayEvents(ctx, tx, rep.eventTypes[typeIdx], lower, rep.toAt, sub.ClientID, afterAt, afterID, size)
+		}
 		if err != nil {
 			return false, fmt.Errorf("read events: %w", err)
 		}
@@ -402,13 +435,24 @@ func (w *ReplayWorker) batch(ctx context.Context, id string) (bool, error) {
 		for i, e := range events {
 			eventIDs[i] = e.ID
 		}
-		existing, err := existingJobEvents(ctx, tx, sub.ID, events[0].CreatedAt, events[len(events)-1].CreatedAt, eventIDs)
+		candidates := buildJobs(events, []cachedSubscription{*sub})
+		if w.hasCustomMsgStore() {
+			for i := range candidates {
+				candidates[i].ID = replayFanOutJobID(candidates[i].EventID, candidates[i].SubscriptionID, candidates[i].CreatedAt)
+			}
+		}
+		var existing map[string]bool
+		if w.hasCustomMsgStore() {
+			existing, err = w.existingJobEventsMsgStore(ctx, tx, sub.ID, events[0].CreatedAt, events[len(events)-1].CreatedAt, eventIDs, candidates)
+		} else {
+			existing, err = existingJobEvents(ctx, tx, sub.ID, events[0].CreatedAt, events[len(events)-1].CreatedAt, eventIDs)
+		}
 		if err != nil {
 			return false, fmt.Errorf("existing jobs: %w", err)
 		}
 		now := w.now()
 		var fresh []newJob
-		for _, j := range buildJobs(events, []cachedSubscription{*sub}) {
+		for _, j := range candidates {
 			switch {
 			case existing[j.EventID]:
 				skippedExisting++
@@ -419,8 +463,14 @@ func (w *ReplayWorker) batch(ctx context.Context, id string) (bool, error) {
 			}
 		}
 		if len(fresh) > 0 {
-			if err := insertJobsInTx(ctx, tx, fresh); err != nil {
-				return false, fmt.Errorf("insert jobs: %w", err)
+			if w.hasCustomMsgStore() {
+				if _, err := w.MsgStore.Jobs.CreateFanOut(ctx, fresh); err != nil {
+					return false, fmt.Errorf("insert jobs in msgstore: %w", err)
+				}
+			} else {
+				if err := insertJobsInTx(ctx, tx, fresh); err != nil {
+					return false, fmt.Errorf("insert jobs: %w", err)
+				}
 			}
 		}
 		jobsCreated = int64(len(fresh))
@@ -568,6 +618,132 @@ func existingJobEvents(ctx context.Context, tx pgx.Tx, subscriptionID string, lo
 		rows.Close()
 		if err := rows.Err(); err != nil {
 			return nil, err
+		}
+	}
+	return out, nil
+}
+
+const replayTSIDEpochMillis = 1577836800000 // 2020-01-01T00:00:00Z
+
+// replayFanOutJobID matches internal/msgstore/engine.fanOutJobID so replayed
+// fan-out jobs under a pluggable message store use deterministic IDs and
+// deduplicate cleanly across retries and live fan-out.
+func replayFanOutJobID(eventID, subID string, createdAt time.Time) string {
+	var top int64
+	if evLong, ok := tsid.ToLong(eventID); ok {
+		top = evLong & ^int64((1<<22)-1)
+	} else {
+		ms := max(createdAt.UTC().UnixMilli()-replayTSIDEpochMillis, 0)
+		top = (ms << 22) & 0x7fff_ffff_ffc0_0000
+	}
+	sum := sha256.Sum256([]byte(eventID + ":" + subID))
+	low := int64(binary.BigEndian.Uint32(sum[:4]) & ((1 << 22) - 1))
+	return tsid.FromLong((top | low) & 0x7fff_ffff_ffff_ffff)
+}
+
+func (w *ReplayWorker) readReplayEventsMsgStore(
+	ctx context.Context, tx pgx.Tx, typ string, lower, upper time.Time, clientID *string,
+	afterAt *time.Time, afterID *string, size int,
+) ([]claimedEvent, error) {
+	from := lower
+	if afterAt != nil && afterAt.After(from) {
+		from = *afterAt
+	}
+	rows, err := tx.Query(ctx,
+		`SELECT r.id, r.type, r.source, r.subject,
+		        CASE WHEN r.payload_id IS NULL THEN r.data END,
+		        r.correlation_id, r.message_group, r.client_id, r.created_at,
+		        r.payload_id
+		   FROM msg_events_read r
+		  WHERE r.type = $1 AND r.created_at >= $2 AND r.created_at < $3
+		    AND ($4::text IS NULL OR r.client_id = $4::text)
+		    AND ($5::timestamptz IS NULL OR (r.created_at, r.id) > ($5::timestamptz, $6::text))
+		  ORDER BY r.created_at, r.id
+		  LIMIT $7`,
+		typ, from, upper, clientID, afterAt, afterID, size)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []claimedEvent
+	for rows.Next() {
+		var e claimedEvent
+		var data []byte
+		if err := rows.Scan(&e.ID, &e.EventType, &e.Source, &e.Subject, &data,
+			&e.CorrelationID, &e.MessageGroup, &e.ClientID, &e.CreatedAt,
+			&e.PayloadID); err != nil {
+			return nil, err
+		}
+		if len(data) > 0 {
+			e.Data = data
+		}
+		out = append(out, e)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	if w.MsgStore != nil && w.MsgStore.Events != nil {
+		for i := range out {
+			raw, err := w.MsgStore.Events.FindRawByID(ctx, out[i].ID)
+			if err != nil {
+				return nil, err
+			}
+			if raw == nil {
+				continue
+			}
+			out[i].Audience = raw.Audience
+			if len(raw.Context) > 0 {
+				if ctxJSON, merr := json.Marshal(raw.Context); merr == nil {
+					out[i].ContextData = ctxJSON
+				}
+			}
+			if len(out[i].Data) == 0 && out[i].PayloadID == nil && len(raw.Data) > 0 {
+				out[i].Data = raw.Data
+			}
+		}
+	}
+	return out, nil
+}
+
+func (w *ReplayWorker) existingJobEventsMsgStore(
+	ctx context.Context, tx pgx.Tx, subscriptionID string, lo, hi time.Time, eventIDs []string, candidates []newJob,
+) (map[string]bool, error) {
+	out := map[string]bool{}
+	rows, err := tx.Query(ctx,
+		`SELECT event_id FROM msg_dispatch_jobs_read
+		  WHERE subscription_id = $1 AND created_at BETWEEN $2 AND $3
+		    AND event_id = ANY($4)`,
+		subscriptionID, lo, hi, eventIDs)
+	if err != nil {
+		return nil, err
+	}
+	for rows.Next() {
+		var eventID *string
+		if err := rows.Scan(&eventID); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		if eventID != nil {
+			out[*eventID] = true
+		}
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	if w.MsgStore != nil && w.MsgStore.Jobs != nil && len(candidates) > 0 {
+		candIDs := make([]string, len(candidates))
+		for i := range candidates {
+			candIDs[i] = candidates[i].ID
+		}
+		liveJobs, err := w.MsgStore.Jobs.FindByIDs(ctx, candIDs)
+		if err != nil {
+			return nil, err
+		}
+		for i := range liveJobs {
+			if liveJobs[i].EventID != nil {
+				out[*liveJobs[i].EventID] = true
+			}
 		}
 	}
 	return out, nil

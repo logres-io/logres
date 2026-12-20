@@ -69,9 +69,15 @@ func (s *State) list(ctx context.Context, in *listInput) (*apicommon.Out[apicomm
 		// The literal "platform" selects platform-scoped jobs (client_id IS
 		// NULL), which the repo expresses as a pointer-to-"".
 		if in.ClientID == "platform" {
+			if !ac.IsAnchor() {
+				return nil, httperror.Forbidden("Platform-scoped scheduled jobs require anchor access")
+			}
 			empty := ""
 			filters.ClientID = &empty
 		} else {
+			if !ac.IsAnchor() && !ac.CanAccessClient(in.ClientID) {
+				return nil, httperror.Forbidden("No access to this client")
+			}
 			filters.ClientID = &in.ClientID
 		}
 	}
@@ -120,7 +126,7 @@ func (s *State) getByID(ctx context.Context, in *apicommon.IDInput) (*apicommon.
 	if j == nil || !auth.CanLookUpScheduledJob(ac, appIDOf(j)) {
 		return nil, httperror.NotFound("ScheduledJob", in.ID)
 	}
-	if j.ClientID != nil && !ac.CanAccessClient(string(*j.ClientID)) {
+	if !scheduledjob.CanViewJob(ac, j) {
 		return nil, httperror.Forbidden("No access to this scheduled job")
 	}
 	resp := fromEntity(j)
@@ -276,7 +282,7 @@ func (s *State) getByCode(ctx context.Context, in *byCodeInput) (*apicommon.Out[
 	if j == nil || !auth.CanLookUpScheduledJob(ac, appIDOf(j)) {
 		return nil, httperror.NotFound("ScheduledJob", in.Code)
 	}
-	if j.ClientID != nil && !ac.CanAccessClient(string(*j.ClientID)) {
+	if !scheduledjob.CanViewJob(ac, j) {
 		return nil, httperror.Forbidden("No access to this scheduled job")
 	}
 	resp := fromEntity(j)
@@ -354,7 +360,7 @@ func (s *State) getInstance(ctx context.Context, in *instanceInput) (*apicommon.
 	if inst == nil {
 		return nil, httperror.NotFound("ScheduledJobInstance", in.InstanceID)
 	}
-	if inst.ClientID != nil && !ac.CanAccessClient(string(*inst.ClientID)) {
+	if !scheduledjob.CanViewInstance(ac, inst) {
 		return nil, httperror.Forbidden("No access to this instance")
 	}
 	return &apicommon.Out[ScheduledJobInstanceResponse]{Body: instanceToResponse(inst)}, nil

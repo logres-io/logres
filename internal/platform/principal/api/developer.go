@@ -61,10 +61,11 @@ func (s *State) setDeveloperCredential(ctx context.Context, in *apicommon.IDInpu
 	ev, err := usecaseop.Run(ctx, s.UoW, operations.SetDeveloperCredential(s.Repo, s.Roles),
 		operations.SetDeveloperCredentialCommand{PrincipalID: ids.PrincipalID(in.ID)}, ec)
 	if err != nil {
+		operations.DiscardDevClientSecretForExecution(ec.ExecutionID, in.ID)
 		return nil, err
 	}
 	resp := SetDeveloperCredentialResponse{ID: string(ev.UserID)}
-	if secret, ok := operations.PopDevClientSecret(string(ev.UserID)); ok {
+	if secret, ok := operations.PopDevClientSecretForExecution(ec.ExecutionID, string(ev.UserID)); ok {
 		resp.ClientSecret = secret
 	}
 	return &apicommon.Out[SetDeveloperCredentialResponse]{Body: resp}, nil

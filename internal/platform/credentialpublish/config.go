@@ -10,11 +10,11 @@ package credentialpublish
 import (
 	"errors"
 	"fmt"
-	"os"
 	"slices"
 	"strings"
 
 	"github.com/logres-io/go-sdk/usecase"
+	"github.com/logres-io/logres/internal/envutil"
 )
 
 // StoreAWSParameterStore is the only store built. It is kept in the
@@ -87,7 +87,7 @@ type Config struct {
 // checked and a bad one is an error: the server must refuse to start rather
 // than publish somewhere the operator did not mean.
 func ConfigFromEnv() (Config, error) {
-	return configFromGetenv(os.Getenv)
+	return configFromGetenv(envutil.Get)
 }
 
 func configFromGetenv(get func(string) string) (Config, error) {

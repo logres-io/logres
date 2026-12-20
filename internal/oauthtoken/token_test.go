@@ -96,3 +96,75 @@ func TestInvalidateForcesAFreshMint(t *testing.T) {
 		t.Fatalf("after Invalidate the next call must mint: got=%q hits=%d", next, hits)
 	}
 }
+
+func TestNewDefaultsTimeoutAndRejectsOversizedBody(t *testing.T) {
+	defaultTM := New("https://example.com", "cid", "csecret", nil)
+	if defaultTM.httpClient == http.DefaultClient || defaultTM.httpClient.Timeout <= 0 {
+		t.Fatalf("New(..., nil) must use a dedicated client with positive Timeout, got %+v", defaultTM.httpClient)
+	}
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		buf := make([]byte, maxTokenResponseLen+128)
+		for i := range buf {
+			buf[i] = 'a'
+		}
+		_, _ = w.Write(buf)
+	}))
+	defer srv.Close()
+
+	tm := New(srv.URL, "cid", "csecret", srv.Client())
+	if _, err := tm.Token(context.Background()); err == nil {
+		t.Fatal("expected error on oversized token response, got nil")
+	}
+}
+
+func TestSingleflightWaitIsContextCancellableWithoutAbortingSibling(t *testing.T) {
+	started := make(chan struct{})
+	release := make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		select {
+		case <-started:
+		default:
+			close(started)
+		}
+		<-release
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"access_token":"shared-tok","token_type":"Bearer","expires_in":3600}`))
+	}))
+	defer srv.Close()
+
+	tm := New(srv.URL, "cid", "csecret", srv.Client())
+
+	ctx1, cancel1 := context.WithCancel(context.Background())
+	errCh1 := make(chan error, 1)
+	go func() {
+		_, err := tm.Token(ctx1)
+		errCh1 <- err
+	}()
+
+	<-started
+
+	type res struct {
+		tok string
+		err error
+	}
+	resCh2 := make(chan res, 1)
+	go func() {
+		tok, err := tm.Token(context.Background())
+		resCh2 <- res{tok, err}
+	}()
+
+	// Cancel caller 1 while the token request is still in flight.
+	cancel1()
+	if err := <-errCh1; err == nil {
+		t.Fatal("cancelled caller must return context error immediately")
+	}
+
+	// Release the upstream response: sibling caller 2 must still succeed.
+	close(release)
+	r2 := <-resCh2
+	if r2.err != nil || r2.tok != "shared-tok" {
+		t.Fatalf("sibling caller failed after first caller cancelled: tok=%q err=%v", r2.tok, r2.err)
+	}
+}

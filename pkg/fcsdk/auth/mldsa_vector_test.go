@@ -34,7 +34,9 @@ type rewriteTransport struct{ h http.Handler }
 func (r rewriteTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	rec := httptest.NewRecorder()
 	r.h.ServeHTTP(rec, req)
-	return rec.Result(), nil
+	resp := rec.Result()
+	resp.Request = req
+	return resp, nil
 }
 
 func TestAccessTokenSharedMLDSAVector(t *testing.T) {
@@ -50,15 +52,17 @@ func TestAccessTokenSharedMLDSAVector(t *testing.T) {
 	now, err := time.Parse(time.RFC3339, vec.Now)
 	require.NoError(t, err)
 
-	jwks := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write(vec.JWKS) }))
-	t.Cleanup(jwks.Close)
-	disco := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		_ = json.NewEncoder(w).Encode(map[string]string{"issuer": vec.Issuer, "jwks_uri": jwks.URL})
+	mux := http.NewServeMux()
+	mux.HandleFunc("/.well-known/openid-configuration", func(w http.ResponseWriter, _ *http.Request) {
+		_ = json.NewEncoder(w).Encode(map[string]string{"issuer": vec.Issuer, "jwks_uri": vec.Issuer + "/jwks"})
+	})
+	mux.HandleFunc("/jwks", func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write(vec.JWKS)
 	})
 	v := auth.NewTokenValidator(auth.TokenValidatorConfig{
 		IssuerURL:  vec.Issuer,
 		Audience:   vec.Issuer,
-		HTTPClient: &http.Client{Transport: rewriteTransport{disco}},
+		HTTPClient: &http.Client{Transport: rewriteTransport{mux}},
 		Now:        func() time.Time { return now },
 	})
 

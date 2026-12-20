@@ -70,6 +70,8 @@ const DefaultLockTTL = 10 * time.Minute
 // the platform; oversized payloads are replaced with a preview.
 const MaxResultBytes = 10_000
 
+const cleanupTimeout = 15 * time.Second
+
 // TriggerKind identifies how a firing was started.
 type TriggerKind string
 
@@ -435,7 +437,7 @@ func (r *Runner) runInBackground(env Envelope, handler HandlerFunc) {
 			// mark Failure with reason "lock-held" so the operator
 			// can see the firing was skipped, not silently lost.
 			if env.TracksCompletion {
-				r.reportSkipped(ctx, &env)
+				r.reportSkipped(&env)
 			}
 			return
 		}
@@ -443,7 +445,9 @@ func (r *Runner) runInBackground(env Envelope, handler HandlerFunc) {
 	}
 	defer func() {
 		if held != nil {
-			if err := held.Release(ctx); err != nil {
+			cleanupCtx, cleanupCancel := context.WithTimeout(context.Background(), cleanupTimeout)
+			defer cleanupCancel()
+			if err := held.Release(cleanupCtx); err != nil {
 				r.fireOnError(&RunnerError{Kind: ErrLockFailed, Cause: err}, &env)
 			}
 		}
@@ -468,7 +472,9 @@ func (r *Runner) runInBackground(env Envelope, handler HandlerFunc) {
 			req.Status = client.CompletionStatusFailure
 			req.Result = json.RawMessage(fmt.Sprintf(`{"error":%q}`, handlerErr.Error()))
 		}
-		if err := r.api.ScheduledJobs().CompleteInstance(ctx, env.InstanceID, req); err != nil {
+		cleanupCtx, cleanupCancel := context.WithTimeout(context.Background(), cleanupTimeout)
+		defer cleanupCancel()
+		if err := r.api.ScheduledJobs().CompleteInstance(cleanupCtx, env.InstanceID, req); err != nil {
 			r.fireOnError(&RunnerError{Kind: ErrCallbackFailed, Cause: err}, &env)
 		}
 	}
@@ -498,12 +504,14 @@ func (r *Runner) invokeHandler(
 	return handler(ctx, hctx)
 }
 
-func (r *Runner) reportSkipped(ctx context.Context, env *Envelope) {
+func (r *Runner) reportSkipped(env *Envelope) {
+	cleanupCtx, cleanupCancel := context.WithTimeout(context.Background(), cleanupTimeout)
+	defer cleanupCancel()
 	req := &client.InstanceCompleteRequest{
 		Status: client.CompletionStatusFailure,
 		Result: json.RawMessage(`{"skipped":true,"reason":"lock-held"}`),
 	}
-	if err := r.api.ScheduledJobs().CompleteInstance(ctx, env.InstanceID, req); err != nil {
+	if err := r.api.ScheduledJobs().CompleteInstance(cleanupCtx, env.InstanceID, req); err != nil {
 		r.fireOnError(&RunnerError{Kind: ErrCallbackFailed, Cause: err}, env)
 	}
 }

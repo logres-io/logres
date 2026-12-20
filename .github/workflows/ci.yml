@@ -144,6 +144,11 @@ jobs:
           GITHUB_ACTOR: ${{ github.actor }}
           FRAMEWORK_PACKAGES_TOKEN: ${{ secrets.FRAMEWORK_PACKAGES_TOKEN }}
 
+      - name: Vet and build clients/fn-go (wasip1/wasm)
+        run: |
+          go -C clients/fn-go vet ./...
+          GOOS=wasip1 GOARCH=wasm go -C clients/fn-go build ./...
+
       - name: Unit tests
         run: make test-unit
         env:
@@ -194,6 +199,11 @@ jobs:
           # Same build tags as `make lint`: the *_pg_test.go helpers compile
           # only under `integration` and used to escape the linter.
           args: --build-tags integration
+      - uses: golangci/golangci-lint-action@v9
+        with:
+          version: v2.15.0
+          install-mode: goinstall
+          working-directory: clients/fn-go
 
   parity-spec:
     runs-on: ubuntu-latest

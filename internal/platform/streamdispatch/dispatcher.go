@@ -344,6 +344,7 @@ func (d *Dispatcher) Dispatch(ctx context.Context, events []event.Event) (Result
 					MaxRetries:         clampUint32(s.MaxRetries),
 					RetryStrategy:      dispatchjob.RetryExponentialBackoff,
 					ScheduledFor:       notBefore,
+					NotBefore:          notBefore,
 					ExpiresAt:          expiresAt,
 					IdempotencyKey:     &idempKey,
 					Queue:              s.Queue,

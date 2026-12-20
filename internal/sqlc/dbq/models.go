@@ -1579,20 +1579,21 @@ type MsgPayload struct {
 }
 
 type MsgPlatformEventOutbox struct {
-	ID              string          `db:"id"`
-	SpecVersion     string          `db:"spec_version"`
-	Type            string          `db:"type"`
-	Source          string          `db:"source"`
-	Subject         *string         `db:"subject"`
-	Time            time.Time       `db:"time"`
-	Data            string          `db:"data"`
-	ContextData     json.RawMessage `db:"context_data"`
-	DeduplicationID string          `db:"deduplication_id"`
-	ClientID        *string         `db:"client_id"`
-	MessageGroup    *string         `db:"message_group"`
-	CorrelationID   *string         `db:"correlation_id"`
-	CausationID     *string         `db:"causation_id"`
-	CreatedAt       time.Time       `db:"created_at"`
+	ID                      string          `db:"id"`
+	SpecVersion             string          `db:"spec_version"`
+	Type                    string          `db:"type"`
+	Source                  string          `db:"source"`
+	Subject                 *string         `db:"subject"`
+	Time                    time.Time       `db:"time"`
+	Data                    string          `db:"data"`
+	ContextData             json.RawMessage `db:"context_data"`
+	DeduplicationID         string          `db:"deduplication_id"`
+	ClientID                *string         `db:"client_id"`
+	MessageGroup            *string         `db:"message_group"`
+	CorrelationID           *string         `db:"correlation_id"`
+	CausationID             *string         `db:"causation_id"`
+	CreatedAt               time.Time       `db:"created_at"`
+	AudienceApplicationCode *string         `db:"audience_application_code"`
 }
 
 type MsgProcess struct {

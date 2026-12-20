@@ -12,8 +12,8 @@ import (
 )
 
 const (
-	defaultProjectorMaxItems = 1000
-	projectorQueueCapacity   = 1024
+	defaultProjectorMaxItems  = 1000
+	projectorMaxBufferedItems = 65536
 )
 
 // Projector buffers committed WAL batches from an Engine over cfg.ProjectionFlush
@@ -22,15 +22,19 @@ const (
 // strictly after sink.LastProjectedLSN so crashes never drop read-model rows
 // or D3 OperatorAuditIntents.
 type Projector struct {
-	engine       *Engine
-	sink         msgstore.ProjectionSink
-	flushWindow  time.Duration
-	maxItems     int
-	inCh         chan msgstore.ProjectionBatch
+	engine      *Engine
+	sink        msgstore.ProjectionSink
+	flushWindow time.Duration
+	maxItems    int
+	// Signalled non-blockingly by Observer; never closed.
+	wakeCh       chan struct{}
+	committedLSN atomic.Uint64
 	projectedLSN atomic.Uint64
-	mu           sync.Mutex
-	buf          msgstore.ProjectionBatch
-	bufJobs      map[string]int
+
+	mu         sync.Mutex
+	buf        msgstore.ProjectionBatch
+	bufJobs    map[string]int
+	overflowed bool
 }
 
 // NewProjector wires a coalescing projector from eng to sink.
@@ -38,26 +42,39 @@ func NewProjector(eng *Engine, sink msgstore.ProjectionSink, flushWindow time.Du
 	if flushWindow <= 0 {
 		flushWindow = msgstore.DefaultProjectionFlushWindow
 	}
-	return &Projector{
+	p := &Projector{
 		engine:      eng,
 		sink:        sink,
 		flushWindow: flushWindow,
 		maxItems:    defaultProjectorMaxItems,
-		inCh:        make(chan msgstore.ProjectionBatch, projectorQueueCapacity),
+		wakeCh:      make(chan struct{}, 1),
 		bufJobs:     make(map[string]int),
+	}
+	if eng != nil {
+		eng.RegisterRetentionFloor(p.ProjectedLSN)
+	}
+	return p
+}
+
+// Observer returns a non-blocking CommitObserver suitable for passing to
+// engine.WithCommitObserver. It never blocks Engine.runLoop; if the sink falls
+// far behind and the in-memory coalescing buffer hits projectorMaxBufferedItems,
+// Projector switches seamlessly to WAL replay from ProjectedLSN (pinned by its
+// retention floor).
+func (p *Projector) Observer() CommitObserver {
+	return func(batch msgstore.ProjectionBatch) {
+		advanceAtomicMax(&p.committedLSN, batch.LSN)
+		n, wake := p.recordLiveBatch(batch)
+		if wake || n >= p.maxItems {
+			p.signalWake()
+		}
 	}
 }
 
-// Observer returns a CommitObserver suitable for passing to engine.WithCommitObserver.
-func (p *Projector) Observer() CommitObserver {
-	return func(batch msgstore.ProjectionBatch) {
-		select {
-		case p.inCh <- batch:
-		default:
-			// Backpressure: if channel is full, block briefly rather than drop
-			// (catches up on next flush).
-			p.inCh <- batch
-		}
+func (p *Projector) signalWake() {
+	select {
+	case p.wakeCh <- struct{}{}:
+	default:
 	}
 }
 
@@ -73,8 +90,11 @@ func (p *Projector) CatchUp(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	p.projectedLSN.Store(lastLSN)
+	advanceAtomicMax(&p.projectedLSN, lastLSN)
+	return p.replayFrom(ctx, p.projectedLSN.Load())
+}
 
+func (p *Projector) replayFrom(ctx context.Context, afterLSN uint64) error {
 	var batch msgstore.ProjectionBatch
 	jobIdx := make(map[string]int)
 
@@ -85,13 +105,13 @@ func (p *Projector) CatchUp(ctx context.Context) error {
 		if err := p.sink.Apply(ctx, batch); err != nil {
 			return err
 		}
-		p.projectedLSN.Store(batch.LSN)
+		advanceAtomicMax(&p.projectedLSN, batch.LSN)
 		batch = msgstore.ProjectionBatch{}
 		clear(jobIdx)
 		return nil
 	}
 
-	err = p.engine.wal.Replay(ctx, lastLSN, func(lsn uint64, f msgstore.Frame) error {
+	err := p.engine.wal.Replay(ctx, afterLSN, func(lsn uint64, f msgstore.Frame) error {
 		if err := p.accumulateFrame(lsn, f, &batch, jobIdx); err != nil {
 			return err
 		}
@@ -103,7 +123,30 @@ func (p *Projector) CatchUp(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	return flush()
+	if err := flush(); err != nil {
+		return err
+	}
+
+	p.mu.Lock()
+	projected := p.projectedLSN.Load()
+	if p.buf.LSN <= projected {
+		p.buf = msgstore.ProjectionBatch{}
+		clear(p.bufJobs)
+	}
+	needMore := false
+	if p.overflowed {
+		if p.committedLSN.Load() <= projected {
+			p.overflowed = false
+		} else {
+			needMore = true
+		}
+	}
+	p.mu.Unlock()
+
+	if needMore {
+		p.signalWake()
+	}
+	return nil
 }
 
 func (p *Projector) accumulateFrame(lsn uint64, f msgstore.Frame, dst *msgstore.ProjectionBatch, jobIdx map[string]int) error {
@@ -112,7 +155,7 @@ func (p *Projector) accumulateFrame(lsn uint64, f msgstore.Frame, dst *msgstore.
 	}
 	switch f.Type {
 	case msgstore.FrameEventBatch:
-		evts, err := decodeEventBatch(f.Body)
+		evts, err := decodeEventBatchWithFlags(f.Body, f.Flags)
 		if err != nil {
 			return err
 		}
@@ -173,12 +216,31 @@ func upsertBufferedJob(dst *msgstore.ProjectionBatch, jobIdx map[string]int, j d
 	dst.Jobs = append(dst.Jobs, j)
 }
 
-func (p *Projector) appendLiveBatch(in msgstore.ProjectionBatch) int {
+func (p *Projector) bufCountLocked() int {
+	return len(p.buf.Events) + len(p.buf.Jobs) + len(p.buf.Attempts) + len(p.buf.AuditIntents)
+}
+
+func (p *Projector) recordLiveBatch(in msgstore.ProjectionBatch) (count int, overflowed bool) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if in.LSN <= p.projectedLSN.Load() {
-		return len(p.buf.Events) + len(p.buf.Jobs) + len(p.buf.Attempts) + len(p.buf.AuditIntents)
+		return p.bufCountLocked(), p.overflowed
 	}
+	if p.overflowed {
+		return 0, true
+	}
+	incoming := len(in.Events) + len(in.Jobs) + len(in.Attempts) + len(in.AuditIntents)
+	if p.bufCountLocked()+incoming > projectorMaxBufferedItems {
+		p.overflowed = true
+		p.buf = msgstore.ProjectionBatch{}
+		clear(p.bufJobs)
+		return 0, true
+	}
+	p.mergeBatchLocked(in)
+	return p.bufCountLocked(), false
+}
+
+func (p *Projector) mergeBatchLocked(in msgstore.ProjectionBatch) {
 	if in.LSN > p.buf.LSN {
 		p.buf.LSN = in.LSN
 	}
@@ -188,23 +250,40 @@ func (p *Projector) appendLiveBatch(in msgstore.ProjectionBatch) int {
 	}
 	p.buf.Attempts = append(p.buf.Attempts, in.Attempts...)
 	p.buf.AuditIntents = append(p.buf.AuditIntents, in.AuditIntents...)
-	return len(p.buf.Events) + len(p.buf.Jobs) + len(p.buf.Attempts) + len(p.buf.AuditIntents)
+}
+
+func (p *Projector) requeueFailedBatch(failed msgstore.ProjectionBatch) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.overflowed || failed.LSN <= p.projectedLSN.Load() {
+		return
+	}
+	failedCount := len(failed.Events) + len(failed.Jobs) + len(failed.Attempts) + len(failed.AuditIntents)
+	if p.bufCountLocked()+failedCount > projectorMaxBufferedItems {
+		p.overflowed = true
+		p.buf = msgstore.ProjectionBatch{}
+		clear(p.bufJobs)
+		return
+	}
+	// Preserve order: merge any newer items accumulated during the failed Apply
+	// AFTER failed so job UpdatedAt ordering and Event order stay monotonic.
+	newer := p.buf
+	p.buf = msgstore.ProjectionBatch{}
+	clear(p.bufJobs)
+	p.mergeBatchLocked(failed)
+	if newer.LSN > 0 || len(newer.Events)+len(newer.Jobs)+len(newer.Attempts)+len(newer.AuditIntents) > 0 {
+		p.mergeBatchLocked(newer)
+	}
 }
 
 // FlushNow forces any buffered coalesced updates out to sink synchronously.
 func (p *Projector) FlushNow(ctx context.Context) error {
-	// Drain any already-queued live batches first.
-	for {
-		select {
-		case b := <-p.inCh:
-			p.appendLiveBatch(b)
-		default:
-			goto flush
-		}
-	}
-flush:
 	p.mu.Lock()
-	if p.buf.LSN == 0 && len(p.buf.Events) == 0 && len(p.buf.Jobs) == 0 && len(p.buf.Attempts) == 0 && len(p.buf.AuditIntents) == 0 {
+	if p.overflowed {
+		p.mu.Unlock()
+		return p.replayFrom(ctx, p.projectedLSN.Load())
+	}
+	if p.buf.LSN == 0 && p.bufCountLocked() == 0 {
 		p.mu.Unlock()
 		return nil
 	}
@@ -215,23 +294,35 @@ flush:
 
 	if err := p.sink.Apply(ctx, batch); err != nil {
 		// Re-queue on failure so nothing is dropped; next tick retries.
-		p.appendLiveBatch(batch)
+		p.requeueFailedBatch(batch)
 		return err
 	}
-	if batch.LSN > p.projectedLSN.Load() {
-		p.projectedLSN.Store(batch.LSN)
-	}
+	advanceAtomicMax(&p.projectedLSN, batch.LSN)
 	return nil
 }
 
-// Run catches up unprojected WAL frames, then coalesces and flushes live
-// commits until ctx is cancelled, performing one final best-effort flush on
-// shutdown.
+// Run catches up unprojected WAL frames (retrying with backoff until success
+// before advancing live cursors), then coalesces and flushes live commits until
+// ctx is cancelled, performing one final best-effort flush on shutdown.
 func (p *Projector) Run(ctx context.Context) {
-	if err := p.CatchUp(ctx); err != nil {
-		if ctx.Err() == nil {
-			slog.Warn("msgstore projector: initial catch-up failed", "err", err)
+	backoff := 250 * time.Millisecond
+	for ctx.Err() == nil {
+		if err := p.CatchUp(ctx); err != nil {
+			if ctx.Err() != nil {
+				return
+			}
+			slog.Warn("msgstore projector: initial catch-up failed; retrying", "err", err, "backoff", backoff)
+			timer := time.NewTimer(backoff)
+			select {
+			case <-ctx.Done(): // shutdown before initial catch-up completed
+				timer.Stop()
+				return
+			case <-timer.C: // retry backoff elapsed
+			}
+			backoff = min(backoff*2, 5*time.Second)
+			continue
 		}
+		break
 	}
 
 	ticker := time.NewTicker(p.flushWindow)
@@ -239,20 +330,18 @@ func (p *Projector) Run(ctx context.Context) {
 
 	for {
 		select {
-		case <-ctx.Done():
+		case <-ctx.Done(): // shutdown
 			drainCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 			if err := p.FlushNow(drainCtx); err != nil {
 				slog.Warn("msgstore projector: shutdown flush failed", "err", err)
 			}
 			cancel()
 			return
-		case b := <-p.inCh:
-			if n := p.appendLiveBatch(b); n >= p.maxItems {
-				if err := p.FlushNow(ctx); err != nil && ctx.Err() == nil {
-					slog.Warn("msgstore projector: batch flush failed", "err", err)
-				}
+		case <-p.wakeCh: // threshold reached or overflow pending
+			if err := p.FlushNow(ctx); err != nil && ctx.Err() == nil {
+				slog.Warn("msgstore projector: batch flush failed", "err", err)
 			}
-		case <-ticker.C:
+		case <-ticker.C: // periodic coalescing flush
 			if err := p.FlushNow(ctx); err != nil && ctx.Err() == nil {
 				slog.Warn("msgstore projector: periodic flush failed", "err", err)
 			}

@@ -139,6 +139,18 @@ func (r *Repository) Delete(ctx context.Context, a *Application, tx *usecasepgx.
 	if err := q.FieldSharedWorkerAppDeleteByApplication(ctx, string(a.ID)); err != nil {
 		return err
 	}
+	if err := q.FeatureFlagOverrideDeleteByApp(ctx, a.ID); err != nil {
+		return err
+	}
+	if err := q.FeatureFlagDeleteByApp(ctx, a.ID); err != nil {
+		return err
+	}
+	if err := q.FeatureFlagRevisionDeleteByApp(ctx, a.ID); err != nil {
+		return err
+	}
+	if err := q.FeatureFlagNotifyChanged(ctx, string(a.ID)); err != nil {
+		return err
+	}
 	return q.ApplicationDelete(ctx, a.ID)
 }
 

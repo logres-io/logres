@@ -200,6 +200,10 @@ func Publish(repo *function.Repository, artifacts artifact.Store, loader *runtim
 			if d.JVM != nil && runtimeName != runtimes.JVM {
 				return zero, publishDescribeError(&abi.DescribeError{Problems: []string{"jvm: only a jvm-runtime function may declare a jvm block"}})
 			}
+			if f.ClientID != nil && d.PlatformToken {
+				return zero, usecase.Validation("PLATFORM_TOKEN_CLIENT_SCOPED_FORBIDDEN",
+					"client-scoped functions may not declare platformToken")
+			}
 
 			// Platform validation on top of abi's own (plan §8.2 WP4 task 2):
 			// every emits type's first segment must be this function's

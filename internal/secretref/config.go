@@ -2,7 +2,6 @@ package secretref
 
 import (
 	"log/slog"
-	"os"
 	"strings"
 	"time"
 
@@ -58,7 +57,7 @@ func splitAllow(v string) []string {
 }
 
 func durationEnv(name string, def time.Duration) time.Duration {
-	v := os.Getenv(name)
+	v := envutil.Get(name)
 	if v == "" {
 		return def
 	}

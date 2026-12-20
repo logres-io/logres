@@ -170,14 +170,22 @@ func (r *Repository) InsertTraceRecords(ctx context.Context, recs []TraceLogReco
 	_, err := r.pool.Exec(ctx, `
 		INSERT INTO fng_trace_log (id, function_id, version, invocation_id, correlation_id, reference,
 		                           context, kind, level, message, data, at, runner_id, created_at)
-		SELECT t.id, t.function_id, t.version, t.invocation_id, t.correlation_id, t.reference,
+		SELECT DISTINCT ON (t.id)
+		       t.id, t.function_id, t.version, t.invocation_id, t.correlation_id, t.reference,
 		       t.context, t.kind, t.level, t.message, t.data::jsonb, t.at, t.runner_id, t.created_at
 		  FROM unnest($1::text[], $2::text[], $3::int[], $4::text[], $5::text[], $6::text[],
 		              $7::text[], $8::text[], $9::text[], $10::text[], $11::text[], $12::timestamptz[],
 		              $13::text[], $14::timestamptz[])
 		       AS t(id, function_id, version, invocation_id, correlation_id, reference,
 		            context, kind, level, message, data, at, runner_id, created_at)
-		ON CONFLICT (id) DO NOTHING`,
+		 WHERE NOT EXISTS (
+		     SELECT 1 FROM fng_trace_log x
+		     WHERE x.id = t.id
+		       AND x.created_at >= t.created_at - INTERVAL '24 hours'
+		       AND x.created_at <= t.created_at + INTERVAL '24 hours'
+		 )
+		 ORDER BY t.id
+		ON CONFLICT (id, created_at) DO NOTHING`,
 		ids, fids, versions, invs, corrs, refs, ctxs, kinds, levels, msgs, data, ats, runners, created)
 	return err
 }
@@ -296,13 +304,13 @@ func (r *Repository) PruneTraceLog(ctx context.Context, functionID string, befor
 		var err error
 		if functionID == "" {
 			ct, e := r.pool.Exec(ctx, `
-				DELETE FROM fng_trace_log WHERE id IN (
-				    SELECT id FROM fng_trace_log WHERE created_at < $1 LIMIT $2)`, before, chunk)
+				DELETE FROM fng_trace_log WHERE (id, created_at) IN (
+				    SELECT id, created_at FROM fng_trace_log WHERE created_at < $1 LIMIT $2)`, before, chunk)
 			tag, err = ct.RowsAffected(), e
 		} else {
 			ct, e := r.pool.Exec(ctx, `
-				DELETE FROM fng_trace_log WHERE id IN (
-				    SELECT id FROM fng_trace_log WHERE function_id = $1 AND created_at < $2 LIMIT $3)`,
+				DELETE FROM fng_trace_log WHERE (id, created_at) IN (
+				    SELECT id, created_at FROM fng_trace_log WHERE function_id = $1 AND created_at < $2 LIMIT $3)`,
 				functionID, before, chunk)
 			tag, err = ct.RowsAffected(), e
 		}

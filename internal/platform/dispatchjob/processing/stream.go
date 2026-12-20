@@ -8,6 +8,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"runtime/debug"
 	"strings"
 	"time"
 
@@ -50,6 +51,12 @@ type streamStore interface {
 // queue redelivers rather than dropping the message.
 func (h *Handler) serveStream(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
+	defer func() {
+		if rec := recover(); rec != nil {
+			slog.Error("dispatch stream-process: panic", "panic", rec, "stack", string(debug.Stack()))
+			unavailable(w, "internal error")
+		}
+	}()
 
 	var req streamProcessRequest
 	if err := json.NewDecoder(io.LimitReader(r.Body, maxStreamProcessBodyBytes)).Decode(&req); err != nil {
@@ -94,6 +101,22 @@ func (h *Handler) serveStream(w http.ResponseWriter, r *http.Request) {
 
 	job := jobFromStreamPayload(jobID, sp, string(rawPayload))
 	now := time.Now().UTC()
+
+	// If an earlier delivery of this queue message already materialized the job
+	// (e.g. held or failed attempt 1 before an interrupted queue ACK), drop the
+	// duplicate copy without re-POSTing to the subscriber.
+	if h.streamStore == nil && h.repo != nil {
+		existing, err := h.repo.FindByID(ctx, jobID)
+		if err != nil {
+			slog.Error("dispatch stream-process: check existing job failed", "job_id", jobID, "err", err)
+			unavailable(w, "load failed")
+			return
+		}
+		if existing != nil {
+			writeJSON(w, http.StatusOK, processResponse{Ack: true, Message: "already materialized"})
+			return
+		}
+	}
 
 	// Past expiry (subscription maxAgeSeconds): drop without delivering and
 	// without writing to Postgres.
@@ -224,20 +247,29 @@ func (h *Handler) materializeStreamFailure(ctx context.Context, job *dispatchjob
 			}
 		}
 	}
-	inserted, err := h.repo.CreateBatch(ctx, jobs)
-	if err != nil {
-		return fmt.Errorf("insert materialized job: %w", err)
+	if h.repo.HasWriteStore() {
+		// Prevent the in-memory msgstore scheduler from claiming the newly
+		// created PENDING row during the brief window before advance records
+		// the post-attempt status or retry schedule.
+		guardUntil := time.Now().UTC().Add(5 * time.Minute)
+		jobs[0].ScheduledFor = &guardUntil
 	}
-	if len(inserted) == 0 {
-		// Already materialized by an earlier delivery of the same queue
-		// message: do not duplicate attempt 1 or overwrite its status.
-		slog.Info("dispatch stream-process: job already materialized; skipping duplicate advance", "job_id", job.ID)
+	return h.repo.WithTx(ctx, func(txRepo *dispatchjob.Repository) error {
+		inserted, err := txRepo.CreateBatch(ctx, jobs)
+		if err != nil {
+			return fmt.Errorf("insert materialized job: %w", err)
+		}
+		if len(inserted) == 0 {
+			// Already materialized by an earlier delivery of the same queue
+			// message: do not duplicate attempt 1 or overwrite its status.
+			slog.Info("dispatch stream-process: job already materialized; skipping duplicate advance", "job_id", job.ID)
+			return nil
+		}
+		if !h.advance(ctx, txRepo.RecordingAttempt(job.ID, attempt), job, 1, res, attempt) {
+			return errors.New("advance materialized job failed")
+		}
 		return nil
-	}
-	if !h.advance(ctx, h.repo.RecordingAttempt(job.ID, attempt), job, 1, res, attempt) {
-		return errors.New("advance materialized job failed")
-	}
-	return nil
+	})
 }
 
 func jobFromStreamPayload(jobID string, sp *common.StreamPayload, rawPayload string) *dispatchjob.DispatchJob {

@@ -12,6 +12,7 @@ import (
 	"github.com/logres-io/go-sdk/usecasepgx"
 	"github.com/logres-io/logres/internal/ids"
 	"github.com/logres-io/logres/internal/platform/application"
+	"github.com/logres-io/logres/internal/platform/auth/passwordhash"
 	"github.com/logres-io/logres/internal/platform/principal"
 	"github.com/logres-io/logres/internal/platform/role"
 	"github.com/logres-io/logres/internal/platform/serviceaccount"
@@ -213,6 +214,18 @@ func SyncPrincipals(principals *principal.Repository, roles *role.Repository, cl
 					})
 				}
 				if existing != nil {
+					if existing.Synthetic && roles != nil {
+						for _, name := range assignable {
+							r, ferr := roles.FindByName(ctx, name.String())
+							if ferr != nil {
+								return nil, usecase.Internal("REPO", "find_role failed", ferr)
+							}
+							if r != nil && (r.IsPlatform() || roleHasPlatformPermission(r)) {
+								return nil, usecase.BusinessRule("SYNTHETIC_PLATFORM_ROLE_FORBIDDEN",
+									"Synthetic users cannot be assigned platform roles: "+name.String())
+							}
+						}
+					}
 					// Merge (F13, Java Principal.syncSourcedRoles): replace only
 					// this sync's own SDK_SYNC set (belongsToThisSync), keeping
 					// every other assignment, another application's SDK_SYNC
@@ -238,7 +251,11 @@ func SyncPrincipals(principals *principal.Repository, roles *role.Repository, cl
 					changed = append(changed, role.ChangedRoles(roleNames(existing.Roles), roleNames(merged))...)
 					existing.Roles = merged
 					existing.Name = in.Name
-					existing.Active = in.Active
+					if existing.Active && !in.Active {
+						existing.Deactivate()
+					} else {
+						existing.Active = in.Active
+					}
 					existing.UpdatedAt = now
 					// Never on an existing principal, whoever the caller (F13, owner
 					// ruling 2026-09-25, as Java and Rust): a hash is a credential for
@@ -274,6 +291,10 @@ func SyncPrincipals(principals *principal.Repository, roles *role.Repository, cl
 				// bcrypt hash) so the user keeps their password; login verifies and
 				// re-encodes it to the native scheme on first success.
 				if in.PasswordHash != nil && *in.PasswordHash != "" {
+					if err := passwordhash.ValidateHash(*in.PasswordHash); err != nil {
+						return nil, usecase.Validation("INVALID_PASSWORD_HASH",
+							"passwordHash is not a valid bounded Argon2 or bcrypt hash")
+					}
 					p.SetPasswordHash(*in.PasswordHash)
 				}
 				saves = append(saves, usecasepgx.SyncSaveItem[principal.Principal]{

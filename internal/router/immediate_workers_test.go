@@ -262,8 +262,8 @@ func TestStopReleasesIdleWorkers(t *testing.T) {
 	assert.Equal(t, 0, p.workers.idleCount())
 }
 
-// A stopped pool still starts what is already queued (handing back what its
-// consumer cancelled), on workers that leave right after.
+// A stopped pool finishes its in-flight delivery, NACKs any still-queued
+// immediate messages back to the broker, and keeps no idle workers.
 func TestStoppedPoolStillDrainsItsQueueAndKeepsNoWorkers(t *testing.T) {
 	med := &peakMediator{release: make(chan struct{})}
 	c := &grConsumer{id: "q1"}
@@ -277,8 +277,9 @@ func TestStoppedPoolStillDrainsItsQueueAndKeepsNoWorkers(t *testing.T) {
 	}
 	p.Stop()
 	close(med.release)
-	grWaitFor(t, func() bool { return c.acks.Load() == 6 }, 3*time.Second)
+	grWaitFor(t, func() bool { return c.acks.Load() == 1 && c.nacks.Load() == 5 }, 3*time.Second)
 	grWaitFor(t, func() bool { return p.workers.live.Load() == 0 }, time.Second)
+	assert.Equal(t, uint32(0), p.QueueSize())
 }
 
 // An idle pool sheds its workers once they have waited out the idle timeout.

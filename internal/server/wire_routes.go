@@ -905,6 +905,10 @@ func newStreamDispatcher(pool *pgxpool.Pool, cfg EnvCfg, repos *repoSet, setting
 	if pool == nil {
 		return nil
 	}
+	if settings.MsgStore {
+		slog.Info("stream event dispatcher disabled under FC_DISPATCH_QUEUE_TYPE=MSGSTORE: falling back to durable event fan-out")
+		return nil
+	}
 	signer, err := newDispatchAuthVerifier()
 	if err != nil {
 		slog.Warn("stream event dispatcher disabled: cannot derive dispatch-auth secret", "err", err)

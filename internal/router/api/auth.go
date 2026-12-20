@@ -1,6 +1,7 @@
 package api
 
 import (
+	"crypto/sha256"
 	"crypto/subtle"
 	"net/http"
 	"strings"
@@ -78,6 +79,12 @@ func IsPublicPath(path string) bool {
 	return false
 }
 
+// IsPublicRequest reports whether r targets a public probe/spec/docs route
+// relative to the router subrouter mount prefix.
+func IsPublicRequest(r *http.Request) bool {
+	return IsPublicPath(mountRelativePath(r))
+}
+
 // BasicAuthMiddleware returns a chi-compatible middleware that enforces
 // HTTP BasicAuth on every non-public route. A zero Config disables auth
 // (returns the identity middleware) so callers can wire it
@@ -91,19 +98,21 @@ func BasicAuthMiddleware(cfg BasicAuthConfig) func(http.Handler) http.Handler {
 	if realm == "" {
 		realm = "FlowCatalyst Router"
 	}
-	expectedUser := []byte(cfg.Username)
-	expectedPass := []byte(cfg.Password)
+	wantUser := sha256.Sum256([]byte(cfg.Username))
+	wantPass := sha256.Sum256([]byte(cfg.Password))
 
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if IsPublicPath(mountRelativePath(r)) {
+			if IsPublicRequest(r) {
 				next.ServeHTTP(w, r)
 				return
 			}
 			user, pass, ok := r.BasicAuth()
-			if !ok ||
-				subtle.ConstantTimeCompare([]byte(user), expectedUser) != 1 ||
-				subtle.ConstantTimeCompare([]byte(pass), expectedPass) != 1 {
+			gotUser := sha256.Sum256([]byte(user))
+			gotPass := sha256.Sum256([]byte(pass))
+			uMatch := subtle.ConstantTimeCompare(gotUser[:], wantUser[:])
+			pMatch := subtle.ConstantTimeCompare(gotPass[:], wantPass[:])
+			if !ok || (uMatch&pMatch) != 1 {
 				w.Header().Set("WWW-Authenticate", `Basic realm="`+realm+`", charset="UTF-8"`)
 				http.Error(w, "unauthorized", http.StatusUnauthorized)
 				return

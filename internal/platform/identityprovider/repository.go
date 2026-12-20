@@ -20,11 +20,22 @@ import (
 // the IdP may confer via role sync). AllowedEmailDomains is derived on read
 // from tnt_email_domain_mappings — the mapping table owns domain → IdP
 // routing; the legacy allowed_domains junction is dead (cleared on delete).
-type Repository struct{ q *dbq.Queries }
+type Repository struct {
+	q    *dbq.Queries
+	pool *pgxpool.Pool
+}
 
 // NewRepository wires a repo.
 func NewRepository(pool *pgxpool.Pool) *Repository {
-	return &Repository{q: dbq.New(pool)}
+	return &Repository{q: dbq.New(pool), pool: pool}
+}
+
+// Pool returns the underlying database pool, or nil when constructed without one.
+func (r *Repository) Pool() *pgxpool.Pool {
+	if r == nil {
+		return nil
+	}
+	return r.pool
 }
 
 // FindByID loads by id.

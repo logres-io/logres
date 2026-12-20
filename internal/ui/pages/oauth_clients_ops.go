@@ -13,6 +13,8 @@ import (
 	authapi "github.com/logres-io/logres/internal/platform/auth/api"
 	authops "github.com/logres-io/logres/internal/platform/auth/operations"
 	"github.com/logres-io/logres/internal/platform/portalidentity"
+	"github.com/logres-io/logres/internal/platform/principal"
+	"github.com/logres-io/logres/internal/platform/role"
 	"github.com/logres-io/logres/internal/platform/shared/auth"
 )
 
@@ -53,7 +55,9 @@ type OAuthClientCommands interface {
 // OAuthClientOps runs the OAuth client use cases through the unit of work,
 // exactly as internal/platform/auth/api does.
 type OAuthClientOps struct {
-	Repo *platformauth.OAuthClientRepo
+	Repo       *platformauth.OAuthClientRepo
+	Principals authapi.PrincipalFinder
+	Roles      *role.Repository
 	// PortalApps resolves a portal app to its owning client, as the API does.
 	PortalApps *portalidentity.AppRepository
 	UoW        *usecasepgx.UnitOfWork
@@ -68,6 +72,21 @@ type OAuthClientOps struct {
 // Create runs CreateOAuthClient and collects the plaintext secret the use
 // case stashed for this client.
 func (o OAuthClientOps) Create(ctx context.Context, cmd authops.CreateOAuthClientCommand) (IssuedOAuthClient, error) {
+	principals := o.Principals
+	if principals == nil && o.Repo != nil && o.Repo.Pool() != nil {
+		principals = principal.NewRepository(o.Repo.Pool())
+	}
+	roles := o.Roles
+	if roles == nil && o.Repo != nil && o.Repo.Pool() != nil {
+		roles = role.NewRepository(o.Repo.Pool())
+	}
+	var rolePerms role.PermissionsOf
+	if roles != nil {
+		rolePerms = role.PermissionsFrom(roles)
+	}
+	if err := authapi.ValidateLinkedPrincipal(ctx, principals, rolePerms, cmd.PrincipalID); err != nil {
+		return IssuedOAuthClient{}, err
+	}
 	if err := authapi.ResolvePortalApp(ctx, o.PortalApps, cmd.PortalAppID, &cmd.PortalClientID); err != nil {
 		return IssuedOAuthClient{}, err
 	}

@@ -225,6 +225,35 @@ WHERE id = $1 AND locked = FALSE;
 DELETE FROM ffg_client_overrides
 WHERE flag_id = $1;
 
+-- name: FeatureFlagDeleteByApp :exec
+DELETE FROM ffg_flags
+WHERE application_id = $1;
+
+-- name: FeatureFlagOverrideDeleteByApp :exec
+DELETE FROM ffg_client_overrides
+WHERE application_id = $1;
+
+-- name: FeatureFlagRevisionDeleteByApp :exec
+DELETE FROM ffg_app_revisions
+WHERE application_id = $1;
+
+-- name: FeatureFlagOverrideDeleteByClient :exec
+DELETE FROM ffg_client_overrides
+WHERE client_id = $1;
+
+-- name: FeatureFlagOverrideListDistinctAppsByClient :many
+SELECT DISTINCT application_id
+FROM ffg_client_overrides
+WHERE client_id = $1
+ORDER BY application_id ASC;
+
+-- name: FeatureFlagOverrideExistsForAppAndClient :one
+SELECT EXISTS (
+    SELECT 1
+    FROM ffg_client_overrides
+    WHERE application_id = $1 AND client_id = $2
+);
+
 -- name: FeatureFlagClientStatusGet :one
 SELECT status
 FROM tnt_clients

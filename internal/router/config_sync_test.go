@@ -388,3 +388,27 @@ func TestRetryableStatus(t *testing.T) {
 		assert.Equal(t, tc.want, retryableStatus(tc.code, tc.authenticated), "status %d authenticated=%v", tc.code, tc.authenticated)
 	}
 }
+
+func TestFetchRejectsOversizedConfigBody(t *testing.T) {
+	chunk := make([]byte, 64<<10)
+	for i := range chunk {
+		chunk[i] = ' '
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte(`{"processingPools":[],"queues":[]}`))
+		// Stream trailing whitespace past 32 MiB; client stops reading after 32 MiB + 1.
+		for range 520 {
+			if _, err := w.Write(chunk); err != nil {
+				return
+			}
+		}
+	}))
+	t.Cleanup(srv.Close)
+
+	cs := NewConfigSource(srv.URL)
+	cs.MaxAttempts = 1
+	_, err := cs.fetchWithRetry(context.Background(), srv.URL)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "exceeds")
+}

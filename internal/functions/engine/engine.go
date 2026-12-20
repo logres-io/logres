@@ -287,8 +287,13 @@ func (m *Module) Instantiate(ctx context.Context, cfg InstanceConfig) (*Instance
 		inst.deadline = mod.ExportedFunction(ExportJSDeadline)
 	}
 	if m.hasInit {
-		if _, err := mod.ExportedFunction(abi.ExportInitialize).Call(withState(ctx, nil)); err != nil {
-			err = inst.classify(ctx, err)
+		initCtx, st := withState(ctx, nil)
+		if _, err := mod.ExportedFunction(abi.ExportInitialize).Call(initCtx); err != nil {
+			if st.trapErr != nil {
+				err = st.trapErr
+			} else {
+				err = inst.classify(ctx, err)
+			}
 			_ = inst.Close(context.Background())
 			return nil, fmt.Errorf("engine: _initialize: %w", err)
 		}
@@ -307,15 +312,23 @@ func (i *Instance) preload(ctx context.Context, p *Preload) error {
 	if fn == nil {
 		return &LoadError{Code: LoadExportMissing, Detail: "the module does not export " + p.Export}
 	}
-	ctx = withState(ctx, nil)
+	ctx, st := withState(ctx, nil)
 	r, err := i.alloc.Call(ctx, uint64(len(p.Data)))
 	if err != nil {
+		if st.trapErr != nil {
+			i.broken = true
+			return &LoadError{Code: LoadInstantiate, Detail: "preload: " + st.trapErr.Error()}
+		}
 		return &LoadError{Code: LoadInstantiate, Detail: "preload: " + i.classify(ctx, err).Error()}
 	}
 	if !i.mod.Memory().Write(uint32(r[0]), p.Data) {
 		return &LoadError{Code: LoadInstantiate, Detail: "preload: fc_alloc returned a buffer outside memory"}
 	}
 	rc, err := i.run(ctx, fn, r[0], uint64(len(p.Data)))
+	if st.trapErr != nil {
+		i.broken = true
+		return &LoadError{Code: LoadInstantiate, Detail: "preload: " + st.trapErr.Error()}
+	}
 	if err != nil {
 		return &LoadError{Code: LoadInstantiate, Detail: "preload: " + i.classify(ctx, err).Error()}
 	}
@@ -374,10 +387,14 @@ func (i *Instance) invoke(ctx context.Context, fn api.Function, host Host, input
 	if i.broken {
 		return nil, errors.New("engine: instance is broken")
 	}
-	ctx = withState(ctx, host)
+	ctx, st := withState(ctx, host)
 	var params []uint64
 	if withInput {
-		r, err := i.alloc.Call(ctx, uint64(len(input)))
+		r, err := i.callFn(ctx, i.alloc, uint64(len(input)))
+		if st.trapErr != nil {
+			i.broken = true
+			return nil, st.trapErr
+		}
 		if err != nil {
 			return nil, i.classify(ctx, err)
 		}
@@ -389,6 +406,10 @@ func (i *Instance) invoke(ctx context.Context, fn api.Function, host Host, input
 		params = []uint64{uint64(ptr), uint64(len(input))}
 	}
 	r, err := i.run(ctx, fn, params...)
+	if st.trapErr != nil {
+		i.broken = true
+		return nil, st.trapErr
+	}
 	if err != nil {
 		return nil, i.classify(ctx, err)
 	}
@@ -459,9 +480,20 @@ var stuckGrace = 2 * time.Second
 // time (QuickJS interrupts itself when it passes), the call runs on its own
 // goroutine, and a watchdog abandons it stuckGrace after the deadline if the
 // guest still has not returned.
+func (i *Instance) callFn(ctx context.Context, fn api.Function, params ...uint64) (r []uint64, err error) {
+	defer func() {
+		if p := recover(); p != nil {
+			i.broken = true
+			i.e.log.Error("function execution recovered panic", "panic", p)
+			err = fmt.Errorf("%w: %v", ErrTrap, p)
+		}
+	}()
+	return fn.Call(ctx, params...)
+}
+
 func (i *Instance) run(ctx context.Context, fn api.Function, params ...uint64) ([]uint64, error) {
 	if i.deadline == nil {
-		return fn.Call(ctx, params...)
+		return i.callFn(ctx, fn, params...)
 	}
 	limit := cooperativeFallback
 	dl, hasDeadline := ctx.Deadline()
@@ -473,7 +505,7 @@ func (i *Instance) run(ctx context.Context, fn api.Function, params ...uint64) (
 	}
 	// Round up: the guest must never stop before the context would have.
 	ms := uint64((limit + time.Millisecond - 1) / time.Millisecond)
-	if _, err := i.deadline.Call(ctx, ms); err != nil {
+	if _, err := i.callFn(ctx, i.deadline, ms); err != nil {
 		return nil, err
 	}
 	type result struct {
@@ -482,7 +514,7 @@ func (i *Instance) run(ctx context.Context, fn api.Function, params ...uint64) (
 	}
 	done := make(chan result, 1)
 	go func() {
-		r, err := fn.Call(ctx, params...)
+		r, err := i.callFn(ctx, fn, params...)
 		done <- result{r, err}
 	}()
 	watchdog := time.NewTimer(limit + stuckGrace)

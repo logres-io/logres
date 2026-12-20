@@ -112,14 +112,15 @@ func (p *ClientCredentialsProvider) refreshLocked(ctx context.Context) error {
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		body, _ := io.ReadAll(resp.Body)
+		body, _ := io.ReadAll(io.LimitReader(resp.Body, maxOAuthErrorBytes))
 		return newErr(KindTokenExchange,
 			fmt.Sprintf("client_credentials grant failed (%d): %s", resp.StatusCode, body))
 	}
 	var out TokenResponse
-	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
+	if err := json.NewDecoder(io.LimitReader(resp.Body, maxOAuthResponseBytes)).Decode(&out); err != nil {
 		return newErr(KindTokenExchange, "parse token response: "+err.Error())
 	}
+	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, oauthDrainBytes))
 	if out.AccessToken == "" {
 		return newErr(KindTokenExchange, "token response missing access_token")
 	}

@@ -157,13 +157,13 @@ func (r *RefreshTokenRepository) replayOrRevoke(ctx context.Context, tokenHash s
 	if err != nil || prior == nil || prior.ReplacedBy == nil || prior.TokenFamily == nil {
 		return RotationResult{}, nil
 	}
+	if authorize != nil {
+		if aerr := authorize(prior); aerr != nil {
+			return RotationResult{Stored: prior}, aerr
+		}
+	}
 	if leeway := ReplayLeeway(); leeway > 0 && prior.RevokedAt != nil && time.Since(*prior.RevokedAt) <= leeway {
 		if next, ferr := r.FindValidByHash(ctx, *prior.ReplacedBy); ferr == nil && next != nil {
-			if authorize != nil {
-				if aerr := authorize(prior); aerr != nil {
-					return RotationResult{Stored: prior}, aerr
-				}
-			}
 			raw, sibling, serr := successorOf(prior)
 			if serr != nil {
 				return RotationResult{Stored: prior}, serr

@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -229,4 +230,42 @@ func TestWatchIdleTimeoutResetsOnKeepalive(t *testing.T) {
 	})
 	require.NoError(t, err)
 	assert.Equal(t, "9", got)
+}
+
+func TestWatchIgnoresUnterminatedFrameOnPrematureEOF(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/event-stream")
+		w.WriteHeader(http.StatusOK)
+		// First frame properly terminated by blank line; second frame truncated mid-stream at EOF.
+		_, _ = fmt.Fprint(w, "event: rev\ndata: {\"revision\":\"10\"}\n\nevent: rev\ndata: {\"revision\":\"11\"}")
+	}))
+	defer srv.Close()
+
+	var revs []string
+	fc := flags.New(client.New(srv.URL, client.WithToken("tok")))
+	err := fc.Watch(context.Background(), "orders", func(rev string) {
+		revs = append(revs, rev)
+	})
+	assert.ErrorIs(t, err, io.EOF)
+	assert.Equal(t, []string{"10"}, revs, "unterminated SSE frame without trailing blank line must not be dispatched")
+}
+
+func TestWatchRejectsOversizedSSEEventData(t *testing.T) {
+	line := "data: " + strings.Repeat("x", 32*1024) + "\n"
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/event-stream")
+		w.WriteHeader(http.StatusOK)
+		// Stream > 16 MiB of data lines without any blank line.
+		for range 540 {
+			if _, err := io.WriteString(w, line); err != nil {
+				return
+			}
+		}
+	}))
+	defer srv.Close()
+
+	fc := flags.New(client.New(srv.URL, client.WithToken("tok")))
+	err := fc.Watch(context.Background(), "orders", nil)
+	require.Error(t, err)
+	assert.ErrorIs(t, err, flags.ErrSSEEventTooLarge)
 }

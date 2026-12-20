@@ -108,3 +108,57 @@ func TestVerifyArgon2iAndNeedsRehash(t *testing.T) {
 		t.Fatal("argon2id with non-default params should need rehash")
 	}
 }
+
+func TestValidateHashAndDecodeBounds(t *testing.T) {
+	salt16 := base64.RawStdEncoding.EncodeToString(make([]byte, 16))
+	hash32 := base64.RawStdEncoding.EncodeToString(make([]byte, 32))
+	shortSalt := base64.RawStdEncoding.EncodeToString(make([]byte, 4))
+	longSalt := base64.RawStdEncoding.EncodeToString(make([]byte, 129))
+	shortHash := base64.RawStdEncoding.EncodeToString(make([]byte, 8))
+	longHash := base64.RawStdEncoding.EncodeToString(make([]byte, 129))
+
+	invalid := []string{
+		"",
+		fmt.Sprintf("$argon2id$v=19$m=65536,t=3,p=0$%s$%s", salt16, hash32),    // p=0 (would panic argon2)
+		fmt.Sprintf("$argon2id$v=19$m=65536,t=3,p=17$%s$%s", salt16, hash32),   // p > 16
+		fmt.Sprintf("$argon2id$v=19$m=65536,t=0,p=4$%s$%s", salt16, hash32),    // t=0 (would panic argon2)
+		fmt.Sprintf("$argon2id$v=19$m=65536,t=33,p=4$%s$%s", salt16, hash32),   // t > 32
+		fmt.Sprintf("$argon2id$v=19$m=16,t=3,p=4$%s$%s", salt16, hash32),       // m < 8*p
+		fmt.Sprintf("$argon2id$v=19$m=1048576,t=3,p=4$%s$%s", salt16, hash32),  // m > 256 MiB
+		fmt.Sprintf("$argon2id$v=19$m=65536,t=3,p=4$%s$%s", shortSalt, hash32), // salt < 8B
+		fmt.Sprintf("$argon2id$v=19$m=65536,t=3,p=4$%s$%s", longSalt, hash32),  // salt > 128B
+		fmt.Sprintf("$argon2id$v=19$m=65536,t=3,p=4$%s$%s", salt16, shortHash), // hash < 16B
+		fmt.Sprintf("$argon2id$v=19$m=65536,t=3,p=4$%s$%s", salt16, longHash),  // hash > 128B
+		"$2y$31$abcdefghijklmnopqrstuuABCDEFGHIJKLMNOPQRSTUVWXYZ01234",         // bcrypt cost > 16 (DoS)
+		"$2y$03$abcdefghijklmnopqrstuuABCDEFGHIJKLMNOPQRSTUVWXYZ01234",         // bcrypt cost < 4
+		"$2x$10$abcdefghijklmnopqrstuuABCDEFGHIJKLMNOPQRSTUVWXYZ01234",         // unsupported bcrypt variant
+		"$2y$10$too-short", // truncated bcrypt
+	}
+	for _, bad := range invalid {
+		if err := ValidateHash(bad); !errors.Is(err, ErrInvalidHash) {
+			t.Errorf("ValidateHash(%q) = %v, want ErrInvalidHash", bad, err)
+		}
+		if err := Verify("pw", bad); !errors.Is(err, ErrInvalidHash) {
+			t.Errorf("Verify(%q) = %v, want ErrInvalidHash", bad, err)
+		}
+	}
+
+	native, err := Hash("S3cret!")
+	if err != nil {
+		t.Fatalf("Hash: %v", err)
+	}
+	bc, err := bcrypt.GenerateFromPassword([]byte("S3cret!"), 10)
+	if err != nil {
+		t.Fatalf("bcrypt: %v", err)
+	}
+	for _, good := range []string{
+		native,
+		string(bc),
+		strings.Replace(string(bc), "$2a$", "$2y$", 1),
+		strings.Replace(string(bc), "$2a$", "$2b$", 1),
+	} {
+		if err := ValidateHash(good); err != nil {
+			t.Errorf("ValidateHash(%q) failed: %v", good, err)
+		}
+	}
+}

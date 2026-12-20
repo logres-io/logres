@@ -39,6 +39,10 @@ const (
 	// MaxPathLen is the maximum length of a manifest file path.
 	MaxPathLen = 512
 
+	// DefaultMaxClockSkew bounds how far in the future payload.IssuedAt may be
+	// relative to Now when VerifyOptions.MaxClockSkew is zero.
+	DefaultMaxClockSkew = 5 * time.Minute
+
 	// AlgEdDSA selects Ed25519 signing for fc-file-sig/v1.
 	AlgEdDSA = "EdDSA"
 	// AlgRS256 selects RSASSA-PKCS1-v1_5 with SHA-256 signing for fc-file-sig/v1.
@@ -166,7 +170,11 @@ type VerifyOptions struct {
 	// MaxAge, when positive, rejects manifests whose issuedAt is older than MaxAge
 	// relative to Now (or time.Now().UTC() when Now is zero).
 	MaxAge time.Duration
-	// Now overrides the current time used for MaxAge checks (defaults to time.Now().UTC()).
+	// MaxClockSkew bounds how far into the future payload.IssuedAt may be
+	// relative to Now. Zero or negative defaults to DefaultMaxClockSkew (5m).
+	MaxClockSkew time.Duration
+	// Now overrides the current time used for MaxAge and clock-skew checks
+	// (defaults to time.Now().UTC()).
 	Now time.Time
 }
 

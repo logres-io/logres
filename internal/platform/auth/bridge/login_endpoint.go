@@ -798,11 +798,28 @@ func (e *LoginEndpoint) handleCallback(w http.ResponseWriter, r *http.Request) {
 			httperror.Write(w, err)
 			return
 		}
-	} else if herr := e.principals.LowercaseEmail(r.Context(), p); herr != nil {
-		// Self-heal a legacy mixed-case row in place. Non-fatal: the user is
-		// already authenticated; if the write fails we just retry next login.
-		slog.Warn("OIDC login: email lowercase self-heal failed; continuing",
-			"principalId", p.ID, "err", herr)
+	} else {
+		if !p.Active {
+			e.recordSSOAttempt(r, isPortal, loginState, loginattempt.OutcomeFailure, &email, ids.StringPtr(&p.ID), "SSO: account is inactive")
+			httperror.Write(w, usecase.Authorization("ACCOUNT_INACTIVE", "This account is deactivated"))
+			return
+		}
+		if p.Synthetic {
+			e.recordSSOAttempt(r, isPortal, loginState, loginattempt.OutcomeFailure, &email, ids.StringPtr(&p.ID), "SSO: synthetic account forbidden")
+			httperror.Write(w, usecase.Authorization("SYNTHETIC_SSO_FORBIDDEN", "Synthetic accounts cannot sign in via SSO"))
+			return
+		}
+		if herr := e.principals.LowercaseEmail(r.Context(), p); herr != nil {
+			// Self-heal a legacy mixed-case row in place. Non-fatal: the user is
+			// already authenticated; if the write fails we just retry next login.
+			slog.Warn("OIDC login: email lowercase self-heal failed; continuing",
+				"principalId", p.ID, "err", herr)
+		}
+	}
+	if p != nil && (!p.Active || p.Synthetic) {
+		e.recordSSOAttempt(r, isPortal, loginState, loginattempt.OutcomeFailure, &email, ids.StringPtr(&p.ID), "SSO: account is not eligible for interactive SSO")
+		httperror.Write(w, usecase.Authorization("ACCOUNT_INACTIVE", "Account is not active"))
+		return
 	}
 	// IDP→platform role sync is a mapping-flow feature: provider-direct logins
 	// have no mapping (and portal roles are portal-side data), so skipping it

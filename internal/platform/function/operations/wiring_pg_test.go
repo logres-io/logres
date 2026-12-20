@@ -670,12 +670,12 @@ func TestSettings_SecretAndDB_WriteOnly(t *testing.T) {
 	f := newTestFunctionFixture(t, "app_optsetwo00001", "optsetwoapp", "wo-fn")
 
 	for _, kind := range []function.SettingKind{function.SettingSecret, function.SettingDB} {
-		key := "K"
+		key, val := "K", "s3cr3t"
 		if kind == function.SettingDB {
-			key = "maindb"
+			key, val = "maindb", "postgres://u:s3cr3t@db.example.com:5432/app"
 		}
 		setting, err := usecaseop.RunTx(operatorCtx(), f.uow, operations.PutSetting(f.repo),
-			operations.PutSettingCommand{FunctionID: f.fn.ID, Kind: kind, Key: key, Value: "s3cr3t"}, testpg.TestEC())
+			operations.PutSettingCommand{FunctionID: f.fn.ID, Kind: kind, Key: key, Value: val}, testpg.TestEC())
 		require.NoError(t, err)
 		assert.Empty(t, setting.Value, "PutSetting must never echo a SECRET/DB value back")
 

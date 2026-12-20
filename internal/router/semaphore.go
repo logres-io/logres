@@ -3,9 +3,12 @@ package router
 import (
 	"container/list"
 	"context"
+	"errors"
 	"sync"
 	"sync/atomic"
 )
+
+var errSemaphoreStopped = errors.New("pool stopped")
 
 // semaphore is a counting semaphore whose limit can change while it is in use.
 // It is what bounds a pool's concurrent deliveries.
@@ -40,6 +43,12 @@ func newSemaphore(limit uint32) *semaphore {
 // acquire takes a slot, blocking until one is free or ctx is done. A nil error
 // always pairs with exactly one release; an error means no slot was taken.
 func (s *semaphore) acquire(ctx context.Context) error {
+	return s.acquireOrStop(ctx, nil)
+}
+
+// acquireOrStop takes a slot, blocking until one is free, ctx is done, or
+// stopCh is closed.
+func (s *semaphore) acquireOrStop(ctx context.Context, stopCh <-chan struct{}) error {
 	s.mu.Lock()
 	if s.held < s.limit.Load() && s.waiters.Len() == 0 {
 		s.held++
@@ -53,9 +62,19 @@ func (s *semaphore) acquire(ctx context.Context) error {
 	s.mu.Unlock()
 
 	select {
-	case <-ready:
+	case <-ready: // slot granted
 		return nil
-	case <-ctx.Done():
+	case <-stopCh: // pool stopped
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		select {
+		case <-ready:
+			return nil
+		default:
+			s.waiters.Remove(elem)
+			return errSemaphoreStopped
+		}
+	case <-ctx.Done(): // caller context cancelled
 		s.mu.Lock()
 		defer s.mu.Unlock()
 		select {

@@ -203,6 +203,9 @@ type State struct {
 	GroupFlush    GroupFlushProvider
 	EventCounters EventCountersProvider
 
+	// DevMode gates dev-only synthetic load endpoints such as POST /api/seed/messages.
+	DevMode bool
+
 	// Mocks is the counter set for /api/test/*. Created automatically by
 	// FromServer; tests can substitute their own.
 	Mocks *MockState
@@ -228,6 +231,7 @@ func FromServer(s *router.Server) *State {
 		BlockedGroups: managerBlockedGroupsAdapter{m: s.Manager},
 		GroupFlush:    managerGroupFlushAdapter{m: s.Manager},
 		EventCounters: s.Manager,
+		DevMode:       s.Cfg.DevMode,
 		Mocks:         NewMockState(),
 	}
 }

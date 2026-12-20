@@ -2,12 +2,12 @@ package main
 
 import (
 	"log/slog"
-	"os"
 	"strconv"
 	"strings"
 
 	"github.com/spf13/cobra"
 
+	"github.com/logres-io/logres/internal/envutil"
 	"github.com/logres-io/logres/internal/platform/seed"
 )
 
@@ -50,7 +50,7 @@ func decideSeedDevAdmin(embedded, flagSet, flagValue bool, envValue string) bool
 
 func resolveSeedDevAdmin(cmd *cobra.Command, embedded bool) bool {
 	v, _ := cmd.Flags().GetBool("seed-dev-admin")
-	return decideSeedDevAdmin(embedded, cmd.Flags().Changed("seed-dev-admin"), v, os.Getenv(devSeedAdminEnv))
+	return decideSeedDevAdmin(embedded, cmd.Flags().Changed("seed-dev-admin"), v, envutil.Get(devSeedAdminEnv))
 }
 
 // applyDevAdminDefaults pre-sets the bootstrap-admin variables so the seeder
@@ -64,9 +64,9 @@ func applyDevAdminDefaults(seedDev bool) {
 		setEnvDefault(seed.EnvBootstrapName, devAdminName)
 		return
 	}
-	if os.Getenv(seed.EnvBootstrapEmail) != "" && os.Getenv(seed.EnvBootstrapPassword) != "" {
+	if envutil.Get(seed.EnvBootstrapEmail) != "" && envutil.Get(seed.EnvBootstrapPassword) != "" {
 		slog.Info("built-in dev administrator not seeded; using the bootstrap administrator from the environment",
-			"email", os.Getenv(seed.EnvBootstrapEmail))
+			"email", envutil.Get(seed.EnvBootstrapEmail))
 		return
 	}
 	slog.Info("built-in dev administrator not seeded (external database, or turned off): pass --seed-dev-admin (or " + devSeedAdminEnv +

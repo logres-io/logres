@@ -177,6 +177,58 @@ func (r *Repository) DeleteRecoveryCodes(ctx context.Context, principalID string
 	return err
 }
 
+// ReplaceRecoveryCodes atomically deletes the user's existing recovery codes
+// and inserts the replacement batch within one database transaction (SEC-14).
+func (r *Repository) ReplaceRecoveryCodes(ctx context.Context, principalID string, codes []*RecoveryCode) error {
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("begin replace recovery codes: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	if _, err := tx.Exec(ctx,
+		`DELETE FROM iam_user_mfa_recovery_codes WHERE principal_id = $1`, principalID); err != nil {
+		return fmt.Errorf("delete recovery codes: %w", err)
+	}
+	if len(codes) > 0 {
+		batch := &pgx.Batch{}
+		for _, c := range codes {
+			batch.Queue(
+				`INSERT INTO iam_user_mfa_recovery_codes (id, principal_id, code_hash, used_at, created_at)
+				 VALUES ($1, $2, $3, $4, $5)`,
+				c.ID, c.PrincipalID, c.CodeHash, c.UsedAt, c.CreatedAt)
+		}
+		br := tx.SendBatch(ctx, batch)
+		for range codes {
+			if _, err := br.Exec(); err != nil {
+				_ = br.Close()
+				return fmt.Errorf("insert recovery codes: %w", err)
+			}
+		}
+		if err := br.Close(); err != nil {
+			return fmt.Errorf("close recovery codes batch: %w", err)
+		}
+	}
+	return tx.Commit(ctx)
+}
+
+// IsSyntheticPrincipal reports whether principalID refers to a synthetic test
+// principal (G-07: outbound emails must be suppressed for synthetic accounts).
+func (r *Repository) IsSyntheticPrincipal(ctx context.Context, principalID string) (bool, error) {
+	if r == nil || r.pool == nil || principalID == "" {
+		return false, nil
+	}
+	var synthetic bool
+	err := r.pool.QueryRow(ctx,
+		`SELECT synthetic FROM iam_principals WHERE id = $1`, principalID).Scan(&synthetic)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("check synthetic principal: %w", err)
+	}
+	return synthetic, nil
+}
+
 // ── email PIN challenges ─────────────────────────────────────────────────
 
 // InsertEmailPin persists a pending email-PIN challenge.
@@ -210,23 +262,108 @@ func (r *Repository) FindLatestEmailPin(ctx context.Context, principalID string,
 	return &p, nil
 }
 
-// IncrementEmailPinAttempts bumps the wrong-guess counter and returns the new
-// value.
-func (r *Repository) IncrementEmailPinAttempts(ctx context.Context, id string) (int, error) {
+// IncrementEmailPinAttempts atomically bumps the wrong-guess counter while the
+// challenge is still unexpired and below maxAttempts, returning the new count
+// and ok=true when incremented (or ok=false if expired/exhausted/deleted).
+func (r *Repository) IncrementEmailPinAttempts(ctx context.Context, id string, maxAttempts int) (int, bool, error) {
 	var n int
 	err := r.pool.QueryRow(ctx,
-		`UPDATE iam_mfa_email_pins SET attempts = attempts + 1 WHERE id = $1 RETURNING attempts`,
-		id).Scan(&n)
-	if err != nil {
-		return 0, fmt.Errorf("increment email pin attempts: %w", err)
+		`UPDATE iam_mfa_email_pins
+		    SET attempts = attempts + 1
+		  WHERE id = $1 AND attempts < $2 AND expires_at > NOW()
+		  RETURNING attempts`,
+		id, maxAttempts).Scan(&n)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return 0, false, nil
 	}
-	return n, nil
+	if err != nil {
+		return 0, false, fmt.Errorf("increment email pin attempts: %w", err)
+	}
+	return n, true, nil
 }
 
-// DeleteEmailPin removes a single challenge (on success or exhaustion).
-func (r *Repository) DeleteEmailPin(ctx context.Context, id string) error {
-	_, err := r.pool.Exec(ctx, `DELETE FROM iam_mfa_email_pins WHERE id = $1`, id)
-	return err
+// DeleteEmailPin removes a single challenge and reports whether a row was
+// actually deleted (RowsAffected == 1 prevents concurrent single-use replay).
+func (r *Repository) DeleteEmailPin(ctx context.Context, id string) (bool, error) {
+	tag, err := r.pool.Exec(ctx, `DELETE FROM iam_mfa_email_pins WHERE id = $1`, id)
+	if err != nil {
+		return false, err
+	}
+	return tag.RowsAffected() == 1, nil
+}
+
+// VerifyAndConsumeEmailPin evaluates a candidate PIN against the latest
+// challenge for (principalID, purpose) under a row-level lock inside a single
+// transaction (SEC-14), preventing both concurrent brute-force past maxAttempts
+// and concurrent single-use replay.
+func (r *Repository) VerifyAndConsumeEmailPin(
+	ctx context.Context,
+	principalID string,
+	purpose EmailPinPurpose,
+	match func(storedHash string) bool,
+	maxAttempts int,
+) (bool, error) {
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return false, fmt.Errorf("begin verify email pin: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	var (
+		id        string
+		pinHash   string
+		attempts  int
+		expiresAt time.Time
+	)
+	err = tx.QueryRow(ctx,
+		`SELECT id, pin_hash, attempts, expires_at
+		   FROM iam_mfa_email_pins
+		  WHERE principal_id = $1 AND purpose = $2
+		  ORDER BY created_at DESC
+		  LIMIT 1
+		  FOR UPDATE`,
+		principalID, string(purpose)).Scan(&id, &pinHash, &attempts, &expiresAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("lock email pin: %w", err)
+	}
+	if !expiresAt.After(time.Now().UTC()) || attempts >= maxAttempts {
+		_, _ = tx.Exec(ctx, `DELETE FROM iam_mfa_email_pins WHERE id = $1`, id)
+		_ = tx.Commit(ctx)
+		return false, nil
+	}
+	if match(pinHash) {
+		tag, err := tx.Exec(ctx,
+			`DELETE FROM iam_mfa_email_pins
+			  WHERE id = $1 AND attempts < $2 AND expires_at > NOW()`,
+			id, maxAttempts)
+		if err != nil {
+			return false, fmt.Errorf("consume email pin: %w", err)
+		}
+		if err := tx.Commit(ctx); err != nil {
+			return false, err
+		}
+		return tag.RowsAffected() == 1, nil
+	}
+
+	var n int
+	err = tx.QueryRow(ctx,
+		`UPDATE iam_mfa_email_pins
+		    SET attempts = attempts + 1
+		  WHERE id = $1 AND attempts < $2 AND expires_at > NOW()
+		  RETURNING attempts`,
+		id, maxAttempts).Scan(&n)
+	if errors.Is(err, pgx.ErrNoRows) || (err == nil && n >= maxAttempts) {
+		_, _ = tx.Exec(ctx, `DELETE FROM iam_mfa_email_pins WHERE id = $1`, id)
+	} else if err != nil {
+		return false, fmt.Errorf("increment email pin attempts: %w", err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return false, err
+	}
+	return false, nil
 }
 
 // DeleteEmailPinsByPrincipal clears outstanding challenges for a (principal,

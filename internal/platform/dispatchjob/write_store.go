@@ -7,6 +7,17 @@ import (
 	"github.com/logres-io/logres/internal/platform/shared/payloadstore"
 )
 
+// OperatorAuditMeta carries the audit-log recovery intent attached to an
+// operator-initiated dispatch-job transition when FC_MSG_STORE != postgres.
+type OperatorAuditMeta struct {
+	AuditID     string
+	EntityID    string
+	Operation   string
+	PrincipalID string
+	ClientID    *string
+	OccurredAt  time.Time
+}
+
 // WriteStore is the optional pluggable write-side backend (FC_MSG_STORE !=
 // postgres) wired at startup via Repository.UseWriteStore. When nil, Repository
 // delegates every write directly to Lifecycle / PostgreSQL.
@@ -30,10 +41,10 @@ type WriteStore interface {
 	SettleAcked(ctx context.Context, ids []string, reason string) ([]string, error)
 	SweepStranded(ctx context.Context, liveBefore time.Time, reason string) ([]string, error)
 
-	Requeue(ctx context.Context, id string, createdAt time.Time) (bool, error)
-	RequeueInFlight(ctx context.Context, id string, createdAt time.Time) (bool, error)
-	Redrive(ctx context.Context, job *DispatchJob) (bool, error)
-	OperatorCancel(ctx context.Context, id string, createdAt time.Time) (bool, error)
-	OperatorComplete(ctx context.Context, id string, createdAt time.Time) (bool, error)
-	EditPayload(ctx context.Context, id string, createdAt time.Time, inline string, row *payloadstore.Row, contentType *string) (bool, error)
+	Requeue(ctx context.Context, id string, createdAt time.Time, audit *OperatorAuditMeta) (bool, error)
+	RequeueInFlight(ctx context.Context, id string, createdAt time.Time, audit *OperatorAuditMeta) (bool, error)
+	Redrive(ctx context.Context, job *DispatchJob, audit *OperatorAuditMeta) (bool, error)
+	OperatorCancel(ctx context.Context, id string, createdAt time.Time, audit *OperatorAuditMeta) (bool, error)
+	OperatorComplete(ctx context.Context, id string, createdAt time.Time, audit *OperatorAuditMeta) (bool, error)
+	EditPayload(ctx context.Context, id string, createdAt time.Time, inline string, row *payloadstore.Row, contentType *string, audit *OperatorAuditMeta) (bool, error)
 }

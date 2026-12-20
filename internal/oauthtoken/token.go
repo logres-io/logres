@@ -18,7 +18,17 @@ import (
 // tokenRefreshBuffer is how far ahead of expiry the manager refreshes the
 // cached token. The buffer covers clock skew and in-flight request latency so
 // the platform never sees an already-expired token.
-const tokenRefreshBuffer = 60 * time.Second
+const (
+	tokenRefreshBuffer  = 60 * time.Second
+	defaultHTTPTimeout  = 15 * time.Second
+	maxTokenResponseLen = 1 << 16
+)
+
+type inflightCall struct {
+	done chan struct{}
+	tok  *cachedToken
+	err  error
+}
 
 // Manager mints and caches an OAuth2 client_credentials access token for
 // calls to one platform's API. It POSTs the standard form-encoded grant to
@@ -30,8 +40,10 @@ type Manager struct {
 	clientSecret string
 	httpClient   *http.Client
 
-	mu     sync.Mutex
-	cached *cachedToken
+	mu       sync.Mutex
+	cached   *cachedToken
+	inflight *inflightCall
+	gen      uint64
 
 	// now is injectable for tests; defaults to time.Now.
 	now func() time.Time
@@ -43,10 +55,10 @@ type cachedToken struct {
 }
 
 // New builds a token manager for the given platform base URL and client
-// credentials. httpClient may be nil (http.DefaultClient is used).
+// credentials. httpClient may be nil (a 15s-timeout client is used).
 func New(baseURL, clientID, clientSecret string, httpClient *http.Client) *Manager {
 	if httpClient == nil {
-		httpClient = http.DefaultClient
+		httpClient = &http.Client{Timeout: defaultHTTPTimeout}
 	}
 	return &Manager{
 		tokenURL:     strings.TrimRight(baseURL, "/") + "/oauth/token",
@@ -62,19 +74,54 @@ func New(baseURL, clientID, clientSecret string, httpClient *http.Client) *Manag
 // signature matches client.TokenProvider, so it can be passed directly to
 // client.WithTokenProvider.
 func (m *Manager) Token(ctx context.Context) (string, error) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-
-	if m.cached != nil && m.now().Add(tokenRefreshBuffer).Before(m.cached.expiresAt) {
-		return m.cached.accessToken, nil
-	}
-
-	tok, err := m.fetch(ctx)
-	if err != nil {
+	if err := ctx.Err(); err != nil {
 		return "", err
 	}
-	m.cached = tok
-	return tok.accessToken, nil
+	m.mu.Lock()
+	if m.cached != nil && m.now().Add(tokenRefreshBuffer).Before(m.cached.expiresAt) {
+		tok := m.cached.accessToken
+		m.mu.Unlock()
+		return tok, nil
+	}
+	call := m.inflight
+	if call == nil {
+		call = &inflightCall{done: make(chan struct{})}
+		m.inflight = call
+		gen := m.gen
+		m.mu.Unlock()
+
+		fetchTimeout := defaultHTTPTimeout
+		if m.httpClient != nil && m.httpClient.Timeout > 0 {
+			fetchTimeout = m.httpClient.Timeout
+		}
+		go func() {
+			fetchCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), fetchTimeout)
+			defer cancel()
+			tok, err := m.fetch(fetchCtx)
+			m.mu.Lock()
+			call.tok, call.err = tok, err
+			if err == nil && m.gen == gen {
+				m.cached = tok
+			}
+			if m.inflight == call {
+				m.inflight = nil
+			}
+			m.mu.Unlock()
+			close(call.done)
+		}()
+	} else {
+		m.mu.Unlock()
+	}
+
+	select {
+	case <-call.done:
+		if call.err != nil {
+			return "", call.err
+		}
+		return call.tok.accessToken, nil
+	case <-ctx.Done():
+		return "", ctx.Err()
+	}
 }
 
 // Invalidate drops the cached token so the next Token call mints a fresh one.
@@ -86,6 +133,8 @@ func (m *Manager) Token(ctx context.Context) (string, error) {
 func (m *Manager) Invalidate() {
 	m.mu.Lock()
 	m.cached = nil
+	m.gen++
+	m.inflight = nil
 	m.mu.Unlock()
 }
 
@@ -114,7 +163,13 @@ func (m *Manager) fetch(ctx context.Context) (*cachedToken, error) {
 	}
 	defer resp.Body.Close()
 
-	body, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<16))
+	body, readErr := io.ReadAll(io.LimitReader(resp.Body, maxTokenResponseLen+1))
+	if readErr != nil {
+		return nil, fmt.Errorf("read token response: %w", readErr)
+	}
+	if len(body) > maxTokenResponseLen {
+		return nil, fmt.Errorf("token response exceeds %d bytes", maxTokenResponseLen)
+	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		return nil, fmt.Errorf("token endpoint returned %d: %s", resp.StatusCode, strings.TrimSpace(string(body)))
 	}

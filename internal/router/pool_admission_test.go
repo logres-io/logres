@@ -344,3 +344,22 @@ func TestAdmissionDelayUnorderedMessagesIgnoreTheSpacingFloor(t *testing.T) {
 	assert.Less(t, last-first, 10*deferralOrderedSpacing,
 		"201 unordered reservations at ~10ms slots must span far less than 201 s; got %s", last-first)
 }
+
+func TestAdmissionDelayUsesLivePoolConcurrency(t *testing.T) {
+	// Pool started at concurrency 64, then dynamically shrunk via UpdateConcurrency(2).
+	p := NewPool(common.PoolConfig{Code: "DYN", Concurrency: 64}, nil, nil,
+		func(string) queue.Consumer { return nil })
+	require.True(t, p.UpdateConcurrency(2))
+
+	now := time.Now()
+	// Seed 4 completions (fewer than original cfg.Concurrency=64, but >= live Concurrency()=2)
+	// spaced 1s apart (rate ~1/s). With 10 queued messages, measured drain wait is ~10s
+	// rather than fallback 30s.
+	for i := 4; i > 0; i-- {
+		p.metrics.seedSample(now.Add(-time.Duration(i)*time.Second), 1, true)
+	}
+	p.queueSize.Store(10)
+
+	got := p.admissionDelay(now, true, true)
+	assert.Less(t, got, 20*time.Second, "admissionDelay must use live p.Concurrency()=2 rather than stale cfg.Concurrency=64")
+}

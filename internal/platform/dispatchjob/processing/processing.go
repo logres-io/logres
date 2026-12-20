@@ -1279,6 +1279,7 @@ const (
 // input, and this is the hop that POSTs to it from inside the cluster.
 func guardedTransport(policy *netguard.Policy) *http.Transport {
 	t := http.DefaultTransport.(*http.Transport).Clone()
+	t.Proxy = nil
 	t.MaxIdleConnsPerHost = deliveryMaxIdleConnsPerHost
 	t.MaxIdleConns = deliveryMaxIdleConns
 	t.DialContext = policy.DialContext(&net.Dialer{Timeout: 30 * time.Second, KeepAlive: 30 * time.Second})

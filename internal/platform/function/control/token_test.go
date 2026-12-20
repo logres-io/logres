@@ -159,6 +159,12 @@ func TestToken_Refusals(t *testing.T) {
 		_, err := f.call(anchorCtx(), f.req())
 		testpg.RequireUsecaseError(t, err, usecase.KindAuthorization, "PLATFORM_TOKEN_NOT_DECLARED")
 	})
+	t.Run("client-scoped function is 403 PLATFORM_TOKEN_CLIENT_SCOPED_FORBIDDEN", func(t *testing.T) {
+		cid := "clt_tokclient01"
+		f := newTokenFixture(t, true, false, func(fn *function.Function) { fn.ClientID = &cid })
+		_, err := f.call(anchorCtx(), f.req())
+		testpg.RequireUsecaseError(t, err, usecase.KindAuthorization, "PLATFORM_TOKEN_CLIENT_SCOPED_FORBIDDEN")
+	})
 	t.Run("no linked service account is 409 APPLICATION_SERVICE_ACCOUNT_REQUIRED", func(t *testing.T) {
 		f := newTokenFixture(t, true, true, nil)
 		_, err := f.call(anchorCtx(), f.req())

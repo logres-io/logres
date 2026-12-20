@@ -10,9 +10,11 @@
 package streamdispatch
 
 import (
+	"bytes"
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"io"
 	"sync"
 
 	"github.com/klauspost/compress/zstd"
@@ -28,16 +30,9 @@ const MaxCompressedBase64Bytes = 190 * 1024
 // to prevent unbounded allocation from corrupted or hostile frames.
 const DefaultMaxDecodedBytes = 10 << 20 // 10 MiB
 
-var (
-	zstdEncoder = sync.OnceValues(func() (*zstd.Encoder, error) {
-		return zstd.NewWriter(nil, zstd.WithEncoderLevel(zstd.SpeedDefault))
-	})
-	zstdDecoder = sync.OnceValues(func() (*zstd.Decoder, error) {
-		return zstd.NewReader(nil,
-			zstd.WithDecoderMaxMemory(DefaultMaxDecodedBytes),
-		)
-	})
-)
+var zstdEncoder = sync.OnceValues(func() (*zstd.Encoder, error) {
+	return zstd.NewWriter(nil, zstd.WithEncoderLevel(zstd.SpeedDefault))
+})
 
 // EncodePayload zstd-compresses raw and returns standard base64 text.
 func EncodePayload(raw []byte) (string, error) {
@@ -63,12 +58,21 @@ func DecodePayload(b64 string, maxBytes int) ([]byte, error) {
 	if err != nil {
 		return nil, fmt.Errorf("streamdispatch: base64 decode: %w", err)
 	}
-	dec, err := zstdDecoder()
+	maxWindow := uint64(max(maxBytes, DefaultMaxDecodedBytes)) //nolint:gosec // positive int
+	zr, err := zstd.NewReader(bytes.NewReader(compressed),
+		zstd.WithDecoderConcurrency(1),
+		zstd.WithDecoderMaxMemory(maxWindow),
+	)
 	if err != nil {
 		return nil, fmt.Errorf("streamdispatch: zstd decoder: %w", err)
 	}
-	out, err := dec.DecodeAll(compressed, nil)
+	defer zr.Close()
+
+	out, err := io.ReadAll(io.LimitReader(zr, int64(maxBytes)+1))
 	if err != nil {
+		if errors.Is(err, zstd.ErrWindowSizeExceeded) {
+			return nil, fmt.Errorf("%w: %w", ErrPayloadTooLarge, err)
+		}
 		return nil, fmt.Errorf("streamdispatch: zstd decode: %w", err)
 	}
 	if len(out) > maxBytes {

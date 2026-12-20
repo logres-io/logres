@@ -601,11 +601,16 @@ func buildServices(cfg EnvCfg, pool *pgxpool.Pool, repos *repoSet) (*serviceSet,
 
 	if pool != nil {
 		svcs.processManagerRepo = processmanager.NewRepository(pool)
+		pmResolver := newPMTargetResolver(cfg, repos)
 		svcs.processManagerCoord = &processmanager.Coordinator{
 			Repo: svcs.processManagerRepo,
+			Executor: &processmanager.HTTPDecisionExecutor{
+				Resolver: pmResolver,
+			},
 			Sink: &processmanager.PlatformDispatchSink{
-				Lifecycle: repos.dispatchJobRepo.Lifecycle(),
-				Repo:      repos.dispatchJobRepo,
+				Lifecycle:       repos.dispatchJobRepo.Lifecycle(),
+				Repo:            repos.dispatchJobRepo,
+				DefaultTargetFn: pmResolver.resolveEmittedJobTarget,
 			},
 		}
 	}

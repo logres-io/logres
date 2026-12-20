@@ -464,7 +464,7 @@ func (f *JWKSFetcher) Key(ctx context.Context, kid string) (*PublicKey, error) {
 		}
 	}
 
-	if err := f.refresh(ctx); err != nil {
+	if err := f.refresh(ctx, fetched); err != nil {
 		if ks != nil {
 			k, _ := ks.Key(ctx, kid)
 			return k, nil
@@ -481,9 +481,16 @@ func (f *JWKSFetcher) Key(ctx context.Context, kid string) (*PublicKey, error) {
 	return ks.Key(ctx, kid)
 }
 
-func (f *JWKSFetcher) refresh(ctx context.Context) error {
+func (f *JWKSFetcher) refresh(ctx context.Context, observed time.Time) error {
 	f.fetchMu.Lock()
 	defer f.fetchMu.Unlock()
+
+	f.mu.RLock()
+	alreadyRefreshed := f.ks != nil && !f.fetched.Equal(observed)
+	f.mu.RUnlock()
+	if alreadyRefreshed {
+		return nil
+	}
 
 	u, err := url.Parse(f.url)
 	if err != nil || u.Host == "" {

@@ -54,7 +54,11 @@ func UpdateUser(repo *principal.Repository) usecaseop.Operation[UpdateCommand, U
 				p.Name = strings.TrimSpace(*cmd.Name)
 			}
 			if cmd.Active != nil {
-				p.Active = *cmd.Active
+				if p.Active && !*cmd.Active {
+					p.Deactivate()
+				} else {
+					p.Active = *cmd.Active
+				}
 			}
 			if cmd.SharedAccount != nil {
 				p.SharedAccount = *cmd.SharedAccount

@@ -176,6 +176,9 @@ type seedMessagesOutput struct {
 }
 
 func (s *State) seedMessages(ctx context.Context, in *seedMessagesInput) (*seedMessagesOutput, error) {
+	if !s.DevMode {
+		return nil, huma.Error403Forbidden("seed endpoint is only available in dev mode")
+	}
 	if s.Publisher == nil {
 		return nil, notConfigured("publisher")
 	}

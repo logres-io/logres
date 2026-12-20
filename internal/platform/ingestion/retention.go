@@ -98,8 +98,8 @@ func (r *Repository) PruneWith(ctx context.Context, now time.Time, maxChunks int
 	// Trace records by created_at, never the runtime's `at`; a window row is
 	// kept for as long as its records could be, then goes (it is one row per
 	// ingestion, so this only tidies ingestions nobody traces any more).
-	if p.TraceLog, err = r.deleteChunked(ctx, `DELETE FROM ing_trace_log WHERE id IN (
-		SELECT id FROM ing_trace_log WHERE created_at < $1 LIMIT $2)`, now.Add(-TraceRetention()), maxChunks); err != nil {
+	if p.TraceLog, err = r.deleteChunked(ctx, `DELETE FROM ing_trace_log WHERE (id, created_at) IN (
+		SELECT id, created_at FROM ing_trace_log WHERE created_at < $1 LIMIT $2)`, now.Add(-TraceRetention()), maxChunks); err != nil {
 		return p, fmt.Errorf("ingestion repo: prune trace log: %w", err)
 	}
 	ct, err := r.pool.Exec(ctx, `DELETE FROM ing_trace_windows WHERE hard_stop < $1`, now.Add(-TraceRetention()))

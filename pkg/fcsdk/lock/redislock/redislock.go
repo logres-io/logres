@@ -13,6 +13,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -75,6 +76,7 @@ func (p *Provider) Acquire(ctx context.Context, key string, ttl time.Duration) (
 }
 
 type handle struct {
+	mu       sync.Mutex
 	client   redis.UniversalClient
 	fullKey  string
 	token    string
@@ -82,15 +84,18 @@ type handle struct {
 	released bool
 }
 
-// Release runs the Lua check-and-delete script.
+// Release runs the Lua check-and-delete script. If the backend command fails,
+// released remains false so the caller can retry.
 func (h *handle) Release(ctx context.Context) error {
+	h.mu.Lock()
+	defer h.mu.Unlock()
 	if h.released {
 		return nil
 	}
-	h.released = true
 	_, err := h.script.Run(ctx, h.client, []string{h.fullKey}, h.token).Result()
 	if err != nil && !errors.Is(err, redis.Nil) {
 		return fmt.Errorf("%w: %w", lock.ErrBackend, err)
 	}
+	h.released = true
 	return nil
 }

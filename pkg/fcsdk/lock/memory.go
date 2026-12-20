@@ -58,6 +58,7 @@ func (m *Memory) Acquire(_ context.Context, key string, ttl time.Duration) (Hand
 }
 
 type memoryHandle struct {
+	mu       sync.Mutex
 	owner    *Memory
 	key      string
 	expires  time.Time
@@ -68,14 +69,16 @@ type memoryHandle struct {
 // protects against double-release stomping a lock that has since been
 // reclaimed by another holder after TTL expiry.
 func (h *memoryHandle) Release(_ context.Context) error {
+	h.mu.Lock()
+	defer h.mu.Unlock()
 	if h.released {
 		return nil
 	}
-	h.released = true
 	h.owner.mu.Lock()
-	defer h.owner.mu.Unlock()
 	if current, ok := h.owner.held[h.key]; ok && current.Equal(h.expires) {
 		delete(h.owner.held, h.key)
 	}
+	h.owner.mu.Unlock()
+	h.released = true
 	return nil
 }

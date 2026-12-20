@@ -77,6 +77,36 @@ func (r *Repository) HasWriteStore() bool {
 	return r != nil && r.store != nil
 }
 
+// InTx returns a shallow view of Repository whose PostgreSQL queries and
+// Lifecycle writes execute inside tx. When a pluggable WriteStore is active or
+// tx is nil, r is returned unchanged.
+func (r *Repository) InTx(tx pgx.Tx) *Repository {
+	if r == nil || tx == nil || r.store != nil {
+		return r
+	}
+	view := *r
+	view.q = r.q.WithTx(tx)
+	view.lc = r.lc.In(tx)
+	return &view
+}
+
+// WithTx executes fn inside a single PostgreSQL transaction when backed by
+// Postgres, or directly against r when a pluggable WriteStore is active.
+func (r *Repository) WithTx(ctx context.Context, fn func(txRepo *Repository) error) error {
+	if r == nil || r.store != nil || r.pool == nil {
+		return fn(r)
+	}
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	if err := fn(r.InTx(tx)); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
+}
+
 // UseEventMessageGroup attaches an optional lookup for EventMessageGroup when
 // events live in a pluggable EventStore rather than PostgreSQL msg_events.
 func (r *Repository) UseEventMessageGroup(fn func(ctx context.Context, eventID string) (*string, error)) *Repository {

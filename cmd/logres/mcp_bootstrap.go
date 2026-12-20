@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/logres-io/go-sdk/usecasepgx"
+	"github.com/logres-io/logres/internal/envutil"
 	"github.com/logres-io/logres/internal/ids"
 	"github.com/logres-io/logres/internal/mcp"
 	"github.com/logres-io/logres/internal/platform/auth"
@@ -157,7 +158,7 @@ func appKeyPath(embeddedDBPath string) string {
 // key file; else a new key is generated and persisted (0600). The result is
 // exported to the process environment for encryption.FromEnv.
 func resolveAppKey(embeddedDBPath string) (string, error) {
-	if k := strings.TrimSpace(os.Getenv("FLOWCATALYST_APP_KEY")); k != "" {
+	if k := strings.TrimSpace(envutil.Get("FLOWCATALYST_APP_KEY")); k != "" {
 		return k, nil
 	}
 	key, err := ensureAppKeyFile(appKeyPath(embeddedDBPath))

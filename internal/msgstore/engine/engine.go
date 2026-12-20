@@ -46,20 +46,27 @@ func WithCommitObserver(fn CommitObserver) Option {
 // Engine is the pure-Go deterministic storage engine for FlowCatalyst's
 // event log and dispatch-job state machine.
 type Engine struct {
-	cfg          msgstore.Config
-	kind         msgstore.Kind
-	wal          msgstore.WALBackend
-	nowFn        func() time.Time
-	onCommit     CommitObserver
-	projectedLSN func() uint64
+	cfg             msgstore.Config
+	kind            msgstore.Kind
+	wal             msgstore.WALBackend
+	replicatedWAL   msgstore.ReplicatedWAL
+	nowFn           func() time.Time
+	onCommit        CommitObserver
+	projectedLSN    func() uint64
+	retentionFloors []func() uint64
 
 	mu     sync.RWMutex
 	events *eventState
 	jobs   *jobState
 	lsn    uint64
 
-	submitCh  chan *writeReq
-	stopCh    chan struct{}
+	committedLSN atomic.Uint64
+
+	// Owned by Engine; closed never (drained on stopCh).
+	submitCh chan *writeReq
+	// Closed by Close(); receivers must not close.
+	stopCh chan struct{}
+	// Closed by runLoop on exit; receivers must not close.
 	doneCh    chan struct{}
 	runCtx    context.Context
 	cancelRun context.CancelFunc
@@ -69,6 +76,8 @@ type Engine struct {
 	healthy   atomic.Bool
 	lastErr   atomic.Pointer[string]
 }
+
+var _ msgstore.ReplicationApplier = (*Engine)(nil)
 
 type writeReq struct {
 	ctx context.Context
@@ -136,7 +145,12 @@ func Open(ctx context.Context, cfg msgstore.Config, wal msgstore.WALBackend, opt
 		cancelRun()
 		return nil, err
 	}
+	e.committedLSN.Store(e.lsn)
 	e.healthy.Store(true)
+	if rw, ok := wal.(msgstore.ReplicatedWAL); ok {
+		e.replicatedWAL = rw
+		rw.SetReplicationApplier(e.lsn, e)
+	}
 	go e.runLoop()
 	return e, nil
 }
@@ -151,7 +165,7 @@ func (e *Engine) recover(ctx context.Context) error {
 		return fmt.Errorf("engine: load latest snapshot: %w", err)
 	}
 	if rc != nil {
-		err := decodeSnapshot(rc, e.events, e.jobs)
+		err := decodeSnapshot(rc, snapLSN, e.events, e.jobs)
 		closeErr := rc.Close()
 		if err != nil {
 			return fmt.Errorf("engine: decode snapshot at lsn %d: %w", snapLSN, err)
@@ -164,7 +178,7 @@ func (e *Engine) recover(ctx context.Context) error {
 
 	var replayed int
 	err = e.wal.Replay(ctx, snapLSN, func(lsn uint64, f msgstore.Frame) error {
-		if err := e.replayFrame(f); err != nil {
+		if err := e.replayFrame(lsn, f); err != nil {
 			return fmt.Errorf("engine: replay lsn %d (type %d): %w", lsn, f.Type, err)
 		}
 		e.lsn = lsn
@@ -180,37 +194,92 @@ func (e *Engine) recover(ctx context.Context) error {
 	return nil
 }
 
-func (e *Engine) replayFrame(f msgstore.Frame) error {
+func (e *Engine) replayFrame(lsn uint64, f msgstore.Frame) error {
 	switch f.Type {
 	case msgstore.FrameEventBatch:
-		evts, err := decodeEventBatch(f.Body)
+		evts, err := decodeEventBatchWithFlags(f.Body, f.Flags)
 		if err != nil {
 			return err
 		}
-		e.events.applyBatch(evts)
+		e.events.applyBatch(evts, lsn)
 	case msgstore.FrameJobCreate:
 		jobs, err := decodeJobCreateBatch(f.Body)
 		if err != nil {
 			return err
 		}
-		e.jobs.applyCreateBatch(jobs)
+		e.jobs.applyCreateBatch(jobs, lsn)
 	case msgstore.FrameJobTransition:
 		rec, err := decodeTransitionRecord(f.Body)
 		if err != nil {
 			return err
 		}
-		e.jobs.applyTransition(&rec)
+		e.jobs.applyTransition(&rec, lsn)
 	case msgstore.FrameJobEdit:
 		rec, err := decodeEditPayloadRecord(f.Body)
 		if err != nil {
 			return err
 		}
-		e.jobs.applyEditPayload(&rec)
+		e.jobs.applyEditPayload(&rec, lsn)
 	case msgstore.FrameAttempt, msgstore.FrameCursorMark:
 		// Reserved for standalone attempt / cursor frames.
 	default:
 		return fmt.Errorf("unknown WAL frame type %d", f.Type)
 	}
+	return nil
+}
+
+// ApplyReplicatedFrames applies committed WAL frames replicated from a consensus
+// leader onto this follower (or newly elected leader catching up prior-term
+// entries) in strict LSN order.
+func (e *Engine) ApplyReplicatedFrames(firstLSN uint64, frames []msgstore.Frame) error {
+	if len(frames) == 0 {
+		return nil
+	}
+	e.mu.Lock()
+	lsn := firstLSN
+	appliedAny := false
+	for _, f := range frames {
+		if lsn > e.lsn {
+			if err := e.replayFrame(lsn, f); err != nil {
+				e.mu.Unlock()
+				return fmt.Errorf("engine: apply replicated lsn %d (type %d): %w", lsn, f.Type, err)
+			}
+			e.lsn = lsn
+			appliedAny = true
+		}
+		lsn++
+	}
+	curLSN := e.lsn
+	e.mu.Unlock()
+	advanceAtomicMax(&e.committedLSN, curLSN)
+	if appliedAny {
+		e.healthy.Store(true)
+		e.lastErr.Store(nil)
+	}
+	return nil
+}
+
+// ApplyReplicatedSnapshot installs a zstd-compressed engine snapshot replicated
+// from a consensus leader onto a lagging follower.
+func (e *Engine) ApplyReplicatedSnapshot(snapLSN uint64, snap []byte) error {
+	e.mu.Lock()
+	if snapLSN <= e.lsn {
+		e.mu.Unlock()
+		return nil
+	}
+	ev := newEventState(e.cfg.DedupWindow)
+	jb := newJobState(e.cfg.MaxLiveJobs)
+	if err := decodeSnapshot(bytes.NewReader(snap), snapLSN, ev, jb); err != nil {
+		e.mu.Unlock()
+		return fmt.Errorf("engine: apply replicated snapshot at lsn %d: %w", snapLSN, err)
+	}
+	e.events = ev
+	e.jobs = jb
+	e.lsn = snapLSN
+	e.mu.Unlock()
+	advanceAtomicMax(&e.committedLSN, snapLSN)
+	e.healthy.Store(true)
+	e.lastErr.Store(nil)
 	return nil
 }
 
@@ -227,6 +296,70 @@ func (e *Engine) SetProjectedLSNSource(fn func() uint64) {
 	e.mu.Lock()
 	e.projectedLSN = fn
 	e.mu.Unlock()
+}
+
+// RegisterRetentionFloor registers a downstream durable cursor watermark (such
+// as Projector.ProjectedLSN or FanOut.FannedLSN). SnapshotNow prunes WAL
+// segments strictly below min(snapLSN, floors...), and bounded RAM eviction
+// evicts settled terminal jobs and expired events only once their LSN <= floor.
+func (e *Engine) RegisterRetentionFloor(fn func() uint64) {
+	if fn == nil {
+		return
+	}
+	e.mu.Lock()
+	e.retentionFloors = append(e.retentionFloors, fn)
+	e.mu.Unlock()
+}
+
+func (e *Engine) minRetentionFloor() (uint64, bool) {
+	e.mu.RLock()
+	if len(e.retentionFloors) == 0 {
+		e.mu.RUnlock()
+		return 0, false
+	}
+	fns := append([]func() uint64(nil), e.retentionFloors...)
+	e.mu.RUnlock()
+
+	var floor uint64
+	for i, fn := range fns {
+		v := fn()
+		if i == 0 || v < floor {
+			floor = v
+		}
+	}
+	return floor, true
+}
+
+// Healthy reports whether the engine is open and its last WAL commit succeeded.
+func (e *Engine) Healthy() bool {
+	return !e.closed.Load() && e.healthy.Load()
+}
+
+// CommittedLSN returns the latest WAL LSN committed by this engine (lock-free).
+func (e *Engine) CommittedLSN() uint64 {
+	return e.committedLSN.Load()
+}
+
+// EvictNow evicts expired dedup entries, terminal non-holding jobs (COMPLETED,
+// CANCELLED, EXPIRED) and their attempts, and EventLog entries older than
+// cfg.RetentionDays whose LSNs are <= all registered retention floors.
+func (e *Engine) EvictNow() (evictedJobs, evictedEvents int) {
+	floor, hasFloors := e.minRetentionFloor()
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	now := e.now()
+	e.events.pruneExpiredDedup(now)
+	if hasFloors {
+		if floor > 0 {
+			evictedJobs = e.jobs.evictTerminal(floor)
+			evictedEvents = e.events.evictExpired(now, e.cfg.RetentionDays, floor)
+		}
+		return evictedJobs, evictedEvents
+	}
+	if e.lsn > 0 {
+		evictedEvents = e.events.evictExpired(now, e.cfg.RetentionDays, e.lsn)
+	}
+	return 0, evictedEvents
 }
 
 // Store returns a *msgstore.Store handle exposing EventStore and DispatchStore.
@@ -276,9 +409,17 @@ func (e *Engine) Health(_ context.Context) msgstore.StoreHealth {
 	return h
 }
 
-// SnapshotNow writes an atomic checkpoint of the current state and prunes
-// closed WAL segments strictly below the snapshot LSN.
+// SnapshotNow evicts eligible settled state, writes an atomic checkpoint of the
+// current state, and prunes closed WAL segments strictly below
+// min(snapLSN, retentionFloors...). Skips when the engine is unhealthy/fenced.
 func (e *Engine) SnapshotNow(ctx context.Context) error {
+	if !e.Healthy() {
+		return nil
+	}
+	e.EvictNow()
+
+	floor, hasFloors := e.minRetentionFloor()
+
 	e.mu.RLock()
 	snapLSN := e.lsn
 	if snapLSN == 0 {
@@ -290,10 +431,20 @@ func (e *Engine) SnapshotNow(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	if !e.Healthy() {
+		return nil
+	}
 	if err := e.wal.WriteSnapshot(ctx, snapLSN, bytes.NewReader(data)); err != nil {
 		return err
 	}
-	return e.wal.PruneBefore(ctx, snapLSN)
+	pruneLSN := snapLSN
+	if hasFloors {
+		pruneLSN = min(pruneLSN, floor)
+	}
+	if pruneLSN == 0 {
+		return nil
+	}
+	return e.wal.PruneBefore(ctx, pruneLSN)
 }
 
 // Close stops the group-commit loop cleanly and closes the underlying WALBackend.
@@ -325,10 +476,11 @@ func (e *Engine) runLoop() {
 		case <-e.stopCh:
 			e.drainOnStop()
 			return
-		case <-snapTicker.C:
-			e.mu.Lock()
-			e.events.pruneExpiredDedup(e.now())
-			e.mu.Unlock()
+		case <-snapTicker.C: // periodic snapshot & bounded RAM eviction
+			e.EvictNow()
+			if !e.Healthy() {
+				continue
+			}
 			if err := e.SnapshotNow(e.runCtx); err != nil {
 				slog.Warn("msgstore: periodic snapshot failed", "err", err)
 			}
@@ -393,6 +545,17 @@ func (e *Engine) drainOnStop() {
 func (e *Engine) processBatch(batch []*writeReq) {
 	if len(batch) == 0 {
 		return
+	}
+	if e.replicatedWAL != nil {
+		if err := e.replicatedWAL.SyncCommitted(e.runCtx); err != nil {
+			e.healthy.Store(false)
+			msg := err.Error()
+			e.lastErr.Store(&msg)
+			for _, req := range batch {
+				req.done <- writeResp{err: err}
+			}
+			return
+		}
 	}
 	now := e.now()
 
@@ -474,6 +637,7 @@ func (e *Engine) processBatch(batch []*writeReq) {
 				}
 			}
 			e.mu.Unlock()
+			advanceAtomicMax(&e.committedLSN, committedLSN)
 		}
 
 		for i := range items {
@@ -598,11 +762,12 @@ func (a *eventStoreAdapter) Ingest(ctx context.Context, events []event.Event) (e
 			return nil, func(uint64, *msgstore.ProjectionBatch) any { return 0 }, nil
 		}
 		frame := msgstore.Frame{
-			Type: msgstore.FrameEventBatch,
-			Body: encodeEventBatch(kept),
+			Type:  msgstore.FrameEventBatch,
+			Flags: msgstore.FlagEventBatchV2,
+			Body:  encodeEventBatch(kept),
 		}
-		return []msgstore.Frame{frame}, func(_ uint64, pb *msgstore.ProjectionBatch) any {
-			a.e.events.applyBatch(kept)
+		return []msgstore.Frame{frame}, func(lsn uint64, pb *msgstore.ProjectionBatch) any {
+			a.e.events.applyBatch(kept, lsn)
 			if pb != nil {
 				pb.Events = append(pb.Events, kept...)
 			}
@@ -685,8 +850,8 @@ func (a *dispatchStoreAdapter) CreateBatch(ctx context.Context, jobs []dispatchj
 			Type: msgstore.FrameJobCreate,
 			Body: encodeJobCreateBatch(norm),
 		}
-		return []msgstore.Frame{frame}, func(_ uint64, pb *msgstore.ProjectionBatch) any {
-			rows := a.e.jobs.applyCreateBatch(norm)
+		return []msgstore.Frame{frame}, func(lsn uint64, pb *msgstore.ProjectionBatch) any {
+			rows := a.e.jobs.applyCreateBatch(norm, lsn)
 			if pb != nil {
 				pb.Jobs = append(pb.Jobs, norm...)
 			}
@@ -720,8 +885,8 @@ func (a *dispatchStoreAdapter) CreateFanOut(ctx context.Context, jobs []dispatch
 			Type: msgstore.FrameJobCreate,
 			Body: encodeJobCreateBatch(norm),
 		}
-		return []msgstore.Frame{frame}, func(_ uint64, pb *msgstore.ProjectionBatch) any {
-			rows := a.e.jobs.applyCreateBatch(norm)
+		return []msgstore.Frame{frame}, func(lsn uint64, pb *msgstore.ProjectionBatch) any {
+			rows := a.e.jobs.applyCreateBatch(norm, lsn)
 			if pb != nil {
 				pb.Jobs = append(pb.Jobs, norm...)
 			}
@@ -778,6 +943,13 @@ func (a *dispatchStoreAdapter) PendingBacklog(_ context.Context) (int64, time.Du
 	return c, age, nil
 }
 
+// LiveAndHoldingJobs implements msgstore.LiveJobsExporter for cutover export.
+func (a *dispatchStoreAdapter) LiveAndHoldingJobs(_ context.Context) ([]dispatchjob.DispatchJob, error) {
+	a.e.mu.RLock()
+	defer a.e.mu.RUnlock()
+	return a.e.jobs.liveAndHoldingJobs(), nil
+}
+
 func (a *dispatchStoreAdapter) runTransition(
 	ctx context.Context,
 	keys submitKeys,
@@ -792,8 +964,8 @@ func (a *dispatchStoreAdapter) runTransition(
 			Type: msgstore.FrameJobTransition,
 			Body: encodeTransitionRecord(rec),
 		}
-		return []msgstore.Frame{frame}, func(_ uint64, pb *msgstore.ProjectionBatch) any {
-			moved := a.e.jobs.applyTransition(rec)
+		return []msgstore.Frame{frame}, func(lsn uint64, pb *msgstore.ProjectionBatch) any {
+			moved := a.e.jobs.applyTransition(rec, lsn)
 			if pb != nil {
 				for _, id := range moved {
 					if j := a.e.jobs.findByID(id); j != nil {
@@ -976,19 +1148,40 @@ func (a *dispatchStoreAdapter) SweepStranded(ctx context.Context, liveBefore tim
 	})
 }
 
+func withJobEntityID(in *msgstore.OperatorAuditIntent, jobID string) *msgstore.OperatorAuditIntent {
+	if in == nil || in.EntityID != "" || in.JobID != "" {
+		return in
+	}
+	cp := *in
+	cp.EntityID = jobID
+	return &cp
+}
+
+func advanceAtomicMax(dst *atomic.Uint64, v uint64) {
+	for {
+		cur := dst.Load()
+		if v <= cur || dst.CompareAndSwap(cur, v) {
+			return
+		}
+	}
+}
+
 func (a *dispatchStoreAdapter) Requeue(ctx context.Context, id string, createdAt time.Time, intent *msgstore.OperatorAuditIntent) (bool, error) {
+	intent = withJobEntityID(intent, id)
 	return a.runSingleTransition(ctx, opRequeue, id, createdAt, time.Time{}, func(rec *transitionRecord) {
 		rec.Intent = intent
 	})
 }
 
 func (a *dispatchStoreAdapter) RequeueInFlight(ctx context.Context, id string, createdAt time.Time, intent *msgstore.OperatorAuditIntent) (bool, error) {
+	intent = withJobEntityID(intent, id)
 	return a.runSingleTransition(ctx, opRequeueInFlight, id, createdAt, time.Time{}, func(rec *transitionRecord) {
 		rec.Intent = intent
 	})
 }
 
 func (a *dispatchStoreAdapter) Redrive(ctx context.Context, job dispatchjob.DispatchJob, intent *msgstore.OperatorAuditIntent) (bool, error) {
+	intent = withJobEntityID(intent, job.ID)
 	ids, err := a.runTransition(ctx, submitKeys{jobIDs: []string{job.ID}}, func(now time.Time) *transitionRecord {
 		existing := a.e.jobs.matchKey(job.ID, job.CreatedAt)
 		if existing != nil {
@@ -1013,18 +1206,21 @@ func (a *dispatchStoreAdapter) Redrive(ctx context.Context, job dispatchjob.Disp
 }
 
 func (a *dispatchStoreAdapter) OperatorCancel(ctx context.Context, id string, createdAt time.Time, intent *msgstore.OperatorAuditIntent) (bool, error) {
+	intent = withJobEntityID(intent, id)
 	return a.runSingleTransition(ctx, opOperatorCancel, id, createdAt, time.Time{}, func(rec *transitionRecord) {
 		rec.Intent = intent
 	})
 }
 
 func (a *dispatchStoreAdapter) OperatorComplete(ctx context.Context, id string, createdAt time.Time, intent *msgstore.OperatorAuditIntent) (bool, error) {
+	intent = withJobEntityID(intent, id)
 	return a.runSingleTransition(ctx, opOperatorComplete, id, createdAt, time.Time{}, func(rec *transitionRecord) {
 		rec.Intent = intent
 	})
 }
 
 func (a *dispatchStoreAdapter) EditPayload(ctx context.Context, id string, createdAt time.Time, edit msgstore.PayloadEdit, intent *msgstore.OperatorAuditIntent) (bool, error) {
+	intent = withJobEntityID(intent, id)
 	val, err := a.e.submit(ctx, submitKeys{jobIDs: []string{id}}, func(now time.Time) ([]msgstore.Frame, func(uint64, *msgstore.ProjectionBatch) any, error) {
 		j := a.e.jobs.matchKey(id, createdAt)
 		if j == nil || !isEditableStatus(j.Status) {
@@ -1040,8 +1236,8 @@ func (a *dispatchStoreAdapter) EditPayload(ctx context.Context, id string, creat
 			Type: msgstore.FrameJobEdit,
 			Body: encodeEditPayloadRecord(rec),
 		}
-		return []msgstore.Frame{frame}, func(_ uint64, pb *msgstore.ProjectionBatch) any {
-			ok := a.e.jobs.applyEditPayload(rec)
+		return []msgstore.Frame{frame}, func(lsn uint64, pb *msgstore.ProjectionBatch) any {
+			ok := a.e.jobs.applyEditPayload(rec, lsn)
 			if ok && pb != nil {
 				if updated := a.e.jobs.findByID(id); updated != nil {
 					pb.Jobs = append(pb.Jobs, *updated)

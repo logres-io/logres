@@ -158,7 +158,10 @@ type EnvCfg struct {
 	// StreamPartitionScheduledJobRetentionDays is the shorter retention for
 	// the scheduled-job history tables (0 → the manager's 30-day default).
 	StreamPartitionScheduledJobRetentionDays int
-	StreamPartitionTickHours                 int
+	// StreamPartitionTraceRetentionDays is the partition-level retention for
+	// fng_trace_log and ing_trace_log (0 → the manager's 90-day / 3-month default).
+	StreamPartitionTraceRetentionDays int
+	StreamPartitionTickHours          int
 
 	// Usage is the metering configuration (docs/metering-spec.md section 10):
 	// FC_USAGE_RETENTION_DAYS (ledger and counter partitions, default 400),
@@ -631,6 +634,7 @@ func LoadEnv() EnvCfg {
 		StreamPartitionRetentionDays:             envInt("FC_STREAM_PARTITION_RETENTION_DAYS", 0),
 		ClientOffboardingMinNoticeDays:           envInt("FC_CLIENT_OFFBOARDING_MIN_NOTICE_DAYS", 0),
 		StreamPartitionScheduledJobRetentionDays: envInt("FC_STREAM_PARTITION_RETENTION_DAYS_SCHEDULED_JOBS", 0),
+		StreamPartitionTraceRetentionDays:        envInt("FC_STREAM_PARTITION_RETENTION_DAYS_TRACES", 0),
 		StreamPartitionTickHours:                 envInt("FC_STREAM_PARTITION_TICK_HOURS", 0),
 		Usage:                                    loadUsageConfig(),
 		Mail:                                     mail.LoadConfig(envutil.Get),

@@ -59,6 +59,25 @@ func RegisterFilterOptions(r chi.Router, s *FilterOptionsState) {
 // sees only clients in their access set.
 func (s *FilterOptionsState) clientOptions(w http.ResponseWriter, r *http.Request) {
 	ac := auth.FromContext(r.Context())
+	if ac == nil {
+		httperror.Write(w, usecase.Authorization("UNAUTHENTICATED", "authentication required"))
+		return
+	}
+	if ac.IsAnchor() {
+		if err := auth.CanReadClients(ac); err != nil {
+			httperror.Write(w, err)
+			return
+		}
+	} else {
+		if ac.IsRoleless() || !ac.HasPlatformPermission() {
+			httperror.Write(w, auth.CanReadClients(ac))
+			return
+		}
+		if len(ac.Clients) == 0 {
+			writeJSON(w, http.StatusOK, map[string]any{"clients": []FilterOption{}})
+			return
+		}
+	}
 	rows, err := s.Clients.FindAll(r.Context())
 	if err != nil {
 		httperror.Write(w, usecase.Internal("REPO", "list clients failed", err))

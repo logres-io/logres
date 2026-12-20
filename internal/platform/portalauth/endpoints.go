@@ -192,6 +192,7 @@ func (s *State) CheckDomain(w http.ResponseWriter, r *http.Request) {
 		FlowID string `json:"flowId"`
 		Email  string `json:"email"`
 	}
+	r.Body = http.MaxBytesReader(w, r.Body, 64<<10)
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		httperror.Write(w, httperror.BadRequest("INVALID_BODY", "malformed request body"))
 		return
@@ -246,6 +247,7 @@ func (s *State) PasswordLogin(w http.ResponseWriter, r *http.Request) {
 		Email    string `json:"email"`
 		Password string `json:"password"`
 	}
+	r.Body = http.MaxBytesReader(w, r.Body, 64<<10)
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		httperror.Write(w, httperror.BadRequest("INVALID_BODY", "malformed request body"))
 		return
@@ -346,6 +348,7 @@ func (s *State) RequestPasswordReset(w http.ResponseWriter, r *http.Request) {
 		FlowID string `json:"flowId"`
 		Email  string `json:"email"`
 	}
+	r.Body = http.MaxBytesReader(w, r.Body, 64<<10)
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		httperror.Write(w, httperror.BadRequest("INVALID_BODY", "malformed request body"))
 		return

@@ -47,7 +47,11 @@ func (e *Endpoint) handleChangePassword(w http.ResponseWriter, r *http.Request) 
 		writeJSON(w, http.StatusBadRequest, errBody("NO_PASSWORD", "This account signs in without a password."))
 		return
 	}
-	if err := passwordhash.Verify(req.CurrentPassword, *p.UserIdentity.PasswordHash); err != nil {
+	if err := passwordhash.VerifyContext(r.Context(), req.CurrentPassword, *p.UserIdentity.PasswordHash); err != nil {
+		if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+			writeVerifyAborted(w, err)
+			return
+		}
 		writeJSON(w, http.StatusUnauthorized, errBody("INVALID_CURRENT_PASSWORD", "Your current password is incorrect."))
 		return
 	}
@@ -196,10 +200,16 @@ func (e *Endpoint) handleChangeRequiredPassword(w http.ResponseWriter, r *http.R
 		writeServerError(w, "HASH_FAILED", "could not set the new password")
 		return
 	}
-	// Atomically updates password_hash, clears password_change_required, and
+	// Atomically updates password_hash, clears password_change_required (making
+	// PasswordChangeToken single-use even under concurrent submissions), and
 	// invalidates all earlier sessions/access tokens.
-	if _, err := e.cfg.Principals.ChangePasswordHash(ctx, p.ID, newHash); err != nil {
+	_, changed, err := e.cfg.Principals.ChangeRequiredPasswordHash(ctx, p.ID, newHash)
+	if err != nil {
 		writeServerError(w, "UPDATE_FAILED", "could not save the new password")
+		return
+	}
+	if !changed {
+		writeUnauthorized(w, "Invalid or expired password change session")
 		return
 	}
 	p.UserIdentity.PasswordHash = &newHash

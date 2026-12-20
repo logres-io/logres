@@ -96,35 +96,54 @@ func (a dispatchWriteStoreAdapter) SweepStranded(ctx context.Context, liveBefore
 	return a.st.SweepStranded(ctx, liveBefore, reason)
 }
 
-func (a dispatchWriteStoreAdapter) Requeue(ctx context.Context, id string, createdAt time.Time) (bool, error) {
-	return a.st.Requeue(ctx, id, createdAt, nil)
+func toMsgStoreAuditIntent(meta *dispatchjob.OperatorAuditMeta, jobID string) *msgstore.OperatorAuditIntent {
+	if meta == nil || meta.AuditID == "" {
+		return nil
+	}
+	entityID := meta.EntityID
+	if entityID == "" {
+		entityID = jobID
+	}
+	return &msgstore.OperatorAuditIntent{
+		AuditID:     meta.AuditID,
+		EntityID:    entityID,
+		JobID:       jobID,
+		Operation:   meta.Operation,
+		PrincipalID: meta.PrincipalID,
+		ClientID:    meta.ClientID,
+		OccurredAt:  meta.OccurredAt,
+	}
 }
 
-func (a dispatchWriteStoreAdapter) RequeueInFlight(ctx context.Context, id string, createdAt time.Time) (bool, error) {
-	return a.st.RequeueInFlight(ctx, id, createdAt, nil)
+func (a dispatchWriteStoreAdapter) Requeue(ctx context.Context, id string, createdAt time.Time, audit *dispatchjob.OperatorAuditMeta) (bool, error) {
+	return a.st.Requeue(ctx, id, createdAt, toMsgStoreAuditIntent(audit, id))
 }
 
-func (a dispatchWriteStoreAdapter) Redrive(ctx context.Context, job *dispatchjob.DispatchJob) (bool, error) {
+func (a dispatchWriteStoreAdapter) RequeueInFlight(ctx context.Context, id string, createdAt time.Time, audit *dispatchjob.OperatorAuditMeta) (bool, error) {
+	return a.st.RequeueInFlight(ctx, id, createdAt, toMsgStoreAuditIntent(audit, id))
+}
+
+func (a dispatchWriteStoreAdapter) Redrive(ctx context.Context, job *dispatchjob.DispatchJob, audit *dispatchjob.OperatorAuditMeta) (bool, error) {
 	if job == nil {
 		return false, nil
 	}
-	return a.st.Redrive(ctx, *job, nil)
+	return a.st.Redrive(ctx, *job, toMsgStoreAuditIntent(audit, job.ID))
 }
 
-func (a dispatchWriteStoreAdapter) OperatorCancel(ctx context.Context, id string, createdAt time.Time) (bool, error) {
-	return a.st.OperatorCancel(ctx, id, createdAt, nil)
+func (a dispatchWriteStoreAdapter) OperatorCancel(ctx context.Context, id string, createdAt time.Time, audit *dispatchjob.OperatorAuditMeta) (bool, error) {
+	return a.st.OperatorCancel(ctx, id, createdAt, toMsgStoreAuditIntent(audit, id))
 }
 
-func (a dispatchWriteStoreAdapter) OperatorComplete(ctx context.Context, id string, createdAt time.Time) (bool, error) {
-	return a.st.OperatorComplete(ctx, id, createdAt, nil)
+func (a dispatchWriteStoreAdapter) OperatorComplete(ctx context.Context, id string, createdAt time.Time, audit *dispatchjob.OperatorAuditMeta) (bool, error) {
+	return a.st.OperatorComplete(ctx, id, createdAt, toMsgStoreAuditIntent(audit, id))
 }
 
-func (a dispatchWriteStoreAdapter) EditPayload(ctx context.Context, id string, createdAt time.Time, inline string, row *payloadstore.Row, contentType *string) (bool, error) {
+func (a dispatchWriteStoreAdapter) EditPayload(ctx context.Context, id string, createdAt time.Time, inline string, row *payloadstore.Row, contentType *string, audit *dispatchjob.OperatorAuditMeta) (bool, error) {
 	return a.st.EditPayload(ctx, id, createdAt, msgstore.PayloadEdit{
 		Row:         row,
 		Inline:      inline,
 		ContentType: contentType,
-	}, nil)
+	}, toMsgStoreAuditIntent(audit, id))
 }
 
 // schedulerDispatchStoreAdapter adapts msgstore.DispatchStore onto
@@ -204,6 +223,7 @@ func platformOutboxWriter(ctx context.Context, tx pgx.Tx, ev platformsink.Outbox
 		MessageGroup:    ev.MessageGroup,
 		CorrelationID:   ev.CorrelationID,
 		CausationID:     ev.CausationID,
+		Audience:        ev.Audience,
 		CreatedAt:       ev.CreatedAt,
 	})
 }

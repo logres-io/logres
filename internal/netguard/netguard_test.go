@@ -35,8 +35,16 @@ func TestCheckIP(t *testing.T) {
 		{"fe80::1", false, false, false},
 		{"fd00:ec2::254", false, false, false},
 		{"0.0.0.0", false, false, false},
+		{"0.1.2.3", false, false, true},
 		{"::", false, false, false},
 		{"224.0.0.1", false, false, false},
+		{"168.63.129.16", false, false, false},
+		{"100.100.100.200", false, false, false},
+		{"64:ff9b::a9fe:a9fe", false, false, false},
+		{"64:ff9b:1::1", false, false, false},
+		{"::a9fe:a9fe", false, false, false},
+		{"2002:a9fe:a9fe::1", false, false, false},
+		{"240.0.0.1", false, false, false},
 	}
 	for _, c := range cases {
 		ip := netip.MustParseAddr(c.ip)

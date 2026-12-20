@@ -93,13 +93,30 @@ func (s *PostgresStore) Count(ctx context.Context, bucket Bucket, key string, wi
 	return clampU32(count), clampU32(max(retryAfter, 1)), nil
 }
 
-// Prune deletes events older than olderThan. Returns the number removed.
+const rateLimitPruneBatchSize = 5000
+
+// Prune deletes events older than olderThan in bounded batches so large backlogs
+// never hold long row locks or bloat a single transaction. Returns total removed.
 func (s *PostgresStore) Prune(ctx context.Context, olderThan time.Duration) (int64, error) {
 	cutoff := time.Now().UTC().Add(-olderThan)
-	tag, err := s.pool.Exec(ctx,
-		`DELETE FROM iam_rate_limit_events WHERE occurred_at < $1`, cutoff)
-	if err != nil {
-		return 0, err
+	var total int64
+	for ctx.Err() == nil {
+		tag, err := s.pool.Exec(ctx,
+			`DELETE FROM iam_rate_limit_events
+			  WHERE ctid = ANY(ARRAY(
+			        SELECT ctid FROM iam_rate_limit_events
+			         WHERE occurred_at < $1
+			         LIMIT $2
+			  ))`,
+			cutoff, rateLimitPruneBatchSize)
+		if err != nil {
+			return total, err
+		}
+		n := tag.RowsAffected()
+		total += n
+		if n < rateLimitPruneBatchSize {
+			break
+		}
 	}
-	return tag.RowsAffected(), nil
+	return total, ctx.Err()
 }

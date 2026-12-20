@@ -2,6 +2,7 @@ package operations
 
 import (
 	"context"
+	"slices"
 	"strings"
 
 	"github.com/logres-io/go-sdk/usecase"
@@ -9,6 +10,8 @@ import (
 	"github.com/logres-io/go-sdk/usecasepgx"
 	edmops "github.com/logres-io/logres/internal/platform/emaildomainmapping/operations"
 	"github.com/logres-io/logres/internal/platform/identityprovider"
+	"github.com/logres-io/logres/internal/platform/role"
+	"github.com/logres-io/logres/internal/platform/shared/auth"
 	"github.com/logres-io/logres/internal/platform/shared/httperror"
 )
 
@@ -91,6 +94,15 @@ func UpdateIdentityProvider(deps Deps) usecaseop.TxOperation[UpdateCommand, Upda
 			if ip == nil {
 				return zero, httperror.NotFound("IdentityProvider", cmd.ID)
 			}
+			if ip.Type == identityprovider.TypeOIDC {
+				if cmd.OIDCIssuerURL != nil && strings.TrimSpace(*cmd.OIDCIssuerURL) == "" {
+					return zero, usecase.Validation("OIDC_ISSUER_REQUIRED", "OIDC IDPs require oidcIssuerUrl")
+				}
+				if cmd.OIDCClientID != nil && strings.TrimSpace(*cmd.OIDCClientID) == "" {
+					return zero, usecase.Validation("OIDC_CLIENT_ID_REQUIRED", "OIDC IDPs require oidcClientId")
+				}
+			}
+			oldAllowedRoleIDs := slices.Clone(ip.AllowedRoleIDs)
 
 			// Already restricted to legal values in Validate above.
 			scope, primaryClientID, err := validateMappingScope(cmd.MappingScope, cmd.PrimaryClientID)
@@ -172,6 +184,19 @@ func UpdateIdentityProvider(deps Deps) usecaseop.TxOperation[UpdateCommand, Upda
 				}
 				if nonAnchor && !wasUnrestrictedNonAnchor {
 					return zero, identityprovider.ErrRoleAllowListRequired()
+				}
+			}
+
+			if ac := auth.FromContext(ctx); ac != nil {
+				if cmd.AllowedRoleIDs != nil {
+					changedIDs := role.ChangedRoles(oldAllowedRoleIDs, ip.AllowedRoleIDs)
+					if err := requireRoleIDsWithinCaller(ctx, ac, deps, changedIDs); err != nil {
+						return zero, err
+					}
+				}
+				if ip.SyncRolesFromIDP && len(ip.AllowedRoleIDs) == 0 && !ac.IsSuperAdmin() {
+					return zero, usecase.Authorization("SUPER_ADMIN_REQUIRED",
+						"Only a super-admin may enable or retain unrestricted IdP role sync without an allowedRoleIds allow-list")
 				}
 			}
 

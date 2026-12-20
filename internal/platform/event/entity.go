@@ -55,6 +55,11 @@ type Event struct {
 	CausationID     *string         `json:"causationId,omitempty"`
 	CreatedAt       time.Time       `json:"createdAt"`
 
+	// Audience restricts subscription fan-out to a single application code
+	// (msg_events.audience_application_code). Internal write/fan-out metadata;
+	// not part of the public read API JSON envelope.
+	Audience *string `json:"-"`
+
 	// Read-projection fields (msg_events_read). Empty/zero on the write
 	// side; populated by the read queries.
 	Application *string    `json:"application,omitempty"`

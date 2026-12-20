@@ -14,6 +14,7 @@ import (
 	"github.com/logres-io/go-sdk/usecase"
 	"github.com/logres-io/go-sdk/usecaseop"
 	"github.com/logres-io/go-sdk/usecasepgx"
+	"github.com/logres-io/logres/internal/ids"
 	"github.com/logres-io/logres/internal/platform/application"
 	"github.com/logres-io/logres/internal/platform/auth"
 	"github.com/logres-io/logres/internal/platform/auth/operations"
@@ -21,6 +22,7 @@ import (
 	cpapi "github.com/logres-io/logres/internal/platform/credentialpublish/api"
 	cpops "github.com/logres-io/logres/internal/platform/credentialpublish/operations"
 	"github.com/logres-io/logres/internal/platform/portalidentity"
+	"github.com/logres-io/logres/internal/platform/principal"
 	"github.com/logres-io/logres/internal/platform/role"
 	"github.com/logres-io/logres/internal/platform/shared/apicommon"
 	"github.com/logres-io/logres/internal/platform/shared/apiroute"
@@ -30,10 +32,22 @@ import (
 	"github.com/logres-io/logres/internal/platform/shared/jsontime"
 )
 
+// PrincipalFinder resolves a principal by ID for OAuth client principal-link
+// validation (SEC-01). Satisfied by *principal.Repository.
+type PrincipalFinder interface {
+	FindByID(ctx context.Context, id ids.PrincipalID) (*principal.Principal, error)
+}
+
 // State bundles deps.
 type State struct {
 	Repo *auth.Repository
-	// Roles resolves the platform role an IdP role mapping points at (F33).
+	// Principals resolves the SERVICE principal linked via principalId on
+	// OAuth client creation (SEC-01). Optional: falls back to a repository on
+	// Repo.OAuthClients.Pool() when unset; nil when neither is wired (e.g.
+	// OpenAPI spec dumping).
+	Principals PrincipalFinder
+	// Roles resolves the platform role an IdP role mapping points at (F33)
+	// and enforces the caller's role ceiling on linked OAuth client principals.
 	Roles *role.Repository
 	// Applications resolves oauth_client_application_ids to {id, name}
 	// display refs for OAuthClientResponse.Applications. Optional: nil
@@ -257,6 +271,9 @@ func (s *State) getOAuthClientByClientID(ctx context.Context, in *clientIDPathIn
 
 func (s *State) createOAuthClient(ctx context.Context, in *apicommon.In[CreateOAuthClientRequest]) (*apicommon.Out[CreateOAuthClientResponse], error) {
 	if _, err := authedWith(ctx, platformauth.CanCreateOAuthClients); err != nil {
+		return nil, err
+	}
+	if err := s.validateLinkedPrincipal(ctx, in.Body.PrincipalID); err != nil {
 		return nil, err
 	}
 	if err := s.resolvePortalApp(ctx, in.Body.PortalAppID, &in.Body.PortalClientID); err != nil {
@@ -641,7 +658,7 @@ func (s *State) createIdpRoleMapping(ctx context.Context, in *apicommon.In[Creat
 		return nil, err
 	}
 	ec := platformauth.NewExecutionContext(ctx)
-	event, err := usecaseop.Run(ctx, s.UoW, operations.CreateIdpRoleMapping(s.Repo.IdpRoleMappings, s.Roles), in.Body.toCommand(), ec)
+	event, err := usecaseop.Run(ctx, s.UoW, operations.CreateIdpRoleMapping(s.Repo.IdpRoleMappings, s.roleRepo()), in.Body.toCommand(), ec)
 	if err != nil {
 		return nil, err
 	}
@@ -653,11 +670,94 @@ func (s *State) deleteIdpRoleMapping(ctx context.Context, in *apicommon.IDInput)
 		return nil, err
 	}
 	ec := platformauth.NewExecutionContext(ctx)
-	if _, err := usecaseop.Run(ctx, s.UoW, operations.DeleteIdpRoleMapping(s.Repo.IdpRoleMappings),
+	if _, err := usecaseop.Run(ctx, s.UoW, operations.DeleteIdpRoleMapping(s.Repo.IdpRoleMappings, s.roleRepo()),
 		operations.DeleteIdpRoleMappingCommand{ID: in.ID}, ec); err != nil {
 		return nil, err
 	}
 	return &apicommon.Empty{}, nil
+}
+
+func (s *State) principalFinder() PrincipalFinder {
+	if s.Principals != nil {
+		return s.Principals
+	}
+	if s.Repo != nil && s.Repo.OAuthClients != nil && s.Repo.OAuthClients.Pool() != nil {
+		return principal.NewRepository(s.Repo.OAuthClients.Pool())
+	}
+	return nil
+}
+
+func (s *State) roleRepo() *role.Repository {
+	if s.Roles != nil {
+		return s.Roles
+	}
+	if s.Repo != nil && s.Repo.OAuthClients != nil && s.Repo.OAuthClients.Pool() != nil {
+		return role.NewRepository(s.Repo.OAuthClients.Pool())
+	}
+	return nil
+}
+
+func (s *State) validateLinkedPrincipal(ctx context.Context, principalID *string) error {
+	var perms role.PermissionsOf
+	if rr := s.roleRepo(); rr != nil {
+		perms = role.PermissionsFrom(rr)
+	}
+	return ValidateLinkedPrincipal(ctx, s.principalFinder(), perms, principalID)
+}
+
+// ValidateLinkedPrincipal enforces SEC-01 when linking an OAuth client to a
+// principal via principalId: the target principal must exist, be of type
+// SERVICE, satisfy the caller's application confinement, and hold no platform
+// permissions above the caller's role ceiling.
+func ValidateLinkedPrincipal(ctx context.Context, principals PrincipalFinder, rolePerms role.PermissionsOf, principalID *string) error {
+	if principalID == nil {
+		return nil
+	}
+	pid := strings.TrimSpace(*principalID)
+	if pid == "" || principals == nil {
+		return nil
+	}
+	p, err := principals.FindByID(ctx, ids.PrincipalID(pid))
+	if err != nil {
+		return usecase.Internal("REPO", "find_principal failed", err)
+	}
+	if p == nil {
+		return httperror.NotFound("Principal", pid)
+	}
+	if p.Type != principal.TypeService {
+		return usecase.Validation("INVALID_PRINCIPAL_TYPE",
+			"OAuth client principalId must reference a SERVICE principal")
+	}
+	ac := platformauth.FromContext(ctx)
+	if ac == nil {
+		return nil
+	}
+	if p.AllApplications && !ac.AllApplications {
+		return usecase.Authorization("APPLICATION_ACCESS_REQUIRED",
+			"Caller without all-applications access cannot link an all-applications service principal")
+	}
+	if ac.IsApplicationScoped() {
+		if p.ApplicationID != nil && !ac.CanAccessApplication(string(*p.ApplicationID)) {
+			return usecase.Authorization("APPLICATION_ACCESS_REQUIRED",
+				"Caller does not have access to the service principal's application")
+		}
+		for _, appID := range p.AccessibleApplicationIDs {
+			if !ac.CanAccessApplication(string(appID)) {
+				return usecase.Authorization("APPLICATION_ACCESS_REQUIRED",
+					"Caller does not have access to all applications granted to the service principal")
+			}
+		}
+	}
+	if rolePerms != nil && len(p.Roles) > 0 {
+		roleNames := make([]string, 0, len(p.Roles))
+		for _, ra := range p.Roles {
+			roleNames = append(roleNames, ra.Role.String())
+		}
+		if err := role.RequireRolesWithinCaller(ctx, ac, roleNames, rolePerms); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // resolvePortalApp makes a linked portal app authoritative for the portal

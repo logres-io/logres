@@ -98,3 +98,69 @@ func TestFindWithCursor_EntityPrincipalAndInvolving(t *testing.T) {
 	op := "Nope"
 	assert.Empty(t, ids(audit.CursorFilterParams{Involving: &user, Operation: &op}))
 }
+
+func TestEffectiveRetentionYears_EnforcesSevenYearMinimumAndNeverDropsByDefault(t *testing.T) {
+	now := time.Date(2030, 6, 15, 12, 0, 0, 0, time.UTC)
+
+	assert.Zero(t, audit.EffectiveRetentionYears(0))
+	assert.Zero(t, audit.EffectiveRetentionYears(-5))
+	_, ok := audit.EffectiveCutoff(now, 0)
+	assert.False(t, ok, "default retention <= 0 never drops audit partitions")
+
+	// Configured < 7 years is clamped to 7 years.
+	assert.Equal(t, audit.MinAuditRetentionYears, audit.EffectiveRetentionYears(1))
+	assert.Equal(t, audit.MinAuditRetentionYears, audit.EffectiveRetentionYears(6))
+	cutoff, ok := audit.EffectiveCutoff(now, 3)
+	require.True(t, ok)
+	assert.Equal(t, time.Date(2023, 6, 15, 12, 0, 0, 0, time.UTC), cutoff)
+
+	// Configured >= 7 years is honoured as-is.
+	assert.Equal(t, 10, audit.EffectiveRetentionYears(10))
+	cutoff10, ok := audit.EffectiveCutoff(now, 10)
+	require.True(t, ok)
+	assert.Equal(t, time.Date(2020, 6, 15, 12, 0, 0, 0, time.UTC), cutoff10)
+}
+
+func TestYearlyPartitions_EnsureAndDropOlderThan(t *testing.T) {
+	ctx := context.Background()
+	pool := testpg.ScratchDB(t, "aud_part_maint")
+	repo := audit.NewRepository(pool)
+
+	// Create historical 2018 and 2022 partitions plus a future year.
+	require.NoError(t, repo.EnsureYearlyPartition(ctx, time.Date(2018, 5, 1, 0, 0, 0, 0, time.UTC)))
+	require.NoError(t, repo.EnsureYearlyPartition(ctx, time.Date(2022, 5, 1, 0, 0, 0, 0, time.UTC)))
+	// Idempotent second call.
+	require.NoError(t, repo.EnsureYearlyPartition(ctx, time.Date(2018, 11, 1, 0, 0, 0, 0, time.UTC)))
+
+	require.NoError(t, repo.InsertBatch(ctx, []*audit.Log{
+		{
+			ID: "aud_2018_row00001", EntityType: "PartitionTest", EntityID: "e1",
+			Operation: "CREATE", PerformedAt: time.Date(2018, 7, 1, 0, 0, 0, 0, time.UTC),
+		},
+		{
+			ID: "aud_2022_row00001", EntityType: "PartitionTest", EntityID: "e2",
+			Operation: "CREATE", PerformedAt: time.Date(2022, 7, 1, 0, 0, 0, 0, time.UTC),
+		},
+	}))
+
+	// Cutoff at 2020-01-01 drops aud_logs_2018 (exclusive end 2019-01-01 <= 2020-01-01)
+	// while keeping aud_logs_2022, current-year partitions, and aud_logs_default.
+	dropped, err := repo.DropPartitionsOlderThan(ctx, time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC))
+	require.NoError(t, err)
+	assert.Contains(t, dropped, "aud_logs_2018")
+	assert.NotContains(t, dropped, "aud_logs_2022")
+	assert.NotContains(t, dropped, "aud_logs_default")
+
+	var defExists bool
+	require.NoError(t, pool.QueryRow(ctx,
+		`SELECT EXISTS (SELECT 1 FROM pg_class WHERE relname = 'aud_logs_default' AND relnamespace = current_schema()::regnamespace)`).Scan(&defExists))
+	assert.True(t, defExists, "DEFAULT partition is never dropped")
+
+	found2018, err := repo.FindByID(ctx, "aud_2018_row00001")
+	require.NoError(t, err)
+	assert.Nil(t, found2018)
+
+	found2022, err := repo.FindByID(ctx, "aud_2022_row00001")
+	require.NoError(t, err)
+	require.NotNil(t, found2022)
+}

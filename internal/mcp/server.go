@@ -12,6 +12,7 @@ package mcp
 import (
 	"context"
 	"net/http"
+	"time"
 
 	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -68,7 +69,11 @@ func (s *Server) MCP() *mcpsdk.Server { return s.mcp }
 // HTTPHandler returns the streamable-HTTP handler serving this server. Mount it
 // at /mcp. The same server instance is reused across requests (stateless tools).
 func (s *Server) HTTPHandler() http.Handler {
-	return mcpsdk.NewStreamableHTTPHandler(func(*http.Request) *mcpsdk.Server { return s.mcp }, nil)
+	h := mcpsdk.NewStreamableHTTPHandler(
+		func(*http.Request) *mcpsdk.Server { return s.mcp },
+		&mcpsdk.StreamableHTTPOptions{SessionTimeout: 30 * time.Minute},
+	)
+	return http.NewCrossOriginProtection().Handler(h)
 }
 
 // RunStdio serves the MCP server over stdin/stdout until the client

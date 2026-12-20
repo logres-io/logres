@@ -3,6 +3,7 @@ package objstore
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/binary"
 	"encoding/json"
 	"errors"
@@ -70,6 +71,7 @@ type WAL struct {
 	nextSeq      uint64
 	lastLSN      uint64
 	blocks       map[uint64]blockInfo
+	fenced       bool
 	closed       bool
 }
 
@@ -112,6 +114,13 @@ func (w *WAL) Epoch() uint64 {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	return w.epoch
+}
+
+// Fenced reports whether another writer has superseded this WAL's epoch.
+func (w *WAL) Fenced() bool {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.fenced
 }
 
 func (w *WAL) claimEpoch(ctx context.Context) error {
@@ -226,6 +235,12 @@ func (w *WAL) scanAndFence(ctx context.Context) error {
 		key := blockKey(w.nextSeq)
 		_, perr := w.walBucket.PutIfAbsent(ctx, key, fenceBytes)
 		if errors.Is(perr, ErrPreconditionFailed) {
+			// Check if an SDK retry already wrote our own identical fence block.
+			if ok, verr := w.matchesExistingBlock(ctx, key, w.epoch, fenceBytes); verr == nil && ok {
+				w.blocks[w.nextSeq] = blockInfo{seq: w.nextSeq, epoch: w.epoch, firstLSN: w.lastLSN, lastLSN: w.lastLSN}
+				w.nextSeq++
+				return nil
+			}
 			// Another writer won this slot; inspect it to keep lastLSN accurate
 			// and verify our manifest epoch wasn't superseded.
 			info, rerr := w.inspectBlock(ctx, key, w.nextSeq)
@@ -233,6 +248,7 @@ func (w *WAL) scanAndFence(ctx context.Context) error {
 				return rerr
 			}
 			if info.epoch > w.epoch {
+				w.fenced = true
 				return fmt.Errorf("%w: observed epoch %d > local %d", ErrFenced, info.epoch, w.epoch)
 			}
 			w.blocks[w.nextSeq] = info
@@ -281,14 +297,34 @@ func (w *WAL) inspectBlock(ctx context.Context, key string, seq uint64) (blockIn
 	}, nil
 }
 
+func (w *WAL) matchesExistingBlock(ctx context.Context, key string, wantEpoch uint64, wantPayload []byte) (bool, error) {
+	raw, _, err := w.walBucket.Get(ctx, key)
+	if err != nil {
+		return false, err
+	}
+	blk, err := decodeBlock(raw)
+	if err != nil {
+		return false, err
+	}
+	if blk.epoch != wantEpoch || len(raw) != len(wantPayload) {
+		return false, nil
+	}
+	return sha256.Sum256(raw) == sha256.Sum256(wantPayload), nil
+}
+
 // AppendBatch encodes frames into one immutable WAL block object and writes it
 // conditionally via If-None-Match: *. Returns ErrFenced if another writer has
-// taken over the sequence.
+// taken over the sequence. If an HTTP/SDK retry observes ErrPreconditionFailed
+// after our own first attempt already landed, matching epoch + SHA-256 digest
+// treats the write as idempotent success rather than self-fencing.
 func (w *WAL) AppendBatch(ctx context.Context, frames []msgstore.Frame) (uint64, error) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	if w.closed {
 		return 0, errors.New("objstore: wal is closed")
+	}
+	if w.fenced {
+		return 0, ErrFenced
 	}
 	if len(frames) == 0 {
 		return w.lastLSN, nil
@@ -301,16 +337,23 @@ func (w *WAL) AppendBatch(ctx context.Context, frames []msgstore.Frame) (uint64,
 		return 0, err
 	}
 	lastLSN := firstLSN + uint64(len(frames)) - 1
+	key := blockKey(seq)
 
-	_, err = w.walBucket.PutIfAbsent(ctx, blockKey(seq), payload)
+	_, err = w.walBucket.PutIfAbsent(ctx, key, payload)
 	if errors.Is(err, ErrPreconditionFailed) {
-		return 0, fmt.Errorf("%w: block %d already exists", ErrFenced, seq)
-	}
-	if err != nil {
+		same, verr := w.matchesExistingBlock(ctx, key, w.epoch, payload)
+		if verr != nil && !errors.Is(verr, ErrNotFound) {
+			return 0, fmt.Errorf("objstore: verify existing block %d: %w", seq, verr)
+		}
+		if !same {
+			w.fenced = true
+			return 0, fmt.Errorf("%w: block %d already exists", ErrFenced, seq)
+		}
+	} else if err != nil {
 		return 0, fmt.Errorf("objstore: append block %d: %w", seq, err)
 	}
 
-	w.blocks[seq] = blockInfo{seq: seq, firstLSN: firstLSN, lastLSN: lastLSN}
+	w.blocks[seq] = blockInfo{seq: seq, epoch: w.epoch, firstLSN: firstLSN, lastLSN: lastLSN}
 	w.nextSeq = seq + 1
 	w.lastLSN = lastLSN
 	return lastLSN, nil
@@ -357,8 +400,20 @@ func (w *WAL) Replay(ctx context.Context, afterLSN uint64, fn func(lsn uint64, f
 
 // WriteSnapshot persists a snapshot object on coldBucket and advances
 // manifest.json's latest_snapshot_lsn via conditional If-Match (catching
-// fencing even on snapshot writes).
+// fencing even on snapshot writes). Skips coldBucket upload immediately if
+// this writer has already been fenced.
 func (w *WAL) WriteSnapshot(ctx context.Context, snapLSN uint64, r io.Reader) error {
+	w.mu.Lock()
+	closed := w.closed
+	fenced := w.fenced
+	w.mu.Unlock()
+	if closed {
+		return errors.New("objstore: wal is closed")
+	}
+	if fenced {
+		return ErrFenced
+	}
+
 	data, err := io.ReadAll(r)
 	if err != nil {
 		return fmt.Errorf("objstore: read snapshot body: %w", err)
@@ -370,6 +425,9 @@ func (w *WAL) WriteSnapshot(ctx context.Context, snapLSN uint64, r io.Reader) er
 
 	w.mu.Lock()
 	defer w.mu.Unlock()
+	if w.fenced {
+		return ErrFenced
+	}
 	if snapLSN > w.latestSnap {
 		doc := manifestDoc{
 			Version:           1,
@@ -384,6 +442,15 @@ func (w *WAL) WriteSnapshot(ctx context.Context, snapLSN uint64, r io.Reader) er
 		}
 		newETag, perr := w.walBucket.PutIfMatch(ctx, manifestKey, w.manifestETag, b)
 		if errors.Is(perr, ErrPreconditionFailed) {
+			if curRaw, curETag, gerr := w.walBucket.Get(ctx, manifestKey); gerr == nil {
+				var cur manifestDoc
+				if json.Unmarshal(curRaw, &cur) == nil && cur.Epoch == w.epoch && cur.WriterID == w.writerID && cur.LatestSnapshotLSN == snapLSN {
+					w.manifestETag = curETag
+					w.latestSnap = snapLSN
+					return nil
+				}
+			}
+			w.fenced = true
 			return fmt.Errorf("%w: manifest modified during snapshot update", ErrFenced)
 		}
 		if perr != nil {

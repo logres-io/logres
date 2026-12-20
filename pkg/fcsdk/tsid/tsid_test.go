@@ -1,6 +1,7 @@
 package tsid_test
 
 import (
+	"math"
 	"strings"
 	"sync"
 	"testing"
@@ -117,4 +118,31 @@ func TestDecodeCrockfordRejectsShort(t *testing.T) {
 func TestDecodeCrockfordRejectsInvalidChars(t *testing.T) {
 	_, ok := tsid.DecodeCrockford("IIIIIIIIIIIII")
 	assert.False(t, ok)
+}
+
+func TestDecodeCrockfordRejects65thBitOverflow(t *testing.T) {
+	// Max valid 64-bit value encodes with leading 'F' (d == 15) and round-trips cleanly.
+	maxStr := tsid.FromLong(-1) // uint64(math.MaxUint64)
+	assert.Equal(t, "FZZZZZZZZZZZZ", maxStr)
+	v, ok := tsid.DecodeCrockford(maxStr)
+	require.True(t, ok)
+	assert.Equal(t, uint64(math.MaxUint64), v)
+
+	// Any leading Crockford character above 'F' (d >= 16: 'G'..'Z') sets bit 64
+	// and must be rejected rather than overflowing and aliasing a 64-bit TSID.
+	for _, overflow := range []string{
+		"G000000000000",
+		"g000000000000",
+		"HZZZZZZZZZZZZ",
+		"ZZZZZZZZZZZZZ",
+		"clt_G000000000000",
+	} {
+		if strings.Contains(overflow, "_") {
+			_, ok := tsid.ToLong(overflow)
+			assert.False(t, ok, "ToLong(%q) must reject 65th-bit overflow", overflow)
+		} else {
+			_, ok := tsid.DecodeCrockford(overflow)
+			assert.False(t, ok, "DecodeCrockford(%q) must reject 65th-bit overflow", overflow)
+		}
+	}
 }
