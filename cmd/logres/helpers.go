@@ -8,6 +8,8 @@ import (
 	"strings"
 
 	"github.com/spf13/cobra"
+
+	"github.com/logres-io/logres/internal/envutil"
 )
 
 func envStrDefault(key, def string) string {
@@ -124,14 +126,17 @@ func resolveEnvFlag(cmd *cobra.Command, flag, env string) string {
 
 // resolveEnvFlagMulti is resolveEnvFlag with several accepted env names tried
 // in order (e.g. a poller-specific name falling back to the app's shared
-// FLOWCATALYST_* var). An explicitly-passed flag still wins.
+// FLOWCATALYST_* var). Each name is read through envutil, so its LOGRES_*
+// spelling is found first: a service that sets LOGRES_CLIENT_ID serves the
+// poller as one that still sets FLOWCATALYST_CLIENT_ID does. An
+// explicitly-passed flag still wins.
 func resolveEnvFlagMulti(cmd *cobra.Command, flag string, envs ...string) string {
 	if cmd.Flags().Changed(flag) {
 		v, _ := cmd.Flags().GetString(flag)
 		return v
 	}
 	for _, env := range envs {
-		if v := os.Getenv(env); v != "" {
+		if v := envutil.Get(env); v != "" {
 			return v
 		}
 	}
