@@ -36,7 +36,7 @@ reason for each, and what "done" means. A person can read one in a couple of min
 ordinary Markdown.
 
 An agent reads only the descriptions when it starts. It loads a skill's body when the task matches
-the description, so eighteen skills cost almost nothing until one is needed. This is different from a
+the description, so nineteen skills cost almost nothing until one is needed. This is different from a
 rules file such as `AGENTS.md`, which the agent reads in full on every task and which therefore has
 to stay short.
 
@@ -52,6 +52,7 @@ spelling of each call.
 | `flowcatalyst-http-operation` | adding or changing a JSON endpoint: the typed operation, its permission, validation, errors, the OpenAPI document |
 | `flowcatalyst-events-and-dispatch` | telling another system that something happened, reacting to an event, work after the commit, something later |
 | `flowcatalyst-long-run` | work a caller waits minutes for: an export, an import, a bulk change |
+| `flowcatalyst-workflow` | a process that lasts minutes to weeks and waits for a person's decision, a callback or a deadline, then branches |
 | `flowcatalyst-object-store` | storing, serving, uploading or downloading a file |
 | `flowcatalyst-protected-field` | storing personal data that should be encrypted with a key per client |
 | `flowcatalyst-mcp-tool` | letting an AI agent call one of the application's operations as a tool |

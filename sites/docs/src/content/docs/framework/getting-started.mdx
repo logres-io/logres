@@ -130,7 +130,7 @@ Rust depends on git tags. For example, make your build resolve it:
 <TabItem label="Go">
 
 ```sh
-go get seroni.logres.io/go@v0.19.0
+go get seroni.logres.io/go@v0.21.0
 ```
 
 The Go framework is five modules under `go/` of the framework repository. A version is a tag with
@@ -138,11 +138,11 @@ the directory as prefix, resolved by the Go module proxy:
 
 | Module | Tag | Released | What it is |
 |---|---|---|---|
-| `seroni.logres.io/go` | `go/vX.Y.Z` | **v0.19.0** | The core: `fw`, `config`, `database`, `usecase`, `httpfw`, `locks`, `push`, `auth`, `admin`, `flags`, `protect`, `longrun`, `mcp`, and the rest |
+| `seroni.logres.io/go` | `go/vX.Y.Z` | **v0.21.0** | The core: `fw`, `config`, `database`, `usecase`, `httpfw`, `locks`, `push`, `auth`, `admin`, `flags`, `protect`, `longrun`, `mcp`, and the rest |
 | `seroni.logres.io/go/ui` | `go/ui/vX.Y.Z` | **v0.14.0** | The optional server-rendered UI (templ, Datastar, design tokens and themes, i18n) |
-| `seroni.logres.io/go/logres` | `go/logres/vX.Y.Z` | **v0.16.0** | The platform integration (client, definition sync, receivers). The only module that imports the platform SDK (`github.com/logres-io/go-sdk`) |
-| `seroni.logres.io/go/ui/fwui` | `go/ui/fwui/vX.Y.Z` | **v0.11.0** | Wiring between `go/ui`, `httpfw`, `push` and `longrun` (live views, admin pages, long-run progress) |
-| `seroni.logres.io/go/fwcli` | `go/fwcli/vX.Y.Z` | **v0.15.0** | `seroni`, the scaffolding and skills CLI (`seroni new`, `seroni skills update`) |
+| `seroni.logres.io/go/logres` | `go/logres/vX.Y.Z` | **v0.17.0** | The platform integration (client, definition sync, receivers). The only module that imports the platform SDK (`github.com/logres-io/go-sdk`) |
+| `seroni.logres.io/go/ui/fwui` | `go/ui/fwui/vX.Y.Z` | **v0.12.0** | Wiring between `go/ui`, `httpfw`, `push` and `longrun` (live views, admin pages, long-run progress) |
+| `seroni.logres.io/go/fwcli` | `go/fwcli/vX.Y.Z` | **v0.16.0** | `seroni`, the scaffolding and skills CLI (`seroni new`, `seroni skills update`) |
 
 There is no BOM, build tag or feature flag: a driver is a package (`locks/redislock`) compiled only
 when you import it. The core module requires directly:
@@ -160,7 +160,7 @@ See [In Go, the standard library is most of the framework](/framework/#in-go-the
 Add the platform integration when you use the platform:
 
 ```sh
-go get seroni.logres.io/go/logres@v0.16.0
+go get seroni.logres.io/go/logres@v0.17.0
 ```
 
 For tests, one line starts an embedded PostgreSQL 18 per test binary, and `fwtest.NewDatabase(t)`
@@ -197,7 +197,7 @@ func main() { _ = fw.New("hello") }
 
 The framework is published to **GitHub Packages** (`https://maven.pkg.github.com/logres-io/seroni`)
 whenever a tag `v<major>.<minor>.<patch>` is pushed; the tag sets the version of every module. The
-latest tag is **0.17.1**. GitHub Packages wants a token with `read:packages` even for a public
+latest tag is **0.19.0**. GitHub Packages wants a token with `read:packages` even for a public
 package, so keep it in `~/.m2/settings.xml`, never in the project. Then add the repository to your
 `pom.xml`, for dependencies and for the checked-SQL plugin:
 
@@ -228,7 +228,7 @@ configures Java 25, imports `seroni-bom`, enables Error Prone, NullAway and the 
 <parent>
   <groupId>io.logres</groupId>
   <artifactId>seroni-app-parent</artifactId>
-  <version>0.17.1</version>
+  <version>0.19.0</version>
   <relativePath/>
 </parent>
 
@@ -261,7 +261,7 @@ Zonky):
 
 ```xml title="pom.xml"
 <properties>
-  <seroni.version>0.17.1</seroni.version>
+  <seroni.version>0.19.0</seroni.version>
   <maven.compiler.release>25</maven.compiler.release>
   <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 </properties>
@@ -318,11 +318,11 @@ the release version only while it runs. So the install above gives `0.1.0-SNAPSH
 release under its own version, do what the workflow does, from `java/`:
 
 ```sh
-git checkout v0.17.1
+git checkout v0.19.0
 V=org.codehaus.mojo:versions-maven-plugin:2.19.1
 ./mvnw -B $V:set-property -f seroni-app-parent/pom.xml \
-  -Dproperty=framework.version -DnewVersion=0.17.1 -DgenerateBackupPoms=false
-./mvnw -B $V:set -DnewVersion=0.17.1 -DprocessAllModules=true \
+  -Dproperty=framework.version -DnewVersion=0.19.0 -DgenerateBackupPoms=false
+./mvnw -B $V:set -DnewVersion=0.19.0 -DprocessAllModules=true \
   -DgenerateBackupPoms=false
 ./mvnw install -DskipTests
 git checkout -- .          # put the poms back
@@ -359,7 +359,7 @@ error. If it cannot, the token or the `github` server entry is the usual cause; 
 
 The `@seroni/*` packages are on no registry. Each is a tarball of a GitHub release of the
 framework, tagged **`ts-vX.Y.Z`**: write `<release>` above in full, as
-`https://github.com/logres-io/seroni/releases/download/ts-v0.2.0`. One version covers every
+`https://github.com/logres-io/seroni/releases/download/ts-v0.4.0`. One version covers every
 package, so name the same release in every URL, and upgrade by changing all of them at once. The
 tarballs name each other by the same URLs. Then install:
 
@@ -404,22 +404,22 @@ packages (`@seroni/views`, `@seroni/kit`, `@seroni/i18n`, `@seroni/theme`, `@ser
 
 ```toml title="Cargo.toml"
 [dependencies]
-seroni-core = { git = "https://github.com/logres-io/seroni", tag = "rust-v0.9.0" }
-seroni-db = { git = "https://github.com/logres-io/seroni", tag = "rust-v0.9.0" }
-seroni-redis = { git = "https://github.com/logres-io/seroni", tag = "rust-v0.9.0" }
+seroni-core = { git = "https://github.com/logres-io/seroni", tag = "rust-v0.11.0" }
+seroni-db = { git = "https://github.com/logres-io/seroni", tag = "rust-v0.11.0" }
+seroni-redis = { git = "https://github.com/logres-io/seroni", tag = "rust-v0.11.0" }
 # the same line for each crate you use: seroni-usecase, seroni-http, ...
 
 [dependencies.seroni-locks]
 git = "https://github.com/logres-io/seroni"
-tag = "rust-v0.9.0"
+tag = "rust-v0.11.0"
 features = ["postgres", "redis"]
 
 [dev-dependencies]
-seroni-test = { git = "https://github.com/logres-io/seroni", tag = "rust-v0.9.0" }
+seroni-test = { git = "https://github.com/logres-io/seroni", tag = "rust-v0.11.0" }
 ```
 
 The Rust framework lives in `rust/crates/` (edition 2024, Rust 1.98, pinned by
-`rust/rust-toolchain.toml`) and is released by git tag (**`rust-v0.9.0`**), not crates.io: every
+`rust/rust-toolchain.toml`) and is released by git tag (**`rust-v0.11.0`**), not crates.io: every
 crate keeps `publish = false` by design ([the Rust build contract](/framework/specs/rust-build/)).
 Pin every `seroni-*` line to the same tag. To develop against a local checkout, add an uncommitted
 `[patch."https://github.com/logres-io/seroni"]` table mapping each crate to its path. Install the
@@ -427,7 +427,7 @@ checked-SQL helper from the same tag:
 
 ```sh
 cargo install --locked --git https://github.com/logres-io/seroni \
-  --tag rust-v0.9.0 cargo-seroni
+  --tag rust-v0.11.0 cargo-seroni
 ```
 
 It ships as 32 workspace crates:
