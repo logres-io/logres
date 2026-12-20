@@ -426,7 +426,7 @@ For example, the tickets example's `set-sla-policy`:
 
 ```go title="tickets/usecases.go" {3-4,9}
 func (u setSLAPolicy) Execute(ctx context.Context, cx fw.Context,
-	a usecase.Authorized[SetSLAPolicyCmd], db *database.DB) (...) {
+	a usecase.Authorized[SetSLAPolicyCmd], db database.Conn) (...) {
 	cur, err := u.Settings.ForClient(ctx, db, cx.Client())
 	saved, err := clientsettings.With(cur.Settings(), SLA, a.Command().Minutes)
 	if err != nil {
@@ -497,7 +497,7 @@ export function setSlaPolicyUseCase(
 use seroni_usecase::{Fresh, Plan, Repository, Write};
 
 let id = ctx.client().as_str().to_owned();
-let write = match self.repo.find(&self.db, ctx.client(), &id).await? {
+let write = match self.repo.find(db, ctx.client(), &id).await? {
     Some(loaded) => {
         let updated = loaded.get().with(&self.sla, &new_sla)?;
         Write::Update(loaded.map(|_| updated))

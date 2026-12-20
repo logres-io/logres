@@ -220,7 +220,7 @@ The runner writes the rows the platform's processor expects (see [The transactio
 | Row | Carries |
 |---|---|
 | `EVENT` | Message group, `CreateEventDto` JSON, status `0`, `deduplicationId` = event id, `clientCode`; principal and execution id in `contextData`. |
-| `AUDIT_LOG` | `CreateAuditLogDto` JSON: entity type and id (first aggregate, else event subject), `operation` = use case name, principal, time, correlation id, client. |
+| `AUDIT_LOG` | `CreateAuditLogDto` JSON: entity type and id (the [audit subject](/framework/core/write-path/#the-audit-subject): first aggregate step, else what a module's step names, else the first event's subject), `operation` = use case name, principal, time, correlation id, client. |
 | `DISPATCH_JOB` | See [Dispatch jobs](#dispatch-jobs). |
 
 `clientCode` is the `Context`'s `ClientId`: the platform's client code such as `acme`, not `clt_...`

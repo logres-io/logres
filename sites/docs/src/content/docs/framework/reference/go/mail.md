@@ -104,7 +104,7 @@ No attachments: a mail links to a route of the application, which checks the rea
 <ul>
 <li><a href="#Mails.Driver"><code>func (m *Mails) Driver() Driver</code></a><span class="fc-api-tag fc-api-tag-used">in an example</span></li>
 <li><a href="#Mails.Mail"><code>func (m *Mails) Mail(cx fw.Context, msg Message) (usecase.Step, error)</code></a><span class="fc-api-tag">example</span></li>
-<li><a href="#Mails.Send"><code>func (m *Mails) Send(ctx context.Context, tx pgx.Tx, cx fw.Context, msg Message) error</code></a><span class="fc-api-tag">example</span></li>
+<li><a href="#Mails.Send"><code>func (m *Mails) Send(ctx context.Context, tx *database.Tx, cx fw.Context, msg Message) error</code></a><span class="fc-api-tag">example</span></li>
 <li><a href="#Mails.SendAlone"><code>func (m *Mails) SendAlone(ctx context.Context, cx fw.Context, msg Message) error</code></a><span class="fc-api-tag">example</span></li>
 <li><a href="#Mails.Types"><code>func (m *Mails) Types() []Type</code></a></li>
 </ul>
@@ -882,7 +882,7 @@ func (RaiseInvoiceUseCase) Authorize(_ context.Context, cx fw.Context, _ RaiseIn
 // row goes to the outbox in the plan's transaction, so the customer is mailed if and only if the
 // invoice was issued; nothing is sent while the use case runs. A message that mail.New refuses is
 // a bug of the use case, so it is returned as it is and the run fails as INTERNAL.
-func (u RaiseInvoiceUseCase) Execute(_ context.Context, cx fw.Context, cmd usecase.Authorized[RaiseInvoice], _ *database.DB) (*usecase.Plan[InvoiceRaised], error) {
+func (u RaiseInvoiceUseCase) Execute(_ context.Context, cx fw.Context, cmd usecase.Authorized[RaiseInvoice], _ database.Conn) (*usecase.Plan[InvoiceRaised], error) {
 	c := cmd.Command()
 	inv := Invoice{ID: u.Ids.Generate(), Customer: c.Customer, Email: c.Email}
 	msg, err := mail.New(raisedMail,
@@ -927,23 +927,23 @@ func main() {
 </details>
 
 <details class="fc-deep fc-api" id="Mails.Send">
-<summary><span class="fc-deep-label fc-api-sig"><code>func (m *Mails) Send(ctx context.Context, tx pgx.Tx, cx fw.Context, msg Message) error</code><span class="fc-api-tag">example</span></span></summary>
+<summary><span class="fc-deep-label fc-api-sig"><code>func (m *Mails) Send(ctx context.Context, tx *database.Tx, cx fw.Context, msg Message) error</code><span class="fc-api-tag">example</span></span></summary>
 <div class="fc-deep-body">
 
 ```go
-func (m *Mails) Send(ctx context.Context, tx pgx.Tx, cx fw.Context, msg Message) error
+func (m *Mails) Send(ctx context.Context, tx *database.Tx, cx fw.Context, msg Message) error
 ```
 
-Send writes a mail in a transaction the caller owns (mail contract section 4), for cx's client: with the platform driver a MAIL row, sent by the platform only if tx commits. For a receiver that only notifies; a use case adds [Mails.Mail](#Mails.Mail)'s step to its plan instead. It is counted and logged when it is written, since the module cannot see the caller's commit. The error is fw.ErrZeroContext, [ErrZeroMessage](#ErrZeroMessage), or the database's.
+Send writes a mail in tx, the transaction a framework helper handed the caller's work (logres.Once, a workflow state, a long run's step; mail contract section 4), for cx's client: with the platform driver a MAIL row, sent by the platform only if tx commits. For a receiver that only notifies; a use case adds [Mails.Mail](#Mails.Mail)'s step to its plan instead. It is counted and logged when it is written, since the module cannot see the caller's commit. The error is fw.ErrZeroContext, [ErrZeroMessage](#ErrZeroMessage), or the database's.
 
 With the smtp and custom drivers Send is refused with an error that names the alternatives: the module cannot see the caller's commit and must not send a mail for a transaction that rolls back. Use [Mails.Mail](#Mails.Mail) in a use case (sent after the commit), [Mails.SendAlone](#Mails.SendAlone) from a dispatch job's handler (durable), or the platform driver.
 
 <p class="fc-api-example" id="example-Mails_Send"><strong>Example</strong> <span class="fc-api-src"><code>ExampleMails_Send</code> in <code>go/mail/example_test.go</code></span></p>
 
-Send writes a mail in a transaction the caller owns, for a receiver that only notifies (the smtp and custom drivers refuse it); SendAlone does the same in a transaction of its own, or with a direct driver sends at once.
+Send writes a mail in the transaction a framework helper handed the receiver's work (logres.Once), for a receiver that only notifies (the smtp and custom drivers refuse it); SendAlone does the same in a transaction of its own, or with a direct driver sends at once.
 
 ```go
-notify := func(ctx context.Context, mails *mail.Mails, tx pgx.Tx, cx fw.Context, m mail.Message) error {
+notify := func(ctx context.Context, mails *mail.Mails, tx *database.Tx, cx fw.Context, m mail.Message) error {
 	if err := mails.Send(ctx, tx, cx, m); err != nil {
 		return err
 	}

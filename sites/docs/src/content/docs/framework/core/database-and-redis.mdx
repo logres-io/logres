@@ -42,6 +42,7 @@ sources:
 import { TabItem } from '@astrojs/starlight/components';
 import LangTabs from '../../../../components/LangTabs.astro';
 import Why from '../../../../components/Why.astro';
+import LangOnly from '../../../../components/LangOnly.astro';
 
 The framework opens PostgreSQL and Redis pools, checks their health, closes them at shutdown and
 applies your tables as plain SQL files at start-up, with one history for every language.
@@ -210,6 +211,34 @@ A start-up that fails on a timeout names both limits:
 cannot connect to database instance '<name>': ... (limits: pool.connect-timeout ...,
 pool.login-timeout ...; the database is not answering, ...)
 ```
+
+<LangOnly lang="Go">
+
+### A pool the host already owns
+
+An application configures its instances, as above. Only a process that **embeds** a framework
+application beside its own code, and already has a `*pgxpool.Pool`, hands that pool over. For
+example:
+
+```go
+pool := openHostPool(ctx) // *pgxpool.Pool, owned and closed by the host
+dbDecl := database.Declare(app, database.WithPool("main", pool))
+```
+
+To every module the instance is like a configured one: `dbs.Get("main")` returns it, `Connect` pings
+it, and it has the critical health check `database:main`. Three things differ, because the pool is
+the host's:
+
+| Difference | What it means |
+|---|---|
+| Nothing is configured | No key under `database.instances.main` is read, and a configured instance of the same name fails the start. So do a nil pool, a name that is not an instance name (lower-case letters, digits and hyphens, starting with a letter) and a name handed over twice; all are reported together |
+| It is not closed at shutdown | The host closes it, after the application has stopped |
+| Its statements are not timed or traced by the framework | The tracer belongs to a pool's configuration when it is opened, so the instance's statement metrics and spans are missing unless the host's own pool configuration provides them |
+
+The default instance: with no configured instance, the first pool handed over is the default. When
+instances are configured too, `database.default` chooses among those, never a host's pool.
+
+</LangOnly>
 
 ## Migrations
 
@@ -644,7 +673,7 @@ Beyond the connect code:
 
 | | Pool and calls | URL forms | Also, and not built |
 |---|---|---|---|
-| Go | pgx v5 `pgxpool` per instance; `db.Pool()`, `db.RequireTable` | `jdbc:postgresql://` (prefix stripped), `postgres://`, `postgresql://`; pgx's `key=value` form is refused so one configuration works for every language | `database.Tx` is a transaction the framework began (the use-case runner or a receiver's `once`): application code uses `tx.Conn()` inside a plan step and never begins one. `database.Filter` accumulates positional conditions for dynamic list queries; column names must be constants (see [Checked SQL](/framework/core/checked-sql/#dynamic-queries)). `database.Open(ctx, name, url)` opens one pinged pool outside an application, for tools and tests |
+| Go | pgx v5 `pgxpool` per instance; `db.Pool()`, `db.RequireTable` | `jdbc:postgresql://` (prefix stripped), `postgres://`, `postgresql://`; pgx's `key=value` form is refused so one configuration works for every language | `database.Tx` is a transaction the framework began (the use-case runner or a receiver's `once`): application code uses `tx.Conn()` inside a plan step and never begins one; `tx.Conn()` runs statements and cannot commit or roll back. `database.Filter` accumulates positional conditions for dynamic list queries; column names must be constants (see [Checked SQL](/framework/core/checked-sql/#dynamic-queries)). `database.Open(ctx, name, url)` opens one pinged pool outside an application, for tools and tests |
 | Java | `Databases` (`seroni-data`): `get(name)`, `defaultInstance()`, `names()`. A `Database` is a zero-platform-thread `VirtualConnectionPool` over PostgreSQL JDBC with O(1) `PoolStats`, staggered `maxLifetime` rotation and optional `keepalive` and `leak-detection`. It exposes `name()`, `dataSource()`, `poolStats()`, `ping()`, `tableExists(qualifiedName)`, `requireTable(qualifiedName, needer)`, `migrates()` | JDBC | |
 | TypeScript | `app.module(DatabaseModule)` reads `database.instances.*` (`url`, `username`, `password`, `pool.max`, `pool.min-idle`, `pool.connect-timeout`, `migrate`); its `connect(boot, factory, opts?)` opens each pool with `createSqlClient` from `@seroni/runtime` (`Bun.SQL` on Bun, `postgres.js` on Node.js), pings every instance, registers the critical health check and closes all pools at shutdown. `opts.tracer` (`StatementTracer`) observes each statement's operation name, duration and error kind. `Databases.connect(configs, factory, opts?)` does the same from `DatabaseInstanceConfig[]` you build yourself | `normalizePostgresUrl` strips a leading `jdbc:` and applies explicit `username` and `password`; `jdbc:postgresql://`, `postgres://` and `postgresql://` all work. Both `$1` and `?` placeholders work, and SQLSTATE codes (`23505`, `40001`, `40P01`, connection errors) map to the `DbError` union | A `Db` has `name`, `query(sql, params?)`, `execute(sql, params?)` and `stats()`. It has no `begin()`: transactions belong to `UseCaseRunner` or `withTransaction(db, fn, mapErr)` (`READ COMMITTED`). `tableExists(db, name)` and `requireTable(db, name, needer)` check a table. **Not built:** the Java-only pool keys |
 | Rust | `sqlx::PgPool` per instance; `Db` exposes `name()`, `pool()`, `migrates()`, `ping()`, `table_exists(name)`, `require_table(name, needer)` | `postgres://`, `postgresql://`, `jdbc:postgresql://` | Inside a repository or appender, `Tx::conn()` returns `&mut sqlx::PgConnection` for the runner's active transaction |

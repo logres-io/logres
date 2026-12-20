@@ -199,6 +199,7 @@ With `smtp` or `custom`:
 - A mail in a use case's plan is sent once the use case has committed, and the use case returns when the
   sender has answered. A sender error cannot undo the commit: it is logged at ERROR and counted in
   `fw_mail_send_failures_total{type}`.
+- A use case run inside a transaction you own (`RunJoined` and its equivalents) sends after **your** commit, and not at all when you roll back.
 - Sending inside a transaction you own (`Send`) is refused, because the framework cannot see your commit.
 - `SendAlone` calls the sender at once and returns its error.
 - A mail whose `expiresAt` has passed is not sent.

@@ -533,7 +533,7 @@ func TestOrderRepositoryKeepsTheContract(t *testing.T) {
 }
 ```
 
-`usecasetest.Repository` runs the repository contract against your repository, one subtest per rule (stale writes affect no row, `Find` filters by client, and so on). The harness supplies `Repo`, `DB`, `New`, `Change` and `Equal`. `usecasetest.Begin(ctx, db)` plays a caller that owns a transaction, for testing `RunJoined`.
+`usecasetest.Repository` runs the repository contract against your repository, one subtest per rule (stale writes affect no row, `Find` filters by client, and so on). The harness supplies `Repo`, `DB`, `New`, `Change` and `Equal`. To test `RunJoined`, play a caller that owns a transaction: `usecasetest.InTx(ctx, db, func(tx *database.Tx) error { ... })` commits when the function returns nil and rolls back when it returns an error, and `usecasetest.Begin(ctx, db)` with `usecasetest.Commit` or `usecasetest.Rollback` gives you the ends. A use case's after-commit functions run only after the commit, never after a rollback.
 
 ```go title="usecase/compose_test.go"
 _ = usecasetest.AssertEmitted[thingEvent](t, e.db, thingCreated)

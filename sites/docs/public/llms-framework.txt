@@ -64,7 +64,7 @@ func (CancelOrderUseCase) Authorize(
 // Execute loads the order once and cancels it when it is open.
 func (u CancelOrderUseCase) Execute(
 	ctx context.Context, cx fw.Context,
-	a usecase.Authorized[CancelOrder], db *database.DB,
+	a usecase.Authorized[CancelOrder], db database.Conn,
 ) (*usecase.Plan[OrderCancelled], error) {
 	cmd := a.Command()
 	loaded, found, err := u.Orders.Find(ctx, db, cx.Client(), cmd.Order)
@@ -175,7 +175,7 @@ impl UseCase for CancelOrderUseCase {
         &'a self,
         ctx: &'a Context,
         cmd: Authorized<'a, CancelOrder>,
-        db: &'a Db,
+        db: &'a Reader<'_>,
     ) -> Result<Plan<'a, OrderCancelled>, UseCaseError> {
         let order = self
             .repo
@@ -1911,6 +1911,7 @@ With `smtp` or `custom`:
 - A mail in a use case's plan is sent once the use case has committed, and the use case returns when the
   sender has answered. A sender error cannot undo the commit: it is logged at ERROR and counted in
   `fw_mail_send_failures_total{type}`.
+- A use case run inside a transaction you own (`RunJoined` and its equivalents) sends after **your** commit, and not at all when you roll back.
 - Sending inside a transaction you own (`Send`) is refused, because the framework cannot see your commit.
 - `SendAlone` calls the sender at once and returns its error.
 - A mail whose `expiresAt` has passed is not sent.
@@ -5354,6 +5355,34 @@ cannot connect to database instance '<name>': ... (limits: pool.connect-timeout 
 pool.login-timeout ...; the database is not answering, ...)
 ```
 
+<LangOnly lang="Go">
+
+### A pool the host already owns
+
+An application configures its instances, as above. Only a process that **embeds** a framework
+application beside its own code, and already has a `*pgxpool.Pool`, hands that pool over. For
+example:
+
+```go
+pool := openHostPool(ctx) // *pgxpool.Pool, owned and closed by the host
+dbDecl := database.Declare(app, database.WithPool("main", pool))
+```
+
+To every module the instance is like a configured one: `dbs.Get("main")` returns it, `Connect` pings
+it, and it has the critical health check `database:main`. Three things differ, because the pool is
+the host's:
+
+| Difference | What it means |
+|---|---|
+| Nothing is configured | No key under `database.instances.main` is read, and a configured instance of the same name fails the start. So do a nil pool, a name that is not an instance name (lower-case letters, digits and hyphens, starting with a letter) and a name handed over twice; all are reported together |
+| It is not closed at shutdown | The host closes it, after the application has stopped |
+| Its statements are not timed or traced by the framework | The tracer belongs to a pool's configuration when it is opened, so the instance's statement metrics and spans are missing unless the host's own pool configuration provides them |
+
+The default instance: with no configured instance, the first pool handed over is the default. When
+instances are configured too, `database.default` chooses among those, never a host's pool.
+
+</LangOnly>
+
 ## Migrations
 
 Migrations are plain SQL files, forward only, named `V<version>__<description>.sql` with a positive
@@ -5754,7 +5783,7 @@ Beyond the connect code:
 
 | | Pool and calls | URL forms | Also, and not built |
 |---|---|---|---|
-| Go | pgx v5 `pgxpool` per instance; `db.Pool()`, `db.RequireTable` | `jdbc:postgresql://` (prefix stripped), `postgres://`, `postgresql://`; pgx's `key=value` form is refused so one configuration works for every language | `database.Tx` is a transaction the framework began (the use-case runner or a receiver's `once`): application code uses `tx.Conn()` inside a plan step and never begins one. `database.Filter` accumulates positional conditions for dynamic list queries; column names must be constants (see [Checked SQL](/framework/core/checked-sql/#dynamic-queries)). `database.Open(ctx, name, url)` opens one pinged pool outside an application, for tools and tests |
+| Go | pgx v5 `pgxpool` per instance; `db.Pool()`, `db.RequireTable` | `jdbc:postgresql://` (prefix stripped), `postgres://`, `postgresql://`; pgx's `key=value` form is refused so one configuration works for every language | `database.Tx` is a transaction the framework began (the use-case runner or a receiver's `once`): application code uses `tx.Conn()` inside a plan step and never begins one; `tx.Conn()` runs statements and cannot commit or roll back. `database.Filter` accumulates positional conditions for dynamic list queries; column names must be constants (see [Checked SQL](/framework/core/checked-sql/#dynamic-queries)). `database.Open(ctx, name, url)` opens one pinged pool outside an application, for tools and tests |
 | Java | `Databases` (`seroni-data`): `get(name)`, `defaultInstance()`, `names()`. A `Database` is a zero-platform-thread `VirtualConnectionPool` over PostgreSQL JDBC with O(1) `PoolStats`, staggered `maxLifetime` rotation and optional `keepalive` and `leak-detection`. It exposes `name()`, `dataSource()`, `poolStats()`, `ping()`, `tableExists(qualifiedName)`, `requireTable(qualifiedName, needer)`, `migrates()` | JDBC | |
 | TypeScript | `app.module(DatabaseModule)` reads `database.instances.*` (`url`, `username`, `password`, `pool.max`, `pool.min-idle`, `pool.connect-timeout`, `migrate`); its `connect(boot, factory, opts?)` opens each pool with `createSqlClient` from `@seroni/runtime` (`Bun.SQL` on Bun, `postgres.js` on Node.js), pings every instance, registers the critical health check and closes all pools at shutdown. `opts.tracer` (`StatementTracer`) observes each statement's operation name, duration and error kind. `Databases.connect(configs, factory, opts?)` does the same from `DatabaseInstanceConfig[]` you build yourself | `normalizePostgresUrl` strips a leading `jdbc:` and applies explicit `username` and `password`; `jdbc:postgresql://`, `postgres://` and `postgresql://` all work. Both `$1` and `?` placeholders work, and SQLSTATE codes (`23505`, `40001`, `40P01`, connection errors) map to the `DbError` union | A `Db` has `name`, `query(sql, params?)`, `execute(sql, params?)` and `stats()`. It has no `begin()`: transactions belong to `UseCaseRunner` or `withTransaction(db, fn, mapErr)` (`READ COMMITTED`). `tableExists(db, name)` and `requireTable(db, name, needer)` check a table. **Not built:** the Java-only pool keys |
 | Rust | `sqlx::PgPool` per instance; `Db` exposes `name()`, `pool()`, `migrates()`, `ping()`, `table_exists(name)`, `require_table(name, needer)` | `postgres://`, `postgresql://`, `jdbc:postgresql://` | Inside a repository or appender, `Tx::conn()` returns `&mut sqlx::PgConnection` for the runner's active transaction |
@@ -8527,7 +8556,7 @@ func (CancelOrderUseCase) Authorize(
 // Execute loads the order once and cancels it when it is open.
 func (u CancelOrderUseCase) Execute(
 	ctx context.Context, cx fw.Context,
-	a usecase.Authorized[CancelOrder], db *database.DB,
+	a usecase.Authorized[CancelOrder], db database.Conn,
 ) (*usecase.Plan[OrderCancelled], error) {
 	cmd := a.Command()
 	loaded, found, err := u.Orders.Find(ctx, db, cx.Client(), cmd.Order)
@@ -8638,7 +8667,7 @@ impl UseCase for CancelOrderUseCase {
         &'a self,
         ctx: &'a Context,
         cmd: Authorized<'a, CancelOrder>,
-        db: &'a Db,
+        db: &'a Reader<'_>,
     ) -> Result<Plan<'a, OrderCancelled>, UseCaseError> {
         let order = self
             .repo
@@ -8871,7 +8900,7 @@ You write the repository, in plain SQL or [checked SQL](/framework/core/checked-
 ```go
 type Repository[A Aggregate, I comparable] interface {
 	Find(
-		ctx context.Context, db *database.DB, client fw.ClientID, id I,
+		ctx context.Context, db database.Conn, client fw.ClientID, id I,
 	) (Loaded[A], bool, error)
 	Inserter[A]
 	Updater[A]
@@ -8880,7 +8909,9 @@ type Repository[A Aggregate, I comparable] interface {
 ```
 
 An append-only or write-only repository implements only the methods it needs. The demo's
-repository runs sqlc's generated queries.
+repository runs sqlc's generated queries. `Find` reads through the `db` it is handed
+(`dbq.New(db)`), never through a pool it kept, so that a run joined to a caller's transaction
+[reads in that transaction](#inside-another-transaction).
 
 #### Java
 
@@ -9006,7 +9037,7 @@ type UseCase[C any, E event.Event] interface {
 	Validate(ctx context.Context, cx fw.Context, cmd C) error
 	Authorize(ctx context.Context, cx fw.Context, cmd C) (Grant, error)
 	Execute(
-		ctx context.Context, cx fw.Context, cmd Authorized[C], db *database.DB,
+		ctx context.Context, cx fw.Context, cmd Authorized[C], db database.Conn,
 	) (*Plan[E], error)
 }
 ```
@@ -9092,7 +9123,7 @@ export function addLineUseCase(
 
 ```rust collapse={1-6}
 use seroni_core::{Context, Ids};
-use seroni_db::Db;
+use seroni_db::Reader;
 use seroni_usecase::{
     Authorized, Events, Grant, Plan, Repository, UseCase,
     UseCaseError, UseCaseName, Valid,
@@ -9115,7 +9146,7 @@ impl UseCase for AddLineUseCase {
         &'a self,
         ctx: &'a Context,
         cmd: Authorized<'a, AddLine>,
-        db: &'a Db,
+        db: &'a Reader<'_>,
     ) -> Result<Plan<'a, OrderLineAdded>, UseCaseError> {
         let order = self
             .repo
@@ -9243,7 +9274,7 @@ type LoadedUseCase[C any, E event.Event, L any] interface {
 	Validate(ctx context.Context, cx fw.Context, cmd C) error
 	Authorize(ctx context.Context, cx fw.Context, cmd C) (Grant, error)
 	Load(
-		ctx context.Context, cx fw.Context, cmd Authorized[C], db *database.DB,
+		ctx context.Context, cx fw.Context, cmd Authorized[C], db database.Conn,
 	) (record L, found bool, err error)
 	WhenMissing() *Error
 	AuthorizeLoaded(
@@ -9251,7 +9282,7 @@ type LoadedUseCase[C any, E event.Event, L any] interface {
 	) error
 	Execute(
 		ctx context.Context, cx fw.Context, cmd Authorized[C], record L,
-		db *database.DB,
+		db database.Conn,
 	) (*Plan[E], error)
 }
 ```
@@ -9326,7 +9357,7 @@ const addComment: UseCase<AddCommentCmd, DomainEvent, Loaded<Ticket>> = {
 
 ```rust collapse={1-6}
 use seroni_core::Context;
-use seroni_db::Db;
+use seroni_db::Reader;
 use seroni_usecase::{
     Authorized, ErrorCode, Grant, Loaded, LoadedUseCase, Plan, Repository,
     UseCaseError, UseCaseName, Valid,
@@ -9350,7 +9381,7 @@ impl LoadedUseCase for AddCommentUseCase {
         &'a self,
         ctx: &'a Context,
         cmd: Authorized<'a, AddComment>,
-        db: &'a Db,
+        db: &'a Reader<'_>,
     ) -> Result<Option<Self::Record>, UseCaseError> {
         Ok(self.repo.find(db, ctx.client(), &cmd.ticket_id).await?)
     }
@@ -9384,7 +9415,7 @@ impl LoadedUseCase for AddCommentUseCase {
         ctx: &'a Context,
         cmd: Authorized<'a, AddComment>,
         record: Self::Record,
-        _db: &'a Db,
+        _db: &'a Reader<'_>,
     ) -> Result<Plan<'a, TicketCommented>, UseCaseError> {
         // ...
     }
@@ -9509,7 +9540,7 @@ runner applies them in one transaction:
 ```go
 func (c CancelAndCredit) Execute(
 	ctx context.Context, cx fw.Context,
-	a usecase.Authorized[CancelAndCreditCmd], db *database.DB,
+	a usecase.Authorized[CancelAndCreditCmd], db database.Conn,
 ) (*usecase.Plan[OrderCancelled], error) {
 	in := a.Command()
 	// Plan use case 1 (no transaction open yet; outer command owns Authorize)
@@ -9589,7 +9620,7 @@ async fn execute<'a>(
     &'a self,
     ctx: &'a Context,
     auth: Authorized<'a, CancelAndCredit>,
-    db: &'a Db,
+    db: &'a Reader<'_>,
 ) -> Result<Plan<'a, OrderCancelled>, UseCaseError> {
     let cancel_cmd = CancelOrder {
         order: auth.order.clone(),
@@ -9970,9 +10001,64 @@ if seroni_logres::claim_once(&mut tx, "send-invoice", delivery.job_id()).await? 
 }
 ```
 
-Each attempt runs under a savepoint. A failed attempt rolls back to the savepoint, so your earlier
-work survives, and the runner never commits your transaction. `find` still reads on its own
-connection, so it does not see your uncommitted writes.
+The run validates and authorises, then takes a savepoint, and everything else runs under it on your
+connection. The runner never begins, commits or rolls back your transaction, so `Committed` means
+"applied in your transaction".
+
+| In a joined run | What happens |
+|---|---|
+| Reads | `Load`, `Execute` and a repository's `Find` read in your transaction. They see what you wrote earlier in it, and what an earlier joined run wrote, so two joined runs on one record work. The run takes no second connection |
+| A failed step, a stale aggregate or a failed read | The run rolls back to its savepoint. Your earlier work survives and the transaction stays usable |
+| After-commit functions | They wait for your commit, run once in the order the runs were applied, and are dropped when you roll back or the commit fails |
+| Isolation | Yours. Retrying a conflict assumes `READ COMMITTED`, which `once` uses |
+
+<LangOnly lang="Go">
+
+`Execute`, `Load` and `Find` read through the `database.Conn` they are handed. In a run of its own
+that is the database; in a joined run it is your transaction. A repository that reads from a pool it
+kept reads outside your transaction, so use the `db` argument, as in `dbq.New(db)`.
+
+</LangOnly>
+
+<LangOnly lang="Rust">
+
+`Find` and `execute` take the `&Reader<'_>` the runner hands them. A joined run's reader is your
+transaction's connection: run one statement per `db.conn().await?` guard.
+
+</LangOnly>
+
+<LangOnly lang="Java">
+
+A joined run needs a connection from a framework `Database`, such as the one `once` hands you; a raw
+driver connection is an `IllegalArgumentException`. Inside the run, `db.dataSource().getConnection()`
+is a view of your connection: closing it does nothing, and committing through it throws.
+
+</LangOnly>
+
+<LangOnly lang="TypeScript">
+
+`runJoined` takes the `Tx` of `withTransaction`, `delivery.once` or a long-run step. A `Tx` you made
+by hand is refused.
+
+</LangOnly>
+
+An HTTP call, an email or a message send is outside every transaction, and a rollback does not undo
+it. Make it idempotent, or send it from a receiver of the event, so it goes out only for a
+transaction that committed.
+
+## The audit subject
+
+The audit row names one entity. The runner picks it in this order:
+
+| Order | The subject is | For example |
+|---|---|---|
+| 1 | The plan's first aggregate step, wherever it sits among the other steps | The order a use case saves |
+| 2 | Without one, the subject a module's step names. Only the long-run start does: entity type `LongRun` and the run's id | A use case that only starts a long run |
+| 3 | Without that, the first event's subject | A use case that only starts a workflow, or only emits its event |
+
+A workflow's start, resume and cancel steps never name the subject, and neither do mail, metering and
+document links. So a use case that saves an order and starts a workflow or a long run is audited as
+the order, whichever step you wrote first.
 
 ## Testing
 
@@ -10177,7 +10263,7 @@ It implements `usecase.Repository[A, I]`, which composes `Find` with the single-
 
 ```go
 type Repository[A Aggregate, I comparable] interface {
-	Find(ctx context.Context, db *database.DB, client fw.ClientID, id I) (Loaded[A], bool, error)
+	Find(ctx context.Context, db database.Conn, client fw.ClientID, id I) (Loaded[A], bool, error)
 	Inserter[A]
 	Updater[A]
 	Deleter[A]
@@ -10200,7 +10286,7 @@ It implements `Repository<I, A>`:
 
 | Method | Runs in | Contract |
 |---|---|---|
-| `Optional<A> find(Database db, ClientId client, I id)` | no transaction | filters by `client_id`; returns the aggregate with the stored version |
+| `Optional<A> find(Database db, ClientId client, I id)` | no transaction of its own; in a joined run `db` reads on the caller's connection | filters by `client_id`; returns the aggregate with the stored version |
 | `void insert(Tx tx, A a)` | the attempt's transaction | stores `a` with version `1` |
 | `int update(Tx tx, A a)` | the attempt's transaction | `UPDATE ... SET version = <a.version() + 1> ... WHERE id = ? AND client_id = ? AND version = <a.version()>`, then writes children; **returns the root update's row count** |
 | `int delete(Tx tx, A a)` | the attempt's transaction | `DELETE ... WHERE id = ? AND client_id = ? AND version = ?`; returns the row count |
@@ -10215,7 +10301,7 @@ for the audit row):
 
 | Method | Runs in | Contract |
 |---|---|---|
-| `find?(db: Db \| Tx, client: ClientId, id: I): Promise<Result<Loaded<A> \| undefined, DbError>>` | no transaction (or caller's `Tx` in `runJoined`) | filters by `client_id`; returns `ok(loaded(client, version, aggregate))` or `ok(undefined)` |
+| `find?(db: Db \| Tx, client: ClientId, id: I): Promise<Result<Loaded<A> \| undefined, DbError>>` | no transaction of its own (the caller's `Tx` in `runJoined`) | filters by `client_id`; returns `ok(loaded(client, version, aggregate))` or `ok(undefined)` |
 | `insert(tx: Tx, client: ClientId, aggregate: A): Promise<Result<void, DbError>>` | the attempt's transaction | inserts with version `1` |
 | `update(tx: Tx, client: ClientId, aggregate: A, check: VersionCheck): Promise<Result<number, DbError>>` | the attempt's transaction | sets `version = check.next` where `id`, `client_id`, and `version = check.expected` match, then writes children; **returns the root row count** |
 | `delete(tx: Tx, client: ClientId, aggregate: A, check: VersionCheck): Promise<Result<number, DbError>>` | the attempt's transaction | deletes where `id`, `client_id`, and `version = check.expected` match; returns the row count |
@@ -10226,7 +10312,7 @@ Implement `seroni_usecase::Repository<A>`:
 
 | Method | Runs in | Contract |
 |---|---|---|
-| `find(&self, db: &Db, client: &ClientId, id: &A::Id) -> Result<Option<Loaded<A>>, DbError>` | no transaction | filters by `client_id`; returns `Loaded::new(client, Version::stored(version)?, aggregate)` |
+| `find(&self, db: &Reader<'_>, client: &ClientId, id: &A::Id) -> Result<Option<Loaded<A>>, DbError>` | no transaction of its own; the caller's in a joined run | filters by `client_id`; runs each statement on `&mut *db.conn().await?`, one statement per guard; returns `Loaded::new(client, Version::stored(version)?, aggregate)` |
 | `insert(&self, tx: &mut Tx, client: &ClientId, aggregate: &A) -> Result<(), DbError>` | the attempt's transaction | inserts with version `1` |
 | `update(&self, tx: &mut Tx, client: &ClientId, aggregate: &A, v: VersionCheck) -> Result<u64, DbError>` | the attempt's transaction | `SET version = v.next.get() ... WHERE id = $4 AND client_id = $5 AND version = v.expected.get()`, then writes children; **returns the root row count** |
 | `delete(&self, tx: &mut Tx, client: &ClientId, aggregate: &A, v: VersionCheck) -> Result<u64, DbError>` | the attempt's transaction | `DELETE ... WHERE id = $1 AND client_id = $2 AND version = v.expected.get()`; returns the row count |
@@ -10336,7 +10422,9 @@ One attempt:
    `CROSS_CLIENT_WRITE`, is logged as a bug, and writes nothing.
 4. Begin a transaction (READ COMMITTED) on the default database.
 5. Apply the plan's writes in order, then write each event to the outbox, then the dispatch jobs, then
-   one audit row.
+   one audit row, whose [subject](/framework/core/write-path/#the-audit-subject) is chosen by a fixed order
+   (the plan's first aggregate step, else the subject a module's step names, else the first
+   event's).
 6. Commit.
 
 | Failure | Result |
@@ -10360,6 +10448,22 @@ again would hit the same constraint: it usually means "this already exists", whi
 hear. If a duplicate is a normal, idempotent case for your operation, check for it in `execute` and
 return no change instead. A **serialization failure or deadlock** is treated like a stale aggregate
 because it is the database saying the same thing: another transaction got there first.
+
+### The same attempt, joined to a caller's transaction
+
+`RunJoined` (`run` with a `Tx` in Java, `run_joined` in Rust, `runJoined` in TypeScript) runs the
+same attempt on the caller's connection. Step 1 is unchanged. Then the attempt takes a savepoint, and
+steps 2 to 5 run under it. Step 4 does not happen, and step 6 is the caller's.
+
+| Difference | Joined run |
+|---|---|
+| Reads (`load`, `execute`, a repository's `find`) | On the caller's connection, in the caller's transaction: they see its uncommitted writes and take no second connection |
+| A failed step, a stale aggregate, a failed read | Roll back to the savepoint; the caller's earlier work survives |
+| After-commit functions of the plan's steps | Run once after the caller's commit, in the order the runs were applied; never when the caller rolls back |
+| Isolation | The caller's. Conflict retry assumes `READ COMMITTED` |
+
+A joined run needs a transaction whose commit the framework sees: one a framework helper hands
+you (`once`, `withTransaction`, a long-run step). In Go, Java and TypeScript any other is refused.
 
 ## What an error carries for the log
 
@@ -10703,7 +10807,7 @@ The runner writes the rows the platform's processor expects (see [The transactio
 | Row | Carries |
 |---|---|
 | `EVENT` | Message group, `CreateEventDto` JSON, status `0`, `deduplicationId` = event id, `clientCode`; principal and execution id in `contextData`. |
-| `AUDIT_LOG` | `CreateAuditLogDto` JSON: entity type and id (first aggregate, else event subject), `operation` = use case name, principal, time, correlation id, client. |
+| `AUDIT_LOG` | `CreateAuditLogDto` JSON: entity type and id (the [audit subject](/framework/core/write-path/#the-audit-subject): first aggregate step, else what a module's step names, else the first event's subject), `operation` = use case name, principal, time, correlation id, client. |
 | `DISPATCH_JOB` | See [Dispatch jobs](#dispatch-jobs). |
 
 `clientCode` is the `Context`'s `ClientId`: the platform's client code such as `acme`, not `clt_...`
@@ -11817,7 +11921,7 @@ Start a run inside a use case. `longrun.Start` checks the parameters, makes the 
 ```go title="orders/export_usecase.go" {6,13}
 func (u requestExport) Execute(
 	_ context.Context, cx fw.Context,
-	a usecase.Authorized[RequestExport], _ *database.DB,
+	a usecase.Authorized[RequestExport], _ database.Conn,
 ) (*usecase.Plan[ExportRequested], error) {
 	params := ExportParams{Pages: a.Command().Pages}
 	started, err := longrun.Start(u.runs, cx, OrdersExport, params)
@@ -11901,6 +12005,8 @@ Ok(Plan::emit(ExportRequested { run_id, meta }).and_step(started.step()))
 `StartError` converts into `UseCaseError` with `?`. `started.step()` enforces `max_active` (`LONG_RUN_LIMIT`), inserts the `QUEUED` run and writes both jobs in the use case's transaction.
 
 The highlighted lines start the run and put its step in the plan. When the client already has the kind's `MaxActive` runs queued or running, the step refuses with `BUSINESS_RULE` / `LONG_RUN_LIMIT` (HTTP 409), per client and per kind, whoever starts the run.
+
+The use case's audit row names its own record when the plan saves one, in whichever order the steps are written. A use case that only starts a run is audited as the run (entity type `LongRun` and the run's id), because the start step names that subject when the plan has no aggregate step. See [the audit subject](/framework/core/write-path/#the-audit-subject).
 
 The HTTP answer is your own route: a typed operation with status `202` that runs the use case and calls `runs.Accepted`, which sets `Location` to the run's read route and returns its view.
 
@@ -13137,6 +13243,10 @@ StateOptions.builder().timeoutTarget("escalate")
 StateOptions::new().timeout_target("escalate")
 ```
 
+The engine checks the target when the run enters the wait, because the wait is built from the run's
+data and registration cannot see it. A target the state did not declare fails the run at once with
+`UNDECLARED_TRANSITION`, not days later when the timer would have fired.
+
 When the run enters the wait, the engine queues a wake-up job for the timeout moment. If no signal has been stored when that job is delivered, the run applies the data update and goes to `escalate`. If a signal was stored first, the signal wins: the engine looks for a stored signal before it looks at the clock, and the signal's own wake-up job makes the queued timeout job stale, so it is ignored when it arrives. A wait longer than the platform holds one job is fine; the engine re-schedules it in hops ([Guarantees, underneath](#guarantees-underneath)).
 
 ## An expense approval, step by step
@@ -13359,7 +13469,7 @@ func disburse(gw PayoutGateway) func(external) (Next, error) {
 		if err != nil {
 			return Next{}, err
 		}
-		return workflow.Complete("PAID:"+ref, s.Data), nil
+		return Kind.Complete("PAID:"+ref, s.Data), nil
 	}
 }
 ```
@@ -13407,7 +13517,7 @@ func disburse(gw PayoutGateway) func(external) (Next, error) {
                         ctx -> {
                             long cents = ctx.data().input().amountCents();
                             String ref = gw.disburse(ctx.idempotencyKey(), cents);
-                            return Transition.complete("PAID:" + ref, ctx.data());
+                            return KIND.complete("PAID:" + ref, ctx.data());
                         },
                         StateOptions.builder()
                                 .label("Disburse payout").stage("payout")
@@ -13578,7 +13688,7 @@ Each state has three names, and only the first is stored with the run:
 
 ```go {4-7,12}
 func (u Submit) Execute(
-	_ context.Context, cx fw.Context, a usecase.Authorized[Cmd], _ *database.DB,
+	_ context.Context, cx fw.Context, a usecase.Authorized[Cmd], _ database.Conn,
 ) (*usecase.Plan[Submitted], error) {
 	started, err := workflow.Start(u.WF, cx, Kind,
 		Input{ExpenseID: a.Command().ExpenseID, AmountCents: a.Command().Cents},
@@ -13646,13 +13756,15 @@ Ok(Plan::emit(StartEvent { meta, run_id: started.id().to_owned() })
 
 `Unique` allows one active run per client and key, so a double click cannot start two: the second start is refused with `BUSINESS_RULE` / `WORKFLOW_ALREADY_ACTIVE`. Pinning a flag freezes its value on the run, so a toggle mid-flight changes nothing.
 
+The start step is never the [audit subject](/framework/core/write-path/#the-audit-subject): a use case that saves its own record and starts a run is audited as that record, in whichever order the steps are written, and one that saves none is audited as its first event's subject.
+
 To keep a signal that may arrive before the run's first wait, claim its token at start. The claim needs a key you know before the start, such as the expense id, and the wait must then listen on that same key instead of the run id. For example:
 
 #### Go
 
 ```go
 started, err := workflow.Start(u.WF, cx, Kind, in,
-	workflow.Claim(ManagerDecision.For(in.ExpenseID).Raw()))
+	workflow.ClaimTokens(ManagerDecision.For(in.ExpenseID)))
 ```
 
 #### Java
@@ -13665,7 +13777,7 @@ WorkflowOptions.StartOptions.create()
 #### TypeScript
 
 ```ts
-{ claim: [ManagerDecision.for(cmd.expenseId).raw] }
+{ claim: [ManagerDecision.for(cmd.expenseId)] }
 ```
 
 #### Rust
@@ -14035,6 +14147,7 @@ The test platform also lets you simulate a `429`: return `RetryAfter` once, adva
 | Mistake | What goes wrong | Instead |
 |---|---|---|
 | Renaming a `StateName` with runs in flight | Stored runs point at a state that no longer exists | Reword the `Label`, or bump the workflow version |
+| A timeout target the state did not declare (`TimeoutTo`) | The run fails with `UNDECLARED_TRANSITION` as soon as it enters the wait | Declare the target on the state |
 | Calling an API from a `TxState` | A slow call holds a database connection and lock | Make it an `ExternalState` |
 | Calling `time.Now()` in a handler | A retry or repair sees a different clock | Read the run's clock (`s.Now()` in Go) |
 | Setting a `messageGroup` on workflow jobs | A sleeping run stalls every job in the group | Leave it unset; the framework does |
@@ -14095,7 +14208,7 @@ sequenceDiagram
 
 | What | Go | Java | TypeScript | Rust |
 |---|---|---|---|---|
-| Claim a token at start | `workflow.Claim(tok.Raw())` | `StartOptions.claim(tok)` | `{ claim: [tok.raw] }` | `StartOptions::claim(&tok)` |
+| Claim a token at start | `workflow.ClaimTokens(tok)` (`workflow.Claim(raw...)` takes strings) | `StartOptions.claim(tok)` | `{ claim: [tok] }` (a string works too) | `StartOptions::claim(&tok)` |
 | Refuse a signal no run owns | `workflow.RequireActive()` | `ResumeOptions.requireActive()` | `{ requireActive: true }` | `ResumeOptions::require_active()` |
 | Wait timeout, after a duration or at an instant | `WithTimeout`, `WithTimeoutAt` | `withTimeout`, `withTimeoutAt` | `timeout`, `timeoutAt` | `with_timeout`, `with_timeout_at` |
 | Declare the timeout edge | `TimeoutTo` | `timeoutTarget` | `timeoutTo` | `timeout_target` |
@@ -14889,7 +15002,7 @@ SELECT version, customer, status
 ```
 
 ```go title="orders/repository.go" {2-3}
-q := dbq.New(db.Pool())
+q := dbq.New(db)
 header, err := q.FindHeader(ctx,
 	dbq.FindHeaderParams{ID: orderID, ClientID: client.String()})
 if errors.Is(err, pgx.ErrNoRows) {
@@ -14971,7 +15084,7 @@ let Some(row) = sqlx::query!(
     id as &OrderId,
     client as &ClientId,
 )
-.fetch_optional(db.pool())
+.fetch_optional(&mut *db.conn().await?)
 .await?
 else {
     return Ok(None);
@@ -15262,7 +15375,8 @@ n, err := q.UpdateOrder(ctx, dbq.UpdateOrderParams{
 ```
 
 Name a query `:one`, `:many`, `:exec` or `:execrows`, with `@name` parameters. The generated
-functions take `db.Pool()` or `tx.Conn()`; typed ids come from the `sqlc.yaml` overrides. See the
+functions take a `database.Conn`: the `db` a use case or repository is handed, a
+`*database.DB`, or `tx.Conn()`. Typed ids come from the `sqlc.yaml` overrides. See the
 [sqlc documentation](https://docs.sqlc.dev/) for every annotation.
 
 #### Java
@@ -15357,7 +15471,7 @@ let lines = sqlx::query_as!(
          FROM order_lines WHERE order_id = $1 ORDER BY position"#,
     id as &OrderId,
 )
-.fetch_all(db.pool())
+.fetch_all(&mut *db.conn().await?)
 .await?;
 ```
 
@@ -15378,7 +15492,9 @@ let rows = sqlx::query!(
 ```
 
 `query!` generates an anonymous row struct; `query_as!` maps into a named struct whose fields match
-the column names. Run against `db.pool()` for reads or `tx.conn()` inside a use case.
+the column names. In a repository's `find`, run one statement on `&mut *db.conn().await?`: `db` is
+the `Reader` the runner hands you, and it reads in the caller's transaction when the run joined one.
+In a write, use `tx.conn()`. A read outside a use case runs against `db.pool()`.
 
 ## Types and nullability
 
@@ -15662,8 +15778,8 @@ qb.push(" ORDER BY id DESC LIMIT ").push_bind(filter.limit);
 let rows = qb.build().fetch_all(db.pool()).await?;
 ```
 
-Use `sqlx::QueryBuilder<sqlx::Postgres>` (or `sqlx::query` / `sqlx::query_as`) against `db.pool()` or
-`tx.conn()`. Bind with `.push_bind(...)` or `.bind(...)`.
+Use `sqlx::QueryBuilder<sqlx::Postgres>` (or `sqlx::query` / `sqlx::query_as`) against `db.pool()` (a read outside a use
+case), `&mut *db.conn().await?` (a repository's `find`) or `tx.conn()` (a write). Bind with `.push_bind(...)` or `.bind(...)`.
 
 `QueryBuilder` is not checked at compile time, so write an integration test that runs every filter
 combination against a migrated test database.
@@ -20699,7 +20815,7 @@ For example, the tickets example's `set-sla-policy`:
 
 ```go title="tickets/usecases.go" {3-4,9}
 func (u setSLAPolicy) Execute(ctx context.Context, cx fw.Context,
-	a usecase.Authorized[SetSLAPolicyCmd], db *database.DB) (...) {
+	a usecase.Authorized[SetSLAPolicyCmd], db database.Conn) (...) {
 	cur, err := u.Settings.ForClient(ctx, db, cx.Client())
 	saved, err := clientsettings.With(cur.Settings(), SLA, a.Command().Minutes)
 	if err != nil {
@@ -20767,7 +20883,7 @@ export function setSlaPolicyUseCase(
 use seroni_usecase::{Fresh, Plan, Repository, Write};
 
 let id = ctx.client().as_str().to_owned();
-let write = match self.repo.find(&self.db, ctx.client(), &id).await? {
+let write = match self.repo.find(db, ctx.client(), &id).await? {
     Some(loaded) => {
         let updated = loaded.get().with(&self.sla, &new_sla)?;
         Write::Update(loaded.map(|_| updated))
@@ -32366,15 +32482,13 @@ p, err := push.New("shipping:shipment:s-1", "shipment.dispatched",
 if err != nil {
 	return err
 }
-err = pgx.BeginTxFunc(ctx, db.Pool(), pgx.TxOptions{},
-	func(tx pgx.Tx) error {
-		return pushes.Publish(ctx, tx, cx, p)
-	})
+// inside the work a framework helper hands a *database.Tx (logres.Once):
+err = pushes.Publish(ctx, tx, cx, p)
 // no transaction of your own:
 err = pushes.PublishAlone(ctx, cx, p)
 ```
 
-`push.New` checks a push (`*InvalidPushError` with a reason code). Data is a JSON object (map, struct, `jsontext.Value` or `[]byte`), stored compact. `PublishBatch(ctx, tx, items...)` and `PublishBatchAlone(ctx, items...)` write several pushes, each with its own client, all or none: an item is `push.Publication{Context, Push}`.
+`push.New` checks a push (`*InvalidPushError` with a reason code). Data is a JSON object (map, struct, `jsontext.Value` or `[]byte`), stored compact. `PublishBatchAlone(ctx, items...)` writes several pushes, each with its own client, all or none: an item is `push.Publication{Context, Push}`. `PublishBatch(ctx, tx, items...)` does the same in a `pgx.Tx`, for a host process that owns its transactions.
 
 #### Java
 
@@ -34989,8 +35103,8 @@ Enable the `postgres` feature on `seroni-logres` and include `seroni_logres::mig
 | Per language | TypeScript `delivery.once` is `runDispatchOnce(db, handlerName, jobId, work)`: it inserts `(handler, job_id)` with `ON CONFLICT DO NOTHING` in a `READ COMMITTED` transaction, so concurrent repeats block until the first commits or rolls back; a throw rolls back and rethrows (`503`). `purgeDispatchOnce(db, olderThanIso)` deletes rows with `processed_at < olderThanIso::timestamptz`, returning `Result<number, DbError>`. Rust `claim_once` runs `INSERT INTO fw_dispatch_once (handler, job_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`: `Ok(true)` first time, `Ok(false)` on a duplicate; `purge_once_before(&db, before)` deletes rows whose `processed_at < before`. |
 | Migration | The table is created by the module's migration set `flowcatalyst` on the default database. |
 | Names | The handler name says which piece of work the record is for. Two steps that share a name share one record, so the second is skipped as if it had run. Give each step its own. |
-| With a use case | Run it in the same transaction: Go `Defined.RunJoined(ctx, cx, cmd, tx)`; Java `useCases.run(useCase, context, command, Tx.of(connection))`; TypeScript `runner.runJoined(uc, ctx, cmd, tx)`; Rust `runner.run_joined(&uc, &ctx, cmd, &mut tx)` or `run_loaded_joined`. The record, the writes and the outbox rows then commit together. |
-| Does not compose | An HTTP call, email or message send inside the work is in no transaction (a rollback does not unsend it), and a pool read does not see the work's uncommitted writes. Send the job id as the idempotency key on such calls. |
+| With a use case | Run it in the same transaction: Go `Defined.RunJoined(ctx, cx, cmd, tx)`; Java `useCases.run(useCase, context, command, Tx.of(connection))`; TypeScript `runner.runJoined(uc, ctx, cmd, tx)`; Rust `runner.run_joined(&uc, &ctx, cmd, &mut tx)` or `run_loaded_joined`. The record, the writes and the outbox rows then commit together, and the use case reads inside the transaction, so it sees what the work wrote before it. Its after-commit functions run after the transaction commits. |
+| Does not compose | An HTTP call, email or message send inside the work is in no transaction (a rollback does not unsend it), and a read on a pool you kept, instead of the transaction you were handed, does not see the work's uncommitted writes. Send the job id as the idempotency key on such calls. |
 | Retention | Rows older than `once-retention` (30 days; the application's clock against `processed_at`) are deleted by a background task the module owns (Java: one virtual thread; Go: the loop `flowcatalyst-once-purge`): at start-up, then every `once-purge-interval`, in batches of 5 000 rows and at most 200 batches per run, stopping at shutdown. |
 | Replicas | A run takes the service lock `fw-dispatch-once-purge` from the default lock store without waiting, and skips when another replica has it; with no lock store it just runs, because the delete is idempotent. |
 | When it exists | Only when the database module is there and the table exists. A job redelivered after its record was purged runs again, so keep retention longer than the platform's retry horizon. |
@@ -42292,7 +42406,7 @@ func TestOrderRepositoryKeepsTheContract(t *testing.T) {
 }
 ```
 
-`usecasetest.Repository` runs the repository contract against your repository, one subtest per rule (stale writes affect no row, `Find` filters by client, and so on). The harness supplies `Repo`, `DB`, `New`, `Change` and `Equal`. `usecasetest.Begin(ctx, db)` plays a caller that owns a transaction, for testing `RunJoined`.
+`usecasetest.Repository` runs the repository contract against your repository, one subtest per rule (stale writes affect no row, `Find` filters by client, and so on). The harness supplies `Repo`, `DB`, `New`, `Change` and `Equal`. To test `RunJoined`, play a caller that owns a transaction: `usecasetest.InTx(ctx, db, func(tx *database.Tx) error { ... })` commits when the function returns nil and rolls back when it returns an error, and `usecasetest.Begin(ctx, db)` with `usecasetest.Commit` or `usecasetest.Rollback` gives you the ends. A use case's after-commit functions run only after the commit, never after a rollback.
 
 ```go title="usecase/compose_test.go"
 _ = usecasetest.AssertEmitted[thingEvent](t, e.db, thingCreated)
@@ -43483,7 +43597,7 @@ rows. A rule that rejects returns an error with a kind (`VALIDATION`, `AUTHORIZA
 ```go title="orders/usecases.go" {24-31}
 func (u AddLineUseCase) Execute(
 	ctx context.Context, cx fw.Context,
-	a usecase.Authorized[AddLine], db *database.DB,
+	a usecase.Authorized[AddLine], db database.Conn,
 ) (*usecase.Plan[OrderLineAdded], error) {
 	cmd := a.Command()
 	loaded, found, err := u.Orders.Find(ctx, db, cx.Client(), cmd.Order)
@@ -43605,7 +43719,7 @@ async fn execute<'a>(
     &'a self,
     ctx: &'a Context,
     cmd: Authorized<'a, AddLine>,
-    db: &'a Db,
+    db: &'a Reader<'_>,
 ) -> Result<Plan<'a, OrderLineAdded>, UseCaseError> {
     let order = self
         .repo
@@ -44311,7 +44425,7 @@ func (assignTicket) WhenMissing() *usecase.Error { return ticketNotFound() }
 
 func (u assignTicket) Execute(
 	_ context.Context, cx fw.Context, a usecase.Authorized[AssignTicketCmd],
-	loaded usecase.Loaded[domain.Ticket], _ *database.DB,
+	loaded usecase.Loaded[domain.Ticket], _ database.Conn,
 ) (*usecase.Plan[TicketAssigned], error) {
 	c, t := a.Command(), loaded.Get()
 	if !t.Status.IsActive() {

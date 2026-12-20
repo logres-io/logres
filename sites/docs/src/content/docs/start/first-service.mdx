@@ -157,7 +157,7 @@ event (an `EVENT` row in the outbox) and an audit row. A use case cannot write a
         return principalRequired(cx)
     }
 
-    func (u PlaceOrderUseCase) Execute(_ context.Context, cx fw.Context, a usecase.Authorized[PlaceOrder], _ *database.DB) (*usecase.Plan[OrderPlaced], error) {
+    func (u PlaceOrderUseCase) Execute(_ context.Context, cx fw.Context, a usecase.Authorized[PlaceOrder], _ database.Conn) (*usecase.Plan[OrderPlaced], error) {
         order := domain.PlaceOrder(id.New[domain.OrderKind](u.Ids), a.Command().Customer)
         ev := OrderPlaced{Meta: u.Events.Metadata(cx, Placed, order.ID().String()),
             OrderID: order.ID(), Customer: order.Customer().String()}

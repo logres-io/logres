@@ -137,7 +137,7 @@ It implements `usecase.Repository[A, I]`, which composes `Find` with the single-
 
 ```go
 type Repository[A Aggregate, I comparable] interface {
-	Find(ctx context.Context, db *database.DB, client fw.ClientID, id I) (Loaded[A], bool, error)
+	Find(ctx context.Context, db database.Conn, client fw.ClientID, id I) (Loaded[A], bool, error)
 	Inserter[A]
 	Updater[A]
 	Deleter[A]
@@ -161,7 +161,7 @@ It implements `Repository<I, A>`:
 
 | Method | Runs in | Contract |
 |---|---|---|
-| `Optional<A> find(Database db, ClientId client, I id)` | no transaction | filters by `client_id`; returns the aggregate with the stored version |
+| `Optional<A> find(Database db, ClientId client, I id)` | no transaction of its own; in a joined run `db` reads on the caller's connection | filters by `client_id`; returns the aggregate with the stored version |
 | `void insert(Tx tx, A a)` | the attempt's transaction | stores `a` with version `1` |
 | `int update(Tx tx, A a)` | the attempt's transaction | `UPDATE ... SET version = <a.version() + 1> ... WHERE id = ? AND client_id = ? AND version = <a.version()>`, then writes children; **returns the root update's row count** |
 | `int delete(Tx tx, A a)` | the attempt's transaction | `DELETE ... WHERE id = ? AND client_id = ? AND version = ?`; returns the row count |
@@ -177,7 +177,7 @@ for the audit row):
 
 | Method | Runs in | Contract |
 |---|---|---|
-| `find?(db: Db \| Tx, client: ClientId, id: I): Promise<Result<Loaded<A> \| undefined, DbError>>` | no transaction (or caller's `Tx` in `runJoined`) | filters by `client_id`; returns `ok(loaded(client, version, aggregate))` or `ok(undefined)` |
+| `find?(db: Db \| Tx, client: ClientId, id: I): Promise<Result<Loaded<A> \| undefined, DbError>>` | no transaction of its own (the caller's `Tx` in `runJoined`) | filters by `client_id`; returns `ok(loaded(client, version, aggregate))` or `ok(undefined)` |
 | `insert(tx: Tx, client: ClientId, aggregate: A): Promise<Result<void, DbError>>` | the attempt's transaction | inserts with version `1` |
 | `update(tx: Tx, client: ClientId, aggregate: A, check: VersionCheck): Promise<Result<number, DbError>>` | the attempt's transaction | sets `version = check.next` where `id`, `client_id`, and `version = check.expected` match, then writes children; **returns the root row count** |
 | `delete(tx: Tx, client: ClientId, aggregate: A, check: VersionCheck): Promise<Result<number, DbError>>` | the attempt's transaction | deletes where `id`, `client_id`, and `version = check.expected` match; returns the row count |
@@ -189,7 +189,7 @@ Implement `seroni_usecase::Repository<A>`:
 
 | Method | Runs in | Contract |
 |---|---|---|
-| `find(&self, db: &Db, client: &ClientId, id: &A::Id) -> Result<Option<Loaded<A>>, DbError>` | no transaction | filters by `client_id`; returns `Loaded::new(client, Version::stored(version)?, aggregate)` |
+| `find(&self, db: &Reader<'_>, client: &ClientId, id: &A::Id) -> Result<Option<Loaded<A>>, DbError>` | no transaction of its own; the caller's in a joined run | filters by `client_id`; runs each statement on `&mut *db.conn().await?`, one statement per guard; returns `Loaded::new(client, Version::stored(version)?, aggregate)` |
 | `insert(&self, tx: &mut Tx, client: &ClientId, aggregate: &A) -> Result<(), DbError>` | the attempt's transaction | inserts with version `1` |
 | `update(&self, tx: &mut Tx, client: &ClientId, aggregate: &A, v: VersionCheck) -> Result<u64, DbError>` | the attempt's transaction | `SET version = v.next.get() ... WHERE id = $4 AND client_id = $5 AND version = v.expected.get()`, then writes children; **returns the root row count** |
 | `delete(&self, tx: &mut Tx, client: &ClientId, aggregate: &A, v: VersionCheck) -> Result<u64, DbError>` | the attempt's transaction | `DELETE ... WHERE id = $1 AND client_id = $2 AND version = v.expected.get()`; returns the row count |
@@ -309,7 +309,9 @@ One attempt:
    `CROSS_CLIENT_WRITE`, is logged as a bug, and writes nothing.
 4. Begin a transaction (READ COMMITTED) on the default database.
 5. Apply the plan's writes in order, then write each event to the outbox, then the dispatch jobs, then
-   one audit row.
+   one audit row, whose [subject](/framework/core/write-path/#the-audit-subject) is chosen by a fixed order
+   (the plan's first aggregate step, else the subject a module's step names, else the first
+   event's).
 6. Commit.
 
 | Failure | Result |
@@ -333,6 +335,22 @@ again would hit the same constraint: it usually means "this already exists", whi
 hear. If a duplicate is a normal, idempotent case for your operation, check for it in `execute` and
 return no change instead. A **serialization failure or deadlock** is treated like a stale aggregate
 because it is the database saying the same thing: another transaction got there first.
+
+### The same attempt, joined to a caller's transaction
+
+`RunJoined` (`run` with a `Tx` in Java, `run_joined` in Rust, `runJoined` in TypeScript) runs the
+same attempt on the caller's connection. Step 1 is unchanged. Then the attempt takes a savepoint, and
+steps 2 to 5 run under it. Step 4 does not happen, and step 6 is the caller's.
+
+| Difference | Joined run |
+|---|---|
+| Reads (`load`, `execute`, a repository's `find`) | On the caller's connection, in the caller's transaction: they see its uncommitted writes and take no second connection |
+| A failed step, a stale aggregate, a failed read | Roll back to the savepoint; the caller's earlier work survives |
+| After-commit functions of the plan's steps | Run once after the caller's commit, in the order the runs were applied; never when the caller rolls back |
+| Isolation | The caller's. Conflict retry assumes `READ COMMITTED` |
+
+A joined run needs a transaction whose commit the framework sees: one a framework helper hands
+you (`once`, `withTransaction`, a long-run step). In Go, Java and TypeScript any other is refused.
 
 ## What an error carries for the log
 

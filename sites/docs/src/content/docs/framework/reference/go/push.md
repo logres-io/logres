@@ -171,7 +171,7 @@ The rest of the package is the host the gateway is built on. A host that serves 
 <li><a href="#Pushes.GatewaySync"><code>func (p *Pushes) GatewaySync() GatewaySync</code></a><span class="fc-api-tag">example</span></li>
 <li><a href="#Pushes.Handler"><code>func (p *Pushes) Handler(opts ...httpfw.Option) (http.Handler, error)</code></a></li>
 <li><a href="#Pushes.HasCursor"><code>func (p *Pushes) HasCursor() bool</code></a><span class="fc-api-tag fc-api-tag-used">in an example</span></li>
-<li><a href="#Pushes.Publish"><code>func (p *Pushes) Publish(ctx context.Context, tx pgx.Tx, cx fw.Context, push Push, opts ...usecase.PushOption) error</code></a></li>
+<li><a href="#Pushes.Publish"><code>func (p *Pushes) Publish(ctx context.Context, tx *database.Tx, cx fw.Context, push Push, opts ...usecase.PushOption) error</code></a></li>
 <li><a href="#Pushes.PublishAlone"><code>func (p *Pushes) PublishAlone(ctx context.Context, cx fw.Context, push Push, opts ...usecase.PushOption) error</code></a><span class="fc-api-tag">example</span></li>
 <li><a href="#Pushes.PublishBatch"><code>func (p *Pushes) PublishBatch(ctx context.Context, tx pgx.Tx, items ...Publication) error</code></a></li>
 <li><a href="#Pushes.PublishBatchAlone"><code>func (p *Pushes) PublishBatchAlone(ctx context.Context, items ...Publication) error</code></a></li>
@@ -1030,7 +1030,7 @@ func (BookShipmentUseCase) Authorize(_ context.Context, cx fw.Context, _ BookShi
 // declared with push.Declared.Topic("shipping:shipment:{id}", ...). The runner checks only that the
 // topic is well formed, not that a rule covers it, so the pattern and this string agree by
 // convention.
-func (u BookShipmentUseCase) Execute(_ context.Context, cx fw.Context, cmd usecase.Authorized[BookShipment], _ *database.DB) (*usecase.Plan[ShipmentBooked], error) {
+func (u BookShipmentUseCase) Execute(_ context.Context, cx fw.Context, cmd usecase.Authorized[BookShipment], _ database.Conn) (*usecase.Plan[ShipmentBooked], error) {
 	c := cmd.Command()
 	booked := ShipmentBooked{
 		Meta: event.New(cx, event.Fields{
@@ -2070,14 +2070,14 @@ HasCursor reports whether [Pushes.Cursor](#Pushes.Cursor) returns a real cursor:
 </details>
 
 <details class="fc-deep fc-api" id="Pushes.Publish">
-<summary><span class="fc-deep-label fc-api-sig"><code>func (p *Pushes) Publish(ctx context.Context, tx pgx.Tx, cx fw.Context, push Push, opts ...usecase.PushOption) error</code></span></summary>
+<summary><span class="fc-deep-label fc-api-sig"><code>func (p *Pushes) Publish(ctx context.Context, tx *database.Tx, cx fw.Context, push Push, opts ...usecase.PushOption) error</code></span></summary>
 <div class="fc-deep-body">
 
 ```go
-func (p *Pushes) Publish(ctx context.Context, tx pgx.Tx, cx fw.Context, push Push, opts ...usecase.PushOption) error
+func (p *Pushes) Publish(ctx context.Context, tx *database.Tx, cx fw.Context, push Push, opts ...usecase.PushOption) error
 ```
 
-Publish writes a push in a transaction the caller owns (push contract section 2), for cx's client, only if tx commits: for a service a PUSH row of the application's outbox, which the Logres push gateway delivers (section 18); for a host a row of its own log's outbox and a notification. A use case uses usecase.Push instead. opts are the options of that step (usecase.PushID, usecase.PushMessageGroup, usecase.PushUngrouped, usecase.PushClientCode) and mean the same here; a host refuses them with [ErrHostOptions](#ErrHostOptions). The error is an [\*InvalidPushError](#InvalidPushError) for data over push.max-data-bytes or a refused option, or the database's.
+Publish writes a push in the transaction a framework helper handed the caller (logres.Once; push contract section 2), for cx's client, only if tx commits: for a service a PUSH row of the application's outbox, which the Logres push gateway delivers (section 18); for a host a row of its own log's outbox and a notification. A use case uses usecase.Push instead. opts are the options of that step (usecase.PushID, usecase.PushMessageGroup, usecase.PushUngrouped, usecase.PushClientCode) and mean the same here; a host refuses them with [ErrHostOptions](#ErrHostOptions). The error is an [\*InvalidPushError](#InvalidPushError) for data over push.max-data-bytes or a refused option, or the database's.
 
 <p class="fc-api-src">Declared in <code>go/push/module.go</code></p>
 
@@ -2122,7 +2122,7 @@ _ = announce
 func (p *Pushes) PublishBatch(ctx context.Context, tx pgx.Tx, items ...Publication) error
 ```
 
-PublishBatch writes pushes, each for its own Context's client, in a transaction the caller owns, with one statement: either every row and the notification exist when tx commits, or none. Every item is checked first (a zero Context, a zero Push, data over the limit), so a refused item is reported, with its position, before anything is written. The rows get outbox ids in the order given, so the log keeps that order. An empty batch writes nothing. The platform gateway writes the items of an ingest request with it.
+PublishBatch writes pushes, each for its own Context's client, in a transaction the caller owns, with one statement: either every row and the notification exist when tx commits, or none. It is the host's call (the platform gateway, which begins its own transactions on its own pool), so it takes the pgx transaction; a service's code has a \*database.Tx and calls [Pushes.Publish](#Pushes.Publish). Every item is checked first (a zero Context, a zero Push, data over the limit), so a refused item is reported, with its position, before anything is written. The rows get outbox ids in the order given, so the log keeps that order. An empty batch writes nothing. The platform gateway writes the items of an ingest request with it.
 
 <p class="fc-api-src">Declared in <code>go/push/module.go</code></p>
 

@@ -43,8 +43,8 @@ The framework supplies no use case, endpoint or page for writing: the write is a
 <li><a href="#Repository"><code>type Repository struct</code></a><span class="fc-api-tag fc-api-tag-used">in an example</span>
 <ul>
 <li><a href="#Repository.Delete"><code>func (Repository) Delete(ctx context.Context, tx *database.Tx, client fw.ClientID, _ Settings, v usecase.VersionCheck) (int64, error)</code></a></li>
-<li><a href="#Repository.Find"><code>func (Repository) Find(ctx context.Context, db *database.DB, client fw.ClientID, id string) (usecase.Loaded[Settings], bool, error)</code></a></li>
-<li><a href="#Repository.ForClient"><code>func (Repository) ForClient(ctx context.Context, db *database.DB, client fw.ClientID) (Current, error)</code></a><span class="fc-api-tag">example</span></li>
+<li><a href="#Repository.Find"><code>func (Repository) Find(ctx context.Context, db database.Conn, client fw.ClientID, id string) (usecase.Loaded[Settings], bool, error)</code></a></li>
+<li><a href="#Repository.ForClient"><code>func (Repository) ForClient(ctx context.Context, db database.Conn, client fw.ClientID) (Current, error)</code></a><span class="fc-api-tag">example</span></li>
 <li><a href="#Repository.Insert"><code>func (Repository) Insert(ctx context.Context, tx *database.Tx, client fw.ClientID, s Settings) error</code></a></li>
 <li><a href="#Repository.Step"><code>func (r Repository) Step(cx fw.Context, c Current, changed Settings) usecase.Step</code></a><span class="fc-api-tag">example</span></li>
 <li><a href="#Repository.Update"><code>func (Repository) Update(ctx context.Context, tx *database.Tx, client fw.ClientID, s Settings, v usecase.VersionCheck) (int64, error)</code></a></li>
@@ -333,11 +333,11 @@ Delete deletes the client's row, matching the loaded version.
 </details>
 
 <details class="fc-deep fc-api" id="Repository.Find">
-<summary><span class="fc-deep-label fc-api-sig"><code>func (Repository) Find(ctx context.Context, db *database.DB, client fw.ClientID, id string) (usecase.Loaded[Settings], bool, error)</code></span></summary>
+<summary><span class="fc-deep-label fc-api-sig"><code>func (Repository) Find(ctx context.Context, db database.Conn, client fw.ClientID, id string) (usecase.Loaded[Settings], bool, error)</code></span></summary>
 <div class="fc-deep-body">
 
 ```go
-func (Repository) Find(ctx context.Context, db *database.DB, client fw.ClientID, id string) (usecase.Loaded[Settings], bool, error)
+func (Repository) Find(ctx context.Context, db database.Conn, client fw.ClientID, id string) (usecase.Loaded[Settings], bool, error)
 ```
 
 Find reads the client's row; a miss when the id is not the client's code or there is no row.
@@ -348,14 +348,14 @@ Find reads the client's row; a miss when the id is not the client's code or ther
 </details>
 
 <details class="fc-deep fc-api" id="Repository.ForClient">
-<summary><span class="fc-deep-label fc-api-sig"><code>func (Repository) ForClient(ctx context.Context, db *database.DB, client fw.ClientID) (Current, error)</code><span class="fc-api-tag">example</span></span></summary>
+<summary><span class="fc-deep-label fc-api-sig"><code>func (Repository) ForClient(ctx context.Context, db database.Conn, client fw.ClientID) (Current, error)</code><span class="fc-api-tag">example</span></span></summary>
 <div class="fc-deep-body">
 
 ```go
-func (Repository) ForClient(ctx context.Context, db *database.DB, client fw.ClientID) (Current, error)
+func (Repository) ForClient(ctx context.Context, db database.Conn, client fw.ClientID) (Current, error)
 ```
 
-ForClient returns the client's current settings, or an empty version-0 aggregate (the first write inserts it). It reads outside the transaction, like any Find.
+ForClient returns the client's current settings, or an empty version-0 aggregate (the first write inserts it). It reads through db like any Find: a use case passes on the connection its Load or Execute was handed.
 
 <p class="fc-api-example" id="example-Repository_ForClient"><strong>Example</strong> <span class="fc-api-src"><code>ExampleRepository_ForClient</code> in <code>go/clientsettings/example_test.go</code></span></p>
 
@@ -476,7 +476,7 @@ func (ChangeParcelLimitUseCase) Authorize(_ context.Context, cx fw.Context, _ Ch
 // runs the rule again, and plans Repository.Step: an insert for a first write, else an update that
 // checks the version that was read. The framework supplies no use case for writing settings; this
 // is the whole of it.
-func (u ChangeParcelLimitUseCase) Execute(ctx context.Context, cx fw.Context, cmd usecase.Authorized[ChangeParcelLimit], db *database.DB) (*usecase.Plan[ParcelLimitChanged], error) {
+func (u ChangeParcelLimitUseCase) Execute(ctx context.Context, cx fw.Context, cmd usecase.Authorized[ChangeParcelLimit], db database.Conn) (*usecase.Plan[ParcelLimitChanged], error) {
 	cur, err := u.Settings.ForClient(ctx, db, cx.Client())
 	if err != nil {
 		return nil, err

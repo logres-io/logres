@@ -467,7 +467,7 @@ rows. A rule that rejects returns an error with a kind (`VALIDATION`, `AUTHORIZA
 ```go title="orders/usecases.go" {24-31}
 func (u AddLineUseCase) Execute(
 	ctx context.Context, cx fw.Context,
-	a usecase.Authorized[AddLine], db *database.DB,
+	a usecase.Authorized[AddLine], db database.Conn,
 ) (*usecase.Plan[OrderLineAdded], error) {
 	cmd := a.Command()
 	loaded, found, err := u.Orders.Find(ctx, db, cx.Client(), cmd.Order)
@@ -592,7 +592,7 @@ async fn execute<'a>(
     &'a self,
     ctx: &'a Context,
     cmd: Authorized<'a, AddLine>,
-    db: &'a Db,
+    db: &'a Reader<'_>,
 ) -> Result<Plan<'a, OrderLineAdded>, UseCaseError> {
     let order = self
         .repo

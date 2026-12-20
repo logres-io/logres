@@ -58,7 +58,7 @@ func (assignTicket) WhenMissing() *usecase.Error { return ticketNotFound() }
 
 func (u assignTicket) Execute(
 	_ context.Context, cx fw.Context, a usecase.Authorized[AssignTicketCmd],
-	loaded usecase.Loaded[domain.Ticket], _ *database.DB,
+	loaded usecase.Loaded[domain.Ticket], _ database.Conn,
 ) (*usecase.Plan[TicketAssigned], error) {
 	c, t := a.Command(), loaded.Get()
 	if !t.Status.IsActive() {

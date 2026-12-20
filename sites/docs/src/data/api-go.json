@@ -2384,12 +2384,12 @@
 				},
 				{
 					"id": "Repository.Find",
-					"line": "func (Repository) Find(ctx context.Context, db *database.DB, client fw.ClientID, id string) (usecase.Loaded[Settings], bool, error)",
+					"line": "func (Repository) Find(ctx context.Context, db database.Conn, client fw.ClientID, id string) (usecase.Loaded[Settings], bool, error)",
 					"depth": 1
 				},
 				{
 					"id": "Repository.ForClient",
-					"line": "func (Repository) ForClient(ctx context.Context, db *database.DB, client fw.ClientID) (Current, error)",
+					"line": "func (Repository) ForClient(ctx context.Context, db database.Conn, client fw.ClientID) (Current, error)",
 					"depth": 1
 				},
 				{
@@ -2922,6 +2922,10 @@
 					"line": "func Migrate(ctx context.Context, b *fw.Boot, dbs *Databases) error"
 				},
 				{
+					"id": "Conn",
+					"line": "type Conn = dbtx.Conn"
+				},
+				{
 					"id": "DB",
 					"line": "type DB struct"
 				},
@@ -2933,6 +2937,16 @@
 				{
 					"id": "DB.Close",
 					"line": "func (db *DB) Close()",
+					"depth": 1
+				},
+				{
+					"id": "DB.CopyFrom",
+					"line": "func (db *DB) CopyFrom(ctx context.Context, tableName pgx.Identifier, columnNames []string, rowSrc pgx.CopyFromSource) (int64, error)",
+					"depth": 1
+				},
+				{
+					"id": "DB.Exec",
+					"line": "func (db *DB) Exec(ctx context.Context, sql string, args ...any) (pgconn.CommandTag, error)",
 					"depth": 1
 				},
 				{
@@ -2956,8 +2970,23 @@
 					"depth": 1
 				},
 				{
+					"id": "DB.Query",
+					"line": "func (db *DB) Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)",
+					"depth": 1
+				},
+				{
+					"id": "DB.QueryRow",
+					"line": "func (db *DB) QueryRow(ctx context.Context, sql string, args ...any) pgx.Row",
+					"depth": 1
+				},
+				{
 					"id": "DB.RequireTable",
 					"line": "func (db *DB) RequireTable(ctx context.Context, qualifiedName, needer string) error",
+					"depth": 1
+				},
+				{
+					"id": "DB.SendBatch",
+					"line": "func (db *DB) SendBatch(ctx context.Context, b *pgx.Batch) pgx.BatchResults",
 					"depth": 1
 				},
 				{
@@ -2995,12 +3024,21 @@
 					"depth": 1
 				},
 				{
+					"id": "DeclareOption",
+					"line": "type DeclareOption func(*Declared)"
+				},
+				{
+					"id": "WithPool",
+					"line": "func WithPool(name string, pool *pgxpool.Pool) DeclareOption",
+					"depth": 1
+				},
+				{
 					"id": "Declared",
 					"line": "type Declared struct"
 				},
 				{
 					"id": "Declare",
-					"line": "func Declare(app *fw.App) *Declared",
+					"line": "func Declare(app *fw.App, opts ...DeclareOption) *Declared",
 					"depth": 1
 				},
 				{
@@ -3572,7 +3610,7 @@
 				},
 				{
 					"id": "Links.Write",
-					"line": "func (l *Links) Write(ctx context.Context, tx pgx.Tx, k Link) error",
+					"line": "func (l *Links) Write(ctx context.Context, tx *database.Tx, k Link) error",
 					"depth": 1
 				},
 				{
@@ -12307,7 +12345,7 @@
 				},
 				{
 					"id": "Mails.Send",
-					"line": "func (m *Mails) Send(ctx context.Context, tx pgx.Tx, cx fw.Context, msg Message) error",
+					"line": "func (m *Mails) Send(ctx context.Context, tx *database.Tx, cx fw.Context, msg Message) error",
 					"depth": 1
 				},
 				{
@@ -16437,7 +16475,7 @@
 				},
 				{
 					"id": "Pushes.Publish",
-					"line": "func (p *Pushes) Publish(ctx context.Context, tx pgx.Tx, cx fw.Context, push Push, opts ...usecase.PushOption) error",
+					"line": "func (p *Pushes) Publish(ctx context.Context, tx *database.Tx, cx fw.Context, push Push, opts ...usecase.PushOption) error",
 					"depth": 1
 				},
 				{
@@ -22159,12 +22197,12 @@
 				},
 				{
 					"id": "Defined.Plan",
-					"line": "func (d *Defined[C, E]) Plan(ctx context.Context, cx fw.Context, auth AuthorizedProof, cmd C) (*Plan[E], error)",
+					"line": "func (d *Defined[C, E]) Plan(ctx context.Context, cx fw.Context, auth AuthorizedProof, db database.Conn, cmd C) (*Plan[E], error)",
 					"depth": 1
 				},
 				{
 					"id": "Defined.PlanAuthorized",
-					"line": "func (d *Defined[C, E]) PlanAuthorized(ctx context.Context, cx fw.Context, cmd C) (*Plan[E], error)",
+					"line": "func (d *Defined[C, E]) PlanAuthorized(ctx context.Context, cx fw.Context, db database.Conn, cmd C) (*Plan[E], error)",
 					"depth": 1
 				},
 				{
@@ -22814,22 +22852,22 @@
 				},
 				{
 					"id": "PlanAuthorizedOf",
-					"line": "func PlanAuthorizedOf[C any, E event.Event](ctx context.Context, cx fw.Context, db *database.DB, uc UseCase[C, E], cmd C) (*Plan[E], error)",
+					"line": "func PlanAuthorizedOf[C any, E event.Event](ctx context.Context, cx fw.Context, db database.Conn, uc UseCase[C, E], cmd C) (*Plan[E], error)",
 					"depth": 1
 				},
 				{
 					"id": "PlanLoadedAuthorizedOf",
-					"line": "func PlanLoadedAuthorizedOf[C any, E event.Event, L any](ctx context.Context, cx fw.Context, db *database.DB, uc LoadedUseCase[C, E, L], cmd C) (*Plan[E], error)",
+					"line": "func PlanLoadedAuthorizedOf[C any, E event.Event, L any](ctx context.Context, cx fw.Context, db database.Conn, uc LoadedUseCase[C, E, L], cmd C) (*Plan[E], error)",
 					"depth": 1
 				},
 				{
 					"id": "PlanLoadedOf",
-					"line": "func PlanLoadedOf[C any, E event.Event, L any](ctx context.Context, cx fw.Context, auth AuthorizedProof, db *database.DB, uc LoadedUseCase[C, E, L], cmd C) (*Plan[E], error)",
+					"line": "func PlanLoadedOf[C any, E event.Event, L any](ctx context.Context, cx fw.Context, auth AuthorizedProof, db database.Conn, uc LoadedUseCase[C, E, L], cmd C) (*Plan[E], error)",
 					"depth": 1
 				},
 				{
 					"id": "PlanOf",
-					"line": "func PlanOf[C any, E event.Event](ctx context.Context, cx fw.Context, auth AuthorizedProof, db *database.DB, uc UseCase[C, E], cmd C) (*Plan[E], error)",
+					"line": "func PlanOf[C any, E event.Event](ctx context.Context, cx fw.Context, auth AuthorizedProof, db database.Conn, uc UseCase[C, E], cmd C) (*Plan[E], error)",
 					"depth": 1
 				},
 				{
@@ -22966,6 +23004,11 @@
 					"depth": 1
 				},
 				{
+					"id": "StatementNaming",
+					"line": "func StatementNaming(cx fw.Context, subject Entity, write func(ctx context.Context, tx *database.Tx) error) Step",
+					"depth": 1
+				},
+				{
 					"id": "Steps",
 					"line": "func Steps(steps ...Step) Step",
 					"depth": 1
@@ -23004,8 +23047,20 @@
 					"line": "func Begin(ctx context.Context, db *database.DB) (*database.Tx, error)"
 				},
 				{
+					"id": "Commit",
+					"line": "func Commit(ctx context.Context, tx *database.Tx) error"
+				},
+				{
+					"id": "InTx",
+					"line": "func InTx(ctx context.Context, db *database.DB, work func(tx *database.Tx) error) error"
+				},
+				{
 					"id": "Repository",
 					"line": "func Repository[A any, I comparable](t *testing.T, h Harness[A, I])"
+				},
+				{
+					"id": "Rollback",
+					"line": "func Rollback(ctx context.Context, tx *database.Tx) error"
 				},
 				{
 					"id": "Harness",
@@ -23255,6 +23310,10 @@
 					"line": "func WithTables(retention partitions.Retention) []partitions.Option"
 				},
 				{
+					"id": "AnyTokenRef",
+					"line": "type AnyTokenRef interface"
+				},
+				{
 					"id": "BuildOption",
 					"line": "type BuildOption func(*buildOpts)"
 				},
@@ -23358,6 +23417,11 @@
 				{
 					"id": "NewKind",
 					"line": "func NewKind[I, D, O any](name string, opts ...KindOption) Kind[I, D, O]",
+					"depth": 1
+				},
+				{
+					"id": "Kind.Complete",
+					"line": "func (k Kind[I, D, O]) Complete(output O, data D) Transition[D]",
 					"depth": 1
 				},
 				{
@@ -23690,6 +23754,11 @@
 				{
 					"id": "Claim",
 					"line": "func Claim(tokens ...string) StartOption",
+					"depth": 1
+				},
+				{
+					"id": "ClaimTokens",
+					"line": "func ClaimTokens(refs ...AnyTokenRef) StartOption",
 					"depth": 1
 				},
 				{

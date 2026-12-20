@@ -26,6 +26,7 @@ sources:
 import { TabItem } from '@astrojs/starlight/components';
 import LangTabs from '../../../../components/LangTabs.astro';
 import Why from '../../../../components/Why.astro';
+import LangOnly from '../../../../components/LangOnly.astro';
 
 Every change to business data runs as a **use case**. It checks the command and the caller, loads
 what it needs, and returns a **plan**: the rows to write and the events that record them. The
@@ -57,7 +58,7 @@ func (CancelOrderUseCase) Authorize(
 // Execute loads the order once and cancels it when it is open.
 func (u CancelOrderUseCase) Execute(
 	ctx context.Context, cx fw.Context,
-	a usecase.Authorized[CancelOrder], db *database.DB,
+	a usecase.Authorized[CancelOrder], db database.Conn,
 ) (*usecase.Plan[OrderCancelled], error) {
 	cmd := a.Command()
 	loaded, found, err := u.Orders.Find(ctx, db, cx.Client(), cmd.Order)
@@ -171,7 +172,7 @@ impl UseCase for CancelOrderUseCase {
         &'a self,
         ctx: &'a Context,
         cmd: Authorized<'a, CancelOrder>,
-        db: &'a Db,
+        db: &'a Reader<'_>,
     ) -> Result<Plan<'a, OrderCancelled>, UseCaseError> {
         let order = self
             .repo
@@ -429,7 +430,7 @@ You write the repository, in plain SQL or [checked SQL](/framework/core/checked-
 ```go
 type Repository[A Aggregate, I comparable] interface {
 	Find(
-		ctx context.Context, db *database.DB, client fw.ClientID, id I,
+		ctx context.Context, db database.Conn, client fw.ClientID, id I,
 	) (Loaded[A], bool, error)
 	Inserter[A]
 	Updater[A]
@@ -438,7 +439,9 @@ type Repository[A Aggregate, I comparable] interface {
 ```
 
 An append-only or write-only repository implements only the methods it needs. The demo's
-repository runs sqlc's generated queries.
+repository runs sqlc's generated queries. `Find` reads through the `db` it is handed
+(`dbq.New(db)`), never through a pool it kept, so that a run joined to a caller's transaction
+[reads in that transaction](#inside-another-transaction).
 
 </TabItem>
 <TabItem label="Java">
@@ -571,7 +574,7 @@ type UseCase[C any, E event.Event] interface {
 	Validate(ctx context.Context, cx fw.Context, cmd C) error
 	Authorize(ctx context.Context, cx fw.Context, cmd C) (Grant, error)
 	Execute(
-		ctx context.Context, cx fw.Context, cmd Authorized[C], db *database.DB,
+		ctx context.Context, cx fw.Context, cmd Authorized[C], db database.Conn,
 	) (*Plan[E], error)
 }
 ```
@@ -661,7 +664,7 @@ export function addLineUseCase(
 
 ```rust collapse={1-6}
 use seroni_core::{Context, Ids};
-use seroni_db::Db;
+use seroni_db::Reader;
 use seroni_usecase::{
     Authorized, Events, Grant, Plan, Repository, UseCase,
     UseCaseError, UseCaseName, Valid,
@@ -684,7 +687,7 @@ impl UseCase for AddLineUseCase {
         &'a self,
         ctx: &'a Context,
         cmd: Authorized<'a, AddLine>,
-        db: &'a Db,
+        db: &'a Reader<'_>,
     ) -> Result<Plan<'a, OrderLineAdded>, UseCaseError> {
         let order = self
             .repo
@@ -830,7 +833,7 @@ type LoadedUseCase[C any, E event.Event, L any] interface {
 	Validate(ctx context.Context, cx fw.Context, cmd C) error
 	Authorize(ctx context.Context, cx fw.Context, cmd C) (Grant, error)
 	Load(
-		ctx context.Context, cx fw.Context, cmd Authorized[C], db *database.DB,
+		ctx context.Context, cx fw.Context, cmd Authorized[C], db database.Conn,
 	) (record L, found bool, err error)
 	WhenMissing() *Error
 	AuthorizeLoaded(
@@ -838,7 +841,7 @@ type LoadedUseCase[C any, E event.Event, L any] interface {
 	) error
 	Execute(
 		ctx context.Context, cx fw.Context, cmd Authorized[C], record L,
-		db *database.DB,
+		db database.Conn,
 	) (*Plan[E], error)
 }
 ```
@@ -917,7 +920,7 @@ const addComment: UseCase<AddCommentCmd, DomainEvent, Loaded<Ticket>> = {
 
 ```rust collapse={1-6}
 use seroni_core::Context;
-use seroni_db::Db;
+use seroni_db::Reader;
 use seroni_usecase::{
     Authorized, ErrorCode, Grant, Loaded, LoadedUseCase, Plan, Repository,
     UseCaseError, UseCaseName, Valid,
@@ -941,7 +944,7 @@ impl LoadedUseCase for AddCommentUseCase {
         &'a self,
         ctx: &'a Context,
         cmd: Authorized<'a, AddComment>,
-        db: &'a Db,
+        db: &'a Reader<'_>,
     ) -> Result<Option<Self::Record>, UseCaseError> {
         Ok(self.repo.find(db, ctx.client(), &cmd.ticket_id).await?)
     }
@@ -975,7 +978,7 @@ impl LoadedUseCase for AddCommentUseCase {
         ctx: &'a Context,
         cmd: Authorized<'a, AddComment>,
         record: Self::Record,
-        _db: &'a Db,
+        _db: &'a Reader<'_>,
     ) -> Result<Plan<'a, TicketCommented>, UseCaseError> {
         // ...
     }
@@ -1118,7 +1121,7 @@ runner applies them in one transaction:
 ```go
 func (c CancelAndCredit) Execute(
 	ctx context.Context, cx fw.Context,
-	a usecase.Authorized[CancelAndCreditCmd], db *database.DB,
+	a usecase.Authorized[CancelAndCreditCmd], db database.Conn,
 ) (*usecase.Plan[OrderCancelled], error) {
 	in := a.Command()
 	// Plan use case 1 (no transaction open yet; outer command owns Authorize)
@@ -1201,7 +1204,7 @@ async fn execute<'a>(
     &'a self,
     ctx: &'a Context,
     auth: Authorized<'a, CancelAndCredit>,
-    db: &'a Db,
+    db: &'a Reader<'_>,
 ) -> Result<Plan<'a, OrderCancelled>, UseCaseError> {
     let cancel_cmd = CancelOrder {
         order: auth.order.clone(),
@@ -1627,9 +1630,64 @@ if seroni_logres::claim_once(&mut tx, "send-invoice", delivery.job_id()).await? 
 </TabItem>
 </LangTabs>
 
-Each attempt runs under a savepoint. A failed attempt rolls back to the savepoint, so your earlier
-work survives, and the runner never commits your transaction. `find` still reads on its own
-connection, so it does not see your uncommitted writes.
+The run validates and authorises, then takes a savepoint, and everything else runs under it on your
+connection. The runner never begins, commits or rolls back your transaction, so `Committed` means
+"applied in your transaction".
+
+| In a joined run | What happens |
+|---|---|
+| Reads | `Load`, `Execute` and a repository's `Find` read in your transaction. They see what you wrote earlier in it, and what an earlier joined run wrote, so two joined runs on one record work. The run takes no second connection |
+| A failed step, a stale aggregate or a failed read | The run rolls back to its savepoint. Your earlier work survives and the transaction stays usable |
+| After-commit functions | They wait for your commit, run once in the order the runs were applied, and are dropped when you roll back or the commit fails |
+| Isolation | Yours. Retrying a conflict assumes `READ COMMITTED`, which `once` uses |
+
+<LangOnly lang="Go">
+
+`Execute`, `Load` and `Find` read through the `database.Conn` they are handed. In a run of its own
+that is the database; in a joined run it is your transaction. A repository that reads from a pool it
+kept reads outside your transaction, so use the `db` argument, as in `dbq.New(db)`.
+
+</LangOnly>
+
+<LangOnly lang="Rust">
+
+`Find` and `execute` take the `&Reader<'_>` the runner hands them. A joined run's reader is your
+transaction's connection: run one statement per `db.conn().await?` guard.
+
+</LangOnly>
+
+<LangOnly lang="Java">
+
+A joined run needs a connection from a framework `Database`, such as the one `once` hands you; a raw
+driver connection is an `IllegalArgumentException`. Inside the run, `db.dataSource().getConnection()`
+is a view of your connection: closing it does nothing, and committing through it throws.
+
+</LangOnly>
+
+<LangOnly lang="TypeScript">
+
+`runJoined` takes the `Tx` of `withTransaction`, `delivery.once` or a long-run step. A `Tx` you made
+by hand is refused.
+
+</LangOnly>
+
+An HTTP call, an email or a message send is outside every transaction, and a rollback does not undo
+it. Make it idempotent, or send it from a receiver of the event, so it goes out only for a
+transaction that committed.
+
+## The audit subject
+
+The audit row names one entity. The runner picks it in this order:
+
+| Order | The subject is | For example |
+|---|---|---|
+| 1 | The plan's first aggregate step, wherever it sits among the other steps | The order a use case saves |
+| 2 | Without one, the subject a module's step names. Only the long-run start does: entity type `LongRun` and the run's id | A use case that only starts a long run |
+| 3 | Without that, the first event's subject | A use case that only starts a workflow, or only emits its event |
+
+A workflow's start, resume and cancel steps never name the subject, and neither do mail, metering and
+document links. So a use case that saves an order and starts a workflow or a long run is audited as
+the order, whichever step you wrote first.
 
 ## Testing
 

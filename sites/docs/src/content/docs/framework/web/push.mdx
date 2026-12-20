@@ -399,15 +399,13 @@ p, err := push.New("shipping:shipment:s-1", "shipment.dispatched",
 if err != nil {
 	return err
 }
-err = pgx.BeginTxFunc(ctx, db.Pool(), pgx.TxOptions{},
-	func(tx pgx.Tx) error {
-		return pushes.Publish(ctx, tx, cx, p)
-	})
+// inside the work a framework helper hands a *database.Tx (logres.Once):
+err = pushes.Publish(ctx, tx, cx, p)
 // no transaction of your own:
 err = pushes.PublishAlone(ctx, cx, p)
 ```
 
-`push.New` checks a push (`*InvalidPushError` with a reason code). Data is a JSON object (map, struct, `jsontext.Value` or `[]byte`), stored compact. `PublishBatch(ctx, tx, items...)` and `PublishBatchAlone(ctx, items...)` write several pushes, each with its own client, all or none: an item is `push.Publication{Context, Push}`.
+`push.New` checks a push (`*InvalidPushError` with a reason code). Data is a JSON object (map, struct, `jsontext.Value` or `[]byte`), stored compact. `PublishBatchAlone(ctx, items...)` writes several pushes, each with its own client, all or none: an item is `push.Publication{Context, Push}`. `PublishBatch(ctx, tx, items...)` does the same in a `pgx.Tx`, for a host process that owns its transactions.
 
 </TabItem>
 <TabItem label="Java">

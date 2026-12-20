@@ -353,6 +353,10 @@ StateOptions::new().timeout_target("escalate")
 </TabItem>
 </LangTabs>
 
+The engine checks the target when the run enters the wait, because the wait is built from the run's
+data and registration cannot see it. A target the state did not declare fails the run at once with
+`UNDECLARED_TRANSITION`, not days later when the timer would have fired.
+
 When the run enters the wait, the engine queues a wake-up job for the timeout moment. If no signal has been stored when that job is delivered, the run applies the data update and goes to `escalate`. If a signal was stored first, the signal wins: the engine looks for a stored signal before it looks at the clock, and the signal's own wake-up job makes the queued timeout job stale, so it is ignored when it arrives. A wait longer than the platform holds one job is fine; the engine re-schedules it in hops ([Guarantees, underneath](#guarantees-underneath)).
 
 ## An expense approval, step by step
@@ -588,7 +592,7 @@ func disburse(gw PayoutGateway) func(external) (Next, error) {
 		if err != nil {
 			return Next{}, err
 		}
-		return workflow.Complete("PAID:"+ref, s.Data), nil
+		return Kind.Complete("PAID:"+ref, s.Data), nil
 	}
 }
 ```
@@ -637,7 +641,7 @@ func disburse(gw PayoutGateway) func(external) (Next, error) {
                         ctx -> {
                             long cents = ctx.data().input().amountCents();
                             String ref = gw.disburse(ctx.idempotencyKey(), cents);
-                            return Transition.complete("PAID:" + ref, ctx.data());
+                            return KIND.complete("PAID:" + ref, ctx.data());
                         },
                         StateOptions.builder()
                                 .label("Disburse payout").stage("payout")
@@ -814,7 +818,7 @@ Each state has three names, and only the first is stored with the run:
 
 ```go {4-7,12}
 func (u Submit) Execute(
-	_ context.Context, cx fw.Context, a usecase.Authorized[Cmd], _ *database.DB,
+	_ context.Context, cx fw.Context, a usecase.Authorized[Cmd], _ database.Conn,
 ) (*usecase.Plan[Submitted], error) {
 	started, err := workflow.Start(u.WF, cx, Kind,
 		Input{ExpenseID: a.Command().ExpenseID, AmountCents: a.Command().Cents},
@@ -888,6 +892,8 @@ Ok(Plan::emit(StartEvent { meta, run_id: started.id().to_owned() })
 
 `Unique` allows one active run per client and key, so a double click cannot start two: the second start is refused with `BUSINESS_RULE` / `WORKFLOW_ALREADY_ACTIVE`. Pinning a flag freezes its value on the run, so a toggle mid-flight changes nothing.
 
+The start step is never the [audit subject](/framework/core/write-path/#the-audit-subject): a use case that saves its own record and starts a run is audited as that record, in whichever order the steps are written, and one that saves none is audited as its first event's subject.
+
 To keep a signal that may arrive before the run's first wait, claim its token at start. The claim needs a key you know before the start, such as the expense id, and the wait must then listen on that same key instead of the run id. For example:
 
 <LangTabs>
@@ -895,7 +901,7 @@ To keep a signal that may arrive before the run's first wait, claim its token at
 
 ```go
 started, err := workflow.Start(u.WF, cx, Kind, in,
-	workflow.Claim(ManagerDecision.For(in.ExpenseID).Raw()))
+	workflow.ClaimTokens(ManagerDecision.For(in.ExpenseID)))
 ```
 
 </TabItem>
@@ -910,7 +916,7 @@ WorkflowOptions.StartOptions.create()
 <TabItem label="TypeScript">
 
 ```ts
-{ claim: [ManagerDecision.for(cmd.expenseId).raw] }
+{ claim: [ManagerDecision.for(cmd.expenseId)] }
 ```
 
 </TabItem>
@@ -1320,6 +1326,7 @@ The test platform also lets you simulate a `429`: return `RetryAfter` once, adva
 | Mistake | What goes wrong | Instead |
 |---|---|---|
 | Renaming a `StateName` with runs in flight | Stored runs point at a state that no longer exists | Reword the `Label`, or bump the workflow version |
+| A timeout target the state did not declare (`TimeoutTo`) | The run fails with `UNDECLARED_TRANSITION` as soon as it enters the wait | Declare the target on the state |
 | Calling an API from a `TxState` | A slow call holds a database connection and lock | Make it an `ExternalState` |
 | Calling `time.Now()` in a handler | A retry or repair sees a different clock | Read the run's clock (`s.Now()` in Go) |
 | Setting a `messageGroup` on workflow jobs | A sleeping run stalls every job in the group | Leave it unset; the framework does |
@@ -1380,7 +1387,7 @@ sequenceDiagram
 
 | What | Go | Java | TypeScript | Rust |
 |---|---|---|---|---|
-| Claim a token at start | `workflow.Claim(tok.Raw())` | `StartOptions.claim(tok)` | `{ claim: [tok.raw] }` | `StartOptions::claim(&tok)` |
+| Claim a token at start | `workflow.ClaimTokens(tok)` (`workflow.Claim(raw...)` takes strings) | `StartOptions.claim(tok)` | `{ claim: [tok] }` (a string works too) | `StartOptions::claim(&tok)` |
 | Refuse a signal no run owns | `workflow.RequireActive()` | `ResumeOptions.requireActive()` | `{ requireActive: true }` | `ResumeOptions::require_active()` |
 | Wait timeout, after a duration or at an instant | `WithTimeout`, `WithTimeoutAt` | `withTimeout`, `withTimeoutAt` | `timeout`, `timeoutAt` | `with_timeout`, `with_timeout_at` |
 | Declare the timeout edge | `TimeoutTo` | `timeoutTarget` | `timeoutTo` | `timeout_target` |

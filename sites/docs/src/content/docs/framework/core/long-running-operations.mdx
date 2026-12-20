@@ -623,7 +623,7 @@ Start a run inside a use case. `longrun.Start` checks the parameters, makes the 
 ```go title="orders/export_usecase.go" {6,13}
 func (u requestExport) Execute(
 	_ context.Context, cx fw.Context,
-	a usecase.Authorized[RequestExport], _ *database.DB,
+	a usecase.Authorized[RequestExport], _ database.Conn,
 ) (*usecase.Plan[ExportRequested], error) {
 	params := ExportParams{Pages: a.Command().Pages}
 	started, err := longrun.Start(u.runs, cx, OrdersExport, params)
@@ -713,6 +713,8 @@ Ok(Plan::emit(ExportRequested { run_id, meta }).and_step(started.step()))
 </LangTabs>
 
 The highlighted lines start the run and put its step in the plan. When the client already has the kind's `MaxActive` runs queued or running, the step refuses with `BUSINESS_RULE` / `LONG_RUN_LIMIT` (HTTP 409), per client and per kind, whoever starts the run.
+
+The use case's audit row names its own record when the plan saves one, in whichever order the steps are written. A use case that only starts a run is audited as the run (entity type `LongRun` and the run's id), because the start step names that subject when the plan has no aggregate step. See [the audit subject](/framework/core/write-path/#the-audit-subject).
 
 The HTTP answer is your own route: a typed operation with status `202` that runs the use case and calls `runs.Accepted`, which sets `Location` to the run's read route and returns its view.
 

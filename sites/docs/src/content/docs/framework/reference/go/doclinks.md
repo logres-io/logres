@@ -130,7 +130,7 @@ srv, err := httpfw.NewServer(b, web, []*httpfw.Routes{api, objectroutes.New(stor
 <li><a href="#Links.New"><code>func (l *Links) New(cx fw.Context, doc Document, reference string, opts ...LinkOption) (Link, error)</code></a><span class="fc-api-tag">example</span></li>
 <li><a href="#Links.Revoke"><code>func (l *Links) Revoke(cx fw.Context, which Revocation) (usecase.Step, error)</code></a><span class="fc-api-tag">example</span></li>
 <li><a href="#Links.Routes"><code>func (l *Links) Routes() *httpfw.Routes</code></a><span class="fc-api-tag fc-api-tag-used">in an example</span></li>
-<li><a href="#Links.Write"><code>func (l *Links) Write(ctx context.Context, tx pgx.Tx, k Link) error</code></a><span class="fc-api-tag">example</span></li>
+<li><a href="#Links.Write"><code>func (l *Links) Write(ctx context.Context, tx *database.Tx, k Link) error</code></a><span class="fc-api-tag">example</span></li>
 </ul>
 </li>
 <li><a href="#Options"><code>type Options struct</code></a><span class="fc-api-tag fc-api-tag-used">in an example</span></li>
@@ -1024,21 +1024,21 @@ Routes returns the module's route, to mount with the HTTP module: GET {path}/{id
 </details>
 
 <details class="fc-deep fc-api" id="Links.Write">
-<summary><span class="fc-deep-label fc-api-sig"><code>func (l *Links) Write(ctx context.Context, tx pgx.Tx, k Link) error</code><span class="fc-api-tag">example</span></span></summary>
+<summary><span class="fc-deep-label fc-api-sig"><code>func (l *Links) Write(ctx context.Context, tx *database.Tx, k Link) error</code><span class="fc-api-tag">example</span></span></summary>
 <div class="fc-deep-body">
 
 ```go
-func (l *Links) Write(ctx context.Context, tx pgx.Tx, k Link) error
+func (l *Links) Write(ctx context.Context, tx *database.Tx, k Link) error
 ```
 
-Write writes the link's row in tx, a transaction the caller owns, beside the message that carries the link, for a receiver that only notifies (contract section 4.1). A use case adds [Link.Step](#Link.Step) to its plan instead. It is counted and logged when it is written, since the module cannot see the caller's commit. There is no way to write a link in a transaction of its own.
+Write writes the link's row in tx, the transaction a framework helper handed the caller's work (logres.Once, a workflow state, a long run's step), beside the message that carries the link, for a receiver that only notifies (contract section 4.1). A use case adds [Link.Step](#Link.Step) to its plan instead. It is counted and logged when it is written, since the module cannot see the caller's commit. There is no way to write a link in a transaction of its own.
 
 <p class="fc-api-example" id="example-Links_Write"><strong>Example</strong> <span class="fc-api-src"><code>ExampleLinks_Write</code> in <code>go/doclinks/example_test.go</code></span></p>
 
-Write stores a link's row in a transaction the caller owns, for a receiver that only notifies and runs no use case.
+Write stores a link's row in the transaction a framework helper handed the receiver's work (logres.Once), for a receiver that only notifies and runs no use case.
 
 ```go
-notify := func(ctx context.Context, links *doclinks.Links, tx pgx.Tx, link doclinks.Link) error {
+notify := func(ctx context.Context, links *doclinks.Links, tx *database.Tx, link doclinks.Link) error {
 	return links.Write(ctx, tx, link)
 }
 _ = notify

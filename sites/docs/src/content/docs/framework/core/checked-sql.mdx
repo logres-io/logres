@@ -61,7 +61,7 @@ SELECT version, customer, status
 ```
 
 ```go title="orders/repository.go" {2-3}
-q := dbq.New(db.Pool())
+q := dbq.New(db)
 header, err := q.FindHeader(ctx,
 	dbq.FindHeaderParams{ID: orderID, ClientID: client.String()})
 if errors.Is(err, pgx.ErrNoRows) {
@@ -146,7 +146,7 @@ let Some(row) = sqlx::query!(
     id as &OrderId,
     client as &ClientId,
 )
-.fetch_optional(db.pool())
+.fetch_optional(&mut *db.conn().await?)
 .await?
 else {
     return Ok(None);
@@ -458,7 +458,8 @@ n, err := q.UpdateOrder(ctx, dbq.UpdateOrderParams{
 ```
 
 Name a query `:one`, `:many`, `:exec` or `:execrows`, with `@name` parameters. The generated
-functions take `db.Pool()` or `tx.Conn()`; typed ids come from the `sqlc.yaml` overrides. See the
+functions take a `database.Conn`: the `db` a use case or repository is handed, a
+`*database.DB`, or `tx.Conn()`. Typed ids come from the `sqlc.yaml` overrides. See the
 [sqlc documentation](https://docs.sqlc.dev/) for every annotation.
 
 </TabItem>
@@ -556,7 +557,7 @@ let lines = sqlx::query_as!(
          FROM order_lines WHERE order_id = $1 ORDER BY position"#,
     id as &OrderId,
 )
-.fetch_all(db.pool())
+.fetch_all(&mut *db.conn().await?)
 .await?;
 ```
 
@@ -577,7 +578,9 @@ let rows = sqlx::query!(
 ```
 
 `query!` generates an anonymous row struct; `query_as!` maps into a named struct whose fields match
-the column names. Run against `db.pool()` for reads or `tx.conn()` inside a use case.
+the column names. In a repository's `find`, run one statement on `&mut *db.conn().await?`: `db` is
+the `Reader` the runner hands you, and it reads in the caller's transaction when the run joined one.
+In a write, use `tx.conn()`. A read outside a use case runs against `db.pool()`.
 
 </TabItem>
 </LangTabs>
@@ -875,8 +878,8 @@ qb.push(" ORDER BY id DESC LIMIT ").push_bind(filter.limit);
 let rows = qb.build().fetch_all(db.pool()).await?;
 ```
 
-Use `sqlx::QueryBuilder<sqlx::Postgres>` (or `sqlx::query` / `sqlx::query_as`) against `db.pool()` or
-`tx.conn()`. Bind with `.push_bind(...)` or `.bind(...)`.
+Use `sqlx::QueryBuilder<sqlx::Postgres>` (or `sqlx::query` / `sqlx::query_as`) against `db.pool()` (a read outside a use
+case), `&mut *db.conn().await?` (a repository's `find`) or `tx.conn()` (a write). Bind with `.push_bind(...)` or `.bind(...)`.
 
 `QueryBuilder` is not checked at compile time, so write an integration test that runs every filter
 combination against a migrated test database.
