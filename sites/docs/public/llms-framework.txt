@@ -1099,15 +1099,16 @@ cd seroni/java
 The Java modules, the Maven wrapper and the examples are under `java/` in the framework repository.
 Every commit and every release tag carries `0.1.0-SNAPSHOT` in its poms: the publish workflow sets
 the release version only while it runs. So the install above gives `0.1.0-SNAPSHOT`. To install a
-release under its own version, do what the workflow does, from `java/`:
+release under its own version, set the version of every module first and then the
+`framework.version` of `seroni-app-parent` (in that order: the parent of an application pins the
+other modules by that property), from `java/`:
 
 ```sh
 git checkout v0.19.0
-V=org.codehaus.mojo:versions-maven-plugin:2.19.1
-./mvnw -B $V:set-property -f seroni-app-parent/pom.xml \
-  -Dproperty=framework.version -DnewVersion=0.19.0 -DgenerateBackupPoms=false
-./mvnw -B $V:set -DnewVersion=0.19.0 -DprocessAllModules=true \
-  -DgenerateBackupPoms=false
+./mvnw -B org.codehaus.mojo:versions-maven-plugin:2.19.1:set \
+  -DnewVersion=0.19.0 -DprocessAllModules=true -DgenerateBackupPoms=false
+perl -pi -e 's|<framework.version>0.1.0-SNAPSHOT<|<framework.version>0.19.0<|' \
+  seroni-app-parent/pom.xml
 ./mvnw install -DskipTests
 git checkout -- .          # put the poms back
 ```
