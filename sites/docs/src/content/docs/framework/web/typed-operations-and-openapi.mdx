@@ -554,8 +554,8 @@ router.operation(
         let svc = Arc::clone(&svc);
         Box::pin(async move {
             let ctx = req.context().expect("requires_context enforced");
+            // place_order_spec declares the body's validator: it has already run
             let body: PlaceOrderBody = req.json()?;
-            place_order_validator().check(&body)?;
             let view = svc.place_order(ctx, body).await?;
             json_response(StatusCode::CREATED, &view)
         })
@@ -568,6 +568,20 @@ router.operation(
 `spec.id` onto `RouteOptions`, so HTTP requests and in-process `Dispatcher::call_operation_by_id`
 calls share the same middleware and authorization gates. To emit a document without handlers,
 register specs with `router.add_operation_spec(spec)` and call `router.emit_openapi()`.
+
+The router also enforces the spec before the handler runs, for both kinds of call:
+
+| The spec declares | Before the handler |
+|---|---|
+| A required query parameter | An absent one is refused: `REQUIRED: is required` |
+| A typed path or query parameter (integer, number, boolean, enum) | A value of another type is refused: `INVALID: must be an integer`, and so on. The value is never echoed |
+| A query parameter with a default | An absent one reads as the default through `req.query_param(name)` and `req.query_as::<T>(name)` |
+| A body with a validator, `.body::<T>(Some(validator.describe()))` | The body is decoded and validated; the handler calls `req.json()` for the typed value |
+| A body without one, `.body::<T>(None)` | Nothing; the handler decodes and checks it |
+
+All failing parameters are the details of one `400 VALIDATION` response. A query parameter declared
+twice, a default that is not a value of the declared type and a parameter that is not a string,
+integer, number, boolean or enum fail the start.
 
 </TabItem>
 </LangTabs>
@@ -946,7 +960,7 @@ let add_line_validator = validate::Validator::<AddLineBody>::builder()
 ```
 
 Pass `Some(validator.describe())` to `OperationBuilder::body::<AddLineBody>(...)` so the emitter
-attaches the same constraints, and call `validator.check(&body)?` in the handler.
+attaches the same constraints and the router runs the validator before the handler.
 
 | `ValidatorBuilder` method | For |
 |---|---|

@@ -458,8 +458,8 @@ A JSON body is refused, in every language, like this:
 | Rust `Request` | Holds |
 |---|---|
 | fields | `method`, `raw_path`, `query`, `headers: HeaderMap`, `body: Bytes`, `remote_addr`, `correlation_id`, `accept_forms`, `open_to_held_clients` |
-| `path_param(name)` | an extracted path parameter |
-| `query_param(name)`, `query_param_all(name)`, `query_pairs()` | percent-decoded query parameters |
+| `path_param(name)`, `path_as::<T>(name)` | an extracted path parameter, as text or parsed as `T` |
+| `query_param(name)`, `query_param_all(name)`, `query_pairs()`, `query_as::<T>(name)` | percent-decoded query parameters; `query_as` parses the first value as `T` |
 | `context()` | `Option<&Context>`, populated on routes requiring context |
 | `insert_ext(val)`, `ext::<T>()` | typed per-request extensions for middleware |
 
@@ -550,6 +550,9 @@ let validator = Validator::<PlaceOrderBody>::builder()
 let body: PlaceOrderBody = req.json()?;
 validator.check(&body)?; // Err(HttpError::validation(...)) with field details
 ```
+
+On a [typed operation](/framework/web/typed-operations-and-openapi/) whose spec declares the
+validator, the router runs it before the handler, and the handler only calls `req.json()`.
 
 </TabItem>
 </LangTabs>

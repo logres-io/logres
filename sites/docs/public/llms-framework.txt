@@ -23206,8 +23206,8 @@ A JSON body is refused, in every language, like this:
 | Rust `Request` | Holds |
 |---|---|
 | fields | `method`, `raw_path`, `query`, `headers: HeaderMap`, `body: Bytes`, `remote_addr`, `correlation_id`, `accept_forms`, `open_to_held_clients` |
-| `path_param(name)` | an extracted path parameter |
-| `query_param(name)`, `query_param_all(name)`, `query_pairs()` | percent-decoded query parameters |
+| `path_param(name)`, `path_as::<T>(name)` | an extracted path parameter, as text or parsed as `T` |
+| `query_param(name)`, `query_param_all(name)`, `query_pairs()`, `query_as::<T>(name)` | percent-decoded query parameters; `query_as` parses the first value as `T` |
 | `context()` | `Option<&Context>`, populated on routes requiring context |
 | `insert_ext(val)`, `ext::<T>()` | typed per-request extensions for middleware |
 
@@ -23291,6 +23291,9 @@ let validator = Validator::<PlaceOrderBody>::builder()
 let body: PlaceOrderBody = req.json()?;
 validator.check(&body)?; // Err(HttpError::validation(...)) with field details
 ```
+
+On a [typed operation](/framework/web/typed-operations-and-openapi/) whose spec declares the
+validator, the router runs it before the handler, and the handler only calls `req.json()`.
 
 A failed validation answers `400`; `details` holds the first error per field path, as `"<CODE>: <message>"`:
 
@@ -27432,8 +27435,8 @@ router.operation(
         let svc = Arc::clone(&svc);
         Box::pin(async move {
             let ctx = req.context().expect("requires_context enforced");
+            // place_order_spec declares the body's validator: it has already run
             let body: PlaceOrderBody = req.json()?;
-            place_order_validator().check(&body)?;
             let view = svc.place_order(ctx, body).await?;
             json_response(StatusCode::CREATED, &view)
         })
@@ -27446,6 +27449,20 @@ router.operation(
 `spec.id` onto `RouteOptions`, so HTTP requests and in-process `Dispatcher::call_operation_by_id`
 calls share the same middleware and authorization gates. To emit a document without handlers,
 register specs with `router.add_operation_spec(spec)` and call `router.emit_openapi()`.
+
+The router also enforces the spec before the handler runs, for both kinds of call:
+
+| The spec declares | Before the handler |
+|---|---|
+| A required query parameter | An absent one is refused: `REQUIRED: is required` |
+| A typed path or query parameter (integer, number, boolean, enum) | A value of another type is refused: `INVALID: must be an integer`, and so on. The value is never echoed |
+| A query parameter with a default | An absent one reads as the default through `req.query_param(name)` and `req.query_as::<T>(name)` |
+| A body with a validator, `.body::<T>(Some(validator.describe()))` | The body is decoded and validated; the handler calls `req.json()` for the typed value |
+| A body without one, `.body::<T>(None)` | Nothing; the handler decodes and checks it |
+
+All failing parameters are the details of one `400 VALIDATION` response. A query parameter declared
+twice, a default that is not a value of the declared type and a parameter that is not a string,
+integer, number, boolean or enum fail the start.
 
 | Start-up fails for | Note |
 |---|---|
@@ -27798,7 +27815,7 @@ let add_line_validator = validate::Validator::<AddLineBody>::builder()
 ```
 
 Pass `Some(validator.describe())` to `OperationBuilder::body::<AddLineBody>(...)` so the emitter
-attaches the same constraints, and call `validator.check(&body)?` in the handler.
+attaches the same constraints and the router runs the validator before the handler.
 
 | `ValidatorBuilder` method | For |
 |---|---|
