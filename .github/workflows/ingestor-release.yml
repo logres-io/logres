@@ -84,11 +84,14 @@ jobs:
       - name: Java SDK version the Seroni BOM pins
         id: javasdk
         run: |
-          v=$(sed -n 's:.*<flowcatalyst-sdk.version>\(.*\)</flowcatalyst-sdk.version>.*:\1:p' .seroni/seroni-bom/pom.xml | head -1)
+          # Seroni's Java build is under java/ since its v0.17.1; an older tag has it at the root.
+          bom=.seroni/java/seroni-bom/pom.xml
+          if [ ! -f "$bom" ]; then bom=.seroni/seroni-bom/pom.xml; fi
+          v=$(sed -n 's:.*<flowcatalyst-sdk.version>\(.*\)</flowcatalyst-sdk.version>.*:\1:p' "$bom" | head -1)
           if [ -z "$v" ]; then
-            v=$(sed -n 's:.*<logres-sdk.version>\(.*\)</logres-sdk.version>.*:\1:p' .seroni/seroni-bom/pom.xml | head -1)
+            v=$(sed -n 's:.*<logres-sdk.version>\(.*\)</logres-sdk.version>.*:\1:p' "$bom" | head -1)
           fi
-          if [ -z "$v" ]; then echo "::error::no SDK version in .seroni/seroni-bom/pom.xml"; exit 1; fi
+          if [ -z "$v" ]; then echo "::error::no SDK version in $bom"; exit 1; fi
           echo "version=$v" >> "$GITHUB_OUTPUT"
           if git ls-remote --exit-code --tags origin "refs/tags/java-sdk/v${v}" >/dev/null 2>&1; then
             echo "ref=java-sdk/v${v}" >> "$GITHUB_OUTPUT"
@@ -126,6 +129,7 @@ jobs:
         env:
           SERONI_VERSION: ${{ steps.seroni.outputs.version }}
         run: |
+          if [ -d java ]; then cd java; fi
           mvn -B -q org.codehaus.mojo:versions-maven-plugin:2.19.1:set -DnewVersion="$SERONI_VERSION" -DgenerateBackupPoms=false -DprocessAllModules=true
           sed -i "s|<framework.version>0.1.0-SNAPSHOT</framework.version>|<framework.version>${SERONI_VERSION}</framework.version>|; s|<seroni.version>0.1.0-SNAPSHOT</seroni.version>|<seroni.version>${SERONI_VERSION}</seroni.version>|" seroni-app-parent/pom.xml
           mvn -B -q -DskipTests install -pl '!examples/locks-demo,!examples/orders-demo,!examples/orders-demo-jte,!examples/tickets-trial'
