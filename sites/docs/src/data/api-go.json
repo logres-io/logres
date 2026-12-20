@@ -2638,6 +2638,10 @@
 					"line": "type KeyRules struct"
 				},
 				{
+					"id": "LegacyKeyUse",
+					"line": "type LegacyKeyUse struct"
+				},
+				{
 					"id": "Problem",
 					"line": "type Problem struct"
 				},
@@ -2788,6 +2792,11 @@
 					"depth": 1
 				},
 				{
+					"id": "Setting.LegacyKeys",
+					"line": "func (s Setting[T]) LegacyKeys() []string",
+					"depth": 1
+				},
+				{
 					"id": "Setting.Lookup",
 					"line": "func (s Setting[T]) Lookup(in Instance) (T, bool)",
 					"depth": 1
@@ -2800,6 +2809,11 @@
 				{
 					"id": "Setting.WithDefault",
 					"line": "func (s Setting[T]) WithDefault(v T) Setting[T]",
+					"depth": 1
+				},
+				{
+					"id": "Setting.WithLegacyKey",
+					"line": "func (s Setting[T]) WithLegacyKey(legacyKey string) Setting[T]",
 					"depth": 1
 				},
 				{
@@ -2859,6 +2873,11 @@
 				{
 					"id": "Values.Instances",
 					"line": "func (v *Values) Instances(path string) Instances",
+					"depth": 1
+				},
+				{
+					"id": "Values.LegacyKeyUses",
+					"line": "func (v *Values) LegacyKeyUses() []LegacyKeyUse",
 					"depth": 1
 				},
 				{
@@ -6135,6 +6154,11 @@
 				{
 					"id": "Declarer.ClaimComponent",
 					"line": "func (d *Declarer) ClaimComponent(component string)",
+					"depth": 1
+				},
+				{
+					"id": "Declarer.ClaimLegacyComponent",
+					"line": "func (d *Declarer) ClaimLegacyComponent(component string)",
 					"depth": 1
 				},
 				{
@@ -9809,7 +9833,7 @@
 			"importPath": "seroni.logres.io/go/logres",
 			"name": "logres",
 			"dir": "go/logres",
-			"synopsis": "Package logres connects an application built on the Go framework to the FlowCatalyst platform (flowcatalyst contract): the platform client as the application's service account, the definitions the application declares and the sync that pushes them, the flowcatalyst and outbox health checks, and the two receivers, for dispatch jobs and for scheduled-job firings, that run handlers as the application's service principal.",
+			"synopsis": "Package logres connects an application built on the Go framework to the FlowCatalyst platform (the flowcatalyst contract, docs/contracts/flowcatalyst.md): the platform client as the application's service account, the definitions the application declares and the sync that pushes them, the flowcatalyst and outbox health checks, and the two receivers, for dispatch jobs and for scheduled-job firings, that run handlers as the application's service principal.",
 			"symbols": [
 				{
 					"id": "FieldWorkerSuspendedEvent",
@@ -9893,7 +9917,7 @@
 				},
 				{
 					"id": "ErrDisabled",
-					"line": "var ErrDisabled = errors.New(\"the flowcatalyst module is disabled (flowcatalyst.enabled)\")"
+					"line": "var ErrDisabled = errors.New(\"the flowcatalyst module is disabled (logres.enabled)\")"
 				},
 				{
 					"id": "ErrInvalidHandlerName",
@@ -23885,6 +23909,11 @@
 				{
 					"id": "OnSignal",
 					"line": "func OnSignal[D, T any](w WaitSpec[D], tok TokenRef[T], fn func(s *SignalContext[D], payload T) (Transition[D], error), meta ...WaitMeta) WaitSpec[D]",
+					"depth": 1
+				},
+				{
+					"id": "WaitSpec.KeepTokens",
+					"line": "func (w WaitSpec[D]) KeepTokens() WaitSpec[D]",
 					"depth": 1
 				},
 				{

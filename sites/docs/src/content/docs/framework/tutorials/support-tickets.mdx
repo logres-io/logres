@@ -438,7 +438,7 @@ definitions
 </TabItem>
 </LangTabs>
 
-The subscription's target is a path (`/fc/dispatch`) resolved against `flowcatalyst.subscription-target-base-url`, the service's own address as the platform sees it. See [the module page](/framework/logres/module/#syncing) for what the platform needs before the first sync.
+The subscription's target is a path (`/fc/dispatch`) resolved against `logres.subscription-target-base-url`, the service's own address as the platform sees it. See [the module page](/framework/logres/module/#syncing) for what the platform needs before the first sync.
 
 ### A per-client credential never leaves its client
 
@@ -716,8 +716,8 @@ The service reads `config/application.yaml`. Never point a test at a database yo
 | Setting | Default | Override |
 |---|---|---|
 | Database | `localhost:5432`, named `app` | `DATABASE_INSTANCES_MAIN_URL` |
-| Platform connection | Off (`flowcatalyst.enabled: false`) | `FLOWCATALYST_ENABLED=true`, `FLOWCATALYST_BASE_URL`, `FLOWCATALYST_CLIENT_ID`, `FLOWCATALYST_CLIENT_SECRET` |
-| Delivery signature | none | `FLOWCATALYST_RECEIVERS_SIGNING_SECRET`, the secret of the subscription's connection |
+| Platform connection | Off (`logres.enabled: false`) | `LOGRES_ENABLED=true`, `LOGRES_BASE_URL`, `LOGRES_CLIENT_ID`, `LOGRES_CLIENT_SECRET` |
+| Delivery signature | none | `LOGRES_RECEIVERS_SIGNING_SECRET`, the secret of the subscription's connection |
 
 ## What you built, and why it is shaped this way
 

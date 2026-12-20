@@ -345,16 +345,6 @@ processor reads them unchanged:
   The row carries the event id as `deduplicationId`, and the principal and execution id as
   `contextData` entries (`principalId`, `executionId`) when present; the event time is not sent
   (the platform stamps it on ingest; `created_at` of the row is the write time).
-- *Note 2026-12-19 (platform ruling; the framework's rows are unchanged):* the platform treats a
-  `deduplicationId` equal to the event id as none. The event id is the event: the row id is the
-  event id, the outbox processor sends it as the event's `id` when the payload has none, and the
-  platform reads the event's `created_at` from that TSID, so a resent row meets the event it
-  already made and creates nothing. A `deduplicationId` is checked only when it says something the
-  id does not (a business key such as `order-shipped:{orderId}`), and then only against events of
-  the same client and application stored in the last 24 hours by default (`LOGRES_EVENT_DEDUPLICATION_WINDOW`). So the framework's
-  `deduplicationId` = event id costs nothing and protects nothing beyond the id; it stays for the
-  vectors' sake. The platform also reads the event's `created_at` from the id, so it is the time the
-  event was written, not its arrival.
 - The SDK's table has `client_id VARCHAR(26)`, but a `ClientId` (a platform client identifier,
   `VARCHAR(100)` in the platform) may be up to 100 characters. The outbox module's second
   migration, `V0002__widen_outbox_client_id.sql`, widens the column to `VARCHAR(100)`; the first
@@ -529,11 +519,11 @@ Facts this section is built on (platform Go source, read 2026-10-10):
 - `clientId` is stored as given (a platform client **id**, at most 17 characters). *(2026-11-07: the
   batch endpoint now also accepts `clientCode`, `connectionId` and `idempotencyKey`; see the
   amendment below the payload.)*
-- The insert is `ON CONFLICT (id, created_at) DO NOTHING`. *(2026-12-19: `created_at` is the job
-  id's TSID time when the id is a TSID, so a redelivered batch meets the jobs it already made and
-  creates nothing; each item answers `SUCCESS` with its id. An id that is not a TSID, or one whose
-  time no partition holds, is created at ingest time as before, and only then can a redelivered
-  batch create a second job row; the receiver's at-least-once rule covers it.)*
+- ~~The insert is `ON CONFLICT (id, created_at) DO NOTHING` with `created_at` set at ingest, so a
+  redelivered batch can create a second job row.~~ *Superseded by the owner ruling of 2026-12-19:*
+  the platform takes the job's `created_at` from its id, which is a TSID, so the insert's conflict
+  key is the same for a repeat and a batch sent again is the **same** job, created once. The
+  receiver's at-least-once rule still holds for redeliveries of that one job.
 
 The row:
 
@@ -593,10 +583,20 @@ order (the batch item's). **Never written**, because the batch endpoint ignores 
 - `kind`: `EVENT` or `TASK`, default **`TASK`** (ruling taken: a job the application creates itself
   is a task; the platform's own default, `EVENT`, describes jobs fanned out from events).
   `dataOnly` default false (the platform envelope, which the framework's receiver understands).
-- `id`: optional, `[0-9A-Za-z_-]{1,17}`; when absent the writer generates a 13-character TSID. The
-  id is in the payload, so a batch the processor sends again after a lost response creates a job
-  with the **same** id, and the receiver's `DispatchDelivery.once` (keyed on the job id) runs the
-  work once.
+- `id` (*amended by owner ruling 2026-12-19*): **always a TSID**. Leave it unset and the writer
+  generates one (13 Crockford base-32 characters, section 8). An application sets it only when it
+  must know the id before commit, for example to store it on its own record, and then generates it
+  with the framework's TSID generator (Go `boot.Ids().Generate()`, Java `boot.ids().generate()`,
+  Rust `boot.ids().generate()`, TypeScript `boot.ids.generate()`). The builder accepts only a
+  canonical TSID: 13 upper-case characters of the Crockford alphabet, the first at most `7` (what
+  the generator makes; lower case and `8000000000000` decode but are refused). Anything else is
+  refused with `id must be a TSID (13 upper-case Crockford base-32 characters, as the framework's
+  TSID generator makes them): the platform reads the job's creation time from it and treats a
+  repeated id as the same job` (`conformance/outbox/outbox.json`, `invalidDispatchJobs`). The
+  reason: the platform reads the job's creation time from the id, and treats a repeated id as the
+  same job, so a batch the processor sends again after a lost response creates nothing new; the
+  receiver's `DispatchDelivery.once` (keyed on the job id) still runs the work once if that one job
+  is delivered twice.
 - platform ids (`eventId`, `subscriptionId`, `serviceAccountId`, `dispatchPoolId`, `connectionId`,
   `platformClientId` → `clientId`): `[0-9A-Za-z_-]{1,17}`. `platformClientId` is the platform's id,
   never derived from the `Context`: the framework's `ClientId` is a client code, which goes in

@@ -155,7 +155,7 @@ acme:sales:order:placed clt_acme:acme true
 func DeliverTo(ctx context.Context, receivers, endpoint string, s Signing, j Job) (*http.Request, error)
 ```
 
-DeliverTo builds the signed POST {receivers}/dispatch/{endpoint} of a job, as the platform sends it to a named dispatch endpoint (one registered with flowcatalyst.OnDispatchNamed): the same request as [Deliver](#Deliver), at the endpoint's own route. endpoint "" is the default endpoint; a name that breaks the rule \[a-z0-9]\[a-z0-9.\_-]{0,63} is an error, as it is when a handler is registered.
+DeliverTo builds the signed POST {receivers}/dispatch/{endpoint} of a job, as the platform sends it to a named dispatch endpoint (one registered with logres.OnDispatchNamed): the same request as [Deliver](#Deliver), at the endpoint's own route. endpoint "" is the default endpoint; a name that breaks the rule \[a-z0-9]\[a-z0-9.\_-]{0,63} is an error, as it is when a handler is registered.
 
 <p class="fc-api-example" id="example-DeliverTo"><strong>Example</strong> <span class="fc-api-src"><code>ExampleDeliverTo</code> in <code>go/logres/fakeplatform/example_test.go</code></span></p>
 
@@ -311,7 +311,7 @@ ClientState is what the platform says about one client to one application (the p
 type ContextEntry struct{ Key, Value string }
 ```
 
-ContextEntry is one key and value of a job's context data (flowcatalyst.ContextEntry on the receiving side).
+ContextEntry is one key and value of a job's context data (logres.ContextEntry on the receiving side).
 
 <p class="fc-api-used">Also used in: <a href="#example-Job_Body">Job.Body</a></p>
 
@@ -533,7 +533,7 @@ job_7 acme:billing:invoice:chase acme {"invoice":"inv-9"}
 func MailOutcomeJob(jobID, client string, o MailOutcome) (Job, error)
 ```
 
-MailOutcomeJob is the job the platform delivers to the subscription of flowcatalyst.OnMailOutcomes for an outcome (mail contract section 9): the job id is the platform's (pick one), the code the outcome's event type, the client the one the mail was sent for ("" for a mail of the platform client's context), and the data the outcome as JSON. Deliver it with [DeliverTo](#DeliverTo) to the endpoint the handler was registered on.
+MailOutcomeJob is the job the platform delivers to the subscription of logres.OnMailOutcomes for an outcome (mail contract section 9): the job id is the platform's (pick one), the code the outcome's event type, the client the one the mail was sent for ("" for a mail of the platform client's context), and the data the outcome as JSON. Deliver it with [DeliverTo](#DeliverTo) to the endpoint the handler was registered on.
 
 <p class="fc-api-example" id="example-MailOutcomeJob"><strong>Example</strong> <span class="fc-api-src"><code>ExampleMailOutcomeJob</code> in <code>go/logres/fakeplatform/example_test.go</code></span></p>
 
@@ -773,7 +773,7 @@ type MailOutcome interface {
 }
 ```
 
-MailOutcome is something the platform emits about a mail: a flowcatalyst.MailSent, MailDelivered, MailBounced, MailComplained, MailDropped, MailTypePaused or MailTypeResumed.
+MailOutcome is something the platform emits about a mail: a logres.MailSent, MailDelivered, MailBounced, MailComplained, MailDropped, MailTypePaused or MailTypeResumed.
 
 <p class="fc-api-src">Declared in <code>go/logres/fakeplatform/deliveries.go</code></p>
 
@@ -836,7 +836,7 @@ Start starts the fake on a free port of the loopback interface.
 
 <p class="fc-api-example" id="example-Start"><strong>Example</strong> <span class="fc-api-src"><code>ExampleStart</code> in <code>go/logres/fakeplatform/example_test.go</code></span></p>
 
-Start runs the fake platform on a loopback port: give its BaseURL to the application as flowcatalyst.base-url and the fake's ClientID and ClientSecret as its credentials, then set the answers a test needs and read back what the application sent. It is for tests; Close it when done.
+Start runs the fake platform on a loopback port: give its BaseURL to the application as logres.base-url and the fake's ClientID and ClientSecret as its credentials, then set the answers a test needs and read back what the application sent. It is for tests; Close it when done.
 
 ```go
 fp := fakeplatform.Start()
@@ -872,7 +872,7 @@ fp.Clear()
 func (p *Platform) BaseURL() string
 ```
 
-BaseURL is the address to give the application as flowcatalyst.base-url.
+BaseURL is the address to give the application as logres.base-url.
 
 <p class="fc-api-src">Declared in <code>go/logres/fakeplatform/fakeplatform.go</code></p>
 

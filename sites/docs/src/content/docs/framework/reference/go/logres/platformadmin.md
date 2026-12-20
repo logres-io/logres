@@ -14,7 +14,7 @@ generated: true
 import "seroni.logres.io/go/logres/platformadmin"
 ```
 
-Package platformadmin holds the admin sections that show what the FlowCatalyst platform knows about the application (admin contract sections 11 and 12): event types and roles ([Catalog](#Catalog)), users and invitations ([Users](#Users)) and events and dispatch jobs ([Activity](#Activity)). Each section adds itself to the registry of package admin at declaration time and is bound in the build function with the application's \[flowcatalyst.PlatformClient].
+Package platformadmin holds the admin sections that show what the FlowCatalyst platform knows about the application (admin contract sections 11 and 12): event types and roles ([Catalog](#Catalog)), users and invitations ([Users](#Users)) and events and dispatch jobs ([Activity](#Activity)). Each section adds itself to the registry of package admin at declaration time and is bound in the build function with the application's [logres.PlatformClient](/framework/reference/go/logres/#PlatformClient).
 
 The platform is called with the application's own service account, after the operation gate has checked the signed-in user's admin permission; a refused user never reaches the platform. The framework confines every answer to the application's own records, whatever the platform sends, and turns a platform failure into 502 PLATFORM\_ERROR with a message that names no host, token or platform text (the cause goes to the log); a disabled FlowCatalyst module answers 503 PLATFORM\_NOT\_CONFIGURED.
 
@@ -124,7 +124,7 @@ ActivityView is the permission that opens the activity section: {app}:admin:acti
 func Build(b *fw.Boot, client *logres.PlatformClient, parts ...Part) (*httpfw.Routes, error)
 ```
 
-Build binds the operations of the sections declared with DeclareCatalog, DeclareUsers and DeclareActivity, in the build function, once the platform client exists. The client may be a disabled one (flowcatalyst.enabled false): every operation then answers 503 PLATFORM\_NOT\_CONFIGURED. An enabled client for another application than the sections serve fails the build.
+Build binds the operations of the sections declared with DeclareCatalog, DeclareUsers and DeclareActivity, in the build function, once the platform client exists. The client may be a disabled one (logres.enabled false): every operation then answers 503 PLATFORM\_NOT\_CONFIGURED. An enabled client for another application than the sections serve fails the build.
 
 <p class="fc-api-example" id="example-Build"><strong>Example</strong> <span class="fc-api-src"><code>ExampleBuild</code> in <code>go/logres/platformadmin/example_test.go</code></span></p>
 

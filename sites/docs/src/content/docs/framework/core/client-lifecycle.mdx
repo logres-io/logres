@@ -220,7 +220,7 @@ Pass these when you build the module. The options marked "declare" go to the dec
 | `PurgePrefix(store, f)` | `.purgePrefix(store, f)` | `.purgePrefix(store, f)` | `.purge_prefix(store, f)` | You keep a client's files in an object store: the prefix to delete. Add `ObjectStores(stores)` / `.objectStores(stores)` / `.object_stores(stores)` when no export store is set |
 | `WithLocks(l)` | `.locks(lockStore)` | `.withLocks(l)` | `.with_locks(l)` | More than one replica: the reconcile runs on one |
 | `AdoptExisting()` | `.adoptExistingClients()` | `.adoptExisting()` | `.adopt_existing()` | The first deploy of a service that already has clients: they are written `ACTIVE` at once and their onboarding hooks run behind them |
-| `Static(clients...)` | `.staticClients(...)` | `.staticClients([...])` | `.static_clients(clients)` | No platform (`flowcatalyst.enabled` false): the clients named in code are onboarded at start-up and never suspended or offboarded |
+| `Static(clients...)` | `.staticClients(...)` | `.staticClients([...])` | `.static_clients(clients)` | No platform (`logres.enabled` false): the clients named in code are onboarded at start-up and never suspended or offboarded |
 | `WithAdmin(adm)` (declare) | `.admin(application)` (declare) | `adminRoutes(registry)` among your routes | `registry.register_admin_section(&admin)` and `mount_admin_files(...)` | The operators-only admin operations under `/api/admin/clients` |
 | `BasePath(path)` (declare) | `.basePath(path)` (declare) | `.basePath(path)` | `.base_path(path)` (declare) | Serve the export routes elsewhere than `/api` |
 

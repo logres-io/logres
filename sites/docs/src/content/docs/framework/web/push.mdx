@@ -337,7 +337,7 @@ Any other `push.*` setting belongs to the gateway: a service that sets one is no
 
 ### Syncing the rules and keys to the gateway
 
-The gateway verifies your tickets and applies your rules, so it needs both. The [Logres module](/framework/logres/module/) sends them with `POST /api/applications/{app}/push/sync` (a full replace), by the `sync` command and at start-up when `flowcatalyst.sync.on-boot` is set. The private seeds stay in the service.
+The gateway verifies your tickets and applies your rules, so it needs both. The [Logres module](/framework/logres/module/) sends them with `POST /api/applications/{app}/push/sync` (a full replace), by the `sync` command and at start-up when `logres.sync.on-boot` is set. The private seeds stay in the service.
 
 <LangTabs>
 <TabItem label="Go">
@@ -1094,7 +1094,7 @@ A database that ran the old `push` migrations keeps `fw_push_outbox`, `fw_push_l
 | A rule on a topic whose readers your own check decides | The rule admits every holder of its permission to every topic it matches, so your check in the ticket route protects nothing | Declare no rule for that topic; grant it only with [tickets you mint](#a-ticket-for-what-a-rule-cannot-say) |
 | A ticket endpoint of your own over the plain mint, with no access check | Every signed-in caller can follow every topic, because the gateway applies no rule to a ticket | Mount [the ticket route](#the-ready-made-ticket-route) |
 | Pointing the browser at your service's address | A service serves no push route | Use `{platform}/api` |
-| No sync after changing a rule or a key | The gateway still applies the old rules and keys | Run the `sync` command, or set `flowcatalyst.sync.on-boot` |
+| No sync after changing a rule or a key | The gateway still applies the old rules and keys | Run the `sync` command, or set `logres.sync.on-boot` |
 | Opening a stream per tab or component | Each counts toward the gateway's limit per principal (20 by default); over it, a subscribe is `429 PUSH_LIMIT` | In a Vue app, one hub per page |
 | A topic that does not start with your application's code | The rule is refused at start-up, and the gateway refuses the push | Start every topic with the application's code |
 

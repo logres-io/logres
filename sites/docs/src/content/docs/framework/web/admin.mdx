@@ -91,7 +91,7 @@ users.mount(routes, fc.client());
 activity.mount(routes, fc.client());
 ```
 
-`PlatformAdmin` sections need `FlowCatalyst` enabled (they answer `503 PLATFORM_NOT_CONFIGURED` when it is not), and its `flowcatalyst.application` must equal the code you pass. `Admin` lives in `seroni-http`, which has no database and no write path.
+`PlatformAdmin` sections need `FlowCatalyst` enabled (they answer `503 PLATFORM_NOT_CONFIGURED` when it is not), and its `logres.application` must equal the code you pass. `Admin` lives in `seroni-http`, which has no database and no write path.
 
 </TabItem>
 <TabItem label="TypeScript">
@@ -802,13 +802,13 @@ Both read-only, newest first, paged by an offset cursor. The list operations are
 
 ```json
 {
-  "key": "flowcatalyst.client-secret",
+  "key": "logres.client-secret",
   "module": "flowcatalyst",
   "type": "text",
   "secret": true,
   "required": true,
   "state": "SET",
-  "source": "environment variable FLOWCATALYST_CLIENT_SECRET",
+  "source": "environment variable LOGRES_CLIENT_SECRET",
   "withheld": true
 }
 ```
@@ -989,10 +989,10 @@ defer platform.Close()
 platform.RespondGet("/api/roles", 200, `{"roles":[]}`)
 
 env := map[string]string{
-	"FLOWCATALYST_BASE_URL":      platform.BaseURL(),
-	"FLOWCATALYST_APPLICATION":   "orders",
-	"FLOWCATALYST_CLIENT_ID":     fakeplatform.ClientID,
-	"FLOWCATALYST_CLIENT_SECRET": fakeplatform.ClientSecret,
+	"LOGRES_BASE_URL":      platform.BaseURL(),
+	"LOGRES_APPLICATION":   "orders",
+	"LOGRES_CLIENT_ID":     fakeplatform.ClientID,
+	"LOGRES_CLIENT_SECRET": fakeplatform.ClientSecret,
 }
 app := fw.New("orders-admin-test", fw.WithEnvironment(env))
 ```

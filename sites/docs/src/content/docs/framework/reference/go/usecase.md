@@ -1603,9 +1603,9 @@ if ev, ok := done.Event(); ok {
 func (d *Defined[C, E]) RunJoined(ctx context.Context, cx fw.Context, cmd C, joined *database.Tx) (Committed[E], error)
 ```
 
-RunJoined runs the use case inside the caller's transaction instead of its own (write-path contract 4a, owner decision 3): the plan's writes, the events and the audit row go on joined's connection under a savepoint, and are committed or rolled back when the caller commits or rolls back. Committed then means "applied in your transaction". A stale aggregate, a serialization failure, a deadlock, a unique violation or any failed step rolls the attempt back to the savepoint, so the caller's earlier work survives and its transaction stays usable; the result and the conflict policy are those of [Defined.Run](#Defined.Run), and a retry runs the whole attempt again on the same transaction. The runner never begins, commits or rolls back the caller's transaction. The isolation level is the caller's: retrying a conflict assumes READ COMMITTED (what flowcatalyst.Once uses). Reads through a repository's Find use the database's own connections and do not see the caller's uncommitted writes.
+RunJoined runs the use case inside the caller's transaction instead of its own (write-path contract 4a, owner decision 3): the plan's writes, the events and the audit row go on joined's connection under a savepoint, and are committed or rolled back when the caller commits or rolls back. Committed then means "applied in your transaction". A stale aggregate, a serialization failure, a deadlock, a unique violation or any failed step rolls the attempt back to the savepoint, so the caller's earlier work survives and its transaction stays usable; the result and the conflict policy are those of [Defined.Run](#Defined.Run), and a retry runs the whole attempt again on the same transaction. The runner never begins, commits or rolls back the caller's transaction. The isolation level is the caller's: retrying a conflict assumes READ COMMITTED (what logres.Once uses). Reads through a repository's Find use the database's own connections and do not see the caller's uncommitted writes.
 
-joined is the \*database.Tx a framework helper hands its work (flowcatalyst.Once); only the framework makes one, so an arbitrary connection cannot be passed and, unlike Java's autocommit argument error, there is no such misuse to report. A nil joined is a programming error, returned as a plain error (not a \*Error). (Go has no generic methods, so this is on the defined use case rather than on Runner.)
+joined is the \*database.Tx a framework helper hands its work (logres.Once); only the framework makes one, so an arbitrary connection cannot be passed and, unlike Java's autocommit argument error, there is no such misuse to report. A nil joined is a programming error, returned as a plain error (not a \*Error). (Go has no generic methods, so this is on the defined use case rather than on Runner.)
 
 <p class="fc-api-example" id="example-Defined_RunJoined"><strong>Example</strong> <span class="fc-api-src"><code>ExampleDefined_RunJoined</code> in <code>go/usecase/example_compose_test.go</code></span></p>
 
@@ -2978,7 +2978,7 @@ JSONPayload sets the payload to v as JSON (written as the Java framework's mappe
 func JobID(id string) JobOption
 ```
 
-JobID sets the job's id (\[0-9A-Za-z\_-]{1,17}); without it the writer generates a TSID. The id is in the payload, so a batch sent again creates a job with the same id.
+JobID sets the job's id, which must be a TSID (13 Crockford base-32 characters, canonical: upper case, first character at most 7). Leave it unset and the writer makes one. Set it only when the application must know the id before commit, for example to store it on its own record, and then generate it with the framework's TSID generator ([fw.Ids.Generate](/framework/reference/go/fw/#Ids.Generate), from [fw.Boot.Ids](/framework/reference/go/fw/#Boot.Ids)). The platform reads the job's creation time from the id, and the id is in the payload, so a batch sent again is the same job, not a second one.
 
 <p class="fc-api-src">Declared in <code>go/usecase/dispatch.go</code></p>
 

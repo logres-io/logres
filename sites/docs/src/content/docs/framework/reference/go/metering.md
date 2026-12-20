@@ -23,8 +23,8 @@ var ShipmentsDispatched = metering.NewMeter("orders:fulfilment:shipment:dispatch
 	"Shipments dispatched", "One per shipment handed to a carrier.")
 
 declared := metering.Declare(app, ShipmentsDispatched)
-// in the build function, after flowcatalyst.Build:
-meters, err := metering.Build(ctx, b, declared, metering.WithPlatform(flowcatalyst.Metering(platform, declared)),
+// in the build function, after logres.Build:
+meters, err := metering.Build(ctx, b, declared, metering.WithPlatform(logres.Metering(platform, declared)),
 	metering.WithDatabase(db), metering.WithLocks(locks))
 
 // in a use case's Execute:
@@ -416,7 +416,7 @@ WithLocks puts the refusals loop behind the service lock [RefusalsLockName](#Ref
 func WithPlatform(p Platform) BuildOption
 ```
 
-WithPlatform gives the module the platform (flowcatalyst.Metering(platform, declared)): the platform driver needs it, enabled.
+WithPlatform gives the module the platform (logres.Metering(platform, declared)): the platform driver needs it, enabled.
 
 <p class="fc-api-used">Also used in: <a href="#example-Build">Build</a></p>
 
@@ -475,7 +475,7 @@ Declare declares the module (contract section 8) with every meter of the applica
 func (d *Declared) Definitions() []Definition
 ```
 
-Definitions returns the declared meters as the sync sends them, in the order given. The FlowCatalyst module reads it (flowcatalyst.Metering).
+Definitions returns the declared meters as the sync sends them, in the order given. The FlowCatalyst module reads it (logres.Metering).
 
 <p class="fc-api-used">Also used in: <a href="#example-NewMeter">NewMeter</a></p>
 
@@ -792,7 +792,7 @@ Build wires the module in the build function, after the FlowCatalyst module: the
 ```go
 var (
 	d        *metering.Declared
-	platform metering.Platform // flowcatalyst.Metering(platform, d)
+	platform metering.Platform // logres.Metering(platform, d)
 	db       *database.DB
 	lk       *locks.Locks
 )
@@ -1032,7 +1032,7 @@ type Platform interface {
 }
 ```
 
-Platform is the platform as the module uses it: the application's code there, whether it can be asked, and the check. flowcatalyst.Metering makes the one an application uses; meteringtest has a stand-in.
+Platform is the platform as the module uses it: the application's code there, whether it can be asked, and the check. logres.Metering makes the one an application uses; meteringtest has a stand-in.
 
 <p class="fc-api-used">Also used in: <a href="#example-Build">Build</a></p>
 

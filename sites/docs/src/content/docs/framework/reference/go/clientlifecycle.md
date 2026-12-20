@@ -26,7 +26,7 @@ registry, err := cl.Build(ctx, b, db, runner, runs,
 	clientlifecycle.ExportStore(stores, "exports"), clientlifecycle.WithProtector(protector))
 clientlifecycle.OnOnboard(registry, "welcome", welcome)
 clientlifecycle.OnPurge(registry, "tickets", deleteTickets)
-flowcatalyst.ServeClientLifecycle(platform, registry) // the announcements, timers and the gate of deliveries
+logres.ServeClientLifecycle(platform, registry) // the announcements, timers and the gate of deliveries
 authModule.GateClients(registry.Check)                // the gate of requests
 ```
 
@@ -380,7 +380,7 @@ DefaultBasePath is the path the export routes are served under unless [BasePath]
 const EndpointName = "client-lifecycle"
 ```
 
-EndpointName is the named dispatch endpoint the platform's announcements and the module's own timers are delivered to: POST {flowcatalyst.receivers.path}/dispatch/client-lifecycle.
+EndpointName is the named dispatch endpoint the platform's announcements and the module's own timers are delivered to: POST {logres.receivers.path}/dispatch/client-lifecycle.
 
 <p class="fc-api-src">Declared in <code>go/clientlifecycle/module.go</code></p>
 
@@ -1667,7 +1667,7 @@ PurgePrefix registers a prefix of keys the purge deletes for a client (contract 
 func Static(clients ...fw.ClientID) Option
 ```
 
-Static names the clients in code, for an application without the platform (flowcatalyst.enabled false; contract section 4.5): at start-up each is written and onboarded in process. A static client is never suspended or offboarded.
+Static names the clients in code, for an application without the platform (logres.enabled false; contract section 4.5): at start-up each is written and onboarded in process. A static client is never suspended or offboarded.
 
 <p class="fc-api-example" id="example-Static"><strong>Example</strong> <span class="fc-api-src"><code>ExampleStatic</code> in <code>go/clientlifecycle/example_test.go</code></span></p>
 
@@ -2070,7 +2070,7 @@ _ = gate
 func (r *Registry) Announced(ctx context.Context, base fw.Context, platformID string) (Disposition, error)
 ```
 
-Announced handles the platform's announcement that a client's answer changed (contract section 4.2): the payload is a hint, so the module reads the platform's state for the client named and applies it. base is the delivery's Context (the application's service principal, no client). flowcatalyst.ServeClientLifecycle calls it.
+Announced handles the platform's announcement that a client's answer changed (contract section 4.2): the payload is a hint, so the module reads the platform's state for the client named and applies it. base is the delivery's Context (the application's service principal, no client). logres.ServeClientLifecycle calls it.
 
 <p class="fc-api-example" id="example-Registry_Announced"><strong>Example</strong> <span class="fc-api-src"><code>ExampleRegistry_Announced</code> in <code>go/clientlifecycle/example_test.go</code></span></p>
 
@@ -2148,7 +2148,7 @@ ConfirmPurgeDate confirms an offboarding date nearer than client-lifecycle.min-w
 func (r *Registry) ConnectPlatform(source Source, application, target string) error
 ```
 
-ConnectPlatform gives the module the platform: source answers what the platform says, application is the application's code on the platform (the first segment of the module's event types and of its jobs' codes), target the absolute address of the named dispatch endpoint client-lifecycle, where the module's timers are delivered. flowcatalyst.ServeClientLifecycle calls it; a test calls it with the source of package clientlifecycletest. It fails for a module that names its clients in code.
+ConnectPlatform gives the module the platform: source answers what the platform says, application is the application's code on the platform (the first segment of the module's event types and of its jobs' codes), target the absolute address of the named dispatch endpoint client-lifecycle, where the module's timers are delivered. logres.ServeClientLifecycle calls it; a test calls it with the source of package clientlifecycletest. It fails for a module that names its clients in code.
 
 <p class="fc-api-src">Declared in <code>go/clientlifecycle/module.go</code></p>
 
@@ -2397,7 +2397,7 @@ type Source interface {
 }
 ```
 
-Source is what the module asks of the platform. The FlowCatalyst module implements it with the application's service account (flowcatalyst.ServeClientLifecycle); package clientlifecycletest has one a test drives.
+Source is what the module asks of the platform. The FlowCatalyst module implements it with the application's service account (logres.ServeClientLifecycle); package clientlifecycletest has one a test drives.
 
 <p class="fc-api-src">Declared in <code>go/clientlifecycle/source.go</code></p>
 

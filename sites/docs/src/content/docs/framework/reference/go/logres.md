@@ -1,6 +1,6 @@
 ---
 title: "logres"
-description: "Go API of package logres. Package logres connects an application built on the Go framework to the FlowCatalyst platform (flowcatalyst contract): the platform client as the application's service account, the definitions the application declares and the sync that pushes them, the flowcatalyst and..."
+description: "Go API of package logres. Package logres connects an application built on the Go framework to the FlowCatalyst platform (the flowcatalyst contract, docs/contracts/flowcatalyst.md): the platform client as the application's service account, the definitions the application declares and the sync that..."
 sources:
   - "fw:go/logres"
 generated: true
@@ -14,21 +14,21 @@ generated: true
 import "seroni.logres.io/go/logres"
 ```
 
-Package logres connects an application built on the Go framework to the FlowCatalyst platform (flowcatalyst contract): the platform client as the application's service account, the definitions the application declares and the sync that pushes them, the flowcatalyst and outbox health checks, and the two receivers, for dispatch jobs and for scheduled-job firings, that run handlers as the application's service principal.
+Package logres connects an application built on the Go framework to the FlowCatalyst platform (the flowcatalyst contract, docs/contracts/flowcatalyst.md): the platform client as the application's service account, the definitions the application declares and the sync that pushes them, the flowcatalyst and outbox health checks, and the two receivers, for dispatch jobs and for scheduled-job firings, that run handlers as the application's service principal.
 
 ```go
-d := flowcatalyst.Declare(app)                           // in main: settings, migration, the sync command
+d := logres.Declare(app)                           // in main: settings, migration, the sync command
 d.Definitions("orders").EventType("orders:sales:order:placed", "Order placed", "")
 
-fc, err := flowcatalyst.Build(ctx, b, d, flowcatalyst.WithDatabases(dbs), flowcatalyst.WithLocks(all))
-flowcatalyst.OnDispatch(fc.Receivers(), "orders:billing:invoice:paid", handler)
-flowcatalyst.OnJob(fc.Receivers(), billing.Export, exportHandler) // a declared usecase.JobType
+fc, err := logres.Build(ctx, b, d, logres.WithDatabases(dbs), logres.WithLocks(all))
+logres.OnDispatch(fc.Receivers(), "orders:billing:invoice:paid", handler)
+logres.OnJob(fc.Receivers(), billing.Export, exportHandler) // a declared usecase.JobType
 routes, err := fc.Routes()                               // hand to httpfw.NewServer
 ```
 
 It is its own module, seroni.logres.io/go/logres, because it is the only part of the Go framework that imports the platform SDK (fcsdk): an application that never uses FlowCatalyst does not get fcsdk in its module graph. Types of fcsdk never appear in its signatures.
 
-Every setting of the module is configuration (flowcatalyst.\*, config-and-code contract section 3.5); the module claims the flowcatalyst component, so a misspelt key fails start-up listing the real ones.
+Every setting of the module is configuration (logres.\*, config-and-code contract section 3.5): flowcatalyst.\* is the legacy spelling of each and is still read, with one warning per setting at start-up (section 8a). The module claims the components logres and flowcatalyst, so a misspelt key under either fails start-up listing the real ones. The module's id stays flowcatalyst.
 
 ## Index
 
@@ -55,7 +55,7 @@ Every setting of the module is configuration (flowcatalyst.\*, config-and-code c
 <li><a href="#MailOutcomesEndpoint"><code>const MailOutcomesEndpoint = &quot;mail-outcomes&quot;</code></a><span class="fc-api-tag fc-api-tag-used">in an example</span></li>
 <li><a href="#MaxResultChars"><code>const MaxResultChars = 10_000</code></a></li>
 <li><a href="#ModuleID"><code>const ModuleID = &quot;flowcatalyst&quot;</code></a></li>
-<li><a href="#ErrDisabled"><code>var ErrDisabled = errors.New(&quot;the flowcatalyst module is disabled (flowcatalyst.enabled)&quot;)</code></a></li>
+<li><a href="#ErrDisabled"><code>var ErrDisabled = errors.New(&quot;the flowcatalyst module is disabled (logres.enabled)&quot;)</code></a></li>
 <li><a href="#ErrInvalidHandlerName"><code>var ErrInvalidHandlerName = errors.New(&quot;a once handler name must match [A-Za-z0-9._:-]{1,200}&quot;)</code></a></li>
 <li><a href="#ErrNoServicePrincipal"><code>var ErrNoServicePrincipal = errors.New(&quot;the platform token does not identify the application's service principal&quot;)</code></a></li>
 <li><a href="#ErrSealed"><code>var ErrSealed = ...</code></a></li>
@@ -622,7 +622,7 @@ MaxResultChars is the longest result, in characters of JSON, reported to the pla
 const ModuleID = "flowcatalyst"
 ```
 
-ModuleID is the module's id, and the component it claims.
+ModuleID is the module's id (a key of fw\_schema\_history; it does not change with the settings' spelling). The settings are logres.\*, with flowcatalyst.\* still read as their legacy keys.
 
 <p class="fc-api-src">Declared in <code>go/logres/settings.go</code></p>
 
@@ -632,14 +632,14 @@ ModuleID is the module's id, and the component it claims.
 ## Variables
 
 <details class="fc-deep fc-api" id="ErrDisabled">
-<summary><span class="fc-deep-label fc-api-sig"><code>var ErrDisabled = errors.New(&quot;the flowcatalyst module is disabled (flowcatalyst.enabled)&quot;)</code></span></summary>
+<summary><span class="fc-deep-label fc-api-sig"><code>var ErrDisabled = errors.New(&quot;the flowcatalyst module is disabled (logres.enabled)&quot;)</code></span></summary>
 <div class="fc-deep-body">
 
 ```go
-var ErrDisabled = errors.New("the flowcatalyst module is disabled (flowcatalyst.enabled)")
+var ErrDisabled = errors.New("the flowcatalyst module is disabled (logres.enabled)")
 ```
 
-ErrDisabled is returned by every method of a disabled [PlatformClient](#PlatformClient) (flowcatalyst.enabled is false) except Enabled.
+ErrDisabled is returned by every method of a disabled [PlatformClient](#PlatformClient) (logres.enabled is false) except Enabled.
 
 <p class="fc-api-src">Declared in <code>go/logres/platform.go</code></p>
 
@@ -815,7 +815,7 @@ Migrations returns the module's migration set as embedded: V0001 creates fw\_dis
 func OnDispatch[T any](r *Receivers, pattern string, h func(ctx context.Context, cx fw.Context, d Delivery[T]) (DispatchResult, error)) error
 ```
 
-OnDispatch registers a typed dispatch handler on the default endpoint (POST {flowcatalyst.receivers.path}/dispatch) for an event type pattern: an exact type, a family ending in ":\*" on a segment boundary ("orders:\*" does not match "orders"), or "\*". The most specific wins; a duplicate on the same endpoint is an error. To register multiple independent subscribers or process managers for the same event type, use [OnDispatchNamed](#OnDispatchNamed). The delivery's data is decoded into a T before the handler runs; data that does not decode answers Reject (the payload can never succeed). Use jsontext.Value as T for the raw JSON.
+OnDispatch registers a typed dispatch handler on the default endpoint (POST {logres.receivers.path}/dispatch) for an event type pattern: an exact type, a family ending in ":\*" on a segment boundary ("orders:\*" does not match "orders"), or "\*". The most specific wins; a duplicate on the same endpoint is an error. To register multiple independent subscribers or process managers for the same event type, use [OnDispatchNamed](#OnDispatchNamed). The delivery's data is decoded into a T before the handler runs; data that does not decode answers Reject (the payload can never succeed). Use jsontext.Value as T for the raw JSON.
 
 A dispatch job whose code is fixed is received with [OnJob](#OnJob), which takes the code and T from the job's declared usecase.JobType; OnDispatch is for an event type, a pattern, or a code built at run time.
 
@@ -856,7 +856,7 @@ _ = register
 func OnDispatchNamed[T any](r *Receivers, endpoint, pattern string, h func(ctx context.Context, cx fw.Context, d Delivery[T]) (DispatchResult, error)) error
 ```
 
-OnDispatchNamed registers a typed dispatch handler on the named endpoint POST {flowcatalyst.receivers.path}/dispatch/{endpoint}. Each named endpoint maintains its own pattern table, allowing any number of independent FlowCatalyst subscriptions and process managers in the same application to subscribe to the same event types without chaining handlers in code. endpoint must match ^\[a-z0-9]\[a-z0-9.\_-]{0,63}$.
+OnDispatchNamed registers a typed dispatch handler on the named endpoint POST {logres.receivers.path}/dispatch/{endpoint}. Each named endpoint maintains its own pattern table, allowing any number of independent FlowCatalyst subscriptions and process managers in the same application to subscribe to the same event types without chaining handlers in code. endpoint must match ^\[a-z0-9]\[a-z0-9.\_-]{0,63}$.
 
 <p class="fc-api-example" id="example-OnDispatchNamed"><strong>Example</strong> <span class="fc-api-src"><code>ExampleOnDispatchNamed</code> in <code>go/logres/example_receivers_test.go</code></span></p>
 
@@ -927,7 +927,7 @@ _ = register
 func OnJob[T any](r *Receivers, jt usecase.JobType[T], h func(ctx context.Context, cx fw.Context, d Delivery[T]) (DispatchResult, error)) error
 ```
 
-OnJob registers the handler of a declared job type on the default endpoint (POST {flowcatalyst.receivers.path}/dispatch): exactly the job type's code, never a pattern, with its payload type as T, so the sender's [usecase.JobType.Job](/framework/reference/go/usecase/#JobType.Job) and this handler cannot disagree on either (write-path contract section 7b, flowcatalyst contract section 4). The data is decoded as [OnDispatch](#OnDispatch) decodes it, and data that does not decode answers the same Reject. A zero job type is [usecase.ErrZeroJobType](/framework/reference/go/usecase/#ErrZeroJobType). The code may have only one payload type in the application: a code declared in the definitions, or received elsewhere, with another type is an error, and so is a second handler for the code on the same endpoint. The job type is listed by [Platform.JobTypes](#Platform.JobTypes) with the endpoint; it need not be declared as well.
+OnJob registers the handler of a declared job type on the default endpoint (POST {logres.receivers.path}/dispatch): exactly the job type's code, never a pattern, with its payload type as T, so the sender's [usecase.JobType.Job](/framework/reference/go/usecase/#JobType.Job) and this handler cannot disagree on either (write-path contract section 7b, flowcatalyst contract section 4). The data is decoded as [OnDispatch](#OnDispatch) decodes it, and data that does not decode answers the same Reject. A zero job type is [usecase.ErrZeroJobType](/framework/reference/go/usecase/#ErrZeroJobType). The code may have only one payload type in the application: a code declared in the definitions, or received elsewhere, with another type is an error, and so is a second handler for the code on the same endpoint. The job type is listed by [Platform.JobTypes](#Platform.JobTypes) with the endpoint; it need not be declared as well.
 
 <p class="fc-api-example" id="example-OnJob"><strong>Example</strong> <span class="fc-api-src"><code>ExampleOnJob</code> in <code>go/logres/example_receivers_test.go</code></span></p>
 
@@ -966,7 +966,7 @@ _ = register
 func OnJobNamed[T any](r *Receivers, endpoint string, jt usecase.JobType[T], h func(ctx context.Context, cx fw.Context, d Delivery[T]) (DispatchResult, error)) error
 ```
 
-OnJobNamed is [OnJob](#OnJob) on the named endpoint POST {flowcatalyst.receivers.path}/dispatch/{endpoint} (the name as [OnDispatchNamed](#OnDispatchNamed) takes it). A durable timer or a process manager's job is received on a named endpoint of its own.
+OnJobNamed is [OnJob](#OnJob) on the named endpoint POST {logres.receivers.path}/dispatch/{endpoint} (the name as [OnDispatchNamed](#OnDispatchNamed) takes it). A durable timer or a process manager's job is received on a named endpoint of its own.
 
 <p class="fc-api-src">Declared in <code>go/logres/receivers.go</code></p>
 
@@ -981,11 +981,11 @@ OnJobNamed is [OnJob](#OnJob) on the named endpoint POST {flowcatalyst.receivers
 func OnMailOutcomes(p *Platform, endpoint string, h MailOutcomeHandler) error
 ```
 
-OnMailOutcomes receives the platform's mail outcome events (mail contract section 9) on the named dispatch endpoint POST {flowcatalyst.receivers.path}/dispatch/{endpoint}, never chained inside another handler: it registers h there for [MailOutcomePattern](#MailOutcomePattern), and declares the subscription that delivers them, code "mail-outcomes" for the endpoint of that name and "mail-outcomes-{endpoint}" otherwise (a dot in the endpoint becomes a dash), to the event types of [MailOutcomeEvents](#MailOutcomeEvents), targeted at the endpoint's path. The platform delivers an application the outcomes of its own mails only, each for the mail's client, so h runs in that client's Context.
+OnMailOutcomes receives the platform's mail outcome events (mail contract section 9) on the named dispatch endpoint POST {logres.receivers.path}/dispatch/{endpoint}, never chained inside another handler: it registers h there for [MailOutcomePattern](#MailOutcomePattern), and declares the subscription that delivers them, code "mail-outcomes" for the endpoint of that name and "mail-outcomes-{endpoint}" otherwise (a dot in the endpoint becomes a dash), to the event types of [MailOutcomeEvents](#MailOutcomeEvents), targeted at the endpoint's path. The platform delivers an application the outcomes of its own mails only, each for the mail's client, so h runs in that client's Context.
 
 The data is decoded into the outcome's type before h runs; data that does not decode answers Reject. An outcome event type this version does not know is acknowledged and logged at WARN, without its data.
 
-Call it in the build function, after [Build](#Build) and before [Platform.Routes](#Platform.Routes). With flowcatalyst.enabled true it needs flowcatalyst.subscription-target-base-url (a \*fw.StartupError otherwise); with the module disabled it registers the handler and declares nothing.
+Call it in the build function, after [Build](#Build) and before [Platform.Routes](#Platform.Routes). With logres.enabled true it needs logres.subscription-target-base-url (a \*fw.StartupError otherwise); with the module disabled it registers the handler and declares nothing.
 
 <p class="fc-api-example" id="example-OnMailOutcomes"><strong>Example</strong> <span class="fc-api-src"><code>ExampleOnMailOutcomes</code> in <code>go/logres/example_platform_test.go</code></span></p>
 
@@ -1061,7 +1061,7 @@ func ServeClientLifecycle(p *Platform, r *clientlifecycle.Registry) error
 
 ServeClientLifecycle connects the client lifecycle to the platform (tenant-lifecycle contract sections 4 and 12): the registry asks the platform for the clients' state, claims and reports offboardings through the application's service account; the platform's announcement platform:lifecycle:client:changed and the module's own timers ({application}:client-lifecycle:\*) are delivered to the named dispatch endpoint client-lifecycle; the sync sends a client-less subscription to the announcement (code [LifecycleSubscription](#LifecycleSubscription)) and the module's event types ({application}:lifecycle:client:\*); and every other delivery passes the registry's gate (a held client's delivery is deferred, a closed client's acknowledged without running), except the module's own and those of its long-run kinds.
 
-Call it in the build function, after [Build](#Build) and the lifecycle's Build, before [Platform.Routes](#Platform.Routes). It needs flowcatalyst.subscription-target-base-url and the receivers. With the module disabled it fails: a registry that is not static needs the platform.
+Call it in the build function, after [Build](#Build) and the lifecycle's Build, before [Platform.Routes](#Platform.Routes). It needs logres.subscription-target-base-url and the receivers. With the module disabled it fails: a registry that is not static needs the platform.
 
 <p class="fc-api-example" id="example-ServeClientLifecycle"><strong>Example</strong> <span class="fc-api-src"><code>ExampleServeClientLifecycle</code> in <code>go/logres/example_serve_test.go</code></span></p>
 
@@ -1090,11 +1090,11 @@ _ = wire
 func ServeLongRuns(p *Platform, runs *longrun.Runs) error
 ```
 
-ServeLongRuns is the receiving half of long-running operations (long-running operations contract, section 6.1). It tells runs where the platform delivers the runs' dispatch jobs, {flowcatalyst.subscription-target-base-url}{flowcatalyst.receivers.path}/dispatch/long-runs, with the application's code on the platform as the first segment of every job's code, and registers the one handler of the named dispatch endpoint "long-runs" for the pattern {application}:long-run:\*. The handler gives each delivery to [longrun.Runs.Deliver](/framework/reference/go/longrun/#Runs.Deliver) with the delivery's Context (the application's service principal, acting for the run's client) and answers what it decides: [Ack](#Ack), or [Defer](#Defer) when another delivery holds the run. An error is a 503 and the platform delivers the job again.
+ServeLongRuns is the receiving half of long-running operations (long-running operations contract, section 6.1). It tells runs where the platform delivers the runs' dispatch jobs, {logres.subscription-target-base-url}{logres.receivers.path}/dispatch/long-runs, with the application's code on the platform as the first segment of every job's code, and registers the one handler of the named dispatch endpoint "long-runs" for the pattern {application}:long-run:\*. The handler gives each delivery to [longrun.Runs.Deliver](/framework/reference/go/longrun/#Runs.Deliver) with the delivery's Context (the application's service principal, acting for the run's client) and answers what it decides: [Ack](#Ack), or [Defer](#Defer) when another delivery holds the run. An error is a 503 and the platform delivers the job again.
 
 It also adds the event type {application}:long-run:run:ended ([longrun.EndedType](/framework/reference/go/longrun/#EndedType)) to the definitions the sync sends, unless the application declared it itself: the module writes that event when a run ends, and an application subscribes to it like any other event type of its own.
 
-Call it in the build function, after [Build](#Build) and longrun's Build and before [Platform.Routes](#Platform.Routes). With flowcatalyst.enabled true it needs flowcatalyst.subscription-target-base-url and the receivers (a \*fw.StartupError otherwise), and it refuses a module built with longrun.WithLocalDelivery: a run has one deliverer. With the module disabled nothing delivers a dispatch job, so it registers nothing, logs a warning, and a run cannot be started (longrun.Start fails), unless the module delivers the jobs itself (longrun.WithLocalDelivery, APP\_ENV local or test).
+Call it in the build function, after [Build](#Build) and longrun's Build and before [Platform.Routes](#Platform.Routes). With logres.enabled true it needs logres.subscription-target-base-url and the receivers (a \*fw.StartupError otherwise), and it refuses a module built with longrun.WithLocalDelivery: a run has one deliverer. With the module disabled nothing delivers a dispatch job, so it registers nothing, logs a warning, and a run cannot be started (longrun.Start fails), unless the module delivers the jobs itself (longrun.WithLocalDelivery, APP\_ENV local or test).
 
 <p class="fc-api-example" id="example-ServeLongRuns"><strong>Example</strong> <span class="fc-api-src"><code>ExampleServeLongRuns</code> in <code>go/logres/example_serve_test.go</code></span></p>
 
@@ -1360,7 +1360,7 @@ WithMCP gives the module the MCP module's declaration (MCP contract section 4.4)
 func WithMail(m MailTypes) BuildOption
 ```
 
-WithMail gives the module the application's message types (mail contract section 2): Build checks that each code starts with flowcatalyst.application, and sync (and sync on boot) sends them to POST /api/applications/{app}/mail-types/sync as the category [CategoryMailTypes](#CategoryMailTypes), after the event types.
+WithMail gives the module the application's message types (mail contract section 2): Build checks that each code starts with logres.application, and sync (and sync on boot) sends them to POST /api/applications/{app}/mail-types/sync as the category [CategoryMailTypes](#CategoryMailTypes), after the event types.
 
 <p class="fc-api-used">Also used in: <a href="#example-OnMailOutcomes">OnMailOutcomes</a></p>
 
@@ -1890,7 +1890,7 @@ Declared is the module's declaration, from [Declare](#Declare).
 func Declare(app *fw.App) *Declared
 ```
 
-Declare declares the module: it claims the component flowcatalyst, declares every flowcatalyst.\* setting and contributes the migration set that creates fw\_dispatch\_once (module flowcatalyst). Definitions are contributed through [Declared.Definitions](#Declared.Definitions); the sync command and the receivers are made by [Build](#Build).
+Declare declares the module: it claims the component logres and the legacy component flowcatalyst, declares every logres.\* setting (each also read as flowcatalyst.\*, with a warning) and contributes the migration set that creates fw\_dispatch\_once (module flowcatalyst). Definitions are contributed through [Declared.Definitions](#Declared.Definitions); the sync command and the receivers are made by [Build](#Build).
 
 <p class="fc-api-example" id="example-Declare"><strong>Example</strong> <span class="fc-api-src"><code>ExampleDeclare</code> in <code>go/logres/example_definitions_test.go</code></span></p>
 
@@ -3632,7 +3632,7 @@ func Once[R any](ctx context.Context, meta DeliveryMeta, db *database.DB, handle
 
 Once runs work at most once per (handler, dispatch job), in one transaction with the record of having run it (flowcatalyst contract section 4a): delivery is at-least-once, a handler can run twice for one job (a timeout after a commit, a lost response), and the job id is the idempotency key. The record row is inserted first (ON CONFLICT DO NOTHING), so a concurrent repeat waits for the first and then skips (or runs, if the first rolled back); if work returns an error or panics the transaction, record included, is rolled back and a redelivery runs it again.
 
-work gets the open transaction (READ COMMITTED); use tx.Conn() for its queries; it must not commit. The table fw\_dispatch\_once is created by the module's migration set, applied to the default database instance. Handler names are \[A-Za-z0-9.\_:-]{1,200}. Old rows are purged by [Build](#Build) (flowcatalyst.receivers.once-retention).
+work gets the open transaction (READ COMMITTED); use tx.Conn() for its queries; it must not commit. The table fw\_dispatch\_once is created by the module's migration set, applied to the default database instance. Handler names are \[A-Za-z0-9.\_:-]{1,200}. Old rows are purged by [Build](#Build) (logres.receivers.once-retention).
 
 A use case joins this transaction with [usecase.Defined.RunJoined](/framework/reference/go/usecase/#Defined.RunJoined), handing it work's tx (write-path contract 4a): its writes, events and audit row go in the same transaction as the record, under a savepoint, and are committed or rolled back with it.
 
@@ -3849,7 +3849,7 @@ Platform is the built module: the platform client, the validated definitions, th
 func Build(ctx context.Context, b *fw.Boot, d *Declared, opts ...BuildOption) (*Platform, error)
 ```
 
-Build makes the module (flowcatalyst contract sections 1 to 4): the platform client, the validated definitions, the receivers' registry, the \`sync\` command, the \`flowcatalyst\` and \`outbox\` health checks (informational) and the purge of old Once records, and registers the start-up and shutdown work. Every missing or malformed setting and every invalid definition is reported at once as a \*fw.StartupError. With flowcatalyst.enabled false nothing but the sync command (which exits 2) is made.
+Build makes the module (flowcatalyst contract sections 1 to 4): the platform client, the validated definitions, the receivers' registry, the \`sync\` command, the \`flowcatalyst\` and \`outbox\` health checks (informational) and the purge of old Once records, and registers the start-up and shutdown work. Every missing or malformed setting and every invalid definition is reported at once as a \*fw.StartupError. With logres.enabled false nothing but the sync command (which exits 2) is made.
 
 <p class="fc-api-example" id="example-Build"><strong>Example</strong> <span class="fc-api-src"><code>ExampleBuild</code> in <code>go/logres/example_receivers_test.go</code></span></p>
 
@@ -3940,9 +3940,9 @@ _ = probe
 func (p *Platform) DispatchTarget(endpoint string) (string, error)
 ```
 
-DispatchTarget returns the absolute URL of a dispatch endpoint of this service, as the platform must be given it: {flowcatalyst.subscription-target-base-url}{flowcatalyst.receivers.path}/dispatch/{endpoint} for a named endpoint (the base without its trailing slashes), and .../dispatch, the default endpoint, when endpoint is "". It is the target of a dispatch job or a durable timer the application sends to an endpoint of its own: call it in the build function and hand the result to the use case as a value, for usecase.JobType.Job (or usecase.NewDispatchJob).
+DispatchTarget returns the absolute URL of a dispatch endpoint of this service, as the platform must be given it: {logres.subscription-target-base-url}{logres.receivers.path}/dispatch/{endpoint} for a named endpoint (the base without its trailing slashes), and .../dispatch, the default endpoint, when endpoint is "". It is the target of a dispatch job or a durable timer the application sends to an endpoint of its own: call it in the build function and hand the result to the use case as a value, for usecase.JobType.Job (or usecase.NewDispatchJob).
 
-A name that breaks the rule of [OnDispatchNamed](#OnDispatchNamed) is an error, and so is a service without flowcatalyst.subscription-target-base-url: a job's target must be an absolute URL. The base is used as it is configured; usecase.NewDispatchJob checks that the result is an http or https URL. It works whether or not the module is enabled, and it does not look at the handlers: nothing ties a job's target to a registered endpoint (owner ruling 2026-12-03), so a name no handler is registered on gives a URL the platform is answered 404 at.
+A name that breaks the rule of [OnDispatchNamed](#OnDispatchNamed) is an error, and so is a service without logres.subscription-target-base-url: a job's target must be an absolute URL. The base is used as it is configured; usecase.NewDispatchJob checks that the result is an http or https URL. It works whether or not the module is enabled, and it does not look at the handlers: nothing ties a job's target to a registered endpoint (owner ruling 2026-12-03), so a name no handler is registered on gives a URL the platform is answered 404 at.
 
 <p class="fc-api-example" id="example-Platform_DispatchTarget"><strong>Example</strong> <span class="fc-api-src"><code>ExamplePlatform_DispatchTarget</code> in <code>go/logres/example_platform_test.go</code></span></p>
 
@@ -3963,7 +3963,7 @@ Platform.DispatchTarget is asked once, in the build function, and handed to the 
 build := func(r *usecase.Runner, fc *logres.Platform, shipments usecase.Repository[Shipment, string],
 	ids *fw.Ids, events *event.Factory,
 ) (*usecase.Defined[PackShipment, ShipmentPacked], error) {
-	target, err := fc.DispatchTarget("warehouse") // fails without flowcatalyst.subscription-target-base-url
+	target, err := fc.DispatchTarget("warehouse") // fails without logres.subscription-target-base-url
 	if err != nil {
 		return nil, err
 	}
@@ -4019,7 +4019,7 @@ _, _ = declare, list
 func (p *Platform) PushBaseURL() (string, error)
 ```
 
-PushBaseURL returns the base URL of the platform's push gateway, {flowcatalyst.base-url}/api: the address a push reader subscribes and listens at (POST {base}/push/subscriptions, GET {base}/push/stream). A server-rendered page listens there from the browser, so the application hands it to the UI module in the build function (fwui.WithPushGateway), which must not depend on this module.
+PushBaseURL returns the base URL of the platform's push gateway, {logres.base-url}/api: the address a push reader subscribes and listens at (POST {base}/push/subscriptions, GET {base}/push/stream). A server-rendered page listens there from the browser, so the application hands it to the UI module in the build function (fwui.WithPushGateway), which must not depend on this module.
 
 It is the address this service calls the platform at. A deployment whose service reaches the platform over an internal address must give the UI module the public one from its own configuration instead: a browser has to reach it. A disabled module answers [ErrDisabled](#ErrDisabled); the UI module is then built without a gateway and its pages use the polling bridge.
 
@@ -4089,11 +4089,11 @@ _ = mount
 func (p *Platform) Routes() (*httpfw.Routes, error)
 ```
 
-Routes returns the receivers' routes, to hand to httpfw.NewServer, and seals the registry: a handler registered later is [ErrSealed](#ErrSealed). Only a receiver that has handlers is routed (every method of the other answers 404 as an unknown path, before any signature work), and with flowcatalyst.receivers.enabled false nothing is: start-up then warns which handlers can never be called. The routes are POST {flowcatalyst.receivers.path}/dispatch and {path}/scheduled-jobs; deliveries are answered 503 until start-up has checked the registrations.
+Routes returns the receivers' routes, to hand to httpfw.NewServer, and seals the registry: a handler registered later is [ErrSealed](#ErrSealed). Only a receiver that has handlers is routed (every method of the other answers 404 as an unknown path, before any signature work), and with logres.receivers.enabled false nothing is: start-up then warns which handlers can never be called. The routes are POST {logres.receivers.path}/dispatch and {path}/scheduled-jobs; deliveries are answered 503 until start-up has checked the registrations.
 
 <p class="fc-api-example" id="example-Platform_Routes"><strong>Example</strong> <span class="fc-api-src"><code>ExamplePlatform_Routes</code> in <code>go/logres/example_platform_test.go</code></span></p>
 
-Platform.Routes returns the receivers' routes, mounted at flowcatalyst.receivers.path and verified by the signing secret, for the HTTP server. Calling it seals the receivers: register every handler first.
+Platform.Routes returns the receivers' routes, mounted at logres.receivers.path and verified by the signing secret, for the HTTP server. Calling it seals the receivers: register every handler first.
 
 ```go
 routes := func(fc *logres.Platform) error {
@@ -4212,7 +4212,7 @@ Application returns the application's code on the platform.
 func (c *PlatformClient) BaseURL() (string, error)
 ```
 
-BaseURL returns the platform's address (flowcatalyst.base-url, without a trailing slash).
+BaseURL returns the platform's address (logres.base-url, without a trailing slash).
 
 <p class="fc-api-src">Declared in <code>go/logres/platform.go</code></p>
 
@@ -4346,7 +4346,7 @@ DispatchJobsOfEvent lists the dispatch jobs an event raised: GET /api/dispatch-j
 func (c *PlatformClient) Enabled() bool
 ```
 
-Enabled reports whether the module is active (flowcatalyst.enabled).
+Enabled reports whether the module is active (logres.enabled).
 
 <p class="fc-api-used">Also used in: <a href="#example-Platform_Client">Platform.Client</a></p>
 
@@ -4862,10 +4862,10 @@ func PlatformSecrets(client *PlatformClient) PlatformSecretsFactory
 PlatformSecrets is the platform secrets driver over the module's client, reading section [DefaultSecretsSection](#DefaultSecretsSection) with [secrets.DefaultCache](/framework/reference/go/secrets/#DefaultCache):
 
 ```go
-fc, err := flowcatalyst.Build(ctx, b, fcd)
+fc, err := logres.Build(ctx, b, fcd)
 resolver, err := secrets.Build(ctx, b, sd,
-	secrets.WithStore("platform", flowcatalyst.PlatformSecrets(fc.Client())),
-	secrets.WithStore("ftp", flowcatalyst.PlatformSecrets(fc.Client()).Section("ftp")),
+	secrets.WithStore("platform", logres.PlatformSecrets(fc.Client())),
+	secrets.WithStore("ftp", logres.PlatformSecrets(fc.Client()).Section("ftp")),
 	secrets.DefaultStore("platform"))
 ```
 
@@ -5084,7 +5084,7 @@ type Receivers struct {
 
 Receivers holds the handlers an application registers for the platform's deliveries. Register them in the build function, before [Platform.Routes](#Platform.Routes) seals the registry.
 
-Handlers registered with [OnDispatch](#OnDispatch) or [Receivers.OnDispatchRaw](#Receivers.OnDispatchRaw) are served at POST {flowcatalyst.receivers.path}/dispatch. When multiple independent subscriptions or process managers in the same application listen to the same event types, register each on its own named endpoint with [OnDispatchNamed](#OnDispatchNamed) or [Receivers.OnDispatchRawNamed](#Receivers.OnDispatchRawNamed) — mounted at POST {flowcatalyst.receivers.path}/dispatch/{endpoint} — so each has its own FlowCatalyst subscription, dispatch pool, retry budget, and DLQ.
+Handlers registered with [OnDispatch](#OnDispatch) or [Receivers.OnDispatchRaw](#Receivers.OnDispatchRaw) are served at POST {logres.receivers.path}/dispatch. When multiple independent subscriptions or process managers in the same application listen to the same event types, register each on its own named endpoint with [OnDispatchNamed](#OnDispatchNamed) or [Receivers.OnDispatchRawNamed](#Receivers.OnDispatchRawNamed) — mounted at POST {logres.receivers.path}/dispatch/{endpoint} — so each has its own FlowCatalyst subscription, dispatch pool, retry budget, and DLQ.
 
 <p class="fc-api-src">Declared in <code>go/logres/receivers.go</code></p>
 
@@ -5131,7 +5131,7 @@ _ = register
 func (r *Receivers) OnDispatchRawNamed(endpoint, pattern string, h DispatchFunc) error
 ```
 
-OnDispatchRawNamed registers an untyped dispatch handler on the named endpoint POST {flowcatalyst.receivers.path}/dispatch/{endpoint}: see [OnDispatchNamed](#OnDispatchNamed).
+OnDispatchRawNamed registers an untyped dispatch handler on the named endpoint POST {logres.receivers.path}/dispatch/{endpoint}: see [OnDispatchNamed](#OnDispatchNamed).
 
 <p class="fc-api-example" id="example-Receivers_OnDispatchRawNamed"><strong>Example</strong> <span class="fc-api-src"><code>ExampleReceivers_OnDispatchRawNamed</code> in <code>go/logres/example_receivers_test.go</code></span></p>
 
@@ -5160,7 +5160,7 @@ _ = register
 func (r *Receivers) OnScheduledJob(code string, opts JobOptions, h func(ctx context.Context, cx fw.Context, f *Firing) (JobResult, error)) error
 ```
 
-OnScheduledJob registers the handler of a scheduled job by its code (\[A-Za-z0-9.\_:-], at most 186 characters, so that scheduled-job:{code} is a valid lock name). A duplicate is an error. A handler that is not [JobOptions.AlwaysConcurrent](#JobOptions) takes the overlap lock scheduled-job:{code} (service scope, lease flowcatalyst.receivers.job-lock-lease, refreshed while the job runs) from the default lock store, so [Build](#Build) needs one.
+OnScheduledJob registers the handler of a scheduled job by its code (\[A-Za-z0-9.\_:-], at most 186 characters, so that scheduled-job:{code} is a valid lock name). A duplicate is an error. A handler that is not [JobOptions.AlwaysConcurrent](#JobOptions) takes the overlap lock scheduled-job:{code} (service scope, lease logres.receivers.job-lock-lease, refreshed while the job runs) from the default lock store, so [Build](#Build) needs one.
 
 <p class="fc-api-example" id="example-Receivers_OnScheduledJob"><strong>Example</strong> <span class="fc-api-src"><code>ExampleReceivers_OnScheduledJob</code> in <code>go/logres/example_receivers_test.go</code></span></p>
 
@@ -5668,7 +5668,7 @@ InZone returns a copy evaluated in a time zone.
 func (j ScheduledJob) Targeting(url string) ScheduledJob
 ```
 
-Targeting returns a copy delivered to an absolute http(s) URL, or to a path on flowcatalyst.subscription-target-base-url, instead of this service's own scheduled-job receiver (the default when that base is configured; the platform itself has no default).
+Targeting returns a copy delivered to an absolute http(s) URL, or to a path on logres.subscription-target-base-url, instead of this service's own scheduled-job receiver (the default when that base is configured; the platform itself has no default).
 
 <p class="fc-api-used">Also used in: <a href="#example-NewScheduledJob">NewScheduledJob</a></p>
 
@@ -5809,7 +5809,7 @@ type Subscription struct {
 }
 ```
 
-Subscription delivers event types to a target: an absolute http(s) URL, or a path that resolves against flowcatalyst.subscription-target-base-url.
+Subscription delivers event types to a target: an absolute http(s) URL, or a path that resolves against logres.subscription-target-base-url.
 
 <p class="fc-api-src">Declared in <code>go/logres/definitions.go</code></p>
 

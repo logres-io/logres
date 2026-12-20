@@ -28,7 +28,7 @@ parts, err := partitions.Build(ctx, b, pd, dbs,                    // in build, 
 	partitions.WithTable(longrun.Table(partitions.DropAfter(90*24*time.Hour))))
 built, err := runs.Build(ctx, b, db, parts)
 err = longrun.Handle(built, Export, exportStep)                    // the work of the kind
-err = flowcatalyst.ServeLongRuns(platform, built)                  // the receiving half
+err = logres.ServeLongRuns(platform, built)                  // the receiving half
 ```
 
 In a use case's Execute:
@@ -38,7 +38,7 @@ started, err := longrun.Start(runs, cx, Export, ExportParams{From: from})
 return usecase.NewPlan(requested, started.Step()), nil
 ```
 
-The core module does not import the FlowCatalyst module: this package knows nothing of HTTP deliveries. [Runs.Deliver](#Runs.Deliver) takes a decoded payload and a Context and says what to answer; flowcatalyst.ServeLongRuns registers it on the endpoint.
+The core module does not import the FlowCatalyst module: this package knows nothing of HTTP deliveries. [Runs.Deliver](#Runs.Deliver) takes a decoded payload and a Context and says what to answer; logres.ServeLongRuns registers it on the endpoint.
 
 ## Index
 
@@ -343,7 +343,7 @@ DefaultBasePath is the path the routes are served under unless [BasePath](#BaseP
 const EndpointName = "long-runs"
 ```
 
-EndpointName is the named dispatch endpoint the runs' jobs are delivered to: POST {flowcatalyst.receivers.path}/dispatch/long-runs.
+EndpointName is the named dispatch endpoint the runs' jobs are delivered to: POST {logres.receivers.path}/dispatch/long-runs.
 
 <p class="fc-api-src">Declared in <code>go/longrun/module.go</code></p>
 
@@ -459,7 +459,7 @@ func EndedType(application string) string
 EndedType is the type of the event the module writes when a run ends (contract section 10a): {application}:long-run:run:ended, where application is the application's code on the platform. Subscribe to it like any other event type of the application:
 
 ```go
-flowcatalyst.NewSubscription("export-ended", "An export ended", "/fc/dispatch/export-ended",
+logres.NewSubscription("export-ended", "An export ended", "/fc/dispatch/export-ended",
 	longrun.EndedType("orders"))
 ```
 
@@ -1131,7 +1131,7 @@ Option sets what the built module works with.
 func WithLocalDelivery() Option
 ```
 
-WithLocalDelivery makes the module deliver the runs' dispatch jobs itself, in this process, instead of the platform (contract section 6a): a loop reads the runs' pending job rows from the outbox and gives each one that is due to [Runs.Deliver](#Runs.Deliver), as a platform delivery would. It is for a developer without the platform and for tests, and is allowed only when APP\_ENV is local or test: anywhere else Build refuses to start. It cannot be used together with the platform's receiver (flowcatalyst.ServeLongRuns with the FlowCatalyst module enabled refuses to start).
+WithLocalDelivery makes the module deliver the runs' dispatch jobs itself, in this process, instead of the platform (contract section 6a): a loop reads the runs' pending job rows from the outbox and gives each one that is due to [Runs.Deliver](#Runs.Deliver), as a platform delivery would. It is for a developer without the platform and for tests, and is allowed only when APP\_ENV is local or test: anywhere else Build refuses to start. It cannot be used together with the platform's receiver (logres.ServeLongRuns with the FlowCatalyst module enabled refuses to start).
 
 What differs from production: one process delivers one job at a time; a job is picked up at the next poll ([LocalPollInterval](#LocalPollInterval)), by the application's clock; the jobs' code and events carry the application's name (fw.New) as the application code; only the runs' jobs are delivered, so the application's other dispatch jobs and its events still wait for a platform.
 
@@ -1520,7 +1520,7 @@ func (r *Runs) Deliver(ctx context.Context, cx fw.Context, d Delivery) (Disposit
 
 Deliver runs what one dispatch job of a run asks for (contract section 6): the steps of the run, one after the other, each in its own transaction, until the run ends or the delivery has used longrun.delivery-budget and hands over to a follow-up job; or, for the deadline timer, the end of a run that is still unfinished. cx is the delivery's Context: the run is read for its client and no other.
 
-The receiving half (flowcatalyst.ServeLongRuns) calls it from the handler of the named dispatch endpoint and answers Ack or Defer as the Disposition says. An error means the delivery could not be recorded (the database is unavailable): answer 503, and the platform delivers the job again. A step that fails is not an error here: it is recorded on the run and tried again by a follow-up job.
+The receiving half (logres.ServeLongRuns) calls it from the handler of the named dispatch endpoint and answers Ack or Defer as the Disposition says. An error means the delivery could not be recorded (the database is unavailable): answer 503, and the platform delivers the job again. A step that fails is not an error here: it is recorded on the run and tried again by a follow-up job.
 
 <p class="fc-api-example" id="example-Runs_Deliver"><strong>Example</strong> <span class="fc-api-src"><code>ExampleRuns_Deliver</code> in <code>go/longrun/example_test.go</code></span></p>
 
@@ -1547,7 +1547,7 @@ _ = deliver
 func (r *Runs) DeliverTo(application, targetURL string) error
 ```
 
-DeliverTo tells the module where the platform delivers the runs' dispatch jobs: application is the application's code on the platform (the first segment of every job's code and of the type of the event of a run that ended), targetURL the absolute address of the named dispatch endpoint. flowcatalyst.ServeLongRuns calls it; until it is called no run can be started, unless the module delivers the jobs itself ([WithLocalDelivery](#WithLocalDelivery)), and then it fails: a run has one deliverer.
+DeliverTo tells the module where the platform delivers the runs' dispatch jobs: application is the application's code on the platform (the first segment of every job's code and of the type of the event of a run that ended), targetURL the absolute address of the named dispatch endpoint. logres.ServeLongRuns calls it; until it is called no run can be started, unless the module delivers the jobs itself ([WithLocalDelivery](#WithLocalDelivery)), and then it fails: a run has one deliverer.
 
 <p class="fc-api-src">Declared in <code>go/longrun/module.go</code></p>
 
@@ -1745,7 +1745,7 @@ func Start[P, C, R any](r *Runs, cx fw.Context, k Kind[P, C, R], params P) (Star
 
 Start prepares a run of kind k with params, for the client of cx, started by cx's principal. Call it in a use case's Execute and put [Started.Step](#Started.Step) in the plan. It writes nothing itself.
 
-It fails when the kind has no step function ([Handle](#Handle)), when nothing delivers the runs' jobs (flowcatalyst.ServeLongRuns was not called or the FlowCatalyst module is disabled, and the module was not built with [WithLocalDelivery](#WithLocalDelivery)), and, as a \*usecase.Error (VALIDATION / LONG\_RUN\_PARAMS\_TOO\_LARGE), when the parameters are larger than longrun.max-checkpoint-bytes.
+It fails when the kind has no step function ([Handle](#Handle)), when nothing delivers the runs' jobs (logres.ServeLongRuns was not called or the FlowCatalyst module is disabled, and the module was not built with [WithLocalDelivery](#WithLocalDelivery)), and, as a \*usecase.Error (VALIDATION / LONG\_RUN\_PARAMS\_TOO\_LARGE), when the parameters are larger than longrun.max-checkpoint-bytes.
 
 <p class="fc-api-example" id="example-Start"><strong>Example</strong> <span class="fc-api-src"><code>ExampleStart</code> in <code>go/longrun/example_usecase_test.go</code></span></p>
 

@@ -191,10 +191,10 @@ Registration is checked at once: a duplicate or malformed pattern fails start-up
 
 | Fact | Detail |
 |---|---|
-| Prefix | `flowcatalyst.receivers.path` (default `/fc`). Needs the HTTP module. No session and no request-context requirement: the signature is the authentication. |
-| Target URL | You point the dispatch connection's (or the job's) target at these routes. The framework sets it only for a scheduled job's target, when `flowcatalyst.subscription-target-base-url` is set ([sync](/framework/logres/module/#what-the-platform-needs-before-the-first-sync)). |
+| Prefix | `logres.receivers.path` (default `/fc`). Needs the HTTP module. No session and no request-context requirement: the signature is the authentication. |
+| Target URL | You point the dispatch connection's (or the job's) target at these routes. The framework sets it only for a scheduled job's target, when `logres.subscription-target-base-url` is set ([sync](/framework/logres/module/#what-the-platform-needs-before-the-first-sync)). |
 | No handler, no answer | A receiver without a handler answers `404 NOT_FOUND` before the signature is looked at. |
-| Switched off | `flowcatalyst.receivers.enabled: false` removes both routes even when handlers exist; `flowcatalyst.enabled: false` mounts nothing either ([token-only applications](#applications-that-only-want-the-token)). |
+| Switched off | `logres.receivers.enabled: false` removes both routes even when handlers exist; `logres.enabled: false` mounts nothing either ([token-only applications](#applications-that-only-want-the-token)). |
 | Background | [Dispatch jobs](/concepts/dispatch-jobs/), [Scheduled jobs](/concepts/scheduled-jobs/), [Delivery](/concepts/delivery/), [Webhook signatures](/reference/webhook-signatures/) and the [Logres specification](/framework/specs/logres/). |
 
 ## When to use a receiver, and when not to
@@ -530,7 +530,7 @@ receivers.on_dispatch_named(
 </TabItem>
 </LangTabs>
 
-Each consumer then gets a subscription targeting its endpoint (a path resolves against `flowcatalyst.subscription-target-base-url`, prefix included; see [declaring definitions](/framework/logres/module/#declaring-definitions)). Billing's, in a pool of its own:
+Each consumer then gets a subscription targeting its endpoint (a path resolves against `logres.subscription-target-base-url`, prefix included; see [declaring definitions](/framework/logres/module/#declaring-definitions)). Billing's, in a pool of its own:
 
 <LangTabs>
 <TabItem label="Go">
@@ -669,8 +669,8 @@ Also `resolve_dispatch_target(base_url, prefix, endpoint)`; both return `Result<
 | Empty name | The default endpoint: `{base}{path}/dispatch` |
 | Trailing slash and prefix | The base's trailing slash is dropped and the configured prefix used: base `https://orders.example.com/` and `receivers.path` `/hooks/platform` give `https://orders.example.com/hooks/platform/dispatch/reminders` |
 | Malformed name | Refused with the registration's message, `dispatch endpoint 'BadName' is malformed: use [a-z0-9][a-z0-9._-]{0,63}` (Go and Rust return the error, Java throws `IllegalArgumentException`) |
-| No base URL | Refused, naming `flowcatalyst.subscription-target-base-url`, because a job's target must be absolute (Go and Rust return an error, Java throws `IllegalStateException`). Set it in every environment that writes such jobs, tests included |
-| Module disabled | Still composed (`flowcatalyst.enabled` false), though nothing delivers the job |
+| No base URL | Refused, naming `logres.subscription-target-base-url`, because a job's target must be absolute (Go and Rust return an error, Java throws `IllegalStateException`). Set it in every environment that writes such jobs, tests included |
+| Module disabled | Still composed (`logres.enabled` false), though nothing delivers the job |
 | Handler not checked | Nothing ties the target to a registered endpoint: a job sent to a name with no handler is `404` on delivery, so keep the name in one constant for registration and address |
 | Subscriptions | Do not need it: a path target (`/fc/dispatch/billing`) is resolved by the definition sync against the same base URL |
 
@@ -689,7 +689,7 @@ The most specific wins: exact, then the longest family, then `*`. Segments are `
 | Context | Value |
 |---|---|
 | client | The client code (such as `acme`, never the `clt_...` id) from the `{id}:{code}` of the `X-Logres-Client` header (legacy `X-FlowCatalyst-Client`), or `_platform` (no real client identifier can equal it) for a platform-scoped job and for every scheduled job |
-| application | `flowcatalyst.application` |
+| application | `logres.application` |
 | correlation id | The envelope's when printable ASCII with no spaces and at most 200 characters, else generated |
 | execution id | The dispatch job id or the scheduled-job instance id |
 | principal, cause | [Who runs the handler](#who-runs-the-handler) |
@@ -716,7 +716,7 @@ Every handler runs as the **application's service principal** (kind `SERVICE`), 
 | Where it shows | Each event's `causationId` and `contextData` entries `principalId` and `executionId`, and the audit row's `principalId`. The platform's audit entry has no causation field, so the job id reaches the events, not the audit row. |
 | Why the instance id | A scheduled job fires many times; with the job id every run would look like one cause. |
 | Why empty permissions | The service account's permissions are the platform's (`platform:application-service:...`), not the application's; admit receiver runs by principal kind instead (below). |
-| Where the id comes from | The `sub` of the client-credentials token fetched with `flowcatalyst.client-id` and `client-secret`, with `type: SERVICE`. Read once per token, picked up again on renewal. The token came from the platform's token endpoint, so its signature is not checked. |
+| Where the id comes from | The `sub` of the client-credentials token fetched with `logres.client-id` and `client-secret`, with `type: SERVICE`. Read once per token, picked up again on renewal. The token came from the platform's token endpoint, so its signature is not checked. |
 | Which account signs a delivery | The platform chooses: the service account of the job's connection when it names one, else (a job with no subscription) the oldest active service account of the application named by the job code's first segment. The receiver's secret must be that account's ([two secrets](#why-there-can-be-two-secrets)); the order is in [Who signs a delivery](/concepts/subscriptions-and-connections/#who-signs-a-delivery). |
 | How to read it | Go `ServicePrincipal(ctx)` (a token without one is `ErrNoServicePrincipal`), Java `servicePrincipal()`, Rust `service_principal().await` |
 
@@ -793,16 +793,16 @@ async fn authorize(
 
 ## Settings
 
-Keys live under `flowcatalyst.receivers.` and can come from the environment ([Configuration](/framework/core/config/)). Most applications set only the secret. For example:
+Keys live under `logres.receivers.` and can come from the environment ([Configuration](/framework/core/config/)). Most applications set only the secret. For example:
 
 ```yaml title="config/application.yaml"
-flowcatalyst:
+logres:
   application: orders
   receivers:
     path: /fc
     dispatch-timeout: 25s
     # secrets belong in the environment:
-    # FLOWCATALYST_RECEIVERS_SIGNING_SECRET
+    # LOGRES_RECEIVERS_SIGNING_SECRET
 ```
 
 Durations are `30s`, `10m` and so on.
@@ -841,7 +841,7 @@ after the first run is cancelled. If you raise a subscription's `timeoutSeconds`
 Dispatch jobs are signed by the service account of the subscription (or its connection), scheduled jobs by the application's. They may be different accounts with different secrets. For example, when they differ:
 
 ```yaml title="config/application.yaml"
-flowcatalyst:
+logres:
   receivers:
     dispatch:
       signing-secret: ${DISPATCH_SECRET}
@@ -1240,9 +1240,9 @@ When the job tracks completion the outcome is reported to the platform; when it 
 An application that uses the module only for its service-account token, the definition sync or the health check (an ingestor, say) registers no handlers. A receiver with no handler answers `404 NOT_FOUND`, the same body as an unknown route, before the signature is looked at, and needs no secret. To remove the routes entirely:
 
 ```yaml title="config/application.yaml"
-flowcatalyst:
+logres:
   receivers:
-    enabled: false # or FLOWCATALYST_RECEIVERS_ENABLED=false
+    enabled: false # or LOGRES_RECEIVERS_ENABLED=false
 ```
 
 | With `enabled: false` | Detail |
@@ -1287,7 +1287,7 @@ The legacy names `X-FlowCatalyst-Signature` and `X-FlowCatalyst-Timestamp` are r
 | `dispatch-timeout` at or above the subscription's timeout | The platform retries while the first run is still going; the two overlap. | Keep it below. |
 | Ignoring cancellation | After a timeout the context is cancelled (Go) or the thread interrupted (Java), but code that never checks keeps running beside the retry. | Check for cancellation. |
 | Registering after `Routes()` (Go) | The registry is sealed and registration returns `ErrSealed`. | Register first. |
-| A person's developer credentials as `flowcatalyst.client-id` and `client-secret` | The token's `type` is `USER`, so every delivery is `503` and nothing runs; the `flowcatalyst` health check says why. | The application's service account. |
+| A person's developer credentials as `logres.client-id` and `client-secret` | The token's `type` is `USER`, so every delivery is `503` and nothing runs; the `flowcatalyst` health check says why. | The application's service account. |
 | One secret where the dispatch and scheduled-job signers differ | Deliveries from the other account fail `401 INVALID_SIGNATURE`, terminal on the platform. | Set `dispatch.signing-secret` and `scheduled-jobs.signing-secret`. |
 | `AlwaysConcurrent` on a job the platform defines as exclusive | Every firing is skipped with `not-registered-for-exclusive-run`. | Define the job with `concurrent` true, or register it exclusive. |
 
@@ -1441,12 +1441,12 @@ Requests go through `seroni_http::TestClient` with no socket. Inject a `FixedClo
 | Go `DeliverTo(ctx, receivers, endpoint, signing, job)` | The same to `{receivers}/dispatch/{endpoint}`; an empty name is the default endpoint, a malformed one is an error. |
 | Go `Job.ContextData` | `[]fakeplatform.ContextEntry`, sent in order; `JobFromEvent` copies the event's `contextData`, `JobFromOutbox` the item's `metadata`, as the platform does. |
 | Go `Fire(ctx, receivers, signing, firing)` | Posts a `Firing` (job code, instance id, tracking, concurrency, timeout, payload; times default to the signing time) to `{receivers}/scheduled-jobs`. |
-| Java `FakePlatform`, `TestClient`, `ReceiverTesting` | `FakePlatform` (in `seroni-testing`, a plain test-scoped JAR) serves the token endpoint and records scheduled-job instance calls (`instanceCalls`, `awaitInstanceCalls`, `failInstanceCalls` to make them fail). `TestClient` (in `seroni-http`) posts without a socket; `ReceiverTesting` (in `seroni-logres`) signs and sends. Build the application with `FLOWCATALYST_BASE_URL` pointing at the fake, `FLOWCATALYST_RECEIVERS_SIGNING_SECRET` and an injected `InstantSource`. |
+| Java `FakePlatform`, `TestClient`, `ReceiverTesting` | `FakePlatform` (in `seroni-testing`, a plain test-scoped JAR) serves the token endpoint and records scheduled-job instance calls (`instanceCalls`, `awaitInstanceCalls`, `failInstanceCalls` to make them fail). `TestClient` (in `seroni-http`) posts without a socket; `ReceiverTesting` (in `seroni-logres`) signs and sends. Build the application with `LOGRES_BASE_URL` pointing at the fake, `LOGRES_RECEIVERS_SIGNING_SECRET` and an injected `InstantSource`. |
 | Java `Delivery.ofJob(payload)`, `ofEvent(payload, jobId)` | From a `DISPATCH_JOB` or `EVENT` row; `ofEvent` sends the event's `contextData`, `ofJob` the item's `metadata`. `deliver` signs and sends; `firingBody(now, jobCode, instanceId)` and `fire(...)` do the same for a firing (cron, tracks completion, not concurrent). |
 | Java `withContextData` | A data-only delivery has no envelope, so it throws `IllegalStateException` there. |
 | Java client header | The fake maps client code `acme` to `clt_acme:acme`. A job without a client code (or `_platform`) gets no header, and a data-only body is its payload alone. |
 | Java `deliver(..., endpoint, delivery)` | Posts to `/fc/dispatch/{endpoint}`; an empty name is the default endpoint, a malformed one throws `IllegalArgumentException` before sending. |
-| Java prefix | `ReceiverTesting` always posts under `/fc` and ignores `flowcatalyst.receivers.path`; another prefix signs with `Delivery.headers` and posts to its own path. Also `signature`, `timestamp`, `headers` for a real socket. |
+| Java prefix | `ReceiverTesting` always posts under `/fc` and ignores `logres.receivers.path`; another prefix signs with `Delivery.headers` and posts to its own path. Also `signature`, `timestamp`, `headers` for a real socket. |
 | Java examples | `DispatchReceiverTest`, `ScheduledJobReceiverTest`, `ReceiverSecretsTest`, `DispatchOnceTest` and `OncePurgeTest` (the last two against embedded PostgreSQL 18 via `PostgresFixture`, no Docker). |
 | TypeScript `verifyReceiverGate({ signingSecret, bearerToken?, requireSignature?, clock? }, headers, body)` | Takes a WHATWG `Headers` or an ordered `readonly HeaderEntry[]`, enforces `X-Logres-*` precedence over legacy `X-FlowCatalyst-*`, returns `Result<void, ReceiverGateFailure>`. |
 | TypeScript `drainBackground()` | After `handleScheduledJob(...)` or posting to `/fc/scheduled-jobs`, `await receivers.drainBackground()` before asserting on completion callbacks. |

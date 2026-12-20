@@ -65,7 +65,7 @@ Secret password =
     secrets.require(new ClientId("acme"), SecretRef.of("sftp-password"));
 ```
 
-Build `FlowCatalyst.Service fc` first; start-up fails if `flowcatalyst.enabled` is false.
+Build `FlowCatalyst.Service fc` first; start-up fails if `logres.enabled` is false.
 
 </TabItem>
 <TabItem label="TypeScript">
@@ -118,7 +118,7 @@ let found = resolver.resolve(&acme, &SecretRef::parse("sftp-password")?).await?;
 </LangTabs>
 
 A secret lives in the platform property `(application, section, name)` at the client's scope. The
-application is the one the module is configured for (Java: `flowcatalyst.application`), so a
+application is the one the module is configured for (Java: `logres.application`), so a
 reference cannot name another; the default section is `secrets`. The wire is in the
 [specification](/framework/specs/platform-config/).
 
@@ -467,7 +467,7 @@ FlowCatalyst.Service fc =
 platformConfig.mount(routes, fc.client(), secrets);
 ```
 
-`flowcatalyst.application` must equal `APP`; passing `secrets` lets a set or delete evict the cached
+`logres.application` must equal `APP`; passing `secrets` lets a set or delete evict the cached
 value. The section id is `platform-config` ([Admin](/framework/web/admin/)).
 
 | Operation id | Method and path | Permission |

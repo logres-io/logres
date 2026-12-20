@@ -783,13 +783,13 @@ func startWithPlatform(t *testing.T) (*site, *fakeplatform.Platform) {
 	p := fakeplatform.Start()
 	t.Cleanup(p.Close)
 	s := startSite(t, map[string]string{
-		"FLOWCATALYST_ENABLED":       "true",
-		"FLOWCATALYST_SYNC_ON_BOOT":  "false",
-		"FLOWCATALYST_BASE_URL":      p.BaseURL(),
-		"FLOWCATALYST_CLIENT_ID":     fakeplatform.ClientID,
-		"FLOWCATALYST_CLIENT_SECRET": fakeplatform.ClientSecret,
+		"LOGRES_ENABLED":       "true",
+		"LOGRES_SYNC_ON_BOOT":  "false",
+		"LOGRES_BASE_URL":      p.BaseURL(),
+		"LOGRES_CLIENT_ID":     fakeplatform.ClientID,
+		"LOGRES_CLIENT_SECRET": fakeplatform.ClientSecret,
 
-		"FLOWCATALYST_RECEIVERS_SIGNING_SECRET": signingSecret,
+		"LOGRES_RECEIVERS_SIGNING_SECRET": signingSecret,
 	})
 	return s, p
 }
@@ -823,10 +823,10 @@ See [Receivers](/framework/logres/receivers/).
 try (FakePlatform platform = FakePlatform.start()) {
   Map<String, String> env =
       Map.of(
-          "FLOWCATALYST_BASE_URL", platform.baseUrl(),
-          "FLOWCATALYST_APPLICATION", "orders",
-          "FLOWCATALYST_CLIENT_ID", FakePlatform.CLIENT_ID,
-          "FLOWCATALYST_CLIENT_SECRET", FakePlatform.CLIENT_SECRET);
+          "LOGRES_BASE_URL", platform.baseUrl(),
+          "LOGRES_APPLICATION", "orders",
+          "LOGRES_CLIENT_ID", FakePlatform.CLIENT_ID,
+          "LOGRES_CLIENT_SECRET", FakePlatform.CLIENT_SECRET);
   // build the app with .environment(env), run sync, then:
   platform.syncedResources(); // for example [roles, event-types, connections]
 }
@@ -890,7 +890,7 @@ let named =
     deliver_to(&client, signing_secret, now, "notifications", &delivery).await?;
 ```
 
-`seroni_logres` signs requests and sends them straight through `seroni_http::TestClient`. `TestDelivery::with_context_data(&entries)` overrides the delivery's context data, and `signed_request(...)` builds the raw signed `seroni_http::Request`. To test **definition sync** or `PlatformClient` calls, bind an ephemeral `axum::Router` on `127.0.0.1:0`, record the incoming requests, return scripted JSON, and point `FLOWCATALYST_BASE_URL` at `http://{addr}`. See [Receivers](/framework/logres/receivers/).
+`seroni_logres` signs requests and sends them straight through `seroni_http::TestClient`. `TestDelivery::with_context_data(&entries)` overrides the delivery's context data, and `signed_request(...)` builds the raw signed `seroni_http::Request`. To test **definition sync** or `PlatformClient` calls, bind an ephemeral `axum::Router` on `127.0.0.1:0`, record the incoming requests, return scripted JSON, and point `LOGRES_BASE_URL` at `http://{addr}`. See [Receivers](/framework/logres/receivers/).
 
 </TabItem>
 </LangTabs>

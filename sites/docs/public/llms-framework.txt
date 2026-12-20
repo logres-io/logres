@@ -1647,9 +1647,9 @@ shared and tested in all of them):
 
 ```text
 Application failed to start: 1 problem
-  - module 'fc': key 'flowcatalyst.client-secret': missing required setting;
+  - module 'fc': key 'logres.client-secret': missing required setting;
     set it in config/application.yaml, config/secrets.local.yaml (local and
-    test only) or as environment variable FLOWCATALYST_CLIENT_SECRET
+    test only) or as environment variable LOGRES_CLIENT_SECRET
 ```
 
 The last line is one line in the real output, wrapped here. Each line names the module that declared the setting, the key and, when it has one, the source the
@@ -2454,14 +2454,14 @@ service account and its login client, and the deployment sets their values as en
 variables, such as:
 
 ```sh
-FLOWCATALYST_ENABLED=true
-FLOWCATALYST_BASE_URL=https://platform.example.com
+LOGRES_ENABLED=true
+LOGRES_BASE_URL=https://platform.example.com
 # This service's address as the platform sees it
-FLOWCATALYST_SUBSCRIPTION_TARGET_BASE_URL=https://work-orders.example.com
+LOGRES_SUBSCRIPTION_TARGET_BASE_URL=https://work-orders.example.com
 # From the operator: the service account and the login client
-FLOWCATALYST_CLIENT_ID=...
-FLOWCATALYST_CLIENT_SECRET=...
-FLOWCATALYST_RECEIVERS_SIGNING_SECRET=...
+LOGRES_CLIENT_ID=...
+LOGRES_CLIENT_SECRET=...
+LOGRES_RECEIVERS_SIGNING_SECRET=...
 AUTH_CLIENT_ID=...
 ```
 
@@ -3773,7 +3773,7 @@ Some things look like configuration but are code. Ask whether one application co
 
 | Configuration: one setting of the service or a connection | Code: there can be many, each with a policy |
 |---|---|
-| `app.*`, `http.*`, `flowcatalyst.*`, `auth.*`, instances with pools | rate limiters, loops, lock and secret stores, named HTTP clients |
+| `app.*`, `http.*`, `logres.*`, `auth.*`, instances with pools | rate limiters, loops, lock and secret stores, named HTTP clients |
 
 A key that moved to code **fails start-up** when it is still in a file ([Removed keys](#removed-keys-and-claimed-components)).
 
@@ -4005,7 +4005,7 @@ The key uppercased, with `.` and `-` replaced by `_`. The environment is **never
 ```sh title="Environment"
 MAIL_HOST=smtp.acme.example               # mail.host
 HTTP_PORT=8080                            # http.port
-FLOWCATALYST_CLIENT_SECRET=...            # flowcatalyst.client-secret
+LOGRES_CLIENT_SECRET=...            # logres.client-secret
 DATABASE_INSTANCES_MAIN_URL=jdbc:...      # database.instances.main.url
 ```
 
@@ -4027,7 +4027,7 @@ mail:            # the component, claimed by the mail module
     host: smtp.acme.example   # the path: smtp.host (key mail.smtp.host)
 ```
 
-Planned, not built: settings held by the Logres platform, addressed as `{application}:{component}` plus the path (`orders:mail`, `smtp.host`). The application code comes from `flowcatalyst.application` and is never written in a key. The framework's own components (`app`, `http`, `database`, `redis`, `flowcatalyst`, `auth`) can never be stored there.
+Planned, not built: settings held by the Logres platform, addressed as `{application}:{component}` plus the path (`orders:mail`, `smtp.host`). The application code comes from `logres.application` and is never written in a key. The framework's own components (`app`, `http`, `database`, `redis`, `logres`, `auth`) can never be stored there.
 
 ## Named instances
 
@@ -4075,7 +4075,7 @@ Name the instance in a file; then `DATABASE_INSTANCES_MAIN_URL` or `DATABASE_INS
 | `tracing.*` | exporter, sampling, limits ([Tracing](/framework/core/tracing-and-logging/)) | exporter `none` | core |
 | `http.*` (host, port, body size, timeouts, metrics, CORS) | | | [HTTP](/framework/web/http/) |
 | `http-client.max-connections-per-host`, `http-client.event-loops` (Java only) | integer | `50`, `2` | [HTTP client](/framework/web/http-client/) |
-| `flowcatalyst.*`, `flowcatalyst.receivers.*` | | | [Logres module](/framework/logres/module/), [Receivers](/framework/logres/receivers/) |
+| `logres.*`, `logres.receivers.*` | | | [Logres module](/framework/logres/module/), [Receivers](/framework/logres/receivers/) |
 | `auth.*` (issuer, client id and secret, public base URL, cookie keys) | | | [Sessions and login](/framework/web/sessions-and-login/) |
 | `push.*` | | | [Push](/framework/web/push/) |
 
@@ -4153,7 +4153,7 @@ mail:
 | Removed-key list | `config.FrameworkRemovedKeys()` | `KeyRules.frameworkRemovedKeys()` | `FRAMEWORK_REMOVED_KEYS` | `seroni_core::config::framework_removed_keys()` |
 | Claim a component | `Declarer.ClaimComponent` | `Declarer.claimComponent` | `d.claimComponent` in `declare` | `d.claim_component` in `Module::declare` |
 
-The framework claims `app`, `http`, `http-client`, `locks`, `secrets`, `flowcatalyst`, `auth`, `object-stores`, `push`, `flags`, `tracing`, `client-lifecycle` (and `idempotency` in Java). Two claims of one component fail start-up. A component nobody claims is not checked at all, and environment variables are never checked for unknown keys.
+The framework claims `app`, `http`, `http-client`, `locks`, `secrets`, `logres` (and its older spelling `flowcatalyst`, see [Renamed settings](#renamed-settings)), `auth`, `object-stores`, `push`, `flags`, `tracing`, `client-lifecycle` (and `idempotency` in Java). Two claims of one component fail start-up. A component nobody claims is not checked at all, and environment variables are never checked for unknown keys.
 
 ### Migrating older configuration
 
@@ -4245,6 +4245,25 @@ clients.register(
                 .build()))
         .build());
 ```
+
+### Renamed settings
+
+A module can rename a setting without breaking a deployment: the old key stays readable as a **legacy key** of the setting. The Logres module is the first user. Its settings are `logres.*` (`LOGRES_*` in the environment), and the older `flowcatalyst.*` (`FLOWCATALYST_*`) spelling is still read.
+
+| Question | Answer |
+|---|---|
+| Does an old deployment still start? | Yes. A value under the legacy key is the value of the setting. |
+| What tells me to rename? | One `WARN` line per setting at start-up, naming the legacy key, the new key and the source. It never prints the value. |
+| Which value wins? | Each source is read on its own, then the usual order applies: an environment variable in the old spelling still beats a file in the new one. |
+| Can I use both spellings? | Not in one source. A file (or the environment) that gives both `logres.base-url` and `flowcatalyst.base-url` fails start-up, even when the values are equal. Different sources may differ, so you can rename the file first and the deployed variables later. |
+| What about a misspelt key? | A key nobody declared fails start-up under either spelling: the module claims both `logres` and `flowcatalyst`. |
+| Where do I see what is in use? | The settings report and the admin configuration page show the new key and, when the value came from the old spelling, say so. |
+
+Rename by replacing the prefix: `flowcatalyst.receivers.signing-secret` becomes `logres.receivers.signing-secret`, and `FLOWCATALYST_CLIENT_SECRET` becomes `LOGRES_CLIENT_SECRET`. Nothing else about a setting changes: its type, default, range and secrecy are the same.
+
+:::note
+`logres init --framework` still writes the older spelling, so a freshly scaffolded service starts with the warnings. They are harmless; rename when convenient.
+:::
 
 ## Secrets
 
@@ -11037,7 +11056,7 @@ const reminderUrl = receivers.dispatchTarget("reminders");
 let reminder_url = receivers.dispatch_target("reminders")?;
 ```
 
-It errors without `flowcatalyst.subscription-target-base-url`. A timer with a fixed code is a job
+It errors without `logres.subscription-target-base-url`. A timer with a fixed code is a job
 type like any other job. For example, a reminder after 72 hours:
 
 #### Go
@@ -11283,7 +11302,7 @@ Use a run when a person or a client system asks for work that takes more than a 
 | Do several things at once inside one request | An `errgroup` with a limit | Concurrency inside one piece of work does not outlive the request |
 | Work that takes two seconds | Do it in the request | A record, two outbox rows and a delivery are a poor trade |
 
-A run needs the Logres platform to deliver its jobs. With `flowcatalyst.enabled` false it cannot start, except [on your own machine](#running-without-the-platform-on-your-own-machine) when `APP_ENV` is `local` or `test`.
+A run needs the Logres platform to deliver its jobs. With `logres.enabled` false it cannot start, except [on your own machine](#running-without-the-platform-on-your-own-machine) when `APP_ENV` is `local` or `test`.
 
 ## How a run executes
 
@@ -11314,7 +11333,7 @@ sequenceDiagram
 | Stage | What happens |
 |---|---|
 | Starting | One plan step in a use case: it inserts the `QUEUED` run and writes the **work job** and a **deadline timer** in that transaction. If the use case fails, no run and no jobs exist |
-| Running | The platform delivers the work job to `POST {flowcatalyst.receivers.path}/dispatch/long-runs`. The handler locks the run, loads its checkpoint, and runs steps, each in one transaction with its checkpoint. When the budget (`longrun.delivery-budget`, `10s`) is spent, the last step also queues a **follow-up job** and the delivery is acknowledged |
+| Running | The platform delivers the work job to `POST {logres.receivers.path}/dispatch/long-runs`. The handler locks the run, loads its checkpoint, and runs steps, each in one transaction with its checkpoint. When the budget (`longrun.delivery-budget`, `10s`) is spent, the last step also queues a **follow-up job** and the delivery is acknowledged |
 | States | `QUEUED`, `RUNNING`, then one terminal state (`SUCCEEDED`, `FAILED` or `CANCELLED`) that never changes. Only the worker moves state: cancels and deadlines also run through a delivery |
 | Atomic steps | Writes made through `s.Tx` commit with the checkpoint or roll back |
 | Crash-safe resume | A crashed replica loses only the step in flight; the unacknowledged job is redelivered and resumes from the last checkpoint |
@@ -11566,7 +11585,7 @@ Three rules keep a step safe:
 
 | Rule | Why |
 |---|---|
-| Keep a step to a second or two: a page of an export, not "the whole export" | A delivery lasts its budget plus one step, and that must end before `flowcatalyst.receivers.dispatch-timeout` (25 s by default) |
+| Keep a step to a second or two: a page of an export, not "the whole export" | A delivery lasts its budget plus one step, and that must end before `logres.receivers.dispatch-timeout` (25 s by default) |
 | Write through `s.Tx` (`s.Tx.Conn()`, or `RunJoined` to emit events and an audit record) | A transaction of your own commits even when the checkpoint does not |
 | `cx` is the service, not the person: the run's client and the application's service principal | `s.StartedBy` tells you who started the run, as a fact |
 
@@ -11738,7 +11757,7 @@ runs.mount(&mut router);
 | Fact | Detail |
 |---|---|
 | The table grows without bound | The module refuses to start unless the partition manager has it; you choose how long a finished run stays readable |
-| `ServeLongRuns` needs | `flowcatalyst.subscription-target-base-url` (the platform's address for this service) and receivers enabled; a missing one is a start-up problem that names the setting |
+| `ServeLongRuns` needs | `logres.subscription-target-base-url` (the platform's address for this service) and receivers enabled; a missing one is a start-up problem that names the setting |
 | Call order | Before `Platform.Routes()` |
 | It also adds | The [end event](#reacting-when-a-run-ends) type to the definitions your `sync` sends |
 
@@ -12507,7 +12526,7 @@ The event is written for every kind of the application, so a handler checks `d.D
 
 ## Running without the platform, on your own machine
 
-A developer who starts the service alone, with `flowcatalyst.enabled` false, has nothing that delivers a run's jobs, so `longrun.Start` fails. The **local driver** (`longrun.WithLocalDelivery()`, Java `localDelivery()`, TypeScript `localDelivery: true`, Rust `.with_local_delivery()`) delivers them inside the same process, for development and for tests that want a run to finish by itself:
+A developer who starts the service alone, with `logres.enabled` false, has nothing that delivers a run's jobs, so `longrun.Start` fails. The **local driver** (`longrun.WithLocalDelivery()`, Java `localDelivery()`, TypeScript `localDelivery: true`, Rust `.with_local_delivery()`) delivers them inside the same process, for development and for tests that want a run to finish by itself:
 
 #### Go
 
@@ -12557,7 +12576,7 @@ Refused if combined with `serve_long_runs` / `deliver_to`.
 | Rule | Detail |
 |---|---|
 | Only `APP_ENV` `local` or `test` | Elsewhere the module refuses to start. It is an option in code, not a setting, so no configuration file can switch it on |
-| Not with the platform's receiver | With `flowcatalyst.enabled` true, `ServeLongRuns` fails start-up for a module built this way (a run has one deliverer). With it false, `ServeLongRuns` registers nothing, so leave the call in |
+| Not with the platform's receiver | With `logres.enabled` true, `ServeLongRuns` fails start-up for a module built this way (a run has one deliverer). With it false, `ServeLongRuns` registers nothing, so leave the call in |
 | Everything else is production code | Same record, same two jobs in the outbox; a loop reads the pending job rows four times a second and hands each due one to the worker. Hand-over, retry backoff, the deadline timer, cancel and the end event all work as described here |
 
 What differs, and what a local run does not prove:
@@ -13371,7 +13390,8 @@ func disburse(gw PayoutGateway) func(external) (Next, error) {
                                 .withTimeout(Duration.ofHours(48), "escalate",
                                         d -> new Data(
                                                 d.input(), true, d.approvedBy()))
-                                .keepTokens(), // the question comes back after escalation
+                                // the question comes back after escalation
+                                .keepTokens(),
                         StateOptions.builder()
                                 .label("Await manager").stage("review")
                                 .transitionsTo("disburse")
@@ -19745,7 +19765,7 @@ Pass these when you build the module. The options marked "declare" go to the dec
 | `PurgePrefix(store, f)` | `.purgePrefix(store, f)` | `.purgePrefix(store, f)` | `.purge_prefix(store, f)` | You keep a client's files in an object store: the prefix to delete. Add `ObjectStores(stores)` / `.objectStores(stores)` / `.object_stores(stores)` when no export store is set |
 | `WithLocks(l)` | `.locks(lockStore)` | `.withLocks(l)` | `.with_locks(l)` | More than one replica: the reconcile runs on one |
 | `AdoptExisting()` | `.adoptExistingClients()` | `.adoptExisting()` | `.adopt_existing()` | The first deploy of a service that already has clients: they are written `ACTIVE` at once and their onboarding hooks run behind them |
-| `Static(clients...)` | `.staticClients(...)` | `.staticClients([...])` | `.static_clients(clients)` | No platform (`flowcatalyst.enabled` false): the clients named in code are onboarded at start-up and never suspended or offboarded |
+| `Static(clients...)` | `.staticClients(...)` | `.staticClients([...])` | `.static_clients(clients)` | No platform (`logres.enabled` false): the clients named in code are onboarded at start-up and never suspended or offboarded |
 | `WithAdmin(adm)` (declare) | `.admin(application)` (declare) | `adminRoutes(registry)` among your routes | `registry.register_admin_section(&admin)` and `mount_admin_files(...)` | The operators-only admin operations under `/api/admin/clients` |
 | `BasePath(path)` (declare) | `.basePath(path)` (declare) | `.basePath(path)` | `.base_path(path)` (declare) | Serve the export routes elsewhere than `/api` |
 
@@ -28829,7 +28849,7 @@ The sync sends the canonical `mcp.public-url` and the application's name followe
 | Situation | What happens |
 |---|---|
 | `mcp.enabled` is false | Nothing is sent. The platform treats the list as the complete set and deletes a resource not in it, so a worker with the endpoint off must not take it from the processes that serve it |
-| The platform is off (`flowcatalyst.enabled` false) | Nothing is synced |
+| The platform is off (`logres.enabled` false) | Nothing is synced |
 | `RESOURCE_TAKEN` | Another application holds that URL. Set `mcp.public-url` to your own address, or have an operator sort it out. No agent can get a token for your endpoint until then |
 | `RESOURCE_RESERVED` | The URL is on the platform's own address. Serve the endpoint at your application's own address |
 
@@ -30426,7 +30446,7 @@ users.mount(routes, fc.client());
 activity.mount(routes, fc.client());
 ```
 
-`PlatformAdmin` sections need `FlowCatalyst` enabled (they answer `503 PLATFORM_NOT_CONFIGURED` when it is not), and its `flowcatalyst.application` must equal the code you pass. `Admin` lives in `seroni-http`, which has no database and no write path.
+`PlatformAdmin` sections need `FlowCatalyst` enabled (they answer `503 PLATFORM_NOT_CONFIGURED` when it is not), and its `logres.application` must equal the code you pass. `Admin` lives in `seroni-http`, which has no database and no write path.
 
 #### TypeScript
 
@@ -31083,13 +31103,13 @@ Both read-only, newest first, paged by an offset cursor. The list operations are
 
 ```json
 {
-  "key": "flowcatalyst.client-secret",
+  "key": "logres.client-secret",
   "module": "flowcatalyst",
   "type": "text",
   "secret": true,
   "required": true,
   "state": "SET",
-  "source": "environment variable FLOWCATALYST_CLIENT_SECRET",
+  "source": "environment variable LOGRES_CLIENT_SECRET",
   "withheld": true
 }
 ```
@@ -31260,10 +31280,10 @@ defer platform.Close()
 platform.RespondGet("/api/roles", 200, `{"roles":[]}`)
 
 env := map[string]string{
-	"FLOWCATALYST_BASE_URL":      platform.BaseURL(),
-	"FLOWCATALYST_APPLICATION":   "orders",
-	"FLOWCATALYST_CLIENT_ID":     fakeplatform.ClientID,
-	"FLOWCATALYST_CLIENT_SECRET": fakeplatform.ClientSecret,
+	"LOGRES_BASE_URL":      platform.BaseURL(),
+	"LOGRES_APPLICATION":   "orders",
+	"LOGRES_CLIENT_ID":     fakeplatform.ClientID,
+	"LOGRES_CLIENT_SECRET": fakeplatform.ClientSecret,
 }
 app := fw.New("orders-admin-test", fw.WithEnvironment(env))
 ```
@@ -32292,7 +32312,7 @@ Any other `push.*` setting belongs to the gateway: a service that sets one is no
 
 ### Syncing the rules and keys to the gateway
 
-The gateway verifies your tickets and applies your rules, so it needs both. The [Logres module](/framework/logres/module/) sends them with `POST /api/applications/{app}/push/sync` (a full replace), by the `sync` command and at start-up when `flowcatalyst.sync.on-boot` is set. The private seeds stay in the service.
+The gateway verifies your tickets and applies your rules, so it needs both. The [Logres module](/framework/logres/module/) sends them with `POST /api/applications/{app}/push/sync` (a full replace), by the `sync` command and at start-up when `logres.sync.on-boot` is set. The private seeds stay in the service.
 
 #### Go
 
@@ -32992,7 +33012,7 @@ A database that ran the old `push` migrations keeps `fw_push_outbox`, `fw_push_l
 | A rule on a topic whose readers your own check decides | The rule admits every holder of its permission to every topic it matches, so your check in the ticket route protects nothing | Declare no rule for that topic; grant it only with [tickets you mint](#a-ticket-for-what-a-rule-cannot-say) |
 | A ticket endpoint of your own over the plain mint, with no access check | Every signed-in caller can follow every topic, because the gateway applies no rule to a ticket | Mount [the ticket route](#the-ready-made-ticket-route) |
 | Pointing the browser at your service's address | A service serves no push route | Use `{platform}/api` |
-| No sync after changing a rule or a key | The gateway still applies the old rules and keys | Run the `sync` command, or set `flowcatalyst.sync.on-boot` |
+| No sync after changing a rule or a key | The gateway still applies the old rules and keys | Run the `sync` command, or set `logres.sync.on-boot` |
 | Opening a stream per tab or component | Each counts toward the gateway's limit per principal (20 by default); over it, a subscribe is `429 PUSH_LIMIT` | In a Vue app, one hub per page |
 | A topic that does not start with your application's code | The rule is refused at start-up, and the gateway refuses the push | Start every topic with the application's code |
 
@@ -33035,7 +33055,9 @@ The platform is not on the request path. <Why title="Why start-up survives an ou
 
 ## Setting it up
 
-List the module among the application's modules and configure it under `flowcatalyst.*`. The
+List the module among the application's modules and configure it under `logres.*` (the older
+`flowcatalyst.*` spelling is still read, with a warning: see
+[Renamed settings](/framework/core/config/#renamed-settings)). The
 administrator creates the application and its service account first
 ([what the platform needs](#what-the-platform-needs-before-the-first-sync)).
 
@@ -33184,30 +33206,30 @@ The options each language adds to the wiring:
 The settings, with the secret taken from the environment:
 
 ```yaml title="config/application.yaml"
-flowcatalyst:
+logres:
   base-url: https://platform.example.com
   application: orders
   client-id: orders-service
-  # client-secret: from the environment, FLOWCATALYST_CLIENT_SECRET
+  # client-secret: from the environment, LOGRES_CLIENT_SECRET
 ```
 
 | Key | Type | Default | Meaning |
 |---|---|---|---|
-| `flowcatalyst.enabled` | boolean | `true` | `false` makes the module inert: none of the settings below is needed, the catalog is empty, and every client method fails (Go: `ErrDisabled`; Java: `PlatformClient.isEnabled()` is false and the other methods throw; Rust: `PlatformClient::enabled()` is false and calls return `PlatformError` with code `"DISABLED"`). |
-| `flowcatalyst.base-url` | URL | required while enabled | Absolute `http(s)` URL of the platform. |
-| `flowcatalyst.application` | string | required while enabled | This application's code on the platform, `[a-z][a-z0-9-]*`. |
-| `flowcatalyst.client-id` | string | required while enabled | OAuth client id of the application's service account. |
-| `flowcatalyst.client-secret` | secret | required while enabled | Its secret. Use `FLOWCATALYST_CLIENT_SECRET` or `config/secrets.local.yaml` ([Configuration](/framework/core/config/)). |
-| `flowcatalyst.timeout` | duration | `30s` | Timeout of the module's own calls to the platform. Must be positive. |
-| `flowcatalyst.subscription-target-base-url` | URL | none | What subscription (and scheduled-job) targets given as a path resolve against. |
-| `flowcatalyst.sync.on-boot` | boolean | `false` | Also sync definitions in the started phase. Failures are logged, never fatal. |
-| `flowcatalyst.outbox.stale-after` | duration | `5m` | The `outbox` health check is down when the oldest undelivered row is older than this. Must be positive. |
-| `flowcatalyst.receivers.*` | | | The receivers' settings, on the [Receivers](/framework/logres/receivers/#settings) page. |
+| `logres.enabled` | boolean | `true` | `false` makes the module inert: none of the settings below is needed, the catalog is empty, and every client method fails (Go: `ErrDisabled`; Java: `PlatformClient.isEnabled()` is false and the other methods throw; Rust: `PlatformClient::enabled()` is false and calls return `PlatformError` with code `"DISABLED"`). |
+| `logres.base-url` | URL | required while enabled | Absolute `http(s)` URL of the platform. |
+| `logres.application` | string | required while enabled | This application's code on the platform, `[a-z][a-z0-9-]*`. |
+| `logres.client-id` | string | required while enabled | OAuth client id of the application's service account. |
+| `logres.client-secret` | secret | required while enabled | Its secret. Use `LOGRES_CLIENT_SECRET` or `config/secrets.local.yaml` ([Configuration](/framework/core/config/)). |
+| `logres.timeout` | duration | `30s` | Timeout of the module's own calls to the platform. Must be positive. |
+| `logres.subscription-target-base-url` | URL | none | What subscription (and scheduled-job) targets given as a path resolve against. |
+| `logres.sync.on-boot` | boolean | `false` | Also sync definitions in the started phase. Failures are logged, never fatal. |
+| `logres.outbox.stale-after` | duration | `5m` | The `outbox` health check is down when the oldest undelivered row is older than this. Must be positive. |
+| `logres.receivers.*` | | | The receivers' settings, on the [Receivers](/framework/logres/receivers/#settings) page. |
 | Any other key under `flowcatalyst` | | | Fails start-up, listing the keys the module reads (it claims the component). While enabled, a missing or malformed setting fails start-up with one error naming every one. |
 
 ## When you need the module, and when you do not
 
-You need it to publish events or dispatch jobs, receive deliveries, declare roles, or call platform APIs: the framework has no local fan-out, subscription or job dispatch. An application that only wants the token or the sync [registers no handlers](/framework/logres/receivers/#applications-that-only-want-the-token). Without a platform, set `flowcatalyst.enabled: false` or use the stand-in ([testing](#testing)).
+You need it to publish events or dispatch jobs, receive deliveries, declare roles, or call platform APIs: the framework has no local fan-out, subscription or job dispatch. An application that only wants the token or the sync [registers no handlers](/framework/logres/receivers/#applications-that-only-want-the-token). Without a platform, set `logres.enabled: false` or use the stand-in ([testing](#testing)).
 
 Some jobs look like they belong to the module but do not:
 
@@ -33239,7 +33261,7 @@ flowchart LR
 Use cases write to `outbox_messages` and the relay posts the rows; the client calls the platform as the service account; the platform signs deliveries back to the receivers. When the platform cannot be reached, requests to your application keep being served. Use cases do
 not call the platform: they still commit, and their outbox rows wait in your database until the relay
 can deliver them; the `outbox` health check turns down once the oldest is older than
-`flowcatalyst.outbox.stale-after`. Only what reads platform data, such as the platform-backed
+`logres.outbox.stale-after`. Only what reads platform data, such as the platform-backed
 [admin](/framework/web/admin/) sections, fails while it is away.
 
 Deliveries to you wait at the platform, which retries them when it is back
@@ -33268,7 +33290,7 @@ Two checks are added, both **informational** ([modules and lifecycle](/framework
 | Check | Down when |
 |---|---|
 | `flowcatalyst` | Fetching a token with the service-account credentials fails (the platform refuses them or cannot be reached, and the cached token has run out). While a receiver has handlers it is also down when the token does not name the application's service principal, because then no handler can run ([who runs the handler](/framework/logres/receivers/#who-runs-the-handler)). |
-| `outbox` | The oldest undelivered `outbox_messages` row (status `PENDING` or `IN_PROGRESS`; terminal failures are not a backlog) is strictly older than `flowcatalyst.outbox.stale-after`. Two `min(created_at)` queries, no writes. Added only when a database module exists and the default database has an `outbox_messages` table; otherwise there is no check and an INFO line says why. |
+| `outbox` | The oldest undelivered `outbox_messages` row (status `PENDING` or `IN_PROGRESS`; terminal failures are not a backlog) is strictly older than `logres.outbox.stale-after`. Two `min(created_at)` queries, no writes. Added only when a database module exists and the default database has an `outbox_messages` table; otherwise there is no check and an INFO line says why. |
 
 To make either decide readiness, list it as critical:
 
@@ -33290,7 +33312,7 @@ The module provides a client acting as the application's own service account. Fo
 cl := fc.Client() // fc is the *logres.Platform from Build
 token, err := cl.AccessToken(ctx) // a config.Secret, cached; never log it
 principal, err := cl.ServicePrincipal(ctx)
-base, err := cl.BaseURL() // flowcatalyst.base-url without a trailing slash
+base, err := cl.BaseURL() // logres.base-url without a trailing slash
 ```
 
 It holds two SDK clients over one token source: the completion calls have their own bounded retry.
@@ -33615,7 +33637,7 @@ The framework's validation is stricter than the platform's:
 | Rule | Detail |
 |---|---|
 | Segments | Lowercase `[a-z0-9][a-z0-9_-]*`. |
-| Codes | Event type, permission and process codes start with `flowcatalyst.application`. Codes are unique across modules. |
+| Codes | Event type, permission and process codes start with `logres.application`. Codes are unique across modules. |
 | Role names | Carry no `app:` prefix (the platform adds it). |
 | Cron | **Six fields, seconds first.** |
 | Subscription | Names at least one event type, and a target that is an absolute URL, or a path when `subscription-target-base-url` is set (a path target without the base fails start-up). |
@@ -33689,7 +33711,7 @@ FlowCatalyst.Service fc =
         .build();
 ```
 
-The builder reads the admin sections from `boot`. The refusal is made even when `flowcatalyst.enabled` is false, and `fc.sync().run(...)` makes it again before it sends anything (an `IllegalStateException`).
+The builder reads the admin sections from `boot`. The refusal is made even when `logres.enabled` is false, and `fc.sync().run(...)` makes it again before it sends anything (an `IllegalStateException`).
 
 #### TypeScript
 
@@ -33786,7 +33808,7 @@ java -jar app.jar sync # a Java jar
 | Failure | Each category is its own SDK call, so one failure does not stop the others. One line per category, for example `ROLES SYNCED sent=2 created=1 updated=1 deleted=0`. |
 | Idempotent | Running it again with unchanged definitions changes nothing. |
 | When it runs | After services are built and **before** any `boot` hook; no server starts. |
-| `flowcatalyst.sync.on-boot: true` | Also syncs in the started phase, logging and continuing on failure. It suits a developer's machine or a single-replica test environment. In production keep it `false`: every replica would otherwise sync on every start and a failure would not stop anything. |
+| `logres.sync.on-boot: true` | Also syncs in the started phase, logging and continuing on failure. It suits a developer's machine or a single-replica test environment. In production keep it `false`: every replica would otherwise sync on every start and a failure would not stop anything. |
 
 <LangOnly lang="Java">
 
@@ -33843,7 +33865,7 @@ if (!applied.ok) {
 }
 ```
 
-`"DRY_RUN"` makes zero HTTP calls. `hasAnyScheduledJobHandler` lets a job without a `targetUrl` resolve to `{base}{receiversPath}/scheduled-jobs`. Each `SyncCategoryOutcome` has `category`, `status` (`"SYNCED"`, `"WOULD_SYNC"`, `"FAILED"`, `"SKIPPED"`), `codes` and `error?`. `FlowCatalystModule` claims the `sync [--dry-run]` command and honours `flowcatalyst.sync.on-boot`; `fc.sync(args)` runs the command in process.
+`"DRY_RUN"` makes zero HTTP calls. `hasAnyScheduledJobHandler` lets a job without a `targetUrl` resolve to `{base}{receiversPath}/scheduled-jobs`. Each `SyncCategoryOutcome` has `category`, `status` (`"SYNCED"`, `"WOULD_SYNC"`, `"FAILED"`, `"SKIPPED"`), `codes` and `error?`. `FlowCatalystModule` claims the `sync [--dry-run]` command and honours `logres.sync.on-boot`; `fc.sync(args)` runs the command in process.
 
 #### Rust
 
@@ -33882,7 +33904,7 @@ The platform has **no default** `targetUrl` for a scheduled job (a job without o
 
 | The job declares | The sync sends | Condition |
 |---|---|---|
-| Nothing | `{subscription-target-base-url}{flowcatalyst.receivers.path}/scheduled-jobs` | The base is set, a scheduled-job handler is registered and the receivers are enabled. Without the base nothing is guessed. |
+| Nothing | `{subscription-target-base-url}{logres.receivers.path}/scheduled-jobs` | The base is set, a scheduled-job handler is registered and the receivers are enabled. Without the base nothing is guessed. |
 | A path (`/internal/run`) | The path resolved against the base, like a subscription's | The base is set. |
 | An absolute URL | The URL as declared | None. |
 
@@ -33898,7 +33920,7 @@ For example, the standalone poller, run beside the application:
 logres outbox \
   --source-db-url 'postgres://user:pass@db-host:5432/app' \
   --target-url https://platform.example.com \
-  --client-id orders-service --client-secret "$FLOWCATALYST_CLIENT_SECRET"
+  --client-id orders-service --client-secret "$LOGRES_CLIENT_SECRET"
 ```
 
 Every flag and environment variable is in the [logres reference](/reference/logres-cli/); see also [the transactional outbox](/concepts/outbox/) and [the outbox processor](/platform/outbox-processor/).
@@ -33907,7 +33929,7 @@ Every flag and environment variable is in the [logres reference](/reference/logr
 |---|---|
 | Which relay | The platform server's own processor (`logres-server` with `FC_OUTBOX_ENABLED=true` and `FC_OUTBOX_PLATFORM_URL`) runs over the **platform's** database pool and does not read an application's separate PostgreSQL. Use it only when the application's `outbox_messages` lives in the platform's database. |
 | Settings | Every setting is a flag or an environment variable (the flag wins). A `.env` file in the working directory, or the file named by `--env-file`, is loaded without overriding the real environment. |
-| Credentials | The client id and secret fall back from `FC_OUTBOX_CLIENT_ID` / `FC_OUTBOX_CLIENT_SECRET` to `FLOWCATALYST_CLIENT_ID` / `FLOWCATALYST_CLIENT_SECRET`, so the service's own variables serve both. The poller mints and refreshes the token with the client-credentials grant. The service account needs the batch-ingest permissions that the platform's `application-service` role carries. |
+| Credentials | The client id and secret fall back from `FC_OUTBOX_CLIENT_ID` / `FC_OUTBOX_CLIENT_SECRET` to the service's `LOGRES_CLIENT_ID` / `LOGRES_CLIENT_SECRET` (or their older `FLOWCATALYST_*` spelling), so the service's own variables serve both. The poller mints and refreshes the token with the client-credentials grant. The service account needs the batch-ingest permissions that the platform's `application-service` role carries. |
 | Delivery | Claims rows with `FOR UPDATE SKIP LOCKED`, posts by row type (`EVENT` to `/api/events/batch`, `DISPATCH_JOB` to `/api/dispatch-jobs/batch`, `AUDIT_LOG` to `/api/audit-logs/batch`) and deletes a row once the platform accepts it, so the table holds only the backlog. |
 | Table creation | By default (`--init-schema`, `FC_OUTBOX_INIT_SCHEMA=true`) it runs `CREATE TABLE IF NOT EXISTS outbox_messages` and its three indexes at start-up. The framework's migration is a plain `CREATE TABLE`, so if the poller starts first on an empty database, the application's first migration fails with `relation "outbox_messages" already exists` and every restart fails the same way. Set `FC_OUTBOX_INIT_SCHEMA=false` for a poller beside a framework application: it then runs no DDL and waits for the table. `logres outbox create-table` creates the table without running the poller, for a database nothing else migrates. |
 | Several pollers | They elect a leader through a lock in the source database (on by default), so you can run one beside each replica: only the leader claims and sends, and the order of a message group holds across a takeover ([`logres outbox` in production](/platform/outbox-processor/#logres-outbox-in-production)). |
@@ -33922,7 +33944,7 @@ Every flag and environment variable is in the [logres reference](/reference/logr
 | Assigning the application's roles before the first sync | They do not exist on the platform until the sync has created them. | Sync first, then assign. |
 | Renaming the suggested admin role | It creates a new role; the people who held the old one lose it. | Give the new role to the people who held the old one. |
 | Five-field cron expressions | Start-up fails: the framework requires six fields, seconds first. | `0 0 2 * * *` |
-| A path target without `flowcatalyst.subscription-target-base-url` | Start-up fails. A scheduled job without a target, when no base is set, fails every firing on the platform with `No target URL configured for job`. | Set the base, or declare an absolute URL. |
+| A path target without `logres.subscription-target-base-url` | Start-up fails. A scheduled job without a target, when no base is set, fails every firing on the platform with `No target URL configured for job`. | Set the base, or declare an absolute URL. |
 | Running the Java `sync --dry-run` against a database you must not change | Building the services applies pending migrations. | Set `migrate: false` for that run ([above](#syncing)). |
 | Leaving the poller's `--init-schema` on beside a framework application | If the poller creates `outbox_messages` before the application's migration runs, that migration fails and the application cannot start. | `FC_OUTBOX_INIT_SCHEMA=false` |
 | Turning off the poller's leader election with several pollers | With `--leader=false` there is no election, and two pollers on one outbox no longer keep a message group's order. | Leave the default on unless something else guarantees one poller. |
@@ -33932,7 +33954,7 @@ Every flag and environment variable is in the [logres reference](/reference/logr
 
 ## Receivers
 
-The module mounts `POST /fc/dispatch` and `POST /fc/scheduled-jobs`: see [Receivers](/framework/logres/receivers/). A receiver with no handler answers `404`; `flowcatalyst.receivers.enabled: false` removes both routes.
+The module mounts `POST /fc/dispatch` and `POST /fc/scheduled-jobs`: see [Receivers](/framework/logres/receivers/). A receiver with no handler answers `404`; `logres.receivers.enabled: false` removes both routes.
 
 ## Where the pieces live
 
@@ -34134,10 +34156,10 @@ Registration is checked at once: a duplicate or malformed pattern fails start-up
 
 | Fact | Detail |
 |---|---|
-| Prefix | `flowcatalyst.receivers.path` (default `/fc`). Needs the HTTP module. No session and no request-context requirement: the signature is the authentication. |
-| Target URL | You point the dispatch connection's (or the job's) target at these routes. The framework sets it only for a scheduled job's target, when `flowcatalyst.subscription-target-base-url` is set ([sync](/framework/logres/module/#what-the-platform-needs-before-the-first-sync)). |
+| Prefix | `logres.receivers.path` (default `/fc`). Needs the HTTP module. No session and no request-context requirement: the signature is the authentication. |
+| Target URL | You point the dispatch connection's (or the job's) target at these routes. The framework sets it only for a scheduled job's target, when `logres.subscription-target-base-url` is set ([sync](/framework/logres/module/#what-the-platform-needs-before-the-first-sync)). |
 | No handler, no answer | A receiver without a handler answers `404 NOT_FOUND` before the signature is looked at. |
-| Switched off | `flowcatalyst.receivers.enabled: false` removes both routes even when handlers exist; `flowcatalyst.enabled: false` mounts nothing either ([token-only applications](#applications-that-only-want-the-token)). |
+| Switched off | `logres.receivers.enabled: false` removes both routes even when handlers exist; `logres.enabled: false` mounts nothing either ([token-only applications](#applications-that-only-want-the-token)). |
 | Background | [Dispatch jobs](/concepts/dispatch-jobs/), [Scheduled jobs](/concepts/scheduled-jobs/), [Delivery](/concepts/delivery/), [Webhook signatures](/reference/webhook-signatures/) and the [Logres specification](/framework/specs/logres/). |
 
 ## When to use a receiver, and when not to
@@ -34445,7 +34467,7 @@ receivers.on_dispatch_named(
 
 `receivers.mount(&mut router)` mounts `POST {prefix}/dispatch/{endpoint}` only for registered named endpoints (others answer `404` before signature verification). Names match `[a-z0-9][a-z0-9._-]{0,63}`; a malformed name returns `Err`.
 
-Each consumer then gets a subscription targeting its endpoint (a path resolves against `flowcatalyst.subscription-target-base-url`, prefix included; see [declaring definitions](/framework/logres/module/#declaring-definitions)). Billing's, in a pool of its own:
+Each consumer then gets a subscription targeting its endpoint (a path resolves against `logres.subscription-target-base-url`, prefix included; see [declaring definitions](/framework/logres/module/#declaring-definitions)). Billing's, in a pool of its own:
 
 #### Go
 
@@ -34570,8 +34592,8 @@ Also `resolve_dispatch_target(base_url, prefix, endpoint)`; both return `Result<
 | Empty name | The default endpoint: `{base}{path}/dispatch` |
 | Trailing slash and prefix | The base's trailing slash is dropped and the configured prefix used: base `https://orders.example.com/` and `receivers.path` `/hooks/platform` give `https://orders.example.com/hooks/platform/dispatch/reminders` |
 | Malformed name | Refused with the registration's message, `dispatch endpoint 'BadName' is malformed: use [a-z0-9][a-z0-9._-]{0,63}` (Go and Rust return the error, Java throws `IllegalArgumentException`) |
-| No base URL | Refused, naming `flowcatalyst.subscription-target-base-url`, because a job's target must be absolute (Go and Rust return an error, Java throws `IllegalStateException`). Set it in every environment that writes such jobs, tests included |
-| Module disabled | Still composed (`flowcatalyst.enabled` false), though nothing delivers the job |
+| No base URL | Refused, naming `logres.subscription-target-base-url`, because a job's target must be absolute (Go and Rust return an error, Java throws `IllegalStateException`). Set it in every environment that writes such jobs, tests included |
+| Module disabled | Still composed (`logres.enabled` false), though nothing delivers the job |
 | Handler not checked | Nothing ties the target to a registered endpoint: a job sent to a name with no handler is `404` on delivery, so keep the name in one constant for registration and address |
 | Subscriptions | Do not need it: a path target (`/fc/dispatch/billing`) is resolved by the definition sync against the same base URL |
 
@@ -34590,7 +34612,7 @@ The most specific wins: exact, then the longest family, then `*`. Segments are `
 | Context | Value |
 |---|---|
 | client | The client code (such as `acme`, never the `clt_...` id) from the `{id}:{code}` of the `X-Logres-Client` header (legacy `X-FlowCatalyst-Client`), or `_platform` (no real client identifier can equal it) for a platform-scoped job and for every scheduled job |
-| application | `flowcatalyst.application` |
+| application | `logres.application` |
 | correlation id | The envelope's when printable ASCII with no spaces and at most 200 characters, else generated |
 | execution id | The dispatch job id or the scheduled-job instance id |
 | principal, cause | [Who runs the handler](#who-runs-the-handler) |
@@ -34617,7 +34639,7 @@ Every handler runs as the **application's service principal** (kind `SERVICE`), 
 | Where it shows | Each event's `causationId` and `contextData` entries `principalId` and `executionId`, and the audit row's `principalId`. The platform's audit entry has no causation field, so the job id reaches the events, not the audit row. |
 | Why the instance id | A scheduled job fires many times; with the job id every run would look like one cause. |
 | Why empty permissions | The service account's permissions are the platform's (`platform:application-service:...`), not the application's; admit receiver runs by principal kind instead (below). |
-| Where the id comes from | The `sub` of the client-credentials token fetched with `flowcatalyst.client-id` and `client-secret`, with `type: SERVICE`. Read once per token, picked up again on renewal. The token came from the platform's token endpoint, so its signature is not checked. |
+| Where the id comes from | The `sub` of the client-credentials token fetched with `logres.client-id` and `client-secret`, with `type: SERVICE`. Read once per token, picked up again on renewal. The token came from the platform's token endpoint, so its signature is not checked. |
 | Which account signs a delivery | The platform chooses: the service account of the job's connection when it names one, else (a job with no subscription) the oldest active service account of the application named by the job code's first segment. The receiver's secret must be that account's ([two secrets](#why-there-can-be-two-secrets)); the order is in [Who signs a delivery](/concepts/subscriptions-and-connections/#who-signs-a-delivery). |
 | How to read it | Go `ServicePrincipal(ctx)` (a token without one is `ErrNoServicePrincipal`), Java `servicePrincipal()`, Rust `service_principal().await` |
 
@@ -34685,16 +34707,16 @@ async fn authorize(
 
 ## Settings
 
-Keys live under `flowcatalyst.receivers.` and can come from the environment ([Configuration](/framework/core/config/)). Most applications set only the secret. For example:
+Keys live under `logres.receivers.` and can come from the environment ([Configuration](/framework/core/config/)). Most applications set only the secret. For example:
 
 ```yaml title="config/application.yaml"
-flowcatalyst:
+logres:
   application: orders
   receivers:
     path: /fc
     dispatch-timeout: 25s
     # secrets belong in the environment:
-    # FLOWCATALYST_RECEIVERS_SIGNING_SECRET
+    # LOGRES_RECEIVERS_SIGNING_SECRET
 ```
 
 Durations are `30s`, `10m` and so on.
@@ -34733,7 +34755,7 @@ after the first run is cancelled. If you raise a subscription's `timeoutSeconds`
 Dispatch jobs are signed by the service account of the subscription (or its connection), scheduled jobs by the application's. They may be different accounts with different secrets. For example, when they differ:
 
 ```yaml title="config/application.yaml"
-flowcatalyst:
+logres:
   receivers:
     dispatch:
       signing-secret: ${DISPATCH_SECRET}
@@ -35095,9 +35117,9 @@ When the job tracks completion the outcome is reported to the platform; when it 
 An application that uses the module only for its service-account token, the definition sync or the health check (an ingestor, say) registers no handlers. A receiver with no handler answers `404 NOT_FOUND`, the same body as an unknown route, before the signature is looked at, and needs no secret. To remove the routes entirely:
 
 ```yaml title="config/application.yaml"
-flowcatalyst:
+logres:
   receivers:
-    enabled: false # or FLOWCATALYST_RECEIVERS_ENABLED=false
+    enabled: false # or LOGRES_RECEIVERS_ENABLED=false
 ```
 
 | With `enabled: false` | Detail |
@@ -35142,7 +35164,7 @@ The legacy names `X-FlowCatalyst-Signature` and `X-FlowCatalyst-Timestamp` are r
 | `dispatch-timeout` at or above the subscription's timeout | The platform retries while the first run is still going; the two overlap. | Keep it below. |
 | Ignoring cancellation | After a timeout the context is cancelled (Go) or the thread interrupted (Java), but code that never checks keeps running beside the retry. | Check for cancellation. |
 | Registering after `Routes()` (Go) | The registry is sealed and registration returns `ErrSealed`. | Register first. |
-| A person's developer credentials as `flowcatalyst.client-id` and `client-secret` | The token's `type` is `USER`, so every delivery is `503` and nothing runs; the `flowcatalyst` health check says why. | The application's service account. |
+| A person's developer credentials as `logres.client-id` and `client-secret` | The token's `type` is `USER`, so every delivery is `503` and nothing runs; the `flowcatalyst` health check says why. | The application's service account. |
 | One secret where the dispatch and scheduled-job signers differ | Deliveries from the other account fail `401 INVALID_SIGNATURE`, terminal on the platform. | Set `dispatch.signing-secret` and `scheduled-jobs.signing-secret`. |
 | `AlwaysConcurrent` on a job the platform defines as exclusive | Every firing is skipped with `not-registered-for-exclusive-run`. | Define the job with `concurrent` true, or register it exclusive. |
 
@@ -35285,12 +35307,12 @@ Requests go through `seroni_http::TestClient` with no socket. Inject a `FixedClo
 | Go `DeliverTo(ctx, receivers, endpoint, signing, job)` | The same to `{receivers}/dispatch/{endpoint}`; an empty name is the default endpoint, a malformed one is an error. |
 | Go `Job.ContextData` | `[]fakeplatform.ContextEntry`, sent in order; `JobFromEvent` copies the event's `contextData`, `JobFromOutbox` the item's `metadata`, as the platform does. |
 | Go `Fire(ctx, receivers, signing, firing)` | Posts a `Firing` (job code, instance id, tracking, concurrency, timeout, payload; times default to the signing time) to `{receivers}/scheduled-jobs`. |
-| Java `FakePlatform`, `TestClient`, `ReceiverTesting` | `FakePlatform` (in `seroni-testing`, a plain test-scoped JAR) serves the token endpoint and records scheduled-job instance calls (`instanceCalls`, `awaitInstanceCalls`, `failInstanceCalls` to make them fail). `TestClient` (in `seroni-http`) posts without a socket; `ReceiverTesting` (in `seroni-logres`) signs and sends. Build the application with `FLOWCATALYST_BASE_URL` pointing at the fake, `FLOWCATALYST_RECEIVERS_SIGNING_SECRET` and an injected `InstantSource`. |
+| Java `FakePlatform`, `TestClient`, `ReceiverTesting` | `FakePlatform` (in `seroni-testing`, a plain test-scoped JAR) serves the token endpoint and records scheduled-job instance calls (`instanceCalls`, `awaitInstanceCalls`, `failInstanceCalls` to make them fail). `TestClient` (in `seroni-http`) posts without a socket; `ReceiverTesting` (in `seroni-logres`) signs and sends. Build the application with `LOGRES_BASE_URL` pointing at the fake, `LOGRES_RECEIVERS_SIGNING_SECRET` and an injected `InstantSource`. |
 | Java `Delivery.ofJob(payload)`, `ofEvent(payload, jobId)` | From a `DISPATCH_JOB` or `EVENT` row; `ofEvent` sends the event's `contextData`, `ofJob` the item's `metadata`. `deliver` signs and sends; `firingBody(now, jobCode, instanceId)` and `fire(...)` do the same for a firing (cron, tracks completion, not concurrent). |
 | Java `withContextData` | A data-only delivery has no envelope, so it throws `IllegalStateException` there. |
 | Java client header | The fake maps client code `acme` to `clt_acme:acme`. A job without a client code (or `_platform`) gets no header, and a data-only body is its payload alone. |
 | Java `deliver(..., endpoint, delivery)` | Posts to `/fc/dispatch/{endpoint}`; an empty name is the default endpoint, a malformed one throws `IllegalArgumentException` before sending. |
-| Java prefix | `ReceiverTesting` always posts under `/fc` and ignores `flowcatalyst.receivers.path`; another prefix signs with `Delivery.headers` and posts to its own path. Also `signature`, `timestamp`, `headers` for a real socket. |
+| Java prefix | `ReceiverTesting` always posts under `/fc` and ignores `logres.receivers.path`; another prefix signs with `Delivery.headers` and posts to its own path. Also `signature`, `timestamp`, `headers` for a real socket. |
 | Java examples | `DispatchReceiverTest`, `ScheduledJobReceiverTest`, `ReceiverSecretsTest`, `DispatchOnceTest` and `OncePurgeTest` (the last two against embedded PostgreSQL 18 via `PostgresFixture`, no Docker). |
 | TypeScript `verifyReceiverGate({ signingSecret, bearerToken?, requireSignature?, clock? }, headers, body)` | Takes a WHATWG `Headers` or an ordered `readonly HeaderEntry[]`, enforces `X-Logres-*` precedence over legacy `X-FlowCatalyst-*`, returns `Result<void, ReceiverGateFailure>`. |
 | TypeScript `drainBackground()` | After `handleScheduledJob(...)` or posting to `/fc/scheduled-jobs`, `await receivers.drainBackground()` before asserting on completion callbacks. |
@@ -35341,7 +35363,7 @@ Secret password =
     secrets.require(new ClientId("acme"), SecretRef.of("sftp-password"));
 ```
 
-Build `FlowCatalyst.Service fc` first; start-up fails if `flowcatalyst.enabled` is false.
+Build `FlowCatalyst.Service fc` first; start-up fails if `logres.enabled` is false.
 
 #### TypeScript
 
@@ -35386,7 +35408,7 @@ let found = resolver.resolve(&acme, &SecretRef::parse("sftp-password")?).await?;
 `PlatformSecretStore` has no cache of its own: wrap it, as above.
 
 A secret lives in the platform property `(application, section, name)` at the client's scope. The
-application is the one the module is configured for (Java: `flowcatalyst.application`), so a
+application is the one the module is configured for (Java: `logres.application`), so a
 reference cannot name another; the default section is `secrets`. The wire is in the
 [specification](/framework/specs/platform-config/).
 
@@ -35707,7 +35729,7 @@ FlowCatalyst.Service fc =
 platformConfig.mount(routes, fc.client(), secrets);
 ```
 
-`flowcatalyst.application` must equal `APP`; passing `secrets` lets a set or delete evict the cached
+`logres.application` must equal `APP`; passing `secrets` lets a set or delete evict the cached
 value. The section id is `platform-config` ([Admin](/framework/web/admin/)).
 
 | Operation id | Method and path | Permission |
@@ -35934,7 +35956,7 @@ Flags appFlags =
         Flags.Options.defaults().withPollInterval(Duration.ofSeconds(30)));
 ```
 
-`Flags.declare(app)` contributes every declared `FlagDefinition` to `boot`, and `FlowCatalyst.builder(boot).build()` discovers them for `DefinitionSync` (`Category.FLAGS`), with no duplicate registration. `PlatformFlags.driver(fc.client())` fails start-up when `flowcatalyst.enabled` is false.
+`Flags.declare(app)` contributes every declared `FlagDefinition` to `boot`, and `FlowCatalyst.builder(boot).build()` discovers them for `DefinitionSync` (`Category.FLAGS`), with no duplicate registration. `PlatformFlags.driver(fc.client())` fails start-up when `logres.enabled` is false.
 
 #### TypeScript
 
@@ -40559,7 +40581,7 @@ For example, give the UI module the gateway, mount the ticket route, and put a l
 #### Go
 
 ```go {5,7}
-gw, err := platform.PushBaseURL() // {flowcatalyst.base-url}/api
+gw, err := platform.PushBaseURL() // {logres.base-url}/api
 if err != nil {
 	return nil, err
 }
@@ -40579,7 +40601,7 @@ srv, err := httpfw.NewServer(b, web,
 
 ```java {2,5,9}
 Views views = Views.builder(assets)
-    .pushGateway(platform.pushBaseUrl()) // {flowcatalyst.base-url}/api
+    .pushGateway(platform.pushBaseUrl()) // {logres.base-url}/api
     .build();
 PushListeners live = PushListeners.builder(views, pushes).build();
 live.routes(routes); // POST /ui/push/ticket
@@ -40614,7 +40636,7 @@ mint, `pushes.routes({ prefix: "/ui" })`. `fail` stands for your start-up error.
 #### Rust
 
 ```rust {3,5,9-10}
-let gateway = platform.push_base_url()?; // {flowcatalyst.base-url}/api
+let gateway = platform.push_base_url()?; // {logres.base-url}/api
 let config = ViewsConfig::default()
     .with_push_gateway(gateway, app_env);
 let views = Views::new(assets, config)?;
@@ -42503,13 +42525,13 @@ func startWithPlatform(t *testing.T) (*site, *fakeplatform.Platform) {
 	p := fakeplatform.Start()
 	t.Cleanup(p.Close)
 	s := startSite(t, map[string]string{
-		"FLOWCATALYST_ENABLED":       "true",
-		"FLOWCATALYST_SYNC_ON_BOOT":  "false",
-		"FLOWCATALYST_BASE_URL":      p.BaseURL(),
-		"FLOWCATALYST_CLIENT_ID":     fakeplatform.ClientID,
-		"FLOWCATALYST_CLIENT_SECRET": fakeplatform.ClientSecret,
+		"LOGRES_ENABLED":       "true",
+		"LOGRES_SYNC_ON_BOOT":  "false",
+		"LOGRES_BASE_URL":      p.BaseURL(),
+		"LOGRES_CLIENT_ID":     fakeplatform.ClientID,
+		"LOGRES_CLIENT_SECRET": fakeplatform.ClientSecret,
 
-		"FLOWCATALYST_RECEIVERS_SIGNING_SECRET": signingSecret,
+		"LOGRES_RECEIVERS_SIGNING_SECRET": signingSecret,
 	})
 	return s, p
 }
@@ -42542,10 +42564,10 @@ See [Receivers](/framework/logres/receivers/).
 try (FakePlatform platform = FakePlatform.start()) {
   Map<String, String> env =
       Map.of(
-          "FLOWCATALYST_BASE_URL", platform.baseUrl(),
-          "FLOWCATALYST_APPLICATION", "orders",
-          "FLOWCATALYST_CLIENT_ID", FakePlatform.CLIENT_ID,
-          "FLOWCATALYST_CLIENT_SECRET", FakePlatform.CLIENT_SECRET);
+          "LOGRES_BASE_URL", platform.baseUrl(),
+          "LOGRES_APPLICATION", "orders",
+          "LOGRES_CLIENT_ID", FakePlatform.CLIENT_ID,
+          "LOGRES_CLIENT_SECRET", FakePlatform.CLIENT_SECRET);
   // build the app with .environment(env), run sync, then:
   platform.syncedResources(); // for example [roles, event-types, connections]
 }
@@ -42605,7 +42627,7 @@ let named =
     deliver_to(&client, signing_secret, now, "notifications", &delivery).await?;
 ```
 
-`seroni_logres` signs requests and sends them straight through `seroni_http::TestClient`. `TestDelivery::with_context_data(&entries)` overrides the delivery's context data, and `signed_request(...)` builds the raw signed `seroni_http::Request`. To test **definition sync** or `PlatformClient` calls, bind an ephemeral `axum::Router` on `127.0.0.1:0`, record the incoming requests, return scripted JSON, and point `FLOWCATALYST_BASE_URL` at `http://{addr}`. See [Receivers](/framework/logres/receivers/).
+`seroni_logres` signs requests and sends them straight through `seroni_http::TestClient`. `TestDelivery::with_context_data(&entries)` overrides the delivery's context data, and `signed_request(...)` builds the raw signed `seroni_http::Request`. To test **definition sync** or `PlatformClient` calls, bind an ephemeral `axum::Router` on `127.0.0.1:0`, record the incoming requests, return scripted JSON, and point `LOGRES_BASE_URL` at `http://{addr}`. See [Receivers](/framework/logres/receivers/).
 
 ## Testing locks
 
@@ -43955,7 +43977,7 @@ database:
 ```
 
 Set `DATABASE_INSTANCES_MAIN_PASSWORD` rather than editing the file, or put secrets in
-`config/secrets.local.yaml` (never committed). The Java file also has `flowcatalyst.enabled: false`, so
+`config/secrets.local.yaml` (never committed). The Java file also has `logres.enabled: false`, so
 that example runs with no platform. The TypeScript example's file names database `orders` on `127.0.0.1`, and its `serve` reads the sign-in settings from the environment.
 
 ## Step 8: Running a scenario
@@ -44635,7 +44657,7 @@ definitions
         .tracking(true));
 ```
 
-The subscription's target is a path (`/fc/dispatch`) resolved against `flowcatalyst.subscription-target-base-url`, the service's own address as the platform sees it. See [the module page](/framework/logres/module/#syncing) for what the platform needs before the first sync.
+The subscription's target is a path (`/fc/dispatch`) resolved against `logres.subscription-target-base-url`, the service's own address as the platform sees it. See [the module page](/framework/logres/module/#syncing) for what the platform needs before the first sync.
 
 ### A per-client credential never leaves its client
 
@@ -44883,8 +44905,8 @@ The service reads `config/application.yaml`. Never point a test at a database yo
 | Setting | Default | Override |
 |---|---|---|
 | Database | `localhost:5432`, named `app` | `DATABASE_INSTANCES_MAIN_URL` |
-| Platform connection | Off (`flowcatalyst.enabled: false`) | `FLOWCATALYST_ENABLED=true`, `FLOWCATALYST_BASE_URL`, `FLOWCATALYST_CLIENT_ID`, `FLOWCATALYST_CLIENT_SECRET` |
-| Delivery signature | none | `FLOWCATALYST_RECEIVERS_SIGNING_SECRET`, the secret of the subscription's connection |
+| Platform connection | Off (`logres.enabled: false`) | `LOGRES_ENABLED=true`, `LOGRES_BASE_URL`, `LOGRES_CLIENT_ID`, `LOGRES_CLIENT_SECRET` |
+| Delivery signature | none | `LOGRES_RECEIVERS_SIGNING_SECRET`, the secret of the subscription's connection |
 
 ## What you built, and why it is shaped this way
 

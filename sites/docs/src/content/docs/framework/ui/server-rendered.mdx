@@ -2131,7 +2131,7 @@ For example, give the UI module the gateway, mount the ticket route, and put a l
 <TabItem label="Go">
 
 ```go {5,7}
-gw, err := platform.PushBaseURL() // {flowcatalyst.base-url}/api
+gw, err := platform.PushBaseURL() // {logres.base-url}/api
 if err != nil {
 	return nil, err
 }
@@ -2152,7 +2152,7 @@ srv, err := httpfw.NewServer(b, web,
 
 ```java {2,5,9}
 Views views = Views.builder(assets)
-    .pushGateway(platform.pushBaseUrl()) // {flowcatalyst.base-url}/api
+    .pushGateway(platform.pushBaseUrl()) // {logres.base-url}/api
     .build();
 PushListeners live = PushListeners.builder(views, pushes).build();
 live.routes(routes); // POST /ui/push/ticket
@@ -2189,7 +2189,7 @@ mint, `pushes.routes({ prefix: "/ui" })`. `fail` stands for your start-up error.
 <TabItem label="Rust">
 
 ```rust {3,5,9-10}
-let gateway = platform.push_base_url()?; // {flowcatalyst.base-url}/api
+let gateway = platform.push_base_url()?; // {logres.base-url}/api
 let config = ViewsConfig::default()
     .with_push_gateway(gateway, app_env);
 let views = Views::new(assets, config)?;

@@ -159,7 +159,7 @@ Flags appFlags =
         Flags.Options.defaults().withPollInterval(Duration.ofSeconds(30)));
 ```
 
-`Flags.declare(app)` contributes every declared `FlagDefinition` to `boot`, and `FlowCatalyst.builder(boot).build()` discovers them for `DefinitionSync` (`Category.FLAGS`), with no duplicate registration. `PlatformFlags.driver(fc.client())` fails start-up when `flowcatalyst.enabled` is false.
+`Flags.declare(app)` contributes every declared `FlagDefinition` to `boot`, and `FlowCatalyst.builder(boot).build()` discovers them for `DefinitionSync` (`Category.FLAGS`), with no duplicate registration. `PlatformFlags.driver(fc.client())` fails start-up when `logres.enabled` is false.
 
 </TabItem>
 <TabItem label="TypeScript">

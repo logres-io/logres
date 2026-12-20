@@ -254,7 +254,7 @@ Some things look like configuration but are code. Ask whether one application co
 
 | Configuration: one setting of the service or a connection | Code: there can be many, each with a policy |
 |---|---|
-| `app.*`, `http.*`, `flowcatalyst.*`, `auth.*`, instances with pools | rate limiters, loops, lock and secret stores, named HTTP clients |
+| `app.*`, `http.*`, `logres.*`, `auth.*`, instances with pools | rate limiters, loops, lock and secret stores, named HTTP clients |
 
 A key that moved to code **fails start-up** when it is still in a file ([Removed keys](#removed-keys-and-claimed-components)).
 
@@ -514,7 +514,7 @@ The key uppercased, with `.` and `-` replaced by `_`. The environment is **never
 ```sh title="Environment"
 MAIL_HOST=smtp.acme.example               # mail.host
 HTTP_PORT=8080                            # http.port
-FLOWCATALYST_CLIENT_SECRET=...            # flowcatalyst.client-secret
+LOGRES_CLIENT_SECRET=...            # logres.client-secret
 DATABASE_INSTANCES_MAIN_URL=jdbc:...      # database.instances.main.url
 ```
 
@@ -536,7 +536,7 @@ mail:            # the component, claimed by the mail module
     host: smtp.acme.example   # the path: smtp.host (key mail.smtp.host)
 ```
 
-Planned, not built: settings held by the Logres platform, addressed as `{application}:{component}` plus the path (`orders:mail`, `smtp.host`). The application code comes from `flowcatalyst.application` and is never written in a key. The framework's own components (`app`, `http`, `database`, `redis`, `flowcatalyst`, `auth`) can never be stored there.
+Planned, not built: settings held by the Logres platform, addressed as `{application}:{component}` plus the path (`orders:mail`, `smtp.host`). The application code comes from `logres.application` and is never written in a key. The framework's own components (`app`, `http`, `database`, `redis`, `logres`, `auth`) can never be stored there.
 
 ## Named instances
 
@@ -584,7 +584,7 @@ Name the instance in a file; then `DATABASE_INSTANCES_MAIN_URL` or `DATABASE_INS
 | `tracing.*` | exporter, sampling, limits ([Tracing](/framework/core/tracing-and-logging/)) | exporter `none` | core |
 | `http.*` (host, port, body size, timeouts, metrics, CORS) | | | [HTTP](/framework/web/http/) |
 | `http-client.max-connections-per-host`, `http-client.event-loops` (Java only) | integer | `50`, `2` | [HTTP client](/framework/web/http-client/) |
-| `flowcatalyst.*`, `flowcatalyst.receivers.*` | | | [Logres module](/framework/logres/module/), [Receivers](/framework/logres/receivers/) |
+| `logres.*`, `logres.receivers.*` | | | [Logres module](/framework/logres/module/), [Receivers](/framework/logres/receivers/) |
 | `auth.*` (issuer, client id and secret, public base URL, cookie keys) | | | [Sessions and login](/framework/web/sessions-and-login/) |
 | `push.*` | | | [Push](/framework/web/push/) |
 
@@ -669,7 +669,7 @@ mail:
 | Removed-key list | `config.FrameworkRemovedKeys()` | `KeyRules.frameworkRemovedKeys()` | `FRAMEWORK_REMOVED_KEYS` | `seroni_core::config::framework_removed_keys()` |
 | Claim a component | `Declarer.ClaimComponent` | `Declarer.claimComponent` | `d.claimComponent` in `declare` | `d.claim_component` in `Module::declare` |
 
-The framework claims `app`, `http`, `http-client`, `locks`, `secrets`, `flowcatalyst`, `auth`, `object-stores`, `push`, `flags`, `tracing`, `client-lifecycle` (and `idempotency` in Java). Two claims of one component fail start-up. A component nobody claims is not checked at all, and environment variables are never checked for unknown keys.
+The framework claims `app`, `http`, `http-client`, `locks`, `secrets`, `logres` (and its older spelling `flowcatalyst`, see [Renamed settings](#renamed-settings)), `auth`, `object-stores`, `push`, `flags`, `tracing`, `client-lifecycle` (and `idempotency` in Java). Two claims of one component fail start-up. A component nobody claims is not checked at all, and environment variables are never checked for unknown keys.
 
 ### Migrating older configuration
 
@@ -761,6 +761,26 @@ clients.register(
                 .build()))
         .build());
 ```
+
+
+### Renamed settings
+
+A module can rename a setting without breaking a deployment: the old key stays readable as a **legacy key** of the setting. The Logres module is the first user. Its settings are `logres.*` (`LOGRES_*` in the environment), and the older `flowcatalyst.*` (`FLOWCATALYST_*`) spelling is still read.
+
+| Question | Answer |
+|---|---|
+| Does an old deployment still start? | Yes. A value under the legacy key is the value of the setting. |
+| What tells me to rename? | One `WARN` line per setting at start-up, naming the legacy key, the new key and the source. It never prints the value. |
+| Which value wins? | Each source is read on its own, then the usual order applies: an environment variable in the old spelling still beats a file in the new one. |
+| Can I use both spellings? | Not in one source. A file (or the environment) that gives both `logres.base-url` and `flowcatalyst.base-url` fails start-up, even when the values are equal. Different sources may differ, so you can rename the file first and the deployed variables later. |
+| What about a misspelt key? | A key nobody declared fails start-up under either spelling: the module claims both `logres` and `flowcatalyst`. |
+| Where do I see what is in use? | The settings report and the admin configuration page show the new key and, when the value came from the old spelling, say so. |
+
+Rename by replacing the prefix: `flowcatalyst.receivers.signing-secret` becomes `logres.receivers.signing-secret`, and `FLOWCATALYST_CLIENT_SECRET` becomes `LOGRES_CLIENT_SECRET`. Nothing else about a setting changes: its type, default, range and secrecy are the same.
+
+:::note
+`logres init --framework` still writes the older spelling, so a freshly scaffolded service starts with the warnings. They are harmless; rename when convenient.
+:::
 
 ## Secrets
 

@@ -299,7 +299,7 @@ _ = checkRefused
 func Begin(ctx context.Context, db *database.DB) (*database.Tx, error)
 ```
 
-Begin starts a READ COMMITTED transaction on db and returns it as the handle [usecase.Defined.RunJoined](/framework/reference/go/usecase/#Defined.RunJoined) takes, for a test that plays the caller owning the transaction (production code gets the handle from flowcatalyst.Once). The test ends it with tx.Conn().Commit or Rollback.
+Begin starts a READ COMMITTED transaction on db and returns it as the handle [usecase.Defined.RunJoined](/framework/reference/go/usecase/#Defined.RunJoined) takes, for a test that plays the caller owning the transaction (production code gets the handle from logres.Once). The test ends it with tx.Conn().Commit or Rollback.
 
 <p class="fc-api-example" id="example-Begin"><strong>Example</strong> <span class="fc-api-src"><code>ExampleBegin</code> in <code>go/usecase/usecasetest/example_test.go</code></span></p>
 

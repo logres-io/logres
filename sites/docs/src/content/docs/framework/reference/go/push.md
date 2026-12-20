@@ -924,7 +924,7 @@ Declare runs at declaration time and states the topics the application's subscri
 ```go
 setup := func(app *fw.App, b *fw.Boot, db *database.DB) {
 	pd := push.Declare(app)
-	pd.Topic("shipping:shipment:{id}", push.Requires("shipping:shipment:read"))
+	pd.Topic("shipping:board", push.Requires("shipping:shipment:read"))
 	pd.Topic("shipping:driver:{principal}:jobs")
 
 	build := func(ctx context.Context) (*push.Pushes, error) {
@@ -2020,7 +2020,7 @@ GatewaySync returns what the application syncs to the platform's gateway: the ru
 
 <p class="fc-api-example" id="example-Pushes_GatewaySync"><strong>Example</strong> <span class="fc-api-src"><code>ExamplePushes_GatewaySync</code> in <code>go/push/example_test.go</code></span></p>
 
-GatewaySync is what the application sends to the platform's push gateway: the declared topic rules and the JWKS of the public ticket keys. The flowcatalyst module sends it with \`sync\` and, when flowcatalyst.sync.on-boot is set, at start-up.
+GatewaySync is what the application sends to the platform's push gateway: the declared topic rules and the JWKS of the public ticket keys. The flowcatalyst module sends it with \`sync\` and, when logres.sync.on-boot is set, at start-up.
 
 ```go
 describe := func(pushes *push.Pushes) {
@@ -2227,7 +2227,7 @@ Ticket mints a ticket (push contract 6.4) granting topics (patterns as in rules,
 
 <p class="fc-api-example" id="example-Pushes_Ticket"><strong>Example</strong> <span class="fc-api-src"><code>ExamplePushes_Ticket</code> in <code>go/push/example_test.go</code></span></p>
 
-The plain mint checks nothing about who may read the topics. Use it only after an access check of the application's own that a rule cannot express, here "this caller may see this shipment"; everywhere else mount TicketRoutes or call TicketUnderRules.
+The plain mint checks nothing about who may read the topics. Use it only after an access check of the application's own that a rule cannot express, here "this caller may see this shipment"; everywhere else mount TicketRoutes or call TicketUnderRules. Declare no rule that matches the topics minted this way: the gateway admits anyone a rule matches, whatever this check says.
 
 ```go
 var pushes *push.Pushes

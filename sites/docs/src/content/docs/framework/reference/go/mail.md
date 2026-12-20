@@ -18,7 +18,7 @@ Package mail is outbound mail, the framework's half (mail contract, docs/contrac
 
 A direct driver is not durable: a crash between the commit and the send, or a provider outage, loses the mail. For a mail that must not be lost, write a dispatch job in the use case and call [Mails.SendAlone](#Mails.SendAlone) from the job's handler (it returns the sender's error, so the job is delivered again), or use the platform driver.
 
-A type is a package-level value given to [Declare](#Declare); a message is made with [New](#New) from the bodies the application rendered (a templ component with the recipient's language for the HTML, a plain function for the text), and added to a use case's plan as the step [Mails.Mail](#Mails.Mail) returns, or sent outside a use case with [Mails.Send](#Mails.Send). Outcomes (sent, delivered, bounced, complained, dropped) come back as platform events, received on a named dispatch endpoint with flowcatalyst.OnMailOutcomes.
+A type is a package-level value given to [Declare](#Declare); a message is made with [New](#New) from the bodies the application rendered (a templ component with the recipient's language for the HTML, a plain function for the text), and added to a use case's plan as the step [Mails.Mail](#Mails.Mail) returns, or sent outside a use case with [Mails.Send](#Mails.Send). Outcomes (sent, delivered, bounced, complained, dropped) come back as platform events, received on a named dispatch endpoint with logres.OnMailOutcomes.
 
 ```go
 var InvoiceIssued = mail.NewType("orders:billing:invoice:issued", "Invoice issued",
@@ -554,7 +554,7 @@ _ = build
 func (d *Declared) Types() []Type
 ```
 
-Types returns the declared message types, in the order given, for the definition sync (flowcatalyst.WithMail).
+Types returns the declared message types, in the order given, for the definition sync (logres.WithMail).
 
 <p class="fc-api-used">Also used in: <a href="#example-Declare">Declare</a></p>
 
@@ -995,7 +995,7 @@ _ = handler
 func (m *Mails) Types() []Type
 ```
 
-Types returns the declared message types, for the definition sync (flowcatalyst.WithMail).
+Types returns the declared message types, for the definition sync (logres.WithMail).
 
 <p class="fc-api-src">Declared in <code>go/mail/module.go</code></p>
 

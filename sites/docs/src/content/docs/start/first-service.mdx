@@ -292,7 +292,7 @@ handler as the application's **service principal**, with the delivered message a
 
 `once` makes the handler's database work happen at most once per dispatch job, even when the
 platform delivers it again. Answer `ack`, `defer` (come back later, no attempt spent) or `reject`
-(never retry). The module's settings (`flowcatalyst.base-url`, `application`, `client-id`,
+(never retry). The module's settings (`logres.base-url`, `application`, `client-id`,
 `client-secret`) are the service account's credentials, the same values `logres init` writes. Point a
 subscription's target at `https://<service>/fc/dispatch`; see
 [receivers](/framework/logres/receivers/).

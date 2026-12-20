@@ -2806,7 +2806,7 @@ type RoleDefinition interface {
 }
 ```
 
-RoleDefinition is one role's name (without the "\<application>:" prefix, as declared for platform sync) and the permission codes it grants. flowcatalyst.Role implements it, so a single role list can drive both platform definition sync and request permission mapping.
+RoleDefinition is one role's name (without the "\<application>:" prefix, as declared for platform sync) and the permission codes it grants. logres.Role implements it, so a single role list can drive both platform definition sync and request permission mapping.
 
 <p class="fc-api-src">Declared in <code>go/auth/authorities.go</code></p>
 

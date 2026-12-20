@@ -67,7 +67,7 @@ Use a run when a person or a client system asks for work that takes more than a 
 | Do several things at once inside one request | An `errgroup` with a limit | Concurrency inside one piece of work does not outlive the request |
 | Work that takes two seconds | Do it in the request | A record, two outbox rows and a delivery are a poor trade |
 
-A run needs the Logres platform to deliver its jobs. With `flowcatalyst.enabled` false it cannot start, except [on your own machine](#running-without-the-platform-on-your-own-machine) when `APP_ENV` is `local` or `test`.
+A run needs the Logres platform to deliver its jobs. With `logres.enabled` false it cannot start, except [on your own machine](#running-without-the-platform-on-your-own-machine) when `APP_ENV` is `local` or `test`.
 
 ## How a run executes
 
@@ -98,7 +98,7 @@ sequenceDiagram
 | Stage | What happens |
 |---|---|
 | Starting | One plan step in a use case: it inserts the `QUEUED` run and writes the **work job** and a **deadline timer** in that transaction. If the use case fails, no run and no jobs exist |
-| Running | The platform delivers the work job to `POST {flowcatalyst.receivers.path}/dispatch/long-runs`. The handler locks the run, loads its checkpoint, and runs steps, each in one transaction with its checkpoint. When the budget (`longrun.delivery-budget`, `10s`) is spent, the last step also queues a **follow-up job** and the delivery is acknowledged |
+| Running | The platform delivers the work job to `POST {logres.receivers.path}/dispatch/long-runs`. The handler locks the run, loads its checkpoint, and runs steps, each in one transaction with its checkpoint. When the budget (`longrun.delivery-budget`, `10s`) is spent, the last step also queues a **follow-up job** and the delivery is acknowledged |
 | States | `QUEUED`, `RUNNING`, then one terminal state (`SUCCEEDED`, `FAILED` or `CANCELLED`) that never changes. Only the worker moves state: cancels and deadlines also run through a delivery |
 | Atomic steps | Writes made through `s.Tx` commit with the checkpoint or roll back |
 | Crash-safe resume | A crashed replica loses only the step in flight; the unacknowledged job is redelivered and resumes from the last checkpoint |
@@ -366,7 +366,7 @@ Three rules keep a step safe:
 
 | Rule | Why |
 |---|---|
-| Keep a step to a second or two: a page of an export, not "the whole export" | A delivery lasts its budget plus one step, and that must end before `flowcatalyst.receivers.dispatch-timeout` (25 s by default) |
+| Keep a step to a second or two: a page of an export, not "the whole export" | A delivery lasts its budget plus one step, and that must end before `logres.receivers.dispatch-timeout` (25 s by default) |
 | Write through `s.Tx` (`s.Tx.Conn()`, or `RunJoined` to emit events and an audit record) | A transaction of your own commits even when the checkpoint does not |
 | `cx` is the service, not the person: the run's client and the application's service principal | `s.StartedBy` tells you who started the run, as a fact |
 
@@ -555,7 +555,7 @@ runs.mount(&mut router);
 | Fact | Detail |
 |---|---|
 | The table grows without bound | The module refuses to start unless the partition manager has it; you choose how long a finished run stays readable |
-| `ServeLongRuns` needs | `flowcatalyst.subscription-target-base-url` (the platform's address for this service) and receivers enabled; a missing one is a start-up problem that names the setting |
+| `ServeLongRuns` needs | `logres.subscription-target-base-url` (the platform's address for this service) and receivers enabled; a missing one is a start-up problem that names the setting |
 | Call order | Before `Platform.Routes()` |
 | It also adds | The [end event](#reacting-when-a-run-ends) type to the definitions your `sync` sends |
 
@@ -1387,7 +1387,7 @@ The event is written for every kind of the application, so a handler checks `d.D
 
 ## Running without the platform, on your own machine
 
-A developer who starts the service alone, with `flowcatalyst.enabled` false, has nothing that delivers a run's jobs, so `longrun.Start` fails. The **local driver** (`longrun.WithLocalDelivery()`, Java `localDelivery()`, TypeScript `localDelivery: true`, Rust `.with_local_delivery()`) delivers them inside the same process, for development and for tests that want a run to finish by itself:
+A developer who starts the service alone, with `logres.enabled` false, has nothing that delivers a run's jobs, so `longrun.Start` fails. The **local driver** (`longrun.WithLocalDelivery()`, Java `localDelivery()`, TypeScript `localDelivery: true`, Rust `.with_local_delivery()`) delivers them inside the same process, for development and for tests that want a run to finish by itself:
 
 <LangTabs>
 <TabItem label="Go">
@@ -1444,7 +1444,7 @@ Refused if combined with `serve_long_runs` / `deliver_to`.
 | Rule | Detail |
 |---|---|
 | Only `APP_ENV` `local` or `test` | Elsewhere the module refuses to start. It is an option in code, not a setting, so no configuration file can switch it on |
-| Not with the platform's receiver | With `flowcatalyst.enabled` true, `ServeLongRuns` fails start-up for a module built this way (a run has one deliverer). With it false, `ServeLongRuns` registers nothing, so leave the call in |
+| Not with the platform's receiver | With `logres.enabled` true, `ServeLongRuns` fails start-up for a module built this way (a run has one deliverer). With it false, `ServeLongRuns` registers nothing, so leave the call in |
 | Everything else is production code | Same record, same two jobs in the outbox; a loop reads the pending job rows four times a second and hands each due one to the worker. Hand-over, retry backoff, the deadline timer, cancel and the end event all work as described here |
 
 What differs, and what a local run does not prove:

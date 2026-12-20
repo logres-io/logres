@@ -552,7 +552,7 @@ The sync sends the canonical `mcp.public-url` and the application's name followe
 | Situation | What happens |
 |---|---|
 | `mcp.enabled` is false | Nothing is sent. The platform treats the list as the complete set and deletes a resource not in it, so a worker with the endpoint off must not take it from the processes that serve it |
-| The platform is off (`flowcatalyst.enabled` false) | Nothing is synced |
+| The platform is off (`logres.enabled` false) | Nothing is synced |
 | `RESOURCE_TAKEN` | Another application holds that URL. Set `mcp.public-url` to your own address, or have an operator sort it out. No agent can get a token for your endpoint until then |
 | `RESOURCE_RESERVED` | The URL is on the platform's own address. Serve the endpoint at your application's own address |
 

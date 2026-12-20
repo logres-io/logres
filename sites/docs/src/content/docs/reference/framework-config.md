@@ -50,8 +50,8 @@ Lowest to highest, a later source wins key by key:
 
 ### Environment variable names
 
-The key upper-cased, with `.` and `-` replaced by `_`: `http.port` is `HTTP_PORT`, `flowcatalyst.client-secret`
-is `FLOWCATALYST_CLIENT_SECRET`. The environment is never scanned; only names derived from declared keys and
+The key upper-cased, with `.` and `-` replaced by `_`: `http.port` is `HTTP_PORT`, `logres.client-secret`
+is `LOGRES_CLIENT_SECRET`. The environment is never scanned; only names derived from declared keys and
 from instance sections are looked up. Because `.`, `-` and `_` all become `_`, two keys that produce the same
 variable (`a.b-c` and `a.b_c`) fail start-up; rename one.
 
@@ -120,35 +120,35 @@ code on the module's builder.
 
 | Key | Type | Default | Meaning |
 |---|---|---|---|
-| `flowcatalyst.enabled` | boolean | `true` | Turns the platform module on. When false, admin calls answer `503 PLATFORM_NOT_CONFIGURED`. |
-| `flowcatalyst.base-url` | URI | none | The platform's base URL. Required while enabled. |
-| `flowcatalyst.application` | string | none | This application's code on the platform, `[a-z][a-z0-9-]*`. Required while enabled. |
-| `flowcatalyst.client-id` | string | none | OAuth client id of the application's service account. Required while enabled. |
-| `flowcatalyst.client-secret` | secret | none | Its secret. Required while enabled. |
-| `flowcatalyst.timeout` | duration | `30s` | Timeout of requests to the platform. |
-| `flowcatalyst.subscription-target-base-url` | URI | none | Base URL that subscription targets given as a path resolve against. |
-| `flowcatalyst.sync.on-boot` | boolean | `false` | Sync definitions to the platform at start-up. Normally the deploy runs the `sync` command instead. |
-| `flowcatalyst.outbox.stale-after` | duration | `5m` | The `outbox` health check is down when the oldest undelivered outbox row is older than this. |
+| `logres.enabled` | boolean | `true` | Turns the platform module on. When false, admin calls answer `503 PLATFORM_NOT_CONFIGURED`. |
+| `logres.base-url` | URI | none | The platform's base URL. Required while enabled. |
+| `logres.application` | string | none | This application's code on the platform, `[a-z][a-z0-9-]*`. Required while enabled. |
+| `logres.client-id` | string | none | OAuth client id of the application's service account. Required while enabled. |
+| `logres.client-secret` | secret | none | Its secret. Required while enabled. |
+| `logres.timeout` | duration | `30s` | Timeout of requests to the platform. |
+| `logres.subscription-target-base-url` | URI | none | Base URL that subscription targets given as a path resolve against. |
+| `logres.sync.on-boot` | boolean | `false` | Sync definitions to the platform at start-up. Normally the deploy runs the `sync` command instead. |
+| `logres.outbox.stale-after` | duration | `5m` | The `outbox` health check is down when the oldest undelivered outbox row is older than this. |
 
-### Receivers (`flowcatalyst.receivers.*`)
+### Receivers (`logres.receivers.*`)
 
 The routes that accept dispatch deliveries and scheduled-job firings from the platform.
 
 | Key | Type | Default | Meaning |
 |---|---|---|---|
-| `flowcatalyst.receivers.enabled` | boolean | `true` | Mount the receiver routes. False mounts neither, even when handlers are registered (start-up warns). |
-| `flowcatalyst.receivers.path` | string | `/fc` | Prefix: `{path}/dispatch` and `{path}/scheduled-jobs`. |
-| `flowcatalyst.receivers.signing-secret` | secret | none | HMAC secret for deliveries. See [Delivery and webhook signatures](/reference/webhook-signatures/). |
-| `flowcatalyst.receivers.bearer-token` | secret | none | Bearer token deliveries must carry (AND-ed with the signature). |
-| `flowcatalyst.receivers.dispatch.signing-secret`, `.bearer-token` | secret | falls back to the shared pair | Secret and token for the dispatch receiver (the subscription's or connection's service account). |
-| `flowcatalyst.receivers.scheduled-jobs.signing-secret`, `.bearer-token` | secret | falls back to the shared pair | Secret and token for the scheduled-job receiver (the application's service account). |
-| `flowcatalyst.receivers.require-signature` | boolean | `true` | Refuse unsigned deliveries. False accepts them (start-up logs a warning). |
-| `flowcatalyst.receivers.dispatch-timeout` | duration | `25s` | How long a dispatch handler may run before it is interrupted and the platform is answered `503`. Keep it below the job's timeout. |
-| `flowcatalyst.receivers.job-timeout` | duration | `10m` | How long a scheduled-job handler may run. |
-| `flowcatalyst.receivers.job-lock-lease` | duration | `10m` | Lease of the scheduled-job overlap lock, refreshed every third of it while the job runs: how long a crashed run blocks the next one. |
-| `flowcatalyst.receivers.completion-retry-delay` | duration | `1s` | Delay before retrying a completion call to the platform. |
-| `flowcatalyst.receivers.once-retention` | duration | `30d` | How long `fw_dispatch_once` rows are kept. |
-| `flowcatalyst.receivers.once-purge-interval` | duration | `1h` | How often the background purge of old `fw_dispatch_once` rows runs. |
+| `logres.receivers.enabled` | boolean | `true` | Mount the receiver routes. False mounts neither, even when handlers are registered (start-up warns). |
+| `logres.receivers.path` | string | `/fc` | Prefix: `{path}/dispatch` and `{path}/scheduled-jobs`. |
+| `logres.receivers.signing-secret` | secret | none | HMAC secret for deliveries. See [Delivery and webhook signatures](/reference/webhook-signatures/). |
+| `logres.receivers.bearer-token` | secret | none | Bearer token deliveries must carry (AND-ed with the signature). |
+| `logres.receivers.dispatch.signing-secret`, `.bearer-token` | secret | falls back to the shared pair | Secret and token for the dispatch receiver (the subscription's or connection's service account). |
+| `logres.receivers.scheduled-jobs.signing-secret`, `.bearer-token` | secret | falls back to the shared pair | Secret and token for the scheduled-job receiver (the application's service account). |
+| `logres.receivers.require-signature` | boolean | `true` | Refuse unsigned deliveries. False accepts them (start-up logs a warning). |
+| `logres.receivers.dispatch-timeout` | duration | `25s` | How long a dispatch handler may run before it is interrupted and the platform is answered `503`. Keep it below the job's timeout. |
+| `logres.receivers.job-timeout` | duration | `10m` | How long a scheduled-job handler may run. |
+| `logres.receivers.job-lock-lease` | duration | `10m` | Lease of the scheduled-job overlap lock, refreshed every third of it while the job runs: how long a crashed run blocks the next one. |
+| `logres.receivers.completion-retry-delay` | duration | `1s` | Delay before retrying a completion call to the platform. |
+| `logres.receivers.once-retention` | duration | `30d` | How long `fw_dispatch_once` rows are kept. |
+| `logres.receivers.once-purge-interval` | duration | `1h` | How often the background purge of old `fw_dispatch_once` rows runs. |
 
 ## Push (`push.*`)
 
@@ -199,7 +199,7 @@ runs behind and the local driver are code.
 
 | Key | Type | Default | Range | Meaning |
 |---|---|---|---|---|
-| `longrun.delivery-budget` | duration | `10s` | `0s` to `10m` | How long a delivery goes on taking steps of a run before it hands over to a follow-up dispatch job. Keep it, plus one step, below `flowcatalyst.receivers.dispatch-timeout`. |
+| `longrun.delivery-budget` | duration | `10s` | `0s` to `10m` | How long a delivery goes on taking steps of a run before it hands over to a follow-up dispatch job. Keep it, plus one step, below `logres.receivers.dispatch-timeout`. |
 | `longrun.retry-backoff` | duration | `5s` | `0s` to `5m` | The wait before a failed step is tried again; doubled for each failure in a row, at most 5 minutes. |
 | `longrun.progress-interval` | duration | `1s` | `0s` to `1m` | The shortest time between two progress pushes of one run. |
 | `longrun.max-checkpoint-bytes` | integer | `65536` | 1024 to 1048576 | The largest checkpoint, and the largest parameters, of a run, in bytes of JSON. |

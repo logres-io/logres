@@ -476,7 +476,7 @@ Declared is the secrets module's declaration, from [Declare](#Declare).
 func Declare(app *fw.App) *Declared
 ```
 
-Declare declares the secrets module. It declares no setting: stores are code (config-and-code contract section 3.8). It claims the component "secrets", so a leftover secrets: configuration section fails start-up naming where it moved. For per-client secrets stored on the FlowCatalyst platform, use flowcatalyst.PlatformSecrets(client) from seroni.logres.io/go/logres.
+Declare declares the secrets module. It declares no setting: stores are code (config-and-code contract section 3.8). It claims the component "secrets", so a leftover secrets: configuration section fails start-up naming where it moved. For per-client secrets stored on the FlowCatalyst platform, use logres.PlatformSecrets(client) from seroni.logres.io/go/logres.
 
 <p class="fc-api-example" id="example-Declare"><strong>Example</strong> <span class="fc-api-src"><code>ExampleDeclare</code> in <code>go/secrets/example_test.go</code></span></p>
 
@@ -1623,7 +1623,7 @@ type StoreFactory interface {
 }
 ```
 
-StoreFactory makes one store when [Build](#Build) runs, from its name and the booted application. The shipped factories are [Env](#Env) and [File](#File) (the platform driver is flowcatalyst.PlatformSecrets; \[Platform] is its placeholder); an application may write its own.
+StoreFactory makes one store when [Build](#Build) runs, from its name and the booted application. The shipped factories are [Env](#Env) and [File](#File) (the platform driver is logres.PlatformSecrets; \[Platform] is its placeholder); an application may write its own.
 
 <p class="fc-api-src">Declared in <code>go/secrets/store.go</code></p>
 
@@ -1645,7 +1645,7 @@ type Writer interface {
 }
 ```
 
-Writer is the optional capability of a store that can also store a secret: the platform driver (flowcatalyst.PlatformSecrets) and the [MemoryStore](#MemoryStore) of tests have it; the env and file stores do not. A store is asked for it through [Resolver.Writable](#Resolver.Writable) and written through [Resolver.Put](#Resolver.Put); the cache in front of a store passes both on.
+Writer is the optional capability of a store that can also store a secret: the platform driver (logres.PlatformSecrets) and the [MemoryStore](#MemoryStore) of tests have it; the env and file stores do not. A store is asked for it through [Resolver.Writable](#Resolver.Writable) and written through [Resolver.Put](#Resolver.Put); the cache in front of a store passes both on.
 
 It exists for the data-protection module, which stores a client's key ring on the first protected write and replaces it with a marker when the key is destroyed (data-protection contract sections 7 and 8). An application's own credentials are set by an operator, not written through this.
 

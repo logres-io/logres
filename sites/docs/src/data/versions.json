@@ -1,9 +1,9 @@
 {
   "platform": {
     "logres": {
-      "version": "0.52.1",
-      "tag": "logres/v0.52.1",
-      "date": "2026-12-16"
+      "version": "0.53.0",
+      "tag": "logres/v0.53.0",
+      "date": "2026-12-19"
     },
     "ingestor": {
       "version": "0.9.1",
@@ -16,29 +16,29 @@
       "date": "2026-12-15"
     },
     "go-sdk": {
-      "version": "0.16.0",
-      "tag": "go-sdk/v0.16.0",
-      "date": "2026-12-16"
+      "version": "0.17.0",
+      "tag": "go-sdk/v0.17.0",
+      "date": "2026-12-19"
     },
     "typescript-sdk": {
-      "version": "0.40.0",
-      "tag": "typescript-sdk/v0.40.0",
-      "date": "2026-12-16"
+      "version": "0.41.0",
+      "tag": "typescript-sdk/v0.41.0",
+      "date": "2026-12-19"
     },
     "laravel-sdk": {
-      "version": "0.38.3",
-      "tag": "laravel-sdk/v0.38.3",
-      "date": "2026-12-16"
+      "version": "0.39.0",
+      "tag": "laravel-sdk/v0.39.0",
+      "date": "2026-12-19"
     },
     "java-sdk": {
-      "version": "0.8.0",
-      "tag": "java-sdk/v0.8.0",
-      "date": "2026-12-16"
+      "version": "0.9.0",
+      "tag": "java-sdk/v0.9.0",
+      "date": "2026-12-19"
     },
     "rust-sdk": {
-      "version": "0.3.0",
-      "tag": "rust-sdk/v0.3.0",
-      "date": "2026-12-10"
+      "version": "0.4.0",
+      "tag": "rust-sdk/v0.4.0",
+      "date": "2026-12-19"
     },
     "fn-go": {
       "version": "0.6.1",
@@ -78,14 +78,14 @@
   },
   "framework": {
     "java": {
-      "version": "0.17.1",
-      "tag": "v0.17.1",
-      "date": "2026-12-17"
+      "version": "0.18.0",
+      "tag": "v0.18.0",
+      "date": "2026-12-19"
     },
     "go": {
-      "version": "0.19.0",
-      "tag": "go/v0.19.0",
-      "date": "2026-12-18"
+      "version": "0.20.0",
+      "tag": "go/v0.20.0",
+      "date": "2026-12-19"
     },
     "go-ui": {
       "version": "0.14.0",
@@ -103,14 +103,14 @@
       "date": "2026-12-19"
     },
     "go-fwcli": {
-      "version": "0.15.0",
-      "tag": "go/fwcli/v0.15.0",
+      "version": "0.15.3",
+      "tag": "go/fwcli/v0.15.3",
       "date": "2026-12-19"
     },
     "rust": {
-      "version": "0.9.0",
-      "tag": "rust-v0.9.0",
-      "date": "2026-12-17"
+      "version": "0.10.0",
+      "tag": "rust-v0.10.0",
+      "date": "2026-12-19"
     }
   }
 }
