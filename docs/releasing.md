@@ -10,7 +10,7 @@ tag)`, commits the bump, tags `<prefix>/vX.Y.Z` and pushes `HEAD` plus the tag.
 | fcdev + fc-server image | `make release-dev BUMP=…` | `fcdev/vX.Y.Z` | `release-fcdev.yml` (binaries, GitHub Release) and `release-fc-server-image.yml` (`ghcr.io/flowcatalyst/fc-server:X.Y.Z` + `:latest`, amd64 + arm64) |
 | TypeScript SDK | `make release-ts-sdk BUMP=…` | `typescript-sdk/vX.Y.Z` | `split-typescript-sdk.yml`: splits `clients/typescript-sdk` to `flowcatalyst/typescript-sdk`, builds `dist/`, tags `vX.Y.Z` (token `TYPESCRIPT_SDK_TOKEN`) |
 | Laravel SDK | `make release-laravel-sdk BUMP=…` | `laravel-sdk/vX.Y.Z` | `split-laravel-sdk.yml`: splits `clients/laravel-sdk` to `flowcatalyst/laravel-sdk`, tags `vX.Y.Z` (token `LARAVEL_SDK_TOKEN`) |
-| Java SDK | `make release-java-sdk BUMP=…` | `java-sdk/vX.Y.Z` | `release-java-sdk.yml`: tests, then publishes `io.flowcatalyst:flowcatalyst-sdk` (jar + sources) to GitHub Packages |
+| Java SDK | `make release-java-sdk BUMP=…` | `java-sdk/vX.Y.Z` | `release-java-sdk.yml`: tests, then publishes `io.logres:logres-sdk` (jar, sources, javadoc; signed) to Maven Central and to GitHub Packages |
 | Go SDK | `make release-go-sdk BUMP=…` | `go-sdk/vX.Y.Z` | nothing: the script itself publishes `vX.Y.Z` to `flowcatalyst/go-sdk` |
 | Function Go SDK | `make release-fn-go-sdk BUMP=…` | `clients/fn-go/vX.Y.Z` | nothing: the Go module proxy serves the tag |
 | Function TS SDK | `make release-fn-ts-sdk BUMP=…` | `fn-ts-sdk/vX.Y.Z` | `split-fn-ts-sdk.yml`: split to `flowcatalyst/fn-ts-sdk` |
@@ -49,14 +49,14 @@ on. `release-ingestor-api` is refused when the new major is not
 | fc-server image | `ghcr.io/flowcatalyst/fc-server:X.Y.Z`, `:latest` | linux/amd64 + linux/arm64; same tag and commit as fcdev |
 | Ingestor image | `ghcr.io/flowcatalyst/ingestor:X.Y.Z`, `:latest` | linux/amd64 + linux/arm64 |
 | Ingestor jar | GitHub Release `ingestor/vX.Y.Z` | fcdev downloads it to run an ingestor locally |
-| Java SDK | GitHub Packages Maven, `https://maven.pkg.github.com/flowcatalyst/flowcatalyst` | `io.flowcatalyst:flowcatalyst-sdk`; not on Maven Central |
+| Java SDK | Maven Central; also GitHub Packages Maven, `https://maven.pkg.github.com/logres-io/logres` | `io.logres:logres-sdk`; Central from the first release after 0.9.0 |
 | Field Android | the same GitHub Packages registry | `io.flowcatalyst:field-android` |
 | Go SDK, field JS/RN, field iOS | their own git repositories | see the sections below |
 
 Pre-release tags (`-rc.1`) push an image tagged with their own version only, never `:latest`.
 Re-running a workflow: Actions > the workflow > Run workflow, with the existing tag as input.
-GitHub Packages Maven refuses to overwrite a published version, so a failed Java SDK
-publish after the deploy step started is fixed with a new version.
+Neither Maven Central nor GitHub Packages Maven accepts a version twice, so a failed Java
+SDK publish after a deploy step started is fixed with a new version.
 
 ### Container images (GHCR)
 
@@ -79,47 +79,42 @@ package to this repository).
   release is the first real test, so cut it as a pre-release tag
   (`BUMP=X.Y.Z-rc.1`) if a dry run is wanted.
 
-### Java SDK (GitHub Packages)
+### Java SDK (Maven Central and GitHub Packages)
 
 `release-java-sdk.yml` checks `clients/java-sdk/VERSION` and the pom version against
-the tag, runs `mvn verify`, then `mvn deploy` (jar + sources) with `GITHUB_TOKEN`.
+the tag and runs `mvn verify`. It then deploys twice:
 
-GitHub Packages Maven **always needs a token with `read:packages`, even for public
-packages**. A consumer adds the repository and credentials:
+1. `mvn -Pcentral deploy` to Maven Central. The `central` profile adds the javadoc jar,
+   signs every file (`maven-gpg-plugin`, Bouncy Castle signer, no `gpg` binary needed)
+   and uploads through the Central Portal with `central-publishing-maven-plugin`,
+   which publishes automatically once Central has validated the bundle and waits
+   until it is published.
+2. `mvn deploy` to GitHub Packages with `GITHUB_TOKEN`, for consumers that already
+   use it.
+
+The namespace `io.logres` is verified on the Central Portal (DNS TXT record on
+`logres.io`). The workflow needs the organisation secrets `MAVEN_CENTRAL_USERNAME` /
+`MAVEN_CENTRAL_PASSWORD` (a Central Portal user token), `GPG_SIGNING_KEY` (the
+ASCII-armored private key, whose public key is on `keyserver.ubuntu.com`) and
+`GPG_SIGNING_PASSWORD` (empty for a key without a passphrase); it stops before
+uploading anything if one of the first three is missing. A Central release cannot be
+deleted or replaced.
+
+A consumer needs nothing but Maven Central:
 
 ```xml
-<!-- pom.xml -->
-<repositories>
-  <repository>
-    <id>github-flowcatalyst</id>
-    <url>https://maven.pkg.github.com/flowcatalyst/flowcatalyst</url>
-  </repository>
-</repositories>
-
 <dependency>
-  <groupId>io.flowcatalyst</groupId>
-  <artifactId>flowcatalyst-sdk</artifactId>
+  <groupId>io.logres</groupId>
+  <artifactId>logres-sdk</artifactId>
   <version>X.Y.Z</version>
 </dependency>
 ```
 
-```xml
-<!-- ~/.m2/settings.xml -->
-<settings>
-  <servers>
-    <server>
-      <id>github-flowcatalyst</id>
-      <username>YOUR_GITHUB_USERNAME</username>
-      <password>${env.GITHUB_TOKEN}</password> <!-- classic PAT with read:packages -->
-    </server>
-  </servers>
-</settings>
-```
-
-The server `id` must equal the repository `id`. In GitHub Actions use the workflow's
-`GITHUB_TOKEN` (the consuming repository needs access to the package) via
-`actions/setup-java` `server-id` / `server-username` / `server-password`.
-The pom's own `distributionManagement` id is `github`; consumers do not use it.
+GitHub Packages Maven (`https://maven.pkg.github.com/logres-io/logres`) still receives
+every release, but **always needs a token with `read:packages`, even for public
+packages**: a `<repository>` entry plus a matching `<server>` in `~/.m2/settings.xml`
+whose `id` equals the repository `id`. The pom's own `distributionManagement` id is
+`github`; consumers do not use it.
 
 ## Releasing every SDK at once
 
