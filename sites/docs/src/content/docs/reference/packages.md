@@ -30,8 +30,8 @@ Versions below are read directly from the latest release tags in the platform an
 
 | Package | What it is | Channel | Install | Current |
 |---|---|---|---|---|
-| `logres` | The developer and single-binary platform (embedded Postgres, every subsystem, the console, `fn`, `ingest`, `login` and more) | GitHub Releases of `logres-io/logres`, tag `logres/vX.Y.Z`. Archives for macOS (arm64, amd64), Linux (amd64, arm64) and Windows (amd64), with SHA-256 sidecars; Linux archives are cosign-signed (keyless) | `curl -fsSL https://raw.githubusercontent.com/logres-io/logres/main/install.sh \| sh` (macOS, Linux); `install.ps1` on Windows; `logres upgrade` afterwards. See [Install and run logres](/start/install-logres/) | 0.53.0 |
-| `logres-server` (platform image) | The production server | Multi-arch container image `ghcr.io/logres-io/logres-server:<version>` and `:latest`, tagged with each `logres` release (or build from `Dockerfile`) | Pull `ghcr.io/logres-io/logres-server:0.53.0`. See [Images and binaries](/operations/container-images/) | 0.53.0 |
+| `logres` | The developer and single-binary platform (embedded Postgres, every subsystem, the console, `fn`, `ingest`, `login` and more) | GitHub Releases of `logres-io/logres`, tag `logres/vX.Y.Z`. Archives for macOS (arm64, amd64), Linux (amd64, arm64) and Windows (amd64), with SHA-256 sidecars; Linux archives are cosign-signed (keyless) | `curl -fsSL https://raw.githubusercontent.com/logres-io/logres/main/install.sh \| sh` (macOS, Linux); `install.ps1` on Windows; `logres upgrade` afterwards. See [Install and run logres](/start/install-logres/) | 0.53.1 |
+| `logres-server` (platform image) | The production server | Multi-arch container image `ghcr.io/logres-io/logres-server:<version>` and `:latest`, tagged with each `logres` release (or build from `Dockerfile`) | Pull `ghcr.io/logres-io/logres-server:0.53.1`. See [Images and binaries](/operations/container-images/) | 0.53.1 |
 | Ingestor runtime | The Java and Camel runtime that reads ingestion sources and hosts JVM functions | GitHub Release (jar and checksum) and container image `ghcr.io/logres-io/ingestor:<version>` and `:latest`, tag `ingestor/vX.Y.Z` | Pull `ghcr.io/logres-io/ingestor:0.9.1` | 0.9.1 |
 | Ingestor API | What Java functions and runtime extensions compile against (`ingestor-contract`, `ingestor-extension`, `function-api`); released only when the API changes | Tag `ingestor-api/vX.Y.Z`; nothing is published, a build installs the API from the tag | Build the three modules at the tag (`./mvnw -B -DskipTests install -pl ingestor-contract,ingestor-extension,function-api -am` in `ingestor/`). See [Java functions](/sdks/functions/java/) | 1.4.1 |
 | PostGIS add-on | Pre-built PostGIS bundle for `logres`'s embedded PostgreSQL | GitHub Release, tag `postgis-addon/v...` | Installed by `logres` when PostGIS is enabled. See [Add PostGIS](/guides/local/postgis/) | 3.6.4-pg18-1 |
@@ -40,10 +40,10 @@ Versions below are read directly from the latest release tags in the platform an
 
 | Package | Language | Channel | Install | Current |
 |---|---|---|---|---|
-| `github.com/logres-io/go-sdk` | Go | Its own public repository; one commit per release tagged `vX.Y.Z`, served by the Go module proxy | `go get github.com/logres-io/go-sdk@v0.17.0` | 0.17.0 |
+| `github.com/logres-io/go-sdk` | Go | Its own public repository; one commit per release tagged `vX.Y.Z`, served by the Go module proxy | `go get github.com/logres-io/go-sdk@v0.17.1` | 0.17.1 |
 | `@logres/sdk` | TypeScript | Split repository `logres-io/typescript-sdk`, tag `vX.Y.Z` (the workflow splits `clients/typescript-sdk`, builds `dist/`, and tags the split commit) | A git dependency on the tag, for example `"@logres/sdk": "github:logres-io/typescript-sdk#v0.41.0"` | 0.41.0 |
 | `logres/laravel-sdk` | PHP (Laravel) | Split repository `logres-io/laravel-sdk`, tag `vX.Y.Z` | Add the repository as a Composer VCS source and require the tag, for example `composer require logres/laravel-sdk:^0.39` | 0.39.0 |
-| `io.logres:logres-sdk` | Java 25 | GitHub Packages (Maven), `https://maven.pkg.github.com/logres-io/logres`, deployed by a workflow on the tag `java-sdk/vX.Y.Z`, from 0.0.30. Not on Maven Central | A Maven dependency at `0.9.0` from GitHub Packages (needs a token with `read:packages`), or build the tag (`mvn install` in `clients/java-sdk`) | 0.9.0 |
+| `io.logres:logres-sdk` | Java 25 | Maven Central from 0.9.1, and GitHub Packages (Maven), `https://maven.pkg.github.com/logres-io/logres` (from 0.0.30; earlier versions only there), deployed signed with sources and javadoc by a workflow on the tag `java-sdk/vX.Y.Z` | A Maven dependency at `0.9.1` from Maven Central (no repository entry or token), or build the tag (`mvn install` in `clients/java-sdk`) | 0.9.1 |
 | `logres-sdk` | Rust | Git tag `rust-sdk/vX.Y.Z` in the platform repository; `publish = false`, not on crates.io | A git dependency on the tag: `logres-sdk = { git = "https://github.com/logres-io/logres", tag = "rust-sdk/v0.4.0" }`. See [Rust SDK](/sdks/rust/) | 0.4.0 |
 | Python SDK | Python | Not released. Nothing is tagged | None yet | unreleased |
 
@@ -51,7 +51,7 @@ Versions below are read directly from the latest release tags in the platform an
 
 | Package | Language | Channel | Current |
 |---|---|---|---|
-| `github.com/logres-io/logres/clients/fn-go` | Go | The main repository's tags `clients/fn-go/vX.Y.Z`, served by the Go module proxy (the repository must be public, or consumers set `GOPRIVATE`) | 0.6.1 |
+| `github.com/logres-io/logres/clients/fn-go` | Go | The main repository's tags `clients/fn-go/vX.Y.Z`, served by the Go module proxy (the repository must be public, or consumers set `GOPRIVATE`) | 0.6.2 |
 | `@logres/fn` | TypeScript | Split to `logres-io/fn-ts-sdk` by a workflow that is switched off unless `SPLIT_FN_SDKS=true`; npm publishing is a further opt-in | 0.8.1 (tag `fn-ts-sdk/v0.8.1`) |
 | `logres-fn` | Rust | Split to `logres-io/fn-rust-sdk`, same switch; crates.io publishing is a further opt-in | not yet released (0.0.0 `VERSION`, crate 0.1.0) |
 
@@ -74,7 +74,7 @@ The Seroni framework lives in `logres-io/seroni` and has one release line per la
 
 | Package | Channel | Install | Current |
 |---|---|---|---|
-| Java modules `io.logres:seroni-*` (`seroni-bom`, optional `seroni-app-parent`, 12 modules + `seroni-testing`, `seroni-errorprone`, `seroni-sql-maven-plugin`) | GitHub Packages (Maven) at `https://maven.pkg.github.com/logres-io/seroni`. Pushing a tag `vX.Y.Z` runs the `publish` workflow: it sets that version on every module, runs the full build (embedded PostgreSQL 18, no Docker required) and deploys with sources jars | Inherit `seroni-app-parent` or import `seroni-bom` in `dependencyManagement` at `0.19.0`, then list the modules without versions; configure the GitHub Packages repository with a token. Contract: [build and publishing](/framework/specs/build/) | 0.19.0 |
+| Java modules `io.logres:seroni-*` (`seroni-bom`, optional `seroni-app-parent`, 12 modules + `seroni-testing`, `seroni-errorprone`, `seroni-sql-maven-plugin`) | Maven Central from 0.20.0, and GitHub Packages (Maven) at `https://maven.pkg.github.com/logres-io/seroni` (earlier versions only there). Pushing a tag `vX.Y.Z` runs the `publish` workflow: it sets that version on every module, runs the full build (embedded PostgreSQL 18, no Docker required) and deploys, signed with sources and javadoc jars, to both | Inherit `seroni-app-parent` or import `seroni-bom` in `dependencyManagement` at `0.20.0`, then list the modules without versions; no repository entry or token. Contract: [build and publishing](/framework/specs/build/) | 0.20.0 |
 | Go core module `seroni.logres.io/go` | Go module proxy, tag `go/vX.Y.Z` (`make -C go release-go BUMP=...`) | `go get seroni.logres.io/go@v0.21.0` | 0.21.0 |
 | Go UI module `seroni.logres.io/go/ui` | Tag `go/ui/vX.Y.Z` (`make -C go release-go-ui BUMP=...`) | `go get seroni.logres.io/go/ui@v0.14.0` | 0.14.0 |
 | Go platform integration `seroni.logres.io/go/logres` | Tag `go/logres/vX.Y.Z`, released on its own | `go get seroni.logres.io/go/logres@v0.17.0` | 0.17.0 |
@@ -89,4 +89,4 @@ The Go platform integration module (`seroni.logres.io/go/logres`) depends on the
 
 - The platform's server code and database migrations are not published as a library.
 - The platform's HTTP API clients are the SDKs above; each is generated from the same OpenAPI document (`api/openapi.lock.json`) and a release is refused when that spec has drifted.
-- There is no Maven Central, npm, Packagist or crates.io publication of any Logres package today. The Java SDK, the field Android library and the framework modules are on GitHub Packages; the images are on GHCR.
+- The Java SDK (from 0.9.1) and the Java framework modules (from 0.20.0) are on Maven Central, and also on GitHub Packages. There is no npm, Packagist or crates.io publication of any Logres package today. The field Android library is on GitHub Packages; the images are on GHCR.

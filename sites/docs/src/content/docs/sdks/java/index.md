@@ -34,39 +34,20 @@ Current version: **0.0.38**. Requires **Java 25** (the build uses `maven.compile
 
 ## Install
 
-The Java SDK is published, from version 0.0.30, to the platform repository's **GitHub Packages Maven
-registry** (`https://maven.pkg.github.com/logres-io/logres`) as `io.logres:logres-sdk`. It is not on Maven Central. GitHub Packages
-asks for a token with `read:packages` even for public packages, so add the repository and a server entry
-with credentials. A release is a `java-sdk/vX.Y.Z` tag; a workflow checks the version, runs the tests and
-deploys the jar and its sources.
+The Java SDK is published to **Maven Central** as `io.logres:logres-sdk` from version 0.9.1, so it
+needs no repository entry or token. A release is a `java-sdk/vX.Y.Z` tag; a workflow checks the
+version, runs the tests and deploys the jar with its sources and javadoc, signed, to Maven Central
+and to the platform repository's GitHub Packages registry
+(`https://maven.pkg.github.com/logres-io/logres`). Versions 0.0.30 to 0.9.0 are on GitHub Packages
+only, which asks for a token with `read:packages` even for public packages.
 
 ```xml
 <!-- pom.xml -->
-<repositories>
-  <repository>
-    <id>github-flowcatalyst</id>
-    <url>https://maven.pkg.github.com/logres-io/logres</url>
-  </repository>
-</repositories>
-
 <dependency>
   <groupId>io.logres</groupId>
   <artifactId>logres-sdk</artifactId>
-  <version>0.0.38</version>
+  <version>0.9.1</version>
 </dependency>
-```
-
-```xml
-<!-- ~/.m2/settings.xml -->
-<settings>
-  <servers>
-    <server>
-      <id>github-flowcatalyst</id>
-      <username>YOUR_GITHUB_USERNAME</username>
-      <password>${env.GITHUB_TOKEN}</password> <!-- a token with read:packages -->
-    </server>
-  </servers>
-</settings>
 ```
 
 To build it yourself instead, check out the tag in the platform repository and run `mvn install` in

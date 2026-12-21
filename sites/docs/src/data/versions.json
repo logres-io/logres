@@ -1,9 +1,9 @@
 {
   "platform": {
     "logres": {
-      "version": "0.53.0",
-      "tag": "logres/v0.53.0",
-      "date": "2026-12-19"
+      "version": "0.53.1",
+      "tag": "logres/v0.53.1",
+      "date": "2026-12-20"
     },
     "ingestor": {
       "version": "0.9.1",
@@ -16,9 +16,9 @@
       "date": "2026-12-15"
     },
     "go-sdk": {
-      "version": "0.17.0",
-      "tag": "go-sdk/v0.17.0",
-      "date": "2026-12-19"
+      "version": "0.17.1",
+      "tag": "go-sdk/v0.17.1",
+      "date": "2026-12-20"
     },
     "typescript-sdk": {
       "version": "0.41.0",
@@ -31,9 +31,9 @@
       "date": "2026-12-19"
     },
     "java-sdk": {
-      "version": "0.9.0",
-      "tag": "java-sdk/v0.9.0",
-      "date": "2026-12-19"
+      "version": "0.9.1",
+      "tag": "java-sdk/v0.9.1",
+      "date": "2026-12-21"
     },
     "rust-sdk": {
       "version": "0.4.0",
@@ -41,9 +41,9 @@
       "date": "2026-12-19"
     },
     "fn-go": {
-      "version": "0.6.1",
-      "tag": "clients/fn-go/v0.6.1",
-      "date": "2026-12-15"
+      "version": "0.6.2",
+      "tag": "clients/fn-go/v0.6.2",
+      "date": "2026-12-20"
     },
     "fn-ts": {
       "version": "0.8.1",
@@ -78,9 +78,9 @@
   },
   "framework": {
     "java": {
-      "version": "0.19.0",
-      "tag": "v0.19.0",
-      "date": "2026-12-20"
+      "version": "0.20.0",
+      "tag": "v0.20.0",
+      "date": "2026-12-21"
     },
     "go": {
       "version": "0.21.0",

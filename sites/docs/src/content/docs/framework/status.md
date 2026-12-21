@@ -12,7 +12,7 @@ sources:
   - "fw:docs/contracts/rust-build.md"
   - "fw:scripts/release-ts.sh"
   - "fw:ts/packages"
-  - "fw: git tags v0.1.0 to v0.19.0, ts-v0.1.0 to ts-v0.4.0, rust-v0.9.0 to rust-v0.11.0, go/v0.18.0 to go/v0.21.0, go/logres/v0.17.0, go/ui/fwui/v0.12.0, go/fwcli/v0.14.0, go/fwcli/v0.15.0 to go/fwcli/v0.15.3, go/fwcli/v0.16.0, go/v0.1.0 to go/v0.8.1, go/logres/v0.1.0 to go/logres/v0.6.0, go/ui/v0.1.0 to go/ui/v0.10.0, go/ui/fwui/v0.1.0 to go/ui/fwui/v0.4.0, go/fwcli/v0.1.0 to go/fwcli/v0.5.0, rust-v0.1.0"
+  - "fw: git tags v0.1.0 to v0.20.0, ts-v0.1.0 to ts-v0.4.0, rust-v0.9.0 to rust-v0.11.0, go/v0.18.0 to go/v0.21.0, go/logres/v0.17.0, go/ui/fwui/v0.12.0, go/fwcli/v0.14.0, go/fwcli/v0.15.0 to go/fwcli/v0.15.3, go/fwcli/v0.16.0, go/v0.1.0 to go/v0.8.1, go/logres/v0.1.0 to go/logres/v0.6.0, go/ui/v0.1.0 to go/ui/v0.10.0, go/ui/fwui/v0.1.0 to go/ui/fwui/v0.4.0, go/fwcli/v0.1.0 to go/fwcli/v0.5.0, rust-v0.1.0"
   - "fw:rust/Cargo.toml"
 ---
 
@@ -23,7 +23,7 @@ capabilities are built in each peer implementation, and the current known limits
 
 | Artifact | Latest release | Where it is published |
 |---|---|---|
-| Java framework (12 consolidated Maven modules, `seroni-bom`, optional `seroni-app-parent`, `seroni-testing`, `seroni-errorprone`, checked-SQL Maven plugin) | **v0.19.0** | GitHub Packages (`https://maven.pkg.github.com/logres-io/seroni`, group `io.logres`) |
+| Java framework (12 consolidated Maven modules, `seroni-bom`, optional `seroni-app-parent`, `seroni-testing`, `seroni-errorprone`, checked-SQL Maven plugin) | **v0.20.0** | Maven Central (group `io.logres`; with `io.logres:logres-sdk` 0.9.1), and GitHub Packages (`https://maven.pkg.github.com/logres-io/seroni`) |
 | Go core module (`seroni.logres.io/go`) | **go/v0.21.0** | Go module proxy |
 | Go server-rendered UI (`seroni.logres.io/go/ui`) | **go/ui/v0.14.0** | Go module proxy |
 | Go platform integration (`seroni.logres.io/go/logres`) | **go/logres/v0.17.0** | Go module proxy |
@@ -36,8 +36,8 @@ Use Java `v0.1.1` or later (**do not use `v0.1.0`**: its upload is incomplete). 
 uses 12 consolidated Maven modules, Vert.x 5 on virtual threads (Jetty removed), the linear
 `App.create` -> `Boot` -> `Running<T>` API, `seroni-testing` as a plain test JAR, and embedded
 PostgreSQL 18 (zero Docker required). Java and Go are tagged separately and are not feature-identical
-(see below). Java artifacts require a GitHub token with `read:packages`; see
-[Getting started](/framework/getting-started/).
+(see below). Java artifacts are on Maven Central from v0.20.0 (earlier versions are on GitHub Packages
+only and need a token with `read:packages`); see [Getting started](/framework/getting-started/).
 
 **Not published to registries:**
 
@@ -54,9 +54,6 @@ PostgreSQL 18 (zero Docker required). Java and Go are tagged separately and are 
   `seroni new --lang ts` writes those dependencies. Since `ts-v0.2.0` the release has the server-rendered
   UI packages too (`@seroni/views`, `@seroni/kit`, `@seroni/i18n`, `@seroni/theme`, `@seroni/ui`,
   `@seroni/admin-ui`).
-- The Logres Java SDK required by `seroni-logres` is published to the platform
-  repository's GitHub Packages Maven registry (`https://maven.pkg.github.com/logres-io/logres`,
-  not Maven Central). See [Getting started](/framework/getting-started/).
 
 ## What is built
 
@@ -69,7 +66,7 @@ and the server-rendered `examples/orders-demo-ui`) and runs on both Bun (`Bun.se
 `runCluster`), isolated background workers (`runIsolatedWorker` / `BackgroundWorker`) and a bounded
 `CpuWorkerPool` (`createCpuPool`) for CPU-bound offload.
 
-| Area | Go (`go/v0.21.0`) | Java (`v0.19.0`) | TypeScript (`ts-v0.4.0`) | Rust (`rust-v0.11.0`, 32 crates) |
+| Area | Go (`go/v0.21.0`) | Java (`v0.20.0`) | TypeScript (`ts-v0.4.0`) | Rust (`rust-v0.11.0`, 32 crates) |
 |---|---|---|---|---|
 | Linear Declare -> Build lifecycle, configuration, secrets, `Context`, health, background loops, metrics | Built (`go/fw`, `go/config`, `go/secrets`) | Built (`seroni-core`) | Built (`@seroni/core`, `@seroni/secrets`, `@seroni/runtime` workers/clustering) | Built (`seroni-core`, `seroni-secrets`) |
 | Compile-time guardrails | Built (`seronivet`: 9 `go vet` analyzers incl. `auditdata` & `versioncheck` + NilAway) | Built (`seroni-errorprone`: 6 Error Prone checkers incl. `AuditDataCheck` + `@CheckReturnValue` + NullAway via `seroni-app-parent`) | Strict erasable ESM TS (`strict`, `exactOptionalPropertyTypes`, branded types, sealed `Valid`/`Authorized`/`Committed`/`AuditSpec` tokens) | Built (`deny(unsafe_code)` + strict Clippy lints + typestate `Valid`/`Authorized`/`Committed`) |
