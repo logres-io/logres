@@ -337,7 +337,8 @@ A support question usually starts with a business value: an order number, a ship
   short codes that repeat (a daily counter, a status): look up the full id first. A key is
   searchable from the moment it is declared; earlier records are not indexed.
 - **Searching.** Open **Find by key**, choose the **client**, the **key**, and type the exact
-  **value**. A search needs a client, and nothing runs until you have chosen one. Choose
+  **value**. A search needs a client, and nothing runs until you have chosen one: until then the
+  key and value fields are greyed out. Choose
   **(no client)** for records that belong to none, such as the platform's own events. The dates are
   optional; empty means everything that is kept. The page's other filters (event type, application,
   subscription, status) narrow the matches. On dispatch jobs, a key finds the jobs raised from the

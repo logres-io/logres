@@ -5,6 +5,7 @@ import (
 	"context"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/a-h/templ"
@@ -27,6 +28,9 @@ const (
 	keyNeedClientText = "Choose a client in Filters to search by key."
 	// keyNeedKeyText is shown when a value is entered without choosing a key.
 	keyNeedKeyText = "Choose a key in Filters to search for this value."
+	// keyLockedText is shown above the key and value controls while they are
+	// locked for want of a client.
+	keyLockedText = "Choose a client to search by key."
 )
 
 // KeyDirectory reads the keys applications declared searchable;
@@ -91,7 +95,50 @@ type keyFilterProps struct {
 	Key, Value       string
 	// NoKeys is true when no searchable keys are declared for the caller.
 	NoKeys bool
+	// LockSignal is the boolean signal that locks the controls while no client
+	// is chosen; NeedsClient is its value for this render. A key search needs a
+	// client, so until one is chosen the controls are dimmed and inert, with
+	// keyLockedText above them. They are inert, not disabled: a disabled control
+	// is left out of the filter form, and a key and value already in the address
+	// (a link, or a search whose client was then cleared) must stay in it, so
+	// that choosing a client runs the search.
+	LockSignal  string
+	NeedsClient bool
 }
+
+// keyNeedsClient reports whether a key search cannot run for want of a client
+// (see resolveKeyClients).
+func keyNeedsClient(selected []string, activeClients []kit.Option) bool {
+	return len(resolveKeyClients(selected, activeClients)) == 0
+}
+
+func (p keyFilterProps) lockExpr() string { return "$" + kit.Signal(p.LockSignal) }
+
+// lockSignals is the lock signal's value, for the live updates: the controls
+// are not re-rendered by one, so the signal is what locks and unlocks them.
+func (p keyFilterProps) lockSignals() map[string]any {
+	return map[string]any{kit.Signal(p.LockSignal): p.NeedsClient}
+}
+
+// lockAttrs go on the element around the key and value controls.
+func (p keyFilterProps) lockAttrs() templ.Attributes {
+	return templ.Attributes{
+		"data-signals:" + kit.SignalAttr(p.LockSignal): strconv.FormatBool(p.NeedsClient),
+		"data-attr:inert":       p.lockExpr(),
+		"data-class:opacity-50": p.lockExpr(),
+	}
+}
+
+func (p keyFilterProps) lockClass() string {
+	if p.NeedsClient {
+		return keyFieldsClass + " opacity-50"
+	}
+	return keyFieldsClass
+}
+
+// keyFieldsClass lays the key and value controls out as the Filters popover
+// lays out its own fields, so the element around them changes no spacing.
+const keyFieldsClass = "fc-filter-popover-body"
 
 func (p keyFilterProps) selectProps() kit.SearchSelectProps {
 	return kit.SearchSelectProps{

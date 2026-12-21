@@ -18,23 +18,34 @@ templ keyFilterFields(p keyFilterProps) {
 			</p>
 		</div>
 	} else {
-		@kit.SearchSelect(p.selectProps())
-		@kit.FormField(kit.FormFieldProps{Label: "Key value", For: p.ID + "-value"}) {
-			<input
-				type="text"
-				id={ p.ID + "-value" }
-				name="value"
-				class="fc-input"
-				placeholder="Exact value, such as an order number"
-				autocomplete="off"
-				maxlength="200"
-				if p.Value != "" {
-					value={ p.Value }
-				}
-				data-on:input__debounce.400ms={ p.Live }
-			/>
-			<p class="mt-1 text-xs text-muted-foreground">Exact match. Choose a client to search; covers all retained history unless a window or dates are set.</p>
-		}
+		<p
+			id={ p.ID + "-locked" }
+			class="text-xs font-medium"
+			data-testid="key-locked"
+			data-show={ p.lockExpr() }
+			if !p.NeedsClient {
+				style="display: none"
+			}
+		>{ keyLockedText }</p>
+		<div id={ p.ID + "-fields" } class={ p.lockClass() } inert?={ p.NeedsClient } { p.lockAttrs()... }>
+			@kit.SearchSelect(p.selectProps())
+			@kit.FormField(kit.FormFieldProps{Label: "Key value", For: p.ID + "-value"}) {
+				<input
+					type="text"
+					id={ p.ID + "-value" }
+					name="value"
+					class="fc-input"
+					placeholder="Exact value, such as an order number"
+					autocomplete="off"
+					maxlength="200"
+					if p.Value != "" {
+						value={ p.Value }
+					}
+					data-on:input__debounce.400ms={ p.Live }
+				/>
+				<p class="mt-1 text-xs text-muted-foreground">Exact match; covers all retained history unless a window or dates are set.</p>
+			}
+		</div>
 	}
 }
 

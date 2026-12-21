@@ -625,7 +625,10 @@ A key is a name an application declared searchable on its page (see Applications
 event found that way). The tab:
 
 - **needs a client**: the form has a Client select (the page's own client choices) and no read runs until a
-  client, a key and a value are chosen. A caller with one client sees it chosen. A client outside the caller's
+  client, a key and a value are chosen. Until a client is chosen the Key and Value controls are locked: dimmed and
+  `inert` under the line "Choose a client to search by key.", by the signal `evKeyLocked` (`djKeyLocked` on
+  dispatch jobs), which a live update patches. They are inert, not disabled, so a key and value already in the
+  address stay in the filter form and choosing a client runs the search. A caller with one client sees it chosen. A client outside the caller's
   scope is refused (403), never shown as empty. The select also offers **(no client)**
   (`client=none`, `searchkey.NoClient`) for records that have none, such as the platform's own events; what a
   scoped caller finds there is the list's own scope rule, applied when the matches are read.

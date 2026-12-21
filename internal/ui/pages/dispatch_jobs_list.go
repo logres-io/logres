@@ -146,6 +146,11 @@ func (v djView) patchList(sse *ds.SSE, full bool) error {
 			errs = append(errs, sse.Patch(keySelectSummary(kp)), sse.Patch(keySelectOptions(kp)))
 		}
 	}
+	if v.KeyFilter != nil && !v.KeyFilter.NoKeys {
+		// After the patches: a re-rendered toolbar declares the signal again
+		// only when its value differs from the markup it replaces.
+		errs = append(errs, sse.PatchSignals(v.KeyFilter.lockSignals()))
+	}
 	errs = append(errs, sse.ReplaceURL(v.Query.URL()))
 	return errors.Join(errs...)
 }
@@ -180,7 +185,8 @@ func (h *DispatchJobs) listView(ctx context.Context, ac *auth.AuthContext, q djQ
 		v.KeyFilter = &keyFilterProps{
 			ID: djKeyID, Signal: "djKeyQ", Live: djLiveGet,
 			Options: withChosenOption(keyOpts, q.Key.Key), Key: q.Key.Key, Value: q.Key.Value,
-			NoKeys: !anyDeclared,
+			NoKeys:     !anyDeclared,
+			LockSignal: "djKeyLocked", NeedsClient: keyNeedsClient(q.facet(djFacetClients), activeClients),
 		}
 		v.ActiveKey = q.Key.pillLabel()
 		v.ClearKeyHref = q.clearKeyURL()

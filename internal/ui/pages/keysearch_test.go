@@ -238,6 +238,45 @@ func TestEventsKeyFilter_NoDeclaredKeys(t *testing.T) {
 	assert.Empty(t, keys.calls)
 }
 
+// The key and value controls are locked (dimmed, inert, with the hint shown)
+// until a client is chosen, and a live update moves the lock by its signal.
+func TestEventsKeyFilter_LockedUntilAClientIsChosen(t *testing.T) {
+	twoClients := func() *Events {
+		h := newCliHarness()
+		h.store.clients = append(h.store.clients, cli("clt_3", "beta", "Beta", client.StatusActive))
+		return &Events{Events: newEvStore(), Clients: h.store, Shell: shellForTest(), Keys: newEvKeys(), KeyDefs: declared()}
+	}
+	const locked = `id="ev-key-fields" class="fc-filter-popover-body opacity-50" inert`
+
+	// No client chosen, several to choose from: locked, the hint shown.
+	body := serveMounted(t, anchorAdmin(), req{target: "/ui/events"}, twoClients()).Body.String()
+	mustContain(t, body, locked, `data-signals:ev-key-locked="true"`, `data-attr:inert="$evKeyLocked"`, `data-class:opacity-50="$evKeyLocked"`,
+		`data-testid="key-locked" data-show="$evKeyLocked">`+keyLockedText)
+
+	// A key and value in the address stay in the locked controls, so choosing a client runs the search.
+	body = serveMounted(t, anchorAdmin(), req{target: "/ui/events?key=order&value=A-1001"}, twoClients()).Body.String()
+	mustContain(t, body, locked, `value="A-1001"`, keyNeedClientText)
+
+	// A client chosen (or "(no client)"): unlocked, the hint hidden.
+	for _, c := range []string{"clt_1", searchkey.NoClient} {
+		body = serveMounted(t, anchorAdmin(), req{target: "/ui/events?clients=" + c}, twoClients()).Body.String()
+		mustContain(t, body, `id="ev-key-fields" class="fc-filter-popover-body" data-`, `data-signals:ev-key-locked="false"`, `data-show="$evKeyLocked" style="display: none">`)
+		mustNotContain(t, body, locked)
+	}
+
+	// One client to choose from: it is the client, so nothing is locked.
+	body = serveMounted(t, anchorAdmin(), req{target: "/ui/events"}, evKeyPage(newEvStore(), newEvKeys(), declared())).Body.String()
+	mustContain(t, body, `data-signals:ev-key-locked="false"`)
+	mustNotContain(t, body, locked)
+
+	// Live: the controls are not re-rendered, the signal is patched.
+	live := serveMounted(t, anchorAdmin(), req{target: "/ui/events?clients=clt_1", datastar: true}, twoClients()).Body.String()
+	mustContain(t, live, `"evKeyLocked":false`)
+	mustNotContain(t, live, `id="ev-key-fields"`)
+	live = serveMounted(t, anchorAdmin(), req{target: "/ui/events", datastar: true}, twoClients()).Body.String()
+	mustContain(t, live, `"evKeyLocked":true`)
+}
+
 func TestEventsKeyFilter_ApplicationScopedCallerSeesOnlyItsKeys(t *testing.T) {
 	ac := anchorAdmin()
 	ac.AllApplications, ac.Applications = false, []string{"app_2"} // billing
@@ -305,6 +344,32 @@ func TestDispatchJobsKeyFilter_MissingKeyOrClientReadsNothing(t *testing.T) {
 	mustContain(t, body, keyNeedClientText, `data-testid="key-notice"`)
 	mustNotContain(t, body, "djb_1", "Requeue all matching")
 	assert.Empty(t, keys.calls)
+}
+
+func TestDispatchJobsKeyFilter_LockedUntilAClientIsChosen(t *testing.T) {
+	h := newDJHarness()
+	twoClients := newCliHarness()
+	twoClients.store.clients = append(twoClients.store.clients, cli("clt_3", "beta", "Beta", client.StatusActive))
+	rec := func(q req) string {
+		page := &DispatchJobs{Jobs: h.store, Ops: h.ops, Clients: twoClients.store, Shell: shellForTest(), Keys: newDJKeys(), KeyDefs: declared()}
+		return serveMounted(t, anchorAdmin(), q, h.wire(page)).Body.String()
+	}
+	const locked = `id="dj-key-fields" class="fc-filter-popover-body opacity-50" inert`
+
+	body := rec(req{target: "/ui/dispatch-jobs"})
+	mustContain(t, body, locked, `data-signals:dj-key-locked="true"`, `data-testid="key-locked" data-show="$djKeyLocked">`+keyLockedText)
+
+	body = rec(req{target: "/ui/dispatch-jobs?clients=clt_1"})
+	mustContain(t, body, `data-signals:dj-key-locked="false"`, `data-show="$djKeyLocked" style="display: none">`)
+	mustNotContain(t, body, locked)
+
+	// One client to choose from: nothing is locked.
+	body = djKeyRec(t, h, newDJKeys(), declared(), anchorAdmin(), req{target: "/ui/dispatch-jobs"}).Body.String()
+	mustContain(t, body, `data-signals:dj-key-locked="false"`)
+	mustNotContain(t, body, locked)
+
+	mustContain(t, rec(req{target: "/ui/dispatch-jobs?clients=clt_1", datastar: true}), `"djKeyLocked":false`)
+	mustContain(t, rec(req{target: "/ui/dispatch-jobs", datastar: true}), `"djKeyLocked":true`)
 }
 
 func TestDispatchJobsKeyFilter_RunsTheSearchWithQuickViewsAndDrawer(t *testing.T) {
