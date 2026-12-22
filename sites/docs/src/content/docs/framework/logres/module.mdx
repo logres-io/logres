@@ -176,6 +176,7 @@ let logres = declared
     .builder()
     .with_locks(locks) // the overlap lock of exclusive scheduled jobs
     .with_once_records(db.clone()) // the purge of old once records
+    .with_outbox(db.clone()) // the health check of the outbox
     .build(boot)?;
 
 logres.receivers().on_dispatch("billing:invoices:invoice:paid", handler)?;
@@ -277,7 +278,7 @@ deliveries are answered `503` and retried
 | Per-client sync, principals sync, OpenAPI sync | Not exposed. |
 | Wrappers for most platform APIs (events, dispatch jobs, users) | The client wraps what the framework's own admin pages read. For everything else use the SDK client or `exchange` helper it exposes ([below](#calling-a-platform-api-yourself)). |
 | Docs sync in Java | `Definitions.docs(...)` is accepted and skipped with a warning, because the Java SDK cannot sync documentation pages yet. Go sends them. |
-| Automatic `flowcatalyst`/`outbox` health check wiring in Rust | `seroni-logres` provides `Definitions`, `Catalog`, `sync`, `SyncCommand`, and `register_sync_on_boot` across all 13 categories, plus `PlatformClient::exchange`; automatic `flowcatalyst`/`outbox` health-check registration is not built in Rust yet. |
+| `with_locks(locks)`, `with_once_records(db)`, `with_outbox(db)` | Rust | The overlap lock, the purge of old `once` records, and the `outbox` health check. All optional; the last two need the feature `postgres`. |
 | Reading the admin registry in TypeScript | The module does not read the admin sections: pass their operators-only permissions in `syncOptions` ([below](#client-managed-roles)). |
 
 ## Health and readiness
@@ -287,7 +288,7 @@ Two checks are added, both **informational** ([modules and lifecycle](/framework
 | Check | Down when |
 |---|---|
 | `flowcatalyst` | Fetching a token with the service-account credentials fails (the platform refuses them or cannot be reached, and the cached token has run out). While a receiver has handlers it is also down when the token does not name the application's service principal, because then no handler can run ([who runs the handler](/framework/logres/receivers/#who-runs-the-handler)). |
-| `outbox` | The oldest undelivered `outbox_messages` row (status `PENDING` or `IN_PROGRESS`; terminal failures are not a backlog) is strictly older than `logres.outbox.stale-after`. Two `min(created_at)` queries, no writes. Added only when a database module exists and the default database has an `outbox_messages` table; otherwise there is no check and an INFO line says why. |
+| `outbox` | The oldest undelivered `outbox_messages` row (status `PENDING` or `IN_PROGRESS`; terminal failures are not a backlog) is strictly older than `logres.outbox.stale-after`. Two `min(created_at)` queries, no writes. Added only when a database module exists and the default database has an `outbox_messages` table; otherwise there is no check and an INFO line says why. Rust adds it when the builder has `with_outbox(db)`, and it is down when the table cannot be read. |
 
 To make either decide readiness, list it as critical:
 

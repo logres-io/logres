@@ -1322,13 +1322,16 @@ route({
 use std::sync::Arc;
 use seroni_http::{
     IdempotencyConfig, MemoryIdempotencyStore, RouteOptions, idempotency_middleware,
+    spawn_idempotency_prune,
 };
 #[cfg(feature = "postgres")]
 use seroni_http::PostgresIdempotencyStore;
 
 // or MemoryIdempotencyStore::new()
 let store = Arc::new(PostgresIdempotencyStore::new(db.clone()));
-let once = idempotency_middleware(store, IdempotencyConfig::default(), None);
+let config = IdempotencyConfig::default();
+spawn_idempotency_prune(boot, store.clone(), config.retention)?; // once per store
+let once = idempotency_middleware(store, config, None);
 
 router.route(
     http::Method::POST,
@@ -1371,7 +1374,7 @@ router.route(
 | Go | Keys live in the default database, table `fw_idempotency_keys` (migration set of module `http-idempotency`). `keys.Option()` combines `httpfw.RequiresContext()` and `httpfw.With(keys.Middleware)`, so a missing context is caught at registration, not as `500` at request time. Options `Retention`, `Wait` and `InFlightTimeout` of `idempotency.New`. An hourly loop deletes the expired keys |
 | Java | `MemoryIdempotencyStore` (in `seroni-http`) keeps keys in one process: tests only, because a retry that reaches another replica, or arrives after a restart, runs again. `DatabaseIdempotencyStore` (in `seroni-data`, module id `http-idempotency`) uses the same table as Go and registers the loop `http-idempotency-prune`; both pass the shared `IdempotencyStoreContract` tests. Settings: the ones above, read by `DatabaseIdempotencyStore.build`; or `Idempotency.Options(retention, maxWait, inFlightTimeout)` in code (`Idempotency.Options.defaults()` is 24 h, 10 s, 5 min), passed as `Idempotency.middleware(store, clock, options)`. The hourly loop deletes expired keys 1000 at a time |
 | TypeScript | `@seroni/idempotency`: `IdempotencyModule` contributes the migration set of module `http-idempotency` (the same `fw_idempotency_keys` table), and `keys(boot, db, opts?)` builds the middleware and registers the hourly loop `http-idempotency-prune`. No setting is read: the options `retentionMs`, `waitMs` and `inFlightTimeoutMs` (24 h, 10 s, 5 min) are code. `idempotencyMiddleware(store, opts)` takes another `KeyStore`. On the sending side, `idempotencyKey` is a `RequestOptions` field of `@seroni/httpclient` |
-| Rust | `PostgresIdempotencyStore` needs the `postgres` feature and uses `fw_idempotency_keys` (`seroni_http::idempotency::MIGRATION_V0001`). `IdempotencyConfig::default()` uses `DEFAULT_RETENTION` (24 h), `DEFAULT_WAIT` (10 s) and `DEFAULT_IN_FLIGHT_TIMEOUT` (5 m) |
+| Rust | `PostgresIdempotencyStore` needs the `postgres` feature and uses `fw_idempotency_keys` (`seroni_http::idempotency::MIGRATION_V0001`). `IdempotencyConfig::default()` uses `DEFAULT_RETENTION` (24 h), `DEFAULT_WAIT` (10 s) and `DEFAULT_IN_FLIGHT_TIMEOUT` (5 m). `spawn_idempotency_prune(boot, store, retention)` starts the hourly loop `http-idempotency-prune`; without it old keys stay in the table |
 
 ## CORS
 
